@@ -14,9 +14,9 @@ public class DownloadJobRaceTests
     public void A_late_word_from_a_losing_source_does_not_undo_Done()
     {
         var j = Job();
-        j.Apply(new(DownloadStage.Searching, "Looking on YouTube...", "ytdl"));
+        j.Apply(new(DownloadStage.Searching, "Looking on YouTube…", "ytdl"));
         j.Apply(new(DownloadStage.Done, "\"Sea People\" is ready to play", "soulseek"));
-        j.Apply(new(DownloadStage.Importing, "Filing into the library...", "ytdl"));
+        j.Apply(new(DownloadStage.Importing, "Filing into the library…", "ytdl"));
         Assert.True(j.Finished);
         Assert.Equal(DownloadStage.Done, j.Stage);
         Assert.Equal("soulseek", j.Source);
@@ -28,7 +28,7 @@ public class DownloadJobRaceTests
     {
         var j = Job();
         j.Apply(new(DownloadStage.Failed, "Not found on Soulseek", "soulseek"));
-        j.Apply(new(DownloadStage.Searching, "Looking on YouTube...", "ytdl"));
+        j.Apply(new(DownloadStage.Searching, "Looking on YouTube…", "ytdl"));
         Assert.Equal(DownloadStage.Failed, j.Stage);
         j.Apply(new(DownloadStage.Done, "\"Sea People\" is ready to play", "ytdl"));
         Assert.Equal(DownloadStage.Done, j.Stage);

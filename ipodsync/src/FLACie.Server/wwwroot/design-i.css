@@ -49,7 +49,7 @@
 .page-head h1, .page-title { font-family: var(--serif); font-weight: 400; letter-spacing: 0; }
 .page-title { margin: 0; font-size: clamp(30px, 3.4vw, 44px); line-height: 1; }
 
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .home-hero { min-height: 300px; margin-top: calc(-1 * var(--content-top, 28px)); }
   .home-hero-row { flex-direction: column; align-items: stretch; }
   .home-hero .shuffle-all { align-self: flex-start; }
@@ -74,16 +74,16 @@ body.scrolled .topbar { background: color-mix(in srgb, var(--bg) 97%, transparen
 .btn.primary, .shelf-head .chip.small, .hp-tabs button[aria-selected="true"] { color: var(--accent-fg, #1a120c); }
 .btn.primary { background: var(--accent); }
 .shelf-head .chip.small { background: var(--accent); border-color: var(--accent); }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   /* on a phone the name is a small mono pill, as drawn (J-Home-phone.html), in place of the old gradient tile */
   .top-brand .wordmark { display: inline-block; font-family: var(--mono); font-size: 11px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; padding: 7px 12px; border-radius: 14px; background: #0000004d; color: var(--ink); }
   .top-brand .wordmark i { font-style: normal; color: inherit; }
 }
 /* a narrow PC window: the old look hid the name and kept the tile; design I has no tile, so the (narrow) serif name stays */
-@media (min-width: 761px) and (max-width: 1000px) { .top-brand .wordmark { display: inline; font-size: 26px; } }
+@media (min-width: 761px) and (orientation: landscape) and (max-width: 1000px) { .top-brand .wordmark { display: inline; font-size: 26px; } }
 
 /* the search box sits at the left of the page, where the page's text starts, about 460px wide, as drawn; the account at the far right */
-@media (min-width: 761px) {
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
   .app:not(.full) .topbar { grid-template-columns: var(--rail) minmax(0, 520px) 1fr; }
   .app:not(.full) .top-search { margin-left: clamp(16px, 4vw, 44px); max-width: 460px; }
   .top-account { justify-self: end; }
@@ -93,7 +93,7 @@ body.scrolled .topbar { background: color-mix(in srgb, var(--bg) 97%, transparen
 .tracks .menu, .tracks .menu-ask { z-index: 40; }
 
 /* ---- the ☰ on a PC: folds the side menu down to its icons (.app.collapsed) and back ---- */
-@media (min-width: 761px) {
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
   .app:not(.full) .top-burger { display: block; }
   .top-left { display: flex; align-items: center; gap: 8px; }
   .app.collapsed { --rail: 76px; }
@@ -176,17 +176,17 @@ section.set[hidden] { display: none !important; }
 .home-hero-row { align-items: flex-end; }
 @keyframes home-pick-in { from { opacity: 0; transform: translateY(18px) scale(.97); } }
 /* the shelves' covers a little bigger, with a springy lift on hover (transform only) */
-@media (min-width: 761px) { .shelf .card .cover, .shelf .tile .cover { transition: transform .25s cubic-bezier(.3, 1.5, .5, 1); } .shelf .card:hover .cover, .shelf .tile:hover .cover { transform: translateY(-4px); } }
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) { .shelf .card .cover, .shelf .tile .cover { transition: transform .25s cubic-bezier(.3, 1.5, .5, 1); } .shelf .card:hover .cover, .shelf .tile:hover .cover { transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .shelf .card .cover { transition: none; } }
-@media (min-width: 761px) { .home-hero { padding-top: 36px; } .home-hero-row { align-items: center; } }
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) { .home-hero { padding-top: 36px; } .home-hero-row { align-items: center; } }
 /* a phone: the headline fits the width (it ran off the right edge), the hero's buttons wrap, the pick's cover is smaller so Play and DJ it sit side by side */
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .home-hero h1 { font-size: clamp(30px, 8.6vw, 44px); overflow-wrap: break-word; }
   .home-hero-actions { display: flex; flex-wrap: wrap; gap: 8px; max-width: 100%; }
   .home-hero-actions .btn { max-width: 100%; }
 }
 /* a phone: the hero is one column, every part starting at the page's own edge (the row's space-between pushed the headline to the right) */
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .home-hero-row { flex-direction: column; align-items: stretch; justify-content: flex-start; }
   .home-hero-text, .home-hero-actions { width: 100%; margin-left: 0; margin-right: 0; flex: none; }
 }
@@ -196,7 +196,7 @@ section.set[hidden] { display: none !important; }
    covers on the right */
 .mood-cards { grid-auto-columns: minmax(210px, 1fr); gap: 12px; padding-bottom: 22px; margin-bottom: -14px; }
 .mood-tile { width: auto !important; }
-@media (max-width: 760px) { .mood-cards { grid-auto-columns: 190px; } }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .mood-cards { grid-auto-columns: 190px; } }
 .mood-tile { position: relative; flex: none; width: 230px; height: 128px; display: flex; align-items: flex-end; padding: 14px 16px; border: 0; border-radius: 22px; cursor: pointer;
   overflow: hidden; text-align: left; font-family: var(--sans); color: #fff;
   background: radial-gradient(120% 140% at 0% 100%, hsl(calc(var(--h) * 57 + 150) 55% 22%), transparent 70%),
@@ -214,14 +214,14 @@ section.set[hidden] { display: none !important; }
 .mood-tile:hover .mood-fan .cover:nth-child(3) { transform: rotate(16deg) translateX(6px); }
 .mood-tile:active { transform: scale(.97); }
 .mood-tile.on { outline: 3px solid var(--ink); outline-offset: -3px; }
-@media (max-width: 760px) { .mood-tile { width: 190px; height: 112px; } .mood-name { font-size: 18px; } }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .mood-tile { width: 190px; height: 112px; } .mood-name { font-size: 18px; } }
 .artist-bubbles { gap: 18px; padding-bottom: 6px; }
 .artist-bubble { flex: none; width: 104px; display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; text-align: center; }
 .artist-bubble .cover { width: 96px; height: 96px; border-radius: 50%; box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--accent); transition: transform .25s cubic-bezier(.3, 1.5, .5, 1); }
 .artist-bubble .cover img { border-radius: 50%; }
 .artist-bubble:hover .cover { transform: scale(1.05); }
 .artist-bubble span { font-size: 13px; font-weight: 600; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .mood-tile { font-size: 16px; border-radius: 18px; }
   .mood-tile:first-child { font-size: 18px; }
   .artist-bubble { width: 84px; } .artist-bubble .cover { width: 76px; height: 76px; }

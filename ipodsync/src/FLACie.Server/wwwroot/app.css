@@ -1639,3 +1639,6 @@ main.content { min-width: 0; }
   :is(.graph-box:fullscreen, .graph-box.full) .graph-plain { width: 60px !important; padding: 0 2px; font-size: 10.5px; }
   :is(.graph-box:fullscreen, .graph-box.full) .graph-transport { gap: 6px; }
 }
+/* a phone-width grid of covers with the A to Z index: the grid keeps clear of it (the index sat on the right-hand column, 28 Nov). Only the grid:
+   padding the whole page wrapped the filter bar and pushed a short window's song list past its first rows */
+@media (max-width: 760px) { main.content:has(.az-rail) .grid { margin-right: 22px; } }

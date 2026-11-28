@@ -1495,7 +1495,7 @@ html.buffering .play { --play-ic-dim: .55; }
 .tracks > .track:nth-child(n+8):nth-child(-n+14), .row-scroll > .card:nth-child(n+8):nth-child(-n+10), .grid > .card:nth-child(n+8):nth-child(-n+16) { animation-delay: .21s; }
 .card:active .cover, .pick:active .cover { transform: scale(.96); transition-duration: .1s; }
 /* the phone's lyrics / queue sheet springs up a touch past its place and settles */
-@media (max-width: 760px) { .ls.panel-open .ls-side { transition: transform .5s cubic-bezier(.3, 1.25, .45, 1); } }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .ls.panel-open .ls-side { transition: transform .5s cubic-bezier(.3, 1.25, .45, 1); } }
 /* the long virtual song list reuses its rows as it scrolls: nothing flows in there */
 .tracks.virtual .track { animation: none; }
 /* the row that starts playing still flashes (its own animation wins over the flow-in) */

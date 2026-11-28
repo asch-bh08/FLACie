@@ -164,7 +164,11 @@ sealed interface Screen {
     data object Headphones : Screen
 }
 
-class SheetSpec(val title: String, val subtitle: String?, val items: List<SheetItem>)
+/** A sheet: its title, a line under it and its rows. A song's sheet (owner, 28 Nov: one More on both apps) also has [art], its cover beside the
+ *  title, and [tiles], the four things done most (Play next, Add to queue, Favourite, Add to playlist) as tiles over the rows. */
+class SheetSpec(val title: String, val subtitle: String?, val items: List<SheetItem>, val art: String? = null, val tiles: List<SheetItem> = emptyList(),
+    /** what the iPod skins list instead (their sheet is untouched: one flat list, as before) */
+    val classic: List<SheetItem>? = null)
 
 @androidx.compose.runtime.Stable
 class PlayerNav {
@@ -385,7 +389,7 @@ fun PlayerHost(nav: PlayerNav) {
             androidx.compose.runtime.CompositionLocalProvider(LocalPlayerNav provides nav, LocalSharedCover provides SharedCoverScope(sharedLayout, this@AnimatedVisibility)) { NowPlayingScreen(snap, nav) }
         } }
         // the full-screen player draws its menus in design I itself (LivingSleeve.DesignSheet)
-        if (!(nav.nowPlaying && nav.designSheets)) nav.sheet?.let { s -> ActionSheet(s.title, s.subtitle, s.items) { nav.sheet = null } }
+        if (!(nav.nowPlaying && nav.designSheets)) nav.sheet?.let { s -> ActionSheet(s.title, s.subtitle, s.classic ?: (s.tiles + s.items), spec = s) { nav.sheet = null } }
         nav.nameDialog?.let { done -> NameDialog(done, nav.nameDialogRename) { nav.nameDialog = null; nav.nameDialogRename = null } }
         }   // LocalSharedRoot
         }
@@ -567,11 +571,13 @@ private fun swipeAction(code: Int, app: App, t: Track, fav: Boolean, ctx: androi
 fun openTrackSheet(app: App, nav: PlayerNav, t: Track, extra: List<SheetItem> = emptyList()) {
     // the everyday choices first, in words, and the rarer ones one tap further in (owner, 7 Nov: "menus are too complicated"); as on the web
     val ud = app.userData
+    // the four done most as tiles over the rows, as Now Playing's More and the web's song menu (owner, 28 Nov: "ONE APP")
+    val tiles = ArrayList<SheetItem>()
+    tiles += SheetItem("Play next", Glyph.NEXT) { app.player.addNext(t); app.ui.say("“${t.title}” plays next") }
+    tiles += SheetItem("Add to queue", Glyph.QUEUE) { app.player.addToQueue(t); app.ui.say("Added “${t.title}” to the queue") }
     val items = ArrayList<SheetItem>()
-    items += SheetItem("Play next", Glyph.PLAY) { app.player.addNext(t); app.ui.say("“${t.title}” plays next") }
-    items += SheetItem("Add to queue", Glyph.QUEUE) { app.player.addToQueue(t); app.ui.say("Added “${t.title}” to the queue") }
-    items += SheetItem("Add to playlist…", Glyph.PLUS) { nav.sheet = playlistPicker(app, nav, t) }
-    items += SheetItem(if (ud.isFavorite(t)) "Remove from favourites" else "Add to favourites", if (ud.isFavorite(t)) Glyph.HEART_FILLED else Glyph.HEART) { val was = ud.isFavorite(t); ud.toggleFavorite(t); app.ui.say(if (was) "Removed “${t.title}” from favourites" else "Added “${t.title}” to favourites") }
+    tiles += SheetItem(if (ud.isFavorite(t)) "Remove from favourites" else "Add to favourites", if (ud.isFavorite(t)) Glyph.HEART_FILLED else Glyph.HEART, selected = ud.isFavorite(t)) { val was = ud.isFavorite(t); ud.toggleFavorite(t); app.ui.say(if (was) "Removed “${t.title}” from favourites" else "Added “${t.title}” to favourites") }
+    tiles += SheetItem("Add to playlist…", Glyph.PLUS) { nav.sheet = playlistPicker(app, nav, t) }
     if (t.isMusic && t.artist.isNotEmpty()) items += SheetItem("Go to artist", Glyph.ARTIST) { nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ARTIST, t.albumArtist.ifEmpty { t.artist })) }
     if (t.isMusic && t.album.isNotEmpty()) items += SheetItem("Go to album", Glyph.ALBUM) { nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ALBUM, t.albumKey)) }
     if (t.isMusic) items += SheetItem("Share", Glyph.SHARE) { shareTrack(app, t) }
@@ -589,8 +595,12 @@ fun openTrackSheet(app: App, nav: PlayerNav, t: Track, extra: List<SheetItem> = 
             SheetItem("Never pick this song", Glyph.CLOSE) { thumbsDown(app, t) },
         ))
     }
-    items += SheetItem("More…", Glyph.MORE) { nav.sheet = trackMoreSheet(app, nav, t) }
-    nav.sheet = SheetSpec(t.title, t.artist.ifEmpty { null }, items)
+    // the iPod skins keep their list as it was: the four first (favourite last), then the rows, More… one tap further in
+    val more = SheetItem("More…", Glyph.MORE) { nav.sheet = trackMoreSheet(app, nav, t) }
+    val classic = listOf(SheetItem("Play next", Glyph.PLAY, onClick = tiles[0].onClick), tiles[1], tiles[3], tiles[2]) + items + more
+    // More…'s four are listed flat, as on Now Playing's More: the sheet has the room
+    items += trackMoreSheet(app, nav, t).items
+    nav.sheet = SheetSpec(t.title, listOf(t.artist, t.album).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { null }, items, art = t.artKey ?: "", tiles = tiles, classic = classic)
 }
 
 /** More… on a song menu (the web's is the same four, in the same order): Rate…, The DJ and this song…, ✦ Hi-Res version…, Fix the match…. */

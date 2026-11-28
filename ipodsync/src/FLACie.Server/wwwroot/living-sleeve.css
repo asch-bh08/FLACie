@@ -14,7 +14,7 @@
   position: fixed; inset: var(--top) 0 0 0; z-index: 45; display: flex; flex-direction: column; overflow: hidden;
   background: var(--ground); color: var(--ink); font-family: var(--sans); isolation: isolate; transition: background 1.2s;
 }
-@media (max-width: 760px) { .ls { inset: 0; z-index: 60; } }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .ls { inset: 0; z-index: 60; } }
 .ls :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 
 /* the background (PC only): two soft glows in the cover's colour */
@@ -185,7 +185,7 @@
 .ls .ls-lyrics { font-family: var(--font, system-ui, sans-serif); }
 
 /* ---- phones: the panel is a sheet that slides up over everything ---- */
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .ls-fields, .ls-album, .ls-toolset, .ls-title .np-more { display: none; }
   .ls-tools { position: relative; }
   .ls.opts-open .ls-toolset { display: flex; position: fixed; z-index: 70; top: calc(env(safe-area-inset-top, 0px) + 66px); right: 16px; padding: 4px; border-radius: 26px; background: color-mix(in srgb, var(--ground) 85%, #000); box-shadow: 0 10px 30px #0006; }
@@ -195,14 +195,14 @@
   .ls.panel-open .ls-body { z-index: 5; }   /* the open sheet covers the top bar too */
   .ls.panel-open .ls-side { transform: none; visibility: visible; transition: transform .38s cubic-bezier(.2, .8, .2, 1); }
 }
-@media (max-width: 760px) and (max-height: 760px) {
+@media (max-width: 760px) and (max-height: 760px), (max-width: 1100px) and (orientation: portrait) and (max-height: 760px) {
   .ls-names h2 { font-size: 40px; } .ls-names h2.long { font-size: 32px; }
   .ls-bar { margin-top: 14px; }
   .ls-ring { --ring: 140px; } .ls-play { width: 76px; height: 60px; margin: -30px 0 0 -38px; border-radius: 22px; }
 }
 
 /* ---- PC: two halves, the cover with its title and controls on the left, the panel (Up next, Lyrics, Info) on the right ---- */
-@media (min-width: 761px) {
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
   .ls-hero, .ls-phone, .ls-opt { display: none !important; }
   .ls-top { padding: 18px 28px 0; }
   .ls-where { background: none; padding: 0; color: var(--ink-2); }
@@ -247,8 +247,8 @@
   /* the lyrics start near the top of the panel instead of a third of the way down */
   .ls .ls-lyrics { padding-top: 4vh; }
 }
-@media (min-width: 761px) and (max-width: 1100px) { .ls-body { gap: 28px; padding-left: 28px; padding-right: 28px; } .ls-volume { display: none; } }
-@media (min-width: 761px) and (max-height: 760px) {
+@media (min-width: 761px) and (orientation: landscape) and (max-width: 1100px) { .ls-body { gap: 28px; padding-left: 28px; padding-right: 28px; } .ls-volume { display: none; } }
+@media (min-width: 761px) and (orientation: landscape) and (max-height: 760px), (min-width: 1101px) and (max-height: 760px) {
   .ls-stage { gap: 12px; }
   .ls-art { --frame: 30px; }
   .ls-ring { width: 62px; height: 48px; } .ls-play { width: 62px; height: 48px; margin: -24px 0 0 -31px; border-radius: 18px; }
@@ -314,7 +314,7 @@
 
 /* ---- phones, as on a PC: the cover is a card framed by the seek bar (the song's shape, flacie.npWave draws the frame wherever it is on screen); the time sits
    right under the frame; the play button is a plain rounded square between the pills; the full-width cover stays behind as a soft wash of its colours ---- */
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .ls-hero .cover img { filter: blur(26px) saturate(1.25) brightness(.5); transform: scale(1.15); }   /* dimmed, so the frame's bars read on any cover */
   .ls-art { --frame: 36px; display: grid; place-items: center; width: 100%; container-type: inline-size; order: 1; margin-top: 6px; }
   .ls-art > * { grid-area: 1 / 1; }
@@ -334,7 +334,7 @@
   .ls-ring canvas { display: none; }
   .ls-play { width: 76px; height: 60px; margin: -30px 0 0 -38px; border-radius: 22px; }
 }
-@media (max-width: 760px) and (max-height: 760px) { .ls-art { --frame: 28px; } .ls-frame { width: min(100cqw, 38dvh); } .ls-cover { width: calc(min(100cqw, 38dvh) - 2 * var(--frame)); } .ls-names h2 { font-size: 32px; } }
+@media (max-width: 760px) and (max-height: 760px), (max-width: 1100px) and (orientation: portrait) and (max-height: 760px) { .ls-art { --frame: 28px; } .ls-frame { width: min(100cqw, 38dvh); } .ls-cover { width: calc(min(100cqw, 38dvh) - 2 * var(--frame)); } .ls-names h2 { font-size: 32px; } }
 
 /* ---- the now-playing bar of the full-screen player ----
    Phone: not drawn (display: contents), only its rating / speed / sleep / sound buttons, which drop down from the top bar's Options.
@@ -343,7 +343,7 @@
 .ls-dock, .ls-dock-r { display: contents; }
 .ls-dock-l, .ls-dock-c, .ls-dock .ls-volume { display: none; }
 .ls-toolset .chip-pop, .ls-toolset .menu { top: calc(100% + 8px) !important; bottom: auto !important; left: auto !important; right: 0 !important; transform: none !important; max-height: min(60vh, 420px); overflow-y: auto; z-index: 70; }
-@media (min-width: 761px) {
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
   .ls-dock { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; height: 92px; padding: 0 28px; position: relative; z-index: 3;
     background: linear-gradient(to bottom, transparent, #00000059); }
   .ls-dock-c { display: block; width: 450px; height: 1px; }
@@ -362,7 +362,7 @@
   /* nothing left behind by the title: its heart and More are in the bar now */
   .ls-title .np-more, .ls-title .ls-heart { display: none; }
 }
-@media (min-width: 761px) and (max-width: 1100px) { .ls-dock .ls-volume { display: none; } }
+@media (min-width: 761px) and (orientation: landscape) and (max-width: 1100px) { .ls-dock .ls-volume { display: none; } }
 /* a laptop-wide bar: the volume is its mute button only (the system's own volume does the rest), so the bar's right never reaches under the controls */
 @media (min-width: 1101px) and (max-width: 1440px) { .ls-dock .ls-volume .vol input { display: none; } }
 
@@ -384,12 +384,12 @@
 
 /* the DJ button beside shuffle (docs/spec/ai-dj.md): a sixth control in the row, so the row draws a little closer and keeps its width
    (phone: 330px from 360px wide up; PC: 410px, inside the 420px kept for it in the middle of the bar) */
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .ls-transport.has-dj { gap: 6px; margin: 0 -12px; }
   .ls-transport.has-dj .ls-plain { width: 40px; }
   .ls-transport.has-dj .ls-pillbtn { width: 52px; }
 }
-@media (min-width: 761px) { .ls-transport.has-dj { gap: 16px; } }
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) { .ls-transport.has-dj { gap: 16px; } }
 
 /* "talk to the DJ" (DjMic.razor): a glass ring that breathes while the browser listens, dimmed while the DJ works out the answer */
 .dj-mic { position: relative; }
@@ -400,12 +400,12 @@
 @media (prefers-reduced-motion: reduce) { .dj-mic.listening::after { animation: none; } }
 .top-search .dj-mic { flex: none; }
 /* the mic on the other side (a seventh control, only where the browser can listen): the row draws closer again to keep its width */
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .ls-transport.has-dj:has(.dj-mic) { gap: 2px; }
   .ls-transport.has-dj:has(.dj-mic) .ls-plain { width: 38px; }
   .ls-transport.has-dj:has(.dj-mic) .ls-pillbtn { width: 46px; }
 }
-@media (min-width: 761px) { .ls-transport.has-dj:has(.dj-mic) { gap: 10px; } }
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) { .ls-transport.has-dj:has(.dj-mic) { gap: 10px; } }
 /* seven in the row (owner, 7 Nov: DJ, shuffle, prev | PLAY | next, repeat, mic): on a narrow phone the ring draws in a little so all seven fit */
 @media (max-width: 420px) {
   .ls-transport.has-dj:has(.dj-mic) { gap: 0; justify-content: space-between; margin: 0 -8px; }
@@ -528,7 +528,7 @@ body.np-open .dj-bar { display: none; }
 /* Web A (owner, 8 Nov): the PC bar's worded tiles, Add · Lyrics · More | transport | Fav · EQ · Sound, in the phone's slot style; rating, speed and the
    sleep timer are in More. On a phone none of this is drawn (its Options pop-up keeps the toolset) */
 .ls-tiles, .ls-sound-pop { display: none; }
-@media (min-width: 761px) {
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
   .ls-dock-r .ls-toolset, .ls-dock .ls-volume { display: none !important; }
   .ls-dock-l, .ls-tiles { gap: 10px; }
   .ls-tiles { display: flex; align-items: center; }
@@ -572,28 +572,28 @@ body.np-open .dj-bar { display: none; }
   .ls-sound-opts .seg button { flex: 1; height: 30px; padding: 0; border: 0; border-radius: 13px; background: none; color: var(--ink-2); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
   .ls-sound-opts .seg button.sel { background: var(--np-accent); color: #1a120c; }
 }
-@media (min-width: 761px) and (max-width: 1100px) { .ls-tile, .ls-dock .np-more.d .ls-more-btn { width: 62px; } .ls-dock-l, .ls-tiles { gap: 6px; } .ls-tile-eq .chipbtn span { max-width: 70px; } }
+@media (min-width: 761px) and (orientation: landscape) and (max-width: 1100px) { .ls-tile, .ls-dock .np-more.d .ls-more-btn { width: 62px; } .ls-dock-l, .ls-tiles { gap: 6px; } .ls-tile-eq .chipbtn span { max-width: 70px; } }
 @media (prefers-reduced-motion: reduce) { .ls-sound-pop, .ls-tile { transition: none !important; } .ls-eqbars b { animation: none !important; } }
-@media (min-width: 761px) {
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
   .ls-dock .ls-tile-eq .chipbtn { height: 64px; margin: 0; border: 0; letter-spacing: 0; font-size: 12px; }
   .ls-dock .ls-tile-eq .chipbtn svg { width: 22px; height: 22px; }
   .ls-dock .ls-tile-eq .chip-pop { right: 0 !important; left: auto !important; transform: none !important; }
 }
 /* phone: the DJ and the mic are in the top bar, big (owner, 8 Nov, as on Android); the transport keeps shuffle, prev, play, next, repeat */
 .ls-phone-top { display: none; }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .ls-phone-top { display: grid; }
   .ls-top .ls-phone-top.ls-icon, .ls-top-mic .dj-mic { width: 52px; height: 52px; }
   .ls-transport .ls-dj, .ls-transport .dj-mic { display: none; }
   .ls-transport.has-dj, .ls-transport.has-dj:has(.dj-mic) { gap: 14px; justify-content: center; margin: 0; }
 }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .ls-transport.has-dj .ls-plain, .ls-transport.has-dj:has(.dj-mic) .ls-plain { width: 44px; }
   .ls-transport.has-dj .ls-pillbtn, .ls-transport.has-dj:has(.dj-mic) .ls-pillbtn { width: 58px; }
 }
 /* PC (owner, 8 Nov): the bar's tiles come in from the edges, the left ones lined up with the title above (the title block is 560px wide, centred in the left
    column of a body padded 32px with a 32px gap), the right ones the same distance in; the title, its line and the chips are bigger */
-@media (min-width: 761px) {
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
   .ls-dock { --dock-in: calc(32px + max(0px, ((100vw - 96px) / 2 - 560px) / 2)); padding-left: var(--dock-in); padding-right: var(--dock-in); }
   .ls-names h2 { font-size: clamp(40px, 6vh, 62px); }
   .ls-names h2.long { font-size: clamp(32px, 4.6vh, 46px); }
@@ -601,11 +601,11 @@ body.np-open .dj-bar { display: none; }
   .ls-chips { gap: 8px; margin-top: 12px; }
   .ls-chip { padding: 6px 11px; border-radius: 10px; font-size: 13px; }
 }
-@media (min-width: 761px) and (max-width: 1100px) { .ls-dock { --dock-in: 24px; } }
+@media (min-width: 761px) and (orientation: landscape) and (max-width: 1100px) { .ls-dock { --dock-in: 24px; } }
 
 /* ---- Now Playing fits every phone with nothing to scroll (owner, 10 Nov: his dad had to scroll down for the controls and the graphs). The cover gives
    way first (design-j.css sizes it to the room left), then the graph; no main control in the bottom 94px of an upright phone, short ones too ---- */
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   /* the app's own top bar is under the player: the band kept empty for it above the player's top bar was wasted room */
   body.np-open .ls { padding-top: 0; }
   /* the first-run tip ("Swipe sideways...") sits in the empty band at the foot, where it pushes no control down */
@@ -636,7 +636,7 @@ body.np-open .dj-bar { display: none; }
 }
 /* a tablet held upright or a narrow window (761-900 wide): the bar's tiles ran under the DJ, the mic and Repeat. The DJ and the mic go to the top bar, as
    on a phone, the transport draws in to its five buttons, and the tiles are narrower */
-@media (min-width: 761px) and (max-width: 900px) {
+@media (min-width: 761px) and (orientation: landscape) and (max-width: 900px) {
   .ls-phone-top { display: grid; }
   .ls-transport .ls-dj, .ls-transport .dj-mic { display: none; }
   .ls-transport.has-dj, .ls-transport.has-dj:has(.dj-mic) { gap: 22px; }
@@ -648,7 +648,7 @@ body.np-open .dj-bar { display: none; }
 }
 /* Info's graph on a PC: as tall as before where there is room, shorter in a short window (a laptop at 150% zoom) so it is never cut off by the panel's
    foot, and never under 80px. The canvas is drawn at the screen's own pixel density at whatever height it gets, so it stays sharp */
-@media (min-width: 761px) {
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
   .ls-info .viz, .ls-info .viz.curve, .ls-info .viz.loud, .ls-info .viz.stereo, .ls-info .viz.wall { height: max(80px, min(clamp(150px, 26vh, 230px), 100dvh - 430px)); }
   .ls-info .viz.tall { height: max(80px, min(clamp(170px, 30vh, 260px), 100dvh - 430px)); }
 }
@@ -656,8 +656,8 @@ body.np-open .dj-bar { display: none; }
    the sound options (opens on a click). On a phone the system's own volume does this; the pill is not drawn there. */
 .ls-volpill { display: none; }
 .ls-volpill-label { display: none; }
-@media (min-width: 761px) and (max-width: 1100px) { .ls-volpill-label { display: block; } }
-@media (min-width: 761px) {
+@media (min-width: 761px) and (orientation: landscape) and (max-width: 1100px) { .ls-volpill-label { display: block; } }
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
   .ls-tiles .ls-volpill { display: flex; align-items: center; gap: 6px; position: relative; height: 64px; padding: 0 8px 0 4px; border-radius: 32px; background: var(--tone); color: var(--tonefg); }
   .ls-volpill-mute, .ls-volpill-more { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 22px; background: none; color: inherit; cursor: pointer; flex: none; }
   .ls-volpill-mute:hover, .ls-volpill-more:hover { background: color-mix(in srgb, var(--tonefg) 12%, transparent); }
@@ -685,9 +685,9 @@ body.np-open .dj-bar { display: none; }
   .ls-volpill-pop .seg button.sel { background: var(--np-accent); color: #1a120c; }
   .ls-volpill-close { align-self: flex-end; height: 34px; padding: 0 16px; border: 0; border-radius: 17px; background: var(--tone); color: var(--tonefg); font: inherit; font-weight: 600; cursor: pointer; }
 }
-@media (min-width: 761px) and (max-width: 1499px) { .ls-volpill-num { display: none; } }
-@media (min-width: 761px) { .ls-volpill-popbar { display: none; } }
-@media (min-width: 761px) and (max-width: 1100px) {
+@media (min-width: 761px) and (orientation: landscape) and (max-width: 1499px), (min-width: 1101px) and (max-width: 1499px) { .ls-volpill-num { display: none; } }
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) { .ls-volpill-popbar { display: none; } }
+@media (min-width: 761px) and (orientation: landscape) and (max-width: 1100px) {
   /* a narrow window: one Sound tile like its neighbours (the slider, mute and switches are in its pop-up) */
   .ls-tiles .ls-volpill { gap: 0; padding: 0; background: none; }
   .ls-volpill > .ls-volpill-bar, .ls-volpill > .ls-volpill-mute { display: none; }
@@ -699,16 +699,16 @@ body.np-open .dj-bar { display: none; }
 @media (min-width: 1101px) and (max-width: 1600px) { .ls-tile, .ls-dock .np-more.d .ls-more-btn { width: 66px; } .ls-dock .ls-tile-eq .chipbtn { min-width: 66px; padding: 0 8px; } .ls-dock-l, .ls-tiles { gap: 8px; } }
 /* a very long title (owner, 12 Nov: "Iniquity Worker (Number of the Beas..."): smaller and up to three lines, so all of it shows; the full title is its tooltip */
 .ls-names h2.longer { -webkit-line-clamp: 3; font-size: 30px !important; line-height: 1.02; }
-@media (max-width: 760px) { .ls-names h2.longer { font-size: 26px !important; } }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .ls-names h2.longer { font-size: 26px !important; } }
 
 /* Settings beside Retro on a PC; on a phone the top bar is full (DJ, mic, Options, Retro), so it is in More there */
 .ls-tools .np-settings { border: 0; cursor: pointer; }
-@media (max-width: 760px) { .ls-tools .np-settings { display: none; } }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .ls-tools .np-settings { display: none; } }
 
 /* ==== The PC bar like the player bar on Home (owner, 12 Nov: "the same features"; "the right side bigger than the left and uneven"): round buttons all
    one size (48px, in the cover's tone) on both sides, the transport in the middle with a seek bar and the times under it. The sides hug the edges with
    the same gaps, so they balance. The volume pill is as tall as the buttons. ==== */
-@media (min-width: 761px) {
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
   /* the buttons on both sides centred on the transport; no seek bar in the bar (owner, 12 Nov: the frame round the cover is the seek bar) */
   .ls-dock { height: 96px; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); column-gap: 24px; align-items: center; }
   .ls-dock-c { width: min(450px, 36vw); height: 1px; }
@@ -739,15 +739,15 @@ body.np-open .dj-bar { display: none; }
   .ls-volpill-mute, .ls-volpill-more { width: 40px; height: 40px; }
 }
 /* a narrow window: the DJ and the mic are in the top bar, so they leave the bar */
-@media (min-width: 761px) and (max-width: 900px) { .ls-dock-l .ls-dj, .ls-dock-mic { display: none !important; } .ls-dock-c { width: min(380px, 40vw); } }
-@media (min-width: 761px) and (max-width: 1100px) { .ls-tiles .ls-volpill { padding: 0; background: none; } .ls-volpill-more { width: 48px; height: 48px; border-radius: 24px; } .ls-volpill-more .ls-volpill-label { display: none; } }
+@media (min-width: 761px) and (orientation: landscape) and (max-width: 900px) { .ls-dock-l .ls-dj, .ls-dock-mic { display: none !important; } .ls-dock-c { width: min(380px, 40vw); } }
+@media (min-width: 761px) and (orientation: landscape) and (max-width: 1100px) { .ls-tiles .ls-volpill { padding: 0; background: none; } .ls-volpill-more { width: 48px; height: 48px; border-radius: 24px; } .ls-volpill-more .ls-volpill-label { display: none; } }
 
 /* the volume pill a touch narrower, so the right side (mic, favourite, EQ, volume) is as wide as the left (DJ, add, share, devices, more) */
 @media (min-width: 1101px) { .ls-tiles .ls-volpill-bar { width: 76px; } .ls-tiles .ls-volpill-num { display: none; } }
 
 /* Swap sides (owner, 12 Nov): the Up next / Lyrics / Info side on the left, the cover with its seek bar and title on the right. A PC only */
 .np-swap { display: none; }
-@media (min-width: 761px) {
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
   .np-swap { display: grid; }
   .np-swap[aria-pressed="true"] { background: color-mix(in srgb, var(--tonefg) 20%, var(--tone)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tonefg) 35%, transparent); }
   .ls.swapped .ls-stage { order: 2; }
@@ -763,7 +763,7 @@ body.np-open .dj-bar { display: none; }
 .upnext .q-more { display: flex; justify-content: center; padding: 10px 0; }
 
 /* with the DJ beside the transport, a narrow PC window (1366 x 768 at 150 %) had it under Shuffle: Share (also in More) steps out of the dock there */
-@media (min-width: 761px) and (max-width: 1180px) { .ls-dock .ls-dshare { display: none !important; } }
+@media (min-width: 761px) and (orientation: landscape) and (max-width: 1180px), (min-width: 1101px) and (max-width: 1180px) { .ls-dock .ls-dshare { display: none !important; } }
 /* a phone on its side (375 px tall): with the graph tabs' row above it, the Info graph ran a few px past the panel; it takes less height there */
 @media (max-height: 420px) { .ls-info .viz, .ls-info .viz.curve, .ls-info .viz.loud, .ls-info .viz.stereo, .ls-info .viz.wall, .ls-info .viz.tall { height: clamp(100px, 30vh, 200px); } }
 
@@ -771,7 +771,7 @@ body.np-open .dj-bar { display: none; }
    curved screen, with a deep perspective so nothing warps; a soft vignette keeps the middle a little further back. A computer only; the layout and its
    proportions are untouched (static transforms, nothing moves, nothing blurred). The perspective is in each transform, not on a parent: a parent
    with perspective or a transform would become the box the player's fixed controls are placed in (they jumped onto the title) */
-@media (min-width: 761px) {
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
   :root.pref-curve .ls .ls-stage > :not(.ls-bar), :root.pref-curve .ls .ls-side { transition: transform .5s var(--m-ease, ease); }
   /* the half on the left turns from its left edge, the one on the right from its right edge (Swap sides swaps them) */
   :root.pref-curve .ls:not(.swapped) .ls-stage > :not(.ls-bar), :root.pref-curve .ls.swapped .ls-side { transform: perspective(1400px) rotateY(4deg); transform-origin: 0% 50%; }
@@ -815,7 +815,7 @@ body.np-open .dj-bar { display: none; }
 .ls .ls-shuf, .ls .ls-rep { width: 48px !important; height: 48px; border-radius: var(--k-r-btn); background: var(--k-glass); color: var(--ink-2); }
 .ls .ls-shuf.on, .ls .ls-rep.on { background: color-mix(in srgb, var(--np-accent) 22%, transparent); color: var(--np-accent); }
 .ls-peek { display: none; }
-@media (max-width: 760px) and (orientation: portrait) {
+@media (max-width: 760px) and (orientation: portrait), (max-width: 1100px) and (orientation: portrait) and (orientation: portrait) {
   .ls .ls-stage { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto auto auto;
     --np-gap: clamp(8px, calc((100dvh - 760px) / 8 + 10px), 28px); column-gap: 14px; row-gap: var(--np-gap); align-content: stretch; }
   .ls .ls-transport { display: contents; }
@@ -852,8 +852,8 @@ body.np-open .dj-bar { display: none; }
   .ls .ls-lyrics { padding: 4vh 0 14vh; }
 }
 /* very tall and narrow (the Fold's cover screen, 344 x 882): the frame is held by the width, so the gaps take more of the height left over */
-@media (max-width: 760px) and (max-aspect-ratio: 2/5) { .ls .ls-stage { --np-gap: clamp(8px, calc((100dvh - 760px) / 4 + 10px), 44px); } }
-@media (max-width: 760px) and (orientation: portrait) and (max-height: 760px) {
+@media (max-width: 760px) and (max-aspect-ratio: 2/5), (max-width: 1100px) and (orientation: portrait) and (max-aspect-ratio: 2/5) { .ls .ls-stage { --np-gap: clamp(8px, calc((100dvh - 760px) / 4 + 10px), 44px); } }
+@media (max-width: 760px) and (orientation: portrait) and (max-height: 760px), (max-width: 1100px) and (orientation: portrait) and (orientation: portrait) and (max-height: 760px) {
   .ls .ls-pillbtn { width: 68px !important; height: 56px; }
   .ls .ls-pillbtn svg { width: 24px; height: 24px; }
   .ls .ls-ring { width: 88px !important; height: 60px !important; }
@@ -907,17 +907,17 @@ body.np-open .dj-bar { display: none; }
 /* ---- ONE APP 1g-2, layout B ("mode slots", docs/parity/np-1g2.html) on a phone-width window: Shuffle and Repeat are slots in the row of quiet
    actions (ink when on, as every slot), so the time has its row to itself and previous / play / next theirs; an unfolded screen (a Fold's inner
    screen, a narrow tablet) has a thinner frame and smaller gaps so the cover takes the room ---- */
-@media (max-width: 760px) and (orientation: portrait) {
+@media (max-width: 760px) and (orientation: portrait), (max-width: 1100px) and (orientation: portrait) and (orientation: portrait) {
   .ls .ls-transport .ls-shuf, .ls .ls-transport .ls-rep { display: none !important; }
   .ls .ls-actions { gap: 8px; }
   .ls .ls-actions .ls-slot.on { background: var(--ink); color: var(--ground, var(--bg)); }
 }
-@media (min-width: 600px) and (max-width: 760px) and (orientation: portrait) {
+@media (min-width: 600px) and (max-width: 760px) and (orientation: portrait), (min-width: 600px) and (max-width: 1100px) and (orientation: portrait) and (orientation: portrait) {
   .ls .ls-art { --frame: 22px; }
   .ls .ls-stage { --np-gap: clamp(6px, calc((100dvh - 760px) / 10 + 8px), 18px); }
 }
 /* the sheet's foot with Lyrics / Info open on a phone: the song, a full-width seek line, the transport with Shuffle and Repeat as slots at its ends */
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .ls.panel-open .ls-side { display: flex; flex-direction: column; }
   .ls.panel-open .ls-side > :not(.ls-side-head):not(.ls-side-ctl) { flex: 1 1 auto; min-height: 0; }
   .ls-side-ctl { display: flex !important; flex-direction: column; gap: 10px; flex: none; padding-top: 12px; border-top: 1px solid var(--k-rim); }
@@ -939,7 +939,7 @@ body.np-open .dj-bar { display: none; }
 }
 /* a short phone (or one on its side): the foot steps down so the lyrics and the graph keep their room: no song line, and one row of five with
    Shuffle and Repeat as icon-only slots at its ends (their names stay in their labels) */
-@media (max-width: 760px) and (max-height: 700px), (max-width: 900px) and (orientation: landscape) and (max-height: 500px) {
+@media (max-width: 760px) and (max-height: 700px), (max-width: 1100px) and (orientation: portrait) and (max-height: 700px), (max-width: 900px) and (orientation: landscape) and (max-height: 500px) {
   .ls-side-ctl { gap: 6px; padding-top: 8px; }
   .ls-side-song { display: none; }
   .ls-side-tr { grid-template-columns: 1fr 1.2fr 1.5fr 1.2fr 1fr; grid-template-areas: "s p y n r"; gap: 6px; }
@@ -950,7 +950,7 @@ body.np-open .dj-bar { display: none; }
 @media (max-width: 900px) and (orientation: landscape) and (max-height: 500px) { .ls-side-ctl { display: none !important; } }
 /* the PC dock's Volume slot (owner, 28 Nov: "slider squeezed, the word wastes room" / "just remove the text"): no word and no number, one row:
    mute, the slider taking all the room between, Sound options; the slider still says Volume and its level to a screen reader */
-@media (min-width: 761px) {
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
   .ls-dock .ls-tiles .ls-volpill { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr); padding: 2px 4px; column-gap: 2px; }
   .ls-dock .ls-volpill > .ls-volpill-bar { grid-column: 2; grid-row: 1; width: 100% !important; height: 26px; align-self: center; }
   .ls-dock .ls-volpill > .ls-volpill-mute { grid-column: 1; grid-row: 1; width: 30px !important; height: 30px !important; }
@@ -960,19 +960,96 @@ body.np-open .dj-bar { display: none; }
 }
 /* a tall phone (owner, 28 Nov): the play row and the row of slots grow with the screen's height instead of leaving gaps (up to +16 / +16 px by
    ~960 px tall, as the phone's NowPlayingFit.heightGrow); Up next's line shows only where there is room left for it */
-@media (max-width: 760px) and (orientation: portrait) {
+@media (max-width: 760px) and (orientation: portrait), (max-width: 1100px) and (orientation: portrait) and (orientation: portrait) {
   .ls { --np-grow: clamp(0px, calc((100dvh - 780px) / 11), 16px); }
   .ls .ls-pillbtn { height: calc(64px + var(--np-grow)) !important; }
   .ls .ls-ring { height: calc(72px + var(--np-grow)) !important; }
   .ls .ls-play { height: calc(72px + var(--np-grow)) !important; margin-top: calc((72px + var(--np-grow)) / -2) !important; }
   .ls .ls-actions .ls-slot, .ls .ls-actions .np-more.p .ls-more-btn { height: calc(60px + var(--np-grow)) !important; min-height: calc(60px + var(--np-grow)); }
 }
-@media (max-width: 760px) and (orientation: portrait) and (max-height: 819px) { .ls .ls-peek { display: none !important; } }
+@media (max-width: 760px) and (orientation: portrait) and (max-height: 819px), (max-width: 1100px) and (orientation: portrait) and (orientation: portrait) and (max-height: 819px) { .ls .ls-peek { display: none !important; } }
 /* previous / play / next share the whole row on a phone-width window (play the widest), as on the phone (owner, 28 Nov: fixed widths left a
    gap at each end of the row) */
-@media (max-width: 760px) and (orientation: portrait) {
+@media (max-width: 760px) and (orientation: portrait), (max-width: 1100px) and (orientation: portrait) and (orientation: portrait) {
   .ls .ls-stage { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr); column-gap: 12px; }
   .ls .ls-prev, .ls .ls-next { justify-self: stretch !important; width: auto !important; }
   .ls .ls-ring { justify-self: stretch !important; width: auto !important; }
   .ls .ls-play { left: 0 !important; top: 0 !important; width: 100% !important; margin: 0 !important; }
 }
+/* ==== owner, 28 Nov: "oO0Oo". The play row cascades: Shuffle and Repeat the smallest at its ends, previous / next bigger, play / pause the
+   biggest, on every size. A phone-width (or portrait tablet) window: the five share the row; the DJ and the mic stay in the top bar (they do not
+   fit). The cover takes the room the frame and gaps gave up. PC: the dock's slots are icons only (their names stay in their labels and
+   tooltips), Add and Share are in More, the mic sits by the DJ, so both sides are four slots wide round the transport ==== */
+@media (max-width: 1100px) and (orientation: portrait) {
+  .ls .ls-stage { grid-template-columns: minmax(0, .74fr) minmax(0, 1fr) minmax(0, 1.34fr) minmax(0, 1fr) minmax(0, .74fr); column-gap: 10px;
+    --np-gap: clamp(6px, calc((100dvh - 760px) / 10 + 8px), 20px); }
+  .ls .ls-art { --frame: 26px; margin: 0 -14px; container-type: size; min-height: 0; }
+  .ls .ls-transport > .ls-dj, .ls .ls-transport > .dj-mic, .ls .ls-transport > .dj-mic-wrap { display: none !important; }
+  .ls .ls-transport .ls-shuf, .ls .ls-transport .ls-rep { display: grid !important; }
+  .ls .ls-times { grid-area: 2 / 1 / 3 / -1 !important; justify-self: center; }
+  .ls .ls-title { grid-area: 3 / 1 / 4 / -1 !important; }
+  .ls .ls-actions { grid-area: 5 / 1 / 6 / -1 !important; }
+  .ls .ls-shuf, .ls .ls-rep { margin: 0 !important; justify-self: stretch !important; align-self: center !important; width: auto !important;
+    height: calc(50px + var(--np-grow, 0px)) !important; border-radius: var(--k-r-btn); }
+  .ls .ls-shuf { grid-area: 4 / 1 !important; } .ls .ls-prev { grid-area: 4 / 2 !important; } .ls .ls-ring { grid-area: 4 / 3 !important; }
+  .ls .ls-next { grid-area: 4 / 4 !important; } .ls .ls-rep { grid-area: 4 / 5 !important; }
+  .ls .ls-prev, .ls .ls-next, .ls .ls-ring { align-self: center !important; }
+  .ls .ls-pillbtn { height: calc(60px + var(--np-grow, 0px)) !important; }
+  .ls .ls-ring { height: calc(74px + var(--np-grow, 0px)) !important; }
+  .ls .ls-play { height: calc(74px + var(--np-grow, 0px)) !important; margin-top: calc((74px + var(--np-grow, 0px)) / -2) !important; top: 50% !important; }
+}
+@media (max-width: 1100px) and (orientation: portrait) and (max-height: 760px) {
+  .ls .ls-shuf, .ls .ls-rep { height: 44px !important; }
+  .ls .ls-pillbtn { height: 56px !important; }
+  .ls .ls-ring, .ls .ls-play { height: 64px !important; } .ls .ls-play { margin-top: -32px !important; }
+}
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
+  .ls-dock button:not(.menu *) > span:not(.dot), .ls-dock .dp-word, .ls-dock .ls-volpill-word, .ls-dock .ls-volpill-label { display: none !important; }
+  .ls-dock { --dk-h: var(--dk-w); }
+  .ls .ls-transport .ls-shuf, .ls .ls-transport .ls-rep { width: 44px !important; height: 44px !important; border-radius: 14px !important; }
+  .ls .ls-transport .ls-pillbtn { width: 60px !important; height: 54px !important; border-radius: var(--k-r-btn) !important; }
+  .ls .ls-transport .ls-ring { width: 84px !important; height: 66px !important; border-radius: var(--k-r-slot); }
+  .ls .ls-transport .ls-play { width: 84px !important; height: 66px !important; margin: -33px 0 0 -42px !important; border-radius: var(--k-r-slot) !important; }
+  .ls .ls-transport { align-items: center; gap: 12px !important; }
+}
+/* a squarish portrait screen (the Fold open, ~690 x 830) is short for its width: the cover is held by the height, so the frame and the gaps give
+   it their room */
+@media (max-width: 1100px) and (orientation: portrait) and (min-aspect-ratio: 3/4) {
+  .ls .ls-art { --frame: 18px; }
+  .ls .ls-stage { --np-gap: 8px; }
+}
+/* ==== One More (owner, 28 Nov: "ONE APP"): Now Playing's More is the phone's sheet on the web too: the song at the top, four tiles (Play next,
+   Add to queue, Favourite, Add to playlist), then Song, Playback and More, each row an icon and its word, a value at the right ==== */
+.menu.nps { width: min(420px, calc(100vw - 24px)); min-width: 0; max-height: min(82vh, 720px); padding: 14px 10px 10px; border-radius: 22px; overflow-y: auto; }
+.nps-head { display: flex; align-items: center; gap: 14px; padding: 2px 10px 12px; }
+.nps-head .cover { flex: none; width: 56px !important; height: 56px !important; border-radius: 10px; overflow: hidden; }
+.nps-head > span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.nps-head b { font: 400 24px/1.1 var(--k-serif, Georgia, serif); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nps-head b i { font-style: italic; }
+.nps-head small { font: 14px/1.3 var(--k-sans); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nps-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 0 4px 4px; }
+.menu.nps .nps-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 84px; margin: 0; padding: 8px 4px;
+  border: 0; border-radius: 18px; background: var(--k-glass, #ffffff12); color: var(--ink); text-align: center; font: 600 12.5px/1.15 var(--k-sans); white-space: normal; }
+.menu.nps .nps-tile:hover { background: #ffffff1f; }
+.menu.nps .nps-tile.on { color: var(--np-accent, var(--ink)); }
+.nps-label { display: block; padding: 14px 12px 4px; font: 500 11px/1 var(--k-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+.menu.nps > :is(button, a)[role=menuitem]:not(.nps-tile) { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 50px; padding: 0 12px;
+  border-radius: 12px; font: 500 16px/1.2 var(--k-sans); text-align: left; }
+.menu.nps > :is(button, a)[role=menuitem] > svg { flex: none; opacity: .85; }
+.menu.nps .menu-val { margin-left: auto; padding-left: 12px; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; opacity: .6; }
+.menu.nps .menu-val + .chev { margin-left: 8px; }
+.menu.nps > .has-sub:not(:has(.menu-val)) .chev { margin-left: auto; }
+.menu.nps .sub { padding-left: 46px !important; }
+.menu.nps .stars.sub { display: flex; gap: 2px; padding: 4px 12px 8px 46px; }
+.menu.nps > .has-sub { justify-content: flex-start; }
+.menu.nps > .has-sub .chev { margin-left: auto; }
+.menu.nps > .has-sub .menu-val + .chev { margin-left: 8px; }
+/* a phone-width window (or a tablet upright): a sheet from the foot of the screen with a handle, the player dimmed behind it, as on the phone */
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
+  .ls .menu.np-menu.nps { position: fixed !important; left: 0 !important; right: 0 !important; top: auto !important; bottom: 0 !important; width: auto; max-width: 640px;
+    margin: 0 auto; max-height: 86dvh; padding: 26px 12px calc(env(safe-area-inset-bottom, 0px) + 14px); border-radius: 24px 24px 0 0; z-index: 90;
+    box-shadow: 0 0 0 100vmax #00000099; transform: none; animation-name: nps-up; }
+  .ls .menu.np-menu.nps::before { content: ""; position: absolute; left: 50%; top: 9px; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: #ffffff40; }
+}
+@keyframes nps-up { from { transform: translateY(40px); opacity: .4; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ls .menu.np-menu.nps { animation: none; } }

@@ -72,17 +72,16 @@ test.describe('phone (390 x 844)', () => {
     await expect.poll(async () => Math.abs(Number(await input.inputValue()) - max / 4), { timeout: 5_000 }).toBeLessThanOrEqual(1);
   });
 
-  test('previous and next are tinted rounded rectangles; Shuffle and Repeat are slots in the row of quiet actions, ink when on (1g-2, layout B)', async ({ page }) => {
+  test('previous and next are tinted rounded rectangles; Shuffle and Repeat end the play row, the smallest, lit when on ("oO0Oo")', async ({ page }) => {
     const css = (n: string) => page.locator('.ls-transport').getByRole('button', { name: n }).evaluate((e) => { const s = getComputedStyle(e); return [s.backgroundColor, s.borderTopLeftRadius]; });
     for (const n of ['Previous', 'Next']) {
       const [bg, r] = await css(n);
       expect(bg, n).not.toBe('rgba(0, 0, 0, 0)'); expect(['16px', '18px'], n).toContain(r);
     }
-    await expect(page.locator('.ls-transport .ls-shuf')).toBeHidden();
-    const shuf = page.locator('.ls-actions .ls-slot-shuf'), rep = page.locator('.ls-actions .ls-slot-rep');
+    const shuf = page.locator('.ls-transport .ls-shuf'), rep = page.locator('.ls-transport .ls-rep');
     await expect(shuf).toBeVisible(); await expect(rep).toBeVisible();
     const words = await page.locator('.ls-actions > .ls-slot, .ls-actions .ls-more-btn').allInnerTexts();
-    expect(words.map((w) => w.trim())).toEqual(['Shuffle', 'Repeat', 'Lyrics', 'More']);
+    expect(words.map((w) => w.trim())).toEqual(['Lyrics', 'Info', 'More']);
     const before = await shuf.evaluate((e) => getComputedStyle(e).backgroundColor);
     await shuf.click(); await page.waitForTimeout(400);
     expect(await shuf.evaluate((e) => getComputedStyle(e).backgroundColor)).not.toBe(before);
@@ -272,31 +271,33 @@ test.describe('the full-screen player bar on a PC', () => {
     await signIn(page); await openPlayer(page);
     const bar = (await page.locator('.ls-dock').boundingBox())!;
     expect(bar.y + bar.height).toBeGreaterThanOrEqual(898);
-    // Web A (owner, 8 Nov): Add, Lyrics, More on the left; Fav, EQ, Sound on the right
-    for (const sel of ['.ls-transport', '.ls-dock-l button[aria-label="Add to playlist"]', '.ls-dock-l button[aria-label="Share"]', '.ls-dock .np-more', '.ls-tiles .ls-dock-heart', '.ls-tiles .eq-menu .chipbtn', '.ls-tiles .ls-volpill']) {
+    // owner, 28 Nov ("too cluttered and messy"): More, Devices, the DJ and the mic on the left; Favourite, EQ and the volume on the right; Add and
+    // Share are in More, not in the bar
+    await expect(page.locator('.ls-dock button[aria-label="Add to playlist"], .ls-dock button[aria-label="Share"]')).toHaveCount(0);
+    for (const sel of ['.ls-transport', '.ls-dock-l .ls-dock-mic', '.ls-dock .np-more', '.ls-tiles .ls-dock-heart', '.ls-tiles .eq-menu .chipbtn', '.ls-tiles .ls-volpill']) {
       const b = (await page.locator(sel).first().boundingBox())!;
       expect(b.y, sel).toBeGreaterThanOrEqual(bar.y - 1); expect(b.y + b.height, sel).toBeLessThanOrEqual(bar.y + bar.height + 1);
     }
     // like the player bar on Home (owner, 12 Nov), the buttons on both sides one size, the DJ on the left and the mic on the right so they balance;
     // no seek bar in the bar ("remove the mini seek bar": the frame round the cover is the seek bar)
     await expect(page.locator('.ls-dock input[type=range][aria-label="Seek"]')).toHaveCount(0);
-    await expect(page.locator('.ls-dock-l .ls-dj')).toBeVisible(); await expect(page.locator('.ls-dock-r .ls-dock-mic button')).toBeVisible();
-    // the even dock (owner, 27 Nov: "make it even"): the left (5 slots) and the right (3 slots and the volume, two slots wide) are the same width
+    await expect(page.locator('.ls-dock-l .ls-dj')).toBeVisible(); await expect(page.locator('.ls-dock-l .ls-dock-mic button')).toBeVisible();
+    // the even dock (owner, 27 Nov: "make it even"): the left (4 slots) and the right (2 slots and the volume, two slots wide) are the same width
     // (measured over the buttons themselves: the groups' boxes can be a few px wider than what is drawn in them)
     const extent = (sel: string) => page.evaluate((s) => { const rs = [...document.querySelectorAll(s)].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0);
       return { l: Math.min(...rs.map((r) => r.left)), r: Math.max(...rs.map((r) => r.right)) }; }, sel);
-    const lg = await extent('.ls-dock-l > *, .ls-dock-l .devpick'), rg = await extent('.ls-tiles > *, .ls-tiles .eq-menu, .ls-tiles .dj-mic');
+    const lg = await extent('.ls-dock-l > *, .ls-dock-l .devpick'), rg = await extent('.ls-tiles > *, .ls-tiles .eq-menu');
     expect(Math.abs((lg.r - lg.l) - (rg.r - rg.l))).toBeLessThanOrEqual(2);
-    // every dock button is the same slot: one width, the kit's slot height (60) and corner (18), its word under the icon; shuffle and repeat in the
-    // transport are slot-tall squares, previous / play / next slot-tall too
+    // every dock button is the same square slot with the kit's corner (18) and no word (owner, 28 Nov: "remove the text"; the name stays in its
+    // label); the transport cascades "oO0Oo": shuffle and repeat the smallest, previous / next bigger, play the biggest
     const slots = await page.locator('.ls-dock-l > button, .ls-dock-l .devpick button, .ls-dock-mic button, .ls-dock .np-more.d .ls-more-btn, .ls-tiles > button, .ls-tiles .eq-menu .chipbtn').evaluateAll((els) => els.filter((e) => (e as HTMLElement).offsetParent).map((e) => {
       const r = e.getBoundingClientRect(), ic = e.querySelector('svg')!.getBoundingClientRect(), word = [...e.querySelectorAll('span')].find((s) => (s as HTMLElement).offsetParent && s.textContent!.trim());
       return { n: e.getAttribute('aria-label'), w: Math.round(r.width), h: Math.round(r.height), r: getComputedStyle(e).borderTopLeftRadius, x: r.left, right: r.right, word: word ? word.getBoundingClientRect().top >= ic.bottom - 1 : false };
     }));
-    expect(slots.length).toBe(8);
-    for (const s of slots) { expect(s.w, s.n!).toBe(slots[0].w); expect(s.h, s.n!).toBe(60); expect(s.r, s.n!).toBe('18px'); expect(s.word, `${s.n} has its word under the icon`).toBe(true); }
+    expect(slots.length).toBe(6);
+    for (const s of slots) { expect(s.w, s.n!).toBe(slots[0].w); expect(s.h, s.n!).toBe(s.w); expect(s.r, s.n!).toBe('18px'); expect(s.word, `${s.n} shows no word`).toBe(false); }
     const vol = (await page.locator('.ls-tiles .ls-volpill').boundingBox())!;
-    expect(Math.round(vol.height)).toBe(60);
+    expect(Math.round(vol.height)).toBe(slots[0].h);
     // the Volume slot's slider has the slot's width (owner, 28 Nov: it was squeezed between the mute and options buttons, under a word)
     expect((await page.locator('.ls-tiles .ls-volpill-bar').boundingBox())!.width).toBeGreaterThan(60);
     // and no text in the slot (owner, 28 Nov: "just remove the text")
@@ -314,8 +315,11 @@ test.describe('the full-screen player bar on a PC', () => {
     expect(Math.abs((tr.x - lg.r) - (rg.l - (tr.x + tr.width)))).toBeLessThanOrEqual(3);
     const transport = await page.locator('.ls-transport .ls-shuf, .ls-transport .ls-rep, .ls-transport .ls-pillbtn, .ls-transport .ls-play').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }));
     expect(transport).toHaveLength(5);
-    for (const [, h] of transport) expect(h).toBe(60);
-    expect(transport[0][0]).toBe(60); expect(transport[4][0]).toBe(60);   // shuffle and repeat are squares
+    // (in the page's order: shuffle, previous, play, next, repeat)
+    const [sh, pv, pl, nx, rp] = await Promise.all(['.ls-shuf', '.ls-prev', '.ls-play', '.ls-next', '.ls-rep'].map(async (c) => (await page.locator('.ls-transport ' + c).boundingBox())!));
+    expect(sh.height).toBeLessThan(pv.height); expect(pv.height).toBeLessThan(pl.height);
+    expect(rp.height).toBeLessThan(nx.height); expect(nx.height).toBeLessThan(pl.height);
+    expect(sh.width).toBe(sh.height); expect(rp.width).toBe(rp.height);   // shuffle and repeat are squares
     // the top bar holds only close, where it plays from and Retro
     await expect(page.locator('.ls-top .ls-toolset')).toHaveCount(0);
     // More opens upwards, fully on screen

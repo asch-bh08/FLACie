@@ -1074,7 +1074,7 @@ window.flacie = (() => {
       else p.scrollTop = 0;
     },
     // is the player laid out as a phone (tabs open a sheet over the cover)?
-    sheetMode() { return window.matchMedia("(max-width: 760px)").matches; },
+    sheetMode() { return window.matchMedia("(max-width: 760px), (max-width: 1100px) and (orientation: portrait)").matches; },
     // a song that failed (Jellyfin did not answer, the music stopped) is asked for again when play is pressed: an element in error does not load again by itself
     toggle() { if (audio.error && audio.src) { jfTries = 0; audio.src = audio.src; } audio.paused ? audio.play().catch(() => {}) : audio.pause(); },
     play() { if (audio.error && audio.src) { jfTries = 0; audio.src = audio.src; } audio.play().catch(() => send("OnState", false)); },

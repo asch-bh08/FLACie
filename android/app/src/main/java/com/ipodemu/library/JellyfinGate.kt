@@ -155,8 +155,6 @@ class JellyfinGate(
             avgMs.toLong(), kinds.mapValues { it.value.get() })
     }
 
-    fun resetPeak() = synchronized(lock) { peak = inFlight }
-
     /** Current simultaneous-request limit (changes with AIMD). */
     val currentLimit: Int get() = synchronized(lock) { limit }
 

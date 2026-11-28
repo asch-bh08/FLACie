@@ -1208,9 +1208,6 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         edited()
     }
 
-    /** Kept for callers that remove without Undo. */
-    fun removeFromQueue(index: Int) { removeAt(index) }
-
     fun clearQueue() {
         endPlay(); handler.removeCallbacks(commitBurst); burst.reset(); dj.reset(); djVoice?.clear(); contextId = null
         exo.stop(); exo.clearMediaItems(); queue = emptyList(); try { queueFile.delete() } catch (_: Exception) {}; fire()
@@ -1244,8 +1241,6 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         }
         fire()
     }
-    fun stepSpeed(up: Boolean) = setSpeed(SpeedPolicy.step(speed, up))
-
     /** Skip back 10 s / forward 30 s inside the item (the long-item buttons). */
     fun skipBy(ms: Long) { seekTo((exo.currentPosition + ms).coerceIn(0L, (durationMs - 1_000L).coerceAtLeast(0L))) }
 

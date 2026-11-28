@@ -455,17 +455,6 @@ private fun SlidersIcon(tint: Color) {
     }
 }
 
-/** Options: what the old top bar offered (rating, speed, sleep timer, sound), each opening its own sheet. */
-private fun optionsSheet(app: com.ipodemu.App, nav: PlayerNav, t: Track): SheetSpec {
-    val rating = app.userData.rating(t)
-    return SheetSpec("Options", null, listOf(
-        SheetItem("Rating: " + RatingStore.label(rating), Glyph.STAR) { nav.sheet = ratingSheet(app, t) },
-        SheetItem("Speed: " + com.ipodemu.playback.SpeedPolicy.label(app.player.speed), Glyph.CLOCK) { nav.sheet = speedSheet(app) },
-        SheetItem("Sleep timer: " + sleepStatus(app), Glyph.MOON) { nav.sheet = sleepSheet(app) },
-        SheetItem("Equaliser: " + app.prefs.eq, Glyph.EQ) { nav.sheet = eqSheet(app) },
-    ))
-}
-
 @Composable
 private fun SleeveTopBar(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePalette, onOptions: () -> Unit) {
     val app = LocalApp.current

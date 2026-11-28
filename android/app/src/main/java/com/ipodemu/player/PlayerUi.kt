@@ -2006,17 +2006,6 @@ private fun PlaylistDjChip(key: String, slot: Modifier? = null, accent: Color = 
 
 private class Results(val songs: List<Track>, val albums: List<Group>)
 
-/** A small "you already have this" tag, so an owned result reads as obviously different from a
- * catalog hit at a glance without needing to compare sections. */
-@Composable
-private fun OwnedTag() {
-    val sc = LocalScheme.current
-    // a round pill in the sans, like every chip (owner, 9 Nov)
-    Box(Modifier.clip(RoundedCornerShape(50)).background(Color(0xFF2E7D4F)).padding(horizontal = 9.dp, vertical = 3.dp)) {
-        Txt("Owned", size = 11f, weight = FontWeight.SemiBold, color = Color.White)
-    }
-}
-
 @Composable
 private fun SongLinkCard(link: com.ipodemu.library.SongLinks.Song) {
     val app = LocalApp.current

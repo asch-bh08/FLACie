@@ -311,18 +311,6 @@ private fun LibTiles(tiles: List<LibTile>) {
     }
 }
 
-@Composable
-private fun LibRow(title: String, g: Glyph, count: String, tint: Color? = null, onClick: () -> Unit) {
-    val sc = LocalScheme.current
-    IpodRow(onClick, height = 64.dp, leading = {
-        Box(Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background((tint ?: sc.accent).copy(alpha = .18f)), contentAlignment = Alignment.Center) {
-            GlyphIcon(g, Modifier.size(24.dp), tint ?: sc.accent)
-        }
-    }, trailing = { Txt(count, size = 14f, color = rowDim()) }) {
-        Txt(title, size = 17f, weight = FontWeight.Medium)
-    }
-}
-
 /** The four page types of the one frame (docs/plans/one-app-consolidate.md; the web's PageType). */
 enum class PageType { STANDARD, FULL, SHEET, PLAIN }
 

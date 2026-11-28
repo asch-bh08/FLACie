@@ -129,5 +129,3 @@ fun isTagged(key: String, addedMs: Long?, cloud: Boolean = false, showNew: Boole
 @Composable
 fun isTagged(t: Track, showNew: Boolean = true): Boolean = isTagged(t.matchKey, DownloadTags.cloudAdded(t), DownloadTags.isCloud(t), showNew)
 
-/** The tag key of a song known by title and artist only (a chart row, a search result). */
-fun tagKeyOf(title: String, artist: String): String = matchKey(title, artist)

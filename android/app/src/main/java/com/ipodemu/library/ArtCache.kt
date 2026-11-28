@@ -418,12 +418,6 @@ class ArtCache(private val dir: File) {
         for (k in large) if (isJf(k) && peek(k, false, true) == null) ioScope.launch { try { load(k, false, true, Priority.BACKGROUND) } catch (_: Exception) {} }
     }
 
-    /** Fetches the Now Playing size of this song's cover (cheap when already saved) so the big cover is sharp the moment it is shown. */
-    fun prefetchFull(key: String?) {
-        if (key == null || !isJf(key)) return
-        ioScope.launch { try { ensureJfRetrying(key, true, Priority.PLAYING, BACKGROUND_ATTEMPTS) } catch (_: Exception) {} }
-    }
-
     /**
      * The first screens' covers, asked for before the first frame does: each one is brought from disk into memory (decoded on the bounded decoder) or, when the disk
      * lacks it, fetched as work for rows on screen. A row that is composed meanwhile finds it in memory or shares the same request.

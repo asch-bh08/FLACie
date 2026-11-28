@@ -70,23 +70,6 @@ fun MixCard(mix: Mix, modifier: Modifier = Modifier, onClick: () -> Unit) {
     }
 }
 
-/** "Made for You" (taste-driven) and "Explore" (genre / decade / discover) shelves for the modern Home. */
-fun LazyListScope.forYouShelves(mixes: List<Mix>, nav: PlayerNav) {
-    val personal = mixes.filter { it.id.startsWith("daily") || it.id in setOf("suggested", "repeat", "rediscover") }
-    val explore = mixes - personal.toSet()
-    fun shelf(title: String, list: List<Mix>) {
-        if (list.isEmpty()) return
-        item { SectionHeader(title) }
-        item {
-            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(list, key = { it.id }) { m -> MixCard(m, Modifier.width(140.dp)) { nav.push(Screen.Detail(DetailKind.MIX, m.id)) } }
-            }
-        }
-    }
-    shelf("Made for You", personal)
-    shelf("Explore", explore)
-}
-
 /** The classic iPod main menu, used in the faithful body view. */
 @Composable
 fun HardwareHome(nav: PlayerNav, snap: PlayerSnap) {

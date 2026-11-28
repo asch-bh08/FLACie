@@ -24,7 +24,7 @@
 /* a made playlist's "Added" is a link to the saved copy, drawn as the button it replaced */
 a.detail-shuffle { text-decoration: none; }
 
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .detail-head { flex-direction: column; align-items: flex-start; padding-top: 28px; }
   .detail-head .cover.detail-cover { width: min(64vw, 260px); height: min(64vw, 260px); }
   /* the text column takes the width (it took its content's: an artist's Play / Shuffle / Share stopped at half the screen, an album's at 3/4) */

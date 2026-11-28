@@ -140,7 +140,7 @@ h2.section.k-section { font-size: 24px; line-height: 1.1; }
 /* a phone-width window: every popover menu is a bottom sheet, as the phone's (owner decision 3); Now Playing's, the player bar's and the playlist
    page's menus keep their own placement */
 @keyframes k-sheet-in { from { translate: 0 28px; opacity: 0; } }   /* translate, not transform: a menu's own transform (its popover placement) is cancelled below */
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .account-menu, .menu:not(.np-menu):not(.bar-menu):not(.pl-menu), .dd-menu, .dl-menu {
     position: fixed !important; inset: auto 0 0 0 !important; width: auto !important; min-width: 0 !important; max-width: none !important;
     max-height: min(82vh, 680px); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; z-index: 300;
@@ -150,7 +150,7 @@ h2.section.k-section { font-size: 24px; line-height: 1.1; }
     content: ""; position: absolute; top: 8px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: var(--k-rim); }
   .menu:not(.np-menu):not(.bar-menu):not(.pl-menu) > :is(button, a)[role=menuitem], .dd-menu .dd-opt { min-height: 52px; font-size: 16px; }
 }
-@media (max-width: 760px) and (prefers-reduced-motion: reduce) { .account-menu, .menu, .dd-menu, .dl-menu { animation: none !important; } }
+@media (max-width: 760px) and (prefers-reduced-motion: reduce), (max-width: 1100px) and (orientation: portrait) and (prefers-reduced-motion: reduce) { .account-menu, .menu, .dd-menu, .dl-menu { animation: none !important; } }
 
 /* ---------------------------------------------------------------- toast: bottom, surface-3, warn = amber words */
 .k-toast, .toast { border-radius: 14px; background: var(--surface-3); border: 1px solid var(--line); color: var(--ink); font: 15px/1.35 var(--k-sans); cursor: pointer; }
@@ -180,11 +180,11 @@ h2.k-section, .dv-h.k-section { font-size: 24px; line-height: 1.1; }
 html.buffering .play::after { border-radius: calc(var(--k-r-btn) + 3px); }
 .ls-play { border-radius: var(--k-r-slot); }
 .dj-mic.listening::after { border-radius: calc(var(--k-r-btn) + 3px); }
-@media (min-width: 761px) {
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
   .ls-dbtn, .ls-dbtn-wrap > button, .ls-dbtn-wrap .icon-btn, .ls-dock .np-more.d .ls-more-btn, .ls-dock .ls-tile-eq .chipbtn { border-radius: var(--k-r-btn) !important; }
   .ls-tiles .ls-volpill { border-radius: var(--k-r-btn); }
 }
-@media (min-width: 761px) and (max-width: 1100px) { .ls-volpill-more { border-radius: var(--k-r-btn); } }
+@media (min-width: 761px) and (orientation: landscape) and (max-width: 1100px) { .ls-volpill-more { border-radius: var(--k-r-btn); } }
 
 @media (prefers-reduced-motion: reduce) { .k-btn, .k-switch::after, .switch::after { transition: none; } }
 
@@ -200,7 +200,7 @@ html.buffering .play::after { border-radius: calc(var(--k-r-btn) + 3px); }
 .frame-actions { flex: none; display: flex; align-items: center; gap: 6px; }
 .app .topbar.has-title, .app:not(.full) .topbar.has-title { grid-template-columns: minmax(var(--rail), max-content) minmax(0, 640px) 1fr; }
 .topbar.has-title .top-left { padding-right: 16px; max-width: 46vw; }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   /* a phone-width window: back · title · actions · account; the search box is the Search tab's (and every page without a title keeps it) */
   .app .topbar.has-title, .app:not(.full) .topbar.has-title { grid-template-columns: minmax(0, 1fr) auto; }
   .topbar.has-title .top-search { display: none; }
@@ -216,13 +216,13 @@ html.buffering .play::after { border-radius: calc(var(--k-r-btn) + 3px); }
 .page-lede > p { margin: 0; }
 /* the phone-width tab bar is always the five tabs: they share the whole row equally (an old rule from when it held up to 11 scrolling links
    pinned each at 64 px and left an empty strip on the right) */
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .app:not(.full) .rail { overflow-x: hidden; }
   .app:not(.full) .rail .rail-main > a { flex: 1 1 0 !important; min-width: 0 !important; padding: 6px 2px; }
 }
 /* sheets on a PC (ONE APP 1k): the song menu and More open centred over the page with a scrim, as one sheet, not hung off their button
    (the dropdowns of a form stay where they are; Now Playing's, the player bar's and the playlist page's menus keep their own placement) */
-@media (min-width: 761px) {
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
   .menu:not(.np-menu):not(.bar-menu):not(.pl-menu):not(.chip-pop), .account-menu {
     position: fixed !important; inset: auto !important; left: 50% !important; top: 50% !important; transform: translate(-50%, -50%) !important;
     width: min(420px, calc(100vw - 48px)) !important; max-height: min(80vh, 680px); overflow-y: auto; z-index: 300;
@@ -232,7 +232,7 @@ html.buffering .play::after { border-radius: calc(var(--k-r-btn) + 3px); }
 .page-lede > .sub { font: 500 11px/1.4 var(--k-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
 /* a narrow or zoomed PC window: a page with a title (and its actions, Edit playlist's Done) keeps the top bar to back · title · actions ·
    account; the search box is the Search tab's there, as on a phone width (it ran under Done at 911 px) */
-@media (min-width: 761px) and (max-width: 1100px) {
+@media (min-width: 761px) and (orientation: landscape) and (max-width: 1100px) {
   .app .topbar.has-title, .app:not(.full) .topbar.has-title { grid-template-columns: minmax(0, 1fr) auto; }
   .topbar.has-title .top-search { display: none; }
   .topbar.has-title .top-left { max-width: none; }

@@ -33,7 +33,7 @@ main.content .shelf-head .shelf-nav { flex: none; display: inline-flex; align-it
 /* ---- album, artist, genre and made pages: round Play, and on a phone the cover in the middle with Play, Shuffle and Share on one row ---- */
 main.content .detail-play { border-radius: 999px; }
 main.content .pl-hero .pl-play { border-radius: 999px; }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   main.content .detail-head .cover.detail-cover { align-self: center; }
   main.content .detail-actions { gap: 8px; }
   main.content .detail-actions > .detail-play, main.content .detail-actions > .detail-shuffle { flex: 1 1 auto; height: 48px; padding: 0 14px; gap: 8px; font-size: 15px; }
@@ -46,7 +46,7 @@ main.content .pl-hero .pl-play { border-radius: 999px; }
 /* ---- song lists on a phone beside the A–Z strip: the page kept a wide band free for it and the rows another 16 px, so titles were cut
    to a few letters. The rows now run up to the strip, and Explore's tabs stop short of it instead of sliding underneath. (On a short screen
    the strip is hidden and app.css gives the page its usual margin back, so this only applies where the strip shows) ---- */
-@media (max-width: 760px) and (min-height: 481px) {
+@media (max-width: 760px) and (min-height: 481px), (max-width: 1100px) and (orientation: portrait) and (min-height: 481px) {
   main.content:has(.az-rail) { padding-right: 38px; }
   main.content:has(.az-rail) .tracks { padding-right: 0; }
   main.content:has(.az-rail) .mood-chips { margin-right: 0; padding-right: 0; }
@@ -59,7 +59,7 @@ main.content .pl-hero .pl-play { border-radius: 999px; }
 .empty-state .btn { min-height: 44px; padding: 0 20px; border-radius: 999px; font-family: var(--sans); font-size: 15px; font-weight: 600; text-decoration: none; }
 
 /* ---- Home on a phone: Quick picks as columns of four that slide sideways, like the shelves below, instead of twelve rows one under another ---- */
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   main.content .shelf .pick-grid {
     grid-auto-flow: column; grid-template-rows: repeat(4, auto); grid-template-columns: none; grid-auto-columns: 84%; gap: 2px 12px;
     overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain;
@@ -86,8 +86,8 @@ main.content .detail-actions > .k-btn.primary { background: var(--np-accent); co
 main.content .detail-actions > .k-btn.tone { background: color-mix(in srgb, var(--np-accent) 22%, transparent); color: var(--ink); }
 .detail-slots { margin-top: 10px; max-width: 520px; }
 /* on a wide window each slot is its own size beside the others (a lone Share was stretched into a bar 520 px wide under Play and Shuffle, 28 Nov) */
-@media (min-width: 761px) { main.content .detail-slots > .k-slot { flex: 0 0 auto !important; width: auto !important; min-width: 96px; padding: 0 16px; } }
-@media (max-width: 760px) {
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) { main.content .detail-slots > .k-slot { flex: 0 0 auto !important; width: auto !important; min-width: 96px; padding: 0 16px; } }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   main.content .detail-actions > .k-btn { flex: 1 1 0; height: var(--k-btn); padding: 0 14px; font-size: 15px; }
   .detail-slots { max-width: none; }
 }

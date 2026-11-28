@@ -212,7 +212,7 @@ input[type=range]:hover::-webkit-slider-runnable-track { background: linear-grad
 .kv .path { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; color: var(--dim); }
 
 /* ---- phones ---- */
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   :root { --tabs: 62px; --bar: 72px; }
   .app { grid-template-columns: minmax(0, 1fr); }
   .rail { position: fixed; top: auto; bottom: 0; left: 0; right: 0; height: calc(var(--tabs) + env(safe-area-inset-bottom, 0px)); padding: 0 4px env(safe-area-inset-bottom, 0px); flex-direction: row; justify-content: space-around; border-right: 0; border-top: 1px solid var(--line); z-index: 31; gap: 0; }
@@ -228,7 +228,7 @@ input[type=range]:hover::-webkit-slider-runnable-track { background: linear-grad
   .grid { grid-template-columns: repeat(auto-fill, minmax(134px, 1fr)); gap: 18px 14px; }
   .track .pills .fmt { display: none; }
 }
-@media (max-width: 1100px) and (min-width: 761px) { .vol input { width: 70px; } .bar { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto; } }
+@media (max-width: 1100px) and (min-width: 761px) and (orientation: landscape) { .vol input { width: 70px; } .bar { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto; } }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
 
 /* ---- YT Music style player: the bar stays under the full-screen view, with a thin progress line across its top ---- */
@@ -243,7 +243,7 @@ img { -webkit-user-drag: none; user-select: none; }
 .bar-progress::-webkit-slider-thumb { margin-top: -4.5px; }
 .bar-progress:hover::-webkit-slider-runnable-track { height: 5px; }
 .bar-progress::-webkit-slider-runnable-track { background: linear-gradient(to right, var(--accent) var(--fill, 0%), #ffffff26 var(--fill, 0%)); }
-@media (min-width: 761px) {
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
   .seek.big { display: none; }
 }
 
@@ -323,7 +323,7 @@ button.q-row:hover { background: #ffffff12; }
 .dev-actions .btn { padding: 7px 12px; font-size: 13px; }
 
 /* ---- phones ---- */
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   :root { --top: 56px; }
   .topbar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; padding: 0 12px; }
   .top-brand { padding-left: 0; }
@@ -344,7 +344,7 @@ button.q-row:hover { background: #ffffff12; }
 .play.small { width: 36px; height: 36px; }
 .rn-progress { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--accent); }
 .content { padding-bottom: calc(var(--bar) + var(--tabs) + 100px); }
-@media (max-width: 760px) { .remote-now { left: 0; padding: 8px 12px; } .rn-controls .btn { display: none; } }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .remote-now { left: 0; padding: 8px 12px; } .rn-controls .btn { display: none; } }
 
 /* ---- layout fixes: centred search, a Devices strip in the same colours as the player ---- */
 .topbar { grid-template-columns: var(--rail) minmax(0, 1fr) var(--rail); }
@@ -357,7 +357,7 @@ button.q-row:hover { background: #ffffff12; }
 .rn-controls .btn { background: var(--surface-3); padding: 8px 14px; font-size: 13px; }
 .rn-progress { height: 2px; }
 body.np-open .remote-now { display: none; }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .topbar { grid-template-columns: auto minmax(0, 1fr) auto; }
   .top-search { max-width: none; }
 }
@@ -452,7 +452,7 @@ html { scrollbar-width: thin; scrollbar-color: var(--surface-3) transparent; }
 .pick b, .pick small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pick small { color: var(--dim); }
 @media (max-width: 1100px) { .pick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 760px) { .pick-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .pick-grid { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---- charts page ---- */
 .chart-list { list-style: none; margin: 8px 0 0; padding: 0; max-width: 820px; }
@@ -470,7 +470,7 @@ html { scrollbar-width: thin; scrollbar-color: var(--surface-3) transparent; }
 .rail-label { margin: 8px 14px 4px; font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--faint); }
 .rail a { padding: 8px 14px; font-size: 14px; gap: 12px; }
 .rail-group a .ic { width: 18px; height: 18px; }
-@media (max-width: 760px) { .rail-label { display: none; } .rail-group { flex-direction: row; padding: 0; border: 0 !important; } .rail { justify-content: space-around; } }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .rail-label { display: none; } .rail-group { flex-direction: row; padding: 0; border: 0 !important; } .rail { justify-content: space-around; } }
 .track.gone .track-title, .track.gone .track-sub { opacity: .6; }
 .missing-list { margin-top: 34px; }
 
@@ -523,7 +523,7 @@ html { scrollbar-width: thin; scrollbar-color: var(--surface-3) transparent; }
 .content { width: 100%; max-width: 1800px; margin-inline: auto; }
 /* notches and rounded corners in landscape */
 .player, .rail { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
-@media (min-width: 761px) { .rail { padding-left: 12px; } }
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) { .rail { padding-left: 12px; } }
 /* a phone on its side, or any window that is wide but short: slimmer bars, an icon-only rail, the player in two columns */
 @media (orientation: landscape) and (max-height: 520px) {
   :root { --top: 48px; --bar: 60px; }
@@ -531,7 +531,7 @@ html { scrollbar-width: thin; scrollbar-color: var(--surface-3) transparent; }
   .content { padding-top: 16px; }
   .np-cover { width: min(100%, 36dvh); }
 }
-@media (orientation: landscape) and (max-height: 520px) and (min-width: 761px) {
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 761px) and (orientation: landscape), (orientation: landscape) and (max-height: 520px) and (min-width: 1101px) {
   :root { --rail: 64px; }
   .rail a { font-size: 0; gap: 0; justify-content: center; padding: 11px 0; }
   .rail-label { display: none; }
@@ -581,7 +581,7 @@ html { scrollbar-width: thin; scrollbar-color: var(--surface-3) transparent; }
 .top-search input::placeholder { color: var(--faint); }
 /* the full-screen player runs up behind the translucent top bar, so the two read as one surface */
 .np { top: 0; padding-top: var(--top); }
-@media (max-width: 760px) { .wordmark { display: none; } }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .wordmark { display: none; } }
 .shuffle-all { margin-left: auto; }
 
 /* ---- admin dashboard ---- */
@@ -592,7 +592,7 @@ html { scrollbar-width: thin; scrollbar-color: var(--surface-3) transparent; }
 .feed-text { display: flex; flex-direction: column; min-width: 0; }
 .feed-text b { font-weight: 600; overflow-wrap: anywhere; }
 .feed-text small, .feed-row time { color: var(--faint); font-size: 12.5px; white-space: nowrap; }
-@media (max-width: 760px) { .rail a[href="/admin"] { display: none; } }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .rail a[href="/admin"] { display: none; } }
 .stat { display: flex; flex-direction: column; gap: 2px; padding: 16px 18px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line); text-decoration: none; }
 .stat b { font-size: 26px; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
 .feed-row.k-play .feed-ico { color: var(--accent-text); } .feed-row.k-alert .feed-ico { color: var(--warn); } .feed-row.k-signin .feed-ico { color: var(--blue); }
@@ -629,7 +629,7 @@ button.stat.on { border-color: var(--accent); background: color-mix(in srgb, var
 .modal .kv { grid-template-columns: 110px minmax(0, 1fr); gap: 5px 14px; font-size: 14px; }
 .modal .kv dd.path { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--dim); }
 .modal .row-actions { justify-content: flex-end; margin-top: 16px; }
-@media (max-width: 760px) { .jf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .jf-top { min-height: 130px; } }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .jf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .jf-top { min-height: 130px; } }
 .jf-head > div { min-width: 0; }
 .jf-head b, .jf-head small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -646,7 +646,7 @@ button.stat.on { border-color: var(--accent); background: color-mix(in srgb, var
 }
 
 /* ---- phone: the tab bar fits at any width, the mini player has previous and next ---- */
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .rail { padding-left: 0; padding-right: 0; }
   .rail a { padding: 6px 2px; font-size: 11px; gap: 3px; flex: 1 1 0; min-width: 0; text-align: center; }
   .bar-controls .buttons .icon-btn { display: inline-grid; }
@@ -657,7 +657,7 @@ button.stat.on { border-color: var(--accent); background: color-mix(in srgb, var
 @media (max-width: 340px) { .rail a { font-size: 10px; } .bar-controls .buttons .icon-btn:nth-child(2) { display: none; } }
 
 /* phone tab bar: every link gets the same share of the width (the groups only matter on a wide screen) */
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .rail-group { display: contents; }
   .rail { justify-content: stretch; }
   .jf-line { flex-direction: column; align-items: flex-start; gap: 1px; }
@@ -667,9 +667,9 @@ button.stat.on { border-color: var(--accent); background: color-mix(in srgb, var
 /* the mini player: cover and controls centred in the bar, clear of the progress line along its top edge */
 .bar { align-content: center; align-items: center; padding-top: 6px; }
 .bar > * { align-self: center; }
-@media (max-width: 760px) { .player .bar { height: calc(var(--bar) + 4px); } }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .player .bar { height: calc(var(--bar) + 4px); } }
 /* the mini player on a phone has three parts (song, controls, close): three columns, not two with the close button dropped under the bar */
-@media (max-width: 760px) { .player .bar { grid-template-columns: minmax(0, 1fr) auto auto; } .bar-right { gap: 0; } }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .player .bar { grid-template-columns: minmax(0, 1fr) auto auto; } .bar-right { gap: 0; } }
 /* the tab strip has a fixed height and its own background, and the sheet stops exactly above it (nothing slides under or behind it) */
 @media (max-width: 1024px) and (orientation: portrait) {
   .np { --np-tabs: 64px; }
@@ -798,7 +798,7 @@ body.np-open .player .bar, body.np-open .player .bar:hover { cursor: default; }
 .az-rail button.on { color: #fff; background: var(--accent); }
 .content:has(.az-rail) { padding-right: 42px; }
 .mood-chips { scrollbar-width: none; }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .mood-chips { flex-wrap: nowrap; overflow-x: auto; margin-right: -16px; padding-right: 16px; }
 }
 
@@ -820,7 +820,7 @@ body.np-open .player .bar, body.np-open .player .bar:hover { cursor: default; }
 .top-burger.open i:nth-child(1) { top: 20px; transform: rotate(45deg); }
 .top-burger.open i:nth-child(2) { opacity: 0; transform: scaleX(.2); }
 .top-burger.open i:nth-child(3) { top: 20px; transform: rotate(-45deg); }
-@media (min-width: 761px) {
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
   .app.full { grid-template-columns: 0 minmax(0, 1fr); --rail: 0px; }
   .app.full .topbar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; padding-left: 10px; }
   .app.full .top-brand { padding-left: 4px; }
@@ -924,7 +924,7 @@ body.np-open .player .bar, body.np-open .player .bar:hover { cursor: default; }
 .x-bar .x-search input::-webkit-search-cancel-button { display: none; }
 .x-clear { flex: none; width: 36px; height: 36px; border-radius: 999px; border: 0; background: transparent; color: var(--dim); display: grid; place-items: center; cursor: pointer; }
 .x-clear:hover { background: color-mix(in srgb, var(--ink) 12%, transparent); color: var(--ink); }
-@media (max-width: 760px) { .x-bar .x-search { height: 48px; } .x-clear { width: 40px; height: 40px; } }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .x-bar .x-search { height: 48px; } .x-clear { width: 40px; height: 40px; } }
 
 /* Explore filters: search + sort on top, then an even grid of labelled fields; a chosen filter lights up */
 .x-bar { gap: 14px; padding: 16px; border-radius: 22px; }
@@ -932,7 +932,7 @@ body.np-open .player .bar, body.np-open .player .bar:hover { cursor: default; }
 .x-reset { margin-left: auto; background: none; border: 0; color: var(--dim); font-weight: 650; font-size: 13px; cursor: pointer; padding: 6px 10px; border-radius: 999px; }
 .x-reset:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 10%, transparent); }
 .x-top .x-sort { flex: 0 0 200px; justify-content: center; }
-@media (max-width: 760px) { .x-top .x-sort { flex: 1 1 100%; } }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .x-top .x-sort { flex: 1 1 100%; } }
 
 /* ---- Explore bar, one quiet row: search + sort + Filters, removable pills, an Audio specs drawer, and our own dropdowns ---- */
 .x-bar { gap: 10px; padding: 12px; border-radius: 18px; }
@@ -974,7 +974,7 @@ body.np-open .player .bar, body.np-open .player .bar:hover { cursor: default; }
 .x-did { background: none; border: 0; padding: 0; margin: 0 2px; font: inherit; color: var(--ink); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
 .x-did b { color: var(--accent-text); font-weight: 700; }
 .x-did:hover { text-decoration-style: solid; }
-@media (max-width: 760px) { .x-top .x-search { flex: 1 1 100%; } .x-row > .dd { flex: 1 1 calc(50% - 5px); } .x-row > .dd .dd-btn { width: 100%; } .dd-val { max-width: none; flex: 1; text-align: right; } }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .x-top .x-search { flex: 1 1 100%; } .x-row > .dd { flex: 1 1 calc(50% - 5px); } .x-row > .dd .dd-btn { width: 100%; } .dd-val { max-width: none; flex: 1; text-align: right; } }
 
 /* ---- Search results: Top result + Songs side by side, then rows (Artists, Albums, Playlists) and genre chips ---- */
 .sr-top { display: grid; grid-template-columns: minmax(300px, 420px) minmax(0, 1fr); gap: 8px 28px; align-items: start; }
@@ -1088,7 +1088,7 @@ main.content:has(.az-rail) .tracks { padding-right: 16px; }
 .hp-scale { margin-top: -2px; }
 
 /* phone tab bar with many links (an administrator has 11): one scrollable row, every link at least 44px wide and tall, none hidden or squeezed over its neighbour */
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .app:not(.full) .rail { overflow-x: auto; overflow-y: hidden; justify-content: flex-start; -webkit-overflow-scrolling: touch; }
   .app:not(.full) .rail a { display: flex !important; flex: 0 0 auto; min-width: 64px; min-height: 44px; padding: 6px 8px; overflow: visible; font-size: 11px; }
 }
@@ -1306,7 +1306,7 @@ html.buffering .play { --play-ic-dim: .55; }
 
 /* phone bottom bar: the four main places, each a quarter of the width with its word (owner, overhaul 9 Nov); the rest is in the account menu */
 .account-menu .am-phone { display: none; }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .rail-extra { display: none !important; }
   .rail-main { flex: 1; justify-content: space-around; }
   .rail-main a { flex: 1 1 0; min-width: 64px; font-size: 11px !important; }
@@ -1416,4 +1416,4 @@ main.content { min-width: 0; }
 }
 /* a phone-width grid of covers with the A to Z index: the grid keeps clear of it (the index sat on the right-hand column, 28 Nov). Only the grid:
    padding the whole page wrapped the filter bar and pushed a short window's song list past its first rows */
-@media (max-width: 760px) { main.content:has(.az-rail) .grid { margin-right: 22px; } }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { main.content:has(.az-rail) .grid { margin-right: 22px; } }

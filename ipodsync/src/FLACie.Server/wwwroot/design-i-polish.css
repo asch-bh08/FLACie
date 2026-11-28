@@ -12,7 +12,7 @@
 /* ---- the source badge is repeated beside the artist on a phone, so it can leave the pills ---- */
 .track-src { display: none; }
 
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   /* artist page: the text block was given a 280px basis that became a height in the column layout */
   .detail-head > div.detail-text { flex: 0 0 auto; }
 
@@ -26,7 +26,7 @@
 
 /* a phone: the mini player of design I (J-Home-phone.html) has play and next only; previous is in the full-screen player. That keeps every button at the
    44px touch size and leaves the title room beside the device picker and Stop; the cover is a little smaller */
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .player .bar { gap: 6px; padding: 6px; }
   .player .bar-song { gap: 8px; }
   .player .bar-song .cover { width: 40px !important; height: 40px !important; border-radius: 10px; }
@@ -41,10 +41,10 @@
 /* the bar's DJ switch: lit in the accent when on, like Now Playing's. A phone's bar keeps the title's room: the DJ and its mic are on Now Playing
    and beside the search box there */
 .player .bar-dj.on { color: var(--accent-text); }
-@media (max-width: 760px) { .player .bar-right .bar-dj, .player .bar-right .dj-mic { display: none; } }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .player .bar-right .bar-dj, .player .bar-right .dj-mic { display: none; } }
 /* a narrow PC window: with the DJ and its mic the right-hand group no longer fits beside the play buttons, so the volume slider (its speaker stays)
    and the Retro link (in the account menu and Now Playing too) give way */
-@media (min-width: 761px) and (max-width: 1000px) { .player .bar-right .vol input, .player .bar-right .retro-link { display: none; } }
+@media (min-width: 761px) and (orientation: landscape) and (max-width: 1000px) { .player .bar-right .vol input, .player .bar-right .retro-link { display: none; } }
 
 /* ---- placeholders while a list loads (Skeleton.razor): soft shapes in the ink's own colour, so they suit the dark and the light theme; still, never shimmering ---- */
 .skel { display: grid; gap: 14px; margin: 8px 0 20px; }

@@ -85,7 +85,8 @@ async function graph(page: Page, where: string) {
 for (const [name, w, h, dpr] of sizes) {
   test.describe(`Now Playing fits a ${name}`, () => {
     test.use({ viewport: { width: w, height: h }, deviceScaleFactor: dpr });
-    const phone = w <= 760, upright = phone && h > w;
+    // (a tablet held upright is laid out as a tall phone since 28 Nov)
+    const phone = w <= 760 || (h > w && w <= 1100), upright = phone && h > w;
 
     test('the bar, Now Playing, its graph and the full-screen graph: every main control on screen, none overlapping, nothing to scroll', async ({ page }) => {
       test.setTimeout(90_000);
@@ -117,7 +118,9 @@ for (const [name, w, h, dpr] of sizes) {
       if (upright) {
         // the arrangement (1g-2, layout B "mode slots"): Shuffle and Repeat are slots in the row of quiet actions, previous / play / next alone and big,
         // no Up next slot
-        for (const w of ['Shuffle', 'Repeat']) if (!(await page.locator('.ls-actions .ls-slot', { hasText: w }).isVisible())) problems.push(`Now Playing: no ${w} slot`);
+        // owner, 28 Nov ("oO0Oo"): shuffle and repeat end the play row; the row of quiet actions is Lyrics, Info, More
+        for (const c of ['.ls-shuf', '.ls-rep']) if (!(await page.locator('.ls-transport ' + c).isVisible())) problems.push(`Now Playing: no ${c} in the play row`);
+        for (const w of ['Lyrics', 'Info']) if (!(await page.locator('.ls-actions .ls-slot', { hasText: w }).isVisible())) problems.push(`Now Playing: no ${w} slot`);
         const play = (await page.locator('.ls-play').boundingBox())!, prev = (await page.locator('.ls-prev').boundingBox())!;
         if (play.height < 60 || prev.height < 56 || play.width <= prev.width) problems.push(`Now Playing: the transport is not big (play ${Math.round(play.width)}x${Math.round(play.height)}, previous ${Math.round(prev.width)}x${Math.round(prev.height)})`);
         if (await page.locator('.ls-actions .ls-slot', { hasText: 'Up next' }).count()) problems.push('Now Playing: an Up next slot is back');
@@ -141,11 +144,11 @@ for (const [name, w, h, dpr] of sizes) {
 
       // the graph, in Info. (The stand-in's songs last a few seconds: Repeat one keeps the same song playing, so Info is not drawn afresh for the next one
       // in the middle of the checks)
-      // Repeat: a slot in the row of quiet actions on a phone (1g-2), in the dock's transport on a PC
-      const rep = page.locator(phone ? '.ls-actions .ls-slot-rep' : '.ls-transport button[aria-label^="Repeat"]');
+      // Repeat: at the end of the play row, phone and PC alike
+      const rep = page.locator('.ls-transport button[aria-label^="Repeat"]');
       for (let i = 0; i < 3 && (await rep.getAttribute('aria-label')) !== 'Repeat one'; i++) { await rep.click(); await page.waitForTimeout(300); }
       await expect(rep).toHaveAttribute('aria-label', 'Repeat one');
-      if (phone) { await page.locator('.ls-actions .ls-more-btn').click(); await page.getByRole('menuitem', { name: 'Song info' }).click(); }   // Info is in More (28 Nov)
+      if (phone) await page.locator('.ls-actions').getByRole('button', { name: 'Info', exact: true }).click();   // Info is a button again (28 Nov)
       else await page.locator('.ls-seg [role=tab]', { hasText: 'Info' }).click();
       await expect(page.locator('.info .graph-box')).toBeVisible({ timeout: 20_000 });
       problems.push(...await graph(page, 'Info'));

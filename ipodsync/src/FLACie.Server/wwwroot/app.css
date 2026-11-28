@@ -1270,7 +1270,7 @@ html.buffering .play { --play-ic-dim: .55; }
 .tracks > .track:nth-child(n+8):nth-child(-n+14), .row-scroll > .card:nth-child(n+8):nth-child(-n+10), .grid > .card:nth-child(n+8):nth-child(-n+16) { animation-delay: .21s; }
 .card:active .cover, .pick:active .cover { transform: scale(.96); transition-duration: .1s; }
 /* the phone's lyrics / queue sheet springs up a touch past its place and settles */
-@media (max-width: 760px) { .ls.panel-open .ls-side { transition: transform .5s cubic-bezier(.3, 1.25, .45, 1); } }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .ls.panel-open .ls-side { transition: transform .5s cubic-bezier(.3, 1.25, .45, 1); } }
 /* the long virtual song list reuses its rows as it scrolls: nothing flows in there */
 .tracks.virtual .track { animation: none; }
 /* the row that starts playing still flashes (its own animation wins over the flow-in) */
@@ -1414,3 +1414,6 @@ main.content { min-width: 0; }
   :is(.graph-box:fullscreen, .graph-box.full) .graph-plain { width: 60px !important; padding: 0 2px; font-size: 10.5px; }
   :is(.graph-box:fullscreen, .graph-box.full) .graph-transport { gap: 6px; }
 }
+/* a phone-width grid of covers with the A to Z index: the grid keeps clear of it (the index sat on the right-hand column, 28 Nov). Only the grid:
+   padding the whole page wrapped the filter bar and pushed a short window's song list past its first rows */
+@media (max-width: 760px) { main.content:has(.az-rail) .grid { margin-right: 22px; } }

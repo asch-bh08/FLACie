@@ -57,7 +57,7 @@ object NowPlayingFit {
     const val WIDE_MIN_H = 480f
 
     /** The band of bars for a frame of this side, as the frame has always drawn it. */
-    fun normalBand(side: Float): Float = if (side < 300f) 22f else if (side < 420f) 28f else 36f
+    fun normalBand(side: Float): Float = if (side < 300f) 18f else if (side < 420f) 24f else 30f   // thinner since 28 Nov: the cover has the room
 
     /** The gap between the cover and its bars: a compact band keeps the bars as long as it can. */
     fun gap(compact: Boolean): Float = if (compact) 5f else 7f
@@ -84,7 +84,9 @@ object NowPlayingFit {
     fun plan(width: Float, height: Float, fontScale: Float = 1f, top: Float = 24f, bottom: Float = 24f): Plan {
         val fs = fontScale.coerceAtLeast(.85f)
         val layout = when {
-            width >= WIDE_MIN_W && height >= WIDE_MIN_H -> Layout.WIDE
+            // a tablet or the Fold open, held upright, is a tall phone: one column, the cover as big as the height allows (owner, 28 Nov: the cover
+            // was too small there, held to half the width beside the panel)
+            width >= WIDE_MIN_W && height >= WIDE_MIN_H && width > height -> Layout.WIDE
             width > height -> Layout.SIDE
             else -> Layout.STACKED
         }
@@ -133,8 +135,8 @@ object NowPlayingFit {
 
     fun timeHeight(fs: Float): Float = 2f + line(15f, fs, 1.4f)
 
-    /** The time with shuffle and repeat either side of it: as tall as the taller of the two. */
-    fun timeRowHeight(fs: Float): Float = max(timeHeight(fs), ROUND)
+    /** The time's row: the time alone (shuffle and repeat are at the ends of the play row since 28 Nov, "oO0Oo"). */
+    fun timeRowHeight(fs: Float): Float = timeHeight(fs)
 
     fun controlsHeight(width: Float, big: Boolean = true): Float = (if (big) PLAY_H else PLAY_H_TIGHT) * controlsScale(width - 28f, big)
 
@@ -159,7 +161,7 @@ object NowPlayingFit {
 
     private fun gaps(stageH: Float) = if (stageH < 700f) 8f + 10f else 14f + 16f
 
-    private fun frameSide(width: Float, room: Float) = min(min(width - 16f, room), 560f).coerceAtLeast(0f)
+    private fun frameSide(width: Float, room: Float, cap: Float = 560f) = min(min(width - 16f, room), cap).coerceAtLeast(0f)
 
     private fun make(layout: Layout, side: Float, s: Step, fixed: Float, height: Float): Plan {
         val band = if (s.compactBand) COMPACT_BAND else normalBand(side)
@@ -173,7 +175,7 @@ object NowPlayingFit {
         // (an upright phone draws its title at most PHONE_TITLE sp: SleeveTitle)
         val stage = top + 60f + 4f + timeRowHeight(fs) + gaps(stageH) + titleBlock(width, fs, min(s.titleSp, PHONE_TITLE), s.titleLines, s.chips) + controlsHeight(width, s.big) + 12f + 8f
         val fixed = strip + stage
-        return make(Layout.STACKED, frameSide(width, height - fixed), s, fixed, height)
+        return make(Layout.STACKED, frameSide(width, height - fixed, COVER_MAX), s, fixed, height)
     }
 
     /** The biggest title an upright phone draws (SleeveTitle caps it there; a tablet has the full 52). */
@@ -216,12 +218,12 @@ object NowPlayingFit {
     }
 }
 
-/** Now Playing's row of quiet actions (ONE APP 1g-2, layout B "mode slots", chosen from the mock-ups on docs/parity/np-1g2.html): Shuffle and
- *  Repeat are two-state slots beside Lyrics and Info, so previous / play / next keep their big row alone and the time (or the seek line) has its
- *  own; Add to playlist is in More's sheet. Only when the row shrinks to More do Shuffle and Repeat go back beside the time. Pure, unit-tested. */
+/** Now Playing's row of quiet actions: Lyrics, Info and More (owner, 28 Nov). Shuffle and Repeat are at the ends of the play row, the smallest
+ *  there, previous / next bigger, play the biggest ("oO0Oo"); Add to playlist is in More's sheet. Pure, unit-tested. */
 object NowPlayingSlots {
     fun of(actions: NowPlayingFit.Actions): List<String> =
-        if (actions == NowPlayingFit.Actions.MORE_ONLY) listOf("more") else listOf("shuffle", "repeat", "lyrics", "more")   // Info is in More (owner, 28 Nov)
+        if (actions == NowPlayingFit.Actions.MORE_ONLY) listOf("more") else listOf("lyrics", "info", "more")   // owner, 28 Nov: Info back as a button
 
-    fun togglesBesideTime(actions: NowPlayingFit.Actions): Boolean = actions == NowPlayingFit.Actions.MORE_ONLY
+    /** Never since 28 Nov ("oO0Oo"): shuffle and repeat are at the ends of the play row. */
+    fun togglesBesideTime(actions: NowPlayingFit.Actions): Boolean = false
 }

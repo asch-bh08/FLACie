@@ -576,16 +576,21 @@ private fun rememberWaveShape(t: Track): State<IntArray?> {
 @Composable
 private fun SleeveControls(snap: PlayerSnap, p: SleevePalette, modifier: Modifier, big: Boolean, grow: Float = 1f) {
     val app = LocalApp.current
-    // previous | play | next, alone in their row so they can be big (owner, 26 Nov: car mode's feel); shuffle and repeat are slots (1g-2).
+    // shuffle | previous | play | next | repeat, big (owner, 26 Nov: car mode's feel), play the biggest.
     // NowPlayingFit says big or a step down; only a very narrow screen shrinks them further, gaps too, so the three always fit
     BoxWithConstraints(modifier.fillMaxWidth().widthIn(max = 520.dp)) {
         // a tall screen: the row grows with the height instead of leaving gaps (NowPlayingFit.heightGrow; the three already fill the width)
         val k = NowPlayingFit.controlsScale(maxWidth.value, big) * grow
-        // the three share the whole row (play the widest): fixed widths left a gap at each end big enough for two more buttons (owner, 28 Nov)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        // "oO0Oo" (owner, 28 Nov): shuffle and repeat the smallest at the row's ends, previous / next bigger, play the biggest; the five share the row
+        val toggleH = (if (big) 50f else 44f) * k
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(.74f)) { SleeveToggleFill(Glyph.SHUFFLE, if (snap.shuffle) "Shuffle on" else "Shuffle off", snap.shuffle, p, toggleH) { app.shuffleTap() } }
             Box(Modifier.weight(1f)) { SleevePillButton(Glyph.PREV, "Previous", p, k, big, fill = true) { app.player.prev() } }
-            Box(Modifier.weight(1.4f)) { SleevePlay(snap.playing, p, k, big, focus = true, fill = true) { app.player.toggle() } }
+            Box(Modifier.weight(1.34f)) { SleevePlay(snap.playing, p, k, big, focus = true, fill = true) { app.player.toggle() } }
             Box(Modifier.weight(1f)) { SleevePillButton(Glyph.NEXT, "Next", p, k, big, fill = true) { app.player.next() } }
+            Box(Modifier.weight(.74f)) {
+                SleeveToggleFill(if (snap.repeat == RepeatCycle.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, RepeatCycle.label(snap.repeat), snap.repeat != RepeatCycle.OFF, p, toggleH) { repeatTap(app) }
+            }
         }
     }
 }
@@ -615,6 +620,17 @@ private fun SleeveToggle(g: Glyph, label: String, on: Boolean, p: SleevePalette,
     Box(
         Modifier.size(NowPlayingFit.ROUND.dp).clip(shape).drawBehind { drawRect(if (on) p.main.value.copy(alpha = .22f) else Glass) }.focusRing(shape)
             .semantics { contentDescription = label; role = Role.Button }.clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { GlyphIcon(g, Modifier.size(22.dp), if (on) p.main.value else InkDim) }
+}
+
+/** Shuffle or repeat at an end of the play row: as wide as its share of the row, [h] dp tall (smaller than previous / next), lit when on. */
+@Composable
+private fun SleeveToggleFill(g: Glyph, label: String, on: Boolean, p: SleevePalette, h: Float, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(Kit.rButtonSmall)
+    Box(
+        Modifier.fillMaxWidth().height(h.dp).clip(shape).drawBehind { drawRect(if (on) p.main.value.copy(alpha = .22f) else Glass) }.focusRing(shape)
+            .semantics { contentDescription = label; role = Role.Button; stateDescription = if (on) "On" else "Off" }.clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { GlyphIcon(g, Modifier.size(22.dp), if (on) p.main.value else InkDim) }
 }
@@ -1077,8 +1093,7 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
                 } else {
                     // Up next has no slot of its own now (swiping, or the line under the controls on a tall phone): here too, so a tap always reaches it
                     if (upNext) add(MoreRow("Up next", { GlyphIcon(Glyph.QUEUE, Modifier.size(24.dp), it) }, null, true, close { onOpen("queue") }))
-                    // Song info left the row under the controls (owner, 28 Nov: Shuffle, Repeat, Lyrics, More): it is here, first after Up next
-                    add(MoreRow("Song info", { GlyphIcon(Glyph.INFO, Modifier.size(24.dp), it) }, null, true, close { onOpen("info") }))
+                    // (Info is a button under the cover again: owner, 28 Nov, "where's Info")
                 }
                 // the same words in the same order as every other song menu (docs/plans/one-app-words.md); this sheet has room, so More…'s four are listed flat at the end
                 if (t.isMusic && t.artist.isNotEmpty()) add(MoreRow("Go to artist", { GlyphIcon(Glyph.ARTIST, Modifier.size(24.dp), it) }, t.artist, true, close { nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ARTIST, t.albumArtist.ifEmpty { t.artist })) }))

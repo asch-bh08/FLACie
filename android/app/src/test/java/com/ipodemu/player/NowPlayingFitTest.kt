@@ -45,10 +45,11 @@ class NowPlayingFitTest {
     }
 
     @Test fun tabletsAndTheFoldFit() {
-        assertFits(800f, 1280f, Layout.WIDE)
+        // upright, a tablet or the open Fold is one column with the cover as big as the height allows (owner, 28 Nov); on its side, two
+        assertFits(800f, 1280f, Layout.STACKED)
         assertFits(1280f, 800f, Layout.WIDE)
         // the Fold unfolded (about 673 x 841 dp) both ways, and its narrow outer screen
-        assertFits(673f, 841f, Layout.WIDE)
+        assertFits(673f, 841f, Layout.STACKED)
         assertFits(841f, 673f, Layout.WIDE)
         assertFits(344f, 882f, Layout.STACKED)
     }
@@ -101,9 +102,10 @@ class NowPlayingFitTest {
     }
 
     @Test fun theBandIsWhatTheFrameAlwaysDrew() {
-        assertEquals(22f, NowPlayingFit.normalBand(260f), 0f)
-        assertEquals(28f, NowPlayingFit.normalBand(360f), 0f)
-        assertEquals(36f, NowPlayingFit.normalBand(480f), 0f)
+        // thinner since 28 Nov, so the cover has the room
+        assertEquals(18f, NowPlayingFit.normalBand(260f), 0f)
+        assertEquals(24f, NowPlayingFit.normalBand(360f), 0f)
+        assertEquals(30f, NowPlayingFit.normalBand(480f), 0f)
     }
 
     @Test fun moreOnlyIsTheLastStep() {
@@ -115,9 +117,10 @@ class NowPlayingFitTest {
     }
 
     @Test fun aSplitScreenSliverGetsTheMostCompactPlan() {
-        val p = NowPlayingFit.plan(360f, 400f, 1f)
-        assertEquals(Actions.MORE_ONLY, p.actions)
-        assertFalse(p.fits)
+        // (upright: a sliver wider than tall is laid out on its side)
+        val p = NowPlayingFit.plan(340f, 360f, 1f)
+        assertEquals("$p", Actions.MORE_ONLY, p.actions)
+        assertFalse("$p", p.fits)
     }
 
     @Test fun theInfoGraphIsUnchangedWhenThereIsRoom() {
@@ -198,7 +201,8 @@ class NowPlayingFitTest {
         // (or, without a next song, Column SpaceBetween spreads it between the parts), never one empty band
         val p = NowPlayingFit.plan(412f, 1000f, 1f)
         assertEquals("$p", 412f - 16f, p.side, .01f)
-        assertTrue("$p", spare(p) in 0f..64f)
+        // (the time's row lost shuffle and repeat on 28 Nov, so a little more is left over: still under two Up next lines)
+        assertTrue("$p", spare(p) in 0f..96f)
     }
 
     @Test fun lessRoomNeverMakesTheControlsBigAgain() {

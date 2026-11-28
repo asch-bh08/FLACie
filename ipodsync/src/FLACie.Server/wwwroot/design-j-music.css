@@ -85,6 +85,8 @@ main.content .detail-actions > .k-btn:hover { transform: none; filter: brightnes
 main.content .detail-actions > .k-btn.primary { background: var(--np-accent); color: var(--np-accent-fg, #1a120c); }
 main.content .detail-actions > .k-btn.tone { background: color-mix(in srgb, var(--np-accent) 22%, transparent); color: var(--ink); }
 .detail-slots { margin-top: 10px; max-width: 520px; }
+/* on a wide window each slot is its own size beside the others (a lone Share was stretched into a bar 520 px wide under Play and Shuffle, 28 Nov) */
+@media (min-width: 761px) { main.content .detail-slots > .k-slot { flex: 0 0 auto !important; width: auto !important; min-width: 96px; padding: 0 16px; } }
 @media (max-width: 760px) {
   main.content .detail-actions > .k-btn { flex: 1 1 0; height: var(--k-btn); padding: 0 14px; font-size: 15px; }
   .detail-slots { max-width: none; }

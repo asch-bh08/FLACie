@@ -155,6 +155,13 @@ sealed interface Screen {
     data object Library : Screen
     /** Favorites, recents and every source (Jellyfin, Plex, NAS, voice memos): what the Library tab used to list. */
     data object Sources : Screen
+    // ONE APP 1k: these were overlays outside the player (no tab bar, no mini player, each its own header); now Standard pages of the frame
+    data object Devices : Screen
+    data object Jam : Screen
+    data object Account : Screen
+    /** The download log (what the server fetched), as against [Downloads], the songs kept on the phone. */
+    data object DownloadLog : Screen
+    data object Headphones : Screen
 }
 
 class SheetSpec(val title: String, val subtitle: String?, val items: List<SheetItem>)
@@ -257,6 +264,29 @@ fun PlayerHost(nav: PlayerNav) {
     BackHandler(enabled = !ui.pickerOpen && nav.sheet == null && nav.nameDialog == null && !nav.nowPlaying && nav.stack.size > 1) { nav.pop() }
 
     LaunchedEffect(nav.top) { WheelFocus.last = null }
+    // ONE APP 1k: Devices, Jam, Account, the download log and the headphone test are Standard pages of the frame. Everything that opened them
+    // (ui.devicesOpen = true ...) still does: the flag puts the page on the stack (the player closes for it), and leaving the page clears the flag
+    if (!ui.ipodTheme) {
+        val pages = listOf(Screen.Devices to { ui.devicesOpen }, Screen.Jam to { ui.jamOpen }, Screen.Account to { ui.accountOpen },
+            Screen.DownloadLog to { ui.downloadsOpen }, Screen.Headphones to { ui.headphonesOpen })
+        LaunchedEffect(nav) {
+            androidx.compose.runtime.snapshotFlow { pages.map { it.second() } }.collect { open ->
+                pages.forEachIndexed { i, (s, _) ->
+                    if (open[i]) { if (nav.stack.lastOrNull() != s) { nav.nowPlaying = false; if (s == Screen.Devices) nav.selectTab(Tab.DEVICES) else PageTypes.open(nav.stack, s) } }
+                    else if (nav.stack.lastOrNull() == s) PageTypes.close(nav.stack, s)
+                }
+            }
+        }
+        LaunchedEffect(nav) {
+            androidx.compose.runtime.snapshotFlow { nav.stack.toList() }.collect { now ->
+                if (ui.devicesOpen && Screen.Devices !in now) ui.devicesOpen = false
+                if (ui.jamOpen && Screen.Jam !in now) ui.jamOpen = false
+                if (ui.accountOpen && Screen.Account !in now) ui.accountOpen = false
+                if (ui.downloadsOpen && Screen.DownloadLog !in now) ui.downloadsOpen = false
+                if (ui.headphonesOpen && Screen.Headphones !in now) ui.headphonesOpen = false
+            }
+        }
+    }
     // the other devices' state, so the remote bar knows when something starts or stops elsewhere (quicker while one is showing)
     LaunchedEffect(app.connect.available) {
         while (app.connect.available) { if (app.connect.connected) app.connect.loadSessions(); delay(if (app.connect.remoteNow() != null) 3_000 else 8_000) }
@@ -383,6 +413,11 @@ private fun ScreenContent(screen: Screen, nav: PlayerNav, snap: PlayerSnap) {
         Screen.Music -> MusicMenu(nav)
         Screen.Library -> ExploreScreen(nav, snap)
         Screen.Sources -> LibraryHome(nav)
+        Screen.Devices -> DevicesScreen()
+        Screen.Jam -> JamScreen()
+        Screen.Account -> AccountScreen()
+        Screen.DownloadLog -> DownloadsScreen()
+        Screen.Headphones -> HeadphoneTestScreen()
     }
 }
 
@@ -1014,11 +1049,12 @@ private fun LibraryScreen(kind: LibKind, nav: PlayerNav, snap: PlayerSnap) {
     val lib = app.library
     app.userData.rev
     Column(Modifier.fillMaxSize()) {
-        TopBar(kind.title, nav, showBack = true) { TopAction(Glyph.SEARCH, "Search") { nav.push(Screen.Search) } }
+        TopBar(OneLibrary.title(kind), nav, showBack = true) { TopAction(Glyph.SEARCH, "Search") { nav.push(Screen.Search) } }
         when (kind) {
-            LibKind.SONGS -> {
+            // one library with source tags (ONE APP consolidate): Jellyfin, Plex and NAS open Songs with that source's chip on
+            LibKind.SONGS, LibKind.JELLYFIN, LibKind.PLEX, LibKind.NAS -> {
                 var sort by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
-                var sourceFilter by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<com.ipodemu.library.TrackSource?>(null) }
+                var sourceFilter by androidx.compose.runtime.saveable.rememberSaveable(kind) { androidx.compose.runtime.mutableStateOf(OneLibrary.sourceOf(kind)) }
                 val libRev = LocalLibRev.current
                 val allSongs = remember(sort, libRev) { sortedSongs(lib, app.userData, sort) }
                 // Offline only: just the songs kept on this phone (they play without a connection)
@@ -1040,9 +1076,6 @@ private fun LibraryScreen(kind: LibKind, nav: PlayerNav, snap: PlayerSnap) {
             LibKind.ARTISTS -> GroupList(lib.artists(), nav, circle = true) { Screen.Detail(DetailKind.ARTIST, it.name) }
             LibKind.GENRES -> GroupList(lib.genres(), nav, circle = false) { Screen.Detail(DetailKind.GENRE, it.name) }
             LibKind.PLAYLISTS -> PlaylistsList(nav)
-            LibKind.JELLYFIN -> SongList(remember(LocalLibRev.current) { lib.jellyfinTracks.sortedBy { sortKey(it.title) } }, nav, snap, showArt = true, sections = 1)
-            LibKind.PLEX -> SongList(remember(LocalLibRev.current) { lib.plexTracks.sortedBy { sortKey(it.title) } }, nav, snap, showArt = true, sections = 1)
-            LibKind.NAS -> SongList(remember(LocalLibRev.current) { lib.nasOnlyTracks().sortedBy { sortKey(it.title) } }, nav, snap, showArt = true, sections = 1)
         }
     }
 }
@@ -3284,4 +3317,16 @@ private fun EditPlaylistScreen(id: String, nav: PlayerNav, snap: PlayerSnap) {
 private fun playlistIndexOf(app: App, id: String, t: Track): Int {
     val ud = app.userData; val lib = app.library
     return ud.playlists.firstOrNull { it.id == id }?.paths?.indexOfFirst { it == t.path || lib.resolve(it, ud.meta[it])?.path == t.path } ?: -1
+}
+
+/** One library with source tags (ONE APP consolidate, docs/plans/one-app-consolidate.md): the Jellyfin, Plex and NAS lists are Songs with that
+ *  source's chip on. Pure, unit-tested (OneLibraryTest). */
+object OneLibrary {
+    fun sourceOf(kind: LibKind): com.ipodemu.library.TrackSource? = when (kind) {
+        LibKind.JELLYFIN -> com.ipodemu.library.TrackSource.JELLYFIN
+        LibKind.PLEX -> com.ipodemu.library.TrackSource.PLEX
+        LibKind.NAS -> com.ipodemu.library.TrackSource.NAS
+        else -> null
+    }
+    fun title(kind: LibKind): String = if (sourceOf(kind) != null) "Songs" else kind.title
 }

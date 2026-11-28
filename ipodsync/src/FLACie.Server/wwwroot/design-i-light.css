@@ -25,7 +25,7 @@
 :root[data-theme="light"] .btn.danger { background: #fbe3e1; color: var(--danger); }
 :root[data-theme="light"] .badge { background: #fbe1e8; color: #8c1737; }
 :root[data-theme="light"] .badge.nas { background: #e1edf8; color: var(--blue); }
-:root[data-theme="light"] .badge.cloud, :root[data-theme="light"] .np-titles .pills .badge.cloud { background: #e2ebf9; color: #1c4c8c; }
+:root[data-theme="light"] .badge.cloud { background: #e2ebf9; color: #1c4c8c; }
 :root[data-theme="light"] .badge.fmt.lossless, :root[data-theme="light"] .fmt-big.lossless, :root[data-theme="light"] .track .badge.fmt.lossless, :root[data-theme="light"] .sr-hero .badge.fmt.lossless { background: #e0f0dc; color: #275f1c; }
 :root[data-theme="light"] .dl-src.soulseek { background: #dff1e6; color: #17603b; }
 :root[data-theme="light"] .dl-src.lidarr { background: #f5ecd6; color: #6c5100; }
@@ -36,9 +36,6 @@
 :root[data-theme="light"] .menu .menu-subtle:hover, :root[data-theme="light"] .dl-menu .hi { color: #6d4c00; }
 :root[data-theme="light"] .chip-pop button.danger { color: var(--danger); }
 :root[data-theme="light"] .chip-pop .stars button.star.on { color: #a06d00; }
-:root[data-theme="light"] .dev-chip { background: #1a17141a; }
-:root[data-theme="light"] .dev-chip.on { background: #1b734824; color: #17603b; }
-:root[data-theme="light"] .dev-bar { background: #1a17141f; }
 :root[data-theme="light"] .remote-now { background: #fffffff0; }
 :root[data-theme="light"] .check-chip input:checked + span { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
 :root[data-theme="light"] .swatch.on { border-color: var(--ink); }

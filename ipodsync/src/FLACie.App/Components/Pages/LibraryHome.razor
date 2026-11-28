@@ -18,7 +18,8 @@
         <h2 class="k-section">Your <i>playlists</i></h2>
         <a class="k-btn-sm" href="/playlists">@(playlists.Count > 0 ? "All " + playlists.Count : "New playlist")</a>
     </div>
-    @if (playlists.Count > 0)
+    @if (playlists.Count == 0) { <p class="lib-empty-line">None yet. Make one here, tick songs in any list, or save what is playing from Up next.</p> }
+    else
     {
         <div class="lib-covers">
             @foreach (var p in playlists.Take(12))

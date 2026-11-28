@@ -128,7 +128,7 @@ test.describe.serial('talk to the DJ', () => {
     await newQueue(page);
     await page.getByRole('button', { name: 'Open Now Playing' }).click();
     await expect(page.locator('.ls-play')).toHaveAttribute('aria-label', 'Pause', { timeout: 20_000 });
-    const mic = page.locator('.ls-dock-r [data-testid="dj-mic"]')   // (on a PC the mic is in the bar under the controls);
+    const mic = page.locator('.ls-dock-l [data-testid="dj-mic"]')   // (on a PC the mic is in the bar under the controls, beside the DJ);
     await page.evaluate(() => { (window as any).__turns = ["what's this song", '']; (window as any).__starts = 0; });
     await mic.click();
     await expect(page.locator('.ls-play')).toHaveAttribute('aria-label', 'Play', { timeout: 5_000 });   // paused while it listens

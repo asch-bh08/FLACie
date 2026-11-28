@@ -248,6 +248,10 @@ fun LibraryHome(nav: PlayerNav) {
                     SmallButton(if (nLists > 0) "All $nLists" else "New playlist", { nav.push(Screen.Lib(LibKind.PLAYLISTS)) })
                 }
             }
+            // none yet: one line says how to make one, instead of an empty band (as the web, 28 Nov)
+            if (lists.isEmpty()) item(key = "pl-none") {
+                Small("None yet. Make one here, tick songs in any list, or save what is playing from Up next.", Modifier.padding(horizontal = 20.dp), maxLines = 3)
+            }
             if (lists.isNotEmpty()) item(key = "pl-row") {
                 val by0 = lib.byPath()
                 androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

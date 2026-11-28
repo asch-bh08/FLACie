@@ -90,6 +90,7 @@
 /* a phone-width page: the moment's button drops under its words, the time stays at the left */
 @media (max-width: 560px) {
   .dv-moment { grid-template-columns: 58px 44px minmax(0, 1fr); }
+  .dv-when b { white-space: normal; line-height: 1.25; }   /* ("45 MIN AGO" ran over the cover: it takes two lines here) */
   .dv-moment > .dv-btn { grid-column: 3; justify-self: start; min-height: 36px; }
   .dv-song b { font-size: 20px; }
   .dv-card { padding: 14px; }

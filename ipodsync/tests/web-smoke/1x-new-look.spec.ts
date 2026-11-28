@@ -98,9 +98,8 @@ test.describe('phone (390 x 844)', () => {
     const ring = (await page.locator('.ls-ring').boundingBox())!, time = (await page.locator('.ls-times').boundingBox())!;
     expect(time.y + time.height).toBeLessThanOrEqual(ring.y);
     expect(parseFloat(await page.locator('.ls-times').evaluate((e) => getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(14);
-    // Info is two taps away on a phone: More, then Song info (owner, 28 Nov: the row is Shuffle, Repeat, Lyrics, More)
-    await page.locator('.ls-actions .ls-more-btn').click();
-    await page.getByRole('menuitem', { name: 'Song info' }).click();
+    // Info is a button under the controls again (owner, 28 Nov: "where's Info")
+    await page.locator('.ls-actions').getByRole('button', { name: 'Info', exact: true }).click();
     await expect(page.locator('.ls')).toHaveClass(/panel-open/);
     await expect(page.locator('.ls-seg [role=tab]', { hasText: 'Info' })).toHaveAttribute('aria-selected', 'true');
     await page.getByRole('button', { name: 'Back to the cover' }).click();
@@ -274,7 +273,7 @@ test.describe('the full-screen player bar on a PC', () => {
     // owner, 28 Nov ("too cluttered and messy"): More, Devices, the DJ and the mic on the left; Favourite, EQ and the volume on the right; Add and
     // Share are in More, not in the bar
     await expect(page.locator('.ls-dock button[aria-label="Add to playlist"], .ls-dock button[aria-label="Share"]')).toHaveCount(0);
-    for (const sel of ['.ls-transport', '.ls-dock-l .ls-dock-mic', '.ls-dock .np-more', '.ls-tiles .ls-dock-heart', '.ls-tiles .eq-menu .chipbtn', '.ls-tiles .ls-volpill']) {
+    for (const sel of ['.ls-transport', '.ls-dock-l .ls-dock-mic button', '.ls-dock .np-more', '.ls-tiles .ls-dock-heart', '.ls-tiles .eq-menu .chipbtn', '.ls-tiles .ls-volpill']) {
       const b = (await page.locator(sel).first().boundingBox())!;
       expect(b.y, sel).toBeGreaterThanOrEqual(bar.y - 1); expect(b.y + b.height, sel).toBeLessThanOrEqual(bar.y + bar.height + 1);
     }
@@ -286,7 +285,7 @@ test.describe('the full-screen player bar on a PC', () => {
     // (measured over the buttons themselves: the groups' boxes can be a few px wider than what is drawn in them)
     const extent = (sel: string) => page.evaluate((s) => { const rs = [...document.querySelectorAll(s)].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0);
       return { l: Math.min(...rs.map((r) => r.left)), r: Math.max(...rs.map((r) => r.right)) }; }, sel);
-    const lg = await extent('.ls-dock-l > *, .ls-dock-l .devpick'), rg = await extent('.ls-tiles > *, .ls-tiles .eq-menu');
+    const lg = await extent('.ls-dock-l > *, .ls-dock-l .devpick, .ls-dock-l .ls-dock-mic button'), rg = await extent('.ls-tiles > *, .ls-tiles .eq-menu');
     expect(Math.abs((lg.r - lg.l) - (rg.r - rg.l))).toBeLessThanOrEqual(2);
     // every dock button is the same square slot with the kit's corner (18) and no word (owner, 28 Nov: "remove the text"; the name stays in its
     // label); the transport cascades "oO0Oo": shuffle and repeat the smallest, previous / next bigger, play the biggest

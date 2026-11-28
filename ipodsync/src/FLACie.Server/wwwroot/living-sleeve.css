@@ -1036,7 +1036,7 @@ body.np-open .dj-bar { display: none; }
 .menu.nps > :is(button, a)[role=menuitem]:not(.nps-tile) { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 50px; padding: 0 12px;
   border-radius: 12px; font: 500 16px/1.2 var(--k-sans); text-align: left; }
 .menu.nps > :is(button, a)[role=menuitem] > svg { flex: none; opacity: .85; }
-.menu.nps .menu-val { margin-left: auto; padding-left: 12px; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; opacity: .6; }
+.menu.nps .menu-val { margin-left: auto; padding-left: 12px; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; opacity: 1; color: var(--dim); }
 .menu.nps .menu-val + .chev { margin-left: 8px; }
 .menu.nps > .has-sub:not(:has(.menu-val)) .chev { margin-left: auto; }
 .menu.nps .sub { padding-left: 46px !important; }

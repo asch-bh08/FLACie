@@ -211,8 +211,8 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                             save(org.json.JSONObject().put("enabled", true).put("phone", phone).put("auto", auto).put("web", webOn).put("windows", windows),
                                 dj.copy(enabled = true, phone = phone, auto = auto, web = webOn, windows = windows))
                         if (!available) {
-                            if (query.isBlank()) Txt(if (prefs.flacieWebUrl.isBlank()) "The DJ needs FLACie Web. Open FLACie Web in a browser once, signed in to the same Jellyfin account, and this phone finds it by itself."
-                                else "The DJ needs a Jellyfin sign-in: FLACie Web knows you by it.", Modifier.padding(horizontal = 16.dp, vertical = 8.dp), size = 13f, color = sc.onBgDim, maxLines = 5)
+                            if (query.isBlank()) KitTxt(if (prefs.flacieWebUrl.isBlank()) "The DJ needs FLACie Web. Open FLACie Web in a browser once, signed in to the same Jellyfin account, and this phone finds it by itself."
+                                else "The DJ needs a Jellyfin sign-in: FLACie Web knows you by it.", KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = sc.onBgDim, maxLines = 5)
                         } else {
                             SettingRow("DJ", if (dj.enabled) "On" else "Off", toggle = true, desc = "Now and then, a few words about the next song before it starts. The DJ button on Now Playing turns it on or off for one queue.") {
                                 save(org.json.JSONObject().put("enabled", !dj.enabled), dj.copy(enabled = !dj.enabled))
@@ -404,8 +404,7 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                                 SettingRow(j.file, when (j.state) { "done" -> "Done ${j.total - j.failed}/${j.total}"; "waiting" -> "Waiting for space"; "cancelled" -> "Stopped"; else -> "${j.done}/${j.total}" }) { }
                             }
                         }
-                        if (!serverDownloads) Txt("Downloads are turned off on this server. An administrator can turn them on in FLACie Web's Dashboard.",
-                            Modifier.padding(horizontal = 16.dp, vertical = 8.dp), size = 13f, color = sc.onBgDim, maxLines = 4)
+                        if (!serverDownloads) KitTxt("Downloads are turned off on this server. An administrator can turn them on in FLACie Web's Dashboard.", KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = sc.onBgDim, maxLines = 4)
                         fun change(block: () -> com.ipodemu.library.FlacieWebClient.ServerSettings) {
                             scope.launch(kotlinx.coroutines.Dispatchers.IO) { try { srv = block() } catch (e: Exception) { msg = e.message ?: "Couldn't reach FLACie Web" } }
                         }
@@ -432,8 +431,7 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                                 SettingRow("Charts to follow", "${s.lists.size} chosen", chevron = true) { chartsSheet(s) }
                                 SettingRow("New songs per chart", "${s.perList} a day") { val n = per.firstOrNull { it > s.perList } ?: per[0]; change { web.saveSettings(perList = n) } }
                                 SettingRow("Get today's chart songs", if (s.lastRun.isNotEmpty()) "Last ${s.lastRun}" else "Not run yet", action = "Run") { scope.launch(kotlinx.coroutines.Dispatchers.IO) { try { web.runCharts(); msg = "Started. New songs are added to your library on the server." } catch (e: Exception) { msg = e.message } } }
-                                Txt("About ${"%.1f".format(s.lists.size * s.perList * 30 / 1024.0)} GB a day with these settings, only while there is room. Nothing already stored is deleted." + (if (s.lastNote.isNotEmpty()) " Last run: ${s.lastNote}" else ""),
-                                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp), size = 13f, color = sc.onBgDim, maxLines = 5)
+                                KitTxt("About ${"%.1f".format(s.lists.size * s.perList * 30 / 1024.0)} GB a day with these settings, only while there is room. Nothing already stored is deleted." + (if (s.lastNote.isNotEmpty()) " Last run: ${s.lastNote}" else ""), KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = sc.onBgDim, maxLines = 5)
                             }
                             SettingRow("Music storage", if (s.musicTotal > 0) "${size(s.musicFree)} free of ${size(s.musicTotal)}" else "Unknown") { }
                         }
@@ -488,8 +486,7 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                 SetPanel("Account", null) {
                     val acct = app.account
                     if (acct.signedIn) {
-                        if (query.isBlank()) Txt("Signed in with ${if (prefs.accountKind == "nas") "a NAS" else "Jellyfin"} as ${if (prefs.accountKind == "nas") prefs.nasUsername.ifBlank { "guest" } else prefs.accountUserName.ifEmpty { "you" }}.",
-                            Modifier.padding(horizontal = 16.dp, vertical = 6.dp), size = 15f, maxLines = 3)
+                        if (query.isBlank()) KitTxt("Signed in with ${if (prefs.accountKind == "nas") "a NAS" else "Jellyfin"} as ${if (prefs.accountKind == "nas") prefs.nasUsername.ifBlank { "guest" } else prefs.accountUserName.ifEmpty { "you" }}.", KitStyle.BODY, ipod = 15f, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp), maxLines = 3)
                         if (prefs.accountKind == "nas") SettingRow("Account details", "${prefs.nasHost}/${prefs.nasShare}", chevron = true) { ui.accountOpen = true }
                         else SettingRow("Account details", prefs.accountServer.removePrefix("https://").removePrefix("http://"), chevron = true) { ui.accountOpen = true }
                         SettingRow("Sync your profile", acct.status ?: syncedLabel(prefs.accountSyncedAt), action = "Sync") { acct.sync() }

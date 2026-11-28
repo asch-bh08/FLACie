@@ -266,7 +266,7 @@ private fun MomentRow(m: WhereYouWere.Moment, art: String?, now: Long, onCarryOn
             ArtImage(art, Modifier.size(44.dp), thumb = true, corner = 8.dp)
             Column(Modifier.weight(1f)) {
                 Body(m.title, weight = FontWeight.SemiBold, color = Color.White, maxLines = 1)
-                Txt(m.artist + " · " + WhereYouWere.where(m.positionMs, m.context) + if (m.paused) " · paused" else "", size = 12.5f, color = Color(0x99FFFFFF), maxLines = 2)
+                KitTxt(m.artist + " · " + WhereYouWere.where(m.positionMs, m.context) + if (m.paused) " · paused" else "", KitStyle.SMALL, ipod = 12.5f, color = Color(0x99FFFFFF), maxLines = 2)
             }
         }
         Row(Modifier.padding(start = 76.dp)) { GlossPill("Carry on", onCarryOn, icon = Glyph.PLAY, height = 36.dp) }

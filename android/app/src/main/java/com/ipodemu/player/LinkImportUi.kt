@@ -91,7 +91,7 @@ fun LinkImportBox(startWith: String? = null, showProgress: Boolean = true, onSta
     }
 
     Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Txt("Paste a Spotify or Deezer link", size = 15f, weight = FontWeight.SemiBold)
+        KitTxt("Paste a Spotify or Deezer link", KitStyle.BODY, ipod = 15f, weight = FontWeight.SemiBold)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             BasicTextField(
                 text, { text = it; error = null }, singleLine = true,
@@ -102,7 +102,7 @@ fun LinkImportBox(startWith: String? = null, showProgress: Boolean = true, onSta
                 modifier = Modifier.weight(1f).height(52.dp).semantics { contentDescription = "Playlist link" },
                 decorationBox = { inner ->
                     Box(Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp)).background(Palette.surface).border(1.dp, Palette.line, RoundedCornerShape(14.dp)).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
-                        if (text.isEmpty()) Txt("https://open.spotify.com/playlist/…", size = 16f, color = sc.onBgDim)
+                        if (text.isEmpty()) KitTxt("https://open.spotify.com/playlist/…", KitStyle.BODY, ipod = 16f, color = sc.onBgDim)
                         inner()
                     }
                 },
@@ -117,9 +117,9 @@ fun LinkImportBox(startWith: String? = null, showProgress: Boolean = true, onSta
             Modifier.height(48.dp).clip(RoundedCornerShape(14.dp)).background(if (ready) sc.accent else sc.accent.copy(alpha = .35f))
                 .semantics { contentDescription = "Import" }.clickable(enabled = ready) { go() }.padding(horizontal = 22.dp),
             contentAlignment = Alignment.Center,
-        ) { Txt(if (busy) "Reading…" else "Import", size = 15f, weight = FontWeight.Bold, color = if (ready) sc.accent.readableInk() else sc.onBg.copy(alpha = .5f)) }
-        error?.let { Txt(it, size = 13f, color = Palette.pink, maxLines = 4) }
-        job?.takeIf { showProgress }?.let { j -> Txt("${j.file}: ${importProgress(j)}", size = 13f, color = sc.onBgDim, maxLines = 2) }
-        Txt("A Spotify or Deezer playlist or album that anyone can open (Share, then Copy link). Spotify gives its first 100 songs.", size = 12f, color = sc.onBgDim, maxLines = 3)
+        ) { KitTxt(if (busy) "Reading…" else "Import", KitStyle.BODY, ipod = 15f, color = if (ready) sc.accent.readableInk() else sc.onBg.copy(alpha = .5f), weight = FontWeight.Bold) }
+        error?.let { KitTxt(it, KitStyle.SMALL, ipod = 13f, color = Palette.pink, maxLines = 4) }
+        job?.takeIf { showProgress }?.let { j -> KitTxt("${j.file}: ${importProgress(j)}", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 2) }
+        KitTxt("A Spotify or Deezer playlist or album that anyone can open (Share, then Copy link). Spotify gives its first 100 songs.", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 3)
     }
 }

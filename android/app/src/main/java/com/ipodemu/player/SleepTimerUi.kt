@@ -56,7 +56,7 @@ fun SleepChip(text: String, onClick: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             GlyphIcon(Glyph.CLOCK, Modifier.size(14.dp), sc.accent)
-            Txt(text, size = 12.5f, weight = FontWeight.SemiBold, color = Color.White, maxLines = 1)
+            KitTxt(text, KitStyle.SMALL, ipod = 12.5f, color = Color.White, weight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }

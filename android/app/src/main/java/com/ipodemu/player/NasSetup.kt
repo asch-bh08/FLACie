@@ -61,7 +61,7 @@ fun NasSetupScreen() {
 
     @Composable
     fun field(label: String, value: String, onChange: (String) -> Unit, focus: Boolean = false, secret: Boolean = label.startsWith("Password")) {
-        Txt(label, size = 12f)
+        KitTxt(label, KitStyle.SMALL, ipod = 12f)
         SetupTextField(
             value, onChange, singleLine = true, cursorBrush = SolidColor(Color.White), secret = secret,
             textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
@@ -77,9 +77,9 @@ fun NasSetupScreen() {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 GlossPill("Back", { ui.nasSetupOpen = false }, icon = Glyph.BACK, height = 36.dp)
-                Box(Modifier.padding(start = 14.dp)) { Txt("NAS", size = 20f, weight = FontWeight.Bold) }
+                Box(Modifier.padding(start = 14.dp)) { KitTxt("NAS", KitStyle.SECTION, ipod = 20f, weight = FontWeight.Bold) }
             }
-            Txt("Browses a network share's music files directly over SMB. No media server needed.", size = 13f, maxLines = 3)
+            KitTxt("Browses a network share's music files directly over SMB. No media server needed.", KitStyle.SMALL, ipod = 13f, maxLines = 3)
 
             field("Server (e.g. nas.local)", host, { host = it }, focus = true)
             field("Share name (e.g. Music)", share, { share = it })
@@ -92,9 +92,9 @@ fun NasSetupScreen() {
             }, primary = true)
 
             when {
-                lib.nasConnecting -> Txt("Scanning $share…", size = 13f)
-                lib.nasConnected -> Txt(lib.nasStatus ?: "Connected", size = 13f, color = Color(0xFF7CE0A0))
-                lib.nasStatus != null -> Txt(lib.nasStatus ?: "", size = 13f, color = Color(0xFFFF8080))
+                lib.nasConnecting -> KitTxt("Scanning $share…", KitStyle.SMALL, ipod = 13f)
+                lib.nasConnected -> KitTxt(lib.nasStatus ?: "Connected", KitStyle.SMALL, ipod = 13f, color = Color(0xFF7CE0A0))
+                lib.nasStatus != null -> KitTxt(lib.nasStatus ?: "", KitStyle.SMALL, ipod = 13f, color = Color(0xFFFF8080))
             }
         }
     }

@@ -66,31 +66,31 @@ fun LoginScreen() {
             // the FLACie logo (the first thing a new person sees; it was still a plain music note in the accent colour)
             androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.ipodemu.R.mipmap.ic_launcher_art), contentDescription = "FLACie",
                 modifier = Modifier.size(72.dp).clip(RoundedCornerShape(18.dp)))
-            Txt("FLACie", size = 32f, weight = FontWeight.Bold, color = Color.White)
+            KitTxt("FLACie", KitStyle.TITLE, ipod = 32f, color = Color.White, weight = FontWeight.Bold)
             when (page) {
                 0 -> {
-                    Txt("Choose where your music comes from. Sign in to keep your music, playlists and settings in sync on every device.", size = 16f, color = Color(0xCCFFFFFF), maxLines = 6)
+                    KitTxt("Choose where your music comes from. Sign in to keep your music, playlists and settings in sync on every device.", KitStyle.BODY, ipod = 16f, color = Color(0xCCFFFFFF), maxLines = 6)
                     LoginChoice("Sign in with Jellyfin", "Use a Jellyfin server account. Streams your server anywhere.", primary = true, focusFirst = true) { page = 1 }
                     LoginChoice("Sign in with a NAS", "Use the login for a network share (SMB). Plays the music on it and keeps your profile there.") { page = 2 }
                     LoginChoice("Music on this device", "Play the music stored on this phone. No account and no internet needed. Nothing is synced.") { page = 3 }
-                    Txt("What FLACie will ask for, and when", size = 15f, weight = FontWeight.SemiBold, color = Color.White, maxLines = 3)
-                    Txt("Nothing right now. Music on this device: access to the music files on this phone, only if you pick it. Notifications: so the player shows controls on the lock screen, asked the first time you play something.", size = 14f, color = Color(0xBBFFFFFF), maxLines = 12)
+                    KitTxt("What FLACie will ask for, and when", KitStyle.BODY, ipod = 15f, color = Color.White, weight = FontWeight.SemiBold, maxLines = 3)
+                    KitTxt("Nothing right now. Music on this device: access to the music files on this phone, only if you pick it. Notifications: so the player shows controls on the lock screen, asked the first time you play something.", KitStyle.SMALL, ipod = 14f, color = Color(0xBBFFFFFF), maxLines = 12)
                 }
                 1 -> {
-                    Txt("Sign in with Jellyfin", size = 20f, weight = FontWeight.SemiBold, color = Color.White)
+                    KitTxt("Sign in with Jellyfin", KitStyle.SECTION, ipod = 20f, color = Color.White, weight = FontWeight.SemiBold)
                     JellyfinSignInForm()
                     GlossPill("Back", { acct.cancelQuickConnect(); page = 0 }, icon = Glyph.BACK, height = 40.dp)
                 }
                 2 -> {
-                    Txt("Sign in with a NAS", size = 20f, weight = FontWeight.SemiBold, color = Color.White)
+                    KitTxt("Sign in with a NAS", KitStyle.SECTION, ipod = 20f, color = Color.White, weight = FontWeight.SemiBold)
                     NasSignInForm()
                     GlossPill("Back", { page = 0 }, icon = Glyph.BACK, height = 40.dp)
                 }
                 else -> {
-                    Txt("Music on this device", size = 20f, weight = FontWeight.SemiBold, color = Color.White)
-                    Txt("This plays the music stored on this device and nothing else: no servers, no downloads, no syncing. Anything set up earlier on this device is removed from it. Sign in at any time from Settings to use servers.", size = 15f, color = Color(0xCCFFFFFF), maxLines = 12)
-                    Txt(PermissionText.MEDIA_REASON, size = 15f, weight = FontWeight.SemiBold, color = Color.White, maxLines = 4)
-                    Txt("Android will ask you to allow it next.", size = 14f, color = Color(0xBBFFFFFF), maxLines = 4)
+                    KitTxt("Music on this device", KitStyle.SECTION, ipod = 20f, color = Color.White, weight = FontWeight.SemiBold)
+                    KitTxt("This plays the music stored on this device and nothing else: no servers, no downloads, no syncing. Anything set up earlier on this device is removed from it. Sign in at any time from Settings to use servers.", KitStyle.BODY, ipod = 15f, color = Color(0xCCFFFFFF), maxLines = 12)
+                    KitTxt(PermissionText.MEDIA_REASON, KitStyle.BODY, ipod = 15f, color = Color.White, weight = FontWeight.SemiBold, maxLines = 4)
+                    KitTxt("Android will ask you to allow it next.", KitStyle.SMALL, ipod = 14f, color = Color(0xBBFFFFFF), maxLines = 4)
                     GlossPill("Allow access and start", {
                         app.library.forgetAllServices(); ui.setLogin("guest")
                         // the reason was on this page; now the system prompt (no-op if the music permission is already held)
@@ -125,7 +125,7 @@ fun NasSignInForm() {
         GlossPill(if (acct.busy) "Checking…" else "Sign in", {
             if (host.isNotBlank() && share.isNotBlank() && !acct.busy) acct.signInWithNas(host, share, folder, user, pass, "")
         }, primary = true, height = 44.dp)
-        acct.status?.let { Txt(it, size = 14f, color = if (acct.busy) Color(0xCCFFFFFF) else Color(0xFFFFB0B0), maxLines = 3) }
+        acct.status?.let { KitTxt(it, KitStyle.SMALL, ipod = 14f, color = if (acct.busy) Color(0xCCFFFFFF) else Color(0xFFFFB0B0), maxLines = 3) }
     }
 }
 
@@ -146,7 +146,7 @@ private fun LoginChoice(title: String, detail: String, primary: Boolean = false,
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Txt(title, size = 18f, weight = FontWeight.SemiBold, color = Color.White, maxLines = 3)
-        Txt(detail, size = 14f, color = Color(0xBBFFFFFF), maxLines = 8)
+        KitTxt(title, KitStyle.BODY, ipod = 18f, color = Color.White, weight = FontWeight.SemiBold, maxLines = 3)
+        KitTxt(detail, KitStyle.SMALL, ipod = 14f, color = Color(0xBBFFFFFF), maxLines = 8)
     }
 }

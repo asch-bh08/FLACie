@@ -152,7 +152,7 @@ fun ExploreScreen(nav: PlayerNav, snap: PlayerSnap) {
                 nav.sheet = SheetSpec("Sort", null, (sorts ?: emptyList()).map { (id, label) -> SheetItem(label, if (id == sort) Glyph.CHECK else Glyph.LIST) { sort = id } })
             }, size = 46.dp)
         }
-        if (r?.fuzzy == true && query.isNotBlank()) Txt("No exact match for “${query.trim()}”, showing the closest matches", Modifier.padding(horizontal = 20.dp, vertical = 2.dp), size = 13f, color = sc.accent)
+        if (r?.fuzzy == true && query.isNotBlank()) KitTxt("No exact match for “${query.trim()}”, showing the closest matches", KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp), color = sc.accent)
         // what is on, each one tappable to turn off (only shown when something is)
         if (activeFilters > 0 || letter.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (letter.isNotEmpty()) GlossPill("Letter $letter", { letter = "" }, icon = Glyph.CLOSE, height = 32.dp)
@@ -189,7 +189,7 @@ fun ExploreScreen(nav: PlayerNav, snap: PlayerSnap) {
                 else SongList(list, nav, snap, showArt = true, header = {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         GlossPill("Shuffle", { app.player.play(list, list.indices.random(), true) }, icon = Glyph.SHUFFLE, primary = true, height = 34.dp)
-                        Txt(if (filtering) "${list.size} of ${r.total} songs" else songCount(list.size), Modifier.weight(1f), size = 13f, color = sc.onBgDim, align = androidx.compose.ui.text.style.TextAlign.End)
+                        KitTxt(if (filtering) "${list.size} of ${r.total} songs" else songCount(list.size), KitStyle.SMALL, ipod = 13f, modifier = Modifier.weight(1f), color = sc.onBgDim, align = androidx.compose.ui.text.style.TextAlign.End)
                     }
                 })
             }
@@ -234,7 +234,7 @@ private fun ChartsPanel(nav: PlayerNav, snap: PlayerSnap) {
         else -> {
             val have = list.count { owned.containsKey(matchKey(it.title, it.artist)) }
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-                item { Txt("$have of ${list.size} are in your library", Modifier.padding(horizontal = 16.dp, vertical = 6.dp), size = 13f, color = sc.onBgDim) }
+                item { KitTxt("$have of ${list.size} are in your library", KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp), color = sc.onBgDim) }
                 itemsIndexed(list, key = { _, s -> "${s.rank}${s.title}" }) { _, s ->
                     val mine = owned[matchKey(s.title, s.artist)]
                     val status = app.library.downloads[app.library.songKey(s.artist, s.title)]
@@ -243,10 +243,10 @@ private fun ChartsPanel(nav: PlayerNav, snap: PlayerSnap) {
                     val mineCloud = mine?.let { com.ipodemu.library.DownloadTags.isCloud(it) } == true
                     val tagged = isTagged(tagKey, minePath, mineCloud)
                     IpodRow({ if (mine != null) { app.player.play(listOf(mine), 0, null) } else app.library.requestDownload(s.artist, s.title, "", 0) }, height = if (tagged) 74.dp else 58.dp,
-                        leading = { Box(Modifier.width(34.dp), contentAlignment = Alignment.Center) { Txt("${s.rank}", size = 15f, weight = FontWeight.Bold, color = sc.onBgDim) } },
-                        trailing = { Txt(if (mine != null) "Play" else status?.message?.take(16) ?: "Download", size = 13f, color = sc.accent) }) { _ ->
+                        leading = { Box(Modifier.width(34.dp), contentAlignment = Alignment.Center) { KitTxt("${s.rank}", KitStyle.BODY, ipod = 15f, color = sc.onBgDim, weight = FontWeight.Bold) } },
+                        trailing = { KitTxt(if (mine != null) "Play" else status?.message?.take(16) ?: "Download", KitStyle.SMALL, ipod = 13f, color = sc.accent) }) { _ ->
                         Column {
-                            Txt(s.title, size = 16f, weight = FontWeight.Medium); Txt(s.artist, size = 13f, color = sc.onBgDim)
+                            KitTxt(s.title, KitStyle.BODY, ipod = 16f, weight = FontWeight.Medium); KitTxt(s.artist, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim)
                             if (tagged) DownloadTagLine(tagKey, minePath, cloud = mineCloud)
                         }
                     }

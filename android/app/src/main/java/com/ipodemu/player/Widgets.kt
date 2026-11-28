@@ -452,7 +452,7 @@ fun GlossPill(
         // a pale accent (a yellow or white cover) needs dark text to stay readable
         val ink = if (primary && modern) sc.accent.readableInk() else Color.White
         if (icon != null) { GlyphIcon(icon, Modifier.size(20.dp), ink); if (text.isNotEmpty()) Box(Modifier.width(8.dp)) }
-        if (text.isNotEmpty()) Txt(text, size = 15f, weight = FontWeight.SemiBold, color = ink)
+        if (text.isNotEmpty()) KitTxt(text, KitStyle.BODY, ipod = 15f, color = ink, weight = FontWeight.SemiBold)
     }
 }
 
@@ -807,12 +807,12 @@ fun ActionSheet(title: String, subtitle: String?, items: List<SheetItem>, spec: 
             // big text a fixed header left no room for the rows
             Column(Modifier.weight(1f, fill = false).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
-                    Txt(title, size = 18f, weight = FontWeight.Bold, maxLines = 3)
-                    if (subtitle != null) Txt(subtitle, size = 13f, color = sc.onBgDim, maxLines = 8)
+                    KitTxt(title, KitStyle.BODY, ipod = 18f, weight = FontWeight.Bold, maxLines = 3)
+                    if (subtitle != null) KitTxt(subtitle, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 8)
                 }
                 items.forEachIndexed { i, item ->
                     IpodRow(onClick = { onDismiss(); item.onClick() }, height = 54.dp, focusRequester = if (i == 0) first else null,
-                        leading = { GlyphIcon(if (item.selected) Glyph.CHECK else item.glyph, Modifier.size(24.dp), if (LocalRowHi.current) Color.White else sc.onBg) }) { hi -> Txt(item.label, size = 16f, color = if (hi) Color.White else sc.onBg, maxLines = 3) }
+                        leading = { GlyphIcon(if (item.selected) Glyph.CHECK else item.glyph, Modifier.size(24.dp), if (LocalRowHi.current) Color.White else sc.onBg) }) { hi -> KitTxt(item.label, KitStyle.BODY, ipod = 16f, color = if (hi) Color.White else sc.onBg, maxLines = 3) }
                 }
             }
         }

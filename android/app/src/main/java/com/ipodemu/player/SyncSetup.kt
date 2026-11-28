@@ -56,11 +56,11 @@ fun SyncSetupScreen() {
         Column(Modifier.fillMaxSize().statusBarsPadding().imePadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 GlossPill("Back", { ui.syncSetupOpen = false }, icon = Glyph.BACK, height = 36.dp)
-                Box(Modifier.padding(start = 14.dp)) { Txt("Sync", size = 20f, weight = FontWeight.Bold) }
+                Box(Modifier.padding(start = 14.dp)) { KitTxt("Sync", KitStyle.SECTION, ipod = 20f, weight = FontWeight.Bold) }
             }
-            Txt("Browse a real iPod plugged into a PC running FLACie for Windows, over Wi-Fi.", size = 13f, maxLines = 3)
+            KitTxt("Browse a real iPod plugged into a PC running FLACie for Windows, over Wi-Fi.", KitStyle.SMALL, ipod = 13f, maxLines = 3)
 
-            Txt("PC address (e.g. my-pc:5070)", size = 12f)
+            KitTxt("PC address (e.g. my-pc:5070)", KitStyle.SMALL, ipod = 12f)
             SetupTextField(
                 host, { host = it }, singleLine = true, cursorBrush = SolidColor(Color.White),
                 textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
@@ -72,10 +72,10 @@ fun SyncSetupScreen() {
             }, primary = true)
 
             when {
-                lib.discoveringDevices -> Txt("Searching $host…", size = 13f)
-                lib.syncError != null -> Txt(lib.syncError ?: "", size = 13f, color = Color(0xFFFF8080))
-                lib.syncing -> Txt("Loading library…", size = 13f)
-                lib.lastSyncSearch != null && lib.syncDevices.isEmpty() -> Txt("No iPods found at ${lib.lastSyncSearch}", size = 13f)
+                lib.discoveringDevices -> KitTxt("Searching $host…", KitStyle.SMALL, ipod = 13f)
+                lib.syncError != null -> KitTxt(lib.syncError ?: "", KitStyle.SMALL, ipod = 13f, color = Color(0xFFFF8080))
+                lib.syncing -> KitTxt("Loading library…", KitStyle.SMALL, ipod = 13f)
+                lib.lastSyncSearch != null && lib.syncDevices.isEmpty() -> KitTxt("No iPods found at ${lib.lastSyncSearch}", KitStyle.SMALL, ipod = 13f)
             }
 
             if (lib.syncDevices.isNotEmpty()) LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -86,8 +86,8 @@ fun SyncSetupScreen() {
                             .padding(14.dp),
                     ) {
                         Column {
-                            Txt(d.volumeLabel?.takeIf { it.isNotBlank() } ?: d.rootPath, size = 15f, weight = FontWeight.SemiBold)
-                            Txt(if (d.hasDatabase) d.rootPath else "${d.rootPath}: no iTunes library found", size = 12f)
+                            KitTxt(d.volumeLabel?.takeIf { it.isNotBlank() } ?: d.rootPath, KitStyle.BODY, ipod = 15f, weight = FontWeight.SemiBold)
+                            KitTxt(if (d.hasDatabase) d.rootPath else "${d.rootPath}: no iTunes library found", KitStyle.SMALL, ipod = 12f)
                         }
                     }
                 }

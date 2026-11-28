@@ -207,7 +207,7 @@ private fun NavItem(t: Tab, selected: Boolean, modifier: Modifier, onClick: () -
             Box(Modifier.matchParentSize().graphicsLayer { scaleX = .4f + .6f * k; scaleY = .7f + .3f * k; alpha = k }.clip(RoundedCornerShape(16.dp)).background(sc.accent.copy(alpha = .16f)))
             GlyphIcon(t.glyph, Modifier.size(24.dp).bumpOnChange(selected), col)
         }
-        Txt(t.label, Modifier.padding(top = 4.dp), size = 12f, maxLines = 1, weight = if (selected) FontWeight.SemiBold else FontWeight.Normal, color = col, align = TextAlign.Center)
+        KitTxt(t.label, KitStyle.LABEL, ipod = 12f, modifier = Modifier.padding(top = 4.dp), color = col, weight = if (selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, align = TextAlign.Center)
     }
 }
 

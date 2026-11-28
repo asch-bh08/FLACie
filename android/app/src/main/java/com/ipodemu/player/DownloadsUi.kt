@@ -111,12 +111,12 @@ fun DownloadsScreen() {
             item {
                 if (frameNav == null) Row(verticalAlignment = Alignment.CenterVertically) {
                     IconAction(Glyph.BACK, "Back", { ui.downloadsOpen = false }, tint = Color.White)
-                    Txt("Download log", Modifier.padding(start = 4.dp), size = 22f, weight = FontWeight.Bold, color = Color.White)
+                    KitTxt("Download log", KitStyle.SECTION, ipod = 22f, modifier = Modifier.padding(start = 4.dp), color = Color.White, weight = FontWeight.Bold)
                 }
             }
             item {
-                Txt("Everything fetched for you, newest first, kept across restarts. Each download tries Soulseek first, then the free sources, then Lidarr; tap one to see what each source said." +
-                    if (web.available) "" else " Set up FLACie Web to also see the server's downloads here.", size = 13f, color = Color(0xB3FFFFFF), maxLines = 6)
+                KitTxt("Everything fetched for you, newest first, kept across restarts. Each download tries Soulseek first, then the free sources, then Lidarr; tap one to see what each source said." +
+                    if (web.available) "" else " Set up FLACie Web to also see the server's downloads here.", KitStyle.SMALL, ipod = 13f, color = Color(0xB3FFFFFF), maxLines = 6)
             }
             item {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -168,7 +168,7 @@ fun DownloadsScreen() {
 private fun SourceTag(id: String?, failed: Boolean = false) {
     val c = if (failed) Color(0xFFFF7A8A) else sourceColor(id)
     Box(Modifier.clip(RoundedCornerShape(50)).background(c.copy(alpha = 0.16f)).padding(horizontal = 9.dp, vertical = 4.dp)) {
-        Txt(if (failed) "Failed" else OpenSourceNames.of(id), size = 11f, weight = FontWeight.SemiBold, color = c)
+        KitTxt(if (failed) "Failed" else OpenSourceNames.of(id), KitStyle.SMALL, ipod = 11f, color = c, weight = FontWeight.SemiBold)
     }
 }
 
@@ -179,7 +179,7 @@ private fun RunningCard(r: RunningLine) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Body(r.label, weight = FontWeight.SemiBold, maxLines = 1)
             Small(r.message, color = Color(0xCCFFFFFF), maxLines = 2)
-            Txt((r.current?.let { "Working on ${OpenSourceNames.of(it)} · " } ?: "") + "${kindText(r.kind)} · ${took(System.currentTimeMillis() - r.startedAt)} so far" + if (r.origin == "server") " · on the server" else "", size = 11.5f, color = Color(0x99FFFFFF), maxLines = 2)
+            KitTxt((r.current?.let { "Working on ${OpenSourceNames.of(it)} · " } ?: "") + "${kindText(r.kind)} · ${took(System.currentTimeMillis() - r.startedAt)} so far" + if (r.origin == "server") " · on the server" else "", KitStyle.SMALL, ipod = 11.5f, color = Color(0x99FFFFFF), maxLines = 2)
         }
         if (r.current != null) SourceTag(r.current)
     }
@@ -193,18 +193,17 @@ private fun RecordCard(r: DownloadRecord, open: Boolean, toggle: () -> Unit) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Body(r.label, weight = FontWeight.SemiBold, maxLines = 1)
                 Small(r.message, color = if (r.done) Color(0xCCFFFFFF) else Color(0xFFFF7A8A), maxLines = 2)
-                Txt("${kindText(r.kind)} · ${clock(r.finishedAt)} (${ago(r.finishedAt)}) · took ${took(r.finishedAt - r.startedAt)}" + if (r.origin == "server") " · on the server" else "", size = 11.5f, color = Color(0x99FFFFFF), maxLines = 3)
+                KitTxt("${kindText(r.kind)} · ${clock(r.finishedAt)} (${ago(r.finishedAt)}) · took ${took(r.finishedAt - r.startedAt)}" + if (r.origin == "server") " · on the server" else "", KitStyle.SMALL, ipod = 11.5f, color = Color(0x99FFFFFF), maxLines = 3)
             }
             SourceTag(r.source, failed = !r.done)
         }
         if (open) {
             Column(Modifier.padding(start = 56.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 for (t in r.trail) {
-                    Txt("${clockSec(t.at)}  " + (t.source?.takeIf { !t.text.startsWith(OpenSourceNames.of(it), ignoreCase = true) }?.let { OpenSourceNames.of(it) + ": " } ?: "") + t.text,
-                        size = 12.5f, color = if (t.miss) Color(0x80FFFFFF) else Color(0xB3FFFFFF), maxLines = 3)
+                    KitTxt("${clockSec(t.at)}  " + (t.source?.takeIf { !t.text.startsWith(OpenSourceNames.of(it), ignoreCase = true) }?.let { OpenSourceNames.of(it) + ": " } ?: "") + t.text, KitStyle.SMALL, ipod = 12.5f, color = if (t.miss) Color(0x80FFFFFF) else Color(0xB3FFFFFF), maxLines = 3)
                 }
-                if (r.file != null) Txt("Saved as ${r.file}", size = 12f, color = Color(0x99FFFFFF), maxLines = 4)
-                else if (r.done) Txt("Filed by Lidarr into your library; it shows up after the next Jellyfin scan.", size = 12f, color = Color(0x99FFFFFF), maxLines = 3)
+                if (r.file != null) KitTxt("Saved as ${r.file}", KitStyle.SMALL, ipod = 12f, color = Color(0x99FFFFFF), maxLines = 4)
+                else if (r.done) KitTxt("Filed by Lidarr into your library; it shows up after the next Jellyfin scan.", KitStyle.SMALL, ipod = 12f, color = Color(0x99FFFFFF), maxLines = 3)
             }
         }
     }

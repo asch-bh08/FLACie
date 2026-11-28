@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
 fun DjCaptionOr(caption: String?, modifier: Modifier = Modifier, otherwise: @Composable () -> Unit) {
     Crossfade(caption, modifier, animationSpec = tween(300), label = "dj-caption") { c ->
         if (c == null) otherwise()
-        else Txt(c, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, size = 12.5f, weight = FontWeight.SemiBold, color = LocalScheme.current.onBg)
+        else KitTxt(c, KitStyle.SMALL, ipod = 12.5f, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = LocalScheme.current.onBg, weight = FontWeight.SemiBold)
     }
 }
 
@@ -42,7 +42,7 @@ fun DjCaptionCard(caption: String?, modifier: Modifier = Modifier) {
     AnimatedVisibility(caption != null, modifier, enter = fadeIn(tween(300)), exit = fadeOut(tween(400)), label = "dj-caption-card") {
         Box(Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xB8000000)).padding(horizontal = 16.dp, vertical = 10.dp)
             .semantics { liveRegion = LiveRegionMode.Polite }) {
-            Txt(shown ?: "", size = 16f, color = Color.White, maxLines = 3, align = TextAlign.Center)
+            KitTxt(shown ?: "", KitStyle.BODY, ipod = 16f, color = Color.White, maxLines = 3, align = TextAlign.Center)
         }
     }
 }

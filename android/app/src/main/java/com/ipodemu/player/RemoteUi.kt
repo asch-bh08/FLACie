@@ -97,10 +97,10 @@ fun RemoteMiniPlayer(id: String) {
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     GlyphIcon(Glyph.DEVICES, Modifier.size(12.dp), main)
-                    Txt("Listening on ${s.device}", Modifier.padding(start = 4.dp), size = 11f, weight = FontWeight.Bold, color = main, maxLines = 1)
+                    KitTxt("Listening on ${s.device}", KitStyle.SMALL, ipod = 11f, modifier = Modifier.padding(start = 4.dp), color = main, weight = FontWeight.Bold, maxLines = 1)
                 }
                 SerifTitle(s.title, size = 18f)
-                Txt(SleeveText.remoteLine(s.artist, est, s.durationMs, ::fmtTime), size = 12f, color = sc.onBgDim, maxLines = 1)
+                KitTxt(SleeveText.remoteLine(s.artist, est, s.durationMs, ::fmtTime), KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 1)
             }
             if (cfg.screenWidthDp >= 400) IconAction(Glyph.PREV, "Previous on ${s.device}", { app.connect.command(s, "PreviousTrack") })
             Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
@@ -138,7 +138,7 @@ fun RemoteScreen() {
                 IconAction(Glyph.DOWN, "Close", close, tint = Color.White)
                 SerifTitle("Remote", Modifier.padding(start = 4.dp), size = 30f, color = Color.White)
             }
-            Txt("Nothing is playing on your other devices right now. Start a song on the web, on Windows or on another phone and it shows up here.", size = 15f, color = Color(0xCCFFFFFF), maxLines = 4)
+            KitTxt("Nothing is playing on your other devices right now. Start a song on the web, on Windows or on another phone and it shows up here.", KitStyle.BODY, ipod = 15f, color = Color(0xCCFFFFFF), maxLines = 4)
             GlossPill("Open Devices", { ui.devicesOpen = true }, primary = true)
         }
     }

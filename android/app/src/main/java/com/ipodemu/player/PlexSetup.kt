@@ -58,17 +58,17 @@ fun PlexSetupScreen() {
         Column(Modifier.fillMaxSize().statusBarsPadding().imePadding().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 GlossPill("Back", { ui.plexSetupOpen = false }, icon = Glyph.BACK, height = 36.dp)
-                Box(Modifier.padding(start = 14.dp)) { Txt("Plex", size = 20f, weight = FontWeight.Bold) }
+                Box(Modifier.padding(start = 14.dp)) { KitTxt("Plex", KitStyle.SECTION, ipod = 20f, weight = FontWeight.Bold) }
             }
-            Txt("Streams straight from your Plex server. Nothing else needs to be running.", size = 13f, maxLines = 3)
+            KitTxt("Streams straight from your Plex server. Nothing else needs to be running.", KitStyle.SMALL, ipod = 13f, maxLines = 3)
 
-            Txt("Server URL (e.g. http://your-server:32400)", size = 12f)
+            KitTxt("Server URL (e.g. http://your-server:32400)", KitStyle.SMALL, ipod = 12f)
             SetupTextField(
                 url, { url = it }, singleLine = true, cursorBrush = SolidColor(Color.White),
                 textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
                 modifier = Modifier.fillMaxWidth().focusRequester(fr).clip(RoundedCornerShape(12.dp)).background(Color(0x22FFFFFF)).padding(14.dp),
             )
-            Txt("Plex token (Settings > … in a Plex web session's network tab, or plex.tv/claim)", size = 12f)
+            KitTxt("Plex token (Settings > … in a Plex web session's network tab, or plex.tv/claim)", KitStyle.SMALL, ipod = 12f)
             SetupTextField(
                 token, { token = it }, singleLine = true, cursorBrush = SolidColor(Color.White),
                 textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
@@ -79,9 +79,9 @@ fun PlexSetupScreen() {
             }, primary = true)
 
             when {
-                lib.plexConnecting -> Txt("Connecting to $url…", size = 13f)
-                lib.plexConnected -> Txt(lib.plexStatus ?: "Connected", size = 13f, color = Color(0xFF7CE0A0))
-                lib.plexStatus != null -> Txt(lib.plexStatus ?: "", size = 13f, color = Color(0xFFFF8080))
+                lib.plexConnecting -> KitTxt("Connecting to $url…", KitStyle.SMALL, ipod = 13f)
+                lib.plexConnected -> KitTxt(lib.plexStatus ?: "Connected", KitStyle.SMALL, ipod = 13f, color = Color(0xFF7CE0A0))
+                lib.plexStatus != null -> KitTxt(lib.plexStatus ?: "", KitStyle.SMALL, ipod = 13f, color = Color(0xFFFF8080))
             }
         }
     }

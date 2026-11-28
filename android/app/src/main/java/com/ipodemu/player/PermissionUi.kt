@@ -51,8 +51,8 @@ fun PermissionReasonScreen(need: Need) {
             // the FLACie logo, as on the sign-in screen (it was a plain music note)
             androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.ipodemu.R.mipmap.ic_launcher_art), contentDescription = null,
                 modifier = Modifier.size(72.dp).clip(RoundedCornerShape(18.dp)))
-            Txt(title, size = 22f, weight = FontWeight.SemiBold, color = Color.White, maxLines = 6)
-            Txt(detail, size = 16f, color = Color(0xCCFFFFFF), maxLines = 12)
+            KitTxt(title, KitStyle.SECTION, ipod = 22f, color = Color.White, weight = FontWeight.SemiBold, maxLines = 6)
+            KitTxt(detail, KitStyle.BODY, ipod = 16f, color = Color(0xCCFFFFFF), maxLines = 12)
             GlossPill("Continue", { ui.permissions?.request(need) }, Modifier.fillMaxWidth().focusRequester(focus), primary = true, height = 48.dp)
             GlossPill("Not now", { ui.permissions?.decline(need) }, Modifier.fillMaxWidth(), height = 44.dp)
         }
@@ -69,10 +69,10 @@ fun MediaAccessNotice(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (ui.mediaAccess == Access.DENIED) {
-            Txt(PermissionText.MEDIA_DENIED, size = 15f, color = Color.White, maxLines = 10)
+            KitTxt(PermissionText.MEDIA_DENIED, KitStyle.BODY, ipod = 15f, color = Color.White, maxLines = 10)
             GlossPill("Open app settings", { ui.permissions?.openAppSettings() }, primary = true, height = 44.dp)
         } else {
-            Txt(PermissionText.MEDIA_REASON, size = 15f, color = Color.White, maxLines = 10)
+            KitTxt(PermissionText.MEDIA_REASON, KitStyle.BODY, ipod = 15f, color = Color.White, maxLines = 10)
             GlossPill("Allow access", { ui.permissions?.request(Need.MEDIA) }, primary = true, height = 44.dp)
         }
     }

@@ -36,7 +36,7 @@
         </section>
     }
     <MusicTabs Active="Overview" />
-    <ExploreBar Tab="Overview" Changed="StateHasChanged" />
+    <ExploreBar Tab="Overview" Changed="StateHasChanged" NoBox="true" />
     <LibraryStatus />
     <ResultSections Query="@X.Query" Rev="@X.Version" Context="Explore" SeeAllHref="/songs" SortKey="@X.OverviewSort" OnQuery="v => { X.Query = v; X.Touch(); }" />
 }

@@ -7,9 +7,12 @@
     <div class="x-top">
         @if (!Compact)
         {
+        @if (!NoBox)
+        {
         <label class="x-search"><Icon Name="search" Size="20" /><TextBox Type="search" Placeholder="@Placeholder" Label="Search this list" Value="@X.Query" ValueChanged="v => Set(() => X.Query = v)" DelayMs="150" />
             @if (X.Query.Length > 0) { <button type="button" class="x-clear" aria-label="Clear search" @onclick="() => Set(() => X.Query = string.Empty)" title="Clear search"><Icon Name="x" Size="16" /></button> }
         </label>
+        }
         <Dropdown Class="x-sort" Label="Sort" ShowAny="false" Options="sortOptions" Value="@SortValue" ValueChanged="v => Set(() => SortValue = v)" />
         }
         <button type="button" class="x-ftoggle @(open || ActiveCount > 0 ? "on" : "")" aria-expanded="@(open ? "true" : "false")" aria-controls="x-panel" @onclick="() => open = !open">
@@ -74,6 +77,8 @@
 </nav>
 }
 @code {
+    /// <summary>No text box of its own (the Search page: the top bar's box is its search, two boxes one under the other read as a mistake).</summary>
+    [Parameter] public bool NoBox { get; set; }
     [Parameter] public string Tab { get; set; } = "Songs";
     /// <summary>Search results use only the Filters button, the pills and the drawer (the text is the box at the top of the page; no sort, no A to Z).</summary>
     [Parameter] public bool Compact { get; set; }

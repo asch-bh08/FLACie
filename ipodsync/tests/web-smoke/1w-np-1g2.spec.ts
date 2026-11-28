@@ -35,10 +35,14 @@ async function openPlayer(page: Page, w: number, h: number) {
   await page.waitForTimeout(1000);
 }
 
-test('phone: the row of quiet actions is Shuffle, Repeat, Lyrics, Info, More; Lyrics keeps the song in reach at the foot', async ({ page }) => {
+test('phone: the row of quiet actions is Lyrics, Info, More (shuffle and repeat end the play row); Lyrics keeps the song in reach at the foot', async ({ page }) => {
   await openPlayer(page, 390, 844);
   const words = (await page.locator('.ls-actions > .ls-slot, .ls-actions .ls-more-btn').allInnerTexts()).map((x) => x.trim());
-  expect(words).toEqual(['Shuffle', 'Repeat', 'Lyrics', 'More']);
+  expect(words).toEqual(['Lyrics', 'Info', 'More']);
+  // Info opens the Info pane (owner, 28 Nov: "where's Info")
+  await page.locator('.ls-actions').getByRole('button', { name: 'Info', exact: true }).click();
+  await expect(page.locator('.ls-seg [role=tab][aria-selected=true]')).toHaveText('Info');
+  await page.getByRole('button', { name: 'Back to the cover' }).click();
   await page.locator('.ls-actions').getByRole('button', { name: 'Lyrics', exact: true }).click();
   const ctl = page.locator('.ls-side-ctl');
   await expect(ctl).toBeVisible();
@@ -56,4 +60,18 @@ test('unfolded (690x829): the cover takes the room', async ({ page }) => {
   await openPlayer(page, 690, 829);
   const frame = (await page.locator('.ls-frame').boundingBox())!;
   expect(frame.width).toBeGreaterThan(330);
+  // owner, 28 Nov: bigger than it was (345)
+  expect((await page.locator('.ls-cover').boundingBox())!.width).toBeGreaterThanOrEqual(365);
+});
+
+test('a tablet upright (768x1024) is laid out as a tall phone: the cover takes the width, oO0Oo under it', async ({ page }) => {
+  await openPlayer(page, 768, 1024);
+  const cover = (await page.locator('.ls-cover').boundingBox())!;
+  expect(cover.width).toBeGreaterThan(440);
+  const tr = ['.ls-shuf', '.ls-prev', '.ls-ring', '.ls-next', '.ls-rep'];
+  const boxes = await Promise.all(tr.map(async (s) => (await page.locator('.ls-transport ' + s).boundingBox())!));
+  // one row, below the cover, smallest at the ends and the play button the biggest ("oO0Oo")
+  for (const b of boxes) { expect(Math.abs((b.y + b.height / 2) - (boxes[2].y + boxes[2].height / 2))).toBeLessThan(4); expect(b.y).toBeGreaterThan(cover.y + cover.height); }
+  expect(boxes[0].height).toBeLessThan(boxes[1].height); expect(boxes[1].height).toBeLessThan(boxes[2].height);
+  expect(boxes[4].height).toBeLessThan(boxes[3].height); expect(boxes[3].height).toBeLessThan(boxes[2].height);
 });

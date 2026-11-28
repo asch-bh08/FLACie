@@ -13,7 +13,7 @@
     <link rel="apple-touch-icon" href="icon-180.png" />
     <link rel="manifest" href="manifest.webmanifest" />
     @* the Retro / iPod theme's styles and scripts (about 30% of the page's bytes) only where it is shown, /retro and /ipod; a move into it from
-       the app fetches them first, in these same places (MainLayout's location-changing handler, flacieLoadRetro), so the music keeps playing *@
+       the app fetches them first, in these same places (flacie.js: a Retro link, or Blazor.navigateTo), then moves in place, so the music keeps playing *@
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <link rel="stylesheet" href="@Assets["fonts/ls/fonts.css"]" />
     <link rel="stylesheet" href="@Assets["design-i.css"]" />
@@ -50,6 +50,8 @@
         <span class="rc-msg rc-rejected">The connection was reset.</span>
         <a class="rc-reload" href="">Reload</a>
     </div>
+    @* where the Retro / iPod theme's files are, so a move into it from the app can fetch them first (flacie.js, flacieLoadRetro) *@
+    <script>window.flacieRetroAssets = @((MarkupString)RetroAssets);</script>
     <script src="@Assets["flacie-pip.js"]"></script>
     <script src="@Assets["flacie.js"]"></script>
     <script src="@Assets["motion.js"]"></script>
@@ -72,5 +74,7 @@
     [CascadingParameter] HttpContext HttpContext { get; set; } = default!;
     // the login page is a plain form page (it has to set the sign-in cookie); everything else is live
     bool Retro => HttpContext.Request.Path.StartsWithSegments("/retro") || HttpContext.Request.Path.StartsWithSegments("/ipod");
+    // the Retro files' fingerprinted addresses, for flacie.js to fetch on the way into Retro
+    string RetroAssets => System.Text.Json.JsonSerializer.Serialize(new { css = new[] { "ipod.css", "ipod-touch.css", "desk.css", "retro.css", "design-j-retro.css" }.Select(f => Assets[f]), js = new[] { "desk.js", "retro.js" }.Select(f => Assets[f]) });
     IComponentRenderMode? PageMode => HttpContext.Request.Path.StartsWithSegments("/login") ? null : InteractiveServer;
 }

@@ -86,8 +86,8 @@ test.describe.serial('talk to the DJ', () => {
     await expect(page.locator('.player [data-testid="dj-mic"]')).toBeVisible();
     await page.getByRole('button', { name: 'Open Now Playing' }).click();
     await expect(page.locator('.ls-transport')).toBeVisible({ timeout: 20_000 });
-    // on a PC the mic is in the bar under the controls, first on the right (owner, 12 Nov: the dock), the DJ on the left
-    const mic = page.locator('.ls-dock-r [data-testid="dj-mic"]');
+    // on a PC the mic is in the bar under the controls, beside the DJ on the left (owner, 28 Nov: both halves four slots)
+    const mic = page.locator('.ls-dock-l [data-testid="dj-mic"]');
     await expect(mic).toBeVisible();
     await expect(page.locator('.ls-dock-l').getByRole('button', { name: 'DJ', exact: true })).toBeVisible();
 
@@ -128,7 +128,7 @@ test.describe.serial('talk to the DJ', () => {
     await newQueue(page);
     await page.getByRole('button', { name: 'Open Now Playing' }).click();
     await expect(page.locator('.ls-play')).toHaveAttribute('aria-label', 'Pause', { timeout: 20_000 });
-    const mic = page.locator('.ls-dock-r [data-testid="dj-mic"]')   // (on a PC the mic is in the bar under the controls);
+    const mic = page.locator('.ls-dock-l [data-testid="dj-mic"]')   // (on a PC the mic is in the bar under the controls, beside the DJ);
     await page.evaluate(() => { (window as any).__turns = ["what's this song", '']; (window as any).__starts = 0; });
     await mic.click();
     await expect(page.locator('.ls-play')).toHaveAttribute('aria-label', 'Play', { timeout: 5_000 });   // paused while it listens

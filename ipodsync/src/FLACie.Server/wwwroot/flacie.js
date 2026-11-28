@@ -2183,9 +2183,9 @@ flacie.focusRow = (list, i) => { list?.querySelectorAll(":scope > li .pe-handle"
   }, { passive: true });
 })();
 
-// the Retro / iPod theme's files are only on /retro and /ipod (App.razor). Moving there from the app (MainLayout's location-changing handler) loads
-// them first: the stylesheets where they stood in the page (before design-j-music.css, so the cascade is as it was), then the scripts in order;
-// it resolves once they are all in. Called again, it does nothing.
+// the Retro / iPod theme's files are only on /retro and /ipod (App.razor). Moving there from the app loads them first: the stylesheets where they
+// stood in the page (before design-j-music.css, so the cascade is as it was), then the scripts in order; then the move goes on in place (no reload,
+// the music keeps playing). (A Blazor location-changing handler did this first; registering one changed how search-as-you-type moved: 1d-g2.)
 window.flacieHasRetro = () => !!window.retro && !!window.desk;
 window.flacieLoadRetro = (css, js) => {
   if (window.flacieHasRetro()) return Promise.resolve();
@@ -2198,3 +2198,23 @@ window.flacieLoadRetro = (css, js) => {
   }).finally(() => { window._flacieRetroLoading = null; });
   return window._flacieRetroLoading;
 };
+const isRetroPath = (u) => /^\/(retro|ipod)(\/|$)/.test(new URL(u, location.href).pathname);
+const retroReady = () => window.flacieHasRetro() ? Promise.resolve() : window.flacieLoadRetro(window.flacieRetroAssets?.css || [], window.flacieRetroAssets?.js || []);
+// a link into Retro: fetch first, then let Blazor move (in place)
+document.addEventListener("click", (e) => {
+  const a = e.target.closest?.("a[href]");
+  if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || a.target || window.flacieHasRetro()) return;
+  const u = new URL(a.href, location.href);
+  if (u.origin !== location.origin || !isRetroPath(u.href)) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  retroReady().then(() => window.Blazor?.navigateTo ? window.Blazor.navigateTo(u.pathname + u.search + u.hash) : location.assign(u.href));
+}, true);
+// a move into Retro by code (Blazor.navigateTo): the same, once Blazor is there
+(function wrapNav() {
+  const B = window.Blazor;
+  if (!B || !B.navigateTo) { setTimeout(wrapNav, 100); return; }
+  if (B._flacieRetroWrap) return;
+  const go = B.navigateTo.bind(B);
+  B.navigateTo = (u, o) => window.flacieHasRetro() || !isRetroPath(u) ? go(u, o) : retroReady().then(() => go(u, o));
+  B._flacieRetroWrap = true;
+})();

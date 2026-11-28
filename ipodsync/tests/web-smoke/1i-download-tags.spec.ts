@@ -29,6 +29,7 @@ const LANTERN = '@@share\\Music\\Brass Monkeys\\Brass Monkeys - Lantern 12 [Hi-R
 // what the stand-in catalog (Deezer's address, redirected by FLACIE_CATALOG_REDIRECT) offers. A lookup of an artist's songs (what Autoplay asks when a song plays) answers
 // with songs of that artist the library lacks, "Fetch Me One" ...; they are what Autoplay suggests and fetches. "Report Me" is what the Search page finds.
 const FETCH_ALL = ['Fetch Me One', 'Fetch Me Two', 'Fetch Me Three', 'Fetch Me Four', 'Fetch Me Five'];
+const OTHERS = ['Nova Lane', 'Kite Run', 'Moss Hollow', 'Pale Sun'];
 const titleCase = (x: string) => x.replace(/\b\w/g, (c) => c.toUpperCase());
 const deezerSong = (title: string, artist: string, i: number) => ({ id: 900 + i, title, duration: 200, artist: { name: artist }, album: { title: 'Phantom Album', cover_xl: '' } });
 const fetchFile = (artist: string, t: string) => `@@share/Music/${artist}/${artist} - ${t}.flac`;
@@ -73,8 +74,11 @@ const server = http.createServer((req, res) => {
     if (p === '/api.deezer.com/search') {
       const q = u.searchParams.get('q') ?? '';
       if (/report me/i.test(q)) return json(200, { data: [deezerSong('Report Me', 'Aurora Vale', 99)] });
-      // the first by the artist asked about, the rest by others: Autoplay fetches at most two of one artist (AutoplaySpread; owner, 12 Nov)
-      return json(200, { data: state.suggest.map((t, i) => deezerSong(t, i === 0 ? titleCase(q.trim()) : ['Nova Lane', 'Kite Run', 'Moss Hollow', 'Pale Sun'][i - 1], i)) });
+      // Autoplay asks for the song's own artist and for the artists ListenBrainz calls similar (below), and keeps each one's own songs
+      // (WebCatalog.RelatedAsync): the first suggestion is the asked artist's, each other one belongs to one of the similar artists
+      const other = OTHERS.findIndex((a) => a.toLowerCase() === q.trim().toLowerCase());
+      if (other >= 0) return json(200, { data: state.suggest[other + 1] ? [deezerSong(state.suggest[other + 1], OTHERS[other], other + 1)] : [] });
+      return json(200, { data: state.suggest.map((t, i) => deezerSong(t, i === 0 ? titleCase(q.trim()) : OTHERS[i - 1], i)) });
     }
     // an album to preview before downloading (owner, 7 Nov): its search and its songs
     if (p === '/api.deezer.com/search/album' && /preview/i.test(u.searchParams.get('q') ?? ''))
@@ -82,6 +86,9 @@ const server = http.createServer((req, res) => {
     if (p === '/api.deezer.com/album/4242/tracks')
       return json(200, { data: [{ id: 1, title: 'Preview One', duration: 201, track_position: 1, disk_number: 1, artist: { name: 'Aurora Vale' } }, { id: 2, title: 'Preview Two', duration: 202, track_position: 2, disk_number: 1, artist: { name: 'Aurora Vale' } }] });
     if (p.startsWith('/api.deezer.com/')) return json(200, { data: [] });
+    // the asked artist is known to MusicBrainz, and ListenBrainz says who its listeners also play: the other suggestions' artists
+    if (p === '/musicbrainz.org/ws/2/artist') return json(200, { artists: [{ id: 'mock-mbid', name: (u.searchParams.get('query') ?? '').replace(/^artist:"?|"$/g, '') }] });
+    if (p === '/labs.api.listenbrainz.org/similar-artists/json') return json(200, OTHERS.slice(0, Math.max(0, state.suggest.length - 1)).map((name) => ({ name })));
     if (p.startsWith('/musicbrainz.org/')) return json(200, { artists: [] });
     if (p === '/itunes.apple.com/search') return json(200, { results: [] });
     if (p.includes('/rss/topsongs')) return json(200, { feed: { entry: [] } });
@@ -501,21 +508,16 @@ test.describe.serial('download tags', () => {
     // (two landing at the same moment both stay: the library is rebuilt one arrival at a time, see DownloadedLibraryTests)
     for (const t of FETCH_ALL.slice(0, 3)) await expect(qrow(t).locator('.dl-tag'), t).toHaveText(RECENT, { timeout: 20_000 });
 
-    // the autoplay part of the queue: the queue ran out, Autoplay's songs follow; the new song's suggestions are being fetched and are listed at the end of that part
-    state.release = false; state.bytes = 0; state.suggest = FETCH_ALL.slice(3);
+    // the autoplay part of the queue: the queue ran out, Autoplay's songs follow, each with its own tag. Autoplay goes on going by the song the person
+    // chose, not by its own picks (owner, 12 Nov: "it kept drifting"; AutoplaySpread.Lead), and that song's suggestions have landed: nothing new is
+    // being fetched, so no "Downloading" row is left
     await page.getByRole('button', { name: 'Next', exact: true }).first().click();
     await pause();
     await expect(page.locator('.upnext .q-divider', { hasText: 'Autoplay · similar to what you were playing' })).toBeVisible({ timeout: 20_000 });
-    await expect(pending).toHaveCount(2, { timeout: 60_000 });
-    for (let i = 0; i < 2; i++) await expect(pending.nth(i).locator('.dl-tag')).toHaveText(/^Downloading/);
-    // they come after the songs already in the autoplay part, which carry their own tags (the earlier fetches)
-    const rows = page.locator('.upnext li.q-item:not(.q-played)');
-    const n = await rows.count();
-    expect(await rows.nth(n - 1).getAttribute('class')).toContain('q-pending');
     await expect(page.locator('.upnext li.q-item:not(.q-played):not(.q-pending) .dl-tag').first()).toHaveText(RECENT);
-    // they land too
+    await page.waitForTimeout(3000);
+    await expect(pending).toHaveCount(0);
     state.release = true;
-    await expect(pending).toHaveCount(0, { timeout: 90_000 });
     await page.request.post('/api/settings', { headers: JSONH, data: '{"prefetch":false}' });
     await closeNowPlaying();
   });
@@ -542,7 +544,8 @@ test.describe.serial('download tags', () => {
     await page.evaluate(() => document.getElementById('card-probe')?.remove());
 
     // the phone-wide player bar and list row of a real tag
-    await live('/search?q=' + encodeURIComponent('P JME'));
+    // (by the artist: a search for the song alone shows it only as the Top result, which the list under it leaves out since 25 Nov)
+    await live('/search?q=' + encodeURIComponent('JME'));
     const hit = page.locator('ol.tracks li.track', { has: page.locator('.track-title', { hasText: /^P$/ }) }).first();
     await expect(hit.locator('.dl-tag')).toHaveText(RECENT, { timeout: 20_000 });
     await hit.locator('.track-main').click();

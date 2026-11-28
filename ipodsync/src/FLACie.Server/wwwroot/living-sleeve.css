@@ -90,13 +90,9 @@
 .ls-play { position: absolute; left: 50%; top: 50%; width: 90px; height: 70px; margin: -35px 0 0 -45px; display: grid; place-items: center; border: 0; border-radius: 26px; background: var(--np-accent); color: #1a120c; cursor: pointer; transition: background 1.2s, transform .12s; }
 .ls-times { order: 2; margin-top: -2px; text-align: center; font-family: var(--mono); font-size: 15px; font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums; }
 .ls-dur { color: var(--ink-2); }
-.ls-volume { display: none; }
 
 /* the phone's lower row: outlined Lyrics and Up next, and More */
 .ls-actions { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 10px; }
-.ls-outline { height: 40px; padding: 0 18px; border: 1px solid var(--line); border-radius: 12px; background: none; color: var(--ink); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
-.ls-outline:hover { background: var(--glass); }
-.ls-outline.on { background: var(--ink); color: var(--ground); border-color: var(--ink); }
 .ls .np-more { position: relative; }
 .ls-actions .ls-more-btn { width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 12px; }
 /* the phone's row: four equal slots, an icon over its word (as on Android) */
@@ -207,8 +203,6 @@
   .ls-top { padding: 18px 28px 0; }
   .ls-where { background: none; padding: 0; color: var(--ink-2); }
   .ls-tint { background: var(--tone); color: var(--tonefg); }
-  .ls-volume { display: flex; align-items: center; margin-right: 4px; }
-  .ls-volume .vol input { width: 120px; }
   /* the player covers the whole window (the app's own top bar and its padding included), so no band is left empty above it */
   .ls, body.np-open .ls { inset: 0; z-index: 60; padding-top: 0; }
   .ls-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; padding: 4px 32px 24px; }
@@ -247,7 +241,7 @@
   /* the lyrics start near the top of the panel instead of a third of the way down */
   .ls .ls-lyrics { padding-top: 4vh; }
 }
-@media (min-width: 761px) and (max-width: 1100px) { .ls-body { gap: 28px; padding-left: 28px; padding-right: 28px; } .ls-volume { display: none; } }
+@media (min-width: 761px) and (max-width: 1100px) { .ls-body { gap: 28px; padding-left: 28px; padding-right: 28px; } }
 @media (min-width: 761px) and (max-height: 760px) {
   .ls-stage { gap: 12px; }
   .ls-art { --frame: 30px; }
@@ -341,7 +335,7 @@
    PC: one bar along the bottom with every button: heart and More on the left, the transport in the middle, rating, speed, sleep, sound and volume on
    the right. No seek bar or time in it: the frame round the cover is the seek bar. Its menus open upwards. */
 .ls-dock, .ls-dock-r { display: contents; }
-.ls-dock-l, .ls-dock-c, .ls-dock .ls-volume { display: none; }
+.ls-dock-l, .ls-dock-c { display: none; }
 .ls-toolset .chip-pop, .ls-toolset .menu { top: calc(100% + 8px) !important; bottom: auto !important; left: auto !important; right: 0 !important; transform: none !important; max-height: min(60vh, 420px); overflow-y: auto; z-index: 70; }
 @media (min-width: 761px) {
   .ls-dock { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; height: 92px; padding: 0 28px; position: relative; z-index: 3;
@@ -351,8 +345,6 @@
   .ls-dock { pointer-events: none; } .ls-dock-l, .ls-dock-r { pointer-events: auto; }
   .ls-dock-l { display: flex; align-items: center; gap: 8px; }
   .ls-dock-r { display: flex; align-items: center; justify-content: flex-end; gap: 4px; grid-column: 3; min-width: 0; }
-  .ls-dock .ls-volume { display: flex; align-items: center; margin-left: 6px; }
-  .ls-dock .ls-volume .vol input { width: 110px; }
   .ls-dock .ls-heart { width: 46px; height: 46px; border-radius: 23px; }
   .ls-dock .np-more .menu { top: auto; bottom: calc(100% + 8px); left: 0; right: auto; }
   .ls-dock .chip-pop, .ls-dock .menu { top: auto !important; bottom: calc(100% + 8px) !important; }
@@ -362,9 +354,7 @@
   /* nothing left behind by the title: its heart and More are in the bar now */
   .ls-title .np-more, .ls-title .ls-heart { display: none; }
 }
-@media (min-width: 761px) and (max-width: 1100px) { .ls-dock .ls-volume { display: none; } }
 /* a laptop-wide bar: the volume is its mute button only (the system's own volume does the rest), so the bar's right never reaches under the controls */
-@media (min-width: 1101px) and (max-width: 1440px) { .ls-dock .ls-volume .vol input { display: none; } }
 
 /* Up next's head: where it plays from, and Save (the queue as a playlist) at the right */
 .np.ls .q-head { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
@@ -427,10 +417,10 @@
 .sr-top { display: grid; grid-template-columns: minmax(240px, 2fr) minmax(0, 3fr); gap: 24px; align-items: stretch; }
 .sr-top-main, .sr-top-songs { display: flex; flex-direction: column; min-width: 0; }
 .sr-top-main .sr-hero { flex: 1; justify-content: flex-end; }
-.sr-top-songs .track-list, .sr-top-songs ol, .sr-top-songs ul { margin: 0; }
+.sr-top-songs ol, .sr-top-songs ul { margin: 0; }
 .sr-similar .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .sr-similar .artist-chip { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; font-size: .9rem; }
-.sr-similar .artist-chip .cover, .sr-similar .artist-chip .cover-img { border-radius: 50%; }
+.sr-similar .artist-chip .cover { border-radius: 50%; }
 .sr-section button.card { text-align: left; color: inherit; font: inherit; cursor: pointer; background: none; border: 0; width: calc(100% + 16px); overflow: hidden; }   /* a button does not stretch to its grid cell as a link does */
 @media (max-width: 760px) { .sr-top { grid-template-columns: 1fr; gap: 16px; } }
 
@@ -502,8 +492,6 @@ body.np-open .dj-bar { display: none; }
 .track.pending.failed .pending-state { color: var(--danger, #d0573f); }
 .pending-bar { display: inline-block; width: 80px; height: 3px; border-radius: 2px; background: color-mix(in srgb, currentColor 25%, transparent); overflow: hidden; }
 .pending-bar i { display: block; height: 100%; background: currentColor; }
-.pl-import { margin: 4px 0 0; font-size: 13px; }
-.pl-import a { display: inline-flex; align-items: center; gap: 6px; }
 .imp-dl-list { list-style: none; padding: 0; margin: 16px 0; display: grid; gap: 2px; }
 .imp-dl-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); }
 .imp-dl-song { display: flex; flex-direction: column; min-width: 0; }
@@ -527,53 +515,26 @@ body.np-open .dj-bar { display: none; }
 
 /* Web A (owner, 8 Nov): the PC bar's worded tiles, Add · Lyrics · More | transport | Fav · EQ · Sound, in the phone's slot style; rating, speed and the
    sleep timer are in More. On a phone none of this is drawn (its Options pop-up keeps the toolset) */
-.ls-tiles, .ls-sound-pop { display: none; }
+.ls-tiles { display: none; }
 @media (min-width: 761px) {
-  .ls-dock-r .ls-toolset, .ls-dock .ls-volume { display: none !important; }
+  .ls-dock-r .ls-toolset { display: none !important; }
   .ls-dock-l, .ls-tiles { gap: 10px; }
   .ls-tiles { display: flex; align-items: center; }
-  .ls-tile, .ls-dock .np-more.d .ls-more-btn, .ls-dock .ls-tile-eq .chipbtn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  .ls-dock .np-more.d .ls-more-btn, .ls-dock .ls-tile-eq .chipbtn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
     width: 76px; height: 64px; padding: 0; border: 0; border-radius: 18px; background: var(--tone); color: var(--tonefg); font: inherit; font-size: 12px; font-weight: 600;
     cursor: pointer; transition: transform .15s cubic-bezier(.3, 1.4, .5, 1), background .2s; }
-  .ls-tile:hover, .ls-dock .np-more.d .ls-more-btn:hover, .ls-tile-eq .chipbtn:hover { transform: translateY(-2px); }
-  .ls-tile:active, .ls-dock .np-more.d .ls-more-btn:active { transform: scale(.95); }
-  .ls-tile.on, .ls-dock .ls-tile-eq .chip-menu.on > .chipbtn { color: var(--np-accent); }
+  .ls-dock .np-more.d .ls-more-btn:hover, .ls-tile-eq .chipbtn:hover { transform: translateY(-2px); }
+  .ls-dock .np-more.d .ls-more-btn:active { transform: scale(.95); }
+  .ls-dock .ls-tile-eq .chip-menu.on > .chipbtn { color: var(--np-accent); }
   .ls-dock .ls-tile-eq .chipbtn { width: auto; min-width: 76px; padding: 0 12px; }
   .ls-tile-eq .chipbtn span { max-width: 96px; white-space: normal; text-align: center; line-height: 1.15; }
   .ls-dock .menu-val { margin-left: auto; padding-left: 12px; opacity: .65; font-size: 12px; }
   .ls-dock .np-menu .stars.sub { display: flex; gap: 2px; padding: 4px 12px 8px; }
 
-  /* Sound: hover (or click / Tab) opens the volume as a tall slider in the cover's colour beside bars that move with the music */
-  .ls-sound { position: relative; }
-  .ls-sound::before { content: ""; position: absolute; left: -20px; right: -20px; bottom: 100%; height: 16px; }   /* the gap the pointer crosses to reach the pop-up */
-  .ls-sound-pop { display: grid; grid-template-columns: auto 250px; gap: 20px; position: absolute; right: 0; bottom: calc(100% + 14px); padding: 18px; border-radius: 26px;
-    background: color-mix(in srgb, var(--ground) 82%, #000); box-shadow: 0 18px 50px #0008, 0 0 0 1px color-mix(in srgb, var(--np-accent) 22%, transparent), 0 0 60px -20px var(--np-accent);
-    opacity: 0; transform: translateY(10px) scale(.96); transform-origin: bottom right; pointer-events: none; z-index: 80;
-    transition: opacity .18s ease, transform .26s cubic-bezier(.3, 1.4, .5, 1); }
-  .ls-sound:hover .ls-sound-pop, .ls-sound:focus-within .ls-sound-pop, .ls-sound.open .ls-sound-pop { opacity: 1; transform: none; pointer-events: auto; }
-  .ls-sound-level { display: grid; grid-template-columns: auto auto; grid-template-rows: 1fr auto auto; justify-items: center; align-items: end; gap: 8px 10px; }
-  .ls-eqbars { grid-row: 1; display: flex; align-items: flex-end; gap: 3px; height: 150px; }
-  .ls-eqbars b { width: 5px; height: 18%; border-radius: 3px; background: color-mix(in srgb, var(--np-accent) 70%, transparent); transition: height .4s; }
-  .ls-sound-pop.live .ls-eqbars b { animation: ls-eqb 1s ease-in-out infinite alternate; }
-  .ls-sound-pop.live .ls-eqbars b:nth-child(2) { animation-duration: .7s; } .ls-sound-pop.live .ls-eqbars b:nth-child(3) { animation-duration: 1.2s; }
-  .ls-sound-pop.live .ls-eqbars b:nth-child(4) { animation-duration: .85s; } .ls-sound-pop.live .ls-eqbars b:nth-child(5) { animation-duration: 1.05s; }
+  /* Sound: hover (or click / Tab) opens the volume as a tall slider in the cover's colour beside bars that move with the music */   /* the gap the pointer crosses to reach the pop-up */
   @keyframes ls-eqb { from { height: 15%; } to { height: 95%; } }
-  .ls-vol-num { grid-column: 2; font-size: 15px; font-variant-numeric: tabular-nums; }
-  .ls-mute { grid-column: 1 / -1; display: grid; place-items: center; width: 40px; height: 32px; border: 0; border-radius: 16px; background: var(--tone); color: var(--tonefg); cursor: pointer; }
-  .ls-mute.on { color: var(--np-accent); }
-  .ls-sound-opts { display: flex; flex-direction: column; justify-content: center; gap: 16px; }
-  .ls-sound-opts .sound-fade { display: flex; flex-direction: column; gap: 8px; }
-  .ls-sound-opts { min-width: 0; }
-  .ls-sound-opts .switch-row { width: 100%; min-width: 0; box-sizing: border-box; margin: 0; padding: 0; background: none; gap: 12px; }
-  .ls-sound-opts .switch-row span { flex: 1; min-width: 0; }
-  .ls-sound-opts .switch { background: color-mix(in srgb, var(--ink) 18%, transparent); }
-  .ls-sound-opts .switch-row input:checked ~ .switch { background: var(--np-accent); }
-  .ls-sound-opts .seg { display: flex; flex-wrap: nowrap; gap: 4px; padding: 3px; border-radius: 16px; background: color-mix(in srgb, var(--ink) 10%, transparent); }
-  .ls-sound-opts .seg button { flex: 1; height: 30px; padding: 0; border: 0; border-radius: 13px; background: none; color: var(--ink-2); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
-  .ls-sound-opts .seg button.sel { background: var(--np-accent); color: #1a120c; }
 }
-@media (min-width: 761px) and (max-width: 1100px) { .ls-tile, .ls-dock .np-more.d .ls-more-btn { width: 62px; } .ls-dock-l, .ls-tiles { gap: 6px; } .ls-tile-eq .chipbtn span { max-width: 70px; } }
-@media (prefers-reduced-motion: reduce) { .ls-sound-pop, .ls-tile { transition: none !important; } .ls-eqbars b { animation: none !important; } }
+@media (min-width: 761px) and (max-width: 1100px) { .ls-dock .np-more.d .ls-more-btn { width: 62px; } .ls-dock-l, .ls-tiles { gap: 6px; } .ls-tile-eq .chipbtn span { max-width: 70px; } }
 @media (min-width: 761px) {
   .ls-dock .ls-tile-eq .chipbtn { height: 64px; margin: 0; border: 0; letter-spacing: 0; font-size: 12px; }
   .ls-dock .ls-tile-eq .chipbtn svg { width: 22px; height: 22px; }
@@ -642,7 +603,7 @@ body.np-open .dj-bar { display: none; }
   .ls-transport.has-dj, .ls-transport.has-dj:has(.dj-mic) { gap: 22px; }
   .ls-dock { --dock-in: 16px; }
   .ls-dock-c { width: 380px; }
-  .ls-tile, .ls-dock .np-more.d .ls-more-btn { width: 52px; }
+  .ls-dock .np-more.d .ls-more-btn { width: 52px; }
   .ls-dock .ls-tile-eq .chipbtn { width: 52px; min-width: 52px; padding: 0; }
   .ls-tile-eq .chipbtn span { max-width: 48px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
@@ -696,7 +657,7 @@ body.np-open .dj-bar { display: none; }
   .ls-volpill-popbar .ls-volpill-bar { flex: 1; width: auto; }
 }
 @media (prefers-reduced-motion: reduce) { .ls-volpill-pop { animation: none; } }
-@media (min-width: 1101px) and (max-width: 1600px) { .ls-tile, .ls-dock .np-more.d .ls-more-btn { width: 66px; } .ls-dock .ls-tile-eq .chipbtn { min-width: 66px; padding: 0 8px; } .ls-dock-l, .ls-tiles { gap: 8px; } }
+@media (min-width: 1101px) and (max-width: 1600px) { .ls-dock .np-more.d .ls-more-btn { width: 66px; } .ls-dock .ls-tile-eq .chipbtn { min-width: 66px; padding: 0 8px; } .ls-dock-l, .ls-tiles { gap: 8px; } }
 /* a very long title (owner, 12 Nov: "Iniquity Worker (Number of the Beas..."): smaller and up to three lines, so all of it shows; the full title is its tooltip */
 .ls-names h2.longer { -webkit-line-clamp: 3; font-size: 30px !important; line-height: 1.02; }
 @media (max-width: 760px) { .ls-names h2.longer { font-size: 26px !important; } }
@@ -712,15 +673,6 @@ body.np-open .dj-bar { display: none; }
   /* the buttons on both sides centred on the transport; no seek bar in the bar (owner, 12 Nov: the frame round the cover is the seek bar) */
   .ls-dock { height: 96px; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); column-gap: 24px; align-items: center; }
   .ls-dock-c { width: min(450px, 36vw); height: 1px; }
-  .ls-dock-seek { display: flex; align-items: center; gap: 10px; font: 500 12px var(--mono, 'DM Mono', monospace); color: color-mix(in srgb, var(--ink) 72%, transparent); font-variant-numeric: tabular-nums; }
-  .ls-dock-seek span { flex: none; width: 44px; } .ls-dock-seek span:first-child { text-align: right; }
-  .ls-dock-seek input { --fill: 0%; flex: 1; min-width: 0; height: 20px; margin: 0; background: none; appearance: none; -webkit-appearance: none; cursor: pointer; }
-  .ls-dock-seek input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--np-accent) var(--fill), color-mix(in srgb, var(--ink) 20%, transparent) var(--fill)); }
-  .ls-dock-seek input::-moz-range-track { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 20%, transparent); }
-  .ls-dock-seek input::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--np-accent); }
-  .ls-dock-seek input::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -4px; border: 0; border-radius: 50%; background: var(--ink); opacity: 0; transition: opacity .15s; }
-  .ls-dock-seek input:hover::-webkit-slider-thumb, .ls-dock-seek input:focus-visible::-webkit-slider-thumb { opacity: 1; }
-  .ls-dock-seek input::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--ink); }
   /* the transport above the seek bar; the DJ and the mic are with the buttons on the right now, as in the player bar */
   .ls-transport { bottom: 18px; }
   .ls-transport .ls-dj, .ls-transport .dj-mic { display: none !important; }
@@ -833,7 +785,6 @@ body.np-open .dj-bar { display: none; }
   .ls .ls-ring { grid-area: 4 / 2; justify-self: center; }
   .ls .ls-next { grid-area: 4 / 3; justify-self: start; }
   .ls .ls-actions { grid-area: 5 / 1 / 6 / -1; margin: 0; }
-  .ls .ls-actions .ls-add { flex: .75 1 0; }
   .ls .ls-pillbtn { width: 84px !important; height: 64px; border-radius: var(--k-r-slot); }
   .ls .ls-pillbtn svg { width: 28px; height: 28px; }
   .ls .ls-ring { width: 112px !important; height: 72px !important; border-radius: var(--k-r-slot); }

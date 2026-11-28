@@ -22,8 +22,8 @@ h2.section { font-family: var(--serif); font-weight: 400; font-size: clamp(26px,
 .sr-hero { border-radius: 22px; }
 .sr-hero-title { font-family: var(--serif); font-weight: 400; line-height: 1; letter-spacing: 0; }
 .sr-hero-sub { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
-.sr-hero .cover, .sr-hero .cover-img { border-radius: 16px; }
-.sr-hero.artist .cover, .sr-hero.artist .cover-img { border-radius: 50%; }
+.sr-hero .cover { border-radius: 16px; }
+.sr-hero.artist .cover { border-radius: 50%; }
 .sr-play { border-radius: 20px; background: var(--accent); color: var(--accent-fg, #1a120c); }
 .sr-more { border-radius: 12px; }
 
@@ -38,11 +38,9 @@ h2.section { font-family: var(--serif); font-weight: 400; font-size: clamp(26px,
 .x-ftoggle, .x-specs-toggle { font-family: var(--sans); font-weight: 600; border-radius: 12px; }
 .x-ftoggle.on, .x-specs-toggle.on { color: var(--accent-text); }
 .x-chip { font-family: var(--mono); font-size: 11px; letter-spacing: .04em; border-radius: 10px; }
-.x-count { font-family: var(--mono); }
 
 /* ---- ONE APP 1a: the Library page (/library), the phone's Library tab drawn with the kit: tiles two to a row (four on a PC), playlists as covers */
 .lib-home { display: flex; flex-direction: column; gap: 22px; padding-bottom: 24px; }
-.lib-head { padding-top: 8px; }
 .lib-section { display: flex; flex-direction: column; gap: 12px; }
 .lib-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .lib-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }

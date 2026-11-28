@@ -75,11 +75,11 @@ h2.section.k-section { font-size: 24px; line-height: 1.1; }
 .k-icon.on { color: var(--k-cover); }
 
 /* ---------------------------------------------------------------- status tag (outlined pill) and the old tags drawn as it */
-.k-tag, .dv-chip, .badge, .tag, .dev-chip {
+.k-tag, .dv-chip, .badge, .tag {
   display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid var(--k-line); border-radius: 999px; background: none; box-shadow: none;
   color: var(--dim); font: normal 600 11.5px/1.3 var(--k-sans); letter-spacing: .02em; text-transform: none; white-space: nowrap; }
-.k-tag.you, .dv-chip.you, .dev-chip.you, .tag.live, .k-tag.accent { border-color: color-mix(in srgb, var(--accent) 70%, transparent); color: var(--accent-text, var(--accent)); background: none; }
-.k-tag.on, .dv-chip.on, .dev-chip.on, .k-tag.ok { border-color: color-mix(in srgb, var(--k-ok) 55%, transparent); color: var(--k-ok); background: none; }
+.k-tag.you, .dv-chip.you, .tag.live, .k-tag.accent { border-color: color-mix(in srgb, var(--accent) 70%, transparent); color: var(--accent-text, var(--accent)); background: none; }
+.k-tag.on, .dv-chip.on, .k-tag.ok { border-color: color-mix(in srgb, var(--k-ok) 55%, transparent); color: var(--k-ok); background: none; }
 .k-tag.cloud, .badge.cloud, .badge.nas { border-color: color-mix(in srgb, var(--k-cloud) 55%, transparent); color: var(--k-cloud); background: none; }
 .k-tag.hires { border-color: color-mix(in srgb, var(--k-amber) 55%, transparent); color: var(--k-amber); }
 .k-tag.bad, .badge.failed { border-color: color-mix(in srgb, var(--danger) 60%, transparent); color: var(--danger); }
@@ -174,9 +174,7 @@ h2.k-section, .dv-h.k-section { font-size: 24px; line-height: 1.1; }
 /* ---------------------------------------------------------------- one button shape for the rest (owner, 26 Nov: "why did you make half the buttons rounded
    rectangles but not the others"): Now Playing's transport, top bar and dock (both sides, the volume pill and its buttons), the player bar and every
    round icon button take the kit's corner. Sizes stay as they are; only the corners change. The seek ring round Play is not a button and stays round. */
-.icon-btn, .player .icon-btn, .player .bar-controls .buttons .icon-btn:nth-child(2), .player .bar-controls .buttons .icon-btn:nth-child(4),
-.ls-icon, .ls-plain, .ls-pillbtn, .ls-heart, .ls-dock .ls-heart, .ls-title .ls-more-btn, .ls-actions .ls-more-btn, .ls-play, .ls .dj-mic, .ls-tile,
-.ls-volpill-mute, .ls-volpill-more { border-radius: var(--k-r-btn); }
+.icon-btn, .player .icon-btn, .player .bar-controls .buttons .icon-btn:nth-child(2), .player .bar-controls .buttons .icon-btn:nth-child(4), .ls-icon, .ls-plain, .ls-pillbtn, .ls-heart, .ls-dock .ls-heart, .ls-title .ls-more-btn, .ls-actions .ls-more-btn, .ls-play, .ls .dj-mic, .ls-volpill-mute, .ls-volpill-more { border-radius: var(--k-r-btn); }
 .btn, .chip, .play, .pill-btn, .shuffle-all, .sp .btn, .login .btn, .pl-newbar .btn, .pl-hero .pl-play, .pl-hero .pl-shuffle, .pe-done,
 .ls-seg, .ls-seg button, .q-save, .np.ls .q-save { border-radius: var(--k-r-btn); }
 html.buffering .play::after { border-radius: calc(var(--k-r-btn) + 3px); }

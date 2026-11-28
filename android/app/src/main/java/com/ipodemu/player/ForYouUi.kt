@@ -65,8 +65,8 @@ fun MixCard(mix: Mix, modifier: Modifier = Modifier, onClick: () -> Unit) {
                 contentAlignment = Alignment.Center,
             ) { GlyphIcon(Glyph.PLAY, Modifier.size(14.dp), sc.accent.readableInk()) }
         }
-        Txt(mix.title, Modifier.padding(top = 8.dp), size = 14f, weight = FontWeight.SemiBold, maxLines = 1)
-        Txt(mix.subtitle, size = 12f, color = sc.onBgDim, maxLines = 2)
+        KitTxt(mix.title, KitStyle.SMALL, ipod = 14f, modifier = Modifier.padding(top = 8.dp), weight = FontWeight.SemiBold, maxLines = 1)
+        KitTxt(mix.subtitle, KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 2)
     }
 }
 
@@ -102,7 +102,7 @@ fun MusicMenu(nav: PlayerNav) {
 @Composable
 private fun HwRow(title: String, chevron: Boolean, onClick: () -> Unit) {
     IpodRow(onClick, height = 52.dp, trailing = { if (chevron) GlyphIcon(Glyph.CHEVRON, Modifier.size(18.dp), rowDim()) }) { hi ->
-        Txt(title, size = 17f, weight = FontWeight.Medium, color = if (hi) Color.White else LocalScheme.current.onBg)
+        KitTxt(title, KitStyle.BODY, ipod = 17f, color = if (hi) Color.White else LocalScheme.current.onBg, weight = FontWeight.Medium)
     }
 }
 
@@ -153,12 +153,11 @@ fun QuickPicks(tracks: List<com.ipodemu.library.Track>, nav: PlayerNav, onPlay: 
                             Column(Modifier.weight(1f)) {
                                 Txt(t.title, size = if (big) 17f else 15f, weight = FontWeight.SemiBold, maxLines = 1)
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Txt(t.artist, Modifier.weight(1f, fill = false), size = 12.5f, color = sc.onBgDim, maxLines = 1)
-                                    pickQuality(t)?.let { q -> Txt(q, Modifier.border(1.dp, if (q == "Hi-Res") Color(0x66F0C46A) else sc.onBgDim.copy(alpha = .3f), RoundedCornerShape(5.dp)).padding(horizontal = 5.dp),
-                                        size = 9.5f, color = if (q == "Hi-Res") Color(0xFFF0C46A) else sc.onBgDim, maxLines = 1) }
+                                    KitTxt(t.artist, KitStyle.SMALL, ipod = 12.5f, modifier = Modifier.weight(1f, fill = false), color = sc.onBgDim, maxLines = 1)
+                                    pickQuality(t)?.let { q -> KitTxt(q, KitStyle.SMALL, ipod = 9.5f, modifier = Modifier.border(1.dp, if (q == "Hi-Res") Color(0x66F0C46A) else sc.onBgDim.copy(alpha = .3f), RoundedCornerShape(5.dp)).padding(horizontal = 5.dp), color = if (q == "Hi-Res") Color(0xFFF0C46A) else sc.onBgDim, maxLines = 1) }
                                 }
                                 if (tagged) DownloadTagLine(t, size = 11f)
-                                else if (com.ipodemu.library.HomeShelves.isNew(t)) Txt("New · tap to get it", size = 11f, color = sc.accent, maxLines = 1)
+                                else if (com.ipodemu.library.HomeShelves.isNew(t)) KitTxt("New · tap to get it", KitStyle.SMALL, ipod = 11f, color = sc.accent, maxLines = 1)
                             }
                             // a song not in the library yet has no menu (nothing to queue, rate or share until it arrives)
                             if (!com.ipodemu.library.HomeShelves.isNew(t)) Box(Modifier.size(44.dp).clip(CircleShape).semantics { contentDescription = "More for ${t.title}" }.clickable { openTrackSheet(app, nav, t) }, contentAlignment = Alignment.Center) { GlyphIcon(Glyph.MORE, Modifier.size(20.dp), sc.onBgDim) }

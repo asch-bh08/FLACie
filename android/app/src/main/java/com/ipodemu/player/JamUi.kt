@@ -52,9 +52,9 @@ fun JamScreen() {
                 return@Column
             }
             if (jam.inJam) {
-                Txt(jam.groupName, size = 20f, weight = FontWeight.SemiBold, color = Color.White)
+                KitTxt(jam.groupName, KitStyle.SECTION, ipod = 20f, color = Color.White, weight = FontWeight.SemiBold)
                 Small("Everyone hears the same song at the same moment. Anyone can play, pause, skip or add songs.", color = Color(0xCCFFFFFF), maxLines = 3)
-                Txt("LISTENING", size = 12f, weight = FontWeight.Bold, color = Color(0x99FFFFFF))
+                KitTxt("LISTENING", KitStyle.LABEL, ipod = 12f, color = Color(0x99FFFFFF), weight = FontWeight.Bold)
                 for (p in jam.people) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(Modifier.size(36.dp).clip(CircleShape).background(sc.accent.copy(alpha = 0.3f)), contentAlignment = Alignment.Center) {
                         Body(p.take(1).uppercase(), weight = FontWeight.Bold, color = Color.White)
@@ -65,7 +65,7 @@ fun JamScreen() {
             } else {
                 Small("Listen together with anyone on this Jellyfin server. Songs stored only on one device can't be shared.", color = Color(0xCCFFFFFF), maxLines = 3)
                 GlossPill("Start a Jam", { jam.start() }, primary = true, icon = Glyph.JAM, height = 44.dp)
-                Txt("JAMS ON THIS SERVER", size = 12f, weight = FontWeight.Bold, color = Color(0x99FFFFFF))
+                KitTxt("JAMS ON THIS SERVER", KitStyle.LABEL, ipod = 12f, color = Color(0x99FFFFFF), weight = FontWeight.Bold)
                 if (jam.groups.isEmpty()) Small("No Jams right now.", color = Color(0x99FFFFFF))
                 for (g in jam.groups) Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x14FFFFFF)).padding(14.dp),

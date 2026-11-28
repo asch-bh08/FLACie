@@ -55,6 +55,6 @@ fun OfflineChip(modifier: Modifier = Modifier, text: String = "Offline: your dow
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         GlyphIcon(Glyph.CLOSE, Modifier.size(12.dp), Color(0xFFFFC857))
-        Txt(text, size = 12.5f, weight = FontWeight.SemiBold, color = Color(0xFFFFC857), maxLines = 2)
+        KitTxt(text, KitStyle.SMALL, ipod = 12.5f, color = Color(0xFFFFC857), weight = FontWeight.SemiBold, maxLines = 2)
     }
 }

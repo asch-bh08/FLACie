@@ -145,7 +145,7 @@ private fun MarkIcon(mark: DownloadMark, size: Dp) {
     Row(Modifier.semantics(mergeDescendants = true) { contentDescription = if (done) "Downloaded" else "Downloading" }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         GlyphIcon(Glyph.DOWNLOADED, Modifier.size(size), if (done) sc.accent else sc.onBgDim.copy(alpha = .7f))
         // on a playlist's page the arrow alone: its Download button already says the list is on the phone, and the word on every row cut the titles short (owner, 26 Nov)
-        if (done && LocalPlaylistLook.current == null) Txt("Offline", size = 11f, weight = FontWeight.SemiBold, color = sc.accent, maxLines = 1)
+        if (done && LocalPlaylistLook.current == null) KitTxt("Offline", KitStyle.SMALL, ipod = 11f, color = sc.accent, weight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -216,7 +216,7 @@ fun DownloadsScreen(nav: PlayerNav) {
             } }) { hi ->
             Column {
                 Body(s.list.name, weight = FontWeight.SemiBold, color = if (hi) androidx.compose.ui.graphics.Color.White else sc.onBg)
-                Txt(s.list.detail, size = 12.5f, color = rowDim())
+                KitTxt(s.list.detail, KitStyle.SMALL, ipod = 12.5f, color = rowDim())
             }
         }
     }
@@ -296,7 +296,7 @@ private fun OfflineEntryRow(e: OfflineEntry, onPlay: () -> Unit, onRemove: () ->
         }) { hi ->
         Column {
             Body(e.title, weight = FontWeight.SemiBold, color = if (hi) androidx.compose.ui.graphics.Color.White else sc.onBg)
-            Txt(OfflineMath.rowDetail(e.state, e.artist, e.album, e.error), size = 12.5f, color = if (e.state == OfflineState.FAILED && !hi) sc.accent else rowDim())
+            KitTxt(OfflineMath.rowDetail(e.state, e.artist, e.album, e.error), KitStyle.SMALL, ipod = 12.5f, color = if (e.state == OfflineState.FAILED && !hi) sc.accent else rowDim())
         }
     }
 }

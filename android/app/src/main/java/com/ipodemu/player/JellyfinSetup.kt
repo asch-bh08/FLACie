@@ -58,17 +58,17 @@ fun JellyfinSetupScreen() {
         Column(Modifier.fillMaxSize().statusBarsPadding().imePadding().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 GlossPill("Back", { ui.jellyfinSetupOpen = false }, icon = Glyph.BACK, height = 36.dp)
-                Box(Modifier.padding(start = 14.dp)) { Txt("Jellyfin", size = 20f, weight = FontWeight.Bold) }
+                Box(Modifier.padding(start = 14.dp)) { KitTxt("Jellyfin", KitStyle.SECTION, ipod = 20f, weight = FontWeight.Bold) }
             }
-            Txt("Streams straight from your Jellyfin server. Nothing else needs to be running.", size = 13f, maxLines = 3)
+            KitTxt("Streams straight from your Jellyfin server. Nothing else needs to be running.", KitStyle.SMALL, ipod = 13f, maxLines = 3)
 
-            Txt("Server URL (e.g. http://your-server:8096)", size = 12f)
+            KitTxt("Server URL (e.g. http://your-server:8096)", KitStyle.SMALL, ipod = 12f)
             SetupTextField(
                 url, { url = it }, singleLine = true, cursorBrush = SolidColor(Color.White),
                 textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
                 modifier = Modifier.fillMaxWidth().focusRequester(fr).clip(RoundedCornerShape(12.dp)).background(Color(0x22FFFFFF)).padding(14.dp),
             )
-            Txt("API key (Jellyfin dashboard > Advanced > API Keys)", size = 12f)
+            KitTxt("API key (Jellyfin dashboard > Advanced > API Keys)", KitStyle.SMALL, ipod = 12f)
             SetupTextField(
                 apiKey, { apiKey = it }, singleLine = true, cursorBrush = SolidColor(Color.White),
                 textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
@@ -86,9 +86,9 @@ fun JellyfinSetupScreen() {
             if (lib.jellyfinConnected || p.jellyfinUrl.isNotBlank()) GlossPill("Disconnect", { lib.disconnectJellyfin(); url = ""; apiKey = "" })
 
             when {
-                lib.jellyfinConnecting -> Txt("Connecting to $url…", size = 13f)
-                lib.jellyfinConnected -> Txt(lib.jellyfinStatus ?: "Connected", size = 13f, color = Color(0xFF7CE0A0))
-                lib.jellyfinStatus != null -> Txt(lib.jellyfinStatus ?: "", size = 13f, color = Color(0xFFFF8080))
+                lib.jellyfinConnecting -> KitTxt("Connecting to $url…", KitStyle.SMALL, ipod = 13f)
+                lib.jellyfinConnected -> KitTxt(lib.jellyfinStatus ?: "Connected", KitStyle.SMALL, ipod = 13f, color = Color(0xFF7CE0A0))
+                lib.jellyfinStatus != null -> KitTxt(lib.jellyfinStatus ?: "", KitStyle.SMALL, ipod = 13f, color = Color(0xFFFF8080))
             }
         }
     }

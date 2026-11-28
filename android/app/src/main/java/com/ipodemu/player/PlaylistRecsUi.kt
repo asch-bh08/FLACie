@@ -70,7 +70,7 @@ fun PlaylistRecsSection(playlistId: String, songs: List<Track>, title: String) {
     Column(if (glass) Modifier.padding(start = 12.dp, end = 12.dp, top = 18.dp, bottom = 8.dp).clip(card).background(GlassFill).border(1.dp, GlassRim, card).padding(bottom = 6.dp)
         else Modifier.padding(bottom = 8.dp)) {
         SectionHeader("Recommended songs")
-        Txt("Based on the songs in this playlist", Modifier.padding(start = 20.dp, bottom = 8.dp), size = 13f, color = sc.onBgDim)
+        KitTxt("Based on the songs in this playlist", KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(start = 20.dp, bottom = 8.dp), color = sc.onBgDim)
         val shown = picks
         if (shown == null) { LoadingRows("Finding songs…"); return@Column }
         for (t in shown.filter { it.path in ticked || it.matchKey !in inList }) {
@@ -90,7 +90,7 @@ fun PlaylistRecsSection(playlistId: String, songs: List<Track>, title: String) {
                         GlyphIcon(if (done) Glyph.CHECK else Glyph.PLUS, Modifier.size(if (glass) 18.dp else 22.dp), if (!glass) sc.accent else if (done) androidx.compose.ui.graphics.Color(0xFF4EE0A1) else sc.onBg)
                     }
                 }) { hi ->
-                Column { Txt(t.title, size = 16f, maxLines = 1, color = if (hi) androidx.compose.ui.graphics.Color.White else sc.onBg); Txt(t.artist, size = 13f, color = sc.onBgDim, maxLines = 1) }
+                Column { KitTxt(t.title, KitStyle.BODY, ipod = 16f, color = if (hi) androidx.compose.ui.graphics.Color.White else sc.onBg, maxLines = 1); KitTxt(t.artist, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 1) }
             }
         }
         Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

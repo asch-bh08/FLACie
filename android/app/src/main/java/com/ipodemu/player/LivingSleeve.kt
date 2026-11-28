@@ -1005,8 +1005,8 @@ private sealed interface LyricsState {
 private fun SleeveLyrics(t: Track, playing: Boolean, big: Boolean = false) {
     val app = LocalApp.current
     when (val s = rememberLyrics(t)) {
-        LyricsState.Loading -> Txt("Looking for lyrics…", Modifier.padding(4.dp), size = 16f, color = InkDim)
-        LyricsState.None -> Txt("No lyrics for this song.", Modifier.padding(4.dp), size = 16f, color = InkDim)
+        LyricsState.Loading -> KitTxt("Looking for lyrics…", KitStyle.BODY, ipod = 16f, modifier = Modifier.padding(4.dp), color = InkDim)
+        LyricsState.None -> KitTxt("No lyrics for this song.", KitStyle.BODY, ipod = 16f, modifier = Modifier.padding(4.dp), color = InkDim)
         is LyricsState.Ready -> {
             val l = s.lyrics
             val pos = rememberPosition(app.player, playing && l.synced)
@@ -1048,7 +1048,7 @@ private fun SleeveLyrics(t: Track, playing: Boolean, big: Boolean = false) {
                         size = LyricsFit.sp(big, l.synced, LocalDensity.current.fontScale), weight = if (l.synced) FontWeight.Bold else FontWeight.SemiBold, color = color, maxLines = 8, lineHeight = 1.2f,
                     )
                 }
-                item { Txt("Lyrics via ${l.source}", Modifier.padding(top = 12.dp), size = 12f, color = InkFaint) }
+                item { KitTxt("Lyrics via ${l.source}", KitStyle.SMALL, ipod = 12f, modifier = Modifier.padding(top = 12.dp), color = InkFaint) }
             }
         }
     }

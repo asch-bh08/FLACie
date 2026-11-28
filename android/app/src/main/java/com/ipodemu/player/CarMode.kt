@@ -113,7 +113,7 @@ fun CarScreen(onExit: () -> Unit) {
                     Modifier.height(56.dp).clip(RoundedCornerShape(Kit.rButton)).background(ink.copy(alpha = .14f))
                         .semantics { contentDescription = "Exit car mode"; role = Role.Button }.clickable(onClick = onExit).padding(horizontal = 22.dp),
                     contentAlignment = Alignment.Center,
-                ) { Txt("✕  Exit", size = 18f, weight = FontWeight.Bold, color = ink) }
+                ) { KitTxt("✕  Exit", KitStyle.BODY, ipod = 18f, color = ink, weight = FontWeight.Bold) }
                 Spacer(Modifier.weight(1f))
                 Box(Modifier.clip(RoundedCornerShape(50)).background(accent.copy(alpha = .22f)).padding(horizontal = 12.dp, vertical = 6.dp)) {
                     MonoLabel("● Car mode", size = 12f, color = accent)
@@ -124,8 +124,8 @@ fun CarScreen(onExit: () -> Unit) {
             Row(m, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 ArtImage(t?.artKey, Modifier.size(if (wide) 96.dp else 84.dp), corner = 16.dp)
                 Column(Modifier.weight(1f)) {
-                    Txt(t?.title ?: "Nothing playing", size = 28f, weight = FontWeight.ExtraBold, color = ink, maxLines = 2)
-                    Txt(t?.artist ?: "Pick something on Home", size = 18f, color = dim, maxLines = 1)
+                    KitTxt(t?.title ?: "Nothing playing", KitStyle.TITLE, ipod = 28f, color = ink, weight = FontWeight.ExtraBold, maxLines = 2)
+                    KitTxt(t?.artist ?: "Pick something on Home", KitStyle.BODY, ipod = 18f, color = dim, maxLines = 1)
                 }
             }
         }

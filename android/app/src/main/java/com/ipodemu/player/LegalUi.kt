@@ -78,11 +78,11 @@ fun LegalScreen(nav: PlayerNav, title: String, docs: List<Pair<String, String>>)
                     item { SectionHeader(name) }
                     // the file's own title says the same as the section's: shown once
                     items(paras.dropWhile { it.heading && it.text.equals(name, ignoreCase = true) }) { p ->
-                        if (p.heading) Txt(p.text, Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 8.dp), size = 15f, weight = FontWeight.Bold, color = sc.onBg, maxLines = Int.MAX_VALUE)
-                        else Txt(p.text, Modifier.fillMaxWidth().padding(bottom = 12.dp), size = 13f, color = sc.onBg, maxLines = Int.MAX_VALUE)
+                        if (p.heading) KitTxt(p.text, KitStyle.BODY, ipod = 15f, modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 8.dp), color = sc.onBg, weight = FontWeight.Bold, maxLines = Int.MAX_VALUE)
+                        else KitTxt(p.text, KitStyle.SMALL, ipod = 13f, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp), color = sc.onBg, maxLines = Int.MAX_VALUE)
                     }
                 }
-                item { Txt("FLACie is an independent project, not affiliated with Apple, Sony, Google, Amazon, Jellyfin or Plex.", Modifier.padding(top = 8.dp), size = 13f, weight = FontWeight.SemiBold, maxLines = Int.MAX_VALUE) }
+                item { KitTxt("FLACie is an independent project, not affiliated with Apple, Sony, Google, Amazon, Jellyfin or Plex.", KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(top = 8.dp), weight = FontWeight.SemiBold, maxLines = Int.MAX_VALUE) }
             }
         }
     }

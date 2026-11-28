@@ -5,9 +5,10 @@ import org.junit.Test
 import java.io.File
 
 /**
- * The kit's lint: text on the modern screens comes from the five kit styles (Title, Section, Body, Small, Label), not a hand-picked size. A file may
- * keep the `Txt(..., size = <number>)` calls it had when the kit landed (txt-size-allowlist.txt, migrated in wave 1); a new one fails here.
- * Fewer than allowed is fine (lower the number when you migrate). Run with UPDATE_TXT_ALLOWLIST=1 to rewrite the list from the code.
+ * The kit's lint: text on the modern screens comes from the five kit styles (Title, Section, Body, Small, Label), not a hand-picked size. No modern
+ * code has a `Txt(..., size = <number>)` (owner, 28 Nov: the allowlist went to zero). The iPod's sizes are the deliberate exceptions: the iPod
+ * theme's own files (txt-size-allowlist.txt, which may name no other file), and `KitTxt(..., ipod = <number>)` on the screens both themes share.
+ * Fewer than listed is fine. Run with UPDATE_TXT_ALLOWLIST=1 to rewrite the list from the code.
  */
 class KitLintTest {
     private val dir = File("src/main/java/com/ipodemu/player")
@@ -18,11 +19,13 @@ class KitLintTest {
             .associate { it.name to handSized(it.readText()) }.filterValues { it > 0 }
         if (System.getenv("UPDATE_TXT_ALLOWLIST")?.trim() == "1") {
             listFile.parentFile.mkdirs()
-            listFile.writeText("# Txt(..., size = <number>) calls each file may still have (KitLintTest); lower them as screens move to the kit styles.\n" +
+            listFile.writeText("# The iPod theme's own files: their Txt(..., size = <number>) calls are deliberate (KitLintTest). Modern code has none.\n" +
                 counts.entries.joinToString("") { "${it.key} ${it.value}\n" })
         }
         val allowed = listFile.readLines().filter { it.isNotBlank() && !it.startsWith("#") }
             .associate { it.substringBefore(' ') to it.substringAfter(' ').trim().toInt() }
+        val notIpod = allowed.keys - IPOD_FILES
+        assertTrue("Only the iPod theme's files may keep hand-sized text; on modern code use the kit styles (or KitTxt): $notIpod", notIpod.isEmpty())
         val over = counts.filter { (f, n) -> n > (allowed[f] ?: 0) }
         assertTrue(
             "New Txt(size = number) calls; use the kit's Title/Section/Body/Small/Label instead: " +
@@ -41,6 +44,8 @@ class KitLintTest {
     }
 
     companion object {
+        /** The iPod theme's own screens (the model picker, its Now Playing, its Up next drawer): outside the frame, untouched. */
+        val IPOD_FILES = setOf("IpodPicker.kt", "NowPlayingUi.kt", "UpNextDrawer.kt")
         private val call = Regex("""(?<![A-Za-z0-9_])Txt\(""")
         private val literalSize = Regex("""(?<![A-Za-z0-9_.])size\s*=\s*[0-9]""")
 

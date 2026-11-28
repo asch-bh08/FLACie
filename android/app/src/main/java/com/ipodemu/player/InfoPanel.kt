@@ -238,7 +238,7 @@ fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? 
                                 .semantics { contentDescription = label; role = androidx.compose.ui.semantics.Role.Tab; selected = on }
                                 .clickable { mode = id }.padding(horizontal = 14.dp),
                             contentAlignment = Alignment.Center,
-                        ) { Txt(label, size = 14f, weight = FontWeight.SemiBold, color = if (on) InfoOnMain else InfoInk) }
+                        ) { KitTxt(label, KitStyle.SMALL, ipod = 14f, color = if (on) InfoOnMain else InfoInk, weight = FontWeight.SemiBold) }
                     }
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -254,7 +254,7 @@ fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? 
                         Row(Modifier.height(44.dp).clip(RoundedCornerShape(22.dp)).background(InfoInk.copy(alpha = .14f)).semantics { contentDescription = "Full screen"; role = androidx.compose.ui.semantics.Role.Button }
                             .clickable { full = true }.padding(horizontal = if (roomy) 14.dp else 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ExpandIcon(InfoInk)
-                            if (roomy) Txt("Full screen", size = 13f, weight = FontWeight.SemiBold, color = InfoInk)
+                            if (roomy) KitTxt("Full screen", KitStyle.SMALL, ipod = 13f, color = InfoInk, weight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -268,7 +268,7 @@ fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? 
                 }) {
                     if (mode == "rate") RateBars(info.kbps, accent) else LiveGraph(mode, analysis, snap.playing, graphH, accent, toneC, groundC)
                 }
-                Txt(hint(mode, info.sampleRate), size = 12.5f, color = InfoDim, maxLines = 8)
+                KitTxt(hint(mode, info.sampleRate), KitStyle.SMALL, ipod = 12.5f, color = InfoDim, maxLines = 8)
             }
             // 2. the file at a glance, in one card: what it is and how good, then its numbers
             Column(Modifier.softCard(toneC).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -355,8 +355,8 @@ private fun FullGraph(graphs: List<Pair<String, String>>, mode: String, onMode: 
             val side = cfg.screenWidthDp > cfg.screenHeightDp
             val song: @Composable (Modifier) -> Unit = { m ->
                 Column(m) {
-                    Txt(t.title, size = 17f, weight = FontWeight.Bold, color = InfoInk, maxLines = 1)
-                    Txt(t.artist, size = 13f, color = InfoDim, maxLines = 1)
+                    KitTxt(t.title, KitStyle.BODY, ipod = 17f, color = InfoInk, weight = FontWeight.Bold, maxLines = 1)
+                    KitTxt(t.artist, KitStyle.SMALL, ipod = 13f, color = InfoDim, maxLines = 1)
                 }
             }
             // the player bar's buttons, as many as fit (owner, 12 Nov: "keep this, or what you can of it, in the full-screen graph"): shuffle, previous,
@@ -463,7 +463,7 @@ private fun Detail(rows: List<Pair<String, String?>>, title: String, tone: Color
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             for ((k, v) in shown) Column(if (v!!.length > 22) Modifier.fillMaxWidth() else Modifier.fillMaxWidth(0.47f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 MonoLabel(k, size = 10f, color = InfoDim)
-                Txt(v, size = 14.5f, color = InfoInk, maxLines = 4)
+                KitTxt(v, KitStyle.SMALL, ipod = 14.5f, color = InfoInk, maxLines = 4)
             }
         }
     }
@@ -471,14 +471,14 @@ private fun Detail(rows: List<Pair<String, String?>>, title: String, tone: Color
 
 @Composable
 private fun RateBars(kbps: Int, accent: Color) {
-    if (kbps <= 0) { Txt("This file doesn't say its bit rate.", size = 14f, color = InfoDim); return }
+    if (kbps <= 0) { KitTxt("This file doesn't say its bit rate.", KitStyle.SMALL, ipod = 14f, color = InfoDim); return }
     val max = max(1411, kbps).toFloat()
     val rows = listOf("MP3, low" to 128, "MP3, high" to 320, "CD, uncompressed" to 1411, "This file" to kbps).sortedBy { it.second }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         for ((name, v) in rows) {
             val me = name == "This file"
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Txt(name, Modifier.width(112.dp), size = 13f, weight = if (me) FontWeight.Bold else FontWeight.Normal, color = if (me) InfoInk else InfoDim)
+                KitTxt(name, KitStyle.SMALL, ipod = 13f, modifier = Modifier.width(112.dp), color = if (me) InfoInk else InfoDim, weight = if (me) FontWeight.Bold else FontWeight.Normal)
                 Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(Color(0x14FFFFFF))) {
                     Box(Modifier.fillMaxWidth(v / max).height(10.dp).clip(RoundedCornerShape(5.dp)).background(if (me) accent else Color(0x55FFFFFF)))
                 }

@@ -70,7 +70,7 @@ fun LidarrSetupScreen() {
 
     @Composable
     fun field(label: String, value: String, onChange: (String) -> Unit, focus: Boolean = false, secret: Boolean = label.startsWith("Password")) {
-        Txt(label, size = 12f)
+        KitTxt(label, KitStyle.SMALL, ipod = 12f)
         SetupTextField(
             value, onChange, singleLine = true, cursorBrush = SolidColor(Color.White), secret = secret,
             textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
@@ -86,9 +86,9 @@ fun LidarrSetupScreen() {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 GlossPill("Back", { ui.lidarrSetupOpen = false }, icon = Glyph.BACK, height = 36.dp)
-                Box(Modifier.padding(start = 14.dp)) { Txt("Lidarr", size = 20f, weight = FontWeight.Bold) }
+                Box(Modifier.padding(start = 14.dp)) { KitTxt("Lidarr", KitStyle.SECTION, ipod = 20f, weight = FontWeight.Bold) }
             }
-            Txt("Lets a search's “Download” option request a track you don't have yet.", size = 13f, maxLines = 3)
+            KitTxt("Lets a search's “Download” option request a track you don't have yet.", KitStyle.SMALL, ipod = 13f, maxLines = 3)
 
             field("Server URL (e.g. https://myserver.example/lidarr)", url, { url = it }, focus = true)
             field("API key (Lidarr > Settings > General)", apiKey, { apiKey = it })
@@ -96,13 +96,13 @@ fun LidarrSetupScreen() {
                 if (url.isNotBlank() && apiKey.isNotBlank()) lib.connectLidarr(url.trim(), apiKey.trim())
             }, primary = true)
             when {
-                lib.lidarrConnecting -> Txt("Connecting to $url…", size = 13f)
-                lib.lidarrConnected -> Txt(lib.lidarrStatus ?: "Connected", size = 13f, color = Color(0xFF7CE0A0))
-                lib.lidarrStatus != null -> Txt(lib.lidarrStatus ?: "", size = 13f, color = Color(0xFFFF8080))
+                lib.lidarrConnecting -> KitTxt("Connecting to $url…", KitStyle.SMALL, ipod = 13f)
+                lib.lidarrConnected -> KitTxt(lib.lidarrStatus ?: "Connected", KitStyle.SMALL, ipod = 13f, color = Color(0xFF7CE0A0))
+                lib.lidarrStatus != null -> KitTxt(lib.lidarrStatus ?: "", KitStyle.SMALL, ipod = 13f, color = Color(0xFFFF8080))
             }
 
-            Box(Modifier.padding(top = 8.dp)) { Txt("Soulseek (optional)", size = 16f, weight = FontWeight.Bold) }
-            Txt("Lidarr won't import a single track on its own, so a completed download is filed straight into the library via the file mover below, so set that up too. Leave blank to use Lidarr only.", size = 12f, maxLines = 8)
+            Box(Modifier.padding(top = 8.dp)) { KitTxt("Soulseek (optional)", KitStyle.BODY, ipod = 16f, weight = FontWeight.Bold) }
+            KitTxt("Lidarr won't import a single track on its own, so a completed download is filed straight into the library via the file mover below, so set that up too. Leave blank to use Lidarr only.", KitStyle.SMALL, ipod = 12f, maxLines = 8)
             field("slskd URL (e.g. https://myserver.example/slskd)", slskdUrl, { slskdUrl = it })
             field("slskd API key", slskdKey, { slskdKey = it })
             field("Download path (relative to the shared root, e.g. downloads/slskd-inbox)", slskdPath, { slskdPath = it })
@@ -110,26 +110,26 @@ fun LidarrSetupScreen() {
                 if (slskdUrl.isNotBlank() && slskdKey.isNotBlank()) lib.connectSlskd(slskdUrl.trim(), slskdKey.trim(), slskdPath.trim())
             })
             when {
-                lib.slskdConnecting -> Txt("Connecting to $slskdUrl…", size = 13f)
-                lib.slskdConnected -> Txt(lib.slskdStatus ?: "Connected", size = 13f, color = Color(0xFF7CE0A0))
-                lib.slskdStatus != null -> Txt(lib.slskdStatus ?: "", size = 13f, color = Color(0xFFFF8080))
+                lib.slskdConnecting -> KitTxt("Connecting to $slskdUrl…", KitStyle.SMALL, ipod = 13f)
+                lib.slskdConnected -> KitTxt(lib.slskdStatus ?: "Connected", KitStyle.SMALL, ipod = 13f, color = Color(0xFF7CE0A0))
+                lib.slskdStatus != null -> KitTxt(lib.slskdStatus ?: "", KitStyle.SMALL, ipod = 13f, color = Color(0xFFFF8080))
             }
 
-            Box(Modifier.padding(top = 8.dp)) { Txt("File mover", size = 16f, weight = FontWeight.Bold) }
-            Txt("Moves finished Soulseek downloads into your music folder, and fetches songs from the open sources below.", size = 12f, maxLines = 4)
+            Box(Modifier.padding(top = 8.dp)) { KitTxt("File mover", KitStyle.BODY, ipod = 16f, weight = FontWeight.Bold) }
+            KitTxt("Moves finished Soulseek downloads into your music folder, and fetches songs from the open sources below.", KitStyle.SMALL, ipod = 12f, maxLines = 4)
             field("File mover URL (e.g. https://myserver.example/filemove)", moverUrl, { moverUrl = it })
             field("File mover API key", moverKey, { moverKey = it })
             GlossPill(if (lib.fileMoverConnecting) "Connecting…" else "Connect File Mover", {
                 if (moverUrl.isNotBlank() && moverKey.isNotBlank()) lib.connectFileMover(moverUrl.trim(), moverKey.trim())
             })
             when {
-                lib.fileMoverConnecting -> Txt("Connecting to $moverUrl…", size = 13f)
-                lib.fileMoverConnected -> Txt(lib.fileMoverStatus ?: "Connected", size = 13f, color = Color(0xFF7CE0A0))
-                lib.fileMoverStatus != null -> Txt(lib.fileMoverStatus ?: "", size = 13f, color = Color(0xFFFF8080))
+                lib.fileMoverConnecting -> KitTxt("Connecting to $moverUrl…", KitStyle.SMALL, ipod = 13f)
+                lib.fileMoverConnected -> KitTxt(lib.fileMoverStatus ?: "Connected", KitStyle.SMALL, ipod = 13f, color = Color(0xFF7CE0A0))
+                lib.fileMoverStatus != null -> KitTxt(lib.fileMoverStatus ?: "", KitStyle.SMALL, ipod = 13f, color = Color(0xFFFF8080))
             }
 
-            Box(Modifier.padding(top = 8.dp)) { Txt("Open sources", size = 16f, weight = FontWeight.Bold) }
-            Txt("A song Soulseek doesn't have is also looked up here before Lidarr, and fetched through the file mover. The free sources look while Soulseek searches and only download if it found nothing. The first source on the list that has the song is used: move one up to prefer it.", size = 12f, maxLines = 8)
+            Box(Modifier.padding(top = 8.dp)) { KitTxt("Open sources", KitStyle.BODY, ipod = 16f, weight = FontWeight.Bold) }
+            KitTxt("A song Soulseek doesn't have is also looked up here before Lidarr, and fetched through the file mover. The free sources look while Soulseek searches and only download if it found nothing. The first source on the list that has the song is used: move one up to prefer it.", KitStyle.SMALL, ipod = 12f, maxLines = 8)
             // the free sources only: the YouTube source is not offered here, and one already switched on keeps its place in the saved order (OpenSourceSettings.shown)
             val shown = app.prefs.openSources.copy(order = order).shown()
             for (id in shown) {
@@ -137,12 +137,12 @@ fun LidarrSetupScreen() {
                 val on = when (id) { OpenSourceSettings.ARCHIVE -> openArchive; OpenSourceSettings.AUDIUS -> openAudius; else -> openJamendo }
                 fun move(by: Int) { order = app.prefs.openSources.copy(order = order).moveShown(id, by); app.prefs.openOrder = order.joinToString(","); app.library.onServicesChanged?.invoke() }
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x14FFFFFF)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Txt("${pos + 1}. " + when (id) { OpenSourceSettings.ARCHIVE -> "Internet Archive"; OpenSourceSettings.AUDIUS -> "Audius"; else -> "Jamendo" }, size = 16f, weight = FontWeight.SemiBold)
-                    Txt(when (id) {
+                    KitTxt("${pos + 1}. " + when (id) { OpenSourceSettings.ARCHIVE -> "Internet Archive"; OpenSourceSettings.AUDIUS -> "Audius"; else -> "Jamendo" }, KitStyle.BODY, ipod = 16f, weight = FontWeight.SemiBold)
+                    KitTxt(when (id) {
                         OpenSourceSettings.ARCHIVE -> "Live Music Archive and netlabel collections only, never a general search. Needs nothing."
                         OpenSourceSettings.AUDIUS -> "The free Audius catalogue. Needs nothing."
                         else -> "Only tracks whose artist allows downloads. Needs the client id below."
-                    }, size = 12f, maxLines = 7)
+                    }, KitStyle.SMALL, ipod = 12f, maxLines = 7)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         GlossPill(if (on) "On" else "Off", {
                             when (id) { OpenSourceSettings.ARCHIVE -> app.prefs.openArchive = !on; OpenSourceSettings.AUDIUS -> app.prefs.openAudius = !on; else -> app.prefs.openJamendo = !on }
@@ -168,7 +168,7 @@ fun LidarrSetupScreen() {
                     }
                 }
             })
-            jamendoStatus?.let { (ok, msg) -> Txt(msg, size = 13f, color = if (ok) Color(0xFF7CE0A0) else Color(0xFFFF8080)) }
+            jamendoStatus?.let { (ok, msg) -> KitTxt(msg, KitStyle.SMALL, ipod = 13f, color = if (ok) Color(0xFF7CE0A0) else Color(0xFFFF8080)) }
         }
     }
 }

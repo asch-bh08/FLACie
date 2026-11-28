@@ -79,7 +79,7 @@ fun DjStatusBar(modifier: Modifier = Modifier) {
                 }
                 Box(Modifier.width(10.dp))
             }
-            Txt(text ?: "", size = 13f, weight = FontWeight.SemiBold, color = sc.onBg, maxLines = 2)
+            KitTxt(text ?: "", KitStyle.SMALL, ipod = 13f, color = sc.onBg, weight = FontWeight.SemiBold, maxLines = 2)
         }
     }
 }

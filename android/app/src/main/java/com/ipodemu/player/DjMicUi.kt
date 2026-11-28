@@ -252,8 +252,8 @@ private fun MicWhyDialog(onContinue: () -> Unit, onDismiss: () -> Unit) {
                 .verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(20.dp),
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp),
         ) {
-            Txt("Talk to the DJ", size = 20f, weight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 2)
-            Txt("FLACie listens only while the mic is lit, to hear what you ask. Your phone's speech recogniser turns it into words, and only the words go to FLACie. Some phones do that on their own servers.", size = 15f, maxLines = 12)
+            KitTxt("Talk to the DJ", KitStyle.SECTION, ipod = 20f, weight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 2)
+            KitTxt("FLACie listens only while the mic is lit, to hear what you ask. Your phone's speech recogniser turns it into words, and only the words go to FLACie. Some phones do that on their own servers.", KitStyle.BODY, ipod = 15f, maxLines = 12)
             @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp, Alignment.End), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 GlossPill("Not now", onDismiss)

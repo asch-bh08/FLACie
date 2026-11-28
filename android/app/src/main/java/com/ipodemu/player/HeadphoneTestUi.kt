@@ -101,16 +101,16 @@ fun HeadphoneTestScreen() {
             horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(46.dp).clip(CircleShape).background(if (on) sc.accent else Color(0x22FFFFFF)), contentAlignment = Alignment.Center) {
-                Txt(if (on) "■" else "▶", size = 17f, color = Color.White)
+                KitTxt(if (on) "■" else "▶", KitStyle.BODY, ipod = 17f, color = Color.White)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Txt(title, size = 16f, weight = FontWeight.SemiBold, color = Color.White, maxLines = 2)
-                Txt(listen, size = 13f, color = Color(0xB3FFFFFF), maxLines = 5)
+                KitTxt(title, KitStyle.BODY, ipod = 16f, color = Color.White, weight = FontWeight.SemiBold, maxLines = 2)
+                KitTxt(listen, KitStyle.SMALL, ipod = 13f, color = Color(0xB3FFFFFF), maxLines = 5)
             }
         }
     }
     @Composable fun Card(content: @Composable () -> Unit) = Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0x14FFFFFF)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
-    @Composable fun Hint(t: String) = Txt(t, Modifier.padding(horizontal = 4.dp, vertical = 4.dp), size = 13f, color = Color(0xB3FFFFFF), maxLines = 8)
+    @Composable fun Hint(t: String) = KitTxt(t, KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp), color = Color(0xB3FFFFFF), maxLines = 8)
 
     // ONE APP 1k: a Standard page of the frame (the shared top bar, the tab bar, the mini player); its own header only in the iPod theme's overlay
     val frameNav = LocalPlayerNav.current
@@ -119,17 +119,17 @@ fun HeadphoneTestScreen() {
         Column(Modifier.widthIn(max = 620.dp).fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (frameNav == null) Row(verticalAlignment = Alignment.CenterVertically) {
                 IconAction(Glyph.BACK, "Back", { engine.stop(); ui.headphonesOpen = false }, tint = Color.White)
-                Txt("Headphone test", Modifier.padding(start = 4.dp), size = 22f, weight = FontWeight.Bold, color = Color.White)
+                KitTxt("Headphone test", KitStyle.SECTION, ipod = 22f, modifier = Modifier.padding(start = 4.dp), color = Color.White, weight = FontWeight.Bold)
             }
             // always visible: the level, Stop, and what is playing
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0x26FFFFFF)).padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 val db = if (level <= 0f) "off" else "%.0f dB".format(20 * Math.log10((level * level * 0.35f).toDouble().coerceAtLeast(1e-4)))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Txt("Test level  $db", size = 14f, weight = FontWeight.SemiBold, color = Color.White)
+                    KitTxt("Test level  $db", KitStyle.SMALL, ipod = 14f, color = Color.White, weight = FontWeight.SemiBold)
                     Box(Modifier.weight(1f)) { TestSlider(level, { level = it }) }
                     GlossPill("■ Stop", { engine.stop(); active = "" }, height = 38.dp)
                 }
-                Txt(if (engine.playing) engine.status else "Ready: pick a test. Start with the level low.", size = 13f, color = Color.White, maxLines = 2)
+                KitTxt(if (engine.playing) engine.status else "Ready: pick a test. Start with the level low.", KitStyle.SMALL, ipod = 13f, color = Color.White, maxLines = 2)
             }
             // a short screen (360 dp): the tabs scroll away with the test instead of staying pinned, so the tests get the room
             val shortScreen = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 500
@@ -151,22 +151,22 @@ fun HeadphoneTestScreen() {
                     }
                     "tone" -> Card {
                         Hint("One steady tone you control. Move the slider while it plays. 1 Hz to 44 kHz, spread evenly by pitch.")
-                        Txt(if (hz >= 1000) "%.2f kHz".format(hz / 1000).replace(Regex("\\.?0+ kHz"), " kHz") else if (hz < 100) "%.1f Hz".format(hz).replace(".0 Hz", " Hz") else "${hz.roundToInt()} Hz", Modifier.padding(horizontal = 4.dp), size = 36f, weight = FontWeight.Bold, color = Color.White)
-                        Txt(ToneEngine.zoneOf(hz), Modifier.padding(horizontal = 4.dp), size = 13f, color = Color(0xB3FFFFFF), maxLines = 3)
+                        KitTxt(if (hz >= 1000) "%.2f kHz".format(hz / 1000).replace(Regex("\\.?0+ kHz"), " kHz") else if (hz < 100) "%.1f Hz".format(hz).replace(".0 Hz", " Hz") else "${hz.roundToInt()} Hz", KitStyle.TITLE, ipod = 36f, modifier = Modifier.padding(horizontal = 4.dp), color = Color.White, weight = FontWeight.Bold)
+                        KitTxt(ToneEngine.zoneOf(hz), KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(horizontal = 4.dp), color = Color(0xB3FFFFFF), maxLines = 3)
                         TestSlider(pos, { pos = it; if (active == "tone" && engine.playing) engine.retune(ToneEngine.hzOf(it)) })
                         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            for (l in listOf("1 Hz", "20", "100", "1 k", "10 k", "44 kHz")) Txt(l, size = 11f, color = Color(0x99FFFFFF))
+                            for (l in listOf("1 Hz", "20", "100", "1 k", "10 k", "44 kHz")) KitTxt(l, KitStyle.SMALL, ipod = 11f, color = Color(0x99FFFFFF))
                         }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             GlossPill("−1 Hz", { setHz(hz - 1) }, height = 36.dp); GlossPill("+1 Hz", { setHz(hz + 1) }, height = 36.dp)
                             GlossPill("½× lower", { setHz(hz / 2) }, height = 36.dp); GlossPill("2× higher", { setHz(hz * 2) }, height = 36.dp)
                         }
-                        Txt("Jump to (Hz)", Modifier.padding(horizontal = 4.dp, vertical = 2.dp), size = 12f, color = Color(0x99FFFFFF))
+                        KitTxt("Jump to (Hz)", KitStyle.SMALL, ipod = 12f, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp), color = Color(0x99FFFFFF))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             for ((label, f) in listOf("5" to 5.0, "20" to 20.0, "40" to 40.0, "100" to 100.0, "440" to 440.0, "1k" to 1000.0, "4k" to 4000.0, "8k" to 8000.0, "12k" to 12000.0, "16k" to 16000.0, "20k" to 20000.0, "30k" to 30000.0))
                                 GlossPill(label, { setHz(f) }, height = 36.dp)
                         }
-                        Txt("Ear and shape", Modifier.padding(horizontal = 4.dp, vertical = 2.dp), size = 12f, color = Color(0x99FFFFFF))
+                        KitTxt("Ear and shape", KitStyle.SMALL, ipod = 12f, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp), color = Color(0x99FFFFFF))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             for ((label, c) in listOf("Left" to Chan.L, "Both" to Chan.LR, "Right" to Chan.R)) GlossPill(label, { chan = c; if (active == "tone" && engine.playing) play("tone", Mode.Tone(hz, wave, chan)) }, primary = chan == c, height = 36.dp)
                             for ((label, w) in listOf("Sine" to Wave.SINE, "Triangle" to Wave.TRIANGLE, "Square" to Wave.SQUARE, "Saw" to Wave.SAW)) GlossPill(label, { wave = w; if (active == "tone" && engine.playing) play("tone", Mode.Tone(hz, wave, chan)) }, primary = wave == w, height = 36.dp)
@@ -202,8 +202,8 @@ fun HeadphoneTestScreen() {
                                 drawCircle(Color(0x22FFFFFF), r, c, style = Stroke(1.dp.toPx())); drawCircle(Color(0x33FFFFFF), size.width * 0.13f, c)
                                 if (spot != null) drawCircle(sc.accent, 7.dp.toPx(), Offset(c.x + spot.first * r, c.y - spot.second * r))
                             }
-                            Txt("front", Modifier.align(Alignment.TopCenter), size = 11f, color = Color(0x88FFFFFF))
-                            Txt("behind", Modifier.align(Alignment.BottomCenter), size = 11f, color = Color(0x88FFFFFF))
+                            KitTxt("front", KitStyle.SMALL, ipod = 11f, modifier = Modifier.align(Alignment.TopCenter), color = Color(0x88FFFFFF))
+                            KitTxt("behind", KitStyle.SMALL, ipod = 11f, modifier = Modifier.align(Alignment.BottomCenter), color = Color(0x88FFFFFF))
                         }
                         Test("circle", "Circle around me", "Goes round your head clockwise from the front. The dot shows where.", Mode.Spin("circle", 10.0))
                         Test("lr", "Left ↔ right in front", "Sweeps across the front. It should stay out in front, not drop inside your head.", Mode.Spin("lr", 6.0))
@@ -213,7 +213,7 @@ fun HeadphoneTestScreen() {
                         Test("pout", "Phase: out of phase", "One ear flipped. It should sound wide and hollow, outside the centre. If both sound the same, check the wiring or any “mono” setting.", Mode.Phase(false))
                     }
                     else -> Card {
-                        Txt("Using an amp with 250 Ω headphones", Modifier.padding(4.dp), size = 18f, weight = FontWeight.Bold, color = Color.White)
+                        KitTxt("Using an amp with 250 Ω headphones", KitStyle.BODY, ipod = 18f, modifier = Modifier.padding(4.dp), color = Color.White, weight = FontWeight.Bold)
                         Hint("High-impedance headphones (250 Ω, like the DT 990 Pro) need more voltage than a phone or laptop gives, so they sound quiet and thin without an amp.")
                         Hint("1. Set the amp's gain low, play “Both ears” on tab 1, and raise the amp until the test level here is comfortable, at about the loudness you like for music.")
                         Hint("2. Leave the amp there and use the volume in the app from now on.")

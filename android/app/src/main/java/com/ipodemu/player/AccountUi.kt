@@ -59,17 +59,17 @@ fun AccountScreen() {
         ) {
             if (frameNav == null) Row(verticalAlignment = Alignment.CenterVertically) {
                 IconAction(Glyph.BACK, "Back", { close() }, tint = Color.White)
-                Txt("Account", Modifier.padding(start = 4.dp), size = 22f, weight = FontWeight.Bold, color = Color.White)
+                KitTxt("Account", KitStyle.SECTION, ipod = 22f, modifier = Modifier.padding(start = 4.dp), color = Color.White, weight = FontWeight.Bold)
             }
             if (acct.signedIn) {
                 val viaNas = prefs.accountKind == "nas"
                 val who = if (viaNas) prefs.nasUsername.ifBlank { "guest" } else prefs.accountUserName.ifBlank { "Signed in" }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Box(Modifier.size(64.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xFFE0457B)), contentAlignment = Alignment.Center) {
-                        Txt(who.take(1).uppercase(), size = 28f, weight = FontWeight.Bold, color = Color.White)
+                        KitTxt(who.take(1).uppercase(), KitStyle.TITLE, ipod = 28f, color = Color.White, weight = FontWeight.Bold)
                     }
                     Column {
-                        Txt(who, size = 22f, weight = FontWeight.Bold, color = Color.White, maxLines = 1)
+                        KitTxt(who, KitStyle.SECTION, ipod = 22f, color = Color.White, weight = FontWeight.Bold, maxLines = 1)
                         Small(if (viaNas) "Signed in with a NAS" else "Signed in with Jellyfin", color = Color(0x99FFFFFF))
                     }
                 }
@@ -84,7 +84,7 @@ fun AccountScreen() {
                     listOf("Songs" to st.songs, "Albums" to st.albums, "Artists" to st.artists, "Playlists" to st.playlists, "Favourites" to st.favourites).forEach { (label, n) ->
                         Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color(0x14FFFFFF)).padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Body("$n", weight = FontWeight.Bold, color = Color.White, maxLines = 1)
-                            Txt(label, size = 10f, color = Color(0x99FFFFFF), maxLines = 1)
+                            KitTxt(label, KitStyle.SMALL, ipod = 10f, color = Color(0x99FFFFFF), maxLines = 1)
                         }
                     }
                 }
@@ -151,7 +151,7 @@ fun JellyfinSignInForm() {
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0x1AFFFFFF)).padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Small("Enter this code in a signed-in Jellyfin app", color = Color(0xCCFFFFFF), align = TextAlign.Center)
                         Small("(Settings > Quick Connect)", color = Color(0x99FFFFFF), align = TextAlign.Center)
-                        Txt(code.chunked(3).joinToString(" "), Modifier.padding(top = 8.dp), size = 40f, weight = FontWeight.Bold, color = Color.White)
+                        KitTxt(code.chunked(3).joinToString(" "), KitStyle.TITLE, ipod = 40f, modifier = Modifier.padding(top = 8.dp), color = Color.White, weight = FontWeight.Bold)
                     }
                     GlossPill("Cancel", { acct.cancelQuickConnect() })
                 } else GlossPill(if (acct.busy) "Signing in…" else "Sign in with Quick Connect", { if (server.isNotBlank()) acct.startQuickConnect(server) }, primary = true)

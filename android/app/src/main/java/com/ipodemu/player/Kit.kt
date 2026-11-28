@@ -192,6 +192,28 @@ fun Small(text: String, modifier: Modifier = Modifier, color: Color = LocalSchem
 fun Label(text: String, modifier: Modifier = Modifier, color: Color = LocalScheme.current.onBgDim, maxLines: Int = 1, align: TextAlign = TextAlign.Start) =
     KitTextLine(AnnotatedString(text.uppercase()), KitText.label(color, align), modifier, maxLines)
 
+enum class KitStyle { TITLE, SECTION, BODY, SMALL, LABEL }
+
+/**
+ * Text on a screen both themes share (owner, 28 Nov: snap the modern screens to the five styles, keep the iPod's sizes): the kit [style] on the
+ * modern look; on an iPod skin its own face at [ipod] sp, as before (deliberate exceptions, KitLintTest lists them). [color] is the ink on both
+ * unless given, as Txt drew it.
+ */
+@Composable
+fun KitTxt(
+    text: String, style: KitStyle, ipod: Float, modifier: Modifier = Modifier, color: Color = LocalScheme.current.onBg,
+    weight: FontWeight = FontWeight.Normal, maxLines: Int = 1, align: TextAlign = TextAlign.Start,
+) {
+    if (!LocalStyle.current.modern) { Txt(text, modifier, size = ipod, weight = weight, color = color, maxLines = maxLines, align = align); return }
+    when (style) {
+        KitStyle.TITLE -> Title(text, modifier, color, maxLines, align)
+        KitStyle.SECTION -> Section(text, modifier, color, maxLines, align)
+        KitStyle.BODY -> Body(text, modifier, color, weight, maxLines, align)
+        KitStyle.SMALL -> Small(text, modifier, color, weight, maxLines, align)
+        KitStyle.LABEL -> Label(text, modifier, color, maxLines, align)
+    }
+}
+
 /** A tile at the top of a song's sheet: its icon over its word on glass, 84 dp tall; on (a favourite) in the accent. */
 @Composable
 private fun SheetTile(item: SheetItem, colours: SheetColours, accent: Color, modifier: Modifier, onClick: () -> Unit) {

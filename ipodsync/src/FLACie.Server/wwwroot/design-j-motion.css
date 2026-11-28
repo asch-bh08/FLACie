@@ -47,7 +47,7 @@
 /* the copy left behind for a moment when one closes (motion.js): it shrinks a little and fades, and can not be clicked */
 :root body .m-ghost { animation: m-pop-out .16s var(--m-out) forwards; pointer-events: none; }
 /* the Sound pop-up (shown by hovering) springs too */
-@media (min-width: 761px) { .ls-sound-pop { transition-timing-function: var(--m-spring); } }
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) { .ls-sound-pop { transition-timing-function: var(--m-spring); } }
 
 /* ---- the big tile grids (Albums, Artists) draw only the rows near the screen (flacie.js tileGrid): their tiles flow in when the page fills, as every grid's
    do; rows drawn later, as the page scrolls or a filter changes, are just there, as when every tile was drawn at once ---- */
@@ -190,7 +190,7 @@ main.content:has(.home-hero) { isolation: isolate; position: relative; }
 /* ==== Home's picture and glow run on under the side menu (owner, 12 Nov: "the sidebar still breaks the borders and adds a black border; the new
    Home background doesn't go in the sidebar"): on Home the menu is see-through over a soft dark wash, with no edge line, and the hero's cover and the
    glow reach to the window's left edge. Other pages keep the solid menu. ==== */
-@media (min-width: 761px) {
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
   body:has(.home-hero) .rail { position: sticky; z-index: 2; background: transparent; border-right-color: transparent; }
   body:has(.home-hero) .topbar { border-bottom-color: transparent; }
   /* (clipped on three sides as before, open on the left so the picture runs under the menu) */
@@ -207,13 +207,13 @@ main.content:has(.home-hero) { isolation: isolate; position: relative; }
 /* the glow fades in under the hero instead of starting at a line */
 .home-aura { top: 0; height: 180vh; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 clamp(260px, 42vh, 460px)); mask-image: linear-gradient(to bottom, transparent 0, #000 clamp(260px, 42vh, 460px)); }
 /* no seam where the hero ends: its cover fades out instead of into a solid colour, and the glow carries on under it */
-@media (min-width: 761px) {
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
   .home-hero-art { -webkit-mask-image: linear-gradient(to bottom, #000 45%, transparent 98%); mask-image: linear-gradient(to bottom, #000 45%, transparent 98%); }
   .home-fade { background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 20%, transparent), color-mix(in srgb, var(--bg) 45%, transparent) 70%, transparent),
     linear-gradient(to right, color-mix(in srgb, var(--bg) 35%, transparent), color-mix(in srgb, var(--bg) 70%, transparent) var(--rail), transparent calc(var(--rail) + 55%)); }
 }
 /* the cover runs on 200px past the hero and fades out there, under the first shelf, so there is no line where the hero ends */
-@media (min-width: 761px) {
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
   .home-hero { clip-path: inset(0 0 -220px calc(-1 * var(--rail))); }
   .home-hero-art, .home-fade { bottom: -200px; }
   .home-hero-art { -webkit-mask-image: linear-gradient(to bottom, #000 35%, transparent); mask-image: linear-gradient(to bottom, #000 35%, transparent); }
@@ -221,7 +221,7 @@ main.content:has(.home-hero) { isolation: isolate; position: relative; }
     linear-gradient(to right, color-mix(in srgb, var(--bg) 35%, transparent), color-mix(in srgb, var(--bg) 70%, transparent) var(--rail), transparent calc(var(--rail) + 55%)); }
   .home-hero ~ * { position: relative; }
 }
-@media (min-width: 761px) {
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
   /* (the darkening across from the menu's edge fades out downwards with the cover; it stopped at a line under the menu) */
   .home-fade { -webkit-mask-image: linear-gradient(to bottom, #000 40%, transparent); mask-image: linear-gradient(to bottom, #000 40%, transparent); }
 }
@@ -239,7 +239,7 @@ main.content:has(.home-hero) { isolation: isolate; position: relative; }
 @keyframes hero-cycle { 0% { opacity: 0; } 4% { opacity: 1; } 20% { opacity: 1; } 24% { opacity: 0; } 100% { opacity: 0; } }
 :root.pref-calm .home-hero-art.cycle .hero-slide { animation: none; opacity: 0; } :root.pref-calm .home-hero-art.cycle .s0 { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .home-hero-art.cycle .hero-slide { animation: none; opacity: 0; } .home-hero-art.cycle .s0 { opacity: 1; } }
-@media (min-width: 761px) {
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
   .home-hero { clip-path: inset(0 -100vw -220px -100vw); }
   .home-hero-art, .home-fade { --gap: max(0px, (100vw - var(--rail) - 2400px) / 2); left: calc(-1 * var(--rail) - var(--gap)); right: calc(-1 * var(--gap)); }
   .home-aura { left: calc(-1 * var(--rail) - max(0px, (100vw - var(--rail) - 2400px) / 2)); right: calc(-1 * max(0px, (100vw - var(--rail) - 2400px) / 2)); }
@@ -264,20 +264,20 @@ main.content:has(.home-hero) { isolation: isolate; position: relative; }
 .home-hero-art .cover { inset: -6% !important; width: auto !important; height: auto !important; }
 /* the menu's and the search bar's dividing lines are back on Home (owner, 12 Nov: "the sidebar not having a section line is weird, same with search"):
    soft, over the picture, with the menu a light frosted panel */
-@media (min-width: 761px) {
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
   body:has(.home-hero) .rail { background: color-mix(in srgb, var(--bg) 35%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border-right: 1px solid #f4efe61f; }
   body:has(.home-hero) .topbar { border-bottom: 1px solid #f4efe61a; }
 }
 /* the hero's own glow in the accent reaches the same edges as the picture (it stopped at the page's 1800px edge in a line on a wide window, and at the
    menu's edge: owner, 12 Nov: "this line is still here in the top right when the side bar is collapsed") */
-@media (min-width: 761px) {
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
   .home-hero::before { --gap: max(0px, (100vw - var(--rail) - 2400px) / 2); left: calc(-1 * var(--rail) - var(--gap)); right: calc(-1 * var(--gap)); }
 }
 
 /* ---- 12 Nov (owner: "move this hamburger menu over, it's too close to the edge"; "with the menu folded Home still has weird cut-offs and doesn't use
    the space we got"): the ☰ sits over the menu's icons, clear of the window's edge; the page may be wider (the 1800px cap left an empty band at the
    right of a wide window once the menu folded), and the rows of cards run to the window's edge instead of stopping short of it ---- */
-@media (min-width: 761px) {
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
   .top-left { padding-left: 17px; }
   .content { max-width: 2400px; }
   .content .row-scroll { margin-right: calc(-1 * clamp(16px, 4vw, 44px)); padding-right: clamp(16px, 4vw, 44px); scroll-padding-inline: 8px; }
@@ -320,14 +320,14 @@ main.content:has(.home-hero) { isolation: isolate; position: relative; }
 .home-tile b, .home-tile small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-tile small { color: var(--dim); font-size: 12.5px; }
 @media (max-width: 1100px) { .home-split { grid-template-columns: minmax(0, 1fr); gap: 8px; } }
-@media (max-width: 760px) { .home-jump { padding: 14px; gap: 14px; } .home-jump .home-jump-cover { width: 110px !important; height: 110px !important; } .home-tiles { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .home-jump { padding: 14px; gap: 14px; } .home-jump .home-jump-cover { width: 110px !important; height: 110px !important; } .home-tiles { grid-template-columns: minmax(0, 1fr); } }
 /* a half on its own (no playlists yet, say) takes the whole width, its tiles in three columns */
 .home-split:has(> .home-feature:only-child) { grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 761px) { .home-split > .home-feature:only-child .home-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) { .home-split > .home-feature:only-child .home-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 /* your playlists stand out: bigger covers than the other rows (owner, 12 Nov) */
 .home-playlists .row-scroll { grid-auto-columns: minmax(200px, 230px); }
 .home-playlists .card-title { font-size: 16px; }
-@media (max-width: 760px) { .home-playlists .row-scroll { grid-auto-columns: minmax(160px, 180px); } }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .home-playlists .row-scroll { grid-auto-columns: minmax(160px, 180px); } }
 /* the top two halves (owner, 12 Nov): Quick picks in two columns of rows when there is room, the playlists as a grid of big covers (3 across) */
 .home-picklist { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; }
 .home-plgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
@@ -335,13 +335,13 @@ main.content:has(.home-hero) { isolation: isolate; position: relative; }
 .home-plgrid .cover.square { width: 100%; height: auto; aspect-ratio: 1; }
 .home-plgrid .card-title, .home-plgrid .card-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 1400px) { .home-picklist { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 760px) { .home-plgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .home-plgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .home-split:has(> .home-feature:only-child) .home-plgrid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 /* (two columns even across the whole width: the two big Quick picks fill the top row; three left one small tile beside them) */
 .home-split:has(> .home-feature:only-child) .home-picklist { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .home-plgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 @media (max-width: 1400px) { .home-plgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 760px) { .home-plgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .home-plgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* the song playing now behind the greeting (owner, 12 Nov): it pans slowly from side to side and breathes a little (a minute each way), and a new song's
    cover fades in over two seconds */
@@ -404,7 +404,7 @@ ol.tracks > li { animation: m-rise .36s var(--m-ease) both; }
 .tracks .ver-list { margin: 0; padding: 0; border-left: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); }
 .tracks .ver-list .track { animation: m-rise .3s var(--m-ease) both; }
 /* Quick picks on a phone: the two big ones side by side (cover over the name), then one row per song */
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .home-picklist, .home-split .home-picklist { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
   .home-picklist > li:not(.pick-big) { grid-column: 1 / -1; }
   .home-picklist .pick.big { flex-direction: column; align-items: flex-start; }

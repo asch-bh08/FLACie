@@ -102,3 +102,15 @@ FullGraph (Info's graph full screen, Full screen); UpNextDrawer (iPod theme); An
 - Phone Recent (Detail RECENT): the web has no Recent page (Home's "Listen again" shelf is close but not the same list).
 - Web Charts, Import, Shared link: web only (they need the server).
 - The old sync dashboard (IpodSync.Web): a separate tool, not FLACie's player.
+
+## 28 Nov (owner): one menu, one tablet, one Now Playing
+- **A tablet or an unfolded Fold held upright is a tall phone** on the web as on the phone app: the tab bar at the foot, no side rail, pages and Now
+  Playing laid out as on a phone (every 760 px query in the web's stylesheets also covers a portrait window up to 1100 wide; the phone's
+  NowPlayingFit keeps its two-column layout for landscape only). On its side, or wider than 1100, the PC layout as before.
+- **One More.** Now Playing's More and every song menu (song lists, Up next, search results) are one sheet on both apps: the song at the top,
+  four tiles (Play next, Add to queue, Favourite, Add to playlist), then the rows, each an icon and its word (Now Playing's in Song, Playback and
+  More groups). More… is listed flat. The iPod skins keep their old flat list.
+- **Now Playing** (web and phone): the play row cascades shuffle · previous · PLAY · next · repeat ("oO0Oo"); under it Lyrics, Info, More; the PC
+  bar has no words and no duplicates of More (Add, Share), four slots each side.
+- Kept, not merged (they would remove a feature): the phone's Library tiles Recent and Downloads (the web has no offline copies or Recent page),
+  the web's Charts and Import.

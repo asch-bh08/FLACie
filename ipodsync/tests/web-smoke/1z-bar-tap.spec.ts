@@ -23,6 +23,10 @@ for (const size of [{ width: 390, height: 844 }, { width: 1400, height: 900 }]) 
     await page.locator('.tracks .track-main').first().click();
     const bar = page.locator('.bar').first();
     await expect(bar).toBeVisible({ timeout: 20_000 });
+    // paused, so the song (and the bar's layout) can't change between finding a point and clicking it (the mock's songs are short)
+    await bar.getByRole('button', { name: 'Pause' }).click();
+    await expect(bar.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+    await page.waitForTimeout(300);
     const box = (await bar.boundingBox())!;
     // every 5% along the bar, at its middle height: a point on a button is a button press, anywhere else opens the player
     for (let f = 0.03; f < 1; f += 0.05) {

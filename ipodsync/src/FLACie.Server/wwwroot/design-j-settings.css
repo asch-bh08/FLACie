@@ -118,7 +118,7 @@
 @media (max-width: 1024px) {
   .sp .subnav a, .sp .seg button, .sp .seg .chip, .sp .dj-set .seg button, .login .tab, .hp .hp-tabs button, .sp .btn, .login .btn, .sp .check-chip span, .sp .src-move .btn.icon { min-height: 44px; }
 }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .sp .subnav, .hp .hp-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
   .sp .subnav::-webkit-scrollbar, .hp .hp-tabs::-webkit-scrollbar { display: none; }
   .sp .subnav a, .hp .hp-tabs button { flex: none; }

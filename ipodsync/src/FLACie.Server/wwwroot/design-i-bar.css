@@ -29,7 +29,7 @@
 .player .play:hover { transform: none; filter: brightness(1.08); }
 
 /* a PC: the controls in the middle of the bar, and under them the seek bar with the time at either end: where it is on the left, the song's length on the right */
-@media (min-width: 761px) {
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
   .player .bar-controls { flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
   .player .seek { display: flex; align-items: center; gap: 10px; width: min(560px, 100%); max-width: none; font: 500 12px 'DM Mono', ui-monospace, monospace; color: rgba(244, 239, 230, .75); }
   .player .seek span { flex: none; width: 44px; font-variant-numeric: tabular-nums; }
@@ -50,7 +50,7 @@
 .player .bar-right { gap: 6px; }
 
 /* a phone: a floating rounded card above the tab bar, the progress line along its foot */
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .player { left: 10px; right: 10px; bottom: calc(var(--tabs) + 10px + env(safe-area-inset-bottom, 0px)); border-radius: 20px; box-shadow: 0 10px 30px rgba(0, 0, 0, .4);
     background: linear-gradient(90deg, color-mix(in srgb, var(--a) 30%, transparent), transparent 80%), var(--g); padding: 0; }
   .player .bar { height: auto; min-height: 64px; padding: 8px; gap: 10px; grid-template-columns: minmax(0, 1fr) auto auto; }
@@ -70,7 +70,7 @@
 
 /* a PC: the controls sit in the middle of the bar when there is room. The right-hand buttons are never squeezed below their own width (they used to
    spill left over Next and the seek line in a narrower window, the heart on top of Next in the Windows app): the middle gives up room instead. */
-@media (min-width: 761px) {
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
   /* the song (cover and title) keeps room for itself too: at 900 wide it was squeezed to nothing */
   .player .bar { grid-template-columns: minmax(150px, 1fr) minmax(200px, 560px) minmax(max-content, 1fr); }
   .player .bar-controls { width: 100%; }
@@ -80,14 +80,14 @@
 /* up to a wide monitor the same, since the DJ and mic buttons joined the right-hand group: it outgrew its third of the bar and pushed Play about 100 px
    left of the middle at 1440 wide (web suite, 31 Oct) */
 /* (the mini player button only goes in a narrow window: hiding it up to 1600 took it away from most laptops) */
-@media (min-width: 761px) and (max-width: 1600px) {
+@media (min-width: 761px) and (orientation: landscape) and (max-width: 1600px), (min-width: 1101px) and (max-width: 1600px) {
   .player .bar-right .vol input { width: 64px; }
   /* with the DJ's two buttons and the mini player button the group still pushed Play 64 px left at 1440 (1 Nov): slimmer buttons (34 px, still well over
      the 24 px a pointer target needs) and closer together give that back */
   .player .bar-right { gap: 2px; }
   .player .bar-right .icon-btn { width: 34px; height: 34px; }
 }
-@media (min-width: 761px) and (max-width: 1100px) {
+@media (min-width: 761px) and (orientation: landscape) and (max-width: 1100px) {
   .player .bar-right .icon-btn[aria-label^="Mini player"] { display: none; }
 }
 
@@ -121,13 +121,13 @@ body.np-open .dl-activity { display: none; }
 /* an upright tablet or a narrow window (761-1000 wide): with the DJ, the mic and the touch-sized buttons the right-hand group ran off the right edge and
    Shuffle ran under the song. Shuffle and Repeat move into More (they are in Now Playing too), and Full screen goes: a tap on the song opens it */
 .player .bar-menu .bar-narrow { display: none; }
-@media (min-width: 761px) and (max-width: 1000px) {
+@media (min-width: 761px) and (orientation: landscape) and (max-width: 1000px) {
   .player .bar-controls .buttons > [data-pip="shuffle"], .player .bar-controls .buttons > [data-pip="repeat"], .player .bar-right .icon-btn[aria-label="Full screen player"] { display: none; }
   .player .bar-menu .bar-narrow { display: flex; }
 }
 /* a short wide window (a laptop at 150% zoom): the bar was 60px tall with 72px of controls in it, so play and the seek line hung below the window. A
    slightly taller bar, a smaller cover and a lower play button */
-@media (orientation: landscape) and (max-height: 520px) and (min-width: 761px) {
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 761px) and (orientation: landscape), (orientation: landscape) and (max-height: 520px) and (min-width: 1101px) {
   :root { --bar: 72px; }
   .player .bar-song .cover { width: 46px; height: 46px; }
   .player .play { height: 44px; }
@@ -158,12 +158,12 @@ body.np-open .dl-activity { display: none; }
 .player { --bb: 44px; --bgap: 6px; --mid: 400px; }
 .player .bar-chip { padding: 3px 7px; border: 0; border-radius: var(--k-r-fmt, 5px); background: var(--t); color: var(--tf);
   font: 500 10.5px/1.3 'DM Mono', ui-monospace, monospace; letter-spacing: .06em; text-transform: uppercase; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 760px) { .player .bar-chip { letter-spacing: 0; font-size: 10px; } }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .player .bar-chip { letter-spacing: 0; font-size: 10px; } }
 .player .bar-chip.hires { background: #ffc857; color: #2a1d00; }
 .player .bar-controls .buttons > [data-pip="shuffle"], .player .bar-controls .buttons > [data-pip="repeat"] { width: var(--bb); height: var(--bb); border-radius: var(--k-r-btn, 16px); }
 .player .bar :is(.buttons, .bar-right, .devpick, .bar-more) > .icon-btn.on { background: color-mix(in srgb, var(--a) 22%, transparent); color: var(--a); }
 .player .bar :is(.buttons, .bar-right, .devpick, .bar-more) > .icon-btn.on:hover { background: color-mix(in srgb, var(--a) 30%, transparent); color: var(--a); }
-@media (min-width: 761px) {
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
   .player .bar { grid-template-columns: minmax(150px, 1fr) minmax(240px, var(--mid)) minmax(max-content, 1fr); gap: 24px; padding: 3px 20px 0 16px; }
   .player .bar-controls { gap: 4px; }
   .player .bar-controls .buttons { gap: 10px; }
@@ -180,12 +180,12 @@ body.np-open .dl-activity { display: none; }
   .player .bar-right .devpick .dot { top: 6px; right: 6px; }
 }
 /* the volume slider only where the right half has room for it; below that the mute button stays and Now Playing has the slider */
-@media (min-width: 761px) and (max-width: 1439px) { .player .bar-right .vol input { display: none; } }
+@media (min-width: 761px) and (orientation: landscape) and (max-width: 1439px), (min-width: 1101px) and (max-width: 1439px) { .player .bar-right .vol input { display: none; } }
 @media (min-width: 1600px) { .player { --mid: 520px; } .player .bar-right .vol input { width: 96px; } }
-@media (min-width: 761px) and (max-width: 1299px) {
+@media (min-width: 761px) and (orientation: landscape) and (max-width: 1299px), (min-width: 1101px) and (max-width: 1299px) {
   .player { --mid: 320px; }
   .player .bar { gap: 20px; }
   .player .bar-right .icon-btn[aria-label="Full screen player"] { display: none; }
 }
-@media (min-width: 761px) and (max-width: 1100px) { .player { --mid: 280px; } }
-@media (min-width: 761px) and (max-width: 1000px) { .player { --mid: 240px; --bb: 40px; --bgap: 4px; } .player .bar { gap: 16px; } }
+@media (min-width: 761px) and (orientation: landscape) and (max-width: 1100px) { .player { --mid: 280px; } }
+@media (min-width: 761px) and (orientation: landscape) and (max-width: 1000px) { .player { --mid: 240px; --bb: 40px; --bgap: 4px; } .player .bar { gap: 16px; } }

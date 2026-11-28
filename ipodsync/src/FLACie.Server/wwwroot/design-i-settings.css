@@ -76,7 +76,7 @@
 .login .qc { border-radius: 18px; background: var(--surface-2); }
 .login details summary { font-family: var(--mono); font-size: 12px; letter-spacing: .06em; color: var(--dim); }
 
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .sp .panel { padding: 18px; border-radius: 20px; }
   .sp .admin-block { padding: 18px; }
   /* sub-nav chips scroll sideways in one row rather than stacking in many lines */
@@ -102,7 +102,7 @@
 /* the pages that never got much attention (owner, 7 Nov): Devices' and Jam's sentences read in the app's own sans, not the typewriter face kept for
    short captions; the Headphone test's spectrum takes less room on a phone while nothing plays */
 .sp > .hint, .sp .panel p { font-family: var(--sans); font-size: 14.5px; line-height: 1.55; letter-spacing: 0; }
-@media (max-width: 760px) { .hp-scope { height: 96px; } }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .hp-scope { height: 96px; } }
 
 /* ONE APP 1h: on a big screen a short Account page shares its spare height out between its parts rather than ending in one empty band */
 @media (min-width: 1600px) and (min-height: 900px) {

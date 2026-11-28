@@ -39,7 +39,7 @@ main.content > :nth-child(3) { animation: j-in .32s var(--j-ease) .08s backwards
 /* ---- the side menu: words in the sans (no typewriter captions), the page you are on a soft pill, folding to icons smoothly ---- */
 .rail-label { font-family: var(--sans); font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: none; color: var(--dim); }
 .rail a { min-height: 40px; }
-@media (min-width: 761px) { .rail { transition: width .26s var(--j-ease), padding .26s var(--j-ease); } }
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) { .rail { transition: width .26s var(--j-ease), padding .26s var(--j-ease); } }
 
 /* ---- Home: before anything has been played there is no cover behind the greeting, so the hero is only as tall as its words ---- */
 .home-hero:not(:has(.home-hero-art)) { min-height: 0; padding-top: 64px; }
@@ -66,7 +66,7 @@ main.content > :nth-child(3) { animation: j-in .32s var(--j-ease) .08s backwards
    frame is as big as its height allows (a fixed 530 px guess left a 360 x 640 phone a 64 px cover with the buttons in the bottom band, and pushed the frame
    under the top bar on a 390 x 844 one). The frame sits at the foot of its box, right over the time. (living-sleeve.css loads after this sheet, hence the
    .ls in front.) ---- */
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .ls .ls-art { flex: 1 1 0; min-height: 0; container-type: size; place-items: end center; }
   .ls .ls-frame { width: min(100cqw, 100cqh, 44dvh); }
   .ls .ls-cover { width: calc(min(100cqw, 100cqh, 44dvh) - 2 * var(--frame)); align-self: end; margin-bottom: var(--frame); }

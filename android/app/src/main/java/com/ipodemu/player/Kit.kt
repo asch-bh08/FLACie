@@ -192,6 +192,21 @@ fun Small(text: String, modifier: Modifier = Modifier, color: Color = LocalSchem
 fun Label(text: String, modifier: Modifier = Modifier, color: Color = LocalScheme.current.onBgDim, maxLines: Int = 1, align: TextAlign = TextAlign.Start) =
     KitTextLine(AnnotatedString(text.uppercase()), KitText.label(color, align), modifier, maxLines)
 
+/** A tile at the top of a song's sheet: its icon over its word on glass, 84 dp tall; on (a favourite) in the accent. */
+@Composable
+private fun SheetTile(item: SheetItem, colours: SheetColours, accent: Color, modifier: Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(Kit.rButton)
+    Column(
+        modifier.heightIn(min = 84.dp).clip(shape).background(colours.ink.copy(alpha = .08f)).semantics(mergeDescendants = true) { role = Role.Button }.clickable(onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+    ) {
+        GlyphIcon(item.glyph, Modifier.size(24.dp), if (item.selected) accent else colours.ink)
+        BasicText(item.label, style = TextStyle(color = if (item.selected) accent else colours.ink, fontSize = 12.5.sp, fontFamily = DesignFonts.sans, fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
 // ---- buttons -------------------------------------------------------------------------------------------------------
 
 enum class MainKind { PRIMARY, SECONDARY }
@@ -493,7 +508,20 @@ fun Sheet(
                 // the title and the subtitle scroll with the rows (a long subtitle was cut, and on a phone on its side at big text a fixed header
                 // left the rows no room)
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 12.dp)) {
-                    Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 6.dp).semantics(mergeDescendants = true) { heading() }) {
+                    if (s.art != null) {
+                        // a song's sheet: its cover beside the title, then the four done most as tiles (owner, 28 Nov: one More on both apps)
+                        Row(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp).semantics(mergeDescendants = true) { heading() },
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            ArtImage(s.art.ifEmpty { null }, Modifier.size(56.dp), thumb = true, corner = 10.dp)
+                            Column(Modifier.weight(1f)) {
+                                Section(s.title, color = colours.ink, maxLines = 1)
+                                if (!s.subtitle.isNullOrEmpty()) Small(s.subtitle, color = colours.dim, maxLines = 1)
+                            }
+                        }
+                        if (s.tiles.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            s.tiles.forEachIndexed { i, item -> SheetTile(item, colours, accent, Modifier.weight(1f).then(if (i == 0 && focusFirst) Modifier.focusRequester(first) else Modifier)) { onPick(item) } }
+                        }
+                    } else Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 6.dp).semantics(mergeDescendants = true) { heading() }) {
                         Title(s.title, color = colours.ink, maxLines = 3)
                         if (!s.subtitle.isNullOrEmpty()) Small(s.subtitle, color = colours.dim, maxLines = 8)
                     }

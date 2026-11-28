@@ -764,16 +764,16 @@ class SheetItem(
 )
 
 @Composable
-fun ActionSheet(title: String, subtitle: String?, items: List<SheetItem>, onDismiss: () -> Unit) {
+fun ActionSheet(title: String, subtitle: String?, items: List<SheetItem>, spec: SheetSpec? = null, onDismiss: () -> Unit) {
     // design I has one sheet, the kit's; the iPod skins keep this one
     if (LocalStyle.current.modern) {
         // a new menu is a new sheet: keyed, so a closing one's delayed dismiss dies with it instead of closing its successor
         androidx.compose.runtime.key(items) {
             var open by remember { androidx.compose.runtime.mutableStateOf(true) }
-            val spec = remember { SheetSpec(title, subtitle, items) }
+            val kit = remember { spec ?: SheetSpec(title, subtitle, items) }
             val scope = androidx.compose.runtime.rememberCoroutineScope()
             // a close slides down first; a row closes at once, as before, so a sheet it opens is not closed after it
-            Sheet(if (open) spec else null, { if (open) { open = false; scope.launch { kotlinx.coroutines.delay(230L); onDismiss() } } }, focusFirst = true,
+            Sheet(if (open) kit else null, { if (open) { open = false; scope.launch { kotlinx.coroutines.delay(230L); onDismiss() } } }, focusFirst = true,
                 onPick = { onDismiss(); it.onClick() })
         }
         return

@@ -8,6 +8,8 @@ account in claude.ai/code on this GitHub repo; no frank, no phone, no emulator).
 2. At the end of each piece of work (and before you run out of usage): add a short entry at the TOP of `docs/waves/team-log.md`, commit, push.
    Entry: date and who (Local/Cloud), what is done (commits), what is half done, what you need from the other. Five lines at most.
 3. Keep it cheap: read only the files your spec names, run only the tests for what you changed while building, the full suite before you hand over.
+4. (29 Nov) What only this PC can check: the Retro / iPod web specs (1o, 1r, 1v, 1t: the cloud's Chromium fails them all on its own), 1z-np-curve and 1z-np-open-steady (.data-real-ls/), and anything on the phone (emulator). A Cloud change that touches Retro / iPod or the phone is not done until Local has run those here; say so in the team log ("needs a local run: ...") and Local runs them before merging. Local: run web specs with nothing heavy alongside (no Gradle daemons, no emulator): Chromium crashes when memory is short and looks like a real failure.
+5. (29 Nov) Owner's goal, ONE APP: the same buttons on every page and on web and phone (kind, icon or word, order, where it sits; colours follow the cover). The parity tool's button check (ipodsync/tools/parity) is part of the release gate once it lands.
 
 ## Who builds what (specs in docs/waves/specs/, list in docs/waves/features-2026-11-05.md)
 - **Cloud**, branch `cloud/dj-server` from `ui/living-sleeve`: server-side work that needs no device:

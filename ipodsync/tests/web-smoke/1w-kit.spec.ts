@@ -45,7 +45,7 @@ async function measure(page: Page) {
       <label class="switch-row"><input type="checkbox" checked><i class="switch" data-k="switch"></i></label>
       <a class="dv-btn" data-k="dv-btn">Play here</a><button class="pl-tool" data-k="pl-tool">Refresh</button><a class="mood" data-k="mood">Chill</a><a class="mood on" data-k="mood-on">Focus</a>
       <button class="chipbtn" data-k="chipbtn">Sort</button><button class="x-chip" data-k="x-chip">Rock</button>
-      <span class="dv-chip" data-k="dv-chip">This device</span><span class="badge" data-k="badge">New</span><span class="dev-chip" data-k="dev-chip">On</span><span class="tag" data-k="tagold">Live</span>
+      <span class="dv-chip" data-k="dv-chip">This device</span><span class="badge" data-k="badge">New</span><span class="tag" data-k="tagold">Live</span>
       <span class="badge fmt" data-k="badge-fmt">MP3 320</span><span class="ls-chip" data-k="ls-chip">FLAC</span>
       <button class="ls-slot" data-k="ls-slot">${svg}<span>Info</span></button>
       <div class="empty-state" data-k="empty"><p class="status">Nothing here yet.</p></div>`;
@@ -96,7 +96,8 @@ for (const size of [
     expect(k['slot-on'].bg).not.toBe(k.slot.bg);
     expect(k.icon).toMatchObject({ h: s.icon, w: s.icon, radius: '16px' });   // one button shape: no circles
     // tags
-    for (const b of ['tag', 'dv-chip', 'badge', 'dev-chip', 'tagold']) { expect(k[b].size, b).toBe('11.5px'); expect(k[b].weight, b).toBe('600'); expect(k[b].radius, b).toBe('999px'); expect(k[b].border, b).toBe('1px'); }
+    // (.dev-chip is gone: nothing used it any more, step 5 clean-up, 28 Nov)
+    for (const b of ['tag', 'dv-chip', 'badge', 'tagold']) { expect(k[b].size, b).toBe('11.5px'); expect(k[b].weight, b).toBe('600'); expect(k[b].radius, b).toBe('999px'); expect(k[b].border, b).toBe('1px'); }
     for (const b of ['fmt', 'badge-fmt', 'ls-chip']) { expect(k[b].size, b).toBe('10.5px'); expect(k[b].radius, b).toBe('5px'); expect(k[b].transform, b).toBe('uppercase'); expect(k[b].family, b).toMatch(/DM Mono/); }
     expect(k['fmt-hires'].bg).toBe('rgb(255, 200, 87)');   // Hi-Res amber
     // card, row, switch, empty

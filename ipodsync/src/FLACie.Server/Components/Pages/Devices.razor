@@ -88,9 +88,9 @@
                     @if (playing && s.Controllable)
                     {
                         <span class="dv-remote" role="group" aria-label="Remote control of @name">
-                            <button class="dv-btn" @onclick='() => live.Connect.CommandAsync(s, "PreviousTrack")'><Icon Name="prev" Size="16" /><span>Previous</span></button>
-                            <button class="dv-btn" @onclick='() => live.Connect.CommandAsync(s, "PlayPause")'><Icon Name="@(s.Paused ? "play" : "pause")" Size="16" /><span>@(s.Paused ? "Play" : "Pause")</span></button>
-                            <button class="dv-btn" @onclick='() => live.Connect.CommandAsync(s, "NextTrack")'><Icon Name="next" Size="16" /><span>Next</span></button>
+                            <button class="dv-btn dv-ic" @onclick='() => live.Connect.CommandAsync(s, "PreviousTrack")' aria-label="Previous" title="Previous"><Icon Name="prev" Size="20" /></button>
+                            <button class="dv-btn dv-ic dv-ic-main" @onclick='() => live.Connect.CommandAsync(s, "PlayPause")' aria-label="@(s.Paused ? "Play" : "Pause")" title="@(s.Paused ? "Play" : "Pause")"><Icon Name="@(s.Paused ? "play" : "pause")" Size="22" /></button>
+                            <button class="dv-btn dv-ic" @onclick='() => live.Connect.CommandAsync(s, "NextTrack")' aria-label="Next" title="Next"><Icon Name="next" Size="20" /></button>
                         </span>
                     }
                 </div>
@@ -160,7 +160,7 @@
                         <span class="dv-when"><b>@DeviceLabels.Ago(m.At, NowMs)</b><small>@DateTimeOffset.FromUnixTimeMilliseconds(m.At).ToLocalTime().ToString("HH:mm")</small></span>
                         <Cover ArtKey="@ArtOf(m)" Size="44" />
                         <span class="dv-what"><b>@m.Title</b><small>@m.Artist · @DeviceLabels.Where(m.PositionMs, m.Context)@(m.Paused ? " · paused" : "")</small></span>
-                        <button class="dv-btn" @onclick="() => CarryOn(m)" aria-label="Carry on from @m.Title at @DeviceLabels.Clock(m.PositionMs), @Named(d), @DeviceLabels.Ago(m.At, NowMs)"><Icon Name="play" Size="16" /><span>Carry on</span></button>
+                        <button class="dv-btn dv-ic dv-carry" @onclick="() => CarryOn(m)" aria-label="Carry on from @m.Title at @DeviceLabels.Clock(m.PositionMs), @Named(d), @DeviceLabels.Ago(m.At, NowMs)" title="Carry on"><Icon Name="play" Size="20" /></button>
                     </li>
                 }
                 </ol>

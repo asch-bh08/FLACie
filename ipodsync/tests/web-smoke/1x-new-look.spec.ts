@@ -80,8 +80,8 @@ test.describe('phone (390 x 844)', () => {
     }
     const shuf = page.locator('.ls-transport .ls-shuf'), rep = page.locator('.ls-transport .ls-rep');
     await expect(shuf).toBeVisible(); await expect(rep).toBeVisible();
-    const words = await page.locator('.ls-actions > .ls-slot, .ls-actions .ls-more-btn').allInnerTexts();
-    expect(words.map((w) => w.trim())).toEqual(['Lyrics', 'Info', 'More']);
+    const words = await page.locator('.ls-actions > .ls-slot, .ls-actions .ls-more-btn').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+    expect(words).toEqual(['Lyrics', 'Info', 'More options']);   // (icons only since 28 Nov)
     const before = await shuf.evaluate((e) => getComputedStyle(e).backgroundColor);
     await shuf.click(); await page.waitForTimeout(400);
     expect(await shuf.evaluate((e) => getComputedStyle(e).backgroundColor)).not.toBe(before);

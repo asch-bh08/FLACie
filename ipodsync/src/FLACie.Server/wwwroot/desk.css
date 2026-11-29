@@ -11,7 +11,8 @@
 /* the desk taller than 16:9 (the panel open, a 4:3 or 16:10 screen): the scene stays 16:9 (everything keeps its size), and the spare height above and below it
    (--gap, each side: registered as a length so it is worked out against the desk, not the scene) spreads the props out: the top row moves up, the bottom row
    down, the iPod and what lies around it in the middle stay. No spare height (a wide window), nothing moves */
-@property --gap { syntax: "<length>"; inherits: true; initial-value: 0px; }
+/* (--gap is registered in app.css, and in Retro on Android's index.html, not here: this sheet is added to a live page on the way into Retro, and an
+   @property arriving that way crashed Chromium's renderer, even one already registered: 1o-ipod-desk-sizes, 29 Nov) */
 .desk-scene { --gap: max(0px, calc((100cqh - min(100cqw, 177.78cqh) * .5625) / 2)); }
 .desk-journal, .desk-open { margin-top: calc(var(--gap) * -.75); }
 .desk-rack { margin-top: calc(var(--gap) * -.35); }

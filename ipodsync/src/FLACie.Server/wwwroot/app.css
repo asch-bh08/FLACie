@@ -1,5 +1,8 @@
 /* FLACie Web. Same look as the Android app: near-black surfaces, one pink accent, the cover art carrying the colour.
    Desktop: a navigation rail on the left and the player along the bottom. Phones: tabs along the bottom, the player above them. */
+/* the Retro desk's spare height (desk.css), registered here, on every page from the start: desk.css is only fetched on the way into Retro, and an @property
+   in a stylesheet added to a live page crashed Chromium's renderer (29 Nov) */
+@property --gap { syntax: "<length>"; inherits: true; initial-value: 0px; }
 :root {
   --bg: #0b0b0e; --surface: #15151a; --surface-2: #1e1e25; --surface-3: #282832; --line: #2a2a33;
   --ink: #f4f3f7; --dim: #a9a6b3; --faint: #6f6c78;

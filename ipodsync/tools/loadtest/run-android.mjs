@@ -355,7 +355,11 @@ async function scenarioNpMemory() {
   if (!bar) throw new Error('no mini bar to open Now Playing');
   tapAt(300, bar.cy); await sleep(6000);
   shot(path.join(SHOTS, 'np-memory.png'));
-  result.scenarios['np-memory'] = { playing: sp.ok, firstSongMs: sp.ms, pssMb: await pssSettled() };
+  const pssMb = await pssSettled();
+  // where it goes (App Summary of dumpsys meminfo, KB -> MB): Java heap, native heap, graphics, code, stack, other
+  const sum = sh(`dumpsys meminfo ${PKG}`, { quiet: true }), part = (n) => { const m = new RegExp(n + ':\\s+(\\d+)').exec(sum); return m ? Math.round(Number(m[1]) / 1024) : null; };
+  const parts = { javaHeap: part('Java Heap'), nativeHeap: part('Native Heap'), graphics: part('Graphics'), code: part('Code'), stack: part('Stack'), privateOther: part('Private Other') };
+  result.scenarios['np-memory'] = { playing: sp.ok, firstSongMs: sp.ms, pssMb, parts };
   log(`np-memory: ${result.scenarios['np-memory'].pssMb} MB (first song ${sp.ms} ms)`);
 }
 

@@ -278,6 +278,10 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                         if (plumbing) SettingRow("Plex", if (lib.plexConnected) "Connected" else "Not connected", chevron = true) { ui.plexSetupOpen = true }
                         if (plumbing) SettingRow("NAS", if (lib.nasConnected) "Connected" else "Not connected", chevron = true) { ui.nasSetupOpen = true }
                         SettingRow("Reload library", if (lib.scanning) "Scanning ${lib.scanCount}…" else null, desc = "Reads this phone's music and the servers' song lists again", action = "Reload") { lib.rescan() }
+                        // on by default (owner, 29 Nov); off, the Jellyfin copies of this account's playlists are its own; synced in the profile
+                        if (!ui.guest) SettingRow("Share my playlists", if (prefs.sharePlaylists) "On" else "Off", toggle = true, desc = "Everyone on this server can see and play your playlists. Your favourites are always yours alone.") {
+                            prefs.sharePlaylists = !prefs.sharePlaylists; app.account.schedulePush()
+                        }
                         if (!ui.guest) SettingRow("Download log", "Open", chevron = true) { ui.downloadsOpen = true }
                         SettingRow("Headphone test", "Tones, bass, 3D", chevron = true) { ui.headphonesOpen = true }
                         // Alexa is linked on FLACie Web (parity, 7 Nov: the phone had no way there): the row opens that part of its Settings

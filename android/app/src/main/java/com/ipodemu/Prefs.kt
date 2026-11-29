@@ -262,6 +262,11 @@ class Prefs(ctx: Context) {
     var openYtdl: Boolean
         get() = sp.getBoolean("openytdl", false)
         set(v) = sp.edit().putBoolean("openytdl", v).apply()
+    /** Whether this account's playlists, copied to Jellyfin, are open to everyone on the server (owner, 29 Nov: an option, on by default).
+     *  Kept in the account's profile, so the web and every phone show the same switch. */
+    var sharePlaylists: Boolean
+        get() = sp.getBoolean("shareplaylists", true)
+        set(v) = sp.edit().putBoolean("shareplaylists", v).apply()
     var openOrder: String
         get() = sp.getString("openorder", "archive,audius,jamendo") ?: "archive,audius,jamendo"
         set(v) = sp.edit().putString("openorder", v).apply()

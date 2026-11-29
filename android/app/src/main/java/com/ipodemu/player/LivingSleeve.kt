@@ -180,7 +180,8 @@ private fun SText(
 
 @Composable
 private fun SText(text: String, modifier: Modifier = Modifier, family: FontFamily = SleeveFonts.sans, size: Float = 14f, weight: FontWeight = FontWeight.Medium, color: Color = Ink, maxLines: Int = 1, spacing: Float = 0f) =
-    SText(AnnotatedString(text), modifier, family, size, weight, color, maxLines, spacing)
+    // plain words on BasicText's String path (lighter than wrapping them in an AnnotatedString)
+    BasicText(text, modifier, style = TextStyle(color = color, fontSize = size.sp, fontWeight = weight, fontFamily = family, letterSpacing = spacing.em), maxLines = maxLines, overflow = TextOverflow.Ellipsis)
 
 @Composable
 fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {

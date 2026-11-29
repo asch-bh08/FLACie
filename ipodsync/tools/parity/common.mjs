@@ -83,7 +83,8 @@ const pngWidth = (f) => { const b = Buffer.alloc(24); const fd = fs.openSync(f, 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 /** data = { web: {at, sizes: {sizeId: {screenId: {img, flags[]}}}}, phone: {...} } -> index.html. One row per screen, one column pair per size. */
-export function writePage(outDir, data) {
+// (extra / extraCss: the Buttons section from buttons.mjs, which imports this file, so it is handed in rather than imported)
+export function writePage(outDir, data, extra = '', extraCss = '') {
   const sides = ['web', 'phone'];
   const cell = (side, size, scr) => {
     const r = data[side]?.sizes?.[size.id]?.[scr.id];
@@ -120,13 +121,15 @@ thead th:first-child,tbody th{width:140px;text-align:left}
 .bandbox{position:absolute;left:0;right:0;background:rgba(229,57,53,.28);outline:2px dashed var(--bad)}
 td.bad{background:var(--badbg)}ul{margin:4px 0 0;padding-left:16px;color:var(--bad)}.none{color:var(--mut)}.err{color:var(--bad)}
 .sum li{color:var(--fg)}.wrap{overflow-x:auto}
+${extraCss}
 </style></head><body>
 <h1>Parity check</h1>
 <p><a href="np-1g2.html">Now Playing rethink (1g-2): the three mock-up layouts beside today's player</a></p>
 <p class="mut">Web shot ${esc(data.web?.at ?? 'never')} · phone shot ${esc(data.phone?.at ?? 'never')} (emulator, mock library). Flags: off screen,
 overlapping controls, sideways scroll, and an empty band (a strip over ${BAND * 100}% of the height with nothing in it, drawn in red).
 Made by <code>node ipodsync/tools/parity/run.mjs</code>.</p>
-<nav>${SIZES.filter((s) => sides.some((sd) => data[sd]?.sizes?.[s.id])).map((s) => `<a href="#${s.id}">${esc(s.name)}</a>`).join(' ')}</nav>
+<nav>${extra ? '<a href="#buttons">Buttons</a> ' : ''}${SIZES.filter((s) => sides.some((sd) => data[sd]?.sizes?.[s.id])).map((s) => `<a href="#${s.id}">${esc(s.name)}</a>`).join(' ')}</nav>
+<div class="wrap">${extra}</div>
 <h2>Flagged (${problems.length})</h2>
 <ul class="sum">${problems.map(([side, size, scr, f]) => `<li><a href="#${size.id}">${esc(size.name)}</a> · ${side} · ${esc(scr.name)}: ${esc(f.map((x) => x.text).join('; '))}</li>`).join('')}</ul>
 <div class="wrap">${sec}</div>

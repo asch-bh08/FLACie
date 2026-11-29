@@ -772,3 +772,11 @@ Tools fixed on the way (the 28-29 Nov changes broke them): the phone tab words a
 | Minified release APK | 52.92 MB | 52.96 MB |
 The emulator draws in software, so nearly every frame counts as janky on both; compare the two columns, not against 16 ms. One run each: cold start and memory are within run-to-run noise except memory on Now Playing (+11 MB). First sync to all 10,000 songs: b147 13.8 s to the first songs, 29.2 s to all; not taken on this build (the Songs page no longer shows the "N songs" line the driver counts).
 - 29 Nov Local: b148 out + web deployed. Fixed here: iPod desk crash (lazy Retro + desk.css @property: now in app.css), favourites crossing accounts (ChooseProfile/ProfileOwner: NAS-only sign-in no longer takes a Jellyfin account's copy), Share my playlists setting (profile services.shareplaylists, phone sends IsPublic), phone tablet rail (NavRailRule), graph close. Cloud next: the button flags in docs/parity/index.html (Buttons section; run `node ipodsync/tools/parity/run.mjs --web --buttons --phone-walk <walk dir>`), and 1o-ipod-desk-page :242/:298 flaky in long runs.
+- 29 Nov evening, owner's photos of Dad's phone (Galaxy S22 = 360x780 dp; b148). Fix next, phone app at 360 wide (we only test 390+; add 360x780 to the walk):
+  1. Library tiles: words cut ("Favou…", "Downl…", "New s…", "120 pla…"): two columns too narrow at 360; let the tile text wrap or drop the counts to a second line that fits.
+  2. Now Playing row: the Lyrics slot when on is white with NO icon (white on white); Info's icon still shows when on. Check every slot's on-state contrast.
+  3. Full-screen graph at 360: Shuffle (on) is a big white circle, Repeat squashed to a sliver at the row's right edge: the row overflows.
+  4. Home: Quick picks / shelves sit under the mini player (first row half hidden); the account menu drops over the page.
+  5. Devices: "Other devices" shows only the mini player under its heading (no card for the other device).
+  6. Dad's Favourites = 47 songs: the owner's hearts copied before the fix (clean-up waits for the owner's OK).
+  Owner's new request: the mini player's progress goes all the way round the bar's edge, like the dotted progress ring round the Now Playing cover (phone first, then the web's phone-width bar).

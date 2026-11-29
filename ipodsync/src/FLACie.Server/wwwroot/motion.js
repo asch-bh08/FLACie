@@ -109,16 +109,8 @@
   // The player's own slide-down plays instead.)
   M.npClosing = () => { };
 
-  // ---- Retro: a new scene, look, model or colour cross-fades with a slide (the panel stays) ----
-  const sceneMove = btn => {
-    const stage = document.querySelector(".ipod-stage");
-    if (!stage || btn.classList.contains("on") || !vtOK()) return;
-    const was = ["data-scene", "data-look", "data-model", "data-color"].map(a => stage.getAttribute(a)).join("|");
-    run("scene", async () => {
-      await until(() => { const s = document.querySelector(".ipod-stage"); return !s || ["data-scene", "data-look", "data-model", "data-color"].map(a => s.getAttribute(a)).join("|") !== was; }, 600);
-      await new Promise(r => requestAnimationFrame(() => r()));
-    });
-  };
+  // ---- Retro: no page-wide cross-fade on a new scene, look, model or colour (29 Nov): its snapshot covered the whole page while it was taken and
+  // played, so every change froze Retro for a second or more on a big page (~10 s on the owner's PC). A change is instant; the iPod's own parts move ----
 
   // ---- what was pressed: for the pop-up's spring point, the flying covers, and the rows' places before a change ----
   const POP = ".menu, .account-menu, .devpop, .dd-menu, .dl-menu";
@@ -150,8 +142,6 @@
       const c = (a.closest(".card") || a).querySelector(".cover");
       if (c) { heroFrom = c; heroAt = performance.now(); }
     }
-    const scene = t.closest(".scene-chips button[data-scene], .ipod-dock button[data-look], .dock-models button[data-model], .ipod-dock .swatch");
-    if (scene) sceneMove(scene);
   }, true);
 
   // ---- pop-ups: the spring point is the button that opened it ----

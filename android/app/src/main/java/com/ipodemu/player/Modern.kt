@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
@@ -299,18 +300,20 @@ private fun LibTiles(tiles: List<LibTile>) {
     val sc = LocalScheme.current
     val shape = RoundedCornerShape(Kit.rCard)
     val rowH = kitSizes().row
+    val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 400
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         for (row in tiles.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             for (t in row) Row(
-                Modifier.weight(1f).height(rowH).clip(shape).background(Kit.glassFill).border(1.dp, Kit.glassRim, shape)
+                // at least a row tall, taller rather than cut ("Favou…", "120 pla…" on a 360 dp S22, owner 29 Nov); a narrow phone a smaller icon square
+                Modifier.weight(1f).heightIn(min = rowH).clip(shape).background(Kit.glassFill).border(1.dp, Kit.glassRim, shape)
                     .semantics { contentDescription = t.title; stateDescription = t.sub; role = androidx.compose.ui.semantics.Role.Button }.clickable(onClick = t.onClick)
-                    .padding(horizontal = 14.dp),
+                    .padding(horizontal = if (narrow) 10.dp else 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(sc.accent.copy(alpha = .16f)), contentAlignment = Alignment.Center) { GlyphIcon(t.glyph, Modifier.size(22.dp), sc.accent) }
-                Column(Modifier.padding(start = 12.dp)) {
+                Box(Modifier.size(if (narrow) 34.dp else 40.dp).clip(RoundedCornerShape(12.dp)).background(sc.accent.copy(alpha = .16f)), contentAlignment = Alignment.Center) { GlyphIcon(t.glyph, Modifier.size(if (narrow) 20.dp else 22.dp), sc.accent) }
+                Column(Modifier.padding(start = if (narrow) 10.dp else 12.dp)) {
                     Body(t.title, weight = FontWeight.SemiBold)
-                    Small(t.sub)
+                    Small(t.sub, maxLines = 2)
                 }
             }
             if (row.size == 1) Box(Modifier.weight(1f))

@@ -142,15 +142,15 @@ fun kitSizes(): KitSizes = Kit.sizes(kitTight())
 /** The five named styles. Sizes are sp; Title and Section put the last word in italics. */
 object KitText {
     fun title(color: Color, align: TextAlign = TextAlign.Start) =
-        TextStyle(color = color, fontSize = 30.sp, fontFamily = DesignFonts.serif, textAlign = align, lineHeight = 31.5.sp, letterSpacing = (-0.01f).em)
+        TextStyle(color = color, fontSize = KitTokens.TITLE.sp, fontFamily = DesignFonts.serif, textAlign = align, lineHeight = (KitTokens.TITLE * 1.05f).sp, letterSpacing = (-0.01f).em)
     fun section(color: Color, align: TextAlign = TextAlign.Start) =
-        TextStyle(color = color, fontSize = 24.sp, fontFamily = DesignFonts.serif, textAlign = align, lineHeight = 25.2.sp, letterSpacing = (-0.01f).em)
+        TextStyle(color = color, fontSize = KitTokens.SECTION.sp, fontFamily = DesignFonts.serif, textAlign = align, lineHeight = (KitTokens.SECTION * 1.1f).sp, letterSpacing = (-0.01f).em)
     fun body(color: Color, weight: FontWeight = FontWeight.Normal, align: TextAlign = TextAlign.Start) =
-        TextStyle(color = color, fontSize = 16.sp, fontFamily = DesignFonts.sans, fontWeight = weight, textAlign = align)
+        TextStyle(color = color, fontSize = KitTokens.BODY.sp, fontFamily = DesignFonts.sans, fontWeight = weight, textAlign = align)
     fun small(color: Color, weight: FontWeight = FontWeight.Normal, align: TextAlign = TextAlign.Start) =
-        TextStyle(color = color, fontSize = 14.sp, fontFamily = DesignFonts.sans, fontWeight = weight, textAlign = align)
+        TextStyle(color = color, fontSize = KitTokens.SMALL.sp, fontFamily = DesignFonts.sans, fontWeight = weight, textAlign = align)
     fun label(color: Color, align: TextAlign = TextAlign.Start) =
-        TextStyle(color = color, fontSize = 11.sp, fontFamily = DesignFonts.mono, fontWeight = FontWeight.Medium, letterSpacing = 0.12f.em, textAlign = align)
+        TextStyle(color = color, fontSize = KitTokens.LABEL.sp, fontFamily = DesignFonts.mono, fontWeight = FontWeight.Medium, letterSpacing = KitTokens.LABEL_TRACK.em, textAlign = align)
 
     /** A Title or Section's two parts: the words in the upright serif and the last one in italics (no italics for a bare number). */
     fun titleParts(text: String): Pair<String, String> = splitLastWords(text, if (text.isNotBlank() && text.none { it.isLetter() }) -1 else 1)

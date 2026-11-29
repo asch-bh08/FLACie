@@ -580,17 +580,18 @@ private fun SleeveControls(snap: PlayerSnap, p: SleevePalette, modifier: Modifie
     // shuffle | previous | play | next | repeat, big (owner, 26 Nov: car mode's feel), play the biggest.
     // NowPlayingFit says big or a step down; only a very narrow screen shrinks them further, gaps too, so the three always fit
     BoxWithConstraints(modifier.fillMaxWidth().widthIn(max = 520.dp)) {
-        // a tall screen: the row grows with the height instead of leaving gaps (NowPlayingFit.heightGrow; the three already fill the width)
-        val k = NowPlayingFit.controlsScale(maxWidth.value, big) * grow
-        // "oO0Oo" (owner, 28 Nov): shuffle and repeat the smallest at the row's ends, previous / next bigger, play the biggest; the five share the row
-        val toggleH = (if (big) 50f else 44f) * k
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(.74f)) { SleeveToggleFill(Glyph.SHUFFLE, if (snap.shuffle) "Shuffle on" else "Shuffle off", snap.shuffle, p, toggleH) { app.shuffleTap() } }
-            Box(Modifier.weight(1f)) { SleevePillButton(Glyph.PREV, "Previous", p, k, big, fill = true) { app.player.prev() } }
-            Box(Modifier.weight(1.34f)) { SleevePlay(snap.playing, p, k, big, focus = true, fill = true) { app.player.toggle() } }
-            Box(Modifier.weight(1f)) { SleevePillButton(Glyph.NEXT, "Next", p, k, big, fill = true) { app.player.next() } }
-            Box(Modifier.weight(.74f)) {
-                SleeveToggleFill(if (snap.repeat == RepeatCycle.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, RepeatCycle.label(snap.repeat), snap.repeat != RepeatCycle.OFF, p, toggleH) { repeatTap(app) }
+        // fixed sizes from design/tokens.json, the web's too (owner, 29 Nov: the phone's shuffle was a stretched bar, the web's a square: "ONE APP");
+        // only a screen too narrow for the five shrinks them all together
+        val ts = Kit.transport(!big, short = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < KitTokens.SHORT_BELOW_H)
+        val need = (ts.toggleW * 2 + ts.skipW * 2 + ts.playW).value + 4 * 10f
+        val k = (maxWidth.value / need).coerceAtMost(1f)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(ts.toggleW * k, ts.toggleH * k)) { SleeveToggleFill(Glyph.SHUFFLE, if (snap.shuffle) "Shuffle on" else "Shuffle off", snap.shuffle, p, ts.toggleH.value * k, ts.icon) { app.shuffleTap() } }
+            SleevePillButton(Glyph.PREV, "Previous", p, sized = ts, k = k) { app.player.prev() }
+            SleevePlay(snap.playing, p, focus = true, sized = ts, k = k) { app.player.toggle() }
+            SleevePillButton(Glyph.NEXT, "Next", p, sized = ts, k = k) { app.player.next() }
+            Box(Modifier.size(ts.toggleW * k, ts.toggleH * k)) {
+                SleeveToggleFill(if (snap.repeat == RepeatCycle.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, RepeatCycle.label(snap.repeat), snap.repeat != RepeatCycle.OFF, p, ts.toggleH.value * k, ts.icon) { repeatTap(app) }
             }
         }
     }
@@ -627,13 +628,13 @@ private fun SleeveToggle(g: Glyph, label: String, on: Boolean, p: SleevePalette,
 
 /** Shuffle or repeat at an end of the play row: as wide as its share of the row, [h] dp tall (smaller than previous / next), lit when on. */
 @Composable
-private fun SleeveToggleFill(g: Glyph, label: String, on: Boolean, p: SleevePalette, h: Float, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(Kit.rButtonSmall)
+private fun SleeveToggleFill(g: Glyph, label: String, on: Boolean, p: SleevePalette, h: Float, icon: Dp = 22.dp, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(KitTokens.rToggle)
     Box(
-        Modifier.fillMaxWidth().height(h.dp).clip(shape).drawBehind { drawRect(if (on) p.main.value.copy(alpha = .22f) else Glass) }.focusRing(shape)
+        Modifier.fillMaxWidth().height(h.dp).clip(shape).drawBehind { drawRect(if (on) p.main.value.copy(alpha = KitTokens.ON_TINT) else Glass) }.focusRing(shape)
             .semantics { contentDescription = label; role = Role.Button; stateDescription = if (on) "On" else "Off" }.clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { GlyphIcon(g, Modifier.size(22.dp), if (on) p.main.value else InkDim) }
+    ) { GlyphIcon(g, Modifier.size(icon), if (on) p.main.value else InkDim) }
 }
 
 /** The DJ button at the left of the controls: the icon in the cover's colour while the DJ is on for this queue, dim when off; a long press opens its settings. */
@@ -651,18 +652,19 @@ private fun DjPlainButton(on: Boolean, onClick: () -> Unit, onLong: () -> Unit, 
 
 /** Previous and next: the kit's rounded rectangle in the cover's tone, big unless the screen is tight ([big]); [k] shrinks it on a very narrow one. */
 @Composable
-private fun SleevePillButton(g: Glyph, label: String, p: SleevePalette, k: Float = 1f, big: Boolean = true, fill: Boolean = false, onClick: () -> Unit) {
+private fun SleevePillButton(g: Glyph, label: String, p: SleevePalette, k: Float = 1f, big: Boolean = true, fill: Boolean = false, sized: TransportSizes? = null, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
-    val shape = RoundedCornerShape(Kit.rButton)
-    val w = if (big) NowPlayingFit.PILL_W else NowPlayingFit.PILL_W_TIGHT
-    val h = if (big) NowPlayingFit.PILL_H else NowPlayingFit.PILL_H_TIGHT
+    // [sized]: the play row's fixed size from design/tokens.json (shared with the web)
+    val shape = RoundedCornerShape(if (sized != null) KitTokens.rSkip else Kit.rButton)
+    val w = sized?.skipW?.value ?: if (big) NowPlayingFit.PILL_W else NowPlayingFit.PILL_W_TIGHT
+    val h = sized?.skipH?.value ?: if (big) NowPlayingFit.PILL_H else NowPlayingFit.PILL_H_TIGHT
     Box(
         (if (fill) Modifier.fillMaxWidth().height(h.dp * k) else Modifier.size(w.dp * k, h.dp * k)).graphicsLayer { val s = if (pressed) .95f else 1f; scaleX = s; scaleY = s }
             .clip(shape).drawBehind { drawRect(p.tone.value) }.focusRing(shape)
             .semantics { contentDescription = label; role = Role.Button }.clickable(src, null, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { GlyphIcon(g, Modifier.size(if (big) 28.dp else 24.dp), p.toneFg.value) }
+    ) { GlyphIcon(g, Modifier.size(sized?.icon ?: if (big) 28.dp else 24.dp), p.toneFg.value) }
 }
 
 /**
@@ -795,16 +797,16 @@ private fun CoverFrame(
  * [focus] hands it the focus when the player opens, for a keyboard or remote; [onClick] plays or pauses this phone, or the device being controlled.
  */
 @Composable
-private fun SleevePlay(playing: Boolean, p: SleevePalette, k: Float = 1f, big: Boolean = true, focus: Boolean = false, label: String? = null, fill: Boolean = false, onClick: () -> Unit) {
+private fun SleevePlay(playing: Boolean, p: SleevePalette, k: Float = 1f, big: Boolean = true, focus: Boolean = false, label: String? = null, fill: Boolean = false, sized: TransportSizes? = null, onClick: () -> Unit) {
     val playFocus = remember { FocusRequester() }
     if (focus) LaunchedEffect(Unit) { try { playFocus.requestFocus() } catch (_: Exception) {} }
     val src = remember { MutableInteractionSource() }
     val focused by src.collectIsFocusedAsState()
     val keys = androidx.compose.ui.platform.LocalInputModeManager.current.inputMode == androidx.compose.ui.input.InputMode.Keyboard
     val pressed by src.collectIsPressedAsState()
-    val shape = RoundedCornerShape(Kit.rButton)
-    val w = if (big) NowPlayingFit.PLAY_W else NowPlayingFit.PLAY_W_TIGHT
-    val h = if (big) NowPlayingFit.PLAY_H else NowPlayingFit.PLAY_H_TIGHT
+    val shape = RoundedCornerShape(if (sized != null) KitTokens.rPlay else Kit.rButton)
+    val w = sized?.playW?.value ?: if (big) NowPlayingFit.PLAY_W else NowPlayingFit.PLAY_W_TIGHT
+    val h = sized?.playH?.value ?: if (big) NowPlayingFit.PLAY_H else NowPlayingFit.PLAY_H_TIGHT
     Box(
         (if (fill) Modifier.fillMaxWidth().height(h.dp * k) else Modifier.size(w.dp * k, h.dp * k)).graphicsLayer { val s = if (pressed) .95f else 1f; scaleX = s; scaleY = s }
             .clip(shape).drawBehind { drawRect(p.main.value) }
@@ -819,7 +821,7 @@ private fun SleevePlay(playing: Boolean, p: SleevePalette, k: Float = 1f, big: B
             if (Tweaks.motion) (androidx.compose.animation.fadeIn(tween(140)) + androidx.compose.animation.scaleIn(tween(160), initialScale = .6f)) togetherWith
                 (androidx.compose.animation.fadeOut(tween(90)) + androidx.compose.animation.scaleOut(tween(120), targetScale = .6f))
             else EnterTransition.None togetherWith ExitTransition.None
-        }) { playing -> GlyphIcon(if (playing) Glyph.PAUSE else Glyph.PLAY, Modifier.size(if (big) 36.dp else 30.dp), Color(DesignColour.readableOn(p.main.value.toArgb()))) }
+        }) { playing -> GlyphIcon(if (playing) Glyph.PAUSE else Glyph.PLAY, Modifier.size(sized?.playIcon ?: if (big) 36.dp else 30.dp), Color(DesignColour.readableOn(p.main.value.toArgb()))) }
     }
 }
 /** "1:36 / 4:12" under the ring; while the ring is being dragged the first time is where the finger is. */

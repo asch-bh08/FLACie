@@ -101,15 +101,17 @@ object Kit {
 
     /** One button shape (owner, 26 Nov: "why did you make half the buttons rounded rectangles but not the others"): every button is this rounded
      *  rectangle, main, small, slot and icon alike; the small one's shorter body takes 16 so it reads as the same shape. Tags stay pills. */
-    val rButton = 18.dp; val rButtonSmall = 16.dp
-    val rCard = 22.dp; val rSlot = rButton; val rFormat = 5.dp
+    val rButton = KitTokens.rButton; val rButtonSmall = KitTokens.rButtonSmall   // (design/tokens.json, shared with the web)
+    val rCard = KitTokens.rCard; val rSlot = KitTokens.rSlot; val rFormat = KitTokens.rFormat
     /** Never a smaller touch target than this, tight or not. */
-    val touch = 48.dp
+    val touch = KitTokens.touch
 
     /** The sizes of the pieces: big by default (owner, 26 Nov: "I LOVE big buttons"), one step down only when the screen is [tight]. */
     fun sizes(tight: Boolean): KitSizes = if (tight) TIGHT else BIG
-    private val BIG = KitSizes(main = 56.dp, small = 44.dp, slot = 60.dp, icon = 52.dp, row = 72.dp, cover = 52.dp, coverR = 10.dp)
-    private val TIGHT = KitSizes(main = 52.dp, small = 40.dp, slot = 52.dp, icon = 48.dp, row = 64.dp, cover = 44.dp, coverR = 8.dp)
+    private val BIG = KitTokens.big
+    private val TIGHT = KitTokens.tight
+    /** The play row at the same step (fixed sizes, the web's too). */
+    fun transport(tight: Boolean, short: Boolean = false): TransportSizes = if (short) KitTokens.transportShort else if (tight) KitTokens.transportTight else KitTokens.transportBig
 
     /** Toasts: a plain note goes after 2.5 s, one with Undo stays 5 s so there is time to reach it. */
     fun toastMs(hasAction: Boolean): Long = if (hasAction) 5_000L else 2_500L
@@ -125,7 +127,7 @@ class KitSizes(val main: Dp, val small: Dp, val slot: Dp, val icon: Dp, val row:
  * the Fold's cover screen, a split screen) or a very narrow one steps down; every phone in the size list (360 × 640 up) stays big upright.
  */
 object KitFit {
-    fun tight(widthDp: Float, heightDp: Float): Boolean = widthDp < 360f || heightDp < 600f
+    fun tight(widthDp: Float, heightDp: Float): Boolean = widthDp < KitTokens.TIGHT_BELOW_W || heightDp < KitTokens.TIGHT_BELOW_H
 }
 
 /** A screen that measured its own room (BoxWithConstraints) can say tight or not here; null = decide from the window. */

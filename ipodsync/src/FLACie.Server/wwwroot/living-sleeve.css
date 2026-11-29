@@ -1025,7 +1025,9 @@ body.np-open .dj-bar { display: none; }
 }
 
 /* owner, 29 Nov: the side buttons were as big as previous / play / next, so nothing stood out; they step down so the transport reads first */
-@media (min-width: 1200px) { .ls-dock { --dk-w: 50px; --dk-h: 48px; } }
+@media (min-width: 1200px) { .ls-dock { --dk-w: 56px; --dk-h: 56px; }
+  /* the volume stays two slots wide (the sides balance); its mute and Sound options buttons slimmer so the slider keeps its room */
+  .ls-dock .ls-tiles :is(.ls-volpill-mute, .ls-volpill-more) { width: 24px !important; min-width: 24px !important; padding: 0 !important; } }
 /* Devices sits at the dock's left end: its pop-up opens rightwards and upwards, or it ran off the window's left edge */
 .ls-dock .ls-dock-l .devpop { left: 0; right: auto; bottom: calc(100% + 8px); transform-origin: bottom left; }
 /* the DJ says when it is on (owner, 29 Nov: nothing said the DJ was enabled) */
@@ -1033,3 +1035,20 @@ body.np-open .dj-bar { display: none; }
 .ls-dock .ls-dj.on::after { content: "DJ on"; position: absolute; left: 50%; bottom: -15px; transform: translateX(-50%); white-space: nowrap; font: 700 10px/1 var(--k-sans); color: var(--np-accent, var(--accent)); }
 /* the More tiles carry their words again (owner, 29 Nov: Play next and Add to queue were not obvious as pictures alone) */
 .menu.nps .nps-tile { min-height: 72px; padding: 6px 4px; }
+
+/* ==== The play row from design/tokens.json (kit.css --t-*), in every layout of Now Playing and the full-screen graph; the phone draws the same
+   numbers (KitTokens.kt). Owner, 29 Nov: "ONE APP": shuffle and repeat the smallest rounded squares of glass, lit with the cover's colour when on;
+   previous / next bigger in the cover's tone; play the biggest in the cover's colour. Fixed sizes, never stretched, no words. ==== */
+:is(.ls-transport, .ls-side-tr) :is(.ls-plain, .ls-slot-shuf, .ls-slot-rep), :is(.graph-box:fullscreen, .graph-box.full) .graph-plain {
+  display: grid !important; place-items: center; flex: none; width: var(--t-toggle-w) !important; min-width: 0 !important; height: var(--t-toggle-h) !important;
+  padding: 0 !important; border: 0 !important; border-radius: var(--t-r-toggle) !important; background: var(--k-glass) !important; color: var(--ink-2, var(--ink)) !important; }
+:is(.ls-transport, .ls-side-tr) :is(.ls-plain, .ls-slot-shuf, .ls-slot-rep).on, :is(.graph-box:fullscreen, .graph-box.full) .graph-plain.on {
+  background: color-mix(in srgb, var(--np-accent, var(--accent)) var(--t-on-tint), transparent) !important; color: var(--np-accent, var(--accent)) !important; }
+:is(.ls-transport, .ls-side-tr) :is(.ls-slot-shuf, .ls-slot-rep) span { display: none !important; }
+:is(.ls-transport, .ls-side-tr) :is(.ls-plain, .ls-slot-shuf, .ls-slot-rep) svg, :is(.graph-box:fullscreen, .graph-box.full) .graph-plain svg { width: var(--t-icon); height: var(--t-icon); }
+:is(.ls-transport, .ls-side-tr) .ls-pillbtn, :is(.graph-box:fullscreen, .graph-box.full) .graph-transport > .icon-btn:not(.graph-plain) {
+  flex: none; width: var(--t-skip-w) !important; min-width: 0 !important; height: var(--t-skip-h) !important; border-radius: var(--t-r-skip) !important; }
+:is(.ls-transport, .ls-side-tr) .ls-pillbtn svg { width: var(--t-icon); height: var(--t-icon); }
+.ls-play { width: var(--t-play-w) !important; height: var(--t-play-h) !important; margin: calc(var(--t-play-h) / -2) 0 0 calc(var(--t-play-w) / -2) !important; border-radius: var(--t-r-play) !important; }
+.ls-side-play, :is(.graph-box:fullscreen, .graph-box.full) .graph-play { flex: none; width: var(--t-play-w) !important; height: var(--t-play-h) !important; border-radius: var(--t-r-play) !important; }
+:is(.ls-play, .ls-side-play) svg, :is(.graph-box:fullscreen, .graph-box.full) .graph-play svg { width: var(--t-play-icon) !important; height: var(--t-play-icon) !important; }

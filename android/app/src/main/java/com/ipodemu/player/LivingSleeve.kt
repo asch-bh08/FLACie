@@ -207,7 +207,7 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
     }) {
         // how the player fits this screen with nothing to scroll (owner, 10 Nov: his dad had to scroll down to the controls and the graphs): the cover
         // shrinks first, then the band of bars round it, then the secondary things go behind More (NowPlayingFit, unit tested)
-        val nav0 = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val nav0 = 0.dp   // AppRoot's safeArea already keeps clear of Android's navigation: adding it again left a big gap on three-button phones (S22)
         val top0 = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
         val fontScale = LocalDensity.current.fontScale
         val fit = remember(maxWidth, maxHeight, fontScale, top0, nav0) { NowPlayingFit.plan(maxWidth.value, maxHeight.value, fontScale, top0.value, nav0.value) }
@@ -347,7 +347,7 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
         val cramped = !fit.fits
         val scroll = rememberScrollState()
         // the bottom ~100 dp is the home gesture's: nothing that matters goes there (the navigation bar is inside this, not added to it)
-        val nav0 = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val nav0 = 0.dp   // AppRoot's safeArea already keeps clear of Android's navigation: adding it again left a big gap on three-button phones (S22)
         // on a phone the next card's peek already keeps the home-gesture strip clear; a wide screen keeps its own margin
         val bottomClear = if (!wide) 8.dp else if (cramped) nav0 + 16.dp else maxDp(92.dp, nav0 + 24.dp)
         val pos = rememberPosition(app.player, snap.playing)
@@ -1290,7 +1290,7 @@ fun RemoteSleeveBody(s: com.ipodemu.library.JellyfinConnect.Session, onClose: ()
         drawRect(Brush.verticalGradient(listOf(p.tone.value, p.ground.value), endY = size.height * .7f))
     }) {
         val h = maxHeight
-        val nav0 = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val nav0 = 0.dp   // AppRoot's safeArea already keeps clear of Android's navigation: adding it again left a big gap on three-button phones (S22)
         val top0 = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
         val fontScale = LocalDensity.current.fontScale
         // the same plan as this phone's player: on a short screen the frame's band compacts first; only a sliver no plan fits scrolls

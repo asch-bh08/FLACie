@@ -15,7 +15,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 setAdb(arg('adb'));
 const PORT = Number(arg('port', 8313)), SHOTS = arg('shots', path.join(here, '.shots'));
-const sizes = pick(SIZES, arg('sizes', 'p390x844,fold-inner,tab768x1024')).filter((s) => s.phone), screens = pick(SCREENS, arg('screens'));
+const sizes = pick(SIZES, arg('sizes', 'p360x780,p390x844,fold-inner,tab768x1024')).filter((s) => s.phone), screens = pick(SCREENS, arg('screens'));
 fs.mkdirSync(SHOTS, { recursive: true });
 const PKG = 'app.flacie', MOCK = `http://127.0.0.1:${PORT}`, ACT = `${PKG}/com.ipodemu.ui.MainActivity`;
 const log = (...a) => console.log(`[phone ${new Date().toTimeString().slice(0, 8)}]`, ...a);
@@ -25,7 +25,12 @@ requireEmulator();
 { const s = adb(['get-serialno']).trim(); if (s !== 'emulator-5554') { console.error('REFUSING: the target is ' + s + ', not emulator-5554'); process.exit(3); } }
 
 const mock = spawn('node', [path.join(here, '../loadtest/mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '400'], { stdio: 'ignore', windowsHide: true });
-const resetScreen = () => { try { sh('wm size reset', { quiet: true }); sh('wm density reset', { quiet: true }); } catch { } };
+// three-button navigation by default (--gestures for the swipe bar): Samsung's default Back/Home/Recents bar (the AVD uses gesture navigation, so a doubled inset never showed here)
+const threeButton = !process.argv.includes('--gestures');   // three buttons unless asked: Samsung's default
+const NAV3 = 'com.android.internal.systemui.navbar.threebutton', NAVG = 'com.android.internal.systemui.navbar.gestural';
+const resetScreen = () => { try { sh('wm size reset', { quiet: true }); sh('wm density reset', { quiet: true }); if (threeButton) sh(`cmd overlay enable-exclusive --category ${NAVG}`, { quiet: true }); } catch { } };
+// (switching the bar restarts the AVD's launcher, which says it "keeps stopping": that dialog would cover the sign-in)
+if (threeButton) { sh(`cmd overlay enable-exclusive --category ${NAV3}`); await sleep(5000); sh('am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS', { quiet: true }); }
 process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } resetScreen(); });
 process.on('SIGINT', () => process.exit(130));
 for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }

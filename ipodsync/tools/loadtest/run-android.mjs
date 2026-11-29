@@ -13,6 +13,8 @@
 //   kill-restore  play a song, kill the app, relaunch: does the queue come back, is the crash buffer clean
 //   covers        (run after first-sync) cold starts with an EMPTY cover cache (`am start --ez clearcovers true`), --cover-runs times: how many cover slots on screen have their
 //                 picture after 0.25 / 0.5 / 1 / 2 / 3 / 5 / 10 s (the app's own FLACieProbe lines), when the first frame drew Home, how many image requests the mock saw
+//   cold-start    (after first-sync) force-stop + `am start -W` three times: Android's TotalTime, process start to first frame
+//   np-memory     (after first-sync; run it LAST: it leaves Now Playing open over the list) play a song, open Now Playing, settled PSS, and the tap-to-playing time
 // Result JSON has the same shape as run-web.mjs (scenarios -> first-sync / scrolling / skip-burst / warm-start), shell "android", plus kill-restore and gate lines.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -76,8 +78,9 @@ function gotoExploreSongs(nodes) {
   // design I has no Explore tab: the song list is Search's Songs chip (as in smoke-android.mjs). Called again and again until songs show:
   // on Search, tap the chip; anywhere else, the Search tab of the bottom bar
   const chip = find(nodes, /^Songs$/);
-  if (chip && has(nodes, 'Search')) { tapNode(chip); return; }
-  const tab = find(nodes, 'Search', { minY: navY() }) ?? find(nodes, 'Search', { last: true });
+  if (chip) { tapNode(chip); return; }
+  // since 29 Nov an empty Search has no Songs chip: Library's Songs tile instead (tab words are upper case on the phone)
+  const tab = nodes.find((n) => /^library$/i.test(label(n)) && n.cy > navY());
   if (tab) tapNode(tab);
 }
 // memory after the app's garbage is collected (SIGUSR1 makes ART collect), the middle of three readings: one raw reading swung 142 -> 237 MB
@@ -329,12 +332,39 @@ async function scenarioCovers() {
   out.summary = { pctAt1s: pct('1s'), pctAt3s: pct('3s'), pctAt10s: pct('10s') };
 }
 
+// cold start as Android counts it (process start to first frame drawn, `am start -W` TotalTime), library already on disk; median of 3
+async function scenarioColdStart() {
+  const runs = [];
+  for (let i = 0; i < 3; i++) {
+    forceStop(); await sleep(3000);
+    const out = sh(`am start -W -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
+    const t = Number(/TotalTime:\s*(\d+)/.exec(out)?.[1]);
+    if (t) runs.push(t);
+    await sleep(8000);
+  }
+  const sorted = [...runs].sort((a, b) => a - b);
+  result.scenarios['cold-start'] = { runsMs: runs, medianMs: sorted[Math.floor(sorted.length / 2)] ?? null };
+  log(`cold-start: ${runs.join(', ')} ms`);
+}
+
+// memory while Now Playing is open and a song plays (owner's list, 29 Nov: memory on Now Playing)
+async function scenarioNpMemory() {
+  const sp = await startSong();
+  await sleep(2000);
+  const bar = (dump() || []).filter((n) => /^(Pause|Play)$/.test(label(n))).sort((a, b) => b.cy - a.cy)[0];
+  if (!bar) throw new Error('no mini bar to open Now Playing');
+  tapAt(300, bar.cy); await sleep(6000);
+  shot(path.join(SHOTS, 'np-memory.png'));
+  result.scenarios['np-memory'] = { playing: sp.ok, firstSongMs: sp.ms, pssMb: await pssSettled() };
+  log(`np-memory: ${result.scenarios['np-memory'].pssMb} MB (first song ${sp.ms} ms)`);
+}
+
 async function main() {
   fs.mkdirSync(SHOTS, { recursive: true });
   try { result.versionName = /versionName=(\S+)/.exec(sh(`dumpsys package ${PKG}`, { quiet: true }))?.[1]; } catch { }
   sh('logcat -G 16M', { quiet: true });   // the gate logs a lot: keep a whole scenario in the buffer
   await startMock();
-  const table = { 'first-sync': scenarioFirstSync, scrolling: scenarioScrolling, 'skip-burst': scenarioSkipBurst, 'warm-start': scenarioWarmStart, 'kill-restore': scenarioKillRestore, covers: scenarioCovers };
+  const table = { 'first-sync': scenarioFirstSync, scrolling: scenarioScrolling, 'skip-burst': scenarioSkipBurst, 'warm-start': scenarioWarmStart, 'kill-restore': scenarioKillRestore, covers: scenarioCovers, 'cold-start': scenarioColdStart, 'np-memory': scenarioNpMemory };
   for (const name of SCEN) {
     if (!table[name]) continue;
     try { await table[name](); }

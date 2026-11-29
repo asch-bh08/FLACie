@@ -36,10 +36,12 @@ process.on('exit', stopMock);
 const launch = () => sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
 const songsCount = (nodes) => { if (!nodes) return -1; for (const n of nodes) { const m = /^([\d,]+) songs?\b/i.exec(label(n).trim()); if (m) return Number(m[1].replace(/,/g, '')); } return -1; };
 const titleOf = (d) => (d ?? '').split(',')[0].trim();
-// design I: the song list is Search's Songs chip (there is no Explore tab), and Settings is the gear at the top of Home
-const openSongs = async () => { if (!tapNav('Search')) return false; await sleep(1500); const ui = dump(); const chip = ui && find(ui, /^Songs$/); if (chip) { tapNode(chip); await sleep(1500); } return true; };
+// design I: the song list is Library's Songs (there is no Explore tab), and Settings is the gear at the top of Home
+// since 29 Nov an empty Search has no Songs chip: Library's Songs tile
+const openSongs = async () => { if (!tapNav('Library')) return false; await sleep(1500); const ui = dump(); const chip = ui && find(ui, /^Songs$/); if (chip) { tapNode(chip); await sleep(1500); } return true; };
 const openSettings = async () => { tapNav('Home'); await sleep(1500); const ui = dump(); const g = ui && (ui.find((q) => q.desc === 'Settings') ?? find(ui, 'Settings')); if (g) tapNode(g); };
-const tapNav = (name) => { const ui = dump(); const n = ui && find(ui, name, { minY: 2000 }); if (n) { tapNode(n); return true; } return false; };
+// tab words are upper case on the phone since 28 Nov: matched without case
+const tapNav = (name) => { const ui = dump(); const n = ui && ui.find((x) => label(x).toLowerCase() === name.toLowerCase() && x.cy >= 2000); if (n) { tapNode(n); return true; } return false; };
 const azIndex = new Map(Array.from({ length: ITEMS }, (_, i) => 'Song ' + (i + 1)).sort().map((t, i) => [t, i]));
 const pos = (d) => azIndex.get(titleOf(d)) ?? null;
 

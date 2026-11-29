@@ -158,15 +158,17 @@ async function web() {
     };
     // a phone-width player opens Lyrics / Info as a sheet with its own tabs: whichever tab of that name is showing
     // (the player's own button of that name may be under the sheet: the one on top is clicked)
-    const npTab = async (n) => {
+    // (by its word or, for an icon-only button since 28 Nov, its name; Up next has no button on a phone: Lyrics opens the sheet, whose tab is used)
+    const npTab = async (n, again = true) => {
       await openNp();
       const ok = await page.evaluate((n) => {
-        const top = [...document.querySelectorAll('[role=tab], button')].filter((e) => e.textContent.trim() === n).find((e) => {
+        const top = [...document.querySelectorAll('[role=tab], button')].filter((e) => e.textContent.trim() === n || e.getAttribute('aria-label') === n).find((e) => {
           const r = e.getBoundingClientRect(); if (!r.width) return false;
           const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return h && (h === e || e.contains(h));
         });
         top?.click(); return !!top;
       }, n);
+      if (!ok && again && n !== 'Lyrics') { await npTab('Lyrics', false); return npTab(n, false); }
       if (!ok) throw new Error(`no "${n}" tab on top`);
       await page.waitForTimeout(1500);
     };

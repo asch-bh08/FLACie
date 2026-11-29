@@ -137,3 +137,6 @@ main.content > :nth-child(3) { animation: j-in .32s var(--j-ease) .08s backwards
 .car-viz-arrow { position: absolute; top: 50%; transform: translateY(-50%); width: 56px; height: 56px; border: 0; border-radius: 50%; display: grid; place-items: center;
   background: #0007; color: #fff; cursor: pointer; z-index: 2; }
 .car-viz-arrow.prev { left: 10px; } .car-viz-arrow.next { right: 10px; }
+
+/* car mode's close: the ✕ alone, a round 56 px button (owner, 28 Nov: no word on the obvious) */
+.car-exit { width: 56px; padding: 0; justify-content: center; }

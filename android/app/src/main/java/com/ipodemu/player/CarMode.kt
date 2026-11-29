@@ -110,10 +110,10 @@ fun CarScreen(onExit: () -> Unit) {
             // a Full screen page of the one frame (ONE APP 1k): its close top left, as on the web's /car; a swipe down closes it too
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.height(56.dp).clip(RoundedCornerShape(Kit.rButton)).background(ink.copy(alpha = .14f))
-                        .semantics { contentDescription = "Exit car mode"; role = Role.Button }.clickable(onClick = onExit).padding(horizontal = 22.dp),
+                    Modifier.size(56.dp).clip(RoundedCornerShape(50)).background(ink.copy(alpha = .14f))
+                        .semantics { contentDescription = "Exit car mode"; role = Role.Button }.clickable(onClick = onExit),
                     contentAlignment = Alignment.Center,
-                ) { KitTxt("✕  Exit", KitStyle.BODY, ipod = 18f, color = ink, weight = FontWeight.Bold) }
+                ) { GlyphIcon(Glyph.CLOSE, Modifier.size(26.dp), ink) }   // the ✕ alone (owner, 28 Nov: no word on the obvious), as the web
                 Spacer(Modifier.weight(1f))
                 Box(Modifier.clip(RoundedCornerShape(50)).background(accent.copy(alpha = .22f)).padding(horizontal = 12.dp, vertical = 6.dp)) {
                     MonoLabel("● Car mode", size = 12f, color = accent)

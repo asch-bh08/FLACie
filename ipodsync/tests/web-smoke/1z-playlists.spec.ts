@@ -82,8 +82,9 @@ for (const [name, size] of [['phone', { width: 390, height: 844 }], ['pc', { wid
         await page.screenshot({ path: `test-results/shots/playlist-page-${name}.png` });
       }
       expect(await radius(list)).toBeGreaterThanOrEqual(20);
+      // Share is an icon beside Play and Shuffle (owner, 28 Nov: "no labels on the obvious stuff"), round, with no word; the row under it keeps its words
       const share = hero.getByRole('button', { name: 'Share' });
-      expect(await share.evaluate((e) => e.closest('.pl-tools') !== null)).toBe(true);
+      expect(await share.evaluate((e) => e.closest('.pl-tools') === null && e.textContent!.trim() === '')).toBe(true);
       expect(await radius(share)).toBeGreaterThanOrEqual(18);
       const shownTags = await list.locator('.track .pills .badge, .track .track-src, .track .track-tag').evaluateAll((els) =>
         els.filter((e) => getComputedStyle(e).display !== 'none').map((e) => ({ cls: e.className, r: parseFloat(getComputedStyle(e).borderRadius), border: getComputedStyle(e).borderStyle })));
@@ -109,8 +110,9 @@ for (const [name, size] of [['phone', { width: 390, height: 844 }], ['pc', { wid
         await expect(menu).toHaveCount(0);
       }
       await expect(page.getByRole('button', { name: 'Rename' })).toHaveCount(0);
+      // (what is left in this row has words: the DJ, and on a PC More; Share and Edit are icons beside Play since 28 Nov)
       const slots = hero.locator('.pl-tools > .pl-slot');
-      expect(await slots.count()).toBeGreaterThanOrEqual(2);
+      expect(await slots.count()).toBeGreaterThanOrEqual(1);
       const boxes = await slots.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(), ic = e.querySelector('svg')!.getBoundingClientRect(), w = e.querySelector('span')!.getBoundingClientRect();
         return { top: Math.round(r.top), h: r.height, iconAbove: ic.bottom <= w.top + 1, r: parseFloat(getComputedStyle(e).borderRadius) }; }));
       for (const b of boxes) { expect(b.top).toBe(boxes[0].top); expect(b.iconAbove).toBe(true); expect(b.r).toBeGreaterThanOrEqual(14); expect(b.r).toBeLessThan(b.h / 2); }

@@ -105,8 +105,8 @@
                 @* owner, 28 Nov ("oO0Oo"): Shuffle and Repeat moved to the ends of the play row (the smallest there, previous / next bigger, play the
                    biggest); this row is Lyrics, Info and More, as on the phone *@
                 <div class="ls-actions ls-phone">
-                    <button class="ls-slot @(panelOpen && tab == "lyrics" ? "on" : "")" @onclick='() => Open("lyrics")'><Icon Name="lyrics" Size="20" /><span>Lyrics</span></button>
-                    <button class="ls-slot ls-slot-info @(panelOpen && tab == "info" ? "on" : "")" @onclick='() => Open("info")'><Icon Name="info" Size="20" /><span>Info</span></button>
+                    <button class="ls-slot @(panelOpen && tab == "lyrics" ? "on" : "")" @onclick='() => Open("lyrics")' aria-label="Lyrics" title="Lyrics"><Icon Name="lyrics" Size="24" /></button>
+                    <button class="ls-slot ls-slot-info @(panelOpen && tab == "info" ? "on" : "")" @onclick='() => Open("info")' aria-label="Info" title="Info"><Icon Name="info" Size="24" /></button>
                     @MoreMenu("p", t)
                 </div>
                 @* the next song in play order, in the band at the foot that no main control may use (the home gesture's); a tap opens Up next *@
@@ -372,6 +372,14 @@
         CloseMore();
         try { await Js.InvokeVoidAsync("flacie.npGo", "/car"); } catch (Exception) { await OnClose.InvokeAsync(); Nav.NavigateTo("/car"); }
     }
+    string newName = "";
+    // New playlist from More's Add to playlist… (as on the phone: named here, made with this song in it)
+    void NewPlaylist(Track t)
+    {
+        if (string.IsNullOrWhiteSpace(newName)) return;
+        var p = Session.CreatePlaylist(newName.Trim()); newName = "";
+        Toast.Added(Session, p, t, SaveProfile); CloseMore();
+    }
     void CloseMore() { more = false; plOpen = nopeOpen = djOpen = rateOpen = speedOpen = sleepOpen = false; _ = Js.InvokeVoidAsync("flacie.unwatchOutside").AsTask().ContinueWith(_ => { }); }
     void Plain(Action act, string message) { act(); Toast.Show(message); CloseMore(); }
     static string FileName(Track t) => string.Concat($"{t.Artist} - {t.Title}".Split(Path.GetInvalidFileNameChars())) + (MediaInfo.FromExtension(t.FilePath ?? "") is { Length: > 0 } e ? "." + e : "");
@@ -401,7 +409,7 @@
     public override void Dispose() { infoCts?.Cancel(); if (onDls is not null) Dls.Unsubscribe(Session, onDls); self?.Dispose(); _ = Js.InvokeVoidAsync("flacie.npWaveStop").AsTask().ContinueWith(_ => { }); _ = Js.InvokeVoidAsync("flacie.npReset").AsTask().ContinueWith(_ => { }); base.Dispose(); }
     /// <summary>The "..." menu: drawn beside the heart (PC) and in the phone's lower row; only one of the two is shown, and it opens where it was pressed.</summary>
     RenderFragment MoreMenu(string at, Track t) => @<div class="np-more @at">
-        <button class="ls-icon ls-more-btn" @onclick="() => ToggleMore(at)" aria-label="More options" aria-haspopup="menu" aria-expanded="@(more && moreAt == at ? "true" : "false")"><Icon Name="more" Size="22" />@if (at is "p" or "d") { <span>More</span> }</button>
+        <button class="ls-icon ls-more-btn" @onclick="() => ToggleMore(at)" aria-label="More options" aria-haspopup="menu" aria-expanded="@(more && moreAt == at ? "true" : "false")" title="More"><Icon Name="more" Size="@(at == "p" ? 24 : 22)" /></button>
         @if (more && moreAt == at)
         {
             @* nine words, in groups, and the rarer choices one tap further in (owner, 7 Nov: "menus are too complicated, Now Playing's … has 11 items");
@@ -411,14 +419,14 @@
             <div class="menu np-menu nps" role="menu" aria-label="More for this song">
                 <div class="nps-head"><Cover ArtKey="@(Art.KeyFor(t))" Size="56" /><span><b>@Lead(t.Title)<i>@Last(t.Title)</i></b><small>@(string.Join(" · ", new[] { t.Artist, t.Album }.Where(x => x.Length > 0)))</small></span></div>
                 <div class="nps-tiles">
-                    <button role="menuitem" class="nps-tile" @onclick='() => Plain(() => Player.PlayNext(t), $"“{t.Title}” plays next")'><Icon Name="next" Size="22" /><span>Play next</span></button>
-                    <button role="menuitem" class="nps-tile" @onclick='() => Plain(() => Player.AddToQueue(t), $"Added “{t.Title}” to the queue")'><Icon Name="queue" Size="22" /><span>Add to queue</span></button>
-                    <button role="menuitem" class="nps-tile @(Session.IsFavorite(t) ? "on" : "")" @onclick="() => { Toast.Hearted(Session, t, SaveProfile); CloseMore(); }"><Icon Name="@(Session.IsFavorite(t) ? "heart-fill" : "heart")" Size="22" /><span>@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")</span></button>
-                    <button role="menuitem" class="nps-tile has-sub @(plOpen ? "on" : "")" aria-expanded="@(plOpen ? "true" : "false")" @onclick="() => Sub(ref plOpen)"><Icon Name="plus" Size="22" /><span>Add to playlist…</span></button>
+                    <button role="menuitem" class="nps-tile" @onclick='() => Plain(() => Player.PlayNext(t), $"“{t.Title}” plays next")' aria-label="Play next" title="Play next"><Icon Name="next" Size="26" /></button>
+                    <button role="menuitem" class="nps-tile" @onclick='() => Plain(() => Player.AddToQueue(t), $"Added “{t.Title}” to the queue")' aria-label="Add to queue" title="Add to queue"><Icon Name="queue" Size="26" /></button>
+                    <button role="menuitem" class="nps-tile @(Session.IsFavorite(t) ? "on" : "")" @onclick="() => { Toast.Hearted(Session, t, SaveProfile); CloseMore(); }" aria-label="@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")" title="@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")"><Icon Name="@(Session.IsFavorite(t) ? "heart-fill" : "heart")" Size="26" /></button>
+                    <button role="menuitem" class="nps-tile has-sub @(plOpen ? "on" : "")" aria-expanded="@(plOpen ? "true" : "false")" @onclick="() => Sub(ref plOpen)" aria-label="Add to playlist…" title="Add to playlist…"><Icon Name="plus" Size="26" /></button>
                 </div>
                 @if (plOpen)
                 {
-                    @if (!Session.Playlists.Any()) { <small class="menu-note">No playlists yet. Make one on the Playlists page.</small> }
+                    <form class="menu-new sub" @onsubmit="() => NewPlaylist(t)" @onsubmit:preventDefault="true"><input type="text" placeholder="New playlist name" aria-label="New playlist name" @bind="newName" @bind:event="oninput" maxlength="120" /><button type="submit" class="k-btn-sm" disabled="@(string.IsNullOrWhiteSpace(newName))">Create</button></form>
                     @foreach (var p in Session.Playlists)
                     {
                         <button role="menuitem" class="sub" @onclick="() => { Toast.Added(Session, p, t, SaveProfile); CloseMore(); }">@p.Name</button>

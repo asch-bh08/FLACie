@@ -33,8 +33,8 @@ else
                 <p class="detail-facts made-missing" role="status">@(web.Tracks.Count - songs.Count) more @(web.Tracks.Count - songs.Count == 1 ? "song is" : "songs are") @(Downloads.Ready(Session) ? "being fetched; they join the list as they arrive" : "not in your library")</p>
             }
             <div class="detail-actions">
-                <button class="k-btn primary detail-play" @onclick="() => { Played(); return Player.PlayInOrder(songs, m.Name); }"><Icon Name="play" Size="22" />Play</button>
-                <button class="k-btn tone detail-shuffle" @onclick="() => Player.ShuffleAll(songs, m.Name)"><Icon Name="shuffle" Size="18" />Shuffle</button>
+                <button class="k-btn primary detail-play" @onclick="() => { Played(); return Player.PlayInOrder(songs, m.Name); }" aria-label="Play" title="Play"><Icon Name="play" Size="28" /></button>
+                <button class="k-btn tone detail-shuffle" @onclick="() => Player.ShuffleAll(songs, m.Name)" aria-label="Shuffle" title="Shuffle"><Icon Name="shuffle" Size="24" /></button>
             </div>
             <div class="k-slots detail-slots">
                 @if (waiting?.Count(w => !w.Failed && w.Status == "Not downloaded yet") is > 0 and var toFetch && Downloads.Ready(Session))

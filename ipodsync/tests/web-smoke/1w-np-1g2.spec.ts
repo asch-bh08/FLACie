@@ -37,8 +37,10 @@ async function openPlayer(page: Page, w: number, h: number) {
 
 test('phone: the row of quiet actions is Lyrics, Info, More (shuffle and repeat end the play row); Lyrics keeps the song in reach at the foot', async ({ page }) => {
   await openPlayer(page, 390, 844);
-  const words = (await page.locator('.ls-actions > .ls-slot, .ls-actions .ls-more-btn').allInnerTexts()).map((x) => x.trim());
-  expect(words).toEqual(['Lyrics', 'Info', 'More']);
+  // icons only since 28 Nov (owner: "no labels on the obvious stuff"): their names are their labels
+  const words = await page.locator('.ls-actions > .ls-slot, .ls-actions .ls-more-btn').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+  expect(words).toEqual(['Lyrics', 'Info', 'More options']);
+  expect((await page.locator('.ls-actions').innerText()).trim()).toBe('');
   // Info opens the Info pane (owner, 28 Nov: "where's Info")
   await page.locator('.ls-actions').getByRole('button', { name: 'Info', exact: true }).click();
   await expect(page.locator('.ls-seg [role=tab][aria-selected=true]')).toHaveText('Info');

@@ -114,3 +114,11 @@ FullGraph (Info's graph full screen, Full screen); UpNextDrawer (iPod theme); An
   bar has no words and no duplicates of More (Add, Share), four slots each side.
 - Kept, not merged (they would remove a feature): the phone's Library tiles Recent and Downloads (the web has no offline copies or Recent page),
   the web's Charts and Import.
+- **Words on buttons (owner, 28 Nov: "I don't think we need labels on the obvious stuff ... don't make it look weird").** An obvious icon has no
+  word on both apps: play / pause, previous / next, shuffle, repeat, the heart, add (+), share, download, ⋯ (More), info, lyrics, edit (pencil),
+  play next, add to queue. Its name stays its label for screen readers (aria-label / contentDescription) and its tooltip on a PC. No row mixes the
+  two: what is not obvious keeps its words and gets a row of its own (Fetch all N, Keep offline, the playlist DJ, More on a playlist, Clear all,
+  Play here, Send to, Carry on here). Menus' rows, the tab bar and rail, the account grid and the Settings chips keep their words (a list of words
+  is the menu). Done: the More sheets' four tiles, Now Playing's Lyrics / Info / More row (and its sheet foot), album / artist / genre / Made for
+  you / Favourites / playlist / shared-link headers (Play the widest, then Shuffle, Share, Edit), Home's shelf Play all, Search's Top result Play,
+  Devices' remote and Carry on. The room this gives went to the cover (Now Playing) and to one row of actions instead of two (detail headers).

@@ -1642,3 +1642,10 @@ main.content { min-width: 0; }
 /* a phone-width grid of covers with the A to Z index: the grid keeps clear of it (the index sat on the right-hand column, 28 Nov). Only the grid:
    padding the whole page wrapped the filter bar and pushed a short window's song list past its first rows */
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { main.content:has(.az-rail) .grid { margin-right: 22px; } }
+/* Import's file picker: the kit's small button, not the browser's grey default (28 Nov) */
+.imp-drop input[type=file] { color: var(--dim); font: inherit; font-size: 14px; max-width: 100%; }
+.imp-drop input[type=file]::file-selector-button { height: 40px; margin-right: 12px; padding: 0 16px; border: 1px solid var(--k-rim, #ffffff24); border-radius: var(--k-r-btn-sm, 16px);
+  background: var(--k-glass, #ffffff12); color: var(--ink); font: 600 15px/1 var(--k-sans, inherit); cursor: pointer; }
+.imp-drop input[type=file]::file-selector-button:hover { background: #ffffff1f; }
+/* the sign-in card has the room: its name shows on a phone too (the narrow-window rule is for the top bar) */
+.login-card .brand .wordmark { display: inline !important; }

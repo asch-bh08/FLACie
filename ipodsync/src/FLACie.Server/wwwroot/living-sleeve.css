@@ -1018,7 +1018,8 @@ body.np-open .dj-bar { display: none; }
   .ls .ls-art { --frame: 18px; }
   .ls .ls-stage { --np-gap: 8px; }
 }
-/* ==== One More (owner, 28 Nov: "ONE APP"): Now Playing's More is the phone's sheet on the web too: the song at the top, four tiles (Play next,
+/* (the four tiles are icons only since 28 Nov, owner: "no labels on the obvious stuff"; their names are their labels and tooltips)
+   ==== One More (owner, 28 Nov: "ONE APP"): Now Playing's More is the phone's sheet on the web too: the song at the top, four tiles (Play next,
    Add to queue, Favourite, Add to playlist), then Song, Playback and More, each row an icon and its word, a value at the right ==== */
 .menu.nps { width: min(420px, calc(100vw - 24px)); min-width: 0; max-height: min(82vh, 720px); padding: 14px 10px 10px; border-radius: 22px; overflow-y: auto; }
 .nps-head { display: flex; align-items: center; gap: 14px; padding: 2px 10px 12px; }
@@ -1028,7 +1029,7 @@ body.np-open .dj-bar { display: none; }
 .nps-head b i { font-style: italic; }
 .nps-head small { font: 14px/1.3 var(--k-sans); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nps-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 0 4px 4px; }
-.menu.nps .nps-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 84px; margin: 0; padding: 8px 4px;
+.menu.nps .nps-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 60px; margin: 0; padding: 0;
   border: 0; border-radius: 18px; background: var(--k-glass, #ffffff12); color: var(--ink); text-align: center; font: 600 12.5px/1.15 var(--k-sans); white-space: normal; }
 .menu.nps .nps-tile:hover { background: #ffffff1f; }
 .menu.nps .nps-tile.on { color: var(--np-accent, var(--ink)); }
@@ -1053,3 +1054,21 @@ body.np-open .dj-bar { display: none; }
 }
 @keyframes nps-up { from { transform: translateY(40px); opacity: .4; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .ls .menu.np-menu.nps { animation: none; } }
+/* New playlist, first in Add to playlist… (as on the phone) */
+.menu .menu-new { display: flex; gap: 8px; align-items: center; padding: 6px 12px 6px 46px; }
+.menu .menu-new input { flex: 1 1 auto; min-width: 0; height: 40px; padding: 0 12px; border: 1px solid var(--k-rim, #ffffff24); border-radius: 12px; background: transparent; color: var(--ink); font: inherit; font-size: 15px; }
+.menu .menu-new .k-btn-sm { flex: none; width: auto; min-height: 40px; height: 40px; padding: 0 16px; border: 1px solid var(--k-rim, #ffffff24); border-radius: 14px; background: var(--k-glass, #ffffff12); color: var(--ink); font-weight: 600; justify-content: center; }
+.menu .menu-new .k-btn-sm:disabled { opacity: .5; }
+.menu:not(.nps) .menu-new { padding-left: 12px; }
+/* the row under the play row is icons only (owner, 28 Nov: "no labels on the obvious stuff"): a shorter row, the cover has the room */
+@media (max-width: 1100px) and (orientation: portrait) {
+  .ls .ls-actions .ls-slot, .ls .ls-actions .np-more.p .ls-more-btn { height: calc(52px + var(--np-grow, 0px) / 2) !important; min-height: 0 !important; }
+}
+/* the sheet's foot (Lyrics / Info open on a phone): one row "oO0Oo" as under the cover, icons only (owner, 28 Nov) */
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
+  .ls-side-tr { grid-template-columns: minmax(0, .74fr) minmax(0, 1fr) minmax(0, 1.34fr) minmax(0, 1fr) minmax(0, .74fr) !important; grid-template-areas: "s p y n r" !important; }
+  .ls-side-tr .ls-slot > span { display: none !important; }
+  .ls-side-tr .ls-slot { height: 48px !important; flex-direction: row; }
+  .ls-side-tr .ls-pillbtn { height: 56px !important; }
+  .ls-side-play { height: 64px !important; }
+}

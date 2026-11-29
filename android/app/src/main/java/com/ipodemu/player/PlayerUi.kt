@@ -813,7 +813,7 @@ private fun HomeScreen(nav: PlayerNav, snap: PlayerSnap) {
                     Column(Modifier.entranceRise(entrance, 1)) {
                         Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.weight(1f)) { SectionHeader(sh.title) }
-                            GlossPill("Play all", { app.player.play(sh.tracks.filterNot { com.ipodemu.library.HomeShelves.isNew(it) }, 0, null, sh.title, from = "home") }, icon = Glyph.PLAY, height = 28.dp)
+                            if (modern) IconButton(Glyph.PLAY, "Play all", { app.player.play(sh.tracks.filterNot { com.ipodemu.library.HomeShelves.isNew(it) }, 0, null, sh.title, from = "home") }) else GlossPill("Play all", { app.player.play(sh.tracks.filterNot { com.ipodemu.library.HomeShelves.isNew(it) }, 0, null, sh.title, from = "home") }, icon = Glyph.PLAY, height = 28.dp)
                         }
                         QuickPicks(sh.tracks, nav) { i -> sh.tracks.getOrNull(i)?.let { playShelf(app, sh.tracks, it, sh.title) } }
                     }
@@ -913,7 +913,7 @@ private fun HomeScreen(nav: PlayerNav, snap: PlayerSnap) {
                     if (sh.id == "quick-picks") {
                         Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.weight(1f)) { SectionHeader(sh.title) }
-                            GlossPill("Play all", { app.player.play(sh.tracks.filterNot { com.ipodemu.library.HomeShelves.isNew(it) }, 0, null, sh.title, from = "home") }, icon = Glyph.PLAY, height = 28.dp)
+                            if (modern) IconButton(Glyph.PLAY, "Play all", { app.player.play(sh.tracks.filterNot { com.ipodemu.library.HomeShelves.isNew(it) }, 0, null, sh.title, from = "home") }) else GlossPill("Play all", { app.player.play(sh.tracks.filterNot { com.ipodemu.library.HomeShelves.isNew(it) }, 0, null, sh.title, from = "home") }, icon = Glyph.PLAY, height = 28.dp)
                         }
                         QuickPicks(sh.tracks, nav) { i -> sh.tracks.getOrNull(i)?.let { playShelf(app, sh.tracks, it, sh.title) } }
                     } else {
@@ -1859,17 +1859,15 @@ private fun DetailHeader(art: String?, title: String, line1: String, line2: Stri
             if (line1.isNotEmpty()) Body(line1, weight = FontWeight.Bold, maxLines = 2)
             if (line2.isNotEmpty()) Label(line2, Modifier.padding(top = 2.dp), maxLines = 2)
         }
-        // Play is the list in order and Shuffle is shuffled, whatever the shuffle switch was (two buttons, two meanings); they wrap at big text
-        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-        androidx.compose.foundation.layout.FlowRow(Modifier.entranceRise(since, 4), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (tracks.isNotEmpty()) AccentPill("Play", Glyph.PLAY, cols, { app.player.play(tracks, 0, false, title, djKey) })
-            if (tracks.isNotEmpty()) TonePill("Shuffle", Glyph.SHUFFLE, cols, { app.player.play(tracks, tracks.indices.random(), true, title, djKey) })
+        // Play is the list in order and Shuffle is shuffled, whatever the shuffle switch was (two buttons, two meanings). Icons only, in one row with
+        // Share (owner, 28 Nov: "no labels on the obvious stuff"), Play the widest; as the web's album, artist and genre pages
+        if (tracks.isNotEmpty()) Row(Modifier.fillMaxWidth().entranceRise(since, 4), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            IconMain(Glyph.PLAY, "Play", Color(cols.main), Color(DesignColour.readableOn(cols.main)), { app.player.play(tracks, 0, false, title, djKey) }, Modifier.weight(1.6f), iconSize = 30.dp)
+            IconMain(Glyph.SHUFFLE, "Shuffle", Color(cols.tone), Color(cols.toneFg), { app.player.play(tracks, tracks.indices.random(), true, title, djKey) }, Modifier.weight(1f))
+            if (kind in SLOT_ROW_KINDS) IconMain(Glyph.SHARE, "Share", Color(cols.tone), Color(cols.toneFg), { shareSongs(app, "playlist", title, tracks) }, Modifier.weight(1f))
         }
-        // ONE APP 1c: the quiet actions as one row of kit slots under Play and Shuffle (the web's album, artist and genre pages have the same row)
-        if (tracks.isNotEmpty() && kind in SLOT_ROW_KINDS) Row(Modifier.fillMaxWidth().entranceRise(since, 5), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (kind == "Album") KeepOfflineChip(tracks, nav, null, title, slot = Modifier.weight(1f))
-            Slot("Share", Glyph.SHARE, { shareSongs(app, "playlist", title, tracks) }, Modifier.weight(1f))
-        }
+        // what is not obvious keeps its words, on its own row (an album's Keep offline)
+        if (tracks.isNotEmpty() && kind == "Album") Row(Modifier.fillMaxWidth().entranceRise(since, 5)) { KeepOfflineChip(tracks, nav, null, title, slot = Modifier.weight(1f)) }
     } else {
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         ArtImage(art, Modifier.size(104.dp), corner = 12.dp)
@@ -1946,17 +1944,20 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
             }
         }
         // Play is the list in order and Shuffle is shuffled, whatever the shuffle switch was (two buttons, two meanings)
+        // icons only, with Share and Edit beside them (owner, 28 Nov: "no labels on the obvious stuff"), Play the widest; as the web's playlist page
         if (tracks.isNotEmpty()) Row(Modifier.entranceRise(since, 4), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            AccentPill("Play", Glyph.PLAY, look.colours, { app.player.play(tracks, 0, false, title, djKey) }, Modifier.weight(1f), height = 48.dp)
-            TonePill("Shuffle", Glyph.SHUFFLE, look.colours, { app.player.play(tracks, tracks.indices.random(), true, title, djKey) }, Modifier.weight(1f), height = 48.dp)
+            val c = look.colours
+            IconMain(Glyph.PLAY, "Play", Color(c.main), Color(DesignColour.readableOn(c.main)), { app.player.play(tracks, 0, false, title, djKey) }, Modifier.weight(1.6f), iconSize = 30.dp)
+            IconMain(Glyph.SHUFFLE, "Shuffle", Color(c.tone), Color(c.toneFg), { app.player.play(tracks, tracks.indices.random(), true, title, djKey) }, Modifier.weight(1f))
+            if (isList) IconMain(Glyph.SHARE, "Share", Color(c.tone), Color(c.toneFg), { shareSongs(app, "playlist", title, tracks) }, Modifier.weight(1f))
+            // its own page, so it is plain you are editing (owner, 26 Nov: "I didn't even know that was edit mode")
+            if (kind == "Playlist" && playlistId != null) IconMain(Glyph.PENCIL, "Edit", Color(c.tone), Color(c.toneFg), { nav.push(Screen.EditPlaylist(playlistId)) }, Modifier.weight(1f))
         }
+        // what is not obvious keeps its words, on this row (Keep offline, the DJ, More, Clear all)
         Row(Modifier.entranceRise(since, 5), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // an album or a playlist can be kept on the phone as a whole; a playlist then also keeps itself up to date
             if (isList && tracks.isNotEmpty()) KeepOfflineChip(tracks, nav, listId, title, slot = Modifier.weight(1f))
             if (playlistId != null && djKey != null && app.player.djAvailable) PlaylistDjChip(djKey, slot = Modifier.weight(1f), accent = look.accent)
-            if (isList && tracks.isNotEmpty()) ToolSlot("Share", Glyph.SHARE, { shareSongs(app, "playlist", title, tracks) }, Modifier.weight(1f))
-            // its own page, so it is plain you are editing (owner, 26 Nov: "I didn't even know that was edit mode")
-            if (kind == "Playlist" && playlistId != null && tracks.isNotEmpty()) ToolSlot("Edit", Glyph.PENCIL, { nav.push(Screen.EditPlaylist(playlistId)) }, Modifier.weight(1f))
             // no More: Rename, Remove duplicates and Delete are on the Edit page (owner, 26 Nov)
             if (playlistId != null && !(kind == "Playlist" && tracks.isNotEmpty())) ToolSlot("More", Glyph.MORE, { nav.sheet = playlistMoreSheet(app, nav, title, playlistId, tracks, withShare = false) }, Modifier.weight(1f))
             // Favourites: Clear all, asked first, with Undo (other devices follow: each removal is recorded)

@@ -918,7 +918,7 @@ private fun SleeveActions(snap: PlayerSnap, wide: Boolean, tab: String?, onOpen:
         // the kit's Slot on Now Playing's darker glass, cream ink over the cover's colours (owner, 26 Nov: "dial them down a bit")
         @Composable
         fun Slot(label: String, word: String, on: Boolean, glyph: Glyph, onClick: () -> Unit, tab: Boolean = true, weight: Float = 1f) =
-            com.ipodemu.player.Slot(word, glyph, onClick, Modifier.weight(weight).then(if (full && grow > 1f) Modifier.height((NowPlayingFit.SLOT_H * grow).dp) else Modifier), on = on, description = label, tab = tab, compact = !full, fill = fill ?: Glass, ink = Ink, onInk = OnMain, rim = false)
+            com.ipodemu.player.Slot(word, glyph, onClick, Modifier.weight(weight).then(if (full) Modifier.height((NowPlayingFit.SLOT_H * grow).dp) else Modifier), on = on, description = label, tab = tab, compact = !full, iconOnly = true, fill = fill ?: Glass, ink = Ink, onInk = OnMain, rim = false)
         // ONE APP 1g-2, layout B: Shuffle and Repeat are two-state slots here (ink when on), so the transport keeps its row alone; Add is in More
         val app = LocalApp.current
         for (id in NowPlayingSlots.of(actions)) when (id) {
@@ -1197,7 +1197,7 @@ private fun MoreTile(label: String, g: Glyph, p: SleevePalette, on: Boolean, mod
     val pressed by src.collectIsPressedAsState()
     val s by animateFloatAsState(if (pressed) .94f else 1f, androidx.compose.animation.core.spring(.6f, 600f), label = "tile")
     Column(
-        modifier.heightIn(min = 84.dp).graphicsLayer { scaleX = s; scaleY = s }.clip(RoundedCornerShape(18.dp))
+        modifier.heightIn(min = 60.dp).graphicsLayer { scaleX = s; scaleY = s }.clip(RoundedCornerShape(18.dp))
             .drawBehind { drawRect(if (on) p.main.value else p.tone.value) }
             .semantics(mergeDescendants = true) { role = Role.Button; contentDescription = label; if (g == Glyph.HEART || g == Glyph.HEART_FILLED) stateDescription = if (on) "On" else "Off" }
             .clickable(src, null, onClick = onClick).padding(6.dp),
@@ -1205,9 +1205,8 @@ private fun MoreTile(label: String, g: Glyph, p: SleevePalette, on: Boolean, mod
     ) {
         // on, the tile is the cover's colour: its ink is the one that reads on it (white on a dark cover), not a fixed dark
         val onInk = Color(DesignColour.readableOn(p.main.value.toArgb()))
-        GlyphIcon(g, Modifier.size(24.dp), if (on) onInk else p.toneFg.value)
-        Spacer(Modifier.height(6.dp))
-        SText(AnnotatedString(label), size = 12f, weight = FontWeight.SemiBold, color = if (on) onInk else p.toneFg.value, maxLines = 2, align = TextAlign.Center)
+        // icons only (owner, 28 Nov: "no labels on the obvious stuff"); the name is the tile's description
+        GlyphIcon(g, Modifier.size(28.dp), if (on) onInk else p.toneFg.value)
     }
 }
 

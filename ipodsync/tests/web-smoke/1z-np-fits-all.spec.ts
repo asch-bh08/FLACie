@@ -120,10 +120,10 @@ for (const [name, w, h, dpr] of sizes) {
         // no Up next slot
         // owner, 28 Nov ("oO0Oo"): shuffle and repeat end the play row; the row of quiet actions is Lyrics, Info, More
         for (const c of ['.ls-shuf', '.ls-rep']) if (!(await page.locator('.ls-transport ' + c).isVisible())) problems.push(`Now Playing: no ${c} in the play row`);
-        for (const w of ['Lyrics', 'Info']) if (!(await page.locator('.ls-actions .ls-slot', { hasText: w }).isVisible())) problems.push(`Now Playing: no ${w} slot`);
+        for (const w of ['Lyrics', 'Info']) if (!(await page.locator('.ls-actions').getByRole('button', { name: w, exact: true }).isVisible())) problems.push(`Now Playing: no ${w} slot`);
         const play = (await page.locator('.ls-play').boundingBox())!, prev = (await page.locator('.ls-prev').boundingBox())!;
         if (play.height < 60 || prev.height < 56 || play.width <= prev.width) problems.push(`Now Playing: the transport is not big (play ${Math.round(play.width)}x${Math.round(play.height)}, previous ${Math.round(prev.width)}x${Math.round(prev.height)})`);
-        if (await page.locator('.ls-actions .ls-slot', { hasText: 'Up next' }).count()) problems.push('Now Playing: an Up next slot is back');
+        if (await page.locator('.ls-actions').getByRole('button', { name: 'Up next', exact: true }).count()) problems.push('Now Playing: an Up next slot is back');
       }
       if (!(await page.locator('.ls-frame').isVisible())) problems.push('Now Playing: no seek bar');
       // the volume: the Sound tile on a PC, behind Options with rating, speed and sleep on a phone

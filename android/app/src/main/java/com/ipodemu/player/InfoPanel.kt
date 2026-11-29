@@ -368,19 +368,24 @@ private fun FullGraph(graphs: List<Pair<String, String>>, mode: String, onMode: 
             val snap = rememberSnap(app.player, app.prefs)
             val controls: @Composable () -> Unit = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    // Shuffle and Repeat the smallest at the ends, icons only ("oO0Oo", owner 28 Nov), ink when on
-                    Slot("Shuffle", Glyph.SHUFFLE, { app.shuffleTap() }, Modifier.width(44.dp), on = snap.shuffle, compact = true, iconOnly = true, description = if (snap.shuffle) "Shuffle on" else "Shuffle off",
-                        fill = InfoInk.copy(alpha = .1f), ink = InfoInk, onInk = InfoOnMain, rim = false)
-                    for ((g, label, act) in listOf(Triple(Glyph.PREV, "Previous", { app.player.prev() }), Triple(if (playing) Glyph.PAUSE else Glyph.PLAY, if (playing) "Pause" else "Play", { app.player.toggle() }), Triple(Glyph.NEXT, "Next", { app.player.next() }))) {
-                        val big = label == "Pause" || label == "Play"
-                        Box(Modifier.size(if (big) 72.dp else 52.dp, if (big) 56.dp else 48.dp).clip(RoundedCornerShape(Kit.rSlot)).background(if (big) accent else InfoInk.copy(alpha = .12f))
-                            .semantics { contentDescription = label; role = androidx.compose.ui.semantics.Role.Button }.clickable { act() }, contentAlignment = Alignment.Center) {
-                            GlyphIcon(g, Modifier.size(if (big) 28.dp else 22.dp), if (big) Color(DesignColour.readableOn(accent.toArgb())) else InfoInk)
+                    // the play row from design/tokens.json at its tight step, as the web's full-screen graph (owner, 29 Nov: Shuffle on was a big
+                    // white circle here): shuffle and repeat the smallest, lit with the cover's colour when on, play the biggest
+                    val ts = Kit.transport(true)
+                    val toggle: @Composable (Glyph, String, Boolean, () -> Unit) -> Unit = { g, label, on, act ->
+                        Box(Modifier.size(ts.toggleW, ts.toggleH).clip(RoundedCornerShape(KitTokens.rToggle)).background(if (on) accent.copy(alpha = KitTokens.ON_TINT) else InfoInk.copy(alpha = .1f))
+                            .semantics { contentDescription = label; role = androidx.compose.ui.semantics.Role.Button; stateDescription = if (on) "On" else "Off" }.clickable { act() }, contentAlignment = Alignment.Center) {
+                            GlyphIcon(g, Modifier.size(ts.icon), if (on) accent else InfoInk)
                         }
                     }
-                    Slot(if (snap.repeat == com.ipodemu.playback.RepeatCycle.ONE) "Repeat 1" else "Repeat", if (snap.repeat == com.ipodemu.playback.RepeatCycle.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, { repeatTap(app) },
-                        Modifier.width(44.dp), on = snap.repeat != com.ipodemu.playback.RepeatCycle.OFF, compact = true, iconOnly = true, description = com.ipodemu.playback.RepeatCycle.label(snap.repeat),
-                        fill = InfoInk.copy(alpha = .1f), ink = InfoInk, onInk = InfoOnMain, rim = false)
+                    toggle(Glyph.SHUFFLE, if (snap.shuffle) "Shuffle on" else "Shuffle off", snap.shuffle) { app.shuffleTap() }
+                    for ((g, label, act) in listOf(Triple(Glyph.PREV, "Previous", { app.player.prev() }), Triple(if (playing) Glyph.PAUSE else Glyph.PLAY, if (playing) "Pause" else "Play", { app.player.toggle() }), Triple(Glyph.NEXT, "Next", { app.player.next() }))) {
+                        val big = label == "Pause" || label == "Play"
+                        Box(Modifier.size(if (big) ts.playW else ts.skipW, if (big) ts.playH else ts.skipH).clip(RoundedCornerShape(if (big) KitTokens.rPlay else KitTokens.rSkip)).background(if (big) accent else InfoInk.copy(alpha = .12f))
+                            .semantics { contentDescription = label; role = androidx.compose.ui.semantics.Role.Button }.clickable { act() }, contentAlignment = Alignment.Center) {
+                            GlyphIcon(g, Modifier.size(if (big) ts.playIcon else ts.icon), if (big) Color(DesignColour.readableOn(accent.toArgb())) else InfoInk)
+                        }
+                    }
+                    toggle(if (snap.repeat == com.ipodemu.playback.RepeatCycle.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, com.ipodemu.playback.RepeatCycle.label(snap.repeat), snap.repeat != com.ipodemu.playback.RepeatCycle.OFF) { repeatTap(app) }
                 }
             }
             val extras: @Composable () -> Unit = {

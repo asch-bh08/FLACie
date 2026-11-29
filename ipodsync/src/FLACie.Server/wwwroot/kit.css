@@ -10,15 +10,24 @@
   --k-on-fg: var(--bg);                       /* text on an ink-filled ("on") piece */
   --k-amber: #ffc857; --k-amber-fg: #2a1d00; --k-ok: #4ee0a1; --k-cloud: #6db3ff;
   --k-serif: var(--serif, 'Instrument Serif', Georgia, serif); --k-sans: var(--sans, 'Archivo', system-ui, sans-serif); --k-mono: var(--mono, 'DM Mono', ui-monospace, monospace);
-  --k-r-btn: 16px; --k-r-slot: 18px; --k-r-card: 22px;   /* one button shape (owner, 26 Nov): every button a rounded rectangle, no circles or full pills; tags stay pills */
-  --k-r-fmt: 5px; --k-r-cover: 10px;
-  --k-btn: 56px; --k-btn-sm: 44px; --k-slot: 60px; --k-icon: 52px; --k-row: 72px; --k-row-cover: 52px; --k-touch: 48px;
-  --k-body: 16px; --k-small: 14px;
 }
-/* tight: a short window (a landscape phone, a small laptop at zoom) or a very narrow phone; the same steps the phone takes */
-@media (max-height: 700px), (max-width: 360px) {
-  :root { --k-btn: 52px; --k-btn-sm: 40px; --k-slot: 52px; --k-icon: 48px; --k-row: 64px; }
+/* the sizes, shapes and the play row: one set of numbers with the phone (every button a rounded rectangle; tight one step down on a small screen) */
+/* tokens: start (made by design/gen.mjs from design/tokens.json: edit there) */
+:root {
+  --k-r-btn: 16px; --k-r-btn-sm: 16px; --k-r-slot: 18px; --k-r-card: 22px; --k-r-fmt: 5px; --k-r-cover: 10px;
+  --k-touch: 48px; --k-body: 16px; --k-small: 14px;
+  --t-r-toggle: 16px; --t-r-skip: 18px; --t-r-play: 22px; --t-on-tint: 22%;
+  --k-btn: 56px; --k-btn-sm: 44px; --k-slot: 60px; --k-icon: 52px; --k-row: 72px; --k-row-cover: 52px;
+    --t-toggle-w: 48px; --t-toggle-h: 48px; --t-skip-w: 64px; --t-skip-h: 56px; --t-play-w: 88px; --t-play-h: 68px; --t-icon: 24px; --t-play-icon: 30px;
 }
+@media (max-width: 359px), (max-height: 639px) {
+  :root { --k-btn: 52px; --k-btn-sm: 40px; --k-slot: 52px; --k-icon: 48px; --k-row: 64px; --k-row-cover: 44px;
+    --t-toggle-w: 44px; --t-toggle-h: 44px; --t-skip-w: 56px; --t-skip-h: 48px; --t-play-w: 72px; --t-play-h: 56px; --t-icon: 22px; --t-play-icon: 26px; }
+}
+@media (max-height: 439px) {
+  :root { --t-toggle-w: 44px; --t-toggle-h: 44px; --t-skip-w: 46px; --t-skip-h: 44px; --t-play-w: 56px; --t-play-h: 46px; --t-icon: 22px; --t-play-icon: 24px; }
+}
+/* tokens: end */
 /* paper: glass and rim as ink washes; the pieces drawn on Now Playing and the player bar stay dark there (design-i-light.css) */
 :root[data-theme="light"] { --k-glass: #1a17140d; --k-rim: #1a171426; --k-amber: #6d4c00; --k-ok: #17603b; --k-cloud: #1c4c8c; }
 :root[data-theme="light"] .ls, :root[data-theme="light"] .player { --k-glass: #ffffff0f; --k-rim: #ffffff24; --k-amber: #ffc857; --k-ok: #4ee0a1; --k-cloud: #6db3ff; }

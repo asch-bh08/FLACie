@@ -48,6 +48,8 @@ const arg = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i
 const OUT = path.join(ROOT, 'docs', 'parity'), IMG = path.join(OUT, 'img'), DATA = path.join(OUT, 'data.json');
 const WALK = arg('phone-walk'), BUTTONS = flag('buttons') || !!WALK;
 const doWeb = flag('web') || !flag('phone'), doPhone = (flag('phone') || !flag('web')) && !WALK;
+// first: the web's kit.css and the phone's KitTokens.kt must both be what design/tokens.json makes (ONE APP: one set of numbers, 29 Nov)
+{ const r = spawnSync(process.execPath, [path.join(ROOT, 'design', 'gen.mjs'), '--check'], { encoding: 'utf8' }); process.stdout.write(r.stdout || ''); if (r.status !== 0) { process.stderr.write(r.stderr || ''); process.exit(1); } }
 const sizes = pick(SIZES, arg('sizes', BUTTONS ? BUTTON_SIZES : undefined)), screens = pick(BUTTONS ? BUTTON_SCREENS : SCREENS, arg('screens'));
 // the screens the layout check shoots; the others are only read for their buttons
 const isShot = (scr) => SCREENS.some((s) => s.id === scr.id);

@@ -1,0 +1,83 @@
+// Writes design/tokens.json into the web's kit.css (between the tokens markers) and the phone's KitTokens.kt, so both apps draw from one set of
+// numbers (owner, 29 Nov: "one app"). `--check`: exit 1 when either file is not what tokens.json makes (nothing is written).
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const all = JSON.parse(fs.readFileSync(path.join(root, 'design/tokens.json'), 'utf8'));
+// the same look and feel on both, each the best for its platform (owner, 29 Nov): "web" / "phone" may change a number for that side only
+const merge = (a, b) => { if (!b) return a; const o = Array.isArray(a) ? [...a] : { ...a }; for (const [k, v] of Object.entries(b)) o[k] = v && typeof v === 'object' && !Array.isArray(v) ? merge(a?.[k] ?? {}, v) : v; return o; };
+const forSide = (side) => merge(all, all[side]);
+let t = forSide('web');
+const CSS = path.join(root, 'ipodsync/src/FLACie.Server/wwwroot/kit.css');
+const KT = path.join(root, 'android/app/src/main/java/com/ipodemu/player/KitTokens.kt');
+const START = '/* tokens: start (made by design/gen.mjs from design/tokens.json: edit there) */', END = '/* tokens: end */';
+
+function css() {
+  const r = t.radius, b = t.sizes.big, g = t.sizes.tight, tb = t.transport.big, tt = t.transport.tight, tr = t.transport.radius;
+  const trow = (x) => `--t-toggle-w: ${x.toggle[0]}px; --t-toggle-h: ${x.toggle[1]}px; --t-skip-w: ${x.skip[0]}px; --t-skip-h: ${x.skip[1]}px; --t-play-w: ${x.play[0]}px; --t-play-h: ${x.play[1]}px; --t-icon: ${x.icon}px; --t-play-icon: ${x.playIcon}px;`;
+  const sizes = (s, x) => `--k-btn: ${s.main}px; --k-btn-sm: ${s.small}px; --k-slot: ${s.slot}px; --k-icon: ${s.icon}px; --k-row: ${s.row}px; --k-row-cover: ${s.cover}px;\n` +
+    `    --t-toggle-w: ${x.toggle[0]}px; --t-toggle-h: ${x.toggle[1]}px; --t-skip-w: ${x.skip[0]}px; --t-skip-h: ${x.skip[1]}px; --t-play-w: ${x.play[0]}px; --t-play-h: ${x.play[1]}px; --t-icon: ${x.icon}px; --t-play-icon: ${x.playIcon}px;`;
+  return [START,
+    ':root {',
+    `  --k-r-btn: ${r.button}px; --k-r-btn-sm: ${r.buttonSmall}px; --k-r-slot: ${r.slot}px; --k-r-card: ${r.card}px; --k-r-fmt: ${r.format}px; --k-r-cover: ${r.cover}px;`,
+    `  --k-touch: ${t.touch}px; --k-body: ${t.text.body}px; --k-small: ${t.text.small}px;`,
+    `  --t-r-toggle: ${tr.toggle}px; --t-r-skip: ${tr.skip}px; --t-r-play: ${tr.play}px; --t-on-tint: ${Math.round(t.transport.onTint * 100)}%;`,
+    `  ${sizes(b, tb)}`,
+    '}',
+    `@media (max-width: ${t.tight.belowWidth - 1}px), (max-height: ${t.tight.belowHeight - 1}px) {`,
+    `  :root { ${sizes(g, tt)} }`,
+    '}',
+    `@media (max-height: ${t.tight.shortBelowHeight - 1}px) {`,
+    `  :root { ${trow(t.transport.short)} }`,
+    '}',
+    END].join('\n');
+}
+
+function kotlin() {
+  t = forSide('phone');
+  const r = t.radius, tr = t.transport.radius;
+  const sz = (s) => `KitSizes(main = ${s.main}.dp, small = ${s.small}.dp, slot = ${s.slot}.dp, icon = ${s.icon}.dp, row = ${s.row}.dp, cover = ${s.cover}.dp, coverR = ${r.cover}.dp)`;
+  const tp = (x) => `TransportSizes(toggleW = ${x.toggle[0]}.dp, toggleH = ${x.toggle[1]}.dp, skipW = ${x.skip[0]}.dp, skipH = ${x.skip[1]}.dp, playW = ${x.play[0]}.dp, playH = ${x.play[1]}.dp, icon = ${x.icon}.dp, playIcon = ${x.playIcon}.dp)`;
+  return `// Made by design/gen.mjs from design/tokens.json: edit there, not here (the web's kit.css takes the same numbers).
+package com.ipodemu.player
+
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+/** The play row's pieces at one size step (fixed sizes: never stretched to fill the row). */
+class TransportSizes(val toggleW: Dp, val toggleH: Dp, val skipW: Dp, val skipH: Dp, val playW: Dp, val playH: Dp, val icon: Dp, val playIcon: Dp)
+
+object KitTokens {
+    val rButton = ${r.button}.dp; val rButtonSmall = ${r.buttonSmall}.dp; val rSlot = ${r.slot}.dp; val rCard = ${r.card}.dp; val rFormat = ${r.format}.dp; val rCover = ${r.cover}.dp
+    val touch = ${t.touch}.dp
+    const val TIGHT_BELOW_W = ${t.tight.belowWidth}f; const val TIGHT_BELOW_H = ${t.tight.belowHeight}f
+    val big = ${sz(t.sizes.big)}
+    val tight = ${sz(t.sizes.tight)}
+    val transportBig = ${tp(t.transport.big)}
+    val transportTight = ${tp(t.transport.tight)}
+    /** A phone on its side (shorter than ${t.tight.shortBelowHeight} dp). */
+    val transportShort = ${tp(t.transport.short)}
+    const val SHORT_BELOW_H = ${t.tight.shortBelowHeight}f
+    val rToggle = ${tr.toggle}.dp; val rSkip = ${tr.skip}.dp; val rPlay = ${tr.play}.dp
+    const val ON_TINT = ${t.transport.onTint}f
+}
+`;
+}
+
+t = forSide('web'); const cssText = css();
+const cssNow = fs.readFileSync(CSS, 'utf8').replace(/\r\n/g, '\n');
+const a = cssNow.indexOf(START), z = cssNow.indexOf(END);
+if (a < 0 || z < a) { console.error('kit.css has no tokens markers'); process.exit(2); }
+const cssNext = cssNow.slice(0, a) + cssText + cssNow.slice(z + END.length);
+const ktNow = fs.existsSync(KT) ? fs.readFileSync(KT, 'utf8').replace(/\r\n/g, '\n') : '';
+const ktNext = kotlin();
+if (process.argv.includes('--check')) {
+  const stale = [cssNow !== cssNext && 'kit.css', ktNow !== ktNext && 'KitTokens.kt'].filter(Boolean);
+  if (stale.length) { console.error('out of date with design/tokens.json: ' + stale.join(', ') + ' (run node design/gen.mjs)'); process.exit(1); }
+  console.log('tokens: web and phone match design/tokens.json');
+} else {
+  fs.writeFileSync(CSS, cssNext); fs.writeFileSync(KT, ktNext);
+  console.log('wrote kit.css tokens and KitTokens.kt');
+}

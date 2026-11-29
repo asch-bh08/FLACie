@@ -62,4 +62,13 @@ class KitTest {
         assertEquals(2_500L, Kit.toastMs(false))
         assertEquals(5_000L, Kit.toastMs(true))
     }
+
+    @Test fun the_play_row_grows_to_the_middle_at_fixed_sizes_shared_with_the_web() {
+        // design/tokens.json: shuffle / repeat smallest, previous / next bigger, play biggest, at both steps; tight is never bigger than big
+        for (t in listOf(Kit.transport(false), Kit.transport(true))) {
+            assertTrue(t.toggleW < t.skipW && t.skipW < t.playW); assertTrue(t.toggleH <= t.skipH && t.skipH < t.playH)
+            assertTrue("never a smaller target than 44", t.toggleH >= 44.dp)
+        }
+        assertTrue(Kit.transport(true).playW < Kit.transport(false).playW)
+    }
 }

@@ -780,3 +780,4 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
   5. Devices: "Other devices" shows only the mini player under its heading (no card for the other device).
   6. Dad's Favourites = 47 songs: the owner's hearts copied before the fix (clean-up waits for the owner's OK).
   Owner's new request: the mini player's progress goes all the way round the bar's edge, like the dotted progress ring round the Now Playing cover (phone first, then the web's phone-width bar).
+  7. Big empty gap at the bottom on the S22 (three-button navigation): under the tab bar on every page and under Now Playing's Lyrics/Info/More row, above Android's own buttons. Looks like the navigation-bar inset added twice (tab bar / player each pad for it and the root does too). Our emulator uses gesture navigation, so it never showed: test with `adb shell cmd overlay enable com.android.internal.systemui.navbar.threebutton` on emulator-5554.

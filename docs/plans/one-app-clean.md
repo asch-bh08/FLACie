@@ -58,3 +58,13 @@ The plan's list stands: the second DeviceCard, AlbumCard, old headings, empty st
 theme; .badge / .tag / .dev-chip, .dv-btn / .pl-tool / .chipbtn, old .btn variants and unused design-i / design-j rules on the web (kit.css maps
 them today, so each needs its markup moved to the kit class first, then the old rule removed); the Txt-size allowlist down to zero on modern
 screens (the 1d/1e passes took ~70 calls off it).
+
+## Measured (29 Nov, cloud, headless Chromium on localhost; previous merge-all vs the final build)
+| | before | after |
+|---|---|---|
+| Home first load, CSS | 431 KB (108.6 gz) | 413 KB (105.2 gz) |
+| Home first load, scripts | 407 KB | 407 KB |
+| Home load event, median of 5 | ~187 ms | ~163 ms (noisy) |
+| Now Playing frame, mean / p95 | 16.7 / 16.8 ms | 16.65 / 16.7 ms |
+| Info graph frame, mean / p95 | 16.6 / 16.8 ms | 16.6 / 16.8 ms |
+Phone: unit tests and the build only; cold start, first song, 10,000-song scroll, memory and a minified APK size need the emulator / a release build.

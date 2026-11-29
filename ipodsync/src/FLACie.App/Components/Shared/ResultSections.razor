@@ -269,7 +269,7 @@ var pairPlaylists = hasHero && (plays.Count > 0 || Made.Count > 0) && Shows("pla
                     @* how it came in ("Downloaded 5 min ago"), as on its song row: the Top result is the only place it shows now *@
                     <DownloadTag Session="Session" Artist="@hs.Artist" Title="@hs.Title" Track="hs" />
                     <span class="sr-hero-actions" @onclick:stopPropagation>
-                        <button class="btn sr-go" aria-label="@(On([hs]) ? "Pause" : "Play") @hs.Title" @onclick='() => PlayOnly([hs], context)'><Icon Name="@(On([hs]) ? "pause" : "play")" Size="18" />@(On([hs]) ? "Pause" : "Play")</button>
+                        <button class="btn sr-go sr-go-ic" aria-label="@(On([hs]) ? "Pause" : "Play") @hs.Title" title="@(On([hs]) ? "Pause" : "Play")" @onclick='() => PlayOnly([hs], context)'><Icon Name="@(On([hs]) ? "pause" : "play")" Size="24" /></button>
                         @if (vers.Count > 0) { <button class="btn sr-vers" aria-expanded="@(heroVersions ? "true" : "false")" @onclick="() => heroVersions = !heroVersions">+@vers.Count @(vers.Count == 1 ? "version" : "versions")</button> }
                         <span class="sr-menu-wrap">
                             <button class="icon-btn sr-menu-btn" aria-haspopup="menu" aria-expanded="@(heroMenu ? "true" : "false")" aria-label="More for @hs.Title" @onclick="() => { heroMenu = !heroMenu; heroSub = false; }" title="More for @hs.Title"><Icon Name="more" /></button>

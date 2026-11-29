@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -150,6 +151,18 @@ fun AccentPill(text: String, icon: Glyph?, colours: SleeveColours, onClick: () -
 @Composable
 fun TonePill(text: String, icon: Glyph?, colours: SleeveColours, onClick: () -> Unit, modifier: Modifier = Modifier, @Suppress("UNUSED_PARAMETER") height: Dp = 48.dp) =
     MainButton(text, onClick, modifier, icon, MainKind.SECONDARY, fill = Color(colours.tone), ink = Color(colours.toneFg))
+
+/** A main-sized button with only its icon (owner, 28 Nov: "no labels on the obvious stuff"): Play, Shuffle, Share and the like in a row; [description]
+ *  is its name for screen readers. The kit's main height and corner, [fill] behind, [ink] for the icon. */
+@Composable
+fun IconMain(icon: Glyph, description: String, fill: Color, ink: Color, onClick: () -> Unit, modifier: Modifier = Modifier, iconSize: Dp = 26.dp) {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(Kit.rButton)
+    androidx.compose.foundation.layout.Box(
+        modifier.height(kitSizes().main).clip(shape).background(fill).focusRing(shape)
+            .semantics { contentDescription = description; role = androidx.compose.ui.semantics.Role.Button }.clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { GlyphIcon(icon, Modifier.size(iconSize), ink) }
+}
 
 /** The DM Mono facts line under an album's or an artist's title, as the web writes it (Album.razor): "2020 · 8 songs · 16 min · FLAC / MP3". */
 object DetailFacts {

@@ -214,18 +214,17 @@ fun KitTxt(
     }
 }
 
-/** A tile at the top of a song's sheet: its icon over its word on glass, 84 dp tall; on (a favourite) in the accent. */
+/** A tile at the top of a song's sheet: its icon on glass (no word: its name is its description), 60 dp tall; on (a favourite) in the accent. */
 @Composable
 private fun SheetTile(item: SheetItem, colours: SheetColours, accent: Color, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(Kit.rButton)
     Column(
-        modifier.heightIn(min = 84.dp).clip(shape).background(colours.ink.copy(alpha = .08f)).semantics(mergeDescendants = true) { role = Role.Button }.clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 8.dp),
+        modifier.heightIn(min = 60.dp).clip(shape).background(colours.ink.copy(alpha = .08f))
+            .semantics(mergeDescendants = true) { role = Role.Button; contentDescription = item.label; if (item.selected) stateDescription = "On" }.clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
     ) {
-        GlyphIcon(item.glyph, Modifier.size(24.dp), if (item.selected) accent else colours.ink)
-        BasicText(item.label, style = TextStyle(color = if (item.selected) accent else colours.ink, fontSize = 12.5.sp, fontFamily = DesignFonts.sans, fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        // icons only (owner, 28 Nov: "no labels on the obvious stuff"); the name is the tile's description
+        GlyphIcon(item.glyph, Modifier.size(28.dp), if (item.selected) accent else colours.ink)
     }
 }
 
@@ -292,6 +291,8 @@ fun Slot(
     word: String, icon: Glyph, onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean = false, description: String = word,
     tab: Boolean = false, compact: Boolean = false, fill: Color = Kit.glassFill, ink: Color = LocalScheme.current.onBg, onInk: Color = Kit.bg,
     rim: Boolean = true,
+    /** the icon alone, a size up (owner, 28 Nov: "no labels on the obvious stuff"); [word] stays its name for screen readers via [description] */
+    iconOnly: Boolean = false,
 ) {
     val shape = RoundedCornerShape(Kit.rSlot)
     Column(
@@ -302,6 +303,7 @@ fun Slot(
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
     ) {
         val fg = if (on) onInk else ink
+        if (iconOnly) { GlyphIcon(icon, Modifier.size(if (compact) 22.dp else 26.dp), fg); return@Column }
         if (!compact) GlyphIcon(icon, Modifier.size(22.dp), fg)
         BasicText(word, style = TextStyle(color = fg, fontSize = 12.5.sp, fontFamily = DesignFonts.sans, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }

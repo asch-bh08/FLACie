@@ -131,11 +131,12 @@ fun DevicesScreen() {
                             // its Now Playing: the same player as this phone's, driving that device (owner, 26 Nov)
                             if (playing && s.controllable) GlossPill("Now Playing", { ui.remoteId = s.id; ui.remoteOpen = true; ui.devicesOpen = false }, icon = Glyph.NOTE, height = 40.dp)
                             if (here != null && s.controllable) GlossPill("Send to " + short(s.device), { c.sendTo(s) }, icon = Glyph.DEVICES, height = 40.dp)
-                            if (playing && s.controllable) {
-                                GlossPill("Previous", { c.command(s, "PreviousTrack") }, icon = Glyph.PREV, height = 40.dp)
-                                GlossPill(if (s.paused) "Play" else "Pause", { c.command(s, "PlayPause") }, icon = if (s.paused) Glyph.PLAY else Glyph.PAUSE, height = 40.dp)
-                                GlossPill("Next", { c.command(s, "NextTrack") }, icon = Glyph.NEXT, height = 40.dp)
-                            }
+                        }
+                        // its remote: icons on a row of their own under the worded buttons (owner, 28 Nov: "no labels on the obvious stuff"), as the web
+                        if (playing && s.controllable) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            IconButton(Glyph.PREV, "Previous", { c.command(s, "PreviousTrack") })
+                            IconButton(if (s.paused) Glyph.PLAY else Glyph.PAUSE, if (s.paused) "Play" else "Pause", { c.command(s, "PlayPause") })
+                            IconButton(Glyph.NEXT, "Next", { c.command(s, "NextTrack") })
                         }
                     }
                 }
@@ -268,7 +269,8 @@ private fun MomentRow(m: WhereYouWere.Moment, art: String?, now: Long, onCarryOn
                 Body(m.title, weight = FontWeight.SemiBold, color = Color.White, maxLines = 1)
                 KitTxt(m.artist + " · " + WhereYouWere.where(m.positionMs, m.context) + if (m.paused) " · paused" else "", KitStyle.SMALL, ipod = 12.5f, color = Color(0x99FFFFFF), maxLines = 2)
             }
+            // Carry on: a play button at the row's end (its name is its description), as the web
+            IconButton(Glyph.PLAY, "Carry on from ${m.title}", onCarryOn)
         }
-        Row(Modifier.padding(start = 76.dp)) { GlossPill("Carry on", onCarryOn, icon = Glyph.PLAY, height = 36.dp) }
     }
 }

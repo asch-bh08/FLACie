@@ -8,14 +8,15 @@
 <div class="menu nps song-sheet" role="menu" aria-label="@("More for " + Song.Title)">
     <div class="nps-head"><Cover ArtKey="@(Art.KeyFor(Song))" Size="56" /><span><b>@Lead(Song.Title)<i>@Last(Song.Title)</i></b><small>@(string.Join(" · ", new[] { Song.Artist, Song.Album }.Where(x => x.Length > 0)))</small></span></div>
     <div class="nps-tiles">
-        <button role="menuitem" class="nps-tile" @onclick='() => { Player.PlayNext(Song); Toast.Show($"“{Song.Title}” plays next"); Close(); }'><Icon Name="next" Size="22" /><span>Play next</span></button>
-        <button role="menuitem" class="nps-tile" @onclick='() => { Player.AddToQueue(Song); Toast.Show($"Added “{Song.Title}” to the queue"); Close(); }'><Icon Name="queue" Size="22" /><span>Add to queue</span></button>
-        <button role="menuitem" class="nps-tile @(Session.IsFavorite(Song) ? "on" : "")" @onclick="() => { Toast.Hearted(Session, Song, SaveProfile); Close(); }"><Icon Name="@(Session.IsFavorite(Song) ? "heart-fill" : "heart")" Size="22" /><span>@(Session.IsFavorite(Song) ? "Remove from favourites" : "Add to favourites")</span></button>
-        <button role="menuitem" class="nps-tile has-sub @(sub == "pl" ? "on" : "")" aria-expanded="@(sub == "pl" ? "true" : "false")" @onclick='() => Sub("pl")'><Icon Name="plus" Size="22" /><span>Add to playlist…</span></button>
+        <button role="menuitem" class="nps-tile" @onclick='() => { Player.PlayNext(Song); Toast.Show($"“{Song.Title}” plays next"); Close(); }' aria-label="Play next" title="Play next"><Icon Name="next" Size="26" /></button>
+        <button role="menuitem" class="nps-tile" @onclick='() => { Player.AddToQueue(Song); Toast.Show($"Added “{Song.Title}” to the queue"); Close(); }' aria-label="Add to queue" title="Add to queue"><Icon Name="queue" Size="26" /></button>
+        <button role="menuitem" class="nps-tile @(Session.IsFavorite(Song) ? "on" : "")" @onclick="() => { Toast.Hearted(Session, Song, SaveProfile); Close(); }" aria-label="@(Session.IsFavorite(Song) ? "Remove from favourites" : "Add to favourites")" title="@(Session.IsFavorite(Song) ? "Remove from favourites" : "Add to favourites")"><Icon Name="@(Session.IsFavorite(Song) ? "heart-fill" : "heart")" Size="26" /></button>
+        <button role="menuitem" class="nps-tile has-sub @(sub == "pl" ? "on" : "")" aria-expanded="@(sub == "pl" ? "true" : "false")" @onclick='() => Sub("pl")' aria-label="Add to playlist…" title="Add to playlist…"><Icon Name="plus" Size="26" /></button>
     </div>
     @if (sub == "pl")
     {
-        @if (!Session.Playlists.Any()) { <small class="menu-note">No playlists yet. Make one on the Playlists page.</small> }
+        @* New playlist first, as on the phone: named here, made with this song in it *@
+        <form class="menu-new sub" @onsubmit="NewPlaylist" @onsubmit:preventDefault="true"><input type="text" placeholder="New playlist name" aria-label="New playlist name" @bind="newName" @bind:event="oninput" maxlength="120" /><button type="submit" class="k-btn-sm" disabled="@(string.IsNullOrWhiteSpace(newName))">Create</button></form>
         @foreach (var p in Session.Playlists)
         {
             <button role="menuitem" class="sub" @onclick="() => { Toast.Added(Session, p, Song, SaveProfile); Close(); }">Add to @p.Name</button>
@@ -86,7 +87,13 @@
     [Inject] IJSRuntime Js { get; set; } = default!;
     [Inject] IConfiguration Conf { get; set; } = default!;
     // the open sub-menu ("pl", "nope", "more") and, inside More…, the open one of Rate…, The DJ and this song…, Fix the match…: one at a time, so the menu never grows past the screen
-    string sub = "";
+    string sub = "", newName = "";
+    void NewPlaylist()
+    {
+        if (string.IsNullOrWhiteSpace(newName)) return;
+        var p = Session.CreatePlaylist(newName.Trim()); newName = "";
+        Toast.Added(Session, p, Song, SaveProfile); _ = Close();
+    }
     bool hiAsk;
     string ArtistKey => Song.AlbumArtist.Length > 0 ? Song.AlbumArtist : Song.Artist;
     // administrators only: a Hi-Res copy of a song already in the library (saved beside it; the normal download runs instead only when asked for from Search)

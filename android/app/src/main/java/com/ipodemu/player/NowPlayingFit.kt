@@ -109,8 +109,8 @@ object NowPlayingFit {
 
     private fun line(sp: Float, fs: Float, k: Float = 1.35f) = sp * k * fs
 
-    /** The kit's big slot (Kit.sizes(false).slot): the row is big by default too. */
-    const val SLOT_H = 60f
+    /** Now Playing's row of slots: icons only since 28 Nov, so a step shorter than the kit's big slot (60) and the cover has the room. */
+    const val SLOT_H = 52f
 
     /** The bottom strip on a phone: the row of Lyrics / More / Info / Add, above the gesture bar; at [Actions.MORE_ONLY] no row (More is beside
      *  the heart), only the margin over the gesture bar. */

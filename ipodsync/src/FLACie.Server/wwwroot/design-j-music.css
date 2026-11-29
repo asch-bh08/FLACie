@@ -91,3 +91,32 @@ main.content .detail-actions > .k-btn.tone { background: color-mix(in srgb, var(
   main.content .detail-actions > .k-btn { flex: 1 1 0; height: var(--k-btn); padding: 0 14px; font-size: 15px; }
   .detail-slots { max-width: none; }
 }
+/* a detail page's Play / Shuffle / Share are icons in one row (owner, 28 Nov: "no labels on the obvious stuff ... use the extra space to make the
+   other buttons better"): Play the biggest, the others square; a phone's row takes the width (Play the widest); words only for what is not obvious
+   (Fetch all, Add to my playlists), on their own row under it */
+main.content .detail-actions { display: flex; gap: 10px; align-items: center; }
+main.content .detail-actions > .k-btn { justify-content: center; padding: 0; height: var(--k-btn, 56px); }
+main.content .detail-actions > .detail-play { width: 120px; border-radius: var(--k-r-btn, 18px); }
+main.content .detail-actions > .detail-shuffle, main.content .detail-actions > .detail-icon { width: var(--k-btn, 56px); }
+main.content .detail-actions > .detail-icon { background: color-mix(in srgb, var(--np-accent) 22%, transparent); color: var(--ink); border: 0; }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
+  main.content .detail-actions > .detail-play { flex: 1.6 1 0; width: auto; }
+  main.content .detail-actions > .detail-shuffle, main.content .detail-actions > .detail-icon { flex: 1 1 0; width: auto; }
+}
+.detail-slots:not(:has(*)) { display: none; }
+/* Favourites, a playlist, a shared link: Play / Shuffle / Share / Edit as icons in one row (owner, 28 Nov), Play the biggest; the row with words
+   (the DJ, More, Clear all, an import's downloads) stays under it */
+main.content .pl-hero .pl-play, main.content .pl-hero .pl-shuffle, main.content .pl-hero .pl-icon { display: inline-flex; align-items: center; justify-content: center; height: 52px; padding: 0; }
+main.content .pl-hero .pl-play { width: 112px; }
+main.content .pl-hero .pl-shuffle, main.content .pl-hero .pl-icon { width: 52px; border-radius: 999px; }
+main.content .pl-hero .pl-icon { background: var(--tone); color: var(--tonefg); border: 0; }
+main.content .pl-hero .pl-icon:hover:not(:disabled) { background: var(--tone); filter: brightness(1.12); }
+main.content .pl-hero .chips > .pl-tools { flex-basis: 100%; }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
+  main.content .pl-hero .pl-play { flex: 1.6 1 0 !important; width: auto; }
+  main.content .pl-hero .pl-shuffle, main.content .pl-hero .pl-icon { flex: 1 1 0 !important; width: auto; }
+}
+/* a shelf's Play all: a round play button (owner, 28 Nov: "no labels on the obvious stuff") */
+.shelf-head .k-btn-sm.shelf-play { width: 48px; height: 48px; min-width: 48px; padding: 0; border-radius: 999px; justify-content: center; }
+/* Search's Top result song: Play is a round button beside its ⋯ (owner, 28 Nov: no word on the obvious, no mixed row) */
+.btn.sr-go.sr-go-ic { width: 56px; height: 56px; padding: 0; border-radius: 999px; justify-content: center; }

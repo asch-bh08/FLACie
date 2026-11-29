@@ -22,7 +22,7 @@ for (const [name, w, h] of [['PC', 1440, 900], ['phone', 390, 844]] as const) {
     await page.getByRole('link', { name: /Brass Album/ }).first().click();
     await page.locator('.tracks .track-main').first().click();
     await page.locator('.player [aria-label="Full screen player"], .player [aria-label="Open Now Playing"]').first().click();
-    await page.locator('[role=tab]:has-text("Lyrics"):visible, button:has-text("Lyrics"):visible').first().click();
+    await page.locator('[role=tab]:has-text("Lyrics"):visible, button[aria-label="Lyrics"]:visible').first().click();   // (an icon on a phone since 28 Nov)
     const cur = page.locator('.ls-lyrics li.cur').first();
     await expect(cur).toBeVisible({ timeout: 10000 });
     const over = await cur.evaluate((li: HTMLElement) => {

@@ -1283,7 +1283,7 @@ html.buffering .play { --play-ic-dim: .55; }
 .graph-head .graph-full-btn { margin-left: 8px; width: auto; height: 40px; padding: 0 14px; gap: 8px; border-radius: 20px; display: inline-flex; align-items: center;
   background: color-mix(in srgb, var(--ink, #fff) 14%, transparent); font: 600 13px/1 var(--sans, inherit); color: var(--ink); }
 .graph-box:fullscreen .graph-full-word, .graph-box.full .graph-full-word { display: none; }
-@media (max-width: 420px) { .graph-head .graph-full-word { display: none; } .graph-head .graph-full-btn { width: 40px; padding: 0; justify-content: center; } }
+.graph-head .graph-full-btn { width: 40px; padding: 0; justify-content: center; }   /* the icon alone, as on the phone (owner, 29 Nov) */
 .graph-box:fullscreen, .graph-box.full { position: fixed; inset: 0; z-index: 300; display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; width: 100%; height: 100%;
   padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   border: 0; border-radius: 0; background: var(--ground, #0b0b0e); }
@@ -1427,3 +1427,7 @@ main.content { min-width: 0; }
 .imp-drop input[type=file]::file-selector-button:hover { background: #ffffff1f; }
 /* the sign-in card has the room: its name shows on a phone too (the narrow-window rule is for the top bar) */
 .login-card .brand .wordmark { display: inline !important; }
+
+/* full-screen graph (owner, 29 Nov): Shuffle and Repeat as icons alone, the smallest of the row as on Now Playing; on = the cover-tinted fill, not white */
+:is(.graph-box:fullscreen, .graph-box.full) .graph-plain { width: 48px !important; height: 48px !important; padding: 0 !important; }
+:is(.graph-box:fullscreen, .graph-box.full) .graph-plain.on { background: color-mix(in srgb, var(--np-accent, var(--accent)) 22%, transparent); border-color: transparent; color: var(--np-accent, var(--accent)); }

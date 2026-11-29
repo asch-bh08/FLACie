@@ -259,7 +259,8 @@ main.content:has(.home-hero) { isolation: isolate; position: relative; }
 /* the menu's and the search bar's dividing lines are back on Home (owner, 12 Nov: "the sidebar not having a section line is weird, same with search"):
    soft, over the picture, with the menu a light frosted panel */
 @media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
-  body:has(.home-hero) .rail { background: color-mix(in srgb, var(--bg) 35%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border-right: 1px solid #f4efe61f; }
+  /* the menu stays solid over Home's picture too (owner, 29 Nov: the cover showing through the frosted menu "looks weird") */
+  body:has(.home-hero) .rail { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; border-right: 1px solid var(--line); }
   body:has(.home-hero) .topbar { border-bottom: 1px solid #f4efe61a; }
 }
 /* the hero's own glow in the accent reaches the same edges as the picture (it stopped at the page's 1800px edge in a line on a wide window, and at the

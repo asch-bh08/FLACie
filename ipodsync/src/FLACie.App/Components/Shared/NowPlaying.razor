@@ -419,10 +419,10 @@
             <div class="menu np-menu nps" role="menu" aria-label="More for this song">
                 <div class="nps-head"><Cover ArtKey="@(Art.KeyFor(t))" Size="56" /><span><b>@Lead(t.Title)<i>@Last(t.Title)</i></b><small>@(string.Join(" · ", new[] { t.Artist, t.Album }.Where(x => x.Length > 0)))</small></span></div>
                 <div class="nps-tiles">
-                    <button role="menuitem" class="nps-tile" @onclick='() => Plain(() => Player.PlayNext(t), $"“{t.Title}” plays next")' aria-label="Play next" title="Play next"><Icon Name="next" Size="26" /></button>
-                    <button role="menuitem" class="nps-tile" @onclick='() => Plain(() => Player.AddToQueue(t), $"Added “{t.Title}” to the queue")' aria-label="Add to queue" title="Add to queue"><Icon Name="queue" Size="26" /></button>
-                    <button role="menuitem" class="nps-tile @(Session.IsFavorite(t) ? "on" : "")" @onclick="() => { Toast.Hearted(Session, t, SaveProfile); CloseMore(); }" aria-label="@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")" title="@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")"><Icon Name="@(Session.IsFavorite(t) ? "heart-fill" : "heart")" Size="26" /></button>
-                    <button role="menuitem" class="nps-tile has-sub @(plOpen ? "on" : "")" aria-expanded="@(plOpen ? "true" : "false")" @onclick="() => Sub(ref plOpen)" aria-label="Add to playlist…" title="Add to playlist…"><Icon Name="plus" Size="26" /></button>
+                    <button role="menuitem" class="nps-tile" @onclick='() => Plain(() => Player.PlayNext(t), $"“{t.Title}” plays next")' aria-label="Play next" title="Play next"><Icon Name="next" Size="22" /><span>Play next</span></button>
+                    <button role="menuitem" class="nps-tile" @onclick='() => Plain(() => Player.AddToQueue(t), $"Added “{t.Title}” to the queue")' aria-label="Add to queue" title="Add to queue"><Icon Name="queue" Size="22" /><span>Add to queue</span></button>
+                    <button role="menuitem" class="nps-tile @(Session.IsFavorite(t) ? "on" : "")" @onclick="() => { Toast.Hearted(Session, t, SaveProfile); CloseMore(); }" aria-label="@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")" title="@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")"><Icon Name="@(Session.IsFavorite(t) ? "heart-fill" : "heart")" Size="22" /><span>Favourite</span></button>
+                    <button role="menuitem" class="nps-tile has-sub @(plOpen ? "on" : "")" aria-expanded="@(plOpen ? "true" : "false")" @onclick="() => Sub(ref plOpen)" aria-label="Add to playlist…" title="Add to playlist…"><Icon Name="plus" Size="22" /><span>Add to playlist</span></button>
                 </div>
                 @if (plOpen)
                 {

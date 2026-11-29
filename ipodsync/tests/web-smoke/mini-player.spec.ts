@@ -41,7 +41,7 @@ test('the mini player has the seek bar with times, shuffle, repeat, heart, DJ an
   await expect(page.locator('section.player')).not.toHaveAttribute('data-pip-next', '');
   const mp = await startMini(page, 340, 520);
   await expect(mp.locator('.mp-title')).not.toBeEmpty();
-  await expect(mp.locator('.mp-seek canvas.mp-wave')).toBeVisible();
+  await expect(mp.locator('.mp-frame canvas.mp-ring')).toBeVisible();   // Now Playing's dotted frame round the cover is the progress (29 Nov)
   await expect(mp.locator('.mp-pos')).toHaveText(/^\d+:\d\d$/);
   await expect(mp.locator('.mp-dur')).toHaveText(/^\d+:\d\d$/);
   for (const what of ['shuffle', 'repeat', 'heart', 'mic', 'prev', 'play', 'next']) await expect(mp.locator(`[data-do="${what}"]`)).toBeVisible();

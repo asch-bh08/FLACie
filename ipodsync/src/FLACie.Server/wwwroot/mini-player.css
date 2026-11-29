@@ -42,3 +42,35 @@ body.wide .mp-lyric { display: none; }
 .mp-play { width: 64px; height: 50px; border-radius: 18px; }
 .mp-b[data-do="prev"], .mp-b[data-do="next"] { width: 48px; height: 40px; border-radius: 20px; background: #ffffff1f; }
 body.wide .mp-back { top: 6px; left: 6px; height: 26px; }
+/* 29 Nov (owner: "the same vibe as Now Playing"): the cover's tone fading down, the dotted frame round the cover as the progress, the time in mono
+   under it, the title serif with its last word in italics, the play row growing to the middle (shuffle / repeat smallest, play biggest), the
+   heart, DJ and mic as Now Playing's glass slots, "Next" as a mono caption */
+body { font-family: 'Archivo', system-ui, sans-serif;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--np-accent, #e8774f) 30%, var(--ground, #12161a)) 0%, var(--ground, #12161a) 72%); }
+.mp { padding: 40px 16px 12px; gap: 10px; }   /* (clear of the Back pill) */
+.mp-art { padding: 10px; }
+.mp-frame { position: relative; height: 100%; max-width: 100%; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; }
+.mp-frame img { width: 100%; height: 100%; max-width: 100%; max-height: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 16px; box-shadow: 0 14px 34px #000a; background: #1b1b24; }
+.mp-ring { position: absolute; pointer-events: none; }
+.mp-seek { display: flex; justify-content: center; gap: 6px; font: 500 13px/1 'DM Mono', ui-monospace, monospace; color: #f4efe6; letter-spacing: .02em; }
+.mp-seek .mp-dur, .mp-sep { color: #f4efe6a6; }
+.mp-wave { display: none; }
+.mp-seek input { position: absolute; inset: -6px 0; width: 100%; height: auto; opacity: 0; }
+.mp-text { text-align: left; padding: 0 4px; }
+.mp-title { font: 400 26px/1.05 'Instrument Serif', Georgia, serif; letter-spacing: 0; padding-bottom: .1em; }
+.mp-title i { font-style: italic; }
+.mp-artist { font-weight: 700; font-size: 13px; color: #f4efe6; margin-top: 3px; }
+.mp-lyric { font-size: 12.5px; }
+.mp-ctl { gap: 8px; }
+.mp-b { color: #f4efe6; background: #ffffff14; }
+.mp-sm { width: 38px; height: 38px; border-radius: 12px; background: #00000033; }
+.mp-md, .mp-b[data-do="prev"], .mp-b[data-do="next"] { width: 50px; height: 44px; border-radius: 16px; background: #ffffff1f; }
+.mp-play { width: 66px; height: 54px; border-radius: 18px; background: var(--np-accent, #f4efe6); color: var(--np-accent-fg, #12161a); }
+.mp-b.on { color: var(--np-accent, #e8774f); background: color-mix(in srgb, var(--np-accent, #e8774f) 22%, transparent); }
+.mp-extra { gap: 8px; }
+.mp-slot { width: 44px; height: 40px; border-radius: 14px; background: #ffffff14; }
+.mp-next { font: 500 10.5px/1.3 'DM Mono', ui-monospace, monospace; letter-spacing: .06em; text-transform: uppercase; color: #f4efe6a6; }
+body.wide .mp { padding: 10px 14px; }
+body.wide .mp-art { padding: 8px; }
+body.wide .mp-title { font-size: 20px; }
+body.wide .mp-seek { justify-content: flex-start; padding-left: 4px; font-size: 11.5px; }

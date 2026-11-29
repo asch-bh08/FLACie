@@ -24,29 +24,31 @@ window.flaciePip = (() => {
     const d = win.document;
     const st = d.createElement('style'); st.textContent = css; d.head.append(st);
     d.title = 'FLACie';
+    // Now Playing's fonts (Instrument Serif, Archivo, DM Mono): the window has no stylesheet of its own
+    const fonts = d.createElement('link'); fonts.rel = 'stylesheet'; fonts.href = location.origin + '/fonts/ls/fonts.css'; d.head.append(fonts);
     d.body.innerHTML = `<main class="mp" data-testid="mini-player">
       <button class="mp-back" data-back aria-label="Back to FLACie"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M15.4 6.4L14 5l-7 7 7 7 1.4-1.4L9.8 12z"/></svg>FLACie</button>
-      <div class="mp-art"><img alt=""></div>
+      <div class="mp-art"><div class="mp-frame"><canvas class="mp-ring" aria-hidden="true"></canvas><img alt=""></div></div>
       <div class="mp-side">
+        <div class="mp-seek"><span class="mp-pos">0:00</span><span class="mp-sep">/</span><span class="mp-dur">0:00</span><canvas class="mp-wave" aria-hidden="true"></canvas><input type="range" min="0" max="1" step="1" value="0" aria-label="Seek"></div>
         <div class="mp-text"><b class="mp-title"></b><span class="mp-artist"></span><span class="mp-lyric" aria-live="off"></span></div>
-        <div class="mp-seek"><span class="mp-pos">0:00</span><canvas class="mp-wave" aria-hidden="true"></canvas><input type="range" min="0" max="1" step="1" value="0" aria-label="Seek"><span class="mp-dur">0:00</span></div>
         <div class="mp-ctl">
-          <button class="mp-b" data-do="shuffle" aria-label="Shuffle">${ICON.shuffle}</button>
-          <button class="mp-b" data-do="prev" aria-label="Previous">${ICON.prev}</button>
+          <button class="mp-b mp-sm" data-do="shuffle" aria-label="Shuffle">${ICON.shuffle}</button>
+          <button class="mp-b mp-md" data-do="prev" aria-label="Previous">${ICON.prev}</button>
           <button class="mp-b mp-play" data-do="play" aria-label="Play">${ICON.play}</button>
-          <button class="mp-b" data-do="next" aria-label="Next">${ICON.next}</button>
-          <button class="mp-b" data-do="repeat" aria-label="Repeat">${ICON.repeat}</button>
+          <button class="mp-b mp-md" data-do="next" aria-label="Next">${ICON.next}</button>
+          <button class="mp-b mp-sm" data-do="repeat" aria-label="Repeat">${ICON.repeat}</button>
         </div>
         <div class="mp-extra">
-          <button class="mp-b" data-do="heart" aria-label="Add to favourites">${ICON.heart}</button>
-          <button class="mp-b" data-do="dj" aria-label="DJ">${ICON.dj}</button>
-          <button class="mp-b" data-do="mic" aria-label="Talk to the DJ">${ICON.mic}</button>
+          <button class="mp-b mp-slot" data-do="heart" aria-label="Add to favourites">${ICON.heart}</button>
+          <button class="mp-b mp-slot" data-do="dj" aria-label="DJ">${ICON.dj}</button>
+          <button class="mp-b mp-slot" data-do="mic" aria-label="Talk to the DJ">${ICON.mic}</button>
         </div>
         <p class="mp-next"></p>
       </div></main>`;
     const q = (s) => d.querySelector(s);
     const v = { d, img: q('.mp-art img'), title: q('.mp-title'), artist: q('.mp-artist'), lyric: q('.mp-lyric'), pos: q('.mp-pos'), dur: q('.mp-dur'),
-      seek: q('.mp-seek input'), wave: q('.mp-wave'), play: q('.mp-play'), next: q('.mp-next'), shape: null, shapeFor: '', lyrics: null, art: '' };
+      seek: q('.mp-seek input'), wave: q('.mp-wave'), ring: q('.mp-ring'), frame: q('.mp-frame'), play: q('.mp-play'), next: q('.mp-next'), shape: null, shapeFor: '', lyrics: null, art: '' };
     d.querySelectorAll('[data-do]').forEach((b) => b.addEventListener('click', () => {
       const what = b.dataset.do;
       if (what === 'prev') onPrev(); else if (what === 'next') onNext();
@@ -63,6 +65,28 @@ window.flaciePip = (() => {
     // the bar's buttons change (shuffle on, the heart, a new song's next line): repaint
     if (bar()) { const mo = new MutationObserver(() => paint(v, audio)); mo.observe(bar(), { subtree: true, attributes: true, childList: true, characterData: true }); win.addEventListener('pagehide', () => mo.disconnect()); }
     return v;
+  }
+
+  /** Now Playing's frame: dots round the cover, lit in the cover's colour from the top middle clockwise as the song plays. */
+  function drawRing(v, played) {
+    const c = v.ring, img = v.img, dpr = v.d.defaultView?.devicePixelRatio || 1;
+    const iw = img.clientWidth, ih = img.clientHeight; if (!iw || !ih) return;
+    const pad = 9, W = iw + pad * 2, H = ih + pad * 2;
+    c.style.width = W + 'px'; c.style.height = H + 'px'; c.style.left = (img.offsetLeft - pad) + 'px'; c.style.top = (img.offsetTop - pad) + 'px';
+    if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+    const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    const on = getComputedStyle(v.d.body).getPropertyValue('--np-accent').trim() || '#e8774f';
+    // a rounded rectangle 4 px out from the cover, walked from the top middle
+    const x0 = 4, y0 = 4, w = W - 8, h = H - 8, r = Math.min(20, w / 2, h / 2), arc = Math.PI * r / 2;
+    const segs = [[w / 2 - r, 'l', x0 + w / 2, y0, 1, 0], [arc, 'a', x0 + w - r, y0 + r, -Math.PI / 2], [h - 2 * r, 'l', x0 + w, y0 + r, 0, 1], [arc, 'a', x0 + w - r, y0 + h - r, 0],
+      [w - 2 * r, 'l', x0 + w - r, y0 + h, -1, 0], [arc, 'a', x0 + r, y0 + h - r, Math.PI / 2], [h - 2 * r, 'l', x0, y0 + h - r, 0, -1], [arc, 'a', x0 + r, y0 + r, Math.PI], [w / 2 - r, 'l', x0 + r, y0, 1, 0]];
+    const total = segs.reduce((a, q) => a + q[0], 0), n = Math.max(40, Math.round(total / 7));
+    for (let i = 0; i < n; i++) {
+      let d = (i / n) * total, x = 0, y = 0;
+      for (const q of segs) { if (d <= q[0]) { if (q[1] === 'l') { x = q[2] + q[4] * d; y = q[3] + q[5] * d; } else { const t = q[4] + d / r; x = q[2] + r * Math.cos(t); y = q[3] + r * Math.sin(t); } break; } d -= q[0]; }
+      const lit = i / n <= played;
+      g.fillStyle = lit ? on : 'rgba(244,239,230,.28)'; g.beginPath(); g.arc(x, y, lit ? 2 : 1.5, 0, Math.PI * 2); g.fill();
+    }
   }
 
   function drawWave(v, played) {
@@ -86,8 +110,11 @@ window.flaciePip = (() => {
   function paint(v, audio, meta) {
     if (!v) return;
     if (meta) {
-      v.title.textContent = meta.title || ''; v.artist.textContent = meta.artist || '';
-      if (meta.art !== v.art) { v.art = meta.art; v.img.src = meta.art || ''; v.img.style.visibility = meta.art ? 'visible' : 'hidden'; if (meta.art) window.flacie?.npAccent(v.d.body, meta.art); }
+      // the title as on Now Playing: serif, its last word in italics
+      const words = (meta.title || '').trim().split(/\s+/), last = words.length > 1 ? words.pop() : '';
+      v.title.textContent = words.join(' ') + (last ? ' ' : ''); if (last) { const em = v.d.createElement('i'); em.textContent = last; v.title.append(em); }
+      v.artist.textContent = meta.artist || '';
+      if (meta.art !== v.art) { v.art = meta.art; v.img.src = meta.art || ''; v.img.onload = () => paint(v, audio); v.img.style.visibility = meta.art ? 'visible' : 'hidden'; if (meta.art) window.flacie?.npAccent(v.d.body, meta.art); }
     }
     const b = bar();
     const path = b?.dataset.pipPath || '';
@@ -101,7 +128,7 @@ window.flaciePip = (() => {
     const dur = isFinite(audio.duration) ? audio.duration : 0;
     v.seek.max = Math.max(1, Math.floor(dur)); v.seek.value = Math.floor(audio.currentTime || 0);
     v.pos.textContent = fmt(audio.currentTime); v.dur.textContent = fmt(dur);
-    drawWave(v, dur > 0 ? audio.currentTime / dur : 0);
+    drawWave(v, dur > 0 ? audio.currentTime / dur : 0); drawRing(v, dur > 0 ? audio.currentTime / dur : 0);
     // the buttons follow the bar's: on/off, the repeat mode, the heart
     for (const name of ['shuffle', 'repeat', 'heart', 'dj', 'mic']) {
       const src = ctl(name), mine = v.d.querySelector(`[data-do="${name}"]`);

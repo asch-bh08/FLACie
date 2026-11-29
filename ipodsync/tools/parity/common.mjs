@@ -9,6 +9,8 @@ export const SIZES = [
   { id: 'p360x640', name: 'Phone 360×640', w: 360, h: 640, dpr: 3, phone: true },
   { id: 'p375x667', name: 'Phone 375×667', w: 375, h: 667, dpr: 2, phone: true },
   { id: 'p390x844', name: 'Phone 390×844', w: 390, h: 844, dpr: 3, phone: true },
+  // a Galaxy S22 (Dad's phone, 29 Nov): the narrowest phone the family uses
+  { id: 'p360x780', name: 'Phone 360×780', w: 360, h: 780, dpr: 3, phone: true },
   { id: 'p412x915', name: 'Phone 412×915', w: 412, h: 915, dpr: 2.625, phone: true },
   { id: 'p412x1000', name: 'Tall phone 412×1000 (21:9)', w: 412, h: 1000, dpr: 2.625, phone: true },
   { id: 'fold-cover', name: 'Fold cover 344×882', w: 344, h: 882, dpr: 2.625, phone: true },

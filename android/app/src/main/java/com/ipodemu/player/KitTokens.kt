@@ -20,4 +20,6 @@ object KitTokens {
     const val SHORT_BELOW_H = 440f
     val rToggle = 16.dp; val rSkip = 18.dp; val rPlay = 22.dp
     const val ON_TINT = 0.22f
+    /** The five text styles (sp): title and section serif, body and small sans, label mono caps. */
+    const val TITLE = 30f; const val SECTION = 24f; const val BODY = 16f; const val SMALL = 14f; const val LABEL = 11f; const val LABEL_TRACK = 0.12f
 }

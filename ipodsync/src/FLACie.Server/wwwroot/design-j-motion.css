@@ -30,13 +30,7 @@
 :root.np-morph .np, :root.np-morph .np.closing { animation: none; }
 :root.np-hide .np.closing { visibility: hidden; }   /* only the one closing: a player opened again meanwhile shows (owner, 25 Nov) */
 
-/* ---- Retro: changing the scene, the look or the model cross-fades with a short slide; the panel stays where it is ---- */
-:root.vt-scene .ipod-dock { view-transition-name: m-dock; }
-::view-transition-group(m-dock) { animation-duration: 0s; }
-:root.vt-scene::view-transition-old(root) { animation: m-scene-out .26s var(--m-out) both; }
-:root.vt-scene::view-transition-new(root) { animation: m-scene-in .4s var(--m-ease) both; }
-@keyframes m-scene-out { to { opacity: 0; transform: translateX(-24px); } }
-@keyframes m-scene-in { from { opacity: 0; transform: translateX(32px); } }
+/* ---- Retro: no page-wide cross-fade on a change (29 Nov, motion.js: it froze the page) ---- */
 /* the panel slides in and out with a little spring */
 .ipod-dock.open { transition-timing-function: var(--m-spring); }
 

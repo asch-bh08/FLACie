@@ -19,6 +19,7 @@ public sealed class Jam : IPlayInterceptor
     List<Entry> playlist = [];
     int playingIndex;
     bool playing;
+    long leadMs = JamLead.Default;
     long offsetMs; // server clock minus this machine's clock, so "unpause at When" lands at the same instant everywhere
     CancellationTokenSource? clock, command;
     IPlayerHost? joinedHost;
@@ -159,7 +160,14 @@ public sealed class Jam : IPlayInterceptor
                 var late = Math.Max(0, ServerNow - whenMs);
                 switch (cmd)
                 {
-                    case "Unpause": playing = true; await p.SeekRawAsync(posMs + late); await p.ResumeAsync(); break;
+                    case "Unpause":
+                        {
+                            // ahead by what this player's seek and play take to arrive (JamLead), learned from this unpause for the next
+                            playing = true; var lead = Interlocked.Read(ref leadMs); var t0 = ServerNow;
+                            await p.SeekRawAsync(JamLead.Start(posMs, late, lead)); await p.ResumeAsync();
+                            Interlocked.Exchange(ref leadMs, JamLead.Learn(lead, ServerNow - t0));
+                            break;
+                        }
                     case "Pause": case "Stop": playing = false; await p.PauseAsync(); await p.SeekRawAsync(posMs); break;
                     case "Seek": await p.PauseAsync(); await p.SeekRawAsync(posMs); await ReportReady(posMs); break;
                 }
@@ -242,4 +250,16 @@ public sealed class Jam : IPlayInterceptor
     Task Send(string path, JsonNode? body) => connect.Client.PostAsync(Account, path, body);
     async Task SendQuiet(string path, JsonNode? body) { try { await Send(path, body); } catch (Exception e) { SetStatus(Problem(e)); } }
     static string Problem(Exception e) => e.Message.Contains("403") ? "Your Jellyfin user isn't allowed to use SyncPlay. An admin can turn it on in Dashboard > Users." : $"Jam failed: {e.Message}";
+}
+
+/// <summary>
+/// How far ahead a player starts when the group unpauses: the seek and the play reach a browser over its own connection, so without a lead each player
+/// started behind the group by that trip (owner, 29 Nov). Learned from each unpause (about three quarters of what seek-and-play took: the sound starts
+/// when the play arrives, half way through its trip), smoothed and capped so one stalled call cannot throw it out.
+/// </summary>
+public static class JamLead
+{
+    public const long Default = 150, Max = 1500;
+    public static long Learn(long lead, long spentMs) => Math.Clamp((lead * 2 + Math.Clamp(spentMs, 0, Max * 2) * 3 / 4) / 3, 0, Max);
+    public static long Start(long groupPosMs, long lateMs, long lead) => groupPosMs + Math.Max(0, lateMs) + lead;
 }

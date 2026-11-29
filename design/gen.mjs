@@ -22,7 +22,7 @@ function css() {
   return [START,
     ':root {',
     `  --k-r-btn: ${r.button}px; --k-r-btn-sm: ${r.buttonSmall}px; --k-r-slot: ${r.slot}px; --k-r-card: ${r.card}px; --k-r-fmt: ${r.format}px; --k-r-cover: ${r.cover}px;`,
-    `  --k-touch: ${t.touch}px; --k-body: ${t.text.body}px; --k-small: ${t.text.small}px;`,
+    `  --k-touch: ${t.touch}px; --k-title-size: ${t.text.title}px; --k-section-size: ${t.text.section}px; --k-body: ${t.text.body}px; --k-small: ${t.text.small}px; --k-label-size: ${t.text.label}px; --k-label-track: ${t.text.labelTracking}em;`,
     `  --t-r-toggle: ${tr.toggle}px; --t-r-skip: ${tr.skip}px; --t-r-play: ${tr.play}px; --t-on-tint: ${Math.round(t.transport.onTint * 100)}%;`,
     `  ${sizes(b, tb)}`,
     '}',
@@ -62,6 +62,8 @@ object KitTokens {
     const val SHORT_BELOW_H = ${t.tight.shortBelowHeight}f
     val rToggle = ${tr.toggle}.dp; val rSkip = ${tr.skip}.dp; val rPlay = ${tr.play}.dp
     const val ON_TINT = ${t.transport.onTint}f
+    /** The five text styles (sp): title and section serif, body and small sans, label mono caps. */
+    const val TITLE = ${t.text.title}f; const val SECTION = ${t.text.section}f; const val BODY = ${t.text.body}f; const val SMALL = ${t.text.small}f; const val LABEL = ${t.text.label}f; const val LABEL_TRACK = ${t.text.labelTracking}f
 }
 `;
 }

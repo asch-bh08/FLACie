@@ -828,11 +828,17 @@ private fun HomeScreen(nav: PlayerNav, snap: PlayerSnap) {
                         GlossPill("All ${lists.size}", { nav.push(Screen.Lib(LibKind.PLAYLISTS)) }, height = 28.dp)
                     }
                 }
+                // two to a row, the newest four, as the web's Home grid (owner, 29 Nov: one web and phone); All opens the rest
                 item {
-                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        items(lists.take(14), key = { it.id }) { pl ->
-                            val ts = remember(pl.paths.size, libRev) { pl.paths.asSequence().take(8).mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }.toList() }   // only the first few: the cover needs one, and a 350-song playlist resolved whole on every Home build was a stutter
-                            AlbumCard(com.ipodemu.library.Group("${pl.name} (${pl.paths.size})", ts, ts.firstNotNullOfOrNull { it.artKey }), Modifier.width(150.dp)) { nav.push(Screen.Detail(DetailKind.USER, pl.id)) }
+                    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        lists.take(4).chunked(2).forEach { pair ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                pair.forEach { pl ->
+                                    val ts = remember(pl.paths.size, libRev) { pl.paths.asSequence().take(8).mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }.toList() }   // only the first few: the cover needs one, and a 350-song playlist resolved whole on every Home build was a stutter
+                                    AlbumCard(com.ipodemu.library.Group("${pl.name} (${pl.paths.size})", ts, ts.firstNotNullOfOrNull { it.artKey }), Modifier.weight(1f)) { nav.push(Screen.Detail(DetailKind.USER, pl.id)) }
+                                }
+                                if (pair.size == 1) Spacer(Modifier.weight(1f))
+                            }
                         }
                     }
                 }
@@ -2128,7 +2134,8 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap) {
         // a short screen (the 360 dp RG Rotate) drops the big title when Search is a tab of its own, so the field and the results get the room
         val shortNoTitle = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 500 && nav.stack.size <= 1
         if (shortNoTitle) Spacer(Modifier.height(4.dp))
-        else if (!imeUp) TopBar("Search your music", nav, showBack = true)
+        // the big title only while nothing is typed: results get the room (owner, 29 Nov: "loads of wasted space and less results")
+        else if (!imeUp && query.isBlank()) TopBar("Search your music", nav, showBack = true)
         else Spacer(Modifier.windowInsetsTopHeight(androidx.compose.foundation.layout.WindowInsets.statusBars))
         // the kit search field (ONE APP 1b): a rounded pill, r24, 48 tall, surface fill, the mic inside; the web's field is the same
         SearchPill(query, { query = it }, "Songs, albums, artists", Modifier.padding(16.dp), shape = RoundedCornerShape(24.dp), background = Kit.surface2, borderColor = Kit.glassRim,
@@ -2553,11 +2560,12 @@ private fun ListCard(m: com.ipodemu.library.MadeLists.Summary, app: com.ipodemu.
 /** A square cover with a title and a line under it, for the search rows. */
 @Composable
 private fun SearchCover(artKey: String?, title: String, sub: String, description: String, picture: String? = null, circle: Boolean = false, onClick: () -> Unit) {
-    Column(Modifier.width(132.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick).semantics { contentDescription = description }) {
+    // 112 wide (was 132): three fit across a phone, so a shelf shows more than one and a half (owner, 29 Nov: wasted space)
+    Column(Modifier.width(112.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick).semantics { contentDescription = description }) {
         // an outside list the phone has none of the songs of shows its own picture; an artist is round
-        if (artKey == null && picture != null) RemoteArtImage(picture, Modifier.size(132.dp), corner = 10.dp) else ArtImage(artKey, Modifier.size(132.dp), corner = 10.dp, circle = circle)
+        if (artKey == null && picture != null) RemoteArtImage(picture, Modifier.size(112.dp), corner = 10.dp) else ArtImage(artKey, Modifier.size(112.dp), corner = 10.dp, circle = circle)
         KitTxt(title, KitStyle.SMALL, ipod = 14f, modifier = Modifier.padding(top = 6.dp), weight = FontWeight.SemiBold, maxLines = 2)
-        KitTxt(sub, KitStyle.SMALL, ipod = 12f, color = LocalScheme.current.onBgDim, maxLines = 2)
+        KitTxt(sub, KitStyle.SMALL, ipod = 12f, color = LocalScheme.current.onBgDim, maxLines = 1)
     }
 }
 
@@ -2710,13 +2718,14 @@ private fun BestResultCard(t: Track, onPlay: () -> Unit, onMore: () -> Unit) {
     val fmt = remember(t.path) { trackExt(t).uppercase() }
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
     // big text or a very narrow phone: a smaller cover, so the title keeps its room
-    val cover = if (cfg.fontScale >= 1.3f || cfg.screenWidthDp < 340) 92.dp else 116.dp
-    val shape = RoundedCornerShape(24.dp)
+    // compact (owner, 29 Nov: the card took half the screen): a smaller cover, Play and More beside it, not on a row of their own
+    val cover = if (cfg.fontScale >= 1.3f || cfg.screenWidthDp < 340) 76.dp else 88.dp
+    val shape = RoundedCornerShape(Kit.rCard)
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clip(shape)
             .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(cols.main).copy(alpha = .30f), Color(cols.ground).copy(alpha = .55f))))
             .border(1.dp, sc.onBg.copy(alpha = .09f), shape)
-            .clickable(onClick = onPlay).padding(16.dp)
+            .clickable(onClick = onPlay).padding(12.dp)
             .semantics { contentDescription = "Top result: ${t.title} by ${t.artist}, ${if (kept) "downloaded" else "in your library"}" },
     ) {
         Row(verticalAlignment = Alignment.Top) {
@@ -2727,17 +2736,21 @@ private fun BestResultCard(t: Track, onPlay: () -> Unit, onMore: () -> Unit) {
                     Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFF7CE0A0)))
                     Label(if (kept) "Song · Downloaded" else "Song · In your library", color = sc.onBg.copy(alpha = .8f), maxLines = 2)
                 }
-                Title(t.title, maxLines = 3)
-                KitTxt(listOf(t.artist, t.album).filter { it.isNotEmpty() }.joinToString(" · "), KitStyle.SMALL, ipod = 14f, color = sc.onBgDim, maxLines = 2)
+                Title(t.title, maxLines = 2)
+                KitTxt(listOf(t.artist, t.album).filter { it.isNotEmpty() }.joinToString(" · "), KitStyle.SMALL, ipod = 14f, color = sc.onBgDim, maxLines = 1)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (hiRes) HiResBadge(compact = true) else FormatChip(fmt)
                     DownloadedMark(t.path, 15.dp)
                 }
             }
-        }
-        Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            AccentPill("Play", Glyph.PLAY, cols, onPlay, Modifier.semantics { contentDescription = "Play ${t.title}" })
-            IconAction(Glyph.MORE, "More for ${t.title}", onMore, size = 48.dp)
+            // Play round in the cover's colour (no word: the obvious button, as Home's and the web's Top result), More under it
+            Column(Modifier.padding(start = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.size(Kit.touch).clip(RoundedCornerShape(Kit.rButton)).background(Color(cols.main)).clickable(onClick = onPlay)
+                    .semantics { contentDescription = "Play ${t.title}"; role = androidx.compose.ui.semantics.Role.Button }, contentAlignment = Alignment.Center) {
+                    GlyphIcon(Glyph.PLAY, Modifier.size(22.dp), Color(DesignColour.readableOn(cols.main)))
+                }
+                IconAction(Glyph.MORE, "More for ${t.title}", onMore, size = Kit.touch)
+            }
         }
     }
 }

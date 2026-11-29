@@ -15,7 +15,7 @@
 /* tokens: start (made by design/gen.mjs from design/tokens.json: edit there) */
 :root {
   --k-r-btn: 16px; --k-r-btn-sm: 16px; --k-r-slot: 18px; --k-r-card: 22px; --k-r-fmt: 5px; --k-r-cover: 10px;
-  --k-touch: 48px; --k-body: 16px; --k-small: 14px;
+  --k-touch: 48px; --k-title-size: 30px; --k-section-size: 24px; --k-body: 16px; --k-small: 14px; --k-label-size: 11px; --k-label-track: 0.12em;
   --t-r-toggle: 16px; --t-r-skip: 18px; --t-r-play: 22px; --t-on-tint: 22%;
   --k-btn: 56px; --k-btn-sm: 44px; --k-slot: 60px; --k-icon: 52px; --k-row: 72px; --k-row-cover: 52px;
     --t-toggle-w: 48px; --t-toggle-h: 48px; --t-skip-w: 64px; --t-skip-h: 56px; --t-play-w: 88px; --t-play-h: 68px; --t-icon: 24px; --t-play-icon: 30px;
@@ -34,14 +34,14 @@
 .ls { --k-on-fg: var(--ground, var(--bg)); }
 
 /* ---------------------------------------------------------------- text: five styles only */
-.k-title { margin: 0; font-family: var(--k-serif); font-weight: 400; font-size: 30px; line-height: 1.05; letter-spacing: 0; }
+.k-title { margin: 0; font-family: var(--k-serif); font-weight: 400; font-size: var(--k-title-size); line-height: 1.05; letter-spacing: 0; }
 .k-title i, .k-section i { font-style: italic; }
-.k-section { margin: 0; font-family: var(--k-serif); font-weight: 400; font-size: 24px; line-height: 1.1; }
+.k-section { margin: 0; font-family: var(--k-serif); font-weight: 400; font-size: var(--k-section-size); line-height: 1.1; }
 /* a page's older h2.section that has taken the kit class keeps its spacing but takes the kit size (ONE APP 1b) */
 h2.section.k-section { font-size: 24px; line-height: 1.1; }
 .k-body { font-family: var(--k-sans); font-size: var(--k-body); line-height: 1.45; color: var(--ink); }
 .k-small { font-family: var(--k-sans); font-size: var(--k-small); line-height: 1.4; color: var(--dim); }
-.k-label { font-family: var(--k-mono); font-size: 11px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+.k-label { font-family: var(--k-mono); font-size: var(--k-label-size); font-weight: 500; letter-spacing: var(--k-label-track); text-transform: uppercase; color: var(--dim); }
 
 /* ---------------------------------------------------------------- main button: pill, cover colour or tone */
 .k-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex-shrink: 1; min-width: 0; height: var(--k-btn); min-height: 44px; padding: 0 26px;

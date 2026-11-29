@@ -1420,7 +1420,7 @@
   }
  },
  "phone": {
-  "at": "2026-11-27 04:49",
+  "at": "2026-11-29 13:05",
   "sizes": {
    "p360x640": {
     "np": {
@@ -1497,7 +1497,13 @@
     },
     "devices": {
      "img": "img/phone-fold-inner-devices.jpg",
-     "flags": []
+     "flags": [
+      {
+       "kind": "err",
+       "text": "could not reach it: not found: /^More$/"
+      }
+     ],
+     "error": "could not reach it: not found: /^More$/"
     },
     "settings": {
      "img": "img/phone-fold-inner-settings.jpg",
@@ -1507,14 +1513,11 @@
      "img": "img/phone-fold-inner-downloads.jpg",
      "flags": [
       {
-       "kind": "band",
-       "text": "empty band 63–84% (20% of the height)",
-       "band": {
-        "top": 0.6344993968636912,
-        "h": 0.2014475271411339
-       }
+       "kind": "err",
+       "text": "could not reach it: not found: /^Offline/"
       }
-     ]
+     ],
+     "error": "could not reach it: not found: /^Offline/"
     },
     "account": {
      "img": "img/phone-fold-inner-account.jpg",
@@ -1522,39 +1525,25 @@
     },
     "np": {
      "img": "img/phone-fold-inner-np.jpg",
-     "flags": [
-      {
-       "kind": "over",
-       "text": "overlapping (1): Settings / Artist 102"
-      }
-     ]
+     "flags": []
     },
     "np-lyrics": {
      "img": "img/phone-fold-inner-np-lyrics.jpg",
-     "flags": [
-      {
-       "kind": "over",
-       "text": "overlapping (1): Settings / Artist 105"
-      }
-     ]
+     "flags": []
     },
     "np-upnext": {
      "img": "img/phone-fold-inner-np-upnext.jpg",
      "flags": [
       {
-       "kind": "over",
-       "text": "overlapping (1): Settings / Artist 108"
+       "kind": "err",
+       "text": "could not reach it: not found: /^More$/"
       }
-     ]
+     ],
+     "error": "could not reach it: not found: /^More$/"
     },
     "np-info": {
      "img": "img/phone-fold-inner-np-info.jpg",
-     "flags": [
-      {
-       "kind": "over",
-       "text": "overlapping (1): Settings / Artist 112"
-      }
-     ]
+     "flags": []
     }
    },
    "tab768x1024": {
@@ -1596,7 +1585,13 @@
     },
     "devices": {
      "img": "img/phone-tab768x1024-devices.jpg",
-     "flags": []
+     "flags": [
+      {
+       "kind": "err",
+       "text": "could not reach it: not found: /^More$/"
+      }
+     ],
+     "error": "could not reach it: not found: /^More$/"
     },
     "settings": {
      "img": "img/phone-tab768x1024-settings.jpg",
@@ -1606,24 +1601,21 @@
      "img": "img/phone-tab768x1024-downloads.jpg",
      "flags": [
       {
-       "kind": "band",
-       "text": "empty band 61–87% (26% of the height)",
-       "band": {
-        "top": 0.60888671875,
-        "h": 0.25830078125
-       }
+       "kind": "err",
+       "text": "could not reach it: not found: /^Offline/"
       }
-     ]
+     ],
+     "error": "could not reach it: not found: /^Offline/"
     },
     "account": {
      "img": "img/phone-tab768x1024-account.jpg",
      "flags": [
       {
        "kind": "band",
-       "text": "empty band 67–95% (28% of the height)",
+       "text": "empty band 72–87% (15% of the height)",
        "band": {
-        "top": 0.67041015625,
-        "h": 0.27783203125
+        "top": 0.7158203125,
+        "h": 0.1513671875
        }
       }
      ]
@@ -1638,10 +1630,131 @@
     },
     "np-upnext": {
      "img": "img/phone-tab768x1024-np-upnext.jpg",
-     "flags": []
+     "flags": [
+      {
+       "kind": "err",
+       "text": "could not reach it: not found: /^More$/"
+      }
+     ],
+     "error": "could not reach it: not found: /^More$/"
     },
     "np-info": {
      "img": "img/phone-tab768x1024-np-info.jpg",
+     "flags": []
+    }
+   },
+   "p390x844": {
+    "home": {
+     "img": "img/phone-p390x844-home.jpg",
+     "flags": [
+      {
+       "kind": "band",
+       "text": "empty band 12–25% (13% of the height)",
+       "band": {
+        "top": 0.11729857819905214,
+        "h": 0.12914691943127962
+       }
+      }
+     ]
+    },
+    "search": {
+     "img": "img/phone-p390x844-search.jpg",
+     "flags": [
+      {
+       "kind": "band",
+       "text": "empty band 12–25% (13% of the height)",
+       "band": {
+        "top": 0.11729857819905214,
+        "h": 0.12914691943127962
+       }
+      }
+     ]
+    },
+    "library": {
+     "img": "img/phone-p390x844-library.jpg",
+     "flags": []
+    },
+    "songs": {
+     "img": "img/phone-p390x844-songs.jpg",
+     "flags": []
+    },
+    "album": {
+     "img": "img/phone-p390x844-album.jpg",
+     "flags": []
+    },
+    "artist": {
+     "img": "img/phone-p390x844-artist.jpg",
+     "flags": [
+      {
+       "kind": "band",
+       "text": "empty band 74–90% (16% of the height)",
+       "band": {
+        "top": 0.7417061611374408,
+        "h": 0.15580568720379148
+       }
+      }
+     ]
+    },
+    "playlist": {
+     "img": "img/phone-p390x844-playlist.jpg",
+     "flags": []
+    },
+    "playlist-edit": {
+     "img": "img/phone-p390x844-playlist-edit.jpg",
+     "flags": []
+    },
+    "favourites": {
+     "img": "img/phone-p390x844-favourites.jpg",
+     "flags": []
+    },
+    "devices": {
+     "img": "img/phone-p390x844-devices.jpg",
+     "flags": [
+      {
+       "kind": "err",
+       "text": "could not reach it: not found: /^More$/"
+      }
+     ],
+     "error": "could not reach it: not found: /^More$/"
+    },
+    "settings": {
+     "img": "img/phone-p390x844-settings.jpg",
+     "flags": []
+    },
+    "downloads": {
+     "img": "img/phone-p390x844-downloads.jpg",
+     "flags": [
+      {
+       "kind": "err",
+       "text": "could not reach it: not found: /^Offline/"
+      }
+     ],
+     "error": "could not reach it: not found: /^Offline/"
+    },
+    "account": {
+     "img": "img/phone-p390x844-account.jpg",
+     "flags": []
+    },
+    "np": {
+     "img": "img/phone-p390x844-np.jpg",
+     "flags": []
+    },
+    "np-lyrics": {
+     "img": "img/phone-p390x844-np-lyrics.jpg",
+     "flags": []
+    },
+    "np-upnext": {
+     "img": "img/phone-p390x844-np-upnext.jpg",
+     "flags": [
+      {
+       "kind": "err",
+       "text": "could not reach it: not found: /^More$/"
+      }
+     ],
+     "error": "could not reach it: not found: /^More$/"
+    },
+    "np-info": {
+     "img": "img/phone-p390x844-np-info.jpg",
      "flags": []
     }
    }

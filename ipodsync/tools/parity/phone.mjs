@@ -157,7 +157,7 @@ function flagsFrom(nodes, W, H, img) {
 let W = 1080, H = 2400;
 const nodesNow = () => dump() || [];
 const tab = async (name) => {
-  const u = nodesNow(); const n = u.filter((x) => label(x) === name).sort((a, b) => b.cy - a.cy || a.cx - b.cx)[0];
+  const u = nodesNow(); const n = u.filter((x) => label(x).toLowerCase() === name.toLowerCase()).sort((a, b) => b.cy - a.cy || a.cx - b.cx)[0];
   if (!n) throw new Error(`no "${name}" tab`); tapNode(n); await sleep(2500);
 };
 // finds a row by its words, scrolling down a little at a time on a short screen
@@ -171,7 +171,7 @@ const tapRe = async (re, minY = 0.12) => {
 };
 const fresh = async () => {
   sh(`am force-stop ${PKG}`); sh(`am start -n ${ACT}`, { quiet: true });
-  if (!await waitUi((n) => n.some((x) => label(x) === 'Library'), 60000, 1500)) throw new Error('the app did not open');
+  if (!await waitUi((n) => n.some((x) => /^library$/i.test(label(x))), 60000, 1500)) throw new Error('the app did not open');
   await sleep(1500);
   const g = nodesNow().find((n) => label(n) === 'Got it'); if (g) { tapNode(g); await sleep(800); }
 };

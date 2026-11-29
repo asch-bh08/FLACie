@@ -20,11 +20,9 @@ else
             <h1 class="k-title">@Title(a.Name)</h1>
             <p class="detail-facts">@Facts(a.Tracks, albums.Count)</p>
             <div class="detail-actions">
-                <button class="k-btn primary detail-play" @onclick="() => Player.PlayInOrder(a.Tracks, a.Name)"><Icon Name="play" Size="22" />Play</button>
-                <button class="k-btn tone detail-shuffle" @onclick="() => Player.ShuffleAll(a.Tracks, a.Name)"><Icon Name="shuffle" Size="18" />Shuffle</button>
-            </div>
-            <div class="k-slots detail-slots">
-                <ShareButton Title="@a.Name" Songs="a.Tracks" />
+                <button class="k-btn primary detail-play" @onclick="() => Player.PlayInOrder(a.Tracks, a.Name)" aria-label="Play" title="Play"><Icon Name="play" Size="28" /></button>
+                <button class="k-btn tone detail-shuffle" @onclick="() => Player.ShuffleAll(a.Tracks, a.Name)" aria-label="Shuffle" title="Shuffle"><Icon Name="shuffle" Size="24" /></button>
+                <ShareButton Title="@a.Name" Songs="a.Tracks" Icon="true" />
             </div>
         </div>
     </header>

@@ -31,8 +31,8 @@ else
             <h1>@head<i>@last</i></h1>
             <p class="sub pl-facts">@(sh.Entries.Count == 1 ? "1 song" : sh.Entries.Count + " songs")@(Session.Loading ? " · finding them in your library…" : missing.Count > 0 ? $" · {found.Count} in your library" : "")</p>
             <div class="chips">
-                <button class="btn primary pl-play" @onclick="() => Player.PlayInOrder(found, sh.Name)" disabled="@(found.Count == 0)"><Icon Name="play" Size="18" />Play</button>
-                @if (found.Count > 1) { <button class="btn pl-shuffle" @onclick="() => Player.ShuffleAll(found, sh.Name)"><Icon Name="shuffle" Size="18" />Shuffle</button> }
+                <button class="btn primary pl-play" @onclick="() => Player.PlayInOrder(found, sh.Name)" disabled="@(found.Count == 0)" aria-label="Play" title="Play"><Icon Name="play" Size="26" /></button>
+                @if (found.Count > 1) { <button class="btn pl-shuffle" @onclick="() => Player.ShuffleAll(found, sh.Name)" aria-label="Shuffle" title="Shuffle"><Icon Name="shuffle" Size="22" /></button> }
                 @if (sh.Kind != "song" || found.Count > 0)
                 {
                     <button class="btn ghost" disabled="@(saved is not null || found.Count == 0)" @onclick="() => Save(sh, found)"><Icon Name="plus" Size="16" />@(saved is null ? "Save to my playlists" : "Saved")</button>

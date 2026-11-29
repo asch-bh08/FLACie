@@ -364,8 +364,8 @@ private fun FullGraph(graphs: List<Pair<String, String>>, mode: String, onMode: 
             val snap = rememberSnap(app.player, app.prefs)
             val controls: @Composable () -> Unit = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    // Shuffle and Repeat worded like the player's slots (1g-2), ink when on
-                    Slot("Shuffle", Glyph.SHUFFLE, { app.shuffleTap() }, Modifier.width(64.dp), on = snap.shuffle, description = if (snap.shuffle) "Shuffle on" else "Shuffle off",
+                    // Shuffle and Repeat the smallest at the ends, icons only ("oO0Oo", owner 28 Nov), ink when on
+                    Slot("Shuffle", Glyph.SHUFFLE, { app.shuffleTap() }, Modifier.width(44.dp), on = snap.shuffle, compact = true, iconOnly = true, description = if (snap.shuffle) "Shuffle on" else "Shuffle off",
                         fill = InfoInk.copy(alpha = .1f), ink = InfoInk, onInk = InfoOnMain, rim = false)
                     for ((g, label, act) in listOf(Triple(Glyph.PREV, "Previous", { app.player.prev() }), Triple(if (playing) Glyph.PAUSE else Glyph.PLAY, if (playing) "Pause" else "Play", { app.player.toggle() }), Triple(Glyph.NEXT, "Next", { app.player.next() }))) {
                         val big = label == "Pause" || label == "Play"
@@ -375,7 +375,7 @@ private fun FullGraph(graphs: List<Pair<String, String>>, mode: String, onMode: 
                         }
                     }
                     Slot(if (snap.repeat == com.ipodemu.playback.RepeatCycle.ONE) "Repeat 1" else "Repeat", if (snap.repeat == com.ipodemu.playback.RepeatCycle.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, { repeatTap(app) },
-                        Modifier.width(64.dp), on = snap.repeat != com.ipodemu.playback.RepeatCycle.OFF, description = com.ipodemu.playback.RepeatCycle.label(snap.repeat),
+                        Modifier.width(44.dp), on = snap.repeat != com.ipodemu.playback.RepeatCycle.OFF, compact = true, iconOnly = true, description = com.ipodemu.playback.RepeatCycle.label(snap.repeat),
                         fill = InfoInk.copy(alpha = .1f), ink = InfoInk, onInk = InfoOnMain, rim = false)
                 }
             }

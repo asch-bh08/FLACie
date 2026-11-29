@@ -38,15 +38,20 @@ graph's frame time; the phone's cold start, first song, 10,000-song scroll, memo
   KitLintTest checks modern code only: no Txt(size = number) anywhere but the iPod theme's own files (IpodPicker, NowPlayingUi, UpNextDrawer: 43
   calls), and the list may name no other file. Checked with unit tests and the build; the owner walks every phone screen on the emulator once.
 
-## The known failing tests (investigated, not fixed)
-- `1i-download-tags:469` (Autoplay lists: songs being fetched show as "Downloading"): the three suggestions never reach `Player.AutoplayFetching`
-  with the mock, so Up next shows no pending rows (0 of 3). The next step is to trace prefetch -> catalog -> the download jobs for Autoplay.
-- `1z-bar-tap` (one click anywhere on the bar opens Now Playing): it fails at the very first point, 3% along the bar at 1400 wide. That point is the
-  cover placeholder's svg inside the bar's song button; the test counts it as "not a button" (it excludes .bar-song) and expects the click to open
-  Now Playing, which it does not there. Next: see whether the cover's own handling stops the click, or whether the test's point is wrong.
-- `1o-ipod-desk-sizes` classic6: Retro; not looked at.
-- Every Retro / iPod spec (1o, 1r, 1t, 1v) also fails in the cloud only: the newer cloud Chromium logs "Permissions policy violation: unload is
-  not allowed" and those specs fail on any console error. Environment, not code (1-pages already ignores that notice).
+## The known failing tests (step 5)
+- `1i-download-tags` :469 (Autoplay's "Downloading" rows) and its "narrow places" test: **fixed** (test-only). Autoplay finds similar artists
+  through MusicBrainz and ListenBrainz and keeps each artist's own songs (WebCatalog.RelatedAsync); the test's stand-in catalog answered
+  neither, so only the asked artist's one song was ever fetched (1 row of 3). The stand-in now answers both. Its second half expected
+  Autoplay to fetch the new song's suggestions; since 12 Nov Autoplay goes by the song the person chose (owner: "it kept drifting"), so the
+  test now checks that. "Narrow places" searched for a song alone, which since 25 Nov shows only as the Top result (not repeated in the list);
+  it searches by the artist now. All 14 of the file pass. `:317` stays flaky (a few runs in ten).
+- `1z-bar-tap`: **fixed** on cloud/retro-lazy (the mock's songs are short; the song changed between finding a point and clicking).
+- `1o-ipod-desk-sizes` classic6 at 3440x1440 (it moved from 2560): Retro; not touched (Retro and iPod are outside the work).
+- Cloud only: every Retro / iPod spec (1o, 1r, 1v) fails on the cloud Chromium's "Permissions policy violation: unload is not allowed"
+  notice, and 1t-ipod-sharp-layer fails here on origin/ui/living-sleeve too. Environment, not code.
+- Flaky under load (pass alone): 1g-burst (cache cleared / covers counted), 1z-jellyfin-no-reply (a retry within 5 s), 1z-discman-fit,
+  1x-new-look's PC Info tab.
+- Cannot run in the cloud: 1z-np-curve and 1z-np-open-steady read a cover from .data-real-ls/, a git-ignored folder on the owner's PC.
 
 ## Deleting the duplicates (the plan as written before the work)
 The plan's list stands: the second DeviceCard, AlbumCard, old headings, empty states and text fields on the phone, ActionSheet outside the iPod

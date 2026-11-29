@@ -1,21 +1,23 @@
 // The emulator half of the parity check: run by run.mjs through tools/loadtest/run-android.ps1 (-Driver ..\parity\phone.mjs), which boots the AVD,
 // installs the APK and passes --port --shots --adb (+ --sizes --screens via -Extra). Signs in to a fresh tools/loadtest/mock.mjs, seeds a playlist and
 // favourites in the account's profile, then per size: `wm size` + `wm density 320`, every screen shot to <shots>/<size>-<screen>.png, and the
-// layout flags read from uiautomator to <shots>/flags.json. Size and density are reset at the end (also on a crash).
+// layout flags read from uiautomator to <shots>/flags.json (with --buttons: the buttons too, to <shots>/buttons.json, via buttons.mjs). Size and density are reset at the end (also on a crash).
 import fs from 'node:fs';
-import zlib from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { requireEmulator, sh, adb, sleep, setAdb, dump, has, tapNode, tapAt, typeText, key, waitUi, label, shot } from '../loadtest/adbui.mjs';
 import { requireMock } from '../loadtest/require-mock.mjs';
 import { SIZES, SCREENS, pick } from './common.mjs';
+import { BUTTON_SCREENS, readPng, fromPhone } from './buttons.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 setAdb(arg('adb'));
 const PORT = Number(arg('port', 8313)), SHOTS = arg('shots', path.join(here, '.shots'));
-const sizes = pick(SIZES, arg('sizes')).filter((s) => s.phone), screens = pick(SCREENS, arg('screens'));
+// --buttons (from run.mjs --buttons): also the screens only read for their buttons, each one's buttons to <shots>/buttons.json
+const BUTTONS = process.argv.includes('--buttons');
+const sizes = pick(SIZES, arg('sizes')).filter((s) => s.phone), screens = pick(BUTTONS ? BUTTON_SCREENS : SCREENS, arg('screens'));
 fs.mkdirSync(SHOTS, { recursive: true });
 const PKG = 'app.flacie', MOCK = `http://127.0.0.1:${PORT}`, ACT = `${PKG}/com.ipodemu.ui.MainActivity`;
 const log = (...a) => console.log(`[phone ${new Date().toTimeString().slice(0, 8)}]`, ...a);
@@ -90,29 +92,7 @@ function tree() {
   return nodes;
 }
 const above = (n, f) => { for (let p = n.parent; p; p = p.parent) if (f(p)) return true; return false; };
-// the screenshot, decoded (8-bit RGB/RGBA as screencap writes it; no npm package for one PNG)
-function readPng(file) {
-  try {
-    const b = fs.readFileSync(file); let p = 8, w = 0, h = 0, ch = 4; const idat = [];
-    while (p < b.length) {
-      const len = b.readUInt32BE(p), type = b.toString('ascii', p + 4, p + 8), d = b.subarray(p + 8, p + 8 + len);
-      if (type === 'IHDR') { w = d.readUInt32BE(0); h = d.readUInt32BE(4); ch = d[9] === 6 ? 4 : 3; if (d[8] !== 8 || d[12]) return null; }
-      else if (type === 'IDAT') idat.push(d); else if (type === 'IEND') break;
-      p += 12 + len;
-    }
-    const raw = zlib.inflateSync(Buffer.concat(idat)), px = Buffer.alloc(w * h * ch), st = w * ch;
-    for (let y = 0; y < h; y++) {
-      const ft = raw[y * (st + 1)], src = raw.subarray(y * (st + 1) + 1, (y + 1) * (st + 1)), o = y * st;
-      for (let x = 0; x < st; x++) {
-        const a = x >= ch ? px[o + x - ch] : 0, up = y ? px[o - st + x] : 0, c = y && x >= ch ? px[o - st + x - ch] : 0;
-        let pr = 0;
-        if (ft === 4) { const q = a + up - c, pa = Math.abs(q - a), pb = Math.abs(q - up), pc = Math.abs(q - c); pr = pa <= pb && pa <= pc ? a : pb <= pc ? up : c; }
-        px[o + x] = (src[x] + [0, a, up, (a + up) >> 1, pr][ft]) & 255;
-      }
-    }
-    return { w, h, ch, px };
-  } catch { return null; }
-}
+// (the screenshot is decoded by readPng in buttons.mjs)
 // words that are not drawn (no edges where uiautomator puts them) are under something: the tab bar under the full-screen player is still in
 // the tree, but hidden, not overlapped
 const allKids = (k) => [k, ...k.kids.flatMap(allKids)];
@@ -186,6 +166,8 @@ const openNp = async () => {
   tapAt(Math.round(W * 0.3), p.cy); await sleep(3500); npOpen = true;
 };
 const npTab = async (re) => { await openNp(); await tapRe(re, 0); };
+// the player's More is "More options" since the 28 Nov icon-only buttons
+const MORE = /^(More|More options)$/;
 const steps = {
   home: async () => { await fresh(); await tab('Home'); },
   search: async () => {
@@ -202,18 +184,28 @@ const steps = {
   favourites: () => lib(/^Favourites/),
   downloads: () => lib(/^Offline/),
   // no Devices tab on a phone (26 Nov): it opens from the player's More
-  devices: async () => { npOpen = false; await openNp(); await tapRe(/^More$/, 0.5); await tapRe(/^Devices$/, 0.2); npOpen = false; },
+  devices: async () => { npOpen = false; await openNp(); await tapRe(MORE, 0.5); await tapRe(/^Devices$/, 0.2); npOpen = false; },
   settings: async () => { await fresh(); await tab('Settings'); },
   account: async () => { await fresh(); await tapRe(/^Account: /, 0); await tapRe(/^Account$/, 0); },
   np: async () => { npOpen = false; await openNp(); },
   'np-lyrics': () => npTab(/^Lyrics$/),
   // no Up next slot since 26 Nov (1g): the More sheet lists it (swiping and the Up next line under the controls go there too)
-  'np-upnext': async () => { await openNp(); await tapRe(/^More$/, 0.5); await tapRe(/^Up next$/, 0.2); },
+  'np-upnext': async () => { await openNp(); await tapRe(MORE, 0.5); await tapRe(/^Up next$/, 0.2); },
   'np-info': () => npTab(/^(Info|Song info)$/),
+  // only read for their buttons (--buttons), as walk-1129.mjs reaches them; each leaves the player shut for the next
+  genre: async () => { await lib(/^Genres$/); await tapRe(/^(Rock|Pop|Jazz|Electronic|Classical|Genre \d+)/, 0.25); },
+  'home-shelves': async () => { await fresh(); await tab('Home'); sh(`input swipe ${W / 2} ${H * 0.75} ${W / 2} ${H * 0.3} 500`); await sleep(1500); },
+  'song-menu': async () => { await lib(/^Songs$/); await tapRe(/^More (options )?for Song \d+/, 0.2); },
+  'np-more': async () => { npOpen = false; await openNp(); await tapRe(MORE, 0.4); npOpen = false; },
+  graph: async () => { npOpen = false; await openNp(); await tapRe(/^(Info|Song info)$/, 0.4); await tapRe(/^Full screen$/, 0); npOpen = false; },
+  car: async () => { npOpen = false; await openNp(); await tapRe(MORE, 0.4); await tapRe(/^Car mode$/, 0.2); npOpen = false; },
 };
 
-const result = {};
-const saveFlags = () => fs.writeFileSync(path.join(SHOTS, 'flags.json'), JSON.stringify(result, null, 1));
+const result = {}, buttons = {};
+const saveFlags = () => {
+  fs.writeFileSync(path.join(SHOTS, 'flags.json'), JSON.stringify(result, null, 1));
+  if (BUTTONS) fs.writeFileSync(path.join(SHOTS, 'buttons.json'), JSON.stringify(buttons, null, 1));
+};
 for (const size of sizes) {
   W = size.w * 2; H = size.h * 2;
   log(`size ${size.id}: wm size ${W}x${H}, density 320`);
@@ -230,7 +222,11 @@ for (const size of sizes) {
     await sleep(800);
     const png = path.join(SHOTS, `${size.id}-${scr.id}.png`);
     shot(png);
-    const flags = flagsFrom(tree(), W, H, readPng(png));
+    const nodes = tree(), img = readPng(png);
+    const flags = flagsFrom(nodes, W, H, img);
+    // the buttons: clickable nodes, with words when a text node is drawn inside them (2 px a dp at density 320)
+    if (BUTTONS) (buttons[size.id] ??= {})[scr.id] = !nodes ? { buttons: [], title: null, error: 'no uiautomator dump' }
+      : { ...fromPhone(nodes.map((n, i) => ({ label: n.label, text: n.words, clickable: n.clickable, x1: n.x1, y1: n.y1, x2: n.x2, y2: n.y2, i })), { W, H, img, screen: scr.id }), ...(error ? { error } : {}) };
     if (error) flags.unshift({ kind: 'err', text: error });
     if (note) flags.unshift(note);
     res[scr.id] = { flags, ...(error ? { error } : {}) };

@@ -330,8 +330,12 @@ private fun FullGraph(graphs: List<Pair<String, String>>, mode: String, onMode: 
                 SerifTitle(graphTitle(mode), Modifier.weight(1f), size = 32f, color = InfoInk)
                 Box(Modifier.clip(RoundedCornerShape(50)).background(accent.copy(alpha = .2f)).padding(horizontal = 10.dp, vertical = 4.dp)) { MonoLabel("● Live", size = 10.5f, color = accent) }
                 Spacer(Modifier.width(10.dp))
-                // ONE APP 1g-2: the kit's small button, worded (it was a bare ✕ in a circle)
-                SmallButton("Close", onClose, icon = Glyph.CLOSE)
+                // the ✕ alone in a round button, as Car mode's and Song info's close (owner, 29 Nov: one close everywhere, no word on the obvious)
+                Box(
+                    Modifier.size(48.dp).clip(RoundedCornerShape(50)).background(InfoInk.copy(alpha = .14f))
+                        .semantics { contentDescription = "Close"; role = androidx.compose.ui.semantics.Role.Button }.clickable(onClick = onClose),
+                    contentAlignment = Alignment.Center,
+                ) { GlyphIcon(Glyph.CLOSE, Modifier.size(24.dp), InfoInk) }
             }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // the graphs as the kit's small buttons, the shown one in ink (1g-2)

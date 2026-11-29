@@ -11,6 +11,22 @@
 //            --server <publish dir>         a FLACie.Server publish to run instead of publishing this checkout afresh
 //            --page-only                    just rebuild index.html from docs/parity/data.json
 //
+// Buttons (ONE APP: the same buttons on every page, and on the web as on the phone; the kinds and the rules are in buttons.mjs):
+//   node ipodsync/tools/parity/run.mjs --web --buttons --phone-walk C:/wt/android-shots/walk1129
+//                       the web read now; the phone from an old walk.json (+ its PNGs, from walk-1129.mjs), no emulator
+//   node ipodsync/tools/parity/run.mjs --phone --buttons     the phone read live on the emulator (the web's last read stays)
+//   node ipodsync/tools/parity/run.mjs --buttons             both live
+//   options: --buttons      also read every button (kind, icon or words, place in its row, size order in the row, colour role) on the screens
+//                           in buttons.mjs: the parity screens + genre, the home shelves, the song menu, the player's More, the graph full
+//                           screen and car mode. With no --sizes: the three sizes of the 29 Nov walk (390x844, fold inner, tablet 768x1024)
+//            --strict       exit 1 when there is any button flag, to gate a release
+//            --page-only --buttons   work the flags out again from data.json (after changing a rule) and rebuild the page
+//   Out: a "Buttons" section at the top of docs/parity/index.html, and docs/parity/buttons.json (every button per side, size and screen + the flags).
+//   Flags, web vs phone: a kind on one side only, icon on one side and words on the other, the words' case, the order in a row, which of two
+//   is wider, the colour role (accent / tint / plain: never raw colours, they follow the cover), a top-bar title on one side only. On each
+//   platform: the album / artist / genre / playlist / favourites header rows (Play widest, Shuffle, Share; + Edit on a playlist; the same
+//   forms and inset as the album's), and Close / Shuffle / Repeat / Full screen / More / Info keeping one form on every screen.
+//
 // Mocks only: the web runs against tests/web-smoke/mock-jellyfin.mjs (MOCK_PORT, default 8311; 8299 is often taken by other sessions) and FLACie Web on WEB_PORT 5395; the phone against
 // tools/loadtest/mock.mjs (PHONE_MOCK_PORT, default 8313). Both refuse anything that does not answer the mock marker. The whole run takes the machine-wide lock
 // (C:\FLACie-handoff\heavy.ps1): it re-starts itself under it, because it publishes .NET, runs Chromium and boots the emulator (emulator-5554 only;
@@ -22,6 +38,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SIZES, SCREENS, pick, shrink, writePage } from './common.mjs';
+import { BUTTON_SCREENS, BUTTON_SIZES, WEB_COLLECT, fromWeb, fromWalk, allFlags, sectionHtml, SECTION_CSS } from './buttons.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(here, '../../..');
@@ -29,8 +46,11 @@ const argv = process.argv.slice(2);
 const flag = (n) => argv.includes('--' + n);
 const arg = (n, d) => { const i = argv.indexOf('--' + n); return i >= 0 ? argv[i + 1] : d; };
 const OUT = path.join(ROOT, 'docs', 'parity'), IMG = path.join(OUT, 'img'), DATA = path.join(OUT, 'data.json');
-const doWeb = flag('web') || !flag('phone'), doPhone = flag('phone') || !flag('web');
-const sizes = pick(SIZES, arg('sizes')), screens = pick(SCREENS, arg('screens'));
+const WALK = arg('phone-walk'), BUTTONS = flag('buttons') || !!WALK;
+const doWeb = flag('web') || !flag('phone'), doPhone = (flag('phone') || !flag('web')) && !WALK;
+const sizes = pick(SIZES, arg('sizes', BUTTONS ? BUTTON_SIZES : undefined)), screens = pick(BUTTONS ? BUTTON_SCREENS : SCREENS, arg('screens'));
+// the screens the layout check shoots; the others are only read for their buttons
+const isShot = (scr) => SCREENS.some((s) => s.id === scr.id);
 const MOCK_PORT = Number(process.env.MOCK_PORT || 8311), WEB_PORT = Number(process.env.WEB_PORT || 5395), PHONE_MOCK = Number(process.env.PHONE_MOCK_PORT || 8313);
 const TMP = path.join(os.tmpdir(), 'flacie-parity');
 const log = (...a) => console.log(`[parity ${new Date().toTimeString().slice(0, 8)}]`, ...a);
@@ -139,6 +159,7 @@ async function web() {
     await p.getByRole('button', { name: 'Got it' }).first().click({ timeout: 4000 }).catch(() => { }); await p.waitForTimeout(500); }
   const state = await first.storageState(); await first.close();
   data.web = { at: new Date().toISOString().slice(0, 16).replace('T', ' '), sizes: data.web?.sizes ?? {} };
+  if (BUTTONS) { data.buttons ??= {}; data.buttons.web = { at: data.web.at, sizes: data.buttons.web?.sizes ?? {} }; }
   const pngDir = path.join(TMP, 'web-png'); fs.mkdirSync(pngDir, { recursive: true });
 
   for (const size of sizes) {
@@ -146,7 +167,7 @@ async function web() {
     const ctx = await browser.newContext({ baseURL: WEB, storageState: state, viewport: { width: size.w, height: size.h }, deviceScaleFactor: size.dpr,
       isMobile: size.w < 768 && size.dpr > 1, hasTouch: size.w < 1024 && size.dpr > 1 });
     const page = await ctx.newPage();
-    const res = (data.web.sizes[size.id] = {});
+    const res = (data.web.sizes[size.id] ??= {});
     const go = async (url) => { await page.goto(url); await page.waitForLoadState('load'); await page.waitForTimeout(1500); };
     const click = async (loc) => { await loc.first().click({ timeout: 8000 }); await page.waitForTimeout(1500); };
     const ls = page.locator('.ls');
@@ -190,11 +211,62 @@ async function web() {
       'np-lyrics': () => npTab('Lyrics'),
       'np-upnext': () => npTab('Up next'),
       'np-info': () => npTab('Info'),
+      // only read for their buttons (--buttons)
+      genre: () => go('/genre/Electronic'),
+      'home-shelves': async () => {
+        await go('/');
+        // whatever scrolls the page (the window or the frame's own scroller), most of a screen down, as a thumb would
+        await page.evaluate(() => { const s = [...document.querySelectorAll('main, main *, body *')].find((e) => e.scrollHeight > e.clientHeight + 80 && /(auto|scroll)/.test(getComputedStyle(e).overflowY)) || document.scrollingElement; s.scrollBy(0, innerHeight * 0.7); });
+        await page.waitForTimeout(1200);
+      },
+      'song-menu': async () => { await go('/songs'); await click(page.locator('.tracks .track').first().getByRole('button', { name: /^More/ })); },
+      'np-more': async () => { await openNp(); await clickTop('^(More|More options)$'); },
+      graph: async () => {
+        await npTab('Info'); await clickTop('^Full screen$');
+        // headless Chromium may refuse the browser's full screen: then the box fills the window, as the app does itself where there is none
+        const open = await page.evaluate(() => { if (document.fullscreenElement || document.querySelector('.graph-box.full')) return true;
+          const b = document.querySelector('.graph-box'); if (!b) return false; b.classList.add('full'); return 'fallback'; });
+        if (!open) throw new Error('the graph did not go full screen');
+        if (open === 'fallback') log('web: graph: the browser refused full screen, the box fills the window instead');
+        await page.waitForTimeout(800);
+        // judged only when it really covers the window: a box still inside the player's sheet would be read as the sheet's buttons
+        const cover = await page.evaluate(() => { const b = document.fullscreenElement || document.querySelector('.graph-box.full'); const r = b?.getBoundingClientRect();
+          if (!r) return 0; const top = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+          return b.contains(top) ? Math.round(r.width * r.height / (innerWidth * innerHeight) * 100) : -1; });
+        if (cover < 90) throw new Error(cover < 0 ? 'the full-screen graph is drawn under the player (check by hand)' : `the full-screen graph covers ${cover}% of the window (check by hand)`);
+      },
+      car: async () => {
+        await openNp(); await clickTop('^(More|More options)$');
+        await click(page.getByRole('menuitem', { name: 'Car mode' })).catch(() => go('/car'));
+      },
     };
+    // the button of that name (aria-label or words) that is on top, as a finger would find it
+    const clickTop = async (re) => {
+      const ok = await page.evaluate((re) => {
+        const top = [...document.querySelectorAll('button, [role=button], [role=menuitem], a[href]')].filter((e) => new RegExp(re).test((e.getAttribute('aria-label') || e.textContent).trim())).find((e) => {
+          const r = e.getBoundingClientRect(); if (!r.width) return false;
+          const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return h && (h === e || e.contains(h));
+        });
+        if (!top) return null; const r = top.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      }, re);
+      if (!ok) throw new Error(`no button /${re}/ on top`);
+      // a real click: the graph's full screen asks the browser for it, which needs a user's gesture
+      await page.mouse.click(ok.x, ok.y);
+      await page.waitForTimeout(1500);
+    };
+    // (merged: a run with --screens keeps the other screens' buttons)
+    const bres = BUTTONS ? (data.buttons.web.sizes[size.id] ??= {}) : null;
     for (const scr of screens) {
       const png = path.join(pngDir, `${size.id}-${scr.id}.png`), img = `img/web-${size.id}-${scr.id}.jpg`;
       let error = null, flags = [];
+      // a sheet or menu left open by the screen before is closed first
+      if (!isShot(scr)) { await page.keyboard.press('Escape').catch(() => { }); await page.waitForTimeout(300); }
       try { await steps[scr.id](); } catch (e) { error = 'could not reach it: ' + String(e.message).split('\n')[0].slice(0, 120); }
+      if (bres) {
+        try { const raw = await page.evaluate(WEB_COLLECT); bres[scr.id] = { ...fromWeb(raw, await page.screenshot({ scale: 'device' }), size.dpr), ...(error ? { error } : {}) }; }
+        catch (e) { bres[scr.id] = { buttons: [], title: null, error: 'no buttons: ' + e.message.slice(0, 100) }; }
+      }
+      if (!isShot(scr)) continue;
       try {
         flags = await page.evaluate(DOM_FLAGS);
         await page.screenshot({ path: png, scale: 'device' });
@@ -217,7 +289,7 @@ async function phone() {
   if (!apk || !fs.existsSync(apk)) throw new Error('no APK at ' + apk + ' (pass --apk)');
   const shots = path.join(TMP, 'phone-png'); fs.rmSync(shots, { recursive: true, force: true }); fs.mkdirSync(shots, { recursive: true });
   log('phone: sizes', ps.map((s) => s.id).join(','), 'apk', apk);
-  const extra = `--sizes ${ps.map((s) => s.id).join(',')} --screens ${screens.map((s) => s.id).join(',')}`;
+  const extra = `--sizes ${ps.map((s) => s.id).join(',')} --screens ${screens.map((s) => s.id).join(',')}${BUTTONS ? ' --buttons' : ''}`;
   const r = spawnSync('powershell', ['-NoProfile', '-File', path.join(ROOT, 'ipodsync/tools/loadtest/run-android.ps1'), '-Apk', apk, '-Label', 'parity', '-Profile', 'fast',
     '-Port', String(PHONE_MOCK), '-Shots', shots, '-Avd', arg('avd', 'flacie_phone'), '-Driver', '..\\parity\\phone.mjs', '-Extra', extra],
     { stdio: 'inherit', env: { ...process.env, ANDROID_SERIAL: 'emulator-5554' } });
@@ -228,7 +300,7 @@ async function phone() {
   data.phone = { at: new Date().toISOString().slice(0, 16).replace('T', ' '), sizes: data.phone?.sizes ?? {} };
   for (const size of ps) {
     const res = (data.phone.sizes[size.id] = {});
-    for (const scr of screens) {
+    for (const scr of screens.filter(isShot)) {
       const png = path.join(shots, `${size.id}-${scr.id}.png`), f = found[size.id]?.[scr.id];
       if (!fs.existsSync(png)) { if (f) res[scr.id] = { img: '', flags: f.flags, error: f.error ?? 'no shot' }; continue; }
       const img = `img/phone-${size.id}-${scr.id}.jpg`;
@@ -236,7 +308,24 @@ async function phone() {
       res[scr.id] = { img, flags, ...(f?.error ? { error: f.error } : {}) };
     }
   }
-  await browser.close(); save();
+  await browser.close();
+  // the buttons phone.mjs read from each screen's uiautomator tree (--buttons)
+  const bj = path.join(shots, 'buttons.json');
+  if (BUTTONS) {
+    data.buttons ??= {};
+    const before = data.buttons.phone?.source === 'emulator' ? data.buttons.phone.sizes : {};
+    data.buttons.phone = { at: data.phone.at, source: 'emulator', sizes: { ...before, ...(fs.existsSync(bj) ? JSON.parse(fs.readFileSync(bj, 'utf8')) : {}) } };
+  }
+  save();
+}
+
+// ---------- buttons: the flags, buttons.json and the page section ----------
+function buttonFlags() {
+  const b = data.buttons; if (!b) return [];
+  const have = SIZES.filter((s) => b.web?.sizes?.[s.id] || b.phone?.sizes?.[s.id]);
+  b.flags = allFlags(b.web?.sizes, b.phone?.sizes, have, BUTTON_SCREENS);
+  fs.writeFileSync(path.join(OUT, 'buttons.json'), JSON.stringify(b, null, 1));
+  return b.flags;
 }
 
 try {
@@ -244,9 +333,23 @@ try {
     fs.mkdirSync(IMG, { recursive: true });
     if (doWeb) { try { await web(); } finally { killAll(); procs.length = 0; } }
     if (doPhone) await phone();
+    // an old walk's labels and shots stand in for the phone (no emulator)
+    if (WALK) {
+      data.buttons ??= {};
+      data.buttons.phone = { at: fs.statSync(path.join(WALK, 'walk.json')).mtime.toISOString().slice(0, 16).replace('T', ' '),
+        source: path.join(WALK, 'walk.json').replace(/\\/g, '/'), sizes: fromWalk(WALK, SIZES.filter((s) => s.phone), BUTTON_SCREENS) };
+      save();
+    }
   }
-  const problems = writePage(OUT, data);
+  const bflags = BUTTONS ? buttonFlags() : (data.buttons?.flags ?? []);
+  if (BUTTONS) save();
+  const problems = writePage(OUT, data, data.buttons ? sectionHtml(data.buttons, SIZES) : '', SECTION_CSS);
   log(`page: ${path.join(OUT, 'index.html')} (${problems.length} flagged)`);
   for (const [side, size, scr, f] of problems) console.log(`  ${size.id} ${side} ${scr.id}: ${f.map((x) => x.text).join('; ')}`);
-  process.exit(0);
+  if (data.buttons) {
+    log(`buttons: ${bflags.length} flag(s), in ${path.join(OUT, 'buttons.json')}`);
+    for (const f of bflags) console.log(`  ${f.size} ${f.scope} ${f.screen}: [${f.kind}] ${f.text}`);
+  }
+  // --strict: a release gate on the buttons
+  process.exit(flag('strict') && bflags.length ? 1 : 0);
 } catch (e) { console.error('[parity] failed:', e.message); process.exit(1); }

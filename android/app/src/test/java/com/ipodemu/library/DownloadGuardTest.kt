@@ -34,8 +34,10 @@ class DownloadGuardTest {
     }
 
     @Test fun newsKeepsItAlive() {
-        val s = run(quietMs = 150) { report ->
-            repeat(4) { report(DownloadStatus(DownloadStage.DOWNLOADING, "Downloading $it")); delay(80) }
+        // news every 80 ms for 640 ms against a 300 ms quiet limit: the whole run outlasts the limit, so only the news keeps it alive (150 ms left
+        // too little room under a busy full test run, where a delay overran it)
+        val s = run(quietMs = 300) { report ->
+            repeat(8) { report(DownloadStatus(DownloadStage.DOWNLOADING, "Downloading $it")); delay(80) }
             report(DownloadStatus(DownloadStage.DONE, "Done"))
         }
         assertEquals(DownloadStage.DONE, s.last().stage)

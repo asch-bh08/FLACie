@@ -29,8 +29,15 @@ class ProfileOwnerTest {
         assertNull(ProfileOwner.choose(null, copy(null, 20), "u1"))
     }
 
-    @Test fun a_NAS_sign_in_takes_the_NAS_copy() {
-        val nas = copy("u1", 20)
+    @Test fun a_NAS_sign_in_takes_a_NAS_only_copy() {
+        val nas = copy(null, 20)
         assertSame(nas, ProfileOwner.choose(null, nas, ""))
+    }
+
+    // 29 Nov (owner: "my favourites still sync to Dad's account"): signed in with the NAS alone, a copy written by a Jellyfin account is someone's
+    // own profile (hearts, playlists, history) and is not taken
+    @Test fun a_NAS_sign_in_does_not_take_a_Jellyfin_accounts_copy() {
+        assertNull(ProfileOwner.choose(null, copy("u1", 20), ""))
+        assertNull(ProfileOwner.choose(null, copy("u1", 20), null))
     }
 }

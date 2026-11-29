@@ -39,7 +39,8 @@ const titleOf = (d) => (d ?? '').split(',')[0].trim();
 // design I: the song list is Library's Songs (there is no Explore tab), and Settings is the gear at the top of Home
 // since 29 Nov an empty Search has no Songs chip: Library's Songs tile
 const openSongs = async () => { if (!tapNav('Library')) return false; await sleep(1500); const ui = dump(); const chip = ui && find(ui, /^Songs$/); if (chip) { tapNode(chip); await sleep(1500); } return true; };
-const openSettings = async () => { tapNav('Home'); await sleep(1500); const ui = dump(); const g = ui && (ui.find((q) => q.desc === 'Settings') ?? find(ui, 'Settings')); if (g) tapNode(g); };
+// Settings is a tab since 28 Nov (no gear on Home): the tab first, the old gear only if there is no tab
+const openSettings = async () => { if (tapNav('Settings')) return; tapNav('Home'); await sleep(1500); const ui = dump(); const g = ui && (ui.find((q) => q.desc === 'Settings') ?? find(ui, 'Settings')); if (g) tapNode(g); };
 // tab words are upper case on the phone since 28 Nov: matched without case
 const tapNav = (name) => { const ui = dump(); const n = ui && ui.find((x) => label(x).toLowerCase() === name.toLowerCase() && x.cy >= 2000); if (n) { tapNode(n); return true; } return false; };
 const azIndex = new Map(Array.from({ length: ITEMS }, (_, i) => 'Song ' + (i + 1)).sort().map((t, i) => [t, i]));
@@ -177,7 +178,8 @@ async function main() {
   shot(S('10-now-playing'));
   ui = dump();
   // no Up next button in the row since 26 Nov (owner): More lists it (the Up next line under the controls and swiping go there too)
-  const moreBtn = ui && ui.filter((q) => label(q) === 'More').sort((a, b) => b.cy - a.cy)[0];
+  // icons only since 28 Nov: the button is named "More options" (its word is gone)
+  const moreBtn = ui && ui.filter((q) => /^More( options)?$/.test(label(q))).sort((a, b) => b.cy - a.cy)[0];
   if (moreBtn) { tapNode(moreBtn); await sleep(1500); ui = dump(); }
   const upBtn = ui && find(ui, /^Up next$/i);
   if (upBtn) { tapNode(upBtn); await sleep(2000); }

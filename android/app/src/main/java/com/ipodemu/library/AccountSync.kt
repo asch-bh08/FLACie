@@ -291,6 +291,7 @@ class AccountSync(private val app: App) {
         if (p.fileMoverUrl.isNotBlank()) services.put("filemover", JSONObject().put("url", p.fileMoverUrl).put("key", p.fileMoverApiKey))
         if (p.jamendoClientId.isNotBlank()) services.put("jamendo", JSONObject().put("id", p.jamendoClientId))
         services.put("opensources", JSONObject().put("archive", p.openArchive).put("audius", p.openAudius).put("jamendo", p.openJamendo).put("ytdl", p.openYtdl).put("order", JSONArray(p.openSources.fullOrder())))
+        services.put("shareplaylists", p.sharePlaylists)
         if (p.syncHost.isNotBlank()) services.put("synchost", p.syncHost)
         if (p.flacieWebUrl.isNotBlank()) services.put("flacieweb", JSONObject().put("url", p.flacieWebUrl))
         val lists = JSONArray()
@@ -348,6 +349,7 @@ class AccountSync(private val app: App) {
             p.openArchive = o.optBoolean("archive", true); p.openAudius = o.optBoolean("audius", true); p.openJamendo = o.optBoolean("jamendo", true); p.openYtdl = o.optBoolean("ytdl", false)
             o.optJSONArray("order")?.let { a -> p.openOrder = List(a.length()) { i -> a.optString(i) }.joinToString(",") }
         }
+        if (s.has("shareplaylists")) p.sharePlaylists = s.optBoolean("shareplaylists", true)
         if (p.syncHost.isBlank() && s.optString("synchost").isNotBlank()) p.syncHost = s.optString("synchost")
         s.optJSONObject("flacieweb")?.optString("url")?.takeIf { it.isNotBlank() }?.let { p.flacieWebUrl = it }
         // no Jellyfin connection of its own: the account's server + user token is one
@@ -478,11 +480,12 @@ class AccountSync(private val app: App) {
                             if (entries.isNotEmpty()) http("DELETE", "$base/Playlists/$jf/Items?entryIds=${entries.joinToString(",")}", token, null)
                             if (ids.isNotEmpty()) http("POST", "$base/Playlists/$jf/Items?ids=${ids.joinToString(",")}&userId=$uid", token, null)
                         }
-                        http("POST", "$base/Playlists/$jf", token, JSONObject().put("Name", name).toString())
+                        // IsPublic: open to everyone on the server or this account's own (Settings: Share my playlists); older Jellyfin ignores it
+                        http("POST", "$base/Playlists/$jf", token, JSONObject().put("Name", name).put("IsPublic", prefs.sharePlaylists).toString())
                     }
                 }
                 if (jf == null && ids.isNotEmpty()) {
-                    val body = JSONObject().put("Name", name).put("Ids", JSONArray(ids)).put("UserId", uid).put("MediaType", "Audio")
+                    val body = JSONObject().put("Name", name).put("Ids", JSONArray(ids)).put("UserId", uid).put("MediaType", "Audio").put("IsPublic", prefs.sharePlaylists)
                     val (c, t) = http("POST", "$base/Playlists", token, body.toString())
                     if (c in 200..299) jf = JSONObject(t).optString("Id").ifBlank { null }
                 }

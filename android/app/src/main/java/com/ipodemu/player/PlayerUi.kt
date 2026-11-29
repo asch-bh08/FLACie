@@ -322,9 +322,8 @@ fun PlayerHost(nav: PlayerNav) {
         BackHandler(enabled = modern && !ui.pickerOpen && nav.sheet == null && nav.nameDialog == null && !nav.nowPlaying && nav.stack.size == 1 && nav.top != Screen.Home) { nav.selectTab(Tab.HOME) }
         // what is covered (Now Playing, a menu, a dialog) must not take D-pad focus: Down used to walk into the page underneath
         BoxWithConstraints(Modifier.fillMaxSize().focusProperties { canFocus = !(nav.nowPlaying || nav.sheet != null || nav.nameDialog != null) }) {
-        // Modern: a navigation rail when there is width to spare (unfolded Fold, tablet, landscape, the square RG Rotate),
-        // a bottom bar on portrait phones and the Fold cover screen
-        val rail = modern && (maxWidth >= 600.dp || maxWidth >= maxHeight)
+        // Modern: a rail on landscape and square screens (the RG Rotate), the tab bar when held upright, tablets and the open Fold too (as the web)
+        val rail = modern && NavRailRule.useRail(maxWidth.value, maxHeight.value)
         Row(Modifier.fillMaxSize()) {
         if (rail) NavRail(nav)
         Column(Modifier.weight(1f).fillMaxHeight().graphicsLayer { translationX = if (nav.nowPlaying) 0f else backDrag }) {

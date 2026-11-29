@@ -43,9 +43,32 @@ public class ProfileOwnerTests
     }
 
     [Fact]
-    public void A_NAS_sign_in_takes_the_NAS_copy()
+    public void A_NAS_sign_in_takes_a_NAS_only_copy()
     {
-        var nas = Copy("u1", 20);
+        var nas = Copy(null, 20);
         Assert.Same(nas, UserSession.ChooseProfile(null, nas, null));
+    }
+
+    // 29 Nov (owner: "my favourites still sync to Dad's account"): signed in with the NAS alone, a copy written by a Jellyfin account is
+    // someone's own profile (hearts, playlists, history) and is not taken
+    [Fact]
+    public void A_NAS_sign_in_does_not_take_a_Jellyfin_accounts_copy()
+    {
+        Assert.Null(UserSession.ChooseProfile(null, Copy("u1", 20), null));
+        Assert.Null(UserSession.ChooseProfile(null, Copy("u1", 20), ""));
+    }
+}
+
+/// <summary>Share my playlists (owner, 29 Nov): on by default, kept in the profile's services so the web and the phones show one switch.</summary>
+public class SharePlaylistsTests
+{
+    [Fact]
+    public void On_by_default_and_the_choice_is_kept_in_the_profile()
+    {
+        var s = new UserSession("jellyfin", new JellyfinAccount("http://jf", "u1", "hms", "T"), null);
+        Assert.True(s.SharePlaylists);
+        s.SharePlaylists = false;
+        Assert.False(s.SharePlaylists);
+        Assert.Equal(false, s.Profile["services"]?["shareplaylists"]?.GetValue<bool>());
     }
 }

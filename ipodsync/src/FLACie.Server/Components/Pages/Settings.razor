@@ -78,6 +78,12 @@
         <dt>Library</dt><dd>@Lib.Songs.Count songs · @Lib.Albums.Count albums@(Session.Loading ? " (loading…)" : "")</dd>
     </dl>
     <div class="row-actions"><button class="btn" @onclick="Reload" disabled="@Session.Loading">Reload library</button></div>
+    @* on by default (owner, 29 Nov); the phone copies playlists to Jellyfin as shared or not by this switch; one switch for the account *@
+    <label class="switch-row">
+        <span><b>Share my playlists</b><small>Everyone on this server can see and play your playlists. Your favourites are always yours alone.</small></span>
+        <input type="checkbox" role="switch" checked="@Session.SharePlaylists" data-testid="share-playlists" @onchange="e => SetSharePlaylists((bool)(e.Value ?? false))" />
+        <i class="switch" aria-hidden="true"></i>
+    </label>
     <CacheLine />
     @if (Session.Problem is { } p) { <p class="form-error">@p</p> }
     @if (admin && Session.Nas is null)
@@ -242,6 +248,7 @@
     string Where => string.Join(" and ", new[] { Session.Jellyfin is not null ? "your Jellyfin account" : null, Session.Nas is not null ? "the NAS" : null }.OfType<string>());
 
     async Task Reload() => await Session.LoadAsync(Jellyfin);
+    async Task SetSharePlaylists(bool on) { Session.SharePlaylists = on; try { await Session.SaveAsync(Jellyfin); } catch (Exception) { error = "Couldn't save that just now. Try again in a moment."; } }
 
     async Task AddNas()
     {

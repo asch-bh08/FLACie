@@ -11,7 +11,9 @@ object ProfileOwner {
     private fun id(s: String?) = s.orEmpty().replace("-", "").lowercase()
 
     fun choose(own: JSONObject?, nas: JSONObject?, jellyfinUserId: String?): JSONObject? {
-        val fits = nas?.takeIf { jellyfinUserId.isNullOrBlank() || id(it.optJSONObject("account")?.optString("userId")) == id(jellyfinUserId) }
+        // the copy's owner must be whoever signs in: that Jellyfin account, or (NAS alone) no Jellyfin account at all; a NAS-only sign-in took
+        // a Jellyfin account's copy, hearts and playlists included (owner, 29 Nov: "my favourites sync to Dad's account")
+        val fits = nas?.takeIf { id(it.optJSONObject("account")?.optString("userId")) == id(jellyfinUserId) }
         if (own == null || fits == null) return own ?: fits
         return if (fits.optLong("updated") > own.optLong("updated")) fits else own
     }

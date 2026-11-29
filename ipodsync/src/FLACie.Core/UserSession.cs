@@ -332,6 +332,16 @@ public sealed class UserSession
         try { IsAdmin = (await jf.GetAsync(a, "/Users/Me", ct))?["Policy"]?["IsAdministrator"]?.GetValue<bool>() == true; return true; }
         catch (Exception) { return false; }
     }
+    /// <summary>
+    /// Share my playlists (owner, 29 Nov): whether the phone's Jellyfin copies of this account's playlists are open to everyone on the server. On by
+    /// default; kept in the profile's services (the phone reads the same field), so it follows the account. Favourites are never shared.
+    /// </summary>
+    public bool SharePlaylists
+    {
+        get { lock (listLock) return Profile["services"]?["shareplaylists"] is JsonValue v && v.TryGetValue<bool>(out var b) ? b : true; }
+        set { lock (listLock) { var sv = Profile["services"] as JsonObject ?? new JsonObject(); sv["shareplaylists"] = value; Profile["services"] = sv; } }
+    }
+
     /// <summary>Goes up each time the profile is read from the account (pages that show it start again).</summary>
     public int ProfileRev { get; private set; }
 
@@ -368,7 +378,9 @@ public sealed class UserSession
     public static JsonObject? ChooseProfile(JsonObject? own, JsonObject? nas, string? jellyfinUserId)
     {
         static string Id(string? s) => (s ?? "").Replace("-", "").ToLowerInvariant();
-        if (nas is not null && jellyfinUserId is { Length: > 0 } && Id(nas["account"]?["userId"]?.GetValue<string>()) != Id(jellyfinUserId)) nas = null;
+        // the copy's owner must be the person signing in: a Jellyfin account's own id, or (signed in with the NAS alone) no Jellyfin account at all.
+        // A NAS-only sign-in took a Jellyfin account's copy, hearts and playlists included (owner, 29 Nov: "my favourites sync to Dad's account")
+        if (nas is not null && Id(nas["account"]?["userId"]?.GetValue<string>()) != Id(jellyfinUserId)) nas = null;
         if (own is null || nas is null) return own ?? nas;
         return (nas["updated"]?.GetValue<long>() ?? 0) > (own["updated"]?.GetValue<long>() ?? 0) ? nas : own;
     }

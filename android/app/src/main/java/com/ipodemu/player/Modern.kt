@@ -172,6 +172,12 @@ fun BottomNav(nav: PlayerNav) {
     }
 }
 
+/** When the rail replaces the tab bar. The web's rule (28 Nov): held upright, even a tablet is a tall phone with the tab bar; only an
+ *  upright screen wider than 1100 dp keeps the rail. */
+object NavRailRule {
+    fun useRail(widthDp: Float, heightDp: Float): Boolean = widthDp >= heightDp || widthDp > 1100f
+}
+
 /** Navigation rail for wide screens: the unfolded Fold, tablets, landscape, and the square RG Rotate panel (where a
  * bottom bar would eat too much of the short height). */
 @Composable

@@ -158,6 +158,11 @@ object KitText {
 private fun KitTextLine(text: AnnotatedString, style: TextStyle, modifier: Modifier, maxLines: Int) =
     BasicText(text, modifier, style = style, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
 
+/** Plain words take BasicText's String path: cheaper to lay out than an AnnotatedString, which counted on a 10,000-song list's rows (29 Nov). */
+@Composable
+private fun KitTextLine(text: String, style: TextStyle, modifier: Modifier, maxLines: Int) =
+    BasicText(text, modifier, style = style, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+
 /** A screen's heading: serif 30, the last word in italics. */
 @Composable
 fun Title(text: String, modifier: Modifier = Modifier, color: Color = LocalScheme.current.onBg, maxLines: Int = 1, align: TextAlign = TextAlign.Start) {
@@ -180,17 +185,17 @@ private fun titleString(lead: String, last: String) = androidx.compose.ui.text.b
 /** Running text and row titles: sans 16 (SemiBold for a row's title). */
 @Composable
 fun Body(text: String, modifier: Modifier = Modifier, color: Color = LocalScheme.current.onBg, weight: FontWeight = FontWeight.Normal, maxLines: Int = 1, align: TextAlign = TextAlign.Start) =
-    KitTextLine(AnnotatedString(text), KitText.body(color, weight, align), modifier, maxLines)
+    KitTextLine(text, KitText.body(color, weight, align), modifier, maxLines)
 
 /** Second lines, notes and hints: sans 14, dim. */
 @Composable
 fun Small(text: String, modifier: Modifier = Modifier, color: Color = LocalScheme.current.onBgDim, weight: FontWeight = FontWeight.Normal, maxLines: Int = 1, align: TextAlign = TextAlign.Start) =
-    KitTextLine(AnnotatedString(text), KitText.small(color, weight, align), modifier, maxLines)
+    KitTextLine(text, KitText.small(color, weight, align), modifier, maxLines)
 
 /** Counts, times and group names: DM Mono 11 in spaced capitals. */
 @Composable
 fun Label(text: String, modifier: Modifier = Modifier, color: Color = LocalScheme.current.onBgDim, maxLines: Int = 1, align: TextAlign = TextAlign.Start) =
-    KitTextLine(AnnotatedString(text.uppercase()), KitText.label(color, align), modifier, maxLines)
+    KitTextLine(remember(text) { text.uppercase() }, KitText.label(color, align), modifier, maxLines)
 
 enum class KitStyle { TITLE, SECTION, BODY, SMALL, LABEL }
 

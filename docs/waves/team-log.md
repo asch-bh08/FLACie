@@ -835,3 +835,4 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
       - The page stays visible behind it, and it closes on a tap outside, a swipe, Escape or Back (item 7).
       - Revamp what is in it too (Account, Settings, Car mode, Retro, Server admin, Downloads, Sign out): grouped, the account card first, the most-used on top.
       - The Account / profile page it leads to gets the same revamp, so you can always see how to get back out.
+  15. Bug (web, Search results): the big card left of "Playlists" has a thin blue-teal outline that is clipped at its edges (a focus ring or the card's rim cut by its container). Same family as the clipped focus ring in item 10: draw rims and rings whole, and no stray coloured outline on a card that isn't focused.

@@ -830,3 +830,8 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
       - Today it is two small cards (Start a Jam, Join a Jam) floating in a mostly empty page.
       - It should be a proper page in Now Playing's look: what is playing big, who is in the Jam, a clear Start / Join, the queue everyone shares, an invite link or code.
       - It uses the whole width (item 11), on every platform.
+  14. The account pop-up (tap the H) works but feels like a trap (owner, 30 Nov: "I feel very trapped in profile / settings").
+      - It becomes a panel that slides in from the side on a PC (like the side menu, on the right) and drops down from the top on a phone.
+      - The page stays visible behind it, and it closes on a tap outside, a swipe, Escape or Back (item 7).
+      - Revamp what is in it too (Account, Settings, Car mode, Retro, Server admin, Downloads, Sign out): grouped, the account card first, the most-used on top.
+      - The Account / profile page it leads to gets the same revamp, so you can always see how to get back out.

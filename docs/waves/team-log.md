@@ -856,3 +856,9 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
       - On a PC, a keyboard shortcut.
       - On the phone, the same in the volume sheet.
       - The mini player too (the phone's mini player and the picture-in-picture one on a PC): a way to reach max without opening anything.
+  20. Search filters, easier to use (owner, 30 Nov):
+      - Today: Filters opens a row of drop-downs (Genre, Decade, Quality), then Audio specs opens another row (Codec, Bit rate, Bit depth, Sample rate). Three clicks deep, every one "Any".
+      - Make it one tidy filter sheet or panel with the common choices as one-tap chips: Lossless, Hi-Res, MP3, a decade, a genre.
+      - The audio specs are standard presets (CD quality 16/44.1, Hi-Res 24/96+, lossless FLAC/ALAC, lossy MP3/AAC) rather than four raw drop-downs; "custom" for the rest.
+      - What's on shows as removable chips over the results, with "Clear all".
+      - The same on the phone (a sheet, item 7), and part of item 10's distinct looks (filters vs tabs vs recent searches).

@@ -420,11 +420,13 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
             SleeveControls(snap, p, Modifier.padding(horizontal = 14.dp), fit.bigControls, grow)
             Spacer(Modifier.height(12.dp))
             val room = spare + if (peekOn) peekH else 0.dp
-            val wantPeek = !wide && card == null && room > 56.dp
+            // the full line (cover, two lines) from 56 dp of room, a slim one-line one from 28 (owner, 30 Nov: the S22 had room for it; the cover gives up a few dp for it)
+            val wantPeek = !wide && card == null && room > 28.dp
+            val slimPeek = room <= 56.dp
             if (wantPeek != peekOn) SideEffect { peekOn = wantPeek }
             if (peekOn) {
                 val d = LocalDensity.current
-                Box(Modifier.onSizeChanged { peekH = with(d) { it.height.toDp() } }) { SleeveUpNextPeek(snap, p) { onOpen("queue") } }
+                Box(Modifier.onSizeChanged { peekH = with(d) { it.height.toDp() } }) { SleeveUpNextPeek(snap, p, slimPeek) { onOpen("queue") } }
             }
             // on a phone the Lyrics / Up next / Info / More row sits at the foot of the screen, under every pane
             if (wide) { Spacer(Modifier.height(if (h < 700.dp) 8.dp else 14.dp)); SleeveActions(snap, wide, tab, onOpen, { nav.sheet = playlistPicker(app, nav, t) }, fit.actions, onMore = onMore) }
@@ -1399,10 +1401,20 @@ private fun RemotePlayHere(p: SleevePalette, onClick: () -> Unit) {
 
 /** The next song, in the room a tall phone has under the controls: a tap opens Up next. Nothing when the queue ends here. */
 @Composable
-private fun SleeveUpNextPeek(snap: PlayerSnap, p: SleevePalette, onOpen: () -> Unit) {
+private fun SleeveUpNextPeek(snap: PlayerSnap, p: SleevePalette, slim: Boolean = false, onOpen: () -> Unit) {
     val app = LocalApp.current
     // the next song in play order (shuffle included), the same as the top of Up next: the queue's stored order was wrong with shuffle on
     val next = remember(snap.index, snap.rev, snap.count, snap.shuffle, snap.track?.path) { app.player.upNext(1).firstOrNull()?.second } ?: return
+    // [slim]: one line, about 32 dp, for the smaller gap a shorter phone has (an S22): no cover, "UP NEXT" and the song side by side
+    if (slim) {
+        Row(Modifier.padding(horizontal = 14.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Ink.copy(alpha = .07f))
+            .clickable(onClick = onOpen).padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+            SText("UP NEXT", size = 10.5f, color = Ink.copy(alpha = .6f), maxLines = 1)
+            SText("${next.title} · ${next.artist}", Modifier.weight(1f).padding(horizontal = 10.dp), size = 13.5f, color = Ink, maxLines = 1)
+            GlyphIcon(Glyph.QUEUE, Modifier.size(18.dp), Ink.copy(alpha = .7f))
+        }
+        return
+    }
     // slim (about 52 dp) so it fits the room a tall phone has under the controls
     Row(Modifier.padding(horizontal = 14.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Ink.copy(alpha = .07f))
         .clickable(onClick = onOpen).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {

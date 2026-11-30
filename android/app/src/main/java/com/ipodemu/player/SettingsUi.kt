@@ -1,5 +1,7 @@
 package com.ipodemu.player
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
@@ -142,12 +144,12 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
             // DM Mono hint, in the web's order: Playback, Music sources, Look and feel, then what only the phone has, Account and About
             if (!dashboard) {
                 if (query.isBlank()) item(key = "subnav") {
-                    // the section chips wrap onto a second line rather than run off the right edge ("Account" was cut in half on a phone; owner, 9 Nov:
-                    // nothing may hang off its container)
+                    // the section links jump down the page, so they are a row of words with a line under it, not chips (owner, 30 Nov: they looked
+                    // exactly like Search's recent searches; the web's are the same); they wrap rather than run off the edge (owner, 9 Nov)
                     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-                    androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).drawBehind { drawLine(Palette.line, androidx.compose.ui.geometry.Offset(0f, size.height), androidx.compose.ui.geometry.Offset(size.width, size.height), 1f) }, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                         for ((id, label) in listOf("playback" to "Playback", "dj" to "DJ", "look" to "Appearance", "sources" to "Library", "account" to "Account", "about" to "About"))
-                            DesignChip(label, false, { val n = list.layoutInfo.totalItemsCount; val i = when (id) { "account" -> n - 2; "about" -> n - 1; else -> at[id] ?: 0 }; scope.launch { list.animateScrollToItem(i.coerceAtLeast(0)) } })
+                            SectionLink(label, { val n = list.layoutInfo.totalItemsCount; val i = when (id) { "account" -> n - 2; "about" -> n - 1; else -> at[id] ?: 0 }; scope.launch { list.animateScrollToItem(i.coerceAtLeast(0)) } })
                         if (canAdmin) DesignChip("Server admin", false, { nav.push(Screen.Dashboard) }, icon = Glyph.SHIELD)
                     }
                 }
@@ -638,3 +640,10 @@ private fun SettingsFind(query: String, onChange: (String) -> Unit) {
 /** Settings > Library shows the server facts and the Jellyfin / Plex / NAS setup rows only to whoever runs the server (or a phone with no
  * FLACie Web, which is its own); a guest or someone invited to a server sees their music, not the plumbing (ONE APP 1j). Pure, unit-tested. */
 fun showsSources(guest: Boolean, canAdmin: Boolean): Boolean = !guest && canAdmin
+
+/** A link that jumps to a section of the page: a word, tall enough to touch (48 dp), not a chip (owner, 30 Nov). */
+@Composable
+private fun SectionLink(label: String, onClick: () -> Unit) {
+    KitTxt(label, KitStyle.BODY, ipod = 13f, color = LocalScheme.current.onBg.copy(alpha = .72f), weight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+        modifier = Modifier.clickable(onClick = onClick).heightIn(min = 48.dp).padding(vertical = 14.dp))
+}

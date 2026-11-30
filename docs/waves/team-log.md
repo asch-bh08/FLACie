@@ -989,3 +989,14 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
     - what is new;
     - what is not done;
     - the numbers, b148 next to b149.1 on the emulator (tools/loadtest run-android.ps1 -Profile fast, the same scenarios for both APKs): time to sound on play, skip and seek, search-to-results, page/library load, cold start, memory (PSS) and CPU during play.
+  OVERNIGHT SCOPE (owner, 30 Nov ~23:50: "start the main core of those, so in the morning there's something I can tweak with you"): besides the foundations and fixes, a FIRST WORKING VERSION, tested and in the beta, of:
+    - the Home circle selector and hero (docs/plan-home-orbits.md);
+    - the Search page (big bar, history and recents, richer results, filters);
+    - Import in one place (not admin-only, songs too);
+    - the audio test (headphones and speakers, test tunes, music keeps playing until a tone);
+    - the Jam page;
+    - the account panel (a side panel / drop-down);
+    - sign-in;
+    - the admin first run;
+    - logo options to pick from.
+  Each on web and phone where it applies. Screenshots of each for the morning.

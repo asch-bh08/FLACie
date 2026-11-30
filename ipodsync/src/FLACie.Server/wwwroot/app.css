@@ -8,7 +8,7 @@
   --ink: #f4f3f7; --dim: #a9a6b3; --faint: #6f6c78;
   --accent: #ff4d73; --accent-2: #ff7a97; --ok: #6fd6a3; --warn: #ffb35c; --danger: #ff7a8a; --blue: #7cc4ff;
   --radius: 14px; --rail: 232px; --bar: 88px; --tabs: 0px; --top: 64px;
-  --font: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font: "Archivo", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -212,7 +212,7 @@ input[type=range]:hover::-webkit-slider-runnable-track { background: linear-grad
 .meter-scale span:last-child { transform: translateX(-100%); }
 .meter-read { margin: 4px 0 0; color: var(--dim); }
 .meter-read b { color: var(--ink); font-size: 22px; }
-.kv .path { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; color: var(--dim); }
+.kv .path { font-family: 'DM Mono', Consolas, monospace; font-size: 12.5px; color: var(--dim); }
 
 /* ---- phones ---- */
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
@@ -630,7 +630,7 @@ button.stat.on { border-color: var(--accent); background: color-mix(in srgb, var
 .modal-lead { margin: 0 0 14px; color: var(--dim); line-height: 1.5; }
 .modal h5 { margin: 14px 0 6px; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
 .modal .kv { grid-template-columns: 110px minmax(0, 1fr); gap: 5px 14px; font-size: 14px; }
-.modal .kv dd.path { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--dim); }
+.modal .kv dd.path { font-family: 'DM Mono', Consolas, monospace; font-size: 12px; color: var(--dim); }
 .modal .row-actions { justify-content: flex-end; margin-top: 16px; }
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .jf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .jf-top { min-height: 130px; } }
 .jf-head > div { min-width: 0; }

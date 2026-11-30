@@ -863,3 +863,22 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
       - What's on shows as removable chips over the results, with "Clear all".
       - The same on the phone (a sheet, item 7), and part of item 10's distinct looks (filters vs tabs vs recent searches).
   21. Picture-in-picture mini player: remove its own "< FLACie" back button. The browser's picture-in-picture window already has a "back to tab" button in its title bar, so it's there twice. The cover gets that room.
+  22. Song-list pages (playlist, Favourites, album; owner confirmed my eight guesses, 30 Nov):
+      - one layout for every song list;
+      - no words under icons ("Downloa...", "DJ: Auto", "More", "Clear all");
+      - one Play / Shuffle style;
+      - "Clear all" on Favourites quiet, apart, and asking first;
+      - no empty middle in rows;
+      - one type scale (item 6);
+      - no column of filled hearts on Favourites;
+      - Now Playing's life: cover-colour glow, rows that respond to hover.
+      Also: a playlist is "the main thing people use" and is too lifeless and plain: give it the most life of any list.
+  23. The song that is playing must be obvious in every list (queue, playlist, album, Favourites, search): lit row, moving bars, the cover's colour.
+  24. The import's download page (Library > a playlist > Downloads, /imports/{id}/downloads) is hidden and ugly: a plain table of "Downloaded".
+      - Show it where the playlist is: progress on the playlist itself.
+      - When opened, it looks like the rest of the app: covers, states as chips, what is still coming.
+  25. Offline music on the phone:
+      - Make it clear how to get to it and how to keep songs on the phone.
+      - Don't call it "Downloaded": that word already means "fetched to the server" (Recently downloaded, the import page). Use another word for on-the-phone ("On this phone" / "Saved offline") everywhere, on every platform.
+  26. Lyrics font: the mini player's (and maybe every) lyric line uses a different font from the rest. Lyrics get one font from the type scale (item 6), the same everywhere.
+  27. The song menu (... on Now Playing and every song), with item 7's half-height sheet. Make it much better: a clear hierarchy, the most-used first, better UI. Today it is quick tiles, then a long list (Go to artist / album, Share, Download, Not for me, Rate, The DJ and this song, Speed, Sleep timer, More...).

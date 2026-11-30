@@ -889,3 +889,8 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
       - Retro's "< Back" is a word in a box at the top left: make it the app's own back / close (item 29), the same as everywhere.
       - Back goes to the page you came from, not Home: opening Retro from full-screen Now Playing and pressing Back must return to full-screen Now Playing. The same rule for every back in the app (item 7).
       - The settings panel's "Done" goes the same way (one close).
+  31. Lyrics not in time (owner, 30 Nov: "Oh, Baby All", Sonic Dream Collective, 3:49, after a trip to Retro).
+      - LRCLIB has timed lyrics for it (229 s, the same length); the first line starts at 0:31.
+      - So at 0:12, in the owner's screenshot, no line should be lit yet: the intro looks like "not working". Show the intro (a countdown dot or "♪" line) until the first line.
+      - Still to find out: did FLACie take the timed or the plain version for this song? Does the lyric clock stop after going to Retro and back (the owner says they were "there but not working")? Retro itself showed no lyrics at all.
+      - Test: play it, check the lit line follows the song at 0:35 / 1:00, before and after a trip to Retro, on the web and the phone.

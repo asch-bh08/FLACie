@@ -793,7 +793,7 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
 - 30 Nov ~20:30 Local: STOPPED at 82% weekly (cap 80%). Not deployed (owner: "not yet"): solid bar toggles, mini player lyric wrap, Home menu/top bar light frost, Carry on = Playing now card. Phone (b150, the FULL release, owner decides): bigger cover on short phones, slim Up next, hold cover for 2x, Info/Lyrics seek line.
   Owner's list for next (30 Nov evening), in order:
   1. Home: push the hero up (empty space above Pick up / Carry on), more room for the rest; Home fits with no half rows at any window size or aspect ratio.
-  2. Quick picks: commit to big covers or small, not a mix; make it interactive, a circle design (owner sketched circles packed in a circle: a vision, not to copy), the one under the pointer grows, lights up and rises like Now Playing.
+  2. Quick picks AND Playlists as two rings of round covers that go together, the one pointed at or pressed shown big in the centre like Now Playing; phone: two swipe-round carousels. Plan and tests in docs/plan-home-orbits.md (no wrong taps, scrolling never plays, every screen size).
   3. Search: a real search page: a big bar with the keyboard and history, recents etc. under or around it (the top bar's search is on Home anyway).
   4. Import: reachable in one step (now Library > Playlists > Import), not admin-only, not under Playlists only (single songs import too), and every music service.
   5. Headphone test -> an audio test: headphones AND speakers, many more tests, ready-made test tunes (bassy, clarity, tones), and it does not stop the music unless a tone is played (not on opening it).

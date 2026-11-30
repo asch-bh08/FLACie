@@ -807,3 +807,4 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
      - meta and labels: mono caps (GOOD EVENING, PLAYING NOW, format chips);
      - the special ones: the Now Playing title, the hero.
      Then go through every page and sub menu so each piece of text uses one of those and nothing else (an audit like the button parity tool: a check that fails on a font size or family outside the scale).
+  ALL of items 1-6 and docs/plan-home-orbits.md are for every platform (owner, 30 Nov): the web on a PC and on a phone, the Android app, the Windows app, tablets and the Fold, each in the form that suits it, same look and feel (ONE APP).

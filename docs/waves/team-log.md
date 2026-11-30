@@ -850,3 +850,8 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
       - Remove the "DJ on" text under the button (added in b149). It is the only button with words under it. On shows in the button itself, lit like the others.
       - Pressing it opens a DJ panel like the EQ and volume pop-ups: on/off and every DJ setting in one place (how often it talks, when it skips, its voice, what it says between songs, requests), with a link to the DJ settings page for the rest.
       - On every platform: a pop-up on the web, a sheet on the phone (item 7).
+  19. Volume to max in one move, for "vibe moments" (owner, 30 Nov), on every platform:
+      - A Max button in the volume pop-up.
+      - A double tap or double click on the volume icon jumps to 100%; the same again goes back to where it was.
+      - On a PC, a keyboard shortcut.
+      - On the phone, the same in the volume sheet.

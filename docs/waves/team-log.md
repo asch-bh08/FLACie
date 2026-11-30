@@ -915,3 +915,8 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
       - a parity check that fails if an icon differs.
       Also on the phone's Home: Resume and Shuffle all buttons are broken-looking, and Home is repetitive (with the Home plan).
       And the fonts (item 6) and buttons, everywhere.
+  35. Every page on the phone (owner, 30 Nov), including Import playlists and every sub page, gets the same treatment.
+      - On the phone, every page feels like a slightly different app: different spacings, paddings, headers, title sizes.
+      - One page frame for the phone: the same header, the same side margins, the same gaps between sections and rows, the same title and section styles. All from design/tokens.json (add spacing tokens: page margin, section gap, row gap, card padding).
+      - Every phone screen is built on it.
+      - A check walks every phone page and fails when a page's margins, gaps or header differ from the frame.

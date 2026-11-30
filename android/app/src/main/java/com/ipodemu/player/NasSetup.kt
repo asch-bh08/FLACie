@@ -66,18 +66,18 @@ fun NasSetupScreen() {
             value, onChange, singleLine = true, cursorBrush = SolidColor(Color.White), secret = secret,
             textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
             modifier = Modifier.fillMaxWidth().let { if (focus) it.focusRequester(fr) else it }
-                .clip(RoundedCornerShape(12.dp)).background(Color(0x22FFFFFF)).padding(14.dp),
+                .clip(RoundedCornerShape(12.dp)).background(Color(0x22FFFFFF)).padding(16.dp),
         )
     }
 
     Box(Modifier.fillMaxSize().background(Color(0xFF07080B)).pointerInput(Unit) { detectTapGestures { } }) {
         Column(
-            Modifier.fillMaxSize().statusBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            Modifier.fillMaxSize().statusBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 GlossPill("Back", { ui.nasSetupOpen = false }, icon = Glyph.BACK, height = 36.dp)
-                Box(Modifier.padding(start = 14.dp)) { KitTxt("NAS", KitStyle.SECTION, ipod = 20f, weight = FontWeight.Bold) }
+                Box(Modifier.padding(start = 16.dp)) { KitTxt("NAS", KitStyle.SECTION, ipod = 20f, weight = FontWeight.Bold) }
             }
             KitTxt("Browses a network share's music files directly over SMB. No media server needed.", KitStyle.SMALL, ipod = 13f, maxLines = 3)
 

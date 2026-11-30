@@ -55,10 +55,10 @@ fun PlexSetupScreen() {
     LaunchedEffect(lib.plexConnected) { if (lib.plexConnected && !connectedOnOpen) ui.plexSetupOpen = false }
 
     Box(Modifier.fillMaxSize().background(Color(0xFF07080B)).pointerInput(Unit) { detectTapGestures { } }) {
-        Column(Modifier.fillMaxSize().statusBarsPadding().imePadding().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().imePadding().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 GlossPill("Back", { ui.plexSetupOpen = false }, icon = Glyph.BACK, height = 36.dp)
-                Box(Modifier.padding(start = 14.dp)) { KitTxt("Plex", KitStyle.SECTION, ipod = 20f, weight = FontWeight.Bold) }
+                Box(Modifier.padding(start = 16.dp)) { KitTxt("Plex", KitStyle.SECTION, ipod = 20f, weight = FontWeight.Bold) }
             }
             KitTxt("Streams straight from your Plex server. Nothing else needs to be running.", KitStyle.SMALL, ipod = 13f, maxLines = 3)
 
@@ -66,13 +66,13 @@ fun PlexSetupScreen() {
             SetupTextField(
                 url, { url = it }, singleLine = true, cursorBrush = SolidColor(Color.White),
                 textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
-                modifier = Modifier.fillMaxWidth().focusRequester(fr).clip(RoundedCornerShape(12.dp)).background(Color(0x22FFFFFF)).padding(14.dp),
+                modifier = Modifier.fillMaxWidth().focusRequester(fr).clip(RoundedCornerShape(12.dp)).background(Color(0x22FFFFFF)).padding(16.dp),
             )
             KitTxt("Plex token (Settings > … in a Plex web session's network tab, or plex.tv/claim)", KitStyle.SMALL, ipod = 12f)
             SetupTextField(
                 token, { token = it }, singleLine = true, cursorBrush = SolidColor(Color.White),
                 textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x22FFFFFF)).padding(14.dp),
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x22FFFFFF)).padding(16.dp),
             )
             GlossPill(if (lib.plexConnecting) "Connecting…" else "Connect", {
                 if (url.isNotBlank() && token.isNotBlank()) lib.connectPlex(url.trim(), token.trim())

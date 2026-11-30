@@ -107,7 +107,7 @@ fun DownloadsScreen() {
     val frameNav = LocalPlayerNav.current
     FramePage(frameNav, "Downloads") {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        LazyColumn(Modifier.widthIn(max = 620.dp).fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyColumn(Modifier.widthIn(max = 620.dp).fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 if (frameNav == null) Row(verticalAlignment = Alignment.CenterVertically) {
                     IconAction(Glyph.BACK, "Back", { ui.downloadsOpen = false }, tint = Color.White)
@@ -131,7 +131,7 @@ fun DownloadsScreen() {
                 if (pick != "all" && pick != id) continue
                 item(key = "h-$id") {
                     val n = if (id == "running") running.size else by[id]?.size ?: 0
-                    Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Body("$name  $n", Modifier.weight(1f), weight = FontWeight.Bold, color = Color.White)
                         // Retry all, as on the web's Downloads page (owner, 25 Nov): the server's failed downloads start again
                         if (id == "failed" && web.available && by["failed"].orEmpty().any { it.origin == "server" })
@@ -232,8 +232,8 @@ fun DownloadActivityBar(onOpenOffline: () -> Unit) {
     val (text, fetching) = state ?: return
     Row(
         Modifier.padding(horizontal = 12.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(sc.card)
-            .clickable { if (fetching) app.ui.downloadsOpen = true else onOpenOffline() }.padding(horizontal = 14.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+            .clickable { if (fetching) app.ui.downloadsOpen = true else onOpenOffline() }.padding(horizontal = 16.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         GlyphIcon(Glyph.DOWNLOAD, Modifier.size(16.dp), sc.accent)
         Small(text, Modifier.weight(1f), weight = FontWeight.Medium, color = sc.onBg, maxLines = 1)

@@ -94,19 +94,19 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                         if (value != null) Small(value, Modifier.widthIn(max = 120.dp), color = sc.onBgDim, maxLines = 2)
                         DesignChip(action, false, { onClick(); rev++ })
                     }
-                    else -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    else -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (value != null && choices == null) Body(value, Modifier.widthIn(max = 150.dp), color = sc.onBgDim, maxLines = 1)
                         if (chevron) GlyphIcon(Glyph.CHEVRON, Modifier.size(18.dp), sc.onBgDim)
                     }
                 }
             }
-            if (stacked) Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (stacked) Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (shownValue != null) Small(shownValue, Modifier.weight(1f, fill = false), color = sc.onBgDim, maxLines = 2)
                 if (action != null) DesignChip(action, false, { onClick(); rev++ })
             }
             // the choices wrap onto a second line on a narrow phone rather than run off the edge (a sideways scroll hid "Data saver" at 360 dp)
             if (choices != null) @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class) androidx.compose.foundation.layout.FlowRow(
-                Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 choices.forEachIndexed { i, c -> DesignChip(c, i == picked, { onPick?.invoke(i); rev++ }) }
             }
         }
@@ -229,7 +229,7 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                             SettingRow("First song", if (dj.firstSong) "On" else "Off", toggle = true, desc = "When you start a playlist or queue, the DJ says its name and the first song, like “Shuffling Pop, starting with Lovegame”.") {
                                 save(org.json.JSONObject().put("firstSong", !dj.firstSong), dj.copy(firstSong = !dj.firstSong))
                             }
-                            MonoLabel("Where", Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp))
+                            MonoLabel("Where", Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
                             @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class) androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {   // wraps, never runs off the edge
                                 val all = dj.phone && dj.auto && dj.web && dj.windows
                                 DesignChip("Everywhere", dj.enabled && all, { where(true, true, true, true) })
@@ -240,7 +240,7 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                             SettingRow("Android Auto", if (dj.auto) "On" else "Off", toggle = true) { save(org.json.JSONObject().put("auto", !dj.auto), dj.copy(auto = !dj.auto)) }
                             SettingRow("Web", if (dj.web) "On" else "Off", toggle = true) { save(org.json.JSONObject().put("web", !dj.web), dj.copy(web = !dj.web)) }
                             SettingRow("Windows", if (dj.windows) "On" else "Off", toggle = true) { save(org.json.JSONObject().put("windows", !dj.windows), dj.copy(windows = !dj.windows)) }
-                            MonoLabel("Sound", Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp))
+                            MonoLabel("Sound", Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
                             DjLevelRow("DJ volume", "How loud the DJ's voice is", dj.volume) { v -> save(org.json.JSONObject().put("volume", v), dj.copy(volume = v)) }
                             DjLevelRow("Music under the DJ", "How loud the song stays while the DJ talks", dj.duck) { v -> save(org.json.JSONObject().put("duck", v), dj.copy(duck = v)) }
                             SettingRow("Cue sound", if (dj.cue) "On" else "Off", toggle = true, desc = "A short soft swoosh just before the DJ speaks.") {
@@ -320,7 +320,7 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                 }
             }
             if (dashboard) item(key = "dash-intro") {
-                MonoLabel("What is in the library, how the downloads went, and the server's settings", Modifier.padding(horizontal = 20.dp, vertical = 4.dp), size = 11f, maxLines = 3)
+                MonoLabel("What is in the library, how the downloads went, and the server's settings", Modifier.padding(horizontal = 16.dp, vertical = 4.dp), size = 11f, maxLines = 3)
             }
             if (dashboard && canAdmin) {
                 item {
@@ -334,11 +334,11 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                         }
                         val tiles = listOf("%,d".format(counts[0]) to "Songs in your library", "%,d".format(counts[1]) to "Hi-Res", "%,d".format(counts[2]) to "Lossless (CD quality)", "%,d".format(counts[3]) to "Lossy (MP3, AAC…)") +
                             (if (counts[4] > 0) listOf("%,d".format(counts[4]) to "Format not read yet") else emptyList())
-                        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            for (pair in tiles.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            for (pair in tiles.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 for ((v, k) in pair) Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).border(1.dp, Palette.line, RoundedCornerShape(18.dp)).background(Palette.surface2).padding(16.dp)) {
                                     SerifTitle(v, size = 34f, italicWords = -1)
-                                    Label(k, Modifier.padding(top = 6.dp), maxLines = 2)
+                                    Label(k, Modifier.padding(top = 8.dp), maxLines = 2)
                                 }
                                 if (pair.size == 1) Box(Modifier.weight(1f))
                             }
@@ -439,7 +439,7 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                             }
                             SettingRow("Music storage", if (s.musicTotal > 0) "${size(s.musicFree)} free of ${size(s.musicTotal)}" else "Unknown") { }
                         }
-                        msg?.let { Small(it, Modifier.padding(horizontal = 16.dp, vertical = 10.dp), color = sc.onBgDim, maxLines = 4) }
+                        msg?.let { Small(it, Modifier.padding(horizontal = 16.dp, vertical = 12.dp), color = sc.onBgDim, maxLines = 4) }
                     }
                 }
             }
@@ -490,7 +490,7 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                 SetPanel("Account", null) {
                     val acct = app.account
                     if (acct.signedIn) {
-                        if (query.isBlank()) KitTxt("Signed in with ${if (prefs.accountKind == "nas") "a NAS" else "Jellyfin"} as ${if (prefs.accountKind == "nas") prefs.nasUsername.ifBlank { "guest" } else prefs.accountUserName.ifEmpty { "you" }}.", KitStyle.BODY, ipod = 15f, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp), maxLines = 3)
+                        if (query.isBlank()) KitTxt("Signed in with ${if (prefs.accountKind == "nas") "a NAS" else "Jellyfin"} as ${if (prefs.accountKind == "nas") prefs.nasUsername.ifBlank { "guest" } else prefs.accountUserName.ifEmpty { "you" }}.", KitStyle.BODY, ipod = 15f, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), maxLines = 3)
                         if (prefs.accountKind == "nas") SettingRow("Account details", "${prefs.nasHost}/${prefs.nasShare}", chevron = true) { ui.accountOpen = true }
                         else SettingRow("Account details", prefs.accountServer.removePrefix("https://").removePrefix("http://"), chevron = true) { ui.accountOpen = true }
                         SettingRow("Sync your profile", acct.status ?: syncedLabel(prefs.accountSyncedAt), action = "Sync") { acct.sync() }
@@ -532,9 +532,9 @@ internal fun setMatches(q: String, vararg text: String?): Boolean {
 @Composable
 internal fun SetPanel(title: String, hint: String?, content: @Composable () -> Unit) {
     if (LocalSetQuery.current.isNotBlank()) { Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) { content() }; return }
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Palette.surface).border(1.dp, Palette.line, RoundedCornerShape(20.dp)).padding(vertical = 14.dp)) {
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Palette.surface).border(1.dp, Palette.line, RoundedCornerShape(20.dp)).padding(vertical = 16.dp)) {
         Section(title, Modifier.padding(horizontal = 16.dp))
-        if (hint != null) Small(hint, Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 6.dp), color = LocalScheme.current.onBgDim, maxLines = 6)
+        if (hint != null) Small(hint, Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp), color = LocalScheme.current.onBgDim, maxLines = 6)
         content()
     }
 }
@@ -543,9 +543,9 @@ internal fun SetPanel(title: String, hint: String?, content: @Composable () -> U
 @Composable
 internal fun SetFacts(rows: List<Pair<String, String>>) {
     if (LocalSetQuery.current.isNotBlank()) return   // Find a setting shows only matching rows
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for ((k, v) in rows) Row(verticalAlignment = Alignment.Top) {
-            Label(k, Modifier.width(84.dp).padding(top = 3.dp))
+            Label(k, Modifier.width(84.dp).padding(top = 4.dp))
             Body(v, Modifier.weight(1f), maxLines = 3)
         }
     }
@@ -624,9 +624,9 @@ private fun SettingsFind(query: String, onChange: (String) -> Unit) {
     val sc = LocalScheme.current
     val shape = RoundedCornerShape(16.dp)
     Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(shape).background(Palette.surface).border(1.dp, Palette.line, shape)
-        .padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        .padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         GlyphIcon(Glyph.SEARCH, Modifier.size(18.dp), sc.onBgDim)
-        Box(Modifier.weight(1f).padding(start = 10.dp)) {
+        Box(Modifier.weight(1f).padding(start = 12.dp)) {
             if (query.isEmpty()) Body("Find a setting", color = sc.onBgDim)
             androidx.compose.foundation.text.BasicTextField(query, onChange, Modifier.fillMaxWidth().semantics { contentDescription = "Find a setting" }, singleLine = true,
                 textStyle = androidx.compose.ui.text.TextStyle(color = sc.onBg, fontSize = androidx.compose.ui.unit.TextUnit(15f, androidx.compose.ui.unit.TextUnitType.Sp)), cursorBrush = androidx.compose.ui.graphics.SolidColor(sc.accent))

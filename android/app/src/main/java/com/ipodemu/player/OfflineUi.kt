@@ -142,7 +142,7 @@ private fun MarkIcon(mark: DownloadMark, size: Dp) {
     val sc = LocalScheme.current
     val done = mark == DownloadMark.DOWNLOADED
     // a finished song is the full accent with the word "Offline" (an arrow alone meant nothing to the owner's dad; 1 Nov); one on its way is the same shape, quieter, so a list does not flicker
-    Row(Modifier.semantics(mergeDescendants = true) { contentDescription = if (done) "Downloaded" else "Downloading" }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+    Row(Modifier.semantics(mergeDescendants = true) { contentDescription = if (done) "Downloaded" else "Downloading" }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         GlyphIcon(Glyph.DOWNLOADED, Modifier.size(size), if (done) sc.accent else sc.onBgDim.copy(alpha = .7f))
         // on a playlist's page the arrow alone: its Download button already says the list is on the phone, and the word on every row cut the titles short (owner, 26 Nov)
         if (done && LocalPlaylistLook.current == null) KitTxt("Offline", KitStyle.SMALL, ipod = 11f, color = sc.accent, weight = FontWeight.SemiBold, maxLines = 1)
@@ -351,7 +351,7 @@ fun KeepNewSongsSwitch(tracks: List<Track>, listId: String) {
     val kept = m.isKept(listId)
     Row(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)).clickable {
         m.setKept(listId, !kept); if (!kept) app.offlineSyncSoon()
-    }.semantics(mergeDescendants = true) { stateDescription = if (kept) "On" else "Off" }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    }.semantics(mergeDescendants = true) { stateDescription = if (kept) "On" else "Off" }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SwitchPill(kept)
         Small("Download new songs added to this playlist", color = sc.onBgDim, maxLines = 2)
     }

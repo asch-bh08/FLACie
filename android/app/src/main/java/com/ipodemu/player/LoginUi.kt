@@ -116,7 +116,7 @@ fun NasSignInForm() {
     var folder by remember { mutableStateOf("") }
     var user by remember { mutableStateOf("") }
     var pass by remember { mutableStateOf("") }
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Field("Server address", host, { host = it }, "nas.local or the NAS address", KeyboardType.Uri)
         Field("Share", share, { share = it }, "Music", KeyboardType.Text)
         Field("Music folder in the share (optional)", folder, { folder = it }, "", KeyboardType.Text)
@@ -143,7 +143,7 @@ private fun LoginChoice(title: String, detail: String, primary: Boolean = false,
             .background(if (primary) sc.accent.copy(alpha = 0.18f) else Color(0x14FFFFFF))
             .border(if (focused) 2.5.dp else 0.dp, if (focused) Color.White else Color.Transparent, shape)
             .clickable(interactionSource = src, indication = null, onClick = onClick)
-            .padding(18.dp),
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         KitTxt(title, KitStyle.BODY, ipod = 18f, color = Color.White, weight = FontWeight.SemiBold, maxLines = 3)

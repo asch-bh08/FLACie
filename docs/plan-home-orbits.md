@@ -18,6 +18,11 @@ The owner's sketches: covers as circles around a big centre circle, like a ring 
 - **Gaps closed:** the greeting, Carry on / Playing now and Shuffle all move up into that space, so the rings and the rest of Home get the room below. There's no empty band, and still nothing to scroll for.
 - **Nothing playing:** the space goes back to Carry on and the greeting, still tight.
 
+## The section buttons (owner, 30 Nov)
+
+- **Quick picks' play:** the round outlined play beside "Quick picks" is the only play button of its kind in the app. It becomes the kit's play button, the same as everywhere else.
+- **"All" beside Your playlists:** it goes. The Playlists ring holds every playlist, so there is nothing more to show; the Playlists page in Library stays for the full list. If there are too many playlists to fit, the ring scrolls round rather than cutting any off.
+
 ## The rules that matter most
 
 - **No wrong taps.**

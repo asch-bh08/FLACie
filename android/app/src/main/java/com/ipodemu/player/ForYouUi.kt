@@ -159,17 +159,17 @@ private fun PickRow(t: com.ipodemu.library.Track, idx: Int, nowPath: String?, na
             .then(if (nowPath == t.path) Modifier.background(sc.accent.copy(alpha = .14f)) else Modifier)
             .border(if (focused) 2.dp else 0.dp, if (focused) sc.accent else Color.Transparent, RoundedCornerShape(10.dp))
             .onFocusChanged { focused = it.isFocused }
-            .clickable { onPlay(idx) }.padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+            .clickable { onPlay(idx) }.padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         // the first pick bigger (owner, 13 Nov: "alternating sizes"; the web's two big tiles), and each with a small Hi-Res or lossless tag
         val big = false
         ArtImage(t.artKey, Modifier.size(if (big) 76.dp else 52.dp), thumb = !big, corner = if (big) 12.dp else 8.dp)
         Column(Modifier.weight(1f)) {
             Txt(t.title, size = if (big) 17f else 15f, weight = FontWeight.SemiBold, maxLines = 1)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 KitTxt(t.artist, KitStyle.SMALL, ipod = 12.5f, modifier = Modifier.weight(1f, fill = false), color = sc.onBgDim, maxLines = 1)
-                pickQuality(t)?.let { q -> KitTxt(q, KitStyle.SMALL, ipod = 9.5f, modifier = Modifier.border(1.dp, if (q == "Hi-Res") Color(0x66F0C46A) else sc.onBgDim.copy(alpha = .3f), RoundedCornerShape(5.dp)).padding(horizontal = 5.dp), color = if (q == "Hi-Res") Color(0xFFF0C46A) else sc.onBgDim, maxLines = 1) }
+                pickQuality(t)?.let { q -> KitTxt(q, KitStyle.SMALL, ipod = 9.5f, modifier = Modifier.border(1.dp, if (q == "Hi-Res") Color(0x66F0C46A) else sc.onBgDim.copy(alpha = .3f), RoundedCornerShape(5.dp)).padding(horizontal = 4.dp), color = if (q == "Hi-Res") Color(0xFFF0C46A) else sc.onBgDim, maxLines = 1) }
             }
             if (tagged) DownloadTagLine(t, size = 11f)
             else if (com.ipodemu.library.HomeShelves.isNew(t)) KitTxt("New · tap to get it", KitStyle.SMALL, ipod = 11f, color = sc.accent, maxLines = 1)
@@ -184,20 +184,20 @@ private fun PickRow(t: com.ipodemu.library.Track, idx: Int, nowPath: String?, na
 private fun QuickPicksFeature(tracks: List<com.ipodemu.library.Track>, nav: PlayerNav, nowPath: String?, onPlay: (Int) -> Unit) {
     val sc = LocalScheme.current
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             tracks.take(2).forEachIndexed { i, t ->
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(Kit.rCard)).clickable { onPlay(i) }.semantics { contentDescription = "Play ${t.title} by ${t.artist}" }) {
                     ArtImage(t.artKey, Modifier.fillMaxWidth().aspectRatio(1f).then(if (nowPath == t.path) Modifier.border(2.dp, sc.accent, RoundedCornerShape(14.dp)) else Modifier), corner = 14.dp)
                     KitTxt(t.title, KitStyle.BODY, ipod = 16f, modifier = Modifier.padding(top = 8.dp), weight = FontWeight.Bold, maxLines = 1)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         KitTxt(t.artist, KitStyle.SMALL, ipod = 13f, modifier = Modifier.weight(1f, fill = false), color = sc.onBgDim, maxLines = 1)
-                        pickQuality(t)?.let { q -> KitTxt(q, KitStyle.SMALL, ipod = 9.5f, modifier = Modifier.border(1.dp, if (q == "Hi-Res") Color(0x66F0C46A) else sc.onBgDim.copy(alpha = .3f), RoundedCornerShape(5.dp)).padding(horizontal = 5.dp), color = if (q == "Hi-Res") Color(0xFFF0C46A) else sc.onBgDim, maxLines = 1) }
+                        pickQuality(t)?.let { q -> KitTxt(q, KitStyle.SMALL, ipod = 9.5f, modifier = Modifier.border(1.dp, if (q == "Hi-Res") Color(0x66F0C46A) else sc.onBgDim.copy(alpha = .3f), RoundedCornerShape(5.dp)).padding(horizontal = 4.dp), color = if (q == "Hi-Res") Color(0xFFF0C46A) else sc.onBgDim, maxLines = 1) }
                     }
                 }
             }
             if (tracks.size == 1) Spacer(Modifier.weight(1f))
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         tracks.drop(2).take(10).forEachIndexed { i, t -> PickRow(t, i + 2, nowPath, nav, onPlay) }
     }
 }

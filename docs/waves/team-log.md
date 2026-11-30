@@ -855,3 +855,4 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
       - A double tap or double click on the volume icon jumps to 100%; the same again goes back to where it was.
       - On a PC, a keyboard shortcut.
       - On the phone, the same in the volume sheet.
+      - The mini player too (the phone's mini player and the picture-in-picture one on a PC): a way to reach max without opening anything.

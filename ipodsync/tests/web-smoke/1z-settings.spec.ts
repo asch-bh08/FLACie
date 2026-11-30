@@ -44,15 +44,17 @@ for (const [w, h] of [[390, 844], [1440, 900]]) {
       });
     }
 
-    test('Settings: rounded cards and a kit small-button sub-nav', async ({ page }) => {
+    test('Settings: rounded cards and a sub-nav of underlined section links', async ({ page }) => {
       await openLive(page, '/settings');
       const card = page.locator('.sp .panel.set').first();
       await expect(card).toBeVisible({ timeout: 15_000 });
       expect(parseFloat(await card.evaluate((e) => getComputedStyle(e).borderTopLeftRadius))).toBeGreaterThanOrEqual(18);
       const chip = page.locator('.sp .subnav a').first();
       expect(await chip.evaluate((e) => getComputedStyle(e).fontFamily)).toContain('Archivo');
-      // ONE APP 1d: one button shape: the kit's small button, a rounded rectangle (r16), not a full pill
-      expect(await chip.evaluate((e) => getComputedStyle(e).borderTopLeftRadius)).toBe('16px');
+      // the section links jump down the page, so they are a row of underlined words, not chips (owner, 30 Nov: they looked exactly like Search's
+      // recent searches): no rounded box, a line under the row
+      expect(await chip.evaluate((e) => getComputedStyle(e).borderTopLeftRadius)).toBe('0px');
+      expect(await page.locator('.sp .subnav').first().evaluate((e) => getComputedStyle(e).borderBottomStyle)).toBe('solid');
       expect(await chip.evaluate((e) => getComputedStyle(e).backgroundColor)).toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
       expect(await page.locator('.sp .set-head h2').first().evaluate((e) => getComputedStyle(e).fontFamily)).toContain('Instrument Serif');
     });

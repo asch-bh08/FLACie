@@ -31,7 +31,7 @@
     @if (Session.RecentSearches is { Count: > 0 } recent)
     {
         <section class="recent-searches" aria-label="Recent searches">
-            <div class="rs-head"><h2 class="section k-section">Recent searches</h2><button class="k-btn-sm" @onclick="() => { Session.ClearRecentSearches(); SaveProfile(); }">Clear</button></div>
+            <div class="rs-head"><h2 class="section k-section">Recent searches</h2><button class="rs-clear" @onclick="() => { Session.ClearRecentSearches(); SaveProfile(); }">Clear</button></div>
             <div class="chips">@foreach (var r in recent) { <a class="k-btn-sm" href="@("/search?q=" + Uri.EscapeDataString(r))">@r</a> }</div>
         </section>
     }

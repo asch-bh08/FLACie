@@ -24,6 +24,9 @@ test('recent searches come back as chips, and Clear empties them', async ({ page
   await chip.click();
   await expect(page).toHaveURL(/\/search\?q=Lab/);
   await page.goto('/search');
-  await page.locator('.recent-searches').getByRole('button', { name: 'Clear' }).click();
+  // Clear is a quiet word apart from the chips, never taken for a search (owner, 30 Nov)
+  const clear = page.locator('.recent-searches').getByRole('button', { name: 'Clear' });
+  expect(await clear.evaluate((e) => e.classList.contains('k-btn-sm'))).toBe(false);
+  await clear.click();
   await expect(page.locator('.recent-searches')).toHaveCount(0);
 });

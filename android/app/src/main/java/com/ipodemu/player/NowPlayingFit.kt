@@ -99,10 +99,35 @@ object NowPlayingFit {
             }
             last = p
             // on its side the cover is as big as the height allows whatever the right column holds, so only the column has to fit
-            if ((layout == Layout.SIDE || p.cover >= s.minCover) && p.fits) return p
+            if ((layout == Layout.SIDE || p.cover >= s.minCover) && p.fits) return if (layout == Layout.STACKED) bigger(p, width, height, fs, top, bottom) else p
         }
         // nothing fits (a split-screen sliver): the most compact plan; the player lets only this case scroll, as a last resort
         return last!!
+    }
+
+    /**
+     * An upright phone that is short for its width (a 320 x 640, an S22 with three-button navigation): the first plan that fits left the cover
+     * small with empty room either side (owner, 30 Nov: "keep the big album art"). Where it is clearly short of the width, the title, the chips
+     * and the tip step aside further, then Lyrics / Info / More fold into More, while each step still grows the cover by a real amount, until it
+     * fills the width; the play row stays big. A tall phone, whose cover already about fills the width, keeps its plan.
+     */
+    /** From here up a phone is tall: the cover already has its room, and the first-run tip and the full band keep theirs. */
+    const val TALL_H = 820f
+
+    private fun bigger(first: Plan, width: Float, height: Float, fs: Float, top: Float, bottom: Float): Plan {
+        val full = min(width - 16f, COVER_MAX)
+        if (first.side >= full - 40f || height >= TALL_H) return first
+        var best = first
+        // last: Lyrics / Info / More fold into More beside the heart (its sheet lists them; a sideways swipe still opens Lyrics and Info), the
+        // play row still big: the row's height goes to the cover
+        val big = steps.filter { it.big && it.actions == Actions.FULL }
+        for (s in big + big.last().copy(actions = Actions.MORE_ONLY)) {
+            val p = stacked(width, height, fs, top, bottom, s)
+            if (!p.fits || p.cover < COMPACT_COVER) continue
+            if (p.side >= best.side + 12f) best = p
+            if (best.side >= full - 4f) break
+        }
+        return best
     }
 
     // ---- the parts' heights ----

@@ -174,8 +174,8 @@ class NowPlayingFitTest {
             assertEquals(at, Layout.STACKED, p.layout)
             assertTrue(at, p.fits)
             assertTrue(at, p.bigControls)
-            // a short phone folds Lyrics / Info / More into More so the cover keeps its size (owner, 30 Nov); a tall one keeps the row
-            if (h >= NowPlayingFit.TALL_H) assertEquals(at, Actions.FULL, p.actions)
+            // a short phone keeps the row of Lyrics / Info / More, shorter, so the cover keeps its size (owner, 30 Nov); a tall one the full row
+            if (h >= NowPlayingFit.TALL_H) assertEquals(at, Actions.FULL, p.actions) else assertTrue(at, p.actions != Actions.MORE_ONLY)
             assertTrue(at, p.cover >= NowPlayingFit.COMPACT_COVER)
         }
         // the tall phones keep everything (tip, chips, full band) and a cover of at least MIN_COVER
@@ -237,11 +237,12 @@ class NowPlayingFitTest {
         assertEquals("Sia · 3:45 / 3:45", SleeveText.remoteLine("Sia", 230_000, 225_000, f))
     }
 
-    @Test fun aShortPhoneKeepsTheCoverBigAndThePlayRowBig() {
-        // owner, 30 Nov (a 320 x 640 photo): the cover was small with empty room either side; the row of slots gives its height to the cover
+    @Test fun aShortPhoneGrowsTheCoverWithTheButtonsKept() {
+        // owner, 30 Nov (a 320 x 640 photo): the cover was small with empty room either side; the row of slots gets shorter rather than going
+        // away, and previous / play / next stay big
         for ((w, h) in listOf(320f to 640f, 360f to 640f)) {
             val p = NowPlayingFit.plan(w, h, 1f)
-            assertTrue("$p", p.fits && p.bigControls && p.side >= w - 16f - 40f)
+            assertTrue("$p", p.fits && p.bigControls && p.actions == Actions.COMPACT)
         }
     }
 }

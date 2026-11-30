@@ -582,7 +582,7 @@ fun openTrackSheet(app: App, nav: PlayerNav, t: Track, extra: List<SheetItem> = 
     if (t.isMusic) items += SheetItem("Share", Glyph.SHARE) { shareTrack(app, t) }
     if (t.source == com.ipodemu.library.TrackSource.JELLYFIN) {
         val off = app.offline.entry(t.path)
-        if (off == null) items += SheetItem("Download", Glyph.DOWN) { val n = app.offline.enqueue(listOf(t), com.ipodemu.library.offline.OfflineReason.MANUAL); app.ui.say(if (n > 0) "Downloading “${t.title}”" else "Already downloaded") }
+        if (off == null) items += SheetItem("Download", Glyph.DOWNLOAD) { val n = app.offline.enqueue(listOf(t), com.ipodemu.library.offline.OfflineReason.MANUAL); app.ui.say(if (n > 0) "Downloading “${t.title}”" else "Already downloaded") }
         else items += SheetItem(when (off.state) { com.ipodemu.library.offline.OfflineState.DONE -> "Remove download"; com.ipodemu.library.offline.OfflineState.FAILED -> "Download again"; else -> "Cancel download" }, if (off.state == com.ipodemu.library.offline.OfflineState.FAILED) Glyph.DOWN else Glyph.CLOSE) {
             if (off.state == com.ipodemu.library.offline.OfflineState.FAILED) app.offline.enqueue(listOf(t), com.ipodemu.library.offline.OfflineReason.MANUAL) else app.offline.remove(t.path)
         }
@@ -607,7 +607,7 @@ private fun trackMoreSheet(app: App, nav: PlayerNav, t: Track): SheetSpec {
     val items = ArrayList<SheetItem>()
     items += SheetItem("Rate…", Glyph.STAR) { nav.sheet = ratingSheet(app, t) }
     if (djSongAvailable(app, t)) items += SheetItem("The DJ and this song…", Glyph.DJ) { nav.sheet = djSongSheet(app, t) }
-    if (hiResAllowed(app, t)) items += SheetItem("✦ Hi-Res version…", Glyph.DOWN) { nav.sheet = hiResAsk(app, t) }
+    if (hiResAllowed(app, t)) items += SheetItem("✦ Hi-Res version…", Glyph.DOWNLOAD) { nav.sheet = hiResAsk(app, t) }
     if (t.isMusic) items += SheetItem("Fix the match…", Glyph.INFO) { musicBrainzSheet(app, nav, t) }
     return SheetSpec(t.title, "More", items)
 }
@@ -630,7 +630,7 @@ internal fun djSongSheet(app: App, t: Track): SheetSpec {
 internal fun hiResAllowed(app: App, t: Track) = app.ui.isAdmin && t.isMusic && app.prefs.slskdUrl.isNotBlank() && app.prefs.slskdApiKey.isNotBlank() && app.prefs.fileMoverUrl.isNotBlank() && !t.path.contains("[Hi-Res]", ignoreCase = true)
 
 internal fun hiResAsk(app: App, t: Track) = SheetSpec("Get a Hi-Res copy?", "Hi-Res files are 2 to 5 times bigger (roughly 40 to 200 MB). It is saved next to this one. If no Hi-Res copy exists, nothing is changed.", listOf(
-    SheetItem("Download Hi-Res", Glyph.DOWN) { app.library.requestDownload(t.artist, t.title, t.album, t.durationMs, hiRes = true, fallbackToNormal = false) },
+    SheetItem("Download Hi-Res", Glyph.DOWNLOAD) { app.library.requestDownload(t.artist, t.title, t.album, t.durationMs, hiRes = true, fallbackToNormal = false) },
     SheetItem("Cancel", Glyph.CLOSE) { },
 ))
 
@@ -1338,7 +1338,7 @@ private fun NewPlaylistRow(nav: PlayerNav, withField: Boolean = true) {
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DesignChip("Import a playlist", false, {
                 if (web.available) pick.launch(arrayOf("*/*")) else app.ui.say(com.ipodemu.library.LinkImport.NEEDS_WEB, warn = true)
-            }, icon = Glyph.DOWN)
+            }, icon = Glyph.DOWNLOAD)
             DesignChip("Paste a link", linkOpen, { linkOpen = !linkOpen })
         }
         if (linkOpen) {
@@ -2232,10 +2232,10 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap) {
                 // the three-line menu: Download, Hi-Res (administrators, per song, after a confirmation: the files are several times the size), Find on YouTube
                 onHiRes = {
                     val items = ArrayList<SheetItem>()
-                    items += SheetItem("Download", Glyph.DOWN) { app.library.requestDownload(s.artist, s.title, s.album, s.durationMs, artUrl = s.artUrl); app.ui.say("Getting “${s.title}”…") }
+                    items += SheetItem("Download", Glyph.DOWNLOAD) { app.library.requestDownload(s.artist, s.title, s.album, s.durationMs, artUrl = s.artUrl); app.ui.say("Getting “${s.title}”…") }
                     if (app.ui.isAdmin && app.prefs.slskdUrl.isNotBlank() && app.prefs.slskdApiKey.isNotBlank() && app.prefs.fileMoverUrl.isNotBlank()) items += SheetItem("✦ Hi-Res download…", Glyph.DOWN) {
                         nav.sheet = SheetSpec("Download in Hi-Res?", "Hi-Res files are 2 to 5 times bigger (roughly 40 to 200 MB). Only “${s.title}” is downloaded, as a separate [Hi-Res] copy. If no Hi-Res copy exists you get the normal quality instead.", listOf(
-                            SheetItem("Download Hi-Res", Glyph.DOWN) { app.library.requestDownload(s.artist, s.title, s.album, s.durationMs, hiRes = true) },
+                            SheetItem("Download Hi-Res", Glyph.DOWNLOAD) { app.library.requestDownload(s.artist, s.title, s.album, s.durationMs, hiRes = true) },
                             SheetItem("Cancel", Glyph.CLOSE) { },
                         ))
                     }
@@ -2612,7 +2612,7 @@ private fun AlbumCard(a: WebCatalog.Album, owned: Boolean, status: DownloadStatu
                 when {
                     owned -> KitTxt("Open", KitStyle.SMALL, ipod = 12f, color = Color.White, weight = FontWeight.Medium)
                     busy -> KitTxt(Regex("""\d+%""").find(status!!.message)?.value ?: "…", KitStyle.LABEL, ipod = 12f, color = Color.White, weight = FontWeight.Medium)
-                    else -> GlyphIcon(Glyph.DOWN, Modifier.size(16.dp), sc.accent.readableInk())
+                    else -> GlyphIcon(Glyph.DOWNLOAD, Modifier.size(16.dp), sc.accent.readableInk())
                 }
             }
         }
@@ -2659,7 +2659,7 @@ private fun WebRow(title: String, subtitle: String, imageUrl: String?, owned: Tr
                 busy -> KitTxt(Regex("""\d+%""").find(status!!.message)?.value ?: "…", KitStyle.SMALL, ipod = 13f, color = sc.accent, weight = FontWeight.Medium)
                 else -> Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (onHiRes != null) IconAction(Glyph.LIST, "More download options for $title", onHiRes, size = 44.dp)
-                    if (compact) IconAction(Glyph.DOWN, if (failed) "Retry $title" else actionLabel, onDownload, tint = if (failed) Color(0xFFFF9C9C) else sc.accent)
+                    if (compact) IconAction(Glyph.DOWNLOAD, if (failed) "Retry $title" else actionLabel, onDownload, tint = if (failed) Color(0xFFFF9C9C) else sc.accent)
                     else GlossPill(if (failed) "Retry" else "Download", onDownload, Modifier.semantics { contentDescription = actionLabel }, height = 32.dp)
                 }
             }
@@ -2988,7 +2988,7 @@ private fun AccountMenu(name: String, onClose: () -> Unit, onPick: (AccountPick)
                             AccountPick.CAR -> "Car mode" to Glyph.CAR
                             AccountPick.RETRO -> "Retro" to Glyph.CASSETTE
                             AccountPick.DASHBOARD -> "Server admin" to Glyph.SHIELD
-                            AccountPick.DOWNLOADS -> "Downloads" to Glyph.DOWN
+                            AccountPick.DOWNLOADS -> "Downloads" to Glyph.DOWNLOAD
                             AccountPick.SIGN_OUT -> "Sign out" to Glyph.LOGOUT
                         }
                         Slot(label, glyph, { onPick(pick) }, Modifier.weight(1f))

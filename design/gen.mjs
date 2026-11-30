@@ -82,11 +82,18 @@ if (a < 0 || z < a) { console.error('kit.css has no tokens markers'); process.ex
 const cssNext = cssNow.slice(0, a) + cssText + cssNow.slice(z + END.length);
 const ktNow = fs.existsSync(KT) ? fs.readFileSync(KT, 'utf8').replace(/\r\n/g, '\n') : '';
 const ktNext = kotlin();
+// the files design/icons.json makes (gen-icons.mjs), written or checked like the two above
+const { iconOutputs } = await import('./gen-icons.mjs');
+const extra = Object.entries(iconOutputs(root)).map(([rel, next]) => {
+  const file = path.join(root, rel);
+  return { rel, file, now: fs.existsSync(file) ? fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n') : '', next };
+});
 if (process.argv.includes('--check')) {
-  const stale = [cssNow !== cssNext && 'kit.css', ktNow !== ktNext && 'KitTokens.kt'].filter(Boolean);
-  if (stale.length) { console.error('out of date with design/tokens.json: ' + stale.join(', ') + ' (run node design/gen.mjs)'); process.exit(1); }
-  console.log('tokens: web and phone match design/tokens.json');
+  const stale = [cssNow !== cssNext && 'kit.css', ktNow !== ktNext && 'KitTokens.kt', ...extra.filter((x) => x.now !== x.next).map((x) => path.basename(x.rel))].filter(Boolean);
+  if (stale.length) { console.error('out of date with design/: ' + stale.join(', ') + ' (run node design/gen.mjs)'); process.exit(1); }
+  console.log('design: web and phone match tokens.json and icons.json');
 } else {
   fs.writeFileSync(CSS, cssNext); fs.writeFileSync(KT, ktNext);
-  console.log('wrote kit.css tokens and KitTokens.kt');
+  for (const x of extra) fs.writeFileSync(x.file, x.next);
+  console.log('wrote kit.css tokens, KitTokens.kt and ' + extra.map((x) => path.basename(x.rel)).join(', '));
 }

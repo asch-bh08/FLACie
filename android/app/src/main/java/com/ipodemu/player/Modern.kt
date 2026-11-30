@@ -202,7 +202,7 @@ private fun NavItem(t: Tab, selected: Boolean, modifier: Modifier, onClick: () -
     val col = if (selected) sc.accent else Palette.dim
     // the chosen tab is ONE rounded square round its icon and its word together (owner, 30 Nov: "the whole thing with the text is one button", not a
     // pill behind the icon); it grows in (a spring, transform and alpha only) and the icon gives a small bounce as it is chosen
-    Box(modifier.wheelTracked().clickable(src, null, onClick = onClick).padding(horizontal = 4.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+    Box(modifier.wheelTracked().clickable(src, null, onClick = onClick).padding(horizontal = 4.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
         val k = chosenAmount(selected, "tab")
         Box(Modifier.matchParentSize().graphicsLayer { scaleX = .85f + .15f * k; scaleY = .85f + .15f * k; alpha = k }.clip(RoundedCornerShape(14.dp)).background(sc.accent.copy(alpha = .16f)))
         Box(Modifier.matchParentSize().clip(RoundedCornerShape(14.dp)).background(if (focused && !selected) Color(0x22FFFFFF) else Color.Transparent).ringWhen(focused, RoundedCornerShape(14.dp)))
@@ -227,7 +227,7 @@ fun LibraryHome(nav: PlayerNav) {
             // design I: the serif heading, as on the web; a tab's root has no back button
             item {
                 Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Title("Your library", Modifier.weight(1f).padding(start = 20.dp, top = 20.dp, bottom = 12.dp))
+                    Title("Your library", Modifier.weight(1f).padding(start = 16.dp, top = 16.dp, bottom = 12.dp))
                     AccountAction()
                 }
             }
@@ -245,14 +245,14 @@ fun LibraryHome(nav: PlayerNav) {
             val lists = shownPlaylists(app)
             val nLists = lists.size + shownFolderPlaylists(app).size
             item(key = "pl-head") {
-                Row(Modifier.fillMaxWidth().clickable { nav.push(Screen.Lib(LibKind.PLAYLISTS)) }.padding(start = 20.dp, end = 16.dp, top = 18.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().clickable { nav.push(Screen.Lib(LibKind.PLAYLISTS)) }.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Section("Your playlists", Modifier.weight(1f))
                     SmallButton(if (nLists > 0) "All $nLists" else "New playlist", { nav.push(Screen.Lib(LibKind.PLAYLISTS)) })
                 }
             }
             // none yet: one line says how to make one, instead of an empty band (as the web, 28 Nov)
             if (lists.isEmpty()) item(key = "pl-none") {
-                Small("None yet. Make one here, tick songs in any list, or save what is playing from Up next.", Modifier.padding(horizontal = 20.dp), maxLines = 3)
+                Small("None yet. Make one here, tick songs in any list, or save what is playing from Up next.", Modifier.padding(horizontal = 16.dp), maxLines = 3)
             }
             if (lists.isNotEmpty()) item(key = "pl-row") {
                 val by0 = lib.byPath()
@@ -264,7 +264,7 @@ fun LibraryHome(nav: PlayerNav) {
                     }
                 }
             }
-            item(key = "browse-head") { Section("Browse", Modifier.padding(start = 20.dp, top = 18.dp, bottom = 8.dp)) }
+            item(key = "browse-head") { Section("Browse", Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp)) }
             item(key = "browse") {
                 LibTiles(listOf(
                     LibTile("Artists", Glyph.ARTIST, "${lib.artists().size}") { nav.push(Screen.Lib(LibKind.ARTISTS)) },
@@ -282,7 +282,7 @@ fun LibraryHome(nav: PlayerNav) {
             }
             if (sources.isNotEmpty()) item(key = "sources") {
                 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-                androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     for ((label, g, kind) in sources) SmallButton(label, { nav.push(Screen.Lib(kind)) }, icon = g)
                 }
             }
@@ -299,8 +299,8 @@ private fun LibTiles(tiles: List<LibTile>) {
     val shape = RoundedCornerShape(Kit.rCard)
     val rowH = kitSizes().row
     val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 400
-    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        for (row in tiles.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        for (row in tiles.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             for (t in row) Row(
                 // at least a row tall, taller rather than cut ("Favou…", "120 pla…" on a 360 dp S22, owner 29 Nov); a narrow phone a smaller icon square
                 Modifier.weight(1f).heightIn(min = rowH).clip(shape).background(Kit.glassFill).border(1.dp, Kit.glassRim, shape)

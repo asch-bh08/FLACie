@@ -128,7 +128,7 @@ fun SyncModeScreen() {
             val st = staging
             if (st == null || device == null) {
                 // ---- connect ------------------------------------------------------------------------------
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     KitTxt("Edit an iPod: rename songs, rate them, and build or reorder playlists. Changes are only written after you review and confirm them, and the iPod's database is backed up first.", KitStyle.SMALL, ipod = 14f, color = sc.onBgDim, maxLines = 6)
                     // no PC, no Wi-Fi: the iPod on this device's USB port, through ipodsync's engine built into this app
                     if (com.ipodemu.library.IpodEngine.available) GlossPill(if (busy && link is com.ipodemu.library.EngineLink) "Looking…" else "iPod plugged into this device (USB)", { useThisDevice() }, icon = Glyph.IPOD, primary = true)
@@ -138,7 +138,7 @@ fun SyncModeScreen() {
                     if (link is com.ipodemu.library.EngineLink && devices?.none { it.needsUserAction } == true) {
                         // an iPod folder that isn't mounted as a volume (a copy or backup of one)
                         var localPath by remember { mutableStateOf("") }
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Box(Modifier.weight(1f)) { SyncField("Or an iPod folder on this device", localPath, { localPath = it }, "/sdcard/…", uri = true) }
                             GlossPill("Open", { if (localPath.isNotBlank()) load(SyncDevice(localPath.trim(), null, true)) }, height = 44.dp)
                         }
@@ -150,7 +150,7 @@ fun SyncModeScreen() {
                         devices?.forEach { d -> DeviceRow(d, onOpen = { load(d) }) }
                         // for when detection misses the iPod (or to open a copy of one): its drive or folder on that PC
                         var manual by remember { mutableStateOf("") }
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Box(Modifier.weight(1f)) { SyncField("Or the iPod's drive on that PC", manual, { manual = it }, "G:\\", uri = true) }
                             GlossPill("Open", { if (manual.isNotBlank()) load(SyncDevice(manual.trim(), null, true)) }, height = 44.dp)
                         }
@@ -178,10 +178,10 @@ fun SyncModeScreen() {
                 else if (tab == 3 && link != null) BackupsTab(link!!)
                 else PlaylistsTab(st, rev, onOpen = { openPlaylist = it }, onCreate = { name -> val p = SyncStaging.WorkPlaylist(null, name, ArrayList(), false, false); st.playlists.add(0, p); rev++; openPlaylist = p })
             }
-            status?.let { KitTxt(it, KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp), color = sc.onBgDim, maxLines = 2) }
+            status?.let { KitTxt(it, KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp), color = sc.onBgDim, maxLines = 2) }
             if (pending > 0) Row(
-                Modifier.fillMaxWidth().padding(12.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x22FFFFFF)).padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                Modifier.fillMaxWidth().padding(12.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x22FFFFFF)).padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 KitTxt("$pending change${if (pending == 1) "" else "s"} staged, nothing written yet", KitStyle.SMALL, ipod = 14f, modifier = Modifier.weight(1f), maxLines = 2)
                 GlossPill("Discard", { staging = SyncStaging(st.base); openPlaylist = null; rev++ }, height = 38.dp)
@@ -200,7 +200,7 @@ private fun SongsTab(st: SyncStaging, rev: Int, onEdit: (IpodTrack) -> Unit, onR
     var q by remember { mutableStateOf("") }
     val list = remember(rev, q) { st.tracks.values.filter { q.isBlank() || it.title.contains(q, true) || it.artist.contains(q, true) || it.album.contains(q, true) }.sortedBy { sortKey(it.title) } }
     Column(Modifier.fillMaxSize()) {
-        Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { SyncField(null, q, { q = it }, "Search songs on the iPod") }
+        Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { SyncField(null, q, { q = it }, "Search songs on the iPod") }
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 12.dp)) {
             items(list, key = { it.id }) { t ->
                 val changed = st.base.tracks.firstOrNull { it.id == t.id } != t
@@ -229,7 +229,7 @@ private fun HealthTab(link: com.ipodemu.library.IpodLink, root: String) {
         try { info = link.health(root); error = null } catch (e: Exception) { error = e.message ?: "The check failed" }
         checking = false
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (checking) KitTxt("Checking the iPod (nothing is written)…", KitStyle.SMALL, ipod = 14f, color = sc.onBgDim, maxLines = 3)
         error?.let { KitTxt(it, KitStyle.SMALL, ipod = 14f, color = Color(0xFFFFB0B0), maxLines = 5) }
         info?.let { h ->
@@ -249,7 +249,7 @@ private fun HealthTab(link: com.ipodemu.library.IpodLink, root: String) {
 @Composable
 private fun HealthRow(title: String, detail: String, ok: Boolean?) {
     val sc = LocalScheme.current
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x14FFFFFF)).padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x14FFFFFF)).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(12.dp).clip(RoundedCornerShape(6.dp)).background(when (ok) { true -> Color(0xFF6FD6A3); false -> Color(0xFFFF7A8A); null -> Color(0x55FFFFFF) }))
         Column(Modifier.weight(1f)) {
             KitTxt(title, KitStyle.BODY, ipod = 15f, weight = FontWeight.SemiBold)
@@ -267,7 +267,7 @@ private fun BackupsTab(link: com.ipodemu.library.IpodLink) {
     var items by remember { mutableStateOf<List<com.ipodemu.library.BackupItem>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { try { items = link.backups() } catch (e: Exception) { error = e.message ?: "Could not read the backups" } }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         KitTxt("Before every write the iPod database is copied here, and put back automatically if a check after the write fails.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 4)
         error?.let { KitTxt(it, KitStyle.SMALL, ipod = 14f, color = Color(0xFFFFB0B0), maxLines = 4) }
         val list = items
@@ -297,7 +297,7 @@ private fun PlaylistsTab(st: SyncStaging, rev: Int, onOpen: (SyncStaging.WorkPla
     val lists = remember(rev) { st.playlists.filter { !it.deleted } }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 12.dp)) {
         item {
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.weight(1f)) { SyncField(null, newName, { newName = it }, "New playlist name") }
                 GlossPill("Create", { if (newName.isNotBlank()) { onCreate(newName.trim()); newName = "" } }, height = 44.dp, primary = true)
             }
@@ -323,10 +323,10 @@ private fun PlaylistEditor(st: SyncStaging, p: SyncStaging.WorkPlaylist, onChang
     @Suppress("UNUSED_EXPRESSION") local
     fun changed() { local++; onChange() }
     if (!p.editable) {
-        KitTxt("Smart and podcast playlists are managed by their rules on the iPod, so they can't be edited here.", KitStyle.SMALL, ipod = 14f, modifier = Modifier.padding(20.dp), color = sc.onBgDim, maxLines = 3)
+        KitTxt("Smart and podcast playlists are managed by their rules on the iPod, so they can't be edited here.", KitStyle.SMALL, ipod = 14f, modifier = Modifier.padding(16.dp), color = sc.onBgDim, maxLines = 3)
     }
     Column(Modifier.fillMaxSize()) {
-        if (p.editable) Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (p.editable) Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.weight(1f)) { SyncField(null, name, { name = it; if (it.isNotBlank()) { p.name = it.trim(); onChange() } }, "Playlist name") }
             GlossPill("Add songs", { adding = true }, height = 44.dp, primary = true)
             GlossPill("Delete", { p.deleted = true; onChange(); onClose() }, height = 44.dp)
@@ -358,7 +358,7 @@ private fun AddSongsDialog(st: SyncStaging, p: SyncStaging.WorkPlaylist, onAdd: 
     var q by remember { mutableStateOf("") }
     val list = remember(q) { st.tracks.values.filter { q.isBlank() || it.title.contains(q, true) || it.artist.contains(q, true) }.sortedBy { sortKey(it.title) }.take(300) }
     DialogFrame("Add songs to ${p.name}", onDismiss) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.weight(1f)) { SyncField(null, q, { q = it }, "Search songs on the iPod") }
             GlossPill("Done", onDismiss, height = 44.dp, primary = true)
         }
@@ -384,7 +384,7 @@ private fun TrackEditDialog(t: IpodTrack, onDone: (IpodTrack) -> Unit, onDismiss
         SyncField("Artist", artist, { artist = it }, "")
         SyncField("Album", album, { album = it }, "")
         Stars(stars) { stars = it }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             GlossPill("Cancel", onDismiss)
             GlossPill("Stage change", { onDone(t.copy(title = title.trim().ifEmpty { t.title }, artist = artist.trim(), album = album.trim(), stars = stars)) }, primary = true)
         }
@@ -407,7 +407,7 @@ private fun ReviewScreen(link: com.ipodemu.library.IpodLink, device: SyncDevice,
         catch (e: Exception) { ApplyResult(true, false, false, false, null, emptyList(), emptyList(), emptyList(), null, e.message ?: "Couldn't reach FLACie for Windows") }
     }
     Box(Modifier.fillMaxSize().background(Color(0xFF0B0B0D)).pointerInput(Unit) { detectTapGestures { } }) {
-        Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconAction(Glyph.BACK, "Back", onClose)
                 KitTxt("Review changes", KitStyle.SECTION, ipod = 22f, weight = FontWeight.Bold)
@@ -429,7 +429,7 @@ private fun ReviewScreen(link: com.ipodemu.library.IpodLink, device: SyncDevice,
                         items(r.problems) { KitTxt("! $it", KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(vertical = 4.dp), color = Color(0xFFFFB0B0), maxLines = 4) }
                         if (!r.ok || result != null) items(r.log.takeLast(12)) { KitTxt(it, KitStyle.SMALL, ipod = 11f, color = sc.onBgDim, maxLines = 3) }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (result?.written == true) GlossPill("Done", { onWritten("Wrote ${r.ops.size} change(s) to the iPod") }, primary = true)
                         else {
                             GlossPill("Back to editing", onClose)
@@ -441,7 +441,7 @@ private fun ReviewScreen(link: com.ipodemu.library.IpodLink, device: SyncDevice,
         }
         if (confirm) DialogFrame("Write to ${device.volumeLabel ?: device.rootPath}?", { confirm = false }) {
             KitTxt("${changeSet.getJSONArray("ops").length()} change(s) will be written to the iPod. Its database is backed up first, everything is checked after writing, and the backup is put back automatically if any check fails.", KitStyle.SMALL, ipod = 14f, maxLines = 6)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 GlossPill("Cancel", { confirm = false })
                 GlossPill("Write", {
                     confirm = false; writing = true
@@ -460,8 +460,8 @@ private fun ReviewScreen(link: com.ipodemu.library.IpodLink, device: SyncDevice,
 private fun DialogFrame(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize().background(Color(0xAA000000)).imePadding().pointerInput(Unit) { detectTapGestures { onDismiss() } }, contentAlignment = Alignment.Center) {
         Column(
-            Modifier.padding(20.dp).widthIn(max = 520.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFF1C1C22))
-                .pointerInput(Unit) { detectTapGestures { } }.padding(20.dp),
+            Modifier.padding(16.dp).widthIn(max = 520.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFF1C1C22))
+                .pointerInput(Unit) { detectTapGestures { } }.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             KitTxt(title, KitStyle.BODY, ipod = 19f, weight = FontWeight.Bold, maxLines = 2)
@@ -474,7 +474,7 @@ private fun DialogFrame(title: String, onDismiss: () -> Unit, content: @Composab
 private fun SyncField(label: String?, value: String, onChange: (String) -> Unit, hint: String, uri: Boolean = false) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (label != null) KitTxt(label, KitStyle.SMALL, ipod = 12f, color = Color(0x99FFFFFF))
-        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x22FFFFFF)).padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x22FFFFFF)).padding(horizontal = 16.dp, vertical = 12.dp)) {
             if (value.isEmpty() && hint.isNotEmpty()) KitTxt(hint, KitStyle.BODY, ipod = 15f, color = Color(0x66FFFFFF))
             BasicTextField(value, onChange, singleLine = true, cursorBrush = SolidColor(Color.White), textStyle = TextStyle(color = Color.White, fontSize = 15.sp),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(autoCorrect = false, keyboardType = if (uri) androidx.compose.ui.text.input.KeyboardType.Uri else androidx.compose.ui.text.input.KeyboardType.Text), modifier = Modifier.fillMaxWidth())   // hosts, drive paths and song titles must not be "corrected"

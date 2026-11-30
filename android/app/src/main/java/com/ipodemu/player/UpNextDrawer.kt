@@ -148,7 +148,7 @@ fun QueuePanel(snap: PlayerSnap, modifier: Modifier = Modifier) {
                 SwitchPill(on)
             }
         }
-        if (before.isNotEmpty()) item(key = "played-divider") { Txt("Played · ${before.size} ${if (before.size == 1) "song" else "songs"}", Modifier.padding(start = 4.dp, end = 4.dp, top = 14.dp, bottom = 6.dp), size = 12f, weight = FontWeight.Bold, color = sc.onBgDim) }
+        if (before.isNotEmpty()) item(key = "played-divider") { Txt("Played · ${before.size} ${if (before.size == 1) "song" else "songs"}", Modifier.padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 8.dp), size = 12f, weight = FontWeight.Bold, color = sc.onBgDim) }
         items(before, key = { "played-" + it.first }) { p -> Box(Modifier.alpha(.55f)) { DrawerRow(p.second, current = false) { app.player.skipTo(p.first) } } }
         if (cur != null) item { DrawerRow(cur, current = true, onClick = {}, onMore = nav?.let { n -> { n.sheet = upNextSheet(app, cur, snap.index, -1, next.size, more, true) } }) }
         if (next.isEmpty()) item { Txt("Nothing queued after this song.", Modifier.padding(horizontal = 4.dp, vertical = 8.dp), size = 14f, color = sc.onBgDim) }
@@ -182,7 +182,7 @@ fun rememberUpNextPlan(next: List<Pair<Int, Track>>, queueCount: Int, queueRev: 
 @Composable
 fun AutoplayDivider() {
     val sc = LocalScheme.current
-    Txt(UpNextMerge.DIVIDER, Modifier.padding(start = 4.dp, end = 4.dp, top = 14.dp, bottom = 6.dp), size = 12f, weight = FontWeight.Bold, color = sc.onBgDim)
+    Txt(UpNextMerge.DIVIDER, Modifier.padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 8.dp), size = 12f, weight = FontWeight.Bold, color = sc.onBgDim)
 }
 
 /** A suggestion that is being fetched: cover, title, artist and its tag. Not playable, not removable, not focusable. */
@@ -191,9 +191,9 @@ fun PendingDrawerRow(r: UpNextMerge.PendingRow) {
     val sc = LocalScheme.current
     val p = r.pending
     val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 520
-    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         RemoteArtImage(p.artUrl, Modifier.size(46.dp), corner = 7.dp)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Txt(p.title, size = 15f, weight = FontWeight.SemiBold, color = sc.onBg, maxLines = 2)
             Txt(listOf(p.artist, p.album).filter { it.isNotEmpty() }.joinToString(" · "), size = 12.5f, color = sc.onBgDim, maxLines = 2)
             DownloadTagLine(p.key, null, compact = narrow)
@@ -207,12 +207,12 @@ fun PendingDrawerRow(r: UpNextMerge.PendingRow) {
 private fun DrawerRow(t: Track, current: Boolean, onMore: (() -> Unit)? = null, onClick: () -> Unit) {
     val app = LocalApp.current
     val sc = LocalScheme.current
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (current) sc.accent.copy(alpha = .14f) else Color.Transparent).clickable(onClick = onClick).then(if (current) Modifier.drawBehind { drawRect(sc.accent, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height)) } else Modifier).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (current) sc.accent.copy(alpha = .14f) else Color.Transparent).clickable(onClick = onClick).then(if (current) Modifier.drawBehind { drawRect(sc.accent, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height)) } else Modifier).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Box(Modifier.size(46.dp)) {
             ArtImage(t.artKey, Modifier.fillMaxSize(), thumb = true, corner = 7.dp)
             if (current) Box(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)).background(Color(0x77000000)), contentAlignment = Alignment.Center) { EqualizerBars(Modifier.size(20.dp), LocalApp.current.player.wantsToPlay, Color.White) }
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Txt(t.title, size = 15f, weight = FontWeight.SemiBold, color = if (current) sc.accent else sc.onBg, maxLines = 2)
             Txt(queueRowSubtitle(t.artist, t.album), size = 12.5f, color = sc.onBgDim, maxLines = 2)
             DownloadTagLine(t, compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 520)

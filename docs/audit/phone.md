@@ -2,17 +2,15 @@
 
 Made by design/audit-phone.mjs on 2026-11-30. Spacing scale (dp): 4, 8, 12, 16, 24, 28. Type (sp): 11, 13, 15, 16, 20, 24, 30, 34.
 
-## Spacing off the scale (223 uses)
-- **10**: 64 uses: PlayerUi.kt 19, SyncModeUi.kt 9, InfoPanel.kt 8, LivingSleeve.kt 8, IpodPicker.kt 5, NowPlayingUi.kt 3, CarMode.kt 2, DjMicUi.kt 2, Modern.kt 2, UpNextDrawer.kt 2, Focus.kt 1, ForYouUi.kt 1, PermissionUi.kt 1, Snack.kt 1
-- **14**: 54 uses: PlayerUi.kt 24, LivingSleeve.kt 11, InfoPanel.kt 4, SyncModeUi.kt 3, SyncSetup.kt 3, ForYouUi.kt 2, UpNextDrawer.kt 2, CarMode.kt 1, DjMicUi.kt 1, Focus.kt 1, NowPlayingUi.kt 1, RemoteUi.kt 1
-- **6**: 39 uses: PlayerUi.kt 16, LivingSleeve.kt 9, ForYouUi.kt 3, IpodPicker.kt 3, NowPlayingUi.kt 3, InfoPanel.kt 2, LegalUi.kt 1, PlaylistRecsUi.kt 1, SleepTimerUi.kt 1
-- **20**: 29 uses: PlayerUi.kt 11, SyncModeUi.kt 8, Modern.kt 4, Widgets.kt 2, DjMicUi.kt 1, LivingSleeve.kt 1, PlaylistRecsUi.kt 1, SyncSetup.kt 1
-- **18**: 11 uses: PlayerUi.kt 6, LivingSleeve.kt 3, CarMode.kt 1, IpodPicker.kt 1
+## Spacing off the scale (98 uses)
+- **10**: 29 uses: InfoPanel.kt 8, LivingSleeve.kt 8, IpodPicker.kt 5, NowPlayingUi.kt 3, CarMode.kt 2, Focus.kt 1, PermissionUi.kt 1, Snack.kt 1
+- **14**: 20 uses: LivingSleeve.kt 11, InfoPanel.kt 4, CarMode.kt 1, Focus.kt 1, NowPlayingUi.kt 1, RemoteUi.kt 1, SettingsUi.kt 1
+- **6**: 20 uses: LivingSleeve.kt 9, IpodPicker.kt 3, NowPlayingUi.kt 3, InfoPanel.kt 2, LegalUi.kt 1, PlaylistRecsUi.kt 1, SleepTimerUi.kt 1
 - **22**: 6 uses: LivingSleeve.kt 4, NowPlayingUi.kt 1, RemoteUi.kt 1
-- **5**: 4 uses: ForYouUi.kt 2, PlayerUi.kt 2
+- **18**: 5 uses: LivingSleeve.kt 3, CarMode.kt 1, IpodPicker.kt 1
+- **20**: 5 uses: Widgets.kt 2, LivingSleeve.kt 1, PlaylistRecsUi.kt 1, SettingsUi.kt 1
 - **72**: 3 uses: CarMode.kt 1, LivingSleeve.kt 1, PlayerUi.kt 1
 - **9**: 3 uses: DownloadsUi.kt 1, DownloadTagUi.kt 1, LivingSleeve.kt 1
-- **3**: 3 uses: UpNextDrawer.kt 2, PlayerUi.kt 1
 - **96**: 2 uses: AppRoot.kt 1, PlayerUi.kt 1
 - **7**: 2 uses: LivingSleeve.kt 1, PlayerUi.kt 1
 - **56**: 1 uses: DownloadsUi.kt 1

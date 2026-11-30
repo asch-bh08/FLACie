@@ -53,10 +53,10 @@ fun SyncSetupScreen() {
     LaunchedEffect(lib.source, rev) { if (lib.source == Library.Source.SYNC) ui.syncSetupOpen = false }
 
     Box(Modifier.fillMaxSize().background(Color(0xFF07080B)).pointerInput(Unit) { detectTapGestures { } }) {
-        Column(Modifier.fillMaxSize().statusBarsPadding().imePadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().imePadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 GlossPill("Back", { ui.syncSetupOpen = false }, icon = Glyph.BACK, height = 36.dp)
-                Box(Modifier.padding(start = 14.dp)) { KitTxt("Sync", KitStyle.SECTION, ipod = 20f, weight = FontWeight.Bold) }
+                Box(Modifier.padding(start = 16.dp)) { KitTxt("Sync", KitStyle.SECTION, ipod = 20f, weight = FontWeight.Bold) }
             }
             KitTxt("Browse a real iPod plugged into a PC running FLACie for Windows, over Wi-Fi.", KitStyle.SMALL, ipod = 13f, maxLines = 3)
 
@@ -64,7 +64,7 @@ fun SyncSetupScreen() {
             SetupTextField(
                 host, { host = it }, singleLine = true, cursorBrush = SolidColor(Color.White),
                 textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
-                modifier = Modifier.fillMaxWidth().focusRequester(fr).clip(RoundedCornerShape(12.dp)).background(Color(0x22FFFFFF)).padding(14.dp),
+                modifier = Modifier.fillMaxWidth().focusRequester(fr).clip(RoundedCornerShape(12.dp)).background(Color(0x22FFFFFF)).padding(16.dp),
             )
             GlossPill("Find iPods", {
                 app.prefs.syncHost = host
@@ -83,7 +83,7 @@ fun SyncSetupScreen() {
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x14FFFFFF))
                             .pointerInput(d.rootPath) { detectTapGestures { if (d.hasDatabase) lib.loadSync(host, d.rootPath) } }
-                            .padding(14.dp),
+                            .padding(16.dp),
                     ) {
                         Column {
                             KitTxt(d.volumeLabel?.takeIf { it.isNotBlank() } ?: d.rootPath, KitStyle.BODY, ipod = 15f, weight = FontWeight.SemiBold)

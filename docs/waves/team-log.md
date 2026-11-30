@@ -797,3 +797,13 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
   3. Search: a real search page: a big bar with the keyboard and history, recents etc. under or around it (the top bar's search is on Home anyway).
   4. Import: reachable in one step (now Library > Playlists > Import), not admin-only, not under Playlists only (single songs import too), and every music service.
   5. Headphone test -> an audio test: headphones AND speakers, many more tests, ready-made test tunes (bassy, clarity, tones), and it does not stop the music unless a tone is played (not on opening it).
+  6. Fonts: one type hierarchy for the whole app, web and phone (owner, 30 Nov: "so many different fonts in this one Home screen, imagine every sub menu").
+     Pick it once, in design/tokens.json:
+     - page title: serif, italic last word;
+     - section heading: serif;
+     - sub heading;
+     - item title (a song, a playlist);
+     - description and secondary line;
+     - meta and labels: mono caps (GOOD EVENING, PLAYING NOW, format chips);
+     - the special ones: the Now Playing title, the hero.
+     Then go through every page and sub menu so each piece of text uses one of those and nothing else (an audit like the button parity tool: a check that fails on a font size or family outside the scale).

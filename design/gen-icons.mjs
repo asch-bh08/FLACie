@@ -1,4 +1,4 @@
-// The one icon set (design/icons.json) written out for each platform: the web's Icon component (IconSet.g.cs), the picture-in-picture player
+// The one icon set (design/icons.json) written out for each platform: the web's Icon component and the Windows app's (IconSet.g.cs), the picture-in-picture player
 // (icons.g.js) and the phone (KitIcons.kt). Used by gen.mjs; returns { file: text } so gen.mjs writes or checks them like the tokens.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -71,6 +71,8 @@ ${names.map((k) => `        ${q(k)} to Icon(listOf(${pathData(set.icons[k].svg).
 }
 `;
   return {
+    // the Windows app's iPod sync window (IpodSync.Shared) draws from the same set
+    'ipodsync/src/IpodSync.Shared/Components/IconSet.g.cs': cs.replace('namespace FLACie.Icons;', 'namespace IpodSync.Icons;'),
     'ipodsync/src/FLACie.Retro/Components/Shared/IconSet.g.cs': cs,
     'ipodsync/src/FLACie.Server/wwwroot/icons.g.js': js,
     'android/app/src/main/java/com/ipodemu/player/KitIcons.kt': kt,

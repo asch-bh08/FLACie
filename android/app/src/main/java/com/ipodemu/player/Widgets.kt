@@ -110,6 +110,8 @@ enum class Glyph {
     EQ, MOON, SHIELD, LOGOUT,
     /** Edit (a playlist): a pencil, as the web's "pencil" icon (owner, 27 Nov); the ≡ lines read as "a list". Last, so stored ordinals keep their meaning. */
     PENCIL,
+    /** Download (a tray with an arrow into it), the web's "download"; DOWN is the chevron that closes a page. Last, so stored ordinals keep their meaning. */
+    DOWNLOAD,
 }
 
 @Composable
@@ -117,6 +119,8 @@ fun GlyphIcon(g: Glyph, modifier: Modifier = Modifier, tint: Color = LocalScheme
     Canvas(modifier) { drawGlyph(g, tint) }
 
 fun DrawScope.drawGlyph(g: Glyph, c: Color) {
+    // the one icon set first (design/icons.json): the same drawing as the web's; the drawings below are only for the glyphs the web has none of
+    if (KitIconDraw.draw(this, g, c)) return
     val s = minOf(size.width, size.height)
     val ox = (size.width - s) / 2; val oy = (size.height - s) / 2
     fun x(v: Float) = ox + v * s
@@ -253,6 +257,7 @@ fun DrawScope.drawGlyph(g: Glyph, c: Color) {
             drawLine(c, Offset(x(.4f), y(.5f)), Offset(x(.86f), y(.5f)), w, StrokeCap.Round)
             drawPath(path { moveTo(x(.7f), y(.34f)); lineTo(x(.86f), y(.5f)); lineTo(x(.7f), y(.66f)) }, c, style = line)
         }
+        Glyph.DOWNLOAD -> {}   // (drawn from the shared set above, never here)
         Glyph.PENCIL -> {
             // the body from the tip (lower left) to the cap (upper right), a line across where the cap starts
             drawPath(path { moveTo(x(.18f), y(.82f)); lineTo(x(.24f), y(.6f)); lineTo(x(.66f), y(.18f)); cubicTo(x(.7f), y(.14f), x(.86f), y(.3f), x(.82f), y(.34f))

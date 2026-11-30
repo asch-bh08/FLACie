@@ -1135,13 +1135,13 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
                 if (t.isMusic && t.album.isNotEmpty()) add(MoreRow("Go to album", { GlyphIcon(Glyph.ALBUM, Modifier.size(24.dp), it) }, t.album, true, close { nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ALBUM, t.albumKey)) }))
                 add(MoreRow("Share", { ShareIcon(it) }, null, false, close { shareTrack(ctx, t) }))
                 if (t.source == com.ipodemu.library.TrackSource.JELLYFIN) {
-                    if (off == null) add(MoreRow("Download", { GlyphIcon(Glyph.DOWN, Modifier.size(24.dp), it) }, null, false, close {
+                    if (off == null) add(MoreRow("Download", { GlyphIcon(Glyph.DOWNLOAD, Modifier.size(24.dp), it) }, null, false, close {
                         val n = app.offline.enqueue(listOf(t), com.ipodemu.library.offline.OfflineReason.MANUAL); app.ui.say(if (n > 0) "Downloading “${t.title}”" else "Already downloaded")
                     }))
                     else {
                         val failed = off.state == com.ipodemu.library.offline.OfflineState.FAILED
                         add(MoreRow(when (off.state) { com.ipodemu.library.offline.OfflineState.DONE -> "Remove download"; com.ipodemu.library.offline.OfflineState.FAILED -> "Download again"; else -> "Cancel download" },
-                            { GlyphIcon(if (failed) Glyph.DOWN else Glyph.CLOSE, Modifier.size(24.dp), it) }, if (failed) "Failed" else null, false,
+                            { GlyphIcon(if (failed) Glyph.DOWNLOAD else Glyph.CLOSE, Modifier.size(24.dp), it) }, if (failed) "Failed" else null, false,
                             close { if (failed) app.offline.enqueue(listOf(t), com.ipodemu.library.offline.OfflineReason.MANUAL) else app.offline.remove(t.path) }))
                     }
                 }

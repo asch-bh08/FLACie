@@ -235,7 +235,7 @@ fun DownloadActivityBar(onOpenOffline: () -> Unit) {
             .clickable { if (fetching) app.ui.downloadsOpen = true else onOpenOffline() }.padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        GlyphIcon(Glyph.DOWN, Modifier.size(16.dp), sc.accent)
+        GlyphIcon(Glyph.DOWNLOAD, Modifier.size(16.dp), sc.accent)
         Small(text, Modifier.weight(1f), weight = FontWeight.Medium, color = sc.onBg, maxLines = 1)
         Small("See", weight = FontWeight.SemiBold, color = sc.accent)
     }

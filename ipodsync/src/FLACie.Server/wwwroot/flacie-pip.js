@@ -3,17 +3,15 @@
 // The controls press the player bar's own buttons in the page (data-pip="..."), so the mini player always does exactly what the bar does, and their state
 // (on/off, the heart) is read back from them. Styles: mini-player.css (inlined into the window, which has no stylesheet of its own).
 window.flaciePip = (() => {
-  const I = (d, s = 20) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="currentColor" aria-hidden="true">${d}</svg>`;
+  // the app's own icons (design/icons.json via icons.g.js), drawn as the Icon component draws them: the same shuffle and repeat as the bar and the
+  // phone (owner, 30 Nov: the mini player's shuffle was a different drawing)
+  const I = (name, s = 20) => {
+    const set = window.flacieIcons, solid = set.solid.includes(name);
+    return `<svg viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true" fill="${solid ? 'currentColor' : 'none'}" stroke="${solid ? 'none' : 'currentColor'}" stroke-width="${set.weight}" stroke-linecap="round" stroke-linejoin="round">${set.svg[name] || ''}</svg>`;
+  };
   const ICON = {
-    prev: I('<path d="M6 5h2v14H6zM20 5v14L9 12z"/>', 22), next: I('<path d="M16 5h2v14h-2zM4 5v14l11-7z"/>', 22),
-    play: I('<path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/>', 26),
-    pause: I('<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>', 26),
-    shuffle: I('<path d="M17 3l4 4-4 4V8h-2.6l-3 3.3-1.4-1.5L13.6 6H17zM3 6h4.6l9.8 11H17v-3l4 4-4 4v-3h-2.4L4.8 8H3zm6.1 6.7l1.4 1.5L7.6 17H3v-2h3.7z"/>'),
-    repeat: I('<path d="M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z"/>'),
-    heart: I('<path d="M12 21l-1.4-1.3C5.4 15 2 11.9 2 8.1 2 5 4.4 2.6 7.5 2.6c1.7 0 3.4.8 4.5 2.1 1.1-1.3 2.8-2.1 4.5-2.1C19.6 2.6 22 5 22 8.1c0 3.8-3.4 6.9-8.6 11.6zM7.5 4.6C5.5 4.6 4 6.1 4 8.1c0 2.8 2.9 5.5 8 10.1 5.1-4.6 8-7.3 8-10.1 0-2-1.5-3.5-3.5-3.5-1.5 0-3 1-3.6 2.4h-1.8C10.5 5.6 9 4.6 7.5 4.6z"/>'),
-    heartOn: I('<path d="M12 21l-1.4-1.3C5.4 15 2 11.9 2 8.1 2 5 4.4 2.6 7.5 2.6c1.7 0 3.4.8 4.5 2.1 1.1-1.3 2.8-2.1 4.5-2.1C19.6 2.6 22 5 22 8.1c0 3.8-3.4 6.9-8.6 11.6z"/>'),
-    dj: I('<path d="M12 3a9 9 0 0 0-9 9v5a3 3 0 0 0 3 3h2v-8H5a7 7 0 0 1 14 0h-3v8h2a3 3 0 0 0 3-3v-5a9 9 0 0 0-9-9z"/>'),
-    mic: I('<path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-3.1a7 7 0 0 0 6-6.9z"/>'),
+    prev: I('prev', 22), next: I('next', 22), play: I('play', 26), pause: I('pause', 26),
+    shuffle: I('shuffle'), repeat: I('repeat'), heart: I('heart'), heartOn: I('heart-fill'), dj: I('dj'), mic: I('mic'),
   };
   const fmt = (s) => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   const bar = () => document.querySelector('section.player');

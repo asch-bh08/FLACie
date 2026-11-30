@@ -921,3 +921,22 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
       - One page frame for the phone: the same header, the same side margins, the same gaps between sections and rows, the same title and section styles. All from design/tokens.json (add spacing tokens: page margin, section gap, row gap, card padding).
       - Every phone screen is built on it.
       - A check walks every phone page and fails when a page's margins, gaps or header differ from the frame.
+- 30 Nov ~21:45 Local (owner AFK, "work to 90-95%, make tools so checks don't need the AI"):
+  DONE item 34, ONE icon set:
+    - design/icons.json (74 icons) is the only source; design/gen.mjs writes it out four ways and --check fails on drift:
+      - IconSet.g.cs: the web's Icon and the Windows app's iPod sync window;
+      - icons.g.js: the picture-in-picture player;
+      - KitIcons.kt: the phone.
+    - The phone draws every glyph from the shared path data (KitIconDraw), except six marks the web has none of (KitIconsTest fails otherwise).
+    - Download got its own glyph: DOWN was both close and download.
+    - Checked: phone unit tests, web bar / mini player / Now Playing specs (42 pass), and phone screenshots (docs/screens-b149/phone-shared-icons.png).
+  NEW TOOL design audit:
+    - Run: AUDIT=1 npx playwright test design-audit (tests/web-smoke). It writes docs/audit/web.md: every font family and off-scale size on 13 pages at PC and phone size, and any icon not from the set.
+    - First run: 5 families (Inter is in use, not in the design), 20 sizes off the 30/24/16/14/11 scale (15px in 490 places, 12.5px in 122), 0 stray icons.
+    - This is item 6's starting list: settle the scale from it (likely add 15 and 12.5 or move them), then make the audit a failing check.
+  NEXT:
+    - item 6 from docs/audit/web.md;
+    - the phone half of the audit (uiautomator dumps give text bounds; font sizes via a debug hook);
+    - item 35 spacing tokens and the audit for them;
+    - item 10.
+  Flaky: CoverFilesTest twentyRowsSavingTheSamePictureAtOnce failed twice today and passed on rerun.

@@ -898,3 +898,9 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
       - The new one is built from Now Playing's look: the serif with the italic "ie" (as in the wordmark), the frame of bars round a cover, the cover's warm glow. The circle selector may give a shape.
       - Show the owner several options side by side first (docs/logo-options holds the old ones).
       - Then the app icon on Android (adaptive, every size), Windows, the web's favicon and the PWA icon, the sign-in page and the top bar.
+  33. The phone app feels "finicky" with buttons, not made for touch, no feedback (owner, 30 Nov):
+      - Every button and row gives on touch: a press state that shows (shrink / brighten, as item 8) and a ripple where fitting.
+      - Haptics wherever they help: a light tick on a tap, a firmer one on play/pause and toggles, ticks while dragging the seek bar (each 10 s or each bar of the frame), a bump at the start and end, on long-press, on swiping a sheet away. Respect the phone's own touch-feedback setting.
+      - Touch targets at least 48 dp with room between them, nothing tiny at the screen edges.
+      - Taps that land: no lost taps on the copy drawn first, no double-fires.
+      - Check on the emulator at every size: target sizes, gaps, and that a scroll never fires a tap (as the circle selector plan).

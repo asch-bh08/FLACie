@@ -204,11 +204,11 @@ private fun NavItem(t: Tab, selected: Boolean, modifier: Modifier, onClick: () -
         // the chosen tab's pill grows out from the icon (a spring, transform and alpha only), and the icon gives a small bounce as it is chosen
         val k = chosenAmount(selected, "tab")
         Box(
-            Modifier.size(width = 64.dp, height = 32.dp).clip(RoundedCornerShape(16.dp))
-                .background(if (focused && !selected) Color(0x22FFFFFF) else Color.Transparent).ringWhen(focused, RoundedCornerShape(16.dp)),
+            Modifier.size(width = 48.dp, height = 36.dp).clip(RoundedCornerShape(12.dp))
+                .background(if (focused && !selected) Color(0x22FFFFFF) else Color.Transparent).ringWhen(focused, RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            Box(Modifier.matchParentSize().graphicsLayer { scaleX = .4f + .6f * k; scaleY = .7f + .3f * k; alpha = k }.clip(RoundedCornerShape(16.dp)).background(sc.accent.copy(alpha = .16f)))
+            Box(Modifier.matchParentSize().graphicsLayer { scaleX = .4f + .6f * k; scaleY = .7f + .3f * k; alpha = k }.clip(RoundedCornerShape(12.dp)).background(sc.accent.copy(alpha = .16f)))
             GlyphIcon(t.glyph, Modifier.size(24.dp).bumpOnChange(selected), col)
         }
         KitTxt(t.label, KitStyle.LABEL, ipod = 12f, modifier = Modifier.padding(top = 4.dp), color = col, weight = if (selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, align = TextAlign.Center)

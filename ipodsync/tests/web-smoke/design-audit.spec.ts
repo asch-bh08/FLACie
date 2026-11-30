@@ -32,6 +32,7 @@ const sizes: [string, number, number][] = [['PC 1440x900', 1440, 900], ['phone 3
 
 test('design audit: type scale and icon set on every page', async ({ page }) => {
   await signIn(page);
+  const sels = new Map<string, Set<string>>();
   const fams = new Map<string, Set<string>>(), sizesOff = new Map<string, Set<string>>(), icons = new Map<string, Set<string>>();
   const add = (m: Map<string, Set<string>>, k: string, where: string) => { if (!m.has(k)) m.set(k, new Set()); m.get(k)!.add(where); };
   for (const [sn, w, h] of sizes) {
@@ -60,7 +61,7 @@ test('design audit: type scale and icon set on every page', async ({ page }) => 
       for (const f of found.out) {
         add(fams, f.fam, where);
         const phone = w < 600;
-        if (!scaleFor(phone).has(f.px)) { const [role, to] = nearest(f.px, phone); add(sizesOff, `${f.px}px → ${role} (${to}px)`, `${where}: ${f.tag} "${f.text}"`); }
+        if (!scaleFor(phone).has(f.px)) { const [role, to] = nearest(f.px, phone); add(sizesOff, `${f.px}px → ${role} (${to}px)`, `${where}: ${f.tag} "${f.text}"`); add(sels, `${f.px}px → ${role}`, f.tag); }
       }
       for (const c of found.ic) add(icons, c, where);
     }
@@ -68,6 +69,7 @@ test('design audit: type scale and icon set on every page', async ({ page }) => 
   const lines = ['# Design audit (web)', '', `Made by tests/web-smoke/design-audit.spec.ts (AUDIT=1) on ${new Date().toISOString().slice(0, 10)}. The type hierarchy (design/tokens.json "type", PC px): ${roles.map(([k, v]) => `${k} ${v.web}`).join(', ')}. Each off-scale size names the role it is nearest to.`, '',
     `## Font families in use (${fams.size}; the design has ${families.size}: ${[...families].join(', ')})`, ...[...fams].sort((a, b) => b[1].size - a[1].size).map(([k, v]) => `- **${k}**${families.has(k) ? '' : ' (NOT in the design)'}: ${v.size} page views, e.g. ${[...v].slice(0, 2).join('; ')}`), '',
     `## Font sizes outside the scale (${sizesOff.size} sizes)`, ...[...sizesOff].sort((a, b) => b[1].size - a[1].size).map(([k, v]) => `- **${k}**: ${v.size} places, e.g. ${[...v].slice(0, 3).join('; ')}`), '',
+    `## The elements behind each off-scale size (what to move onto the role)`, ...[...sels].sort((a, b) => b[1].size - a[1].size).map(([k, v]) => `- **${k}**: ${[...v].slice(0, 14).join(', ')}`), '',
     `## Icons drawn outside the one set (${[...icons.values()].reduce((n, s) => n + s.size, 0)} on ${icons.size} kinds of element)`, ...[...icons].map(([k, v]) => `- **${k}**: ${[...v].slice(0, 4).join('; ')}`), ''];
   fs.writeFileSync('../../../docs/audit/web.md', lines.join('\n'));
   console.log(`AUDIT families ${fams.size}, sizes off-scale ${sizesOff.size}, stray icon kinds ${icons.size}`);

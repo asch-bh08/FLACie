@@ -977,3 +977,10 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
       - Known (29 Nov): favourites are per account since b148, but Dad's account kept the 47 hearts copied from the owner's before the fix (the clean-up was waiting for the owner's OK).
       - Recommendations read favourites, so Dad's are skewed by the owner's taste. Check the live data (read-only) and say what is whose, then clean up on the owner's OK (Dad's own hearts kept).
       - Check whether the owner's recommendations take in Dad's plays or hearts.
+      - OWNER OK (30 Nov ~23:40): delete the owner's copied hearts from Dad's favourites, keep Dad's own; Dad's recommendations use only his favourites.
+        How: there is no Jellyfin admin key on the server (FLACie uses each person's token), so build a Server admin action "Remove favourites copied from another account":
+        - with the admin's own token, read both profiles (DisplayPreferences userId=...);
+        - back them up to the server's data dir;
+        - remove from Dad's the entries identical to the owner's (same song AND same saved time "w": the copy kept the owner's times);
+        - save, and show the count removed. The owner presses it once.
+      - Hearts: one heart drawing everywhere (icons.json "heart"); check the search list's heart on web and phone looks good (owner: "down to the shape of the heart").

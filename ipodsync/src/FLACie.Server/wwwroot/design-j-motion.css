@@ -379,12 +379,13 @@ ol.tracks > li { animation: m-rise .36s var(--m-ease) both; }
   .home-picklist .pick.big .cover, .home-picklist .pick.big .cover img { width: 100% !important; height: auto !important; aspect-ratio: 1; max-width: 170px; }
 }
 
-/* The side menu and the top bar on Home are clear over the picture at the top, and once the page is scrolled they are ONE glass: the same tint
+/* The side menu and the top bar on Home are a light frost over the picture at the top, and once the page is scrolled they are ONE glass: the same tint
    and blur (owner, 30 Nov: "clear, then when scrolled match the tints"; the menu had been a little darker than the bar at the top, then a little
    lighter once scrolled). The menu that slides out from the burger (a narrow window, the full-width player) is that glass too, not a grey slab */
 :root { --k-chrome: color-mix(in srgb, var(--bg) 82%, transparent); --k-chrome-blur: blur(24px) saturate(1.2); }
 @media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
-  body:has(.home-hero) .rail, body:has(.home-hero) .topbar { background: transparent !important; -webkit-backdrop-filter: none; backdrop-filter: none; transition: background-color .2s; }
+  /* (a light frost, not fully clear: over a bright cover the menu's words were hard to read; owner, 30 Nov. As it was on 12 Nov, on the bar too) */
+  body:has(.home-hero) .rail, body:has(.home-hero) .topbar { background: color-mix(in srgb, var(--bg) 35%, transparent) !important; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); transition: background-color .2s; }
   body:has(.home-hero) .rail { border-right: 1px solid #f4efe61a; }
   body:has(.home-hero).scrolled .rail, body:has(.home-hero).scrolled .topbar, .app.full .rail { background: var(--k-chrome) !important; -webkit-backdrop-filter: var(--k-chrome-blur); backdrop-filter: var(--k-chrome-blur); }
 }

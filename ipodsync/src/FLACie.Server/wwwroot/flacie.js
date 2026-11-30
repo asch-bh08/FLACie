@@ -1279,6 +1279,16 @@ window.flacie = (() => {
     appAccent(url) {
         flacie.npAccent(document.documentElement, url);
     },
+    // the floating bar's edge as one path from the top middle, clockwise round its corners (PlayerBar's .bar-ring): redrawn when the bar's size changes
+    barRing(bar) {
+      if (!bar || bar._ring) return;
+      const draw = () => {
+        const w = bar.clientWidth, h = bar.clientHeight, i = 1.5, r = Math.min(parseFloat(getComputedStyle(bar).borderTopLeftRadius) || 20, h / 2) - i;
+        const d = `M${w / 2} ${i}H${w - i - r}A${r} ${r} 0 0 1 ${w - i} ${i + r}V${h - i - r}A${r} ${r} 0 0 1 ${w - i - r} ${h - i}H${i + r}A${r} ${r} 0 0 1 ${i} ${h - i - r}V${i + r}A${r} ${r} 0 0 1 ${i + r} ${i}Z`;
+        bar.querySelectorAll('.bar-ring path').forEach((p) => p.setAttribute('d', d));
+      };
+      bar._ring = new ResizeObserver(draw); bar._ring.observe(bar); draw();
+    },
     npAccent(el, url) {
         // design I adds the ground (the dark colour the cover fades into), the tone (tinted buttons and chips) and the text on the tone, all from the second colour
         const set = (a, b, from, ground, tone, tonefg) => { if (!el) return; if (flacie.metered()) el.dataset.calm = ''; const st = el.style; st.setProperty('--np-accent', a); st.setProperty('--np-accent-2', b); st.setProperty('--ground', ground); st.setProperty('--tone', tone); st.setProperty('--tonefg', tonefg); el.dataset.accent = from;

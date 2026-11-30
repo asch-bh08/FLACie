@@ -23,6 +23,7 @@ function css() {
     ':root {',
     `  --k-r-btn: ${r.button}px; --k-r-btn-sm: ${r.buttonSmall}px; --k-r-slot: ${r.slot}px; --k-r-card: ${r.card}px; --k-r-fmt: ${r.format}px; --k-r-cover: ${r.cover}px;`,
     `  --k-touch: ${t.touch}px; --k-title-size: ${t.text.title}px; --k-section-size: ${t.text.section}px; --k-body: ${t.text.body}px; --k-small: ${t.text.small}px; --k-label-size: ${t.text.label}px; --k-label-track: ${t.text.labelTracking}em;`,
+    `  --k-chip-px: ${t.chip.padX}px; --k-chip-gap: ${t.chip.gap}px; --k-chip-text: ${t.chip.text}px; --k-chip-icon: ${t.chip.icon}px; --k-row-gap: ${t.row.gap}px; --k-r-row: ${t.row.radius}px; --k-row-px: ${t.row.padX}px; --k-glass: ${t.glass.fill}; --k-rim: ${t.glass.rim};`,
     `  --t-r-toggle: ${tr.toggle}px; --t-r-skip: ${tr.skip}px; --t-r-play: ${tr.play}px; --t-on-tint: ${Math.round(t.transport.onTint * 100)}%;`,
     `  ${sizes(b, tb)}`,
     '}',
@@ -35,6 +36,8 @@ function css() {
     END].join('\n');
 }
 
+// "#rrggbbaa" -> 0xAARRGGBB for Kotlin's Color
+const argb = (h) => { const x = h.replace('#', ''); const a = x.length === 8 ? x.slice(6) : 'ff'; return '0x' + (a + x.slice(0, 6)).toUpperCase(); };
 function kotlin() {
   t = forSide('phone');
   const r = t.radius, tr = t.transport.radius;
@@ -62,6 +65,10 @@ object KitTokens {
     const val SHORT_BELOW_H = ${t.tight.shortBelowHeight}f
     val rToggle = ${tr.toggle}.dp; val rSkip = ${tr.skip}.dp; val rPlay = ${tr.play}.dp
     const val ON_TINT = ${t.transport.onTint}f
+    val chipPadX = ${t.chip.padX}.dp; val chipGap = ${t.chip.gap}.dp; const val CHIP_TEXT = ${t.chip.text}f; val chipIcon = ${t.chip.icon}.dp
+    val rowGap = ${t.row.gap}.dp; val rRow = ${t.row.radius}.dp; val rowPadX = ${t.row.padX}.dp
+    /** The glass under cards, slots and chips (ARGB). */
+    val glassFill = androidx.compose.ui.graphics.Color(${argb(t.glass.fill)}); val glassRim = androidx.compose.ui.graphics.Color(${argb(t.glass.rim)})
     /** The five text styles (sp): title and section serif, body and small sans, label mono caps. */
     const val TITLE = ${t.text.title}f; const val SECTION = ${t.text.section}f; const val BODY = ${t.text.body}f; const val SMALL = ${t.text.small}f; const val LABEL = ${t.text.label}f; const val LABEL_TRACK = ${t.text.labelTracking}f
 }

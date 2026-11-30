@@ -91,8 +91,8 @@ object Kit {
     val ink = Color(0xFFF4F3F7); val dim = Color(0xFFA9A6B3); val faint = Color(0xFF6F6C78)
     /** The accent until a cover gives one (screens read the live one from LocalScheme). */
     val pink = Color(0xFFFF4D73)
-    val glassFill = Color(0x0FFFFFFF)
-    val glassRim = Color(0x24FFFFFF)
+    val glassFill = KitTokens.glassFill
+    val glassRim = KitTokens.glassRim
     /** Ink for tags: Hi-Res amber (and the dark text on it), streaming blue, playing green. */
     val amber = Color(0xFFFFC857); val onAmber = Color(0xFF2A1D00)
     val cloud = Color(0xFF6DB3FF)
@@ -280,11 +280,11 @@ fun SmallButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
             .clickable(enabled = enabled, onClick = onClick).padding(vertical = (Kit.touch - h).coerceAtLeast(0.dp) / 2)
             .height(h).clip(shape).graphicsLayer { alpha = if (enabled) 1f else .45f }
             .background(sc.onBg.copy(alpha = sc.onBg.alpha * k)).border(1.dp, sc.onBg.copy(alpha = .28f * (1f - k)), shape)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = KitTokens.chipPadX),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
     ) {
-        if (icon != null) { GlyphIcon(icon, Modifier.size(18.dp), fg); if (text.isNotEmpty()) Box(Modifier.width(8.dp)) }
-        if (text.isNotEmpty()) BasicText(text, style = TextStyle(color = fg, fontSize = 15.sp, fontFamily = DesignFonts.sans, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (icon != null) { GlyphIcon(icon, Modifier.size(KitTokens.chipIcon), fg); if (text.isNotEmpty()) Box(Modifier.width(KitTokens.chipGap)) }
+        if (text.isNotEmpty()) BasicText(text, style = TextStyle(color = fg, fontSize = KitTokens.CHIP_TEXT.sp, fontFamily = DesignFonts.sans, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

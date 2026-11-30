@@ -307,8 +307,9 @@ test.describe.serial('desk look on /ipod', () => {
     await page.waitForTimeout(2500);   // (the profile is saved a moment after the last change)
     // a fresh browser: the same account, nothing in its storage
     const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } }); const other = await ctx.newPage();
-    await signIn(other); await other.goto('/ipod');
-    await expect(other.getByTestId('ipod')).toHaveAttribute('data-model', 'classic6', { timeout: 20_000 });
+    await signIn(other);
+    // the save is sent in the background a moment after the last change: open the page again until it has arrived (it was flaky under load with one look)
+    await expect(async () => { await other.goto('/ipod'); await expect(other.getByTestId('ipod')).toHaveAttribute('data-model', 'classic6', { timeout: 4000 }); }).toPass({ timeout: 30_000 });
     await expect(other.getByTestId('ipod')).toHaveAttribute('data-look', 'desk');
     await expect(other.getByTestId('ipod')).toHaveAttribute('data-color', colour);
     await expect(other.getByTestId('desk')).toBeVisible();

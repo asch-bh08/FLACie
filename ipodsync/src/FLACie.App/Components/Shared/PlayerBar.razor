@@ -5,6 +5,9 @@
     @* data-pip-*: what the mini player (flacie-pip.js) shows beside the song: the next song and the seek bar's loudness shape *@
     <section class="player" aria-label="Player" @ref="barEl" data-pip-path="@t.Path" data-pip-next="@NextLine()">
         <input class="bar-progress" type="range" min="0" max="@Math.Max(1, Player.Duration)" step="1" value="@hold.Value(Player.Position)" aria-label="Seek" aria-valuetext="@Spoken(Player.Position, Player.Duration)" style="@Fill(hold.Value(Player.Position), Player.Duration)" @onpointerdown="hold.Press" @onpointerup="hold.Release" @onpointercancel="hold.Release" @oninput="hold.Input" @onchange="OnSeek" />
+        @* a phone: the progress goes all the way round the floating bar's edge from the top middle, as the frame round Now Playing's cover and the
+           phone app's mini player (owner, 29 Nov); flacie.barRing draws the edge, the dash is how far the song is *@
+        <svg class="bar-ring" aria-hidden="true"><path class="bar-ring-track" pathLength="100" /><path class="bar-ring-fill" pathLength="100" stroke-dasharray="@RingDash(hold.Value(Player.Position), Player.Duration)" /></svg>
         <div class="bar" @onclick="Open">
             <button class="bar-song" data-np @key="t.Path" @onclick="Open" @onclick:stopPropagation="true" aria-label="Open Now Playing">
                 <Cover ArtKey="@(Art.KeyFor(t))" Size="52" Eager="true" />
@@ -179,7 +182,7 @@
         {
             // the bar's colours come from the cover, read once per cover in the browser (flacie.js npAccent)
             var coverUrl = Art.KeyFor(cur) is { } art ? "/art/" + Uri.EscapeDataString(CoverOverrides.Map(art)!) : null;
-            if (coverUrl != accentFor) { accentFor = coverUrl; try { await PageJs.InvokeVoidAsync("flacie.npAccent", barEl, coverUrl); await PageJs.InvokeVoidAsync("flacie.appAccent", coverUrl); } catch (Exception) { } }
+            if (coverUrl != accentFor) { accentFor = coverUrl; try { await PageJs.InvokeVoidAsync("flacie.barRing", barEl); await PageJs.InvokeVoidAsync("flacie.npAccent", barEl, coverUrl); await PageJs.InvokeVoidAsync("flacie.appAccent", coverUrl); } catch (Exception) { } }
             if (chipFor != cur.Path) _ = LoadChip(cur);
             // the mini player may also have been opened by the browser itself (switching tabs while music plays)
             if (lyricsFor != cur.Path && pipCheckedFor != cur.Path) { pipCheckedFor = cur.Path; try { if (await PageJs.InvokeAsync<bool>("flacie.pipActive")) await SendLyrics(cur); } catch (Exception) { } }
@@ -197,5 +200,6 @@
     }
     readonly SeekHold hold = new();
     Task OnSeek(ChangeEventArgs e) { if (!SeekHold.Parse(e.Value, out var s)) return Task.CompletedTask; hold.Changed(s); return Player.Seek(s); }
+    static string RingDash(double v, double max) => $"{(max > 0 ? Math.Clamp(v / max * 100, 0, 100) : 0).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)} 100";
     static string Fill(double v, double max) => $"--fill:{(max > 0 ? Math.Clamp(v / max * 100, 0, 100) : 0).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}%";
 }

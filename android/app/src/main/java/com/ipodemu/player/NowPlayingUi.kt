@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
@@ -376,7 +377,19 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
     Box(
         Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = if (short) 4.dp else 6.dp, bottom = if (short) 4.dp else 10.dp).height(fit.height.dp)
             .coverShadow(18.dp, 8.dp).clip(shape)
-            .background(Brush.horizontalGradient(listOf(tone, Palette.surface))).border(1.dp, Color(cols.toneFg).copy(alpha = .14f), shape)
+            .background(Brush.horizontalGradient(listOf(tone, Palette.surface)))
+            // the progress goes all the way round the bar's edge, from the top middle clockwise, as the frame round Now Playing's cover (owner, 29 Nov);
+            // the unplayed part is the bar's old rim
+            .drawWithContent {
+                drawContent()
+                val ring = MiniRing.path(size.width, size.height, 1.5.dp.toPx(), 18.dp.toPx() - 1.5.dp.toPx())
+                drawPath(ring, Color(cols.toneFg).copy(alpha = .16f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
+                if (frac > 0f) {
+                    val m = androidx.compose.ui.graphics.PathMeasure().apply { setPath(ring, false) }
+                    val played = androidx.compose.ui.graphics.Path().also { m.getSegment(0f, m.length * frac, it, true) }
+                    drawPath(played, main, style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                }
+            }
             .focusRing(shape)
             .clickable { nav.coverFrom = null; nav.nowPlaying = true }
     ) {
@@ -405,9 +418,20 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
             }
             IconAction(Glyph.NEXT, "Next", { app.player.next() })
         }
-        Box(Modifier.align(Alignment.BottomStart).padding(horizontal = 14.dp).fillMaxWidth().height(2.dp).background(sc.onBg.copy(alpha = .14f))) {
-            Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(main))
-        }
+    }
+}
+
+/** The mini player's edge as one line from the top middle, clockwise round the rounded corners and back: the progress ring is drawn along it. */
+internal object MiniRing {
+    fun path(w: Float, h: Float, inset: Float, r: Float): androidx.compose.ui.graphics.Path {
+        val p = androidx.compose.ui.graphics.Path()
+        val l = inset; val t = inset; val rt = w - inset; val b = h - inset; val c = r.coerceAtMost(minOf(rt - l, b - t) / 2); val d = c * 2
+        p.moveTo(w / 2, t); p.lineTo(rt - c, t)
+        p.arcTo(androidx.compose.ui.geometry.Rect(rt - d, t, rt, t + d), -90f, 90f, false); p.lineTo(rt, b - c)
+        p.arcTo(androidx.compose.ui.geometry.Rect(rt - d, b - d, rt, b), 0f, 90f, false); p.lineTo(l + c, b)
+        p.arcTo(androidx.compose.ui.geometry.Rect(l, b - d, l + d, b), 90f, 90f, false); p.lineTo(l, t + c)
+        p.arcTo(androidx.compose.ui.geometry.Rect(l, t, l + d, t + d), 180f, 90f, false); p.lineTo(w / 2, t)
+        return p
     }
 }
 

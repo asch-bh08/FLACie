@@ -257,3 +257,17 @@ html.buffering .play::after { border-radius: calc(var(--k-r-btn) + 3px); }
 .card-sub, .dd-label, .track-time, .car-tag, .dv-note { font-size: var(--k-type-meta); }
 h2.section, .dv-h { font-size: var(--k-type-section); }
 .hint, .lib-empty-line, .dj-note { font-size: var(--k-type-body); }
+
+/* ==== Different jobs look different (owner, 30 Nov: Settings' section links looked exactly like Search's recent searches, and Clear looked like
+   one of the searches). Chips (k-btn-sm) are for things you pick: a recent search, a filter. ==== */
+/* section links that jump somewhere on the page: a row of underlined words, not chips */
+.subnav { gap: 4px 22px !important; padding-bottom: 2px; border-bottom: 1px solid color-mix(in srgb, var(--ink) 10%, transparent); }
+.subnav a { padding: 8px 0 10px !important; border: 0 !important; border-bottom: 2px solid transparent !important; border-radius: 0 !important; background: none !important;
+  color: var(--dim) !important; font-size: var(--k-type-item) !important; margin-bottom: -2px; }
+.subnav a:hover, .subnav a:focus-visible, .subnav a.on, .subnav a[aria-current] { color: var(--ink) !important; border-bottom-color: var(--accent) !important; }
+/* Clear beside recent searches: a quiet word, apart from the chips, so it is never taken for a search */
+.rs-clear { border: 0; background: none; padding: 8px 4px; color: var(--dim); font: 600 var(--k-type-meta) var(--k-type-body-family), sans-serif; cursor: pointer; }
+.rs-clear:hover { color: var(--ink); text-decoration: underline; }
+/* the keyboard's focus ring is drawn inside each control, so a container that clips its edge never cuts it off (owner, 30 Nov: Settings in the
+   side menu lost its right edge; a Search card's rim too) */
+:focus-visible { outline-offset: -2px !important; }

@@ -815,3 +815,9 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
      - It closes on a tap outside it, a swipe down, a scroll down past its top, or Back.
   8. Life in the whole app: taps and presses respond with animation everywhere, and on the web, hovering over buttons responds the way the circle selector does (grow, light up, lift).
   9. Bug (web, 30 Nov ~20:30): Settings took ~15 s, another page didn't open either, then the player paused and both went through late. The server log shows no error and low load at the time (FLACie 0.1% CPU). Best guess: the page's live connection (Blazor's websocket) dropped and reconnected, the clicks waited for it and then all ran at once. Fix: say "Reconnecting…" visibly; make the menu's pages real links that load even while the connection is down; find what drops it (the funnel, a sleeping tab); check the late pause isn't a queued tap.
+  10. Things that do different jobs must look different (owner, 30 Nov: "Keep buttons consistent" meant the same job looks the same, not everything one chip):
+      - Settings' section shortcuts (Playback, DJ, Appearance...) looked exactly like Search's recent searches, which confused the owner. Shortcuts that jump somewhere get their own look (tabs or a jump list).
+      - The recent-search chips stay as they are.
+      - The filter tabs (Overview, Songs...) are a third, distinct look, with the chosen one filled.
+      - Clear in recent searches looked like one of the searches: it becomes a quiet text or icon action, apart from the chips.
+      - The keyboard focus ring (Tab / Shift+Tab) is welcome but clipped on the right edge (the side menu's Settings showed it): every button's focus ring must be drawn whole, inside its container (outline-offset inside, or room for it), on every page.

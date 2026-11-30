@@ -1,4 +1,6 @@
-# Home: Quick picks and Playlists as orbits (owner, 30 Nov)
+# Home: the circle selector for Quick picks and Playlists (owner, 30 Nov)
+
+(The owner calls the rings "the circle selector".)
 
 The owner's sketches: covers as circles around a big centre circle, like a ring of moons. The second sketch puts two rings side by side, one for **Quick picks** and one for **Playlists**: different but made to go together. "Not a copy of the sketch, a vision."
 
@@ -17,6 +19,12 @@ The owner's sketches: covers as circles around a big centre circle, like a ring 
 - **Tap to open:** pressing it opens Now Playing.
 - **Gaps closed:** the greeting, Carry on / Playing now and Shuffle all move up into that space, so the rings and the rest of Home get the room below. There's no empty band, and still nothing to scroll for.
 - **Nothing playing:** the space goes back to Carry on and the greeting, still tight.
+
+## Browse by mood (owner, 30 Nov: "I like this but make it better")
+
+- **The colours:** each mood's flat colour (teal, navy, plum, maroon, olive, green) doesn't fit the page. Each card takes its colour from its own covers, toned down to sit on the page's ground like Now Playing does, so the row reads as one family.
+- **The shape stays rectangular:** the cards and the fanned covers are kept, so Home isn't all circles. The owner worried the circle selector "could be too many circles", so the moods are a contrast to it.
+- **To try once the circle selector is up:** if two rings plus moods feel busy, the Playlists ring falls back to a row of the same round covers without the ring. Decide from screenshots with the owner.
 
 ## The section buttons (owner, 30 Nov)
 

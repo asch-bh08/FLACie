@@ -905,3 +905,13 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
       - Taps that land: no lost taps on the copy drawn first, no double-fires.
       - Check on the emulator at every size: target sizes, gaps, and that a scroll never fires a tap (as the circle selector plan).
   ALSO (owner, 30 Nov): every page criticised above on the web looks as bad or worse on the phone and isn't made for it. Each item is done on the phone app too, made for a phone (touch, one hand, small screens, item 33), not a shrunk web page. Screenshots of each page on the phone at every size before calling it done.
+  34. FIRST, before anything else (owner, 30 Nov, angry: "STILL the shuffle button logo is different from web"). Checked: it is.
+      - Web: Icon.razor "shuffle" is straight crossing lines with open corner arrow heads (M16 3h5v5 M4 20L21 3 ...).
+      - Phone: Widgets.kt Glyph.SHUFFLE is two curves with filled triangle heads.
+      - b149 matched the buttons' sizes and shapes (tokens) but never the icons inside them.
+      Fix at the root:
+      - one icon set for both; the web's SVG path strings in a shared file (design/icons.json, next to tokens.json);
+      - gen.mjs writes them into Kotlin, drawn with Compose's PathParser, so every glyph (shuffle, repeat, play, skip, heart, lyrics, info, more, devices, DJ, mic...) is the same drawing on both;
+      - a parity check that fails if an icon differs.
+      Also on the phone's Home: Resume and Shuffle all buttons are broken-looking, and Home is repetitive (with the Home plan).
+      And the fonts (item 6) and buttons, everywhere.

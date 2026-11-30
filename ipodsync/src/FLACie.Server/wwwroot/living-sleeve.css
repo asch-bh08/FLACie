@@ -1052,3 +1052,5 @@ body.np-open .dj-bar { display: none; }
 .ls-play { width: var(--t-play-w) !important; height: var(--t-play-h) !important; margin: calc(var(--t-play-h) / -2) 0 0 calc(var(--t-play-w) / -2) !important; border-radius: var(--t-r-play) !important; }
 .ls-side-play, :is(.graph-box:fullscreen, .graph-box.full) .graph-play { flex: none; width: var(--t-play-w) !important; height: var(--t-play-h) !important; border-radius: var(--t-r-play) !important; }
 :is(.ls-play, .ls-side-play) svg, :is(.graph-box:fullscreen, .graph-box.full) .graph-play svg { width: var(--t-play-icon) !important; height: var(--t-play-icon) !important; }
+/* a phone on its side: the play row and Talk to the DJ share the bar beside the cover, and with the kit's gaps the mic ran 21px off the right edge */
+@media (orientation: landscape) and (max-width: 760px) and (max-height: 439px) { .ls .ls-bar .ls-transport.has-dj { gap: 6px !important; } }

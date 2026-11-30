@@ -214,6 +214,14 @@ const steps = {
   np: () => openNp(),
   'np-more': () => more(),
   'np-info': async () => { await openNp(); await tapRe(/^(Info|Song info)$/, 0.4); },
+  // the seek line under Info, dragged from a fifth of the way to three quarters (owner, 30 Nov: the pager took the drag and turned the page)
+  'np-info-seek': async () => {
+    await openNp(); await tapRe(/^(Info|Song info)$/, 0.4);
+    const n = nodesNow().find((x) => /^Seek/.test(label(x)) && x.w > 100);
+    if (!n) throw new Error('no seek line');
+    sh(`input swipe ${Math.round(n.x1 + n.w * 0.2)} ${n.cy} ${Math.round(n.x1 + n.w * 0.75)} ${n.cy} 700`); await sleep(1200);
+    log(`  seek line after the drag: ${nodesNow().filter((x) => /^Seek|^\d+:\d\d$|Song info|Lyrics|Up next/.test(label(x))).map((x) => label(x)).join(' | ')}`);
+  },
   'np-lyrics': async () => { await openNp(); await tapRe(/^Lyrics$/, 0.4); },
   graph: async () => { await openNp(); await tapRe(/^(Info|Song info)$/, 0.4); await tapRe(/^Full screen$/, 0); },
   devices: async () => { await more(); await tapRe(/^Devices$/, 0.2); },
@@ -223,7 +231,7 @@ const steps = {
   'ipod-home': async () => { await fresh(); await tab('Settings'); await tapRe(/^Appearance$/, 0.1); await tapRe(/^Mode/, 0.1); await tapRe(/^Classic$/, 0.2); await sleep(3000); },
 };
 const only = arg('screens') ? arg('screens').split(',') : null;
-const ORDER = ['library-empty', 'SEED', 'home', 'search', 'song-menu', 'album', 'artist', 'genre', 'playlist', 'favourites', 'np', 'np-more', 'np-info', 'np-lyrics', 'graph', 'devices', 'car', 'settings', 'settings-look'];
+const ORDER = ['library-empty', 'SEED', 'home', 'search', 'song-menu', 'album', 'artist', 'genre', 'playlist', 'favourites', 'np', 'np-more', 'np-info', 'np-info-seek', 'np-lyrics', 'graph', 'devices', 'car', 'settings', 'settings-look'];
 const out = {};
 const run = async (size, id) => {
   let error = null;

@@ -237,6 +237,17 @@ else
         }
     </section>
 
+    @* before b148 one account's hearts were copied into another's (the owner's into his dad's): an administrator takes theirs back out, the other
+       account's own hearts kept (owner, 30 Nov: "keep his favourites, delete mine from his"); both profiles are saved first *@
+    <section class="admin-block" aria-label="Favourites copied between accounts">
+        <div class="shelf-head"><div><h2>Favourites copied between accounts</h2><small>Before b148 one account's hearts could be copied into another's. This takes your hearts back out of an account and keeps its own. Both are saved to backups first; a song they heart again later stays.</small></div></div>
+        <div class="fav-fix">
+            <input class="k-input" @bind="favFrom" @bind:event="oninput" placeholder="The other account's name" aria-label="The other account's name" />
+            <button class="k-btn-sm" @onclick="FixFavourites" disabled="@(favBusy || string.IsNullOrWhiteSpace(favFrom))">@(favBusy ? "Working…" : "Take my hearts out")</button>
+        </div>
+        @if (favResult is not null) { <p class="hint" role="status">@favResult</p> }
+    </section>
+
     @* old rips (WMA) swapped for lossless or Hi-Res copies by the upgrade worker, the old file moved aside (owner, 12 Nov: "Music for the Jilted
        Generation is low quality, it should be changed") *@
     <section class="admin-block" aria-label="Old rips" data-testid="old-rips">
@@ -699,4 +710,34 @@ else
     static string FeedIcon(string kind) => kind switch { "play" => "play", "signin" => "artists", "import" => "download", "charts" => "chart", "server" => "settings", "alert" => "info", "admin" => "shield", _ => "note" };
 
     public override void Dispose() { timer?.Dispose(); Log.Added -= OnLog; base.Dispose(); }
+
+    string favFrom = ""; string? favResult; bool favBusy;
+    async Task FixFavourites()
+    {
+        favBusy = true; favResult = null;
+        try
+        {
+            if (!allowed || Session.Jellyfin is not { } me) { favResult = "Only a server administrator signed in with Jellyfin can do this."; return; }
+            var users = await JfStats.GetAsync(me, "/Users") as System.Text.Json.Nodes.JsonArray;
+            var u = users?.OfType<System.Text.Json.Nodes.JsonObject>().FirstOrDefault(x => string.Equals(x["Name"]?.GetValue<string>(), favFrom.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (u?["Id"]?.GetValue<string>() is not { } id) { favResult = $"No account called “{favFrom.Trim()}”."; return; }
+            if (id == me.UserId) { favResult = "That is your own account."; return; }
+            var name = u["Name"]!.GetValue<string>();
+            // an administrator's token reads and writes another user's settings
+            var them = me with { UserId = id };
+            if (await JfStats.PullProfileAsync(me) is not { } mine || await JfStats.PullProfileAsync(them) is not { } theirs) { favResult = "Couldn't read the two profiles."; return; }
+            var dir = Path.Combine(Paths.Root, "backups"); Directory.CreateDirectory(dir);
+            var stamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss");
+            string Safe(string x) => string.Concat(x.Select(c => char.IsLetterOrDigit(c) ? c : '_'));
+            File.WriteAllText(Path.Combine(dir, $"profile-{Safe(name)}-{stamp}.json"), theirs.ToJsonString());
+            File.WriteAllText(Path.Combine(dir, $"profile-{Safe(me.UserName)}-{stamp}.json"), mine.ToJsonString());
+            var (cleaned, removed) = FLACie.Core.FavouriteCopies.RemoveCopied(mine, theirs, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            if (removed > 0) await JfStats.PushProfileAsync(them, cleaned);
+            var kept = (cleaned["favorites"] as System.Text.Json.Nodes.JsonArray)?.Count ?? 0;
+            favResult = removed == 0 ? $"None of your hearts were in {name}'s favourites ({kept} of their own)." : $"Took {removed} of your hearts out of {name}'s favourites; {kept} of their own kept. Both profiles are saved in backups.";
+            Log.Add("admin", me.UserName, $"took {removed} copied favourites out of {name}'s");
+        }
+        catch (Exception e) { favResult = "Couldn't: " + e.Message; }
+        finally { favBusy = false; }
+    }
 }

@@ -2,10 +2,9 @@
 
 Made by tests/web-smoke/design-audit.spec.ts (AUDIT=1) on 2026-11-30. The type hierarchy (design/tokens.json "type", PC px): display 64, title 34, section 26, item 15, body 15, meta 13, label 11, lyrics 22. Each off-scale size names the role it is nearest to.
 
-## Font families in use (5; the design has 3: Instrument Serif, Archivo, DM Mono)
-- **Inter** (NOT in the design): 26 page views, e.g. PC 1440x900 /; PC 1440x900 /search
+## Font families in use (4; the design has 3: Instrument Serif, Archivo, DM Mono)
+- **Archivo**: 26 page views, e.g. PC 1440x900 /; PC 1440x900 /search
 - **Instrument Serif**: 24 page views, e.g. PC 1440x900 /; PC 1440x900 /search
-- **Archivo**: 24 page views, e.g. PC 1440x900 /; PC 1440x900 /search
 - **DM Mono**: 14 page views, e.g. PC 1440x900 /; PC 1440x900 /search
 - **ui-monospace** (NOT in the design): 2 page views, e.g. PC 1440x900 /; phone 390x844 /
 

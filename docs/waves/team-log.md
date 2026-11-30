@@ -846,3 +846,7 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
       - Found why: the file is MARINA's "Bubblegum Bitch" (LRCLIB has it with synced lyrics at 155 s, the same 2:35) tagged with another artist (Sipsimees, likely the uploader). Lyrics are looked up by title AND artist, so nothing matched.
       - Fix in FLACie.Core/Lyrics.cs: when the artist finds nothing, search LRCLIB by title alone and take a result whose length is within ~2 s of the song's, synced first. The length check keeps it from picking a different song with the same name (LRCLIB has five other "Bubblegum Bitch").
       - The same on the phone. A test with this case.
+  18. The DJ button (owner, 30 Nov):
+      - Remove the "DJ on" text under the button (added in b149). It is the only button with words under it. On shows in the button itself, lit like the others.
+      - Pressing it opens a DJ panel like the EQ and volume pop-ups: on/off and every DJ setting in one place (how often it talks, when it skips, its voice, what it says between songs, requests), with a link to the DJ settings page for the rest.
+      - On every platform: a pop-up on the web, a sheet on the phone (item 7).

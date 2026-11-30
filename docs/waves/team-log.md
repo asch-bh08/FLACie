@@ -824,4 +824,4 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
   11. Settings (and every page that is a narrow column) on a wide screen leaves a big empty band on the right (owner, 30 Nov: "why wasted space").
       - Use the width: two columns of settings, or the section list beside the settings.
       - Or fill the room with Now Playing's look: the cover's colour wash and glow behind the page, and the current song's card at the side.
-      - The same check on every page at every window size: no empty half-screens.
+      - The same check on every page at every window size: no empty half-screens. Owner: use the room for that page itself first (more settings, more of whatever the page holds), whichever fits each page best.

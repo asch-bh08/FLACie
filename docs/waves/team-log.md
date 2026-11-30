@@ -904,3 +904,4 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
       - Touch targets at least 48 dp with room between them, nothing tiny at the screen edges.
       - Taps that land: no lost taps on the copy drawn first, no double-fires.
       - Check on the emulator at every size: target sizes, gaps, and that a scroll never fires a tap (as the circle selector plan).
+  ALSO (owner, 30 Nov): every page criticised above on the web looks as bad or worse on the phone and isn't made for it. Each item is done on the phone app too, made for a phone (touch, one hand, small screens, item 33), not a shrunk web page. Screenshots of each page on the phone at every size before calling it done.

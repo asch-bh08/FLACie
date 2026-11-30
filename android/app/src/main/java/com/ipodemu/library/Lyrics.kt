@@ -101,16 +101,23 @@ class LyricsProvider(private val app: App) {
         val title = t.title.trim(); val artist = t.artist.trim()
         if (title.isEmpty() || !t.isMusic) return null
         val lead = primaryArtistDisplay(artist)
-        val q = http("$LRCLIB/search?track_name=${enc(stripFeat(title))}&artist_name=${enc(lead.ifEmpty { artist })}", UA) ?: return null
-        val arr = try { JSONArray(q) } catch (_: Exception) { return null }
-        val hits = List(arr.length()) { arr.getJSONObject(it) }
+        http("$LRCLIB/search?track_name=${enc(stripFeat(title))}&artist_name=${enc(lead.ifEmpty { artist })}", UA)?.let { closest(it, t, 20.0) }
+            ?.let { return fromLrclibJson(it) }   // (more than 20 s off: a different recording)
+        // nothing under this artist: the file may carry the wrong one (owner, 30 Nov: MARINA's "Bubblegum Bitch" tagged with its uploader). The title
+        // alone, taken only within 2 s of this song's length (LRCLIB has five other songs of that name), as the server does (FLACie.Core Lyrics)
+        if (t.durationMs <= 0) return null
+        val q = http("$LRCLIB/search?track_name=${enc(stripFeat(title))}", UA) ?: return null
+        return closest(q, t, 2.0)?.let { fromLrclibJson(it) }
+    }
+
+    /** The search hit with lyrics nearest the song's length (synced ones first), or null when even that is more than [withinS] seconds off. */
+    private fun closest(json: String, t: Track, withinS: Double): JSONObject? {
+        val arr = try { JSONArray(json) } catch (_: Exception) { return null }
+        fun off(h: JSONObject) = if (t.durationMs > 0) kotlin.math.abs(h.optDouble("duration", 0.0) - t.durationMs / 1000.0) else 0.0
+        val best = List(arr.length()) { arr.getJSONObject(it) }
             .filter { !it.optString("syncedLyrics").isNullOrBlank() || !it.optString("plainLyrics").isNullOrBlank() }
-        val best = hits.minByOrNull { h ->
-            val d = if (t.durationMs > 0) kotlin.math.abs(h.optDouble("duration", 0.0) - t.durationMs / 1000.0) else 0.0
-            d + if (h.optString("syncedLyrics").isNullOrBlank()) 5 else 0   // prefer synced when lengths are close
-        } ?: return null
-        if (t.durationMs > 0 && kotlin.math.abs(best.optDouble("duration", 0.0) - t.durationMs / 1000.0) > 20) return null   // a different recording
-        return fromLrclibJson(best)
+            .minByOrNull { off(it) + if (it.optString("syncedLyrics").isNullOrBlank()) 5 else 0 } ?: return null
+        return if (off(best) > withinS) null else best
     }
 
     private fun fromLrclibJson(o: JSONObject): Lyrics? {

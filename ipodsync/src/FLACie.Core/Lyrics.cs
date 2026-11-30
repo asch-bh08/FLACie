@@ -107,12 +107,21 @@ public sealed partial class LyricsService(HttpClient http, JellyfinClient jf, st
         var lead = LeadArtist(artist) is { Length: > 0 } l ? l : artist;
         if (await FromLrclibExact(t, ct, ask) is { } hit) return hit;
         // no exact match (another album/edition, or length off): search, and take the closest-length hit that has lyrics
-        if (await Http($"{Lrclib}/search?track_name={Enc(StripFeat(title))}&artist_name={Enc(lead)}", ct, ask) is not { } q || ParseJson(q) is not JsonArray arr) return null;
-        var hits = arr.OfType<JsonObject>().Where(h => Has(h, "syncedLyrics") || Has(h, "plainLyrics")).ToList();
-        var best = hits.MinBy(h => (t.DurationMs > 0 ? Math.Abs((h["duration"]?.GetValue<double>() ?? 0) - t.DurationMs / 1000.0) : 0) + (Has(h, "syncedLyrics") ? 0 : 5));
-        if (best is null) return null;
-        if (t.DurationMs > 0 && Math.Abs((best["duration"]?.GetValue<double>() ?? 0) - t.DurationMs / 1000.0) > 20) return null; // a different recording
-        return FromJson(best);
+        if (await Http($"{Lrclib}/search?track_name={Enc(StripFeat(title))}&artist_name={Enc(lead)}", ct, ask) is { } q && ParseJson(q) is JsonArray arr
+            && Closest(arr, t, 20) is { } best) return FromJson(best);   // (more than 20 s off: a different recording)
+        // nothing under this artist: the file may carry the wrong one (owner, 30 Nov: MARINA's "Bubblegum Bitch" tagged with its uploader). The
+        // title alone, taken only when a hit is within 2 s of this song's length: LRCLIB has five other songs of that name, all other lengths
+        if (t.DurationMs <= 0) return null;
+        if (await Http($"{Lrclib}/search?track_name={Enc(StripFeat(title))}", ct, ask) is not { } q2 || ParseJson(q2) is not JsonArray arr2) return null;
+        return Closest(arr2, t, 2) is { } any ? FromJson(any) : null;
+    }
+
+    /// <summary>The search hit with lyrics nearest this song's length (synced ones first), or null when even that is more than [withinS] seconds off.</summary>
+    static JsonObject? Closest(JsonArray arr, Track t, double withinS)
+    {
+        double Off(JsonObject h) => t.DurationMs > 0 ? Math.Abs((h["duration"]?.GetValue<double>() ?? 0) - t.DurationMs / 1000.0) : 0;
+        var best = arr.OfType<JsonObject>().Where(h => Has(h, "syncedLyrics") || Has(h, "plainLyrics")).MinBy(h => Off(h) + (Has(h, "syncedLyrics") ? 0 : 5));
+        return best is null || Off(best) > withinS ? null : best;
     }
 
     async Task<Lyrics?> FromNetease(Track t, CancellationToken ct, Ask ask)

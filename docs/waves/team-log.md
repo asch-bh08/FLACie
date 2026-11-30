@@ -940,3 +940,27 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
     - item 35 spacing tokens and the audit for them;
     - item 10.
   Flaky: CoverFilesTest twentyRowsSavingTheSamePictureAtOnce failed twice today and passed on rerun.
+- 30 Nov ~22:50 Local HANDOFF (90% weekly; owner's go: work to 90-95%, then stop). Nothing deployed or released. Branch ui/living-sleeve, all pushed.
+  DONE tonight:
+    - item 34, one icon set: design/icons.json makes the web, mini player, phone and Windows iPod-sync icons, and gen --check fails on drift.
+    - item 6, type: tokens "type" roles (PC/phone sizes). Inter removed (the base font is Archivo). The kit's title/section and the shared pieces moved onto the roles; 18 off-scale sizes left of 21.
+    - item 35, spacing: tokens "space" scale; 14 phone screens snapped (82 values, design/snap-phone-spacing.mjs).
+    - item 10 (web): section links underlined, Clear quiet, focus rings inset.
+    - item 12: only Jam lit on /jam.
+    - item 18: no "DJ on" words.
+    - item 21: no mini-player Back pill.
+    - item 17: lyrics by title alone within 2 s of the length, server and phone; old misses retried.
+    - Phone: the lit bottom tab is a rounded square, not a pill (owner, late).
+  TOOLS (use these, they are cheap):
+    - node design/gen.mjs (--check);
+    - AUDIT=1 npx playwright test design-audit, which writes docs/audit/web.md: families, off-scale sizes with the nearest role and the elements behind each, stray icons;
+    - node design/audit-phone.mjs, which writes docs/audit/phone.md: phone paddings, gaps and font sizes off the scales by file (224 left);
+    - node design/snap-phone-spacing.mjs <files> [--dry].
+  LEFT, in order:
+    1. Finish item 6 from docs/audit/web.md: Search's h2.section stays 24, the small/12.5 secondary lines, the wordmark, mood names (choose a role by hand, not just the nearest). Then make the audit a gate (fail on any off-scale size).
+    2. Item 35 on the rest of the phone with the snap tool: PlayerUi, SyncModeUi, InfoPanel, then LivingSleeve and NowPlayingUi LAST and carefully (NowPlayingFit tests + the fit walk).
+    3. Item 10 on the phone: Settings section buttons as an underlined row, Clear quiet.
+    4. Then items 7 (sheets / navigation), 22-23 (song lists), the Home plan (docs/plan-home-orbits.md), 3/16/20 (Search), 4 (Import), 5 (audio test), 13 (Jam), 14 (account panel), 19 (max volume), 24-33. Item 31 (lyrics timing after Retro) needs a repro first.
+  Notes:
+    - The phone's Library tiles still cut "Favouri..." at 320 dp (pre-existing).
+    - Flaky tests seen: CoverFilesTest (twice), 1y-recent-search, 1q-dj voices, 1y-home menu links; each passed on rerun.

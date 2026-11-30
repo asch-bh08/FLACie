@@ -30,7 +30,8 @@ public sealed partial class LyricsService(HttpClient http, JellyfinClient jf, st
         if (File.Exists(file) && File.ReadAllText(file) is var cached)
         {
             var nl = cached.IndexOf('\n'); var head = nl < 0 ? cached : cached[..nl];
-            if (cached.StartsWith("#none")) result = DateTime.UtcNow - File.GetLastWriteTimeUtc(file) > MissFor ? await Fetch(t, account, file, ct) : null;
+            // a miss from before the title-only search (a bare "#none", 30 Nov) is asked again at once; a newer one waits out MissFor
+            if (cached.StartsWith("#none")) result = cached.TrimEnd() == "#none" || DateTime.UtcNow - File.GetLastWriteTimeUtc(file) > MissFor ? await Fetch(t, account, file, ct) : null;
             // saved before LRCLIB's exact match came first: Jellyfin's file is looked at again once (the new order marks what it saves with "\t2")
             else if (head.TrimEnd('\r') == "Jellyfin") result = await Fetch(t, account, file, ct) ?? Parse(cached[(nl + 1)..], "Jellyfin");
             else result = Parse(cached[(nl + 1)..], head.Split('\t')[0].TrimEnd('\r'));
@@ -64,7 +65,7 @@ public sealed partial class LyricsService(HttpClient http, JellyfinClient jf, st
         if (l is null && ask.Unanswered) return null;
         try
         {
-            File.WriteAllText(file, l is null ? "#none" : l.Source + "\t2\n" + string.Join("\n", l.Lines.Select(x => l.Synced ? $"[{Stamp(x.TimeMs)}]{x.Text}" : x.Text)));
+            File.WriteAllText(file, l is null ? "#none 2" : l.Source + "\t2\n" + string.Join("\n", l.Lines.Select(x => l.Synced ? $"[{Stamp(x.TimeMs)}]{x.Text}" : x.Text)));
         }
         catch (IOException) { }
         return l;

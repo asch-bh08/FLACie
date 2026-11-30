@@ -884,3 +884,8 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
   27. The song menu (... on Now Playing and every song), with item 7's half-height sheet. Make it much better: a clear hierarchy, the most-used first, better UI. Today it is quick tiles, then a long list (Go to artist / album, Share, Download, Not for me, Rate, The DJ and this song, Speed, Sleep timer, More...).
   28. Drag and swipe on a PC like on a phone (owner, 30 Nov): wherever the phone swipes (the graph tabs, shelves and rows of covers, Now Playing's Lyrics / Info / Up next, carousels), a mouse drag does the same on the web, with the same momentum and snap.
   29. Close buttons: one X, in one place, everywhere. The full-screen graph says "Close" as a word in a box at the top right below the tabs; the owner prefers the X icon. Every close (pop-ups, sheets, panels, the graph, the player) uses the same X button, in the same corner, at the same size.
+  30. Retro (owner, 30 Nov):
+      - The chosen chip in the panel ("Classic" under Model) is cut off at its right edge: the word runs into the chip's border. Chips are drawn whole, text inside the padding (with item 10's focus-ring fix).
+      - Retro's "< Back" is a word in a box at the top left: make it the app's own back / close (item 29), the same as everywhere.
+      - Back goes to the page you came from, not Home: opening Retro from full-screen Now Playing and pressing Back must return to full-screen Now Playing. The same rule for every back in the app (item 7).
+      - The settings panel's "Done" goes the same way (one close).

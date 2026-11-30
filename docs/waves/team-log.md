@@ -984,3 +984,8 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
         - remove from Dad's the entries identical to the owner's (same song AND same saved time "w": the copy kept the owner's times);
         - save, and show the count removed. The owner presses it once.
       - Hearts: one heart drawing everywhere (icons.json "heart"); check the search list's heart on web and phone looks good (owner: "down to the shape of the heart").
+  MORNING REPORT (owner, 30 Nov ~23:45), with the b149.1 release: ONE simple table, sent to the owner:
+    - what was broken or bad (and the fix);
+    - what is new;
+    - what is not done;
+    - the numbers, b148 next to b149.1 on the emulator (tools/loadtest run-android.ps1 -Profile fast, the same scenarios for both APKs): time to sound on play, skip and seek, search-to-results, page/library load, cold start, memory (PSS) and CPU during play.

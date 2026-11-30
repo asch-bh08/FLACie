@@ -877,21 +877,38 @@ private fun SleeveCard(id: String, snap: PlayerSnap, t: Track, p: SleevePalette,
 private fun SleeveSeekLine(pos: State<Long>, dur: State<Long>, p: SleevePalette, modifier: Modifier) {
     val app = LocalApp.current
     var drag by remember { mutableFloatStateOf(-1f) }
+    // where it was let go, held until the song gets there (or 1.5 s), so the thumb does not jump back to the old place first (owner, 30 Nov)
+    var held by remember { mutableFloatStateOf(-1f) }
+    var heldAt by remember { mutableLongStateOf(0L) }
     val d = dur.value.coerceAtLeast(1)
-    val frac = if (drag >= 0f) drag else (pos.value.toFloat() / d).coerceIn(0f, 1f)
+    val now = (pos.value.toFloat() / d).coerceIn(0f, 1f)
+    if (held >= 0f && (kotlin.math.abs(now - held) * d < 1500f || System.currentTimeMillis() - heldAt > 1500)) SideEffect { held = -1f }
+    val frac = if (drag >= 0f) drag else if (held >= 0f) held else now
     Column(modifier.fillMaxWidth().padding(top = 10.dp)) {
         Box(
-            Modifier.fillMaxWidth().height(28.dp)
+            Modifier.fillMaxWidth().height(44.dp)
                 .semantics { contentDescription = "Seek"; stateDescription = fmtTime((frac * d).toLong()) + " of " + fmtTime(d) }
+                // one gesture, claimed the moment the finger is down: Lyrics and Info sit in a pager that swipes sideways, and a drag that had to
+                // travel first before it counted was often taken by the pager (the page turned instead of the song moving; owner, 30 Nov). A tap
+                // and a drag both end where the finger lifts
                 .pointerInput(Unit) {
-                    detectTapGestures { o -> app.player.seekTo(((o.x / size.width).coerceIn(0f, 1f) * app.player.durationMs).toLong()) }
-                }
-                .pointerInput(Unit) {
-                    detectHorizontalDragGestures(
-                        onDragStart = { o -> drag = (o.x / size.width).coerceIn(0f, 1f) },
-                        onDragEnd = { app.player.seekTo((drag * app.player.durationMs).toLong()); drag = -1f },
-                        onDragCancel = { drag = -1f },
-                    ) { ch, _ -> drag = (ch.position.x / size.width).coerceIn(0f, 1f) }
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        down.consume()
+                        drag = (down.position.x / size.width).coerceIn(0f, 1f)
+                        while (true) {
+                            val ev = awaitPointerEvent()
+                            val c = ev.changes.firstOrNull { it.id == down.id } ?: break
+                            c.consume()
+                            drag = (c.position.x / size.width).coerceIn(0f, 1f)
+                            if (!c.pressed) break
+                        }
+                        if (drag >= 0f) {
+                            held = drag; heldAt = System.currentTimeMillis()
+                            app.player.seekTo((drag * app.player.durationMs).toLong())
+                        }
+                        drag = -1f
+                    }
                 }
                 .drawBehind {
                     // a little bolder than a hairline, and a tall rounded-rectangle thumb, the kit's button shape (owner, 26 Nov: "too plain")

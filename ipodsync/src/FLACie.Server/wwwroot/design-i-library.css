@@ -12,8 +12,8 @@ h2.section { font-family: var(--serif); font-weight: 400; font-size: clamp(26px,
 .track { border-radius: 14px; }
 .track .cover, .track .cover img { border-radius: 10px; }
 .track-title { font-weight: 600; }
-.track-time { font-family: var(--mono); font-size: 12px; }
-.track .badge, .sr-hero .badge { font-family: var(--mono); font-weight: 500; font-size: 10px; letter-spacing: .06em; border-radius: 6px; padding: 3px 7px; }
+.track-time { font-family: var(--mono); font-size: var(--k-type-meta); }
+.track .badge, .sr-hero .badge { font-family: var(--mono); font-weight: 500; font-size: var(--k-type-label); letter-spacing: .06em; border-radius: 6px; padding: 3px 7px; }
 .track .badge.fmt, .sr-hero .badge.fmt { background: var(--tone, var(--surface-3)); color: var(--tonefg, var(--dim)); }
 .track .badge.fmt.hires, .sr-hero .badge.fmt.hires { background: linear-gradient(135deg, #ffd57d, #ffb12e); color: #2a1d00; }
 .track .badge.fmt.lossless, .sr-hero .badge.fmt.lossless { background: #1d2a1c; color: #b8f0a8; }
@@ -30,7 +30,7 @@ h2.section { font-family: var(--serif); font-weight: 400; font-size: clamp(26px,
 /* ---- album and artist grids: rounded covers, the artist avatars stay round ---- */
 .grid .card .cover.square, .row-scroll .card .cover.square, .grid .card .cover.square img, .row-scroll .card .cover.square img { border-radius: 16px; }
 .card.artist .cover.square, .card.artist .cover.square img { border-radius: 50%; }
-.card-sub { font-size: 12.5px; }
+.card-sub { font-size: var(--k-type-meta); }
 .sr-genres .chip { border-radius: 12px; background: none; border: 1px solid var(--i-line); font-family: var(--sans); font-weight: 500; }
 
 /* ---- the filter bar: Archivo, 12px corners, the open Filters button in the accent ---- */

@@ -3,7 +3,7 @@
 /* ---- /charts: rows like the song rows ---- */
 .chart-row { border-radius: 14px; }
 .chart-row .cover, .chart-row .cover img { border-radius: 10px; }
-.chart-row .rank { font-family: var(--mono); font-size: 12px; font-weight: 500; }
+.chart-row .rank { font-family: var(--mono); font-size: var(--k-type-meta); font-weight: 500; }
 .chart-text b { font-family: var(--sans); font-weight: 600; }
 .chart-text small { font-size: 13px; }
 .chart-row .btn { border-radius: 12px; }
@@ -17,7 +17,7 @@
   .detail-head > div.detail-text { flex: 0 0 auto; }
 
   .track .pills .badge:not(.fmt) { display: none; }
-  .track-src { display: inline-block; margin-left: 8px; vertical-align: 1px; font-family: var(--mono); font-weight: 500; font-size: 10px; letter-spacing: .06em; border-radius: 6px; padding: 2px 6px; background: var(--surface-3); color: var(--dim); }
+  .track-src { display: inline-block; margin-left: 8px; vertical-align: 1px; font-family: var(--mono); font-weight: 500; font-size: var(--k-type-label); letter-spacing: .06em; border-radius: 6px; padding: 2px 6px; background: var(--surface-3); color: var(--dim); }
 
   /* the bar: the device picker comes back beside Stop */
   .player .bar-right > .devpick { display: block; }

@@ -41,7 +41,7 @@
 .k-title i, .k-section i { font-style: italic; }
 .k-section { margin: 0; font-family: var(--k-serif); font-weight: 400; font-size: var(--k-section-size); line-height: 1.1; }
 /* a page's older h2.section that has taken the kit class keeps its spacing but takes the kit size (ONE APP 1b) */
-h2.section.k-section { font-size: 24px; line-height: 1.1; }
+h2.section.k-section { font-size: var(--k-type-section); line-height: 1.1; }
 .k-body { font-family: var(--k-sans); font-size: var(--k-body); line-height: 1.45; color: var(--ink); }
 .k-small { font-family: var(--k-sans); font-size: var(--k-small); line-height: 1.4; color: var(--dim); }
 .k-label { font-family: var(--k-mono); font-size: var(--k-label-size); font-weight: 500; letter-spacing: var(--k-label-track); text-transform: uppercase; color: var(--dim); }
@@ -139,7 +139,7 @@ h2.section.k-section { font-size: 24px; line-height: 1.1; }
 .sp .btn.danger, .login .btn.danger { background: none; border: 1px solid color-mix(in srgb, var(--danger) 60%, transparent); color: var(--danger); }
 .sp .subnav a, .sp .seg button, .sp .seg .chip, .login .tab, .hp .hp-tabs button { min-height: var(--k-btn-sm); border-radius: var(--k-r-btn); font-weight: 600; }
 .sp .page-head h1 { font-size: 30px; line-height: 1.05; }
-.sp .set-head h2, .sp .panel > h2, .sp .admin-block h2, .sp .shelf-head h2 { font-size: 24px; line-height: 1.1; }
+.sp .set-head h2, .sp .panel > h2, .sp .admin-block h2, .sp .shelf-head h2 { font-size: var(--k-type-section); line-height: 1.1; }
 
 /* ---------------------------------------------------------------- More and menus (ONE APP 1f)
    More (the account menu): who you are, then every place as a grid of kit slots, Sign out apart at the end */
@@ -172,7 +172,7 @@ h2.section.k-section { font-size: 24px; line-height: 1.1; }
 /* ---------------------------------------------------------------- headings that took the kit class keep the kit size over a page's older,
    more specific heading rule (ONE APP 1e: Devices, Jam); a danger small button is a red outline */
 h1.k-title, .sp .page-head h1.k-title { font-size: 30px; line-height: 1.05; }
-h2.k-section, .dv-h.k-section { font-size: 24px; line-height: 1.1; }
+h2.k-section, .dv-h.k-section { font-size: var(--k-type-section); line-height: 1.1; }
 .k-btn-sm.danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 60%, transparent); }
 
 /* ---------------------------------------------------------------- switch: 44 x 26, white knob 22, accent track */

@@ -8,7 +8,7 @@
 .dv-sec { margin: 26px 0 0; }
 .dv-h { margin: 0 0 12px; font-family: var(--serif); font-weight: 400; font-size: clamp(26px, 2.6vw, 34px); line-height: 1; letter-spacing: 0; }
 .dv-h i { font-style: italic; }
-.dv-note { margin: 4px 0 10px; color: var(--dim); font-size: 13.5px; line-height: 1.45; }
+.dv-note { margin: 4px 0 10px; color: var(--dim); font-size: var(--k-type-meta); line-height: 1.45; }
 
 /* ---- cards: rounded glass with the cover's colours washed in behind ---- */
 .dv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 14px; }
@@ -27,18 +27,18 @@
 .dv-kind { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--dv-glass); border: 1px solid var(--dv-rim); color: var(--ink); }
 .dv-name { font-size: 16px; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 auto; }
 .dv-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.dv-chip { font-style: normal; font-family: var(--sans); font-size: 11.5px; font-weight: 600; letter-spacing: .04em; padding: 3px 10px; border-radius: 999px;
+.dv-chip { font-style: normal; font-family: var(--sans); font-size: var(--k-type-label); font-weight: 600; letter-spacing: .04em; padding: 3px 10px; border-radius: 999px;
   border: 1px solid var(--i-line, #f4efe659); color: var(--dim); white-space: nowrap; }
 .dv-chip.you { border-color: color-mix(in srgb, var(--accent) 70%, transparent); color: var(--accent-text, var(--accent)); }
 .dv-chip.on { border-color: #4ee0a18c; color: #4ee0a1; }
 .dv-chip.off { border-style: dashed; }
-.dv-chip.seen { font-family: var(--mono); font-weight: 500; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; }
+.dv-chip.seen { font-family: var(--mono); font-weight: 500; font-size: var(--k-type-label); letter-spacing: .08em; text-transform: uppercase; }
 
 .dv-now { display: flex; gap: 14px; align-items: center; min-width: 0; }
 .dv-now > .cover { flex: none; border-radius: 12px; overflow: hidden; box-shadow: 0 8px 24px #0006; }
 .dv-song { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .dv-song b { font-family: var(--serif); font-weight: 400; font-size: 22px; line-height: 1.05; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dv-song span { color: var(--dim); font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dv-song span { color: var(--dim); font-size: var(--k-type-meta); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dv-bar { margin-top: 6px; height: 3px; border-radius: 3px; background: color-mix(in srgb, var(--ink, #f4efe6) 14%, transparent); overflow: hidden; }
 .dv-bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
 .dv-time { font-family: var(--mono); font-size: 11px; letter-spacing: .06em; color: var(--dim); font-variant-numeric: tabular-nums; }
@@ -71,7 +71,7 @@
 .dv-group { border-radius: 22px; background: var(--dv-glass); border: 1px solid var(--dv-rim); padding: 8px 8px 10px; }
 .dv-group-head { display: flex; align-items: center; gap: 10px; padding: 8px 10px 10px; flex-wrap: wrap; }
 .dv-group-head b { font-size: 15px; }
-.dv-group-head small { font-family: var(--mono); font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+.dv-group-head small { font-family: var(--mono); font-size: var(--k-type-label); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
 .dv-group-head .dv-kind { width: 28px; height: 28px; }
 .dv-moments { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .dv-moment { display: grid; grid-template-columns: 76px 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 10px; border-radius: 14px; }
@@ -82,9 +82,9 @@
 .dv-when small { font-family: var(--mono); font-size: 11px; color: var(--dim); }
 .dv-what { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .dv-what b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dv-what small { color: var(--dim); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dv-what small { color: var(--dim); font-size: var(--k-type-meta); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dv-more { margin: 6px 10px 0; }
-.dv-status { margin: 12px 0 0; font-family: var(--mono); font-size: 12px; letter-spacing: .04em; color: var(--accent-text, var(--accent)); }
+.dv-status { margin: 12px 0 0; font-family: var(--mono); font-size: var(--k-type-meta); letter-spacing: .04em; color: var(--accent-text, var(--accent)); }
 .dv-foot { margin: 26px 0 8px; }
 
 /* a phone-width page: the moment's button drops under its words, the time stays at the left */

@@ -16,7 +16,7 @@
 .sp .seg button.on, .sp .seg button.sel, .sp .seg button[aria-pressed=true], .sp .seg button[aria-checked=true], .sp .seg .on,
 .login .tab.on, .hp .hp-tabs button[aria-selected="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 700; }
 /* the count beside a Downloads tab stays a small number in the mono face */
-.sp .subnav a b { margin-left: 2px; font-family: var(--mono); font-size: 12px; font-weight: 500; color: var(--dim); }
+.sp .subnav a b { margin-left: 2px; font-family: var(--mono); font-size: var(--k-type-meta); font-weight: 500; color: var(--dim); }
 /* a press gives a small shrink, so the tap is felt without anything else moving */
 .sp .subnav a:active, .sp .seg button:active, .login .tab:active, .hp .hp-tabs button:active, .sp .btn:active, .login .btn:active, .sp .check-chip:active span { transform: scale(.96); }
 .sp .seg { gap: 8px; }

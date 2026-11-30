@@ -25,7 +25,7 @@
 /* what the song is to you: in your library (a green dot, as the phone's Owned tag) */
 .sr-have { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); white-space: nowrap; }
 .sr-have::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #7ce0a0; flex: none; }
-.sr-hero .pills .sr-have { font-family: var(--mono); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); }
+.sr-hero .pills .sr-have { font-family: var(--mono); font-size: var(--k-type-label); letter-spacing: .06em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); }
 
 /* Play, versions and the menu: a row of round buttons, always visible (no hover-only button) */
 .sr-hero-actions { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; cursor: default; }

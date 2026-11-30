@@ -361,7 +361,7 @@ ol.tracks > li { animation: m-rise .36s var(--m-ease) both; }
 .home-picklist .pick.big .cover, .home-picklist .pick.big .cover img { width: clamp(72px, 7vw, 108px) !important; height: clamp(72px, 7vw, 108px) !important; flex: none; border-radius: 12px; }
 .home-picklist .pick.big b { font-size: 15px; }
 .home-picklist > li.pick-big { margin-bottom: 8px; }
-.pick-q { font-style: normal; font-family: var(--mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim);
+.pick-q { font-style: normal; font-family: var(--mono); font-size: var(--k-type-label); letter-spacing: .08em; text-transform: uppercase; color: var(--dim);
   border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); border-radius: 6px; padding: 0 5px; margin-left: 6px; display: inline-block; vertical-align: 1px; line-height: 1.5; }
 .pick-q.hires { color: color-mix(in srgb, #f0c46a 80%, var(--ink)); border-color: color-mix(in srgb, #f0c46a 40%, transparent); }
 

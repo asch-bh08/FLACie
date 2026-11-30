@@ -13,7 +13,7 @@
 .rail a.active { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent-text); font-weight: 700; }
 .rail a.active .ic { color: currentColor; }
 .rail-group + .rail-group { border-top: 0; }
-.rail-label { font-family: var(--mono); font-weight: 500; font-size: 10.5px; letter-spacing: .14em; }
+.rail-label { font-family: var(--mono); font-weight: 500; font-size: var(--k-type-label); letter-spacing: .14em; }
 
 /* ---- Home's hero: the last cover, full width, fading into the page; a mono greeting over a serif headline, Shuffle all beside it ---- */
 .home-hero { --np-accent: var(--accent); position: relative; isolation: isolate; display: flex; align-items: flex-end; min-height: clamp(220px, 34vh, 340px);
@@ -168,7 +168,7 @@ section.set[hidden] { display: none !important; }
 .x-bar.compact { position: static; background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 0; margin: 0 0 10px; animation: none; }
 
 /* what each search result is (owner, 7 Nov: "a label or small symbol on every result, like Spotify"): a small word before the line under its title */
-.kind-tag { display: inline-block; margin-right: 6px; padding: 1px 6px; border-radius: 6px; background: color-mix(in srgb, var(--ink, #f4efe6) 12%, transparent); color: var(--ink, #f4efe6); font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; vertical-align: 1px; line-height: 1.5; }
+.kind-tag { display: inline-block; margin-right: 6px; padding: 1px 6px; border-radius: 6px; background: color-mix(in srgb, var(--ink, #f4efe6) 12%, transparent); color: var(--ink, #f4efe6); font-size: var(--k-type-label); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; vertical-align: 1px; line-height: 1.5; }
 
 /* ---- Home A (owner, 11 Nov): tonight's pick, a glass card in the cover's colours beside (PC) or under (phone) the headline ---- */
 .home-hero { min-height: clamp(260px, 40vh, 400px); }
@@ -237,7 +237,7 @@ section.set[hidden] { display: none !important; }
 .home-now .cover { flex: none; border-radius: 14px; }
 .home-now .cover img { border-radius: 14px; }
 .home-now-text { display: flex; flex-direction: column; min-width: 0; }
-.home-now-text small { display: flex; align-items: center; font-family: var(--mono); font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-text, var(--accent)); }
+.home-now-text small { display: flex; align-items: center; font-family: var(--mono); font-size: var(--k-type-label); letter-spacing: .12em; text-transform: uppercase; color: var(--accent-text, var(--accent)); }
 .home-now-text b, .home-now-text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-now-text > span { font-size: 13px; color: var(--dim); }
 /* Carry on is the Playing now card (owner, 30 Nov): its label's play mark sits where the moving bars do */

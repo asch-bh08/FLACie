@@ -37,7 +37,7 @@ main.content > :nth-child(3) { animation: j-in .32s var(--j-ease) .08s backwards
 .track-main:active, .q-row:active { transform: scale(.99); }
 
 /* ---- the side menu: words in the sans (no typewriter captions), the page you are on a soft pill, folding to icons smoothly ---- */
-.rail-label { font-family: var(--sans); font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: none; color: var(--dim); }
+.rail-label { font-family: var(--sans); font-size: var(--k-type-label); font-weight: 600; letter-spacing: .04em; text-transform: none; color: var(--dim); }
 .rail a { min-height: 40px; }
 @media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) { .rail { transition: width .26s var(--j-ease), padding .26s var(--j-ease); } }
 
@@ -92,7 +92,7 @@ main.content > :nth-child(3) { animation: j-in .32s var(--j-ease) .08s backwards
 .car { position: absolute; inset: 0; background: #07080c; }
 .car-top { grid-area: top; display: flex; align-items: center; justify-content: space-between; }
 .car-tag { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent);
-    font: 500 12px/1 "DM Mono", monospace; letter-spacing: .14em; text-transform: uppercase; }
+    font: 500 var(--k-type-meta)/1 "DM Mono", monospace; letter-spacing: .14em; text-transform: uppercase; }
 .car-tag i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: car-pulse 1.6s ease-in-out infinite; }
 @keyframes car-pulse { 50% { opacity: .35; transform: scale(.7); } }
 .car-exit { display: inline-flex; align-items: center; gap: 8px; height: 56px; padding: 0 22px; border: 0; border-radius: 28px; background: #ffffff24; color: inherit; font: 700 18px/1 inherit; cursor: pointer; }

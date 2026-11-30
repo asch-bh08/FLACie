@@ -31,7 +31,7 @@
 /* a PC: the controls in the middle of the bar, and under them the seek bar with the time at either end: where it is on the left, the song's length on the right */
 @media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
   .player .bar-controls { flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
-  .player .seek { display: flex; align-items: center; gap: 10px; width: min(560px, 100%); max-width: none; font: 500 12px 'DM Mono', ui-monospace, monospace; color: rgba(244, 239, 230, .75); }
+  .player .seek { display: flex; align-items: center; gap: 10px; width: min(560px, 100%); max-width: none; font: 500 var(--k-type-meta) 'DM Mono', ui-monospace, monospace; color: rgba(244, 239, 230, .75); }
   .player .seek span { flex: none; width: 44px; font-variant-numeric: tabular-nums; }
   .player .seek span:first-of-type { text-align: right; }
   .player .seek span:last-of-type { text-align: left; }
@@ -57,10 +57,10 @@
   .player .bar-song { gap: 12px; }
   .player .bar-song .cover { width: 48px; height: 48px; border-radius: 12px; }
   .player .bar-text b { font-size: 20px; }
-  .player .bar-text small { font-size: 12px; }
+  .player .bar-text small { font-size: var(--k-type-meta); }
   /* the download tag stays ("Downloaded · 4m ago"), small, under the artist */
   .player .bar-text .dl-tag { margin: 1px 0 0; font-size: 11px; }
-  .player .bar-chip { font-size: 10px; padding: 2px 6px; }
+  .player .bar-chip { font-size: var(--k-type-label); padding: 2px 6px; }
   .player .bar-controls .buttons { gap: 6px; }
   .player .play { width: 54px; height: 44px; border-radius: 16px; }
   .player .bar-controls .buttons .icon-btn:nth-child(2), .player .bar-controls .buttons .icon-btn:nth-child(4) { width: 42px; height: 40px; }
@@ -119,7 +119,7 @@ body.np-open .dl-activity { display: none; }
 .player .bar-menu [role=menuitem]:hover { background: var(--surface-3); }
 .player .bar-menu [role=menuitem] span { display: grid; gap: 2px; }
 .player .bar-menu [role=menuitem] b { font-size: 14px; font-weight: 600; }
-.player .bar-menu [role=menuitem] small { font-size: 12px; color: var(--dim); }
+.player .bar-menu [role=menuitem] small { font-size: var(--k-type-meta); color: var(--dim); }
 .player .bar-menu [role=menuitem].on b { color: var(--accent-text); }
 
 /* ---- the bar fits every window (owner, 10 Nov: the controls must never need a scroll or hang off the screen) ---- */
@@ -162,8 +162,8 @@ body.np-open .dl-activity { display: none; }
    slider (the mute button stays), then Full screen (a tap on the song opens it), then shuffle and repeat (into More). A phone keeps its compact card. ==== */
 .player { --bb: 44px; --bgap: 6px; --mid: 400px; }
 .player .bar-chip { padding: 3px 7px; border: 0; border-radius: var(--k-r-fmt, 5px); background: var(--t); color: var(--tf);
-  font: 500 10.5px/1.3 'DM Mono', ui-monospace, monospace; letter-spacing: .06em; text-transform: uppercase; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .player .bar-chip { letter-spacing: 0; font-size: 10px; } }
+  font: 500 var(--k-type-label)/1.3 'DM Mono', ui-monospace, monospace; letter-spacing: .06em; text-transform: uppercase; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .player .bar-chip { letter-spacing: 0; font-size: var(--k-type-label); } }
 .player .bar-chip.hires { background: #ffc857; color: #2a1d00; }
 .player .bar-controls .buttons > [data-pip="shuffle"], .player .bar-controls .buttons > [data-pip="repeat"] { width: var(--bb); height: var(--bb); border-radius: var(--k-r-btn, 16px); }
 .player .bar :is(.buttons, .bar-right, .devpick, .bar-more) > .icon-btn.on { background: color-mix(in srgb, var(--a) 22%, transparent); color: var(--a); }

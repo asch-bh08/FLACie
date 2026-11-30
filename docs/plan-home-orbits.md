@@ -10,6 +10,14 @@ The owner's sketches: covers as circles around a big centre circle, like a ring 
 - **One cover size per ring:** no mix of big and small cards (the owner: "commit to the large covers or small").
 - **Phone: two carousels,** one for Quick picks and one for Playlists. Each is a ring you scroll round with a swipe, where the cover at the front is big and the rest shrink round the sides; it plays when tapped.
 
+## The hero: what's playing, given the empty space (owner, 30 Nov)
+
+- **What it fills:** the big picture at the top of Home is mostly empty above "Put on something".
+- **What goes there:** what's playing, with room to breathe: the cover's picture as the background (as now), and over it, blended in rather than in a box, the song, the artist and either the line being sung (synced lyrics) or the song's info (format, quality).
+- **Tap to open:** pressing it opens Now Playing.
+- **Gaps closed:** the greeting, Carry on / Playing now and Shuffle all move up into that space, so the rings and the rest of Home get the room below. There's no empty band, and still nothing to scroll for.
+- **Nothing playing:** the space goes back to Carry on and the greeting, still tight.
+
 ## The rules that matter most
 
 - **No wrong taps.**
@@ -47,7 +55,7 @@ The owner's sketches: covers as circles around a big centre circle, like a ring 
 
 ## Order
 
-1. Tokens and tests.
+1. Tokens and tests (the hero included).
 2. Web ring and centre.
 3. Phone carousels.
 4. The size walk on both, with screenshots to the owner before release.

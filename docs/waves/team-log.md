@@ -808,3 +808,9 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
      - the special ones: the Now Playing title, the hero.
      Then go through every page and sub menu so each piece of text uses one of those and nothing else (an audit like the button parity tool: a check that fails on a font size or family outside the scale).
   ALL of items 1-6 and docs/plan-home-orbits.md are for every platform (owner, 30 Nov): the web on a PC and on a phone, the Android app, the Windows app, tablets and the Fold, each in the form that suits it, same look and feel (ONE APP).
+  7. Navigation overhaul, every page, every platform, like Spotify's (owner, 30 Nov):
+     - Back closes pop-ups and sheets first, before leaving the page.
+     - Every pop-up and sheet can be swiped away.
+     - More (...) on Now Playing and every other menu opens as a half-height sheet that rises as you scroll it, but never covers the whole page.
+     - It closes on a tap outside it, a swipe down, a scroll down past its top, or Back.
+  8. Life in the whole app: taps and presses respond with animation everywhere, and on the web, hovering over buttons responds the way the circle selector does (grow, light up, lift).

@@ -1399,6 +1399,10 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
 
     /** The media session and notification live in the service: a queue restored after a kill has none until something starts it. */
     private fun ensureService() { try { ctx.startService(Intent(ctx, PlaybackService::class.java)) } catch (_: Exception) {} }
+    /** Press and hold on Now Playing's cover: 2x while the finger is down, the pitch kept (Media3 time-stretches), then back to normal speed.
+     *  Not in a Jam (everyone would drift apart) or while another device is being controlled. */
+    fun holdFast(on: Boolean) { if (interceptor != null && on) return; exo.setPlaybackSpeed(if (on) 2f else 1f) }
+
     fun toggle() { if (interceptor?.toggle() == true) return; if (wantsToPlay) exo.pause() else if (hasQueue) { ensureService(); ensurePrepared(); exo.play() } }
     fun pause() { exo.pause() }
     fun resume() { if (hasQueue) { ensureService(); ensurePrepared(); exo.play() } }

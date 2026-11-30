@@ -677,7 +677,7 @@ private fun SleeveFrame(snap: PlayerSnap, t: Track, p: SleevePalette, side: Dp, 
     val app = LocalApp.current
     val shape by rememberWaveShape(t)
     CoverFrame(t.artKey, snap.playing, shape, p, side, pos, dur, scrub, compact, shared = true,
-        onSeek = { app.player.seekTo(it) }, onToggle = { app.player.toggle() }, onSkip = { app.player.skipBy(it) })
+        onSeek = { app.player.seekTo(it) }, onToggle = { app.player.toggle() }, onSkip = { app.player.skipBy(it) }, onFast = { app.player.holdFast(it) })
 }
 
 /**
@@ -687,11 +687,13 @@ private fun SleeveFrame(snap: PlayerSnap, t: Track, p: SleevePalette, side: Dp, 
 @Composable
 private fun CoverFrame(
     artKey: String?, playing: Boolean, shape: IntArray?, p: SleevePalette, side: Dp, pos: State<Long>, dur: State<Long>, scrub: androidx.compose.runtime.MutableFloatState,
-    compact: Boolean, shared: Boolean, onSeek: (Long) -> Unit, onToggle: () -> Unit, onSkip: (Long) -> Unit,
+    compact: Boolean, shared: Boolean, onSeek: (Long) -> Unit, onToggle: () -> Unit, onSkip: (Long) -> Unit, onFast: ((Boolean) -> Unit)? = null,
 ) {
     // the gesture below outlives a recomposition, so it calls the newest lambdas (the remote's device report changes under it)
     val toggleNow by androidx.compose.runtime.rememberUpdatedState(onToggle)
     val seekNow by androidx.compose.runtime.rememberUpdatedState(onSeek)
+    val fastNow by androidx.compose.runtime.rememberUpdatedState(onFast)
+    var fast by remember { mutableStateOf(false) }
     val density = LocalDensity.current
     // the frame's width: room for the gap and the bars on each side of the cover (the web uses 40 px on a PC; a phone gets a little less). On a short
     // screen the band is compact (NowPlayingFit): shorter bars, the same 3 dp bars at the same spacing, so the graph keeps its detail
@@ -726,14 +728,22 @@ private fun CoverFrame(
                     val f0 = geo.fraction(down.position.x - cx, down.position.y - cy)
                     if (f0 == null) {
                         down.consume()
-                        // on the picture: a tap plays or pauses (a finger that slides far away is not a tap)
+                        // on the picture: a tap plays or pauses (a finger that slides far away is not a tap); held still while playing, the song
+                        // runs at 2x until the finger lifts (owner, 30 Nov), and lifting then is not a tap
                         var moved = false
-                        while (true) {
-                            val ev = awaitPointerEvent()
-                            val c = ev.changes.firstOrNull { it.id == down.id } ?: break
-                            if ((c.position - down.position).getDistance() > viewConfiguration.touchSlop) moved = true
-                            if (!c.pressed) { c.consume(); if (!moved) toggleNow(); break }
-                        }
+                        val t0 = System.nanoTime()
+                        try {
+                            while (true) {
+                                val ev = withTimeoutOrNull(50L) { awaitPointerEvent() }
+                                val c = ev?.changes?.firstOrNull { it.id == down.id }
+                                if (ev != null && c == null) break
+                                if (c != null && (c.position - down.position).getDistance() > viewConfiguration.touchSlop) moved = true
+                                if (!fast && !moved && playing && fastNow != null && (System.nanoTime() - t0) / 1_000_000 >= viewConfiguration.longPressTimeoutMillis) {
+                                    fast = true; fastNow?.invoke(true)
+                                }
+                                if (c != null && !c.pressed) { c.consume(); if (!moved && !fast) toggleNow(); break }
+                            }
+                        } finally { if (fast) { fast = false; fastNow?.invoke(false) } }
                         return@awaitEachGesture
                     }
                     // on the frame: nothing is claimed until SeekIntent says tap or scrub; a swipe goes on to the page untouched (owner, 11 Nov)
@@ -789,6 +799,9 @@ private fun CoverFrame(
                 .semantics { contentDescription = if (playing) "Pause" else "Play"; role = Role.Button },
             corner = corner, full = true,
         )
+        if (fast) Box(Modifier.align(Alignment.TopCenter).padding(top = frameW + 12.dp).background(Color(0xCC000000), RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 6.dp)) {
+            SText("2x  ▶▶", family = SleeveFonts.mono, size = 14f, weight = FontWeight.SemiBold, color = Color.White)
+        }
     }
 }
 

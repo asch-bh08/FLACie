@@ -1751,6 +1751,7 @@ window.flacie = (() => {
     unstash(key) { try { return localStorage.getItem(key); } catch { return null; } },
     ready() { return audio.readyState >= 3; },
     pause() { audio.pause(); },
+    playing() { return !audio.paused; },
     // the X on the bar: stop and let go of the file
     stop() { if (pendingLoad) { clearTimeout(pendingLoad); pendingLoad = 0; } audio.pause(); audio.removeAttribute("src"); audio.load(); document.title = "FLACie"; if ("mediaSession" in navigator) navigator.mediaSession.metadata = null; },
     seek(s) { if (isFinite(s)) { selfSeek = false; audio.currentTime = s; } },
@@ -2227,4 +2228,35 @@ document.addEventListener("click", (e) => {
   const go = B.navigateTo.bind(B);
   B.navigateTo = (u, o) => window.flacieHasRetro() || !isRetroPath(u) ? go(u, o) : retroReady().then(() => go(u, o));
   B._flacieRetroWrap = true;
+})();
+
+// Press and hold Now Playing's cover: the song runs at 2x (the pitch kept) until the finger or mouse lets go, then back to the speed it had
+// (owner, 30 Nov). A plain click still plays / pauses; the click that ends a hold is swallowed so it does not pause too. As on the phone.
+(() => {
+  let timer = 0, held = null, swallow = false;
+  let x0 = 0, y0 = 0;
+  const audioPlaying = () => window.flacie && window.flacie.playing();
+  const end = () => {
+    clearTimeout(timer); timer = 0;
+    if (!held) return;
+    window.flacie.rate(held.rate); held.el.classList.remove("fast"); held = null; swallow = true;
+    setTimeout(() => { swallow = false; }, 400);
+  };
+  document.addEventListener("pointerdown", (e) => {
+    const el = e.target.closest && e.target.closest(".ls-cover");
+    if (!el || e.button > 0) return;
+    x0 = e.clientX; y0 = e.clientY;
+    timer = setTimeout(() => {
+      timer = 0;
+      if (!audioPlaying()) return;
+      held = { el, rate: window.flacie.rate() }; window.flacie.rate(2); el.classList.add("fast");
+    }, 450);
+  }, true);
+  for (const ev of ["pointerup", "pointercancel"]) document.addEventListener(ev, end, true);
+  window.addEventListener("blur", end);
+  // a finger that slides away (a swipe) is not a hold
+  document.addEventListener("pointermove", (e) => { if (timer && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) { clearTimeout(timer); timer = 0; } }, true);
+  document.addEventListener("click", (e) => { if (swallow && e.target.closest && e.target.closest(".ls-cover")) { e.stopPropagation(); e.preventDefault(); swallow = false; } }, true);
+  // a long press on a phone opens the browser's picture menu: not on the cover
+  document.addEventListener("contextmenu", (e) => { if (e.target.closest && e.target.closest(".ls-cover")) e.preventDefault(); }, true);
 })();

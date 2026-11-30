@@ -222,6 +222,7 @@ const steps = {
   'settings-look': async () => { await fresh(); await tab('Settings'); await tapRe(/^Appearance$/, 0.1); },
   'ipod-home': async () => { await fresh(); await tab('Settings'); await tapRe(/^Appearance$/, 0.1); await tapRe(/^Mode/, 0.1); await tapRe(/^Classic$/, 0.2); await sleep(3000); },
 };
+const only = arg('screens') ? arg('screens').split(',') : null;
 const ORDER = ['library-empty', 'SEED', 'home', 'search', 'song-menu', 'album', 'artist', 'genre', 'playlist', 'favourites', 'np', 'np-more', 'np-info', 'np-lyrics', 'graph', 'devices', 'car', 'settings', 'settings-look'];
 const out = {};
 const run = async (size, id) => {
@@ -245,11 +246,13 @@ for (const size of sizes) {
   for (const id of ORDER) {
     if (id === 'SEED') { if (!seeded) { await seed(); seeded = true; } continue; }
     if (id === 'library-empty' && seeded) continue;
+    // --screens shoots only those (it was read but never used, so a three-screen check walked all nineteen)
+    if (only && !only.includes(id)) continue;
     await run(size, id);
   }
 }
 // the iPod skin last, at the first size: it should look exactly as before
-{ const size = sizes[0]; W = size.w * 2; H = size.h * 2; sh(`wm size ${W}x${H}`); sh('wm density 320'); await sleep(2500); clear(dump());
+if (!only || only.includes('ipod-home')) { const size = sizes[0]; W = size.w * 2; H = size.h * 2; sh(`wm size ${W}x${H}`); sh('wm density 320'); await sleep(2500); clear(dump());
   await run(size, 'ipod-home');
   key('KEYCODE_DPAD_CENTER'); await sleep(2500); shot(path.join(SHOTS, `${size.id}-ipod-next.png`)); }
 resetScreen();

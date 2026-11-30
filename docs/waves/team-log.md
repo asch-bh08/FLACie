@@ -825,3 +825,8 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
       - Use the width: two columns of settings, or the section list beside the settings.
       - Or fill the room with Now Playing's look: the cover's colour wash and glow behind the page, and the current song's card at the side.
       - The same check on every page at every window size: no empty half-screens. Owner: use the room for that page itself first (more settings, more of whatever the page holds), whichever fits each page best.
+  12. Bug (web): on /jam the side menu lights up Devices as well as Jam. Only the page you are on is lit (Jam is probably matched as part of Devices' links). Check every menu item for the same.
+  13. Jam page revamp (owner: "needs revamp so bad"):
+      - Today it is two small cards (Start a Jam, Join a Jam) floating in a mostly empty page.
+      - It should be a proper page in Now Playing's look: what is playing big, who is in the Jam, a clear Start / Join, the queue everyone shares, an invite link or code.
+      - It uses the whole width (item 11), on every platform.

@@ -14,6 +14,11 @@ const CSS = path.join(root, 'ipodsync/src/FLACie.Server/wwwroot/kit.css');
 const KT = path.join(root, 'android/app/src/main/java/com/ipodemu/player/KitTokens.kt');
 const START = '/* tokens: start (made by design/gen.mjs from design/tokens.json: edit there) */', END = '/* tokens: end */';
 
+// the one type hierarchy (tokens.json "type"): a size and a family per role, for each side
+const roles = () => Object.entries(all.type).filter(([k, v]) => v && typeof v === 'object' && k !== 'families');
+const typeVars = (side) => roles().map(([k, v]) => `--k-type-${k}: ${v[side]}px; --k-type-${k}-family: '${all.type.families[v.family]}';${v.weight ? ` --k-type-${k}-weight: ${v.weight};` : ''}`).join(' ');
+const typeKt = () => '/** The type hierarchy (phone sizes in sp): ' + roles().map(([k]) => k).join(', ') + '. */\n    ' + roles().map(([k, v]) => `const val TYPE_${k.toUpperCase()} = ${v.phone}f`).join('; ');
+
 function css() {
   const r = t.radius, b = t.sizes.big, g = t.sizes.tight, tb = t.transport.big, tt = t.transport.tight, tr = t.transport.radius;
   const trow = (x) => `--t-toggle-w: ${x.toggle[0]}px; --t-toggle-h: ${x.toggle[1]}px; --t-skip-w: ${x.skip[0]}px; --t-skip-h: ${x.skip[1]}px; --t-play-w: ${x.play[0]}px; --t-play-h: ${x.play[1]}px; --t-icon: ${x.icon}px; --t-play-icon: ${x.playIcon}px;`;
@@ -22,6 +27,7 @@ function css() {
   return [START,
     ':root {',
     `  --k-r-btn: ${r.button}px; --k-r-btn-sm: ${r.buttonSmall}px; --k-r-slot: ${r.slot}px; --k-r-card: ${r.card}px; --k-r-fmt: ${r.format}px; --k-r-cover: ${r.cover}px;`,
+    `  ${typeVars('web')}`,
     `  --k-touch: ${t.touch}px; --k-title-size: ${t.text.title}px; --k-section-size: ${t.text.section}px; --k-body: ${t.text.body}px; --k-small: ${t.text.small}px; --k-label-size: ${t.text.label}px; --k-label-track: ${t.text.labelTracking}em;`,
     `  --k-chip-px: ${t.chip.padX}px; --k-chip-gap: ${t.chip.gap}px; --k-chip-text: ${t.chip.text}px; --k-chip-icon: ${t.chip.icon}px; --k-row-gap: ${t.row.gap}px; --k-r-row: ${t.row.radius}px; --k-row-px: ${t.row.padX}px; --k-glass: ${t.glass.fill}; --k-rim: ${t.glass.rim};`,
     `  --t-r-toggle: ${tr.toggle}px; --t-r-skip: ${tr.skip}px; --t-r-play: ${tr.play}px; --t-on-tint: ${Math.round(t.transport.onTint * 100)}%;`,
@@ -70,6 +76,7 @@ object KitTokens {
     /** The glass under cards, slots and chips (ARGB). */
     val glassFill = androidx.compose.ui.graphics.Color(${argb(t.glass.fill)}); val glassRim = androidx.compose.ui.graphics.Color(${argb(t.glass.rim)})
     /** The five text styles (sp): title and section serif, body and small sans, label mono caps. */
+    ${typeKt()}
     const val TITLE = ${t.text.title}f; const val SECTION = ${t.text.section}f; const val BODY = ${t.text.body}f; const val SMALL = ${t.text.small}f; const val LABEL = ${t.text.label}f; const val LABEL_TRACK = ${t.text.labelTracking}f
 }
 `;

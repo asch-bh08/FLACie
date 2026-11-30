@@ -117,6 +117,7 @@ let streamDelay = 0, firstByte = 0;
 // that takes the request and goes quiet (1z-jellyfin-no-reply). Any other /__stream call without hang= clears it.
 let hang = '', hungId = '';
 let outageUntil = 0;
+let droppedRevoked = false, droppedSignIns = 0;   // /__revoke
 let prefsDelay = 0;
 // the library listing carries MediaSources/MediaStreams when asked (Fields=MediaSources,MediaStreams), like Jellyfin: plain songs are CD-quality FLAC.
 // The Hi-Res lab songs are left out on purpose, so 1e-hires.spec.ts keeps exercising the per-song read (with its one HTTP 500).
@@ -145,8 +146,8 @@ http
   .createServer(async (req, res) => {
     const u = new URL(req.url, 'http://x');
     const asListener = (req.headers.authorization || '').includes('Token="mock-token-listener"');
-    // the listener sees the same library: its user paths are answered as the tester's
-    const p = asListener ? u.pathname.replace(/^\/Users\/u2\//, '/Users/u1/') : u.pathname, q = u.searchParams, m = req.method;
+    // the listener (u2) and "dropped" (u3) see the same library: their user paths are answered as the tester's
+    const p = u.pathname.replace(/^\/Users\/u[23](?=\/|$)/, '/Users/u1'), q = u.searchParams, m = req.method;
     // request counter for the load tests: GET /__counts (totals by kind since the last POST /__reset). Not part of Jellyfin; no auth.
     if (p === '/__mock') return json(res, 200, { mock: true });   // marker: every test harness checks this before it talks to a Jellyfin
     if (p === '/__counts') return json(res, 200, counts);
@@ -157,7 +158,14 @@ http
     if (p === '/__prefs') { prefsDelay = Number(q.get('delay') || 0); return json(res, 200, { delay: prefsDelay }); }
     // /__outage?ms=3000: for that long every Jellyfin request answers 503, like a Jellyfin restarting (1z-song-outage); ms=0 ends it
     if (p === '/__outage') { outageUntil = Date.now() + Number(q.get('ms') || 0); return json(res, 200, { until: outageUntil }); }
-    if (!p.startsWith('/__') && p !== '/System/Info/Public' && Date.now() < outageUntil) return json(res, 503, { error: 'outage' });
+    // (the "dropped" account's token, in the Authorization header or as api_key / ApiKey in the address: see /__revoke. It sits out /__outage, so
+    // 1z-signed-out and 1z-song-outage, run side by side, do not trip each other)
+    const droppedAsks = (req.headers.authorization || '').includes('Token="mock-token-dropped-') || [q.get('api_key'), q.get('ApiKey'), q.get('apiKey')].some((k) => (k || '').startsWith('mock-token-dropped-'));
+    if (!p.startsWith('/__') && p !== '/System/Info/Public' && Date.now() < outageUntil && !droppedAsks) return json(res, 503, { error: 'outage' });
+    // /__revoke?on=1: the "dropped" account's token is refused from now on, as if removed in Jellyfin's dashboard while they listen (1z-signed-out);
+    // on=0 ends it. Its own account, so no other test's sign-in is touched
+    if (p === '/__revoke') { droppedRevoked = q.get('on') === '1'; return json(res, 200, { revoked: droppedRevoked }); }
+    if (droppedAsks && droppedRevoked && !p.startsWith('/__') && p !== '/System/Info/Public') return json(res, 401, { error: 'Invalid token' });
     if (p === '/__stream') { streamDelay = Number(q.get('delay') || 0); firstByte = Number(q.get('first') || 0); hang = q.get('hang') || ''; hungId = ''; return json(res, 200, { delay: streamDelay, first: firstByte, hang }); }
     // /__touch?id=s5&name=New title: the song was saved again (what a metadata edit does); the next MinDateLastSaved question returns it
     if (p === '/__touch') {
@@ -193,10 +201,12 @@ http
       const b = JSON.parse((await readBody(req)) || '{}');
       // 'revoked' signs in fine but its token is refused from then on (a token Jellyfin has dropped)
       if (b.Username === 'revoked' && b.Pw === 'pw') return json(res, 200, { User: { ...me, Name: 'revoked' }, AccessToken: 'dead-token' });
+      // 'dropped': the tester's library under its own token, which /__revoke can drop
+      if (b.Username === 'dropped' && b.Pw === 'pw') return json(res, 200, { User: { ...me, Name: 'dropped' }, AccessToken: `mock-token-dropped-${++droppedSignIns}` });   // (a new token each sign-in, as Jellyfin gives)
       if (b.Username === 'listener' && b.Pw === 'pw') return json(res, 200, { User: listener, AccessToken: 'mock-token-listener' });
       return b.Username === 'tester' && b.Pw === 'pw' ? json(res, 200, { User: me, AccessToken: 'mock-token' }) : json(res, 401, { error: 'bad' });
     }
-    if (!(req.headers.authorization || '').includes('Token="mock-token"') && !asListener) return json(res, 401, {});
+    if (!(req.headers.authorization || '').includes('Token="mock-token"') && !asListener && !droppedAsks) return json(res, 401, {});
     if (p === '/QuickConnect/Initiate') return json(res, 401, {});
     if (p === '/Users/Me') return json(res, 200, asListener ? listener : me);
     if (p.startsWith('/DisplayPreferences/')) {

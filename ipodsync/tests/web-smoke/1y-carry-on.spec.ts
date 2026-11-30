@@ -28,6 +28,11 @@ test('Carry on plays what was playing last', async ({ page }) => {
   const carry = page.getByRole('button', { name: /^Carry on/ });
   await expect(carry).toBeVisible({ timeout: 20_000 });
   await expect(carry).toContainText('Lab');
+  // the same card as Playing now (owner, 30 Nov): the cover, the label, the song and who sings it
+  await expect(carry).toHaveClass(/home-now/);
+  await page.locator('.home-hero-actions').screenshot({ path: 'C:/FLACie/docs/screens-b149/web-carry-on.png' });
   await carry.click();
   await expect(page.getByRole('button', { name: 'Pause', exact: true }).first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('.home-now:not(.carry-on)')).toBeVisible({ timeout: 10_000 });
+  await page.locator('.home-hero-actions').screenshot({ path: 'C:/FLACie/docs/screens-b149/web-playing-now.png' });
 });

@@ -39,7 +39,11 @@
             @if (lastTrack is not null && !Player.Playing)
             {
                 var resume = Player.Current ?? lastTrack;
-                <button class="btn primary carry-on" @onclick="() => CarryOn(resume)"><Icon Name="play" Size="18" />Carry on: <span class="carry-title">@resume.Title</span></button>
+                @* the same card as Playing now, with a play mark for the moving bars (owner, 30 Nov: the two looked like different apps) *@
+                <button class="home-now carry-on" @onclick="() => CarryOn(resume)" aria-label="@("Carry on: " + resume.Title + " by " + resume.Artist)">
+                    <Cover ArtKey="@(resume.ArtKey)" Size="56" />
+                    <span class="home-now-text"><small><Icon Name="play" Size="11" />Carry on</small><b class="carry-title">@resume.Title</b><span>@resume.Artist</span></span>
+                </button>
             }
             @* playing now: the song as a live card (its cover, bars that move, the name), a press opens the full-screen player (owner, 12 Nov: "alive") *@
             @if (Player.Playing && Player.Current is { } now)
@@ -49,7 +53,7 @@
                     <span class="home-now-text"><small><span class="eq on" aria-hidden="true"><i></i><i></i><i></i></span>Playing now</small><b>@now.Title</b><span>@now.Artist</span></span>
                 </button>
             }
-            <button class="btn @(lastTrack is not null && !Player.Playing ? "" : "primary") shuffle-all" data-np @onclick='() => ShuffleFull(Lib.Songs, "Your library")' disabled="@(Lib.Songs.Count == 0)"><Icon Name="shuffle" Size="18" />Shuffle all</button>
+            <button class="btn primary shuffle-all" data-np @onclick='() => ShuffleFull(Lib.Songs, "Your library")' disabled="@(Lib.Songs.Count == 0)"><Icon Name="shuffle" Size="18" />Shuffle all</button>
         </div>
     </div>
 </header>

@@ -200,18 +200,16 @@ private fun NavItem(t: Tab, selected: Boolean, modifier: Modifier, onClick: () -
     val src = remember { MutableInteractionSource() }
     val focused by src.collectIsFocusedAsState()
     val col = if (selected) sc.accent else Palette.dim
-    Column(modifier.wheelTracked().clickable(src, null, onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        // the chosen tab's pill grows out from the icon (a spring, transform and alpha only), and the icon gives a small bounce as it is chosen
+    // the chosen tab is ONE rounded square round its icon and its word together (owner, 30 Nov: "the whole thing with the text is one button", not a
+    // pill behind the icon); it grows in (a spring, transform and alpha only) and the icon gives a small bounce as it is chosen
+    Box(modifier.wheelTracked().clickable(src, null, onClick = onClick).padding(horizontal = 4.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
         val k = chosenAmount(selected, "tab")
-        Box(
-            Modifier.size(width = 48.dp, height = 36.dp).clip(RoundedCornerShape(12.dp))
-                .background(if (focused && !selected) Color(0x22FFFFFF) else Color.Transparent).ringWhen(focused, RoundedCornerShape(12.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(Modifier.matchParentSize().graphicsLayer { scaleX = .4f + .6f * k; scaleY = .7f + .3f * k; alpha = k }.clip(RoundedCornerShape(12.dp)).background(sc.accent.copy(alpha = .16f)))
+        Box(Modifier.matchParentSize().graphicsLayer { scaleX = .85f + .15f * k; scaleY = .85f + .15f * k; alpha = k }.clip(RoundedCornerShape(14.dp)).background(sc.accent.copy(alpha = .16f)))
+        Box(Modifier.matchParentSize().clip(RoundedCornerShape(14.dp)).background(if (focused && !selected) Color(0x22FFFFFF) else Color.Transparent).ringWhen(focused, RoundedCornerShape(14.dp)))
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             GlyphIcon(t.glyph, Modifier.size(24.dp).bumpOnChange(selected), col)
+            KitTxt(t.label, KitStyle.LABEL, ipod = 12f, modifier = Modifier.padding(top = 4.dp), color = col, weight = if (selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, align = TextAlign.Center)
         }
-        KitTxt(t.label, KitStyle.LABEL, ipod = 12f, modifier = Modifier.padding(top = 4.dp), color = col, weight = if (selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, align = TextAlign.Center)
     }
 }
 

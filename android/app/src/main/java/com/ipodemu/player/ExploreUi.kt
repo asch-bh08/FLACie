@@ -143,7 +143,7 @@ fun ExploreScreen(nav: PlayerNav, snap: PlayerSnap) {
         }
         if (tab == "Charts") { ChartsPanel(nav, snap); return@Column }
         // one line: the filter box, Filters (with how many are on) and Sort
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             SearchPill(query, { query = it }, when (tab) { "Songs" -> "Search songs"; "Albums" -> "Search albums"; "Artists" -> "Search artists"; else -> "Search genres" }, Modifier.weight(1f), height = 46.dp, trailing = {
                 if (query.isNotEmpty()) Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).semantics { contentDescription = "Clear search" }.clickable { query = "" }, contentAlignment = Alignment.Center) { GlyphIcon(Glyph.CLOSE, Modifier.size(14.dp), sc.onBgDim) }
             })
@@ -152,7 +152,7 @@ fun ExploreScreen(nav: PlayerNav, snap: PlayerSnap) {
                 nav.sheet = SheetSpec("Sort", null, (sorts ?: emptyList()).map { (id, label) -> SheetItem(label, if (id == sort) Glyph.CHECK else Glyph.LIST) { sort = id } })
             }, size = 46.dp)
         }
-        if (r?.fuzzy == true && query.isNotBlank()) KitTxt("No exact match for “${query.trim()}”, showing the closest matches", KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp), color = sc.accent)
+        if (r?.fuzzy == true && query.isNotBlank()) KitTxt("No exact match for “${query.trim()}”, showing the closest matches", KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp), color = sc.accent)
         // what is on, each one tappable to turn off (only shown when something is)
         if (activeFilters > 0 || letter.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (letter.isNotEmpty()) GlossPill("Letter $letter", { letter = "" }, icon = Glyph.CLOSE, height = 32.dp)
@@ -168,7 +168,7 @@ fun ExploreScreen(nav: PlayerNav, snap: PlayerSnap) {
         // the first-letter index: a slim rail down the right edge, over the list (not on a short screen: 28 letters in 300 dp are too small to hit, so
         // there the letter is picked in the Filters sheet instead)
         if (!shortScreen) Column(
-            Modifier.align(Alignment.CenterEnd).padding(end = 3.dp, top = 6.dp, bottom = 10.dp).fillMaxHeight().width(24.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x99111114)).padding(vertical = 4.dp),
+            Modifier.align(Alignment.CenterEnd).padding(end = 4.dp, top = 8.dp, bottom = 12.dp).fillMaxHeight().width(24.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x99111114)).padding(vertical = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween,
         ) {
             for (l in listOf("") + listOf("#") + ('A'..'Z').map { it.toString() }) {
@@ -187,7 +187,7 @@ fun ExploreScreen(nav: PlayerNav, snap: PlayerSnap) {
                 if (ListLoad.of(list.isEmpty(), filtering, app.library.loaded) == ListLoad.PLACEHOLDERS) LoadingRows()
                 else if (list.isEmpty()) EmptyState(if (filtering) "Nothing matches these filters" else "No songs yet")
                 else SongList(list, nav, snap, showArt = true, header = {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         GlossPill("Shuffle", { app.player.play(list, list.indices.random(), true) }, icon = Glyph.SHUFFLE, primary = true, height = 34.dp)
                         KitTxt(if (filtering) "${list.size} of ${r.total} songs" else songCount(list.size), KitStyle.SMALL, ipod = 13f, modifier = Modifier.weight(1f), color = sc.onBgDim, align = androidx.compose.ui.text.style.TextAlign.End)
                     }
@@ -223,7 +223,7 @@ private fun ChartsPanel(nav: PlayerNav, snap: PlayerSnap) {
     }
     val libRev = LocalLibRev.current
     val owned = remember(libRev) { app.library.songs().associateBy { matchKey(it.title, it.artist) } }
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for ((id, name) in charts) GlossPill(name, { current = id }, primary = current == id, height = 34.dp)
     }
     val list = songs
@@ -234,7 +234,7 @@ private fun ChartsPanel(nav: PlayerNav, snap: PlayerSnap) {
         else -> {
             val have = list.count { owned.containsKey(matchKey(it.title, it.artist)) }
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-                item { KitTxt("$have of ${list.size} are in your library", KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp), color = sc.onBgDim) }
+                item { KitTxt("$have of ${list.size} are in your library", KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = sc.onBgDim) }
                 itemsIndexed(list, key = { _, s -> "${s.rank}${s.title}" }) { _, s ->
                     val mine = owned[matchKey(s.title, s.artist)]
                     val status = app.library.downloads[app.library.songKey(s.artist, s.title)]

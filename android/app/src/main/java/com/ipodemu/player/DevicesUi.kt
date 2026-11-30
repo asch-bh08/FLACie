@@ -91,8 +91,8 @@ fun DevicesScreen() {
     FramePage(frameNav, "Your devices") {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
-            Modifier.widthIn(max = 640.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            Modifier.widthIn(max = 640.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (frameNav == null) Row(verticalAlignment = Alignment.CenterVertically) {
                 IconAction(Glyph.BACK, "Back", { ui.devicesOpen = false }, tint = Color.White)
@@ -166,7 +166,7 @@ fun DevicesScreen() {
                     for (d in where.filter { filter == null || it.deviceId == filter }) {
                         val open = d.deviceId in expanded
                         Glass {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 KindBadge(d.kind, 28.dp)
                                 Body(named(app, d), weight = FontWeight.Bold, color = Color.White)
                                 MonoLabel("${d.moments.size} ${if (d.moments.size == 1) "moment" else "moments"} · last ${WhereYouWere.ago(d.lastSeen, now)}", size = 10.5f, color = dim)
@@ -197,7 +197,7 @@ private fun artOf(app: com.ipodemu.App, m: WhereYouWere.Moment): String? =
     m.itemId?.let { app.library.jellyfinTrack(it)?.artKey ?: "jf$it" } ?: m.artKey
 
 @Composable
-private fun SectionTitle(text: String) = Section(text, Modifier.padding(top = 10.dp), color = Color.White)
+private fun SectionTitle(text: String) = Section(text, Modifier.padding(top = 12.dp), color = Color.White)
 
 @Composable
 private fun KindBadge(kind: String, size: androidx.compose.ui.unit.Dp = 34.dp) {
@@ -217,7 +217,7 @@ private fun Empty(title: String, text: String) = EmptyState(title, glyph = Glyph
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Chips(chips: List<Pair<String, ChipTone>>) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for ((text, tone) in chips) StatusTag(text, when (tone) { ChipTone.YOU -> StatusTone.ACCENT; ChipTone.ON -> StatusTone.ON; ChipTone.OFF -> StatusTone.OFF; else -> StatusTone.PLAIN })
     }
 }
@@ -234,14 +234,14 @@ private fun DeviceCard(
         // the cover's colours, blurred behind the card (a plain faint fill on phones too old to blur)
         if (song != null) ArtImage(artKey, Modifier.matchParentSize().blur(48.dp).alpha(if (faded) .14f else .3f), thumb = true, corner = 0.dp)
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 KindBadge(kind)
                 Body(name, weight = FontWeight.Bold, color = Color.White, maxLines = 1)
             }
             Chips(chips)
-            if (song != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (song != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 ArtImage(artKey, Modifier.size(64.dp), thumb = true, corner = 12.dp)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     SerifTitle(song, size = 22f, color = Color.White, italicWords = -1)
                     if (!artist.isNullOrBlank()) Small(artist, color = Color(0xB3FFFFFF), maxLines = 1)
                     if (progress != null) Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(Kit.glassRim)) {
@@ -260,7 +260,7 @@ private fun DeviceCard(
 @Composable
 private fun MomentRow(m: WhereYouWere.Moment, art: String?, now: Long, onCarryOn: () -> Unit) {
     val sc = LocalScheme.current
-    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.width(64.dp)) {
                 Label(WhereYouWere.ago(m.at, now), color = sc.accent, maxLines = 2)

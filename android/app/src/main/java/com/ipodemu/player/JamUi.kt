@@ -40,8 +40,8 @@ fun JamScreen() {
     FramePage(frameNav, "Jam") {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
-            Modifier.widthIn(max = 560.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            Modifier.widthIn(max = 560.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (frameNav == null) Row(verticalAlignment = Alignment.CenterVertically) {
                 IconAction(Glyph.BACK, "Back", { ui.jamOpen = false }, tint = Color.White)
@@ -68,7 +68,7 @@ fun JamScreen() {
                 KitTxt("JAMS ON THIS SERVER", KitStyle.LABEL, ipod = 12f, color = Color(0x99FFFFFF), weight = FontWeight.Bold)
                 if (jam.groups.isEmpty()) Small("No Jams right now.", color = Color(0x99FFFFFF))
                 for (g in jam.groups) Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x14FFFFFF)).padding(14.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x14FFFFFF)).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Body(g.name, weight = FontWeight.SemiBold, color = Color.White)

@@ -97,8 +97,8 @@ fun HeadphoneTestScreen() {
     @Composable fun Test(id: String, title: String, listen: String, mode: Mode) {
         val on = active == id && running
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) sc.accent.copy(alpha = 0.16f) else Color.Transparent).clickable { toggle(id, mode) }.padding(horizontal = 8.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) sc.accent.copy(alpha = 0.16f) else Color.Transparent).clickable { toggle(id, mode) }.padding(horizontal = 8.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(46.dp).clip(CircleShape).background(if (on) sc.accent else Color(0x22FFFFFF)), contentAlignment = Alignment.Center) {
                 KitTxt(if (on) "■" else "▶", KitStyle.BODY, ipod = 17f, color = Color.White)
@@ -116,15 +116,15 @@ fun HeadphoneTestScreen() {
     val frameNav = LocalPlayerNav.current
     FramePage(frameNav, "Headphone test") {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.widthIn(max = 620.dp).fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.widthIn(max = 620.dp).fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (frameNav == null) Row(verticalAlignment = Alignment.CenterVertically) {
                 IconAction(Glyph.BACK, "Back", { engine.stop(); ui.headphonesOpen = false }, tint = Color.White)
                 KitTxt("Headphone test", KitStyle.SECTION, ipod = 22f, modifier = Modifier.padding(start = 4.dp), color = Color.White, weight = FontWeight.Bold)
             }
             // always visible: the level, Stop, and what is playing
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0x26FFFFFF)).padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0x26FFFFFF)).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 val db = if (level <= 0f) "off" else "%.0f dB".format(20 * Math.log10((level * level * 0.35f).toDouble().coerceAtLeast(1e-4)))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     KitTxt("Test level  $db", KitStyle.SMALL, ipod = 14f, color = Color.White, weight = FontWeight.SemiBold)
                     Box(Modifier.weight(1f)) { TestSlider(level, { level = it }) }
                     GlossPill("■ Stop", { engine.stop(); active = "" }, height = 38.dp)
@@ -139,7 +139,7 @@ fun HeadphoneTestScreen() {
                 }
             }
             if (!shortScreen) tabRow()
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (shortScreen) tabRow()
                 when (tab) {
                     "lr" -> Card {

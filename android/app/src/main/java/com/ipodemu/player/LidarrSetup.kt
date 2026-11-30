@@ -75,18 +75,18 @@ fun LidarrSetupScreen() {
             value, onChange, singleLine = true, cursorBrush = SolidColor(Color.White), secret = secret,
             textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
             modifier = Modifier.fillMaxWidth().let { if (focus) it.focusRequester(fr) else it }
-                .clip(RoundedCornerShape(12.dp)).background(Color(0x22FFFFFF)).padding(14.dp),
+                .clip(RoundedCornerShape(12.dp)).background(Color(0x22FFFFFF)).padding(16.dp),
         )
     }
 
     Box(Modifier.fillMaxSize().background(Color(0xFF07080B)).pointerInput(Unit) { detectTapGestures { } }) {
         Column(
-            Modifier.fillMaxSize().statusBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            Modifier.fillMaxSize().statusBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 GlossPill("Back", { ui.lidarrSetupOpen = false }, icon = Glyph.BACK, height = 36.dp)
-                Box(Modifier.padding(start = 14.dp)) { KitTxt("Lidarr", KitStyle.SECTION, ipod = 20f, weight = FontWeight.Bold) }
+                Box(Modifier.padding(start = 16.dp)) { KitTxt("Lidarr", KitStyle.SECTION, ipod = 20f, weight = FontWeight.Bold) }
             }
             KitTxt("Lets a search's “Download” option request a track you don't have yet.", KitStyle.SMALL, ipod = 13f, maxLines = 3)
 
@@ -136,7 +136,7 @@ fun LidarrSetupScreen() {
                 val pos = shown.indexOf(id)
                 val on = when (id) { OpenSourceSettings.ARCHIVE -> openArchive; OpenSourceSettings.AUDIUS -> openAudius; else -> openJamendo }
                 fun move(by: Int) { order = app.prefs.openSources.copy(order = order).moveShown(id, by); app.prefs.openOrder = order.joinToString(","); app.library.onServicesChanged?.invoke() }
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x14FFFFFF)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x14FFFFFF)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     KitTxt("${pos + 1}. " + when (id) { OpenSourceSettings.ARCHIVE -> "Internet Archive"; OpenSourceSettings.AUDIUS -> "Audius"; else -> "Jamendo" }, KitStyle.BODY, ipod = 16f, weight = FontWeight.SemiBold)
                     KitTxt(when (id) {
                         OpenSourceSettings.ARCHIVE -> "Live Music Archive and netlabel collections only, never a general search. Needs nothing."

@@ -90,9 +90,9 @@ fun LinkImportBox(startWith: String? = null, showProgress: Boolean = true, onSta
         }
     }
 
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         KitTxt("Paste a Spotify or Deezer link", KitStyle.BODY, ipod = 15f, weight = FontWeight.SemiBold)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             BasicTextField(
                 text, { text = it; error = null }, singleLine = true,
                 textStyle = TextStyle(color = sc.onBg, fontSize = 16.sp, fontFamily = DesignFonts.sans),
@@ -115,7 +115,7 @@ fun LinkImportBox(startWith: String? = null, showProgress: Boolean = true, onSta
         val ready = text.isNotBlank() && !busy
         Box(
             Modifier.height(48.dp).clip(RoundedCornerShape(14.dp)).background(if (ready) sc.accent else sc.accent.copy(alpha = .35f))
-                .semantics { contentDescription = "Import" }.clickable(enabled = ready) { go() }.padding(horizontal = 22.dp),
+                .semantics { contentDescription = "Import" }.clickable(enabled = ready) { go() }.padding(horizontal = 24.dp),
             contentAlignment = Alignment.Center,
         ) { KitTxt(if (busy) "Reading…" else "Import", KitStyle.BODY, ipod = 15f, color = if (ready) sc.accent.readableInk() else sc.onBg.copy(alpha = .5f), weight = FontWeight.Bold) }
         error?.let { KitTxt(it, KitStyle.SMALL, ipod = 13f, color = Palette.pink, maxLines = 4) }

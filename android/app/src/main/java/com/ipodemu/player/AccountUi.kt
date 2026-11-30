@@ -54,8 +54,8 @@ fun AccountScreen() {
     FramePage(frameNav, "Account") {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
-            Modifier.widthIn(max = 560.dp).fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            Modifier.widthIn(max = 560.dp).fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (frameNav == null) Row(verticalAlignment = Alignment.CenterVertically) {
                 IconAction(Glyph.BACK, "Back", { close() }, tint = Color.White)
@@ -82,7 +82,7 @@ fun AccountScreen() {
                 val st = stats?.takeIf { it.songs > 0 } ?:com.ipodemu.library.FlacieWebClient.AccountStats(app.library.songs().size, app.library.albums().size, app.library.artists().size, app.userData.playlists.size, app.userData.favorites.size)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("Songs" to st.songs, "Albums" to st.albums, "Artists" to st.artists, "Playlists" to st.playlists, "Favourites" to st.favourites).forEach { (label, n) ->
-                        Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color(0x14FFFFFF)).padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color(0x14FFFFFF)).padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Body("$n", weight = FontWeight.Bold, color = Color.White, maxLines = 1)
                             KitTxt(label, KitStyle.SMALL, ipod = 10f, color = Color(0x99FFFFFF), maxLines = 1)
                         }
@@ -95,7 +95,7 @@ fun AccountScreen() {
                     Triple("Download services", app.library.lidarrConnected, if (app.library.lidarrConnected) "Set up" else "Not set up"),
                     Triple("FLACie Web", web.available, if (web.available) prefs.flacieWebUrl.removePrefix("https://").removePrefix("http://") else "Not found yet"),
                 ).forEach { (name, on, detail) ->
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x14FFFFFF)).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x14FFFFFF)).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Box(Modifier.size(10.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (on) Color(0xFF7CE0A0) else Color(0x55FFFFFF)))
                         Column(Modifier.weight(1f)) {
                             Body(name, weight = FontWeight.SemiBold, color = Color.White, maxLines = 1)
@@ -106,7 +106,7 @@ fun AccountScreen() {
                 val kept = listOfNotNull("this NAS".takeIf { prefs.hasNasAccount }, "Jellyfin (${prefs.accountUserName})".takeIf { prefs.hasJellyfinAccount }).joinToString(" and ")
                 Small("Your connected services, playlists, favourites and preferences are kept in $kept, so signing in with either on another device brings them back. They include the services' passwords and API keys, which the server's admins can read.", color = Color(0xCCFFFFFF), maxLines = 7)
                 Small(acct.status ?: syncedLabel(prefs.accountSyncedAt), color = Color(0xFF7CE0A0), maxLines = 3)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     GlossPill(if (acct.busy) "Syncing…" else "Sync now", { acct.sync() }, primary = true)
                     // signing out leads back to the login screen
                     GlossPill("Sign out", { acct.signOut(); ui.setLogin(""); ui.accountOpen = false })
@@ -136,7 +136,7 @@ fun JellyfinSignInForm() {
     var user by remember { mutableStateOf("") }
     var pass by remember { mutableStateOf("") }
     var usePassword by remember { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Field("Jellyfin server", server, { server = it }, "https://jellyfin.example.ts.net", KeyboardType.Uri)
             // servers on this network (Jellyfin's own discovery): one tap fills the address
             var found by remember { mutableStateOf(emptyList<com.ipodemu.library.JellyfinDiscovery.Found>()) }
@@ -148,7 +148,7 @@ fun JellyfinSignInForm() {
             if (!usePassword) {
                 val code = acct.quickCode
                 if (code != null) {
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0x1AFFFFFF)).padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0x1AFFFFFF)).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Small("Enter this code in a signed-in Jellyfin app", color = Color(0xCCFFFFFF), align = TextAlign.Center)
                         Small("(Settings > Quick Connect)", color = Color(0x99FFFFFF), align = TextAlign.Center)
                         KitTxt(code.chunked(3).joinToString(" "), KitStyle.TITLE, ipod = 40f, modifier = Modifier.padding(top = 8.dp), color = Color.White, weight = FontWeight.Bold)
@@ -168,9 +168,9 @@ fun JellyfinSignInForm() {
 
 @Composable
 internal fun Field(label: String, value: String, onChange: (String) -> Unit, hint: String, type: KeyboardType, secret: Boolean = false) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Small(label, color = Color(0x99FFFFFF))
-        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x22FFFFFF)).padding(14.dp)) {
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x22FFFFFF)).padding(16.dp)) {
             if (value.isEmpty() && hint.isNotEmpty()) Body(hint, color = Color(0x66FFFFFF))
             BasicTextField(
                 value, onChange, singleLine = true, cursorBrush = SolidColor(Color.White),

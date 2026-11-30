@@ -1040,8 +1040,11 @@ body.np-open .dj-bar { display: none; }
    numbers (KitTokens.kt). Owner, 29 Nov: "ONE APP": shuffle and repeat the smallest rounded squares of glass, lit with the cover's colour when on;
    previous / next bigger in the cover's tone; play the biggest in the cover's colour. Fixed sizes, never stretched, no words. ==== */
 :is(.ls-transport, .ls-side-tr) :is(.ls-plain, .ls-slot-shuf, .ls-slot-rep), :is(.graph-box:fullscreen, .graph-box.full) .graph-plain {
-  display: grid !important; place-items: center; flex: none; width: var(--t-toggle-w) !important; min-width: 0 !important; height: var(--t-toggle-h) !important;
+  place-items: center; flex: none; width: var(--t-toggle-w) !important; min-width: 0 !important; height: var(--t-toggle-h) !important;
   padding: 0 !important; border: 0 !important; border-radius: var(--t-r-toggle) !important; background: var(--k-glass) !important; color: var(--ink-2, var(--ink)) !important; }
+/* shown as squares: shuffle and repeat only. The DJ and the mic are glass buttons in the play row too, but each layout decides whether they show
+   (on a PC they are on the bar's left, and forcing them on here drew them twice; owner, 30 Nov) */
+:is(.ls-transport, .ls-side-tr) :is(.ls-plain, .ls-slot-shuf, .ls-slot-rep):not(.ls-dj):not(.dj-mic), :is(.graph-box:fullscreen, .graph-box.full) .graph-plain { display: grid !important; }
 :is(.ls-transport, .ls-side-tr) :is(.ls-plain, .ls-slot-shuf, .ls-slot-rep).on, :is(.graph-box:fullscreen, .graph-box.full) .graph-plain.on {
   background: color-mix(in srgb, var(--np-accent, var(--accent)) var(--t-on-tint), transparent) !important; color: var(--np-accent, var(--accent)) !important; }
 :is(.ls-transport, .ls-side-tr) :is(.ls-slot-shuf, .ls-slot-rep) span { display: none !important; }
@@ -1057,3 +1060,6 @@ body.np-open .dj-bar { display: none; }
 /* held for 2x (flacie.js): the cover says so, as the phone does */
 .ls-cover { -webkit-touch-callout: none; user-select: none; }
 .ls-cover.fast::after { content: "2x ▶▶"; position: absolute; top: 12px; left: 50%; transform: translateX(-50%); padding: 6px 12px; border-radius: 12px; background: #000c; color: #fff; font: 600 14px/1 var(--k-mono, monospace); pointer-events: none; }
+/* a PC bar has the DJ and Talk to the DJ on its left: the play row's own pair (for a phone, and the 761-900 px window whose bar drops them) stays
+   hidden, or both showed twice (owner, 30 Nov) */
+@media (min-width: 901px) and (orientation: landscape), (min-width: 1101px) { .ls .ls-transport :is(.ls-dj, .dj-mic) { display: none !important; } }

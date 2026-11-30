@@ -281,6 +281,8 @@ test.describe('the full-screen player bar on a PC', () => {
     // no seek bar in the bar ("remove the mini seek bar": the frame round the cover is the seek bar)
     await expect(page.locator('.ls-dock input[type=range][aria-label="Seek"]')).toHaveCount(0);
     await expect(page.locator('.ls-dock-l .ls-dj')).toBeVisible(); await expect(page.locator('.ls-dock-l .ls-dock-mic button')).toBeVisible();
+    // and only there: the play row's own DJ and mic stay hidden on a PC (owner, 30 Nov: both showed twice)
+    expect(await page.locator('.ls-transport .ls-dj, .ls-transport .dj-mic').evaluateAll((els) => els.filter((e) => (e as HTMLElement).offsetParent).length)).toBe(0);
     // the even dock (owner, 27 Nov: "make it even"): the left (4 slots) and the right (2 slots and the volume, two slots wide) are the same width
     // (measured over the buttons themselves: the groups' boxes can be a few px wider than what is drawn in them)
     const extent = (sel: string) => page.evaluate((s) => { const rs = [...document.querySelectorAll(s)].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0);

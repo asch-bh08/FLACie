@@ -240,3 +240,6 @@ section.set[hidden] { display: none !important; }
 .home-now-text small { display: flex; align-items: center; font-family: var(--mono); font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-text, var(--accent)); }
 .home-now-text b, .home-now-text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-now-text > span { font-size: 13px; color: var(--dim); }
+/* Carry on is the Playing now card (owner, 30 Nov): its label's play mark sits where the moving bars do */
+.home-now.carry-on { max-width: min(380px, 100%); }
+.home-now-text small .ic { flex: none; margin-right: 7px; }

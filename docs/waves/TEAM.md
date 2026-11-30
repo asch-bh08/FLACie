@@ -11,6 +11,13 @@ account in claude.ai/code on this GitHub repo; no frank, no phone, no emulator).
 4. (29 Nov) What only this PC can check: the Retro / iPod web specs (1o, 1r, 1v, 1t: the cloud's Chromium fails them all on its own), 1z-np-curve and 1z-np-open-steady (.data-real-ls/), and anything on the phone (emulator). A Cloud change that touches Retro / iPod or the phone is not done until Local has run those here; say so in the team log ("needs a local run: ...") and Local runs them before merging. Local: run web specs with nothing heavy alongside (no Gradle daemons, no emulator): Chromium crashes when memory is short and looks like a real failure.
 5. (29 Nov) Owner's goal, ONE APP: the same buttons on every page and on web and phone (kind, icon or word, order, where it sits; colours follow the cover). The parity tool's button check (ipodsync/tools/parity) is part of the release gate once it lands.
 
+## Standard tools (owner, 30 Nov: "log them as standard use"): run these instead of checking by eye
+- `node design/gen.mjs`: design/tokens.json (sizes, type, spacing) and design/icons.json (the one icon set) into every platform: web kit.css, IconSet.g.cs (web and Windows), icons.g.js (mini player), KitTokens.kt / KitIcons.kt (phone). `--check` fails on drift (run.mjs runs it). Change a look there, never in one app.
+- `AUDIT=1 npx playwright test design-audit` (ipodsync/tests/web-smoke): docs/audit/web.md, every font family and off-scale size on the web's pages at PC and phone size (with the role it should be and the elements behind it), and any icon not from the set.
+- `node design/audit-phone.mjs`: docs/audit/phone.md, the phone's paddings, gaps and font sizes off the scales, by file. `--max N` fails above N.
+- `node design/snap-phone-spacing.mjs <files> [--dry]` and `node design/snap-web-type.mjs [--dry]`: move off-scale values onto the scales; then the audits, the unit/web specs and the screen walk.
+- Run an audit after every look change and before a release; a screenshot is for a design decision, not for checking sizes.
+
 ## Who builds what (specs in docs/waves/specs/, list in docs/waves/features-2026-11-05.md)
 - **Cloud**, branch `cloud/dj-server` from `ui/living-sleeve`: server-side work that needs no device:
   F9 (the step format in FLACie.Core and the web runner), F10, F11, F12 (server part), F15 (server part), F16, F7.

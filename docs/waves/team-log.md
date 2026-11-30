@@ -964,3 +964,16 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
   Notes:
     - The phone's Library tiles still cut "Favouri..." at 320 dp (pre-existing).
     - Flaky tests seen: CoverFilesTest (twice), 1y-recent-search, 1q-dj voices, 1y-home menu links; each passed on rerun.
+  NEW from the owner (30 Nov ~23:30, "I want it ALL done"):
+  36. Speed, to Spotify's level: playing, skipping, seeking, choosing a song, searching, loading.
+      - Measure each with a tool first (start-to-sound, skip-to-sound, seek-to-sound, search-to-results, page-to-ready, on the web and the phone), then make each faster, then measure again.
+      - The phone's memory that rose (b148: Now Playing memory above b147, cause not found; suspect the FFT / visualiser): find it, fix it, test it, then improve it.
+  37. To a normal user FLACie is a music player, not "a Jellyfin piggybacker":
+      - Jellyfin / server words only where an admin needs them.
+      - Keep getting your own songs, but make it clear what each does: "Download" today means both "keep on this phone" (offline) and "get this song for the library". Two names, two icons, explained where they appear (with item 25).
+  38. Sign-in screen overhaul to the new rules (type, spacing, icons, Now Playing's look, the new logo when it comes).
+  39. First run for a server admin: explain the setup and the options (Jellyfin, NAS, downloads, DJ, Alexa, who can do what), step by step, skippable, findable again in Settings.
+  40. The owner asks: is Dad's Favourites still the owner's?
+      - Known (29 Nov): favourites are per account since b148, but Dad's account kept the 47 hearts copied from the owner's before the fix (the clean-up was waiting for the owner's OK).
+      - Recommendations read favourites, so Dad's are skewed by the owner's taste. Check the live data (read-only) and say what is whose, then clean up on the owner's OK (Dad's own hearts kept).
+      - Check whether the owner's recommendations take in Dad's plays or hearts.

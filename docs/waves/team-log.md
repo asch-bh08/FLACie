@@ -836,3 +836,9 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
       - Revamp what is in it too (Account, Settings, Car mode, Retro, Server admin, Downloads, Sign out): grouped, the account card first, the most-used on top.
       - The Account / profile page it leads to gets the same revamp, so you can always see how to get back out.
   15. Bug (web, Search results): the big card left of "Playlists" has a thin blue-teal outline that is clipped at its edges (a focus ring or the card's rim cut by its container). Same family as the clipped focus ring in item 10: draw rims and rings whole, and no stray coloured outline on a card that isn't focused.
+  16. Search results (with item 3, the Search page), owner 30 Nov on "bubble gum":
+      - The results are dry and thin: one top result, one playlist, one "for you" playlist, and genres. Where are the songs?
+      - Show many more results (songs, albums, artists, playlists, downloadable) in an interactive way that matches the new selector. Not necessarily circles (it may be too many circles): pick what fits.
+      - The extra playlists (Playlists for you) took 10-15 s to appear. Find out why (a slow outside lookup?) and show the local results at once, with the slow parts filling in after.
+      - Genres show raw tag strings ("Europop;Pop;Eurodance;..."): split them into separate genres and drop duplicates.
+      - Item 15's clipped blue rim is this page's Top result card.

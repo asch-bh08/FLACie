@@ -862,3 +862,4 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
       - The audio specs are standard presets (CD quality 16/44.1, Hi-Res 24/96+, lossless FLAC/ALAC, lossy MP3/AAC) rather than four raw drop-downs; "custom" for the rest.
       - What's on shows as removable chips over the results, with "Clear all".
       - The same on the phone (a sheet, item 7), and part of item 10's distinct looks (filters vs tabs vs recent searches).
+  21. Picture-in-picture mini player: remove its own "< FLACie" back button. The browser's picture-in-picture window already has a "back to tab" button in its title bar, so it's there twice. The cover gets that room.

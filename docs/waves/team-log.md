@@ -842,3 +842,7 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
       - The extra playlists (Playlists for you) took 10-15 s to appear. Find out why (a slow outside lookup?) and show the local results at once, with the slow parts filling in after.
       - Genres show raw tag strings ("Europop;Pop;Eurodance;..."): split them into separate genres and drop duplicates.
       - Item 15's clipped blue rim is this page's Top result card.
+  17. No lyrics for a well-known song (owner, 30 Nov: "Bubblegum Bitch" by "Sipsimees", 2:35).
+      - Found why: the file is MARINA's "Bubblegum Bitch" (LRCLIB has it with synced lyrics at 155 s, the same 2:35) tagged with another artist (Sipsimees, likely the uploader). Lyrics are looked up by title AND artist, so nothing matched.
+      - Fix in FLACie.Core/Lyrics.cs: when the artist finds nothing, search LRCLIB by title alone and take a result whose length is within ~2 s of the song's, synced first. The length check keeps it from picking a different song with the same name (LRCLIB has five other "Bubblegum Bitch").
+      - The same on the phone. A test with this case.

@@ -25,7 +25,6 @@ window.flaciePip = (() => {
     // Now Playing's fonts (Instrument Serif, Archivo, DM Mono): the window has no stylesheet of its own
     const fonts = d.createElement('link'); fonts.rel = 'stylesheet'; fonts.href = location.origin + '/fonts/ls/fonts.css'; d.head.append(fonts);
     d.body.innerHTML = `<main class="mp" data-testid="mini-player">
-      <button class="mp-back" data-back aria-label="Back to FLACie"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M15.4 6.4L14 5l-7 7 7 7 1.4-1.4L9.8 12z"/></svg>FLACie</button>
       <div class="mp-art"><div class="mp-frame"><canvas class="mp-ring" aria-hidden="true"></canvas><img alt=""></div></div>
       <div class="mp-side">
         <div class="mp-seek"><span class="mp-pos">0:00</span><span class="mp-sep">/</span><span class="mp-dur">0:00</span><canvas class="mp-wave" aria-hidden="true"></canvas><input type="range" min="0" max="1" step="1" value="0" aria-label="Seek"></div>
@@ -55,7 +54,6 @@ window.flaciePip = (() => {
       setTimeout(() => paint(v, audio), 150);
     }));
     // back to the tab (owner, 12 Nov: "the pop-up needs a button back"): the page comes forward and the mini player closes
-    q('[data-back]').addEventListener('click', () => { try { window.focus(); } catch { } try { win.close(); } catch { } });
     v.seek.addEventListener('input', () => { audio.currentTime = +v.seek.value; paint(v, audio); });
     // one bar with the cover on the left when the window is wider than it is tall
     const shape = () => { d.body.classList.toggle('wide', win.innerWidth > win.innerHeight * 1.25); paint(v, audio); };

@@ -36,7 +36,13 @@
     <ToastHost />
 </div>
 @code {
-    string On(string tab) => PageFrame.TabFor("/" + Nav.ToBaseRelativePath(Nav.Uri)) == tab ? "active" : "";
+    // Jam counts as Devices (a phone's bottom bar has no Jam): where the side menu shows Jam itself, Devices is marked via-jam and not lit (kit.css)
+    string On(string tab)
+    {
+        var path = "/" + Nav.ToBaseRelativePath(Nav.Uri);
+        if (PageFrame.TabFor(path) != tab) return "";
+        return tab == "Devices" && path.StartsWith("/jam", StringComparison.OrdinalIgnoreCase) ? "active via-jam" : "active";
+    }
     // on a PC the ☰ folds the side menu down to its icons (and back), on every page; the choice is kept in this browser
     bool collapsed;
     async Task Burger()

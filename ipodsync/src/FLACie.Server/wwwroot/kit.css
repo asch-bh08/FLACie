@@ -271,3 +271,9 @@ h2.section, .dv-h { font-size: var(--k-type-section); }
 /* the keyboard's focus ring is drawn inside each control, so a container that clips its edge never cuts it off (owner, 30 Nov: Settings in the
    side menu lost its right edge; a Search card's rim too) */
 :focus-visible { outline-offset: -2px !important; }
+/* on the Jam page only Jam is lit where the side menu shows Jam (owner, 30 Nov: Devices and Jam were both lit); a phone's bottom bar, with no
+   Jam, keeps Devices lit for it */
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
+  .rail a.rail-tab.active.via-jam { background: none; color: var(--dim); font-weight: 600; }
+  .rail a.rail-tab.active.via-jam .ic { color: currentColor; }
+}

@@ -1030,9 +1030,8 @@ body.np-open .dj-bar { display: none; }
   .ls-dock .ls-tiles :is(.ls-volpill-mute, .ls-volpill-more) { width: 24px !important; min-width: 24px !important; padding: 0 !important; } }
 /* Devices sits at the dock's left end: its pop-up opens rightwards and upwards, or it ran off the window's left edge */
 .ls-dock .ls-dock-l .devpop { left: 0; right: auto; bottom: calc(100% + 8px); transform-origin: bottom left; }
-/* the DJ says when it is on (owner, 29 Nov: nothing said the DJ was enabled) */
-.ls-dock .ls-dj { position: relative; }
-.ls-dock .ls-dj.on::after { content: "DJ on"; position: absolute; left: 50%; bottom: -15px; transform: translateX(-50%); white-space: nowrap; font: 700 10px/1 var(--k-sans); color: var(--np-accent, var(--accent)); }
+/* the DJ shows it is on by being lit like every other on button, no words under it (owner, 30 Nov: the "DJ on" caption, added 29 Nov, was the
+   only button with words under it) */
 /* the More tiles carry their words again (owner, 29 Nov: Play next and Add to queue were not obvious as pictures alone) */
 .menu.nps .nps-tile { min-height: 72px; padding: 6px 4px; }
 

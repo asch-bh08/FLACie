@@ -20,7 +20,12 @@ async function signIn(page: Page) {
 
 
 const tokens = JSON.parse(fs.readFileSync('../../../design/tokens.json', 'utf8'));
-const scale = new Set(Object.entries(tokens.text).filter(([k]) => !k.startsWith('_') && k !== 'labelTracking').map(([, v]) => Number(v)));
+// the type hierarchy (tokens.json "type"): the PC size of each role; a phone-wide window may also use the phone's sizes
+const roles = Object.entries(tokens.type).filter(([k, v]: [string, any]) => v && typeof v === 'object' && k !== 'families') as [string, any][];
+const families = new Set(Object.values(tokens.type.families) as string[]);
+const scaleFor = (phone: boolean) => new Set(roles.flatMap(([, v]) => phone ? [v.web, v.phone] : [v.web]));
+const nearest = (px: number, phone: boolean) => roles.map(([k, v]) => [k, phone ? v.phone : v.web] as [string, number]).sort((a, b) => Math.abs(a[1] - px) - Math.abs(b[1] - px))[0];
+const scale = scaleFor(false);
 const pages = ['/', '/search', '/search?q=lab', '/library', '/library/playlists', '/favourites', '/devices', '/settings', '/jam', '/import', '/headphone-test',
   '/artist/Hires%20Lab', '/car'];
 const sizes: [string, number, number][] = [['PC 1440x900', 1440, 900], ['phone 390x844', 390, 844]];
@@ -54,13 +59,14 @@ test('design audit: type scale and icon set on every page', async ({ page }) => 
       const where = `${sn} ${url}`;
       for (const f of found.out) {
         add(fams, f.fam, where);
-        if (!scale.has(f.px)) add(sizesOff, `${f.px}px`, `${where}: ${f.tag} "${f.text}"`);
+        const phone = w < 600;
+        if (!scaleFor(phone).has(f.px)) { const [role, to] = nearest(f.px, phone); add(sizesOff, `${f.px}px → ${role} (${to}px)`, `${where}: ${f.tag} "${f.text}"`); }
       }
       for (const c of found.ic) add(icons, c, where);
     }
   }
-  const lines = ['# Design audit (web)', '', `Made by tests/web-smoke/design-audit.spec.ts (AUDIT=1) on ${new Date().toISOString().slice(0, 10)}. The type scale: ${[...scale].sort((a, b) => b - a).join(', ')} px (design/tokens.json).`, '',
-    `## Font families in use (${fams.size}; the scale has 3: Instrument Serif, Archivo, DM Mono)`, ...[...fams].sort((a, b) => b[1].size - a[1].size).map(([k, v]) => `- **${k}**: ${v.size} page views`), '',
+  const lines = ['# Design audit (web)', '', `Made by tests/web-smoke/design-audit.spec.ts (AUDIT=1) on ${new Date().toISOString().slice(0, 10)}. The type hierarchy (design/tokens.json "type", PC px): ${roles.map(([k, v]) => `${k} ${v.web}`).join(', ')}. Each off-scale size names the role it is nearest to.`, '',
+    `## Font families in use (${fams.size}; the design has ${families.size}: ${[...families].join(', ')})`, ...[...fams].sort((a, b) => b[1].size - a[1].size).map(([k, v]) => `- **${k}**${families.has(k) ? '' : ' (NOT in the design)'}: ${v.size} page views, e.g. ${[...v].slice(0, 2).join('; ')}`), '',
     `## Font sizes outside the scale (${sizesOff.size} sizes)`, ...[...sizesOff].sort((a, b) => b[1].size - a[1].size).map(([k, v]) => `- **${k}**: ${v.size} places, e.g. ${[...v].slice(0, 3).join('; ')}`), '',
     `## Icons drawn outside the one set (${[...icons.values()].reduce((n, s) => n + s.size, 0)} on ${icons.size} kinds of element)`, ...[...icons].map(([k, v]) => `- **${k}**: ${[...v].slice(0, 4).join('; ')}`), ''];
   fs.writeFileSync('../../../docs/audit/web.md', lines.join('\n'));

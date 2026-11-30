@@ -25,5 +25,7 @@ object KitTokens {
     /** The glass under cards, slots and chips (ARGB). */
     val glassFill = androidx.compose.ui.graphics.Color(0x0FFFFFFF); val glassRim = androidx.compose.ui.graphics.Color(0x24FFFFFF)
     /** The five text styles (sp): title and section serif, body and small sans, label mono caps. */
+    /** The type hierarchy (phone sizes in sp): display, title, section, item, body, meta, label, lyrics. */
+    const val TYPE_DISPLAY = 34f; const val TYPE_TITLE = 30f; const val TYPE_SECTION = 24f; const val TYPE_ITEM = 16f; const val TYPE_BODY = 15f; const val TYPE_META = 13f; const val TYPE_LABEL = 11f; const val TYPE_LYRICS = 20f
     const val TITLE = 30f; const val SECTION = 24f; const val BODY = 16f; const val SMALL = 14f; const val LABEL = 11f; const val LABEL_TRACK = 0.12f
 }

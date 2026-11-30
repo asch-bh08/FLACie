@@ -15,6 +15,7 @@
 /* tokens: start (made by design/gen.mjs from design/tokens.json: edit there) */
 :root {
   --k-r-btn: 16px; --k-r-btn-sm: 16px; --k-r-slot: 18px; --k-r-card: 22px; --k-r-fmt: 5px; --k-r-cover: 10px;
+  --k-type-display: 64px; --k-type-display-family: 'Instrument Serif'; --k-type-title: 34px; --k-type-title-family: 'Instrument Serif'; --k-type-section: 26px; --k-type-section-family: 'Instrument Serif'; --k-type-item: 15px; --k-type-item-family: 'Archivo'; --k-type-item-weight: 700; --k-type-body: 15px; --k-type-body-family: 'Archivo'; --k-type-meta: 13px; --k-type-meta-family: 'Archivo'; --k-type-label: 11px; --k-type-label-family: 'DM Mono'; --k-type-lyrics: 22px; --k-type-lyrics-family: 'Archivo'; --k-type-lyrics-weight: 700;
   --k-touch: 48px; --k-title-size: 30px; --k-section-size: 24px; --k-body: 16px; --k-small: 14px; --k-label-size: 11px; --k-label-track: 0.12em;
   --k-chip-px: 16px; --k-chip-gap: 8px; --k-chip-text: 15px; --k-chip-icon: 18px; --k-row-gap: 12px; --k-r-row: 16px; --k-row-px: 8px; --k-glass: #ffffff0f; --k-rim: #ffffff24;
   --t-r-toggle: 16px; --t-r-skip: 18px; --t-r-play: 22px; --t-on-tint: 22%;

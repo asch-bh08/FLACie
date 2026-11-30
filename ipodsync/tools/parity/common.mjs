@@ -6,6 +6,8 @@ import path from 'node:path';
 // css/dp size + the pixel density the web is drawn at. `phone: true` = also run on the emulator (wm size w*2 x h*2, wm density 320: 2 px per dp,
 // so the emulator's pictures come out at twice the dp size like the web's at dpr 2, and halve to the same width).
 export const SIZES = [
+  // the smallest phone still sold (an older Galaxy A or a small Android Go phone)
+  { id: 'p320x640', name: 'Small phone 320×640', w: 320, h: 640, dpr: 2, phone: true },
   { id: 'p360x640', name: 'Phone 360×640', w: 360, h: 640, dpr: 3, phone: true },
   { id: 'p375x667', name: 'Phone 375×667', w: 375, h: 667, dpr: 2, phone: true },
   { id: 'p390x844', name: 'Phone 390×844', w: 390, h: 844, dpr: 3, phone: true },
@@ -32,7 +34,7 @@ export const SCREENS = [
   ['home', 'Home'], ['search', 'Search (with a query)'], ['library', 'Library'], ['songs', 'Songs'], ['album', 'Album'], ['artist', 'Artist'],
   ['playlist', 'Playlist'], ['playlist-edit', 'Edit playlist'], ['favourites', 'Favourites'], ['devices', 'Devices'], ['settings', 'Settings'],
   ['downloads', 'Downloads / Offline'], ['account', 'Account'],
-  ['np', 'Now Playing'], ['np-lyrics', 'Now Playing: Lyrics'], ['np-upnext', 'Now Playing: Up next'], ['np-info', 'Now Playing: Info'],
+  ['search', 'Search: results'], ['np', 'Now Playing'], ['np-lyrics', 'Now Playing: Lyrics'], ['np-upnext', 'Now Playing: Up next'], ['np-info', 'Now Playing: Info'],
 ].map(([id, name]) => ({ id, name }));
 
 export const pick = (list, csv) => (csv ? list.filter((x) => csv.split(',').includes(x.id)) : list);

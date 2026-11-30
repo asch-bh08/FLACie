@@ -36,6 +36,12 @@ async function openPlaying(page: Page, model: string, panel: boolean) {
 }
 
 async function judge(page: Page, model: string, w: number, h: number, panel: boolean) {
+  // the desk at rest: a CD that has just popped out is still flying in from above the rack for .42 s (measured mid-flight it sat on the rack)
+  const anim = await page.evaluate(() => Promise.race([
+    Promise.all(document.getAnimations().filter((x) => (x as any).effect?.target?.closest?.('.desk')).filter((x) => x.effect?.getComputedTiming().iterations !== Infinity).map((x) => x.finished.then(() => '', () => ''))).then(() => 'rested'),
+    new Promise<string>((r) => setTimeout(() => r('still moving: ' + document.getAnimations().filter((x) => (x as any).effect?.target?.closest?.('.desk-pop')).map((x) => `${(x as any).animationName}:${x.playState}@${Math.round(Number(x.currentTime))}`).join(',')), 3000)),
+  ]));
+  if (anim !== 'rested') console.log(anim);
   const r = await page.evaluate((ids) => {
     const vis = (e: Element | null) => { if (!e) return null; const q = e.getBoundingClientRect(); return q.width > 0 && q.height > 0 ? q : null; };
     const by = (id: string) => vis(document.querySelector(`[data-testid=${id}]`));

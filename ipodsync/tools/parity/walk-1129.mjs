@@ -44,11 +44,14 @@ sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`);
 sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
 sh(`pm revoke ${PKG} android.permission.READ_MEDIA_AUDIO`, { quiet: true });
 sh(`am start -n ${ACT}`, { quiet: true });
-let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000);
+// the AVD's launcher crashes when the bar or the size changes and its "keeps stopping" box covers the app: close it whenever it shows
+const clear = (n) => { const c = n && n.find((x) => label(x) === 'Close app'); if (c && has(n, 'keeps stopping')) { tapNode(c); return true; } return false; };
+const waitClear = (fn, ms, every) => waitUi((n) => { if (clear(n)) return false; return fn(n); }, ms, every);
+let ui = await waitClear((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000);
 // the first-run screens at every walk size
 for (const size of sizes) { sh(`wm size ${size.w * 2}x${size.h * 2}`); sh('wm density 320'); await sleep(3000); shot(path.join(SHOTS, `${size.id}-signin.png`)); }
 sh('wm size 1080x2400'); sh('wm density 420'); await sleep(3000);
-ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 30000, 1000);
+ui = await waitClear((n) => has(n, 'Sign in with Jellyfin'), 30000, 1000);
 if (!ui) { shot(path.join(SHOTS, 'signin-failed.png')); console.log('no sign-in screen'); process.exit(1); }
 tapNode(ui.find((n) => label(n).includes('Sign in with Jellyfin')));
 ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 30000, 1000);
@@ -185,7 +188,7 @@ const tapRe = async (re, minY = 0.12) => {
 };
 const fresh = async () => {
   sh(`am force-stop ${PKG}`); sh(`am start -n ${ACT}`, { quiet: true });
-  if (!await waitUi((n) => n.some((x) => /^library$/i.test(label(x))), 60000, 1500)) throw new Error('the app did not open');
+  if (!await waitClear((n) => n.some((x) => /^library$/i.test(label(x))), 60000, 1500)) throw new Error('the app did not open');
   await sleep(1500);
   const g = nodesNow().find((n) => label(n) === 'Got it'); if (g) { tapNode(g); await sleep(800); }
 };
@@ -200,6 +203,8 @@ const more = async () => { await openNp(); await tapRe(/^(More|More options)$/, 
 const steps = {
   'library-empty': async () => { await fresh(); await tab('Library'); },
   home: async () => { await fresh(); await tab('Home'); },
+  // results for a word every mock song has: the Top result card, songs and the album shelf (owner, 29 Nov: wasted space)
+  search: async () => { await fresh(); await tab('Search'); await sleep(800); try { await tapRe(/Songs, albums, artists/, 0); } catch { } typeText('song'); await sleep(2500); key('KEYCODE_BACK'); await sleep(800); },
   'song-menu': async () => { await lib(/^Songs$/); await tapRe(/^More for Song \d+/, 0.2); },
   album: async () => { await lib(/^Albums$/); await tapRe(/Album \d+/, 0.25); },
   artist: async () => { await lib(/^Artists$/); await tapRe(/^Artist \d+$/, 0.25); },
@@ -209,6 +214,7 @@ const steps = {
   np: () => openNp(),
   'np-more': () => more(),
   'np-info': async () => { await openNp(); await tapRe(/^(Info|Song info)$/, 0.4); },
+  'np-lyrics': async () => { await openNp(); await tapRe(/^Lyrics$/, 0.4); },
   graph: async () => { await openNp(); await tapRe(/^(Info|Song info)$/, 0.4); await tapRe(/^Full screen$/, 0); },
   devices: async () => { await more(); await tapRe(/^Devices$/, 0.2); },
   car: async () => { await more(); await tapRe(/^Car mode$/, 0.2); },
@@ -216,7 +222,7 @@ const steps = {
   'settings-look': async () => { await fresh(); await tab('Settings'); await tapRe(/^Appearance$/, 0.1); },
   'ipod-home': async () => { await fresh(); await tab('Settings'); await tapRe(/^Appearance$/, 0.1); await tapRe(/^Mode/, 0.1); await tapRe(/^Classic$/, 0.2); await sleep(3000); },
 };
-const ORDER = ['library-empty', 'SEED', 'home', 'song-menu', 'album', 'artist', 'genre', 'playlist', 'favourites', 'np', 'np-more', 'np-info', 'graph', 'devices', 'car', 'settings', 'settings-look'];
+const ORDER = ['library-empty', 'SEED', 'home', 'search', 'song-menu', 'album', 'artist', 'genre', 'playlist', 'favourites', 'np', 'np-more', 'np-info', 'np-lyrics', 'graph', 'devices', 'car', 'settings', 'settings-look'];
 const out = {};
 const run = async (size, id) => {
   let error = null;
@@ -233,7 +239,7 @@ let seeded = false;
 for (const size of sizes) {
   W = size.w * 2; H = size.h * 2;
   log(`size ${size.id}: wm size ${W}x${H}, density 320`);
-  sh(`wm size ${W}x${H}`); sh('wm density 320'); await sleep(2500);
+  sh(`wm size ${W}x${H}`); sh('wm density 320'); await sleep(2500); clear(dump());
   const got = /Override size: (\d+)x(\d+)/.exec(sh('wm size', { quiet: true }));
   if (got) { W = +got[1]; H = +got[2]; if (W !== size.w * 2 || H !== size.h * 2) log(`  emulator gave ${W}x${H}`); }
   for (const id of ORDER) {
@@ -243,7 +249,7 @@ for (const size of sizes) {
   }
 }
 // the iPod skin last, at the first size: it should look exactly as before
-{ const size = sizes[0]; W = size.w * 2; H = size.h * 2; sh(`wm size ${W}x${H}`); sh('wm density 320'); await sleep(2500);
+{ const size = sizes[0]; W = size.w * 2; H = size.h * 2; sh(`wm size ${W}x${H}`); sh('wm density 320'); await sleep(2500); clear(dump());
   await run(size, 'ipod-home');
   key('KEYCODE_DPAD_CENTER'); await sleep(2500); shot(path.join(SHOTS, `${size.id}-ipod-next.png`)); }
 resetScreen();

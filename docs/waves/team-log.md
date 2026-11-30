@@ -894,3 +894,7 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
       - So at 0:12, in the owner's screenshot, no line should be lit yet: the intro looks like "not working". Show the intro (a countdown dot or "♪" line) until the first line.
       - Still to find out: did FLACie take the timed or the plain version for this song? Does the lyric clock stop after going to Retro and back (the owner says they were "there but not working")? Retro itself showed no lyrics at all.
       - Test: play it, check the lit line follows the song at 0:35 / 1:00, before and after a trip to Retro, on the web and the phone.
+  32. A new logo for the new look (owner, 30 Nov): the current neon "F" play icon belongs to the old style.
+      - The new one is built from Now Playing's look: the serif with the italic "ie" (as in the wordmark), the frame of bars round a cover, the cover's warm glow. The circle selector may give a shape.
+      - Show the owner several options side by side first (docs/logo-options holds the old ones).
+      - Then the app icon on Android (adaptive, every size), Windows, the web's favicon and the PWA icon, the sign-in page and the top bar.

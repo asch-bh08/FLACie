@@ -66,6 +66,9 @@ public static class MediaEndpoints
                     using var res = early || quiet ? await http.SendAsync(Ranged(), HttpCompletionOption.ResponseHeadersRead, upstream)
                         : await JellyfinFirstReply.SendSongAsync(http, Ranged, JellyfinFirstReply.Limit, upstream);
                     if (!early && !quiet) stalls.Clear(s.Id, t.Path);
+                    // Jellyfin refused the person's own token (removed on its side while they listen): signed out, so the page goes to sign in
+                    // instead of skipping every song (flacie.js asks /api/stream/why, which then answers "sign in")
+                    if (res.StatusCode == System.Net.HttpStatusCode.Unauthorized && t.Source == TrackSource.Jellyfin) store.MarkDead(ctx.User);
                     ctx.Response.StatusCode = (int)res.StatusCode;
                     foreach (var h in new[] { "Content-Type", "Content-Length", "Content-Range", "Accept-Ranges" })
                     {

@@ -23,6 +23,18 @@ public sealed class SessionStore(JellyfinClient jf, ILogger<SessionStore> log, I
     static string TokenKey(ClaimsPrincipal p) => p.FindFirst("jf.token")?.Value is { Length: > 0 } t ? Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(t))) : "";
     /// <summary>This cookie carries a Jellyfin token that Jellyfin refused while loading the account.</summary>
     public bool IsDead(ClaimsPrincipal p) => TokenKey(p) is { Length: > 0 } k && deadTokens.TryGetValue(k, out var at) && DateTime.UtcNow - at < TimeSpan.FromHours(12);
+    /// <summary>Jellyfin refused this cookie's token (removed on its side): the cookie is signed out on its next request, and the session with the dead
+    /// token is let go, or the next sign-in of the same user would reuse it.</summary>
+    public void MarkDead(ClaimsPrincipal p) { if (sessions.TryGetValue(Key(p), out var us)) Drop(p, Key(p), us); else if (TokenKey(p) is { Length: > 0 } dk) deadTokens[dk] = DateTime.UtcNow; }
+
+    void Drop(ClaimsPrincipal p, string key, UserSession us)
+    {
+        if (TokenKey(p) is { Length: > 0 } dk) deadTokens[dk] = DateTime.UtcNow;
+        if (p.FindFirst("jf.token")?.Value is { Length: > 0 } dead) tokens.Invalidate(dead);
+        sessions.TryRemove(new KeyValuePair<string, UserSession>(key, us));
+        if (live.TryGetValue(us, out var l)) { l.Connect.Dispose(); live.Remove(us); }
+    }
+
     /// <summary>Every account with a session on this server right now.</summary>
     public IEnumerable<UserSession> Active => sessions.Values;
 
@@ -59,7 +71,7 @@ public sealed class SessionStore(JellyfinClient jf, ILogger<SessionStore> log, I
                 {
                     log.LogWarning(e, "Loading library failed");
                     // Jellyfin refused this sign-in (a token it has since dropped): do not keep the half-loaded session, or the next sign-in of the same user would reuse its dead token
-                    if (e is UnauthorizedAccessException) { if (TokenKey(p) is { Length: > 0 } dk) deadTokens[dk] = DateTime.UtcNow; if (p.FindFirst("jf.token")?.Value is { Length: > 0 } dead) tokens.Invalidate(dead); sessions.TryRemove(new KeyValuePair<string, UserSession>(key, us)); if (live.TryGetValue(us, out var l)) { l.Connect.Dispose(); live.Remove(us); } }
+                    if (e is UnauthorizedAccessException) Drop(p, key, us);
                 }
                 imports.Resume(us);
                 try { await imports.HealAsync(us); } catch (Exception e) { log.LogWarning(e, "Checking import playlists failed"); }

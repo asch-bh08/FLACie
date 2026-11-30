@@ -95,14 +95,26 @@ window.flacie = (() => {
   const failedWhy = async (src) => {
     try {
       const u = new URL(src, location.href); if (u.pathname !== "/stream" || !u.searchParams.get("p")) return "";
-      const r = await fetch("/api/stream/why?p=" + encodeURIComponent(u.searchParams.get("p")), { cache: "no-store", credentials: "same-origin" });
+      // (redirect "manual": signed out, the server sends this to the sign-in page, which the audio element took for a broken song)
+      const r = await fetch("/api/stream/why?p=" + encodeURIComponent(u.searchParams.get("p")), { cache: "no-store", credentials: "same-origin", redirect: "manual" });
+      if (r.type === "opaqueredirect" || r.status === 401 || r.status === 403) return "signin";
       return r.ok ? ((await r.json()).why || "") : "";
     } catch { return ""; }
   };
   audio.addEventListener("error", async () => {
     if (!audio.src) return;
     const at = audio.currentTime, src = audio.src;
-    if (audio.readyState === 0 && await failedWhy(src) === "jellyfin") {
+    // (asked even for a song that had started: its first bytes may have come from the kept start, the rest refused)
+    const why = await failedWhy(src);
+    if (audio.src !== src) return;
+    // Jellyfin dropped this sign-in (a token removed on its side): every song would fail and be skipped one by one (owner, 30 Nov). Stop, and go to
+    // the sign-in page saying why; it comes back to this page afterwards
+    if (why === "signin") {
+      audio.pause(); failures = 0;
+      location.href = "/login?error=" + encodeURIComponent("Jellyfin signed you out. Sign in again to keep listening.") + "&returnUrl=" + encodeURIComponent(location.pathname + location.search);
+      return;
+    }
+    if (why === "jellyfin" && audio.readyState === 0) {
       if (audio.src !== src) return;   // moved on to another song meanwhile
       jfTries = src === jfSrc ? jfTries + 1 : 1; jfSrc = src;
       if (jfTries === 1) { send("OnStreamProblem", "jellyfin", "retry"); audio.src = src; audio.play().catch(() => {}); return; }

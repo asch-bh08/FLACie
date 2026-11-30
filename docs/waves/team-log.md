@@ -821,3 +821,7 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
       - The filter tabs (Overview, Songs...) are a third, distinct look, with the chosen one filled.
       - Clear in recent searches looked like one of the searches: it becomes a quiet text or icon action, apart from the chips.
       - The keyboard focus ring (Tab / Shift+Tab) is welcome but clipped on the right edge (the side menu's Settings showed it): every button's focus ring must be drawn whole, inside its container (outline-offset inside, or room for it), on every page.
+  11. Settings (and every page that is a narrow column) on a wide screen leaves a big empty band on the right (owner, 30 Nov: "why wasted space").
+      - Use the width: two columns of settings, or the section list beside the settings.
+      - Or fill the room with Now Playing's look: the cover's colour wash and glow behind the page, and the current song's card at the side.
+      - The same check on every page at every window size: no empty half-screens.

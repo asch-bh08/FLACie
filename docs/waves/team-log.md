@@ -913,6 +913,7 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
       - one icon set for both; the web's SVG path strings in a shared file (design/icons.json, next to tokens.json);
       - gen.mjs writes them into Kotlin, drawn with Compose's PathParser, so every glyph (shuffle, repeat, play, skip, heart, lyrics, info, more, devices, DJ, mic...) is the same drawing on both;
       - a parity check that fails if an icon differs.
+      - Not only phone vs web: the web's picture-in-picture mini player (flacie-pip.js) has its OWN icon drawings (its shuffle is a filled Material-style one, not Icon.razor's), and other places may too (Retro, the PWA, notifications, the Windows app, Android's media notification and widget). Every one of them takes its icons from the shared file.
       Also on the phone's Home: Resume and Shuffle all buttons are broken-looking, and Home is repetitive (with the Home plan).
       And the fonts (item 6) and buttons, everywhere.
   35. Every page on the phone (owner, 30 Nov), including Import playlists and every sub page, gets the same treatment.

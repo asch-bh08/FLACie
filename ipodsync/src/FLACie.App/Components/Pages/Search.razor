@@ -56,7 +56,8 @@ else
     <ExploreBar Compact="true" Changed="OnFilters" />
     @* F26.3: Playlists is one of the kind chips (one choice) and shows only playlists; genre and decade come from the Filters panel above.
        Downloadable (owner, 25 Nov) shows only the catalog's music below *@
-    <ResultSections Query="@q" Rev="@X.Version" Context="Search" Made="@lists" ListsKind="true" AllLists="@filterLists" OnKind="KindPicked" ShowEmpty="@(!(webBusy || webSongs.Count > 0 || webAlbums.Count > 0))" OnQuery="Suggest" Downloadable="@(webSongs.Count + webAlbums.Count)" />
+    <ResultSections Query="@q" Rev="@X.Version" Context="Search" Made="@lists" ListsKind="true" AllLists="@filterLists" OnKind="KindPicked" ShowEmpty="@(!(webBusy || webSongs.Count > 0 || webAlbums.Count > 0))" OnQuery="Suggest" Downloadable="@(webSongs.Count + webAlbums.Count)"
+                   CatalogTitles="@(webSongs.Select(s => s.Title).ToList())" CatalogTop="CatalogHero" />
     @if (webPaused) { <p class="hint" role="status">Online results are paused for a moment: that was a lot of searches in one minute. Your library's results are still here.</p> }
     @* music to download is songs and albums: not shown while Playlists or Artists is picked (F26.3). It comes last and quieter than the library's
        results (owner, 25 Nov: "heads will roll" showed downloads above the song the library has), and the catalog's copies of the song asked for,
@@ -124,6 +125,9 @@ else
     // the library's song when it is the one asked for ("heads will roll"): the catalog's copies of it are folded (owner, 25 Nov), shown when opened
     string? askedSong; bool copiesOpen;
     /// <summary>One catalog song: open its page, Download (or "In your library" once it is there), and its menu (Hi-Res, Find on YouTube).</summary>
+    // a song to download as the Top result (owner, 1 Dec, "luxury"): its row, with Download, inside the Top result's frame
+    RenderFragment<int> CatalogHero => i => @<div class="sr-hero sr-hero-dl"><span class="sr-hero-sub">Song · Not in your library yet</span><ul class="tracks">@SongRow(webSongs[i])</ul></div>;
+
     RenderFragment SongRow(CatalogSong s)
     {
         var jb = Downloads.JobFor(Session, s.Artist, s.Title); var hiKey = FLACie.Core.Matching.MatchKey(s.Title, s.Artist);

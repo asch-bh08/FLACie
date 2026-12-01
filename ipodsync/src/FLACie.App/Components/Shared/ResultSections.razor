@@ -49,6 +49,10 @@
     var heroAlbum = topKind == FLACie.Core.SearchLayout.TopKind.Album;
     var heroPlaylist = topKind == FLACie.Core.SearchLayout.TopKind.Playlist;
     var heroSong = ranked && topKind == FLACie.Core.SearchLayout.TopKind.Song ? best : null;
+    // a song to download named exactly what was typed beats the library's partial match (owner, 1 Dec, "luxury"); the library's song goes back in Songs
+    int? catHero = ranked && CatalogTop is not null && topKind is FLACie.Core.SearchLayout.TopKind.Song or FLACie.Core.SearchLayout.TopKind.None
+        ? FLACie.Core.SearchLayout.CatalogTop(q, best?.Title, CatalogTitles) : null;
+    if (catHero is not null) heroSong = null;
     heroArtKey = heroSong is not null && only == "" ? Art.KeyFor(heroSong) : null;
     var shown = showAll || only == "songs" ? songs.Count : Math.Min(songs.Count, SongRows);
     // F6.2: a search for an artist is laid out like their page: the Top result with their top 5 songs beside it, then Playlists, Popular, Albums, Singles & EPs
@@ -200,7 +204,7 @@ else
 @* owner, 25 Nov ("heads will roll": the first result was a playlist, the song small under it): the Top result comes first, then the library's Songs,
    Artists, Albums and Playlists (yours, then the ready-made ones); the page puts the catalog last. With no Top result (a genre, "2010s") the
    ready-made playlists are the answer and stay first, like Spotify's (owner, 2 Nov). *@
-var hasHero = only == "" && (heroArtist || heroAlbum || heroPlaylist || heroSong is not null);
+var hasHero = only == "" && (heroArtist || heroAlbum || heroPlaylist || heroSong is not null || catHero is not null);
 // owner, 26 Nov: on a wide screen the Top result and the Playlists sit side by side, half each, equal weight; narrow screens and the phone stack them,
 // the Top result first and full width (the css decides by width)
 var pairPlaylists = hasHero && (plays.Count > 0 || Made.Count > 0) && Shows("playlists");
@@ -248,6 +252,10 @@ var pairPlaylists = hasHero && (plays.Count > 0 || Made.Count > 0) && Shows("pla
                 </div>
                 <button class="sr-play" aria-label="@(On(topAlbum.Tracks) ? "Pause" : "Play") @topAlbum.Name" @onclick="() => PlayOnly(topAlbum.Tracks.Where(X.Allows).ToList(), topAlbum.Name)" @onclick:stopPropagation title="@(On(topAlbum.Tracks) ? "Pause" : "Play") @topAlbum.Name"><Icon Name="@(On(topAlbum.Tracks) ? "pause" : "play")" Size="22" /></button>
             </div>
+        }
+        else if (catHero is { } ci && CatalogTop is not null)
+        {
+            @CatalogTop(ci)
         }
         else if (heroSong is not null)
         {
@@ -396,6 +404,9 @@ var listSongs = only == "" && heroSong is not null && hasHero ? songs.Where(t =>
     async Task PickKind(string kind) { only = kind; await OnKind.InvokeAsync(kind); }
     /// <summary>How many catalog results the page has under "More music to download": above 0 the Downloadable chip shows (only those, none of the library's).</summary>
     [Parameter] public int Downloadable { get; set; }
+    /// <summary>The catalog's song titles (Search's "More music to download"), and how to draw one of them as the Top result.</summary>
+    [Parameter] public IReadOnlyList<string> CatalogTitles { get; set; } = [];
+    [Parameter] public RenderFragment<int>? CatalogTop { get; set; }
     /// <summary>Shown right under that row (the Playlists filter's genres and its lists, when it is on).</summary>
     [Parameter] public RenderFragment? UnderKinds { get; set; }
     [Parameter] public bool ShowEmpty { get; set; } = true;

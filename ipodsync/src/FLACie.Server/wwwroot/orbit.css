@@ -218,3 +218,7 @@ body .tracks .pills .badge.jellyfin { display: none; }
   body .pl-hero .chips { flex-wrap: nowrap; }
 }
 body main.content .pl-hero .pl-play, body main.content .pl-hero .pl-shuffle, body main.content .pl-hero .pl-icon { border-radius: var(--k-r-btn, 16px); }
+
+/* a song to download as the Top result (owner, 1 Dec): the hero's frame, its catalog row inside */
+.sr-hero.sr-hero-dl { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 16px; }
+.sr-hero.sr-hero-dl .tracks { margin: 0; }

@@ -55,4 +55,14 @@ public class SearchLayoutTests
         Assert.False(SearchLayout.SideBySide(899));
         Assert.False(SearchLayout.SideBySide(390));
     }
+
+    // owner, 1 Dec: "luxury" showed HeadBand (album Underground Luxury) on top and hid the song Luxury under the downloads (the phone's tests too)
+    [Fact] public void A_catalog_song_named_exactly_beats_a_partial_library_match() =>
+        Assert.Equal(1, SearchLayout.CatalogTop("luxury", "HeadBand", ["Luxurious", "Luxury", "Luxury Life"]));
+
+    [Fact] public void The_librarys_exact_song_stays_on_top() => Assert.Null(SearchLayout.CatalogTop("luxury", "Luxury", ["Luxury"]));
+
+    [Fact] public void No_exact_catalog_name_leaves_the_librarys_best() => Assert.Null(SearchLayout.CatalogTop("luxury", "HeadBand", ["Luxurious", "Luxury Life"]));
+
+    [Fact] public void A_version_of_the_name_still_counts() => Assert.Equal(0, SearchLayout.CatalogTop("luxury", null, ["Luxury (Remastered)"]));
 }

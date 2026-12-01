@@ -28,6 +28,8 @@ const server = http.createServer((req, res) => {
     song(7004, 'Heads Will Roll Tonight', 'Nova Lane', 'Night Roads'),                         // another song: a row of its own
   ] });
   if (p === '/api.deezer.com/search/album' && q.includes('heads will roll')) return json({ data: [{ id: 7100, title: 'Night Roads', artist: { name: 'Nova Lane' }, nb_tracks: 10, record_type: 'album', cover_xl: '' }] });
+  // owner, 1 Dec ("luxury"): a song to download named exactly what was typed, while the library only has the word in an album's name
+  if (p === '/api.deezer.com/search' && q === 'blitz') return json({ data: [song(7201, 'Blitzkrieg Baby', 'Nova Lane', 'Night Roads'), song(7202, 'Blitz', 'Nova Lane', 'Night Roads')] });
   if (p.startsWith('/api.deezer.com/')) return json({ data: [] });
   if (p.startsWith('/itunes.apple.com/')) return json({ results: [] });
   res.writeHead(404); res.end();
@@ -191,4 +193,19 @@ test.describe.serial('the song asked for is the Top result', () => {
     await page.getByRole('button', { name: 'Delete', exact: true }).click();
     await page.waitForURL(/\/playlists$/);
   });
+});
+
+// owner, 1 Dec: "when I search luxury the song doesn't come up, it's hidden in download": the library only has the word in an album's name (It's
+// Blitz!), the catalog has a song named "Blitz": that song is the Top result, with its Download; the library's songs stay under Songs
+test('a song to download named exactly what was typed is the Top result over a partial library match', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.goto('/search?q=blitz');
+  const top = page.getByRole('region', { name: 'Top result' });
+  await expect(top.locator('.sr-hero-dl')).toBeVisible({ timeout: 45_000 });
+  await expect(top).toContainText('Blitz');
+  await expect(top).toContainText('Not in your library yet');
+  await expect(top).not.toContainText('Blitzkrieg');
+  await expect(page.getByRole('region', { name: 'Songs' })).toBeVisible();
 });

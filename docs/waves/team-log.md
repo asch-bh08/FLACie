@@ -1103,3 +1103,9 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
 - Skip burst, first song plays: 1270/1350/1296 vs 2061/1364 ms; last song ready: 6418/6421/7141 vs 6778/6468 ms. So the 2.0 s was noise: level with b148.
 - Scroll latency reads 0-38 ms run to run (not a usable number). One tonight run got "Jellyfin is not answering" from the mock (no sign-in or network code changed since b148: only spacing), as the b149 run did: a test-rig flake.
 - Version bumped to 1.0 b149.1 (6d1f819a). Next: C# suite, phone tests + smoke, web specs, APK/MSI, pre-release, deploy, report.
+
+## 07:45 checks and web deploy (b149.1)
+- C# suite 2415 passed (fixed: the words test caught "favorites" in Admin's clean-up; it counts through FavouriteCopies.Count now). Phone unit tests 1216 passed. Phone smoke 23/23 on the b149.1 APK.
+- Web specs: 322 passed, 6 failed. Fixed: Home's circle selector had lost the hover warm-up of a song's start (Quick picks started slow); it warms again (27 ms after Play). 1z-settings followed the renames (Import music, the sign-in serif title). 1z-discman-fit passed on rerun (flake).
+- Web deployed 07:44: healthz ok, the new sign-in page live. Rollback tag rollback-20261201-pre-b149.1 (= b149); removed rollback-20261130-pre-b149.
+- Running: cold-start reruns b148 vs b149.1 (first run 1.84 vs 2.14 s), MSI rebuild with the warm fix. Then the pre-release.

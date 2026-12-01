@@ -306,6 +306,10 @@ class Prefs(ctx: Context) {
     var welcomed: Boolean
         get() = sp.getBoolean("welcomed", false)
         set(v) = sp.edit().putBoolean("welcomed", v).apply()
+    /** The server admin's setup guide on Home was put away with Done (item 39). */
+    var adminGuided: Boolean
+        get() = sp.getBoolean("adminGuided", false)
+        set(v) = sp.edit().putBoolean("adminGuided", v).apply()
     /** Search's recent searches, newest first (see player/RecentSearches). */
     var recentSearches: List<String>
         get() = (sp.getString("recentsearches", "") ?: "").split('\n').filter { it.isNotEmpty() }

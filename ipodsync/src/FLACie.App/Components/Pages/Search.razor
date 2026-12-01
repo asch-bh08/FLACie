@@ -173,7 +173,8 @@ else
     {
         // every step off the page's own thread: building our own lists (the whole library and the listening log) took long enough to hold up
         // the library's results, which show at once now (owner item 16)
-        async Task Show(IReadOnlyList<MadePlaylist> got) { if (ct.IsCancellationRequested) return; lists = got; await InvokeAsync(StateHasChanged); }
+        // the swap happens on the page's own thread, as the render reads the list there
+        Task Show(IReadOnlyList<MadePlaylist> got) => ct.IsCancellationRequested ? Task.CompletedTask : InvokeAsync(() => { if (ct.IsCancellationRequested) return; lists = got; StateHasChanged(); });
         try
         {
             if (lists.Count == 0) { var own = await Task.Run(Made, ct); if (own.Count > 0) await Show(own); }

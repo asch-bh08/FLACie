@@ -24,6 +24,7 @@ try {
   if (-not $got) { Write-Error "heavy lock ($Lane) not acquired in $WaitMinutes min"; exit 99 }
   if ($sw.Elapsed.TotalSeconds -gt 2) { Write-Host ("[heavy:$Lane] waited {0:n0}s for the lock" -f $sw.Elapsed.TotalSeconds) }
   Set-Location $Dir
+  [Environment]::CurrentDirectory = (Resolve-Path $Dir).Path  # cmd.exe starts in the process's folder, which Set-Location doesn't move
   Write-Host "[heavy:$Lane] start: $Cmd  (in $Dir) at $(Get-Date -Format s)"
   & cmd.exe /c $Cmd
   $code = $LASTEXITCODE

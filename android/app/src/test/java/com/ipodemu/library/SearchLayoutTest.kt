@@ -72,4 +72,17 @@ class SearchLayoutTest {
         val order = SearchLayout.order(top = true, songs = false, artists = false, albums = false, playlists = true, made = false, download = true)
         assertEquals(listOf(TOP, PLAYLISTS, DOWNLOAD), order)
     }
+
+    // owner, 1 Dec: "luxury" showed HeadBand (album Underground Luxury) on top and hid the song Luxury under the downloads
+    @Test fun aCatalogSongNamedExactlyBeatsAPartialLibraryMatch() =
+        assertEquals(1, SearchLayout.catalogTop("luxury", "HeadBand", listOf("Luxurious", "Luxury", "Luxury Life")))
+
+    @Test fun theLibrarysExactSongStaysOnTop() =
+        assertEquals(null, SearchLayout.catalogTop("luxury", "Luxury", listOf("Luxury")))
+
+    @Test fun noExactCatalogNameLeavesTheLibrarysBest() =
+        assertEquals(null, SearchLayout.catalogTop("luxury", "HeadBand", listOf("Luxurious", "Luxury Life")))
+
+    @Test fun aVersionOfTheNameStillCounts() =
+        assertEquals(0, SearchLayout.catalogTop("luxury", null, listOf("Luxury (Remastered)")))
 }

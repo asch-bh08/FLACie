@@ -52,6 +52,18 @@ object SearchLayout {
         else -> TopKind.NONE
     }
 
+    /**
+     * The Top result from the catalog (owner, 1 Dec: "…"): the first catalog song named
+     * exactly what was typed, when the library's best song is not. The order: the library's exact name, then the catalog's exact name, then the
+     * library's best partial match ("luxury" finds "HeadBand" on the album Underground Luxury; the song "Luxury" beats it).
+     */
+    fun catalogTop(query: String, libraryBest: String?, catalogTitles: List<String>): Int? {
+        val typed = SearchRank.words(query)
+        if (typed.isEmpty()) return null
+        if (libraryBest != null && SearchRank.words(titleCore(libraryBest)) == typed) return null
+        return catalogTitles.indexOfFirst { SearchRank.words(titleCore(it)) == typed }.takeIf { it >= 0 }
+    }
+
     /** The song whatever the version and whoever sings it: "Heads Will Roll", "Heads Will Roll (A-Trak Remix)" and "Heads Will Roll - Live" are one. */
     fun titleCore(title: String): String = songKey(title, "").substringBefore('|')
 

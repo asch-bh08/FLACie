@@ -55,7 +55,7 @@ class LyricsProvider(private val app: App) {
     }
 
     private suspend fun fetch(t: Track): Lyrics? =
-        lrclibExact(t) ?: fromJellyfin(t) ?: fromSidecar(t) ?: lrclibSearch(t)
+        lrclibExact(t) ?: lrclibNear(t) ?: fromJellyfin(t) ?: fromSidecar(t) ?: lrclibSearch(t)
 
     private val jfId = Regex("/Audio/([0-9a-fA-F]{32})/stream")
 
@@ -94,6 +94,15 @@ class LyricsProvider(private val app: App) {
             if (t.durationMs > 0) append("&duration=${t.durationMs / 1000}")
         }
         return http(exact, UA)?.let { b -> try { fromLrclibJson(JSONObject(b)) } catch (_: Exception) { null } }
+    }
+
+    /** No exact match only because the album's name differs: the same artist and title within 3 s of this song's length, timed for this
+     *  recording. Before Jellyfin's own lyrics, which can be timed for another edition (owner, 1 Dec: "Here" by Alessia Cara 7 s late; Lovegame, 5 Nov). */
+    private fun lrclibNear(t: Track): Lyrics? {
+        val title = t.title.trim(); val artist = t.artist.trim()
+        if (title.isEmpty() || !t.isMusic || t.durationMs <= 0) return null
+        val lead = primaryArtistDisplay(artist)
+        return http("$LRCLIB/search?track_name=${enc(stripFeat(title))}&artist_name=${enc(lead.ifEmpty { artist })}", UA)?.let { closest(it, t, 3.0) }?.let { fromLrclibJson(it) }
     }
 
     /** No exact match (different album/edition, or length off): search, and take the closest-length hit with lyrics. */
@@ -139,12 +148,12 @@ class LyricsProvider(private val app: App) {
         private val UA = mapOf("User-Agent" to "ipodplayer/0.8 (Android music player)")
         private const val MISS = "#none"
         /** Where lyrics are looked for, in order (see [fetch]). */
-        val ORDER = listOf("lrclib-exact", "jellyfin", "sidecar", "lrclib-search")
-        /** A saved copy's first line: its source, and "\t2" for the order above. */
-        fun header(source: String) = source + "\t2"
+        val ORDER = listOf("lrclib-exact", "lrclib-near", "jellyfin", "sidecar", "lrclib-search")
+        /** A saved copy's first line: its source, and "\t3" for the order above. */
+        fun header(source: String) = source + "\t3"
         fun sourceOf(header: String) = header.substringBefore('\t')
-        /** Saved from Jellyfin under the old order (Jellyfin first): fetched again once. */
-        fun stale(header: String) = header == "Jellyfin"
+        /** Saved from Jellyfin under an older order (before LRCLIB's length-matched search came ahead of it): fetched again once. */
+        fun stale(header: String) = sourceOf(header) == "Jellyfin" && !header.endsWith("\t3")
         private const val WEEK = 7L * 24 * 3600 * 1000
         private val stampRe = Regex("""\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?]""")
 

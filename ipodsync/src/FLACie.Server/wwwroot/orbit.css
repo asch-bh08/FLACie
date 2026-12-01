@@ -1,0 +1,61 @@
+/* The circle selector (Orbit.razor; owner, 30 Nov; docs/plan-home-orbits.md). The covers sit on a ring by angle (--i of --n); the pointed one grows,
+   lights up in the accent and lifts; the centre shows it like Now Playing's cover (round, glowing). Only transform, opacity and box-shadow move. */
+/* (sized in the selector's own width, cqw: a percentage inside a transform is the cover's own width, which piled every cover in the middle) */
+.orbit { container-type: inline-size; --d: 17cqw; --r: 39cqw; position: relative; width: min(100%, 480px, calc(100vh - 300px)); aspect-ratio: 1; margin: 8px auto 0; }
+.orbit-ring { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
+.orbit-slot { position: absolute; left: 50%; top: 50%; width: var(--d); aspect-ratio: 1;
+  transform: translate(-50%, -50%) rotate(calc(360deg / var(--n) * var(--i) - 90deg)) translateX(var(--r)) rotate(calc(-360deg / var(--n) * var(--i) + 90deg)); }
+.orbit-item { display: block; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 50%; overflow: hidden; background: var(--k-glass, #ffffff0f); cursor: pointer;
+  box-shadow: 0 6px 18px #0007; transition: transform .25s cubic-bezier(.2, .9, .3, 1.3), box-shadow .25s, filter .25s; }
+.orbit-item .cover, .orbit-item .cover img { width: 100% !important; height: 100% !important; border-radius: 50% !important; object-fit: cover; }
+.orbit-item:hover, .orbit-item:focus-visible { transform: translateY(-6px) scale(1.28); box-shadow: 0 0 0 3px var(--accent), 0 14px 34px #000a, 0 0 28px color-mix(in srgb, var(--accent) 45%, transparent); z-index: 2; position: relative; }
+.orbit-item.chosen { box-shadow: 0 0 0 2px var(--accent), 0 8px 22px #0008; }
+.orbit-item.now { filter: saturate(1.2); }
+.orbit-item:active { transform: scale(.94); }
+/* the centre: the shown cover in a circle, its name over a dark fade at the foot, Play */
+.orbit-centre { position: absolute; left: 50%; top: 50%; width: 50cqw; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; overflow: hidden;
+  box-shadow: 0 24px 60px #000a, 0 0 0 6px color-mix(in srgb, var(--accent) 22%, transparent), 0 0 60px color-mix(in srgb, var(--accent) 25%, transparent); animation: orbit-in .3s ease-out; }
+@keyframes orbit-in { from { opacity: .6; transform: translate(-50%, -50%) scale(.96); } }
+.orbit-centre-art, .orbit-centre-art img { position: absolute; inset: 0; width: 100% !important; height: 100% !important; object-fit: cover; border-radius: 50%; }
+.orbit-centre-text { position: absolute; inset: 40% 0 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; padding: 0 16% 12%;
+  text-align: center; background: linear-gradient(to bottom, transparent, #000c 60%); color: #fff; }
+.orbit-title { font: 700 var(--k-type-item, 15px)/1.2 var(--k-type-item-family, sans-serif); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.orbit-sub { font-size: var(--k-type-meta, 13px); color: #ffffffb3; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.orbit-actions { display: flex; gap: 8px; margin-top: 6px; }
+.orbit-play, .orbit-open { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 14px; cursor: pointer; text-decoration: none; }
+.orbit-play { background: var(--accent); color: var(--accent-fg, #1a120c); }
+.orbit-open { background: #ffffff26; color: #fff; }
+.orbit-play:hover, .orbit-open:hover { transform: scale(1.06); }
+/* a narrow screen: the centre on top, the ring a row of covers to swipe (snap) under it */
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
+  .orbit { container-type: normal; width: 100%; aspect-ratio: auto; display: flex; flex-direction: column; gap: 12px; }
+  .orbit-centre { position: relative; left: auto; top: auto; transform: none; width: min(70vw, 300px); margin: 0 auto; }
+  @keyframes orbit-in { from { opacity: .6; transform: scale(.96); } }
+  .orbit-ring { position: relative; inset: auto; display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 10px 4px 14px; scrollbar-width: none; }
+  .orbit-slot { position: relative; left: auto; top: auto; transform: none; flex: none; width: 76px; scroll-snap-align: center; }
+  .orbit-item:hover, .orbit-item:focus-visible { transform: translateY(-4px) scale(1.12); }
+}
+@media (prefers-reduced-motion: reduce) { .orbit-item, .orbit-centre { transition: none; animation: none; } }
+/* Quick picks' "Play all" is the same accent square as the centre's Play (owner, 30 Nov: its round outlined play was the only one of its kind) */
+.home-split .shelf-play { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0 !important; border-radius: 14px !important; background: var(--accent) !important; color: var(--accent-fg, #1a120c) !important; }
+/* the ring's frame lets clicks through to the centre (it covered the centre's Play); the covers and the centre take them, the centre's words above
+   its cover */
+.orbit-ring { pointer-events: none; z-index: 1; }
+.orbit-slot { pointer-events: auto; }
+.orbit-centre { z-index: 2; }
+.orbit-centre-text { z-index: 2; text-shadow: 0 1px 6px #000c; }
+.orbit-centre .orbit-title { color: #fff; }
+
+/* Home's hero (owner, 30 Nov: "the empty space above Carry on could just be used, push it all up"): no tall empty band; while a song plays the hero
+   is that song, big, on its own cover */
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
+  .home-hero { min-height: 0 !important; padding-bottom: 8px; }
+  .home-hero:has(.hero-now-title) { min-height: clamp(220px, 32vh, 340px) !important; }
+}
+.hero-now-open { all: unset; cursor: pointer; }
+.hero-now-open:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+.hero-now-title { font-size: var(--k-type-display) !important; }
+.hero-now-by { margin: 6px 0 0; font: 600 var(--k-type-item)/1.3 var(--k-type-item-family, sans-serif); color: #ffffffd9; text-shadow: 0 1px 10px #000a; }
+.home-greet .eq { margin-right: 8px; }
+/* (the small Playing now card would say it twice: the hero is it now) */
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) { .home-hero:has(.hero-now-title) .home-now { display: none; } }

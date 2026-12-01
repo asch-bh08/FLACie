@@ -30,9 +30,20 @@
     <i class="home-fade" aria-hidden="true"></i>
     <div class="home-hero-row">
         <div class="home-hero-text">
-            <p class="home-greet">@Greeting.ToUpperInvariant()@(Name.Length > 0 ? ", " + Name.ToUpperInvariant() : "")</p>
-            @* one heading whose words change (when the play history arrives), so it is never swapped for another element *@
-            <h1>@(lastTrack is not null && !Player.Playing ? "Pick up " : "Put on ")<i>@(lastTrack is not null && !Player.Playing ? "where you left off" : "something")</i></h1>
+            @if (Player.Playing && Player.Current is { } heroNow)
+            {
+                @* what's playing gets the hero's room, its words on its own cover (owner, 30 Nov: "give what's playing more room, blend it to the album
+                   art"); a press opens Now Playing *@
+                <p class="home-greet"><span class="eq on" aria-hidden="true"><i></i><i></i><i></i></span>PLAYING NOW</p>
+                <h1 class="hero-now-title"><button class="hero-now-open" data-np @onclick="Player.RequestFullScreen" aria-label="@("Open Now Playing: " + heroNow.Title)">@Lead(heroNow.Title)<i>@Last(heroNow.Title)</i></button></h1>
+                <p class="hero-now-by">@heroNow.Artist@(heroNow.Album.Length > 0 ? " · " + heroNow.Album : "")</p>
+            }
+            else
+            {
+                <p class="home-greet">@Greeting.ToUpperInvariant()@(Name.Length > 0 ? ", " + Name.ToUpperInvariant() : "")</p>
+                @* one heading whose words change (when the play history arrives), so it is never swapped for another element *@
+                <h1>@(lastTrack is not null ? "Pick up " : "Put on ")<i>@(lastTrack is not null ? "where you left off" : "something")</i></h1>
+            }
         </div>
         <div class="home-hero-actions">
             @* what "pick up where you left off" means: the song paused in the player, else the one played last *@
@@ -89,28 +100,16 @@ else
             {
                 <div class="home-feature" role="region" aria-label="Quick picks">
                     <div class="shelf-head"><div><h2>Quick <i>picks</i></h2><small>@qp.Subtitle</small></div><button class="k-btn-sm shelf-play" data-np @onclick="() => PlayFull(qp.Tracks, 0, qp.Title)" aria-label="Play all" title="Play all"><Icon Name="play" Size="20" /></button></div>
-                    <ul class="home-picklist">
-                        @for (var i = 0; i < qp.Tracks.Count && i < 12; i++)
-                        {
-                            var idx = i; var t = qp.Tracks[i];
-                            @* the first two as bigger tiles side by side, the rest a compact list (owner, 13 Nov: "alternating sizes"); a small Hi-Res or lossless tag on each *@
-                            var big = i < 2; var q = PickQuality(t);
-                            <li @key="t.Path" class="@(big ? "pick-big" : "")"><button class="pick @(big ? "big" : "") @(Player.Current?.Path == t.Path ? "now" : "")" data-np data-warm="@Warm(t)" @onclick="() => PlayFull(qp.Tracks, idx, qp.Title)" aria-label="@("Play " + t.Title + " by " + t.Artist)"><Cover ArtKey="@(t.ArtKey)" Size="@(big ? 84 : 48)" /><span><b>@if (Player.Current?.Path == t.Path) { <span class="eq @(Player.Playing ? "on" : "")" aria-hidden="true"><i></i><i></i><i></i></span> }@t.Title</b><small>@t.Artist@if (q.Length > 0) { <em class="pick-q @(q == "Hi-Res" ? "hires" : "")">@q</em> }</small><DownloadTag Session="Session" Artist="@t.Artist" Title="@t.Title" Track="t" /></span></button></li>
-                        }
-                    </ul>
+                    @* the circle selector (owner, 30 Nov): one size of round cover on a ring, the pointed one shown big in the centre; only Play plays *@
+                    <Orbit Label="Quick picks" Items="@QuickItems(qp)" Max="10" />
                 </div>
             }
             @if (Session.Playlists.Count > 0)
             {
                 <div class="home-feature">
-                    <div class="shelf-head"><div><h2>Your <i>playlists</i></h2></div><a class="chip small" href="/playlists">All</a></div>
-                    <div class="home-plgrid">
-                        @foreach (var p in Session.Playlists.OrderByDescending(p => p.Modified).Take(8))
-                        {
-                            var art = Session.Resolve(p.Entries.Take(8)).Select(t => t.ArtKey).FirstOrDefault(k => k is not null);
-                            <a class="card" href="/playlist/@p.Id"><Cover ArtKey="@(art)" Class="square" /><span class="card-title">@p.Name</span><span class="card-sub">@p.Entries.Count @(p.Entries.Count == 1 ? "song" : "songs")</span></a>
-                        }
-                    </div>
+                    @* every playlist is on the ring or a tap away in Library, so no "All" button (owner, 30 Nov) *@
+                    <div class="shelf-head"><div><h2>Your <i>playlists</i></h2><small>@Session.Playlists.Count @(Session.Playlists.Count == 1 ? "playlist" : "playlists")</small></div></div>
+                    <Orbit Label="Your playlists" Items="@PlaylistItems()" Max="10" />
                 </div>
             }
         </section>
@@ -383,4 +382,17 @@ else
     volatile bool building;
     sealed record Built((long, int, long, int, int, long) Key, List<Shelf> Shelves, List<string> Moods, List<(string Name, string? Art)> Repeat);
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<UserSession, Built> built = new();
+
+    // the circle selector's covers: Quick picks play from the picked song on; a playlist plays from its start, its arrow opens it
+    List<Orbit.Item> QuickItems(Shelf qp) => qp.Tracks.Take(10).Select((t, i) => new Orbit.Item(t.Path, t.ArtKey, Lib.DisplayTitle(t), t.Artist,
+        () => PlayFull(qp.Tracks, i, qp.Title), Now: Player.Current?.Path == t.Path)).ToList();
+    List<Orbit.Item> PlaylistItems() => Session.Playlists.OrderByDescending(p => p.Modified).Take(10).Select(p =>
+    {
+        var art = Session.Resolve(p.Entries.Take(8)).Select(t => t.ArtKey).FirstOrDefault(k => k is not null);
+        return new Orbit.Item(p.Id, art, p.Name, $"{p.Entries.Count} {(p.Entries.Count == 1 ? "song" : "songs")}",
+            () => PlayFull(Session.Resolve(p.Entries).ToList(), 0, p.Name), Href: $"/playlist/{p.Id}");
+    }).ToList();
+
+    static string Lead(string title) { var t = title.TrimEnd(); var i = t.LastIndexOf(' '); return i < 0 ? "" : t[..(i + 1)]; }
+    static string Last(string title) { var t = title.TrimEnd(); var i = t.LastIndexOf(' '); return i < 0 ? t : t[(i + 1)..]; }
 }

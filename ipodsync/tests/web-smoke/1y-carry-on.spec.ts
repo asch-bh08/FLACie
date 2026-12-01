@@ -33,6 +33,7 @@ test('Carry on plays what was playing last', async ({ page }) => {
   await page.locator('.home-hero-actions').screenshot({ path: 'C:/FLACie/docs/screens-b149/web-carry-on.png' });
   await carry.click();
   await expect(page.getByRole('button', { name: 'Pause', exact: true }).first()).toBeVisible({ timeout: 15_000 });
-  await expect(page.locator('.home-now:not(.carry-on)')).toBeVisible({ timeout: 10_000 });
-  await page.locator('.home-hero-actions').screenshot({ path: 'C:/FLACie/docs/screens-b149/web-playing-now.png' });
+  // while it plays, the hero is that song (owner, 30 Nov: "give what's playing more room"), not a small card
+  await expect(page.locator('.home-hero .hero-now-title')).toContainText('Lab', { timeout: 10_000 });
+  await page.locator('.home-hero').screenshot({ path: 'C:/FLACie/docs/screens-b149/web-playing-now.png' });
 });

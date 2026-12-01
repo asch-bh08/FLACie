@@ -1,0 +1,46 @@
+@* The circle selector (owner, 30 Nov; docs/plan-home-orbits.md): a ring of round covers round a big centre circle. The cover under the pointer grows,
+   lights up and lifts, and the centre shows it (the last one clicked when nothing is pointed at); a click on the ring only shows it in the centre,
+   so a stray click or a drag never plays anything: the centre's Play plays. On a narrow screen the ring is a row to swipe, the centre above it. *@
+<div class="orbit @(Items.Count == 0 ? "empty" : "")" role="group" aria-label="@Label" style="--n: @Ring.Count">
+    @if (Shown is { } c)
+    {
+        <div class="orbit-centre" aria-live="polite">
+            <Cover ArtKey="@c.ArtKey" Class="orbit-centre-art" Full="true" />
+            <div class="orbit-centre-text">
+                <b class="orbit-title">@c.Title</b>
+                @if (c.Sub.Length > 0) { <span class="orbit-sub">@c.Sub</span> }
+                <span class="orbit-actions">
+                    <button class="orbit-play" data-np @onclick="() => c.Play()" aria-label="@("Play " + c.Title)" title="Play"><Icon Name="play" Size="20" /></button>
+                    @if (c.Href is { } href) { <a class="orbit-open" href="@href" aria-label="@("Open " + c.Title)" title="Open"><Icon Name="chevron-right" Size="18" /></a> }
+                </span>
+            </div>
+        </div>
+    }
+    <ul class="orbit-ring">
+        @for (var i = 0; i < Ring.Count; i++)
+        {
+            var item = Ring[i]; var at = i;
+            <li class="orbit-slot" style="--i: @at" @key="item.Key">
+                <button class="orbit-item @(item.Key == chosen ? "chosen" : "") @(item.Now ? "now" : "")" aria-pressed="@(item.Key == chosen ? "true" : "false")"
+                        aria-label="@(item.Title + (item.Sub.Length > 0 ? ", " + item.Sub : ""))" title="@item.Title"
+                        @onclick="() => chosen = item.Key" @onmouseenter="() => hover = item.Key" @onmouseleave="() => { if (hover == item.Key) hover = null; }" @onfocus="() => hover = item.Key">
+                    <Cover ArtKey="@item.ArtKey" Size="96" />
+                </button>
+            </li>
+        }
+    </ul>
+</div>
+
+@code {
+    /// <summary>One cover on the ring: what the centre shows for it, and what Play does.</summary>
+    public sealed record Item(string Key, string? ArtKey, string Title, string Sub, Func<Task> Play, string? Href = null, bool Now = false);
+
+    [Parameter, EditorRequired] public IReadOnlyList<Item> Items { get; set; } = [];
+    [Parameter] public string Label { get; set; } = "";
+    /// <summary>How many covers the ring holds (the rest are on their own page).</summary>
+    [Parameter] public int Max { get; set; } = 10;
+
+    string? chosen, hover;
+    List<Item> Ring => Items.Take(Max).ToList();
+    Item? Shown => Ring.FirstOrDefault(x => x.Key == hover) ?? Ring.FirstOrDefault(x => x.Key == chosen) ?? Ring.FirstOrDefault();
+}

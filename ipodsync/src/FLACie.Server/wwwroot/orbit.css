@@ -180,3 +180,17 @@
    screen showed an empty band on the right. They sit in the middle and grow, and Settings' cards run in three columns from 1760 px */
 @media (min-width: 1280px) { body .sp { margin-inline: auto; } }
 @media (min-width: 1760px) { body .sp { max-width: 1680px; } body .sp:is(.sp-cols, #sp-never) { columns: 3; } }
+
+/* One close button everywhere (item 29, owner 30 Nov: "the X / close button I like more"): a 44 px rounded square with a 22 px X, in the
+   pop-up's top-right corner. The song preview, the full-screen graph, the Sound pop-up and the account panel. (Car mode keeps its big X for
+   driving; Now Playing slides down with its chevron.) */
+body .k-close { position: absolute; top: 12px; right: 12px; z-index: 3; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; flex: none;
+  /* the same size whatever the pop-up's own button rules say */
+  width: 44px !important; height: 44px !important; min-width: 44px; max-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: var(--k-r-btn, 16px); background: color-mix(in srgb, var(--ink, #fff) 14%, transparent); color: var(--ink, #fff); cursor: pointer;
+  transition: background-color .15s, transform .12s; }
+body .k-close:hover { background: color-mix(in srgb, var(--ink, #fff) 22%, transparent); transform: translateY(-1px); }
+body .cat-preview .k-close.cat-close { position: fixed; top: 14px; right: 16px; }
+body .ls-volpill-pop .k-close.ls-volpill-close { align-self: auto; height: 44px; }
+body .topbar .account-menu .am-head { padding-right: 52px; }   /* (the X is placed on the panel itself: its corner, not the header's) */
+:is(.graph-box:fullscreen, .graph-box.full) .graph-full-btn { border-radius: var(--k-r-btn, 16px); background: color-mix(in srgb, var(--ink, #fff) 14%, transparent); }
+body .ls-volpill-pop > :first-child { margin-right: 56px; }   /* the first row clears the X */

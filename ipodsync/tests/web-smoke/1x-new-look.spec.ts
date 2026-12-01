@@ -381,7 +381,7 @@ test.describe('the full-screen player bar on a PC', () => {
       expect(b.x).toBeGreaterThanOrEqual(pb.x); expect(b.x + b.width).toBeLessThanOrEqual(pb.x + pb.width);
     }
     await page.screenshot({ path: 'test-results/web-a-sound.png' });
-    await pop.getByRole('button', { name: 'Done' }).click();
+    await pop.getByRole('button', { name: 'Close', exact: true }).click();   // one X for every close (item 29)
     await expect(pop).toHaveCount(0);
     // a click outside it closes it too (owner, 12 Nov: "make this one clickable to exit it")
     await page.getByRole('button', { name: 'Sound options' }).click();

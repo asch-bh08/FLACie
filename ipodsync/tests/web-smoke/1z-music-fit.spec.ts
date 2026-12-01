@@ -98,8 +98,8 @@ for (const [w, h] of [[1440, 900], [1024, 768], [390, 844]]) {
     test('Favourites, empty: a friendly line and one button to go and find songs', async ({ page }) => {
       await live(page, '/favorites');
       // another spec may have left a heart on: empty the list first
-      if (await page.getByRole('button', { name: 'Clear all', exact: true }).isVisible()) {
-        await page.getByRole('button', { name: 'Clear all', exact: true }).click();
+      if (await page.getByRole('button', { name: 'Clear all…', exact: true }).isVisible()) {
+        await page.getByRole('button', { name: 'Clear all…', exact: true }).click();
         await page.getByRole('button', { name: 'Clear all', exact: true }).click();
       }
       const empty = page.locator('.empty-state');

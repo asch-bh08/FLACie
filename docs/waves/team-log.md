@@ -1145,3 +1145,11 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
 - Left on the list: 27's "More…" fold (Hi-Res, Fix the match, Select songs; needs 1i-download-tags and 1z-select updated), 35 phone spacing, 31 lyrics timing after Retro (repro first), 9 Settings 15 s (repro first). Owner still to answer: fetch recommended songs on its own, or only suggest?
 - Old b149 bug list checked on the 1 Dec walk (360x780): 2 (Lyrics slot on is cream with a dark icon), 3 (graph play row fits at 360), 5 (Other devices says none are signed in), 7 (no gap under the rows) are fixed. Still to check: 1 (Library tiles cut at 360; the walk didn't shoot Library after seeding), 4 (Home rows under the mini player). New: on Devices this phone's card said Song 106 while the mini player said Song 108 (the card a song behind?).
 - Phone spacing 0dee0b16 (24 values, smoke 23/23). 1i-download-tags line 401 (bar tag above the subtitle's foot at 1280x1000) is likely older than today: nothing touched .bar-text; its 189/200 count is a knock-on of that test failing first.
+- OWNER, 1 Dec ~16:40: "do it all, prioritise the stuff I can see". Order:
+  1. Phone song lists (22): playlist / album / Favourites one layout, no words under icons, rounded-square Play/Shuffle, no heart column on Favourites (the web's 52c7a70b).
+  2. Phone Jam page (13) as the web's (cover big, who's in, Up next, Invite).
+  3. Phone Library tiles cut at 360 (old bug 1) and Home rows under the mini player (old bug 4).
+  4. Phone sign-in (38) and admin first run (39) as the web's.
+  5. Phone filters as one-tap chips (20); phone song menu groups (27); "More…" fold on web+phone.
+  6. Then the rest (Search richer results 16, DJ pop-up 18, Now Playing spacing 35, 36 timing tools).
+  Check each on the emulator (walk --screens; quick web shots via preview flacie-shots), commit, push.

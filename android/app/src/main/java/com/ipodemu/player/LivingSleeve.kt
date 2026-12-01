@@ -1136,13 +1136,13 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
                 if (t.isMusic && t.album.isNotEmpty()) add(MoreRow("Go to album", { GlyphIcon(Glyph.ALBUM, Modifier.size(24.dp), it) }, t.album, true, close { nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ALBUM, t.albumKey)) }))
                 add(MoreRow("Share", { ShareIcon(it) }, null, false, close { shareTrack(ctx, t) }))
                 if (t.source == com.ipodemu.library.TrackSource.JELLYFIN) {
-                    // "Save to phone", not "Download" (item 25, owner 30 Nov: Download already means fetching a song for the library)
-                    if (off == null) add(MoreRow("Save to phone", { GlyphIcon(Glyph.DOWNLOADED, Modifier.size(24.dp), it) }, null, false, close {
-                        val n = app.offline.enqueue(listOf(t), com.ipodemu.library.offline.OfflineReason.MANUAL); app.ui.say(if (n > 0) "Saving “${t.title}” to this phone" else "Already on this phone")
+                    // "Save offline", not "Download" (item 25, owner 30 Nov: Download already means fetching a song for the library)
+                    if (off == null) add(MoreRow("Save offline", { GlyphIcon(Glyph.DOWNLOADED, Modifier.size(24.dp), it) }, null, false, close {
+                        val n = app.offline.enqueue(listOf(t), com.ipodemu.library.offline.OfflineReason.MANUAL); app.ui.say(if (n > 0) "Saving “${t.title}” offline" else "Already offline")
                     }))
                     else {
                         val failed = off.state == com.ipodemu.library.offline.OfflineState.FAILED
-                        add(MoreRow(when (off.state) { com.ipodemu.library.offline.OfflineState.DONE -> "Remove from phone"; com.ipodemu.library.offline.OfflineState.FAILED -> "Save again"; else -> "Stop saving" },
+                        add(MoreRow(when (off.state) { com.ipodemu.library.offline.OfflineState.DONE -> "Remove from offline"; com.ipodemu.library.offline.OfflineState.FAILED -> "Save again"; else -> "Stop saving" },
                             { GlyphIcon(if (failed) Glyph.DOWNLOAD else Glyph.CLOSE, Modifier.size(24.dp), it) }, if (failed) "Failed" else null, false,
                             close { if (failed) app.offline.enqueue(listOf(t), com.ipodemu.library.offline.OfflineReason.MANUAL) else app.offline.remove(t.path) }))
                     }

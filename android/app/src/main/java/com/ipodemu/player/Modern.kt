@@ -249,7 +249,7 @@ fun LibraryHome(nav: PlayerNav) {
                     LibTile("Favourites", Glyph.HEART_FILLED, "${ud.favorites.size} songs") { nav.push(Screen.Detail(DetailKind.FAVORITES)) },
                     LibTile("Recent", Glyph.CLOCK, "${ud.recents.size} played") { nav.push(Screen.Detail(DetailKind.RECENT)) },
                     // the songs kept for listening without signal, apart from the new music fetched into the library ("Downloads", as the screen it opens)
-                    LibTile("On this phone", Glyph.DOWNLOADED, "${app.offline.doneCount} songs, play without signal") { nav.push(Screen.Downloads) },
+                    LibTile("Offline music", Glyph.DOWNLOADED, "${app.offline.doneCount} songs, play without signal") { nav.push(Screen.Downloads) },
                     LibTile("New songs", Glyph.PLUS, "${ud.downloads.size} recently added") { nav.push(Screen.Detail(DetailKind.DOWNLOADS)) },
                 ))
             }

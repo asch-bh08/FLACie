@@ -1,6 +1,7 @@
 package com.ipodemu.player
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateFloatAsState
@@ -1189,9 +1190,12 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
                 add(MoreRow("Retro", { GlyphIcon(Glyph.CASSETTE, Modifier.size(24.dp), it) }, null, true, close { openRetro(ctx) }))
             }
             val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+            // the kit's sheet behaviour (item 7): opens at half height, rises as you scroll, a scroll down past the top closes it
+            val rise = rememberSheetRise(playbackOnly, maxHeight, .92f, onDismiss)
             Column(
-                Modifier.fillMaxWidth().widthIn(max = 640.dp).heightIn(max = maxHeight * .92f)
-                    .graphicsLayer { translationY = drag.value }
+                Modifier.fillMaxWidth().widthIn(max = 640.dp).heightIn(max = rise.capDp)
+                    .graphicsLayer { translationY = drag.value + rise.pull }
+                    .nestedScroll(rise.connection)
                     .clip(shape).drawBehind { drawRect(Brush.verticalGradient(listOf(p.tone.value, p.ground.value), endY = 420.dp.toPx())) }
                     .border(1.dp, Line, shape)
                     .pointerInput(Unit) { detectTapGestures { } },

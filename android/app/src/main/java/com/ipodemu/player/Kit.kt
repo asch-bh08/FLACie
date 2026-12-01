@@ -492,6 +492,50 @@ fun plainSheetColours(): SheetColours {
 }
 
 /**
+ * Spotify's sheet (owner, 30 Nov, item 7): a long menu opens at about half the screen and rises as you scroll it, up to [full] of it (never the
+ * whole page); scrolling down past its top pulls it down, and far enough (or a quick flick) closes it, like the handle. Put [connection] on the
+ * sheet (its rows' scroll reports to it), its height under [capDp] and [pull] into its translationY. A short menu simply takes its own height.
+ */
+class SheetRise internal constructor(private val halfPx: Float, private val fullPx: Float, private val closeAt: Float, private val density: androidx.compose.ui.unit.Density, private val onDismiss: () -> Unit) {
+    var cap by androidx.compose.runtime.mutableFloatStateOf(halfPx); private set
+    var pull by androidx.compose.runtime.mutableFloatStateOf(0f); private set
+    val capDp get() = with(density) { cap.toDp() }
+    val connection = object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+        override fun onPreScroll(available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset {
+            val dy = available.y
+            if (dy >= 0f) return Offset.Zero
+            // a finger going up undoes a pull first, then raises the sheet, and only then scrolls the rows
+            if (pull > 0f) { val used = maxOf(dy, -pull); pull += used; return Offset(0f, used) }
+            if (cap < fullPx) { val used = maxOf(dy, cap - fullPx); cap -= used; return Offset(0f, used) }
+            return Offset.Zero
+        }
+        override fun onPostScroll(consumed: Offset, available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset {
+            val dy = available.y
+            // only what is left once the rows are back at their top, and only from a finger (a fling's leftover never closes it)
+            if (dy <= 0f || source != androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput) return Offset.Zero
+            if (cap > halfPx) { val used = minOf(dy, cap - halfPx); cap -= used; return Offset(0f, used) }
+            pull += dy; return Offset(0f, dy)
+        }
+        override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
+            if (pull <= 0f) return androidx.compose.ui.unit.Velocity.Zero
+            if (pull > closeAt || available.y > 2400f) onDismiss()
+            else androidx.compose.animation.core.animate(pull, 0f, animationSpec = spring(.8f, 500f)) { v, _ -> pull = v }
+            return available
+        }
+    }
+}
+
+/** A [SheetRise] for a sheet in a box [maxHeight] tall, fresh for each [key] (each menu opens at half height again). */
+@Composable
+fun rememberSheetRise(key: Any?, maxHeight: androidx.compose.ui.unit.Dp, full: Float, onDismiss: () -> Unit): SheetRise {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val dismiss by androidx.compose.runtime.rememberUpdatedState(onDismiss)
+    return remember(key, maxHeight, density) {
+        with(density) { SheetRise((maxHeight * .55f).toPx(), (maxHeight * full).toPx(), 120.dp.toPx(), density) { dismiss() } }
+    }
+}
+
+/**
  * The one sheet (the iPod themes keep ActionSheet): drag handle, serif title, the rows under mono group labels, 56 dp rows, the chosen value in the
  * accent with a check. It slides up with a spring and down when closed; the last menu is kept while it slides away. [onDismiss] is a close (scrim,
  * Back, handle, drag); a row calls [onPick], which by default closes it and then runs the row.
@@ -525,43 +569,11 @@ fun Sheet(
         val accent = colours.accent()
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)), contentAlignment = Alignment.BottomCenter) {
             val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-            // Spotify's sheet (owner, 30 Nov, item 7): a long menu opens at about half the screen and rises as you scroll it, up to nine tenths
-            // (never the whole page); scrolling down past its top pulls it down, and far enough (or a quick flick) closes it, like the handle
-            val density = androidx.compose.ui.platform.LocalDensity.current
-            val halfPx = with(density) { (maxHeight * .55f).toPx() }
-            val fullPx = with(density) { (maxHeight * .9f).toPx() }
-            val closeAt = with(density) { 120.dp.toPx() }
-            var cap by remember(s) { androidx.compose.runtime.mutableFloatStateOf(halfPx) }
-            var pull by remember(s) { androidx.compose.runtime.mutableFloatStateOf(0f) }
-            val rise = remember(s, halfPx, fullPx) {
-                object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
-                    override fun onPreScroll(available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset {
-                        val dy = available.y
-                        if (dy >= 0f) return Offset.Zero
-                        // a finger going up undoes a pull first, then raises the sheet, and only then scrolls the rows
-                        if (pull > 0f) { val used = maxOf(dy, -pull); pull += used; return Offset(0f, used) }
-                        if (cap < fullPx) { val used = maxOf(dy, cap - fullPx); cap -= used; return Offset(0f, used) }
-                        return Offset.Zero
-                    }
-                    override fun onPostScroll(consumed: Offset, available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset {
-                        val dy = available.y
-                        // only what is left once the rows are back at their top, and only from a finger (a fling's leftover never closes it)
-                        if (dy <= 0f || source != androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput) return Offset.Zero
-                        if (cap > halfPx) { val used = minOf(dy, cap - halfPx); cap -= used; return Offset(0f, used) }
-                        pull += dy; return Offset(0f, dy)
-                    }
-                    override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
-                        if (pull <= 0f) return androidx.compose.ui.unit.Velocity.Zero
-                        if (pull > closeAt || available.y > 2400f) onDismiss()
-                        else androidx.compose.animation.core.animate(pull, 0f, animationSpec = spring(.8f, 500f)) { v, _ -> pull = v }
-                        return available
-                    }
-                }
-            }
+            val rise = rememberSheetRise(s, maxHeight, .9f, onDismiss)
             Column(
-                Modifier.fillMaxWidth().widthIn(max = 640.dp).heightIn(max = with(density) { cap.toDp() })
-                    .graphicsLayer { translationY = drag.value + pull }
-                    .nestedScroll(rise)
+                Modifier.fillMaxWidth().widthIn(max = 640.dp).heightIn(max = rise.capDp)
+                    .graphicsLayer { translationY = drag.value + rise.pull }
+                    .nestedScroll(rise.connection)
                     .clip(shape).drawBehind { drawRect(Brush.verticalGradient(listOf(colours.top(), colours.bottom()), endY = 360.dp.toPx())) }
                     .border(1.dp, colours.line, shape)
                     .pointerInput(Unit) { detectTapGestures { } },

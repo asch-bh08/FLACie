@@ -30,3 +30,11 @@ Check it works: `cd C:\FLACie\ipodsync; dotnet test tests/FLACie.Tests` (about 2
 - Quick web screenshots: run the mock on its own (`PORT=8199 node mock-jellyfin.mjs --shots` in tests/web-smoke), then the preview "flacie-shots" (.claude/launch.json → run-shots.cmd).
 - Emulator walk: `tools/loadtest/run-android.ps1 -Apk <apk> -Label <x> -Driver ..\parity\walk-1129.mjs -Extra "--screens home,library --sizes p360x780"` (put it in a .ps1 to keep the quoting).
 - Design tools: `node design/gen.mjs --check`, `node design/audit-phone.mjs`, `node design/snap-phone-spacing.mjs <files> [--dry]`, `AUDIT=1 npx playwright test design-audit`.
+
+## 4. The new PC is big: use it (owner, 1 Dec: i7-13700K 16 cores / 24 threads, RTX 4080 Super, 32 GB DDR5, fast NVMe, wired)
+
+- **Two lanes instead of one queue.** The old PC (4 cores, 16 GB) ran one heavy job at a time through heavy.ps1. Here, let the emulator lane and the web-test lane run side by side: give heavy.ps1 a lane name (e.g. a second mutex for web specs) so a phone build or emulator walk no longer waits for a Playwright run, and the other way round. Keep one job per lane.
+- **Emulator on the GPU:** in tools/loadtest/run-android.ps1 the AVD starts with `-gpu swiftshader_indirect` (software drawing); try `-gpu host` here, with `-memory 4096`. Optionally keep the emulator running between walks (`-Reuse`) to skip the ~3-4 min boot.
+- **Gradle:** `org.gradle.jvmargs=-Xmx6g`, `org.gradle.parallel=true` and the build cache in android/gradle.properties if they aren't set already.
+- **Web specs:** they run with workers 1 because they share one mock library; leave that, but the server build and run are much faster here anyway.
+- **Agents:** 2-3 background agents in their own worktrees are fine on this PC (the old one choked on more than one heavy job). Watch the owner's usage: stop near 95% of the 5-hour window.

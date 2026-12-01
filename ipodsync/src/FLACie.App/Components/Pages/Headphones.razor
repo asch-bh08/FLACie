@@ -2,15 +2,15 @@
 @attribute [Authorize]
 @inherits UserComponent
 @inject IJSRuntime Js
-<PageTitle>Headphone test · FLACie</PageTitle>
-<Frame Title="Headphone test" />
+<PageTitle>Audio test · FLACie</PageTitle>
+<Frame Title="Audio test" />
 
 <div id="hp-root" class="hp">
     <section class="panel wide hp-how">
         <ol>
             <li><b>Start quiet.</b> Turn your amp down and the Test level below to low. Test tones are tiring and an amp makes them easy to overdo.</li>
             <li><b>Pick a test</b> from the tabs and press its ▶ button. Press it again (or <b>Stop</b>) to end it.</li>
-            <li><b>Raise the level slowly</b> until it is comfortable. Music stops while you test; nothing is sent anywhere.</li>
+            <li><b>Raise the level slowly</b> until it is comfortable. Your music keeps playing until you start a test, then pauses; nothing is sent anywhere.</li>
         </ol>
     </section>
 
@@ -28,6 +28,8 @@
         <button role="tab" aria-selected="false" data-act="tab" data-to="bass">3 · Bass</button>
         <button role="tab" aria-selected="false" data-act="tab" data-to="treble">4 · Treble &amp; clarity</button>
         <button role="tab" aria-selected="false" data-act="tab" data-to="space">5 · 3D &amp; phase</button>
+        <button role="tab" aria-selected="false" data-act="tab" data-to="tunes">6 · Test tunes</button>
+        <button role="tab" aria-selected="false" data-act="tab" data-to="speakers">7 · Speakers</button>
         <button role="tab" aria-selected="false" data-act="tab" data-to="amp">Amp tips</button>
     </nav>
 
@@ -104,6 +106,18 @@
         <div class="hp-test"><button class="hp-play" data-act="phase" data-mode="out" aria-label="Play out of phase"></button><div><b>Phase: out of phase</b><span>One ear flipped. It should sound wide and hollow, outside the centre. If both sound the same, check the wiring or any “mono” setting.</span></div></div>
     </section>
 
+    <section class="panel wide" data-panel="tunes" hidden>
+        <p class="hint">Short pieces made here, to hear how your headphones or speakers handle music rather than single tones.</p>
+        <div class="hp-test"><button class="hp-play" data-act="groove" aria-label="Play the bass groove"></button><div><b>Bass groove</b><span>A kick, a bass line and hi-hats. The kick should punch, the bass stay clear under it.</span></div></div>
+        <div class="hp-test"><button class="hp-play" data-act="chime" aria-label="Play the clarity chime"></button><div><b>Clarity chime</b><span>Bells from middle to very high. Each should ring clean and separate, without hiss.</span></div></div>
+        <div class="hp-test"><button class="hp-play" data-act="pan" aria-label="Play the stereo sweep"></button><div><b>Stereo sweep</b><span>A note gliding left to right and back. It should move smoothly through the middle.</span></div></div>
+    </section>
+    <section class="panel wide" data-panel="speakers" hidden>
+        <p class="hint">For speakers and a subwoofer: how low they go, whether they are wired the right way round, and where the middle is.</p>
+        <div class="hp-test"><button class="hp-play" data-act="subpulse" aria-label="Play the sub pulses"></button><div><b>Sub pulses (35 Hz)</b><span>A subwoofer should push air steadily; nothing should rattle.</span></div></div>
+        <div class="hp-test"><button class="hp-play" data-act="polarity" aria-label="Play the wiring check"></button><div><b>Wiring check (polarity)</b><span>Swaps every 3 seconds. In phase sounds fuller than out of phase; if it is the other way round, one speaker is wired backwards.</span></div></div>
+        <div class="hp-test"><button class="hp-play" data-act="centre" aria-label="Play the centre image"></button><div><b>Centre image</b><span>Should seem to come from straight between the speakers.</span></div></div>
+    </section>
     <section class="panel wide" data-panel="amp" hidden>
         <h2>Using an amp with 250 Ω headphones</h2>
         <p class="hint">High-impedance headphones (250 Ω, like the DT 990 Pro) need more voltage than a phone or laptop gives, so they sound quiet and thin without an amp.</p>

@@ -75,6 +75,54 @@ window.hp = (() => {
   function burst(env, atTime, dur, peak) { env.gain.cancelScheduledValues(atTime); env.gain.setValueAtTime(0.0001, atTime); env.gain.linearRampToValueAtTime(peak, atTime + 0.004); env.gain.exponentialRampToValueAtTime(0.0001, atTime + dur); }
 
   const acts = {
+    // ---- test tunes (owner, 30 Nov: "some default tunes, bassy, clarity"): short loops made here, nothing downloaded ----
+    groove(btn) {
+      stop(); btn.dataset.on = "1"; const c = audio(), env = out("LR"); env.gain.setValueAtTime(1, c.currentTime); track(env);
+      const kick = c.createOscillator(); kick.type = "sine"; const kg = c.createGain(); kg.gain.value = 0; kick.connect(kg); kg.connect(env); kick.start(); track(kick); track(kg);
+      const bass = c.createOscillator(); bass.type = "sawtooth"; const lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 220; const bg = c.createGain(); bg.gain.value = 0;
+      bass.connect(lp); lp.connect(bg); bg.connect(env); bass.start(); track(bass); track(bg);
+      const hat = c.createBiquadFilter(); hat.type = "highpass"; hat.frequency.value = 7000; const hg = c.createGain(); hg.gain.value = 0; noise("white", hat); hat.connect(hg); hg.connect(env); track(hg);
+      const notes = [41.2, 41.2, 49, 55, 41.2, 61.7, 55, 49]; let i = 0; const beat = 60 / 112 / 2;
+      const step = () => {
+        const t = c.currentTime + 0.03;
+        if (i % 4 === 0) { kick.frequency.setValueAtTime(150, t); kick.frequency.exponentialRampToValueAtTime(45, t + 0.15); kg.gain.setValueAtTime(0.9, t); kg.gain.exponentialRampToValueAtTime(0.001, t + 0.35); }
+        bass.frequency.setValueAtTime(notes[i % notes.length], t); bg.gain.setValueAtTime(0.35, t); bg.gain.exponentialRampToValueAtTime(0.02, t + beat * 0.9);
+        hg.gain.setValueAtTime(i % 2 ? 0.12 : 0.05, t); hg.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+        i++;
+      };
+      step(); every(beat * 1000, step); status("Bass groove: the kick should punch, the bass line stay clear under it, the hi-hats crisp");
+    },
+    chime(btn) {
+      stop(); btn.dataset.on = "1"; const c = audio(), env = out("LR"); env.gain.setValueAtTime(1, c.currentTime); track(env);
+      const scale = [523.3, 659.3, 784, 1046.5, 1318.5, 1568, 2093, 2637]; let i = 0;
+      const ring = () => {
+        const t = c.currentTime + 0.02, f = scale[i % scale.length]; i++;
+        [1, 2.76, 5.4].forEach((m, k) => { const o = c.createOscillator(); o.type = "sine"; o.frequency.value = f * m; const g = c.createGain(); g.gain.setValueAtTime(0.25 / (k + 1), t); g.gain.exponentialRampToValueAtTime(0.0005, t + 1.6 - k * 0.4); o.connect(g); g.connect(env); o.start(t); o.stop(t + 1.7); });
+      };
+      ring(); every(320, ring); status("Clarity chime: each bell should ring clean and separate, the high ones sparkle without hiss or harshness");
+    },
+    pan(btn) {
+      stop(); btn.dataset.on = "1"; const c = audio(), o = c.createOscillator(); o.type = "triangle"; o.frequency.value = 440; const p = c.createStereoPanner(); const g = c.createGain(); g.gain.value = 0.5;
+      o.connect(g); g.connect(p); p.connect(master); o.start(); track(o); track(g);
+      const t0 = c.currentTime; const move = () => { p.pan.setValueAtTime(Math.sin((c.currentTime - t0) * 0.8), c.currentTime); };
+      every(30, move); status("Stereo sweep: the note should glide smoothly from left to right and back, through the middle");
+    },
+    // ---- speakers (owner, 30 Nov: "general tones for speakers"): the sub, the wiring and the centre ----
+    subpulse(btn) {
+      stop(); btn.dataset.on = "1"; const c = audio(), env = out("LR"); const o = c.createOscillator(); o.type = "sine"; o.frequency.value = 35; o.connect(env); o.start(); track(o); track(env);
+      env.gain.cancelScheduledValues(0); const hit = () => burst(env, c.currentTime + 0.02, 0.6, 0.8); hit(); every(1200, hit);
+      status("Sub pulses at 35 Hz: a subwoofer should push air steadily; nothing should rattle or buzz"); setMarker(35);
+    },
+    polarity(btn) {
+      stop(); btn.dataset.on = "1"; const c = audio(), o = c.createOscillator(); o.type = "sine"; o.frequency.value = 80; const l = c.createGain(), r = c.createGain(), merger = c.createChannelMerger(2);
+      const g = c.createGain(); g.gain.value = 0.5; o.connect(g); g.connect(l); g.connect(r); l.connect(merger, 0, 0); r.connect(merger, 0, 1); merger.connect(master); o.start(); track(o); track(g);
+      let inPhase = true; const flip = () => { inPhase = !inPhase; r.gain.setValueAtTime(inPhase ? 1 : -1, c.currentTime); status(inPhase ? "Wiring check, IN phase: the bass should sound full and centred" : "Wiring check, OUT of phase: this one should sound thinner. If it sounds fuller, one speaker is wired the wrong way round"); };
+      flip(); flip(); every(3000, flip);
+    },
+    centre(btn) {
+      stop(); btn.dataset.on = "1"; const env = out("LR"); noise("pink", env); env.gain.setValueAtTime(0.5, audio().currentTime); track(env);
+      status("Centre image: the noise should seem to come from straight between the speakers, not from one side");
+    },
     // ---- left / right / both ----
     side(btn) {
       const side = btn.dataset.side; stop(); btn.dataset.on = "1";
@@ -198,6 +246,7 @@ window.hp = (() => {
     const b = e.target.closest("[data-act]"); if (!b || !root.contains(b)) return;
     const wasOn = b.hasAttribute("data-on"), a = b.dataset.act;
     if (wasOn && !["tab", "preset", "nudge", "stop"].includes(a)) { stop(); return; }   // pressing a playing test again stops it
+    if (!["tab", "stop", "nudge"].includes(a)) window.flacie && window.flacie.pause && window.flacie.pause();   // a test sound, not over a song
     (acts[a] || (() => { }))(b);
     const row = b.closest(".hp-test"); if (row && b.hasAttribute("data-on")) row.classList.add("playing");
   }
@@ -217,7 +266,7 @@ window.hp = (() => {
     peak() { if (!analyser) return 0; const d = new Uint8Array(analyser.frequencyBinCount); analyser.getByteFrequencyData(d); return Math.max(...d); },
     mount() {
       root = document.getElementById("hp-root"); if (!root) return;
-      window.flacie && window.flacie.pause && window.flacie.pause();   // the test tones should not play over a song
+      // the music carries on while the page is open; it pauses when a test starts (owner, 30 Nov: "not stop the music unless you play a tone")
       root.addEventListener("click", onClick); root.addEventListener("input", onInput); document.addEventListener("keydown", onKey);
       window.addEventListener("pagehide", stop);
       const lv = $("#hp-level"); if (lv) { lv.value = Math.round(level * 100); $("#hp-level-label").textContent = levelText(); fillOf(lv); }

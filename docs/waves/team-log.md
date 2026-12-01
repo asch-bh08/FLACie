@@ -1163,3 +1163,12 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
   Full web run (1z- 1y- 1w- 1x- 1d-g2 1-pages 1i-download-tags 1q-dj): 482 pass, 19 fail, 1 flaky. Fixed one likely cause (colour fade in the life rules, f-commit above). Rerun these and fix the rest before releasing:
   1i-download-tags (369, 528: bar tag position, older?), 1w-devices-kit (390, 1366), 1w-kit (4 sizes), 1w-light 139, 1w-settings (390, 1366), 1z-discman-fit (flaky before), 1z-fit-everywhere at 5 sizes ("nothing pokes out": suspect the phone half circle's .opair-track at left:0 / left:100% poking past the window: clip .opair-stage overflow on phones), 1z-scroll-kept (Back to a list: check the sheet-entry Back change), 1z-search-top 200 (the blitz case), 1z-smart-downloads 132 (409 vs 500).
   Then: phone build + smoke, MSI, gh release v1.0.0-b149.2 --prerelease with APK + MSI.
+
+## 1 Dec ~20:45 Local, NEW PC (i7-13700K, RTX 4080 Super, 32 GB)
+- Set up from the handoff: repo cloned, Pi files copied (signing key, memory, heavy.ps1, launch.json, test art), Node + WiX + emulator + API 34 image + AVD flacie_phone. C# 2423 pass, phone unit 1225 pass on the new PC.
+- Section 4: Gradle 6 GB / parallel / cache; emulator -gpu host 4 GB (boots in ~21 s, was 3-4 min); heavy.ps1 lanes (phone / web / main / build, one job per lane). Web specs run as 3 shards in worktrees C:\wt\shard2, C:\wt\shard3 with their own ports (8396/5490/8397, 8496/5590/8497).
+- New-PC snags: Playwright's installer hangs unpacking (Chromium, headless shell and ffmpeg unpacked by hand into %LOCALAPPDATA%\ms-playwright); this shell sets NoDefaultCurrentDirectoryInExePath (say .\gradlew.bat); MAUI refuses 1.0.149.2 (Windows app 1.0.149 + InstallerVersion 1.0.149.2, 284a0ffb); GPU emulator flings further (smoke + walk swipes slowed / to the top first).
+- Merged agent/chips-songmenu (84deab81: phone Explore filters as one-tap chips, item 20; song menu groups, item 27) and search-15-16 (91d66ddf: whole rims 15, more results + Playlists for you off the page thread 16; why slow: /find-sets through flacie-ytdl).
+- Phone sheets at half height, rising as you scroll, scroll down past the top closes (item 7 for 27): b505dbdb, unit 1237 pass, emulator check running.
+- 1w-kit: a comment had swallowed the title family/italic checks; back. The web section heading is 26 px (tokens web), 24 is the phone's: kit specs to follow.
+- NOT pushed yet: waiting on the full web run (3 shards) and the emulator walk. Then b149.2 pre-release (APK + MSI). No web deploy, no b150.

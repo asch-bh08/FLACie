@@ -67,3 +67,25 @@
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent), 0 12px 32px #0006; }
   body:has(.search-intro) .top-search input { font-size: 18px; }
 }
+
+/* The account panel (owner, 30 Nov: "I feel very trapped in the profile / settings pop-up"): on a PC a panel that slides in from the right, the page
+   still there beside it; on a phone it drops down from the top. A tap outside (the scrim), or the avatar again, closes it */
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
+  body .topbar .top-account .account-menu.am-more { transform: none !important; translate: none !important; position: fixed !important; top: 0 !important; right: 0 !important; bottom: 0 !important; left: auto !important; width: min(380px, 92vw) !important; max-height: none !important;
+    margin: 0 !important; padding: 24px 20px !important; border-radius: 22px 0 0 22px !important; border: 0 !important; border-left: 1px solid #f4efe61f !important;
+    background: var(--k-chrome, var(--surface-2)) !important; -webkit-backdrop-filter: blur(24px) saturate(1.2); backdrop-filter: blur(24px) saturate(1.2);
+    box-shadow: -24px 0 60px #0008 !important; overflow-y: auto; z-index: 70 !important; animation: am-in-side .28s cubic-bezier(.2, .9, .3, 1) both; }
+  .top-account .scrim { position: fixed; inset: 0; z-index: 69; background: #0006; border: 0; animation: am-fade .2s both; }
+}
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
+  body .topbar .top-account .account-menu.am-more { transform: none !important; translate: none !important; position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; bottom: auto !important; width: auto !important; max-height: 86vh !important;
+    margin: 0 !important; padding: calc(env(safe-area-inset-top, 0px) + 18px) 16px 18px !important; border-radius: 0 0 24px 24px !important; overflow-y: auto; z-index: 70 !important;
+    animation: am-in-top .26s cubic-bezier(.2, .9, .3, 1) both; }
+  .top-account .scrim { position: fixed; inset: 0; z-index: 69; background: #0008; border: 0; animation: am-fade .2s both; }
+}
+@keyframes am-in-side { from { transform: translateX(100%); } }
+@keyframes am-in-top { from { transform: translateY(-100%); } }
+@keyframes am-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .top-account .account-menu.am-more, .top-account .scrim { animation: none; } }
+/* (a blurred top bar holds its fixed children inside it, so the panel was the bar's height on Home: no blur while the panel is open) */
+.topbar:has(.account-menu.am-more) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }

@@ -812,7 +812,7 @@ private fun HomeScreen(nav: PlayerNav, snap: PlayerSnap) {
                     Column(Modifier.entranceRise(entrance, 1)) {
                         Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.weight(1f)) { SectionHeader(sh.title) }
-                            if (modern) IconButton(Glyph.PLAY, "Play all", { app.player.play(sh.tracks.filterNot { com.ipodemu.library.HomeShelves.isNew(it) }, 0, null, sh.title, from = "home") }) else GlossPill("Play all", { app.player.play(sh.tracks.filterNot { com.ipodemu.library.HomeShelves.isNew(it) }, 0, null, sh.title, from = "home") }, icon = Glyph.PLAY, height = 28.dp)
+                            if (modern) AccentPlay("Play all") { app.player.play(sh.tracks.filterNot { com.ipodemu.library.HomeShelves.isNew(it) }, 0, null, sh.title, from = "home") } else GlossPill("Play all", { app.player.play(sh.tracks.filterNot { com.ipodemu.library.HomeShelves.isNew(it) }, 0, null, sh.title, from = "home") }, icon = Glyph.PLAY, height = 28.dp)
                         }
                         QuickPicks(sh.tracks, nav) { i -> sh.tracks.getOrNull(i)?.let { playShelf(app, sh.tracks, it, sh.title) } }
                     }
@@ -825,22 +825,16 @@ private fun HomeScreen(nav: PlayerNav, snap: PlayerSnap) {
                 item(key = "playlists-head") {
                     Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) { SectionHeader("Your playlists") }
-                        GlossPill("All ${lists.size}", { nav.push(Screen.Lib(LibKind.PLAYLISTS)) }, height = 28.dp)
                     }
                 }
-                // two to a row, the newest four, as the web's Home grid (owner, 29 Nov: one web and phone); All opens the rest
+                // the circle selector, as the web's ring (owner, 30 Nov): the newest ten; every playlist is in Library, so no "All"
                 item {
-                    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        lists.take(4).chunked(2).forEach { pair ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                pair.forEach { pl ->
-                                    val ts = remember(pl.paths.size, libRev) { pl.paths.asSequence().take(8).mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }.toList() }   // only the first few: the cover needs one, and a 350-song playlist resolved whole on every Home build was a stutter
-                                    AlbumCard(com.ipodemu.library.Group("${pl.name} (${pl.paths.size})", ts, ts.firstNotNullOfOrNull { it.artKey }), Modifier.weight(1f)) { nav.push(Screen.Detail(DetailKind.USER, pl.id)) }
-                                }
-                                if (pair.size == 1) Spacer(Modifier.weight(1f))
-                            }
-                        }
-                    }
+                    CoverCarousel(lists.take(10).map { pl ->
+                        val ts = pl.paths.asSequence().take(8).mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }.toList()
+                        CarouselItem(pl.id, ts.firstNotNullOfOrNull { it.artKey }, pl.name, "${pl.paths.size} ${if (pl.paths.size == 1) "song" else "songs"}",
+                            play = { val all = pl.paths.mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }; if (all.isNotEmpty()) playShelf(app, all, all.first(), pl.name) },
+                            open = { nav.push(Screen.Detail(DetailKind.USER, pl.id)) })
+                    }, "Your playlists")
                 }
             }
             // the moods (owner, 12 Nov: "these huge random buttons, why?"): smaller cards in one row that scrolls, each with a fan of covers from its own
@@ -918,7 +912,7 @@ private fun HomeScreen(nav: PlayerNav, snap: PlayerSnap) {
                     if (sh.id == "quick-picks") {
                         Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.weight(1f)) { SectionHeader(sh.title) }
-                            if (modern) IconButton(Glyph.PLAY, "Play all", { app.player.play(sh.tracks.filterNot { com.ipodemu.library.HomeShelves.isNew(it) }, 0, null, sh.title, from = "home") }) else GlossPill("Play all", { app.player.play(sh.tracks.filterNot { com.ipodemu.library.HomeShelves.isNew(it) }, 0, null, sh.title, from = "home") }, icon = Glyph.PLAY, height = 28.dp)
+                            if (modern) AccentPlay("Play all") { app.player.play(sh.tracks.filterNot { com.ipodemu.library.HomeShelves.isNew(it) }, 0, null, sh.title, from = "home") } else GlossPill("Play all", { app.player.play(sh.tracks.filterNot { com.ipodemu.library.HomeShelves.isNew(it) }, 0, null, sh.title, from = "home") }, icon = Glyph.PLAY, height = 28.dp)
                         }
                         QuickPicks(sh.tracks, nav) { i -> sh.tracks.getOrNull(i)?.let { playShelf(app, sh.tracks, it, sh.title) } }
                     } else {

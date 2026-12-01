@@ -116,6 +116,11 @@ private fun HwRow(title: String, chevron: Boolean, onClick: () -> Unit) {
 @Composable
 fun QuickPicks(tracks: List<com.ipodemu.library.Track>, nav: PlayerNav, onPlay: (Int) -> Unit) {
     val app = LocalApp.current
+    // the circle selector (owner, 30 Nov): one size of round cover, the front one big; a side one comes to the front before it plays
+    val nowPath0 = rememberSnap(app.player, app.prefs).track?.path
+    CoverCarousel(tracks.take(10).mapIndexed { i, t -> CarouselItem(t.path, t.artKey, t.title, t.artist, { onPlay(i) }, now = t.path == nowPath0) }, "Quick picks")
+    return
+    @Suppress("UNREACHABLE_CODE")
     val sc = LocalScheme.current
     val pages = remember(tracks) { tracks.chunked(4) }
     val nowPath = rememberSnap(app.player, app.prefs).track?.path

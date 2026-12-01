@@ -1011,3 +1011,10 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
   8. One X close (29), Back closes pop-ups first (7, 30), song lists + playing row (22, 23), wasted space (11), lyrics font (26), max volume (19), blue rim (15).
   9. Speed (36): run tools/loadtest for b148 and the new build, the memory rise (FFT), numbers for the report.
   Morning: full checks, bump 1.0 b149.1 (versionCode 165), pre-release + web deploy, the report table, screenshots of the new pages.
+- 1 Dec ~00:45 Local progress:
+  - DONE, web Home: the circle selector (Orbit.razor, orbit.css, 1z-home-orbit spec) and the hero (the playing song big). Home specs pass, commit 78c664b6.
+  - IN FLIGHT, phone: CoverCarousel (Carousel.kt) is a ring now: the owner drew covers "in a circle", NOT a row.
+    - Covers turn with a swipe and settle; a tap brings one to the front; only the centre or Play plays; a tick each step.
+    - AccentPlay: one accent Play for shelves.
+    - The walk flagged covers touching the centre at .48; .42 is being checked.
+  NEXT: the night plan's step 2, Search.

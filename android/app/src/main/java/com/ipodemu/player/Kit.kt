@@ -75,6 +75,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 
@@ -500,13 +502,31 @@ class SheetRise internal constructor(private val halfPx: Float, private val full
     var cap by androidx.compose.runtime.mutableFloatStateOf(halfPx); private set
     var pull by androidx.compose.runtime.mutableFloatStateOf(0f); private set
     val capDp get() = with(density) { cap.toDp() }
+
+    // where each row ends (in the scrolling rows, below the 28 dp handle): the opening height stops at the last row that fits whole, never
+    // through the middle of one (owner, 1 Dec: "why is that row half cut off"); once the person moves the sheet it is theirs
+    private val headPx = with(density) { 28.dp.toPx() }
+    private val gapPx = with(density) { 6.dp.toPx() }
+    private var moved = false
+    private val ends = HashMap<Int, Float>()
+    private fun fit() {
+        if (moved) return
+        val best = ends.values.map { it + headPx }.filter { it + gapPx <= halfPx }.maxOrNull() ?: return
+        cap = best + gapPx
+    }
+    /** On each row of the sheet (a direct child of its scrolling column), with a key unique among them. */
+    fun row(key: Int): Modifier = Modifier.onGloballyPositioned { c ->
+        if (moved) return@onGloballyPositioned
+        val end = c.positionInParent().y + c.size.height
+        if (ends[key] != end) { ends[key] = end; fit() }
+    }
     val connection = object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
         override fun onPreScroll(available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset {
             val dy = available.y
             if (dy >= 0f) return Offset.Zero
             // a finger going up undoes a pull first, then raises the sheet, and only then scrolls the rows
-            if (pull > 0f) { val used = maxOf(dy, -pull); pull += used; return Offset(0f, used) }
-            if (cap < fullPx) { val used = maxOf(dy, cap - fullPx); cap -= used; return Offset(0f, used) }
+            if (pull > 0f) { moved = true; val used = maxOf(dy, -pull); pull += used; return Offset(0f, used) }
+            if (cap < fullPx) { moved = true; val used = maxOf(dy, cap - fullPx); cap -= used; return Offset(0f, used) }
             return Offset.Zero
         }
         override fun onPostScroll(consumed: Offset, available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset {
@@ -514,7 +534,7 @@ class SheetRise internal constructor(private val halfPx: Float, private val full
             // only what is left once the rows are back at their top, and only from a finger (a fling's leftover never closes it)
             if (dy <= 0f || source != androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput) return Offset.Zero
             if (cap > halfPx) { val used = minOf(dy, cap - halfPx); cap -= used; return Offset(0f, used) }
-            pull += dy; return Offset(0f, dy)
+            moved = true; pull += dy; return Offset(0f, dy)
         }
         override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
             if (pull <= 0f) return androidx.compose.ui.unit.Velocity.Zero
@@ -592,7 +612,7 @@ fun Sheet(
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 12.dp)) {
                     if (s.art != null) {
                         // a song's sheet: its cover beside the title, then the four done most as tiles (owner, 28 Nov: one More on both apps)
-                        Row(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp).semantics(mergeDescendants = true) { heading() },
+                        Row(rise.row(-1).padding(start = 20.dp, end = 20.dp, bottom = 12.dp).semantics(mergeDescendants = true) { heading() },
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                             ArtImage(s.art.ifEmpty { null }, Modifier.size(56.dp), thumb = true, corner = 10.dp)
                             Column(Modifier.weight(1f)) {
@@ -600,10 +620,10 @@ fun Sheet(
                                 if (!s.subtitle.isNullOrEmpty()) Small(s.subtitle, color = colours.dim, maxLines = 1)
                             }
                         }
-                        if (s.tiles.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (s.tiles.isNotEmpty()) Row(rise.row(-2).fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             s.tiles.forEachIndexed { i, item -> SheetTile(item, colours, accent, Modifier.weight(1f).then(if (i == 0 && focusFirst) Modifier.focusRequester(first) else Modifier)) { onPick(item) } }
                         }
-                    } else Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 6.dp).semantics(mergeDescendants = true) { heading() }) {
+                    } else Column(rise.row(-3).padding(start = 24.dp, end = 24.dp, bottom = 6.dp).semantics(mergeDescendants = true) { heading() }) {
                         Title(s.title, color = colours.ink, maxLines = 3)
                         if (!s.subtitle.isNullOrEmpty()) Small(s.subtitle, color = colours.dim, maxLines = 8)
                     }
@@ -615,9 +635,9 @@ fun Sheet(
                             Label(item.group, Modifier.padding(start = 24.dp, top = 14.dp, bottom = 4.dp).semantics { heading() }, color = colours.dim)
                         }
                         val on = item.selected
-                        if (item.tile) SheetTileRow(item, colours, Modifier.then(if (i == 0 && focusFirst) Modifier.focusRequester(first) else Modifier)) { onPick(item) }
+                        if (item.tile) SheetTileRow(item, colours, rise.row(i).then(if (i == 0 && focusFirst) Modifier.focusRequester(first) else Modifier)) { onPick(item) }
                         else Row(
-                            Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                            rise.row(i).fillMaxWidth().heightIn(min = 56.dp)
                                 .then(if (i == 0 && focusFirst) Modifier.focusRequester(first) else Modifier)
                                 .semantics(mergeDescendants = true) { role = Role.Button; if (on) stateDescription = "Selected" }
                                 .clickable { onPick(item) }

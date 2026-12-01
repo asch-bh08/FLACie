@@ -1213,7 +1213,7 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
                     contentAlignment = Alignment.Center,
                 ) { Box(Modifier.size(40.dp, 4.dp).clip(CircleShape).background(InkFaint)) }
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 12.dp)) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Row(rise.row(-1).fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         ArtImage(t.artKey, Modifier.size(56.dp), thumb = true, corner = 10.dp)
                         Column(Modifier.weight(1f)) {
                             SText(remember(t.title) { serifTitle(t.title) }, family = SleeveFonts.serif, size = 24f, weight = FontWeight.Normal)
@@ -1221,18 +1221,19 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
                         }
                     }
                     Spacer(Modifier.height(14.dp))
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(rise.row(-2).fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         MoreTile("Play next", Glyph.NEXT, p, false, Modifier.weight(1f), close { app.player.addNext(t); app.ui.say("“${t.title}” plays next") })
                         MoreTile("Add to queue", Glyph.QUEUE, p, false, Modifier.weight(1f), close { app.player.addToQueue(t); app.ui.say("Added “${t.title}” to the queue") })
                         MoreTile(if (fav) "Remove from favourites" else "Add to favourites", if (fav) Glyph.HEART_FILLED else Glyph.HEART, p, fav, Modifier.weight(1f)) { app.userData.toggleFavorite(t) }
                         MoreTile("Add to playlist…", Glyph.PLUS, p, false, Modifier.weight(1f), close { nav.sheet = playlistPicker(app, nav, t) })
                     }
-                    MoreGroup("Song", song)
-                    MoreGroup(SongMenuGroups.GO_TO, goTo)
-                    MoreGroup(SongMenuGroups.SHARE_AND_SAVE, shareSave)
-                    MoreGroup(SongMenuGroups.FOR_YOU, forYou)
-                    MoreGroup("Playback", playback)
-                    MoreGroup("More", more)
+                    // each group's rows keyed apart (100 a group), so the opening height can stop under a whole row
+                    MoreGroup("Song", song, rise, 0)
+                    MoreGroup(SongMenuGroups.GO_TO, goTo, rise, 100)
+                    MoreGroup(SongMenuGroups.SHARE_AND_SAVE, shareSave, rise, 200)
+                    MoreGroup(SongMenuGroups.FOR_YOU, forYou, rise, 300)
+                    MoreGroup("Playback", playback, rise, 400)
+                    MoreGroup("More", more, rise, 500)
                 }
             }
         }
@@ -1259,15 +1260,15 @@ private fun MoreTile(label: String, g: Glyph, p: SleevePalette, on: Boolean, mod
 }
 
 @Composable
-private fun MoreGroup(name: String, rows: List<MoreRow>) {
+private fun MoreGroup(name: String, rows: List<MoreRow>, rise: SheetRise, at: Int) {
     if (rows.isEmpty()) return
     SText(name.uppercase(), Modifier.padding(start = 24.dp, top = 18.dp, bottom = 4.dp).semantics { heading() }, family = SleeveFonts.mono, size = 11f, color = InkDim, spacing = .14f)
     // the value leaves the label its room on a narrow phone at big text (SheetFit); the rows grow rather than cut a label
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
     val valueMax = SheetFit.valueMax(minOf(cfg.screenWidthDp, 640).toFloat(), cfg.fontScale).dp
-    for (r in rows) {
+    rows.forEachIndexed { i, r ->
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics(mergeDescendants = true) { role = Role.Button }.clickable(onClick = r.onClick).padding(horizontal = 24.dp, vertical = 6.dp),
+            rise.row(at + i).fillMaxWidth().heightIn(min = 56.dp).semantics(mergeDescendants = true) { role = Role.Button }.clickable(onClick = r.onClick).padding(horizontal = 24.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { r.icon(Ink) }

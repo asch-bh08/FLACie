@@ -71,7 +71,7 @@ const big = { btn: 56, sm: 44, slot: 60, icon: 52, row: 72 }, tight = { btn: 52,
 for (const size of [
   { name: 'phone', width: 390, height: 844, s: big },
   { name: 'PC', width: 1440, height: 900, s: big },
-  { name: 'short phone (tight)', width: 390, height: 640, s: tight },
+  { name: 'short phone (tight)', width: 390, height: 630, s: tight },   // tight is BELOW 640 tall (tokens tight.belowHeight)
   { name: 'narrow phone (tight)', width: 340, height: 760, s: tight },
 ]) {
   test(`kit pieces have the phone kit's sizes: ${size.name}`, async ({ page }) => {
@@ -99,7 +99,8 @@ for (const size of [
     expect(k.icon).toMatchObject({ h: s.icon, w: s.icon, radius: '16px' });   // one button shape: no circles
     // tags
     // (.dev-chip is gone: nothing used it any more, step 5 clean-up, 28 Nov)
-    for (const b of ['tag', 'dv-chip', 'badge', 'tagold']) { expect(k[b].size, b).toBe('11.5px'); expect(k[b].weight, b).toBe('600'); expect(k[b].radius, b).toBe('999px'); expect(k[b].border, b).toBe('1px'); }
+    for (const b of ['tag', 'dv-chip', 'badge', 'tagold']) { expect(k[b].size, b).toBe('11px');   // the label role (tokens type.label)
+      expect(k[b].weight, b).toBe('600'); expect(k[b].radius, b).toBe('999px'); expect(k[b].border, b).toBe('1px'); }
     for (const b of ['fmt', 'badge-fmt', 'ls-chip']) { expect(k[b].size, b).toBe('10.5px'); expect(k[b].radius, b).toBe('5px'); expect(k[b].transform, b).toBe('uppercase'); expect(k[b].family, b).toMatch(/DM Mono/); }
     expect(k['fmt-hires'].bg).toBe('rgb(255, 200, 87)');   // Hi-Res amber
     // card, row, switch, empty

@@ -23,7 +23,8 @@ internal object ExploreChips {
         QualityChip("AAC", { it.codec == "aac" }, { it.copy(codec = "aac") }, { it.copy(codec = "") }),
     )
 
-    const val TOP_GENRES = 10
+    // the biggest genres as chips; the rest are one tap away under More genres (the rows wrap now, so ten made the panel tall)
+    const val TOP_GENRES = 6
 
     /** The [known] genres the library has most songs in, most first (ties A to Z, so the row does not shuffle between runs); the rest go in More genres. */
     fun topGenres(songs: List<Track>, known: List<String>, n: Int = TOP_GENRES): List<String> {

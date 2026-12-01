@@ -2217,7 +2217,9 @@ flacie.focusRow = (list, i) => { list?.querySelectorAll(":scope > li .pe-handle"
 // swipe, picking something) drops its entry again, so the next Back leaves the page as before.
 (() => {
   const OPEN = ".menu, .account-menu, .dd-menu, .dl-menu, #kb-help";
-  let pushed = false, ignore = false, queued = false, closing = 0;
+  let pushed = false, ignore = false, queued = false, closing = 0, leaving = false;
+  addEventListener("beforeunload", () => { leaving = true; });
+  addEventListener("pageshow", () => { leaving = false; });
   const open = () => document.querySelector(OPEN);
   // closed the way a person would: the account panel's scrim, the shortcuts list away, a tap outside (the menus that watch for one), then the
   // open menu's own toggle; Escape only with no player open, as Escape also closes the player
@@ -2233,13 +2235,19 @@ flacie.focusRow = (list, i) => { list?.querySelectorAll(":scope > li .pe-handle"
     queued = false;
     const o = !!open();
     if (o && !pushed) { if (Date.now() - closing < 1500) return; history.pushState({ sheet: 1 }, "", location.href); pushed = true; }
-    else if (!o && pushed) { pushed = false; if (history.state && history.state.sheet) { ignore = true; history.back(); } }
+    // closed another way: its entry goes again, a moment later and only if the person isn't already leaving for another page (stepping back
+    // then would cancel the page being opened)
+    else if (!o && pushed) {
+      pushed = false;
+      const at = location.href;
+      setTimeout(() => { if (!leaving && location.href === at && history.state && history.state.sheet) { ignore = true; history.back(); } }, 150);
+    }
   };
   // once a frame at most: the page changes often (the clock, lyrics), and a query per change is wasted
   new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(check); } }).observe(document.body, { childList: true, subtree: true });
   addEventListener("popstate", () => {
     if (ignore) { ignore = false; return; }
-    if (pushed) { pushed = false; if (open()) { closing = Date.now(); close(); } }
+    if (pushed) { pushed = false; if (open()) { closing = Date.now(); close(); } return; }
   });
 })();
 

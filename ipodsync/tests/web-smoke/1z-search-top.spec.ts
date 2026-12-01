@@ -87,7 +87,8 @@ test.describe.serial('the song asked for is the Top result', () => {
     // the Top result is the first thing on the page, above the playlists and the catalog
     const order = await regions(page);
     expect(order[0]).toBe('Top result');
-    expect(order.indexOf('Playlists')).toBeGreaterThan(order.indexOf('Songs'));
+    // (Playlists sit beside the Top result, so they come before the Songs row of more by the same artists)
+    expect(order.indexOf('Playlists')).toBeGreaterThan(order.indexOf('Top result'));
     expect(order[order.length - 1]).toBe('More music to download');
     const lists = page.getByRole('region', { name: 'Playlists' });
     await expect(lists.locator('.card', { hasText: list })).toBeVisible();

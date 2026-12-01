@@ -142,6 +142,9 @@ async function main() {
 
   // 7. Settings > Storage
   await openSettings(); await sleep(2000);
+  // Settings keeps its place in the page, so it can open below Storage (new PC, 1 Dec: the search only scrolled down and never found it): to the top first
+  for (let i = 0; i < 8; i++) { sh('cmd input swipe 500 700 500 1900 150'); await sleep(250); }
+  await sleep(600);
   let cacheLine = null;
   for (let i = 0; i < 25 && !cacheLine; i++) {
     ui = dump();

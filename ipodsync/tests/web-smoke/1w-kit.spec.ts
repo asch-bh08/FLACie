@@ -79,7 +79,8 @@ for (const size of [
     await open(page, '/songs');
     const k = await measure(page), s = size.s;
     // text
-    expect(k.title.size).toBe('34px');   // the type scale's web title (design/tokens.json: title 34 on the web, 30 on the phone) expect(k.title.family).toMatch(/Instrument Serif/); expect(k.title.italic).toBe('italic');
+    // the type scale's web title (design/tokens.json: title 34 on the web, 30 on the phone)
+    expect(k.title.size).toBe('34px'); expect(k.title.family).toMatch(/Instrument Serif/); expect(k.title.italic).toBe('italic');
     expect(k.section.size).toBe('24px'); expect(k.body.size).toBe('16px'); expect(k.small.size).toBe('14px');
     expect(k.label).toMatchObject({ size: '11px', transform: 'uppercase' }); expect(k.label.family).toMatch(/DM Mono/);
     // buttons

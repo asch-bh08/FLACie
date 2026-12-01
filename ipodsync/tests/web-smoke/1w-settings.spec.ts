@@ -31,7 +31,7 @@ for (const [w, h] of [[390, 844], [1366, 900]]) {
     expect(btn.h).toBeGreaterThanOrEqual(43.5); expect(btn.r).toBe('16px'); expect(btn.f).toBe('600');
     const seg = await page.locator('.sp .seg button').first().evaluate((e) => ({ h: e.getBoundingClientRect().height, r: getComputedStyle(e).borderTopLeftRadius }));
     expect(seg.h).toBeGreaterThanOrEqual(43.5); expect(seg.r).toBe('16px');
-    expect(await page.locator('.sp .set-head h2').first().evaluate((e) => getComputedStyle(e).fontSize)).toBe('24px');
+    expect(await page.locator('.sp .set-head h2').first().evaluate((e) => getComputedStyle(e).fontSize)).toBe('26px');   // the web's section role (tokens type.section.web)
     expect(await page.locator('.topbar .frame-title').first().evaluate((e) => getComputedStyle(e).fontSize)).toBe('24px');   // the frame's title (ONE APP 1k)
     for (const url of ['/account', '/downloads']) {
       await open(page, url);

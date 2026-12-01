@@ -81,7 +81,8 @@ for (const size of [
     // text
     // the type scale's web title (design/tokens.json: title 34 on the web, 30 on the phone)
     expect(k.title.size).toBe('34px'); expect(k.title.family).toMatch(/Instrument Serif/); expect(k.title.italic).toBe('italic');
-    expect(k.section.size).toBe('24px'); expect(k.body.size).toBe('16px'); expect(k.small.size).toBe('14px');
+    // the web's type roles (design/tokens.json type: section 26, body 15, meta 13 on the web; 24 / 15-16 / 13 are the phone's)
+    expect(k.section.size).toBe('26px'); expect(k.body.size).toBe('15px'); expect(k.small.size).toBe('13px');
     expect(k.label).toMatchObject({ size: '11px', transform: 'uppercase' }); expect(k.label.family).toMatch(/DM Mono/);
     // buttons
     for (const b of ['btn', 'btn-tone']) { expect(k[b].h, b).toBe(s.btn); expect(k[b].radius).toBe('16px'); expect(k[b].size).toBe('15px'); expect(k[b].weight).toBe('600'); }

@@ -382,7 +382,7 @@ public static class DownloadReports
         var rel = path[prefix.Length..];
         if (rel.Length == 0 || rel.Any(c => c is '&' or '#' or '?' or ' ' || char.IsControl(c))) return false;
         string decoded;
-        try { decoded = Uri.UnescapeDataString(rel); } catch (Exception) { return false; }
+        try { decoded = Query(rel); } catch (Exception) { return false; }
         if (decoded.Length == 0 || decoded.Any(char.IsControl)) return false;
         if (decoded[0] is '/' or '\\' || (decoded.Length > 1 && decoded[1] == ':')) return false;
         return !decoded.Replace('\\', '/').Split('/').Any(seg => seg == "..");
@@ -393,8 +393,12 @@ public static class DownloadReports
     {
         var i = path.IndexOf("/file?path=", StringComparison.Ordinal);
         if (i < 0) return null;
-        try { return Uri.UnescapeDataString(path[(i + "/file?path=".Length)..]); } catch (Exception) { return null; }
+        try { return Query(path[(i + "/file?path=".Length)..]); } catch (Exception) { return null; }
     }
+
+    // a query value: the phone writes it form-style, a space as "+" (a real plus is %2B). Uri.UnescapeDataString alone kept the "+", so the
+    // download log said "Azealia+Banks/Azealia+Banks - Luxury.flac" (owner's library, 1 Dec)
+    static string Query(string v) => Uri.UnescapeDataString(v.Replace('+', ' '));
 }
 
 /// <summary>What the phone says about a song that does not go through Jellyfin (see /api/played).</summary>

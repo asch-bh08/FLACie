@@ -403,5 +403,8 @@ public class DownloadTagTests : IDisposable
         Assert.False(DownloadReports.AcceptPath("", "http://fm.test/file?path=JME%2FP.flac"));
         Assert.False(DownloadReports.AcceptPath("   ", "/file?path=JME%2FP.flac"));
         Assert.Equal("JME/JME - P.flac", DownloadReports.RelativeFile("http://fm.test/file?path=JME%2FJME%20-%20P.flac"));
+        // the phone writes the path form-style (Java's URLEncoder): a space is "+", a real plus %2B (owner, 1 Dec: "Azealia+Banks" in the log)
+        Assert.Equal("Azealia Banks/Azealia Banks - Luxury.flac", DownloadReports.RelativeFile("http://fm.test/file?path=Azealia+Banks%2FAzealia+Banks+-+Luxury.flac"));
+        Assert.Equal("Rizzle+Kicks/x.flac", DownloadReports.RelativeFile("http://fm.test/file?path=Rizzle%2BKicks%2Fx.flac"));
     }
 }

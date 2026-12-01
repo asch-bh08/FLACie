@@ -361,3 +361,17 @@ body.drag-scrolling, body.drag-scrolling * { user-select: none !important; curso
   .opair-dial { inset: -10px; }
 }
 @media (prefers-reduced-motion: reduce) { .opair-ring, .opair-dial, .opair-display.now .opair-art, .opair-display.now .opair-art img { animation: none; } }
+
+/* Life (item 8, owner 30 Nov: "taps and presses respond everywhere; on the web hovering a button responds the way the circle selector does"):
+   with a mouse, buttons and cards lift and brighten a little under the pointer; every press sinks a little. Only transform and filter move
+   (no layout), and nothing moves for reduced motion. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :is(.k-btn, .k-btn-sm, .btn, .icon-btn, .chip, .x-qchip, .k-slot, .pl-icon, .orbit-play, .sr-play, .mood, .shelf-play):not(:disabled) { transition: transform .14s cubic-bezier(.2, .8, .2, 1), filter .14s, background-color .15s, color .15s; }
+  :is(.k-btn, .k-btn-sm, .btn, .chip, .x-qchip, .k-slot, .pl-icon, .orbit-play, .sr-play, .shelf-play):not(:disabled):hover { transform: translateY(-1px); filter: brightness(1.08); }
+  .icon-btn:not(:disabled):hover { transform: translateY(-1px); filter: brightness(1.15); }
+  :is(.card, .mood-card, .jam-group, .sr-hero) { transition: transform .18s cubic-bezier(.2, .8, .2, 1), box-shadow .18s; }
+  :is(.card, .mood-card):hover { transform: translateY(-3px); box-shadow: 0 14px 30px #0007; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.k-btn, .k-btn-sm, .btn, .icon-btn, .chip, .x-qchip, .k-slot, .pl-icon, .orbit-play, .sr-play, .shelf-play, .card):not(:disabled):active { transform: scale(.96); transition-duration: .06s; }
+}

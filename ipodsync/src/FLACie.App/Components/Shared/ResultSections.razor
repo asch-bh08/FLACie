@@ -501,9 +501,10 @@ var listSongs = only == "" && heroSong is not null && hasHero ? songs.Where(t =>
     }
     string PlaylistSub(FLACie.Core.Playlist p) =>
         playlistHolds.TryGetValue(p.Id, out var holds) ? "Yours · " + holds : $"Yours · {p.Entries.Count} {(p.Entries.Count == 1 ? "song" : "songs")}";
+    // each genre on its own (a tag can hold several: "Europop;Pop;Eurodance"), the commonest first with nothing typed
     List<string> FindGenres(IReadOnlyList<string> words) =>
         words.Count == 0
-            ? Lib.Songs.Where(t => t.Genre.Trim().Length > 0 && X.Allows(t)).GroupBy(t => t.Genre.Trim(), StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).Take(12).Select(g => g.Key).ToList()
-            : Lib.Songs.Where(t => t.Genre.Trim().Length > 0 && X.Allows(t) && FLACie.Core.Matching.SearchHit(words, t.Genre)).Select(t => t.Genre.Trim())
+            ? Lib.Songs.Where(X.Allows).SelectMany(t => FLACie.Core.GenreParts.Of(t.Genre)).GroupBy(g => g, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).Take(12).Select(g => g.Key).ToList()
+            : Lib.Songs.Where(X.Allows).SelectMany(t => FLACie.Core.GenreParts.Of(t.Genre)).Where(g => FLACie.Core.Matching.SearchHit(words, g))
                 .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(g => g).Take(12).ToList();
 }

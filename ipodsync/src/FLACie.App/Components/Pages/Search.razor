@@ -3,6 +3,7 @@
 @implements IDisposable
 @inherits UserComponent
 @inject ExploreState X
+@inject IJSRuntime Js
 <Frame />
 <PageTitle>@(q.Length > 0 ? q + " · " : "")Search · FLACie</PageTitle>
 <h1 class="sr-only">Search</h1>
@@ -268,4 +269,10 @@ else
     }
 
     public override void Dispose() { pending?.Cancel(); if (onJobs is not null) Downloads.Unsubscribe(Session, onJobs); base.Dispose(); }
+
+    // Search with nothing typed: the cursor goes straight into the big bar (owner, 30 Nov: "put the keyboard in a big bar with history")
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && q.Trim().Length == 0) { try { await Js.InvokeVoidAsync("flacie.focusSearch"); } catch (Exception) { } }
+    }
 }

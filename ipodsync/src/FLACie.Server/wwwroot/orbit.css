@@ -59,3 +59,11 @@
 .home-greet .eq { margin-right: 8px; }
 /* (the small Playing now card would say it twice: the hero is it now) */
 @media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) { .home-hero:has(.hero-now-title) .home-now { display: none; } }
+
+/* Search with nothing typed: the top bar's search box is the page's big bar (owner, 30 Nov: "put the keyboard in a big bar with history, and all the
+   recents etc under or around"); the recent searches sit right under it */
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
+  body:has(.search-intro) .top-search { height: 60px; max-width: 760px; border-radius: 18px; font-size: 18px; padding-inline: 20px;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent), 0 12px 32px #0006; }
+  body:has(.search-intro) .top-search input { font-size: 18px; }
+}

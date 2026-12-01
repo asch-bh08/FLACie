@@ -1,7 +1,7 @@
 @page "/genre/{Name}"
 @attribute [Authorize]
 @inherits UserComponent
-@{ var name = Uri.UnescapeDataString(Name); var songs = Lib.Songs.Where(t => t.Genre.Trim().Equals(name, StringComparison.OrdinalIgnoreCase)).ToList(); }
+@{ var name = Uri.UnescapeDataString(Name); var songs = Lib.Songs.Where(t => FLACie.Core.GenreParts.Has(t.Genre, name)).ToList(); }
 @if (songs.Count == 0)
 {
     @if (Session.Loading) { <Skeleton Label="Loading…" /> } else { <EmptyState Glyph="songs" Line="No songs with this genre."><a class="btn" href="/genres">All genres</a></EmptyState> }
@@ -56,7 +56,7 @@ else
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         var n = Uri.UnescapeDataString(Name);
-        var k = Lib.Songs.Where(t => t.Genre.Trim().Equals(n, StringComparison.OrdinalIgnoreCase)).Select(t => t.ArtKey).FirstOrDefault(x => x is not null);
+        var k = Lib.Songs.Where(t => FLACie.Core.GenreParts.Has(t.Genre, n)).Select(t => t.ArtKey).FirstOrDefault(x => x is not null);
         await Tint(k);
     }
 }

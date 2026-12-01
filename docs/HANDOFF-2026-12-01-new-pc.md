@@ -57,3 +57,11 @@ Their unfinished work is pushed, NOT merged, NOT tested:
 - `agent/chips-songmenu`: phone filters as one-tap chips (item 20) and the phone song menu groups (item 27).
 - `search-15-16`: web Search: the clipped Top-card outline (15), richer results and the slow "Playlists for you" (16); it was part way through Search.razor.
 Check each out, look at the diff against ui/living-sleeve, finish and test, then merge. Or redo the task if the diff isn't worth keeping.
+
+## 7. FIRST: copy the local files from the Raspberry Pi share
+
+The files from section 5 are waiting at `\Raspberrypi\cs-1\FLACie` (README.txt there says where each goes). Copy them before building anything:
+- `to-user-android\debug.keystore` -> `C:\Users\<you>\.android\debug.keystore` (signing key: MUST, or phones can't update)
+- `to-claude-memory\*` -> `C:\Users\<you>\.claude\projects\C--FLACie\memory\`
+- `to-C-FLACie-handoff\heavy.ps1` -> `C:\FLACie-handoff\heavy.ps1`
+- `to-C-FLACie\*` -> merge into `C:\FLACie\` (.claude\launch.json, the test cover art in ipodsync\tests\web-smoke\.data-real-ls)

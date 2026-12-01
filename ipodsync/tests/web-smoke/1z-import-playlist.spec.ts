@@ -45,7 +45,9 @@ test('an imported playlist shows every song in order, the missing ones greyed, a
   await expect(page.getByRole('heading', { name: /Downloads for/ })).toBeVisible({ timeout: 20_000 });
   const dl = page.getByTestId('import-download');
   await expect(dl).toHaveCount(3);
-  await expect(dl.nth(1)).toContainText('In the library');
+  // grouped (item 24): still coming, couldn't find, in your library; each song's state as a chip
+  await expect(page.getByTestId('import-downloads')).toContainText('In the library');
+  await page.screenshot({ path: 'C:/FLACie/docs/screens-b149/web-import-downloads.png', fullPage: true });
   await page.screenshot({ path: 'test-results/shots/import-playlist-downloads.png', fullPage: true });
   // and from the Import row too
   await page.goto('/import');

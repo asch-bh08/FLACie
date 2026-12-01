@@ -225,3 +225,21 @@ body main.content .pl-hero .pl-play, body main.content .pl-hero .pl-shuffle, bod
 
 /* while a row is being dragged with the mouse: no text selection, and the grabbing hand */
 body.drag-scrolling, body.drag-scrolling * { user-select: none !important; cursor: grabbing !important; }
+
+/* the import's downloads (item 24): a progress bar, then the songs in groups, each with its cover and its state as a chip */
+.imp-dl .imp-dl-sum { margin: 0 0 20px; }
+.imp-dl .imp-dl-bar { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--ink, #fff) 12%, transparent); overflow: hidden; margin-top: 8px; }
+.imp-dl .imp-dl-bar i { display: block; height: 100%; background: var(--accent); border-radius: 4px; transition: width .4s; }
+.imp-dl .imp-dl-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.imp-dl .imp-dl-head h2 { margin: 18px 0 6px; }
+.imp-dl .imp-dl-row { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 14px;
+  background: color-mix(in srgb, var(--ink, #fff) 5%, transparent); transition: background-color .15s; }
+.imp-dl .imp-dl-row:hover { background: color-mix(in srgb, var(--ink, #fff) 9%, transparent); }
+.imp-dl .imp-dl-song { display: flex; flex-direction: column; min-width: 0; }
+.imp-dl .imp-dl-song b, .imp-dl .imp-dl-song small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imp-dl .imp-dl-song small { color: var(--dim); font-size: var(--k-type-meta, 13px); }
+.imp-dl .imp-dl-why { color: var(--danger, #ff8a80) !important; white-space: normal !important; }
+.imp-dl .imp-dl-chip { padding: 4px 10px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--ink, #fff) 22%, transparent); font: 500 var(--k-type-label, 11px)/1.2 var(--k-type-label-family, monospace); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+.imp-dl .imp-dl-chip.ok { border-color: color-mix(in srgb, #7ce0a0 60%, transparent); color: #7ce0a0; }
+.imp-dl .imp-dl-chip.bad { border-color: color-mix(in srgb, var(--danger, #ff8a80) 60%, transparent); color: var(--danger, #ff8a80); }
+@media (max-width: 760px) { .imp-dl .imp-dl-row { grid-template-columns: 40px minmax(0, 1fr) auto; } .imp-dl .imp-dl-chip { grid-column: 2; justify-self: start; } }

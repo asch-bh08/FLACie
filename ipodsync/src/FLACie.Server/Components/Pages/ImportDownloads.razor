@@ -15,18 +15,31 @@ else
     <Frame Title="@("Downloads for " + im.Name)" />
 <div class="page-lede">@if (im.PlaylistId is { } pl) { <a class="btn ghost" href="/playlist/@pl">Open the playlist</a> }</div>
     var rows = im.Songs.Select(s => (Song: s, Job: Downloads.JobFor(Session, s.Artist, s.Title))).ToList();
-    <p class="sub">@rows.Count(r => r.Song.State is "owned" or "done") of @rows.Count in the library · @rows.Count(r => Failed(r.Song, r.Job)) couldn't be found</p>
+    var have = rows.Count(r => r.Song.State is "owned" or "done");
+    var failedRows = rows.Where(r => Failed(r.Song, r.Job)).ToList();
+    var haveRows = rows.Where(r => r.Song.State is "owned" or "done" && !Failed(r.Song, r.Job)).ToList();
+    var comingRows = rows.Except(failedRows).Except(haveRows).ToList();
+    @* item 24 (owner, 30 Nov: "hidden and ugly, a plain table of Downloaded"): how far the import got at a glance, then what is still coming, what
+       couldn't be found (with Retry), and what is in the library, each song with its cover and its state as a chip *@
+    <div class="imp-dl-sum" role="status">
+        <p class="sub">@have of @rows.Count in your library@(comingRows.Count > 0 ? $" · {comingRows.Count} still coming" : "")@(failedRows.Count > 0 ? $" · {failedRows.Count} couldn't be found" : "")</p>
+        <div class="imp-dl-bar" aria-hidden="true"><i style="width:@(rows.Count == 0 ? 0 : have * 100 / rows.Count)%"></i></div>
+    </div>
     <ol class="imp-dl-list" data-testid="import-downloads">
-        @foreach (var (s, j) in rows)
+        @foreach (var (title, group) in new[] { ("Still coming", comingRows), ("Couldn't find", failedRows), ("In your library", haveRows) })
         {
-            var song = s; var failed = Failed(s, j);
-            <li class="imp-dl-row @(failed ? "failed" : "")" data-testid="import-download">
-                <span class="imp-dl-song"><b>@s.Title</b><small>@s.Artist</small></span>
-                <span class="imp-dl-state">@StateOf(s, j)</span>
-                <span class="imp-dl-src">@(j?.Source ?? j?.Current ?? (s.State == "owned" ? "Already in the library" : ""))</span>
-                <span class="imp-dl-q">@(j is { Stage: DownloadStage.Done } ? (j.HiRes ? "Hi-Res" : "FLAC") : "")</span>
-                @if (failed) { <span class="imp-dl-why">@(s.Message ?? j?.Message)</span><button class="btn" @onclick="() => Retry(song)">Retry</button> }
-            </li>
+            @if (group.Count == 0) { continue; }
+            <li class="imp-dl-head"><h2 class="k-section">@title</h2></li>
+            @foreach (var (s, j) in group)
+            {
+                var song = s; var failed = Failed(s, j); var t = Lib.Find(s.Title, s.Artist);
+                <li class="imp-dl-row @(failed ? "failed" : "")" data-testid="import-download">
+                    <Cover ArtKey="@(t?.ArtKey)" Size="48" />
+                    <span class="imp-dl-song"><b>@s.Title</b><small>@s.Artist@(j?.Source is { Length: > 0 } src ? " · " + src : "")</small>@if (failed && (s.Message ?? j?.Message) is { } why) { <small class="imp-dl-why">@why</small> }</span>
+                    <span class="imp-dl-chip @(failed ? "bad" : s.State is "owned" or "done" ? "ok" : "")">@StateOf(s, j)@(j is { Stage: DownloadStage.Done } ? (j.HiRes ? " · Hi-Res" : " · FLAC") : "")</span>
+                    @if (failed) { <button class="k-btn-sm" @onclick="() => Retry(song)">Retry</button> }
+                </li>
+            }
         }
     </ol>
 }

@@ -1120,3 +1120,11 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
 - Checked: phone unit tests 1221, phone smoke 23/23, the walk (new screens: search-empty, account-menu, import, audio-test; the old song-menu step is stale, not new), web specs 1z-back-closes (5), the Back users, bars, menus, settings, wide pages.
 - Item 9 (Settings 15 s): the reconnect toast exists (1.5 s); no repro yet.
 - Left: 22 (song lists), 28 (mouse drag), 36 (FFT memory), 24 (import downloads page), 27 (song menu), 29 (one X), 20 (filters), 8 (life), 31 (lyrics timing), 35 (phone spacing).
+
+## 1 Dec ~12:40 Local
+- Item 29 (1f122978): one close X (44 px rounded square, top-right) on the account panel, Sound pop-up (was Done), song preview, full-screen graph; spec 1z-one-close.
+- Item 22 (52c7a70b): playlist DJ / downloads / More as icons in Play's row; one Play / Shuffle shape (rounded squares) on playlist, Favourites, album; no heart column on Favourites; rows don't say Jellyfin; spec 1z-song-lists (screens docs/screens-b149/lists-*.png).
+- Owner, 1 Dec: "luxury" showed HeadBand (album Underground Luxury) as Top result, the song Luxury hidden under downloads. Phone fix (e12996f8): SearchLayout.catalogTop: library exact name > catalog exact name > library partial. Web Search still to check for the same.
+- Owner, 1 Dec: lyrics 7 s late on "Here" (Alessia Cara, 3:19). LRCLIB has it at 1:29.3 for "Somewhere with my people"; the app lit that at 1:36. Cause: the exact lookup missed (album name) and Jellyfin's file came next. Fix (5b3d55b8), phone and web: LRCLIB same artist+title within 3 s before Jellyfin; Jellyfin-sourced cache refetched once.
+- Owner asked why Luxury wasn't already in the library: nothing fetches songs on its own; recommendations pick from the library only. Asked whether to add that.
+- Fixed on the way: VolumeMaxTests lacked using Xunit (the C# project didn't build from f3536080 to 5b3d55b8). Flakes: PlayerListenTests (autoplay), 1q-dj Aura voices, 1z-settings Dashboard.

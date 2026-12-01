@@ -1085,3 +1085,10 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
     - gh pre-release with the APK + MSI;
     - web deploy (deploy-recipe memory; rollback tag pre-b149.1);
     - the owner's ONE report table + screenshots (docs/screens-b149).
+- 1 Dec ~03:25 Local (5h 69%, weekly 10%):
+  - DONE Retro Back returns where it came from (f12314f2, 1z-retro-back);
+  - DONE the playing row lit in every list (055deb5c, 1z-playing-row);
+  - DONE Favourites' quiet "Clear all…", still confirms (6a96055e).
+  NEXT:
+    - speed numbers (36): b148 APK vs a new build with tools/loadtest run-android.ps1 -Profile fast; the results JSON go into the report;
+    - the morning release.

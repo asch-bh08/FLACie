@@ -1092,3 +1092,8 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
   NEXT:
     - speed numbers (36): b148 APK vs a new build with tools/loadtest run-android.ps1 -Profile fast; the results JSON go into the report;
     - the morning release.
+
+## 03:17 pause (5-hour window at 95%, resumes after 05:00 via the watchdog)
+- Speed runs (emulator, mock, one run each): sign-in b148 7250 ms → now 6605; memory after first sync 76 → 68 MB; warm start 100 → 78 MB.
+  Skip burst: last song ready 6418 → 6778 ms, first play 1270 → 2061 ms; scroll latency avg 21 → 38 ms (max ~1600 both). The b149 run failed to sign in (3 tries), no data.
+- Next: rerun the skip-burst and scrolling for night vs b148 to tell noise from a slowdown before the report; then the morning release steps.

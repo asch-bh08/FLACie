@@ -15,7 +15,7 @@ Two tests keep it so (they fail on the banned spellings in user text, and ignore
 | Ellipsis | the one character `…` (on anything that opens more, and on progress words: Searching Soulseek…) | `...` |
 | Quotes | curly `“ ”` around a name | straight `"` in user text |
 | Download | Download (fetch a song for the library) | Get, Fetch |
-| Save to phone | Save to phone, Remove from phone, On this phone (item 25, owner 30 Nov: Download already means fetching for the library) | Download (for the phone's copy), Offline music, Downloaded |
+| Save offline | Save offline, Remove from offline; the place is Offline music and a kept song is Offline (item 25; owner 1 Dec: "keep it Offline music"; Download already means fetching for the library) | Download (for the phone's copy), Downloaded, On this phone |
 | Apostrophe | `'` as in won't, can't | (not banned) |
 
 ## The song menu (both sides, this order)
@@ -31,7 +31,7 @@ Web: `Components/Shared/SongMenu.razor` (used by every song list: TrackList, Son
 | 5 | Go to artist | |
 | 6 | Go to album | only when the song has an album |
 | 7 | Share | |
-| 8 | Save to phone / Remove from phone | phone, Jellyfin songs: Save to phone, then Remove from phone (Stop saving while it runs, Save again after a failure); the songs kept are "On this phone". Web: Download saves the file; a browser keeps nothing offline |
+| 8 | Save offline / Remove from offline | phone, Jellyfin songs: Save offline, then Remove from offline (Stop saving while it runs, Save again after a failure); the songs kept are in Offline music. Web: Download saves the file; a browser keeps nothing offline |
 | 9 | (on a playlist only) Move up · Move down · Remove from playlist | toast: `Removed “t” from <name>` with Undo |
 | 10 | Not for me… | Less like this (`Fewer songs like “t”`), Never pick this song (`“t” won't be picked for you again`) |
 | 11 | More… | Rate… · The DJ and this song… · ✦ Hi-Res version… (administrators) · Fix the match… (web adds Select songs, last) |
@@ -63,4 +63,4 @@ New playlist… first); the phone's Now Playing sheet puts Rate… and the rest 
 
 ## Other common words
 Play · Pause · Shuffle · Previous · Next · Search · Settings · Sign in / Sign out · Edit · Rename · Delete playlist · Remove duplicates · Keep it · Cancel · Undo ·
-Favourites (the page and the tile) · On this phone / Saving to this phone (the phone's copies; never "available offline"); Downloaded / Downloading for songs fetched into the library.
+Favourites (the page and the tile) · Offline / Saving offline (the phone's copies, in Offline music); Downloaded / Downloading for songs fetched into the library.

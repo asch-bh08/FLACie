@@ -24,9 +24,9 @@ class KeepStatus(val kind: Kind, val label: String, val done: Int, val total: In
                 missing > 0 && done + pending + failed > 0 -> KeepStatus(Kind.NONE, "Save the other $missing", done, songs.size)
                 pending > 0 -> KeepStatus(Kind.BUSY, "Saving $done of ${songs.size}", done, songs.size)
                 failed > 0 -> KeepStatus(Kind.FAILED, "$failed failed: try again", done, songs.size)
-                done == songs.size -> KeepStatus(Kind.DONE, "On this phone", done, songs.size)
+                done == songs.size -> KeepStatus(Kind.DONE, "Offline", done, songs.size)
                 done > 0 -> KeepStatus(Kind.NONE, "Save the other ${songs.size - done}", done, songs.size)
-                else -> KeepStatus(Kind.NONE, "Save to phone", 0, songs.size)
+                else -> KeepStatus(Kind.NONE, "Save offline", 0, songs.size)
             }
         }
     }

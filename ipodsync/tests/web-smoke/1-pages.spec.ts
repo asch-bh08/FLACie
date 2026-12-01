@@ -52,7 +52,7 @@ const pages: [string, RegExp][] = [
   ['/downloads', /Download/i],
   ['/import', /Import/i],
   ['/jam', /Jam/i],
-  ['/headphones', /Headphone test/],
+  ['/headphones', /Audio test/],
   ['/artist/Aurora%20Vale', /Aurora Vale/],
   ['/genre/Rock', /Rock/],
 ];
@@ -201,7 +201,7 @@ for (const width of [375, 320]) {
     }
     await page.locator('.avatar-btn').click();
     const menu = page.locator('.account-menu');
-    for (const name of ['Devices', 'Jam', 'Headphone test']) await expect(menu.getByRole('menuitem', { name })).toBeVisible();
+    for (const name of ['Devices', 'Jam', 'Audio test']) await expect(menu.getByRole('menuitem', { name })).toBeVisible();
     await menu.getByRole('menuitem', { name: 'Devices' }).click();
     await expect(page).toHaveURL(/\/devices/);
   });

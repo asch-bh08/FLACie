@@ -18,9 +18,9 @@ async function signIn(page: Page) {
 test.describe('the menu', () => {
   test.beforeEach(async ({ page }) => { await page.setViewportSize({ width: 1440, height: 900 }); await signIn(page); });
 
-  test('is short: the five tabs (Home, Search, Library, Devices, Settings), then Jam, Car mode, Headphone test and (for an administrator) Server admin', async ({ page }) => {
+  test('is short: the five tabs (Home, Search, Library, Devices, Settings), then Jam, Import music, Car mode, Audio test and (for an administrator) Server admin', async ({ page }) => {
     const links = (await page.locator('#main-rail a').allInnerTexts()).map((t) => t.trim());
-    expect(links).toEqual(['Home', 'Search', 'Library', 'Devices', 'Settings', 'Jam', 'Car mode', 'Headphone test', 'Server admin']);   // ONE APP part 10
+    expect(links).toEqual(['Home', 'Search', 'Library', 'Devices', 'Settings', 'Jam', 'Import music', 'Car mode', 'Audio test', 'Server admin']);   // ONE APP part 10
   });
 
   test('the logo reads "FLACie" with no gap before the "ie"', async ({ page }) => {

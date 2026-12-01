@@ -30,7 +30,7 @@ const STANDARD: P[] = [
   ['/songs', 'Library', 'Songs'], ['/albums', 'Library', 'Albums'], ['/artists', 'Library', 'Artists'], ['/genres', 'Library', 'Genres'],
   ['/explore', 'Search', 'Explore'], ['/charts', 'Search', 'Charts'], ['/favorites', 'Library', 'Favourites'], ['/playlists', 'Library', 'Playlists'],
   ['/artist/Aurora%20Vale', 'Library', 'Aurora Vale'], ['/genre/Rock', 'Library', 'Rock'], ['/jam', 'Devices', 'Jam'], ['/account', 'Settings', 'Account'],
-  ['/downloads', 'Settings', 'Downloads'], ['/dashboard', 'Settings', 'Server admin'], ['/headphones', 'Settings', 'Headphone test'], ['/import', 'Library', 'Import playlists'],
+  ['/downloads', 'Settings', 'Downloads'], ['/dashboard', 'Settings', 'Server admin'], ['/headphones', 'Settings', 'Audio test'], ['/import', 'Library', 'Import music'],
 ];
 const ROOTS = ['/', '/search', '/library', '/devices', '/settings'];
 

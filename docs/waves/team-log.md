@@ -1033,3 +1033,12 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
     9. speed numbers;
     then the morning release.
   The phone app has the Home ring. The phone's account panel / Import / Search are not done yet (web first).
+- 1 Dec ~02:00 Local progress (5h 45%, weekly 6%):
+  - DONE Audio test (735529a4): was Headphone test; the music keeps playing until a test starts; Test tunes and Speakers tabs; 1z-audio-test spec. Menu tests updated to the new names (Import music, Audio test).
+  NEXT:
+    6. the Jam page (item 13: Now Playing look, who's in, start/join, shared queue, invite);
+    7. sign-in (38), admin first run (39), logo options (32);
+    8. close X (29), back (7, 30), song lists (22, 23);
+    9. speed numbers (36);
+    then the morning release (b149.1) + the report table.
+  Also still to do for the phone: the account panel, Import, Search, audio test (web done first).

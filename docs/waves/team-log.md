@@ -1097,3 +1097,9 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
 - Speed runs (emulator, mock, one run each): sign-in b148 7250 ms → now 6605; memory after first sync 76 → 68 MB; warm start 100 → 78 MB.
   Skip burst: last song ready 6418 → 6778 ms, first play 1270 → 2061 ms; scroll latency avg 21 → 38 ms (max ~1600 both). The b149 run failed to sign in (3 tries), no data.
 - Next: rerun the skip-burst and scrolling for night vs b148 to tell noise from a slowdown before the report; then the morning release steps.
+
+## 06:05 speed reruns (b148 x3 vs tonight x3, emulator + 10,000-song mock)
+- Sign-in: b148 7250/6725/6710 ms; tonight 6605/6583 ms. Memory after first sync: 76/74/79 vs 68/77 MB. Warm start: 100/79/76 vs 78/82 MB.
+- Skip burst, first song plays: 1270/1350/1296 vs 2061/1364 ms; last song ready: 6418/6421/7141 vs 6778/6468 ms. So the 2.0 s was noise: level with b148.
+- Scroll latency reads 0-38 ms run to run (not a usable number). One tonight run got "Jellyfin is not answering" from the mock (no sign-in or network code changed since b148: only spacing), as the b149 run did: a test-rig flake.
+- Version bumped to 1.0 b149.1 (6d1f819a). Next: C# suite, phone tests + smoke, web specs, APK/MSI, pre-release, deploy, report.

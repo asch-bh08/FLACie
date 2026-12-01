@@ -113,7 +113,7 @@ fun DevicesScreen() {
             SectionTitle("Other devices")
             if (!c.available) Empty("Connect needs a Jellyfin sign-in.", "Sign in with Jellyfin to see and control your other devices.")
             else {
-                if (!c.connected) Small("Connecting to Jellyfin…", color = dim)
+                if (!c.connected) Small("Connecting…", color = dim)
                 // nothing under the heading looked broken (owner, 29 Nov, Dad's S22): say so, in the web's words
                 else if (others.isEmpty() && away.isEmpty()) Small("No other device is signed in right now. Open FLACie on another phone or on the web with this account and it appears here.", color = dim, maxLines = 4)
                 for (s in others) {

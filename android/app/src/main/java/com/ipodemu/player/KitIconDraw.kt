@@ -25,7 +25,7 @@ object KitIconDraw {
         Glyph.ALBUM to "albums", Glyph.ARTIST to "artists", Glyph.MIC to "mic", Glyph.LIST to "playlists", Glyph.STAR to "star", Glyph.DOWN to "chevron-down",
         Glyph.LYRICS to "lyrics", Glyph.DEVICES to "devices", Glyph.JAM to "jam", Glyph.INFO to "info", Glyph.CASSETTE to "retro", Glyph.DJ to "dj",
         Glyph.SHARE to "share", Glyph.CAR to "car", Glyph.EQ to "eq", Glyph.MOON to "moon", Glyph.SHIELD to "shield", Glyph.LOGOUT to "logout",
-        Glyph.PENCIL to "pencil", Glyph.DOWNLOAD to "download",
+        Glyph.PENCIL to "pencil", Glyph.DOWNLOAD to "download", Glyph.HEADPHONES to "headphones", Glyph.IMPORT to "import",
     )
 
     /** Glyphs only the phone has (the web has no such icon): the server marks, the iPod, the clock and the "kept on this phone" mark. */

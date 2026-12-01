@@ -51,7 +51,7 @@
         var others = live.Connect.Sessions.Where(s => !s.IsSelf).OrderByDescending(s => s.ItemId is not null && !s.Paused).ThenByDescending(s => s.ItemId is not null).ThenBy(s => s.Device).ToList();
         var liveIds = others.Select(s => s.DeviceId).OfType<string>().ToHashSet();
         var away = devices.Where(d => !liveIds.Contains(d.DeviceId) && d.DeviceId != SelfId && !d.DeviceId.StartsWith("web:")).ToList();
-        @if (!live.Connect.Connected) { <p class="dv-note">Connecting to Jellyfin…</p> }
+        @if (!live.Connect.Connected) { <p class="dv-note">Connecting…</p> }
         <div class="dv-grid">
         @foreach (var s in others)
         {

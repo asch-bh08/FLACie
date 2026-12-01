@@ -63,7 +63,7 @@ fun PlaylistEditButtons(downloaded: Boolean, handle: Modifier, onDownload: () ->
         }
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        b(Glyph.DOWNLOADED, if (downloaded) "On this phone" else "Download", !downloaded, tint = if (downloaded) Color(0xFF6BD58A) else sc.onBg, onClick = onDownload)
+        b(Glyph.DOWNLOADED, if (downloaded) "On this phone" else "Save to phone", !downloaded, tint = if (downloaded) Color(0xFF6BD58A) else sc.onBg, onClick = onDownload)
         b(Glyph.CLOSE, "Remove from playlist", true, onClick = onRemove)
         // the handle reads as one: grip lines on a glass square
         Box(handle.size(Kit.touch).clip(RoundedCornerShape(Kit.rButtonSmall)).background(Kit.glassFill).semantics { contentDescription = "Hold and drag to move" }, contentAlignment = Alignment.Center) {

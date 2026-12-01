@@ -63,7 +63,7 @@ fun JamScreen() {
                 }
                 GlossPill("Leave the Jam", { jam.leave() }, height = 40.dp)
             } else {
-                Small("Listen together with anyone on this Jellyfin server. Songs stored only on one device can't be shared.", color = Color(0xCCFFFFFF), maxLines = 3)
+                Small("Listen together with anyone on your server. Songs stored only on one device can't be shared.", color = Color(0xCCFFFFFF), maxLines = 3)
                 GlossPill("Start a Jam", { jam.start() }, primary = true, icon = Glyph.JAM, height = 44.dp)
                 KitTxt("JAMS ON THIS SERVER", KitStyle.LABEL, ipod = 12f, color = Color(0x99FFFFFF), weight = FontWeight.Bold)
                 if (jam.groups.isEmpty()) Small("No Jams right now.", color = Color(0x99FFFFFF))

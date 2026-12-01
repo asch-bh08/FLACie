@@ -1080,7 +1080,8 @@ private fun SleeveLyrics(t: Track, playing: Boolean, big: Boolean = false) {
                             .semantics { if (cur) stateDescription = "Now singing" }
                             .padding(vertical = 6.dp),
                         // kept under 40 / 32 sp as drawn at big text, so a line is more than eight letters (LyricsFit)
-                        size = LyricsFit.sp(big, l.synced, LocalDensity.current.fontScale), weight = if (l.synced) FontWeight.Bold else FontWeight.SemiBold, color = color, maxLines = 8, lineHeight = 1.2f,
+                        size = LyricsFit.sp(big, l.synced, LocalDensity.current.fontScale), weight = FontWeight.Bold,   // the lyrics role's one weight (item 26), synced or not
+                        color = color, maxLines = 8, lineHeight = 1.2f,
                     )
                 }
                 item { KitTxt("Lyrics via ${l.source}", KitStyle.SMALL, ipod = 12f, modifier = Modifier.padding(top = 12.dp), color = InkFaint) }
@@ -1135,12 +1136,13 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
                 if (t.isMusic && t.album.isNotEmpty()) add(MoreRow("Go to album", { GlyphIcon(Glyph.ALBUM, Modifier.size(24.dp), it) }, t.album, true, close { nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ALBUM, t.albumKey)) }))
                 add(MoreRow("Share", { ShareIcon(it) }, null, false, close { shareTrack(ctx, t) }))
                 if (t.source == com.ipodemu.library.TrackSource.JELLYFIN) {
-                    if (off == null) add(MoreRow("Download", { GlyphIcon(Glyph.DOWNLOAD, Modifier.size(24.dp), it) }, null, false, close {
-                        val n = app.offline.enqueue(listOf(t), com.ipodemu.library.offline.OfflineReason.MANUAL); app.ui.say(if (n > 0) "Downloading “${t.title}”" else "Already downloaded")
+                    // "Save to phone", not "Download" (item 25, owner 30 Nov: Download already means fetching a song for the library)
+                    if (off == null) add(MoreRow("Save to phone", { GlyphIcon(Glyph.DOWNLOADED, Modifier.size(24.dp), it) }, null, false, close {
+                        val n = app.offline.enqueue(listOf(t), com.ipodemu.library.offline.OfflineReason.MANUAL); app.ui.say(if (n > 0) "Saving “${t.title}” to this phone" else "Already on this phone")
                     }))
                     else {
                         val failed = off.state == com.ipodemu.library.offline.OfflineState.FAILED
-                        add(MoreRow(when (off.state) { com.ipodemu.library.offline.OfflineState.DONE -> "Remove download"; com.ipodemu.library.offline.OfflineState.FAILED -> "Download again"; else -> "Cancel download" },
+                        add(MoreRow(when (off.state) { com.ipodemu.library.offline.OfflineState.DONE -> "Remove from phone"; com.ipodemu.library.offline.OfflineState.FAILED -> "Save again"; else -> "Stop saving" },
                             { GlyphIcon(if (failed) Glyph.DOWNLOAD else Glyph.CLOSE, Modifier.size(24.dp), it) }, if (failed) "Failed" else null, false,
                             close { if (failed) app.offline.enqueue(listOf(t), com.ipodemu.library.offline.OfflineReason.MANUAL) else app.offline.remove(t.path) }))
                     }
@@ -1157,6 +1159,10 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
                 if (t.isMusic) add(MoreRow("Fix the match…", { GlyphIcon(Glyph.SEARCH, Modifier.size(24.dp), it) }, null, true, close { musicBrainzSheet(app, nav, t) }))
             }
             val playback = listOf(
+                // max in one move and back (owner, 30 Nov: "vibe moments"): the phone's media volume, the web's Max
+                MoreRow("Volume to max", { GlyphIcon(Glyph.VOLUME, Modifier.size(24.dp), it) }, "Again goes back", false, close {
+                    app.ui.say(if (com.ipodemu.playback.VolumeMax.toggle(ctx)) "Volume at max" else "Volume back down")
+                }),
                 MoreRow("Speed", { GaugeIcon(it) }, com.ipodemu.playback.SpeedPolicy.label(app.player.speed), true, close { nav.sheet = speedSheet(app) }),
                 MoreRow("Sleep timer", { MoonIcon(it) }, sleepStatus(app), true, close { nav.sheet = sleepSheet(app) }),
                 MoreRow("Equaliser", { GlyphIcon(Glyph.EQ, Modifier.size(24.dp), it) }, app.prefs.eq, true, close { nav.sheet = eqSheet(app) }),

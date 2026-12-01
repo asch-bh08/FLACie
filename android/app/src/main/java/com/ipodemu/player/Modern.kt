@@ -7,6 +7,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -102,14 +103,18 @@ fun ModernTopBar(title: String, onBack: (() -> Unit)?, actions: @Composable () -
 }
 
 /** A 48dp icon button (Material minimum touch target) -- the Modern theme's top-bar and toolbar action. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun IconAction(g: Glyph, label: String, onClick: () -> Unit, tint: Color = LocalScheme.current.onBg, size: Dp = 48.dp, iconScale: Float = 0.5f, dot: Boolean = false) {
+fun IconAction(g: Glyph, label: String, onClick: () -> Unit, tint: Color = LocalScheme.current.onBg, size: Dp = 48.dp, iconScale: Float = 0.5f, dot: Boolean = false,
+    onLongClick: (() -> Unit)? = null) {
+    val tick = rememberTick()
     val src = remember { MutableInteractionSource() }
     val focused by src.collectIsFocusedAsState()
     val pressed by src.collectIsPressedAsState()
     Box(
         Modifier.size(size).pressSpring(pressed, 0.82f).clip(CircleShape).background(if (focused || pressed) Color(0x33FFFFFF) else Color.Transparent).ringWhen(focused, CircleShape)
-            .semanticsLabel(label).wheelTracked().clickable(src, null, onClick = onClick),
+            .semanticsLabel(label).wheelTracked()
+            .then(if (onLongClick != null) Modifier.combinedClickable(interactionSource = src, indication = null, onLongClick = onLongClick, onClick = tick(onClick)) else Modifier.clickable(src, null, onClick = tick(onClick))),
         contentAlignment = Alignment.Center,
     ) {
         GlyphIcon(g, Modifier.size(size * iconScale).bumpOnChange(g), tint)   // a heart turning solid bounces
@@ -244,7 +249,7 @@ fun LibraryHome(nav: PlayerNav) {
                     LibTile("Favourites", Glyph.HEART_FILLED, "${ud.favorites.size} songs") { nav.push(Screen.Detail(DetailKind.FAVORITES)) },
                     LibTile("Recent", Glyph.CLOCK, "${ud.recents.size} played") { nav.push(Screen.Detail(DetailKind.RECENT)) },
                     // the songs kept for listening without signal, apart from the new music fetched into the library ("Downloads", as the screen it opens)
-                    LibTile("Downloads", Glyph.DOWNLOADED, "${app.offline.doneCount} on this phone") { nav.push(Screen.Downloads) },
+                    LibTile("On this phone", Glyph.DOWNLOADED, "${app.offline.doneCount} songs, play without signal") { nav.push(Screen.Downloads) },
                     LibTile("New songs", Glyph.PLUS, "${ud.downloads.size} recently added") { nav.push(Screen.Detail(DetailKind.DOWNLOADS)) },
                 ))
             }
@@ -342,7 +347,7 @@ object PageTypes {
         Screen.Home -> Tab.HOME
         Screen.Search, Screen.Library -> Tab.SEARCH
         Screen.Devices, Screen.Jam -> Tab.DEVICES
-        Screen.Settings, Screen.Dashboard, is Screen.Legal, Screen.Offline, Screen.Account, Screen.DownloadLog, Screen.Headphones -> Tab.SETTINGS
+        Screen.Settings, Screen.Dashboard, is Screen.Legal, Screen.Offline, Screen.Account, Screen.DownloadLog, Screen.Headphones, Screen.Import -> Tab.SETTINGS
         else -> Tab.LIBRARY
     }
 

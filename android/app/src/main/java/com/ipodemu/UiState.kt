@@ -56,6 +56,7 @@ class UiState(private val prefs: Prefs) {
     var downloadsOpen by mutableStateOf(false)
     /** Headphone test (Settings > Headphone test). */
     var headphonesOpen by mutableStateOf(false)
+    var importOpen by mutableStateOf(false)
     /** Bumped by the L1/R1 shoulder buttons while the picker is open (-1 / +1 via [pickerStepDir]) to cycle the carousel. */
     var pickerStep by mutableStateOf(0)
     var pickerStepDir = 0

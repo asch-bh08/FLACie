@@ -227,11 +227,16 @@ const steps = {
   devices: async () => { await more(); await tapRe(/^Devices$/, 0.2); },
   car: async () => { await more(); await tapRe(/^Car mode$/, 0.2); },
   settings: async () => { await fresh(); await tab('Settings'); },
+  // 1 Dec: the phone halves of the web's new pages: Search with nothing typed (the big bar, recents), the account menu, Import music, the audio test
+  'search-empty': async () => { await fresh(); await tab('Search'); await sleep(1200); },
+  'account-menu': async () => { await fresh(); await tab('Home'); await tapRe(/^Account/, 0); await sleep(900); },
+  import: async () => { await fresh(); await tab('Home'); await tapRe(/^Account/, 0); await sleep(900); await tapRe(/^Import music$/, 0); await sleep(1500); },
+  'audio-test': async () => { await fresh(); await tab('Home'); await tapRe(/^Account/, 0); await sleep(900); await tapRe(/^Audio test$/, 0); await sleep(1200); await tapRe(/Test tunes/, 0); await sleep(800); },
   'settings-look': async () => { await fresh(); await tab('Settings'); await tapRe(/^Appearance$/, 0.1); },
   'ipod-home': async () => { await fresh(); await tab('Settings'); await tapRe(/^Appearance$/, 0.1); await tapRe(/^Mode/, 0.1); await tapRe(/^Classic$/, 0.2); await sleep(3000); },
 };
 const only = arg('screens') ? arg('screens').split(',') : null;
-const ORDER = ['library-empty', 'SEED', 'home', 'search', 'song-menu', 'album', 'artist', 'genre', 'playlist', 'favourites', 'np', 'np-more', 'np-info', 'np-info-seek', 'np-lyrics', 'graph', 'devices', 'car', 'settings', 'settings-look'];
+const ORDER = ['library-empty', 'SEED', 'home', 'search', 'song-menu', 'album', 'artist', 'genre', 'playlist', 'favourites', 'np', 'np-more', 'np-info', 'np-info-seek', 'np-lyrics', 'graph', 'devices', 'car', 'settings', 'settings-look', 'search-empty', 'account-menu', 'import', 'audio-test'];
 const out = {};
 const run = async (size, id) => {
   let error = null;

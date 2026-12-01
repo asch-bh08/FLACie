@@ -2167,7 +2167,14 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap) {
         // each song's other mixes and versions in the library (search shows one row per song: AutoplaySpread.oneVersion)
         val versionsOf = remember(libRev) { app.library.songs().groupBy { it.songKey }.filterValues { it.size > 1 } }
         val openVersions = remember(q) { androidx.compose.runtime.mutableStateListOf<String>() }
-        val topSong = rankedSongs.firstOrNull()
+        val libBest = rankedSongs.firstOrNull()
+        // the catalog's song named exactly what was typed beats the library's partial match (owner, 1 Dec, "luxury"); not one the library has
+        val catTopIdx = remember(q, w.songs, libBest, ownedSongs) {
+            com.ipodemu.library.SearchLayout.catalogTop(q, libBest?.title, w.songs.map { it.title })
+                ?.takeIf { ownedSongs[com.ipodemu.library.matchKey(w.songs[it].title, w.songs[it].artist)] == null }
+        }
+        val catTop = catTopIdx?.let { w.songs[it] }
+        val topSong = if (catTop != null) null else libBest
         // F6.3: a search naming an artist is laid out like their page (Top result with their top 5 songs, then Popular, Albums, Singles & EPs, Playlists, similar names)
         val artistTop = remember(q, libRev) { if (q.length < 2) null else com.ipodemu.library.SearchRankTop.artist(app.library.artists(), q, app.userData.plays) }
         val artistPage = remember(artistTop, libRev) { artistTop?.let { com.ipodemu.library.ArtistPage.of(it, app.library.albums(), app.userData.plays) } }
@@ -2261,7 +2268,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap) {
         val topList = remember(q, ownLists) { ownLists.firstOrNull { com.ipodemu.library.SearchRank.words(it.list.name) == com.ipodemu.library.SearchRank.words(q) && com.ipodemu.library.SearchRank.words(q).isNotEmpty() } }
         val topKind = com.ipodemu.library.SearchLayout.pickTop(artistMode, false, topList != null, topSong != null,
             topSong != null && com.ipodemu.library.SearchRank.words(topSong.title) == com.ipodemu.library.SearchRank.words(q))
-        val showTop = (topSong != null || topList != null) && only == "" && picks == null && !artistMode
+        val showTop = (topSong != null || topList != null || catTop != null) && only == "" && picks == null && !artistMode
         val asked = remember(q, topSong) { com.ipodemu.library.SearchLayout.askedSong(q, topSong?.title) }
         val shownWeb = if (webSongsExpanded || only == "songs" || only == "downloadable" || picks != null) w.songs else w.songs.take(8)
         val (webRows, webCopies) = remember(shownWeb, asked) { com.ipodemu.library.SearchLayout.foldCopies(shownWeb, { it.title }, asked) }
@@ -2300,6 +2307,15 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap) {
                         PlaylistResultCard(pl.name, pl.paths.size, remember(pl.id, libRev) { pl.paths.firstNotNullOfOrNull { byPath[it]?.artKey } },
                             onOpen = { searchFocus.clearFocus(); nav.push(Screen.Detail(DetailKind.USER, pl.id)) },
                             onPlay = { searchFocus.clearFocus(); val l = pl.paths.mapNotNull { byPath[it] }; if (l.isNotEmpty()) app.player.play(l, 0, null, from = "search") })
+                    }
+                } else if (catTop != null) {
+                    // a song to download as the Top result: the same card's look, the catalog row inside it (Download, its page, its menu)
+                    item(key = "topweb${catTop.artist}|${catTop.title}") {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(Kit.rCard))
+                            .background(sc.accent.copy(alpha = .10f)).border(1.dp, sc.onBg.copy(alpha = .09f), RoundedCornerShape(Kit.rCard)).padding(vertical = 8.dp)) {
+                            Label("Top result · Not in your library yet", Modifier.padding(horizontal = 16.dp, vertical = 4.dp), color = sc.onBg.copy(alpha = .8f), maxLines = 1)
+                            webSongRow(catTop)
+                        }
                     }
                 } else if (topSong != null) {
                     item(key = "top${topSong.path}") {

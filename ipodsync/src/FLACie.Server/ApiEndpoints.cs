@@ -78,8 +78,7 @@ public static class ApiEndpoints
             // which the phone would show as "can't reach the server"
             if (ctx.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } allow) allow.MaxRequestBodySize = 30 * 1024 * 1024;
             if (await Who(ctx, store, jf) is not { } s) return Results.Unauthorized();
-            // administrators, or everyone when the Dashboard lets them, and only while the server downloads (DownloadPolicy.MayBulk; ImportManager checks it too)
-            if (!ctx.RequestServices.GetRequiredService<DownloadPolicy>().MayBulk(s)) return Results.Json(new { error = new ImportNotAllowedException().Message }, statusCode: 403);
+            // anyone may import (owner, 30 Nov): the songs they have are added; fetching the rest is checked per song (ImportManager, DownloadPolicy.MayBulk)
             if (ctx.Request.ContentLength is > 20 * 1024 * 1024) return Results.BadRequest(new { error = "That file is too big (limit 20 MB)." });
             // a body sent in chunks has no length to check up front: the server stops reading at the limit
             if (ctx.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit) limit.MaxRequestBodySize = 20 * 1024 * 1024;
@@ -94,7 +93,6 @@ public static class ApiEndpoints
         app.MapPost("/api/import/link", async (HttpContext ctx, SessionStore store, JellyfinClient jf, ImportManager imports, PlaylistLinkReader reader) =>
         {
             if (await Who(ctx, store, jf) is not { } s) return Results.Unauthorized();
-            if (!ctx.RequestServices.GetRequiredService<DownloadPolicy>().MayBulk(s)) return Results.Json(new { error = new ImportNotAllowedException().Message }, statusCode: 403);
             const int MaxBody = 16 * 1024;
             if (ctx.Request.ContentLength is > MaxBody) return Results.Json(new { error = "That request is too big." }, statusCode: 413);
             if (ctx.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit) limit.MaxRequestBodySize = MaxBody;

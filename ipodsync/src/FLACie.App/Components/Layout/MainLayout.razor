@@ -24,6 +24,8 @@
             <p class="rail-label">More</p>
             @* Connect and Jams need the server; the phone app leaves them out *@
             @if (AppHost.Server) { <NavLink href="/jam"><Icon Name="jam" />Jam</NavLink> }
+            @* Import one tap away, for everyone (owner, 30 Nov: it took three clicks, under Playlists, though it brings songs too) *@
+            @if (AppHost.Server) { <NavLink href="/import"><Icon Name="import" />Import music</NavLink> }
             <NavLink href="/car"><Icon Name="car" />Car mode</NavLink>
             <NavLink href="/headphones"><Icon Name="headphones" />Headphone test</NavLink>
             @if (AppHost.Server) { <AdminLink /> }

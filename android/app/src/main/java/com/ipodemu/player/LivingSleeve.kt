@@ -1097,7 +1097,7 @@ private class MoreRow(val label: String, val icon: @Composable (Color) -> Unit, 
 
 /**
  * Everything the player can do with the song, in design I: a rounded sheet with a handle (drag it down, tap outside or Back to close), the song's cover,
- * title and artist, four big tiles for the things done most, then the rest in groups (SONG, PLAYBACK, MORE) of 56 dp rows, each with its own icon.
+ * title and artist, four big tiles for the things done most, then the rest in groups (the song menu's GO TO, SHARE AND SAVE, FOR YOU AND THE DJ, then PLAYBACK, MORE) of 56 dp rows, each with its own icon.
  */
 @Composable
 private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav: PlayerNav, p: SleevePalette, onDismiss: () -> Unit, onOpen: (String) -> Unit, panes: Boolean = false, upNext: Boolean = false) {
@@ -1131,9 +1131,14 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
                     if (upNext) add(MoreRow("Up next", { GlyphIcon(Glyph.QUEUE, Modifier.size(24.dp), it) }, null, true, close { onOpen("queue") }))
                     // (Info is a button under the cover again: owner, 28 Nov, "where's Info")
                 }
-                // the same words in the same order as every other song menu (docs/plans/one-app-words.md); this sheet has room, so More…'s four are listed flat at the end
+            }
+            // the same words in the same order as every other song menu (docs/plans/one-app-words.md), under the web's labels; this sheet has room,
+            // so More…'s four are listed flat
+            val goTo = buildList {
                 if (t.isMusic && t.artist.isNotEmpty()) add(MoreRow("Go to artist", { GlyphIcon(Glyph.ARTIST, Modifier.size(24.dp), it) }, t.artist, true, close { nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ARTIST, t.albumArtist.ifEmpty { t.artist })) }))
                 if (t.isMusic && t.album.isNotEmpty()) add(MoreRow("Go to album", { GlyphIcon(Glyph.ALBUM, Modifier.size(24.dp), it) }, t.album, true, close { nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ALBUM, t.albumKey)) }))
+            }
+            val shareSave = buildList {
                 add(MoreRow("Share", { ShareIcon(it) }, null, false, close { shareTrack(ctx, t) }))
                 if (t.source == com.ipodemu.library.TrackSource.JELLYFIN) {
                     // "Save offline", not "Download" (item 25, owner 30 Nov: Download already means fetching a song for the library)
@@ -1147,6 +1152,8 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
                             close { if (failed) app.offline.enqueue(listOf(t), com.ipodemu.library.offline.OfflineReason.MANUAL) else app.offline.remove(t.path) }))
                     }
                 }
+            }
+            val forYou = buildList {
                 if (t.isMusic) add(MoreRow("Not for me…", { GlyphIcon(Glyph.CLOSE, Modifier.size(24.dp), it) }, null, true, close {
                     nav.sheet = SheetSpec("Not for me", t.title, listOf(
                         SheetItem("Less like this", Glyph.MORE) { app.listened(com.ipodemu.library.ListenKind.LESS_LIKE_THIS, t); app.ui.say("Fewer songs like “${t.title}”") },
@@ -1155,6 +1162,8 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
                 }))
                 add(MoreRow("Rate…", { GlyphIcon(Glyph.STAR, Modifier.size(24.dp), it) }, app.userData.rating(t).takeIf { it > 0 }?.let { RatingStore.label(it) } ?: "None", true, close { nav.sheet = ratingSheet(app, t) }))
                 if (djSongAvailable(app, t)) add(MoreRow("The DJ and this song…", { GlyphIcon(Glyph.DJ, Modifier.size(24.dp), it) }, null, true, close { nav.sheet = djSongSheet(app, t) }))
+            }
+            val songMore = buildList {
                 if (hiResAllowed(app, t)) add(MoreRow("✦ Hi-Res version…", { GlyphIcon(Glyph.IPOD, Modifier.size(24.dp), it) }, null, true, close { nav.sheet = hiResAsk(app, t) }))
                 if (t.isMusic) add(MoreRow("Fix the match…", { GlyphIcon(Glyph.SEARCH, Modifier.size(24.dp), it) }, null, true, close { musicBrainzSheet(app, nav, t) }))
             }
@@ -1167,7 +1176,9 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
                 MoreRow("Sleep timer", { MoonIcon(it) }, sleepStatus(app), true, close { nav.sheet = sleepSheet(app) }),
                 MoreRow("Equaliser", { GlyphIcon(Glyph.EQ, Modifier.size(24.dp), it) }, app.prefs.eq, true, close { nav.sheet = eqSheet(app) }),
             )
+            // the song's More rows lead the sheet's own More group, so the sheet has one MORE label, not two
             val more = buildList {
+                addAll(songMore)
                 if (!app.ui.guest) {
                     add(MoreRow(if (app.jam.inJam) "In a Jam" else "Jam", { GlyphIcon(Glyph.JAM, Modifier.size(24.dp), it) }, null, true, close { app.ui.jamOpen = true }))
                     add(MoreRow("Devices", { GlyphIcon(Glyph.DEVICES, Modifier.size(24.dp), it) }, null, true, close { app.ui.devicesOpen = true }))
@@ -1213,6 +1224,9 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
                         MoreTile("Add to playlist…", Glyph.PLUS, p, false, Modifier.weight(1f), close { nav.sheet = playlistPicker(app, nav, t) })
                     }
                     MoreGroup("Song", song)
+                    MoreGroup(SongMenuGroups.GO_TO, goTo)
+                    MoreGroup(SongMenuGroups.SHARE_AND_SAVE, shareSave)
+                    MoreGroup(SongMenuGroups.FOR_YOU, forYou)
                     MoreGroup("Playback", playback)
                     MoreGroup("More", more)
                 }

@@ -90,14 +90,16 @@ fun ExploreScreen(nav: PlayerNav, snap: PlayerSnap) {
     val sorts = EXPLORE_SORTS[tab]
     if (sorts != null && sorts.none { it.first == sort }) sort = "az"
     val libRev = LocalLibRev.current
-    // the genre and decade lists are only needed when the Filters sheet opens: worked out in the background, not on the main thread
-    val choices by androidx.compose.runtime.produceState(emptyList<String>() to emptyList<String>(), libRev) {
+    // the genre and decade lists (and the ten biggest genres, for the chips) are worked out in the background, not on the main thread
+    val choices by androidx.compose.runtime.produceState(Triple(emptyList<String>(), emptyList<String>(), emptyList<String>()), libRev) {
         value = withContext(Dispatchers.Default) {
             val songs = lib.songs()
             val gs = songs.filter { it.genre.isNotBlank() }.groupBy { it.genre.trim().lowercase() }.filter { it.value.size >= 3 }.map { it.value.first().genre.trim() }.sortedBy { it.lowercase() }
-            gs to songs.map { decadeOf(it.year) }.filter { it.isNotEmpty() }.distinct().sortedDescending()
+            Triple(gs, songs.map { decadeOf(it.year) }.filter { it.isNotEmpty() }.distinct().sortedDescending(), ExploreChips.topGenres(songs, gs))
         }
     }
+    // the Filters panel is open (the web's: one-tap chips, the exact specs one tap further in)
+    var filtersOpen by rememberSaveable { mutableStateOf(false) }
     val q = ExploreQuery(tab, query, letter, genre, decade, quality, depth, rate, codec, kbps, sort)
     val filtering = q.filtering
     // the filtered and sorted list is worked out on a background thread (10 000 songs on the main thread froze the screen on every keystroke
@@ -112,22 +114,20 @@ fun ExploreScreen(nav: PlayerNav, snap: PlayerSnap) {
     }
     val r = result?.takeIf { it.tab == tab }
 
-    // the pickers live in one tidy Filters sheet instead of a row of seven pills
+    // a picker sheet for one choice (More genres, and each of the exact specs)
     fun pick(title: String, subtitle: String?, options: List<Pair<String, String>>, current: String, set: (String) -> Unit) {
         nav.sheet = SheetSpec(title, subtitle, options.map { (id, label) -> SheetItem(label, if (id == current) Glyph.CHECK else Glyph.LIST) { set(id) } })
     }
     val pendingNote = if (AudioFacts.pending > 0) "Still reading ${AudioFacts.pending} songs on the server" else null
     fun qualityName(q: String) = when (q) { "lossless" -> "Lossless"; "lossy" -> "Lossy"; "hires" -> "Hi-Res"; else -> "Any" }
-    fun openFilters() {
-        nav.sheet = SheetSpec("Filters", null, (if (shortScreen) listOf(SheetItem("Starts with · " + (if (letter.isEmpty()) "Any" else letter), Glyph.LIST) { pick("Starts with", null, listOf("" to "Any", "#" to "#") + ('A'..'Z').map { it.toString() to it.toString() }, letter) { letter = it } }) else emptyList()) + listOf(
-            SheetItem("Genre · " + genre.ifEmpty { "Any" }, Glyph.NOTE) { pick("Genre", null, listOf("" to "Any") + choices.first.map { it to it }, genre) { genre = it } },
-            SheetItem("Decade · " + decade.ifEmpty { "Any" }, Glyph.CLOCK) { pick("Decade", null, listOf("" to "Any") + choices.second.map { it to it }, decade) { decade = it } },
-            SheetItem("Quality · " + qualityName(quality), Glyph.STAR) { pick("Quality", null, listOf("" to "Any", "lossless" to "Lossless (FLAC, ALAC…)", "lossy" to "Lossy (MP3, AAC…)", "hires" to "✦ Hi-Res"), quality) { quality = it } },
+    // the exact specs, one tap further in, as the web's Custom audio specs (and the first letter on a short screen, which has no rail)
+    fun openSpecs() {
+        nav.sheet = SheetSpec("Custom audio specs", null, (if (shortScreen) listOf(SheetItem("Starts with · " + (if (letter.isEmpty()) "Any" else letter), Glyph.LIST) { pick("Starts with", null, listOf("" to "Any", "#" to "#") + ('A'..'Z').map { it.toString() to it.toString() }, letter) { letter = it } }) else emptyList()) + listOf(
             SheetItem("Codec · " + (CODECS.firstOrNull { it.first == codec }?.second ?: "Any"), Glyph.NOTE) { pick("Codec", pendingNote, listOf("" to "Any") + CODECS, codec) { codec = it } },
             SheetItem("Bit rate · " + (KBPS.firstOrNull { it.first == kbps }?.second ?: "Any"), Glyph.INFO) { pick("Bit rate", pendingNote, listOf("" to "Any") + KBPS, kbps) { kbps = it } },
             SheetItem("Bit depth · " + (DEPTHS.firstOrNull { it.first == depth }?.second ?: "Any"), Glyph.INFO) { pick("Bit depth", pendingNote, listOf("" to "Any") + DEPTHS, depth) { depth = it } },
             SheetItem("Sample rate · " + (RATES.firstOrNull { it.first == rate }?.second ?: "Any"), Glyph.INFO) { pick("Sample rate", pendingNote, listOf("" to "Any") + RATES, rate) { rate = it } },
-        ) + (if (genre.isNotEmpty() || decade.isNotEmpty() || quality.isNotEmpty() || depth.isNotEmpty() || rate.isNotEmpty() || codec.isNotEmpty() || kbps.isNotEmpty()) listOf(SheetItem("Clear all filters", Glyph.CLOSE) { genre = ""; decade = ""; quality = ""; depth = ""; rate = ""; codec = ""; kbps = "" }) else emptyList()))
+        ))
     }
     val activeFilters = listOf(genre, decade, quality, depth, rate, codec, kbps).count { it.isNotEmpty() }
 
@@ -147,10 +147,28 @@ fun ExploreScreen(nav: PlayerNav, snap: PlayerSnap) {
             SearchPill(query, { query = it }, when (tab) { "Songs" -> "Search songs"; "Albums" -> "Search albums"; "Artists" -> "Search artists"; else -> "Search genres" }, Modifier.weight(1f), height = 46.dp, trailing = {
                 if (query.isNotEmpty()) Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).semantics { contentDescription = "Clear search" }.clickable { query = "" }, contentAlignment = Alignment.Center) { GlyphIcon(Glyph.CLOSE, Modifier.size(14.dp), sc.onBgDim) }
             })
-            GlossPill(if (activeFilters > 0) "Filters · $activeFilters" else "Filters", { openFilters() }, icon = Glyph.LIST, primary = activeFilters > 0, height = 46.dp)
+            GlossPill(if (activeFilters > 0) "Filters · $activeFilters" else "Filters", { filtersOpen = !filtersOpen }, icon = if (filtersOpen) Glyph.CLOSE else Glyph.LIST, primary = activeFilters > 0 || filtersOpen, height = 46.dp)
             IconAction(Glyph.DOWN, "Sort: " + (sorts?.firstOrNull { it.first == sort }?.second ?: ""), {
                 nav.sheet = SheetSpec("Sort", null, (sorts ?: emptyList()).map { (id, label) -> SheetItem(label, if (id == sort) Glyph.CHECK else Glyph.LIST) { sort = id } })
             }, size = 46.dp)
+        }
+        if (filtersOpen) {
+            // one row each, as the web's: a tap puts it on, the same tap takes it off
+            val spec = AudioSpec(quality, depth, rate, codec)
+            ChipRow("Quality") {
+                for (c in ExploreChips.QUALITY) DesignChip(c.text, c.on(spec), { c.tap(spec).let { quality = it.quality; depth = it.depth; rate = it.rate; codec = it.codec } })
+            }
+            if (choices.second.isNotEmpty()) ChipRow("Decade") { for (d in choices.second) DesignChip(d, decade == d, { decade = if (decade == d) "" else d }) }
+            if (choices.first.isNotEmpty()) ChipRow("Genre") {
+                for (g in choices.third) DesignChip(g, genre.equals(g, ignoreCase = true), { genre = if (genre.equals(g, ignoreCase = true)) "" else g })
+                // a genre picked from the rest shows as on beside them, so it is clear why the list is short
+                if (genre.isNotEmpty() && choices.third.none { it.equals(genre, ignoreCase = true) }) DesignChip(genre, true, { genre = "" })
+                if (choices.first.size > choices.third.size) DesignChip("More genres", false, { pick("Genre", null, listOf("" to "Any") + choices.first.map { it to it }, genre) { genre = it } }, icon = Glyph.DOWN)
+            }
+            val specs = ExploreChips.specCount(codec, kbps, depth, rate)
+            ChipRow(null) {
+                DesignChip(if (specs > 0) "Custom audio specs ($specs)" else "Custom audio specs", specs > 0, { openSpecs() }, icon = Glyph.DOWN)
+            }
         }
         if (r?.fuzzy == true && query.isNotBlank()) KitTxt("No exact match for “${query.trim()}”, showing the closest matches", KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp), color = sc.accent)
         // what is on, each one tappable to turn off (only shown when something is)
@@ -163,10 +181,12 @@ fun ExploreScreen(nav: PlayerNav, snap: PlayerSnap) {
             if (rate.isNotEmpty()) GlossPill(RATES.firstOrNull { it.first == rate }?.second ?: rate, { rate = "" }, icon = Glyph.CLOSE, height = 32.dp)
             if (codec.isNotEmpty()) GlossPill(CODECS.firstOrNull { it.first == codec }?.second ?: codec, { codec = "" }, icon = Glyph.CLOSE, height = 32.dp)
             if (kbps.isNotEmpty()) GlossPill(KBPS.firstOrNull { it.first == kbps }?.second ?: kbps, { kbps = "" }, icon = Glyph.CLOSE, height = 32.dp)
+            // one tap drops the lot, at the end of the row (the web's Clear all)
+            GlossPill("Clear all", { letter = ""; genre = ""; decade = ""; quality = ""; depth = ""; rate = ""; codec = ""; kbps = "" }, height = 32.dp)
         }
         Box(Modifier.fillMaxSize()) {
         // the first-letter index: a slim rail down the right edge, over the list (not on a short screen: 28 letters in 300 dp are too small to hit, so
-        // there the letter is picked in the Filters sheet instead)
+        // there the letter is picked under Custom audio specs instead)
         if (!shortScreen) Column(
             Modifier.align(Alignment.CenterEnd).padding(end = 4.dp, top = 8.dp, bottom = 12.dp).fillMaxHeight().width(24.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x99111114)).padding(vertical = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween,
@@ -201,6 +221,13 @@ fun ExploreScreen(nav: PlayerNav, snap: PlayerSnap) {
     }
 }
 }
+
+/** A row of the Filters panel: its mono label, then chips that scroll sideways when they do not fit. */
+@Composable
+private fun ChipRow(label: String?, content: @Composable () -> Unit) = Row(
+    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+) { if (label != null) MonoLabel(label, Modifier.width(64.dp)); content() }
 
 /** The charts the server reads (Top Songs, Pop, Hip-Hop…): play the ones you have, download the ones you don't. */
 @Composable

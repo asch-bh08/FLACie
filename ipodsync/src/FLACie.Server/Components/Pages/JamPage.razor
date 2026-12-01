@@ -1,6 +1,7 @@
 @page "/jam"
 @attribute [Authorize]
 @inherits UserComponent
+@inject IJSRuntime Js
 <PageTitle>Jam · FLACie</PageTitle>
 <div class="sp sp-jam">
 <Frame Title="Jam" />
@@ -11,36 +12,58 @@
 }
 else
 {
-    var jam = live.Jam;
-    <p class="hint">Listen together: everyone in a Jam hears the same song at the same moment, and anyone can play, pause, skip or add songs. Uses Jellyfin SyncPlay, so everyone needs a Jellyfin account on the same server.</p>
-    @if (jam.Status is { } st) { <p class="form-error">@st</p> }
-    @if (notice is not null) { <p class="hint">@notice</p> }
-    @if (jam.InJam)
-    {
-        <section class="panel">
-            <h2 class="k-section">@jam.GroupName</h2>
-            <p>@(string.Join(", ", jam.People))</p>
-            <p class="hint">Play songs as usual; they play for the whole Jam.</p>
-            <button class="k-btn-sm danger" @onclick="jam.LeaveAsync">Leave the Jam</button>
+    var jam = live.Jam; var now = Player.Current;
+    @* the Jam page in Now Playing's look (owner, 30 Nov: "the Jam page needs a revamp so bad"): what plays, big, on its own cover; beside it who is in
+       the Jam, what plays next for everyone, an invite, or how to start or join one *@
+    <div class="jam-stage">
+        <section class="jam-now @(now is null ? "empty" : "")" aria-label="Playing in the Jam">
+            @if (now is not null) { <Cover ArtKey="@now.ArtKey" Full="true" Class="jam-now-art" /> }
+            <div class="jam-now-text">
+                <p class="jam-kicker">@(jam.InJam ? "PLAYING FOR EVERYONE" : "PLAYING NOW")</p>
+                @if (now is not null) { <h2 class="jam-title">@now.Title</h2><p class="jam-by">@now.Artist</p> }
+                else { <h2 class="jam-title">Nothing playing yet</h2><p class="jam-by">Play a song and it plays for the whole Jam.</p> }
+            </div>
         </section>
-    }
-    else
-    {
-        <section class="panel">
-            <h2 class="k-section">Start a <i>Jam</i></h2>
-            <p class="hint">@(Player.Current?.JellyfinId is not null ? "Starts with what plays now." : "Start a Jam, then play a song from Jellyfin.")</p>
-            <button class="k-btn primary" @onclick="jam.StartAsync">Start a Jam</button>
-        </section>
-        <section class="panel">
-            <h2 class="k-section">Join a <i>Jam</i></h2>
-            @foreach (var g in jam.Groups)
+        <section class="jam-side" aria-label="The Jam">
+            @if (jam.Status is { } st) { <p class="form-error">@st</p> }
+            @if (notice is not null) { <p class="hint" role="status">@notice</p> }
+            @if (jam.InJam)
             {
-                <div class="row-actions"><span><b>@g.Name</b> <span class="hint">@string.Join(", ", g.People)</span></span><button class="k-btn-sm" @onclick="() => jam.JoinAsync(g)">Join</button></div>
+                <h2 class="k-section">@jam.GroupName</h2>
+                <ul class="jam-people" aria-label="In the Jam">
+                    @foreach (var name in jam.People) { <li><span class="avatar">@(name.Length > 0 ? name[..1].ToUpperInvariant() : "?")</span>@name</li> }
+                </ul>
+                <p class="hint">Play, pause, skip or add songs as usual: they happen for everyone.</p>
+                var next = Player.UpNext(5).ToList();
+                @if (next.Count > 0)
+                {
+                    <h3 class="jam-h3">Up next for everyone</h3>
+                    <ol class="jam-queue">
+                        @foreach (var (_, t) in next) { <li><Cover ArtKey="@t.ArtKey" Size="40" /><span><b>@t.Title</b><small>@t.Artist</small></span></li> }
+                    </ol>
+                }
+                <div class="jam-actions">
+                    <button class="k-btn primary" @onclick="Invite"><Icon Name="share" Size="18" />Invite</button>
+                    <button class="k-btn-sm danger" @onclick="jam.LeaveAsync">Leave the Jam</button>
+                </div>
+                @if (invited is not null) { <p class="hint" role="status">@invited</p> }
             }
-            @if (jam.Groups.Count == 0) { <p class="hint">No Jams going on right now.</p> }
-            <button class="k-btn-sm" @onclick="jam.LoadGroupsAsync">Refresh</button>
+            else
+            {
+                <h2 class="k-section">Listen <i>together</i></h2>
+                <p class="hint">Everyone in a Jam hears the same song at the same moment, and anyone can play, pause, skip or add songs.</p>
+                <button class="k-btn primary jam-start" @onclick="jam.StartAsync"><Icon Name="jam" Size="20" />Start a Jam</button>
+                <h3 class="jam-h3">Join one</h3>
+                @if (jam.Groups.Count == 0) { <p class="hint">No Jams going on right now. <button class="rs-clear" @onclick="jam.LoadGroupsAsync">Look again</button></p> }
+                <div class="jam-groups">
+                    @foreach (var g in jam.Groups)
+                    {
+                        <button class="jam-group" @onclick="() => jam.JoinAsync(g)"><b>@g.Name</b><small>@string.Join(", ", g.People)</small><span class="jam-join">Join</span></button>
+                    }
+                </div>
+            }
         </section>
-    }
+    </div>
 }
 </div>
 
@@ -58,4 +81,11 @@ else
         }
     }
     public override void Dispose() { if (Live is { } l && onNotice is not null) l.Jam.Notice -= onNotice; base.Dispose(); }
+    // Invite: the phone's share sheet, else the Jam's link copied (anyone signed in to this server opens it and joins)
+    string? invited;
+    async Task Invite()
+    {
+        try { var r = await Js.InvokeAsync<string>("flacie.shareLink", "Join my Jam on FLACie", Nav.ToAbsoluteUri("/jam").ToString()); invited = r == "copied" ? "The Jam's link is copied: send it to them." : r == "shared" ? "Shared." : null; }
+        catch (Exception) { invited = null; }
+    }
 }

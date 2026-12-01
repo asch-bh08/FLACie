@@ -89,3 +89,35 @@
 @media (prefers-reduced-motion: reduce) { .top-account .account-menu.am-more, .top-account .scrim { animation: none; } }
 /* (a blurred top bar holds its fixed children inside it, so the panel was the bar's height on Home: no blur while the panel is open) */
 .topbar:has(.account-menu.am-more) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
+/* The Jam page (owner, 30 Nov: "needs a revamp so bad"): what plays, big, on its cover; the Jam beside it; one column on a phone */
+.jam-stage { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: var(--k-space-section, 40px); align-items: start; }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .jam-stage { grid-template-columns: 1fr; gap: 20px; } }
+.jam-now { position: relative; aspect-ratio: 1; max-height: 70vh; border-radius: 28px; overflow: hidden; background: var(--k-glass, #ffffff0f);
+  box-shadow: 0 30px 70px #000a, 0 0 0 1px #ffffff14, 0 0 80px color-mix(in srgb, var(--accent) 22%, transparent); }
+.jam-now-art, .jam-now-art img { position: absolute; inset: 0; width: 100% !important; height: 100% !important; object-fit: cover; border-radius: 0 !important; }
+.jam-now-text { position: absolute; inset: auto 0 0; padding: 28px; background: linear-gradient(to bottom, transparent, #000d 55%); color: #fff; }
+.jam-kicker { margin: 0; font: 500 var(--k-type-label)/1 var(--k-type-label-family), monospace; letter-spacing: .12em; color: color-mix(in srgb, var(--accent) 70%, #fff); }
+.jam-title { margin: 8px 0 0; font: 400 var(--k-type-title)/1.05 var(--k-type-title-family), serif; }
+.jam-by { margin: 6px 0 0; font: 600 var(--k-type-item)/1.3 var(--k-type-item-family), sans-serif; color: #ffffffcc; }
+.jam-side { display: flex; flex-direction: column; gap: 14px; }
+.jam-h3 { margin: 10px 0 0; font: 500 var(--k-type-label)/1 var(--k-type-label-family), monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+.jam-people { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.jam-people li { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px 6px 6px; border-radius: 999px; background: var(--k-glass, #ffffff0f); font-weight: 600; }
+.jam-queue { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.jam-queue li { display: flex; align-items: center; gap: 12px; }
+.jam-queue li span { display: flex; flex-direction: column; min-width: 0; }
+.jam-queue small { color: var(--dim); font-size: var(--k-type-meta); }
+.jam-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+.jam-start { align-self: flex-start; height: 52px; padding-inline: 22px; font-size: var(--k-type-item); }
+.jam-groups { display: grid; gap: 10px; }
+.jam-group { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; align-items: center; gap: 2px 12px; padding: 14px 16px; border: 0; border-radius: 18px;
+  background: var(--k-glass, #ffffff0f); color: var(--ink); text-align: left; cursor: pointer; transition: transform .15s, background-color .15s; }
+.jam-group:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); transform: translateY(-2px); }
+.jam-group small { grid-column: 1; color: var(--dim); font-size: var(--k-type-meta); }
+.jam-join { grid-column: 2; grid-row: 1 / 3; padding: 10px 16px; border-radius: 14px; background: var(--accent); color: var(--accent-fg, #1a120c); font-weight: 700; }
+/* (the settings-page wrapper sizes its children to their content: the Jam's two halves take the whole width) */
+.sp-jam .jam-stage { width: 100%; max-width: none; }
+.sp-jam .jam-now, .sp-jam .jam-side { width: 100%; max-width: none; margin: 0; }
+.sp-jam .jam-now.empty { aspect-ratio: auto; min-height: 280px; display: grid; align-items: end; }
+.sp-jam .jam-now.empty .jam-now-text { position: relative; background: none; }

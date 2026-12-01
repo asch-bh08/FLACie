@@ -580,18 +580,20 @@ fun openTrackSheet(app: App, nav: PlayerNav, t: Track, extra: List<SheetItem> = 
     val items = ArrayList<SheetItem>()
     tiles += SheetItem(if (ud.isFavorite(t)) "Remove from favourites" else "Add to favourites", if (ud.isFavorite(t)) Glyph.HEART_FILLED else Glyph.HEART, selected = ud.isFavorite(t)) { val was = ud.isFavorite(t); ud.toggleFavorite(t); app.ui.say(if (was) "Removed “${t.title}” from favourites" else "Added “${t.title}” to favourites") }
     tiles += SheetItem("Add to playlist…", Glyph.PLUS) { nav.sheet = playlistPicker(app, nav, t) }
-    if (t.isMusic && t.artist.isNotEmpty()) items += SheetItem("Go to artist", Glyph.ARTIST) { nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ARTIST, t.albumArtist.ifEmpty { t.artist })) }
-    if (t.isMusic && t.album.isNotEmpty()) items += SheetItem("Go to album", Glyph.ALBUM) { nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ALBUM, t.albumKey)) }
-    if (t.isMusic) items += SheetItem("Share", Glyph.SHARE) { shareTrack(app, t) }
+    // under the web's labels (GO TO, SHARE AND SAVE, FOR YOU AND THE DJ, MORE), so the long list reads in parts
+    val G = SongMenuGroups
+    if (t.isMusic && t.artist.isNotEmpty()) items += SheetItem("Go to artist", Glyph.ARTIST, group = G.GO_TO) { nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ARTIST, t.albumArtist.ifEmpty { t.artist })) }
+    if (t.isMusic && t.album.isNotEmpty()) items += SheetItem("Go to album", Glyph.ALBUM, group = G.GO_TO) { nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ALBUM, t.albumKey)) }
+    if (t.isMusic) items += SheetItem("Share", Glyph.SHARE, group = G.SHARE_AND_SAVE) { shareTrack(app, t) }
     if (t.source == com.ipodemu.library.TrackSource.JELLYFIN) {
         val off = app.offline.entry(t.path)
-        if (off == null) items += SheetItem("Save offline", Glyph.DOWNLOADED) { val n = app.offline.enqueue(listOf(t), com.ipodemu.library.offline.OfflineReason.MANUAL); app.ui.say(if (n > 0) "Saving “${t.title}” offline" else "Already offline") }
-        else items += SheetItem(when (off.state) { com.ipodemu.library.offline.OfflineState.DONE -> "Remove from offline"; com.ipodemu.library.offline.OfflineState.FAILED -> "Save again"; else -> "Stop saving" }, if (off.state == com.ipodemu.library.offline.OfflineState.FAILED) Glyph.DOWN else Glyph.CLOSE) {
+        if (off == null) items += SheetItem("Save offline", Glyph.DOWNLOADED, group = G.SHARE_AND_SAVE) { val n = app.offline.enqueue(listOf(t), com.ipodemu.library.offline.OfflineReason.MANUAL); app.ui.say(if (n > 0) "Saving “${t.title}” offline" else "Already offline") }
+        else items += SheetItem(when (off.state) { com.ipodemu.library.offline.OfflineState.DONE -> "Remove from offline"; com.ipodemu.library.offline.OfflineState.FAILED -> "Save again"; else -> "Stop saving" }, if (off.state == com.ipodemu.library.offline.OfflineState.FAILED) Glyph.DOWN else Glyph.CLOSE, group = G.SHARE_AND_SAVE) {
             if (off.state == com.ipodemu.library.offline.OfflineState.FAILED) app.offline.enqueue(listOf(t), com.ipodemu.library.offline.OfflineReason.MANUAL) else app.offline.remove(t.path)
         }
     }
-    items += extra
-    if (t.isMusic) items += SheetItem("Not for me…", Glyph.CLOSE) {
+    items += extra.filter { it.group != G.MORE }
+    if (t.isMusic) items += SheetItem("Not for me…", Glyph.CLOSE, group = G.FOR_YOU) {
         nav.sheet = SheetSpec("Not for me", t.title, listOf(
             SheetItem("Less like this", Glyph.MORE) { app.listened(com.ipodemu.library.ListenKind.LESS_LIKE_THIS, t); app.ui.say("Fewer songs like “${t.title}”") },
             SheetItem("Never pick this song", Glyph.CLOSE) { thumbsDown(app, t) },
@@ -599,19 +601,21 @@ fun openTrackSheet(app: App, nav: PlayerNav, t: Track, extra: List<SheetItem> = 
     }
     // the iPod skins keep their list as it was: the four first (favourite last), then the rows, More… one tap further in
     val more = SheetItem("More…", Glyph.MORE) { nav.sheet = trackMoreSheet(app, nav, t) }
-    val classic = listOf(SheetItem("Play next", Glyph.PLAY, onClick = tiles[0].onClick), tiles[1], tiles[3], tiles[2]) + items + more
+    val classic = listOf(SheetItem("Play next", Glyph.PLAY, onClick = tiles[0].onClick), tiles[1], tiles[3], tiles[2]) + items + extra.filter { it.group == G.MORE } + more
     // More…'s four are listed flat, as on Now Playing's More: the sheet has the room
     items += trackMoreSheet(app, nav, t).items
-    nav.sheet = SheetSpec(t.title, listOf(t.artist, t.album).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { null }, items, art = t.artKey ?: "", tiles = tiles, classic = classic)
+    // Select comes last, as on the web
+    items += extra.filter { it.group == G.MORE }
+    nav.sheet = SheetSpec(t.title, listOf(t.artist, t.album).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { null }, G.arrange(items), art = t.artKey ?: "", tiles = tiles, classic = classic)
 }
 
 /** More… on a song menu (the web's is the same four, in the same order): Rate…, The DJ and this song…, ✦ Hi-Res version…, Fix the match…. */
 private fun trackMoreSheet(app: App, nav: PlayerNav, t: Track): SheetSpec {
     val items = ArrayList<SheetItem>()
-    items += SheetItem("Rate…", Glyph.STAR) { nav.sheet = ratingSheet(app, t) }
-    if (djSongAvailable(app, t)) items += SheetItem("The DJ and this song…", Glyph.DJ) { nav.sheet = djSongSheet(app, t) }
-    if (hiResAllowed(app, t)) items += SheetItem("✦ Hi-Res version…", Glyph.DOWNLOAD) { nav.sheet = hiResAsk(app, t) }
-    if (t.isMusic) items += SheetItem("Fix the match…", Glyph.INFO) { musicBrainzSheet(app, nav, t) }
+    items += SheetItem("Rate…", Glyph.STAR, group = SongMenuGroups.FOR_YOU) { nav.sheet = ratingSheet(app, t) }
+    if (djSongAvailable(app, t)) items += SheetItem("The DJ and this song…", Glyph.DJ, group = SongMenuGroups.FOR_YOU) { nav.sheet = djSongSheet(app, t) }
+    if (hiResAllowed(app, t)) items += SheetItem("✦ Hi-Res version…", Glyph.DOWNLOAD, group = SongMenuGroups.MORE) { nav.sheet = hiResAsk(app, t) }
+    if (t.isMusic) items += SheetItem("Fix the match…", Glyph.INFO, group = SongMenuGroups.MORE) { musicBrainzSheet(app, nav, t) }
     return SheetSpec(t.title, "More", items)
 }
 
@@ -1162,7 +1166,7 @@ fun SongList(
     val row: @Composable (Int, Track) -> Unit = { i, t ->
         val c = chosen
         Box(Modifier.entranceRise(entrance, i)) {
-        TrackRow(t, nav, snap, showArt = showArt, index = if (numbered) i + 1 else null, sheetExtra = sheetExtra + SheetItem("Select", Glyph.CHECK) { chosen = setOf(i) }, sheetExtraFor = sheetExtraFor, onPlay = {
+        TrackRow(t, nav, snap, showArt = showArt, index = if (numbered) i + 1 else null, sheetExtra = sheetExtra + SheetItem("Select", Glyph.CHECK, group = SongMenuGroups.MORE) { chosen = setOf(i) }, sheetExtraFor = sheetExtraFor, onPlay = {
             app.player.play(tracks, i, null, nav.playContext, nav.playContextId?.takeIf { it.first == nav.playContext }?.second)
         }, picked = c?.contains(i), onPick = c?.let { cur -> { chosen = if (i in cur) cur - i else cur + i } })
         }
@@ -2345,7 +2349,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap) {
                     val shown = if (songsExpanded || only == "songs" || picks != null) libSongs else libSongs.take(4)
                     itemsIndexed(shown, key = { i, t -> "s$i${t.path}" }) { i, t ->
                         val id = "L" + t.path
-                        Box(Modifier.riseFirstTime("s$i${t.path}", i)) { TrackRow(t, nav, snap, onPlay = { app.player.play(listOf(t), 0, null, from = "search") }, sheetExtra = listOf(SheetItem("Select", Glyph.CHECK) { picks = PickSet().toggle(id) }),
+                        Box(Modifier.riseFirstTime("s$i${t.path}", i)) { TrackRow(t, nav, snap, onPlay = { app.player.play(listOf(t), 0, null, from = "search") }, sheetExtra = listOf(SheetItem("Select", Glyph.CHECK, group = SongMenuGroups.MORE) { picks = PickSet().toggle(id) }),
                             picked = picks?.contains(id), onPick = { picks = (picks ?: PickSet()).toggle(id) }, kind = "Song") }
                         // the song's other mixes and versions, folded under it (owner, 13 Nov; the web's "+1 version")
                         val vers = versionsOf[t.songKey]?.filter { it.path != t.path }.orEmpty()

@@ -44,12 +44,42 @@
     @if (open)
     {
         <div class="x-panel" id="x-panel">
+            @* item 20 (owner, 30 Nov: "filters three clicks deep, every one Any"): the common choices as one-tap chips (tap again to take it off);
+               the exact audio specs stay one tap further, as "Custom audio specs" *@
+            <div class="x-quick" role="group" aria-label="Quality">
+                <span class="x-q-label">Quality</span>
+                @foreach (var q in presets)
+                {
+                    var qq = q; var on = qq.On(X);
+                    <button type="button" class="x-qchip @(on ? "on" : "")" aria-pressed="@(on ? "true" : "false")" @onclick="() => Set(() => { if (qq.On(X)) qq.Clear(X); else qq.Apply(X); })">@qq.Text</button>
+                }
+            </div>
+            @if (decadeOptions.Length > 0)
+            {
+                <div class="x-quick" role="group" aria-label="Decade">
+                    <span class="x-q-label">Decade</span>
+                    @foreach (var d in decadeOptions)
+                    {
+                        var dv = d.Value; var on = X.Decade == dv;
+                        <button type="button" class="x-qchip @(on ? "on" : "")" aria-pressed="@(on ? "true" : "false")" @onclick="() => Set(() => X.Decade = X.Decade == dv ? string.Empty : dv)">@d.Text</button>
+                    }
+                </div>
+            }
+            @if (genreOptions.Length > 0)
+            {
+                <div class="x-quick" role="group" aria-label="Genre">
+                    <span class="x-q-label">Genre</span>
+                    @foreach (var g in topGenres)
+                    {
+                        var gv = g; var on = string.Equals(X.Genre, gv, StringComparison.OrdinalIgnoreCase);
+                        <button type="button" class="x-qchip @(on ? "on" : "")" aria-pressed="@(on ? "true" : "false")" @onclick="() => Set(() => X.Genre = on ? string.Empty : gv)">@gv</button>
+                    }
+                    @if (genreOptions.Length > topGenres.Count) { <Dropdown Label="More genres" Options="genreOptions" Value="@X.Genre" ValueChanged="v => Set(() => X.Genre = v)" /> }
+                </div>
+            }
             <div class="x-row">
-                <Dropdown Label="Genre" Options="genreOptions" Value="@X.Genre" ValueChanged="v => Set(() => X.Genre = v)" />
-                <Dropdown Label="Decade" Options="decadeOptions" Value="@X.Decade" ValueChanged="v => Set(() => X.Decade = v)" />
-                <Dropdown Label="Quality" Options="qualityOptions" Value="@X.Format" ValueChanged="v => Set(() => X.Format = v)" />
                 <button type="button" class="x-specs-toggle @(specs || SpecCount > 0 ? "on" : "")" aria-expanded="@(specs ? "true" : "false")" aria-controls="x-specs" @onclick="() => specs = !specs">
-                    <span>Audio specs@(SpecCount > 0 ? $" ({SpecCount})" : "")</span><Icon Name="@(specs ? "chevron-up" : "chevron-down")" Size="16" />
+                    <span>Custom audio specs@(SpecCount > 0 ? $" ({SpecCount})" : "")</span><Icon Name="@(specs ? "chevron-up" : "chevron-down")" Size="16" />
                 </button>
             </div>
             @if (specs)
@@ -90,6 +120,21 @@
     bool open, specs;
 
     record Chip(string Text, Action Remove);
+
+    /// <summary>A one-tap quality choice: what it sets, whether it is on, and how it comes off again.</summary>
+    record Preset(string Text, Func<ExploreState, bool> On, Action<ExploreState> Apply, Action<ExploreState> Clear);
+    // the standard ones (owner, 30 Nov: "specs with the standard stuff"): lossless, Hi-Res, CD quality, lossy, and the two lossy codecs people know
+    static readonly Preset[] presets =
+    [
+        new("Lossless", x => x.Format == "lossless", x => x.Format = "lossless", x => x.Format = ""),
+        new("✦ Hi-Res", x => x.Format == "hires", x => x.Format = "hires", x => x.Format = ""),
+        new("CD quality 16/44.1", x => x.Depth == "16" && x.Rate == "44", x => { x.Depth = "16"; x.Rate = "44"; }, x => { x.Depth = ""; x.Rate = ""; }),
+        new("Lossy", x => x.Format == "lossy", x => x.Format = "lossy", x => x.Format = ""),
+        new("MP3", x => x.Codec == "mp3", x => x.Codec = "mp3", x => x.Codec = ""),
+        new("AAC", x => x.Codec == "aac", x => x.Codec = "aac", x => x.Codec = ""),
+    ];
+    // the genres the library has most of, as chips; the rest in "More genres"
+    List<string> topGenres = [];
 
     static readonly DropOption[] qualityOptions = [new("lossless", "Lossless (FLAC, ALAC…)"), new("lossy", "Lossy (MP3, AAC…)"), new("hires", "✦ Hi-Res")];
     static readonly DropOption[] kbpsOptions = ExploreState.KbpsChoices;
@@ -157,6 +202,9 @@
         {
             built = Lib; choices = ExploreState.Choices(Lib);
             genreOptions = choices.Genres.Select(g => new DropOption(g, g)).ToArray();
+            var known = choices.Genres.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            topGenres = Lib.Songs.Where(t => known.Contains(t.Genre.Trim())).GroupBy(t => t.Genre.Trim(), StringComparer.OrdinalIgnoreCase)
+                .OrderByDescending(g => g.Count()).Take(10).Select(g => g.Key).ToList();
             decadeOptions = choices.Decades.Select(d => new DropOption(d, d)).ToArray();
         }
         // a sort that this tab doesn't have falls back to A–Z

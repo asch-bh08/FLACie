@@ -313,3 +313,51 @@ body.drag-scrolling, body.drag-scrolling * { user-select: none !important; curso
   .opair-side.left .opair-display.phone { margin-left: auto; margin-right: 4cqw; }
   .opair-side.right .opair-display.phone { margin-right: auto; margin-left: 4cqw; }
 }
+
+/* ---- The circle selector, less plain (owner, 1 Dec: "too plain, just 10 circles, make it unique") ----
+   Depth: a cover's size and light follow where it sits on its ring, biggest and brightest at the far side, smallest and dimmest near the
+   display, so the ring reads as a wheel seen at an angle. A drawn track (a dial with ticks) behind the covers. An idle drift that stops under
+   the pointer. The display: a dial of glowing segments turning round it, and the cover spinning like a record when it is the song playing. */
+@property --drift { syntax: "<angle>"; inherits: true; initial-value: 0deg; }
+@keyframes opair-drift { 0%, 100% { --drift: -5deg; } 50% { --drift: 5deg; } }
+@keyframes opair-spin { to { transform: rotate(1turn); } }
+.opair-ring { animation: opair-drift 16s ease-in-out infinite; }
+.opair-stage:hover .opair-ring, .opair-stage:focus-within .opair-ring { animation-play-state: paused; }
+.opair-slot {
+  --a: calc(var(--start) + var(--i) * var(--span) / max(var(--n) - 1, 1) + var(--turn, 0deg) + var(--drift));
+  /* 1 at the ring's far side, 0 next to the display */
+  --far: calc((1 + cos(var(--a) - var(--out))) / 2);
+  transform: rotate(var(--a)) translate(var(--r)) rotate(calc(-1 * var(--a))) scale(calc(.72 + .38 * var(--far)));
+  z-index: calc(1 + round(var(--far) * 10));
+}
+.opair-slot .opair-item { filter: brightness(calc(.62 + .38 * var(--far))) saturate(calc(.7 + .3 * var(--far))); }
+.opair-slot .opair-item:hover, .opair-slot .opair-item:focus-visible, .opair-slot .opair-item.chosen { filter: none; }
+/* the track: a thin dial circle with ticks, behind the covers */
+.opair-track { position: absolute; left: 50%; top: 50%; width: calc(var(--r, 38cqw) * 2); height: calc(var(--r, 38cqw) * 2); transform: translate(-50%, -50%); border-radius: 50%;
+  pointer-events: none; --r: 38cqw;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--ink, #fff) 22%, transparent) 0 .6deg, transparent .6deg 6deg);
+  -webkit-mask: radial-gradient(closest-side, transparent 93%, #000 93.5%, #000 99.5%, transparent 100%);
+          mask: radial-gradient(closest-side, transparent 93%, #000 93.5%, #000 99.5%, transparent 100%);
+  opacity: .8; }
+/* the display: a turning dial of segments round the disc; the disc clips the cover and its words */
+.opair-display { overflow: visible; background: none; box-shadow: none; }
+.opair-disc { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; background: var(--surface-2, #222);
+  box-shadow: 0 24px 60px #000b, 0 0 0 1px #ffffff14, 0 0 70px color-mix(in srgb, var(--accent) 26%, transparent); }
+.opair-dial { position: absolute; inset: -14px; border-radius: 50%; pointer-events: none; animation: opair-spin 40s linear infinite;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--accent) 75%, #fff) 0 4deg, transparent 4deg 9deg);
+  -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 7px), #000 calc(100% - 6px), #000 99.5%, transparent 100%);
+          mask: radial-gradient(closest-side, transparent calc(100% - 7px), #000 calc(100% - 6px), #000 99.5%, transparent 100%);
+  opacity: .7; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 60%, transparent)); }
+.opair-display.now .opair-dial { opacity: .9; animation-duration: 12s; }
+.opair-display.now .opair-art img, .opair-display.now .opair-art { animation: opair-spin 18s linear infinite; }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
+  .opair-ring { animation: none; }
+  .opair-slot { --drift: 0deg; --a: calc(var(--start) + var(--i) * var(--step) + var(--turn, 0deg)); --far: calc((1 + cos(var(--a) - var(--start))) / 2);
+    transform: rotate(var(--a)) translate(var(--r)) rotate(calc(-1 * var(--a))) scale(calc(.7 + .4 * var(--far))); }
+  /* the half circle's track, centred on the screen's edge */
+  .opair-track { --r: 30cqw; }
+  .opair-side.left .opair-track { left: 0; }
+  .opair-side.right .opair-track { left: 100%; }
+  .opair-dial { inset: -10px; }
+}
+@media (prefers-reduced-motion: reduce) { .opair-ring, .opair-dial, .opair-display.now .opair-art, .opair-display.now .opair-art img { animation: none; } }

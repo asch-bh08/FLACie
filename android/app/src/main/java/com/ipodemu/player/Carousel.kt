@@ -3,6 +3,8 @@ package com.ipodemu.player
 import androidx.compose.foundation.background
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -47,70 +49,78 @@ import kotlin.math.abs
 data class CarouselItem(val key: String, val artKey: String?, val title: String, val sub: String, val play: () -> Unit, val open: (() -> Unit)? = null, val now: Boolean = false)
 
 /**
- * The phone's circle selector (owner, 30 Nov, drawn: covers "in a circle", as the web's ring, docs/plan-home-orbits.md): round covers on a ring
- * round a big centre circle that shows the chosen one. A sideways swipe turns the ring and it settles on the nearest cover (a tick each step,
- * item 33); a tap on a ring cover turns it to the front; only the centre (or Play) plays, so a swipe or a stray tap never plays the wrong song.
+ * The phone's circle selector as the owner drew it (1 Dec): a half circle of round covers on one edge of the screen (Quick picks on the left,
+ * the playlists on the right) and, beside it, a big round display of the chosen one with its name and Play. A swipe up or down turns the
+ * covers round the arc and it settles on one (a tick each step, item 33); the cover nearest the display is the chosen one; a tap on another
+ * cover turns it to the middle. Only Play (or a tap on the display) plays, so a swipe or a stray tap never plays the wrong song.
+ * The web's OrbitPair at phone width is the same.
  */
 @Composable
-fun CoverCarousel(items: List<CarouselItem>, label: String) {
+fun CoverCarousel(items: List<CarouselItem>, label: String, right: Boolean = false) {
     if (items.isEmpty()) return
     val sc = LocalScheme.current
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val n = items.size
-    val step = 360f / n
-    // the ring's turn in degrees: the cover at the top (angle 0) is the chosen one
-    val turn = remember(n) { androidx.compose.animation.core.Animatable(0f) }
-    val chosen by remember(n) { derivedStateOf { (((-turn.value / step).let { kotlin.math.round(it).toInt() } % n) + n) % n } }
+    val step = 34f   // degrees between covers on the arc
+    // the turn in degrees: cover i sits at i * step + turn, 0 is the middle (level with the display); the third cover starts in the middle
+    val first = minOf(2, n - 1)
+    val turn = remember(n) { androidx.compose.animation.core.Animatable(-first * step) }
+    val chosen by remember(n) { derivedStateOf { kotlin.math.round(-turn.value / step).toInt().coerceIn(0, n - 1) } }
     LaunchedEffect(chosen) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
-    fun settle() = scope.launch { turn.animateTo(kotlin.math.round(turn.value / step) * step, androidx.compose.animation.core.spring(dampingRatio = .8f, stiffness = 300f)) }
-    fun bring(i: Int) = scope.launch {
-        // the shortest way round to put cover i at the top
-        val target = -i * step; var d = (target - turn.value) % 360f
-        if (d > 180f) d -= 360f; if (d < -180f) d += 360f
-        turn.animateTo(turn.value + d, androidx.compose.animation.core.spring(dampingRatio = .85f, stiffness = 260f))
-    }
-    val screenW = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
-    val side = minOf(screenW - 32.dp, 380.dp)
-    val coverD = side * .2f
-    val radius = side / 2 - coverD / 2
-    val centreD = side * .42f   // (a clear gap to the ring: the walk found covers touching it at .48)
+    fun settleTo(k: Int) = scope.launch { turn.animateTo(-k.coerceIn(0, n - 1) * step, androidx.compose.animation.core.spring(dampingRatio = .8f, stiffness = 300f)) }
+    val cfg = androidx.compose.ui.platform.LocalConfiguration.current
+    val w = cfg.screenWidthDp.dp
+    val h = w * .66f
+    val radius = w * .30f
+    val coverD = w * .15f
+    val displayD = w * .52f
     val cur = items[chosen]
-    Column(Modifier.fillMaxWidth().semantics { contentDescription = label }, horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxWidth().semantics { contentDescription = label }) {
         Box(
-            Modifier.size(side).pointerInput(n) {
-                // a sideways drag turns the ring: a whole ring for twice the width
-                detectHorizontalDragGestures(onDragEnd = { settle() }, onDragCancel = { settle() }) { ch, dx ->
-                    ch.consume(); scope.launch { turn.snapTo(turn.value + dx / (size.width * 2f) * 360f) }
+            Modifier.fillMaxWidth().height(h).pointerInput(n) {
+                // a vertical swipe turns the arc: the covers follow the finger
+                detectVerticalDragGestures(onDragEnd = { settleTo(chosen) }, onDragCancel = { settleTo(chosen) }) { ch, dy ->
+                    ch.consume(); scope.launch { turn.snapTo((turn.value + dy * .35f / density).coerceIn(-(n - 1) * step - 20f, 20f)) }
                 }
             },
-            contentAlignment = Alignment.Center,
         ) {
             items.forEachIndexed { i, item ->
-                val a = Math.toRadians((i * step + turn.value - 90f).toDouble())
-                val pos = androidx.compose.ui.unit.DpOffset(radius * kotlin.math.cos(a).toFloat(), radius * kotlin.math.sin(a).toFloat())
-                val front = i == chosen
-                Box(
-                    Modifier.offset(pos.x, pos.y).size(coverD).graphicsLayer { val k = if (front) 1.18f else 1f; scaleX = k; scaleY = k }
-                        .clip(CircleShape).background(sc.card)
-                        .then(if (front) Modifier.border(2.dp, sc.accent, CircleShape) else Modifier)
-                        .clickable { bring(i) }
-                        .semantics { contentDescription = "${item.title}, bring to the front" },
-                ) { ArtImage(item.artKey, Modifier.size(coverD), thumb = true, circle = true) }
+                val a = i * step + turn.value
+                if (kotlin.math.abs(a) <= 80f) {
+                    val rad = Math.toRadians(a.toDouble())
+                    val dx = radius * kotlin.math.cos(rad).toFloat()
+                    val x = if (right) w - dx - coverD / 2 else dx - coverD / 2
+                    val y = h / 2 + radius * kotlin.math.sin(rad).toFloat() - coverD / 2
+                    val front = i == chosen
+                    // the covers fade towards the ends of the arc
+                    val fade = (1f - (kotlin.math.abs(a) - 50f).coerceAtLeast(0f) / 30f).coerceIn(0f, 1f)
+                    Box(
+                        Modifier.offset(x, y).size(coverD).graphicsLayer { val k = if (front) 1.15f else 1f; scaleX = k; scaleY = k; alpha = fade }
+                            .clip(CircleShape).background(sc.card)
+                            .then(if (front) Modifier.border(2.dp, sc.accent, CircleShape) else Modifier)
+                            .clickable { settleTo(i) }
+                            .semantics { contentDescription = "${item.title}, show it" },
+                    ) { ArtImage(item.artKey, Modifier.size(coverD), thumb = true, circle = true) }
+                }
             }
-            // the centre: the chosen cover big, a tap plays it
-            Box(Modifier.size(centreD).clip(CircleShape).background(sc.card).clickable { cur.play() }.semantics { contentDescription = "Play ${cur.title}" }) {
-                ArtImage(cur.artKey, Modifier.size(centreD), circle = true)
+            // the display beside the half circle: the chosen cover big, its words over its foot, Play
+            Box(
+                Modifier.align(if (right) Alignment.CenterStart else Alignment.CenterEnd).padding(horizontal = w * .04f).size(displayD).clip(CircleShape).background(sc.card)
+                    .clickable { cur.play() }.semantics { contentDescription = "Play ${cur.title}" },
+            ) {
+                ArtImage(cur.artKey, Modifier.size(displayD), circle = true)
+                Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0.35f to androidx.compose.ui.graphics.Color.Transparent, 0.75f to androidx.compose.ui.graphics.Color(0xCC000000))))
+                Column(Modifier.align(Alignment.BottomCenter).padding(bottom = displayD * .12f, start = displayD * .14f, end = displayD * .14f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    KitTxt(cur.title, KitStyle.BODY, ipod = 15f, weight = FontWeight.Bold, maxLines = 1, color = androidx.compose.ui.graphics.Color.White, align = TextAlign.Center)
+                    if (cur.sub.isNotEmpty()) KitTxt(cur.sub, KitStyle.SMALL, ipod = 12f, maxLines = 1, color = androidx.compose.ui.graphics.Color(0xCCFFFFFF), align = TextAlign.Center)
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        AccentPlay("Play ${cur.title}") { cur.play() }
+                        cur.open?.let { open -> IconAction(Glyph.CHEVRON, "Open ${cur.title}", open, size = 44.dp, tint = androidx.compose.ui.graphics.Color.White) }
+                    }
+                }
             }
-        }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                KitTxt(cur.title, KitStyle.BODY, ipod = 14f, weight = FontWeight.Bold, maxLines = 1)
-                if (cur.sub.isNotEmpty()) KitTxt(cur.sub, KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 1)
-            }
-            cur.open?.let { open -> IconAction(Glyph.CHEVRON, "Open ${cur.title}", open, size = 48.dp) }
-            Spacer(Modifier.width(8.dp))
-            AccentPlay("Play ${cur.title}") { cur.play() }
         }
     }
 }

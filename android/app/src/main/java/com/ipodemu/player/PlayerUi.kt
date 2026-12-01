@@ -837,7 +837,7 @@ private fun HomeScreen(nav: PlayerNav, snap: PlayerSnap) {
                         CarouselItem(pl.id, ts.firstNotNullOfOrNull { it.artKey }, pl.name, "${pl.paths.size} ${if (pl.paths.size == 1) "song" else "songs"}",
                             play = { val all = pl.paths.mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }; if (all.isNotEmpty()) playShelf(app, all, all.first(), pl.name) },
                             open = { nav.push(Screen.Detail(DetailKind.USER, pl.id)) })
-                    }, "Your playlists")
+                    }, "Your playlists", right = true)   // the half circle on the right edge, opposite Quick picks (owner, 1 Dec)
                 }
             }
             // the moods (owner, 12 Nov: "these huge random buttons, why?"): smaller cards in one row that scrolls, each with a fan of covers from its own

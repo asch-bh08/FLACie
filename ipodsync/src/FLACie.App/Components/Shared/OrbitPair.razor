@@ -11,6 +11,7 @@
         <div class="opair-side @s.Class" role="region" aria-label="@s.Label">
             <div class="opair-head">@s.Head</div>
             <div class="opair-stage">
+                <span class="opair-track" aria-hidden="true"></span>
                 <ul class="opair-ring" style="--n: @Ring(s).Count" data-orbit-turn>
                     @for (var i = 0; i < Ring(s).Count; i++)
                     {
@@ -62,7 +63,11 @@
     Orbit.Item? ShownOf(Side s) =>
         (hover is { } h && h.Side == s.Class ? Find(hover) : null) ?? (chosenPerSide.TryGetValue(s.Class, out var k) ? Ring(s).FirstOrDefault(x => x.Key == k) : null) ?? Ring(s).FirstOrDefault();
 
-    RenderFragment Display(Orbit.Item c, Side s, string cls) => @<div class="@cls @s.Class" aria-live="polite">
+    // the display: a dial of glowing segments turning round the disc (the ring's track made solid), and the disc itself: the cover, its words
+    // over its foot; it spins like a record when it is the song playing (owner, 1 Dec: "too plain, make it unique")
+    RenderFragment Display(Orbit.Item c, Side s, string cls) => @<div class="@cls @s.Class @(c.Now ? "now" : "")" aria-live="polite">
+        <span class="opair-dial" aria-hidden="true"></span>
+        <div class="opair-disc">
         <Cover ArtKey="@c.ArtKey" Class="opair-art" Full="true" />
         <div class="opair-text">
             <span class="opair-kind">@s.Kind</span>
@@ -72,6 +77,7 @@
                 <button class="orbit-play" data-np data-warm="@c.Warm" @onclick="() => c.Play()" aria-label="@("Play " + c.Title)" title="Play"><Icon Name="play" Size="20" /></button>
                 @if (c.Href is { } href) { <a class="orbit-open" href="@href" aria-label="@("Open " + c.Title)" title="Open"><Icon Name="chevron-right" Size="18" /></a> }
             </span>
+        </div>
         </div>
     </div>;
 }

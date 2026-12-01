@@ -1058,3 +1058,30 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
     - one X close (29), Back closes pop-ups (7, 30), song lists (22, 23);
     - speed numbers (36);
     - morning release.
+- 1 Dec ~03:00 Local CHECKPOINT (5h 62%, weekly 9%; my context is being compacted, carry on from here):
+  DONE overnight, all pushed (ui/living-sleeve):
+    - web Home circle selector + hero;
+    - phone Home ring;
+    - Search: big bar, joined words, genre split;
+    - account panel;
+    - Import for everyone;
+    - Audio test;
+    - Jam page;
+    - sign-in look;
+    - admin first run;
+    - logo options (docs/logo-options/new/sheet.png, sent to the owner);
+    - graph close X (8433f845).
+    Each has a spec: 1z-home-orbit, 1z-account-panel, 1z-import-everyone, 1z-audio-test, 1z-jam-page, 1z-signin-look, 1z-admin-guide.
+  NEXT, in order:
+    1. Back closes pop-ups first (7, 30: Retro's Back returns where it came from);
+    2. the playing song lit in every list (23);
+    3. song lists: one layout, no words under icons, quiet "Clear all" with a confirm (22);
+    4. speed numbers b148 vs new (36);
+    5. phone: the account panel / Search / Import / audio test to match the web, if time allows.
+  MORNING (07:00-09:00):
+    - checks: C# suite, phone unit + smoke 23/23 (reset the emulator wm size first if a walk was cut), all web 1z-* specs plus the Home/Search/menus specs;
+    - bump 1.0 b149.1 (versionCode 165; AppInfo, csproj, Maui 1.0.149.1, G2Tests, 1d-g2);
+    - release notes in docs/private/release-bodies/v1.0.0-b149.1.md;
+    - gh pre-release with the APK + MSI;
+    - web deploy (deploy-recipe memory; rollback tag pre-b149.1);
+    - the owner's ONE report table + screenshots (docs/screens-b149).

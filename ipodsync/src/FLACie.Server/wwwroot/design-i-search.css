@@ -11,7 +11,8 @@
   background: linear-gradient(135deg, color-mix(in srgb, var(--np-accent) 26%, var(--bg)), var(--bg) 78%);
   transition: background 1.2s, border-color .2s;
 }
-.sr-hero.sr-best:hover { background: linear-gradient(135deg, color-mix(in srgb, var(--np-accent) 32%, var(--bg)), var(--bg) 82%); border-color: color-mix(in srgb, var(--np-accent) 40%, transparent); }
+/* hover only warms the colour: the rim stays a neutral hairline (a coloured rim read as a stray focus ring, owner item 15) */
+.sr-hero.sr-best:hover { background: linear-gradient(135deg, color-mix(in srgb, var(--np-accent) 32%, var(--bg)), var(--bg) 82%); border-color: color-mix(in srgb, var(--ink) 16%, transparent); }
 .sr-hero.sr-best .sr-art { width: clamp(160px, 18vw, 232px); flex: none; }
 .sr-hero.sr-best .cover { width: 100% !important; height: auto !important; aspect-ratio: 1; border-radius: 18px; box-shadow: 0 22px 50px #00000080; }
 .sr-hero.sr-best .cover img { border-radius: 18px; }
@@ -47,6 +48,10 @@
   .sr-hero-actions { margin-top: 6px; gap: 8px; }
   .sr-hero-actions .sr-go { height: 48px; padding: 0 22px; }
 }
+
+/* "More songs" under a search's own hits (owner, 30 Nov: "bubble gum" was dry and thin): a row of covers, a quieter heading than the section's */
+.sr-more-head { margin: 18px 0 10px; font-family: var(--serif); font-weight: 400; font-size: clamp(18px, 1.6vw, 22px); color: color-mix(in srgb, var(--ink) 85%, transparent); }
+.sr-more-head i { font-style: italic; }
 
 /* ---- the catalog: last, quieter, clearly not yours yet ---- */
 .sr-dl { margin-top: 34px; border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); }

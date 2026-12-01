@@ -60,6 +60,10 @@
     var artistPage = heroArtist && topArtist is not null && only == ""
         ? FLACie.Core.ArtistPage.Of(topArtist with { Tracks = topArtist.Tracks.Where(X.Allows).ToList() }, Lib.Albums.Where(g => g.Tracks.Any(X.Allows)), Session.PlayStats) : null;
     var context = Context + (ranked ? ": " + q : "");
+    // owner, 30 Nov ("bubble gum": "dry and thin, where are the songs?"): around the hits, their artists and albums and more of their songs, after the real hits
+    var more = ranked && !fuzzy && artistPage is null && songs.Count > 0 ? FLACie.Core.SearchMore.Around(Lib, songs, albums, artists, q, X.Allows) : null;
+    if (more is not null) { albums = [.. albums, .. more.Albums]; artists = [.. artists, .. more.Artists]; }
+    var moreSongs = more?.Songs ?? [];
 }
 @if (ranked && fuzzy)
 {
@@ -316,11 +320,23 @@ var pairPlaylists = hasHero && (plays.Count > 0 || Made.Count > 0) && Shows("pla
 }
 @* the songs under the Top result, without it again (owner, 25 Nov: "wasted space") *@
 var listSongs = only == "" && heroSong is not null && hasHero ? songs.Where(t => t.Path != heroSong.Path).ToList() : songs; var listShown = Math.Min(shown, listSongs.Count);
-@if (listSongs.Count > 0 && Shows("songs"))
+@if ((listSongs.Count > 0 || moreSongs.Count > 0) && Shows("songs"))
 {
     <section aria-label="Songs" class="sr-section">
         <h2 class="section k-section">@((MarkupString)(ranked ? "<i>Songs</i>" : "Recently added <i>songs</i>"))</h2>
-        <TrackList Tracks="listSongs.Take(listShown).ToList()" PlayContext="@context" Single="true" ThumbSize="48" KindTag="@(ranked ? "Song" : null)" ShowVersions="ranked" />
+        @if (listSongs.Count > 0) { <TrackList Tracks="listSongs.Take(listShown).ToList()" PlayContext="@context" Single="true" ThumbSize="48" KindTag="@(ranked ? "Song" : null)" ShowVersions="ranked" /> }
+        @if (moreSongs.Count > 0)
+        {
+            @* more of the found songs' artists (and songs with one of the words typed): covers to tap, so a thin search still has plenty to play *@
+            <h3 class="sr-more-head">More <i>songs</i></h3>
+            <div class="row-scroll sr-albums sr-more-songs" data-testid="more-songs">
+                @foreach (var t in moreSongs)
+                {
+                    var song = t;
+                    <button type="button" class="card" data-np aria-label="Play @song.Title by @song.Artist" @onclick="() => PlayFull([song], context)"><Cover ArtKey="@(Art.KeyFor(song))" Class="square" /><span class="card-title">@song.Title</span><span class="card-sub"><span class="kind-tag">Song</span>@song.Artist</span></button>
+                }
+            </div>
+        }
         @if (listSongs.Count > listShown)
         {
             @if (!string.IsNullOrEmpty(SeeAllHref)) { <a class="k-btn-sm sr-more" href="@SeeAllHref">See all @listSongs.Count @(listSongs.Count == 1 ? "song" : "songs")</a> }

@@ -271,6 +271,11 @@ h2.section, .dv-h { font-size: var(--k-type-section); }
 /* the keyboard's focus ring is drawn inside each control, so a container that clips its edge never cuts it off (owner, 30 Nov: Settings in the
    side menu lost its right edge; a Search card's rim too) */
 :focus-visible { outline-offset: -2px !important; }
+/* a button that is only a cover: an inside ring hides under the picture (only its corners peeked out, owner item 15), so the ring is drawn on top of
+   the cover, in the cover's own shape */
+:is(.sr-art, .card-open):focus-visible { outline: none; }
+:is(.sr-art, .card-open):focus-visible > .cover::after { content: ""; position: absolute; inset: 0; z-index: 3; border-radius: inherit; pointer-events: none;
+  box-shadow: inset 0 0 0 2px var(--accent), inset 0 0 0 4px rgb(0 0 0 / .45); }
 /* on the Jam page only Jam is lit where the side menu shows Jam (owner, 30 Nov: Devices and Jam were both lit); a phone's bottom bar, with no
    Jam, keeps Devices lit for it */
 @media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {

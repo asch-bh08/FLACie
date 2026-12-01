@@ -1113,3 +1113,10 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
 ## 08:00 b149.1 released
 - Pre-release v1.0.0-b149.1 with the APK (Android 165) and the MSI (rebuilt with the warm fix). Web deployed earlier. Report: docs/report-b149.1.md.
 - Cold start, 9 starts each: b148 median 1.98 s, b149.1 1.90 s. Now Playing memory 142 vs 138 MB; tap to playing 1.30 vs 1.32 s. Level.
+
+## 1 Dec ~11:45 Local: carrying on after b149.1 (owner: "why did you stop, so much left?")
+- Web (f3536080): Back closes an open sheet before leaving the page or the player (item 7: each sheet gets its own history entry; Now Playing stays while its own entry is current); volume to max and back in Now Playing's Sound pop-up, a double click on the bar's speaker, Shift+M and the mini player (item 19, FLACie.Core.VolumeMax); one lyrics font (item 26); settings-style pages centred and wider, 3 columns from 1760 px (item 11, spec 1z-wide-pages).
+- Phone (6a7b7baf): the account menu drops from the top with Import music and Audio test; an Import music page for everyone (Settings has one row to it); the audio test keeps the music until a test starts, with Test tunes and Speakers (ToneEngine Groove, Chime, Pan, SubPulse, Polarity, Centre); Search's big bar and quiet recents; Volume to max (Now Playing's menu, long press on the mini player's Play; the phone's media volume); a tap tick on every shared button (item 33, rememberTick); "Save to phone" / "On this phone" for the phone's copies, words list updated (item 25); fewer Jellyfin words for listeners (item 37, web too).
+- Checked: phone unit tests 1221, phone smoke 23/23, the walk (new screens: search-empty, account-menu, import, audio-test; the old song-menu step is stale, not new), web specs 1z-back-closes (5), the Back users, bars, menus, settings, wide pages.
+- Item 9 (Settings 15 s): the reconnect toast exists (1.5 s); no repro yet.
+- Left: 22 (song lists), 28 (mouse drag), 36 (FFT memory), 24 (import downloads page), 27 (song menu), 29 (one X), 20 (filters), 8 (life), 31 (lyrics timing), 35 (phone spacing).

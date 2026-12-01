@@ -45,7 +45,7 @@
             @* ONE APP 1f, the redesigned More: who you are, then every place one tap away as a grid of the kit's slots (icon over word), and Sign out
                apart at the end. A popover on a PC; at phone width a bottom sheet (kit.css), as the phone's sheets *@
             <div class="account-menu am-more" role="menu" aria-label="More">
-                <div class="am-head"><span class="avatar big">@Initial</span><div><b>@Session.DisplayName</b><small>@(Session.Kind == "nas" ? "NAS" : "Jellyfin")@(Session.Jellyfin is not null && Session.Nas is not null ? " and NAS" : "")</small></div></div>
+                <div class="am-head"><button class="k-close am-close" aria-label="Close" title="Close" @onclick="() => open = false"><Icon Name="x" Size="22" /></button><span class="avatar big">@Initial</span><div><b>@Session.DisplayName</b><small>@(Session.Kind == "nas" ? "NAS" : "Jellyfin")@(Session.Jellyfin is not null && Session.Nas is not null ? " and NAS" : "")</small></div></div>
                 <div class="am-grid">
                 @if (AppHost.Server) { <a role="menuitem" class="k-slot" href="/account" @onclick="() => open = false"><Icon Name="artists" Size="22" /><span>Account</span></a> }
                 <a role="menuitem" class="k-slot" href="/settings" @onclick="() => open = false"><Icon Name="settings" Size="22" /><span>Settings</span></a>

@@ -10,6 +10,9 @@ namespace FLACie.Core;
 /// </summary>
 public static class FavouriteCopies
 {
+    /// <summary>How many favourites a synced profile holds (the key is the profile's spelling, not the app's word).</summary>
+    public static int Count(JsonObject profile) => (profile["favorites"] as JsonArray)?.Count ?? 0;
+
     public static (JsonObject Profile, int Removed) RemoveCopied(JsonObject source, JsonObject target, long nowMs)
     {
         var copied = (source["favorites"] as JsonArray ?? []).OfType<JsonObject>().Select(f => f.ToJsonString()).ToHashSet();

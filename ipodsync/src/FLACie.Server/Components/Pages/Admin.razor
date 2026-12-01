@@ -734,7 +734,7 @@ else
             File.WriteAllText(Path.Combine(dir, $"profile-{Safe(me.UserName)}-{stamp}.json"), mine.ToJsonString());
             var (cleaned, removed) = FLACie.Core.FavouriteCopies.RemoveCopied(mine, theirs, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             if (removed > 0) await JfStats.PushProfileAsync(them, cleaned);
-            var kept = (cleaned["favorites"] as System.Text.Json.Nodes.JsonArray)?.Count ?? 0;
+            var kept = FLACie.Core.FavouriteCopies.Count(cleaned);
             favResult = removed == 0 ? $"None of your hearts were in {name}'s favourites ({kept} of their own)." : $"Took {removed} of your hearts out of {name}'s favourites; {kept} of their own kept. Both profiles are saved in backups.";
             Log.Add("admin", me.UserName, $"took {removed} copied favourites out of {name}'s");
         }

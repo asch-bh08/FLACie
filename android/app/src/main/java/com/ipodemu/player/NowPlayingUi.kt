@@ -87,7 +87,7 @@ fun MiniPlayer(snap: PlayerSnap, nav: PlayerNav) {
             }
             // the round buttons stay small in the slim bar, but each takes a 48 dp touch
             snap.dj?.let { on ->
-                if (fit.dj) GlossButton({ djTap(app) }, label = djLabel(on), size = 34.dp, primary = on, touch = 48.dp) { GlyphIcon(Glyph.DJ, Modifier.size(17.dp), Color.White) }
+                if (fit.dj) GlossButton({ nav.sheet = djPanelSheet(app, nav) }, label = djLabel(on), size = 34.dp, primary = on, touch = 48.dp) { GlyphIcon(Glyph.DJ, Modifier.size(17.dp), Color.White) }
                 if (fit.mic) DjMicButton(34.dp, glass = Color.Transparent, touch = 48.dp)
             }
             GlossButton({ app.player.toggle() }, label = if (snap.playing) "Pause" else "Play", size = 38.dp, primary = true, touch = 48.dp) { GlyphIcon(if (snap.playing) Glyph.PAUSE else Glyph.PLAY, Modifier.size(20.dp).bumpOnChange(snap.playing), Color.White) }
@@ -303,7 +303,7 @@ private fun NpExtras(snap: PlayerSnap, nav: PlayerNav, size: Float = 44f) {
             GlossButton({ nav.sheet = sleepSheet(app) }, label = "Sleep timer", size = b, primary = app.player.sleepMode != com.ipodemu.playback.SleepMode.OFF) { GlyphIcon(Glyph.MOON, Modifier.size(ic), Color.White) }
             // the AI DJ for this queue (lit when on); a long press opens its settings. Not there without FLACie Web
             snap.dj?.let { on ->
-                GlossButton({ djTap(app) }, label = djLabel(on), size = b, primary = on, onLongClick = { openDjSettings(nav) }) { GlyphIcon(Glyph.DJ, Modifier.size(ic), Color.White) }
+                GlossButton({ nav.sheet = djPanelSheet(app, nav) }, label = djLabel(on), size = b, primary = on, onLongClick = { openDjSettings(nav) }) { GlyphIcon(Glyph.DJ, Modifier.size(ic), Color.White) }
                 DjMicButton(b)
             }
             GlossButton({ openTrackSheet(app, nav, t) }, label = "More", size = b) { GlyphIcon(Glyph.MORE, Modifier.size(ic), Color.White) }
@@ -410,7 +410,7 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
             // the DJ for this queue and the mic to talk to it, together before play (the web's bar has them together beside the heart). On a narrow
             // phone only the DJ (or neither), so the title keeps its room: the mic is on Now Playing
             snap.dj?.let { on ->
-                if (fit.dj) IconAction(Glyph.DJ, djLabel(on), { djTap(app) }, tint = if (on) main else sc.onBg, size = 40.dp, iconScale = .5f)
+                if (fit.dj) IconAction(Glyph.DJ, djLabel(on), { nav.sheet = djPanelSheet(app, nav) }, tint = if (on) main else sc.onBg, size = 40.dp, iconScale = .5f)
                 if (fit.mic) DjMicButton(40.dp, tint = sc.onBg, glass = Color.Transparent)
             }
             Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {

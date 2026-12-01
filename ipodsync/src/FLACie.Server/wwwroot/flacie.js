@@ -2309,3 +2309,51 @@ document.addEventListener("click", (e) => {
   // a long press on a phone opens the browser's picture menu: not on the cover
   document.addEventListener("contextmenu", (e) => { if (e.target.closest && e.target.closest(".ls-cover")) e.preventDefault(); }, true);
 })();
+
+// Drag with the mouse like a swipe (item 28, owner 30 Nov: "drag with the mouse"): any row that scrolls sideways (shelves of covers, chips,
+// tabs, the circle selector on a narrow window) follows a mouse drag, glides on with the drag's speed when let go, and settles on its snap points.
+// A drag never counts as a click on what it started on; a click without moving still is one. Touch and pens scroll as they always did.
+(() => {
+  const SKIP = "input, textarea, select, [contenteditable], [draggable=true], .pe-handle, .seek, .vol";
+  const scroller = (el) => {
+    for (let e = el; e && e !== document.body; e = e.parentElement) {
+      const cs = getComputedStyle(e);
+      if ((cs.overflowX === "auto" || cs.overflowX === "scroll") && e.scrollWidth > e.clientWidth + 4) return e;
+    }
+    return null;
+  };
+  let box = null, x0 = 0, left0 = 0, moved = false, lastX = 0, lastT = 0, v = 0, snap = "";
+  addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "mouse" || e.button !== 0 || e.target.closest?.(SKIP)) return;
+    box = scroller(e.target); if (!box) return;
+    x0 = lastX = e.clientX; left0 = box.scrollLeft; lastT = performance.now(); moved = false; v = 0;
+  }, true);
+  addEventListener("pointermove", (e) => {
+    if (!box) return;
+    const dx = e.clientX - x0;
+    if (!moved && Math.abs(dx) < 6) return;
+    if (!moved) { moved = true; snap = box.style.scrollSnapType; box.style.scrollSnapType = "none"; box.style.scrollBehavior = "auto"; document.body.classList.add("drag-scrolling"); }
+    box.scrollLeft = left0 - dx;
+    const t = performance.now(); v = (e.clientX - lastX) / Math.max(1, t - lastT); lastX = e.clientX; lastT = t;
+    e.preventDefault();
+  }, true);
+  const end = () => {
+    if (!box) return;
+    const b = box; box = null;
+    document.body.classList.remove("drag-scrolling");
+    if (!moved) return;
+    // the glide: the drag's speed (px per ms), slowing each frame; then the row's own snapping takes over again
+    let speed = -v * 16;
+    const glide = () => {
+      if (Math.abs(speed) < 0.5) { b.style.scrollSnapType = snap; return; }
+      b.scrollLeft += speed; speed *= 0.92; requestAnimationFrame(glide);
+    };
+    requestAnimationFrame(glide);
+    // the click that ends a drag is not a click
+    const eat = (c) => { c.stopPropagation(); c.preventDefault(); };
+    addEventListener("click", eat, { capture: true, once: true });
+    setTimeout(() => removeEventListener("click", eat, { capture: true }), 0);
+  };
+  addEventListener("pointerup", end, true);
+  addEventListener("pointercancel", end, true);
+})();

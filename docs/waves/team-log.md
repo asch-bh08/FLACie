@@ -1000,3 +1000,14 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
     - the admin first run;
     - logo options to pick from.
   Each on web and phone where it applies. Screenshots of each for the morning.
+- 1 Dec ~00:10 Local NIGHT PLAN (usage reset; owner asleep). Order, each one tested (spec/unit/walk) and committed:
+  1. Home: circle selector (web: Orbit.razor + orbit.css + 1z-home-orbit spec, DONE pending the Home spec rerun) + hero (what's playing big on its cover, no empty band), then the phone's two carousels (Quick picks, Playlists; swipe, front cover big, tap a side one brings it to the front, only the front plays).
+  2. Search page (web + phone): big bar, history and recents round it, richer results (more songs/albums/artists/playlists), filters as one panel with presets (item 20), genres split. Slow "for you" playlists after the local results (item 16).
+  3. Account panel (item 14): a side panel on PC, a drop-down on the phone, grouped.
+  4. Import in one place (item 4): reachable from Library and Search, not admin-only, songs too, every service the link reader knows.
+  5. Audio test (item 5): headphones + speakers, test tunes (bass, clarity, sweep, L/R, phase), the music keeps playing until a tone plays.
+  6. Jam page (item 13).
+  7. Sign-in (item 38), admin first run (item 39), logo options (item 32: SVG options in docs/logo-options, not applied).
+  8. One X close (29), Back closes pop-ups first (7, 30), song lists + playing row (22, 23), wasted space (11), lyrics font (26), max volume (19), blue rim (15).
+  9. Speed (36): run tools/loadtest for b148 and the new build, the memory rise (FFT), numbers for the report.
+  Morning: full checks, bump 1.0 b149.1 (versionCode 165), pre-release + web deploy, the report table, screenshots of the new pages.

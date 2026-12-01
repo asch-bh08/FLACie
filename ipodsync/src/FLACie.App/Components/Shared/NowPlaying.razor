@@ -25,7 +25,7 @@
                 @if (Player.Dj is not null)
                 {
                     var djTop = Player.DjOn;
-                    <button class="ls-icon ls-glass ls-dj ls-phone-top @(djTop ? "on" : "")" @onclick="Player.ToggleDjAsync" @oncontextmenu="GoDjSettings" @oncontextmenu:preventDefault="true" aria-label="DJ" aria-pressed="@(djTop ? "true" : "false")" title="@(djTop ? "DJ on for this queue" : "DJ off for this queue")"><Icon Name="dj" Size="24" /></button>
+                    <button class="ls-icon ls-glass ls-dj ls-phone-top @(djTop ? "on" : "")" @onclick="Player.ToggleDjPanel" aria-haspopup="dialog" aria-expanded="@(Player.DjPanelOpen ? "true" : "false")" @oncontextmenu="GoDjSettings" @oncontextmenu:preventDefault="true" aria-label="DJ" aria-pressed="@(djTop ? "true" : "false")" title="@(djTop ? "DJ is on: open its settings" : "DJ is off: open its settings")"><Icon Name="dj" Size="24" /></button>
                 }
                 <span class="ls-phone-top ls-top-mic"><DjMic Class="ls-icon ls-glass" Size="24" /></span>
                 <button class="ls-icon ls-glass ls-opt" @onclick="() => opts = !opts" aria-label="Options" aria-expanded="@(opts ? "true" : "false")" title="Options"><Icon Name="sliders" Size="22" /></button>
@@ -79,7 +79,7 @@
                         @if (Player.Dj is not null)
                         {
                             var djOn = Player.DjOn;
-                            <button class="ls-plain ls-dj @(djOn ? "on" : "")" @onclick="Player.ToggleDjAsync" @oncontextmenu="GoDjSettings" @oncontextmenu:preventDefault="true" aria-label="DJ" aria-pressed="@(djOn ? "true" : "false")" title="@(djOn ? "DJ on for this queue" : "DJ off for this queue"). Hold, or right-click, for Settings → DJ."><Icon Name="dj" Size="22" /></button>
+                            <button class="ls-plain ls-dj @(djOn ? "on" : "")" @onclick="Player.ToggleDjPanel" aria-haspopup="dialog" aria-expanded="@(Player.DjPanelOpen ? "true" : "false")" @oncontextmenu="GoDjSettings" @oncontextmenu:preventDefault="true" aria-label="DJ" aria-pressed="@(djOn ? "true" : "false")" title="@(djOn ? "DJ is on: open its settings" : "DJ is off: open its settings"). Hold, or right-click, for Settings → DJ."><Icon Name="dj" Size="22" /></button>
                         }
                         <button class="ls-plain ls-shuf @(Player.Shuffle ? "on" : "")" @onclick="() => { Player.ToggleShuffle(); }" aria-label="Shuffle @(Player.Shuffle ? "on" : "off")" aria-pressed="@(Player.Shuffle ? "true" : "false")" title="Shuffle @(Player.Shuffle ? "on" : "off")"><Icon Name="shuffle" Size="22" /></button>
                         <button class="ls-pillbtn ls-prev" @onclick="Player.Prev" aria-label="Previous" title="Previous"><Icon Name="prev" Size="24" /></button>
@@ -252,7 +252,7 @@
                 @if (Player.Dj is not null)
                 {
                     var djDock = Player.DjOn;
-                    <button class="ls-dbtn ls-dj @(djDock ? "on" : "")" @onclick="Player.ToggleDjAsync" @oncontextmenu="GoDjSettings" @oncontextmenu:preventDefault="true" aria-label="DJ" aria-pressed="@(djDock ? "true" : "false")" title="@(djDock ? "DJ on for this queue" : "DJ off for this queue"). Right-click for Settings → DJ."><Icon Name="dj" Size="22" /><span>DJ</span></button>
+                    <button class="ls-dbtn ls-dj @(djDock ? "on" : "")" @onclick="Player.ToggleDjPanel" aria-haspopup="dialog" aria-expanded="@(Player.DjPanelOpen ? "true" : "false")" @oncontextmenu="GoDjSettings" @oncontextmenu:preventDefault="true" aria-label="DJ" aria-pressed="@(djDock ? "true" : "false")" title="@(djDock ? "DJ is on: open its settings" : "DJ is off: open its settings"). Right-click for Settings → DJ."><Icon Name="dj" Size="22" /><span>DJ</span></button>
                 }
                 <span class="ls-dbtn-wrap ls-dock-mic"><DjMic Class="ls-dbtn" Size="22" Word="Mic" /></span>
             </div>

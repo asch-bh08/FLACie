@@ -203,7 +203,7 @@ private fun Modifier.softCard(tone: Color): Modifier = this.fillMaxWidth().clip(
  */
 @OptIn(ExperimentalLayoutApi::class, UnstableApi::class)
 @Composable
-fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? = null, tone: Color? = null, ground: Color? = null) {
+fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? = null, tone: Color? = null, ground: Color? = null, nav: PlayerNav? = null) {
     val app = LocalApp.current
     val sc = LocalScheme.current
     val accent = tint ?: sc.accent
@@ -318,12 +318,12 @@ fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? 
             ), "File", toneC)
         }
     }
-    if (full) FullGraph(graphs.filter { it.first != "rate" }, mode, { mode = it }, { full = false }, analysis, snap.playing, accent, toneC, groundC, info.sampleRate, t)
+    if (full) FullGraph(graphs.filter { it.first != "rate" }, mode, { mode = it }, { full = false }, analysis, snap.playing, accent, toneC, groundC, info.sampleRate, t, nav)
 }
 
 /** One live graph on the whole screen, any phone and either way round: its name and Live at the top, the other graphs as tabs (or swipe), ✕ or Back to close. */
 @Composable
-private fun FullGraph(graphs: List<Pair<String, String>>, mode: String, onMode: (String) -> Unit, onClose: () -> Unit, analysis: LiveAnalysis, playing: Boolean, accent: Color, tone: Color, ground: Color, sampleRate: Int, t: Track) {
+private fun FullGraph(graphs: List<Pair<String, String>>, mode: String, onMode: (String) -> Unit, onClose: () -> Unit, analysis: LiveAnalysis, playing: Boolean, accent: Color, tone: Color, ground: Color, sampleRate: Int, t: Track, nav: PlayerNav?) {
     androidx.compose.ui.window.Dialog(onClose, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Column(Modifier.fillMaxSize().background(ground).systemBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -394,7 +394,7 @@ private fun FullGraph(graphs: List<Pair<String, String>>, mode: String, onMode: 
                     val fav = app.userData.isFavorite(t)
                     FgPlain(if (fav) Glyph.HEART_FILLED else Glyph.HEART, if (fav) "Remove from favourites" else "Add to favourites", fav, accent) { app.userData.toggleFavorite(t) }
                     snap.dj?.let { dj ->
-                        FgPlain(Glyph.DJ, djLabel(dj), dj, accent) { djTap(app) }
+                        FgPlain(Glyph.DJ, djLabel(dj), dj, accent) { if (nav != null) nav.sheet = djPanelSheet(app, nav) else djTap(app) }
                         DjMicButton(44.dp, tint = InfoInk, glass = InfoInk.copy(alpha = .1f), lit = accent)
                     }
                 }

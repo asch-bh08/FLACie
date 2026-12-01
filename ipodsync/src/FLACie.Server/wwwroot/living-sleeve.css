@@ -1062,3 +1062,26 @@ body.np-open .dj-bar { display: none; }
 /* a PC bar has the DJ and Talk to the DJ on its left: the play row's own pair (for a phone, and the 761-900 px window whose bar drops them) stays
    hidden, or both showed twice (owner, 30 Nov) */
 @media (min-width: 901px) and (orientation: landscape), (min-width: 1101px) { .ls .ls-transport :is(.ls-dj, .dj-mic) { display: none !important; } }
+
+/* The DJ panel (item 18): the DJ button opens it, above the player bar and Now Playing. On a PC it is a card by the bar's right edge; on a phone it rises
+   from the bottom like the other sheets. The Settings page's own switches and buttons are reused inside it, so it looks like them. */
+.dj-pop { position: fixed; right: 16px; bottom: 96px; z-index: 90; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; width: min(380px, calc(100vw - 32px)); max-height: min(78dvh, 720px); overflow: hidden;
+  padding: 16px 18px 18px; border-radius: 22px; background: color-mix(in srgb, var(--ground, #163a3f) 90%, #000); color: var(--ink, #fff); box-shadow: 0 18px 50px #0008, 0 0 0 1px color-mix(in srgb, var(--np-accent, #e8774f) 22%, transparent);
+  animation: ls-volpill-in .22s cubic-bezier(.3, 1.4, .5, 1); transform-origin: bottom right; }
+.dj-pop .dj-pop-body { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -6px; padding: 0 6px; }
+.dj-pop input[type="range"] { accent-color: var(--np-accent, #e8774f); }
+.dj-pop .dj-pop-title { display: flex; align-items: center; gap: 8px; margin: 0; padding-right: 52px; min-height: 44px; font-size: 18px; }
+.dj-pop h3 { margin: 8px 0 0; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2, var(--dim)); }
+.dj-pop .switch-row { width: 100%; margin: 0; padding: 6px 0; gap: 12px; }
+.dj-pop .switch-row span { flex: 1; min-width: 0; }
+.dj-pop .switch-row small { font-size: 12px; }
+.dj-pop .switch { background: color-mix(in srgb, var(--ink, #fff) 18%, transparent); }
+.dj-pop .switch-row input:checked ~ .switch { background: var(--np-accent, #e8774f); }
+.dj-pop .dj-level { grid-template-columns: 1fr minmax(90px, 150px) 3em; padding: 4px 0; }
+.dj-pop .seg { display: flex; flex-wrap: wrap; gap: 4px; padding: 3px; border-radius: 16px; background: color-mix(in srgb, var(--ink, #fff) 10%, transparent); }
+.dj-pop .seg button { flex: 1 1 auto; min-height: 34px; padding: 0 10px; border: 0; border-radius: 13px; background: none; color: var(--ink-2, inherit); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+.dj-pop .seg button[aria-pressed="true"] { background: var(--np-accent, #e8774f); color: #1a120c; }
+.dj-pop .dj-pop-all { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; margin-top: 6px; border: 0; border-radius: 16px; background: color-mix(in srgb, var(--ink, #fff) 14%, transparent); color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
+  .dj-pop { left: 0; right: 0; bottom: 0; width: auto; max-height: 86dvh; border-radius: 22px 22px 0 0; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 18px); transform-origin: bottom center; }
+}

@@ -607,7 +607,8 @@ fun Sheet(
                         Title(s.title, color = colours.ink, maxLines = 3)
                         if (!s.subtitle.isNullOrEmpty()) Small(s.subtitle, color = colours.dim, maxLines = 8)
                     }
-                    if (s.items.isEmpty()) Body("One moment…", Modifier.padding(24.dp), color = colours.dim)
+                    if (s.body != null) s.body.invoke(this, colours)
+                    else if (s.items.isEmpty()) Body("One moment…", Modifier.padding(24.dp), color = colours.dim)
                     var group: String? = null
                     s.items.forEachIndexed { i, item ->
                         if (item.group != null && item.group != group) {

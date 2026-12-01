@@ -169,7 +169,9 @@ sealed interface Screen {
  *  title, and [tiles], the four things done most (Play next, Add to queue, Favourite, Add to playlist) as tiles over the rows. */
 class SheetSpec(val title: String, val subtitle: String?, val items: List<SheetItem>, val art: String? = null, val tiles: List<SheetItem> = emptyList(),
     /** what the iPod skins list instead (their sheet is untouched: one flat list, as before) */
-    val classic: List<SheetItem>? = null)
+    val classic: List<SheetItem>? = null,
+    /** a panel of its own controls instead of rows (the DJ panel): drawn under the title in the sheet's colours */
+    val body: (@androidx.compose.runtime.Composable androidx.compose.foundation.layout.ColumnScope.(SheetColours) -> Unit)? = null)
 
 @androidx.compose.runtime.Stable
 class PlayerNav {

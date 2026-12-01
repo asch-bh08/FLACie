@@ -1,6 +1,8 @@
 @inherits UserComponent
 @if (Player.Current is { } t)
 {
+    @* the DJ panel: one for the bar and Now Playing, drawn above both *@
+    @if (Player.DjPanelOpen && Player.Dj is not null) { <DjPanel /> }
     @if (open) { var g = openGen; <NowPlaying @key="g" OnClosing="() => closingGen = g" OnClose="() => { if (g == openGen) open = false; }" /> }
     @* data-pip-*: what the mini player (flacie-pip.js) shows beside the song: the next song and the seek bar's loudness shape *@
     <section class="player" aria-label="Player" @ref="barEl" data-pip-path="@t.Path" data-pip-next="@NextLine()">
@@ -33,7 +35,7 @@
                 @if (Player.Dj is not null)
                 {
                     var djOn = Player.DjOn;
-                    <button class="icon-btn bar-dj @(djOn ? "on" : "")" data-pip="dj" @onclick="Player.ToggleDjAsync" aria-label="DJ" aria-pressed="@(djOn ? "true" : "false")" title="@(djOn ? "DJ on for this queue" : "DJ off for this queue")"><Icon Name="dj" Size="20" /></button>
+                    <button class="icon-btn bar-dj @(djOn ? "on" : "")" data-pip="dj" @onclick="Player.ToggleDjPanel" aria-label="DJ" aria-haspopup="dialog" aria-expanded="@(Player.DjPanelOpen ? "true" : "false")" aria-pressed="@(djOn ? "true" : "false")" title="@(djOn ? "DJ is on: open its settings" : "DJ is off: open its settings")"><Icon Name="dj" Size="20" /></button>
                 }
                 <DjMic Class="icon-btn" Size="20" />
                 <button class="icon-btn fav @(Session.IsFavorite(t) ? "on" : "")" data-pip="heart" @onclick="() => { DjToast.Hearted(Session, t, SaveProfile); }" aria-label="@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")" title="@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")"><Icon Name="@(Session.IsFavorite(t) ? "heart-fill" : "heart")" /></button>

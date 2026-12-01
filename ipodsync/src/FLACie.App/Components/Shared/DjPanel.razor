@@ -1,0 +1,135 @@
+@inherits UserComponent
+@inject IJSRuntime PanelJs
+@* The DJ panel (owner, 1 Dec, item 18): the DJ button in the player bar and in Now Playing opens it, like the Sound and EQ pop-ups, instead of flipping the
+   DJ at once. At the top is the switch for this queue (what the button used to do, and what lights the button); under it, in one place, how often the DJ
+   talks, when it stays quiet, its voice and what it says between songs. They are the very settings of Settings → DJ (the same service saves them, so the
+   phone, the car and the Settings page follow), and "All DJ settings" goes there for the rest. One X in the corner, as every pop-up has; a click outside,
+   Escape and Back close it. *@
+@if (Player.Dj is { } dj)
+{
+    var s = dj.Settings(Session);
+    var on = Player.DjOn;
+    <div class="dj-pop" role="dialog" aria-label="DJ" data-testid="dj-pop">
+        <h2 class="dj-pop-title"><Icon Name="dj" Size="20" /> DJ</h2>
+        <button type="button" class="k-close dj-pop-close" @onclick="Close" aria-label="Close" title="Close"><Icon Name="x" Size="22" /></button>
+        <div class="dj-pop-body">
+        <label class="switch-row dj-pop-on">
+            <span><b>DJ</b><small>@(on ? "On for what's playing now" : "Off for what's playing now")</small></span>
+            <input type="checkbox" role="switch" aria-label="DJ on for this queue" checked="@on" @onchange="e => Player.ToggleDjAsync()" />
+            <i class="switch" aria-hidden="true"></i>
+        </label>
+        <h3>How often it talks</h3>
+        <div class="seg dj-chatty" role="group" aria-label="How chatty">
+            <button type="button" aria-pressed="@Pressed(s.Chatty == DjChatty.Rare)" @onclick="() => Change(x => x.Chatty = DjChatty.Rare)">Rare</button>
+            <button type="button" aria-pressed="@Pressed(s.Chatty == DjChatty.Often)" @onclick="() => Change(x => x.Chatty = DjChatty.Often)">Often</button>
+            <button type="button" aria-pressed="@Pressed(s.Chatty == DjChatty.Every)" @onclick="() => Change(x => x.Chatty = DjChatty.Every)">Every song</button>
+        </div>
+        <label class="switch-row">
+            <span><b>Talk after skips</b><small>Off: quiet for a couple of songs after a skip</small></span>
+            <input type="checkbox" role="switch" class="dj-skips" checked="@s.TalkAfterSkips" @onchange="e => Change(x => x.TalkAfterSkips = (bool)(e.Value ?? false))" />
+            <i class="switch" aria-hidden="true"></i>
+        </label>
+        <h3>Its voice</h3>
+        <div class="seg dj-style" role="group" aria-label="DJ style">
+            <button type="button" aria-pressed="@Pressed(s.Style == DjStyle.Classic)" @onclick="() => Change(x => x.Style = DjStyle.Classic)">Classic radio</button>
+            <button type="button" aria-pressed="@Pressed(s.Style == DjStyle.Chill)" @onclick="() => Change(x => x.Style = DjStyle.Chill)">Chill</button>
+            <button type="button" aria-pressed="@Pressed(s.Style == DjStyle.Hype)" @onclick="() => Change(x => x.Style = DjStyle.Hype)">Hype</button>
+        </div>
+        <label class="dj-level">
+            <span><b>DJ volume</b></span>
+            <input type="range" class="dj-volume" min="0" max="100" step="5" value="@s.Volume" aria-label="DJ volume" @onchange="e => Change(x => x.Volume = Pc(e.Value, x.Volume))" />
+            <output>@(s.Volume)%</output>
+        </label>
+        <label class="dj-level">
+            <span><b>Music under the DJ</b></span>
+            <input type="range" class="dj-duck" min="0" max="100" step="5" value="@s.Duck" aria-label="Music under the DJ" @onchange="e => Change(x => x.Duck = Pc(e.Value, x.Duck))" />
+            <output>@(s.Duck)%</output>
+        </label>
+        <label class="switch-row">
+            <span><b>Device voice</b><small>This device's own voice instead of the DJ's</small></span>
+            <input type="checkbox" role="switch" class="dj-device" checked="@s.DeviceVoice" @onchange="e => Change(x => x.DeviceVoice = (bool)(e.Value ?? false))" />
+            <i class="switch" aria-hidden="true"></i>
+        </label>
+        <h3>Between songs</h3>
+        <label class="switch-row">
+            <span><b>Announce the first song</b><small>When a playlist or album starts</small></span>
+            <input type="checkbox" role="switch" class="dj-first" checked="@s.FirstSong" @onchange="e => Change(x => x.FirstSong = (bool)(e.Value ?? false))" />
+            <i class="switch" aria-hidden="true"></i>
+        </label>
+        <label class="switch-row">
+            <span><b>Talk before the song</b><small>Off: it talks over the song's intro</small></span>
+            <input type="checkbox" role="switch" class="dj-before" checked="@s.Before" @onchange="e => Change(x => x.Before = (bool)(e.Value ?? false))" />
+            <i class="switch" aria-hidden="true"></i>
+        </label>
+        <label class="switch-row">
+            <span><b>Captions</b><small>Show its words on screen</small></span>
+            <input type="checkbox" role="switch" class="dj-captions" checked="@s.Captions" @onchange="e => Change(x => x.Captions = (bool)(e.Value ?? false))" />
+            <i class="switch" aria-hidden="true"></i>
+        </label>
+        <label class="switch-row">
+            <span><b>Cue sound</b><small>A soft swoosh before it speaks</small></span>
+            <input type="checkbox" role="switch" class="dj-cue" checked="@s.Cue" @onchange="e => Change(x => x.Cue = (bool)(e.Value ?? false))" />
+            <i class="switch" aria-hidden="true"></i>
+        </label>
+        <h3>Where and when</h3>
+        <label class="switch-row">
+            <span><b>On for new queues</b><small>What a new queue starts with</small></span>
+            <input type="checkbox" role="switch" class="dj-default" checked="@s.Enabled" @onchange="e => Change(x => x.Enabled = (bool)(e.Value ?? false))" />
+            <i class="switch" aria-hidden="true"></i>
+        </label>
+        <div class="seg dj-where" role="group" aria-label="Where the DJ talks">
+            @Tick("Phone", s.Phone, x => x.Phone = !x.Phone)
+            @Tick("Android Auto", s.Auto, x => x.Auto = !x.Auto)
+            @Tick("Web", s.Web, x => x.Web = !x.Web)
+            @Tick("Windows", s.Windows, x => x.Windows = !x.Windows)
+        </div>
+        <button type="button" class="dj-pop-all" @onclick="AllSettings">All DJ settings<Icon Name="chevron-right" Size="16" /></button>
+        </div>
+    </div>
+}
+@code {
+    static string Pressed(bool on) => on ? "true" : "false";
+    static int Pc(object? v, int was) => int.TryParse(v?.ToString(), out var n) ? Math.Clamp(n, 0, 100) : was;
+
+    RenderFragment Tick(string label, bool on, Action<FLACie.Core.DjSettings> flip) =>
+        @<button type="button" aria-pressed="@Pressed(on)" @onclick="() => Change(flip)">@if (on) { <Icon Name="check" Size="16" /> }@label</button>;
+
+    // a click outside the panel (not on a DJ button, which opens and closes it itself) or Escape closes it, as the other pop-ups do
+    DotNetObjectReference<DjPanel>? me;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+        if (!firstRender) return;
+        me = DotNetObjectReference.Create(this);
+        try { await PanelJs.InvokeVoidAsync("flacie.watchOutside", ".dj-pop, .bar-dj, .ls-dj", me); } catch (Exception) { }
+    }
+
+    [JSInvokable] public void Dismiss() => InvokeAsync(Player.CloseDjPanel);
+
+    void Close() => Player.CloseDjPanel();
+
+    /// <summary>Changes a copy of the settings and saves it (the same save as Settings → DJ); what is playing asks the DJ again, as it may now talk or not.</summary>
+    async Task Change(Action<FLACie.Core.DjSettings> change)
+    {
+        if (Player.Dj is not { } dj) return;
+        var c = DjSwitches.Copy(dj.Settings(Session));
+        change(c);
+        dj.Save(Session, c);
+        await Player.DjRefreshAsync();
+    }
+
+    // the same way as Now Playing's DJ button on a right-click: the player slides away first, then Settings opens at the DJ section
+    async Task AllSettings()
+    {
+        Player.CloseDjPanel();
+        try { await PanelJs.InvokeVoidAsync("flacie.npGo", "/settings#dj"); } catch (Exception) { Nav.NavigateTo("/settings#dj"); }
+    }
+
+    public override void Dispose()
+    {
+        base.Dispose();
+        _ = PanelJs.InvokeVoidAsync("flacie.unwatchOutside").AsTask().ContinueWith(_ => { });
+        me?.Dispose();
+    }
+}

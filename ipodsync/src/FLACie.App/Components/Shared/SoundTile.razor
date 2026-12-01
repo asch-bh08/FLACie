@@ -26,6 +26,9 @@
                 <input class="ls-volpill-bar" type="range" min="0" max="100" step="1" value="@Pct" aria-label="Volume" aria-valuetext="@Pct%" style="--fill:@Pct%"
                        oninput="flacie.volume(this.value / 100); this.style.setProperty('--fill', this.value + '%')" @onchange="OnVolume" />
             </label>
+            @* Max in one move and back (owner, 30 Nov: "a Max button in the volume pop-up") *@
+            <button type="button" class="vol-max pop-max @(FLACie.Core.VolumeMax.AtMax(Player.Volume) ? "on" : "")" @onclick="Player.ToggleMaxAsync" aria-pressed="@(FLACie.Core.VolumeMax.AtMax(Player.Volume) ? "true" : "false")"
+                    aria-label="@(FLACie.Core.VolumeMax.AtMax(Player.Volume) ? "Volume back down" : "Volume to max")" title="Max (Shift+M)">MAX</button>
             <label class="switch-row sound-row">
                 <span><b>Even out volume</b><small>Loud songs down, quiet ones up</small></span>
                 <input type="checkbox" role="switch" aria-label="Even out volume" checked="@Player.LevelVolume" @onchange="e => Player.SetLevelVolumeAsync((bool)(e.Value ?? false))" />

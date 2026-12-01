@@ -829,6 +829,8 @@ window.flacie = (() => {
   // Back onto a "#now-playing" entry (after following a link out of the full-screen player) brings the player back instead of landing on the bare page
   let barRef = null;
   window.addEventListener("popstate", () => {
+    // still on the player's own entry: Back closed a sheet over the player (its entry sat above), not the player
+    if (npRef && history.state && history.state.np) return;
     if (npRef) npClosed();
     else if (location.hash === "#now-playing" && barRef) { npPushed = true; barRef.invokeMethodAsync("ReopenFull").catch(() => { }); }
     else npPushed = false;
@@ -855,9 +857,11 @@ window.flacie = (() => {
     else if (k === "ArrowLeft") { e.preventDefault(); audio.currentTime = Math.max(0, audio.currentTime - 5); }
     else if (k === "n" || k === "N") send("OnNext");
     else if (k === "p" || k === "P") send("OnPrev");
+    // volume to max and back (owner, 30 Nov: "make it easier to max the volume for vibe moments")
+    else if (k === "M" && e.shiftKey) send("OnMax");
   });
   // / jumps to the search box; ? lists the shortcuts (a small dialog, Escape or a click outside closes it). Not while typing.
-  const shortcutList = [["Space", "Play or pause"], ["← / →", "Back or forward 5 seconds"], ["N", "Next song"], ["P", "Previous song"], ["/", "Search"], ["?", "This list"], ["Esc", "Close the player or a menu"]];
+  const shortcutList = [["Space", "Play or pause"], ["← / →", "Back or forward 5 seconds"], ["N", "Next song"], ["P", "Previous song"], ["Shift+M", "Volume to max, and back"], ["/", "Search"], ["?", "This list"], ["Esc", "Close the player or a menu"]];
   const showShortcuts = () => {
     let d = document.getElementById("kb-help");
     if (d) { d.remove(); return; }
@@ -2206,6 +2210,37 @@ flacie.focusRow = (list, i) => { list?.querySelectorAll(":scope > li .pe-handle"
     document.querySelector(".top-account .scrim")?.click();
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   }, { passive: true });
+})();
+
+// Back closes an open sheet or pop-up first, before leaving the page or the player (item 7, owner 30 Nov: "like Spotify"). A sheet that opens
+// gets a history entry of its own (the same address); Back pops it and closes the sheet. A sheet closed another way (a tap outside, Escape, a
+// swipe, picking something) drops its entry again, so the next Back leaves the page as before.
+(() => {
+  const OPEN = ".menu, .account-menu, .dd-menu, .dl-menu, #kb-help";
+  let pushed = false, ignore = false, queued = false, closing = 0;
+  const open = () => document.querySelector(OPEN);
+  // closed the way a person would: the account panel's scrim, the shortcuts list away, a tap outside (the menus that watch for one), then the
+  // open menu's own toggle; Escape only with no player open, as Escape also closes the player
+  // one way each (two would toggle a menu shut and open again): the scrim, else the list removed, else the menu's own toggle, else a tap outside
+  const close = () => {
+    const scrim = document.querySelector(".top-account .scrim"); if (scrim) { scrim.click(); return; }
+    const help = document.getElementById("kb-help"); if (help) { help.remove(); return; }
+    const toggle = [...document.querySelectorAll('button[aria-expanded="true"]')].find((b) => b.parentElement?.querySelector(OPEN)); if (toggle) { toggle.click(); return; }
+    document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    setTimeout(() => { if (open() && !document.body.classList.contains("np-open")) document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); }, 300);
+  };
+  const check = () => {
+    queued = false;
+    const o = !!open();
+    if (o && !pushed) { if (Date.now() - closing < 1500) return; history.pushState({ sheet: 1 }, "", location.href); pushed = true; }
+    else if (!o && pushed) { pushed = false; if (history.state && history.state.sheet) { ignore = true; history.back(); } }
+  };
+  // once a frame at most: the page changes often (the clock, lyrics), and a query per change is wasted
+  new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(check); } }).observe(document.body, { childList: true, subtree: true });
+  addEventListener("popstate", () => {
+    if (ignore) { ignore = false; return; }
+    if (pushed) { pushed = false; if (open()) { closing = Date.now(); close(); } }
+  });
 })();
 
 // the Retro / iPod theme's files are only on /retro and /ipod (App.razor). Moving there from the app loads them first: the stylesheets where they

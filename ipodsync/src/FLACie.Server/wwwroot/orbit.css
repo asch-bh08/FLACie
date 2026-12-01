@@ -158,3 +158,25 @@
 .tracks .track.now::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--accent); }
 .tracks .track.now .track-main b, .tracks .track.now .track-title { color: var(--accent-text, var(--accent)) !important; }
 .pl-tools .fav-clear { margin-left: 8px; align-self: center; }
+
+/* Max beside the volume slider (owner, 30 Nov: "vibe moments"): a small mono word, lit in the accent while the volume is at max */
+.vol .vol-max[hidden] { display: none; }
+.vol-max.pop-max { align-self: flex-start; margin: 4px 0 0; min-width: 64px; height: 36px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--ink, #fff) 28%, transparent); border-radius: 10px;
+  background: transparent; color: var(--ink); font: 600 var(--k-type-label, 11px)/1 var(--k-type-label-family, monospace); letter-spacing: .12em; cursor: pointer; }
+.vol-max.pop-max.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg, #1a120c); }
+.vol .vol-max { margin-left: 6px; min-width: 40px; height: 28px; padding: 0 8px; border: 1px solid color-mix(in srgb, var(--ink, #fff) 28%, transparent); border-radius: 8px;
+  background: transparent; color: var(--dim); font: 600 var(--k-type-label, 11px)/1 var(--k-type-label-family, monospace); letter-spacing: .1em; cursor: pointer;
+  transition: background-color .15s, color .15s, transform .12s; }
+.vol .vol-max:hover { color: var(--ink); transform: translateY(-1px); }
+.vol .vol-max.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg, #1a120c); }
+@media (max-width: 760px) { .vol .vol-max { display: none; } }
+
+/* One lyrics font everywhere (item 26, owner 30 Nov: the mini player's lyric line looked like another font): the lyrics role's family and
+   weight on Now Playing, the plain player and the side views; each keeps its own size */
+.lyrics, .ls .ls-lyrics, .ls-lyrics { font-family: var(--k-type-lyrics-family, 'Archivo'), system-ui, sans-serif; font-weight: var(--k-type-lyrics-weight, 700); }
+.lyrics:not(.synced) li, .ls-lyrics:not(.synced) li { font-weight: var(--k-type-lyrics-weight, 700); }
+
+/* Wide screens (item 11, owner 30 Nov: "why wasted space"): the settings-style pages were 1400 px at most and sat on the left, so a big
+   screen showed an empty band on the right. They sit in the middle and grow, and Settings' cards run in three columns from 1760 px */
+@media (min-width: 1280px) { body .sp { margin-inline: auto; } }
+@media (min-width: 1760px) { body .sp { max-width: 1680px; } body .sp:is(.sp-cols, #sp-never) { columns: 3; } }

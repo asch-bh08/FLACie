@@ -11,7 +11,7 @@ window.flaciePip = (() => {
   };
   const ICON = {
     prev: I('prev', 22), next: I('next', 22), play: I('play', 26), pause: I('pause', 26),
-    shuffle: I('shuffle'), repeat: I('repeat'), heart: I('heart'), heartOn: I('heart-fill'), dj: I('dj'), mic: I('mic'),
+    shuffle: I('shuffle'), repeat: I('repeat'), heart: I('heart'), heartOn: I('heart-fill'), dj: I('dj'), mic: I('mic'), max: I('volume-2'),
   };
   const fmt = (s) => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   const bar = () => document.querySelector('section.player');
@@ -40,6 +40,7 @@ window.flaciePip = (() => {
           <button class="mp-b mp-slot" data-do="heart" aria-label="Add to favourites">${ICON.heart}</button>
           <button class="mp-b mp-slot" data-do="dj" aria-label="DJ">${ICON.dj}</button>
           <button class="mp-b mp-slot" data-do="mic" aria-label="Talk to the DJ">${ICON.mic}</button>
+          <button class="mp-b mp-slot" data-do="max" aria-label="Volume to max">${ICON.max}</button>
         </div>
         <p class="mp-next"></p>
       </div></main>`;
@@ -126,7 +127,7 @@ window.flaciePip = (() => {
     v.pos.textContent = fmt(audio.currentTime); v.dur.textContent = fmt(dur);
     drawWave(v, dur > 0 ? audio.currentTime / dur : 0); drawRing(v, dur > 0 ? audio.currentTime / dur : 0);
     // the buttons follow the bar's: on/off, the repeat mode, the heart
-    for (const name of ['shuffle', 'repeat', 'heart', 'dj', 'mic']) {
+    for (const name of ['shuffle', 'repeat', 'heart', 'dj', 'mic', 'max']) {
       const src = ctl(name), mine = v.d.querySelector(`[data-do="${name}"]`);
       if (!mine) continue;
       mine.hidden = !src;

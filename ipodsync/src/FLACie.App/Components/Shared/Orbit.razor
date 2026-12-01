@@ -10,7 +10,7 @@
                 <b class="orbit-title">@c.Title</b>
                 @if (c.Sub.Length > 0) { <span class="orbit-sub">@c.Sub</span> }
                 <span class="orbit-actions">
-                    <button class="orbit-play" data-np @onclick="() => c.Play()" aria-label="@("Play " + c.Title)" title="Play"><Icon Name="play" Size="20" /></button>
+                    <button class="orbit-play" data-np data-warm="@c.Warm" @onclick="() => c.Play()" aria-label="@("Play " + c.Title)" title="Play"><Icon Name="play" Size="20" /></button>
                     @if (c.Href is { } href) { <a class="orbit-open" href="@href" aria-label="@("Open " + c.Title)" title="Open"><Icon Name="chevron-right" Size="18" /></a> }
                 </span>
             </div>
@@ -21,7 +21,7 @@
         {
             var item = Ring[i]; var at = i;
             <li class="orbit-slot" style="--i: @at" @key="item.Key">
-                <button class="orbit-item @(item.Key == chosen ? "chosen" : "") @(item.Now ? "now" : "")" aria-pressed="@(item.Key == chosen ? "true" : "false")"
+                <button class="orbit-item @(item.Key == chosen ? "chosen" : "") @(item.Now ? "now" : "")" data-warm="@item.Warm" aria-pressed="@(item.Key == chosen ? "true" : "false")"
                         aria-label="@(item.Title + (item.Sub.Length > 0 ? ", " + item.Sub : ""))" title="@item.Title"
                         @onclick="() => chosen = item.Key" @onmouseenter="() => hover = item.Key" @onmouseleave="() => { if (hover == item.Key) hover = null; }" @onfocus="() => hover = item.Key">
                     <Cover ArtKey="@item.ArtKey" Size="96" />
@@ -32,8 +32,9 @@
 </div>
 
 @code {
-    /// <summary>One cover on the ring: what the centre shows for it, and what Play does.</summary>
-    public sealed record Item(string Key, string? ArtKey, string Title, string Sub, Func<Task> Play, string? Href = null, bool Now = false);
+    /// <summary>One cover on the ring: what the centre shows for it, and what Play does. Warm: the song's stream, fetched ahead while the
+    /// pointer rests on it so Play starts at once (flacie.js data-warm, as Home's other songs).</summary>
+    public sealed record Item(string Key, string? ArtKey, string Title, string Sub, Func<Task> Play, string? Href = null, bool Now = false, string? Warm = null);
 
     [Parameter, EditorRequired] public IReadOnlyList<Item> Items { get; set; } = [];
     [Parameter] public string Label { get; set; } = "";

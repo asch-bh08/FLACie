@@ -2,7 +2,31 @@
 
 Branch `ui/living-sleeve`, all pushed. Owner AFK: "don't stop, don't ask questions, watch limits; heavy stuff first, then eat into the rest".
 Rules unchanged: pre-releases are pre-approved; **b150 (the full release) and web deploys only on the owner's word**. Stop near 95% of the 5-hour window.
-Read first: the bottom of `docs/waves/team-log.md` (1 Dec ~20:45 onwards).
+Read first: the bottom of `docs/waves/team-log.md` (1 Dec ~20:45 onwards), and section 0 below.
+## 0. LATEST (1 Dec ~23:25, at 84% of the 5-hour window): read this first
+
+Owner decisions tonight (record them, act on them):
+- **Recommended songs: FETCH them on their own** (owner answered "yes" to "fetch recommended songs on their own or only suggest"). Build it carefully: a
+  setting (on by default), a daily cap, only while there is disk room (as Daily charts), the user's own recommendations only, shown as "Fetching for you".
+- **Logo: keep it an F with a DIAL of ticks round the edge**, in the current icon's neon style (cyan > blue > purple, glow). A first set is in
+  docs/logo-options/dial/ (sheet.png; 8 versions: rounded square + circle on navy / black / white / transparent; SVG + PNG 16-1024; make-logos.mjs).
+  Sent to the owner; NOT applied. When the owner picks one: Android adaptive icon (foreground = F + dial, background = tile), Windows .ico, favicon, PWA.
+- `1w-kit`: owner said "I don't know, fix it". Decided: tags (.k-tag/.tag/.dv-chip/.badge) all on the label role 11 px; tight sizes apply BELOW 640 tall.
+
+Branches waiting:
+- **`wip/new-pc-unverified`** (00a31f11): phone Explore chips WRAP (no chip cut at the edge), six top genres; tags on 11 px; 1w-kit updated; a walk step
+  `dj-panel`. Phone unit 1239 pass. To do: emulator shot of `library-filters-on`, then 1w-kit: it now fails further on: song **row 87 px vs 72**, row cover
+  differs (layout drift: find which CSS makes .k-row 87 tall at 390x844), then merge.
+- **`item18-dj-panel`**: DJ panel, web + phone. Trial-merged cleanly; web specs 27/27 (1z-dj-panel, 1q-dj, 1z-one-close, 1z-back-closes, 1z-bar-fit,
+  1z-np-swap); phone unit 1239. To do: the walk `--screens dj-panel --sizes p412x915` (at 360x780 Now Playing has no room for the DJ button), then merge.
+
+Specs: `1z-dj-ask:190` (Lovegame) FIXED (6724d037). Still to fix: `1j-speed-sleep:81` ("Turn off" in the sleep pop-up is "not stable": something keeps
+moving it, likely the pop-up re-anchoring as the countdown ticks; not the hover lift), `1i-download-tags:477` (the queue never shows the 3 `li.q-pending`
+autoplay downloads), Retro discman specs (flaky before).
+
+EMULATOR TRAP (cost an hour tonight): the emulator process is **qemu-system-x86_64-headless.exe**. Killing `qemu-system-x86_64` misses it; the old one
+then holds `multiinstance.lock` and every new boot hangs at "booting AVD". Stop `qemu-system-x86_64-headless`, delete `*.lock` in
+%USERPROFILE%\.android\avd\flacie_phone.avd, then boot. A walk that sits at "booting" for more than 2 minutes is hung.
 
 ## 1. What happened this evening (new PC: i7-13700K, RTX 4080 Super, 32 GB)
 

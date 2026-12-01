@@ -1177,3 +1177,8 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
 - https://github.com/asch-bh08/FLACie/releases/tag/v1.0.0-b149.2 : FLACie-1.0-b149.2.apk (Android 166) + FLACie-1.0.149.2-windows-x64.msi. Web NOT deployed (owner's word).
 - Checks: phone smoke 23/23 on the release APK; phone unit 1237; C# 2426; full web run in 3 shards (~812 pass) then reruns: still failing 1w-kit (chip 11 vs 11.5, btn 56 vs 52), 1i-download-tags:477, 1j-speed-sleep:81, 1z-dj-ask:190 (Lovegame descenders clipped by an ancestor of .bar-text b), Retro discman 1v-retro-touch:198 / 1z-discman-fit (flaky before). Details in docs/HANDOFF-2026-12-01-night.md.
 - Not merged yet: item18-dj-panel (DJ panel web + phone, agent; needs a phone walk).
+
+## 1 Dec ~23:25 Local: HANDOFF (84% of the 5-hour window) -> overnight session, docs/HANDOFF-2026-12-01-night.md section 0
+- Owner decisions: recommended songs are FETCHED on their own (build carefully: setting, cap, disk room); logo = an F with a dial of ticks, neon style (docs/logo-options/dial, not applied); 1w-kit: tags 11 px (label role), tight below 640.
+- Done since b149.2: player bar titles keep their descenders (6724d037); logo set (ef22b90a). Parked on wip/new-pc-unverified: wrapping Explore chips, tag sizes, dj-panel walk step. item18-dj-panel ready bar a phone walk at 412x915.
+- Emulator trap: qemu-system-x86_64-headless.exe keeps the AVD locked after a hung walk; stop it and clear the .lock files.

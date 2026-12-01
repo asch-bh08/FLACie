@@ -1,4 +1,5 @@
 using FLACie.Core;
+using Xunit;
 
 namespace FLACie.Tests;
 

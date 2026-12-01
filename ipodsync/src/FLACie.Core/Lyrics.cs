@@ -33,7 +33,7 @@ public sealed partial class LyricsService(HttpClient http, JellyfinClient jf, st
             // a miss from before the title-only search (a bare "#none", 30 Nov) is asked again at once; a newer one waits out MissFor
             if (cached.StartsWith("#none")) result = cached.TrimEnd() == "#none" || DateTime.UtcNow - File.GetLastWriteTimeUtc(file) > MissFor ? await Fetch(t, account, file, ct) : null;
             // saved before LRCLIB's exact match came first: Jellyfin's file is looked at again once (the new order marks what it saves with "\t2")
-            else if (head.TrimEnd('\r') == "Jellyfin") result = await Fetch(t, account, file, ct) ?? Parse(cached[(nl + 1)..], "Jellyfin");
+            else if (head.TrimEnd('\r') is "Jellyfin" or "Jellyfin\t2") result = await Fetch(t, account, file, ct) ?? Parse(cached[(nl + 1)..], "Jellyfin");
             else result = Parse(cached[(nl + 1)..], head.Split('\t')[0].TrimEnd('\r'));
         }
         else
@@ -59,13 +59,15 @@ public sealed partial class LyricsService(HttpClient http, JellyfinClient jf, st
         ask ??= new Ask();
         // LRCLIB's synced lyrics for this exact length first: Jellyfin's own .lrc files can be off (Lovegame's ran 0.5-1.5 s late with a line 10 s
         // early, owner 5 Nov); Jellyfin's next, then LRCLIB's looser search
-        var l = await FromLrclibExact(t, ct, ask) is { Synced: true } exact ? exact : await FromJellyfin(t, account, ct) ?? await FromLrclib(t, ct, ask);
+        // a length-matched LRCLIB search comes before Jellyfin too: an exact miss is often only the album's name, and Jellyfin's file can be timed for
+        // another edition (owner, 1 Dec: "Here" by Alessia Cara 7 s late)
+        var l = await FromLrclibExact(t, ct, ask) is { Synced: true } exact ? exact : await FromLrclibNear(t, ct, ask) ?? await FromJellyfin(t, account, ct) ?? await FromLrclib(t, ct, ask);
         // F18.1: no synced lyrics yet: NetEase's, when it has them for the same recording
         if (l is not { Synced: true } && await FromNetease(t, ct, ask) is { } ne) l = ne;
         if (l is null && ask.Unanswered) return null;
         try
         {
-            File.WriteAllText(file, l is null ? "#none 2" : l.Source + "\t2\n" + string.Join("\n", l.Lines.Select(x => l.Synced ? $"[{Stamp(x.TimeMs)}]{x.Text}" : x.Text)));
+            File.WriteAllText(file, l is null ? "#none 2" : l.Source + "\t3\n" + string.Join("\n", l.Lines.Select(x => l.Synced ? $"[{Stamp(x.TimeMs)}]{x.Text}" : x.Text)));
         }
         catch (IOException) { }
         return l;
@@ -98,6 +100,16 @@ public sealed partial class LyricsService(HttpClient http, JellyfinClient jf, st
         }
         ask.Exact = new(found);
         return found;
+    }
+
+    /// <summary>The same artist and title within 3 s of this song's length (an exact miss is often only the album's name): timed for this recording.</summary>
+    async Task<Lyrics?> FromLrclibNear(Track t, CancellationToken ct, Ask ask)
+    {
+        var title = t.Title.Trim(); var artist = t.Artist.Trim();
+        if (title.Length == 0 || t.DurationMs <= 0) return null;
+        var lead = LeadArtist(artist) is { Length: > 0 } l ? l : artist;
+        return await Http($"{Lrclib}/search?track_name={Uri.EscapeDataString(StripFeat(title))}&artist_name={Uri.EscapeDataString(lead)}", ct, ask) is { } q && ParseJson(q) is JsonArray arr
+            && Closest(arr, t, 3) is { } best ? FromJson(best) : null;
     }
 
     async Task<Lyrics?> FromLrclib(Track t, CancellationToken ct, Ask ask)

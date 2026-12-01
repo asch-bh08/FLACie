@@ -152,3 +152,8 @@
 .guide-steps span { grid-column: 2; color: var(--dim); font-size: var(--k-type-meta); }
 .guide-steps .k-btn-sm { grid-column: 3; grid-row: 1 / 3; }
 @media (max-width: 760px) { .guide-steps li { grid-template-columns: 36px 1fr; } .guide-steps .k-btn-sm { grid-column: 2; grid-row: auto; justify-self: start; margin-top: 6px; } }
+
+/* The song that is playing stands out in every list (owner, 30 Nov, item 23): the row lit in the accent, a bar at its edge, the title in the accent */
+.tracks .track.now { position: relative; border-radius: var(--k-r-row, 16px); background: color-mix(in srgb, var(--accent) 14%, transparent) !important; }
+.tracks .track.now::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--accent); }
+.tracks .track.now .track-main b, .tracks .track.now .track-title { color: var(--accent-text, var(--accent)) !important; }

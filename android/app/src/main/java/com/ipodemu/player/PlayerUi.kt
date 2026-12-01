@@ -505,7 +505,7 @@ fun TrackRow(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // on the phone for listening without signal (a dim mark while it is still on its way)
                 DownloadedMark(t.path, 15.dp)
-                if (fav) GlyphIcon(Glyph.HEART_FILLED, Modifier.size(18.dp), sc.accent)
+                if (fav && !LocalNoHearts.current) GlyphIcon(Glyph.HEART_FILLED, Modifier.size(18.dp), sc.accent)
                 if (look != null) {
                     // only what says something: Hi-Res, and Streaming (a song not filed into the library yet); a phone puts them before the artist
                     if (!narrow && Tweaks.badges) { if (hiRes) PlTag("✦ Hi-Res", TagKind.HIRES); if (cloud) PlTag(com.ipodemu.library.SourceLabel.badge(t.source), TagKind.CLOUD) }
@@ -1638,7 +1638,7 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
     // a playlist and Favourites in the web's playlist look (PlaylistLookUi.kt): covers on the rows (the songs come from many albums), a card, calm tags
     val listLook = LocalStyle.current.modern && (d.kind == DetailKind.USER || d.kind == DetailKind.FOLDER || d.kind == DetailKind.FAVORITES)
     val look = if (listLook) rememberPlaylistLook(art) else null
-    androidx.compose.runtime.CompositionLocalProvider(LocalPlaylistLook provides look) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalPlaylistLook provides look, LocalNoHearts provides (d.kind == DetailKind.FAVORITES)) {
     Column(Modifier.fillMaxSize()) {
         val heroPage = LocalStyle.current.modern && (d.kind == DetailKind.ALBUM || d.kind == DetailKind.ARTIST || d.kind == DetailKind.USER || d.kind == DetailKind.FOLDER || listLook)
         TopBar(if (heroPage) "" else title.ifEmpty { "Playlist" }, nav, showBack = true)
@@ -1963,7 +1963,8 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
             // no More: Rename, Remove duplicates and Delete are on the Edit page (owner, 26 Nov)
             if (playlistId != null && !(kind == "Playlist" && tracks.isNotEmpty())) ToolSlot("More", Glyph.MORE, { nav.sheet = playlistMoreSheet(app, nav, title, playlistId, tracks, withShare = false) }, Modifier.weight(1f))
             // Favourites: Clear all, asked first, with Undo (other devices follow: each removal is recorded)
-            if (kind == "Your favourites" && tracks.isNotEmpty()) ToolSlot("Clear all", Glyph.CLOSE, {
+            // a quiet word, apart from the icons (owner, 30 Nov: Clear all looked like one of them); still asks first
+            if (kind == "Your favourites" && tracks.isNotEmpty()) Box(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(8.dp)).clickable {
                 nav.sheet = SheetSpec("Clear all favourites?", "${tracks.size} songs. Every device you're signed in on follows.", listOf(
                     SheetItem("Clear all", Glyph.CLOSE) {
                         val was = app.userData.clearFavorites()
@@ -1971,7 +1972,9 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
                     },
                     SheetItem("Keep them", Glyph.CHECK) { },
                 ))
-            }, Modifier.weight(1f))
+            }.semantics { contentDescription = "Clear all favourites" }.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+                KitTxt("Clear all…", KitStyle.SMALL, ipod = 13f, color = LocalScheme.current.onBgDim)
+            }
         }
         // "Download new songs added" is on the Edit page, with the playlist's other settings
         if (isList && tracks.isNotEmpty() && playlistId == null) KeepNewSongsSwitch(tracks, listId)

@@ -49,6 +49,8 @@ class PlaylistLook(val colours: SleeveColours) {
 }
 
 val LocalPlaylistLook = compositionLocalOf<PlaylistLook?> { null }
+/** On Favourites every row is a favourite: no column of filled hearts (item 22, owner 30 Nov); the song's menu still un-hearts it. */
+val LocalNoHearts = compositionLocalOf { false }
 
 
 /** One song's Edit-mode buttons: download, remove, and the ≡ handle to press and drag it up or down (owner, 26 Nov: as in Spotify). [handle] carries the drag. */
@@ -90,7 +92,8 @@ fun PlTag(text: String, kind: TagKind = TagKind.PLAIN, small: Boolean = false) =
  *  cut-off pills looked odd); [on] fills it with the ink as every slot does now. [accent] is kept for old callers. */
 @Composable
 fun ToolSlot(label: String, icon: Glyph, onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean = false, @Suppress("UNUSED_PARAMETER") accent: Color = LocalScheme.current.accent) =
-    Slot(label, icon, onClick, modifier, on = on)
+    // an icon alone, its word read out (item 22, owner 30 Nov: "no words under icons", as the web's playlist page since 1 Dec)
+    IconButton(icon, label, onClick, modifier, on = on)
 
 /** The hero: a glass card with the cover blurred behind it (a Devices card), holding the cover, the title, the facts and the buttons. */
 @Composable

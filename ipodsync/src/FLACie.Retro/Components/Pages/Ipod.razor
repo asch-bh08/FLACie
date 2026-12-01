@@ -23,7 +23,8 @@ else
                    Options="@prefs.Desk" Props="@DeskPropsPart" MeterReadout="@DeskRateLine" MeterRate="@DeskRate" Finish="@DeskFinishes.For(model, color)">@Area()</DeskScene>
     }
     else { @Area() }
-    <a class="ipod-exit" href="/" aria-label="Back to FLACie" title="Back to FLACie" data-testid="ipod-exit"><Icon Name="chevron-left" Size="18" /><span>Back</span></a>
+    @* back to where Retro was opened from (owner, 30 Nov: from full-screen Now Playing it went Home instead); Home only with nowhere to go back to *@
+    <a class="ipod-exit" href="/" onclick="if (history.length > 1) { history.back(); return false; }" aria-label="Back" title="Back" data-testid="ipod-exit"><Icon Name="chevron-left" Size="18" /><span>Back</span></a>
     <button class="ipod-gear" type="button" tabindex="-1" aria-label="@(panel ? "Hide the panel" : "Show the panel")" title="Panel: pick a model, a scene, colour and look" data-testid="ipod-gear" @onclick="TogglePanel"><Icon Name="settings" Size="18" /><span>@(panel ? "Done" : "Options")</span></button>
     <aside class="ipod-dock ipod-panel @(panel ? "open" : "")" data-testid="ipod-panel" aria-label="Retro panel" tabindex="0">
         <h2>Retro</h2>

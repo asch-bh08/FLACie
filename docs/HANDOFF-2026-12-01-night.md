@@ -21,7 +21,7 @@ Read first: the bottom of `docs/waves/team-log.md` (1 Dec ~20:45 onwards).
 
 ## 2. b149.2
 
-See the team log for whether it was published (APK FLACie-1.0-b149.2.apk, MSI FLACie-1.0.149.2-windows-x64.msi, notes in
+PUBLISHED 1 Dec ~21:50: https://github.com/asch-bh08/FLACie/releases/tag/v1.0.0-b149.2 . (Was: see the team log for whether it was published (APK FLACie-1.0-b149.2.apk, MSI FLACie-1.0.149.2-windows-x64.msi, notes in
 docs/private/release-bodies/v1.0.0-b149.2.md). If it was NOT published yet: the files are in C:\FLACie-handoff\release-b149.2 on the new PC; rebuild on
 the other PC only if needed (`ipodsync/tools/build-installer.ps1 -Out <dir>`, `android: .\gradlew.bat assembleRelease`).
 

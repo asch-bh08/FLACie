@@ -1172,3 +1172,8 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
 - Phone sheets at half height, rising as you scroll, scroll down past the top closes (item 7 for 27): b505dbdb, unit 1237 pass, emulator check running.
 - 1w-kit: a comment had swallowed the title family/italic checks; back. The web section heading is 26 px (tokens web), 24 is the phone's: kit specs to follow.
 - NOT pushed yet: waiting on the full web run (3 shards) and the emulator walk. Then b149.2 pre-release (APK + MSI). No web deploy, no b150.
+
+## 1 Dec ~21:50 Local: b149.2 RELEASED (pre-release)
+- https://github.com/asch-bh08/FLACie/releases/tag/v1.0.0-b149.2 : FLACie-1.0-b149.2.apk (Android 166) + FLACie-1.0.149.2-windows-x64.msi. Web NOT deployed (owner's word).
+- Checks: phone smoke 23/23 on the release APK; phone unit 1237; C# 2426; full web run in 3 shards (~812 pass) then reruns: still failing 1w-kit (chip 11 vs 11.5, btn 56 vs 52), 1i-download-tags:477, 1j-speed-sleep:81, 1z-dj-ask:190 (Lovegame descenders clipped by an ancestor of .bar-text b), Retro discman 1v-retro-touch:198 / 1z-discman-fit (flaky before). Details in docs/HANDOFF-2026-12-01-night.md.
+- Not merged yet: item18-dj-panel (DJ panel web + phone, agent; needs a phone walk).

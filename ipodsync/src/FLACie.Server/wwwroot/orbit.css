@@ -121,3 +121,22 @@
 .sp-jam .jam-now, .sp-jam .jam-side { width: 100%; max-width: none; margin: 0; }
 .sp-jam .jam-now.empty { aspect-ratio: auto; min-height: 280px; display: grid; align-items: end; }
 .sp-jam .jam-now.empty .jam-now-text { position: relative; background: none; }
+
+/* Sign-in (owner, 30 Nov: overhaul it with the new rules): slow warm colour behind a frosted card, the title and text in the type roles, the
+   Jellyfin / NAS choice as underlined words (item 10), Quick Connect the one big accent button */
+.login { position: relative; overflow: hidden; background: #0f0c0b; isolation: isolate; }
+.login::before, .login::after { content: ""; position: absolute; z-index: -1; width: 70vmax; height: 70vmax; border-radius: 50%; filter: blur(80px); opacity: .55; animation: login-drift 26s ease-in-out infinite alternate; }
+.login::before { left: -20vmax; top: -25vmax; background: radial-gradient(circle, #e8774f, transparent 65%); }
+.login::after { right: -25vmax; bottom: -30vmax; background: radial-gradient(circle, #5b3fd1, transparent 65%); animation-delay: -13s; }
+@keyframes login-drift { to { transform: translate(8vmax, 6vmax) scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { .login::before, .login::after { animation: none; } }
+.login-card { max-width: 440px !important; padding: 32px 28px !important; border-radius: 28px !important; background: var(--k-chrome, #1d1917cc) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(1.2); backdrop-filter: blur(24px) saturate(1.2); border: 1px solid #f4efe61f !important; box-shadow: 0 30px 80px #000a !important; gap: 16px !important; }
+.login-title { margin: 4px 0 0; font: 400 var(--k-type-title, 34px)/1.05 var(--k-type-title-family, serif); color: var(--ink); }
+.login .lede { font: 400 var(--k-type-body, 15px)/1.5 var(--k-type-body-family, sans-serif) !important; color: var(--dim) !important; margin: 0; }
+.login .tabs { display: flex; gap: 22px; border-bottom: 1px solid #f4efe61a; }
+.login .tabs .tab { padding: 8px 0 10px !important; border: 0 !important; border-bottom: 2px solid transparent !important; border-radius: 0 !important; background: none !important;
+  color: var(--dim) !important; font-weight: 600; margin-bottom: -1px; }
+.login .tabs .tab.on { color: var(--ink) !important; border-bottom-color: var(--accent) !important; }
+.login #qc-start { height: 52px; border-radius: 16px !important; font-size: var(--k-type-item, 15px); }
+.login input { min-height: 48px; border-radius: 14px !important; }

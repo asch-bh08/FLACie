@@ -67,6 +67,8 @@ fun LoginScreen() {
             androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.ipodemu.R.mipmap.ic_launcher_art), contentDescription = "FLACie",
                 modifier = Modifier.size(72.dp).clip(RoundedCornerShape(18.dp)))
             KitTxt("FLACie", KitStyle.TITLE, ipod = 32f, color = Color.White, weight = FontWeight.Bold)
+            // the web's sign-in headline (item 38, the 30 Nov sign-in look): serif, its last word in italics
+            if (page == 0) SerifTitle("Your music, everywhere", size = 34f, italicWords = 1, maxLines = 2)
             when (page) {
                 0 -> {
                     KitTxt("Choose where your music comes from. Sign in to keep your music, playlists and settings in sync on every device.", KitStyle.BODY, ipod = 16f, color = Color(0xCCFFFFFF), maxLines = 6)

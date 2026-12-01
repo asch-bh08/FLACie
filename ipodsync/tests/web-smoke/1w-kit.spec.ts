@@ -30,7 +30,8 @@ async function measure(page: Page) {
   return page.evaluate(() => {
     const box = document.createElement('div');
     box.id = 'kit-probe';
-    box.style.cssText = 'position:fixed;left:0;top:0;z-index:9999;display:flex;flex-wrap:wrap;gap:8px;padding:8px;width:100vw;box-sizing:border-box';
+    // flex-start: each piece keeps its own height (stretch made the row as tall as the tallest piece in its line)
+    box.style.cssText = 'position:fixed;left:0;top:0;z-index:9999;display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;padding:8px;width:100vw;box-sizing:border-box';
     const svg = '<svg viewBox="0 0 24 24" width="19" height="19"></svg>';
     box.innerHTML = `
       <span class="k-title" data-k="title">A <i>title</i></span><span class="k-section" data-k="section">Section</span>
@@ -67,7 +68,7 @@ async function measure(page: Page) {
   });
 }
 
-const big = { btn: 56, sm: 44, slot: 60, icon: 52, row: 72 }, tight = { btn: 52, sm: 40, slot: 52, icon: 48, row: 64 };
+const big = { btn: 56, sm: 44, slot: 60, icon: 52, row: 72, cover: 52 }, tight = { btn: 52, sm: 40, slot: 52, icon: 48, row: 64, cover: 44 };
 for (const size of [
   { name: 'phone', width: 390, height: 844, s: big },
   { name: 'PC', width: 1440, height: 900, s: big },
@@ -105,7 +106,7 @@ for (const size of [
     expect(k['fmt-hires'].bg).toBe('rgb(255, 200, 87)');   // Hi-Res amber
     // card, row, switch, empty
     expect(k.card.radius).toBe('22px');
-    expect(k.row.h).toBe(s.row); expect(k['row-cover']).toMatchObject({ w: 52, h: 52, radius: '10px' });
+    expect(k.row.h).toBe(s.row); expect(k['row-cover']).toMatchObject({ w: s.cover, h: s.cover, radius: '10px' });
     expect(k.switch).toMatchObject({ w: 44, h: 26 }); expect(k.switch.knob).toEqual({ w: '22px', h: '22px', bg: 'rgb(255, 255, 255)' });
     expect(k.empty.align).toBe('center');
   });

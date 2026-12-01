@@ -1128,3 +1128,11 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
 - Owner, 1 Dec: lyrics 7 s late on "Here" (Alessia Cara, 3:19). LRCLIB has it at 1:29.3 for "Somewhere with my people"; the app lit that at 1:36. Cause: the exact lookup missed (album name) and Jellyfin's file came next. Fix (5b3d55b8), phone and web: LRCLIB same artist+title within 3 s before Jellyfin; Jellyfin-sourced cache refetched once.
 - Owner asked why Luxury wasn't already in the library: nothing fetches songs on its own; recommendations pick from the library only. Asked whether to add that.
 - Fixed on the way: VolumeMaxTests lacked using Xunit (the C# project didn't build from f3536080 to 5b3d55b8). Flakes: PlayerListenTests (autoplay), 1q-dj Aura voices, 1z-settings Dashboard.
+
+## 1 Dec ~15:25 Local
+- Since midday: web Search catalog Top result (68d09650), mouse drag as a swipe (2a550584), import downloads page (486a4d2f), Offline music naming back on the phone (d4c469b9), Home's circle selector as the owner drew it (7282f6ba) and made less plain (9fbcf960: depth, a dial track, a turning dial round the display, the cover spinning when it's the song playing, an idle drift), filters as one-tap chips (item 20), Back removes a closed sheet's entry only when not leaving the page, the account X is a menuitem.
+- Phone app: CoverCarousel is the half circle (Quick picks on the left edge, playlists on the right), seen on the emulator at 390 and 360; the faded end covers touch a little (cosmetic).
+- Item 36: no memory rise to fix: b147 141/144/141 MB with Now Playing open, b148 142/144/139, b149.1 142/138/137 (29 Nov's 128 was a one-off).
+- Checked: web specs 50/50 (light, one close, account panel, filters, selector), phone unit tests 1225.
+- To fix next: "Luxury" saved twice, once by the phone's own download with "+" for spaces in the folder and file name.
+- Quick screenshots: preview "flacie-shots" (run-shots.cmd, its own copy of the build in .pub-shots) with the mock run on its own (PORT=8199 node mock-jellyfin.mjs --shots).

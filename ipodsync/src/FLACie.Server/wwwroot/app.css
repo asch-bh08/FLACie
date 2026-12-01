@@ -1403,8 +1403,11 @@ main.content { min-width: 0; }
 :is(.graph-box:fullscreen, .graph-box.full) .graph-play { width: 96px; height: 64px; border-radius: var(--k-r-slot, 18px); }
 :is(.graph-box:fullscreen, .graph-box.full) .graph-transport { gap: 10px; }
 :is(.graph-box:fullscreen, .graph-box.full) .gtab { min-height: var(--k-btn-sm, 44px); padding: 0 18px; border-radius: var(--k-r-btn, 16px); font: 600 15px/1 var(--k-sans, sans-serif); }
-:is(.graph-box:fullscreen, .graph-box.full) .graph-full-btn { width: auto; min-width: 0; height: var(--k-btn-sm, 44px); padding: 0 18px; border-radius: var(--k-r-btn, 16px); }
-:is(.graph-box:fullscreen, .graph-box.full) .graph-full-btn::before { content: "Close"; font: 600 15px/1 var(--k-sans, sans-serif); }
+/* one close, the app's X (owner, 30 Nov: "I like the X more than it saying Close"; item 29): the same 44 px rounded square as every other close */
+:is(.graph-box:fullscreen, .graph-box.full) .graph-full-btn { width: 44px; min-width: 44px; height: 44px; padding: 0; border-radius: var(--k-r-btn, 16px); justify-content: center; }
+:is(.graph-box:fullscreen, .graph-box.full) .graph-full-btn::before { content: ""; width: 22px; height: 22px; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M18 6L6 18M6 6l12 12'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M18 6L6 18M6 6l12 12'/%3E%3C/svg%3E") center / contain no-repeat; }
 @media (max-width: 560px) {
   :is(.graph-box:fullscreen, .graph-box.full) .graph-plain { width: 60px; }
   :is(.graph-box:fullscreen, .graph-box.full) .graph-transport > .icon-btn:not(.graph-plain) { width: 56px; }

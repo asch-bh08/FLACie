@@ -201,7 +201,8 @@ test.describe.serial('talk to the DJ', () => {
       let clip = Infinity;
       for (let n: HTMLElement | null = el; n; n = n.parentElement) {
         const s = getComputedStyle(n);
-        if (s.overflow !== 'visible' || s.overflowY !== 'visible') clip = Math.min(clip, n.getBoundingClientRect().bottom - parseFloat(s.borderBottomWidth || '0'));
+        // only a box that cuts downwards can cut a descender (the title clips sideways for its '…')
+        if (s.overflowY !== 'visible') clip = Math.min(clip, n.getBoundingClientRect().bottom - parseFloat(s.borderBottomWidth || '0'));
       }
       return { textBottom: text.bottom, clip };
     });

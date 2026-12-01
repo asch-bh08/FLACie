@@ -277,16 +277,16 @@ test.describe.serial('the DJ', () => {
     const url = page.url();
     await live(page, url);
     const chip = page.locator('.pl-hero').getByRole('button', { name: /^DJ: / });
-    await expect(chip).toHaveText(/DJ: Auto/);
+    await expect(chip).toHaveAttribute('aria-label', /DJ: Auto/);
     await chip.click();
-    await expect(chip).toHaveText(/DJ: On/);
+    await expect(chip).toHaveAttribute('aria-label', /DJ: On/);
     expect(Object.values((await settings(page)).playlists ?? {})).toContain(true);
     await live(page, url);
-    await expect(page.locator('.pl-hero').getByRole('button', { name: /^DJ: / })).toHaveText(/DJ: On/);   // kept
+    await expect(page.locator('.pl-hero').getByRole('button', { name: /^DJ: / })).toHaveAttribute('aria-label', /DJ: On/);   // kept
     await page.locator('.pl-hero').getByRole('button', { name: /^DJ: / }).click();
-    await expect(page.locator('.pl-hero').getByRole('button', { name: /^DJ: / })).toHaveText(/DJ: Off/);
+    await expect(page.locator('.pl-hero').getByRole('button', { name: /^DJ: / })).toHaveAttribute('aria-label', /DJ: Off/);
     await page.locator('.pl-hero').getByRole('button', { name: /^DJ: / }).click();
-    await expect(page.locator('.pl-hero').getByRole('button', { name: /^DJ: / })).toHaveText(/DJ: Auto/);
+    await expect(page.locator('.pl-hero').getByRole('button', { name: /^DJ: / })).toHaveAttribute('aria-label', /DJ: Auto/);
     await page.screenshot({ path: 'test-results/shots/dj-playlist-chip.png' });
     // clean up so a rerun starts clean
     await page.locator('.pl-hero').getByRole('link', { name: 'Edit', exact: true }).click();

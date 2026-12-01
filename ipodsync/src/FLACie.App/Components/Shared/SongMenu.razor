@@ -22,8 +22,10 @@
             <button role="menuitem" class="sub" @onclick="() => { Toast.Added(Session, p, Song, SaveProfile); Close(); }">Add to @p.Name</button>
         }
     }
+    <span class="menu-label" aria-hidden="true">GO TO</span>
     <a role="menuitem" href="/artist/@Uri.EscapeDataString(ArtistKey)" @onclick="() => GoTo(true)" @onclick:preventDefault="true"><Icon Name="artists" Size="20" />Go to artist <small class="menu-val">@ArtistKey</small></a>
     @if (Song.Album.Length > 0) { <a role="menuitem" href="/album/@Uri.EscapeDataString(Song.AlbumKey)" @onclick="() => GoTo(false)" @onclick:preventDefault="true"><Icon Name="albums" Size="20" />Go to album <small class="menu-val">@Song.Album</small></a> }
+    <span class="menu-label" aria-hidden="true">SHARE AND SAVE</span>
     <button role="menuitem" @onclick='async () => { Close(); await Sharing.ShareAsync(Session, "song", Song.Title, [Song]); }'><Icon Name="share" Size="20" />Share</button>
     <a role="menuitem" href="/stream?p=@Uri.EscapeDataString(Song.Path)" download="@FileName(Song)" @onclick="Close"><Icon Name="download" Size="20" />Download</a>
     @if (OnMove is not null)
@@ -32,6 +34,7 @@
         <button role="menuitem" disabled="@(!CanMoveDown)" @onclick="() => { OnMove(1); Close(); }"><Icon Name="chevron-down" Size="20" />Move down</button>
     }
     @if (OnRemove is not null) { <button role="menuitem" class="danger" @onclick="() => { OnRemove(); Close(); }"><Icon Name="x" Size="20" />Remove from playlist</button> }
+    <span class="menu-label" aria-hidden="true">FOR YOU AND THE DJ</span>
     <button role="menuitem" class="has-sub" aria-expanded="@(sub == "nope" ? "true" : "false")" @onclick='() => Sub("nope")'><Icon Name="x" Size="20" />Not for me… <span aria-hidden="true" class="chev">›</span></button>
     @if (sub == "nope")
     {
@@ -63,6 +66,7 @@
         }
         else { <button role="menuitem" class="menu-subtle" @onclick="AskHi"><Icon Name="wave" Size="20" />✦ Hi-Res version…</button> }
     }
+    <span class="menu-label" aria-hidden="true">MORE</span>
     <button role="menuitem" class="has-sub" aria-expanded="@(sub == "mb" ? "true" : "false")" @onclick='() => Sub("mb")'><Icon Name="search" Size="20" />Fix the match… <span aria-hidden="true" class="chev">›</span></button>
     @if (sub == "mb") { <MusicBrainzMatch Track="Song" /> }
     @if (OnSelect is not null) { <button role="menuitem" @onclick="() => { OnSelect(); Close(); }"><Icon Name="check" Size="20" />Select songs</button> }

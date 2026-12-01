@@ -375,3 +375,6 @@ body.drag-scrolling, body.drag-scrolling * { user-select: none !important; curso
 @media (prefers-reduced-motion: no-preference) {
   :is(.k-btn, .k-btn-sm, .btn, .icon-btn, .chip, .x-qchip, .k-slot, .pl-icon, .orbit-play, .sr-play, .shelf-play, .card):not(:disabled):active { transform: scale(.96); transition-duration: .06s; }
 }
+
+/* the song menu's groups (item 27): a small mono label over each, so the list reads as Go to / Share and save / For you and the DJ / More */
+.menu .menu-label { display: block; padding: 12px 12px 4px; font: 500 var(--k-type-label, 11px)/1 var(--k-type-label-family, monospace); letter-spacing: .12em; color: var(--dim); }

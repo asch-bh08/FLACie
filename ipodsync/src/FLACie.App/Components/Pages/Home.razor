@@ -96,24 +96,10 @@ else
     var qp = shelves.FirstOrDefault(x => x.Id == "quick-picks");
     @if (qp is not null || Session.Playlists.Count > 0)
     {
-        <section class="home-split" aria-label="Quick picks and your playlists">
-            @if (qp is not null)
-            {
-                <div class="home-feature" role="region" aria-label="Quick picks">
-                    <div class="shelf-head"><div><h2>Quick <i>picks</i></h2><small>@qp.Subtitle</small></div><button class="k-btn-sm shelf-play" data-np @onclick="() => PlayFull(qp.Tracks, 0, qp.Title)" aria-label="Play all" title="Play all"><Icon Name="play" Size="20" /></button></div>
-                    @* the circle selector (owner, 30 Nov): one size of round cover on a ring, the pointed one shown big in the centre; only Play plays *@
-                    <Orbit Label="Quick picks" Items="@QuickItems(qp)" Max="10" />
-                </div>
-            }
-            @if (Session.Playlists.Count > 0)
-            {
-                <div class="home-feature">
-                    @* every playlist is on the ring or a tap away in Library, so no "All" button (owner, 30 Nov) *@
-                    <div class="shelf-head"><div><h2>Your <i>playlists</i></h2><small>@Session.Playlists.Count @(Session.Playlists.Count == 1 ? "playlist" : "playlists")</small></div></div>
-                    <Orbit Label="Your playlists" Items="@PlaylistItems()" Max="10" />
-                </div>
-            }
-        </section>
+        @* the circle selector as the owner drew it (1 Dec): Quick picks and Your playlists half each, one display between them; on a phone two half
+           circles on opposite edges (OrbitPair) *@
+        <OrbitPair Left="@(new OrbitPair.Side("Quick picks", "QUICK PICK", qp is null ? [] : QuickItems(qp), QuickHead(qp), "left"))"
+                   Right="@(new OrbitPair.Side("Your playlists", "PLAYLIST", PlaylistItems(), PlaylistsHead, "right"))" />
     }
 }
 @* the moods (owner, 12 Nov: "these huge random relax workout party buttons, why?"): smaller cards in one row that scrolls, each with a fan of covers from
@@ -396,4 +382,7 @@ else
 
     static string Lead(string title) { var t = title.TrimEnd(); var i = t.LastIndexOf(' '); return i < 0 ? "" : t[..(i + 1)]; }
     static string Last(string title) { var t = title.TrimEnd(); var i = t.LastIndexOf(' '); return i < 0 ? t : t[(i + 1)..]; }
+    // the two rings' headings (OrbitPair draws them over their rings): Quick picks with its Play all, Your playlists with its count
+    RenderFragment QuickHead(Shelf? qp) => qp is null ? (b => { }) : @<div class="shelf-head"><div><h2>Quick <i>picks</i></h2><small>@qp.Subtitle</small></div><button class="k-btn-sm shelf-play" data-np @onclick="() => PlayFull(qp.Tracks, 0, qp.Title)" aria-label="Play all" title="Play all"><Icon Name="play" Size="20" /></button></div>;
+    RenderFragment PlaylistsHead => @<div class="shelf-head"><div><h2>Your <i>playlists</i></h2><small>@Session.Playlists.Count @(Session.Playlists.Count == 1 ? "playlist" : "playlists")</small></div></div>;
 }

@@ -2357,3 +2357,63 @@ document.addEventListener("click", (e) => {
   addEventListener("pointerup", end, true);
   addEventListener("pointercancel", end, true);
 })();
+
+// The half circles of Home's circle selector on a phone (owner, 1 Dec): a swipe up or down turns the covers round the arc, it settles on a
+// cover, and that cover is picked (shown in the display beside it; picking never plays). Covers past the ends of the arc fade out.
+(() => {
+  const STEP = 34, SHOW = 75, PX = 0.35;   // degrees between covers, how far round the arc covers show, degrees a pixel of swipe turns
+  const narrow = () => matchMedia("(max-width: 760px), (max-width: 1100px) and (orientation: portrait)").matches;
+  const paint = (ring) => {
+    const turn = +(ring.dataset.turn || 0);
+    ring.style.setProperty("--turn", turn + "deg");
+    ring.querySelectorAll(".opair-slot").forEach((s, i) => s.classList.toggle("off", Math.abs(i * STEP + turn) > SHOW));
+  };
+  const settle = (ring) => {
+    const n = ring.querySelectorAll(".opair-slot").length;
+    const k = Math.max(0, Math.min(n - 1, Math.round(-(+(ring.dataset.turn || 0)) / STEP)));
+    ring.dataset.turn = String(-k * STEP); paint(ring);
+    ring.querySelectorAll(".opair-item")[k]?.click();
+  };
+  let ring = null, y0 = 0, t0 = 0, moved = false;
+  addEventListener("pointerdown", (e) => {
+    const stage = e.target.closest?.(".opair-stage");
+    if (!stage || !narrow()) return;
+    ring = stage.querySelector("[data-orbit-turn]"); if (!ring) return;
+    y0 = e.clientY; t0 = +(ring.dataset.turn || 0); moved = false;
+  }, true);
+  addEventListener("pointermove", (e) => {
+    if (!ring) return;
+    const dy = e.clientY - y0;
+    if (!moved && Math.abs(dy) < 8) return;
+    moved = true;
+    // the left half circle turns with the finger; the right one the other way round, so the covers follow the finger on both
+    const dir = ring.closest(".opair-side")?.classList.contains("right") ? -1 : 1;
+    ring.dataset.turn = String(t0 + dir * dy * PX); ring.style.transition = "none"; paint(ring);
+  }, true);
+  const up = () => {
+    if (!ring) return;
+    const r = ring; ring = null; r.style.transition = "";
+    if (!moved) return;
+    settle(r);
+    // the swipe's own click is not a pick of what it ended on
+    const eat = (c) => { c.stopPropagation(); c.preventDefault(); };
+    addEventListener("click", eat, { capture: true, once: true }); setTimeout(() => removeEventListener("click", eat, { capture: true }), 0);
+  };
+  addEventListener("pointerup", up, true); addEventListener("pointercancel", up, true);
+  // a cover tapped on the arc turns it to the middle
+  addEventListener("click", (e) => {
+    const item = e.target.closest?.(".opair-stage .opair-item"); if (!item || !narrow()) return;
+    const r = item.closest("[data-orbit-turn]"), i = [...r.querySelectorAll(".opair-item")].indexOf(item);
+    r.dataset.turn = String(-i * STEP); paint(r);
+  });
+  // a new half circle starts with covers above and below the middle (the third one in the middle, picked so its display shows it); on a PC the
+  // rings don't turn
+  new MutationObserver(() => document.querySelectorAll("[data-orbit-turn]").forEach((r) => {
+    if (r.dataset.turn) return;
+    if (!narrow()) { r.dataset.turn = "0"; return; }
+    const k = Math.min(2, r.querySelectorAll(".opair-slot").length - 1);
+    r.dataset.turn = String(-Math.max(0, k) * STEP); paint(r);
+    if (k > 0) r.querySelectorAll(".opair-item")[k]?.click();
+  }))
+    .observe(document.body, { childList: true, subtree: true });
+})();

@@ -243,3 +243,73 @@ body.drag-scrolling, body.drag-scrolling * { user-select: none !important; curso
 .imp-dl .imp-dl-chip.ok { border-color: color-mix(in srgb, #7ce0a0 60%, transparent); color: #7ce0a0; }
 .imp-dl .imp-dl-chip.bad { border-color: color-mix(in srgb, var(--danger, #ff8a80) 60%, transparent); color: var(--danger, #ff8a80); }
 @media (max-width: 760px) { .imp-dl .imp-dl-row { grid-template-columns: 40px minmax(0, 1fr) auto; } .imp-dl .imp-dl-chip { grid-column: 2; justify-self: start; } }
+
+/* Filters (item 20): one-tap chips by row, a mono label before each row; the chosen one filled */
+.x-panel .x-quick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
+.x-panel .x-q-label { width: 72px; flex: none; font: 500 var(--k-type-label, 11px)/1 var(--k-type-label-family, monospace); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+.x-panel .x-qchip { height: 36px; padding: 0 14px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--ink, #fff) 24%, transparent); background: transparent; color: var(--ink);
+  font: 600 var(--k-type-meta, 13px)/1 var(--k-type-item-family, sans-serif); cursor: pointer; transition: background-color .15s, transform .12s; }
+.x-panel .x-qchip:hover { background: color-mix(in srgb, var(--ink, #fff) 8%, transparent); transform: translateY(-1px); }
+.x-panel .x-qchip.on { background: var(--ink, #fff); color: var(--bg, #111); border-color: var(--ink, #fff); }
+@media (max-width: 760px) { .x-panel .x-q-label { width: 100%; } }
+
+/* the small kicker over the admin guide and the Jam page: on the light theme the accent mixed with white was 1.7:1 on the page; the accent's
+   own text colour instead (made for text on that ground) */
+[data-theme="light"] .jam-kicker { color: var(--accent-text); }
+
+/* ---- The circle selector as the owner drew it (1 Dec): OrbitPair ----
+   PC: Quick picks and Your playlists half each, each a ring with an empty middle; the covers sit on 300 degrees of the ring, leaving a gap on
+   the side facing the one display between the rings. Sizes are in cqw (the stage's own width): a percentage inside a transform is the
+   element's own size. */
+.opair { position: relative; display: grid; grid-template-columns: 1fr 1fr; column-gap: 0; container-type: inline-size; margin: 8px 0 28px; }
+.opair.single { grid-template-columns: 1fr 1fr; }
+.opair-head { position: relative; z-index: 3; padding: 0 8px; }
+.opair-stage { position: relative; container-type: inline-size; aspect-ratio: 1; width: min(100%, 62vh); margin-inline: auto; }
+.opair-ring { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; pointer-events: none;
+  --d: 16cqw; --r: 38cqw; --out: 180deg;
+  /* spread round the ring's outer side, 30 degrees apart, at most 270 degrees: a gap of at least 90 faces the display, and a ring with one or
+     two covers keeps them on its outer side, never behind the display */
+  --span: min(270deg, calc((var(--n) - 1) * 30deg)); --start: calc(var(--out) - var(--span) / 2); }
+.opair-side.right .opair-ring { --out: 0deg; }
+.opair-slot { position: absolute; left: 50%; top: 50%; width: var(--d); height: var(--d); margin: calc(var(--d) / -2); pointer-events: auto;
+  --a: calc(var(--start) + var(--i) * var(--span) / max(var(--n) - 1, 1) + var(--turn, 0deg));
+  transform: rotate(var(--a)) translate(var(--r)) rotate(calc(-1 * var(--a))); transition: transform .35s cubic-bezier(.2, .8, .2, 1), opacity .25s; }
+.opair-item { display: block; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 50%; overflow: hidden; background: var(--surface-2, #222); cursor: pointer;
+  box-shadow: 0 10px 24px #0008; transition: transform .2s cubic-bezier(.2, .8, .2, 1), box-shadow .2s, outline-color .2s; outline: 2px solid transparent; outline-offset: 2px; }
+.opair-item img, .opair-item .cover { width: 100% !important; height: 100% !important; object-fit: cover; border-radius: 50% !important; }
+.opair-item:hover, .opair-item:focus-visible { transform: scale(1.18) translateY(-3px); box-shadow: 0 16px 34px #000a, 0 0 28px color-mix(in srgb, var(--accent) 45%, transparent); z-index: 2; }
+.opair-item.chosen { outline-color: var(--accent); }
+.opair-item.now { box-shadow: 0 0 0 3px var(--accent), 0 10px 24px #0008; }
+/* the one display between the rings (PC): the cover big in a circle, the words over its foot, Play */
+.opair-display { position: relative; border-radius: 50%; overflow: hidden; aspect-ratio: 1; background: var(--surface-2, #222);
+  box-shadow: 0 24px 60px #000b, 0 0 0 1px #ffffff14, 0 0 70px color-mix(in srgb, var(--accent) 22%, transparent); }
+.opair-display.pc { position: absolute; z-index: 4; left: 50%; top: calc(50% + 28px); width: min(24cqw, 340px); transform: translate(-50%, -50%); }
+.opair.single .opair-display.pc { left: 75%; width: min(34cqw, 380px); }   /* one ring: the display in the other half */
+.opair-art, .opair-art img { position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; object-fit: cover; border-radius: 0 !important; }
+.opair-text { position: absolute; z-index: 1; inset: auto 0 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 30% 18% 12%; text-align: center; color: #fff;
+  background: linear-gradient(to bottom, transparent, #000c 60%); }
+.opair-kind { font: 500 var(--k-type-label, 11px)/1 var(--k-type-label-family, monospace); letter-spacing: .12em; color: color-mix(in srgb, var(--accent) 70%, #fff); }
+.opair-title { font: 400 clamp(18px, 2.2cqw, 26px)/1.1 var(--k-type-title-family, serif); }
+.opair-title { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.opair-sub { font-size: var(--k-type-meta, 13px); color: #ffffffbb; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.opair-actions { display: flex; gap: 8px; margin-top: 6px; }
+.opair-display.phone { display: none; }
+@media (prefers-reduced-motion: reduce) { .opair-slot, .opair-item { transition: none; } }
+
+/* Phone: two half circles on opposite edges, each with its own display beside it (Quick picks on the left edge, Your playlists on the right); a
+   swipe up or down turns the covers round the arc (flacie.js), and the one nearest the display is picked */
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
+  .opair { grid-template-columns: 1fr; row-gap: 12px; }
+  .opair-display.pc { display: none; }
+  .opair-stage { aspect-ratio: auto; width: 100%; height: 66cqw; display: flex; align-items: center; touch-action: pan-x; }
+  .opair-ring { --d: 15cqw; --r: 30cqw; --step: 34deg; overflow: visible; }
+  .opair-side.left .opair-ring { --start: 0deg; }
+  .opair-side.right .opair-ring { --start: 180deg; }
+  .opair-slot { --a: calc(var(--start) + var(--i) * var(--step) + var(--turn, 0deg)); }
+  .opair-side.left .opair-slot { left: 0; }
+  .opair-side.right .opair-slot { left: 100%; }
+  .opair-slot.off { opacity: 0; pointer-events: none; }
+  .opair-display.phone { display: block; width: 52cqw; }
+  .opair-side.left .opair-display.phone { margin-left: auto; margin-right: 4cqw; }
+  .opair-side.right .opair-display.phone { margin-right: auto; margin-left: 4cqw; }
+}

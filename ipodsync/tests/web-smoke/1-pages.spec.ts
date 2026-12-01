@@ -161,10 +161,10 @@ test('Quick picks learn from what Jellyfin says was played: songs of that artist
     await page.goto('/');
     const shelf = page.locator('[aria-label="Quick picks"]');
     // (the circle selector since 30 Nov: a round cover per pick, labelled "title, artist")
-    await expect(shelf.locator('.orbit-item').first()).toBeVisible({ timeout: 2500 });
-    await expect(shelf.locator('.orbit-item[aria-label$=", Aurora Vale"]')).not.toHaveCount(0, { timeout: 2500 });
+    await expect(shelf.locator('.opair-item').first()).toBeVisible({ timeout: 2500 });
+    await expect(shelf.locator('.opair-item[aria-label$=", Aurora Vale"]')).not.toHaveCount(0, { timeout: 2500 });
     // (one or two, not three or more: picks never flood one artist since 25 Nov, owner: "the next 10-20 songs are by Yeah Yeah Yeahs")
-    expect(await shelf.locator('.orbit-item[aria-label$=", Aurora Vale"]').count()).toBeGreaterThanOrEqual(1);   // the artist whose songs Jellyfin counted
+    expect(await shelf.locator('.opair-item[aria-label$=", Aurora Vale"]').count()).toBeGreaterThanOrEqual(1);   // the artist whose songs Jellyfin counted
   }).toPass({ timeout: 40_000 });
   expect(problems).toEqual([]);
 });

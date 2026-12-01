@@ -67,10 +67,10 @@ fun PlaylistRecsSection(playlistId: String, songs: List<Track>, title: String) {
     // on a playlist page: a glass card of its own, as on the web (PlaylistLookUi.kt)
     val glass = LocalPlaylistLook.current != null
     val card = RoundedCornerShape(22.dp)
-    Column(if (glass) Modifier.padding(start = 12.dp, end = 12.dp, top = 18.dp, bottom = 8.dp).clip(card).background(GlassFill).border(1.dp, GlassRim, card).padding(bottom = 6.dp)
+    Column(if (glass) Modifier.padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 8.dp).clip(card).background(GlassFill).border(1.dp, GlassRim, card).padding(bottom = 8.dp)
         else Modifier.padding(bottom = 8.dp)) {
         SectionHeader("Recommended songs")
-        KitTxt("Based on the songs in this playlist", KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(start = 20.dp, bottom = 8.dp), color = sc.onBgDim)
+        KitTxt("Based on the songs in this playlist", KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(start = 16.dp, bottom = 8.dp), color = sc.onBgDim)
         val shown = picks
         if (shown == null) { LoadingRows("Finding songs…"); return@Column }
         for (t in shown.filter { it.path in ticked || it.matchKey !in inList }) {

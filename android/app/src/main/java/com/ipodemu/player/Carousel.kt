@@ -114,7 +114,7 @@ fun CoverCarousel(items: List<CarouselItem>, label: String, right: Boolean = fal
                 Column(Modifier.align(Alignment.BottomCenter).padding(bottom = displayD * .12f, start = displayD * .14f, end = displayD * .14f), horizontalAlignment = Alignment.CenterHorizontally) {
                     KitTxt(cur.title, KitStyle.BODY, ipod = 15f, weight = FontWeight.Bold, maxLines = 1, color = androidx.compose.ui.graphics.Color.White, align = TextAlign.Center)
                     if (cur.sub.isNotEmpty()) KitTxt(cur.sub, KitStyle.SMALL, ipod = 12f, maxLines = 1, color = androidx.compose.ui.graphics.Color(0xCCFFFFFF), align = TextAlign.Center)
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         AccentPlay("Play ${cur.title}") { cur.play() }
                         cur.open?.let { open -> IconAction(Glyph.CHEVRON, "Open ${cur.title}", open, size = 44.dp, tint = androidx.compose.ui.graphics.Color.White) }

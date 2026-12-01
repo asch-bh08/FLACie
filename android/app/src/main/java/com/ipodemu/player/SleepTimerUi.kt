@@ -52,8 +52,8 @@ fun SleepChip(text: String, onClick: () -> Unit) {
     val sc = LocalScheme.current
     Box(Modifier.height(44.dp).clip(RoundedCornerShape(22.dp)).focusRing(RoundedCornerShape(22.dp)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         Row(
-            Modifier.clip(RoundedCornerShape(50)).background(sc.accent.copy(alpha = .22f)).padding(horizontal = 12.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+            Modifier.clip(RoundedCornerShape(50)).background(sc.accent.copy(alpha = .22f)).padding(horizontal = 12.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             GlyphIcon(Glyph.CLOCK, Modifier.size(14.dp), sc.accent)
             KitTxt(text, KitStyle.SMALL, ipod = 12.5f, color = Color.White, weight = FontWeight.SemiBold, maxLines = 1)

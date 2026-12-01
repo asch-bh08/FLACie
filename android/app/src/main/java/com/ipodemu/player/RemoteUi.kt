@@ -92,7 +92,7 @@ fun RemoteMiniPlayer(id: String) {
             .focusRing(shape)
             .clickable(onClickLabel = "Open Now Playing on ${s.device}") { app.ui.remoteId = s.id; app.ui.remoteOpen = true },
     ) {
-        Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             ArtImage(art, Modifier.size(if (short) 44.dp else 50.dp).popIn(s.itemId, 0.7f), thumb = true, corner = 10.dp)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -111,7 +111,7 @@ fun RemoteMiniPlayer(id: String) {
             }
             if (cfg.screenWidthDp >= 340) IconAction(Glyph.NEXT, "Next on ${s.device}", { app.connect.command(s, "NextTrack") })
         }
-        Box(Modifier.align(Alignment.BottomStart).padding(horizontal = 14.dp).fillMaxWidth().height(2.dp).background(sc.onBg.copy(alpha = .14f))) {
+        Box(Modifier.align(Alignment.BottomStart).padding(horizontal = 16.dp).fillMaxWidth().height(2.dp).background(sc.onBg.copy(alpha = .14f))) {
             Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(main))
         }
     }
@@ -133,7 +133,7 @@ fun RemoteScreen() {
     val s = c.sessions.firstOrNull { !it.isSelf && it.id == ui.remoteId && it.itemId != null } ?: c.remoteNow(includePaused = true)
     if (s != null) { RemoteSleeveBody(s, onClose = close, onDevices = { ui.devicesOpen = true }, onPlayHere = { c.takeOver(s); close() }); return }
     Box(Modifier.fillMaxSize().safeArea(), contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.widthIn(max = 560.dp).fillMaxSize().padding(horizontal = 22.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.widthIn(max = 560.dp).fillMaxSize().padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconAction(Glyph.DOWN, "Close", close, tint = Color.White)
                 SerifTitle("Remote", Modifier.padding(start = 4.dp), size = 30f, color = Color.White)

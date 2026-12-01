@@ -455,7 +455,7 @@ fun GlossPill(
                 )
             }
             .combinedClickableNoRipple(src, true, tick(onClick))
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
     ) {
         // a pale accent (a yellow or white cover) needs dark text to stay readable
@@ -815,7 +815,7 @@ fun ActionSheet(title: String, subtitle: String?, items: List<SheetItem>, spec: 
             // the title and the subtitle scroll with the rows: a long subtitle (the Hi-Res warning) was cut to one line, and on a phone on its side at
             // big text a fixed header left no room for the rows
             Column(Modifier.weight(1f, fill = false).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
-                Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
                     KitTxt(title, KitStyle.BODY, ipod = 18f, weight = FontWeight.Bold, maxLines = 3)
                     if (subtitle != null) KitTxt(subtitle, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 8)
                 }

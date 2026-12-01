@@ -66,7 +66,7 @@ fun MediaAccessNotice(modifier: Modifier = Modifier) {
     val sc = LocalScheme.current
     Column(
         modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(sc.accent.copy(alpha = 0.16f)).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (ui.mediaAccess == Access.DENIED) {
             KitTxt(PermissionText.MEDIA_DENIED, KitStyle.BODY, ipod = 15f, color = Color.White, maxLines = 10)

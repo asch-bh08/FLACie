@@ -1,0 +1,77 @@
+@* The circle selector as the owner drew it (1 Dec): Quick picks and Your playlists side by side, half each, each a ring of round covers with an
+   empty middle, and ONE display between them that shows what is pointed at or picked in either ring: the cover big, its name, Play (only Play
+   plays, so a stray click never starts the wrong song). Each ring leaves a gap on the side facing the display, so it never hides a cover.
+   On a phone the two rings become half circles on opposite edges, each with its own display beside it, to save room; a swipe up or down turns
+   the half circle (flacie.js orbitTurn) and the cover nearest the display is the one shown. *@
+<section class="opair @(Ring(Left).Count == 0 || Ring(Right).Count == 0 ? "single" : "")" aria-label="Quick picks and your playlists">
+    @foreach (var side in new[] { Left, Right })
+    {
+        var s = side; var shown = ShownOf(s);
+        if (Ring(s).Count == 0) { continue; }
+        <div class="opair-side @s.Class" role="region" aria-label="@s.Label">
+            <div class="opair-head">@s.Head</div>
+            <div class="opair-stage">
+                <ul class="opair-ring" style="--n: @Ring(s).Count" data-orbit-turn>
+                    @for (var i = 0; i < Ring(s).Count; i++)
+                    {
+                        var item = Ring(s)[i]; var at = i;
+                        <li class="opair-slot" style="--i: @at" @key="item.Key">
+                            <button class="opair-item @(Picked(s, item) ? "chosen" : "") @(item.Now ? "now" : "")" data-warm="@item.Warm"
+                                    aria-pressed="@(Picked(s, item) ? "true" : "false")" aria-label="@(item.Title + (item.Sub.Length > 0 ? ", " + item.Sub : ""))" title="@item.Title"
+                                    @onclick="() => Pick(s, item)" @onmouseenter="() => Point(s, item)" @onmouseleave="() => Leave(s, item)" @onfocus="() => Point(s, item)">
+                                <Cover ArtKey="@item.ArtKey" Size="96" />
+                            </button>
+                        </li>
+                    }
+                </ul>
+                @* the phone's display, beside its half circle *@
+                @if (shown is { } c) { @Display(c, s, "opair-display phone") }
+            </div>
+        </div>
+    }
+    @* the PC's one display, between the two rings *@
+    @if (Shown is { } pc) { @Display(pc.Item, pc.Side, "opair-display pc") }
+</section>
+
+@code {
+    /// <summary>One ring: its covers, its heading (with the section's own buttons), and what its display calls an item ("QUICK PICK").</summary>
+    public sealed record Side(string Label, string Kind, IReadOnlyList<Orbit.Item> Items, RenderFragment Head, string Class);
+
+    [Parameter, EditorRequired] public Side Left { get; set; } = default!;
+    [Parameter, EditorRequired] public Side Right { get; set; } = default!;
+    /// <summary>How many covers a ring holds (the rest are on their own page).</summary>
+    [Parameter] public int Max { get; set; } = 10;
+
+    // what the pointer is on, and what was last clicked, by ring ("left" / "right": Home makes new Side objects every render); the PC's display
+    // shows the pointed one, else the last clicked (either ring), else the first Quick pick
+    (string Side, string Key)? hover, chosen;
+    readonly Dictionary<string, string> chosenPerSide = [];
+
+    List<Orbit.Item> Ring(Side s) => s.Items.Take(Max).ToList();
+    Side SideOf(string cls) => cls == Right.Class ? Right : Left;
+    bool Picked(Side s, Orbit.Item i) => chosenPerSide.TryGetValue(s.Class, out var k) && k == i.Key;
+    void Point(Side s, Orbit.Item i) => hover = (s.Class, i.Key);
+    void Leave(Side s, Orbit.Item i) { if (hover is { } h && h.Side == s.Class && h.Key == i.Key) hover = null; }
+    void Pick(Side s, Orbit.Item i) { chosen = (s.Class, i.Key); chosenPerSide[s.Class] = i.Key; }
+
+    Orbit.Item? Find((string Side, string Key)? at) => at is { } a ? Ring(SideOf(a.Side)).FirstOrDefault(x => x.Key == a.Key) : null;
+    (Orbit.Item Item, Side Side)? Shown =>
+        Find(hover) is { } h ? (h, SideOf(hover!.Value.Side)) : Find(chosen) is { } c ? (c, SideOf(chosen!.Value.Side))
+        : Ring(Left).FirstOrDefault() is { } l ? (l, Left) : Ring(Right).FirstOrDefault() is { } r ? (r, Right) : null;
+    // each half circle's own display (the phone): its pointed or picked cover, else its first
+    Orbit.Item? ShownOf(Side s) =>
+        (hover is { } h && h.Side == s.Class ? Find(hover) : null) ?? (chosenPerSide.TryGetValue(s.Class, out var k) ? Ring(s).FirstOrDefault(x => x.Key == k) : null) ?? Ring(s).FirstOrDefault();
+
+    RenderFragment Display(Orbit.Item c, Side s, string cls) => @<div class="@cls @s.Class" aria-live="polite">
+        <Cover ArtKey="@c.ArtKey" Class="opair-art" Full="true" />
+        <div class="opair-text">
+            <span class="opair-kind">@s.Kind</span>
+            <b class="opair-title">@c.Title</b>
+            @if (c.Sub.Length > 0) { <span class="opair-sub">@c.Sub</span> }
+            <span class="opair-actions">
+                <button class="orbit-play" data-np data-warm="@c.Warm" @onclick="() => c.Play()" aria-label="@("Play " + c.Title)" title="Play"><Icon Name="play" Size="20" /></button>
+                @if (c.Href is { } href) { <a class="orbit-open" href="@href" aria-label="@("Open " + c.Title)" title="Open"><Icon Name="chevron-right" Size="18" /></a> }
+            </span>
+        </div>
+    </div>;
+}

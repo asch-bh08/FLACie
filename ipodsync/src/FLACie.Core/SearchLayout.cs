@@ -12,6 +12,20 @@ public static class SearchLayout
     /// "Heads Will Roll - Live" are one.</summary>
     public static string TitleCore(string title) => Matching.SongKey(title, "").Split('|')[0];
 
+    /// <summary>
+    /// The Top result from the catalog (owner, 1 Dec: "…"): the first catalog song named
+    /// exactly what was typed, when the library's best song is not. The order: the library's exact name, the catalog's exact name, then the
+    /// library's partial match. The phone's SearchLayout.catalogTop is the same.
+    /// </summary>
+    public static int? CatalogTop(string query, string? libraryBest, IReadOnlyList<string> catalogTitles)
+    {
+        var typed = Matching.SearchWords(query);
+        if (typed.Count == 0) return null;
+        if (libraryBest is not null && Matching.SearchWords(TitleCore(libraryBest)).SequenceEqual(typed)) return null;
+        for (var i = 0; i < catalogTitles.Count; i++) if (Matching.SearchWords(TitleCore(catalogTitles[i])).SequenceEqual(typed)) return i;
+        return null;
+    }
+
     /// <summary>The library's best song when it is the song asked for: every word of its name was typed (the artist may be typed too).
     /// "heads will roll" asks for Heads Will Roll; "heads" might mean another song, so nothing is folded for it.</summary>
     public static string? AskedSong(string query, string? bestTitle)

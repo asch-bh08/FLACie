@@ -469,6 +469,9 @@ public sealed class UserSession
 
     public bool Welcomed => Profile["welcomed"] is JsonValue v && v.TryGetValue<bool>(out var b) && b;
     public void MarkWelcomed() { Profile["welcomed"] = true; Changed?.Invoke(); }
+    /// <summary>The administrator's setup guide was read (AdminGuide; owner, 30 Nov).</summary>
+    public bool AdminGuided => Profile["adminGuided"] is JsonValue v && v.TryGetValue<bool>(out var b) && b;
+    public void MarkAdminGuided() { Profile["adminGuided"] = true; Changed?.Invoke(); }
 
     // ---- recent searches (in the profile, so every device sees them) ----
 

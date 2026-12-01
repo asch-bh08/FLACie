@@ -36,6 +36,7 @@ else if (allowed) { <nav class="subnav" aria-label="Server admin sections"><a hr
 }
 else
 {
+    <p class="hint"><a href="/setup">Setup guide</a>: the steps to set FLACie up, and where each one is.</p>
     <section class="admin-block" aria-label="Devices">
         <div class="shelf-head"><div><h2>Devices</h2><small>@cards.Count(c => c.Playing && !c.Paused) playing · @cards.Count open now</small></div></div>
         @if (error is not null) { <p class="form-error">@error</p> }

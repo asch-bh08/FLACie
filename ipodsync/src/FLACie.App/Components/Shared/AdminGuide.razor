@@ -1,0 +1,39 @@
+@inherits UserComponent
+@inject IConfiguration Conf
+@* The first run for a server's administrator (owner, 30 Nov: "the first time an admin opens the app, explain the setup and the options"): five
+   steps, each saying where it stands and where to set it. "Done" keeps it away (in the profile, so every device knows); /setup shows it again. *@
+@if (Session is not null && AdminAccess.Is(Session, Conf) && (Always || (Session.ProfileLoaded && !Session.AdminGuided)))
+{
+    <section class="admin-guide" aria-label="Setting up FLACie">
+        <p class="jam-kicker">FOR THE SERVER'S ADMIN</p>
+        <h2 class="k-section">Setting up <i>FLACie</i></h2>
+        <ol class="guide-steps">
+            <li class="@(Session.Jellyfin is not null || Session.Kind == "nas" ? "done" : "")">
+                <b>Your music</b><span>@(Session.Jellyfin is not null ? "Jellyfin is connected" : Session.Kind == "nas" ? "Playing from the NAS" : "Not connected yet"). Add a NAS or check where songs come from.</span>
+                <a class="k-btn-sm" href="/settings#sources">Library settings</a>
+            </li>
+            <li class="@(Session.Services.Any ? "done" : "")">
+                <b>Getting new songs</b><span>@(Session.Services.Any ? "Downloads are set up" : "Not set up: search can only play what you have"). Where songs are fetched from and where they are saved.</span>
+                <a class="k-btn-sm" href="/dashboard#downloads">Downloads</a>
+            </li>
+            <li>
+                <b>Who can do what</b><span>Everyone can import playlists and play everything. Fetching songs they don't have is for the accounts you allow.</span>
+                <a class="k-btn-sm" href="/dashboard#allow-downloads">Permissions</a>
+            </li>
+            <li>
+                <b>The DJ and Alexa</b><span>An AI DJ that talks between songs, and asking Alexa to play.</span>
+                <a class="k-btn-sm" href="/settings#dj">DJ settings</a>
+            </li>
+            <li>
+                <b>Devices and Jams</b><span>Move the music between phones, PCs and speakers, or listen together.</span>
+                <a class="k-btn-sm" href="/devices">Devices</a>
+            </li>
+        </ol>
+        @if (!Always) { <button class="k-btn primary" @onclick="() => { Session.MarkAdminGuided(); SaveProfile(); }">Done</button> }
+    </section>
+}
+
+@code {
+    /// <summary>Shown even after Done (the /setup page).</summary>
+    [Parameter] public bool Always { get; set; }
+}

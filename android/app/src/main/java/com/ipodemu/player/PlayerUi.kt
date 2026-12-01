@@ -162,6 +162,7 @@ sealed interface Screen {
     /** The download log (what the server fetched), as against [Downloads], the songs kept on the phone. */
     data object DownloadLog : Screen
     data object Headphones : Screen
+    data object Import : Screen
 }
 
 /** A sheet: its title, a line under it and its rows. A song's sheet (owner, 28 Nov: one More on both apps) also has [art], its cover beside the
@@ -272,7 +273,7 @@ fun PlayerHost(nav: PlayerNav) {
     // (ui.devicesOpen = true ...) still does: the flag puts the page on the stack (the player closes for it), and leaving the page clears the flag
     if (!ui.ipodTheme) {
         val pages = listOf(Screen.Devices to { ui.devicesOpen }, Screen.Jam to { ui.jamOpen }, Screen.Account to { ui.accountOpen },
-            Screen.DownloadLog to { ui.downloadsOpen }, Screen.Headphones to { ui.headphonesOpen })
+            Screen.DownloadLog to { ui.downloadsOpen }, Screen.Headphones to { ui.headphonesOpen }, Screen.Import to { ui.importOpen })
         LaunchedEffect(nav) {
             androidx.compose.runtime.snapshotFlow { pages.map { it.second() } }.collect { open ->
                 pages.forEachIndexed { i, (s, _) ->
@@ -288,6 +289,7 @@ fun PlayerHost(nav: PlayerNav) {
                 if (ui.accountOpen && Screen.Account !in now) ui.accountOpen = false
                 if (ui.downloadsOpen && Screen.DownloadLog !in now) ui.downloadsOpen = false
                 if (ui.headphonesOpen && Screen.Headphones !in now) ui.headphonesOpen = false
+                if (ui.importOpen && Screen.Import !in now) ui.importOpen = false
             }
         }
     }
@@ -421,6 +423,7 @@ private fun ScreenContent(screen: Screen, nav: PlayerNav, snap: PlayerSnap) {
         Screen.Account -> AccountScreen()
         Screen.DownloadLog -> DownloadsScreen()
         Screen.Headphones -> HeadphoneTestScreen()
+        Screen.Import -> ImportScreen()
     }
 }
 
@@ -582,8 +585,8 @@ fun openTrackSheet(app: App, nav: PlayerNav, t: Track, extra: List<SheetItem> = 
     if (t.isMusic) items += SheetItem("Share", Glyph.SHARE) { shareTrack(app, t) }
     if (t.source == com.ipodemu.library.TrackSource.JELLYFIN) {
         val off = app.offline.entry(t.path)
-        if (off == null) items += SheetItem("Download", Glyph.DOWNLOAD) { val n = app.offline.enqueue(listOf(t), com.ipodemu.library.offline.OfflineReason.MANUAL); app.ui.say(if (n > 0) "Downloading “${t.title}”" else "Already downloaded") }
-        else items += SheetItem(when (off.state) { com.ipodemu.library.offline.OfflineState.DONE -> "Remove download"; com.ipodemu.library.offline.OfflineState.FAILED -> "Download again"; else -> "Cancel download" }, if (off.state == com.ipodemu.library.offline.OfflineState.FAILED) Glyph.DOWN else Glyph.CLOSE) {
+        if (off == null) items += SheetItem("Save to phone", Glyph.DOWNLOADED) { val n = app.offline.enqueue(listOf(t), com.ipodemu.library.offline.OfflineReason.MANUAL); app.ui.say(if (n > 0) "Saving “${t.title}” to this phone" else "Already on this phone") }
+        else items += SheetItem(when (off.state) { com.ipodemu.library.offline.OfflineState.DONE -> "Remove from phone"; com.ipodemu.library.offline.OfflineState.FAILED -> "Save again"; else -> "Stop saving" }, if (off.state == com.ipodemu.library.offline.OfflineState.FAILED) Glyph.DOWN else Glyph.CLOSE) {
             if (off.state == com.ipodemu.library.offline.OfflineState.FAILED) app.offline.enqueue(listOf(t), com.ipodemu.library.offline.OfflineReason.MANUAL) else app.offline.remove(t.path)
         }
     }
@@ -856,7 +859,7 @@ private fun HomeScreen(nav: PlayerNav, snap: PlayerSnap) {
                     for ((label, glyph, go) in listOf<Triple<String, Glyph, () -> Unit>>(
                         Triple("Favourites", Glyph.HEART) { nav.push(Screen.Detail(DetailKind.FAVORITES)) },
                         Triple("Recent", Glyph.CLOCK) { nav.push(Screen.Detail(DetailKind.RECENT)) },
-                        Triple("Downloads", Glyph.DOWNLOADED) { nav.push(Screen.Downloads) },
+                        Triple("On this phone", Glyph.DOWNLOADED) { nav.push(Screen.Downloads) },
                         // car mode one tap from Home (owner, 12 Nov: "easy on/off")
                         Triple("Car", Glyph.CAR) { app.ui.carOpen = true },
                     )) {
@@ -871,7 +874,7 @@ private fun HomeScreen(nav: PlayerNav, snap: PlayerSnap) {
                     GlossPill(if (snap.shuffle) "Shuffle on" else "Shuffle off", { app.shuffleTap() }, icon = Glyph.SHUFFLE, height = 32.dp, primary = snap.shuffle)
                     GlossPill("Favourites", { nav.push(Screen.Detail(DetailKind.FAVORITES)) }, icon = Glyph.HEART, height = 32.dp)
                     GlossPill("Recent", { nav.push(Screen.Detail(DetailKind.RECENT)) }, icon = Glyph.CLOCK, height = 32.dp)
-                    GlossPill("Offline music", { nav.push(Screen.Downloads) }, icon = Glyph.DOWNLOADED, height = 32.dp)
+                    GlossPill("On this phone", { nav.push(Screen.Downloads) }, icon = Glyph.DOWNLOADED, height = 32.dp)
                     GlossPill("Recently added", { nav.push(Screen.Detail(DetailKind.DOWNLOADS)) }, icon = Glyph.PLUS, height = 32.dp)
                     moodList.forEach { m -> GlossPill(m, { mood = if (mood == m) null else m }, height = 32.dp, primary = mood == m) }
                 }
@@ -1426,7 +1429,7 @@ private fun playlistSheet(app: com.ipodemu.App, nav: PlayerNav, p: com.ipodemu.l
             }
         } },
         SheetItem("Delete playlist", Glyph.CLOSE) {
-            nav.sheet = SheetSpec("Delete “${p.name}”?", if (p.jfId != null) "It is also deleted from your Jellyfin account" else null, listOf(
+            nav.sheet = SheetSpec("Delete “${p.name}”?", if (p.jfId != null) "It is also deleted from your account" else null, listOf(
                 SheetItem("Delete", Glyph.CLOSE) { ud.deletePlaylist(p.id) }, SheetItem("Keep it", Glyph.CHECK) {}))
         },
     ))
@@ -1509,7 +1512,7 @@ private fun PlaylistsList(nav: PlayerNav) {
                         }
                     } },
                     SheetItem("Delete playlist", Glyph.CLOSE) {
-                    nav.sheet = SheetSpec("Delete “${p.name}”?", if (p.jfId != null) "It is also deleted from your Jellyfin account" else null, listOf(
+                    nav.sheet = SheetSpec("Delete “${p.name}”?", if (p.jfId != null) "It is also deleted from your account" else null, listOf(
                         SheetItem("Delete", Glyph.CLOSE) { ud.deletePlaylist(p.id) }, SheetItem("Keep it", Glyph.CHECK) {}))
                 })) },
                 height = 56.dp, leading = { ArtImage(first, Modifier.size(44.dp), thumb = true, corner = 10.dp) },
@@ -2132,8 +2135,11 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap) {
         else if (!imeUp && query.isBlank()) TopBar("Search your music", nav, showBack = true)
         else Spacer(Modifier.windowInsetsTopHeight(androidx.compose.foundation.layout.WindowInsets.statusBars))
         // the kit search field (ONE APP 1b): a rounded pill, r24, 48 tall, surface fill, the mic inside; the web's field is the same
-        SearchPill(query, { query = it }, "Songs, albums, artists", Modifier.padding(16.dp), shape = RoundedCornerShape(24.dp), background = Kit.surface2, borderColor = Kit.glassRim,
-            height = 48.dp, textSize = 16f, onSubmit = { searchFocus.clearFocus() }, trailing = {
+        // with nothing typed it is the big bar (owner, 30 Nov: "search needs to be better... big bar with history and then all the recents under"),
+        // as the web's Search; once typing, the usual size so results get the room
+        val big = query.isBlank()
+        SearchPill(query, { query = it }, "Songs, albums, artists", Modifier.padding(16.dp), shape = RoundedCornerShape(if (big) 28.dp else 24.dp), background = Kit.surface2, borderColor = Kit.glassRim,
+            height = if (big) 60.dp else 48.dp, textSize = if (big) 19f else 16f, onSubmit = { searchFocus.clearFocus() }, trailing = {
                 if (query.isNotEmpty()) IconAction(Glyph.CLOSE, "Clear search", { query = "" }, tint = sc.onBgDim, size = 44.dp, iconScale = 0.45f)
                 // speak to search; a request to the DJ ("play my pop playlist") is carried out instead
                 else DjMicButton(size = 38.dp, tint = sc.onBg, glass = Color.Transparent, onSearch = { query = it }, touch = 46.dp)
@@ -2930,6 +2936,8 @@ internal fun AccountAction() {
                 AccountPick.DOWNLOADS -> app.ui.downloadsOpen = true
                 AccountPick.RETRO -> openRetro(ctx)
                 AccountPick.CAR -> app.ui.carOpen = true
+                AccountPick.IMPORT -> app.ui.importOpen = true
+                AccountPick.AUDIO_TEST -> app.ui.headphonesOpen = true
                 AccountPick.SETTINGS -> { nav.nowPlaying = false; nav.push(Screen.Settings) }
                 AccountPick.SIGN_OUT -> { app.account.signOut(); app.ui.setLogin("") }
             }
@@ -2937,13 +2945,14 @@ internal fun AccountAction() {
     }
 }
 
-/** What More (the account menu) offers, in the web's order (TopBar.razor): Account, Settings, Car mode, Retro, then Server admin and Downloads
- * (administrators), and Sign out apart at the end. */
-enum class AccountPick { ACCOUNT, SETTINGS, CAR, RETRO, DASHBOARD, DOWNLOADS, SIGN_OUT }
+/** What More (the account menu) offers, in the web's order (TopBar.razor): Account, Settings, Import music, Car mode, Audio test, Retro, then
+ * Server admin and Downloads (administrators), and Sign out apart at the end. */
+enum class AccountPick { ACCOUNT, SETTINGS, IMPORT, CAR, AUDIO_TEST, RETRO, DASHBOARD, DOWNLOADS, SIGN_OUT }
 
 /** The menu's items for this person: the administrators' two only for administrators; Sign out only when signed in. Pure, unit-tested. */
 fun accountPicks(admin: Boolean, signedIn: Boolean): List<AccountPick> = buildList {
-    add(AccountPick.ACCOUNT); add(AccountPick.SETTINGS); add(AccountPick.CAR); add(AccountPick.RETRO)
+    // Import is for everyone (owner, 30 Nov): the server decides per song what it may fetch
+    add(AccountPick.ACCOUNT); add(AccountPick.SETTINGS); if (signedIn) add(AccountPick.IMPORT); add(AccountPick.CAR); add(AccountPick.AUDIO_TEST); add(AccountPick.RETRO)
     if (admin) { add(AccountPick.DASHBOARD); add(AccountPick.DOWNLOADS) }
     if (signedIn) add(AccountPick.SIGN_OUT)
 }
@@ -2954,11 +2963,14 @@ private fun AccountMenu(name: String, onClose: () -> Unit, onPick: (AccountPick)
     val app = LocalApp.current
     val sc = LocalScheme.current
     val kind = when (app.prefs.accountKind) { "nas" -> "NAS"; "" -> "Not signed in"; else -> "Jellyfin" }
-    androidx.compose.ui.window.Popup(alignment = Alignment.TopEnd, offset = androidx.compose.ui.unit.IntOffset(0, 140), onDismissRequest = onClose,
+    // as the web's account panel (1 Dec): on a phone it drops from the top across the screen, on a tablet it is a card at the right
+    val cfg = androidx.compose.ui.platform.LocalConfiguration.current
+    val narrow = cfg.screenWidthDp < 600
+    androidx.compose.ui.window.Popup(alignment = if (narrow) Alignment.TopCenter else Alignment.TopEnd, offset = androidx.compose.ui.unit.IntOffset(0, 140), onDismissRequest = onClose,
         properties = androidx.compose.ui.window.PopupProperties(focusable = true)) {
         // at most the screen less a margin, scrolling: on a phone on its side at big text Sign out was below the screen (SheetFit)
-        val cfg = androidx.compose.ui.platform.LocalConfiguration.current
-        Column(Modifier.padding(end = 8.dp).widthIn(min = 300.dp, max = 340.dp).heightIn(max = SheetFit.popupMaxHeight(cfg.screenHeightDp.toFloat()).dp)
+        Column((if (narrow) Modifier.padding(horizontal = 8.dp).width((cfg.screenWidthDp - 16).dp) else Modifier.padding(end = 8.dp).widthIn(min = 300.dp, max = 340.dp))
+            .heightIn(max = SheetFit.popupMaxHeight(cfg.screenHeightDp.toFloat()).dp)
             .clip(RoundedCornerShape(16.dp)).background(sc.top.mix(Color.Black, .45f))
             .border(1.dp, sc.cardBorder, RoundedCornerShape(16.dp)).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -2979,7 +2991,9 @@ private fun AccountMenu(name: String, onClose: () -> Unit, onPick: (AccountPick)
                         val (label, glyph) = when (pick) {
                             AccountPick.ACCOUNT -> "Account" to Glyph.ARTIST
                             AccountPick.SETTINGS -> "Settings" to Glyph.GEAR
+                            AccountPick.IMPORT -> "Import music" to Glyph.IMPORT
                             AccountPick.CAR -> "Car mode" to Glyph.CAR
+                            AccountPick.AUDIO_TEST -> "Audio test" to Glyph.HEADPHONES
                             AccountPick.RETRO -> "Retro" to Glyph.CASSETTE
                             AccountPick.DASHBOARD -> "Server admin" to Glyph.SHIELD
                             AccountPick.DOWNLOADS -> "Downloads" to Glyph.DOWNLOAD
@@ -3083,10 +3097,15 @@ private fun SearchIdle(nav: PlayerNav) {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 // a serif heading like every other section (owner, 25 Nov: the search page should match the rest of the app)
                 SerifTitle("Recent searches", Modifier.weight(1f), size = 24f)
-                DesignChip("Clear", false, { app.prefs.recentSearches = emptyList(); recent = emptyList() })
+                // a quiet word, not a chip (owner, 30 Nov: "clear all button looks like a result"), as the web's .rs-clear
+                Box(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(8.dp)).clickable { app.prefs.recentSearches = emptyList(); recent = emptyList() }
+                    .semantics { contentDescription = "Clear recent searches" }.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+                    KitTxt("Clear", KitStyle.SMALL, ipod = 13f, color = LocalScheme.current.onBgDim)
+                }
             }
-            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                recent.forEach { r -> DesignChip(r, false, { app.ui.searchQuery = r }) }
+            // the searches themselves as the web's small square buttons, wrapping under the bar (not a sideways strip of chips like the settings')
+            androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                recent.take(12).forEach { r -> SmallButton(r, { app.ui.searchQuery = r }, icon = Glyph.CLOCK) }
             }
         }
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -3101,7 +3120,7 @@ private fun SearchIdle(nav: PlayerNav) {
         androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             GlossPill("Favourites", { nav.push(Screen.Detail(DetailKind.FAVORITES)) }, icon = Glyph.HEART, height = 36.dp)
             GlossPill("Recent", { nav.push(Screen.Detail(DetailKind.RECENT)) }, icon = Glyph.CLOCK, height = 36.dp)
-            GlossPill("Offline music", { nav.push(Screen.Downloads) }, icon = Glyph.DOWNLOADED, height = 36.dp)
+            GlossPill("On this phone", { nav.push(Screen.Downloads) }, icon = Glyph.DOWNLOADED, height = 36.dp)
             GlossPill("Recently added", { nav.push(Screen.Detail(DetailKind.DOWNLOADS)) }, icon = Glyph.PLUS, height = 36.dp)
             GlossPill("Albums", { nav.push(Screen.Lib(LibKind.ALBUMS)) }, icon = Glyph.ALBUM, height = 36.dp)
             GlossPill("Artists", { nav.push(Screen.Lib(LibKind.ARTISTS)) }, icon = Glyph.ARTIST, height = 36.dp)

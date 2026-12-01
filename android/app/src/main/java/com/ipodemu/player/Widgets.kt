@@ -112,6 +112,8 @@ enum class Glyph {
     PENCIL,
     /** Download (a tray with an arrow into it), the web's "download"; DOWN is the chevron that closes a page. Last, so stored ordinals keep their meaning. */
     DOWNLOAD,
+    /** The audio test (headphones) and Import music, the web's "headphones" and "import" (one menu on every platform, 1 Dec). Last, so stored ordinals keep their meaning. */
+    HEADPHONES, IMPORT,
 }
 
 @Composable
@@ -257,7 +259,7 @@ fun DrawScope.drawGlyph(g: Glyph, c: Color) {
             drawLine(c, Offset(x(.4f), y(.5f)), Offset(x(.86f), y(.5f)), w, StrokeCap.Round)
             drawPath(path { moveTo(x(.7f), y(.34f)); lineTo(x(.86f), y(.5f)); lineTo(x(.7f), y(.66f)) }, c, style = line)
         }
-        Glyph.DOWNLOAD -> {}   // (drawn from the shared set above, never here)
+        Glyph.DOWNLOAD, Glyph.HEADPHONES, Glyph.IMPORT -> {}   // (drawn from the shared set above, never here)
         Glyph.PENCIL -> {
             // the body from the tip (lower left) to the cap (upper right), a line across where the cap starts
             drawPath(path { moveTo(x(.18f), y(.82f)); lineTo(x(.24f), y(.6f)); lineTo(x(.66f), y(.18f)); cubicTo(x(.7f), y(.14f), x(.86f), y(.3f), x(.82f), y(.34f))
@@ -382,6 +384,7 @@ fun GlossButton(
     touch: Dp = 0.dp,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val tick = rememberTick()
     val sc = LocalScheme.current
     val style = LocalStyle.current
     val src = remember { MutableInteractionSource() }
@@ -404,7 +407,7 @@ fun GlossButton(
             )
         }
     val action = (if (label != null) Modifier.semantics { contentDescription = label; role = androidx.compose.ui.semantics.Role.Button } else Modifier)
-        .combinedClickableNoRipple(src, enabled, onClick, onLongClick)
+        .combinedClickableNoRipple(src, enabled, tick(onClick), onLongClick)
     if (touch > size) Box(modifier.size(touch).then(action), contentAlignment = Alignment.Center) {
         Box(body, contentAlignment = Alignment.Center, content = content)
     }
@@ -421,6 +424,7 @@ fun GlossPill(
     text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: Glyph? = null, primary: Boolean = false,
     height: Dp = 46.dp,
 ) {
+    val tick = rememberTick()
     val style = LocalStyle.current
     // design I draws the kit's buttons: the main action as MainButton, the rest as SmallButton (the kit sets the sizes, so [height] is for the iPod skins)
     if (style.modern) {
@@ -450,7 +454,7 @@ fun GlossPill(
                     androidx.compose.ui.geometry.CornerRadius(size.height / 2),
                 )
             }
-            .combinedClickableNoRipple(src, true, onClick)
+            .combinedClickableNoRipple(src, true, tick(onClick))
             .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
     ) {

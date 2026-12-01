@@ -20,20 +20,20 @@ class OfflineKeepTest {
     // ---- the button ----
     @Test fun nothingKeptYetOffersDownload() {
         val s = KeepStatus.of((1..3).map { t(it) }, lookup(OfflineIndex()))
-        assertEquals("Download", s.label); assertEquals(KeepStatus.Kind.NONE, s.kind)
+        assertEquals("Save to phone", s.label); assertEquals(KeepStatus.Kind.NONE, s.kind)
     }
     @Test fun somePendingShowsHowFarItIs() {
         val s = KeepStatus.of((1..12).map { t(it) }, lookup(ix(*((1..3).map { it to OfflineState.DONE } + (4 to OfflineState.DOWNLOADING) + (5..12).map { it to OfflineState.QUEUED }).toTypedArray())))
-        assertEquals("Downloading 3 of 12", s.label); assertEquals(KeepStatus.Kind.BUSY, s.kind)
+        assertEquals("Saving 3 of 12", s.label); assertEquals(KeepStatus.Kind.BUSY, s.kind)
     }
     // on the owner's phone, Golden Era Mix said "Downloading 0 of 125" before it was ever tapped: 23 of its songs were on their way for Pop
     @Test fun songsOnTheirWayForAnotherListStillOfferTheRest() {
         val s = KeepStatus.of((1..10).map { t(it) }, lookup(ix(1 to OfflineState.QUEUED, 2 to OfflineState.DOWNLOADING, 3 to OfflineState.DONE)))
-        assertEquals("Download the other 7", s.label); assertEquals(KeepStatus.Kind.NONE, s.kind)
+        assertEquals("Save the other 7", s.label); assertEquals(KeepStatus.Kind.NONE, s.kind)
     }
     @Test fun allDoneSaysDownloadedAndOffersRemove() {
         val s = KeepStatus.of((1..2).map { t(it) }, lookup(ix(1 to OfflineState.DONE, 2 to OfflineState.DONE)))
-        assertEquals("Downloaded", s.label); assertEquals(KeepStatus.Kind.DONE, s.kind)
+        assertEquals("On this phone", s.label); assertEquals(KeepStatus.Kind.DONE, s.kind)
     }
     @Test fun failedOnesOfferAnotherTry() {
         val s = KeepStatus.of((1..2).map { t(it) }, lookup(ix(1 to OfflineState.DONE, 2 to OfflineState.FAILED)))
@@ -41,11 +41,11 @@ class OfflineKeepTest {
     }
     @Test fun halfKeptOffersTheRest() {
         val s = KeepStatus.of((1..4).map { t(it) }, lookup(ix(1 to OfflineState.DONE)))
-        assertEquals("Download the other 3", s.label); assertEquals(KeepStatus.Kind.NONE, s.kind)
+        assertEquals("Save the other 3", s.label); assertEquals(KeepStatus.Kind.NONE, s.kind)
     }
     @Test fun songsNotOnTheServerAreLeftOut() {
         val s = KeepStatus.of(listOf(t(1), t(2, TrackSource.LOCAL)), lookup(ix(1 to OfflineState.DONE)))
-        assertEquals("Downloaded", s.label)
+        assertEquals("On this phone", s.label)
         assertEquals("Not available", KeepStatus.of(listOf(t(2, TrackSource.LOCAL)), lookup(OfflineIndex())).label)
     }
 

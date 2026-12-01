@@ -20,7 +20,7 @@
     }
     else
     {
-        <p class="hint">Not looked up yet. FLACie asks MusicBrainz only when you press the button, and never changes your files or your Jellyfin.</p>
+        <p class="hint">Not looked up yet. FLACie asks MusicBrainz only when you press the button, and never changes your files or your library.</p>
         <div class="mb-actions"><button class="pill-btn" @onclick="Search" disabled="@busy">Find on MusicBrainz</button></div>
     }
     @if (busy) { <p class="hint" role="status">Looking it up…</p> }
@@ -30,7 +30,7 @@
         @if (pictures.Count == 0) { <p class="hint">The Cover Art Archive has no pictures for this release.</p> }
         else
         {
-            <p class="hint">Pictures from the Cover Art Archive. Choosing one replaces the cover shown for this song and its album in FLACie only; your files and Jellyfin are not changed.</p>
+            <p class="hint">Pictures from the Cover Art Archive. Choosing one replaces the cover shown for this song and its album in FLACie only; your files and your library are not changed.</p>
             <ul class="mb-pics">
                 @foreach (var (img, data) in pictures)
                 {

@@ -66,7 +66,7 @@ private fun TestSlider(value: Float, onChange: (Float) -> Unit, modifier: Modifi
     }
 }
 
-private val TABS = listOf("lr" to "1 · Left / right", "tone" to "2 · Tone generator", "bass" to "3 · Bass", "treble" to "4 · Treble & clarity", "space" to "5 · 3D & phase", "amp" to "Amp tips")
+private val TABS = listOf("lr" to "1 · Left / right", "tone" to "2 · Tone generator", "bass" to "3 · Bass", "treble" to "4 · Treble & clarity", "space" to "5 · 3D & phase", "tunes" to "6 · Test tunes", "speakers" to "7 · Speakers", "amp" to "Amp tips")
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -83,13 +83,14 @@ fun HeadphoneTestScreen() {
     var active by remember { mutableStateOf("") }
     val hz = ToneEngine.hzOf(pos)
 
-    // the music stops while testing; the tones stop when this screen goes
-    DisposableEffect(Unit) { app.player.pause(); onDispose { engine.stop() } }
+    // the music carries on while the page is open and pauses when a test starts (owner, 30 Nov: "not stop the music unless you play a tone");
+    // the tones stop when this screen goes
+    DisposableEffect(Unit) { onDispose { engine.stop() } }
     BackHandler { engine.stop(); ui.headphonesOpen = false }
     engine.level = level
     val running = engine.playing
 
-    fun play(id: String, mode: Mode) { active = id; engine.start(mode) }
+    fun play(id: String, mode: Mode) { app.player.pause(); active = id; engine.start(mode) }
     fun toggle(id: String, mode: Mode) { if (active == id && engine.playing) { engine.stop(); active = "" } else play(id, mode) }
     fun setHz(f: Double) { pos = ToneEngine.posOf(f); if (active == "tone" && engine.playing) engine.retune(ToneEngine.hzOf(pos)) }
 
@@ -114,12 +115,12 @@ fun HeadphoneTestScreen() {
 
     // ONE APP 1k: a Standard page of the frame (the shared top bar, the tab bar, the mini player); its own header only in the iPod theme's overlay
     val frameNav = LocalPlayerNav.current
-    FramePage(frameNav, "Headphone test") {
+    FramePage(frameNav, "Audio test") {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 620.dp).fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (frameNav == null) Row(verticalAlignment = Alignment.CenterVertically) {
                 IconAction(Glyph.BACK, "Back", { engine.stop(); ui.headphonesOpen = false }, tint = Color.White)
-                KitTxt("Headphone test", KitStyle.SECTION, ipod = 22f, modifier = Modifier.padding(start = 4.dp), color = Color.White, weight = FontWeight.Bold)
+                KitTxt("Audio test", KitStyle.SECTION, ipod = 22f, modifier = Modifier.padding(start = 4.dp), color = Color.White, weight = FontWeight.Bold)
             }
             // always visible: the level, Stop, and what is playing
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0x26FFFFFF)).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -211,6 +212,18 @@ fun HeadphoneTestScreen() {
                         Test("ud", "Low ↔ high", "Rises and falls in front of you. The hardest one; many people only hear it get brighter.", Mode.Spin("ud", 8.0))
                         Test("pin", "Phase: in phase", "Same noise in both ears. It should sit in the centre of your head.", Mode.Phase(true))
                         Test("pout", "Phase: out of phase", "One ear flipped. It should sound wide and hollow, outside the centre. If both sound the same, check the wiring or any “mono” setting.", Mode.Phase(false))
+                    }
+                    "tunes" -> Card {
+                        Hint("Short pieces made here, to hear how your headphones or speakers handle music rather than single tones.")
+                        Test("groove", "Bass groove", "A kick, a bass line and hi-hats. The kick should punch, the bass stay clear under it.", Mode.Groove)
+                        Test("chime", "Clarity chime", "Bells from middle to very high. Each should ring clean and separate, without hiss.", Mode.Chime)
+                        Test("pan", "Stereo sweep", "A note gliding left to right and back. It should move smoothly through the middle.", Mode.Pan)
+                    }
+                    "speakers" -> Card {
+                        Hint("For speakers and a subwoofer: how low they go, whether they are wired the right way round, and where the middle is.")
+                        Test("subpulse", "Sub pulses (35 Hz)", "A subwoofer should push air steadily; nothing should rattle.", Mode.SubPulse)
+                        Test("polarity", "Wiring check (polarity)", "Swaps every 3 seconds. In phase sounds fuller than out of phase; if it is the other way round, one speaker is wired backwards.", Mode.Polarity)
+                        Test("centre", "Centre image", "Should seem to come from straight between the speakers.", Mode.Centre)
                     }
                     else -> Card {
                         KitTxt("Using an amp with 250 Ω headphones", KitStyle.BODY, ipod = 18f, modifier = Modifier.padding(4.dp), color = Color.White, weight = FontWeight.Bold)

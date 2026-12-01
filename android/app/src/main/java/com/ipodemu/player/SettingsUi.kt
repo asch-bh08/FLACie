@@ -159,7 +159,7 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                         SettingRow("Autoplay", if (prefs.autoplay) "On" else "Off", toggle = true, desc = "When the queue ends, carry on with different songs that go with what was playing") { prefs.autoplay = !prefs.autoplay }
                         SettingRow("Fetch ahead", if (prefs.autoplayFetch) "On" else "Off", toggle = true, desc = "Download the next few Autoplay songs you don't have yet, so they are ready when needed") { prefs.autoplayFetch = !prefs.autoplayFetch }
                         SettingRow("Download on this phone when FLACie Web can't", if (prefs.downloadOnPhone) "On" else "Off", toggle = true, desc = "FLACie Web does your downloads when it is set up and reachable. With this on, this phone downloads the song itself when it isn't") { prefs.downloadOnPhone = !prefs.downloadOnPhone }
-                        SettingRow("Offline music", if (app.offline.doneCount > 0) "${com.ipodemu.library.offline.OfflineMath.songs(app.offline.doneCount)}, ${com.ipodemu.library.offline.OfflineMath.formatBytes(app.offline.usedBytes)}" else "None", chevron = true) { nav.push(Screen.Offline) }
+                        SettingRow("Songs on this phone", if (app.offline.doneCount > 0) "${com.ipodemu.library.offline.OfflineMath.songs(app.offline.doneCount)}, ${com.ipodemu.library.offline.OfflineMath.formatBytes(app.offline.usedBytes)}" else "None", chevron = true) { nav.push(Screen.Offline) }
                         // was only inside Offline music settings, where the owner couldn't find it
                         SettingRow("Download favourites automatically", if (prefs.offlineAutoFavorites) "On" else "Off", toggle = true, desc = "Every song you heart is kept on this phone so it plays with no signal") { prefs.offlineAutoFavorites = !prefs.offlineAutoFavorites; app.offlineSyncSoon() }
                         SettingRow("Streaming quality", desc = "Automatic and Always full play the original file. Data saver plays a smaller copy.", choices = listOf("Automatic", "Always full", "Data saver"), picked = prefs.streamQuality.coerceIn(0, 2), onPick = { prefs.streamQuality = it })
@@ -285,7 +285,7 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                             prefs.sharePlaylists = !prefs.sharePlaylists; app.account.schedulePush()
                         }
                         if (!ui.guest) SettingRow("Download log", "Open", chevron = true) { ui.downloadsOpen = true }
-                        SettingRow("Headphone test", "Tones, bass, 3D", chevron = true) { ui.headphonesOpen = true }
+                        SettingRow("Audio test", "Tones, test tunes, speakers", chevron = true) { ui.headphonesOpen = true }
                         // Alexa is linked on FLACie Web (parity, 7 Nov: the phone had no way there): the row opens that part of its Settings
                         if (!ui.guest && prefs.flacieWebUrl.isNotBlank()) SettingRow("Alexa", "Set up on FLACie Web", desc = "Play your music on an Echo by voice", chevron = true) {
                             ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(prefs.flacieWebUrl.trimEnd('/') + "/settings#alexa")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -399,17 +399,9 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                         androidx.compose.runtime.LaunchedEffect(web.available) {
                             if (web.available) srv = try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { web.settings() } } catch (_: Exception) { null }
                         }
-                        // what the server won't do isn't offered here: no import while it doesn't download or doesn't let this person import (FLACie Web's Dashboard)
                         val serverDownloads = srv?.downloads != false
-                        if (serverDownloads && srv?.bulk != false) {
-                            SettingRow("Import a playlist file", if (web.available) "Choose" else "Needs FLACie Web", chevron = web.available) {
-                                if (web.available) pick.launch(arrayOf("*/*")) else msg = "Open FLACie Web in a browser, signed in to the same Jellyfin account, and this phone finds it by itself."
-                            }
-                            if (web.available) LinkImportBox(showProgress = false, onStarted = { scope.launch(kotlinx.coroutines.Dispatchers.IO) { jobs = try { web.jobs() } catch (_: Exception) { jobs } } })
-                            jobs.take(3).forEach { j ->
-                                SettingRow(j.file, when (j.state) { "done" -> "Done ${j.total - j.failed}/${j.total}"; "waiting" -> "Waiting for space"; "cancelled" -> "Stopped"; else -> "${j.done}/${j.total}" }) { }
-                            }
-                        }
+                        // Import is for everyone (owner, 30 Nov), on its own page as on the web: the server decides per song what it may fetch
+                        SettingRow("Import music", "Playlist links and files", chevron = true) { ui.importOpen = true }
                         if (!serverDownloads) KitTxt("Downloads are turned off on this server. An administrator can turn them on in FLACie Web's Dashboard.", KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = sc.onBgDim, maxLines = 4)
                         fun change(block: () -> com.ipodemu.library.FlacieWebClient.ServerSettings) {
                             scope.launch(kotlinx.coroutines.Dispatchers.IO) { try { srv = block() } catch (e: Exception) { msg = e.message ?: "Couldn't reach FLACie Web" } }

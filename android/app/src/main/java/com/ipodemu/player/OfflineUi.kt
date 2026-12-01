@@ -63,7 +63,7 @@ fun OfflineScreen(nav: PlayerNav) {
         TopBar("Offline and storage", nav, showBack = true)
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(Modifier.widthIn(max = 620.dp).fillMaxSize(), contentPadding = PaddingValues(bottom = 30.dp)) {
-                item { SectionHeader("Downloaded") }
+                item { SectionHeader("On this phone") }
                 item {
                     Card {
                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -80,7 +80,7 @@ fun OfflineScreen(nav: PlayerNav) {
                     Card {
                         OfflineRow("Pause downloads", toggle = prefs.offlinePaused) { prefs.offlinePaused = !prefs.offlinePaused; tick++; if (!prefs.offlinePaused) m.kick() }
                         OfflineRow("Wi-Fi only", toggle = prefs.offlineWifiOnly) { prefs.offlineWifiOnly = !prefs.offlineWifiOnly; tick++; m.kick() }
-                        OfflineRow("Keep favourites offline", toggle = prefs.offlineAutoFavorites) { prefs.offlineAutoFavorites = !prefs.offlineAutoFavorites; tick++; app.offlineSyncSoon() }
+                        OfflineRow("Keep favourites on this phone", toggle = prefs.offlineAutoFavorites) { prefs.offlineAutoFavorites = !prefs.offlineAutoFavorites; tick++; app.offlineSyncSoon() }
                         OfflineRow("Favourites limit", value = if (prefs.offlineLimitGb == 0) "No limit" else "${prefs.offlineLimitGb} GB") {
                             prefs.offlineLimitGb = LIMITS[(LIMITS.indexOf(prefs.offlineLimitGb).coerceAtLeast(0) + 1) % LIMITS.size]; tick++; app.offlineSyncSoon()
                         }
@@ -102,8 +102,8 @@ fun OfflineScreen(nav: PlayerNav) {
                         }
                     }
                 }
-                item { SectionHeader("Offline music") }
-                if (entries.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(24.dp)) { Small("Nothing yet. Open a song's menu and choose Download, or switch on Keep favourites offline.", color = sc.onBgDim) } }
+                item { SectionHeader("Songs on this phone") }
+                if (entries.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(24.dp)) { Small("Nothing yet. Open a song's menu and choose Save to phone, or switch on Keep favourites on this phone.", color = sc.onBgDim) } }
                 items(entries.sortedWith(compareBy({ it.state != OfflineState.DONE }, { -it.addedMs })), key = { it.key }) { e ->
                     OfflineEntryRow(e, onPlay = { play(app, entries, e) }, onRemove = { m.remove(e.path) }, onRetry = { m.enqueue(listOf(e.toTrack()), e.reason) })
                 }
@@ -142,7 +142,7 @@ private fun MarkIcon(mark: DownloadMark, size: Dp) {
     val sc = LocalScheme.current
     val done = mark == DownloadMark.DOWNLOADED
     // a finished song is the full accent with the word "Offline" (an arrow alone meant nothing to the owner's dad; 1 Nov); one on its way is the same shape, quieter, so a list does not flicker
-    Row(Modifier.semantics(mergeDescendants = true) { contentDescription = if (done) "Downloaded" else "Downloading" }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(Modifier.semantics(mergeDescendants = true) { contentDescription = if (done) "On this phone" else "Saving to this phone" }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         GlyphIcon(Glyph.DOWNLOADED, Modifier.size(size), if (done) sc.accent else sc.onBgDim.copy(alpha = .7f))
         // on a playlist's page the arrow alone: its Download button already says the list is on the phone, and the word on every row cut the titles short (owner, 26 Nov)
         if (done && LocalPlaylistLook.current == null) KitTxt("Offline", KitStyle.SMALL, ipod = 11f, color = sc.accent, weight = FontWeight.SemiBold, maxLines = 1)
@@ -222,7 +222,7 @@ fun DownloadsScreen(nav: PlayerNav) {
     }
 
     Column(Modifier.fillMaxSize().background(Palette.bg)) {
-        TopBar("Offline music", nav, showBack = true) { TopAction(Glyph.GEAR, "Offline music settings") { nav.push(Screen.Offline) } }
+        TopBar("On this phone", nav, showBack = true) { TopAction(Glyph.GEAR, "Settings for songs on this phone") { nav.push(Screen.Offline) } }
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(Modifier.widthIn(max = 620.dp).fillMaxSize(), contentPadding = PaddingValues(bottom = 30.dp)) {
                 item {
@@ -242,8 +242,8 @@ fun DownloadsScreen(nav: PlayerNav) {
                 else item {
                     Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (songs.isNotEmpty()) {
-                            DesignChip("Play", false, { app.player.play(songs.map { it.toTrack() }, 0, context = "Offline music") }, icon = Glyph.PLAY)
-                            DesignChip("Shuffle", false, { app.player.play(songs.map { it.toTrack() }, songs.indices.random(), true, "Offline music") }, icon = Glyph.SHUFFLE)
+                            DesignChip("Play", false, { app.player.play(songs.map { it.toTrack() }, 0, context = "On this phone") }, icon = Glyph.PLAY)
+                            DesignChip("Shuffle", false, { app.player.play(songs.map { it.toTrack() }, songs.indices.random(), true, "On this phone") }, icon = Glyph.SHUFFLE)
                         }
                         if (failed > 0) DesignChip("Try again", false, { m.retryFailed() })
                     }
@@ -257,7 +257,7 @@ fun DownloadsScreen(nav: PlayerNav) {
                     if (trouble.size > 20) item { Box(Modifier.fillMaxWidth().padding(16.dp)) { Small("and ${trouble.size - 20} more", color = sc.onBgDim) } }
                 }
                 if (songs.isNotEmpty()) item { SectionHeader("Songs") }
-                items(songs, key = { "s" + it.key }) { e -> OfflineEntryRow(e, onPlay = { play(app, songs, e, "Offline music") }, onRemove = { m.remove(e.path) }) }
+                items(songs, key = { "s" + it.key }) { e -> OfflineEntryRow(e, onPlay = { play(app, songs, e, "On this phone") }, onRemove = { m.remove(e.path) }) }
                 if (entries.isNotEmpty()) item { Card { OfflineRow("Remove all downloads") { nav.sheet = SheetSpec("Remove all downloads?", DownloadsOverview.storageLine(doneCount, m.usedBytes), listOf(
                     SheetItem("Remove all", Glyph.CLOSE) { m.removeAll() }, SheetItem("Keep them", Glyph.CHECK) { })) } } }
             }
@@ -265,7 +265,7 @@ fun DownloadsScreen(nav: PlayerNav) {
     }
 }
 
-private fun play(app: com.ipodemu.App, entries: List<OfflineEntry>, e: OfflineEntry, context: String = "Offline music") {
+private fun play(app: com.ipodemu.App, entries: List<OfflineEntry>, e: OfflineEntry, context: String = "On this phone") {
     val done = entries.filter { it.state == OfflineState.DONE }
     val i = done.indexOfFirst { it.key == e.key }
     if (i < 0) return
@@ -316,13 +316,13 @@ fun KeepOfflineChip(tracks: List<Track>, nav: PlayerNav, listId: String?, title:
     fun start() {
         if (listId != null) m.setKept(listId, true)
         val n = m.keep(tracks, reason)
-        app.ui.say(if (n > 0) "Downloading ${OfflineMath.songs(n)}" + (if (listId != null) ". New songs added to “$title” download too" else "") else "Already on this phone")
+        app.ui.say(if (n > 0) "Saving ${OfflineMath.songs(n)} to this phone" + (if (listId != null) ". New songs added to “$title” are saved too" else "") else "Already on this phone")
         if (listId != null) app.offlineSyncSoon()
     }
     val tap = {
         when (st.kind) {
             KeepStatus.Kind.NONE, KeepStatus.Kind.FAILED -> start()
-            else -> nav.sheet = SheetSpec(if (st.kind == KeepStatus.Kind.BUSY) "Stop downloading “$title”?" else "Remove “$title”?", OfflineMath.songs(st.total) + (if (kept) ". Kept up to date" else ""), listOf(
+            else -> nav.sheet = SheetSpec(if (st.kind == KeepStatus.Kind.BUSY) "Stop saving “$title”?" else "Remove “$title”?", OfflineMath.songs(st.total) + (if (kept) ". Kept up to date" else ""), listOf(
                 SheetItem(if (st.kind == KeepStatus.Kind.BUSY) "Stop and remove" else "Remove", Glyph.CLOSE) {
                     if (listId != null) m.setKept(listId, false)
                     m.forget(tracks)

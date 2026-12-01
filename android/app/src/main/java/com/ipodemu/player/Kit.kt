@@ -268,6 +268,7 @@ fun MainButton(
  */
 @Composable
 fun SmallButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false, icon: Glyph? = null, enabled: Boolean = true) {
+    val tick = rememberTick()
     val sc = LocalScheme.current
     val shape = RoundedCornerShape(Kit.rButtonSmall)
     val h = kitSizes().small
@@ -277,7 +278,7 @@ fun SmallButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
     Row(
         modifier.heightIn(min = Kit.touch).clip(shape)
             .semantics { role = Role.Button; this.selected = selected }
-            .clickable(enabled = enabled, onClick = onClick).padding(vertical = (Kit.touch - h).coerceAtLeast(0.dp) / 2)
+            .clickable(enabled = enabled, onClick = tick(onClick)).padding(vertical = (Kit.touch - h).coerceAtLeast(0.dp) / 2)
             .height(h).clip(shape).graphicsLayer { alpha = if (enabled) 1f else .45f }
             .background(sc.onBg.copy(alpha = sc.onBg.alpha * k)).border(1.dp, sc.onBg.copy(alpha = .28f * (1f - k)), shape)
             .padding(horizontal = KitTokens.chipPadX),
@@ -301,12 +302,13 @@ fun Slot(
     /** the icon alone, a size up (owner, 28 Nov: "no labels on the obvious stuff"); [word] stays its name for screen readers via [description] */
     iconOnly: Boolean = false,
 ) {
+    val tick = rememberTick()
     val shape = RoundedCornerShape(Kit.rSlot)
     Column(
         modifier.height(if (compact) 40.dp else kitSizes().slot).clip(shape).background(if (on) ink else fill)
             .then(if (rim && !on) Modifier.border(1.dp, Kit.glassRim, shape) else Modifier).focusRing(shape)
             .semantics(mergeDescendants = true) { contentDescription = description; role = if (tab) Role.Tab else Role.Button; if (on) stateDescription = "Selected" }
-            .clickable(onClick = onClick).padding(horizontal = 4.dp),
+            .clickable(onClick = tick(onClick)).padding(horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
     ) {
         val fg = if (on) onInk else ink
@@ -319,11 +321,12 @@ fun Slot(
 /** An icon button: a 52 dp rounded square of glass (48 when tight), never under a 48 dp touch target; on = the icon in the accent. */
 @Composable
 fun IconButton(icon: Glyph, description: String, onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean = false, tint: Color = LocalScheme.current.onBg) {
+    val tick = rememberTick()
     val accent = LocalScheme.current.accent
     val d = kitSizes().icon
     Box(
         modifier.size(maxOf(d, Kit.touch)).clip(RoundedCornerShape(Kit.rButton)).semantics { contentDescription = description; role = Role.Button; if (on) stateDescription = "On" }
-            .clickable(onClick = onClick),
+            .clickable(onClick = tick(onClick)),
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.size(d).clip(RoundedCornerShape(Kit.rButton)).background(Kit.glassFill).border(1.dp, Kit.glassRim, RoundedCornerShape(Kit.rButton)), contentAlignment = Alignment.Center) {
@@ -611,4 +614,16 @@ private fun SheetTileRow(item: SheetItem, colours: SheetColours, modifier: Modif
 internal fun Color.toArgbInt(): Int {
     fun c(x: Float) = (x.coerceIn(0f, 1f) * 255f + .5f).toInt()
     return (c(alpha) shl 24) or (c(red) shl 16) or (c(green) shl 8) or c(blue)
+}
+
+
+/**
+ * A light tick on a tap (item 33, owner 30 Nov: the app "feels finicky with buttons, give me some haptic where you can"): the phone's own
+ * key-tap feedback, so it follows the system's touch-feedback setting. Every shared button (GlossButton, GlossPill, SmallButton, Slot,
+ * IconButton, IconAction, AccentPlay) wraps its tap in it, so every screen gets it at once.
+ */
+@Composable
+fun rememberTick(): (() -> Unit) -> (() -> Unit) {
+    val view = androidx.compose.ui.platform.LocalView.current
+    return { f -> { view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP); f() } }
 }

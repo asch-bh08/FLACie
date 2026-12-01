@@ -356,6 +356,8 @@ fun speedSheet(app: com.ipodemu.App): SheetSpec {
 @Composable
 private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.library.Track) {
     val app = LocalApp.current
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val sc = LocalScheme.current
     val pos by rememberPosition(app.player, snap.playing)
     val dur = app.player.durationMs
@@ -413,7 +415,9 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
             }
             Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(42.dp).clip(CircleShape).background(main)) {
-                    IconAction(if (snap.playing) Glyph.PAUSE else Glyph.PLAY, if (snap.playing) "Pause" else "Play", { app.player.toggle() }, tint = Color(DesignColour.readableOn(main.toArgb())), size = 42.dp, iconScale = .46f)
+                    // a long press is volume to max and back (owner, 30 Nov: max "without opening anything"), with a tick
+                    IconAction(if (snap.playing) Glyph.PAUSE else Glyph.PLAY, if (snap.playing) "Pause" else "Play", { app.player.toggle() }, tint = Color(DesignColour.readableOn(main.toArgb())), size = 42.dp, iconScale = .46f,
+                        onLongClick = { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); app.ui.say(if (com.ipodemu.playback.VolumeMax.toggle(ctx)) "Volume at max" else "Volume back down") })
                 }
             }
             IconAction(Glyph.NEXT, "Next", { app.player.next() })

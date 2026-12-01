@@ -40,6 +40,13 @@ class ToneEngine {
         data class Phase(val inPhase: Boolean) : Mode
         /** path: circle, lr (across the front), fb (front to back), ud (low to high) */
         data class Spin(val path: String, val secs: Double) : Mode
+        // test tunes and speaker checks (owner, 30 Nov: "some default tunes, bassy, clarity" and "general tones for speakers"), as the web's audio test
+        data object Groove : Mode
+        data object Chime : Mode
+        data object Pan : Mode
+        data object SubPulse : Mode
+        data object Polarity : Mode
+        data object Centre : Mode
     }
 
     /** What is playing, shown on the screen. Updated from the audio thread about ten times a second. */
@@ -222,6 +229,46 @@ class ToneEngine {
                     val farG = (1f - 0.55f * abs(side).toFloat()); val upDown = 1f
                     if (side >= 0) { r = near * (0.8f + 0.2f * abs(side).toFloat()) * upDown; l = farLp * farG * 0.9f } else { l = near * (0.8f + 0.2f * abs(side).toFloat()) * upDown; r = farLp * farG * 0.9f }
                 }
+                Mode.Groove -> {
+                    // 112 bpm in eighths: a kick on each beat pair, a filtered saw bass line, hi-hats between
+                    val beat = 60.0 / 112 / 2; val step = (t / beat).toInt(); val tt = t % beat
+                    var kick = 0f
+                    if (step % 4 == 0) { val f = 45.0 + 105.0 * exp(-tt / 0.05); phase2 += f / sr; kick = sin(2 * PI * phase2).toFloat() * (min(1.0, tt / 0.003) * exp(-tt / 0.12)).toFloat() }
+                    val note = GROOVE[step % GROOVE.size]; phase += note / sr
+                    val saw = ((2 * (phase - kotlin.math.floor(phase)) - 1)).toFloat()
+                    lp1 += LP220 * (saw - lp1); val bass = lp1 * (0.06 + 0.94 * exp(-tt / (beat * 0.45))).toFloat()
+                    val w = white(); hp1 = 0.2f * (hp1 + w - hpPrev); hpPrev = w
+                    val hat = hp1 * (if (step % 2 == 1) 0.5f else 0.2f) * exp(-tt / 0.015).toFloat()
+                    hz = note; status = "Bass groove: the kick should punch, the bass line stay clear under it, the hi-hats crisp"
+                    val v = kick * 0.75f + bass * 0.5f + hat * 0.9f; l = v; r = v
+                }
+                Mode.Chime -> {
+                    // a bell every 0.32 s up a scale; each rings on (three partials, the higher dying first) under the next ones
+                    val idx = (t / 0.32).toInt(); var v = 0.0
+                    for (k in 0..4) {
+                        val i = idx - k; if (i < 0) break
+                        val age = t - i * 0.32; val f = CHIME[i % CHIME.size]
+                        for ((j, m) in doubleArrayOf(1.0, 2.76, 5.4).withIndex()) v += sin(2 * PI * f * m * t) * 0.25 / (j + 1) * exp(-age / (0.45 - j * 0.12)) * min(1.0, age / 0.002)
+                    }
+                    hz = CHIME[idx % CHIME.size]; status = "Clarity chime: each bell should ring clean and separate, the high ones sparkle without hiss"
+                    l = v.toFloat(); r = l
+                }
+                Mode.Pan -> {
+                    phase += 440.0 / sr; val v = wave(Wave.TRIANGLE, phase) * 0.7f; val p = sin(t * 0.8)   // -1 left .. +1 right
+                    val a = (p + 1) * PI / 4; l = v * cos(a).toFloat(); r = v * sin(a).toFloat(); spot = Pair(p.toFloat(), 1f)
+                    hz = 440.0; status = "Stereo sweep: the note should glide smoothly from left to right and back, through the middle"
+                }
+                Mode.SubPulse -> {
+                    val tt = t % 1.2; phase += 35.0 / sr
+                    val v = sin(2 * PI * phase).toFloat() * (min(1.0, tt / 0.02) * exp(-tt / 0.35)).toFloat(); l = v; r = v
+                    hz = 35.0; status = "Sub pulses at 35 Hz: a subwoofer should push air steadily; nothing should rattle or buzz"
+                }
+                Mode.Polarity -> {
+                    val inPhase = (t / 3.0).toInt() % 2 == 0; phase += 80.0 / sr; val v = sin(2 * PI * phase).toFloat() * 0.8f
+                    l = v; r = if (inPhase) v else -v; hz = 80.0
+                    status = if (inPhase) "Wiring check, IN phase: the bass should sound full and centred" else "Wiring check, OUT of phase: this should sound thinner. If it sounds fuller, one speaker is wired the wrong way round"
+                }
+                Mode.Centre -> { val v = pink() * 0.8f; l = v; r = v; status = "Centre image: the noise should seem to come from straight between the speakers" }
             }
             n++
         }
@@ -232,6 +279,10 @@ class ToneEngine {
     }
 
     companion object {
+        private val GROOVE = doubleArrayOf(41.2, 41.2, 49.0, 55.0, 41.2, 61.7, 55.0, 49.0)
+        private val CHIME = doubleArrayOf(523.3, 659.3, 784.0, 1046.5, 1318.5, 1568.0, 2093.0, 2637.0)
+        // a one-pole low-pass at about 220 Hz for the groove's bass (48 kHz; close enough at 44.1)
+        private val LP220 = (1 - exp(-2 * PI * 220.0 / 48000)).toFloat()
         const val MIN_HZ = 1.0
         const val MAX_HZ = 44000.0
         /** Slider position 0..1 to Hz (log scale, 1 Hz to 44 kHz) and back. */

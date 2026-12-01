@@ -803,6 +803,8 @@ private fun HomeScreen(nav: PlayerNav, snap: PlayerSnap) {
             if (!online) item { OfflineChip(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
             // the first visit: where things are, once (as on the web); Got it puts it away for good
             if (modern && !welcomed(app).value) item(key = "welcome") { WelcomeCard { welcomed(app).value = true; app.prefs.welcomed = true } }
+            // the first run for a server's admin (item 39, the web's AdminGuide): the setup, step by step, until Done
+            if (modern && app.ui.isAdmin && !app.ui.guest) item(key = "adminGuide") { AdminGuideCard(nav) }
             if (!modern) item { NowPlayingCard(snap, nav) { val s = lib.songs(); if (s.isNotEmpty()) { app.player.shuffleAll(s) } } }
             if (com.ipodemu.PermissionPlan.showMediaNotice(app.ui.loginMode, app.ui.mediaAccess)) item { MediaAccessNotice(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
             // design I: Favourites, Recent, Downloads, Recently added and the moods as outlined chips (the chosen mood filled); Shuffle all is in the hero
@@ -3210,6 +3212,39 @@ fun clearQueueWithUndo(app: com.ipodemu.App) {
 }
 
 /** Home's one-time welcome: where Home, Search, Library and Retro are, in a few lines. */
+/** The server admin's setup guide on Home (item 39, owner 30 Nov: "the first time an admin opens the app, explain the setup"), as the web's:
+ *  five steps, each with where it is set; Done puts it away on this phone. */
+@Composable
+private fun AdminGuideCard(nav: PlayerNav) {
+    val app = LocalApp.current
+    val sc = LocalScheme.current
+    var done by remember { mutableStateOf(app.prefs.adminGuided) }
+    if (done) return
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0x14FFFFFF)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        KitTxt("FOR THE SERVER'S ADMIN", KitStyle.LABEL, ipod = 12f, color = sc.accent)
+        SerifTitle("Setting up FLACie", size = 28f, italicWords = 1)
+        val steps = listOf(
+            Triple("Your music", "Where songs come from: Jellyfin, a NAS.", "Library settings" to { nav.push(Screen.Settings) }),
+            Triple("Getting new songs", "Where songs are fetched from and saved.", "Downloads" to { nav.push(Screen.Settings) }),
+            Triple("Who can do what", "Everyone can import and play everything; fetching new songs is for the accounts you allow, in FLACie Web's Server admin.", null),
+            Triple("The DJ and Alexa", "An AI DJ that talks between songs, and asking Alexa to play.", "DJ settings" to { nav.push(Screen.Settings) }),
+            Triple("Devices and Jams", "Move the music between phones, PCs and speakers, or listen together.", "Devices" to { app.ui.devicesOpen = true }),
+        )
+        steps.forEachIndexed { i, (title, what, go) ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                KitTxt("${i + 1}", KitStyle.BODY, ipod = 15f, weight = FontWeight.Bold, color = sc.onBgDim)
+                Column(Modifier.weight(1f)) {
+                    KitTxt(title, KitStyle.BODY, ipod = 15f, weight = FontWeight.Bold)
+                    KitTxt(what, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 3)
+                }
+                go?.let { (label, action) -> SmallButton(label, action) }
+            }
+        }
+        SmallButton("Done", { done = true; app.prefs.adminGuided = true }, selected = true)
+    }
+}
+
 @Composable
 private fun WelcomeCard(onDone: () -> Unit) {
     val sc = LocalScheme.current

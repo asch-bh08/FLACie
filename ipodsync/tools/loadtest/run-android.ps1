@@ -1,4 +1,4 @@
-﻿# Unattended Android load measurement of FLACie against the 10,000-song mock Jellyfin, on the headless emulator.
+# Unattended Android load measurement of FLACie against the 10,000-song mock Jellyfin, on the headless emulator.
 #
 #   powershell -NoProfile -File run-android.ps1 -Apk <path.apk> -Label before|after -Profile fast|slow|flaky|ratelimit
 #           [-Window 120] [-Port 8296] [-Items 10000] [-Out <result.json>] [-Scenarios first-sync,scrolling,skip-burst,warm-start,kill-restore]
@@ -9,11 +9,12 @@
 # (run-android-matrix.ps1 does that for all four profiles.)
 #
 # -HoldOnly   boot + install, then wait until the file given by -StopFile exists (or -HoldMinutes pass), then tear down: a driver-development session.
-# -Reuse      do not boot/kill: use the emulator that is already online (still needs the lock if anybody else may start one).
+# -Gpu        emulator drawing: 'host' (default, the new PC's RTX card draws the screens) or 'swiftshader_indirect' (software, for a PC without a usable GPU).
+# -Reuse     do not boot/kill: use the emulator that is already online (still needs the lock if anybody else may start one).
 param(
   [string]$Apk, [string]$Label = 'run', [string]$Profile = 'fast', [int]$Window = 120, [int]$Port = 8296, [int]$Items = 10000,
   [string]$Out = '', [string]$Scenarios = 'first-sync,scrolling,skip-burst,warm-start,kill-restore',
-  [string]$Avd = 'flacie_phone', [int]$Memory = 2048, [switch]$HoldOnly, [int]$HoldMinutes = 14, [string]$StopFile = "$env:TEMP\flacie-android-stop",
+  [string]$Avd = 'flacie_phone', [int]$Memory = 4096, [string]$Gpu = 'host', [switch]$HoldOnly, [int]$HoldMinutes = 14, [string]$StopFile = "$env:TEMP\flacie-android-stop",
   [switch]$Reuse, [switch]$Motion, [string]$Shots = '', [int]$BootTimeoutSec = 420, [string]$Driver = 'run-android.mjs', [string]$Extra = ''
 )
 $ErrorActionPreference = 'Stop'
@@ -40,8 +41,8 @@ try {
     if ($online) { throw 'an emulator is already online: another run owns it (use -Reuse to drive it anyway)' }
     # only an emulator this run boots is shut down at the end: refusing because another run owns one must leave that one alone (25 Nov: a refused run used to shut down the other run's emulator here)
     $script:ownsEmulator = $true
-    Log "booting AVD $Avd headless (memory $Memory MB)"
-    $emu = Start-Process -FilePath $emuExe -WindowStyle Hidden -PassThru -ArgumentList @('-avd', $Avd, '-no-window', '-no-audio', '-no-snapshot', '-no-boot-anim', '-gpu', 'swiftshader_indirect', '-memory', "$Memory", '-netfast')
+    Log "booting AVD $Avd headless (memory $Memory MB, gpu $Gpu)"
+    $emu = Start-Process -FilePath $emuExe -WindowStyle Hidden -PassThru -ArgumentList @('-avd', $Avd, '-no-window', '-no-audio', '-no-snapshot', '-no-boot-anim', '-gpu', $Gpu, '-memory', "$Memory", '-netfast')
   }
   & $adb wait-for-device
   # this script uninstalls and clears the app: only ever on an emulator, never on a phone (even with -Reuse)

@@ -1109,3 +1109,7 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
 - Web specs: 322 passed, 6 failed. Fixed: Home's circle selector had lost the hover warm-up of a song's start (Quick picks started slow); it warms again (27 ms after Play). 1z-settings followed the renames (Import music, the sign-in serif title). 1z-discman-fit passed on rerun (flake).
 - Web deployed 07:44: healthz ok, the new sign-in page live. Rollback tag rollback-20261201-pre-b149.1 (= b149); removed rollback-20261130-pre-b149.
 - Running: cold-start reruns b148 vs b149.1 (first run 1.84 vs 2.14 s), MSI rebuild with the warm fix. Then the pre-release.
+
+## 08:00 b149.1 released
+- Pre-release v1.0.0-b149.1 with the APK (Android 165) and the MSI (rebuilt with the warm fix). Web deployed earlier. Report: docs/report-b149.1.md.
+- Cold start, 9 starts each: b148 median 1.98 s, b149.1 1.90 s. Now Playing memory 142 vs 138 MB; tap to playing 1.30 vs 1.32 s. Level.

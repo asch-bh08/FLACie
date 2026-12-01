@@ -12,6 +12,7 @@
 | | Phone tabs cut their words on small phones | Words whole; the chosen tab is a rounded square |
 | | Lyrics missing for songs tagged with the wrong artist | Found by the song's length |
 | | Jellyfin dropping your sign-in made the player skip every song | It takes you to sign in instead |
+| | Home's new circle selector had lost the head start a song gets while you point at it (found by the tests this morning) | Fixed: a Quick pick starts 27 ms after Play |
 | | Import playlists was admin-only | Everyone (fetching missing songs stays with allowed accounts) |
 | | Audio test stopped the music when you opened it | Music carries on until you start a test |
 | | Dad's account had copies of your hearts | Admin → favourites clean-up takes them back out (his own kept, both profiles backed up first, his phone won't re-add them, he can still heart them later) |
@@ -34,13 +35,16 @@
 | | b148 | b149.1 |
 |---|---|---|
 | Sign-in to library | 6.7 s | 6.6 s |
+| Cold start (app closed → first screen, median of 9) | 1.98 s | 1.90 s |
+| Tap a song → playing (Now Playing open) | 1.30 s | 1.32 s |
 | First song plays during 40 fast skips | 1.3 s | 1.4 s |
 | Last song ready after 40 fast skips | 6.4 s | 6.6 s |
 | Memory after first sync | 76 MB | 72 MB |
 | Memory after warm start | 79 MB | 80 MB |
+| Memory with Now Playing open | 142 MB | 138 MB |
 | Crashes / freezes | 0 | 0 |
 
-Level with b148: the new pages cost nothing. Seek, search, cold start and CPU aren't measured by this test rig yet. Scroll timings swung 0-38 ms run to run, too noisy to compare.
+Level with b148: the new pages cost nothing. Seek, search and CPU aren't measured by this test rig yet. Scroll timings swung 0-38 ms run to run, too noisy to compare.
 
 ## Screens
 

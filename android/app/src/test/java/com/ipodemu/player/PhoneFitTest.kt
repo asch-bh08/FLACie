@@ -106,8 +106,10 @@ class PhoneFitTest {
 
     // 240 upright since 12 Nov (the owner: the 300 left an empty band over the greeting)
     @Test fun homeHeroIsAsBeforeOnAnOrdinaryPhone() {
-        assertEquals(HomeFit.Hero(240f, 40f), HomeFit.hero(412f, 915f, 1f))
-        assertEquals(HomeFit.Hero(240f, 40f), HomeFit.hero(320f, 568f, 1f))
+        // upright: the 40 sp headline, and no taller than it needs (no empty band over the greeting, owner 1 Dec)
+        HomeFit.hero(412f, 915f, 1f).let { assertEquals(40f, it.headlineSp); assertTrue(it.height in 160f..200f) }
+        // upright: the 40 sp headline, and no taller than it needs (no empty band over the greeting, owner 1 Dec)
+        HomeFit.hero(320f, 568f, 1f).let { assertEquals(40f, it.headlineSp); assertTrue(it.height in 160f..200f) }
     }
 
     @Test fun homeHeroLeavesRoomOnItsSideAndTheHeadlineFitsIt() {

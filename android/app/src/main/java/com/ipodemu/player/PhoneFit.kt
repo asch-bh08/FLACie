@@ -161,7 +161,9 @@ object HomeFit {
         var sp = 40f
         fun need() = TOP + fitLine(11f, fs) + 6f + 2 * sp * 1.05f * fs + 8f
         while (sp > 24f && (need() > h || sp * fs > 52f)) sp -= 2f
-        return Hero(h, sp)
+        // upright, no taller than the greeting and headline need, plus a little air (owner, 1 Dec: the phone still had an empty band over the
+        // greeting, which the web had closed): the rest of Home gets the room
+        return Hero(if (width > height) h else minOf(h, need() + 16f), sp)
     }
 }
 

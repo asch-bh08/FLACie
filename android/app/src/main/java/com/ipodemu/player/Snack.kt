@@ -34,12 +34,12 @@ fun SnackHost(ui: UiState, modifier: Modifier = Modifier) {
             enter = androidx.compose.animation.slideInVertically(androidx.compose.animation.core.spring(0.7f, 420f)) { it / 2 } + androidx.compose.animation.fadeIn(),
         ) {
         Row(
-            Modifier.clip(RoundedCornerShape(14.dp)).background(Kit.surface3).clickable { if (ui.snack === s) ui.snack = null }.padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+            Modifier.clip(RoundedCornerShape(14.dp)).background(Kit.surface3).clickable { if (ui.snack === s) ui.snack = null }.padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Body(s.text, Modifier.padding(vertical = 10.dp), color = if (s.warn) Kit.amber else Color.White, maxLines = 2)
+            Body(s.text, Modifier.padding(vertical = 12.dp), color = if (s.warn) Kit.amber else Color.White, maxLines = 2)
             if (s.actionLabel != null) {
-                Body(s.actionLabel, Modifier.clip(RoundedCornerShape(10.dp)).clickable { ui.snack = null; s.action?.invoke() }.padding(horizontal = 12.dp, vertical = 10.dp), weight = FontWeight.ExtraBold, color = LocalScheme.current.accent)
+                Body(s.actionLabel, Modifier.clip(RoundedCornerShape(10.dp)).clickable { ui.snack = null; s.action?.invoke() }.padding(horizontal = 12.dp, vertical = 12.dp), weight = FontWeight.ExtraBold, color = LocalScheme.current.accent)
             }
         }
         }

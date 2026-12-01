@@ -115,7 +115,7 @@ fun CarScreen(onExit: () -> Unit) {
                     contentAlignment = Alignment.Center,
                 ) { GlyphIcon(Glyph.CLOSE, Modifier.size(26.dp), ink) }   // the ✕ alone (owner, 28 Nov: no word on the obvious), as the web
                 Spacer(Modifier.weight(1f))
-                Box(Modifier.clip(RoundedCornerShape(50)).background(accent.copy(alpha = .22f)).padding(horizontal = 12.dp, vertical = 6.dp)) {
+                Box(Modifier.clip(RoundedCornerShape(50)).background(accent.copy(alpha = .22f)).padding(horizontal = 12.dp, vertical = 8.dp)) {
                     MonoLabel("● Car mode", size = 12f, color = accent)
                 }
             }
@@ -142,14 +142,14 @@ fun CarScreen(onExit: () -> Unit) {
                         detectHorizontalDragGestures(onDragStart = { dx = 0f }, onDragEnd = {
                             if (dx < -80f) { viz = nextCarVisual(viz); app.prefs.carVisual = viz } else if (dx > 80f) { viz = prevCarVisual(viz); app.prefs.carVisual = viz }
                         }) { c, d -> c.consume(); dx += d }
-                    }.padding(10.dp),
+                    }.padding(12.dp),
             ) {
                 LiveGraph(viz, analysis, snap.playing, maxHeight, accent, tone, ground)
                 MonoLabel(CarVisuals.firstOrNull { it.first == viz }?.second ?: "", Modifier.align(Alignment.TopEnd), size = 12f, color = Color(0xA6F4EFE6))
             }
         }
         val controls: @Composable (Modifier) -> Unit = { m ->
-            Column(m, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(m, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     CarButton("Previous", Modifier.weight(1f), 88.dp, tone, ink, onClick = { app.player.prev() }) { GlyphIcon(Glyph.PREV, Modifier.size(36.dp), ink) }
                     CarButton(if (snap.playing) "Pause" else "Play", Modifier.weight(1.4f), 88.dp, accent, ink, onClick = { app.player.toggle() }) {
@@ -158,7 +158,7 @@ fun CarScreen(onExit: () -> Unit) {
                     CarButton("Next", Modifier.weight(1f), 88.dp, tone, ink, onClick = { app.player.next() }) { GlyphIcon(Glyph.NEXT, Modifier.size(36.dp), ink) }
                 }
                 // the player bar's other buttons too (owner, 12 Nov: "keep this, or what you can of it, in car mode"): shuffle and repeat at the ends
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     CarButton(if (snap.shuffle) "Shuffle on" else "Shuffle off", Modifier.weight(1f), 72.dp, if (snap.shuffle) accent.copy(alpha = .3f) else ink.copy(alpha = .12f), ink, on = snap.shuffle,
                         onClick = { app.shuffleTap() }) { GlyphIcon(Glyph.SHUFFLE, Modifier.size(28.dp), if (snap.shuffle) accent else ink) }
                     app.userData.rev
@@ -181,7 +181,7 @@ fun CarScreen(onExit: () -> Unit) {
                 }
             }
         }
-        if (wide) Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+        if (wide) Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 top(); song(Modifier.fillMaxWidth()); seek(); graph(Modifier.weight(1f).fillMaxWidth())
             }

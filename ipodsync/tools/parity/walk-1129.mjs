@@ -194,6 +194,8 @@ const fresh = async () => {
 };
 const lib = async (re) => { await fresh(); await tab('Library'); await tapRe(re); };
 // a list reopens where it was left (new PC, 1 Dec: Songs opened at the S's, its Filters row out of sight above): back to the top first
+// Search's chip row (Overview, Songs ... Explore) runs off the right edge: slide it left so Explore is on screen
+const chipRowLeft = async () => { const o = nodesNow().find((x) => label(x) === 'Overview'); if (o) { sh(`input swipe ${W * 0.9} ${o.cy} ${W * 0.1} ${o.cy} 300`); await sleep(900); } };
 const toTop = async () => { for (let i = 0; i < 6; i++) { sh(`input swipe ${W / 2} ${H * 0.3} ${W / 2} ${H * 0.85} 120`); await sleep(250); } await sleep(900); };
 const openNp = async () => {
   await lib(/^Songs$/); await tapRe(/^Song \d+$/, 0.25); await sleep(3500);
@@ -208,8 +210,8 @@ const steps = {
   // Library with the songs in (old bug 1: tiles cut at 360); library-empty is only shot before the seed
   library: async () => { await fresh(); await tab('Library'); await sleep(800); },
   // Search > Explore (the chip row under the empty search bar) with the Filters panel open (item 20: the web's one-tap chips), then with Lossless tapped on
-  'library-filters': async () => { await fresh(); await tab('Search'); await tapRe(/^Explore$/, 0); await toTop(); await tapRe(/^Filters/, 0); await sleep(800); },
-  'library-filters-on': async () => { await fresh(); await tab('Search'); await tapRe(/^Explore$/, 0); await toTop(); await tapRe(/^Filters/, 0); await tapRe(/^Lossless$/, 0); await sleep(1500); },
+  'library-filters': async () => { await fresh(); await tab('Search'); await chipRowLeft(); await tapRe(/^Explore$/, 0); await toTop(); await tapRe(/^Filters/, 0); await sleep(800); },
+  'library-filters-on': async () => { await fresh(); await tab('Search'); await chipRowLeft(); await tapRe(/^Explore$/, 0); await toTop(); await tapRe(/^Filters/, 0); await tapRe(/^Lossless$/, 0); await sleep(1500); },
   // results for a word every mock song has: the Top result card, songs and the album shelf (owner, 29 Nov: wasted space)
   search: async () => { await fresh(); await tab('Search'); await sleep(800); try { await tapRe(/Songs, albums, artists/, 0); } catch { } typeText('song'); await sleep(2500); key('KEYCODE_BACK'); await sleep(800); },
   'song-menu': async () => { await lib(/^Songs$/); await tapRe(/^More (options )?for Song \d+/, 0.2); },

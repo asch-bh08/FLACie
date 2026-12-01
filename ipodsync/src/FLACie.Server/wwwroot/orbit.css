@@ -301,7 +301,7 @@ body.drag-scrolling, body.drag-scrolling * { user-select: none !important; curso
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .opair { grid-template-columns: 1fr; row-gap: 12px; }
   .opair-display.pc { display: none; }
-  .opair-stage { aspect-ratio: auto; width: 100%; height: 66cqw; display: flex; align-items: center; touch-action: pan-x; }
+  .opair-stage { aspect-ratio: auto; width: 100%; height: 66cqw; display: flex; align-items: center; touch-action: pan-x; overflow: hidden; }   /* (the arc's track and its far covers stop at the screen's edge) */
   .opair-ring { --d: 15cqw; --r: 30cqw; --step: 34deg; overflow: visible; }
   .opair-side.left .opair-ring { --start: 0deg; }
   .opair-side.right .opair-ring { --start: 180deg; }

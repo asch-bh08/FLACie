@@ -1022,3 +1022,14 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
   - DONE phone ring (a3179b22).
   - DONE Search (f14d16d3): the big bar with focus, joined words ("bubble gum" finds Bubblegum), genre tags split (GenreParts, used by the chips, /genre and the filter); 1w-search reads the section role.
   NEXT: the night plan's step 3, the account panel (item 14), then Import (4), audio test (5), Jam (13), sign-in (38), admin first run (39), logo options (32).
+- 1 Dec ~01:30 Local progress (5h 39%, weekly 6%):
+  - DONE account panel (415b0de8): a panel from the right on a PC, from the top on a phone; spec 1z-account-panel; 1w-menus updated.
+  - DONE Import music for everyone (ec921fac): one tap in the side menu and the account panel; fetching missing songs still needs MayBulk, checked per song; spec 1z-import-everyone.
+  NEXT, in order:
+    5. the audio test (Headphone test page: speakers too, test tunes, the music keeps playing until a tone);
+    6. the Jam page;
+    7. sign-in, the admin first run, logo options;
+    8. close X, back, song lists;
+    9. speed numbers;
+    then the morning release.
+  The phone app has the Home ring. The phone's account panel / Import / Search are not done yet (web first).

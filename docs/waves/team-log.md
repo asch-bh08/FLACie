@@ -1042,3 +1042,11 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
     9. speed numbers (36);
     then the morning release (b149.1) + the report table.
   Also still to do for the phone: the account panel, Import, Search, audio test (web done first).
+- 1 Dec ~02:20 Local progress (5h 50%, weekly 7%):
+  - DONE Jam page (0e872908): what plays big on its cover; who's in, Up next, Invite, Leave; Start and Join cards; 1z-jam-page spec.
+  NEXT, in order:
+    7. sign-in (38): Login.razor to the new rules; the admin first run (39); logo options (32, SVGs in docs/logo-options, not applied);
+    8. one X close (29), Back closes pop-ups first (7, 30), song lists + the playing row (22, 23);
+    9. speed numbers b148 vs new (36: tools/loadtest run-android.ps1 -Profile fast for both APKs);
+    then the morning release: full checks (C# suite, phone unit + smoke 23/23, web specs incl. all new 1z-* specs), bump 1.0 b149.1 (versionCode 165), gh pre-release with APK + MSI, web deploy (deploy-recipe memory), and the owner's report table + screenshots (docs/screens-b149).
+  New specs tonight, to run in the morning: 1z-home-orbit, 1z-account-panel, 1z-import-everyone, 1z-audio-test, 1z-jam-page, 1z-signed-out, 1z-cover-hold.

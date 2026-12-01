@@ -1153,3 +1153,4 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
   5. Phone filters as one-tap chips (20); phone song menu groups (27); "More…" fold on web+phone.
   6. Then the rest (Search richer results 16, DJ pop-up 18, Now Playing spacing 35, 36 timing tools).
   Check each on the emulator (walk --screens; quick web shots via preview flacie-shots), commit, push.
+- 1 Dec ~16:35: priority 1 done on the phone (ce667f7e: icon-only list actions, quiet Clear all, no heart column on Favourites; smoke 23/23). NEXT: priority 2, the phone Jam page (JamUi.kt) as the web's JamPage.

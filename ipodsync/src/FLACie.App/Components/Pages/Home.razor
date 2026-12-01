@@ -386,7 +386,7 @@ else
 
     // the circle selector's covers: Quick picks play from the picked song on; a playlist plays from its start, its arrow opens it
     List<Orbit.Item> QuickItems(Shelf qp) => qp.Tracks.Take(10).Select((t, i) => new Orbit.Item(t.Path, t.ArtKey, Lib.DisplayTitle(t), t.Artist,
-        () => PlayFull(qp.Tracks, i, qp.Title), Now: Player.Current?.Path == t.Path)).ToList();
+        () => PlayFull(qp.Tracks, i, qp.Title), Now: Player.Current?.Path == t.Path, Warm: Warm(t))).ToList();
     List<Orbit.Item> PlaylistItems() => Session.Playlists.OrderByDescending(p => p.Modified).Take(10).Select(p =>
     {
         var art = Session.Resolve(p.Entries.Take(8)).Select(t => t.ArtKey).FirstOrDefault(k => k is not null);

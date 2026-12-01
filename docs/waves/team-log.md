@@ -1136,3 +1136,10 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
 - Checked: web specs 50/50 (light, one close, account panel, filters, selector), phone unit tests 1225.
 - To fix next: "Luxury" saved twice, once by the phone's own download with "+" for spaces in the folder and file name.
 - Quick screenshots: preview "flacie-shots" (run-shots.cmd, its own copy of the build in .pub-shots) with the mock run on its own (PORT=8199 node mock-jellyfin.mjs --shots).
+
+## 1 Dec ~16:10 Local (NEXT after a compact)
+- Done: life on hover/press (4488145f, item 8), song menu groups (2e6465b2, item 27), "+" in phone download paths (989beb17).
+- OPEN, check first: tests/web-smoke/1i-download-tags.spec.ts fails twice:
+  - line 401: the player card's download tag sits 17 px above the subtitle's foot (expected below it) at 1280x1000;
+  - line 582: 189 of 200 phone reports accepted (expected 200). Check whether 989beb17 ("+" decoded as a space in DownloadReports.AcceptPath) rejects some, or whether it's the rate limit.
+- Left on the list: 27's "More…" fold (Hi-Res, Fix the match, Select songs; needs 1i-download-tags and 1z-select updated), 35 phone spacing, 31 lyrics timing after Retro (repro first), 9 Settings 15 s (repro first). Owner still to answer: fetch recommended songs on its own, or only suggest?

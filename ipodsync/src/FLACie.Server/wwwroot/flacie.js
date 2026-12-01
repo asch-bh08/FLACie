@@ -1763,6 +1763,8 @@ window.flacie = (() => {
     unstash(key) { try { return localStorage.getItem(key); } catch { return null; } },
     ready() { return audio.readyState >= 3; },
     pause() { audio.pause(); },
+    // the Search page with nothing typed: the cursor in the search bar (not on a phone, where the keyboard would cover the page at once)
+    focusSearch() { if (matchMedia("(pointer: fine)").matches) document.querySelector(".top-search input")?.focus(); },
     playing() { return !audio.paused; },
     // the X on the bar: stop and let go of the file
     stop() { if (pendingLoad) { clearTimeout(pendingLoad); pendingLoad = 0; } audio.pause(); audio.removeAttribute("src"); audio.load(); document.title = "FLACie"; if ("mediaSession" in navigator) navigator.mediaSession.metadata = null; },

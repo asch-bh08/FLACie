@@ -33,7 +33,8 @@ for (const [w, h, tall] of [[1366, 900, 48], [390, 640, 44]]) {
     expect(field.r).toBe('24px');
     await expect(page.locator('h2.section.k-section').first()).toBeVisible();
     const size = await page.locator('h2.section.k-section').first().evaluate((e) => getComputedStyle(e).fontSize);
-    expect(size).toBe('24px');
+    // the section role from design/tokens.json (--k-type-section), not a number typed here (30 Nov: one type hierarchy)
+    expect(size).toBe(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--k-type-section').trim()));
     const kinds = page.getByTestId('kinds').locator('.k-btn-sm');
     expect(await kinds.count()).toBeGreaterThan(1);
     // one button shape: the filters are rounded rectangles like every other button, not full pills

@@ -107,7 +107,7 @@ public sealed class ExploreState
     }
 
     bool Match(Track t) =>
-        (Genre.Length == 0 || t.Genre.Trim().Equals(Genre, StringComparison.OrdinalIgnoreCase))
+        (Genre.Length == 0 || GenreParts.Has(t.Genre, Genre))
         && (Decade.Length == 0 || DecadeOf(t.Year) == Decade)
         && (Format.Length == 0 || (Format == "hires" ? QuickFormats.Of(t) == "HI-RES" : (Format == "lossless") == Lossless(t)))
         && (Depth.Length == 0 || DepthOk(t, Depth))

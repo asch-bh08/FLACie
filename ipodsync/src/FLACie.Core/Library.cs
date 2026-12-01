@@ -49,7 +49,18 @@ public sealed class Library
     public IReadOnlyList<Group> RecentAlbums(int n = 24) => Albums.OrderByDescending(g => g.Tracks.Max(t => t.AddedMs)).Take(n).ToList();
 
     /// <summary>Songs matching every word of the query (punctuation-blind), best first.</summary>
+    /// <summary>The library's results for [q]; two or more words are also tried joined, after them (owner, 30 Nov: "bubble gum" missed "Bubblegum Bitch").</summary>
     public (IReadOnlyList<Track> Songs, IReadOnlyList<Group> Albums, IReadOnlyList<Group> Artists) Search(string q)
+    {
+        var r = SearchOnce(q);
+        var words = SearchRank.Words(q);
+        if (words.Length < 2) return r;
+        var j = SearchOnce(string.Concat(words));
+        static IReadOnlyList<T> Merge<T>(IReadOnlyList<T> a, IReadOnlyList<T> b, int max) => a.Concat(b.Where(x => !a.Contains(x))).Take(max).ToList();
+        return (Merge(r.Songs, j.Songs, 100), Merge(r.Albums, j.Albums, 24), Merge(r.Artists, j.Artists, 12));
+    }
+
+    (IReadOnlyList<Track> Songs, IReadOnlyList<Group> Albums, IReadOnlyList<Group> Artists) SearchOnce(string q)
     {
         if (SearchRank.Words(q).Length == 0) return ([], [], []);
         songDocs ??= Songs.Select(t => new SearchRank.Doc(t.Title, t.Artist, t.Album)).ToArray();

@@ -366,7 +366,7 @@ body.drag-scrolling, body.drag-scrolling * { user-select: none !important; curso
    with a mouse, buttons and cards lift and brighten a little under the pointer; every press sinks a little. Only transform and filter move
    (no layout), and nothing moves for reduced motion. */
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  :is(.k-btn, .k-btn-sm, .btn, .icon-btn, .chip, .x-qchip, .k-slot, .pl-icon, .orbit-play, .sr-play, .mood, .shelf-play):not(:disabled) { transition: transform .14s cubic-bezier(.2, .8, .2, 1), filter .14s, background-color .15s, color .15s; }
+  :is(.k-btn, .k-btn-sm, .btn, .icon-btn, .chip, .x-qchip, .k-slot, .pl-icon, .orbit-play, .sr-play, .mood, .shelf-play):not(:disabled) { transition: transform .14s cubic-bezier(.2, .8, .2, 1), filter .14s; }   /* (no colour fade: a chosen state shows at once) */
   :is(.k-btn, .k-btn-sm, .btn, .chip, .x-qchip, .k-slot, .pl-icon, .orbit-play, .sr-play, .shelf-play):not(:disabled):hover { transform: translateY(-1px); filter: brightness(1.08); }
   .icon-btn:not(:disabled):hover { transform: translateY(-1px); filter: brightness(1.15); }
   :is(.card, .mood-card, .jam-group, .sr-hero) { transition: transform .18s cubic-bezier(.2, .8, .2, 1), box-shadow .18s; }

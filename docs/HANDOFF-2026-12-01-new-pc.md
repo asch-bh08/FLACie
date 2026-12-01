@@ -38,3 +38,22 @@ Check it works: `cd C:\FLACie\ipodsync; dotnet test tests/FLACie.Tests` (about 2
 - **Gradle:** `org.gradle.jvmargs=-Xmx6g`, `org.gradle.parallel=true` and the build cache in android/gradle.properties if they aren't set already.
 - **Web specs:** they run with workers 1 because they share one mock library; leave that, but the server build and run are much faster here anyway.
 - **Agents:** 2-3 background agents in their own worktrees are fine on this PC (the old one choked on more than one heavy job). Watch the owner's usage: stop near 95% of the 5-hour window.
+
+## 5. Files to copy from the old PC (not in git)
+
+| File | Why | Must? |
+|---|---|---|
+| `C:\Users\ashle\.android\debug.keystore` → same path on the new PC | Release APKs are signed with it (build.gradle.kts: signingConfig debug). A different key means phones can't update over the installed app (uninstall, losing offline songs and settings) | **Yes** |
+| `C:\Users\ashle\.claude\projects\C--FLACie\memory\` (whole folder) | Claude's notes: how the owner works, release and deploy rules | **Yes** |
+| `C:\FLACie-handoff\heavy.ps1` | the heavy-job queue every script calls | **Yes** (or rewrite it with lanes, section 4) |
+| `C:\FLACie\.claude\launch.json` | the browser-pane servers (flacie-shots etc.) | Yes |
+| `C:\FLACie\ipodsync\tests\web-smoke\.data-real-ls\` | real cover art some specs use (1z-np-open-steady) | Nice |
+| `C:\FLACie-handoff\b148\`, `b147\` APKs | speed comparisons against older builds (gh release download can fetch them again) | No |
+| `C:\Users\ashle\.ssh\` | only for deploys to the home server, if the owner wants that from the new PC | Owner's call |
+
+## 6. The two agents, stopped mid-task (owner, 1 Dec ~20:00)
+
+Their unfinished work is pushed, NOT merged, NOT tested:
+- `agent/chips-songmenu`: phone filters as one-tap chips (item 20) and the phone song menu groups (item 27).
+- `search-15-16`: web Search: the clipped Top-card outline (15), richer results and the slow "Playlists for you" (16); it was part way through Search.razor.
+Check each out, look at the diff against ui/living-sleeve, finish and test, then merge. Or redo the task if the diff isn't worth keeping.

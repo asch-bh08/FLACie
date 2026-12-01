@@ -8,7 +8,8 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
   <Package Name="FLACie" Manufacturer="FLACie" Version="$(Version)" Scope="perUser"
            UpgradeCode="B480A45D-C957-4961-8E9C-6D1802B43BAC" Compressed="yes">
-    <MajorUpgrade DowngradeErrorMessage="A newer version of FLACie is already installed." />
+    <!-- Windows compares only the first three version numbers, so 1.0.149.1 counts as the same as 1.0.149: still replace it, not install beside it -->
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of FLACie is already installed." />
 
     <!-- Close the running app (WM_CLOSE: it stops its server child itself) before files are replaced or removed, on upgrade
          and uninstall alike; then end the player server if anything is still holding it. Without this Restart Manager only

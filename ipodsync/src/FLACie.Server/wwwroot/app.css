@@ -984,7 +984,7 @@ body.np-open .player .bar, body.np-open .player .bar:hover { cursor: default; }
 .sr-top > section { min-width: 0; }
 .sr-top .section { margin-top: 18px; }
 .sr-hero { position: relative; display: flex; flex-direction: column; gap: 16px; padding: 22px; border-radius: 20px; background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 10%, var(--surface)), var(--surface)); border: 1px solid var(--line); transition: background .2s, border-color .2s, transform .2s; }
-.sr-hero:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 16%, var(--surface)), var(--surface-2)); }
+.sr-hero:hover { border-color: color-mix(in srgb, var(--ink) 16%, var(--line)); background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 16%, var(--surface)), var(--surface-2)); }
 .sr-hero .cover { border-radius: 14px; box-shadow: 0 14px 34px #0009; }
 .sr-cover { display: block; padding: 0; border: 0; background: none; cursor: pointer; width: 148px; border-radius: 14px; }
 .sr-hero-text { display: flex; flex-direction: column; gap: 8px; min-width: 0; }

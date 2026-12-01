@@ -165,25 +165,40 @@ else
     IReadOnlyList<MadePlaylist> lists = [], filterLists = [];
     bool listsAll => kind == "playlists";
 
+    /// <summary>How long after the full answer the page looks again at what is saved: an outside look-up still running then (SoundCloud's and YouTube's
+    /// playlist search through flacie-ytdl often takes 10 s or more) fills in when it lands instead of only on the next search (owner item 16).</summary>
+    static readonly int[] LateLooksMs = [3000, 7000, 12000];
+
     async Task LoadLists(string query, CancellationToken ct)
     {
-        if (AppHost.WebPlaylists is not { } w) { lists = Made(); return; }
+        // every step off the page's own thread: building our own lists (the whole library and the listening log) took long enough to hold up
+        // the library's results, which show at once now (owner item 16)
+        async Task Show(IReadOnlyList<MadePlaylist> got) { if (ct.IsCancellationRequested) return; lists = got; await InvokeAsync(StateHasChanged); }
         try
         {
+            if (lists.Count == 0) { var own = await Task.Run(Made, ct); if (own.Count > 0) await Show(own); }
+            if (AppHost.WebPlaylists is not { } w) return;
             // the lists saved already, at once (owner, 9 Nov: not after the online look-up); then the full answer once the typing settles (a
             // search per keystroke would ask the sources too often)
-            var saved = await w.ForSearchAsync(Session, query, ct, quick: true);
-            if (ct.IsCancellationRequested) return;
-            if (saved.Count > 0) { lists = saved.Select(ToMade).ToList(); await InvokeAsync(StateHasChanged); }
+            var saved = await Task.Run(async () => (await w.ForSearchAsync(Session, query, ct, quick: true)).Select(ToMade).ToList(), ct);
+            if (saved.Count > 0) await Show(saved);
             await Task.Delay(400, ct);
-            var got = await w.ForSearchAsync(Session, query, ct);
+            var got = await Task.Run(async () => (await w.ForSearchAsync(Session, query, ct)).Select(ToMade).ToList(), ct);
             if (ct.IsCancellationRequested) return;
-            lists = got.Select(ToMade).ToList();
             if (listsAll) await LoadFilter(ct);
-            await InvokeAsync(StateHasChanged);
+            await Show(got);
+            // what the slow sources found meanwhile is saved: added after the lists already shown, never moving them
+            var before = 0;
+            foreach (var ms in LateLooksMs)
+            {
+                await Task.Delay(ms - before, ct); before = ms;
+                var late = await Task.Run(async () => (await w.ForSearchAsync(Session, query, ct, quick: true)).Select(ToMade).ToList(), ct);
+                var added = late.Where(m => lists.All(l => l.Id != m.Id)).ToList();
+                if (added.Count > 0) await Show([.. lists, .. added]);
+            }
         }
         catch (OperationCanceledException) { }
-        catch (Exception) { lists = Made(); await InvokeAsync(StateHasChanged); }
+        catch (Exception) { if (!ct.IsCancellationRequested && lists.Count == 0) { try { await Show(await Task.Run(Made)); } catch (Exception) { } } }
     }
 
     async Task LoadFilter(CancellationToken ct = default)
@@ -239,12 +254,19 @@ else
         webSongs = []; webAlbums = []; webPaused = false; openVersions.Clear(); preAlbum = null; preSong = null; copiesOpen = false;
         askedSong = q.Length < 2 ? null : SearchLayout.AskedSong(q, Lib.Search(q).Songs.FirstOrDefault()?.Title);
         if (q.Length < 2) { webBusy = false; lists = []; return; }
-        lists = Made();
+        // our own lists at once only when they are built already; otherwise LoadLists builds them in the background
+        lists = MadePlaylists.Ready(Session, DateTime.UtcNow) is { } ready && Lib.Songs.Count > 0 ? MadePlaylists.Search(ready, q) : [];
         // one online catalog search per keystroke: past the account's "search" limit a minute (typing flat out for a whole minute stays under it) the online
         // part is left out for now, so a runaway page or a stolen session cannot hammer the public catalogs from this server; the library's results are unaffected.
         // (The Windows app's own copy has no limits registered: GetService gives null there.)
-        if (Provider.GetService(typeof(RateLimits)) is RateLimits limits && !limits.TryTake("search", RateKey.Of(Session.Id), out _)) { webBusy = false; webPaused = true; return; }
         var cts = pending = new CancellationTokenSource();
+        if (Provider.GetService(typeof(RateLimits)) is RateLimits limits && !limits.TryTake("search", RateKey.Of(Session.Id), out _))
+        {
+            webBusy = false; webPaused = true;
+            // our own lists still come (they ask no one outside)
+            if (lists.Count == 0) _ = Task.Run(Made, cts.Token).ContinueWith(t => { if (t.IsCompletedSuccessfully && !cts.IsCancellationRequested) _ = InvokeAsync(() => { lists = t.Result; StateHasChanged(); }); }, TaskScheduler.Default);
+            return;
+        }
         // remembered once the person stops typing (the top box writes every keystroke into the address)
         var asked = q;
         _ = Task.Delay(2500, cts.Token).ContinueWith(t => { if (!t.IsCanceled && q == asked) { Session.AddRecentSearch(asked); SaveProfile(); } }, TaskScheduler.Default);

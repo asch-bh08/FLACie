@@ -100,6 +100,11 @@ public static class MadePlaylists
         lock (cache) cache.AddOrUpdate(s, new Built(lib, utcNow, lists));
         return lists;
     }
+    /// <summary>The lists <see cref="Cached"/> keeps, when still good; null when they would have to be built (Search's first paint never waits for that).</summary>
+    public static List<MadePlaylist>? Ready(UserSession s, DateTime utcNow)
+    {
+        lock (cache) return cache.TryGetValue(s, out var c) && ReferenceEquals(c.Lib, s.Library) && utcNow - c.At < TimeSpan.FromMinutes(10) ? c.Lists : null;
+    }
     sealed record Built(Library Lib, DateTime At, List<MadePlaylist> Lists);
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<UserSession, Built> cache = new();
 

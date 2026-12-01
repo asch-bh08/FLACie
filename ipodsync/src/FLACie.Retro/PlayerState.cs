@@ -35,6 +35,9 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     public async Task LoadVolumeAsync() { Volume = await audio.VolumeAsync(null); if (Volume > 0) lastVolume = Volume; Changed?.Invoke(); }
     public async Task SetVolumeAsync(double v) { Volume = await audio.VolumeAsync(Math.Clamp(v, 0, 1)); if (Volume > 0) lastVolume = Volume; Changed?.Invoke(); }
     public Task ToggleMuteAsync() => SetVolumeAsync(Volume > 0 ? 0 : lastVolume);
+    double? beforeMax;
+    /// <summary>Max in one move, and back to where it was (FLACie.Core.VolumeMax): the bar's Max, a double click on the speaker, M+Shift.</summary>
+    public Task ToggleMaxAsync() { var (v, before) = FLACie.Core.VolumeMax.Toggle(Volume, beforeMax); beforeMax = before; return SetVolumeAsync(v); }
     /// <summary>Where the queue came from ("Pop", an album, "Favourites"), shown as "Playing from".</summary>
     public string? Context { get; private set; }
     public bool Autoplay { get; private set; } = true;
@@ -622,6 +625,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     }
     [JSInvokable] public Task OnNext() => Next();
     [JSInvokable] public Task OnPrev() => Prev();
+    [JSInvokable] public Task OnMax() => ToggleMaxAsync();
 
     // ---- speed, long items and the sleep timer (the rules are in SleepAndSpeed.cs, shared with the Android app's behaviour) ----
 

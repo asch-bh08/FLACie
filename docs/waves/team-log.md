@@ -1018,3 +1018,7 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
     - AccentPlay: one accent Play for shelves.
     - The walk flagged covers touching the centre at .48; .42 is being checked.
   NEXT: the night plan's step 2, Search.
+- 1 Dec ~01:00 Local progress (5h 28%, weekly 4%):
+  - DONE phone ring (a3179b22).
+  - DONE Search (f14d16d3): the big bar with focus, joined words ("bubble gum" finds Bubblegum), genre tags split (GenreParts, used by the chips, /genre and the filter); 1w-search reads the section role.
+  NEXT: the night plan's step 3, the account panel (item 14), then Import (4), audio test (5), Jam (13), sign-in (38), admin first run (39), logo options (32).

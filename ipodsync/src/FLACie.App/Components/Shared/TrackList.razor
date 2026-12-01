@@ -34,7 +34,9 @@
                 <button class="chip small ver-toggle" aria-expanded="@(openVersions.Contains(t.Path) ? "true" : "false")" @onclick="() => { if (!openVersions.Remove(t.Path)) openVersions.Add(t.Path); }">+@vers.Count @(vers.Count == 1 ? "version" : "versions")</button>
             }
             <span class="track-time">@(t.DurationMs > 0 ? Time(t.DurationMs / 1000.0) : "")</span>
+            @if (Hearts) {
             <button class="icon-btn @(Session.IsFavorite(t) ? "on" : "")" @onclick="() => { Toast.Hearted(Session, t, SaveProfile); }" aria-label="@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")" title="@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")"><Icon Name="@(Session.IsFavorite(t) ? "heart-fill" : "heart")" /></button>
+            }
             <button class="icon-btn" @onclick="() => { menu = menu == idx ? -1 : idx; }" aria-label="More for @t.Title" aria-expanded="@((menu == idx) ? "true" : "false")" title="More for @t.Title"><Icon Name="more" /></button>
             @if (menu == idx)
             {
@@ -71,6 +73,8 @@
     [Parameter] public Action<WaitingSong>? OnRetry { get; set; }
     /// <summary>Search: a song's other versions are folded under it behind a "+1 version" button.</summary>
     [Parameter] public bool ShowVersions { get; set; }
+    /// <summary>The heart on each row; off on Favourites, where every row would be a filled heart (item 22, owner 30 Nov). The song's menu still un-hearts it.</summary>
+    [Parameter] public bool Hearts { get; set; } = true;
     readonly HashSet<string> openVersions = [];
     RenderFragment VersionRows(Track main) => @<li class="track ver-rows"><ol class="tracks ver-list">
         @foreach (var v in Lib.OtherVersions(main))

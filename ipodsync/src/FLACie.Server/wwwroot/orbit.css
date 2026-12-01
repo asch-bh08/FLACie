@@ -194,3 +194,27 @@ body .ls-volpill-pop .k-close.ls-volpill-close { align-self: auto; height: 44px;
 body .topbar .account-menu .am-head { padding-right: 52px; }   /* (the X is placed on the panel itself: its corner, not the header's) */
 :is(.graph-box:fullscreen, .graph-box.full) .graph-full-btn { border-radius: var(--k-r-btn, 16px); background: color-mix(in srgb, var(--ink, #fff) 14%, transparent); }
 body .ls-volpill-pop > :first-child { margin-right: 56px; }   /* the first row clears the X */
+
+/* Item 22: the playlist's DJ, downloads and More are round icons in Play's row (no words under icons); the DJ lit for On, dimmed for Off */
+body .pl-hero .pl-tools { display: contents; }
+body .pl-hero .pl-tools > * { flex: none; }   /* (a phone rule spread the old word tiles across the row) */
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) { body .pl-hero .pl-more-slot { position: relative; display: inline-flex; } }   /* a phone keeps More on the Edit page */
+body .pl-hero .pl-dj.on { background: var(--accent); color: var(--accent-fg, #1a120c); }
+body .pl-hero .pl-dj.off { opacity: .5; }
+
+/* Item 22: one Play / Shuffle style on every song list (a playlist, Favourites, an album): Play a 52 px rounded square-ish bar in the cover's
+   colour, every other hero button a 52 px rounded square beside it (the owner prefers rounded squares to pills, 30 Nov) */
+body .pl-hero .pl-play, body .detail-actions .detail-play { height: 52px; min-width: 96px; padding: 0 30px; border-radius: var(--k-r-btn, 16px); }
+body .pl-hero .chips > .btn:not(.pl-play), body .pl-hero .pl-tools .btn, body .pl-hero .pl-more-slot > .btn,
+body .detail-actions .detail-shuffle, body .detail-actions .share-btn, body .detail-actions > button:not(.detail-play) {
+  width: 52px; min-width: 52px; height: 52px; padding: 0; border-radius: var(--k-r-btn, 16px); display: inline-flex; align-items: center; justify-content: center; }
+
+/* Item 22 / 37: a row doesn't say "Jellyfin" (where every song comes from); the less usual sources (a new download still streaming, the NAS
+   beside Jellyfin) keep their tag */
+body .tracks .pills .badge.jellyfin { display: none; }
+/* on a phone the hero's row stretches evenly (Play wider): no minimum widths, so the icons stay on one line; Play a rounded square-ish bar too */
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
+  body .pl-hero .chips > .btn, body .pl-hero .pl-tools .btn { min-width: 0; }
+  body .pl-hero .chips { flex-wrap: nowrap; }
+}
+body main.content .pl-hero .pl-play, body main.content .pl-hero .pl-shuffle, body main.content .pl-hero .pl-icon { border-radius: var(--k-r-btn, 16px); }

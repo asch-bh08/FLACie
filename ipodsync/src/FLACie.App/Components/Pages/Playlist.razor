@@ -57,17 +57,19 @@ else
                 @* (Share and Edit are icons beside Play and Shuffle since 28 Nov, owner: "no labels on the obvious stuff"; what is left here has words)
                    the quieter actions: one row of equal rounded slots, the icon over its word, as the phone's ToolSlot (owner, 26 Nov). Rename, Remove
                    duplicates and Delete are on the Edit page; a PC has the room for them one tap away in More too (owner, 27 Nov), a phone keeps four slots *@
+                @* item 22 (owner, 30 Nov: "no words under icons"): the DJ, the import's downloads and More are icons like Share and Edit; the DJ's
+                   choice is in its name and its look (lit for On, dimmed for Off). One row of round icons beside Play and Shuffle *@
                 <div class="pl-tools">
-                @* a button like the others, not an underlined link (owner, 25 Nov); the web downloads per import, not per playlist *@
-                @if (imp is { } im2) { <Slot Class="btn pl-tool pl-slot pl-downloads" Href="@($"/imports/{im2.JobId}/downloads")" data-testid="pl-downloads" Title="This playlist's downloads: what came in, what is still to come" Icon="download" Label="Downloads" /> }
+                @if (imp is { } im2) { <a class="btn pl-icon pl-tool pl-downloads" href="@($"/imports/{im2.JobId}/downloads")" data-testid="pl-downloads" aria-label="This playlist's downloads" title="This playlist's downloads: what came in, what is still to come"><Icon Name="download" Size="22" /></a> }
                 @* the DJ on this playlist, remembered for it (and on the phone): Auto follows Settings → DJ; On or Off wins over that whenever this playlist plays *@
                 @if (Player.Dj is { } dj)
                 {
                     var djChoice = DjSwitches.OfPlaylist(dj.Settings(Session), DjSwitches.KeyOf(p));
-                    <Slot Class="@($"btn pl-tool pl-slot pl-dj {(djChoice is null ? "" : "set")}")" OnClick="() => CycleDj(p)" Title="DJ on this playlist. Auto follows your DJ settings; On or Off is kept for this playlist. Tap to change." Icon="dj" Label="@($"DJ: {DjSwitches.Label(djChoice)}")" />
+                    var djName = $"DJ: {DjSwitches.Label(djChoice)}";
+                    <button type="button" class="@($"btn pl-icon pl-tool pl-dj {(djChoice is null ? "" : djChoice == true ? "set on" : "set off")}")" @onclick="() => CycleDj(p)" aria-label="@djName" title="@($"{djName}. Auto follows your DJ settings; On or Off is kept for this playlist. Tap to change.")"><Icon Name="dj" Size="22" /></button>
                 }
                 <div class="pl-more pl-more-slot">
-                    <Slot Class="btn pl-tool pl-slot" OnClick="ToggleMore" Icon="more" Label="More" aria-label="More for this playlist" aria-haspopup="menu" aria-expanded="@(more ? "true" : "false")" />
+                    <button type="button" class="btn pl-icon pl-tool" @onclick="ToggleMore" aria-label="More for this playlist" title="More" aria-haspopup="menu" aria-expanded="@(more ? "true" : "false")"><Icon Name="more" Size="22" /></button>
                     @if (more)
                     {
                         <div class="menu pl-menu" role="menu" aria-label="More for this playlist">

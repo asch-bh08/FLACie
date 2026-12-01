@@ -85,7 +85,8 @@ for (const [name, size] of [['phone', { width: 390, height: 844 }], ['pc', { wid
       // Share is an icon beside Play and Shuffle (owner, 28 Nov: "no labels on the obvious stuff"), round, with no word; the row under it keeps its words
       const share = hero.getByRole('button', { name: 'Share' });
       expect(await share.evaluate((e) => e.closest('.pl-tools') === null && e.textContent!.trim() === '')).toBe(true);
-      expect(await radius(share)).toBeGreaterThanOrEqual(18);
+      // a rounded square like every hero button, not a circle (item 22; the owner prefers rounded squares to pills, 30 Nov)
+      expect(await radius(share)).toBeGreaterThanOrEqual(14);
       const shownTags = await list.locator('.track .pills .badge, .track .track-src, .track .track-tag').evaluateAll((els) =>
         els.filter((e) => getComputedStyle(e).display !== 'none').map((e) => ({ cls: e.className, r: parseFloat(getComputedStyle(e).borderRadius), border: getComputedStyle(e).borderStyle })));
       for (const t of shownTags) { expect(t.cls).toMatch(/hires|cloud/); expect(t.r).toBeGreaterThanOrEqual(10); expect(t.border).toBe('solid'); }
@@ -110,12 +111,11 @@ for (const [name, size] of [['phone', { width: 390, height: 844 }], ['pc', { wid
         await expect(menu).toHaveCount(0);
       }
       await expect(page.getByRole('button', { name: 'Rename' })).toHaveCount(0);
-      // (what is left in this row has words: the DJ, and on a PC More; Share and Edit are icons beside Play since 28 Nov)
-      const slots = hero.locator('.pl-tools > .pl-slot');
-      expect(await slots.count()).toBeGreaterThanOrEqual(1);
-      const boxes = await slots.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(), ic = e.querySelector('svg')!.getBoundingClientRect(), w = e.querySelector('span')!.getBoundingClientRect();
-        return { top: Math.round(r.top), h: r.height, iconAbove: ic.bottom <= w.top + 1, r: parseFloat(getComputedStyle(e).borderRadius) }; }));
-      for (const b of boxes) { expect(b.top).toBe(boxes[0].top); expect(b.iconAbove).toBe(true); expect(b.r).toBeGreaterThanOrEqual(14); expect(b.r).toBeLessThan(b.h / 2); }
+      // no words under icons (item 22, owner 30 Nov): the DJ and More are round icons in Play's row, the same size as Share and Edit
+      const icons = hero.locator('.pl-tools .btn, .pl-more-slot > .btn');
+      expect(await icons.count()).toBeGreaterThanOrEqual(1);
+      const boxes = await icons.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), text: (e as HTMLElement).innerText.trim() }; }));
+      for (const b of boxes.filter((x) => x.h > 0)) { expect(b.text).toBe(''); expect(b.h).toBeGreaterThanOrEqual(44); expect(b.w).toBeLessThan(200); }   // (square on a PC; on a phone the row stretches evenly)
       const edit = hero.getByRole('link', { name: 'Edit', exact: true });
       await expect(edit).toBeVisible();
       expect(await noSideScroll(page)).toBe(true);

@@ -14,7 +14,7 @@ Owner decisions tonight (record them, act on them):
 - `1w-kit`: owner said "I don't know, fix it". Decided: tags (.k-tag/.tag/.dv-chip/.badge) all on the label role 11 px; tight sizes apply BELOW 640 tall.
 
 Branches waiting:
-- **`wip/new-pc-unverified`** (00a31f11): phone Explore chips WRAP (no chip cut at the edge), six top genres; tags on 11 px; 1w-kit updated; a walk step
+- **`wip/new-pc-unverified`** (00a31f11) MERGED 23:22 after the emulator shot at 412x915 (every chip whole). STILL: Explore's tab row (Songs/Albums/Artists/Genres/Cha...) runs off the edge, and the walk flags the A-Z rail overlapping the SETTINGS tab. Was: phone Explore chips WRAP (no chip cut at the edge), six top genres; tags on 11 px; 1w-kit updated; a walk step
   `dj-panel`. Phone unit 1239 pass. To do: emulator shot of `library-filters-on`, then 1w-kit: it now fails further on: song **row 87 px vs 72**, row cover
   differs (layout drift: find which CSS makes .k-row 87 tall at 390x844), then merge.
 - **`item18-dj-panel`**: DJ panel, web + phone. Trial-merged cleanly; web specs 27/27 (1z-dj-panel, 1q-dj, 1z-one-close, 1z-back-closes, 1z-bar-fit,

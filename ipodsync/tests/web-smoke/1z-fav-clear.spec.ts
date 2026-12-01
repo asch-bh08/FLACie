@@ -28,7 +28,8 @@ test('Clear all favourites, then Undo', async ({ page }) => {
   const titles = () => page.locator('.tracks .track-title').allInnerTexts().then((a) => a.map((x) => x.trim()));
   await expect.poll(titles, { timeout: 20_000 }).toEqual(expect.arrayContaining(['Lab 5', 'Lab 6']));
   const before = (await titles()).length;
-  await page.getByRole('button', { name: 'Clear all', exact: true }).click();
+  // (a quiet "Clear all…" first, then the real "Clear all" to confirm: owner, 30 Nov)
+  await page.getByRole('button', { name: 'Clear all…', exact: true }).click();
   await page.getByRole('button', { name: 'Clear all', exact: true }).click();
   await expect.poll(titles).toEqual([]);
   await expect(page.locator('.toast')).toContainText(`Cleared ${before} favourites`);

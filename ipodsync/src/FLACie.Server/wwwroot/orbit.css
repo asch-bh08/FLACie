@@ -157,3 +157,4 @@
 .tracks .track.now { position: relative; border-radius: var(--k-r-row, 16px); background: color-mix(in srgb, var(--accent) 14%, transparent) !important; }
 .tracks .track.now::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--accent); }
 .tracks .track.now .track-main b, .tracks .track.now .track-title { color: var(--accent-text, var(--accent)) !important; }
+.pl-tools .fav-clear { margin-left: 8px; align-self: center; }

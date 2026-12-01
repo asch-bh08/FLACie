@@ -50,11 +50,12 @@ class ExploreChipsTest {
         assertEquals(listOf("Rock", "Jazz", "Pop"), ExploreChips.topGenres(songs, listOf("Jazz", "Pop", "Rock")))
     }
 
-    @Test fun topGenresStopAtTen() {
+    // six: the chips wrap rather than run off the screen edge (owner, 1 Dec: nothing clipped), so the panel keeps to a few lines
+    @Test fun topGenresStopAtSix() {
         val known = (1..14).map { "G$it" }
         val songs = known.flatMapIndexed { i, g -> List(i + 1) { song(i * 100 + it, g) } }
         val top = ExploreChips.topGenres(songs, known)
-        assertEquals(10, top.size)
+        assertEquals(6, top.size)
         assertEquals("G14", top.first())
     }
 

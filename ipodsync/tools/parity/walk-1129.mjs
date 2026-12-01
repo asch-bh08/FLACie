@@ -214,6 +214,8 @@ const steps = {
   'library-filters-on': async () => { await fresh(); await tab('Search'); await chipRowLeft(); await tapRe(/^Explore$/, 0); await toTop(); await tapRe(/^Filters/, 0); await tapRe(/^Lossless$/, 0); await sleep(1500); },
   // results for a word every mock song has: the Top result card, songs and the album shelf (owner, 29 Nov: wasted space)
   search: async () => { await fresh(); await tab('Search'); await sleep(800); try { await tapRe(/Songs, albums, artists/, 0); } catch { } typeText('song'); await sleep(2500); key('KEYCODE_BACK'); await sleep(800); },
+  // the DJ button in Now Playing opens the DJ panel (item 18): a sheet with on/off and the DJ's settings
+  'dj-panel': async () => { await openNp(); await tapRe(/^DJ (on|off) for this queue$/, 0.2); await sleep(1200); },
   'song-menu': async () => { await lib(/^Songs$/); await tapRe(/^More (options )?for Song \d+/, 0.2); },
   album: async () => { await lib(/^Albums$/); await tapRe(/Album \d+/, 0.25); },
   artist: async () => { await lib(/^Artists$/); await tapRe(/^Artist \d+$/, 0.25); },
@@ -245,7 +247,7 @@ const steps = {
   'ipod-home': async () => { await fresh(); await tab('Settings'); await tapRe(/^Appearance$/, 0.1); await tapRe(/^Mode/, 0.1); await tapRe(/^Classic$/, 0.2); await sleep(3000); },
 };
 const only = arg('screens') ? arg('screens').split(',') : null;
-const ORDER = ['library-empty', 'SEED', 'home', 'search', 'song-menu', 'album', 'artist', 'genre', 'playlist', 'favourites', 'np', 'np-more', 'np-info', 'np-info-seek', 'np-lyrics', 'graph', 'devices', 'car', 'settings', 'settings-look', 'search-empty', 'account-menu', 'import', 'audio-test', 'library', 'library-filters', 'library-filters-on'];
+const ORDER = ['library-empty', 'SEED', 'home', 'search', 'song-menu', 'album', 'artist', 'genre', 'playlist', 'favourites', 'np', 'np-more', 'np-info', 'np-info-seek', 'np-lyrics', 'graph', 'devices', 'car', 'settings', 'settings-look', 'search-empty', 'account-menu', 'import', 'audio-test', 'library', 'library-filters', 'library-filters-on', 'dj-panel'];
 const out = {};
 const run = async (size, id) => {
   let error = null;

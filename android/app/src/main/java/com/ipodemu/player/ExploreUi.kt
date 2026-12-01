@@ -222,12 +222,15 @@ fun ExploreScreen(nav: PlayerNav, snap: PlayerSnap) {
 }
 }
 
-/** A row of the Filters panel: its mono label, then chips that scroll sideways when they do not fit. */
+/** A row of the Filters panel: its mono label over chips that wrap when they do not fit. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun ChipRow(label: String?, content: @Composable () -> Unit) = Row(
-    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
-) { if (label != null) MonoLabel(label, Modifier.width(64.dp)); content() }
+private fun ChipRow(label: String?, content: @Composable () -> Unit) = Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+    // the label over its chips, and the chips wrap onto a second line instead of running off the edge (owner, 1 Dec: "make sure nothing clips";
+    // the sideways row cut "CD quality" and the last genre in half)
+    if (label != null) MonoLabel(label, Modifier.padding(top = 4.dp, bottom = 4.dp))
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+}
 
 /** The charts the server reads (Top Songs, Pop, Hip-Hop…): play the ones you have, download the ones you don't. */
 @Composable

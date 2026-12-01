@@ -1050,3 +1050,11 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
     9. speed numbers b148 vs new (36: tools/loadtest run-android.ps1 -Profile fast for both APKs);
     then the morning release: full checks (C# suite, phone unit + smoke 23/23, web specs incl. all new 1z-* specs), bump 1.0 b149.1 (versionCode 165), gh pre-release with APK + MSI, web deploy (deploy-recipe memory), and the owner's report table + screenshots (docs/screens-b149).
   New specs tonight, to run in the morning: 1z-home-orbit, 1z-account-panel, 1z-import-everyone, 1z-audio-test, 1z-jam-page, 1z-signed-out, 1z-cover-hold.
+- 1 Dec ~02:40 Local progress (5h 56%, weekly 8%):
+  - DONE sign-in look (e98d63a4, spec 1z-signin-look).
+  - DONE admin first run (586301a4): AdminGuide on Home until Done, /setup again, linked from Server admin; spec 1z-admin-guide uses the "dropped" account.
+  NEXT:
+    - logo options (32): 3-4 SVGs in docs/logo-options, not applied;
+    - one X close (29), Back closes pop-ups (7, 30), song lists (22, 23);
+    - speed numbers (36);
+    - morning release.

@@ -2244,7 +2244,10 @@ flacie.focusRow = (list, i) => { list?.querySelectorAll(":scope > li .pe-handle"
     }
   };
   // once a frame at most: the page changes often (the clock, lyrics), and a query per change is wasted
-  new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(check); } }).observe(document.body, { childList: true, subtree: true });
+  // watched once there is a body: a page that loads this script in its head (the desk.js harness) has none yet, and observe threw
+  const mo = new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(check); } });
+  const watch = () => mo.observe(document.body, { childList: true, subtree: true });
+  if (document.body) watch(); else addEventListener("DOMContentLoaded", watch, { once: true });
   addEventListener("popstate", () => {
     if (ignore) { ignore = false; return; }
     if (pushed) { pushed = false; if (open()) { closing = Date.now(); close(); } return; }
@@ -2416,12 +2419,14 @@ document.addEventListener("click", (e) => {
   });
   // a new half circle starts with covers above and below the middle (the third one in the middle, picked so its display shows it); on a PC the
   // rings don't turn
-  new MutationObserver(() => document.querySelectorAll("[data-orbit-turn]").forEach((r) => {
+  const ringObserver = new MutationObserver(() => document.querySelectorAll("[data-orbit-turn]").forEach((r) => {
     if (r.dataset.turn) return;
     if (!narrow()) { r.dataset.turn = "0"; return; }
     const k = Math.min(2, r.querySelectorAll(".opair-slot").length - 1);
     r.dataset.turn = String(-Math.max(0, k) * STEP); paint(r);
     if (k > 0) r.querySelectorAll(".opair-item")[k]?.click();
-  }))
-    .observe(document.body, { childList: true, subtree: true });
+  }));
+  // once there is a body (a page loading this script in its head has none yet)
+  const watchRing = () => ringObserver.observe(document.body, { childList: true, subtree: true });
+  if (document.body) watchRing(); else addEventListener("DOMContentLoaded", watchRing, { once: true });
 })();

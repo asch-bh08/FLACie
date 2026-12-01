@@ -29,7 +29,7 @@ for (const [w, h] of [[390, 844], [1366, 900]]) {
     await open(page, '/devices');
     // the title is the frame's (ONE APP 1k): serif 24 in the top bar on every page
     expect(await page.locator('.topbar .frame-title').first().evaluate((e) => getComputedStyle(e).fontSize)).toBe('24px');
-    expect(await page.locator('h2.dv-h.k-section').first().evaluate((e) => getComputedStyle(e).fontSize)).toBe('24px');
+    expect(await page.locator('h2.dv-h.k-section').first().evaluate((e) => getComputedStyle(e).fontSize)).toBe('26px');   // the web's section role (tokens type.section.web)
     await open(page, '/jam');
     expect(await page.locator('.topbar .frame-title').first().evaluate((e) => getComputedStyle(e).fontSize)).toBe('24px');
     const b = page.locator('.sp-jam .k-btn, .sp-jam .k-btn-sm').first();

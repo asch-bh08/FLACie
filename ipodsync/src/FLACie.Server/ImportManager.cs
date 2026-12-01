@@ -20,8 +20,8 @@ public sealed class ImportManager(DownloadManager downloads, UserStateStore stat
     /// <summary>Reads the file and starts the import. Throws a message-carrying exception if nothing in it looks like songs.</summary>
     public ImportJob Start(UserSession s, string fileName, byte[] bytes, bool replace = false)
     {
-        // imports fetch whole lists: administrators may, and everyone else when the Dashboard lets them (and never while the server doesn't download)
-        if (!downloads.MayBulk(s)) throw new ImportNotAllowedException();
+        // anyone may import (owner, 30 Nov: "is this admin only? don't make it that"): the songs they have are added; fetching the rest is for
+        // those the server lets download whole lists (DownloadPolicy.MayBulk), checked per song below
         List<ImportedPlaylist> lists;
         try { lists = PlaylistImport.Parse(fileName, bytes); }
         catch (Exception e) { throw new InvalidDataException("Couldn't read that file: " + e.Message); }
@@ -32,7 +32,6 @@ public sealed class ImportManager(DownloadManager downloads, UserStateStore stat
     /// <summary>Starts an import of lists already read (a playlist link from another service, PlaylistLinkReader). [title] names the job.</summary>
     public ImportJob StartLists(UserSession s, string title, List<ImportedPlaylist> lists, bool replace = false)
     {
-        if (!downloads.MayBulk(s)) throw new ImportNotAllowedException();
         var fileName = title;
         var job = new ImportJob
         {
@@ -58,7 +57,6 @@ public sealed class ImportManager(DownloadManager downloads, UserStateStore stat
     /// <summary>Picks up unfinished imports after a restart.</summary>
     public void Resume(UserSession s)
     {
-        if (!downloads.MayBulk(s)) return;   // left as they were: they carry on if the server lets this person import again
         foreach (var job in states.For(s).Imports.Where(j => j.State is "running" or "waiting").ToList()) Launch(s, job);
     }
 
@@ -196,6 +194,8 @@ public sealed class ImportManager(DownloadManager downloads, UserStateStore stat
         var have = Have(s, item);
         if (have is not null) { s.AddToPlaylist(plId, have); item.State = "owned"; Touch(s, job); return; }
         if (!downloads.Allowed) { item.State = "failed"; item.Message = DownloadManager.OffMessage; Touch(s, job); return; }
+        // matched, but not fetched for an account the server does not let download whole lists
+        if (!downloads.MayBulk(s)) { item.State = "failed"; item.Message = "Not in your library. Getting songs you don't have is for accounts the server lets download"; Touch(s, job); return; }
         if (!s.Services.Any) { item.State = "failed"; item.Message = "Downloads aren't set up"; Touch(s, job); return; }
         // out of room: hold everything until there is some, instead of failing the rest of the file
         while (!guard.Ok(s))

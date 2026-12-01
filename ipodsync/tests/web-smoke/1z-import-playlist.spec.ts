@@ -18,7 +18,7 @@ test('an imported playlist shows every song in order, the missing ones greyed, a
   await page.setViewportSize({ width: 1280, height: 900 });
   await signIn(page);
   await page.goto('/import');
-  await expect(page.getByRole('heading', { name: 'Import playlists' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { name: 'Import music' })).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(1200);
   // a name of its own each run: the test data keeps earlier runs' imports, and an import into a list of the same name adds to it
   const stamp = Date.now().toString(36), file = `f26-${stamp}.txt`;

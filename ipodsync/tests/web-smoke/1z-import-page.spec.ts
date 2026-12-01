@@ -21,7 +21,7 @@ for (const [name, size] of [['phone', { width: 375, height: 812 }], ['pc', { wid
     await page.setViewportSize(size);
     await signIn(page);
     await page.goto('/import');
-    await expect(page.getByRole('heading', { name: 'Import playlists' })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('heading', { name: 'Import music' })).toBeVisible({ timeout: 20_000 });
     await page.waitForTimeout(1200);
     expect(await noSideScroll(page), 'no sideways scroll').toBe(true);
     // the explanations wrap inside their card and are not in the monospace font
@@ -60,7 +60,7 @@ test('a file import shows as one compact row: name, source, how many added, date
   await page.setViewportSize({ width: 1280, height: 900 });
   await signIn(page);
   await page.goto('/import');
-  await expect(page.getByRole('heading', { name: 'Import playlists' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { name: 'Import music' })).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(1200);
   await page.getByLabel('Choose a playlist file').setInputFiles({ name: 'mine.txt', mimeType: 'text/plain', buffer: Buffer.from('## Mine\nAurora Vale - Harbour 3\nNobody - Not Here\n') });
   const row = page.getByTestId('import-job').filter({ hasText: 'mine.txt' }).first();

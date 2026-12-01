@@ -4,18 +4,18 @@
 @inherits UserComponent
 @inject PlaylistLinkReader Links
 @inject IDownloads SongDl
-<PageTitle>Import playlists · FLACie</PageTitle>
+<PageTitle>Import music · FLACie</PageTitle>
 @* F25.2 (owner, 5 Nov: "this page is ugly"): the new look. One paste box first (the service's mark shows as the link is recognised), a smaller file
    drop second, Replace as a real switch, readable text that wraps at every width, and past imports listed compactly with the old ones folded away. *@
 <div class="sp imp">
-<Frame Title="Import playlists" />
+<Frame Title="Import music" />
 
-@* only for those the server lets fetch whole lists (DownloadPolicy.MayBulk); the page is not linked for anyone else, and ImportManager refuses them too *@
+@* for everyone (owner, 30 Nov): the songs you have are added at once; getting the rest is for those the server lets download (ImportManager) *@
 @if (!Policy.MayBulk(Session))
 {
-    <section class="imp-card"><p>Importing playlists isn't turned on for your account on this server. Ask the person who runs it.</p></section>
+    <section class="imp-card"><p>Songs you already have are added to the playlist. Getting the ones you don't have is turned off for your account on this server.</p></section>
 }
-else
+@if (true)
 {
     <section class="imp-card" aria-label="Paste a link">
         <h2 class="imp-title">Paste a playlist link</h2>

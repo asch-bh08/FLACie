@@ -150,7 +150,8 @@ async function main() {
     ui = dump();
     const c = ui && find(ui, /^Cache/);
     if (c) { cacheLine = ui; break; }
-    sh('cmd input swipe 500 1700 500 700 200'); await sleep(900);
+    // a slow drag, not a fling: on the GPU emulator a 200 ms swipe flung the list straight past the Storage panel (new PC, 1 Dec)
+    sh('cmd input swipe 500 1600 500 1000 700'); await sleep(700);
   }
   const rowText = (ui, head) => { const i = ui.findIndex((q) => label(q).startsWith(head)); return i < 0 ? null : ui.slice(i, i + 4).map(label).join(' | '); };
   shot(S('07-settings-storage'));

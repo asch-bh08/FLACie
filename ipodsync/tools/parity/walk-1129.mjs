@@ -193,6 +193,8 @@ const fresh = async () => {
   const g = nodesNow().find((n) => label(n) === 'Got it'); if (g) { tapNode(g); await sleep(800); }
 };
 const lib = async (re) => { await fresh(); await tab('Library'); await tapRe(re); };
+// a list reopens where it was left (new PC, 1 Dec: Songs opened at the S's, its Filters row out of sight above): back to the top first
+const toTop = async () => { for (let i = 0; i < 6; i++) { sh(`input swipe ${W / 2} ${H * 0.3} ${W / 2} ${H * 0.85} 120`); await sleep(250); } await sleep(900); };
 const openNp = async () => {
   await lib(/^Songs$/); await tapRe(/^Song \d+$/, 0.25); await sleep(3500);
   const p = nodesNow().filter((x) => /^(Pause|Play)$/.test(label(x))).sort((a, b) => b.cy - a.cy)[0];
@@ -206,11 +208,11 @@ const steps = {
   // Library with the songs in (old bug 1: tiles cut at 360); library-empty is only shot before the seed
   library: async () => { await fresh(); await tab('Library'); await sleep(800); },
   // the Filters panel open (item 20: the web's one-tap chips), then with Lossless tapped on
-  'library-filters': async () => { await lib(/^Songs$/); await tapRe(/^Filters/, 0); await sleep(800); },
-  'library-filters-on': async () => { await lib(/^Songs$/); await tapRe(/^Filters/, 0); await tapRe(/^Lossless$/, 0); await sleep(1500); },
+  'library-filters': async () => { await lib(/^Songs$/); await toTop(); await tapRe(/^Filters/, 0); await sleep(800); },
+  'library-filters-on': async () => { await lib(/^Songs$/); await toTop(); await tapRe(/^Filters/, 0); await tapRe(/^Lossless$/, 0); await sleep(1500); },
   // results for a word every mock song has: the Top result card, songs and the album shelf (owner, 29 Nov: wasted space)
   search: async () => { await fresh(); await tab('Search'); await sleep(800); try { await tapRe(/Songs, albums, artists/, 0); } catch { } typeText('song'); await sleep(2500); key('KEYCODE_BACK'); await sleep(800); },
-  'song-menu': async () => { await lib(/^Songs$/); await tapRe(/^More for Song \d+/, 0.2); },
+  'song-menu': async () => { await lib(/^Songs$/); await tapRe(/^More (options )?for Song \d+/, 0.2); },
   album: async () => { await lib(/^Albums$/); await tapRe(/Album \d+/, 0.25); },
   artist: async () => { await lib(/^Artists$/); await tapRe(/^Artist \d+$/, 0.25); },
   genre: async () => { await lib(/^Genres$/); await tapRe(/^Genre|Rock|Pop|Jazz|Electronic|Hip|Classical|Soul|Folk|Metal|Indie/, 0.25); },

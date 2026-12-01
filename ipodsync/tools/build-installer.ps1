@@ -13,7 +13,9 @@ param([string]$Out = (Join-Path (Split-Path -Parent $PSScriptRoot) "dist"))
 $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
 $project = Join-Path $repo "src\IpodSync.Maui\IpodSync.Maui.csproj"
-$version = ([xml](Get-Content $project)).Project.PropertyGroup.ApplicationDisplayVersion | Where-Object { $_ } | Select-Object -First 1
+$groups = ([xml](Get-Content $project)).Project.PropertyGroup
+# the installer's four-part number (1.0.149.2) when set; MAUI itself only takes three parts in ApplicationDisplayVersion
+$version = @($groups.InstallerVersion) + @($groups.ApplicationDisplayVersion) | Where-Object { $_ } | Select-Object -First 1
 $publish = Join-Path $Out "app-windows"
 New-Item -ItemType Directory -Force $Out | Out-Null
 

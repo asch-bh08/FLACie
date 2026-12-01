@@ -1,5 +1,7 @@
 package com.ipodemu.player
 
+import androidx.compose.foundation.layout.aspectRatio
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -50,6 +52,19 @@ fun JamScreen() {
             if (!app.connect.available) {
                 Body("Sign in with Jellyfin to listen together with other people on your server.", color = Color(0xCCFFFFFF), maxLines = 3)
                 return@Column
+            }
+            // what plays, big on its own cover (owner, 30 Nov: "the Jam page needs a revamp so bad"; the web's jam-now)
+            val snap = rememberSnap(app.player, app.prefs)
+            snap.track?.let { t ->
+                Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(24.dp)).background(sc.card)) {
+                    ArtImage(t.artKey, Modifier.fillMaxSize())
+                    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color(0xDD000000))))
+                    Column(Modifier.align(Alignment.BottomStart).padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        KitTxt(if (jam.inJam) "PLAYING FOR EVERYONE" else "PLAYING NOW", KitStyle.LABEL, ipod = 12f, color = sc.accent)
+                        Title(t.title, color = Color.White, maxLines = 2)
+                        Body(t.artist, color = Color(0xCCFFFFFF), maxLines = 1)
+                    }
+                }
             }
             if (jam.inJam) {
                 KitTxt(jam.groupName, KitStyle.SECTION, ipod = 20f, color = Color.White, weight = FontWeight.SemiBold)

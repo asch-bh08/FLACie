@@ -203,6 +203,8 @@ const more = async () => { await openNp(); await tapRe(/^(More|More options)$/, 
 const steps = {
   'library-empty': async () => { await fresh(); await tab('Library'); },
   home: async () => { await fresh(); await tab('Home'); },
+  // Library with the songs in (old bug 1: tiles cut at 360); library-empty is only shot before the seed
+  library: async () => { await fresh(); await tab('Library'); await sleep(800); },
   // results for a word every mock song has: the Top result card, songs and the album shelf (owner, 29 Nov: wasted space)
   search: async () => { await fresh(); await tab('Search'); await sleep(800); try { await tapRe(/Songs, albums, artists/, 0); } catch { } typeText('song'); await sleep(2500); key('KEYCODE_BACK'); await sleep(800); },
   'song-menu': async () => { await lib(/^Songs$/); await tapRe(/^More for Song \d+/, 0.2); },
@@ -236,7 +238,7 @@ const steps = {
   'ipod-home': async () => { await fresh(); await tab('Settings'); await tapRe(/^Appearance$/, 0.1); await tapRe(/^Mode/, 0.1); await tapRe(/^Classic$/, 0.2); await sleep(3000); },
 };
 const only = arg('screens') ? arg('screens').split(',') : null;
-const ORDER = ['library-empty', 'SEED', 'home', 'search', 'song-menu', 'album', 'artist', 'genre', 'playlist', 'favourites', 'np', 'np-more', 'np-info', 'np-info-seek', 'np-lyrics', 'graph', 'devices', 'car', 'settings', 'settings-look', 'search-empty', 'account-menu', 'import', 'audio-test'];
+const ORDER = ['library-empty', 'SEED', 'home', 'search', 'song-menu', 'album', 'artist', 'genre', 'playlist', 'favourites', 'np', 'np-more', 'np-info', 'np-info-seek', 'np-lyrics', 'graph', 'devices', 'car', 'settings', 'settings-look', 'search-empty', 'account-menu', 'import', 'audio-test', 'library'];
 const out = {};
 const run = async (size, id) => {
   let error = null;

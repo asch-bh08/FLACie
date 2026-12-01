@@ -321,7 +321,7 @@ private fun LibTiles(tiles: List<LibTile>) {
             ) {
                 Box(Modifier.size(if (narrow) 34.dp else 40.dp).clip(RoundedCornerShape(12.dp)).background(sc.accent.copy(alpha = .16f)), contentAlignment = Alignment.Center) { GlyphIcon(t.glyph, Modifier.size(if (narrow) 20.dp else 22.dp), sc.accent) }
                 Column(Modifier.padding(start = if (narrow) 10.dp else 12.dp)) {
-                    Body(t.title, weight = FontWeight.SemiBold)
+                    Body(t.title, weight = FontWeight.SemiBold, maxLines = 2)   // two lines rather than "Favou…" at 360 (old bug 1)
                     Small(t.sub, maxLines = 2)
                 }
             }

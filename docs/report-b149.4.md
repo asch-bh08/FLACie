@@ -21,7 +21,11 @@ Screenshots: `docs/screens-b149.4/`. Web changes are committed but **not deploye
 
 ## Checks
 - Web specs (Home, selector, search, align, carry-on, shortcuts, song start, DJ panel): all pass after the fixes (24 + 17 + 8).
-- C# tests, phone unit tests, phone smoke on the release APK, MSI: see the release section below.
+- C# 2430 pass + 1 skipped; the 4 speed tests that failed while Gradle and the emulator shared this 4-core PC pass on a quiet PC.
+- Phone: release build + unit tests pass; **smoke 23/23** on the release APK (two earlier tries were spoilt by load: a missed mini player tap,
+  then "System UI isn't responding" while the MSI built alongside; run alone it passed).
+- MSI built: FLACie-1.0.149.4-windows-x64.msi.
+- Released: https://github.com/asch-bh08/FLACie/releases/tag/v1.0.0-b149.4 (pre-release, APK + MSI).
 
 ## Waiting for your word
 - **Web deploy** of: the top-bar revert, the Search page box, the Home hero selector, the DJ sliders, the Server admin late-admin fix, and everything listed in HANDOFF-2026-12-02-evening §1 (selector rework, half circles, Import column, sign-in, 503 caller check).

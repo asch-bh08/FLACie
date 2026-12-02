@@ -155,6 +155,9 @@ object HomeFit {
     const val TOP = 6f + 48f
 
     fun hero(width: Float, height: Float, fontScale: Float = 1f): Hero {
+        // (owner, 2 Dec: "the album art at the top is very small"): upright the hero is 300 dp, its cover filling it, with the words and the two
+        // buttons in one band at its foot, so it holds no empty band either
+        if (width <= height) return Hero(300f, 30f)
         val fs = fontScale.coerceAtLeast(.85f)
         // 240 upright (owner, 12 Nov: the 300 left an empty band over the greeting: "misused space")
         val h = if (width > height) (height * .6f).coerceIn(180f, 240f) else 240f

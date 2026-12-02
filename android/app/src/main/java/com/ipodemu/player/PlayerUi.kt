@@ -989,26 +989,46 @@ private fun HomeHero(last: Track?, nav: PlayerNav, onShuffleAll: () -> Unit, art
             } else Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(cols.tone), Palette.bg))))
             // the web's top bar: the search box at the left (a tap opens Search), then Settings and the account
             Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                // a place to type, right here (owner, 2 Dec: "search should just be a place to type, not take you to the Search page"): the
+                // results show under the hero as you type; the same query as Search, so "All results" carries on there
                 Row(
                     Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(50)).background(Color(0x59000000)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(50))
-                        .semantics { contentDescription = "Search" }.clickable { nav.push(Screen.Search) }.padding(horizontal = 16.dp),
+                        .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     GlyphIcon(Glyph.SEARCH, Modifier.size(18.dp), Color.White.copy(alpha = .8f))
-                    KitTxt("Search songs, albums, artists", KitStyle.SMALL, ipod = 14f, modifier = Modifier.padding(start = 12.dp), color = Color.White.copy(alpha = .7f), maxLines = 1)
+                    Box(Modifier.weight(1f).padding(start = 12.dp)) {
+                        if (app.ui.searchQuery.isEmpty()) KitTxt("Search songs, albums, artists", KitStyle.SMALL, ipod = 14f, color = Color.White.copy(alpha = .7f), maxLines = 1)
+                        androidx.compose.foundation.text.BasicTextField(app.ui.searchQuery, { app.ui.searchQuery = it }, Modifier.fillMaxWidth().semantics { contentDescription = "Search" },
+                            singleLine = true, textStyle = TextStyle(color = Color.White, fontSize = 15.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { nav.push(Screen.Search) }))
+                    }
+                    if (app.ui.searchQuery.isNotEmpty()) IconAction(Glyph.CLOSE, "Clear", { app.ui.searchQuery = "" }, size = 36.dp, tint = Color.White.copy(alpha = .8f))
                 }
                 // (no Settings cog here: Settings is always a tab at the bottom, and two cogs on one screen was one icon too many: owner, 7 Nov)
                 account()
             }
-            Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 16.dp)) {
+            // the words and the two buttons in one band at the hero's foot (owner, 2 Dec: "pick up where you left off and the buttons need
+            // reworking, we need more space"): the greeting, a one-line headline, and Shuffle all / Resume beside it, over the cover
+            Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
                 val who = remember { app.prefs.accountUserName.ifBlank { if (app.prefs.accountKind == "nas") app.prefs.nasUsername else "" } }
                 MonoLabel(HomeWords.greeting(hour) + if (who.isNotBlank()) ", $who" else "", color = sc.onBg.copy(alpha = .75f))
-                SerifTitle(HomeWords.headline(last != null), Modifier.padding(top = 8.dp, bottom = 8.dp), size = hero.headlineSp, maxLines = 2, italicWords = if (last != null) 4 else 1)
+                SerifTitle(HomeWords.headline(last != null), Modifier.padding(top = 6.dp, bottom = 10.dp), size = minOf(hero.headlineSp, 30f), maxLines = 1, italicWords = if (last != null) 3 else 1)
+                HeroButtons(cols, last, onShuffleAll, nav)
             }
         }
-        // Shuffle all and Resume wrap onto two lines rather than run off a narrow phone at big text (they needed about 350 dp at font scale 1.5)
-        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-        androidx.compose.foundation.layout.FlowRow(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        HomeSearchResults(nav)
+    }
+}
+
+/** Shuffle all and Resume, side by side at the foot of Home's hero. */
+@Composable
+private fun HeroButtons(cols: SleeveColours, last: Track?, onShuffleAll: () -> Unit, nav: PlayerNav) {
+    val app = LocalApp.current
+    // (they wrap rather than run off a narrow phone at big text)
+    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             AccentPill("Shuffle all", Glyph.SHUFFLE, cols, onShuffleAll)
             if (last != null) TonePill("Resume", Glyph.PLAY, cols, {
                 // the song still loaded opens the player (resuming it); one from history starts again
@@ -1017,7 +1037,6 @@ private fun HomeHero(last: Track?, nav: PlayerNav, onShuffleAll: () -> Unit, art
             })
         }
     }
-}
 
 
 @Composable
@@ -1682,7 +1701,7 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
             } else {
                 SongList(tracks, nav, snap, showArt = listLook, numbered = !listLook, sheetExtraFor = userId?.let { id -> { t: Track -> playlistSongItems(app, id, t) } }, missing = missing, missingBefore = missingBefore, footer = recs, header = {
                     // the card sits right under the top bar (owner, 26 Nov: wasted space above it)
-                    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = if (look != null) 0.dp else 16.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = if (look != null) 0.dp else 16.dp, bottom = if (look != null) 0.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {   // (no gap under a playlist's card: the songs continue it, one card, owner 2 Dec)
                         DetailHeader(art, title, subtitle, info, tracks, nav, userId, kindLabel, djKey, since = entrance)
                     }
                 })
@@ -1961,19 +1980,20 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
         }
         // Play is the list in order and Shuffle is shuffled, whatever the shuffle switch was (two buttons, two meanings)
         // icons only, with Share and Edit beside them (owner, 28 Nov: "no labels on the obvious stuff"), Play the widest; as the web's playlist page
-        if (tracks.isNotEmpty()) Row(Modifier.entranceRise(since, 4), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (tracks.isNotEmpty()) Row(Modifier.entranceRise(since, 4), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val c = look.colours
             IconMain(Glyph.PLAY, "Play", Color(c.main), Color(DesignColour.readableOn(c.main)), { app.player.play(tracks, 0, false, title, djKey) }, Modifier.weight(1.6f), iconSize = 30.dp)
             IconMain(Glyph.SHUFFLE, "Shuffle", Color(c.tone), Color(c.toneFg), { app.player.play(tracks, tracks.indices.random(), true, title, djKey) }, Modifier.weight(1f))
             if (isList) IconMain(Glyph.SHARE, "Share", Color(c.tone), Color(c.toneFg), { shareSongs(app, "playlist", title, tracks) }, Modifier.weight(1f))
             // its own page, so it is plain you are editing (owner, 26 Nov: "I didn't even know that was edit mode")
             if (kind == "Playlist" && playlistId != null) IconMain(Glyph.PENCIL, "Edit", Color(c.tone), Color(c.toneFg), { nav.push(Screen.EditPlaylist(playlistId)) }, Modifier.weight(1f))
+            // Save offline and the DJ on the same row (owner, 2 Dec: the offline button sat alone on a row of its own)
+            if (isList) KeepOfflineChip(tracks, nav, listId, title, slot = Modifier.weight(1f))
+            if (playlistId != null && djKey != null && app.player.djAvailable) PlaylistDjChip(djKey, slot = Modifier.weight(1f), accent = look.accent)
         }
         // what is not obvious keeps its words, on this row (Keep offline, the DJ, More, Clear all)
         Row(Modifier.entranceRise(since, 5), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // an album or a playlist can be kept on the phone as a whole; a playlist then also keeps itself up to date
-            if (isList && tracks.isNotEmpty()) KeepOfflineChip(tracks, nav, listId, title, slot = Modifier.weight(1f))
-            if (playlistId != null && djKey != null && app.player.djAvailable) PlaylistDjChip(djKey, slot = Modifier.weight(1f), accent = look.accent)
             // no More: Rename, Remove duplicates and Delete are on the Edit page (owner, 26 Nov)
             if (playlistId != null && !(kind == "Playlist" && tracks.isNotEmpty())) ToolSlot("More", Glyph.MORE, { nav.sheet = playlistMoreSheet(app, nav, title, playlistId, tracks, withShare = false) }, Modifier.weight(1f))
             // Favourites: Clear all, asked first, with Undo (other devices follow: each removal is recorded)
@@ -3420,4 +3440,29 @@ object OneLibrary {
         else -> null
     }
     fun title(kind: LibKind): String = if (sourceOf(kind) != null) "Songs" else kind.title
+}
+
+/** What Home's search box finds as you type, under the hero: the first songs (a tap plays one) and "All results" for the Search page. */
+@Composable
+private fun HomeSearchResults(nav: PlayerNav) {
+    val app = LocalApp.current
+    val q = app.ui.searchQuery.trim()
+    var found by remember { mutableStateOf<List<Track>>(emptyList()) }
+    LaunchedEffect(q) {
+        if (q.length < 2) { found = emptyList(); return@LaunchedEffect }
+        kotlinx.coroutines.delay(140)
+        found = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            val lib = app.library; val docs = com.ipodemu.library.searchDocs(lib)
+            com.ipodemu.library.AutoplaySpread.oneVersion(com.ipodemu.library.SearchRank.rank(lib.songs(), { docs.song(it) }, q, 6))
+        }
+    }
+    if (q.length < 2) return
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clip(RoundedCornerShape(18.dp)).background(Kit.glassFill).padding(vertical = 4.dp)) {
+        if (found.isEmpty()) Small("Nothing in your library yet. Search everywhere for “$q”", Modifier.padding(16.dp))
+        found.forEachIndexed { i, t -> SongRow(t.title, t.artist, { app.player.play(found, i, false, "Search") }, artKey = t.artKey) }
+        Row(Modifier.fillMaxWidth().clickable { nav.push(Screen.Search) }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            KitTxt("All results for “$q”", KitStyle.BODY, ipod = 15f, modifier = Modifier.weight(1f), weight = FontWeight.SemiBold)
+            GlyphIcon(Glyph.CHEVRON, Modifier.size(18.dp), LocalScheme.current.onBgDim)
+        }
+    }
 }

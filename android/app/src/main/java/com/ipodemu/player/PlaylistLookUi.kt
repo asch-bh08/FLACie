@@ -98,7 +98,8 @@ fun ToolSlot(label: String, icon: Glyph, onClick: () -> Unit, modifier: Modifier
 /** The hero: a glass card with the cover blurred behind it (a Devices card), holding the cover, the title, the facts and the buttons. */
 @Composable
 fun PlaylistHeroCard(look: PlaylistLook, art: String?, content: @Composable ColumnScope.() -> Unit) {
-    val shape = RoundedCornerShape(22.dp)
+    // square at the foot: the songs' card continues straight on from it, one card (owner, 2 Dec: "why two separate boxes")
+    val shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
     Box(Modifier.fillMaxWidth().clip(shape).background(GlassFill).border(1.dp, GlassRim, shape)) {
         // the cover's colours behind the card (a plain faint fill on phones too old to blur), and the accent faintly when there is no cover
         if (art != null) ArtImage(art, Modifier.matchParentSize().blur(48.dp).alpha(.4f), thumb = true, corner = 0.dp)
@@ -109,9 +110,10 @@ fun PlaylistHeroCard(look: PlaylistLook, art: String?, content: @Composable Colu
 
 /** The songs' glass card is drawn a row at a time (the rows are a lazy list): the first rounds the top, the last the bottom (the web's ol.tracks card). */
 fun Modifier.playlistCardRow(index: Int, count: Int): Modifier {
-    val top = if (index == 0) 22.dp else 0.dp
+    // (square at the top and the header's own side edges: the hero card above runs straight into it)
+    val top = 0.dp
     val bottom = if (index == count - 1) 22.dp else 0.dp
-    return this.padding(horizontal = 12.dp).clip(RoundedCornerShape(top, top, bottom, bottom)).background(GlassFill)
+    return this.padding(horizontal = 16.dp).clip(RoundedCornerShape(top, top, bottom, bottom)).background(GlassFill)
         .padding(start = 4.dp, end = 4.dp, top = if (index == 0) 4.dp else 0.dp, bottom = if (index == count - 1) 4.dp else 0.dp)
 }
 

@@ -24,7 +24,7 @@ async function signIn(page: Page) {
   await page.waitForTimeout(1500);
 }
 
-const pages = ['/', '/search', '/search?q=lab', '/library', '/library/playlists', '/songs', '/favourites', '/devices', '/settings', '/jam', '/import',
+const pages = ['/dashboard', '/car', '/', '/search', '/search?q=lab', '/library', '/library/playlists', '/songs', '/favourites', '/devices', '/settings', '/jam', '/import',
   '/headphone-test', '/artist/Hires%20Lab'];
 const sizes: [string, number, number][] = [['phone 360x780', 360, 780], ['phone 390x844', 390, 844], ['phone 412x915', 412, 915],
   ['PC 1280x720', 1280, 720], ['PC 1440x900', 1440, 900]];
@@ -107,6 +107,11 @@ test('nothing on any page is off centre or unevenly shared, at phone and PC size
       await page.goto(url); await page.waitForTimeout(1200);
       const g = page.getByRole('button', { name: 'Done' }); if (await g.isVisible().catch(() => false)) { await g.click().catch(() => {}); await page.waitForTimeout(300); }
       for (const line of await page.evaluate(scan)) add(line, `${sn} ${url}`);
+      // and only the page you are on is lit in the side menu (2 Dec: Settings and Server admin both were; 30 Nov: Devices and Jam)
+      if (w > 760) {
+        const lit = await page.locator('#main-rail a.active:not(.via-jam):not(.via-extra)').allInnerTexts();
+        if (lit.length > 1) add(`side menu: ${lit.length} items lit (${lit.map((t) => t.trim()).join(', ')})`, `${sn} ${url}`);
+      }
     }
     // Now Playing, full screen
     await page.goto('/songs'); await page.waitForTimeout(1200);

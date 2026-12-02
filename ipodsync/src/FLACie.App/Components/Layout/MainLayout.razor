@@ -43,8 +43,12 @@
     {
         var path = "/" + Nav.ToBaseRelativePath(Nav.Uri);
         if (PageFrame.TabFor(path) != tab) return "";
-        return tab == "Devices" && path.StartsWith("/jam", StringComparison.OrdinalIgnoreCase) ? "active via-jam" : "active";
+        if (tab == "Devices" && path.StartsWith("/jam", StringComparison.OrdinalIgnoreCase)) return "active via-jam";
+        // a page with its own item under More (Server admin, Audio test, Import, Car mode) lights that item, not its tab as well (2 Dec: Settings and
+        // Server admin were both lit); the phone's bottom bar, which has no More, still lights the tab (kit.css)
+        return Extras.Any(x => path.StartsWith(x, StringComparison.OrdinalIgnoreCase)) ? "active via-extra" : "active";
     }
+    static readonly string[] Extras = ["/dashboard", "/admin", "/headphones", "/import", "/car"];
     // on a PC the ☰ folds the side menu down to its icons (and back), on every page; the choice is kept in this browser
     bool collapsed;
     async Task Burger()

@@ -1726,13 +1726,16 @@ window.flacie = (() => {
     fitPop(root) {
       const pop = root && root.querySelector('.chip-pop'); if (!pop) return;
       for (const k of ['top', 'bottom', 'max-height']) pop.style.removeProperty(k);
-      const m = 8, r = pop.getBoundingClientRect(), a = (root.firstElementChild || root).getBoundingClientRect();
-      if (r.bottom <= innerHeight - m && r.top >= m) return;
-      const below = innerHeight - m - a.bottom - 8, above = a.top - m - 8;
-      if (above > below && r.height > below) {
+      // where the menu is laid out (offsetTop: not where its opening animation has it this frame), and its list's full height
+      const m = 8, host = pop.offsetParent, need = pop.scrollHeight;
+      const top = (host ? host.getBoundingClientRect().top : 0) + pop.offsetTop, below = innerHeight - m - top;
+      if (need <= below) return;
+      const a = (root.firstElementChild || root).getBoundingClientRect(), above = a.top - m - 8;
+      // too little room under it: it opens upward from its button instead
+      if (below < 160 && above > below) {
         pop.style.setProperty('top', 'auto', 'important'); pop.style.setProperty('bottom', 'calc(100% + 8px)', 'important');
-        pop.style.setProperty('max-height', Math.max(120, Math.floor(above)) + 'px', 'important');
-      } else pop.style.setProperty('max-height', Math.max(120, Math.floor(innerHeight - m - Math.max(m, r.top))) + 'px', 'important');
+        pop.style.setProperty('max-height', Math.floor(above) + 'px', 'important');
+      } else pop.style.setProperty('max-height', Math.max(120, Math.floor(below)) + 'px', 'important');
       pop.style.overflowY = 'auto';
     },
     watchOutside(selector, ref) {

@@ -477,7 +477,15 @@ private fun SleeveTopBar(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePa
         Spacer(Modifier.width(gap + 2.dp))
         val fallback = app.player.contextName ?: com.ipodemu.library.SourceLabel.line(t.source)
         // the pill takes what it needs from the space left (up to all of it), and the buttons stay against the right edge
-        Box(Modifier.weight(1f).padding(end = 8.dp), contentAlignment = Alignment.Center) {
+        // soft ends, so a name scrolling through the narrow gap between the buttons reads as moving, not cut off (owner, 2 Dec: "QUICK P")
+        Box(Modifier.weight(1f).padding(end = 8.dp)
+            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                val f = minOf(14.dp.toPx(), size.width / 4)
+                drawRect(Brush.horizontalGradient(0f to Color.Transparent, f / size.width to Color.Black, 1f - f / size.width to Color.Black, 1f to Color.Transparent),
+                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+            }, contentAlignment = Alignment.Center) {
             SText(
                 SleeveText.where(t.album, t.trackNo, fallback),
                 // plain centred text as on the web ("THE ALBUM · TRACK 1"), no pill (owner, 26 Nov); a name too long for the room scrolls slowly (12 Nov)

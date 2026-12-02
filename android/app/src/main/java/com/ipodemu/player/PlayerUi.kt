@@ -87,6 +87,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
@@ -717,8 +718,29 @@ fun BackdropArt(nav: PlayerNav, artKey: String?) {
 
 // ---- home ---------------------------------------------------------------------------------------------------------
 
+/**
+ * Home in Now Playing's colours (owner, 2 Dec, two screenshots side by side: "these 2 pages don't have the same vibe"): the playing (else the last)
+ * cover's wash behind the page, its main colour as the accent (Shuffle all, the picked cover's ring, Play) and its tone for the cards, the very
+ * palette the full player takes, so Home and Now Playing look like one app instead of a black page with pink buttons beside a coloured one.
+ */
 @Composable
 private fun HomeScreen(nav: PlayerNav, snap: PlayerSnap) {
+    if (LocalHardware.current || !LocalStyle.current.modern) { HomeScreenBody(nav, snap); return }
+    val app = LocalApp.current
+    val art = snap.track?.artKey ?: app.userData.recents.firstOrNull()?.let { k -> app.library.byPath()[k]?.artKey }
+    val p = rememberSleevePalette(art)
+    val base = LocalScheme.current
+    val scheme = remember(p, base) {
+        Scheme(p.tone, p.ground, p.main, mutableStateOf(base.onBg), mutableStateOf(base.onBgDim),
+            androidx.compose.runtime.derivedStateOf { androidx.compose.ui.graphics.lerp(p.tone.value, Color.White, .10f) }, mutableStateOf(base.cardBorder), true)
+    }
+    Box(Modifier.fillMaxSize().drawBehind { drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(p.tone.value, p.ground.value), endY = size.height * .7f)) }) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalScheme provides scheme) { HomeScreenBody(nav, snap) }
+    }
+}
+
+@Composable
+private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
     if (LocalHardware.current) { HardwareHome(nav, snap); return }
     val app = LocalApp.current
     val sc = LocalScheme.current

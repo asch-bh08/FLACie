@@ -514,6 +514,9 @@ class SheetRise internal constructor(private val halfPx: Float, private val full
         val best = ends.values.map { it + headPx }.filter { it + gapPx <= halfPx }.maxOrNull() ?: return
         cap = best + gapPx
     }
+    /** A sheet with its own body (the DJ panel) has no rows to measure: it opens at the half height. Fitting to its title row alone opened it
+     *  just tall enough for "DJ" (owner, 2 Dec, screenshot: the panel peeked above the bottom edge). */
+    fun wholeBody() { if (!moved) { moved = true; cap = halfPx } }
     /** On each row of the sheet (a direct child of its scrolling column), with a key unique among them. */
     fun row(key: Int): Modifier = Modifier.onGloballyPositioned { c ->
         if (moved) return@onGloballyPositioned
@@ -642,7 +645,7 @@ fun Sheet(
                         Title(s.title, color = colours.ink, maxLines = 3)
                         if (!s.subtitle.isNullOrEmpty()) Small(s.subtitle, color = colours.dim, maxLines = 8)
                     }
-                    if (s.body != null) s.body.invoke(this, colours)
+                    if (s.body != null) { rise.wholeBody(); s.body.invoke(this, colours) }
                     else if (s.items.isEmpty()) Body("One moment…", Modifier.padding(24.dp), color = colours.dim)
                     var group: String? = null
                     s.items.forEachIndexed { i, item ->

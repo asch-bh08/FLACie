@@ -131,6 +131,21 @@ for (const [name, w, h, dpr] of sizes) {
       // the cover is still there, just smaller (never squeezed to nothing)
       const cover = (await page.locator('.ls-cover').boundingBox())!;
       if (!cover || cover.height < 90) problems.push(`Now Playing: the cover is ${Math.round(cover?.height ?? 0)}px`);
+      // upright, the cover sits alone in its row: centred on the play button like everything else (it sat 14 px left on phones; owner, 1 Dec)
+      // and so are Play, the times and the slot row (each piece's middle on the window's middle; the slots equal widths)
+      if (upright && cover) {
+        const mid = await page.evaluate(() => {
+          const c = (s: string) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r ? r.left + r.width / 2 : null; };
+          const slots = [...document.querySelectorAll('.ls-actions > *')].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0);
+          const stage = document.querySelector('.ls-stage')!.getBoundingClientRect();
+          return { centre: stage.left + stage.width / 2, cover: c('.ls-cover'), play: c('.ls-transport .ls-play'), times: c('.ls-times'),
+            row: slots.length ? (slots[0].left + slots[slots.length - 1].right) / 2 : null, widths: slots.map((r) => Math.round(r.width)) };
+        });
+        for (const k of ['cover', 'play', 'times', 'row'] as const) {
+          const v = mid[k]; if (v != null && Math.abs(v - mid.centre) > 2) problems.push(`Now Playing: the ${k} is ${Math.round(v - mid.centre)}px off centre`);
+        }
+        if (mid.widths.length > 1 && Math.max(...mid.widths) - Math.min(...mid.widths) > 2) problems.push(`Now Playing: the slots differ in width (${mid.widths.join(', ')})`);
+      }
       // nothing to scroll: Now Playing is no taller than the window, and a turn of the mouse wheel over it moves nothing (the page under it is locked)
       const tall = await page.evaluate(() => {
         const ls = document.querySelector('.ls') as HTMLElement, stage = document.querySelector('.ls-stage') as HTMLElement;

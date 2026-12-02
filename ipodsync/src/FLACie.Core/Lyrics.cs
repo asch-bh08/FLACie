@@ -182,6 +182,9 @@ public sealed partial class LyricsService(HttpClient http, JellyfinClient jf, st
     [GeneratedRegex(@"\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]")] private static partial Regex StampRe();
 
     /// <summary>LRC ("[01:23.45]line", several stamps per line allowed, [ar:]/[ti:] tags ignored) or plain text.</summary>
+    /// <summary>From this far into the song, the first sung line gets an intro "♪" line before it.</summary>
+    public const long IntroMs = 5000;
+
     public static Lyrics? Parse(string text, string source)
     {
         var res = new List<LyricLine>(); var sawStamp = false;
@@ -205,6 +208,9 @@ public sealed partial class LyricsService(HttpClient http, JellyfinClient jf, st
         }
         var lines = sawStamp ? res.Where(l => l.TimeMs >= 0).OrderBy(l => l.TimeMs).ToList()
             : res.SkipWhile(l => l.Text.Length == 0).Reverse().SkipWhile(l => l.Text.Length == 0).Reverse().ToList();
+        // a long intro gets a "♪" line of its own, lit from the start, so the words don't look stuck before the singing (item 31, "Oh, Baby All":
+        // the first line at 0:31 and nothing lit at 0:12 looked "not working")
+        if (sawStamp && lines.Count > 0 && lines[0].TimeMs >= IntroMs && lines[0].Text.Length > 0) lines.Insert(0, new LyricLine(0, ""));
         return lines.Any(l => l.Text.Trim().Length > 0) ? new Lyrics(lines, sawStamp, source) : null;
     }
 }

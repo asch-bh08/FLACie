@@ -106,10 +106,10 @@ class PhoneFitTest {
 
     // 240 upright since 12 Nov (the owner: the 300 left an empty band over the greeting)
     @Test fun homeHeroIsAsBeforeOnAnOrdinaryPhone() {
-        // upright: the 40 sp headline, and no taller than it needs (no empty band over the greeting, owner 1 Dec)
-        HomeFit.hero(412f, 915f, 1f).let { assertEquals(40f, it.headlineSp); assertTrue(it.height in 160f..200f) }
-        // upright: the 40 sp headline, and no taller than it needs (no empty band over the greeting, owner 1 Dec)
-        HomeFit.hero(320f, 568f, 1f).let { assertEquals(40f, it.headlineSp); assertTrue(it.height in 160f..200f) }
+        // upright: 300 dp, the cover big (owner, 2 Dec: "the album art at the top is very small"), a one-line 30 sp headline with Shuffle all and
+        // Resume in the same band at its foot (so no empty band either)
+        HomeFit.hero(412f, 915f, 1f).let { assertEquals(30f, it.headlineSp); assertEquals(300f, it.height) }
+        HomeFit.hero(320f, 568f, 1f).let { assertEquals(30f, it.headlineSp); assertEquals(300f, it.height) }
     }
 
     @Test fun homeHeroLeavesRoomOnItsSideAndTheHeadlineFitsIt() {

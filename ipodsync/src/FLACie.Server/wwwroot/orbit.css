@@ -425,7 +425,11 @@ body .sp.imp { max-width: 960px; margin-inline: auto; }
 .imp-old[open] > summary::before { transform: rotate(180deg); }
 
 /* the picked cover's own Play, on its lower edge (owner, 2 Dec) */
-.opair-mini-play { position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); z-index: 3; width: 34px; height: 34px; padding: 0; border: 0;
+.opair-mini-play { position: absolute; left: 50%; bottom: 8%; transform: translateX(-50%); z-index: 3; width: 28px; height: 28px;   /* inside its own cover: below it, it covered the next one */
+  padding: 0; border: 0;
   border-radius: 12px; display: grid; place-items: center; background: var(--accent); color: var(--accent-fg, #1a120c); cursor: pointer; box-shadow: 0 6px 16px #0008; }
 .opair-mini-play:hover { transform: translateX(-50%) translateY(-1px); }
 .opair-slot.off .opair-mini-play { display: none; }
+
+/* a cover scrolled into view (the keyboard, a test) lands clear of the sticky top bar */
+.opair-item { scroll-margin-top: 96px; scroll-margin-bottom: 120px; }

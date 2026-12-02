@@ -19,4 +19,14 @@ class SeekIntentTest {
         assertEquals(SeekIntent.Kind.SCRUB, SeekIntent.decide(SeekIntent.HOLD_MS, 3f, slop, released = false))
         assertEquals(SeekIntent.Kind.SCRUB, SeekIntent.decide(400, 120f, slop, released = false))   // after the hold, moving is scrubbing
     }
+
+    // owner, 2 Dec: "I can't seek on the seek bar without accidentally scrolling": a quick drag ALONG the ring is a seek at once; only a quick
+    // move ACROSS it (out from the cover or in) is left to the page
+    @Test fun aQuickDragAlongTheRingScrubs() {
+        assertEquals(SeekIntent.Kind.SCRUB, SeekIntent.decide(60, 40f, slop, released = false, alongPx = 38f, acrossPx = 8f))
+    }
+
+    @Test fun aQuickMoveAcrossTheRingIsStillASwipe() {
+        assertEquals(SeekIntent.Kind.SWIPE, SeekIntent.decide(60, 40f, slop, released = false, alongPx = 6f, acrossPx = 39f))
+    }
 }

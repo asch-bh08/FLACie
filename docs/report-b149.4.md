@@ -15,8 +15,8 @@ Screenshots: `docs/screens-b149.4/`. Web changes are committed but **not deploye
 | new | 1z-search-top: More menu closed by a late redraw of the results on a slow PC | Spec presses again; works by hand | - |
 | 2.5 | Known test-only failures: 1l-ratings, 1j-speed-sleep, 1i-download-tags 355/532/576, Retro discman | Not re-run (Playwright-only on this PC, as before) | - |
 | 2.3 | Owner's "in Home just have a text search that brings up results" (web) | **Not done**: still unclear (results on Home, or a simpler Search page?) - needs your answer | - |
-| 2.3 | Item 36 (phone timing tool, Now Playing memory) | **Not done** | - |
-| 2.4 | DJ panel as the model for older menus/settings pages | **Not done** (a bigger redesign) | - |
+| 2.3 | Item 36 (timing tools, web + phone) | Done (after the release): the web speed report now times search properly; the phone smoke now times a song start (~1.3 s) and a single skip (~0.7 s) on the emulator, coarse (each read goes through adb) | docs/audit/speed-web.md, docs/audit/speed-phone.md |
+| 2.4 | DJ panel as the model for older menus/settings pages | **Not done**: a redesign of several menus, better with you around to pick | - |
 | §2 morning | Search speed | Done (after the release): measured properly it's 380 ms median, 300 of it the deliberate pause after the last key; the server and drawing take ~80 ms. The speed report used to time Playwright's own polling (and could match the overview list): it now times in the page | docs/audit/speed-web.md |
 | §2 morning | Phone spacing off the scale | Done what's real (Home headline 6/10 -> 8/12 dp, after the release); the rest are the iPod picker's own look, room for bars, or the 20 dp title line | docs/audit/phone.md |
 | §2 morning | Logo pick; DJ panel phone walk | **Waiting on you** (logo: docs/logo-options/dial/sheet.png); the phone DJ walk needs FLACie Web, not the plain mock | - |

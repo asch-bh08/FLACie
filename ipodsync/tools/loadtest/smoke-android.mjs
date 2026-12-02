@@ -46,15 +46,26 @@ const tapNav = (name) => { const ui = dump(); const n = ui && ui.find((x) => lab
 const azIndex = new Map(Array.from({ length: ITEMS }, (_, i) => 'Song ' + (i + 1)).sort().map((t, i) => [t, i]));
 const pos = (d) => azIndex.get(titleOf(d)) ?? null;
 
+// item 36, the phone's timing tool: how long a song takes to start and a skip to land, read from the media session (each read is one adb
+// dumpsys, a few hundred ms on the old PC, so these are coarse: good for spotting a slowdown between builds, not for fine tuning). Written
+// into the result file and docs/audit/speed-phone.md; never a pass/fail check.
+const timings = { start: [], skip: [] };
 async function playFirstVisible() {
+  let t0 = null;
   for (let i = 0; i < 5; i++) {
     const ui = dump();
     const row = ui && ui.filter((n) => /^Song \d+$/.test(label(n)) && n.cy > 700 && n.cy < 2000)[0];
-    if (row) { tapAt(500, row.cy); break; }
+    if (row) { t0 = Date.now(); tapAt(500, row.cy); break; }
     await sleep(1500);
   }
-  for (let i = 0; i < 60; i++) { const m = mediaSession(); if (m.state === 3) return m; await sleep(500); }
+  for (let i = 0; i < 120; i++) { const m = mediaSession(); if (m.state === 3) { if (t0) timings.start.push(Date.now() - t0); return m; } await sleep(100); }
   return mediaSession();
+}
+// one Next, timed until the next song's name is in the session and it plays
+async function timeOneSkip() {
+  const was = mediaSession().description, t0 = Date.now();
+  key('KEYCODE_MEDIA_NEXT');
+  for (let i = 0; i < 120; i++) { const m = mediaSession(); if (m.state === 3 && m.description && m.description !== was) { timings.skip.push(Date.now() - t0); return; } await sleep(100); }
 }
 
 async function main() {
@@ -113,6 +124,9 @@ async function main() {
   const m = await playFirstVisible();
   check('a song plays (media session PLAYING)', m.state === 3, titleOf(m.description));
   shot(S('04-playing'));
+
+  // timings: three single skips, each after the song has settled
+  for (let i = 0; i < 3; i++) { await sleep(1500); await timeOneSkip(); }
 
   // 5. 40-skip burst (app in front, as a user pressing Next in the app would; keys one after the other)
   await sleep(1000);
@@ -245,6 +259,19 @@ try { Object.assign(result, await main()); }
 catch (e) { result.error = String(e?.stack ?? e); console.error('SMOKE FAILED', e); shot(S('99-failed')); }
 finally {
   result.finishedAt = new Date().toISOString();
+  result.timings = timings;
+  try {
+    const med = (a) => a.length ? [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)] : null;
+    const md = arg('speed-out', path.join(here, '..', '..', '..', 'docs', 'audit', 'speed-phone.md'));
+    fs.writeFileSync(md, `# Speed report (phone, emulator, mock library)
+
+Written by ipodsync/tools/loadtest/smoke-android.mjs (label ${arg('label', '')}) on ${result.finishedAt}. Times in ms, read through adb (coarse: each read is a few hundred ms).
+
+| what | median | all |
+|---|---|---|
+`
+      + Object.entries(timings).map(([k, v]) => `| ${k} | ${med(v) ?? '-'} | ${v.join(', ')} |`).join('\n') + '\n');
+  } catch (e) { console.error('speed-phone.md not written', e); }
   result.passed = checks.filter((c) => c.pass).length; result.failed = checks.filter((c) => !c.pass).length;
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, JSON.stringify(result, null, 1));

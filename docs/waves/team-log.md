@@ -1210,4 +1210,4 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
   not the new ForYouService); API: a caller check that can't reach Jellyfin answers 503 "try again", not 401 (phones said "doesn't know this
   account"). C# 2433 (one flaky player test passed alone). NOT deployed: the web on the server is b149.3 (deploys need the owner's word).
 - 2 Dec ~11:15 Local: web DEPLOYED again on the owner's word ("push to web now"): b149.3 + the morning fixes; healthz ok, no errors. Rollbacks:
-  rollback-20261202-b149.3, rollback-20261202-pre-b149.3 (= b149.1). The owner tests the new features himself.
+  rollback-20261202-b149.3, rollback-20261202-pre-b149.3 (= b149.1). The owner is testing the new features.

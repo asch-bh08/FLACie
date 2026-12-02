@@ -174,7 +174,8 @@ fun ExploreScreen(nav: PlayerNav, snap: PlayerSnap) {
         }
         if (r?.fuzzy == true && query.isNotBlank()) KitTxt("No exact match for “${query.trim()}”, showing the closest matches", KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp), color = sc.accent)
         // what is on, each one tappable to turn off (only shown when something is)
-        if (activeFilters > 0 || letter.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // (12 dp above: the row sat 4 dp under Custom audio specs and their touch areas overlapped, 2 Dec walk)
+        if (activeFilters > 0 || letter.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (letter.isNotEmpty()) GlossPill("Letter $letter", { letter = "" }, icon = Glyph.CLOSE, height = 32.dp)
             if (genre.isNotEmpty()) GlossPill(genre, { genre = "" }, icon = Glyph.CLOSE, height = 32.dp)
             if (decade.isNotEmpty()) GlossPill(decade, { decade = "" }, icon = Glyph.CLOSE, height = 32.dp)

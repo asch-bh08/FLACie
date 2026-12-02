@@ -115,8 +115,8 @@ fun MonoLabel(text: String, modifier: Modifier = Modifier, size: Float = 11f, co
 
 /** An outlined chip; the chosen one is filled with the ink (the kit's SmallButton, kept under this name for the screens that use it). */
 @Composable
-fun DesignChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, icon: Glyph? = null, padX: Dp = KitTokens.chipPadX) =
-    SmallButton(text, onClick, modifier, selected = selected, icon = icon, padX = padX)
+fun DesignChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, icon: Glyph? = null, padX: Dp = KitTokens.chipPadX, textSp: Float = KitTokens.CHIP_TEXT) =
+    SmallButton(text, onClick, modifier, selected = selected, icon = icon, padX = padX, textSp = textSp)
 
 /** A row of tabs that is never cut at the edge (owner, 1 Dec: nothing clipped): the tabs share the width equally when their words fit with the
  *  chip's padding, then with half of it, and only on a screen too narrow for that do they wrap onto a second line. */
@@ -131,14 +131,18 @@ fun TabChips(tabs: List<String>, selected: String, onPick: (String) -> Unit, mod
         val share = (maxWidth - gap * (tabs.size - 1)) / tabs.size
         // the last step before wrapping: half the gap and a quarter of the padding (a 360 dp phone fits the five Explore tabs that way)
         val tight = (maxWidth - gap / 2 * (tabs.size - 1)) / tabs.size
-        val (padX, g) = when {
-            share >= widest + KitTokens.chipPadX * 2 -> KitTokens.chipPadX to gap
-            share >= widest + KitTokens.chipPadX -> KitTokens.chipPadX / 2 to gap
-            tight >= widest + KitTokens.chipPadX / 2 -> KitTokens.chipPadX / 4 to gap / 2
-            else -> null to gap
+        // the last step before wrapping: the label role's 13 sp (a 360 dp phone wrapped the five Explore tabs 3 + 2, 2 Dec walk)
+        val small = 13f
+        val widestSmall = widest * (small / KitTokens.CHIP_TEXT)
+        val (padX, g, sp) = when {
+            share >= widest + KitTokens.chipPadX * 2 -> Triple(KitTokens.chipPadX, gap, KitTokens.CHIP_TEXT)
+            share >= widest + KitTokens.chipPadX -> Triple(KitTokens.chipPadX / 2, gap, KitTokens.CHIP_TEXT)
+            tight >= widest + KitTokens.chipPadX / 2 -> Triple(KitTokens.chipPadX / 4, gap / 2, KitTokens.CHIP_TEXT)
+            tight >= widestSmall + KitTokens.chipPadX / 2 -> Triple(KitTokens.chipPadX / 4, gap / 2, small)
+            else -> Triple(null, gap, KitTokens.CHIP_TEXT)
         }
         if (padX != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(g), verticalAlignment = Alignment.CenterVertically) {
-            for (t in tabs) DesignChip(t, t == selected, { onPick(t) }, Modifier.weight(1f), padX = padX)
+            for (t in tabs) DesignChip(t, t == selected, { onPick(t) }, Modifier.weight(1f), padX = padX, textSp = sp)
         } else androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
             for (t in tabs) DesignChip(t, t == selected, { onPick(t) })
         }

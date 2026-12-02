@@ -271,7 +271,7 @@ fun MainButton(
  * tabs, settings choices and every quiet action. The fill fades in and out as it is chosen.
  */
 @Composable
-fun SmallButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false, icon: Glyph? = null, enabled: Boolean = true, padX: Dp = KitTokens.chipPadX) {
+fun SmallButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false, icon: Glyph? = null, enabled: Boolean = true, padX: Dp = KitTokens.chipPadX, textSp: Float = KitTokens.CHIP_TEXT) {
     val tick = rememberTick()
     val sc = LocalScheme.current
     val shape = RoundedCornerShape(Kit.rButtonSmall)
@@ -289,7 +289,7 @@ fun SmallButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
     ) {
         if (icon != null) { GlyphIcon(icon, Modifier.size(KitTokens.chipIcon), fg); if (text.isNotEmpty()) Box(Modifier.width(KitTokens.chipGap)) }
-        if (text.isNotEmpty()) BasicText(text, style = TextStyle(color = fg, fontSize = KitTokens.CHIP_TEXT.sp, fontFamily = DesignFonts.sans, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (text.isNotEmpty()) BasicText(text, style = TextStyle(color = fg, fontSize = textSp.sp, fontFamily = DesignFonts.sans, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

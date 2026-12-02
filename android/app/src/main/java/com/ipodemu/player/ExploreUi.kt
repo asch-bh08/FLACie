@@ -146,7 +146,8 @@ fun ExploreScreen(nav: PlayerNav, snap: PlayerSnap) {
         if (tab == "Charts") { ChartsPanel(nav, snap); return@Column }
         // one line: the filter box, Filters (with how many are on) and Sort
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            SearchPill(query, { query = it }, when (tab) { "Songs" -> "Search songs"; "Albums" -> "Search albums"; "Artists" -> "Search artists"; else -> "Search genres" }, Modifier.weight(1f), height = 46.dp, trailing = {
+            // (a 360 dp phone cut "Search so…": just "Search" there, 2 Dec walk)
+            SearchPill(query, { query = it }, if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 380) "Search" else when (tab) { "Songs" -> "Search songs"; "Albums" -> "Search albums"; "Artists" -> "Search artists"; else -> "Search genres" }, Modifier.weight(1f), height = 46.dp, trailing = {
                 if (query.isNotEmpty()) Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).semantics { contentDescription = "Clear search" }.clickable { query = "" }, contentAlignment = Alignment.Center) { GlyphIcon(Glyph.CLOSE, Modifier.size(14.dp), sc.onBgDim) }
             })
             GlossPill(if (activeFilters > 0) "Filters · $activeFilters" else "Filters", { filtersOpen = !filtersOpen }, icon = if (filtersOpen) Glyph.CLOSE else Glyph.LIST, primary = activeFilters > 0 || filtersOpen, height = 46.dp)
@@ -229,7 +230,8 @@ fun ExploreScreen(nav: PlayerNav, snap: PlayerSnap) {
 /** A row of the Filters panel: its mono label over chips that wrap when they do not fit. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun ChipRow(label: String?, content: @Composable () -> Unit) = Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+private fun ChipRow(label: String?, content: @Composable () -> Unit) = Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = if (label == null) 12.dp else 0.dp)) {
+    // (a row with no label, Custom audio specs, sat 8 dp under the genres: 12 dp, the scale's gap between groups; 2 Dec walk)
     // the label over its chips, and the chips wrap onto a second line instead of running off the edge (owner, 1 Dec: "make sure nothing clips";
     // the sideways row cut "CD quality" and the last genre in half)
     if (label != null) MonoLabel(label, Modifier.padding(top = 4.dp, bottom = 4.dp))

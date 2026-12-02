@@ -165,7 +165,8 @@ function flagsFrom(nodes, W, H, img) {
   const onLine = (a, b) => Math.abs((a.y1 + a.y2) / 2 - (b.y1 + b.y2) / 2) < Math.min(a.y2 - a.y1, b.y2 - b.y1) / 3;
   const seen = new Set();
   for (const n of ctl) {
-    if (seen.has(n) || n.x1 < 0 || n.x2 > W) continue;
+    // (a sideways-scrolling row, like the graph tabs, sizes its items to their words and is not judged)
+    if (seen.has(n) || n.x1 < 0 || n.x2 > W || inScroller(n)) continue;
     // its row: the clickables on its line under the same parent
     const row = ctl.filter((k) => k.parent === n.parent && onLine(k, n) && k.x1 >= 0 && k.x2 <= W).sort((a, b) => a.x1 - b.x1);
     row.forEach((k) => seen.add(k));

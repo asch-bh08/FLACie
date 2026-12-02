@@ -47,11 +47,22 @@ Branch `ui/living-sleeve` (C:\FLACie), all pushed as you read this. Start here, 
 - **Checks:** C# 2433 pass. Phone unit tests pass. Web: the selector/fit/align/lyrics/wide-pages/import specs passed clean before the looping and
   the mini Play; a final run (`clean4`) was going; the phone Home/playlist walk was going at handoff (see the team log's last entry).
 
+## 1b. The search crash (2 Dec ~13:10, FIXED and DEPLOYED)
+Search on the live web "did nothing" and then every link stopped (the address changed, the page didn't): `SearchMore.Around` built a case-blind
+`ToDictionary` of artists, and the owner's library has one artist spelled two ways ("Ace Of Base" / "Ace of Base"); the throw killed the page's live
+connection. Fixed with TryAdd (+ the same pattern in DjPronounceCheck, DjService, SpotifyEmbed; a C# test). Also made every list key unique by place
+(Home shelves, New songs, selectors, artist/album grids) and added the gate `1z-circuit-health` (every page + many searches; fails if the circuit
+breaks). Lesson: when the web "does nothing", read `docker logs --since 15m flacie-web` on the server first (read-only), it names the line.
+The owner's item 9 (Settings 15 s) is probably the same family: check the log when it happens.
+Web live: b149.3 + all of 2 Dec up to e0b5deff + this fix. Rollback images: rollback-20261202-1115, rollback-20261202-b149.3.
+
 ## 2. Still to do (in this order)
 1. Check the last phone walk (Home: hero, inline search; playlist: one card, one row of buttons with the DJ) and the `clean4` web run; fix.
 2. Screenshots to the owner (web Home at 1440x900 and 390, Import, phone Home and playlist), then ask to deploy and release **b149.4**
    (release notes: docs/private/release-bodies/, `git add -f`).
-3. Owner's open asks from 2 Dec not done yet: the phone Home's "Carry on" card (the owner: the now-playing card on Home isn't relevant on the phone;
+3. Owner, 2 Dec ~13:15: "in Home just have a text search that then brings up results" (web) - unclear: ask whether results should show on Home
+   itself (as the phone now does) or the Search page should be simpler; the top bar search is now centred on a PC.
+   Owner's open asks from 2 Dec not done yet: the phone Home's "Carry on" card (the owner: the now-playing card on Home isn't relevant on the phone;
    keep it on the web) - check whether HomeHero still shows one; items 36 (phone timing tool, Now Playing memory) and the rest in the morning
    handoff's section 2.
 4. The owner, 2 Dec ~12:40, on the web DJ panel:

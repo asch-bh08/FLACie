@@ -20,7 +20,7 @@
         @for (var i = 0; i < Ring.Count; i++)
         {
             var item = Ring[i]; var at = i;
-            <li class="orbit-slot" style="--i: @at" @key="item.Key">
+            <li class="orbit-slot" style="--i: @at" @key="(at, item.Key)">
                 <button class="orbit-item @(item.Key == chosen ? "chosen" : "") @(item.Now ? "now" : "")" data-warm="@item.Warm" aria-pressed="@(item.Key == chosen ? "true" : "false")"
                         aria-label="@(item.Title + (item.Sub.Length > 0 ? ", " + item.Sub : ""))" title="@item.Title"
                         @onclick="() => chosen = item.Key" @onmouseenter="() => hover = item.Key" @onmouseleave="() => { if (hover == item.Key) hover = null; }" @onfocus="() => hover = item.Key">

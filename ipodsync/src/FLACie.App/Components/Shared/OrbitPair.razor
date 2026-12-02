@@ -16,7 +16,7 @@
                     @for (var i = 0; i < Ring(s).Count; i++)
                     {
                         var item = Ring(s)[i]; var at = i;
-                        <li class="opair-slot" style="--i: @at" @key="item.Key">
+                        <li class="opair-slot" style="--i: @at" @key="(at, item.Key)">
                             <button class="opair-item @(Picked(s, item) ? "chosen" : "") @(item.Now ? "now" : "")" data-warm="@item.Warm"
                                     aria-pressed="@(Picked(s, item) ? "true" : "false")" aria-label="@(item.Title + (item.Sub.Length > 0 ? ", " + item.Sub : ""))" title="@item.Title"
                                     @onclick="() => Pick(s, item)" @onmouseenter="() => Point(s, item)" @onmouseleave="() => Leave(s, item)" @onfocus="() => Point(s, item)">

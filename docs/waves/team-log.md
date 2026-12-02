@@ -1205,3 +1205,7 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
   (83 screen checks). Fixed for the next build (pushed, phone unit tests pass, walked at 360/390): Explore at 360 dp (tabs on one line via a
   13 sp step, "Search" placeholder, Custom audio specs 12 dp clear of the genres, active-filter row 12 dp clear). Walk false positives removed
   (text fields, rows that scroll sideways). The ratings/sleep spec hang: Playwright-only on this PC (traces in docs/HANDOFF-2026-12-02.md).
+- 2 Dec ~08:30-10:00 Local: phone: the covered tab bar under Now Playing hidden from screen readers (TalkBack reached it; the walk's "unnamed"
+  overlap); 1i-download-tags:325 fixed (the spec's own Hi-Res fetch of Lantern 12 finishes early on a slow PC; found in the run's download log,
+  not the new ForYouService); API: a caller check that can't reach Jellyfin answers 503 "try again", not 401 (phones said "doesn't know this
+  account"). C# 2433 (one flaky player test passed alone). NOT deployed: the web on the server is b149.3 (deploys need the owner's word).

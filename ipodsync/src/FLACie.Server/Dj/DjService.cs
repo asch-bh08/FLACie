@@ -61,7 +61,7 @@ public sealed class DjService : IDjService
             if (key.Length is > 0 and <= 200 && (lists.Count < 1000 || lists.ContainsKey(key))) lists[key] = v;
         }
         c.Playlists = lists;
-        c.Songs = c.Songs.Where(x => x.Key.Trim().Length is > 0 and <= 700).Take(5000).ToDictionary(x => x.Key.Trim(), x => x.Value);
+        c.Songs = c.Songs.Where(x => x.Key.Trim().Length is > 0 and <= 700).Take(5000).GroupBy(x => x.Key.Trim()).ToDictionary(g => g.Key, g => g.First().Value);   // (two keys equal once trimmed threw)
         c.Volume = DjRules.Clamp(c.Volume); c.Duck = DjRules.Clamp(c.Duck); c.LevelsVersion = Math.Max(1, c.LevelsVersion);
         var songsBefore = states.For(s).Dj?.Songs ?? new();
         states.For(s).Dj = c;

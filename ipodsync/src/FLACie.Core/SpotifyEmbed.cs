@@ -181,7 +181,7 @@ public sealed class WebPlaylistStore(string? file, Func<DateTime> now)
         try
         {
             if (file is not null && File.Exists(file) && JsonSerializer.Deserialize<List<Entry>>(File.ReadAllText(file)) is { } saved)
-                return saved.Take(Max).ToDictionary(e => Key(e.List.Source, e.List.Id));
+                return saved.Take(Max).GroupBy(e => Key(e.List.Source, e.List.Id)).ToDictionary(g => g.Key, g => g.First());   // (the same list saved twice threw)
         }
         catch (Exception e) when (e is IOException or JsonException) { }
         return [];

@@ -1014,7 +1014,7 @@ private fun HomeHero(last: Track?, nav: PlayerNav, onShuffleAll: () -> Unit, art
             Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
                 val who = remember { app.prefs.accountUserName.ifBlank { if (app.prefs.accountKind == "nas") app.prefs.nasUsername else "" } }
                 MonoLabel(HomeWords.greeting(hour) + if (who.isNotBlank()) ", $who" else "", color = sc.onBg.copy(alpha = .75f))
-                SerifTitle(HomeWords.headline(last != null), Modifier.padding(top = 6.dp, bottom = 10.dp), size = minOf(hero.headlineSp, 30f), maxLines = 1, italicWords = if (last != null) 3 else 1)
+                SerifTitle(HomeWords.headline(last != null), Modifier.padding(top = 8.dp, bottom = 12.dp), size = minOf(hero.headlineSp, 30f), maxLines = 1, italicWords = if (last != null) 3 else 1)
                 HeroButtons(cols, last, onShuffleAll, nav)
             }
         }

@@ -122,7 +122,7 @@ fun ExploreScreen(nav: PlayerNav, snap: PlayerSnap) {
     fun qualityName(q: String) = when (q) { "lossless" -> "Lossless"; "lossy" -> "Lossy"; "hires" -> "Hi-Res"; else -> "Any" }
     // the exact specs, one tap further in, as the web's Custom audio specs (and the first letter on a short screen, which has no rail)
     fun openSpecs() {
-        nav.sheet = SheetSpec("Custom audio specs", null, (if (shortScreen) listOf(SheetItem("Starts with · " + (if (letter.isEmpty()) "Any" else letter), Glyph.LIST) { pick("Starts with", null, listOf("" to "Any", "#" to "#") + ('A'..'Z').map { it.toString() to it.toString() }, letter) { letter = it } }) else emptyList()) + listOf(
+        nav.sheet = SheetSpec("Custom audio specs", null, (listOf(SheetItem("Starts with · " + (if (letter.isEmpty()) "Any" else letter), Glyph.LIST) { pick("Starts with", null, listOf("" to "Any", "#" to "#") + ('A'..'Z').map { it.toString() to it.toString() }, letter) { letter = it } })) + listOf(
             SheetItem("Codec · " + (CODECS.firstOrNull { it.first == codec }?.second ?: "Any"), Glyph.NOTE) { pick("Codec", pendingNote, listOf("" to "Any") + CODECS, codec) { codec = it } },
             SheetItem("Bit rate · " + (KBPS.firstOrNull { it.first == kbps }?.second ?: "Any"), Glyph.INFO) { pick("Bit rate", pendingNote, listOf("" to "Any") + KBPS, kbps) { kbps = it } },
             SheetItem("Bit depth · " + (DEPTHS.firstOrNull { it.first == depth }?.second ?: "Any"), Glyph.INFO) { pick("Bit depth", pendingNote, listOf("" to "Any") + DEPTHS, depth) { depth = it } },
@@ -186,10 +186,11 @@ fun ExploreScreen(nav: PlayerNav, snap: PlayerSnap) {
             // one tap drops the lot, at the end of the row (the web's Clear all)
             GlossPill("Clear all", { letter = ""; genre = ""; decade = ""; quality = ""; depth = ""; rate = ""; codec = ""; kbps = "" }, height = 32.dp)
         }
-        Box(Modifier.fillMaxSize()) {
-        // the first-letter index: a slim rail down the right edge, over the list (not on a short screen: 28 letters in 300 dp are too small to hit, so
-        // there the letter is picked under Custom audio specs instead)
-        if (!shortScreen) Column(
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        // the first-letter index: a slim rail down the right edge, over the list. Only where each letter gets 14 dp: on a short screen, or with the
+        // filters open, 28 letters were squeezed too small to hit (2 Dec walk), and there the letter is picked under Custom audio specs instead
+        val rail = !shortScreen && maxHeight >= 14.dp * 28
+        if (rail) Column(
             Modifier.align(Alignment.CenterEnd).padding(end = 4.dp, top = 8.dp, bottom = 12.dp).fillMaxHeight().width(24.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x99111114)).padding(vertical = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -200,7 +201,7 @@ fun ExploreScreen(nav: PlayerNav, snap: PlayerSnap) {
                 }
             }
         }
-        Box(Modifier.fillMaxSize().padding(end = if (shortScreen) 0.dp else 32.dp)) {
+        Box(Modifier.fillMaxSize().padding(end = if (rail) 32.dp else 0.dp)) {
         if (r != null) when (tab) {
             "Songs" -> {
                 val list = r.songs

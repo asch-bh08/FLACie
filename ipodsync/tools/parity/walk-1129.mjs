@@ -151,7 +151,9 @@ function flagsFrom(nodes, W, H, img) {
     // one wholly on the other (a button on a card) is meant; half over each other is not
     const inside = (p, q) => p.x1 >= q.x1 - 2 && p.x2 <= q.x2 + 2 && p.y1 >= q.y1 - 2 && p.y2 <= q.y2 + 2;
     if (inside(a, c) || inside(c, a)) continue;
-    over.push(`${a.label || '(unnamed)'} / ${c.label || '(unnamed)'}`);
+    // an unnamed one says what it is and where, so it can be found in the code
+    const nm = (n) => n.label || `(unnamed ${n.cls.split('.').pop()} ${n.x1},${n.y1}-${n.x2},${n.y2})`;
+    over.push(`${nm(a)} / ${nm(c)}`);
   }
   if (over.length) out.push({ kind: 'over', text: `overlapping (${over.length}): ` + over.slice(0, 4).join('; ') });
   // anything with words reaching past the sides outside a scrolling row: the screen is wider than the phone

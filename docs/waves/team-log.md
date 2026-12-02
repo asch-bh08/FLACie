@@ -1201,3 +1201,7 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
   DEPLOYED (owner's go for this one, 1 Dec ~23:20); healthz ok, no errors; rollback image rollback-20261202-pre-b149.3 (= b149.1).
   Checks: C# 2433/2433, phone unit 1239, phone smoke 23/23 on the release APK, web 824/850 then reruns (3 left: see docs/HANDOFF-2026-12-02.md).
   Report: docs/report-b149.3.md.
+- 2 Dec 05:00-07:35 Local (after b149.3 went out): full phone walk of every screen at 360/390/412 on the b149.3 APK with the new align flags
+  (83 screen checks). Fixed for the next build (pushed, phone unit tests pass, walked at 360/390): Explore at 360 dp (tabs on one line via a
+  13 sp step, "Search" placeholder, Custom audio specs 12 dp clear of the genres, active-filter row 12 dp clear). Walk false positives removed
+  (text fields, rows that scroll sideways). The ratings/sleep spec hang: Playwright-only on this PC (traces in docs/HANDOFF-2026-12-02.md).

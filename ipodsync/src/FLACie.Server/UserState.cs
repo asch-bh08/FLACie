@@ -67,6 +67,16 @@ public sealed class ChartSettings
     public string LastNote { get; set; } = "";
 }
 
+/// <summary>Fetching recommended songs on their own: on unless turned off (owner, 1 Dec), [PerDay] at most each day.</summary>
+public sealed class ForYouSettings
+{
+    public bool Off { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore] public bool Enabled { get => !Off; set => Off = !value; }
+    public int PerDay { get; set; } = 10;
+    public string LastRun { get; set; } = "";
+    public string LastNote { get; set; } = "";
+}
+
 /// <summary>What this server remembers about one account besides the shared profile: background downloads and their limits.</summary>
 public sealed class UserState
 {
@@ -84,6 +94,10 @@ public sealed class UserState
     /// <summary>Background downloads (autoplay, imports, charts) stop when the music storage has less than this much free.</summary>
     public int MinFreeGb { get; set; } = 10;
     public ChartSettings Charts { get; set; } = new();
+    /// <summary>Fetching the songs Home recommends on their own (owner, 1 Dec: yes), a few a day, while there is room.</summary>
+    public ForYouSettings ForYou { get; set; } = new();
+    /// <summary>The recommended songs already tried (fetched or not): each is tried once.</summary>
+    public HashSet<string> ForYouSeen { get; set; } = [];
     public List<ImportJob> Imports { get; set; } = [];
     public HashSet<string> ChartSeen { get; set; } = [];
     /// <summary>The Jellyfin sign-in, encrypted with the server's keys, so daily jobs can run after a restart before anyone opens the page.</summary>

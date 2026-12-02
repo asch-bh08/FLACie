@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -114,8 +115,35 @@ fun MonoLabel(text: String, modifier: Modifier = Modifier, size: Float = 11f, co
 
 /** An outlined chip; the chosen one is filled with the ink (the kit's SmallButton, kept under this name for the screens that use it). */
 @Composable
-fun DesignChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, icon: Glyph? = null) =
-    SmallButton(text, onClick, modifier, selected = selected, icon = icon)
+fun DesignChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, icon: Glyph? = null, padX: Dp = KitTokens.chipPadX) =
+    SmallButton(text, onClick, modifier, selected = selected, icon = icon, padX = padX)
+
+/** A row of tabs that is never cut at the edge (owner, 1 Dec: nothing clipped): the tabs share the width equally when their words fit with the
+ *  chip's padding, then with half of it, and only on a screen too narrow for that do they wrap onto a second line. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun TabChips(tabs: List<String>, selected: String, onPick: (String) -> Unit, modifier: Modifier = Modifier, gap: Dp = 8.dp) {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val style = TextStyle(fontSize = KitTokens.CHIP_TEXT.sp, fontFamily = DesignFonts.sans, fontWeight = FontWeight.SemiBold)
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+        val widest = with(density) { tabs.maxOf { measurer.measure(it, style).size.width }.toDp() } + 2.dp
+        val share = (maxWidth - gap * (tabs.size - 1)) / tabs.size
+        // the last step before wrapping: half the gap and a quarter of the padding (a 360 dp phone fits the five Explore tabs that way)
+        val tight = (maxWidth - gap / 2 * (tabs.size - 1)) / tabs.size
+        val (padX, g) = when {
+            share >= widest + KitTokens.chipPadX * 2 -> KitTokens.chipPadX to gap
+            share >= widest + KitTokens.chipPadX -> KitTokens.chipPadX / 2 to gap
+            tight >= widest + KitTokens.chipPadX / 2 -> KitTokens.chipPadX / 4 to gap / 2
+            else -> null to gap
+        }
+        if (padX != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(g), verticalAlignment = Alignment.CenterVertically) {
+            for (t in tabs) DesignChip(t, t == selected, { onPick(t) }, Modifier.weight(1f), padX = padX)
+        } else androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+            for (t in tabs) DesignChip(t, t == selected, { onPick(t) })
+        }
+    }
+}
 
 /** The format under a title ("FLAC", "HI-RES"): the kit's FormatTag, the square mono one the owner liked on Now Playing (plan decision 2). */
 @Composable

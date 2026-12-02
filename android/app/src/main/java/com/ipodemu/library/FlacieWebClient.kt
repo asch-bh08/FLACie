@@ -46,6 +46,8 @@ class FlacieWebClient(private val prefs: Prefs) {
         val admin: Boolean, val prefetch: Boolean, val minFreeGb: Int, val chartsOn: Boolean, val lists: List<Int>, val perList: Int, val lastRun: String, val lastNote: String,
         val available: List<Pair<Int, String>>, val musicFree: Long, val musicTotal: Long, val nasSongs: Int, val nasBytes: Long,
         val downloads: Boolean = true, val bulk: Boolean = true,
+        // recommended songs fetched on their own (owner, 1 Dec); a server from before says nothing, read as on
+        val forYouOn: Boolean = true, val forYouPerDay: Int = 10, val forYouNote: String = "",
     )
 
     companion object {
@@ -56,7 +58,9 @@ class FlacieWebClient(private val prefs: Prefs) {
                 ch.optString("lastRun").takeIf { it != "null" } ?: "", ch.optString("lastNote").takeIf { it != "null" } ?: "",
                 List(av.length()) { av.getJSONObject(it).let { a -> a.getInt("id") to a.getString("name") } },
                 st.optLong("musicFree", -1), st.optLong("musicTotal", -1), st.optInt("nasSongs"), st.optLong("nasBytes"),
-                o.optBoolean("downloads", true), o.optBoolean("bulk", true))
+                o.optBoolean("downloads", true), o.optBoolean("bulk", true),
+                o.optJSONObject("forYou")?.optBoolean("enabled", true) ?: true, o.optJSONObject("forYou")?.optInt("perDay", 10) ?: 10,
+                o.optJSONObject("forYou")?.optString("lastNote")?.takeIf { it != "null" } ?: "")
         }
         private fun text(o: JSONObject, k: String): String? = if (o.isNull(k)) null else o.optString(k).takeIf { it.isNotBlank() }
         fun parseStarted(t: String): String = text(JSONObject(t), "id") ?: throw java.io.IOException("FLACie Web did not start the download")
@@ -140,8 +144,9 @@ class FlacieWebClient(private val prefs: Prefs) {
 
     fun settings(): ServerSettings = parseSettings(send("/api/settings", "GET"))
     /** Sends only the fields given; returns the settings as the server now has them. */
-    fun saveSettings(prefetch: Boolean? = null, minFreeGb: Int? = null, chartsOn: Boolean? = null, perList: Int? = null, lists: List<Int>? = null): ServerSettings {
+    fun saveSettings(prefetch: Boolean? = null, minFreeGb: Int? = null, chartsOn: Boolean? = null, perList: Int? = null, lists: List<Int>? = null, forYou: Boolean? = null): ServerSettings {
         val o = JSONObject()
+        forYou?.let { o.put("forYou", it) }
         prefetch?.let { o.put("prefetch", it) }; minFreeGb?.let { o.put("minFreeGb", it) }; chartsOn?.let { o.put("chartsEnabled", it) }; perList?.let { o.put("perList", it) }
         lists?.let { o.put("lists", JSONArray(it)) }
         return parseSettings(send("/api/settings", "POST", o.toString()))

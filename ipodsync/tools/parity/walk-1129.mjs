@@ -157,6 +157,29 @@ function flagsFrom(nodes, W, H, img) {
   // anything with words reaching past the sides outside a scrolling row: the screen is wider than the phone
   const wide = nodes.filter((n) => n.label && !inScroller(n) && (n.x1 < -1 || n.x2 > W + 1));
   if (wide.length) out.push({ kind: 'hscroll', text: 'wider than the screen: ' + [...new Set(wide.map((n) => n.label))].slice(0, 4).join(', ') });
+  // alignment (owner, 1 Dec, on a cover 14 px left of centre and a short More slot: "silly things like this CANNOT HAPPEN AT ALL ANYWHERE"):
+  //  - a wide control alone on its line (the cover) sits on the screen's middle;
+  //  - a row whose sizes mirror (the play row: small, bigger, biggest, bigger, small) is centred on the screen;
+  //  - a row of three or more near-equal controls (Lyrics / Info / More) comes out equal.
+  const tol = Math.max(5, Math.round(W / 160)), mid = W / 2, ali = [];
+  const onLine = (a, b) => Math.abs((a.y1 + a.y2) / 2 - (b.y1 + b.y2) / 2) < Math.min(a.y2 - a.y1, b.y2 - b.y1) / 3;
+  const seen = new Set();
+  for (const n of ctl) {
+    if (seen.has(n) || n.x1 < 0 || n.x2 > W) continue;
+    // its row: the clickables on its line under the same parent
+    const row = ctl.filter((k) => k.parent === n.parent && onLine(k, n) && k.x1 >= 0 && k.x2 <= W).sort((a, b) => a.x1 - b.x1);
+    row.forEach((k) => seen.add(k));
+    const L = row[0].x1, R = W - row.at(-1).x2, ws = row.map((k) => k.x2 - k.x1);
+    if (row.length === 1) {
+      if (ws[0] > W * 0.4 && (L > tol || R > tol) && Math.abs((L - R) / 2) > tol) ali.push(`${n.label || '(unnamed)'} ${Math.round((L - R) / 2)} px off centre`);
+      continue;
+    }
+    const mirrored = ws.every((w, i) => Math.abs(w - ws[ws.length - 1 - i]) <= tol);
+    // (a pair tucked at one edge, like the mini player's Play | Next or the top bar's icons, is placed there, not centred)
+    if (mirrored && (row.length >= 3 || Math.min(L, R) > W * 0.15) && L > tol && R > tol && Math.abs((L - R) / 2) > tol) ali.push(`row ${row.map((k) => k.label || '?').join(' | ')} ${Math.round((L - R) / 2)} px off centre`);
+    if (!mirrored && row.length >= 3 && Math.min(...ws) > Math.max(...ws) * 0.7) ali.push(`row ${row.map((k) => k.label || '?').join(' | ')} uneven (${ws.join(' / ')} px)`);
+  }
+  if (ali.length) out.push({ kind: 'align', text: `not aligned (${ali.length}): ` + ali.slice(0, 5).join('; ') });
   return out;
 }
 
@@ -183,6 +206,12 @@ const tapRe = async (re, minY = 0.12) => {
     const n = nodesNow().find((x) => re.test(label(x)) && x.cy > H * minY && x.cy < H * 0.96 && x.w > 0);
     if (n) { tapNode(n); await sleep(2500); return; }
     sh(`input swipe ${W / 2} ${H * 0.7} ${W / 2} ${H * 0.35} 400`); await sleep(1200);
+  }
+  // a "FLACie isn't responding" dialog in the way: keep Android's report of it (the main thread's stack), so the freeze can be fixed, not guessed
+  if (nodesNow().some((x) => /isn.t responding/i.test(label(x)))) {
+    const rep = sh('dumpsys dropbox --print data_app_anr', { quiet: true }) || '';
+    fs.writeFileSync(path.join(SHOTS, `anr-${Date.now()}.txt`), rep); log('  ANR: the app froze; report saved to ' + SHOTS);
+    throw new Error('ANR (app not responding) while looking for ' + re);
   }
   throw new Error('not found: ' + re);
 };

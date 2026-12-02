@@ -137,6 +137,7 @@ public static class ApiEndpoints
                 downloads = policy.Allowed, bulk = policy.MayBulk(s),
                 charts = new { enabled = st.Charts.Enabled, lists = st.Charts.Lists, perList = st.Charts.PerList, lastRun = st.Charts.LastRun, lastNote = st.Charts.LastNote },
                 available = ChartsService.Available.Select(c => new { id = c.Id, name = c.Name }),
+                forYou = new { enabled = st.ForYou.Enabled, perDay = st.ForYou.PerDay, lastRun = st.ForYou.LastRun, lastNote = st.ForYou.LastNote },
                 storage = new { musicFree = r.Music?.Free ?? -1, musicTotal = r.Music?.Total ?? -1, nasSongs = r.NasSongs, nasBytes = r.NasBytes, diskFree = r.DiskFree, diskTotal = r.DiskTotal },
             };
         }
@@ -156,6 +157,7 @@ public static class ApiEndpoints
             bool? Bool(string k) => body[k] is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<bool>(out var b) ? b : null;
             int? Int(string k) => body[k] is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<int>(out var i) ? i : null;
             if ((body["prefetch"] is not null && Bool("prefetch") is null) || (body["chartsEnabled"] is not null && Bool("chartsEnabled") is null)
+                || (body["forYou"] is not null && Bool("forYou") is null) || (body["forYouPerDay"] is not null && Int("forYouPerDay") is null)
                 || (body["minFreeGb"] is not null && Int("minFreeGb") is null) || (body["perList"] is not null && Int("perList") is null)
                 || (body["lists"] is not null && (body["lists"] is not System.Text.Json.Nodes.JsonArray chk || chk.Any(x => x is not System.Text.Json.Nodes.JsonValue jv || !jv.TryGetValue<int>(out _)))))
                 return Results.BadRequest(new { error = "A setting has the wrong type." });
@@ -163,6 +165,8 @@ public static class ApiEndpoints
             if (Bool("prefetch") is { } pf) st.Prefetch = pf;
             if (Int("minFreeGb") is { } mf) st.MinFreeGb = Math.Clamp(mf, 0, 2000);
             if (Bool("chartsEnabled") is { } ce) st.Charts.Enabled = ce;
+            if (Bool("forYou") is { } fy) st.ForYou.Enabled = fy;
+            if (Int("forYouPerDay") is { } fd) st.ForYou.PerDay = Math.Clamp(fd, 1, 50);
             if (Int("perList") is { } pl) st.Charts.PerList = Math.Clamp(pl, 1, 50);
             if (body["lists"] is System.Text.Json.Nodes.JsonArray la)
                 st.Charts.Lists = la.Select(x => x!.GetValue<int>()).Where(id => ChartsService.Available.Any(c => c.Id == id)).Distinct().ToList();

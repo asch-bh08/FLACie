@@ -271,7 +271,7 @@ fun MainButton(
  * tabs, settings choices and every quiet action. The fill fades in and out as it is chosen.
  */
 @Composable
-fun SmallButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false, icon: Glyph? = null, enabled: Boolean = true) {
+fun SmallButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false, icon: Glyph? = null, enabled: Boolean = true, padX: Dp = KitTokens.chipPadX) {
     val tick = rememberTick()
     val sc = LocalScheme.current
     val shape = RoundedCornerShape(Kit.rButtonSmall)
@@ -285,7 +285,7 @@ fun SmallButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
             .clickable(enabled = enabled, onClick = tick(onClick)).padding(vertical = (Kit.touch - h).coerceAtLeast(0.dp) / 2)
             .height(h).clip(shape).graphicsLayer { alpha = if (enabled) 1f else .45f }
             .background(sc.onBg.copy(alpha = sc.onBg.alpha * k)).border(1.dp, sc.onBg.copy(alpha = .28f * (1f - k)), shape)
-            .padding(horizontal = KitTokens.chipPadX),
+            .padding(horizontal = padX),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
     ) {
         if (icon != null) { GlyphIcon(icon, Modifier.size(KitTokens.chipIcon), fg); if (text.isNotEmpty()) Box(Modifier.width(KitTokens.chipGap)) }
@@ -555,6 +555,17 @@ fun rememberSheetRise(key: Any?, maxHeight: androidx.compose.ui.unit.Dp, full: F
     }
 }
 
+/** The one close button (owner, 30 Nov, item 29: "one X, in one place, everywhere"): the web's .k-close, a 44 dp rounded square with a faint
+ *  fill and the shared "x" icon, at the top right of every sheet and panel. */
+@Composable
+fun CloseX(onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = LocalScheme.current.onBg, label: String = "Close") {
+    val tick = rememberTick()
+    Box(modifier.size(44.dp).clip(RoundedCornerShape(Kit.rButton)).background(tint.copy(alpha = .14f))
+        .semantics { contentDescription = label; role = Role.Button }.clickable(onClick = tick(onClick)), contentAlignment = Alignment.Center) {
+        GlyphIcon(Glyph.CLOSE, Modifier.size(20.dp), tint)
+    }
+}
+
 /**
  * The one sheet (the iPod themes keep ActionSheet): drag handle, serif title, the rows under mono group labels, 56 dp rows, the chosen value in the
  * accent with a check. It slides up with a spring and down when closed; the last menu is kept while it slides away. [onDismiss] is a close (scrim,
@@ -598,8 +609,11 @@ fun Sheet(
                     .border(1.dp, colours.line, shape)
                     .pointerInput(Unit) { detectTapGestures { } },
             ) {
+                // the one close X, top right, the web's .k-close (item 29); the handle still drags the sheet away
+                Box(Modifier.fillMaxWidth()) {
+                    CloseX(onDismiss, Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp), tint = colours.ink)
                 Box(
-                    Modifier.fillMaxWidth().height(28.dp).semantics { contentDescription = "Close"; role = Role.Button }.clickable(onClick = onDismiss)
+                    Modifier.fillMaxWidth().height(28.dp).semantics { contentDescription = "Drag to close"; role = Role.Button }.clickable(onClick = onDismiss)
                         .pointerInput(Unit) {
                             detectVerticalDragGestures(
                                 onDragEnd = { scope.launch { if (drag.value > 120.dp.toPx()) onDismiss() else drag.animateTo(0f, spring(.8f, 500f)) } },
@@ -607,12 +621,13 @@ fun Sheet(
                         },
                     contentAlignment = Alignment.Center,
                 ) { Box(Modifier.size(40.dp, 4.dp).clip(CircleShape).background(colours.faint)) }
+                }
                 // the title and the subtitle scroll with the rows (a long subtitle was cut, and on a phone on its side at big text a fixed header
                 // left the rows no room)
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 12.dp)) {
                     if (s.art != null) {
                         // a song's sheet: its cover beside the title, then the four done most as tiles (owner, 28 Nov: one More on both apps)
-                        Row(rise.row(-1).padding(start = 20.dp, end = 20.dp, bottom = 12.dp).semantics(mergeDescendants = true) { heading() },
+                        Row(rise.row(-1).padding(start = 20.dp, end = 64.dp, bottom = 12.dp).semantics(mergeDescendants = true) { heading() },
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                             ArtImage(s.art.ifEmpty { null }, Modifier.size(56.dp), thumb = true, corner = 10.dp)
                             Column(Modifier.weight(1f)) {
@@ -623,7 +638,7 @@ fun Sheet(
                         if (s.tiles.isNotEmpty()) Row(rise.row(-2).fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             s.tiles.forEachIndexed { i, item -> SheetTile(item, colours, accent, Modifier.weight(1f).then(if (i == 0 && focusFirst) Modifier.focusRequester(first) else Modifier)) { onPick(item) } }
                         }
-                    } else Column(rise.row(-3).padding(start = 24.dp, end = 24.dp, bottom = 6.dp).semantics(mergeDescendants = true) { heading() }) {
+                    } else Column(rise.row(-3).padding(start = 24.dp, end = 64.dp, bottom = 6.dp).semantics(mergeDescendants = true) { heading() }) {
                         Title(s.title, color = colours.ink, maxLines = 3)
                         if (!s.subtitle.isNullOrEmpty()) Small(s.subtitle, color = colours.dim, maxLines = 8)
                     }

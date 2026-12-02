@@ -10,9 +10,11 @@ import org.junit.Test
 
 /** The owner's download said "Searching Soulseek..." forever with no error: whatever happens, a download now ends with a clear last word. */
 class DownloadGuardTest {
+    // on the coroutine test clock: the delays are virtual, so a busy machine can't make a timing test fail (newsKeepsItAlive did, 2 Dec)
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private fun run(quietMs: Long = 200, block: suspend ((DownloadStatus) -> Unit) -> Unit): List<DownloadStatus> {
         val seen = mutableListOf<DownloadStatus>()
-        runBlocking { DownloadGuard.run(quietMs, { synchronized(seen) { seen += it } }, block) }
+        kotlinx.coroutines.test.runTest { DownloadGuard.run(quietMs, { synchronized(seen) { seen += it } }, { testScheduler.currentTime }, block) }
         return seen
     }
 

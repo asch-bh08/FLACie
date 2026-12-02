@@ -18,13 +18,14 @@ import java.util.concurrent.atomic.AtomicReference
 object DownloadGuard {
     const val QUIET_MS = 180_000L
 
-    suspend fun run(quietMs: Long = QUIET_MS, report: (DownloadStatus) -> Unit, block: suspend ((DownloadStatus) -> Unit) -> Unit) {
-        val lastAt = AtomicLong(System.currentTimeMillis())
+    /** [now] is the clock (tests pass the coroutine test clock, so their timing is exact however busy the machine is). */
+    suspend fun run(quietMs: Long = QUIET_MS, report: (DownloadStatus) -> Unit, now: () -> Long = System::currentTimeMillis, block: suspend ((DownloadStatus) -> Unit) -> Unit) {
+        val lastAt = AtomicLong(now())
         val last = AtomicReference<DownloadStatus?>(null)
         val ended = java.util.concurrent.atomic.AtomicBoolean(false)
         var timedOut = false
         val tell: (DownloadStatus) -> Unit = { s ->
-            last.set(s); lastAt.set(System.currentTimeMillis())
+            last.set(s); lastAt.set(now())
             if (s.stage == DownloadStage.DONE || s.stage == DownloadStage.FAILED) ended.set(true)
             report(s)
         }
@@ -36,7 +37,7 @@ object DownloadGuard {
                     val step = (quietMs / 4).coerceIn(20L, 5_000L)
                     while (isActive) {
                         delay(step)
-                        if (!ended.get() && System.currentTimeMillis() - lastAt.get() > quietMs) { timedOut = true; job.cancel(); break }
+                        if (!ended.get() && now() - lastAt.get() > quietMs) { timedOut = true; job.cancel(); break }
                     }
                 }
                 try { job.join() } finally { watch.cancel() }

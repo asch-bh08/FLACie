@@ -15,7 +15,8 @@ object SourceLabel {
     /** The source line of Now Playing and Info. */
     const val STREAMING_FROM_NEW_DOWNLOAD = "Streaming"
 
-    private fun plain(s: TrackSource) = s.name.lowercase().replaceFirstChar { it.uppercase() }
+    // a listener's words (item 37): the server's library is just "Library", as on the web
+    private fun plain(s: TrackSource) = if (s == TrackSource.JELLYFIN) "Library" else s.name.lowercase().replaceFirstChar { it.uppercase() }
 
     /** The list badge: "New download" for a Cloud song, "NAS", else the capitalised source name. */
     fun badge(s: TrackSource): String = when (s) { TrackSource.CLOUD -> NEW_DOWNLOAD; TrackSource.NAS -> "NAS"; else -> plain(s) }

@@ -32,6 +32,12 @@
             <input type="checkbox" role="switch" checked="@State.Prefetch" @onchange="e => { State.Prefetch = (bool)(e.Value ?? false); Persist(); }" />
             <i class="switch" aria-hidden="true"></i>
         </label>
+        @* owner, 1 Dec: recommended songs are fetched on their own (on unless turned off), a few a day, only while the music storage has room *@
+        <label class="switch-row">
+            <span><b>Fetch songs for you</b><small>Each day, download up to @State.ForYou.PerDay of the songs Home recommends that you don't have yet, while there is room@(State.ForYou.LastNote.Length > 0 ? " · Last: " + State.ForYou.LastNote : "")</small></span>
+            <input type="checkbox" role="switch" checked="@State.ForYou.Enabled" @onchange="e => { State.ForYou.Enabled = (bool)(e.Value ?? false); Persist(); }" />
+            <i class="switch" aria-hidden="true"></i>
+        </label>
     }
     @* the same two settings as Now Playing's Sound menu (and the phone's Settings): kept in this browser *@
     <label class="switch-row">

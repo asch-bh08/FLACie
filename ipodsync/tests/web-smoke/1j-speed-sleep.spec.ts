@@ -88,7 +88,10 @@ test.describe.serial('speed and sleep', () => {
     await says(page, 'Sleep timer', /(29|30) min left/);
     await pick(page, 'Sleep timer', 'Turn off');
     await says(page, 'Sleep timer', 'off');
-    // (last, because the mock's songs are 3 s long and this one then ends by itself)
+    // (last, because the mock's songs are 3 s long and this one then ends by itself; paused first, so the song cannot end, and Now Playing move,
+    // while the menu opens: what "end of this song" does is the next test's)
+    const pause = page.locator('.ls-transport').getByRole('button', { name: 'Pause' });
+    if (await pause.isVisible()) await pause.click();
     await pick(page, 'Sleep timer', 'End of this song');
     await expect.poll(async () => (await pill(page, 'Sleep timer').getAttribute('aria-label')) ?? '', { timeout: 10_000 }).toMatch(/^Sleep timer: (End of this song|off)/);
   });

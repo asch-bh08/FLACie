@@ -423,6 +423,8 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                         srv?.takeIf { it.admin && it.downloads }?.let { s ->
                             val gbs = listOf(5, 10, 25, 50, 100, 200)
                             SettingRow("Keep free space", "${s.minFreeGb} GB") { val n = gbs.firstOrNull { it > s.minFreeGb } ?: gbs[0]; change { web.saveSettings(minFreeGb = n) } }
+                            // the songs Home recommends, fetched on their own a few a day while there is room (owner, 1 Dec)
+                            SettingRow("Fetch songs for you", if (s.forYouOn) "On · up to ${s.forYouPerDay} a day" else "Off") { change { web.saveSettings(forYou = !s.forYouOn) } }
                             SettingRow("Daily charts", if (s.chartsOn) "On" else "Off") { change { web.saveSettings(chartsOn = !s.chartsOn) } }
                             if (s.chartsOn) {
                                 val per = listOf(5, 10, 15, 25)

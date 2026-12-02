@@ -264,7 +264,8 @@ public static class SourceLabel
     public const string NewDownload = "Streaming";
     /// <summary>The source line in Now Playing and the Info panel for a new download.</summary>
     public const string StreamingFromNewDownload = "Streaming";
-    public static string Short(TrackSource s) => s switch { TrackSource.Nas => "NAS", TrackSource.Cloud => NewDownload, _ => s.ToString() };
+    // a listener's words (item 37, owner 30 Nov: "a music player, not a Jellyfin piggybacker"): the server's library is just "Library"
+    public static string Short(TrackSource s) => s switch { TrackSource.Nas => "NAS", TrackSource.Cloud => NewDownload, TrackSource.Jellyfin => "Library", _ => s.ToString() };
     public const string StreamingHint = "A song you just downloaded, played straight from your server while it is filed into the library. After the next Jellyfin scan it becomes a normal library song.";
     /// <summary>The source named in the full-screen player's pill and the Info panel: "Streaming" for a new download, or the plain source.</summary>
     public static string PlayingFrom(TrackSource s) => s == TrackSource.Cloud ? StreamingFromNewDownload : Short(s);

@@ -136,6 +136,9 @@ builder.Services.AddHttpClient("playlistlinks", c => { c.Timeout = TimeSpan.From
 builder.Services.AddSingleton<PlaylistLinkReader>();
 builder.Services.AddSingleton<ChartsService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<ChartsService>());
+// recommended songs fetched on their own, a few a day (owner, 1 Dec)
+builder.Services.AddSingleton<ForYouService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<ForYouService>());
 builder.Services.AddSingleton(sp => InfoService.Current = new InfoService(sp.GetRequiredService<JellyfinClient>(), sp.GetRequiredService<IHttpClientFactory>(), sp.GetRequiredService<DownloadLog>()));
 builder.Services.AddSingleton<FormatIndex>();
 builder.Services.AddSingleton<PlaybackActivity>();

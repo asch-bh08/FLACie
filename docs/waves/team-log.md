@@ -1197,3 +1197,7 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
   - Known flaky, not fixed: 1j-speed-sleep:81 (Playwright click races the countdown re-render; a person's taps work, checked in the pane),
     1z-discman-fit at 1024 ("not stable", flaky before 1 Dec), CoverFilesTest (retry once).
   - Version 1.0 b149.3 / Android 167 committed; notes docs/private/release-bodies/v1.0.0-b149.3.md. Full web run started 02:50.
+- 2 Dec ~05:00 Local: b149.3 RELEASED (pre-release, APK + MSI: https://github.com/asch-bh08/FLACie/releases/tag/v1.0.0-b149.3) and the web
+  DEPLOYED (owner's go for this one, 1 Dec ~23:20); healthz ok, no errors; rollback image rollback-20261202-pre-b149.3 (= b149.1).
+  Checks: C# 2433/2433, phone unit 1239, phone smoke 23/23 on the release APK, web 824/850 then reruns (3 left: see docs/HANDOFF-2026-12-02.md).
+  Report: docs/report-b149.3.md.

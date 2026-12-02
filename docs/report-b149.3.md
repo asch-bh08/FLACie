@@ -1,5 +1,7 @@
 # FLACie 1.0 b149.3: overnight 1-2 Dec
 
+Released 2 Dec ~05:00: https://github.com/asch-bh08/FLACie/releases/tag/v1.0.0-b149.3 (APK + MSI). Web deployed to the home server the same minute (healthy; rollback image kept).
+
 | | What | State |
 |---|---|---|
 | **Fixed** | Now Playing (phone width): cover 14 px left of centre; More slot 18 px narrower than Lyrics/Info | Done, web |

@@ -130,7 +130,7 @@ public static class HomeBuilder
         var picks = all.Where(t => !Fresh(t)).Take(20).ToList();
         // an account with little to go on yet still gets a full row
         if (picks.Count < 10) picks = all.Take(20).ToList();
-        if (picks.Count > 0) shelves.Add(new("quick-picks", "Quick picks", "Chosen for you from what you play, save and list", picks, [], "Refreshes every hour"));
+        if (picks.Count > 0) shelves.Add(new("quick-picks", "Quick picks", "Chosen for you from what you play, love and add to playlists", picks, [], "Refreshes every hour"));
         // Discover: about half songs the library lacks, that go with what was played lately, and the rest library songs never played
         var newSongs = new List<CatalogSong>();
         if (related is not null)

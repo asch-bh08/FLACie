@@ -178,7 +178,7 @@ section.set[hidden] { display: none !important; }
 /* the shelves' covers a little bigger, with a springy lift on hover (transform only) */
 @media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) { .shelf .card .cover, .shelf .tile .cover { transition: transform .25s cubic-bezier(.3, 1.5, .5, 1); } .shelf .card:hover .cover, .shelf .tile:hover .cover { transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .shelf .card .cover { transition: none; } }
-@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) { .home-hero { padding-top: 36px; } .home-hero-row { align-items: center; } }
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) { .home-hero { padding-top: calc(var(--top, 64px) + 24px); }   /* the hero reaches up behind the see-through top bar for its wash; its words start under the bar (36px alone put the greeting behind it: "cut off, cant scroll up", 2 Dec) */ .home-hero-row { align-items: center; } }
 /* a phone: the headline fits the width (it ran off the right edge), the hero's buttons wrap, the pick's cover is smaller so Play and DJ it sit side by side */
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .home-hero h1 { font-size: clamp(30px, 8.6vw, 44px); overflow-wrap: break-word; }

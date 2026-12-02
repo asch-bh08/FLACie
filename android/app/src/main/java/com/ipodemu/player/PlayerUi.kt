@@ -488,7 +488,9 @@ fun TrackRow(
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val tap = { focus.clearFocus(); keyboard?.hide(); if (picked != null && onPick != null) onPick() else if (isCurrent) { if (!snap.playing) app.player.toggle(); nav.openFromCover("row:" + t.path) } else onPlay() }
     IpodRow(onClick = tap, onLong = { openTrackSheet(app, nav, t, sheetExtra + (sheetExtraFor?.invoke(t) ?: emptyList())) }, height = if (tagged) (if (look != null) 80.dp else 74.dp) else if (look != null) 60.dp else 56.dp,
-        modifier = Modifier.playlistNowRow(look, isCurrent),
+        // the playing song lit in every list (item 23): a playlist with a look uses its cover's colour, every other list (album, Favourites,
+        // search, Explore) the accent
+        modifier = Modifier.playlistNowRow(look, isCurrent).then(if (look == null && isCurrent) Modifier.clip(RoundedCornerShape(16.dp)).background(sc.accent.copy(alpha = .14f)) else Modifier),
         leading = {
             // choosing several songs: the cover stays, with a tick on it (an album's numbered list gets the tick alone)
             if (picked != null && showArt) Box(Modifier.size(42.dp)) {

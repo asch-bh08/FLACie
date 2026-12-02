@@ -238,7 +238,7 @@ fun LibraryHome(nav: PlayerNav) {
             // design I: the serif heading, as on the web; a tab's root has no back button
             item {
                 Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Title("Your library", Modifier.weight(1f).padding(start = 16.dp, top = 16.dp, bottom = 12.dp))
+                    Title("Your library", Modifier.weight(1f).padding(start = 20.dp, top = 16.dp, bottom = 12.dp))   // (20 dp: where every page title starts; it was 16, item 35 frame check)
                     AccountAction()
                 }
             }

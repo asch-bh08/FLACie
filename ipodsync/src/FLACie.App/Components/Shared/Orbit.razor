@@ -34,7 +34,7 @@
 @code {
     /// <summary>One cover on the ring: what the centre shows for it, and what Play does. Warm: the song's stream, fetched ahead while the
     /// pointer rests on it so Play starts at once (flacie.js data-warm, as Home's other songs).</summary>
-    public sealed record Item(string Key, string? ArtKey, string Title, string Sub, Func<Task> Play, string? Href = null, bool Now = false, string? Warm = null);
+    public sealed record Item(string Key, string? ArtKey, string Title, string Sub, Func<Task> Play, string? Href = null, bool Now = false, string? Warm = null, string? Kind = null);
 
     [Parameter, EditorRequired] public IReadOnlyList<Item> Items { get; set; } = [];
     [Parameter] public string Label { get; set; } = "";

@@ -1726,6 +1726,8 @@ window.flacie = (() => {
     fitPop(root) {
       const pop = root && root.querySelector('.chip-pop'); if (!pop) return;
       for (const k of ['top', 'bottom', 'max-height']) pop.style.removeProperty(k);
+      // a phone's menus are bottom sheets (fixed to the bottom, sized by kit.css): they fit already; capping one made it a sliver (1l-ratings)
+      if (getComputedStyle(pop).position === 'fixed') return;
       // where the menu is laid out (offsetTop: not where its opening animation has it this frame), and its list's full height
       const m = 8, host = pop.offsetParent, need = pop.scrollHeight;
       const top = (host ? host.getBoundingClientRect().top : 0) + pop.offsetTop, below = innerHeight - m - top;

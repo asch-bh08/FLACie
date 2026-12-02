@@ -171,6 +171,9 @@ class LyricsProvider(private val app: App) {
             s.split(Regex("""\s*(;|,|&|/|\s+x\s+|\s+(feat\.?|ft\.?|featuring|with)\s+)\s*""", RegexOption.IGNORE_CASE)).firstOrNull { it.isNotBlank() }.orEmpty().trim()
 
         /** LRC ("[01:23.45]line", several stamps per line allowed, [ar:]/[ti:] tags ignored) or plain text. */
+        /** From this far into the song, the first sung line gets an intro "♪" line before it. */
+        const val INTRO_MS = 5000L
+
         fun parse(text: String, source: String): Lyrics? {
             val out = ArrayList<LyricLine>()
             var sawStamp = false
@@ -188,7 +191,9 @@ class LyricsProvider(private val app: App) {
                     out += LyricLine(mm.toLong() * 60000 + ss.toLong() * 1000 + f, words)
                 }
             }
-            val lines = if (sawStamp) out.filter { it.timeMs >= 0 }.sortedBy { it.timeMs } else out.dropWhile { it.text.isEmpty() }.dropLastWhile { it.text.isEmpty() }
+            var lines = if (sawStamp) out.filter { it.timeMs >= 0 }.sortedBy { it.timeMs } else out.dropWhile { it.text.isEmpty() }.dropLastWhile { it.text.isEmpty() }
+            // a long intro gets a "♪" line of its own, lit from the start (item 31; the web's Lyrics.Parse does the same)
+            if (sawStamp && lines.isNotEmpty() && lines[0].timeMs >= INTRO_MS && lines[0].text.isNotEmpty()) lines = listOf(LyricLine(0, "")) + lines
             return if (lines.none { it.text.isNotBlank() }) null else Lyrics(lines, sawStamp, source)
         }
     }

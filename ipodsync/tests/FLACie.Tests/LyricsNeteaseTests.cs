@@ -42,7 +42,7 @@ public sealed class LyricsNeteaseTests : IDisposable
         Assert.NotNull(l);
         Assert.True(l!.Synced);
         Assert.Equal("NetEase", l.Source);
-        Assert.Equal(12_000, l.Lines[0].TimeMs);
+        Assert.Equal(12_000, l.Lines.First(x => x.Text.Length > 0).TimeMs);   // (after the intro "♪" line)
     }
 
     [Theory]

@@ -44,7 +44,7 @@ public sealed class LyricsTitleOnlyTests : IDisposable
         var l = await Service(Lrclib(Hits(("Robbe", 172), ("MARINA", 155), ("Magrelito", 140)))).GetAsync(Song, null);
         Assert.NotNull(l);
         Assert.True(l!.Synced);
-        Assert.Equal("MARINA line one", l.Lines[0].Text);
+        Assert.Equal("MARINA line one", l.Lines.First(x => x.Text.Length > 0).Text);
     }
 
     [Fact]

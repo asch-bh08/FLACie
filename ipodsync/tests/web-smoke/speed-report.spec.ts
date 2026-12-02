@@ -54,9 +54,18 @@ test('speed report: start, skip, seek, search and page, on the web', async ({ pa
     const q = ['lab', 'harbour', 'velvet', 'orbit', 'cobalt'][i];
     await page.goto('/search'); await page.waitForTimeout(800);
     const box = page.getByRole('searchbox').first();
-    await box.fill('');
-    const t0 = Date.now(); await box.fill(q);
-    got.search.push((await page.locator('.sr-hero, ul.tracks li.track').first().waitFor({ timeout: 20_000 }).then(() => Date.now() - t0).catch(() => 20_000)));
+    await box.fill(''); await page.waitForTimeout(500);
+    // a result for this query (the page lists recent songs before anything is typed, so any row would count too early); timed in the page, so
+    // Playwright's own polling isn't in it. 300 ms of it is the box's deliberate pause after the last key (SearchBox DelayMs)
+    got.search.push(await page.evaluate((q) => new Promise<number>((done) => {
+      const t0 = performance.now(), box = document.querySelector('main form.page-search input, form.top-search input') as HTMLInputElement;
+      box.value = q; box.dispatchEvent(new Event('input', { bubbles: true }));
+      const iv = setInterval(() => {
+        const hit = [...document.querySelectorAll('.sr-hero, ul.tracks li.track')].find((e) => new RegExp(q, 'i').test(e.textContent || ''));
+        if (hit && location.search.includes(q)) { clearInterval(iv); done(Math.round(performance.now() - t0)); }
+        else if (performance.now() - t0 > 20_000) { clearInterval(iv); done(20_000); }
+      }, 5);
+    }), q));
     const link = ['Library', 'Settings', 'Devices', 'Home', 'Library'][i];
     const t1 = Date.now(); await page.locator('#main-rail').getByRole('link', { name: link, exact: true }).click();
     got.page.push(await page.locator('main.content h1, main.content .page-title, main.content section').first().waitFor({ timeout: 20_000 }).then(() => Date.now() - t1).catch(() => 20_000));

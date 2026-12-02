@@ -17,7 +17,9 @@ Screenshots: `docs/screens-b149.4/`. Web changes are committed but **not deploye
 | 2.3 | Owner's "in Home just have a text search that brings up results" (web) | **Not done**: still unclear (results on Home, or a simpler Search page?) - needs your answer | - |
 | 2.3 | Item 36 (phone timing tool, Now Playing memory) | **Not done** | - |
 | 2.4 | DJ panel as the model for older menus/settings pages | **Not done** (a bigger redesign) | - |
-| §2 morning | Phone spacing off-scale values, search speed, logo pick, DJ panel phone walk | **Not done** / waiting on you (logo pick) | - |
+| §2 morning | Search speed | Done (after the release): measured properly it's 380 ms median, 300 of it the deliberate pause after the last key; the server and drawing take ~80 ms. The speed report used to time Playwright's own polling (and could match the overview list): it now times in the page | docs/audit/speed-web.md |
+| §2 morning | Phone spacing off the scale | Done what's real (Home headline 6/10 -> 8/12 dp, after the release); the rest are the iPod picker's own look, room for bars, or the 20 dp title line | docs/audit/phone.md |
+| §2 morning | Logo pick; DJ panel phone walk | **Waiting on you** (logo: docs/logo-options/dial/sheet.png); the phone DJ walk needs FLACie Web, not the plain mock | - |
 
 ## Checks
 - Web specs (Home, selector, search, align, carry-on, shortcuts, song start, DJ panel): all pass after the fixes (24 + 17 + 8).

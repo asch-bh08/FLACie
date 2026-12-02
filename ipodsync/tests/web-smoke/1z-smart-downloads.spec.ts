@@ -109,7 +109,7 @@ test.describe.serial('smart downloads: the phone hands its downloads to FLACie W
     // nothing fetched ahead or for the charts while this spec looks at its own downloads (put back afterwards)
     const was = await (await page.request.get('/api/settings', { headers: TOKEN })).json();
     settingsBefore = { prefetch: was.prefetch, chartsEnabled: was.charts.enabled };
-    await page.request.post('/api/settings', { headers: JSONH, data: '{"prefetch":false,"chartsEnabled":false}' });
+    await page.request.post('/api/settings', { headers: JSONH, data: '{"prefetch":false,"chartsEnabled":false,"forYou":false}' });
   });
   test.afterAll(async () => {
     try {

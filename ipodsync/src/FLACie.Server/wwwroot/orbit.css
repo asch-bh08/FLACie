@@ -434,9 +434,3 @@ body .sp.imp { max-width: 960px; margin-inline: auto; }
 /* a cover scrolled into view (the keyboard, a test) lands clear of the sticky top bar */
 .opair-item { scroll-margin-top: 96px; scroll-margin-bottom: 120px; }
 
-/* the top bar's search box in the middle of the window on a PC (owner, 2 Dec: "the placement for the search bar is weird, make it central top");
-   the title and back arrow stay on the left, the account on the right */
-@media (min-width: 1101px) {
-  body .topbar { position: sticky; }
-  body .topbar .top-search { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, 40vw); max-width: none; }
-}

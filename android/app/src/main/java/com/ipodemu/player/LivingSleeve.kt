@@ -767,7 +767,11 @@ private fun CoverFrame(
                             if (c == null) { kind = SeekIntent.Kind.SWIPE; break }
                             at = c.position; released = !c.pressed
                         }
-                        kind = SeekIntent.decide((System.nanoTime() - t0) / 1_000_000, (at - down.position).getDistance(), viewConfiguration.touchSlop, released)
+                        // the ring's sides run up and down, its top and bottom across: which way the finger moves along it, which way across
+                        val m = at - down.position
+                        val side = kotlin.math.abs(down.position.x - cx) > kotlin.math.abs(down.position.y - cy)
+                        val along = kotlin.math.abs(if (side) m.y else m.x); val across = kotlin.math.abs(if (side) m.x else m.y)
+                        kind = SeekIntent.decide((System.nanoTime() - t0) / 1_000_000, m.getDistance(), viewConfiguration.touchSlop, released, along, across)
                     }
                     when (kind) {
                         SeekIntent.Kind.SWIPE -> return@awaitEachGesture

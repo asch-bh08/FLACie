@@ -734,7 +734,7 @@ private fun HomeScreen(nav: PlayerNav, snap: PlayerSnap) {
         Scheme(p.tone, p.ground, p.main, mutableStateOf(base.onBg), mutableStateOf(base.onBgDim),
             androidx.compose.runtime.derivedStateOf { androidx.compose.ui.graphics.lerp(p.tone.value, Color.White, .10f) }, mutableStateOf(base.cardBorder), true)
     }
-    Box(Modifier.fillMaxSize().drawBehind { drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(p.tone.value, p.ground.value), endY = size.height * .7f)) }) {
+    Box(Modifier.fillMaxSize().drawBehind { drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(p.tone.value, p.ground.value), endY = size.height * .3f)) }) {
         androidx.compose.runtime.CompositionLocalProvider(LocalScheme provides scheme) { HomeScreenBody(nav, snap) }
     }
 }

@@ -3,6 +3,14 @@
 Branch `ui/living-sleeve` (C:\FLACie), all pushed as you read this. Start here, then `docs/HANDOFF-2026-12-02.md` (the morning one) and the bottom of
 `docs/waves/team-log.md`. This is the old PC (4 cores, 16 GB, swiftshader emulator): runs are slow; one heavy job per lane.
 
+## PROGRESS 2 Dec ~13:50 (session on the other account; stopped at 90% weekly, resumes after the 18:00 weekly reset)
+- 1c item 2 DONE (committed + pushed, NOT deployed): Search page has its own big box (Shared/SearchBox.razor, used by TopBar too), centred below
+  the top bar; the top bar leaves its box out on /search (empty `.top-search-gap` cell keeps the account right). CSS at the end of orbit.css
+  (`.app .content .top-search.page-search`, needed to beat design-i.css `.app:not(.full) .top-search`). Shot: docs/screens-b149.4/search-page-box-1440.jpg.
+  Not yet run: the specs that use `.top-search input` (3 files) and 1z-search-top / 1z-align at 390 for the new box.
+- NEXT: 1c item 3 (selector into Home's hero, 2-3 options with screenshots, pick one), then section 2, then b149.4 pre-release + report.
+- Web fixes waiting for the owner's deploy word: the top-bar revert (dc72f1fe), the Search page box, and everything in section 1.
+
 ## 0. Read first: memory, rules, tools
 - **Claude's memory** for this project: `C:\Users\ashle\.claude\projects\C--FLACie\memory\` (MEMORY.md is the index). A copy as of this handoff is in
   `C:\FLACie-handoff\memory-2026-12-02\`. Read `user-working-style.md`, `release-permission.md`, `b150-full-release.md`, `deploy-recipe.md`,

@@ -1211,3 +1211,6 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
   account"). C# 2433 (one flaky player test passed alone). NOT deployed: the web on the server is b149.3 (deploys need the owner's word).
 - 2 Dec ~11:15 Local: web DEPLOYED again on the owner's word ("push to web now"): b149.3 + the morning fixes; healthz ok, no errors. Rollbacks:
   rollback-20261202-b149.3, rollback-20261202-pre-b149.3 (= b149.1). The owner is testing the new features.
+- 2 Dec ~13:50 Local (other account, owner AFK): Search page's own big box done (SearchBox.razor; top bar hides its box on /search), pushed, not
+  deployed. Weekly usage hit 90% at once (89% at start): handoff progress at the top of docs/HANDOFF-2026-12-02-evening.md; resuming after the
+  18:00 weekly reset with the Home hero selector options.

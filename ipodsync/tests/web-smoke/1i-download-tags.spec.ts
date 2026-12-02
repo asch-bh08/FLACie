@@ -101,7 +101,7 @@ const fmPath = (rel: string) => `${ORIGIN}/fm/file?path=${encodeURIComponent(rel
 const RECENT = /^Recently downloaded · (just now|\d+s ago|\d+ min ago)$/;
 
 let ctx: BrowserContext, page: Page;
-let settingsBefore: { prefetch: boolean; chartsEnabled: boolean } = { prefetch: true, chartsEnabled: false };
+let settingsBefore: { prefetch: boolean; chartsEnabled: boolean; forYou: boolean } = { prefetch: true, chartsEnabled: false, forYou: true };
 let accepted = 0;     // reports the server took from this account in this spec (the limit is 200 an hour)
 
 async function signIn(p: Page) {
@@ -162,8 +162,9 @@ test.describe.serial('download tags', () => {
     await expect(async () => { expect(await account()).toBeGreaterThan(0); }).toPass({ timeout: 30_000 });
     // no look-ahead and no daily-chart downloads while a spec is looking at what is downloading (the account's own settings are put back afterwards)
     const was = await (await page.request.get('/api/settings', { headers: TOKEN })).json();
-    settingsBefore = { prefetch: was.prefetch, chartsEnabled: was.charts.enabled };
-    await page.request.post('/api/settings', { headers: JSONH, data: '{"prefetch":false,"chartsEnabled":false}' });
+    settingsBefore = { prefetch: was.prefetch, chartsEnabled: was.charts.enabled, forYou: was.forYou?.enabled ?? true };
+    // nothing downloads by itself during these tests (Fetch songs for you, 2 Dec, fetched the catalog songs Autoplay was meant to)
+    await page.request.post('/api/settings', { headers: JSONH, data: '{"prefetch":false,"chartsEnabled":false,"forYou":false}' });
   });
   test.afterAll(async () => {
     // put the account back as it was: no download services, look-ahead on

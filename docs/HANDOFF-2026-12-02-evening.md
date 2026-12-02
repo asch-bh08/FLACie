@@ -56,6 +56,19 @@ breaks). Lesson: when the web "does nothing", read `docker logs --since 15m flac
 The owner's item 9 (Settings 15 s) is probably the same family: check the log when it happens.
 Web live: b149.3 + all of 2 Dec up to e0b5deff + this fix. Rollback images: rollback-20261202-1115, rollback-20261202-b149.3.
 
+## 1c. FIRST (owner, 2 Dec ~13:25, with screenshots), in this order
+1. BUG from the last deploy: the "search box centred in the top bar on a PC" rule (orbit.css, end: `.topbar .top-search` absolute) pushed the box
+   right and pulled the account "H" button into the middle on Home. Revert that rule; the owner meant something else (next item).
+2. Search PAGE (/search): the search box big, in the middle, near the top of the page itself (centred, "middle-middle top, not very top"), not in
+   the top bar. Keep the top bar's box on the other pages.
+3. Home hero + circle selector (web PC): use the hero's room (the album-art wash) - move the circle selector UP into it, so it sits over the
+   cover art below the greeting/"Playing now" line; it must fit well, and nothing may be hard to read over the art (a dark scrim under the
+   words, ring covers with rims/shadow). The owner's mock (docs: their Canva image): the two rings close together with the big display between and
+   overlapping them, compact. The selector is "very dull": make it bigger and better - a new design is allowed. Owner: "make it all bigger and better
+   with a new design completely, or do something else". Show the owner screenshots of 2-3 options (flacie-shots preview) before building one fully.
+4. Search page chips/filters (owner's crop): Overview/Songs/Albums/Artists/Genres/Charts and SORT/Filters bar - fine as they are unless the
+   redesign of the page (item 2) needs them moved.
+
 ## 2. Still to do (in this order)
 1. Check the last phone walk (Home: hero, inline search; playlist: one card, one row of buttons with the DJ) and the `clean4` web run; fix.
 2. Screenshots to the owner (web Home at 1440x900 and 390, Import, phone Home and playlist), then ask to deploy and release **b149.4**

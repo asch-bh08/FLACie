@@ -54,5 +54,10 @@ Branch `ui/living-sleeve` (C:\FLACie), all pushed as you read this. Start here, 
 3. Owner's open asks from 2 Dec not done yet: the phone Home's "Carry on" card (the owner: the now-playing card on Home isn't relevant on the phone;
    keep it on the web) - check whether HomeHero still shows one; items 36 (phone timing tool, Now Playing memory) and the rest in the morning
    handoff's section 2.
-4. Known test-only failures (the app works by hand): `1l-ratings`, `1j-speed-sleep` (Playwright hangs on the second bottom sheet on this PC),
+4. The owner, 2 Dec ~12:40, on the web DJ panel:
+   - FIXED (not deployed): it now opens over the DJ button (flacie.placeDjPop) instead of the window's bottom right; pressing DJ two or three times
+     quickly closed Now Playing (the sheet-entry history race in flacie.js: a late history.back after a quick reopen) - fixed, check 1z-dj-panel.
+   - TO DO: "the sliders for volume are a bit buggy" in the DJ panel (DJ volume, Music under the DJ): reproduce in the pane, fix.
+   - "This is a good menu": use the DJ panel as the model for the older menus and settings pages (memory dj-panel-style.md).
+5. Known test-only failures (the app works by hand): `1l-ratings`, `1j-speed-sleep` (Playwright hangs on the second bottom sheet on this PC),
    `1i-download-tags` 355/532/576 (the account's session drops during 230 rapid reports), Retro discman (flaky).

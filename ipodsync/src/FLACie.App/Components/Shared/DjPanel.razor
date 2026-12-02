@@ -103,6 +103,8 @@
         if (!firstRender) return;
         me = DotNetObjectReference.Create(this);
         try { await PanelJs.InvokeVoidAsync("flacie.watchOutside", ".dj-pop, .bar-dj, .ls-dj", me); } catch (Exception) { }
+        // over the DJ button that opened it, not at the window's corner (owner, 2 Dec: "why does the DJ thing show up there, not above the button")
+        try { await PanelJs.InvokeVoidAsync("flacie.placeDjPop"); } catch (Exception) { }
     }
 
     [JSInvokable] public void Dismiss() => InvokeAsync(Player.CloseDjPanel);

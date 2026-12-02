@@ -1723,6 +1723,17 @@ window.flacie = (() => {
     // a popup that closes when you click or tap anywhere outside it (selector = the popup's wrapper), or press Escape
     // a chip menu that just opened is kept whole on screen (2 Dec: the phone's sleep timer list ran past the bottom, "Turn off" out of reach):
     // it opens upward when there is more room above its button, else it takes the room below and scrolls
+    // the DJ panel over the DJ button that opened it (the bar's or Now Playing's, whichever is on screen), kept inside the window; a phone keeps its
+    // bottom sheet (orbit/living-sleeve CSS)
+    placeDjPop() {
+      const pop = document.querySelector('.dj-pop'); if (!pop || innerWidth <= 760) return;
+      const btn = [...document.querySelectorAll('.ls-dj, .bar-dj')].find((b) => { const r = b.getBoundingClientRect(); return r.width > 0 && r.top < innerHeight && r.bottom > 0; });
+      if (!btn) return;
+      const b = btn.getBoundingClientRect(), w = pop.getBoundingClientRect().width, m = 16;
+      pop.style.left = Math.max(m, Math.min(innerWidth - w - m, b.left + b.width / 2 - w / 2)) + 'px';
+      pop.style.right = 'auto'; pop.style.bottom = (innerHeight - b.top + 10) + 'px';
+      pop.style.maxHeight = Math.max(240, b.top - 10 - m) + 'px';
+    },
     fitPop(root) {
       const pop = root && root.querySelector('.chip-pop'); if (!pop) return;
       for (const k of ['top', 'bottom', 'max-height']) pop.style.removeProperty(k);
@@ -2253,13 +2264,16 @@ flacie.focusRow = (list, i) => { list?.querySelectorAll(":scope > li .pe-handle"
   const check = () => {
     queued = false;
     const o = !!open();
-    if (o && !pushed) { if (Date.now() - closing < 1500) return; history.pushState({ sheet: 1 }, "", location.href); pushed = true; }
+    if (o && !pushed) { if (Date.now() - closing < 1500) return; if (history.state && history.state.sheet) { pushed = true; return; }   // (reopened before its entry went: that entry is reused)
+      history.pushState({ sheet: 1 }, "", location.href); pushed = true; }
     // closed another way: its entry goes again, a moment later and only if the person isn't already leaving for another page (stepping back
     // then would cancel the page being opened)
     else if (!o && pushed) {
       pushed = false;
       const at = location.href;
-      setTimeout(() => { if (!leaving && location.href === at && history.state && history.state.sheet) { ignore = true; history.back(); } }, 150);
+      // (not when a menu is open again by then: a quick second press of the DJ button reopened it, this late step then took the new menu's entry,
+      // and the next close stepped back off Now Playing, closing it; owner, 2 Dec: "double or triple pressing the DJ button closes Now Playing")
+      setTimeout(() => { if (!leaving && !pushed && !open() && location.href === at && history.state && history.state.sheet) { ignore = true; history.back(); } }, 150);
     }
   };
   // once a frame at most: the page changes often (the clock, lyrics), and a query per change is wasted

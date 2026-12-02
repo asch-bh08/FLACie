@@ -17,13 +17,14 @@
             <p class="form-error" role="alert">@Error</p>
         }
 
-        <div class="tabs" role="tablist">
-            <a href="/login" class="tab @(Tab != "nas" ? "on" : "")" role="tab" aria-selected="@(Tab != "nas")">Jellyfin</a>
-            @if (AllowNas)
-            {
+        @* the choice only where there is one (a NAS sign-in allowed): a lone "Jellyfin" tab was a server word a listener didn't need (item 37/38) *@
+        @if (AllowNas)
+        {
+            <div class="tabs" role="tablist">
+                <a href="/login" class="tab @(Tab != "nas" ? "on" : "")" role="tab" aria-selected="@(Tab != "nas")">Jellyfin</a>
                 <a href="/login?tab=nas" class="tab @(Tab == "nas" ? "on" : "")" role="tab" aria-selected="@(Tab == "nas")">NAS</a>
-            }
-        </div>
+            </div>
+        }
 
         @if (Tab != "nas")
         {
@@ -41,7 +42,8 @@
                 }
                 <button type="button" class="btn primary" id="qc-start">Sign in with Quick Connect</button>
                 <details>
-                    <summary>Use username and password</summary>
+                    @* a quiet button with the icon set's chevron (turned when open), not the browser's triangle (item 38) *@
+                    <summary class="login-more"><Icon Name="chevron-down" Size="18" />Use username and password</summary>
                     <label for="user">Username</label>
                     <input id="user" name="user" autocomplete="username" autocapitalize="off" />
                     <label for="password">Password</label>

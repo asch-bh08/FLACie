@@ -2391,50 +2391,52 @@ document.addEventListener("click", (e) => {
 // The half circles of Home's circle selector on a phone (owner, 1 Dec): a swipe up or down turns the covers round the arc, it settles on a
 // cover, and that cover is picked (shown in the display beside it; picking never plays). Covers past the ends of the arc fade out.
 (() => {
-  const STEP = 34, SHOW = 75, PX = 0.35;   // degrees between covers, how far round the arc covers show, degrees a pixel of swipe turns
+  // (SHOW 55, not 75: further round, the arc's covers ran past the stage's top and bottom edge and were cut, owner 2 Dec)
+  const STEP = 34, SHOW = 55, PX = 0.35;   // degrees between covers, how far round the arc covers show, degrees a pixel of swipe turns
   const narrow = () => matchMedia("(max-width: 760px), (max-width: 1100px) and (orientation: portrait)").matches;
+  // the half circle LOOPS (owner, 2 Dec: "make it loop, not stop"): the turn is unbounded and each cover's angle is wrapped round the circle
+  const wrapA = (a, n) => { const full = n * STEP; a = ((a % full) + full) % full; return a > full / 2 ? a - full : a; };
   const paint = (ring) => {
-    const turn = +(ring.dataset.turn || 0);
-    ring.style.setProperty("--turn", turn + "deg");
-    ring.querySelectorAll(".opair-slot").forEach((s, i) => s.classList.toggle("off", Math.abs(i * STEP + turn) > SHOW));
+    const turn = +(ring.dataset.turn || 0), slots = ring.querySelectorAll(".opair-slot"), n = slots.length;
+    const start = ring.closest(".opair-side")?.classList.contains("right") ? 180 : 0;
+    slots.forEach((s, i) => { const a = wrapA(i * STEP + turn, n); s.style.setProperty("--a", (start + a) + "deg"); s.classList.toggle("off", Math.abs(a) > SHOW); });
   };
+  const pickedIndex = (ring) => { const n = ring.querySelectorAll(".opair-slot").length; return ((Math.round(-(+(ring.dataset.turn || 0)) / STEP) % n) + n) % n; };
   const settle = (ring) => {
-    const n = ring.querySelectorAll(".opair-slot").length;
-    const k = Math.max(0, Math.min(n - 1, Math.round(-(+(ring.dataset.turn || 0)) / STEP)));
-    ring.dataset.turn = String(-k * STEP); paint(ring);
-    ring.querySelectorAll(".opair-item")[k]?.click();
+    ring.dataset.turn = String(Math.round(+(ring.dataset.turn || 0) / STEP) * STEP); paint(ring);
+    ring.querySelectorAll(".opair-item")[pickedIndex(ring)]?.click();
   };
-  let ring = null, y0 = 0, t0 = 0, moved = false;
+  // a SIDEWAYS swipe turns it; up and down stay the page's scroll (owner: "I scrolled the wheel instead of the page")
+  let ring = null, x0 = 0, y0 = 0, t0 = 0, moved = false, dead = false;
   addEventListener("pointerdown", (e) => {
     const stage = e.target.closest?.(".opair-stage");
     if (!stage || !narrow()) return;
     ring = stage.querySelector("[data-orbit-turn]"); if (!ring) return;
-    y0 = e.clientY; t0 = +(ring.dataset.turn || 0); moved = false;
+    x0 = e.clientX; y0 = e.clientY; t0 = +(ring.dataset.turn || 0); moved = false; dead = false;
   }, true);
   addEventListener("pointermove", (e) => {
-    if (!ring) return;
-    const dy = e.clientY - y0;
-    if (!moved && Math.abs(dy) < 8) return;
+    if (!ring || dead) return;
+    const dx = e.clientX - x0, dy = e.clientY - y0;
+    if (!moved) { if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { dead = true; return; } if (Math.abs(dx) < 8) return; }
     moved = true;
-    // the left half circle turns with the finger; the right one the other way round, so the covers follow the finger on both
     const dir = ring.closest(".opair-side")?.classList.contains("right") ? -1 : 1;
-    ring.dataset.turn = String(t0 + dir * dy * PX); ring.style.transition = "none"; paint(ring);
+    ring.dataset.turn = String(t0 + dir * dx * PX); ring.style.transition = "none"; paint(ring);
   }, true);
   const up = () => {
     if (!ring) return;
     const r = ring; ring = null; r.style.transition = "";
     if (!moved) return;
     settle(r);
-    // the swipe's own click is not a pick of what it ended on
     const eat = (c) => { c.stopPropagation(); c.preventDefault(); };
     addEventListener("click", eat, { capture: true, once: true }); setTimeout(() => removeEventListener("click", eat, { capture: true }), 0);
   };
   addEventListener("pointerup", up, true); addEventListener("pointercancel", up, true);
-  // a cover tapped on the arc turns it to the middle
+  // a cover tapped on the arc turns the short way round to the middle
   addEventListener("click", (e) => {
     const item = e.target.closest?.(".opair-stage .opair-item"); if (!item || !narrow()) return;
-    const r = item.closest("[data-orbit-turn]"), i = [...r.querySelectorAll(".opair-item")].indexOf(item);
-    r.dataset.turn = String(-i * STEP); paint(r);
+    const r = item.closest("[data-orbit-turn]"), all = [...r.querySelectorAll(".opair-item")], i = all.indexOf(item), n = all.length;
+    const now = -(+(r.dataset.turn || 0)) / STEP; let d = (i - now) % n; if (d > n / 2) d -= n; if (d < -n / 2) d += n;
+    r.dataset.turn = String(-Math.round(now + d) * STEP); paint(r);
   });
   // a new half circle starts with covers above and below the middle (the third one in the middle, picked so its display shows it); on a PC the
   // rings don't turn

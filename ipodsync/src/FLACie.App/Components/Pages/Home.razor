@@ -99,7 +99,8 @@ else
         @* the circle selector as the owner drew it (1 Dec): Quick picks and Your playlists half each, one display between them; on a phone two half
            circles on opposite edges (OrbitPair) *@
         <OrbitPair Left="@(new OrbitPair.Side("Quick picks", "QUICK PICK", qp is null ? [] : QuickItems(qp), QuickHead(qp), "left"))"
-                   Right="@(new OrbitPair.Side("Your playlists", "PLAYLIST", PlaylistItems(), PlaylistsHead, "right"))" />
+                   Right="@(new OrbitPair.Side("Your playlists", "PLAYLIST", PlaylistItems(), PlaylistsHead, "right"))"
+                   Playing="@PlayingItem()" />
     }
 }
 @* the moods (owner, 12 Nov: "these huge random relax workout party buttons, why?"): smaller cards in one row that scrolls, each with a fan of covers from
@@ -371,6 +372,10 @@ else
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<UserSession, Built> built = new();
 
     // the circle selector's covers: Quick picks play from the picked song on; a playlist plays from its start, its arrow opens it
+    // the song playing now, for the selector's display (it spins like a record): Play there plays or pauses it
+    Orbit.Item? PlayingItem() => Player.Current is { } t
+        ? new Orbit.Item("now:" + t.Path, t.ArtKey, Lib.DisplayTitle(t), t.Artist, () => { Player.Toggle(); return Task.CompletedTask; }, Now: true, Kind: "PLAYING NOW")
+        : null;
     List<Orbit.Item> QuickItems(Shelf qp) => qp.Tracks.Take(10).Select((t, i) => new Orbit.Item(t.Path, t.ArtKey, Lib.DisplayTitle(t), t.Artist,
         () => PlayFull(qp.Tracks, i, qp.Title), Now: Player.Current?.Path == t.Path, Warm: Warm(t))).ToList();
     List<Orbit.Item> PlaylistItems() => Session.Playlists.OrderByDescending(p => p.Modified).Take(10).Select(p =>

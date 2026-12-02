@@ -287,6 +287,37 @@ const steps = {
 const only = arg('screens') ? arg('screens').split(',') : null;
 const ORDER = ['library-empty', 'SEED', 'home', 'search', 'song-menu', 'album', 'artist', 'genre', 'playlist', 'favourites', 'np', 'np-more', 'np-info', 'np-info-seek', 'np-lyrics', 'graph', 'devices', 'car', 'settings', 'settings-look', 'search-empty', 'account-menu', 'import', 'audio-test', 'library', 'library-filters', 'library-filters-on', 'dj-panel'];
 const out = {};
+// item 35 (owner, 30 Nov: "every page feels like a slightly different app"): one page frame. Each page's title position and its content's left
+// edge are recorded; at the end the pages that differ from the usual at that size are listed (full-screen views have no page frame)
+const NOT_PAGES = /^(np|graph|car|ipod|song-menu|dj-panel|signin|account-menu)/;
+const frames = {};
+function frameOf(nodes) {
+  const top = H * 0.06, words = (nodes || []).filter((n) => n.words && n.y1 > top && n.x2 - n.x1 > 4);
+  // the title: the tallest words near the top (the serif page title), not the first (the account button's letter); a title after a back arrow
+  // starts further in on purpose, so only titles in the left fifth are compared
+  const head = words.filter((n) => n.y1 < H * 0.2 && n.x1 < W * 0.2).sort((a, b) => (b.y2 - b.y1) - (a.y2 - a.y1))[0];
+  // the content: what can be pressed between the header and the mini player (the floating mini player sits lower and has its own margin)
+  const body = (nodes || []).filter((n) => n.clickable && n.y1 > H * 0.2 && n.y2 < H * 0.72 && n.x2 - n.x1 < W * 0.95);
+  const left = body.length ? Math.min(...body.map((n) => n.x1)) : null;
+  return { title: head ? [head.x1, head.y1] : null, left };
+}
+function frameReport() {
+  const dp = (px) => Math.round(px / 2);   // density 320: 2 px a dp
+  for (const [size, pages] of Object.entries(frames)) {
+    const mode = (xs) => { const c = {}; for (const x of xs) if (x != null) c[x] = (c[x] || 0) + 1; return +Object.entries(c).sort((a, b) => b[1] - a[1])[0]?.[0]; };
+    const tx = mode(Object.values(pages).map((f) => f.title?.[0])), ty = mode(Object.values(pages).map((f) => f.title?.[1])), lx = mode(Object.values(pages).map((f) => f.left));
+    const odd = [];
+    for (const [id, f] of Object.entries(pages)) {
+      const d = [];
+      if (f.title && Math.abs(f.title[0] - tx) > 4) d.push(`title x ${dp(f.title[0])} dp (usual ${dp(tx)})`);
+      if (f.title && Math.abs(f.title[1] - ty) > 4) d.push(`title y ${dp(f.title[1])} dp (usual ${dp(ty)})`);
+      if (f.left != null && Math.abs(f.left - lx) > 4) d.push(`content left ${dp(f.left)} dp (usual ${dp(lx)})`);
+      if (d.length) odd.push(`${id}: ${d.join(', ')}`);
+    }
+    log(`frame ${size}: ${odd.length ? odd.length + ' pages off the frame: ' + odd.join('; ') : 'every page on the frame'}`);
+  }
+  fs.writeFileSync(path.join(SHOTS, 'frames.json'), JSON.stringify(frames, null, 1));
+}
 const run = async (size, id) => {
   let error = null;
   try { await steps[id](); } catch (e) { error = String(e.message).split('\n')[0].slice(0, 120); }
@@ -294,6 +325,7 @@ const run = async (size, id) => {
   const png = path.join(SHOTS, `${size.id}-${id}.png`); shot(png);
   const nodes = tree();
   const flags = flagsFrom(nodes, W, H, readPng(png));
+  if (!error && !NOT_PAGES.test(id)) (frames[size.id] ||= {})[id] = frameOf(nodes);
   out[`${size.id}-${id}`] = { error, flags, labels: (nodes || []).filter((n) => n.label).map((n) => `${n.label} [${n.x1},${n.y1},${n.x2},${n.y2}]`).slice(0, 150) };
   fs.writeFileSync(path.join(SHOTS, 'walk.json'), JSON.stringify(out, null, 1));
   log(`  ${id}${error ? ' (' + error + ')' : ''}: ${flags.map((f) => f.kind + ' ' + f.text).join('; ') || 'ok'}`);
@@ -317,6 +349,7 @@ for (const size of sizes) {
 if (!only || only.includes('ipod-home')) { const size = sizes[0]; W = size.w * 2; H = size.h * 2; sh(`wm size ${W}x${H}`); sh('wm density 320'); await sleep(2500); clear(dump());
   await run(size, 'ipod-home');
   key('KEYCODE_DPAD_CENTER'); await sleep(2500); shot(path.join(SHOTS, `${size.id}-ipod-next.png`)); }
+frameReport();
 resetScreen();
 log('done');
 process.exit(0);

@@ -62,11 +62,17 @@ test('the circle selector on a phone: a half circle on the edge, a swipe turns i
   const before = await title.textContent();
   const stage = (await side.locator('.opair-stage').boundingBox())!;
   const playingBefore = await page.evaluate(() => (window as any).flacie.playing());
-  // a swipe up on the half circle (a mouse drag stands in for the finger)
-  await page.mouse.move(stage.x + 40, stage.y + stage.height * 0.7);
+  // a SIDEWAYS swipe on the half circle turns it (up and down scroll the page; owner, 2 Dec); a mouse drag stands in for the finger
+  await page.mouse.move(stage.x + 40, stage.y + stage.height * 0.5);
   await page.mouse.down();
-  for (let i = 1; i <= 8; i++) await page.mouse.move(stage.x + 40, stage.y + stage.height * 0.7 - i * 15);
+  for (let i = 1; i <= 8; i++) await page.mouse.move(stage.x + 40 + i * 15, stage.y + stage.height * 0.5);
   await page.mouse.up();
+  // and an up-and-down swipe there scrolls the page, the half circle stays put
+  const turned = await side.locator('[data-orbit-turn]').getAttribute('data-turn');
+  await page.mouse.move(stage.x + 40, stage.y + stage.height * 0.6); await page.mouse.down();
+  for (let i = 1; i <= 6; i++) await page.mouse.move(stage.x + 40, stage.y + stage.height * 0.6 - i * 15);
+  await page.mouse.up();
+  expect(await side.locator('[data-orbit-turn]').getAttribute('data-turn')).toBe(turned);
   await expect(title).not.toHaveText(before!, { timeout: 5000 });
   await page.waitForTimeout(600);
   expect(await page.evaluate(() => (window as any).flacie.playing())).toBe(playingBefore);

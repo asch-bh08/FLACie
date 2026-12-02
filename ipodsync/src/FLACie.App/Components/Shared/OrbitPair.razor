@@ -12,7 +12,7 @@
             <div class="opair-head">@s.Head</div>
             <div class="opair-stage">
                 <span class="opair-track" aria-hidden="true"></span>
-                <ul class="opair-ring" style="--n: @Ring(s).Count" data-orbit-turn>
+                <ul class="opair-ring" style="--n: @Ring(s).Count; --m: @Math.Max(Ring(Left).Count, Ring(Right).Count)" data-orbit-turn>
                     @for (var i = 0; i < Ring(s).Count; i++)
                     {
                         var item = Ring(s)[i]; var at = i;
@@ -22,6 +22,8 @@
                                     @onclick="() => Pick(s, item)" @onmouseenter="() => Point(s, item)" @onmouseleave="() => Leave(s, item)" @onfocus="() => Point(s, item)">
                                 <Cover ArtKey="@item.ArtKey" Size="96" />
                             </button>
+                            @* the picked cover plays from the ring too (owner, 2 Dec: "play on the mini ones as well as the main one") *@
+                            @if (Picked(s, item)) { <button class="opair-mini-play" data-np aria-label="@("Play " + item.Title)" title="Play" @onclick="() => item.Play()"><Icon Name="play" Size="16" /></button> }
                         </li>
                     }
                 </ul>
@@ -42,26 +44,44 @@
     [Parameter, EditorRequired] public Side Right { get; set; } = default!;
     /// <summary>How many covers a ring holds (the rest are on their own page).</summary>
     [Parameter] public int Max { get; set; } = 10;
+    /// <summary>The song playing now: the display shows it, spinning like a record, unless a cover was pointed at since it started (owner, 2 Dec:
+    /// "make the spinning circle become the now playing").</summary>
+    [Parameter] public Orbit.Item? Playing { get; set; }
+    // the song that was playing when a cover was pointed at: once another song plays, the display goes back to what plays
+    string? pickedDuring;
 
     // what the pointer is on, and what was last clicked, by ring ("left" / "right": Home makes new Side objects every render); the PC's display
     // shows the pointed one, else the last clicked (either ring), else the first Quick pick
     (string Side, string Key)? hover, chosen;
     readonly Dictionary<string, string> chosenPerSide = [];
 
-    List<Orbit.Item> Ring(Side s) => s.Items.Take(Max).ToList();
+    // the same number of covers on both rings, so they mirror (owner, 2 Dec: "space it evenly with the same amount of playlists and picks,
+    // unless there's only a few playlists"): both take the smaller count, unless that side has fewer than 6, which then keeps its own few
+    List<Orbit.Item> Ring(Side s)
+    {
+        int l = Math.Min(Left.Items.Count, Max), r = Math.Min(Right.Items.Count, Max), shared = Math.Min(l, r);
+        return s.Items.Take(shared >= 6 ? shared : Max).ToList();
+    }
     Side SideOf(string cls) => cls == Right.Class ? Right : Left;
     bool Picked(Side s, Orbit.Item i) => chosenPerSide.TryGetValue(s.Class, out var k) && k == i.Key;
-    void Point(Side s, Orbit.Item i) => hover = (s.Class, i.Key);
-    void Leave(Side s, Orbit.Item i) { if (hover is { } h && h.Side == s.Class && h.Key == i.Key) hover = null; }
-    void Pick(Side s, Orbit.Item i) { chosen = (s.Class, i.Key); chosenPerSide[s.Class] = i.Key; }
+    // a cover pointed at stays in the display after the pointer leaves it (owner, 2 Dec: "change the pick in the middle to that one permanently,
+    // not back to the recommended one"): pointing picks it (picking never plays)
+    void Point(Side s, Orbit.Item i) { hover = null; Pick(s, i); }
+    void Leave(Side s, Orbit.Item i) { }
+    void Pick(Side s, Orbit.Item i) { chosen = (s.Class, i.Key); chosenPerSide[s.Class] = i.Key; pickedDuring = Playing?.Key; }
+    bool PickStands => chosen is not null && (Playing is null || pickedDuring == Playing.Key);
 
     Orbit.Item? Find((string Side, string Key)? at) => at is { } a ? Ring(SideOf(a.Side)).FirstOrDefault(x => x.Key == a.Key) : null;
     (Orbit.Item Item, Side Side)? Shown =>
-        Find(hover) is { } h ? (h, SideOf(hover!.Value.Side)) : Find(chosen) is { } c ? (c, SideOf(chosen!.Value.Side))
+        Find(hover) is { } h ? (h, SideOf(hover!.Value.Side)) : PickStands && Find(chosen) is { } c ? (c, SideOf(chosen!.Value.Side))
+        : Playing is { } np ? (np, Left)
         : Ring(Left).FirstOrDefault() is { } l ? (l, Left) : Ring(Right).FirstOrDefault() is { } r ? (r, Right) : null;
     // each half circle's own display (the phone): its pointed or picked cover, else its first
+    // (the Quick picks side shows the song playing, as the PC's display, until a cover of its own is picked during that song)
     Orbit.Item? ShownOf(Side s) =>
-        (hover is { } h && h.Side == s.Class ? Find(hover) : null) ?? (chosenPerSide.TryGetValue(s.Class, out var k) ? Ring(s).FirstOrDefault(x => x.Key == k) : null) ?? Ring(s).FirstOrDefault();
+        (hover is { } h && h.Side == s.Class ? Find(hover) : null)
+        ?? (chosenPerSide.TryGetValue(s.Class, out var k) && (s.Class != Left.Class || PickStands) ? Ring(s).FirstOrDefault(x => x.Key == k) : null)
+        ?? (s.Class == Left.Class ? Playing : null) ?? Ring(s).FirstOrDefault();
 
     // the display: a dial of glowing segments turning round the disc (the ring's track made solid), and the disc itself: the cover, its words
     // over its foot; it spins like a record when it is the song playing (owner, 1 Dec: "too plain, make it unique")
@@ -70,7 +90,7 @@
         <div class="opair-disc">
         <Cover ArtKey="@c.ArtKey" Class="opair-art" Full="true" />
         <div class="opair-text">
-            <span class="opair-kind">@s.Kind</span>
+            <span class="opair-kind">@(c.Kind ?? s.Kind)</span>
             <b class="opair-title">@c.Title</b>
             @if (c.Sub.Length > 0) { <span class="opair-sub">@c.Sub</span> }
             <span class="opair-actions">

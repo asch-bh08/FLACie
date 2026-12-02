@@ -3,7 +3,7 @@ package com.ipodemu.player
 import androidx.compose.foundation.background
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.border
@@ -25,11 +25,14 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,45 +66,66 @@ fun CoverCarousel(items: List<CarouselItem>, label: String, right: Boolean = fal
     val scope = rememberCoroutineScope()
     val n = items.size
     val step = 34f   // degrees between covers on the arc
-    // the turn in degrees: cover i sits at i * step + turn, 0 is the middle (level with the display); the third cover starts in the middle
+    // the turn in degrees: cover i sits at i * step + turn, 0 is the middle (level with the display). It LOOPS (owner, 2 Dec: "make it loop, not
+    // stop"): the turn is unbounded and each cover's angle is wrapped onto the arc, so turning past the last cover brings the first round again
     val first = minOf(2, n - 1)
     val turn = remember(n) { androidx.compose.animation.core.Animatable(-first * step) }
-    val chosen by remember(n) { derivedStateOf { kotlin.math.round(-turn.value / step).toInt().coerceIn(0, n - 1) } }
+    fun wrap(k: Int) = ((k % n) + n) % n
+    val chosen by remember(n) { derivedStateOf { wrap(kotlin.math.round(-turn.value / step).toInt()) } }
     LaunchedEffect(chosen) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
-    fun settleTo(k: Int) = scope.launch { turn.animateTo(-k.coerceIn(0, n - 1) * step, androidx.compose.animation.core.spring(dampingRatio = .8f, stiffness = 300f)) }
-    val cfg = androidx.compose.ui.platform.LocalConfiguration.current
-    val w = cfg.screenWidthDp.dp
+    fun settle() = scope.launch { turn.animateTo(kotlin.math.round(turn.value / step) * step, androidx.compose.animation.core.spring(dampingRatio = .8f, stiffness = 300f)) }
+    // a cover tapped on the arc: turned the short way round to the middle
+    fun bring(i: Int) = scope.launch {
+        val now = -turn.value / step; var d = (i - now) % n; if (d > n / 2f) d -= n; if (d < -n / 2f) d += n
+        turn.animateTo(-(now + d).let { kotlin.math.round(it) } * step, androidx.compose.animation.core.spring(dampingRatio = .8f, stiffness = 300f))
+    }
+    // life while nobody touches it (owner: "feels very dead"): a slow sway of a few degrees
+    val sway by androidx.compose.animation.core.rememberInfiniteTransition(label = "sway").animateFloat(-3f, 3f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(4000, easing = androidx.compose.animation.core.FastOutSlowInEasing), androidx.compose.animation.core.RepeatMode.Reverse), label = "sway")
+    var held by remember { mutableStateOf(false) }
+    // sized from its own room, not the screen (an unfolded Fold laid Home out wider and half the covers fell outside)
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().semantics { contentDescription = label }) {
+    val w = maxWidth
     val h = w * .66f
     val radius = w * .30f
     val coverD = w * .15f
     val displayD = w * .52f
     val cur = items[chosen]
-    Column(Modifier.fillMaxWidth().semantics { contentDescription = label }) {
+    Column(Modifier.fillMaxWidth()) {
         Box(
             Modifier.fillMaxWidth().height(h).pointerInput(n) {
-                // a vertical swipe turns the arc: the covers follow the finger
-                detectVerticalDragGestures(onDragEnd = { settleTo(chosen) }, onDragCancel = { settleTo(chosen) }) { ch, dy ->
-                    ch.consume(); scope.launch { turn.snapTo((turn.value + dy * .35f / density).coerceIn(-(n - 1) * step - 20f, 20f)) }
+                // a SIDEWAYS swipe turns the arc; up and down are the page's (owner: "I scrolled the wheel, not the page")
+                detectHorizontalDragGestures(onDragStart = { held = true }, onDragEnd = { held = false; settle() }, onDragCancel = { held = false; settle() }) { ch, dx ->
+                    ch.consume(); scope.launch { turn.snapTo(turn.value + (if (right) -dx else dx) * .35f / density) }
                 }
             },
         ) {
+            val drift = if (held || turn.isRunning) 0f else sway
             items.forEachIndexed { i, item ->
-                val a = i * step + turn.value
+                // the angle wrapped onto -180..180, so the arc loops
+                var a = (i * step + turn.value) % (n * step); if (a > n * step / 2) a -= n * step; if (a < -n * step / 2) a += n * step
+                a += drift
                 if (kotlin.math.abs(a) <= 80f) {
                     val rad = Math.toRadians(a.toDouble())
                     val dx = radius * kotlin.math.cos(rad).toFloat()
                     val x = if (right) w - dx - coverD / 2 else dx - coverD / 2
                     val y = h / 2 + radius * kotlin.math.sin(rad).toFloat() - coverD / 2
                     val front = i == chosen
-                    // the covers fade towards the ends of the arc
                     val fade = (1f - (kotlin.math.abs(a) - 50f).coerceAtLeast(0f) / 30f).coerceIn(0f, 1f)
                     Box(
                         Modifier.offset(x, y).size(coverD).graphicsLayer { val k = if (front) 1.15f else 1f; scaleX = k; scaleY = k; alpha = fade }
                             .clip(CircleShape).background(sc.card)
                             .then(if (front) Modifier.border(2.dp, sc.accent, CircleShape) else Modifier)
-                            .clickable { settleTo(i) }
-                            .semantics { contentDescription = "${item.title}, show it" },
-                    ) { ArtImage(item.artKey, Modifier.size(coverD), thumb = true, circle = true) }
+                            .clickable { if (front) item.play() else bring(i) }
+                            .semantics { contentDescription = if (front) "Play ${item.title}" else "${item.title}, show it" },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ArtImage(item.artKey, Modifier.size(coverD), thumb = true, circle = true)
+                        // the picked cover plays from the arc too (owner: "play on the mini ones as well as the main one")
+                        if (front) Box(Modifier.size(coverD * .5f).clip(CircleShape).background(androidx.compose.ui.graphics.Color(0x99000000)), contentAlignment = Alignment.Center) {
+                            GlyphIcon(Glyph.PLAY, Modifier.size(coverD * .26f), androidx.compose.ui.graphics.Color.White)
+                        }
+                    }
                 }
             }
             // the display beside the half circle: the chosen cover big, its words over its foot, Play
@@ -122,6 +146,7 @@ fun CoverCarousel(items: List<CarouselItem>, label: String, right: Boolean = fal
                 }
             }
         }
+    }
     }
 }
 

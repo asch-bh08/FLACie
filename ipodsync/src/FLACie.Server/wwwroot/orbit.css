@@ -301,7 +301,7 @@ body.drag-scrolling, body.drag-scrolling * { user-select: none !important; curso
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .opair { grid-template-columns: 1fr; row-gap: 12px; }
   .opair-display.pc { display: none; }
-  .opair-stage { aspect-ratio: auto; width: 100%; height: 66cqw; display: flex; align-items: center; touch-action: pan-x; overflow: hidden; }   /* (the arc's track and its far covers stop at the screen's edge) */
+  .opair-stage { aspect-ratio: auto; width: 100%; height: 66cqw; display: flex; align-items: center; touch-action: pan-y; overflow: hidden; }   /* (the arc's track and its far covers stop at the screen's edge) */
   .opair-ring { --d: 15cqw; --r: 30cqw; --step: 34deg; overflow: visible; }
   .opair-side.left .opair-ring { --start: 0deg; }
   .opair-side.right .opair-ring { --start: 180deg; }
@@ -378,3 +378,54 @@ body.drag-scrolling, body.drag-scrolling * { user-select: none !important; curso
 
 /* the song menu's groups (item 27): a small mono label over each, so the list reads as Go to / Share and save / For you and the DJ / More */
 .menu .menu-label { display: block; padding: 12px 12px 4px; font: 500 var(--k-type-label, 11px)/1 var(--k-type-label-family, monospace); letter-spacing: .12em; color: var(--dim); }
+
+/* ---- The circle selector, owner 2 Dec ("the wheel is so bad"): floating, even, no dial ----
+   - no dial: the tick track behind the covers and the dashed ring round the display are gone (owner: "I like it floating")
+   - even: both rings use the same gap between covers (--opair-gap, from --m, the larger ring's count), so the two sides mirror; a short ring keeps that
+     gap on a shorter arc
+   - one cover size: the depth is kept only as a slight dimming, the covers no longer shrink near the display
+   - the disc clips its cover with clip-path too (some Chrome builds left the picture square inside the round disc)
+   - shorter on a PC, so Browse by mood comes into view */
+.opair-track, .opair-dial { display: none !important; }
+.opair-disc { clip-path: circle(50%); }
+.opair-ring { --opair-gap: calc(270deg / max(var(--m, var(--n)) - 1, 1)); --span: min(270deg, calc((var(--n) - 1) * var(--opair-gap))); }   /* (not --gap: another sheet registers that as a length) */
+.opair-slot { --a: calc(var(--start) + var(--i) * var(--opair-gap) + var(--turn, 0deg) + var(--drift));
+  transform: rotate(var(--a)) translate(var(--r)) rotate(calc(-1 * var(--a))); }
+.opair-slot .opair-item { filter: brightness(calc(.82 + .18 * var(--far))); }
+/* (owner, 2 Dec, later: "move the titles; fit a row below the selector so it doesn't look like the whole page"): on a PC each heading sits centred
+   over its own ring, the rings are smaller so the next shelf shows on the first screen, and the display shrinks with them (it covered the left
+   ring's edge) */
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
+  .opair-stage { width: min(100%, 44vh); }
+  .opair { margin-bottom: 8px; }
+  .opair-display.pc { width: min(19cqw, 280px); }
+  /* each heading in the empty middle of its own ring (owner: "too much text in this one area", "move the titles"): out of the strip under the
+     greeting and Carry on, and the rings take no extra height; the line under the heading goes */
+  .opair-side { position: relative; }
+  .opair-head { position: absolute; z-index: 5; left: 50%; top: calc(min(50cqw, 44vh) / 2); transform: translate(-50%, -50%); text-align: center; pointer-events: none; padding: 0; }
+  .opair-head .shelf-head { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .opair-head button, .opair-head a { pointer-events: auto; }
+  .opair-head .shelf-head small { display: none; }
+}
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
+  .opair-slot { --a: calc(var(--start) + var(--i) * var(--step) + var(--turn, 0deg)); transform: rotate(var(--a)) translate(var(--r)) rotate(calc(-1 * var(--a))); }
+  /* covers turned off the arc are hidden for real, not just faded: off the screen's edge, they were still buttons (keyboard, screen readers) */
+  .opair-slot.off { visibility: hidden; transition: transform .35s cubic-bezier(.2, .8, .2, 1), opacity .25s, visibility 0s .25s; }
+}
+
+/* Import music (owner, 2 Dec: "loads of empty space, a huge empty header, it just feels stuck there; it would fit in half the space"): one
+   comfortable column in the middle, the cards close together, Older a quiet button with the shared chevron like the sign-in page */
+body .sp.imp { max-width: 960px; margin-inline: auto; }
+.imp-card { margin: 0 0 16px; }
+.imp-old > summary { display: inline-flex; align-items: center; gap: 8px; list-style: none; cursor: pointer; min-height: 44px; font-weight: 600; }
+.imp-old > summary::-webkit-details-marker { display: none; }
+.imp-old > summary::before { content: ""; width: 18px; height: 18px; background: currentColor; transition: transform .2s;
+  -webkit-mask: var(--chev-down, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")) center / contain no-repeat;
+          mask: var(--chev-down, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")) center / contain no-repeat; }
+.imp-old[open] > summary::before { transform: rotate(180deg); }
+
+/* the picked cover's own Play, on its lower edge (owner, 2 Dec) */
+.opair-mini-play { position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); z-index: 3; width: 34px; height: 34px; padding: 0; border: 0;
+  border-radius: 12px; display: grid; place-items: center; background: var(--accent); color: var(--accent-fg, #1a120c); cursor: pointer; box-shadow: 0 6px 16px #0008; }
+.opair-mini-play:hover { transform: translateX(-50%) translateY(-1px); }
+.opair-slot.off .opair-mini-play { display: none; }

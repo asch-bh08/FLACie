@@ -443,3 +443,27 @@ body .sp.imp { max-width: 960px; margin-inline: auto; }
 .app .content .top-search.page-search input { font-size: 1.15rem; }
 @media (max-width: 760px) { .app .content .top-search.page-search { height: 52px; margin: 14px auto 14px; font-size: 1rem; } .app .content .top-search.page-search input { font-size: 1rem; } }
 .app .content .page-search + .search-intro, .app .content .page-search ~ .search-intro { text-align: center; }
+
+/* Home's circle selector up in the hero, over its cover art (owner, 2 Dec: "use the hero's room… make it all bigger and better"). On a PC the
+   two rings sit close side by side like an infinity sign, the big display where they meet, overlapping both (the owner's mock; owner, later:
+   "not a circle round a circle, I like the infinity symbol vibe, less space, the same row"). Options tried: docs/screens-b149.4/hero-option-*.jpg.
+   --st is one ring's square: everything is sized from it, so a short window shrinks it and the next shelf still shows. */
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
+  .home-hero:has(> .opair) { flex-wrap: wrap; align-content: flex-end; }
+  .home-hero > .opair:not(.single) { --st: clamp(300px, 48vh, 430px); width: 100%; max-width: 1120px; margin: 4px auto 0; grid-template-columns: 1fr 1fr; column-gap: 0; }
+  .home-hero > .opair:not(.single) .opair-stage { width: var(--st); }
+  .home-hero > .opair:not(.single) .opair-side.left .opair-stage { margin-left: auto; margin-right: calc(var(--st) * -.04); }
+  .home-hero > .opair:not(.single) .opair-side.right .opair-stage { margin-right: auto; margin-left: calc(var(--st) * -.04); }
+  .home-hero > .opair:not(.single) .opair-display.pc { width: calc(var(--st) * .64); top: 50%; }
+  /* each heading in the middle of its own ring (the rings sit off their halves' middles), small enough to clear the covers round it */
+  .home-hero > .opair:not(.single) .opair-head { top: calc(var(--st) / 2); }
+  .home-hero > .opair:not(.single) .opair-side.left .opair-head { left: auto; right: calc(var(--st) * .55); transform: translate(50%, -50%); }
+  .home-hero > .opair:not(.single) .opair-side.right .opair-head { left: calc(var(--st) * .55); transform: translate(-50%, -50%); }
+  .home-hero > .opair:not(.single) .opair-head h2 { font-size: clamp(24px, calc(var(--st) * .072), 32px); white-space: nowrap; }
+  .home-hero > .opair .opair-disc { box-shadow: 0 0 0 6px #ffffff14, 0 24px 60px #000c; }
+  /* rims and a shadow, so a cover never melts into the art behind it */
+  .home-hero > .opair .opair-item { box-shadow: 0 0 0 2px #ffffff40, 0 8px 18px #000a; }
+  .home-hero > .opair .opair-head { text-shadow: 0 2px 12px #000c; }
+  /* the greeting over the art: a soft shadow under the words */
+  .home-hero:has(> .opair) :is(h1, .home-greet, .hero-now-by) { text-shadow: 0 2px 18px #000b; }
+}

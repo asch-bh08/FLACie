@@ -67,6 +67,19 @@
             <button class="btn primary shuffle-all" data-np @onclick='() => ShuffleFull(Lib.Songs, "Your library")' disabled="@(Lib.Songs.Count == 0)"><Icon Name="shuffle" Size="18" />Shuffle all</button>
         </div>
     </div>
+    @if (!(Waiting || (shelves.Count == 0 && building)) && mood is null)
+    {
+        var qp = shelves.FirstOrDefault(x => x.Id == "quick-picks");
+        @if (qp is not null || Session.Playlists.Count > 0)
+        {
+            @* the circle selector as the owner drew it (1 Dec): Quick picks and Your playlists, one display between them. Up in the hero over its cover
+               art (owner, 2 Dec: "use the hero's room, make it bigger and better"): on a PC a dial, the two halves of one ring of covers hugging the big
+               display, their headings outside; on a phone two half circles on opposite edges (OrbitPair) *@
+            <OrbitPair Left="@(new OrbitPair.Side("Quick picks", "QUICK PICK", qp is null ? [] : QuickItems(qp), QuickHead(qp), "left"))"
+                       Right="@(new OrbitPair.Side("Your playlists", "PLAYLIST", PlaylistItems(), PlaylistsHead, "right"))"
+                       Playing="@PlayingItem()" />
+        }
+    }
 </header>
 <LibraryStatus ShowLoading="@(!Waiting)" />
 <AdminGuide />
@@ -91,18 +104,6 @@ else
    artists and playlists, then the rest *@
 @* the top of Home in two halves (owner, 12 Nov: "I still like 50/50 if done correctly"; no big Jump back in card, playlists bigger): Quick picks as a
    compact list on the left, your playlists as big covers on the right, both the same height; a narrow window stacks them *@
-@if (mood is null)
-{
-    var qp = shelves.FirstOrDefault(x => x.Id == "quick-picks");
-    @if (qp is not null || Session.Playlists.Count > 0)
-    {
-        @* the circle selector as the owner drew it (1 Dec): Quick picks and Your playlists half each, one display between them; on a phone two half
-           circles on opposite edges (OrbitPair) *@
-        <OrbitPair Left="@(new OrbitPair.Side("Quick picks", "QUICK PICK", qp is null ? [] : QuickItems(qp), QuickHead(qp), "left"))"
-                   Right="@(new OrbitPair.Side("Your playlists", "PLAYLIST", PlaylistItems(), PlaylistsHead, "right"))"
-                   Playing="@PlayingItem()" />
-    }
-}
 @* the moods (owner, 12 Nov: "these huge random relax workout party buttons, why?"): smaller cards in one row that scrolls, each with a fan of covers from
    its own songs, so you can see what is in it; a card again goes back to everything *@
 @if (moods.Count > 0)

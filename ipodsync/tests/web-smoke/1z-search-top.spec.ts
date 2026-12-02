@@ -168,7 +168,11 @@ test.describe.serial('the song asked for is the Top result', () => {
     await page.goto('/search?q=' + encodeURIComponent('heads will roll'));
     const song = page.getByRole('region', { name: 'Top result' });
     await expect(song.locator('.sr-hero-title')).toHaveText('Heads Will Roll', { timeout: 45_000 });
-    await song.getByRole('button', { name: 'More for Heads Will Roll' }).click();
+    // (the online results can land just after the click and redraw the card, closing its menu on a slow PC: press again until it's open)
+    await expect(async () => {
+      if (!(await page.getByRole('menuitem', { name: 'Add to playlist' }).isVisible())) await song.getByRole('button', { name: 'More for Heads Will Roll' }).click();
+      await expect(page.getByRole('menuitem', { name: 'Add to playlist' })).toBeVisible({ timeout: 3_000 });
+    }).toPass({ timeout: 30_000 });
     await page.getByRole('menuitem', { name: 'Add to playlist' }).click();
     await page.getByRole('menuitem', { name: 'Add to 2026' }).click();
     await expect(page.locator('.toast')).toContainText('Added');

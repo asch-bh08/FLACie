@@ -491,7 +491,21 @@ else
     {
         await base.OnInitializedAsync();
         allowed = AdminAccess.Is(Session, Conf);
-        if (!allowed) return;
+        // a slow Jellyfin answers "is this an administrator" late (the session asks again after 5, 20 and 60 s): the page opens once it knows,
+        // instead of saying "only for administrators" to one (a fresh sign-in on a slow PC got that page)
+        if (!allowed) { Session.Changed += LateAdmin; return; }
+        await StartAdmin();
+    }
+
+    void LateAdmin() => InvokeAsync(async () =>
+    {
+        if (allowed || !AdminAccess.Is(Session, Conf)) return;
+        allowed = true; Session.Changed -= LateAdmin;
+        await StartAdmin(); StateHasChanged();
+    });
+
+    async Task StartAdmin()
+    {
         cfg = Notify.Current;
         djCfg = DjVoice.Current;
         Log.Added += OnLog;
@@ -710,7 +724,7 @@ else
     static string Pct(long v, long max) => Math.Clamp(v * 100.0 / Math.Max(1, max), 0, 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
     static string FeedIcon(string kind) => kind switch { "play" => "play", "signin" => "artists", "import" => "download", "charts" => "chart", "server" => "settings", "alert" => "info", "admin" => "shield", _ => "note" };
 
-    public override void Dispose() { timer?.Dispose(); Log.Added -= OnLog; base.Dispose(); }
+    public override void Dispose() { timer?.Dispose(); Log.Added -= OnLog; Session.Changed -= LateAdmin; base.Dispose(); }
 
     string favFrom = ""; string? favResult; bool favBusy;
     async Task FixFavourites()

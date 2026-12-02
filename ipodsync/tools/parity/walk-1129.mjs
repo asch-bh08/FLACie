@@ -82,6 +82,8 @@ function tree() {
   const r = adb(['shell', 'uiautomator dump /sdcard/ui.xml'], { quiet: true, timeout: 40000 });
   if (!/dumped to/i.test(r)) return null;
   const xml = adb(['shell', 'cat /sdcard/ui.xml'], { quiet: true });
+  // the last tree read, kept beside the shots (to find an unnamed node the flags name by its bounds)
+  try { fs.writeFileSync(path.join(SHOTS, 'last-ui.xml'), xml); } catch { }
   const nodes = [], stack = [];
   for (const m of xml.matchAll(/<node\b([^>]*?)(\/?)>|<\/node>/g)) {
     if (m[0] === '</node>') { stack.pop(); continue; }

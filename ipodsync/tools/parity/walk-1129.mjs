@@ -88,7 +88,7 @@ function tree() {
     const a = {}; for (const x of m[1].matchAll(/([\w:-]+)="([^"]*)"/g)) a[x[1]] = x[2];
     const b = /\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]/.exec(a.bounds || ''); if (!b) continue;
     const [x1, y1, x2, y2] = b.slice(1).map(Number);
-    const n = { label: (a.text || a['content-desc'] || '').slice(0, 40), words: a.text || '', clickable: a.clickable === 'true', scrollable: a.scrollable === 'true', x1, y1, x2, y2, parent: stack.at(-1) ?? null, kids: [] };
+    const n = { cls: a.class || '', label: (a.text || a['content-desc'] || '').slice(0, 40), words: a.text || '', clickable: a.clickable === 'true', scrollable: a.scrollable === 'true', x1, y1, x2, y2, parent: stack.at(-1) ?? null, kids: [] };
     n.parent?.kids.push(n); nodes.push(n); if (m[2] !== '/') stack.push(n);
   }
   // a clickable Compose row has no words itself: its first labelled child names it
@@ -171,6 +171,8 @@ function flagsFrom(nodes, W, H, img) {
     row.forEach((k) => seen.add(k));
     const L = row[0].x1, R = W - row.at(-1).x2, ws = row.map((k) => k.x2 - k.x1);
     if (row.length === 1) {
+      // a text field starts after its box's icon: its box is what is centred, not the field (Find a setting, 2 Dec walk)
+      if (/EditText/.test(n.cls)) continue;
       // (only one standing free of both edges: a wide button at the page margin is left-aligned on purpose)
       if (ws[0] > W * 0.4 && L > W * 0.05 && R > W * 0.05 && Math.abs((L - R) / 2) > tol) ali.push(`${n.label || '(unnamed)'} ${Math.round((L - R) / 2)} px off centre`);
       continue;

@@ -131,7 +131,7 @@ else
             @for (var i = 0; i < moodTracks.Count; i++)
             {
                 var idx = i; var t = moodTracks[i];
-                <li @key="t.Path"><button class="pick @(Player.Current?.Path == t.Path ? "now" : "")" data-np data-warm="@Warm(t)" @onclick="() => PlayFull(moodTracks, idx, mood)" aria-label="@("Play " + t.Title + " by " + t.Artist)"><Cover ArtKey="@(t.ArtKey)" Size="48" /><span><b>@if (Player.Current?.Path == t.Path) { <span class="eq @(Player.Playing ? "on" : "")" aria-hidden="true"><i></i><i></i><i></i></span> }@t.Title</b><small>@t.Artist</small><DownloadTag Session="Session" Artist="@t.Artist" Title="@t.Title" Track="t" /></span></button></li>
+                <li @key="(idx, t.Path)"><button class="pick @(Player.Current?.Path == t.Path ? "now" : "")" data-np data-warm="@Warm(t)" @onclick="() => PlayFull(moodTracks, idx, mood)" aria-label="@("Play " + t.Title + " by " + t.Artist)"><Cover ArtKey="@(t.ArtKey)" Size="48" /><span><b>@if (Player.Current?.Path == t.Path) { <span class="eq @(Player.Playing ? "on" : "")" aria-hidden="true"><i></i><i></i><i></i></span> }@t.Title</b><small>@t.Artist</small><DownloadTag Session="Session" Artist="@t.Artist" Title="@t.Title" Track="t" /></span></button></li>
             }
         </ul>
     </section>
@@ -179,7 +179,7 @@ else
             @for (var i = 0; i < sh.Tracks.Count && i < 12; i++)
             {
                 var idx = i; var t = sh.Tracks[i];
-                <li @key="t.Path"><button class="pick @(Player.Current?.Path == t.Path ? "now" : "")" data-np data-warm="@Warm(t)" @onclick="() => PlayFull(sh.Tracks, idx, sh.Title)" aria-label="@("Play " + t.Title + " by " + t.Artist)"><Cover ArtKey="@(t.ArtKey)" Size="48" /><span><b>@if (Player.Current?.Path == t.Path) { <span class="eq @(Player.Playing ? "on" : "")" aria-hidden="true"><i></i><i></i><i></i></span> }@t.Title</b><small>@t.Artist</small><DownloadTag Session="Session" Artist="@t.Artist" Title="@t.Title" Track="t" /></span></button></li>
+                <li @key="(idx, t.Path)"><button class="pick @(Player.Current?.Path == t.Path ? "now" : "")" data-np data-warm="@Warm(t)" @onclick="() => PlayFull(sh.Tracks, idx, sh.Title)" aria-label="@("Play " + t.Title + " by " + t.Artist)"><Cover ArtKey="@(t.ArtKey)" Size="48" /><span><b>@if (Player.Current?.Path == t.Path) { <span class="eq @(Player.Playing ? "on" : "")" aria-hidden="true"><i></i><i></i><i></i></span> }@t.Title</b><small>@t.Artist</small><DownloadTag Session="Session" Artist="@t.Artist" Title="@t.Title" Track="t" /></span></button></li>
             }
         </ul>
     }
@@ -189,7 +189,7 @@ else
             @for (var i = 0; i < sh.Tracks.Count; i++)
             {
                 var idx = i; var t = sh.Tracks[i];
-                <button class="card song-card" data-np @key="t.Path" data-warm="@Warm(t)" @onclick="() => PlayFull(sh.Tracks, idx, sh.Title)" aria-label="@("Play " + t.Title + " by " + t.Artist)">
+                <button class="card song-card" data-np @key="(idx, t.Path)" data-warm="@Warm(t)" @onclick="() => PlayFull(sh.Tracks, idx, sh.Title)" aria-label="@("Play " + t.Title + " by " + t.Artist)">
                     <Cover ArtKey="@(t.ArtKey)" Class="square" />
                     <span class="card-title">@t.Title</span>
                     <span class="card-sub">@t.Artist</span>
@@ -197,10 +197,10 @@ else
                 </button>
             }
             @* songs the person does not have yet: tagged New, and a press fetches one the way Search's Download does (only where the server downloads at all) *@
-            @foreach (var n in Downloads.Allowed ? sh.New : [])
+            @foreach (var (n, ni) in (Downloads.Allowed ? sh.New : []).Select((x, k) => (x, k)))
             {
                 var job = Downloads.JobFor(Session, n.Artist, n.Title);
-                <button class="card song-card new-song" @key="@("new:" + n.Artist + "|" + n.Title)" disabled="@(!Session.Services.Any || job is { Finished: false })" @onclick="() => Downloads.Song(Session, n)" aria-label="@("Get " + n.Title + " by " + n.Artist)">
+                <button class="card song-card new-song" @key="@("new:" + ni + ":" + n.Artist + "|" + n.Title)" disabled="@(!Session.Services.Any || job is { Finished: false })" @onclick="() => Downloads.Song(Session, n)" aria-label="@("Get " + n.Title + " by " + n.Artist)">
                     <Cover ArtKey="@(n.ArtUrl is null ? null : Art.ExternalKey(n.ArtUrl))" Class="square" />
                     <span class="card-title">@n.Title</span>
                     <span class="card-sub">@n.Artist</span>

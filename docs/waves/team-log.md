@@ -1219,3 +1219,6 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
   Done: Search page big box (SearchBox.razor); Home selector up in the hero, infinity look (owner chose it over a "circle round a circle");
   DJ panel sliders (no --fill: looked empty); Server admin opens when the admin check answers late. Checks: web specs pass, C# 2430 (+4 speed
   tests pass on a quiet PC), phone smoke 23/23 run alone (MSI build alongside froze the emulator's System UI: never run them together here).
+- 2 Dec ~19:40 Local: after b149.4 (pushed, in the next build): speed report times search in the page (380 ms median, 300 of it the typing pause);
+  phone smoke records start/skip timings (docs/audit/speed-phone.md); phone Home headline gaps on the scale. Left for the owner: Home text search
+  (unclear ask), logo pick, DJ-panel style for older menus; web deploy of everything since b149.3.

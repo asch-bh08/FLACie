@@ -570,6 +570,7 @@ test.describe.serial('download tags', () => {
   // ---- the limit on reports (last: it uses the hour's quota up) ----
 
   test('POST /api/downloaded: at most 200 reports an hour per user', async () => {
+    test.setTimeout(180_000);   // 230 reports one after another: more than the default half minute on a busy machine (the page was closed under it)
     let first429 = -1, ok = 0;
     for (let i = 0; i < 230; i++) {
       const r = await report({ artist: 'Limit Test', title: 'Limit ' + i });

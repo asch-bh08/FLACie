@@ -171,13 +171,15 @@ function flagsFrom(nodes, W, H, img) {
     row.forEach((k) => seen.add(k));
     const L = row[0].x1, R = W - row.at(-1).x2, ws = row.map((k) => k.x2 - k.x1);
     if (row.length === 1) {
-      if (ws[0] > W * 0.4 && (L > tol || R > tol) && Math.abs((L - R) / 2) > tol) ali.push(`${n.label || '(unnamed)'} ${Math.round((L - R) / 2)} px off centre`);
+      // (only one standing free of both edges: a wide button at the page margin is left-aligned on purpose)
+      if (ws[0] > W * 0.4 && L > W * 0.05 && R > W * 0.05 && Math.abs((L - R) / 2) > tol) ali.push(`${n.label || '(unnamed)'} ${Math.round((L - R) / 2)} px off centre`);
       continue;
     }
     const mirrored = ws.every((w, i) => Math.abs(w - ws[ws.length - 1 - i]) <= tol);
     // (a pair tucked at one edge, like the mini player's Play | Next or the top bar's icons, is placed there, not centred)
     if (mirrored && (row.length >= 3 || Math.min(L, R) > W * 0.15) && L > tol && R > tol && Math.abs((L - R) / 2) > tol) ali.push(`row ${row.map((k) => k.label || '?').join(' | ')} ${Math.round((L - R) / 2)} px off centre`);
-    if (!mirrored && row.length >= 3 && Math.min(...ws) > Math.max(...ws) * 0.7) ali.push(`row ${row.map((k) => k.label || '?').join(' | ')} uneven (${ws.join(' / ')} px)`);
+    // (only a row that fills the width shares it; chips sized to their words, left-aligned, are not meant equal)
+    if (!mirrored && row.length >= 3 && R < W * 0.08 && L < W * 0.08 && Math.min(...ws) > Math.max(...ws) * 0.7) ali.push(`row ${row.map((k) => k.label || '?').join(' | ')} uneven (${ws.join(' / ')} px)`);
   }
   if (ali.length) out.push({ kind: 'align', text: `not aligned (${ali.length}): ` + ali.slice(0, 5).join('; ') });
   return out;

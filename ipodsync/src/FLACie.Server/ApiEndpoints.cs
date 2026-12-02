@@ -58,6 +58,8 @@ public static class ApiEndpoints
             }
             catch (UnauthorizedAccessException) { tokens.Invalidate(token); return null; }
             catch (RateLimitedException) { throw; }   // answered 429 with Retry-After (RateLimiting), not "who are you"
+            // Jellyfin not reachable right now: 503 "try again" (RateLimiting), not 401, which says the account is unknown
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException or TimeoutException) { throw new UpstreamUnavailableException(e); }
             catch (Exception) { return null; }
         }
 

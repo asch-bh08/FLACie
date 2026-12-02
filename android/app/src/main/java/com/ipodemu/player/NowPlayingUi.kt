@@ -80,7 +80,7 @@ fun MiniPlayer(snap: PlayerSnap, nav: PlayerNav) {
         Box(Modifier.align(Alignment.TopStart).fillMaxWidth().height(1.dp).background(sc.onBg.copy(alpha = .16f)))
         Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 8.dp, top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             ArtImage(t.artKey, Modifier.size(40.dp).popIn(t.path, 0.7f), thumb = true, corner = 7.dp)
-            Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Txt(t.title, size = 14f, weight = FontWeight.SemiBold)
                 DjCaptionOr(snap.djCaption) { Txt(t.artist.ifEmpty { t.album }, size = 12f, color = sc.onBgDim) }
                 if (fit.tag) DownloadTagLine(t, size = 10.5f)
@@ -110,12 +110,12 @@ fun NowPlayingCard(snap: PlayerSnap, nav: PlayerNav, onShuffleAll: () -> Unit) {
     val dur = app.player.durationMs
     val frac = if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
     Box(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp).clip(shape)
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp).clip(shape)
             .background(Brush.verticalGradient(listOf(Color(0x40FFFFFF), Color(0x1AFFFFFF))))
             .border(1.dp, sc.cardBorder, shape)
             .clickable { if (t != null) { nav.coverFrom = null; nav.nowPlaying = true } else onShuffleAll() },
     ) {
-        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             ArtImage(t?.artKey, Modifier.size(64.dp), corner = 10.dp)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 if (t != null) {
@@ -168,7 +168,7 @@ fun NowPlayingScreen(snap: PlayerSnap, nav: PlayerNav) {
         if (t == null) { EmptyState("Nothing playing"); return@Box }
         // the Modern theme's player is the Living Sleeve; it keeps clear of the system bars itself, so its colours can reach the screen's edges
         if (LocalStyle.current.modern) { LivingSleeveBody(snap, nav); return@Box }
-        Box(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 6.dp).size(width = 38.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(sc.onBg.copy(alpha = .3f)))
+        Box(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp).size(width = 38.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(sc.onBg.copy(alpha = .3f)))
         BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             // what fits this screen and this text size (ClassicFit, unit tested): upright the cover takes what the rest leaves, and the album line, the
             // download line, the title's size and the gaps step aside before it gets small; on its side the header moves over the cover when the
@@ -177,7 +177,7 @@ fun NowPlayingScreen(snap: PlayerSnap, nav: PlayerNav) {
             val buttons = if (snap.dj != null) 6 else 4
             val fit = remember(maxWidth, maxHeight, fontScale, buttons) { ClassicFit.plan(maxWidth.value, maxHeight.value, fontScale, buttons) }
             if (fit.twoCol) {
-                Row(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(0.52f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
                         if (fit.headerOverArt) NpHeader(nav)
                         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -193,9 +193,9 @@ fun NowPlayingScreen(snap: PlayerSnap, nav: PlayerNav) {
                     }
                 }
             } else {
-                Column(Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     NpHeader(nav)
-                    Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
                         NpArt(t.artKey, Modifier.widthIn(max = 420.dp))
                     }
                     NpInfo(snap, center = true, titleSp = fit.titleSp, album = fit.album, tag = fit.tag)
@@ -294,7 +294,7 @@ private fun NpExtras(snap: PlayerSnap, nav: PlayerNav, size: Float = 44f) {
     val t = snap.track ?: return
     app.userData.rev
     val fav = app.userData.isFavorite(t)
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             // one size for the row (ClassicFit.extrasSize): six of them fit a phone on its side; the favourite was 40 dp, now as big as the rest
             val b = size.dp; val ic = (size * .5f).dp
@@ -395,11 +395,11 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
             .focusRing(shape)
             .clickable { nav.coverFrom = null; nav.nowPlaying = true }
     ) {
-        Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             ArtImage(t.artKey, Modifier.size(if (short) 44.dp else 50.dp).sharedCover(nav.coverFrom == null).popIn(t.path, 0.7f), thumb = true, corner = 10.dp)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 SerifTitle(t.title, size = fit.titleSp)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                     DjCaptionOr(snap.djCaption, Modifier.weight(1f, fill = false)) { Txt(t.artist.ifEmpty { t.album }, size = 12.5f, weight = FontWeight.SemiBold, color = sc.onBgDim) }
                     if (fit.chip) FormatChip(remember(t.path) { trackExt(t) })
                 }

@@ -27,7 +27,8 @@
     @if (Song.Album.Length > 0) { <a role="menuitem" href="/album/@Uri.EscapeDataString(Song.AlbumKey)" @onclick="() => GoTo(false)" @onclick:preventDefault="true"><Icon Name="albums" Size="20" />Go to album <small class="menu-val">@Song.Album</small></a> }
     <span class="menu-label" aria-hidden="true">SHARE AND SAVE</span>
     <button role="menuitem" @onclick='async () => { Close(); await Sharing.ShareAsync(Session, "song", Song.Title, [Song]); }'><Icon Name="share" Size="20" />Share</button>
-    <a role="menuitem" href="/stream?p=@Uri.EscapeDataString(Song.Path)" download="@FileName(Song)" @onclick="Close"><Icon Name="download" Size="20" />Download</a>
+    @* "Save the file", not "Download": Download means getting a song for the library (item 37, owner: two names for two jobs) *@
+    <a role="menuitem" href="/stream?p=@Uri.EscapeDataString(Song.Path)" download="@FileName(Song)" title="Save this song's file to this computer" @onclick="Close"><Icon Name="download" Size="20" />Save the file</a>
     @if (OnMove is not null)
     {
         <button role="menuitem" disabled="@(!CanMoveUp)" @onclick="() => { OnMove(-1); Close(); }"><Icon Name="chevron-up" Size="20" />Move up</button>

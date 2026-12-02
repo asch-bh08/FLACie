@@ -44,7 +44,8 @@ test.describe('the menu', () => {
     await page.goto('/playlists');
     await expect(page.getByRole('link', { name: 'Import a playlist' })).toHaveAttribute('href', '/import');
     await page.goto('/dashboard');
-    await expect(page.locator('main').getByRole('link', { name: 'Downloads', exact: true })).toHaveAttribute('href', '/downloads');
+    // (the downloads list while downloads are allowed, else the switch that allows them: an earlier spec may have left them off)
+    await expect(page.locator('main').getByRole('link', { name: 'Downloads', exact: true })).toHaveAttribute('href', /^\/(downloads|dashboard#allow-downloads)$/);
   });
 });
 

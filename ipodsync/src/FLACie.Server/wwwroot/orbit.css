@@ -434,3 +434,12 @@ body .sp.imp { max-width: 960px; margin-inline: auto; }
 /* a cover scrolled into view (the keyboard, a test) lands clear of the sticky top bar */
 .opair-item { scroll-margin-top: 96px; scroll-margin-bottom: 120px; }
 
+
+/* The Search page's own box (owner, 2 Dec): big and centred a little below the top bar, the page's title. The top bar leaves its box out on
+   this page and keeps an empty cell, so the account stays at the right. */
+.top-search-gap { min-width: 0; }
+.app .content .top-search.page-search { width: min(760px, calc(100% - 32px)); max-width: none; height: 60px; margin: 28px auto 22px; padding: 0 12px 0 22px;
+  gap: 14px; border-radius: 30px; font-size: 1.15rem; color: var(--text); box-shadow: 0 10px 30px #00000059, inset 0 0 0 1px rgba(255,255,255,.08); }
+.app .content .top-search.page-search input { font-size: 1.15rem; }
+@media (max-width: 760px) { .app .content .top-search.page-search { height: 52px; margin: 14px auto 14px; font-size: 1rem; } .app .content .top-search.page-search input { font-size: 1rem; } }
+.app .content .page-search + .search-intro, .app .content .page-search ~ .search-intro { text-align: center; }

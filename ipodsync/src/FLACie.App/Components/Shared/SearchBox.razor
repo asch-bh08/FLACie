@@ -1,0 +1,50 @@
+@inherits UserComponent
+@implements IDisposable
+@* The one search box: in the top bar on every page but Search, and big near the top of the Search page itself (owner, 2 Dec: "middle-middle
+   top, not very top"). It mirrors the Search page's address, so Back and a shared link show what was searched. *@
+<form class="top-search @Class" role="search" @onsubmit="Go">
+    <Icon Name="search" Size="@(Big ? 24 : 18)" />
+    @* 300 ms after the last key: at 150 (2 Dec) a fast typist sent searches faster than the server answered them, the page's live connection backed up and
+       every click waited ~10 s behind them (owner, 2 Dec); the speed gain was not worth it *@
+    <TextBox Type="search" Placeholder="Search songs, albums, artists, or music to download" Label="Search" Value="@q" ValueChanged="OnText" DelayMs="300" />
+    @if (q.Length > 0) { <button type="button" class="icon-btn" aria-label="Clear search" @onclick="Clear" title="Clear search"><Icon Name="x" Size="@(Big ? 20 : 16)" /></button> }
+    @* speak to search; a request to the DJ ("play my pop playlist") is carried out instead *@
+    <DjMic Class="icon-btn" Size="@(Big ? 22 : 18)" OnHeard="Spoken" />
+</form>
+
+@code {
+    [Parameter] public string Class { get; set; } = "";
+    /// <summary>The Search page's own box: bigger icons (its size is in the CSS, .page-search).</summary>
+    [Parameter] public bool Big { get; set; }
+    string q = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        Nav.LocationChanged += OnLocation;
+        SyncFromUrl();
+    }
+
+    void OnLocation(object? s, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) { SyncFromUrl(); InvokeAsync(StateHasChanged); }
+
+    void SyncFromUrl()
+    {
+        var uri = new Uri(Nav.Uri);
+        if (uri.AbsolutePath != "/search") { if (q.Length > 0 && !uri.AbsolutePath.StartsWith("/search")) q = ""; return; }
+        var m = System.Web.HttpUtility.ParseQueryString(uri.Query)["q"] ?? "";
+        if (m != q) q = m;
+    }
+
+    // typing searches as you go, after a short pause (the box waits in the browser); the Search page follows the address
+    void OnText(string text) { q = text; Navigate(); }
+    void Go() { Navigate(); }
+    void Spoken(string text) { q = text; Navigate(); }
+    void Clear() { q = ""; Navigate(); }
+    void Navigate()
+    {
+        var onSearch = new Uri(Nav.Uri).AbsolutePath == "/search";
+        Nav.NavigateTo("/search" + (q.Trim().Length > 0 ? "?q=" + Uri.EscapeDataString(q) : ""), replace: onSearch);
+    }
+
+    public override void Dispose() { Nav.LocationChanged -= OnLocation; base.Dispose(); }
+}

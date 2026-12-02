@@ -1,5 +1,7 @@
 package com.ipodemu.player
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+
 import androidx.compose.ui.draw.clipToBounds
 
 import androidx.compose.ui.semantics.contentDescription
@@ -328,7 +330,9 @@ fun PlayerHost(nav: PlayerNav) {
         BoxWithConstraints(Modifier.fillMaxSize().focusProperties { canFocus = !(nav.nowPlaying || nav.sheet != null || nav.nameDialog != null) }) {
         // Modern: a rail on landscape and square screens (the RG Rotate), the tab bar when held upright, tablets and the open Fold too (as the web)
         val rail = modern && NavRailRule.useRail(maxWidth.value, maxHeight.value)
-        Row(Modifier.fillMaxSize()) {
+        // under the full player the pages and the tab bar are hidden from screen readers too (TalkBack reached the covered tab bar, the walk saw it
+        // as five unnamed buttons under Now Playing's slots, 2 Dec)
+        Row(Modifier.fillMaxSize().then(if (nav.nowPlaying) Modifier.clearAndSetSemantics { } else Modifier)) {
         if (rail) NavRail(nav)
         Column(Modifier.weight(1f).fillMaxHeight().graphicsLayer { translationX = if (nav.nowPlaying) 0f else backDrag }) {
             Box(Modifier.weight(1f)) {

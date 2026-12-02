@@ -1214,3 +1214,8 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
 - 2 Dec ~13:50 Local (other account, owner AFK): Search page's own big box done (SearchBox.razor; top bar hides its box on /search), pushed, not
   deployed. Weekly usage hit 90% at once (89% at start): handoff progress at the top of docs/HANDOFF-2026-12-02-evening.md; resuming after the
   18:00 weekly reset with the Home hero selector options.
+- 2 Dec ~19:20 Local (other account, owner AFK): b149.4 RELEASED (pre-release, APK Android 168 + MSI 1.0.149.4):
+  https://github.com/asch-bh08/FLACie/releases/tag/v1.0.0-b149.4 . Web NOT deployed (owner's word). Report docs/report-b149.4.md, shots docs/screens-b149.4.
+  Done: Search page big box (SearchBox.razor); Home selector up in the hero, infinity look (owner chose it over a "circle round a circle");
+  DJ panel sliders (no --fill: looked empty); Server admin opens when the admin check answers late. Checks: web specs pass, C# 2430 (+4 speed
+  tests pass on a quiet PC), phone smoke 23/23 run alone (MSI build alongside froze the emulator's System UI: never run them together here).

@@ -3,6 +3,9 @@
 Branch `ui/living-sleeve` (C:\FLACie), all pushed as you read this. Start here, then `docs/HANDOFF-2026-12-02.md` (the morning one) and the bottom of
 `docs/waves/team-log.md`. This is the old PC (4 cores, 16 GB, swiftshader emulator): runs are slow; one heavy job per lane.
 
+## PROGRESS 2 Dec ~19:20: b149.4 RELEASED (pre-release), report docs/report-b149.4.md (its table lists what is not done). Web not deployed.
+Left: owner's "Home text search" (needs their answer), item 36, DJ-panel style for older menus, phone off-scale spacing, search speed.
+
 ## PROGRESS 2 Dec ~13:50 (session on the other account; stopped at 90% weekly, resumes after the 18:00 weekly reset)
 - 1c item 2 DONE (committed + pushed, NOT deployed): Search page has its own big box (Shared/SearchBox.razor, used by TopBar too), centred below
   the top bar; the top bar leaves its box out on /search (empty `.top-search-gap` cell keeps the account right). CSS at the end of orbit.css

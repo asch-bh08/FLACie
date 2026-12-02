@@ -233,17 +233,17 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
                 // the first few times: say that the pages and the buttons below are there (owner, 1 Nov: his dad never knew about lyrics or swiping)
                 var tip by remember { mutableStateOf(app.prefs.playerTips < 3).also { if (it.value) app.prefs.playerTips = app.prefs.playerTips + 1 } }
                 if (tip && pane == "art" && fit.tip) Row(
-                    Modifier.padding(horizontal = 14.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Glass).clickable { tip = false; app.prefs.playerTips = 3 }
-                        .padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                    Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Glass).clickable { tip = false; app.prefs.playerTips = 3 }
+                        .padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
                 ) {
                     SText("Swipe sideways for Lyrics, Info and Up next, or tap the buttons below", Modifier.weight(1f), size = 12.5f, color = Ink, maxLines = 2)
-                    SText("OK", Modifier.padding(start = 10.dp), size = 13f, weight = FontWeight.Bold, color = Ink)
+                    SText("OK", Modifier.padding(start = 12.dp), size = 13f, weight = FontWeight.Bold, color = Ink)
                 }
                 // Lyrics, More, Info and Add: secondary actions, so they take the bottom strip (above the gesture bar) instead of leaving it empty;
                 // on its side the phone has them at the foot of the controls' column instead; with room for none of them More is beside the heart
                 if (fit.layout != NowPlayingFit.Layout.SIDE) {
                     if (fit.actions == NowPlayingFit.Actions.MORE_ONLY) Spacer(Modifier.height(maxDp(nav0 + 10.dp, 18.dp)))
-                    else Box(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = maxDp(nav0 + 10.dp, 18.dp))) {
+                    else Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = maxDp(nav0 + 12.dp, 16.dp))) {
                         SleeveActions(snap, false, pane, grow = if (fit.fits && fit.layout != NowPlayingFit.Layout.SIDE) NowPlayingFit.heightGrow(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.toFloat()) else 1f,
                             onOpen = toggle, onAdd = addToPlaylist, actions = fit.actions, fill = Color(0x14FFFFFF)) { moreMode = "all" }
                     }
@@ -266,7 +266,7 @@ private fun SleevePane(id: String, snap: PlayerSnap, nav: PlayerNav, t: Track, p
     val title = when (id) { "lyrics" -> "Lyrics"; "info" -> "Song info"; else -> "Up next" }
     Column(
         Modifier.fillMaxSize().drawBehind { drawRect(Brush.verticalGradient(listOf(p.tone.value, p.ground.value), endY = size.height * .6f)) }
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(horizontal = 18.dp),
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(horizontal = 16.dp),
     ) {
         Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }) {
@@ -375,7 +375,7 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
                 SleeveControls(snap, p, Modifier.padding(horizontal = 8.dp), fit.bigControls)
                 Spacer(Modifier.weight(1f))
                 // with no room for the row, More is beside the heart (the time's sides are shuffle and repeat now)
-                if (fit.actions != NowPlayingFit.Actions.MORE_ONLY) Box(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = maxDp(nav0 + 10.dp, 18.dp))) {
+                if (fit.actions != NowPlayingFit.Actions.MORE_ONLY) Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = maxDp(nav0 + 12.dp, 16.dp))) {
                     SleeveActions(snap, false, card, onOpen, { nav.sheet = playlistPicker(app, nav, t) }, fit.actions, onMore = onMore)
                 } else Spacer(Modifier.height(maxDp(nav0, 8.dp)))
             }
@@ -406,19 +406,19 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
             }
             // shuffle and repeat either side of the time: the room beside it is used and previous / play / next get their row (owner, 26 Nov)
             // Lyrics / Info: the song as one small line above the seek line, since the card has taken the title's place
-            if (card != null) Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (card != null) Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 ArtImage(t.artKey, Modifier.size(40.dp), thumb = true, corner = 8.dp)
                 Column(Modifier.padding(start = 12.dp).weight(1f)) { Body(t.title, color = Ink, weight = FontWeight.SemiBold); Small(t.artist, color = InkDim) }
             }
-            SleeveTimeRow(snap, p, Modifier.padding(horizontal = 22.dp), NowPlayingSlots.togglesBesideTime(fit.actions)) { if (card == null) SleeveTime(pos, dur, scrub) else SleeveSeekLine(pos, dur, p, Modifier) }
+            SleeveTimeRow(snap, p, Modifier.padding(horizontal = 24.dp), NowPlayingSlots.togglesBesideTime(fit.actions)) { if (card == null) SleeveTime(pos, dur, scrub) else SleeveSeekLine(pos, dur, p, Modifier) }
             Spacer(Modifier.height(if (h < 700.dp) 8.dp else 14.dp))
             // the card's header names the song, so the big title steps aside for it
             if (card == null) {
-                SleeveTitle(nav, t, p, Modifier.padding(horizontal = 22.dp), fit, onMore.takeIf { !wide && fit.actions == NowPlayingFit.Actions.MORE_ONLY })
+                SleeveTitle(nav, t, p, Modifier.padding(horizontal = 24.dp), fit, onMore.takeIf { !wide && fit.actions == NowPlayingFit.Actions.MORE_ONLY })
                 Spacer(Modifier.height(if (h < 700.dp) 10.dp else 16.dp))
             }
             val grow = if (cramped || wide) 1f else NowPlayingFit.heightGrow(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.toFloat())
-            SleeveControls(snap, p, Modifier.padding(horizontal = 14.dp), fit.bigControls, grow)
+            SleeveControls(snap, p, Modifier.padding(horizontal = 16.dp), fit.bigControls, grow)
             Spacer(Modifier.height(12.dp))
             val room = spare + if (peekOn) peekH else 0.dp
             // the full line (cover, two lines) from 56 dp of room, a slim one-line one from 28 (owner, 30 Nov: the S22 had room for it; the cover gives up a few dp for it)
@@ -488,7 +488,7 @@ private fun SleeveTopBar(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePa
         // a running sleep timer stays in sight: Options alone would hide it
         if (sleepLeft != null) SleepChip(sleepLeft) { nav.sheet = sleepSheet(app) }
         // the speed is shown when it is not normal, for the same reason
-        if (snap.speed != 1f) SText(com.ipodemu.playback.SpeedPolicy.label(snap.speed), Modifier.padding(end = 6.dp).clickable { nav.sheet = speedSheet(app) }, size = 13f, weight = FontWeight.Bold, color = p.main.value)
+        if (snap.speed != 1f) SText(com.ipodemu.playback.SpeedPolicy.label(snap.speed), Modifier.padding(end = 8.dp).clickable { nav.sheet = speedSheet(app) }, size = 13f, weight = FontWeight.Bold, color = p.main.value)
         // the DJ and the mic, back up here and bigger than before b122 (owner, 8 Nov): white when off, the cover's colour when on
         snap.dj?.let { dj ->
             DjPlainButton(dj, { nav.sheet = djPanelSheet(app, nav) }, { openDjSettings(nav) }, p.main.value, big, glass = true)
@@ -522,11 +522,11 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
             // the chips wrap under the artist on a narrow screen rather than squeezing the name down to a few letters; on a short screen only the
             // artist is here (the format is in Song info, the download in More)
             @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SText(t.artist.ifEmpty { "Unknown Artist" }, Modifier.align(Alignment.CenterVertically).clickable(enabled = t.artist.isNotEmpty()) {
                     nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ARTIST, t.albumArtist.ifEmpty { t.artist }))
                 }, size = 15.5f, weight = FontWeight.Bold)
-                if (fit.chips) Row(Modifier.align(Alignment.CenterVertically), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (fit.chips) Row(Modifier.align(Alignment.CenterVertically), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     // the web's chips: Streaming in blue for a cloud song, the format with its sampling dimmed, and where a library song plays from
                     val cloud = t.source == com.ipodemu.library.TrackSource.CLOUD
                     if (cloud) SleeveChip("Streaming", Color(0xCC12233B), Color(0xFF6DB3FF))
@@ -611,7 +611,7 @@ private fun SleeveTimeRow(snap: PlayerSnap, p: SleevePalette, modifier: Modifier
     if (!toggles) { Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { middle() }; return }
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         SleeveToggle(Glyph.SHUFFLE, if (snap.shuffle) "Shuffle on" else "Shuffle off", snap.shuffle, p) { app.shuffleTap() }
-        Box(Modifier.weight(1f).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) { middle() }
+        Box(Modifier.weight(1f).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) { middle() }
         // off, all (the queue starts again at its end, Autoplay adds nothing), one; a short note says which, as the glyph alone did not
         SleeveToggle(if (snap.repeat == RepeatCycle.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, RepeatCycle.label(snap.repeat), snap.repeat != RepeatCycle.OFF, p) { repeatTap(app) }
     }
@@ -802,7 +802,7 @@ private fun CoverFrame(
                 .semantics { contentDescription = if (playing) "Pause" else "Play"; role = Role.Button },
             corner = corner, full = true,
         )
-        if (fast) Box(Modifier.align(Alignment.TopCenter).padding(top = frameW + 12.dp).background(Color(0xCC000000), RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 6.dp)) {
+        if (fast) Box(Modifier.align(Alignment.TopCenter).padding(top = frameW + 12.dp).background(Color(0xCC000000), RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp)) {
             SText("2x  ▶▶", family = SleeveFonts.mono, size = 14f, weight = FontWeight.SemiBold, color = Color.White)
         }
     }
@@ -856,7 +856,7 @@ private fun SleeveTime(pos: State<Long>, dur: State<Long>, scrub: State<Float>) 
 @Composable
 private fun SleeveCard(id: String, snap: PlayerSnap, t: Track, p: SleevePalette, size: Modifier, nav: PlayerNav, onClose: () -> Unit) {
     val shape = RoundedCornerShape(28.dp)
-    Column(size.clip(shape).background(Color(0x38000000)).border(1.dp, Color(0x1FF4EFE6), shape).padding(start = 18.dp, end = 8.dp, top = 6.dp)) {
+    Column(size.clip(shape).background(Color(0x38000000)).border(1.dp, Color(0x1FF4EFE6), shape).padding(start = 16.dp, end = 8.dp, top = 8.dp)) {
         // at least 52 dp, taller at big text (the serif name and the song line were cut at font scale 1.5)
         Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).semantics(mergeDescendants = true) { heading() }, verticalAlignment = Alignment.CenterVertically) {
             val title = if (id == "lyrics") "Lyrics" else "Song info"
@@ -866,7 +866,7 @@ private fun SleeveCard(id: String, snap: PlayerSnap, t: Track, p: SleevePalette,
             }
             IconAction(Glyph.CLOSE, "Back to the cover", onClose, tint = Ink, size = 48.dp, iconScale = .45f)
         }
-        Box(Modifier.weight(1f).fillMaxWidth().padding(end = 10.dp).fadeEdges(top = 12.dp, bottom = 28.dp)) {
+        Box(Modifier.weight(1f).fillMaxWidth().padding(end = 12.dp).fadeEdges(top = 12.dp, bottom = 28.dp)) {
             if (id == "lyrics") SleeveLyrics(t, snap.playing)
             else TrackInfoPanel(t, snap, Modifier.fillMaxSize(), tint = p.main.value, tone = p.tone.value, ground = p.ground.value, nav = nav)
         }
@@ -885,7 +885,7 @@ private fun SleeveSeekLine(pos: State<Long>, dur: State<Long>, p: SleevePalette,
     val now = (pos.value.toFloat() / d).coerceIn(0f, 1f)
     if (held >= 0f && (kotlin.math.abs(now - held) * d < 1500f || System.currentTimeMillis() - heldAt > 1500)) SideEffect { held = -1f }
     val frac = if (drag >= 0f) drag else if (held >= 0f) held else now
-    Column(modifier.fillMaxWidth().padding(top = 10.dp)) {
+    Column(modifier.fillMaxWidth().padding(top = 12.dp)) {
         Box(
             Modifier.fillMaxWidth().height(44.dp)
                 .semantics { contentDescription = "Seek"; stateDescription = fmtTime((frac * d).toLong()) + " of " + fmtTime(d) }
@@ -939,7 +939,7 @@ private fun SleeveActions(snap: PlayerSnap, wide: Boolean, tab: String?, onOpen:
     val full = actions == NowPlayingFit.Actions.FULL
     // NowPlayingFit gives a full row the kit's big slot (SLOT_H), so the slots are big by default
     androidx.compose.runtime.CompositionLocalProvider(LocalKitTight provides !full) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
         // the kit's Slot on Now Playing's darker glass, cream ink over the cover's colours (owner, 26 Nov: "dial them down a bit")
         @Composable
         fun Slot(label: String, word: String, on: Boolean, glyph: Glyph, onClick: () -> Unit, tab: Boolean = true, weight: Float = 1f) =
@@ -1079,7 +1079,7 @@ private fun SleeveLyrics(t: Track, playing: Boolean, big: Boolean = false) {
                         Modifier.fillMaxWidth(1f / 1.05f).heightIn(min = 48.dp).graphicsLayer { scaleX = scale; scaleY = scale; transformOrigin = TransformOrigin(0f, .5f) }
                             .then(if (l.synced) Modifier.clickable(onClickLabel = "Play from this line") { app.player.seekTo(line.timeMs) } else Modifier)
                             .semantics { if (cur) stateDescription = "Now singing" }
-                            .padding(vertical = 6.dp),
+                            .padding(vertical = 8.dp),
                         // kept under 40 / 32 sp as drawn at big text, so a line is more than eight letters (LyricsFit)
                         size = LyricsFit.sp(big, l.synced, LocalDensity.current.fontScale), weight = FontWeight.Bold,   // the lyrics role's one weight (item 26), synced or not
                         color = color, maxLines = 8, lineHeight = 1.2f,
@@ -1213,14 +1213,14 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
                     contentAlignment = Alignment.Center,
                 ) { Box(Modifier.size(40.dp, 4.dp).clip(CircleShape).background(InkFaint)) }
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 12.dp)) {
-                    Row(rise.row(-1).fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Row(rise.row(-1).fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         ArtImage(t.artKey, Modifier.size(56.dp), thumb = true, corner = 10.dp)
                         Column(Modifier.weight(1f)) {
                             SText(remember(t.title) { serifTitle(t.title) }, family = SleeveFonts.serif, size = 24f, weight = FontWeight.Normal)
                             SText(listOf(t.artist, t.album).filter { it.isNotEmpty() }.joinToString(" · "), size = 14f, color = InkDim)
                         }
                     }
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(16.dp))
                     Row(rise.row(-2).fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         MoreTile("Play next", Glyph.NEXT, p, false, Modifier.weight(1f), close { app.player.addNext(t); app.ui.say("“${t.title}” plays next") })
                         MoreTile("Add to queue", Glyph.QUEUE, p, false, Modifier.weight(1f), close { app.player.addToQueue(t); app.ui.say("Added “${t.title}” to the queue") })
@@ -1249,7 +1249,7 @@ private fun MoreTile(label: String, g: Glyph, p: SleevePalette, on: Boolean, mod
         modifier.heightIn(min = 60.dp).graphicsLayer { scaleX = s; scaleY = s }.clip(RoundedCornerShape(18.dp))
             .drawBehind { drawRect(if (on) p.main.value else p.tone.value) }
             .semantics(mergeDescendants = true) { role = Role.Button; contentDescription = label; if (g == Glyph.HEART || g == Glyph.HEART_FILLED) stateDescription = if (on) "On" else "Off" }
-            .clickable(src, null, onClick = onClick).padding(6.dp),
+            .clickable(src, null, onClick = onClick).padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
         // on, the tile is the cover's colour: its ink is the one that reads on it (white on a dark cover), not a fixed dark
@@ -1262,13 +1262,13 @@ private fun MoreTile(label: String, g: Glyph, p: SleevePalette, on: Boolean, mod
 @Composable
 private fun MoreGroup(name: String, rows: List<MoreRow>, rise: SheetRise, at: Int) {
     if (rows.isEmpty()) return
-    SText(name.uppercase(), Modifier.padding(start = 24.dp, top = 18.dp, bottom = 4.dp).semantics { heading() }, family = SleeveFonts.mono, size = 11f, color = InkDim, spacing = .14f)
+    SText(name.uppercase(), Modifier.padding(start = 24.dp, top = 16.dp, bottom = 4.dp).semantics { heading() }, family = SleeveFonts.mono, size = 11f, color = InkDim, spacing = .14f)
     // the value leaves the label its room on a narrow phone at big text (SheetFit); the rows grow rather than cut a label
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
     val valueMax = SheetFit.valueMax(minOf(cfg.screenWidthDp, 640).toFloat(), cfg.fontScale).dp
     rows.forEachIndexed { i, r ->
         Row(
-            rise.row(at + i).fillMaxWidth().heightIn(min = 56.dp).semantics(mergeDescendants = true) { role = Role.Button }.clickable(onClick = r.onClick).padding(horizontal = 24.dp, vertical = 6.dp),
+            rise.row(at + i).fillMaxWidth().heightIn(min = 56.dp).semantics(mergeDescendants = true) { role = Role.Button }.clickable(onClick = r.onClick).padding(horizontal = 24.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { r.icon(Ink) }
@@ -1358,7 +1358,7 @@ fun RemoteSleeveBody(s: com.ipodemu.library.JellyfinConnect.Session, onClose: ()
         val cramped = !fit.fits
         Column(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                .then(if (cramped) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(bottom = maxDp(nav0 + 10.dp, 18.dp)),
+                .then(if (cramped) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(bottom = maxDp(nav0 + 12.dp, 16.dp)),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             RemoteTopBar(s.device, onClose, onDevices)
@@ -1373,15 +1373,15 @@ fun RemoteSleeveBody(s: com.ipodemu.library.JellyfinConnect.Session, onClose: ()
             }
             SleeveTime(pos, dur, scrub)
             Spacer(Modifier.height(if (h < 700.dp) 8.dp else 14.dp))
-            RemoteTitle(s, p, fit, Modifier.padding(horizontal = 22.dp))
+            RemoteTitle(s, p, fit, Modifier.padding(horizontal = 24.dp))
             Spacer(Modifier.height(if (h < 700.dp) 10.dp else 16.dp))
             // the web phone's 14 dp between the pills and play; three buttons always fit at full size
-            Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 SleevePillButton(Glyph.PREV, "Previous on ${s.device}", p) { c.command(latest, "PreviousTrack") }
                 SleevePlay(!s.paused, p, focus = true, label = if (s.paused) "Play on ${s.device}" else "Pause ${s.device}") { c.command(latest, "PlayPause") }
                 SleevePillButton(Glyph.NEXT, "Next on ${s.device}", p) { c.command(latest, "NextTrack") }
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(16.dp))
             RemotePlayHere(p, onPlayHere)
         }
     }
@@ -1390,9 +1390,9 @@ fun RemoteSleeveBody(s: com.ipodemu.library.JellyfinConnect.Session, onClose: ()
 /** The remote's top bar: close, "LISTENING ON <DEVICE>" in the pill where this phone's player names the album, and Devices on the right. */
 @Composable
 private fun RemoteTopBar(device: String, onClose: () -> Unit, onDevices: () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         GlassButton("Close", onClose) { GlyphIcon(Glyph.DOWN, Modifier.size(24.dp), Color.White) }
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(12.dp))
         Box(Modifier.weight(1f).padding(end = 8.dp)) {
             SText(
                 SleeveText.listeningOn(device),
@@ -1414,9 +1414,9 @@ private fun RemoteTitle(s: com.ipodemu.library.JellyfinConnect.Session, p: Sleev
         SText(title, family = SleeveFonts.serif, size = minOf(SleeveText.titleSize(fit.layout == NowPlayingFit.Layout.WIDE, screenH, s.title), fit.titleSp), weight = FontWeight.Normal,
             maxLines = if (s.title.length > SleeveText.LONG_TITLE) maxOf(fit.titleLines, 3) else fit.titleLines, spacing = -.01f, lineHeight = .98f)
         @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SText(s.artist.ifEmpty { "Unknown Artist" }, Modifier.align(Alignment.CenterVertically), size = 17f, weight = FontWeight.Bold)
-            if (fit.chips) Row(Modifier.align(Alignment.CenterVertically), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (fit.chips) Row(Modifier.align(Alignment.CenterVertically), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SleeveChip(com.ipodemu.library.WhereYouWere.kind(s.device), p.tone.value, p.toneFg.value)
                 if (s.paused) SleeveChip("Paused", Color(0x3D000000), Ink)
             }
@@ -1430,7 +1430,7 @@ private fun RemotePlayHere(p: SleevePalette, onClick: () -> Unit) {
     val shape = RoundedCornerShape(18.dp)
     val fg = Color(DesignColour.readableOn(p.main.value.toArgb()))
     Row(
-        Modifier.padding(horizontal = 14.dp).fillMaxWidth().height(58.dp).clip(shape).drawBehind { drawRect(p.main.value) }.focusRing(shape)
+        Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(58.dp).clip(shape).drawBehind { drawRect(p.main.value) }.focusRing(shape)
             .semantics(mergeDescendants = true) { role = Role.Button }.clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
     ) {
@@ -1449,17 +1449,17 @@ private fun SleeveUpNextPeek(snap: PlayerSnap, p: SleevePalette, slim: Boolean =
     val next = remember(snap.index, snap.rev, snap.count, snap.shuffle, snap.track?.path) { app.player.upNext(1).firstOrNull()?.second } ?: return
     // [slim]: one line, about 32 dp, for the smaller gap a shorter phone has (an S22): no cover, "UP NEXT" and the song side by side
     if (slim) {
-        Row(Modifier.padding(horizontal = 14.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Ink.copy(alpha = .07f))
+        Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Ink.copy(alpha = .07f))
             .clickable(onClick = onOpen).padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
             SText("UP NEXT", size = 10.5f, color = Ink.copy(alpha = .6f), maxLines = 1)
-            SText("${next.title} · ${next.artist}", Modifier.weight(1f).padding(horizontal = 10.dp), size = 13.5f, color = Ink, maxLines = 1)
+            SText("${next.title} · ${next.artist}", Modifier.weight(1f).padding(horizontal = 12.dp), size = 13.5f, color = Ink, maxLines = 1)
             GlyphIcon(Glyph.QUEUE, Modifier.size(18.dp), Ink.copy(alpha = .7f))
         }
         return
     }
     // slim (about 52 dp) so it fits the room a tall phone has under the controls
-    Row(Modifier.padding(horizontal = 14.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Ink.copy(alpha = .07f))
-        .clickable(onClick = onOpen).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Ink.copy(alpha = .07f))
+        .clickable(onClick = onOpen).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         ArtImage(next.artKey, Modifier.size(36.dp), corner = 7.dp, thumb = true)
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             SText("UP NEXT", size = 10.5f, color = Ink.copy(alpha = .6f), maxLines = 1)

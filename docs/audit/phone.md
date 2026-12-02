@@ -2,19 +2,16 @@
 
 Made by design/audit-phone.mjs on 2026-12-02. Spacing scale (dp): 4, 8, 12, 16, 24, 28. Type (sp): 11, 13, 15, 16, 20, 24, 30, 34.
 
-## Spacing off the scale (66 uses)
-- **10**: 16 uses: LivingSleeve.kt 8, IpodPicker.kt 5, NowPlayingUi.kt 3
-- **6**: 15 uses: LivingSleeve.kt 9, IpodPicker.kt 3, NowPlayingUi.kt 3
-- **14**: 12 uses: LivingSleeve.kt 11, NowPlayingUi.kt 1
-- **22**: 5 uses: LivingSleeve.kt 4, NowPlayingUi.kt 1
-- **18**: 4 uses: LivingSleeve.kt 3, IpodPicker.kt 1
+## Spacing off the scale (22 uses)
+- **10**: 5 uses: IpodPicker.kt 5
 - **72**: 3 uses: CarMode.kt 1, LivingSleeve.kt 1, PlayerUi.kt 1
 - **9**: 3 uses: DownloadsUi.kt 1, DownloadTagUi.kt 1, LivingSleeve.kt 1
+- **6**: 3 uses: IpodPicker.kt 3
 - **96**: 2 uses: AppRoot.kt 1, PlayerUi.kt 1
 - **7**: 2 uses: LivingSleeve.kt 1, PlayerUi.kt 1
 - **56**: 1 uses: DownloadsUi.kt 1
 - **30**: 1 uses: IpodPicker.kt 1
-- **20**: 1 uses: LivingSleeve.kt 1
+- **18**: 1 uses: IpodPicker.kt 1
 - **140**: 1 uses: PlayerUi.kt 1
 
 ## Font sizes off the type roles (2 uses)

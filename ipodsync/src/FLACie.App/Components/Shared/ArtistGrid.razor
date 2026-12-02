@@ -4,7 +4,9 @@
     @for (var i = from; i < to; i++)
     {
         var a = Artists[i];
-        <a @key="a" class="card artist" href="/artist/@Uri.EscapeDataString(a.Name)"><Cover ArtKey="@(a.ArtKey)" Class="square round" /><span class="card-title">@a.Name</span><span class="card-sub">@a.Tracks.Count @(a.Tracks.Count == 1 ? "song" : "songs")</span></a>
+        @* keyed by place, not by the artist: a list holding the same artist twice (search, "Ace Of Base") gave Blazor two equal keys, which
+           killed the page's live connection: search, links and buttons all stopped (owner, 2 Dec) *@
+        <a @key="i" class="card artist" href="/artist/@Uri.EscapeDataString(a.Name)"><Cover ArtKey="@(a.ArtKey)" Class="square round" /><span class="card-title">@a.Name</span><span class="card-sub">@a.Tracks.Count @(a.Tracks.Count == 1 ? "song" : "songs")</span></a>
     }
 </div>
 @code {

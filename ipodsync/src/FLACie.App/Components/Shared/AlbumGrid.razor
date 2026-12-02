@@ -4,7 +4,8 @@
     @for (var i = from; i < to; i++)
     {
         var g = Albums[i];
-        <a @key="g" class="card" href="@AlbumLink(g)">
+        @* keyed by place (a list holding the same album twice gave Blazor equal keys and killed the page; see ArtistGrid) *@
+        <a @key="i" class="card" href="@AlbumLink(g)">
             <Cover ArtKey="@(g.ArtKey)" Class="square" />
             <span class="card-title">@g.Name</span>
             <span class="card-sub">@(g.Tracks[0].AlbumArtist.Length > 0 ? g.Tracks[0].AlbumArtist : g.Tracks[0].Artist)</span>

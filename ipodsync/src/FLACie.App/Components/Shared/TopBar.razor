@@ -31,8 +31,9 @@
     else {
     <form class="top-search" role="search" @onsubmit="Go">
         <Icon Name="search" Size="18" />
-        @* 150 ms after the last key (was 300; item 36: the speed report had search at ~600 ms, half of it this wait); the online look-ups keep their own pauses *@
-        <TextBox Type="search" Placeholder="Search songs, albums, artists, or music to download" Label="Search" Value="@q" ValueChanged="OnText" DelayMs="150" />
+        @* 300 ms after the last key: at 150 (2 Dec) a fast typist sent searches faster than the server answered them, the page's live connection backed up and
+           every click waited ~10 s behind them (owner, 2 Dec); the speed gain was not worth it *@
+        <TextBox Type="search" Placeholder="Search songs, albums, artists, or music to download" Label="Search" Value="@q" ValueChanged="OnText" DelayMs="300" />
         @if (q.Length > 0) { <button type="button" class="icon-btn" aria-label="Clear search" @onclick="Clear" title="Clear search"><Icon Name="x" Size="16" /></button> }
         @* speak to search; a request to the DJ ("play my pop playlist") is carried out instead *@
         <DjMic Class="icon-btn" Size="18" OnHeard="Spoken" />

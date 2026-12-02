@@ -8,6 +8,10 @@ namespace FLACie.Server;
 public sealed record RateLimitMetadata(string Policy);
 
 /// <summary>A limit reached inside a handler (a phone token that would cost one more Jellyfin call, say): the request is answered 429 like any other.</summary>
+/// <summary>Jellyfin could not be asked who a caller is (a timeout, a busy or restarting server): answered 503 "try again", never 401 "who are
+/// you", which told a phone its account was unknown (2 Dec: a burst of reports on a busy machine got 401s).</summary>
+public sealed class UpstreamUnavailableException(Exception inner) : Exception("Jellyfin could not be reached", inner);
+
 public sealed class RateLimitedException(TimeSpan retryAfter) : Exception("Too many requests")
 {
     public TimeSpan RetryAfter { get; } = retryAfter;
@@ -81,6 +85,13 @@ public static class RateLimiting
         }
         try { await next(ctx); }
         catch (RateLimitedException e) when (!ctx.Response.HasStarted) { await RefuseAsync(ctx, e.RetryAfter, null); }
+        catch (UpstreamUnavailableException) when (!ctx.Response.HasStarted)
+        {
+            ctx.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+            ctx.Response.Headers.RetryAfter = "5";
+            ctx.Response.Headers.CacheControl = "no-store";
+            await ctx.Response.WriteAsJsonAsync(new { error = "FLACie Web couldn't reach Jellyfin just now. Try again in a moment." });
+        }
     }
 
     /// <summary>"40 seconds", "a minute" ...: how long, the way the message says it.</summary>

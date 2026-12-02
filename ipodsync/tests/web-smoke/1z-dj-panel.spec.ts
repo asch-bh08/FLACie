@@ -47,6 +47,17 @@ test.describe.serial('the DJ panel', () => {
     await expect.poll(async () => (await settings(page)).chatty).toBe('every');
     await pop.locator('.dj-style button', { hasText: 'Hype' }).click();
     await expect.poll(async () => (await settings(page)).style).toBe('hype');
+    // the volume sliders (owner, 2 Dec: "a bit buggy"): the whole row wide, the filled part of the track and the number follow the value
+    for (const cls of ['.dj-volume', '.dj-duck']) {
+      const r = pop.locator(cls);
+      const sb = (await r.boundingBox())!, pb = (await pop.boundingBox())!;
+      expect(sb.width).toBeGreaterThan(pb.width * 0.6);
+      expect(sb.height).toBeGreaterThanOrEqual(24);
+      expect(await r.evaluate((e: HTMLInputElement) => e.style.getPropertyValue('--fill'))).toBe(`${await r.inputValue()}%`);
+      await r.fill('35');
+      expect(await r.evaluate((e: HTMLInputElement) => e.style.getPropertyValue('--fill'))).toBe('35%');
+      await expect(r.locator('xpath=following-sibling::output')).toHaveText('35%');
+    }
     // the corner X: the app's one close, 44 px
     await page.waitForTimeout(500);
     const x = pop.locator('.k-close'); const b = (await x.boundingBox())!, p = (await pop.boundingBox())!;

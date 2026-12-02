@@ -1082,7 +1082,15 @@ body.np-open .dj-bar { display: none; }
 .dj-pop .switch-row small { font-size: 12px; }
 .dj-pop .switch { background: color-mix(in srgb, var(--ink, #fff) 18%, transparent); }
 .dj-pop .switch-row input:checked ~ .switch { background: var(--np-accent, #e8774f); }
-.dj-pop .dj-level { grid-template-columns: 1fr minmax(90px, 150px) 3em; padding: 4px 0; }
+/* the DJ panel's sliders (owner, 2 Dec: "a bit buggy"): a 150 x 18 px target squeezed beside its label was easy to miss or to let go of early;
+   now the label and the value on one line and the slider the whole width under them, with a taller grip area */
+.dj-pop .dj-level { grid-template-columns: 1fr 3em; row-gap: 2px; padding: 4px 0; }
+.dj-pop .dj-level input[type=range] { grid-column: 1 / -1; grid-row: 2; height: 28px; margin: 0; cursor: pointer; touch-action: none; }
+.dj-pop .dj-level output { grid-row: 1; grid-column: 2; }
+.dj-pop .dj-level input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 6px; background: linear-gradient(to right, var(--np-accent, var(--accent)) var(--fill, 0%), #ffffff2e var(--fill, 0%)); }
+.dj-pop .dj-level input[type=range]::-webkit-slider-thumb { opacity: 1; width: 18px; height: 18px; margin-top: -6px; box-shadow: 0 1px 6px #0008; }
+.dj-pop .dj-level input[type=range]::-moz-range-track { height: 6px; border-radius: 6px; background: #ffffff2e; }
+.dj-pop .dj-level input[type=range]::-moz-range-progress { height: 6px; border-radius: 6px; background: var(--np-accent, var(--accent)); }
 .dj-pop .seg { display: flex; flex-wrap: wrap; gap: 4px; padding: 3px; border-radius: 16px; background: color-mix(in srgb, var(--ink, #fff) 10%, transparent); }
 .dj-pop .seg button { flex: 1 1 auto; min-height: 34px; padding: 0 10px; border: 0; border-radius: 13px; background: none; color: var(--ink-2, inherit); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
 .dj-pop .seg button[aria-pressed="true"] { background: var(--np-accent, #e8774f); color: #1a120c; }

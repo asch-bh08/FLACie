@@ -441,7 +441,7 @@ body .sp.imp { max-width: 960px; margin-inline: auto; }
 .app .content .top-search.page-search { width: min(760px, calc(100% - 32px)); max-width: none; height: 60px; margin: 28px auto 22px; padding: 0 12px 0 22px;
   gap: 14px; border-radius: 30px; font-size: 1.15rem; color: var(--text); box-shadow: 0 10px 30px #00000059, inset 0 0 0 1px rgba(255,255,255,.08); }
 .app .content .top-search.page-search input { font-size: 1.15rem; }
-@media (max-width: 760px) { .app .content .top-search.page-search { height: 52px; margin: 14px auto 14px; font-size: 1rem; } .app .content .top-search.page-search input { font-size: 1rem; } }
+@media (max-width: 760px) { .app .content .top-search.page-search { height: 52px; border-radius: 26px; margin: 14px auto 14px; font-size: 1rem; } .app .content .top-search.page-search input { font-size: 1rem; } }
 .app .content .page-search + .search-intro, .app .content .page-search ~ .search-intro { text-align: center; }
 
 /* Home's circle selector up in the hero, over its cover art (owner, 2 Dec: "use the hero's room… make it all bigger and better"). On a PC the

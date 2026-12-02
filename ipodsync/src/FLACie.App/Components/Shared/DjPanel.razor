@@ -38,13 +38,14 @@
         <label class="dj-level">
             <span><b>DJ volume</b></span>
             @* the number follows the slider while it moves (in the page, no trip to the server); the setting is saved when it is let go (owner, 2 Dec:
-               "the sliders are a bit buggy": the number only jumped on release, after the panel redrew) *@
-            <input type="range" class="dj-volume" min="0" max="100" step="5" oninput="this.nextElementSibling.textContent = this.value + '%'" value="@s.Volume" aria-label="DJ volume" @onchange="e => Change(x => x.Volume = Pc(e.Value, x.Volume))" />
+               "the sliders are a bit buggy": the number only jumped on release, after the panel redrew). The track's filled part follows too (--fill: without it
+               the track looked empty at any value) *@
+            <input type="range" class="dj-volume" min="0" max="100" step="5" oninput="this.nextElementSibling.textContent = this.value + '%'; this.style.setProperty('--fill', this.value + '%')" style="--fill: @(s.Volume)%" value="@s.Volume" aria-label="DJ volume" @onchange="e => Change(x => x.Volume = Pc(e.Value, x.Volume))" />
             <output>@(s.Volume)%</output>
         </label>
         <label class="dj-level">
             <span><b>Music under the DJ</b></span>
-            <input type="range" class="dj-duck" min="0" max="100" step="5" oninput="this.nextElementSibling.textContent = this.value + '%'" value="@s.Duck" aria-label="Music under the DJ" @onchange="e => Change(x => x.Duck = Pc(e.Value, x.Duck))" />
+            <input type="range" class="dj-duck" min="0" max="100" step="5" oninput="this.nextElementSibling.textContent = this.value + '%'; this.style.setProperty('--fill', this.value + '%')" style="--fill: @(s.Duck)%" value="@s.Duck" aria-label="Music under the DJ" @onchange="e => Change(x => x.Duck = Pc(e.Value, x.Duck))" />
             <output>@(s.Duck)%</output>
         </label>
         <label class="switch-row">

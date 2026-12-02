@@ -34,3 +34,16 @@ public class ForYouFetchTests
     [Fact]
     public void ACapOfNothingFetchesNothing() => Assert.Empty(ForYouFetch.Pick([S("One")], _ => false, None, _ => false, 0));
 }
+
+/// <summary>2 Dec: one artist in two spellings ("Ace Of Base" / "Ace of Base") made search's "more around" throw, which crashed the Search page.</summary>
+public class SearchMoreTwoSpellingsTests
+{
+    [Fact]
+    public void An_artist_spelled_two_ways_does_not_throw()
+    {
+        Track T(string artist, string title) => new($"/m/{artist}/{title}.flac", title, artist, "Album " + artist, artist, 1, 1, 200_000, 1995, null, 0, TrackSource.Jellyfin);
+        var lib = new Library([T("Ace Of Base", "The Sign"), T("Ace of Base", "All That She Wants")]);
+        var found = SearchMore.Around(lib, lib.Songs.ToList(), [], [], "ace");
+        Assert.NotNull(found);
+    }
+}

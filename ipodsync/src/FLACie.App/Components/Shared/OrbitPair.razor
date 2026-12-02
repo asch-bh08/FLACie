@@ -23,7 +23,7 @@
                                 <Cover ArtKey="@item.ArtKey" Size="96" />
                             </button>
                             @* the picked cover plays from the ring too (owner, 2 Dec: "play on the mini ones as well as the main one") *@
-                            @if (Picked(s, item)) { <button class="opair-mini-play" data-np aria-label="@("Play " + item.Title)" title="Play" @onclick="() => item.Play()"><Icon Name="play" Size="16" /></button> }
+                            @if (Picked(s, item)) { <button class="opair-mini-play" data-np aria-label="@("Play " + item.Title)" title="Play" @onclick="() => item.Play()"><Icon Name="play" Size="13" /></button> }
                         </li>
                     }
                 </ul>

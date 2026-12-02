@@ -203,7 +203,7 @@ public sealed class DjPronounceCheck
     /// Only names that had a respelling to try are in it.</summary>
     public static Dictionary<string, string?> Heard(DjPronounceFile f, string voice) =>
         f.Voices.TryGetValue(voice, out var v)
-            ? v.Names.Values.Where(n => n.Candidate is not null).ToDictionary(n => n.Written, n => n.Say, StringComparer.OrdinalIgnoreCase)
+            ? v.Names.Values.Where(n => n.Candidate is not null).GroupBy(n => n.Written, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().Say, StringComparer.OrdinalIgnoreCase)   // (one name in two spellings threw: SearchMore, 2 Dec)
             : new(StringComparer.OrdinalIgnoreCase);
 
     public static Dictionary<string, string?> Heard(string path, string voice)

@@ -17,7 +17,10 @@ public static class SearchMore
     {
         allows ??= _ => true;
         var lead = hits.Take(20).ToList();
-        var byName = lib.Artists.ToDictionary(g => g.Name, StringComparer.OrdinalIgnoreCase);
+        // first one wins: a library can hold one artist spelled two ways ("Ace Of Base" and "Ace of Base"), and ToDictionary threw on that, which
+        // crashed the Search page's live connection for every search reaching here (owner, 2 Dec: "search just doesn't work")
+        var byName = new Dictionary<string, Group>(StringComparer.OrdinalIgnoreCase);
+        foreach (var g in lib.Artists) byName.TryAdd(g.Name, g);
         var byAlbum = new Dictionary<string, Group>();
         foreach (var g in lib.Albums) byAlbum.TryAdd(g.Tracks[0].AlbumKey, g);
 

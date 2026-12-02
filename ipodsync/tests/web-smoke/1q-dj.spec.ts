@@ -138,11 +138,13 @@ test.describe.serial('the DJ', () => {
     await expect(btn).not.toHaveClass(/on/); await pressed(btn, false);
     await expect(btn).toHaveAttribute('title', /Settings → DJ/);
     await expect(page.locator('.ls-top').getByRole('button', { name: 'DJ', exact: true })).toHaveCount(0);
-    await btn.click();
+    // the button opens the DJ panel (item 18); the panel's switch is what flips the DJ for this queue
+    const flip = async () => { await btn.click(); await page.locator('.dj-pop .dj-pop-on').click(); await page.keyboard.press('Escape'); await expect(page.locator('.dj-pop')).toHaveCount(0); };
+    await flip();
     await expect(btn).toHaveClass(/\bon\b/); await pressed(btn, true);
-    await btn.click();
+    await flip();
     await expect(btn).not.toHaveClass(/\bon\b/);
-    await btn.click();
+    await flip();
     await expect(btn).toHaveClass(/\bon\b/);
     expect((await settings(page)).enabled).toBe(false);   // only this queue: Settings are untouched
     // a new queue: back to what Settings say (off). (The Songs page always starts a new queue; a row of the album could be the song already playing.)
@@ -152,7 +154,7 @@ test.describe.serial('the DJ', () => {
     expect((await page.request.post('/api/dj/settings', { data: { enabled: true } })).ok()).toBe(true);
     await newQueue(page, 1);
     await expect(btn).toHaveClass(/\bon\b/, { timeout: 10_000 });
-    await btn.click();   // (off again, so nothing talks over the next specs)
+    await flip();   // (off again, so nothing talks over the next specs)
     await expect(btn).not.toHaveClass(/\bon\b/);
   });
 

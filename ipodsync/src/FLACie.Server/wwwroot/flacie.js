@@ -845,7 +845,7 @@ window.flacie = (() => {
     if (Math.abs(d) < 8) return;
     b.classList.toggle("away", d > 0 && y > 160); lastY = y;
   }, { passive: true });
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && npRef) window.flacie.npBack(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && npRef && !document.querySelector(".dj-pop")) window.flacie.npBack(); });
   // keyboard shortcuts for the player: Space play/pause, Left/Right seek 5 s, N next, P previous. Ignored while typing and on controls that use the key themselves.
   document.addEventListener("keydown", e => {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || !audio.src) return;
@@ -2230,7 +2230,7 @@ flacie.focusRow = (list, i) => { list?.querySelectorAll(":scope > li .pe-handle"
 // gets a history entry of its own (the same address); Back pops it and closes the sheet. A sheet closed another way (a tap outside, Escape, a
 // swipe, picking something) drops its entry again, so the next Back leaves the page as before.
 (() => {
-  const OPEN = ".menu, .account-menu, .dd-menu, .dl-menu, #kb-help";
+  const OPEN = ".menu, .account-menu, .dd-menu, .dl-menu, #kb-help, .dj-pop";
   let pushed = false, ignore = false, queued = false, closing = 0, leaving = false;
   addEventListener("beforeunload", () => { leaving = true; });
   addEventListener("pageshow", () => { leaving = false; });

@@ -278,7 +278,7 @@ private fun SleevePane(id: String, snap: PlayerSnap, nav: PlayerNav, t: Track, p
         Box(Modifier.weight(1f).fillMaxWidth().fadeEdges(top = 16.dp, bottom = 40.dp)) {
             when (id) {
                 "lyrics" -> SleeveLyrics(t, snap.playing, big = true)
-                "info" -> TrackInfoPanel(t, snap, Modifier.fillMaxSize(), tint = p.main.value, tone = p.tone.value, ground = p.ground.value)
+                "info" -> TrackInfoPanel(t, snap, Modifier.fillMaxSize(), tint = p.main.value, tone = p.tone.value, ground = p.ground.value, nav = nav)
                 else -> androidx.compose.runtime.CompositionLocalProvider(LocalPlayerNav provides nav) { QueuePanel(snap, Modifier.fillMaxSize()) }
             }
         }
@@ -363,7 +363,7 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
             BoxWithConstraints(Modifier.weight(.45f).fillMaxHeight().padding(bottom = 8.dp), contentAlignment = Alignment.Center) {
                 val side = minOf(maxWidth - 16.dp, maxHeight, NowPlayingFit.COVER_MAX.dp)
                 if (card == null) SleeveFrame(snap, t, p, side, pos, dur, scrub, fit.compactBand)
-                else SleeveCard(card, snap, t, p, Modifier.width(maxWidth - 16.dp).fillMaxHeight()) { onOpen(card) }
+                else SleeveCard(card, snap, t, p, Modifier.width(maxWidth - 16.dp).fillMaxHeight(), nav) { onOpen(card) }
             }
             Column(Modifier.weight(.55f).fillMaxHeight().padding(end = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 SleeveTopBar(snap, nav, t, p, onOptions)
@@ -402,7 +402,7 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
                 if (!cramped) SideEffect { spare = maxHeight - side }
                 if (card == null) SleeveFrame(snap, t, p, side, pos, dur, scrub, fit.compactBand)
                 // Lyrics and Info take all the room above the controls, not just the cover's square: on an S22 the graph and the lyrics were below the fold (owner, 1 Nov)
-                else SleeveCard(card, snap, t, p, Modifier.width(minOf(maxWidth - 16.dp, NowPlayingFit.COVER_MAX.dp)).fillMaxHeight()) { onOpen(card) }
+                else SleeveCard(card, snap, t, p, Modifier.width(minOf(maxWidth - 16.dp, NowPlayingFit.COVER_MAX.dp)).fillMaxHeight(), nav) { onOpen(card) }
             }
             // shuffle and repeat either side of the time: the room beside it is used and previous / play / next get their row (owner, 26 Nov)
             // Lyrics / Info: the song as one small line above the seek line, since the card has taken the title's place
@@ -491,7 +491,7 @@ private fun SleeveTopBar(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePa
         if (snap.speed != 1f) SText(com.ipodemu.playback.SpeedPolicy.label(snap.speed), Modifier.padding(end = 6.dp).clickable { nav.sheet = speedSheet(app) }, size = 13f, weight = FontWeight.Bold, color = p.main.value)
         // the DJ and the mic, back up here and bigger than before b122 (owner, 8 Nov): white when off, the cover's colour when on
         snap.dj?.let { dj ->
-            DjPlainButton(dj, { djTap(app) }, { openDjSettings(nav) }, p.main.value, big, glass = true)
+            DjPlainButton(dj, { nav.sheet = djPanelSheet(app, nav) }, { openDjSettings(nav) }, p.main.value, big, glass = true)
             Spacer(Modifier.width(gap))
             DjMicButton(big, tint = Color.White, glass = Glass, lit = p.main.value)
             Spacer(Modifier.width(gap))
@@ -854,7 +854,7 @@ private fun SleeveTime(pos: State<Long>, dur: State<Long>, scrub: State<Float>) 
 
 /** Lyrics or Info in a card over the cover's place, with its name, the song and a way back to the cover at the top; the content scrolls inside it. */
 @Composable
-private fun SleeveCard(id: String, snap: PlayerSnap, t: Track, p: SleevePalette, size: Modifier, onClose: () -> Unit) {
+private fun SleeveCard(id: String, snap: PlayerSnap, t: Track, p: SleevePalette, size: Modifier, nav: PlayerNav, onClose: () -> Unit) {
     val shape = RoundedCornerShape(28.dp)
     Column(size.clip(shape).background(Color(0x38000000)).border(1.dp, Color(0x1FF4EFE6), shape).padding(start = 18.dp, end = 8.dp, top = 6.dp)) {
         // at least 52 dp, taller at big text (the serif name and the song line were cut at font scale 1.5)
@@ -868,7 +868,7 @@ private fun SleeveCard(id: String, snap: PlayerSnap, t: Track, p: SleevePalette,
         }
         Box(Modifier.weight(1f).fillMaxWidth().padding(end = 10.dp).fadeEdges(top = 12.dp, bottom = 28.dp)) {
             if (id == "lyrics") SleeveLyrics(t, snap.playing)
-            else TrackInfoPanel(t, snap, Modifier.fillMaxSize(), tint = p.main.value, tone = p.tone.value, ground = p.ground.value)
+            else TrackInfoPanel(t, snap, Modifier.fillMaxSize(), tint = p.main.value, tone = p.tone.value, ground = p.ground.value, nav = nav)
         }
     }
 }
@@ -1018,7 +1018,7 @@ private fun SleevePanel(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
         Box(Modifier.weight(1f).fillMaxWidth().fadeEdges()) {
             when (tab) {
                 "lyrics" -> SleeveLyrics(t, snap.playing)
-                "info" -> TrackInfoPanel(t, snap, Modifier.fillMaxSize(), tint = p.main.value, tone = p.tone.value, ground = p.ground.value)
+                "info" -> TrackInfoPanel(t, snap, Modifier.fillMaxSize(), tint = p.main.value, tone = p.tone.value, ground = p.ground.value, nav = nav)
                 else -> {
                     androidx.compose.runtime.CompositionLocalProvider(LocalPlayerNav provides nav) { QueuePanel(snap, Modifier.fillMaxSize()) }
                 }

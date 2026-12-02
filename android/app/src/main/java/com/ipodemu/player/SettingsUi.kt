@@ -183,35 +183,14 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                     // the AI DJ (docs/spec/ai-dj.md): the settings are the account's, kept on FLACie Web, so the web and Windows follow them. Loaded when
                     // this opens, saved on every change; the phone keeps the last copy for the Now Playing and car buttons
                     SetPanel("DJ (experimental)", "Short spoken intros between songs, like a radio DJ. Still being worked on: it may mispronounce a name or talk at an odd moment. Saved on your account, so FLACie Web and Windows follow.") {
-                        val web = remember { com.ipodemu.library.FlacieWebClient(prefs) }
-                        val djScope = androidx.compose.runtime.rememberCoroutineScope()
+                        // the same editor as the DJ panel (the DJ button on Now Playing): one load, one save, so the two cannot disagree
+                        val djEditor = rememberDjEditor(app)
                         val available = app.player.djAvailable
-                        var dj by remember { mutableStateOf(app.player.djSettings) }
-                        var loaded by remember { mutableStateOf(false) }
-                        var djMsg by remember { mutableStateOf<String?>(null) }
-                        androidx.compose.runtime.LaunchedEffect(available) {
-                            if (available) try {
-                                val s = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { web.djSettings() }
-                                dj = s; loaded = true; djMsg = null; app.player.djSettingsFetched(s)
-                            } catch (_: Exception) { djMsg = "Couldn't reach FLACie Web: these are the settings this phone saw last." }
-                        }
-                        // shown at once, then as the server has it (or put back, with the reason, when it can't be saved)
-                        val saves = remember { LevelBar.Saves() }
-                        fun save(patch: org.json.JSONObject, shown: com.ipodemu.playback.DjSettings) {
-                            val was = dj; dj = shown
-                            // only the latest save's answer is shown: an older one coming back late moved the volume bar back (owner, 2 Nov)
-                            val n = saves.next()
-                            djScope.launch {
-                                try {
-                                    val s = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { web.saveDjSettings(patch) }
-                                    if (saves.isLatest(n)) { dj = s; djMsg = null }
-                                    app.player.djSettingsChanged(s)
-                                } catch (e: Exception) { if (saves.isLatest(n)) { dj = was; djMsg = e.message ?: "Couldn't reach FLACie Web" } }
-                            }
-                        }
-                        fun where(phone: Boolean, auto: Boolean, webOn: Boolean, windows: Boolean) =
-                            save(org.json.JSONObject().put("enabled", true).put("phone", phone).put("auto", auto).put("web", webOn).put("windows", windows),
-                                dj.copy(enabled = true, phone = phone, auto = auto, web = webOn, windows = windows))
+                        val dj = djEditor.dj
+                        val loaded = djEditor.loaded
+                        val djMsg = djEditor.message
+                        fun save(patch: org.json.JSONObject, shown: com.ipodemu.playback.DjSettings) = djEditor.save(patch, shown)
+                        fun where(phone: Boolean, auto: Boolean, webOn: Boolean, windows: Boolean) = djEditor.where(phone, auto, webOn, windows)
                         if (!available) {
                             if (query.isBlank()) KitTxt(if (prefs.flacieWebUrl.isBlank()) "The DJ needs FLACie Web. Open FLACie Web in a browser once, signed in to the same Jellyfin account, and this phone finds it by itself."
                                 else "The DJ needs a Jellyfin sign-in: FLACie Web knows you by it.", KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = sc.onBgDim, maxLines = 5)
@@ -574,8 +553,9 @@ fun SwitchPill(on: Boolean) = Switch(on)
 
 /** A DJ level (0-100 %) as a plain drag slider: shown as it moves, saved once when the finger lifts (or on a tap). */
 @Composable
-private fun DjLevelRow(title: String, desc: String, value: Int, onSet: (Int) -> Unit) {
+internal fun DjLevelRow(title: String, desc: String, value: Int, ink: Color? = null, dim: Color? = null, accent: Color? = null, onSet: (Int) -> Unit) {
     val sc = LocalScheme.current
+    val inkC = ink ?: sc.onBg; val dimC = dim ?: sc.onBgDim; val accentC = accent ?: sc.accent
     var dragging by remember { mutableStateOf(false) }
     var shown by remember { mutableStateOf(value) }
     // the saved value only moves the knob when the finger is not on it
@@ -584,10 +564,10 @@ private fun DjLevelRow(title: String, desc: String, value: Int, onSet: (Int) -> 
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Body(title, maxLines = 2)
-                Small(desc, color = sc.onBgDim, maxLines = 4)
+                Body(title, color = inkC, maxLines = 2)
+                Small(desc, color = dimC, maxLines = 4)
             }
-            Small("$shown%", color = sc.onBgDim)
+            Small("$shown%", color = dimC)
         }
         androidx.compose.foundation.Canvas(
             Modifier.fillMaxWidth().height(40.dp)
@@ -607,9 +587,9 @@ private fun DjLevelRow(title: String, desc: String, value: Int, onSet: (Int) -> 
                 },
         ) {
             val y = size.height / 2; val x = LevelBar.knobX(shown, size.width, inset)
-            drawLine(sc.onBgDim.copy(alpha = 0.3f), androidx.compose.ui.geometry.Offset(inset, y), androidx.compose.ui.geometry.Offset(size.width - inset, y), strokeWidth = 5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
-            drawLine(sc.accent, androidx.compose.ui.geometry.Offset(inset, y), androidx.compose.ui.geometry.Offset(x, y), strokeWidth = 5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
-            drawCircle(sc.accent, inset, androidx.compose.ui.geometry.Offset(x, y))
+            drawLine(dimC.copy(alpha = 0.3f), androidx.compose.ui.geometry.Offset(inset, y), androidx.compose.ui.geometry.Offset(size.width - inset, y), strokeWidth = 5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(accentC, androidx.compose.ui.geometry.Offset(inset, y), androidx.compose.ui.geometry.Offset(x, y), strokeWidth = 5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawCircle(accentC, inset, androidx.compose.ui.geometry.Offset(x, y))
         }
     }
 }

@@ -846,7 +846,12 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     /// <summary>The DJ speaks on this queue, by the switches in their order (this queue, the playlist, On/Off with this device's tick).</summary>
     public bool DjOn => dj is not null && session is not null && DjRules.EffectiveOn(dj.Settings(session), DjSurface, ContextId, QueueDj);
 
-    /// <summary>The Now Playing DJ button (and the iPods' Playback row): turns the DJ the other way for this queue only.</summary>
+    /// <summary>The DJ panel is showing (the DJ button in the player bar and Now Playing opens it; it holds the on/off switch and every DJ setting).</summary>
+    public bool DjPanelOpen { get; private set; }
+    public void ToggleDjPanel() { DjPanelOpen = !DjPanelOpen; Changed?.Invoke(); }
+    public void CloseDjPanel() { if (!DjPanelOpen) return; DjPanelOpen = false; Changed?.Invoke(); }
+
+    /// <summary>The iPods' Playback row (and the DJ panel's own switch): turns the DJ the other way for this queue only.</summary>
     public async Task ToggleDjAsync()
     {
         if (dj is null) return;

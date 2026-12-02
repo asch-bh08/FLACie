@@ -227,7 +227,7 @@ fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? 
         val graphH = NowPlayingFit.infoGraphHeight(maxHeight.value, androidx.compose.ui.platform.LocalDensity.current.fontScale, info.hiRes).dp
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // 1. the graph, picked from outlined tabs (the chosen one filled)
-            Column(Modifier.softCard(toneC).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.softCard(toneC).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for ((id, label) in graphs) {
                         val on = mode == id
@@ -236,14 +236,14 @@ fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? 
                             Modifier.height(48.dp).padding(vertical = 4.dp).clip(shape).background(if (on) InfoInk else Color.Transparent)
                                 .border(1.dp, if (on) InfoInk else InfoInk.copy(alpha = .28f), shape)
                                 .semantics { contentDescription = label; role = androidx.compose.ui.semantics.Role.Tab; selected = on }
-                                .clickable { mode = id }.padding(horizontal = 14.dp),
+                                .clickable { mode = id }.padding(horizontal = 16.dp),
                             contentAlignment = Alignment.Center,
                         ) { KitTxt(label, KitStyle.SMALL, ipod = 14f, color = if (on) InfoOnMain else InfoInk, weight = FontWeight.SemiBold) }
                     }
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     SerifTitle(graphTitle(mode), Modifier.weight(1f), size = 28f, color = InfoInk)
-                    Box(Modifier.clip(RoundedCornerShape(50)).background(if (mode == "rate") Color(0x1FFFFFFF) else accent.copy(alpha = .2f)).padding(horizontal = 10.dp, vertical = 4.dp)) {
+                    Box(Modifier.clip(RoundedCornerShape(50)).background(if (mode == "rate") Color(0x1FFFFFFF) else accent.copy(alpha = .2f)).padding(horizontal = 12.dp, vertical = 4.dp)) {
                         MonoLabel(if (mode == "rate") "From the file" else "● Live", size = 10.5f, color = if (mode == "rate") InfoDim else accent)
                     }
                     // the graph on the whole screen (owner, 8 Nov): this button, or a tap on the graph
@@ -271,10 +271,10 @@ fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? 
                 KitTxt(hint(mode, info.sampleRate), KitStyle.SMALL, ipod = 12.5f, color = InfoDim, maxLines = 8)
             }
             // 2. the file at a glance, in one card: what it is and how good, then its numbers
-            Column(Modifier.softCard(toneC).padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(Modifier.softCard(toneC).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     val badgeBg = if (info.hiRes) Brush.linearGradient(listOf(Color(0xFFFFD36E), Color(0xFFF59E0B))) else Brush.linearGradient(listOf(InfoInk, InfoInk))
-                    Box(Modifier.clip(RoundedCornerShape(12.dp)).background(badgeBg).padding(horizontal = 16.dp, vertical = 10.dp)) {
+                    Box(Modifier.clip(RoundedCornerShape(12.dp)).background(badgeBg).padding(horizontal = 16.dp, vertical = 12.dp)) {
                         MonoLabel(if (info.hiRes) "Hi-Res" else info.codec.ifEmpty { "Audio" }, size = 15f, color = if (info.hiRes) Color(0xFF2A1A00) else InfoOnMain)
                     }
                     // the rest of the row, so a long tier ends in … instead of pushing past the card
@@ -293,7 +293,7 @@ fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? 
                 val perRow = InfoFit.tileColumns(this@BoxWithConstraints.maxWidth.value - 28f, androidx.compose.ui.platform.LocalDensity.current.fontScale)
                 for (row in tiles.chunked(perRow)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for ((v, k) in row) Column(
-                        Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).border(1.dp, InfoInk.copy(alpha = .22f), RoundedCornerShape(14.dp)).padding(horizontal = 10.dp, vertical = 10.dp),
+                        Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).border(1.dp, InfoInk.copy(alpha = .22f), RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         MonoLabel(v, size = 20f, color = InfoInk, upper = false)
@@ -328,8 +328,8 @@ private fun FullGraph(graphs: List<Pair<String, String>>, mode: String, onMode: 
         Column(Modifier.fillMaxSize().background(ground).systemBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 SerifTitle(graphTitle(mode), Modifier.weight(1f), size = 32f, color = InfoInk)
-                Box(Modifier.clip(RoundedCornerShape(50)).background(accent.copy(alpha = .2f)).padding(horizontal = 10.dp, vertical = 4.dp)) { MonoLabel("● Live", size = 10.5f, color = accent) }
-                Spacer(Modifier.width(10.dp))
+                Box(Modifier.clip(RoundedCornerShape(50)).background(accent.copy(alpha = .2f)).padding(horizontal = 12.dp, vertical = 4.dp)) { MonoLabel("● Live", size = 10.5f, color = accent) }
+                Spacer(Modifier.width(12.dp))
                 // the ✕ alone in a round button, as Car mode's and Song info's close (owner, 29 Nov: one close everywhere, no word on the obvious)
                 Box(
                     Modifier.size(48.dp).clip(RoundedCornerShape(50)).background(InfoInk.copy(alpha = .14f))
@@ -389,7 +389,7 @@ private fun FullGraph(graphs: List<Pair<String, String>>, mode: String, onMode: 
                 }
             }
             val extras: @Composable () -> Unit = {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     app.userData.rev
                     val fav = app.userData.isFavorite(t)
                     FgPlain(if (fav) Glyph.HEART_FILLED else Glyph.HEART, if (fav) "Remove from favourites" else "Add to favourites", fav, accent) { app.userData.toggleFavorite(t) }
@@ -400,7 +400,7 @@ private fun FullGraph(graphs: List<Pair<String, String>>, mode: String, onMode: 
                 }
             }
             val seek: @Composable (Modifier) -> Unit = { m ->
-                Row(m, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(m, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     MonoLabel(fmtTime((frac * dur).toLong()), size = 12f, color = InfoDim, upper = false)
                     Box(Modifier.weight(1f).height(40.dp)
                         .semantics { contentDescription = "Seek"; stateDescription = fmtTime((frac * dur).toLong()) + " of " + fmtTime(dur) }
@@ -417,7 +417,7 @@ private fun FullGraph(graphs: List<Pair<String, String>>, mode: String, onMode: 
                     MonoLabel(fmtTime(dur), size = 12f, color = InfoDim, upper = false)
                 }
             }
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(tone.copy(alpha = .55f)).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(tone.copy(alpha = .55f)).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (side) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         song(Modifier.weight(1f)); controls(); extras()
@@ -467,9 +467,9 @@ private fun playbackLine(ctx: android.content.Context, info: AudioInfo): String 
 private fun Detail(rows: List<Pair<String, String?>>, title: String, tone: Color) {
     val shown = rows.filter { !it.second.isNullOrBlank() }
     if (shown.isEmpty()) return
-    Column(Modifier.softCard(tone).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.softCard(tone).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         MonoLabel(title, size = 11f, color = InfoDim)
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             for ((k, v) in shown) Column(if (v!!.length > 22) Modifier.fillMaxWidth() else Modifier.fillMaxWidth(0.47f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 MonoLabel(k, size = 10f, color = InfoDim)
                 KitTxt(v, KitStyle.SMALL, ipod = 14.5f, color = InfoInk, maxLines = 4)

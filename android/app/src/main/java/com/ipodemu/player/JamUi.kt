@@ -59,7 +59,7 @@ fun JamScreen() {
                 Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(24.dp)).background(sc.card)) {
                     ArtImage(t.artKey, Modifier.fillMaxSize())
                     Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color(0xDD000000))))
-                    Column(Modifier.align(Alignment.BottomStart).padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(Modifier.align(Alignment.BottomStart).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         KitTxt(if (jam.inJam) "PLAYING FOR EVERYONE" else "PLAYING NOW", KitStyle.LABEL, ipod = 12f, color = sc.accent)
                         Title(t.title, color = Color.White, maxLines = 2)
                         Body(t.artist, color = Color(0xCCFFFFFF), maxLines = 1)

@@ -1,0 +1,27 @@
+# Report: 1.0 b149.4 (2 Dec 2026, evening, owner AFK)
+
+Screenshots: `docs/screens-b149.4/`. Web changes are committed but **not deployed** (deploys wait for your word).
+
+| # | Item | State | Proof |
+|---|------|-------|-------|
+| 1c.1 | Top-bar "centred search" rule reverted (box pushed right, account H in the middle) | Done (dc72f1fe), **web not deployed** | - |
+| 1c.2 | Search page: a big search box near the top of the page, centred; the top bar keeps its box on other pages | Done, not deployed. Spec 1w-search updated (60/52 px, round, centred, no box in the top bar there) | search-page-box-1440.jpg, search-390.jpg |
+| 1c.3 | Circle selector moved up into Home's hero over the art, bigger, readable (rims, shadows, text shadow) | Done, not deployed. Three options tried (A overlap, B wings, C dial); after your message the **infinity** look: two rings side by side, the big display where they meet, overlapping both | hero-before-1440.jpg, hero-option-A/B/C, **hero-chosen-infinity-1440.jpg**, home-playing-1440.jpg, home-390.jpg |
+| 1c.4 | Search chips/filters | Left as they are (fine with the new box) | search-page-box-1440.jpg |
+| 2.1 | Last web run (clean4) and phone walk | clean4's one failure (1z-home-orbit laptop hover) passes now. Walk: playlist/favourites "content left 20 dp (usual 16)" is the one-card design (rows sit inside the card), not a fault | - |
+| 2.3 | Phone Home "Carry on" card | Already gone (phone hero has only Shuffle all / Resume) | - |
+| 2.4 | DJ panel volume sliders "a bit buggy" | Fixed: the track never showed its filled part (so it looked empty at any value) and the grip only showed on hover; now fill + grip always, full width, 28 px grab area. 1z-dj-panel checks it | dj-panel-sliders.png |
+| new | Server admin said "only for administrators" to an admin when Jellyfin answered the admin check late | Fixed: the page opens once the session knows (found by 1y-home) | - |
+| new | 1z-search-top: More menu closed by a late redraw of the results on a slow PC | Spec presses again; works by hand | - |
+| 2.5 | Known test-only failures: 1l-ratings, 1j-speed-sleep, 1i-download-tags 355/532/576, Retro discman | Not re-run (Playwright-only on this PC, as before) | - |
+| 2.3 | Owner's "in Home just have a text search that brings up results" (web) | **Not done**: still unclear (results on Home, or a simpler Search page?) - needs your answer | - |
+| 2.3 | Item 36 (phone timing tool, Now Playing memory) | **Not done** | - |
+| 2.4 | DJ panel as the model for older menus/settings pages | **Not done** (a bigger redesign) | - |
+| §2 morning | Phone spacing off-scale values, search speed, logo pick, DJ panel phone walk | **Not done** / waiting on you (logo pick) | - |
+
+## Checks
+- Web specs (Home, selector, search, align, carry-on, shortcuts, song start, DJ panel): all pass after the fixes (24 + 17 + 8).
+- C# tests, phone unit tests, phone smoke on the release APK, MSI: see the release section below.
+
+## Waiting for your word
+- **Web deploy** of: the top-bar revert, the Search page box, the Home hero selector, the DJ sliders, the Server admin late-admin fix, and everything listed in HANDOFF-2026-12-02-evening §1 (selector rework, half circles, Import column, sign-in, 503 caller check).

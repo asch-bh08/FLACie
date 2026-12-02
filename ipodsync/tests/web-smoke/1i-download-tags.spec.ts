@@ -331,8 +331,11 @@ test.describe.serial('download tags', () => {
     const expected = 5 + (Date.now() - setupAt) / 60_000;
     expect(mins).toBeGreaterThanOrEqual(Math.floor(expected) - 1);
     expect(mins).toBeLessThanOrEqual(Math.ceil(expected) + 1);
-    for (const t of ['Velvet 9', 'Orbit 10', 'Lantern 12']) await expect(row(t).locator('.dl-tag'), t).toHaveCount(0);
-    await expect(page.locator('.tracks .track .track-dl')).toHaveCount(1);
+    for (const t of ['Velvet 9', 'Orbit 10']) await expect(row(t).locator('.dl-tag'), t).toHaveCount(0);
+    // Lantern 12 failed two hours ago: no "Couldn't download". (The Hi-Res check above starts a real Hi-Res fetch of it, which on a slow machine
+    // has finished by now and is rightly "Recently downloaded"; 2 Dec, from the run's download log.)
+    await expect(row('Lantern 12').locator('.dl-tag[data-dl="failed"]')).toHaveCount(0);
+    await expect(page.locator('.tracks .track .track-dl[data-dl="recent"]')).toHaveCount(await row('Lantern 12').locator('.dl-tag[data-dl="recent"]').count() + 1);
     // the same song in the Explore list, found by name
     await live('/search?q=' + encodeURIComponent('Harbour 11'));
     // the song is the search's Top result since the 25 Nov redesign; its card carries the line

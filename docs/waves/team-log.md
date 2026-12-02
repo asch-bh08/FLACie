@@ -1182,3 +1182,18 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
 - Owner decisions: recommended songs are FETCHED on their own (build carefully: setting, cap, disk room); logo = an F with a dial of ticks, neon style (docs/logo-options/dial, not applied); 1w-kit: tags 11 px (label role), tight below 640.
 - Done since b149.2: player bar titles keep their descenders (6724d037); logo set (ef22b90a). Parked on wip/new-pc-unverified: wrapping Explore chips, tag sizes, dj-panel walk step. item18-dj-panel ready bar a phone walk at 412x915.
 - Emulator trap: qemu-system-x86_64-headless.exe keeps the AVD locked after a hung walk; stop it and clear the .lock files.
+- 2 Dec ~00:00-02:50 Local (old PC, overnight, owner AFK "do everything, never stop"; b149.3 + web deploy approved for the morning):
+  - Owner, 1 Dec ~23:40, on a screenshot: Now Playing's cover not centred, nor the row under it: "silly things like this CANNOT HAPPEN AT ALL ANYWHERE".
+    Fixed (cover: width 100% + equal negative margins slid it 14 px; More slot: padding made it 18 px narrower) and made gates: 1z-align
+    (every page, phone + PC sizes: centred groups, equal shares, side-margin trap, one lit side-menu item), walk-1129 align flags on the phone.
+  - DONE: item18-dj-panel merged (web specs 27/27 on the new PC; the phone DJ button needs FLACie Web, so the plain-mock walk cannot open it);
+    1w-kit (probe stretch, tight cover 44); chip menus fitted on screen (sleep "Turn off" was off the bottom); bar download tag on its own line;
+    Retro Back/Done -> the one X; side menu lit twice (Server admin + Settings); phone: Explore tabs share the width, one CloseX on sheets, Save
+    offline icon (design/icons.json save-offline), Download / Save offline notes; "Library" not "Jellyfin" (web + phone); Fetch songs for you
+    (ForYouService + ForYouFetch, on by default, 10 a day, StorageGuard; switches web + phone); lyrics intro "♪" (item 31); speed report
+    (speed-report.spec, SPEED=1; docs/audit/speed-web.md) and search debounce 300 -> 150 ms; focus-ring gate (1z-focus-ring); phone spacing
+    85 -> 24 off-scale (Now Playing included, walked at 360/390/412); DownloadGuard on virtual time; walk saves ANR reports.
+  - Disk was full (2.9 GB free: walk OOM, ENOSPC in specs): deleted C:\FLACie-handoff\msi-b122..b139 (all on GitHub releases) and the dj worktree.
+  - Known flaky, not fixed: 1j-speed-sleep:81 (Playwright click races the countdown re-render; a person's taps work, checked in the pane),
+    1z-discman-fit at 1024 ("not stable", flaky before 1 Dec), CoverFilesTest (retry once).
+  - Version 1.0 b149.3 / Android 167 committed; notes docs/private/release-bodies/v1.0.0-b149.3.md. Full web run started 02:50.

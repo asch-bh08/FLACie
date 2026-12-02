@@ -1222,3 +1222,10 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
 - 2 Dec ~19:40 Local: after b149.4 (pushed, in the next build): speed report times search in the page (380 ms median, 300 of it the typing pause);
   phone smoke records start/skip timings (docs/audit/speed-phone.md); phone Home headline gaps on the scale. Left for the owner: Home text search
   (unclear ask), logo pick, DJ-panel style for older menus; web deploy of everything since b149.3.
+- 2 Dec ~19:55 Local: web DEPLOYED on the owner's word ("push and release web"): b149.4 + after (Search page box, Home selector in the hero,
+  DJ sliders, late-admin fix, top-bar revert, and the rest since the search-crash deploy). healthz ok, no errors. Rollbacks:
+  rollback-20261202-pre-b149.4, rollback-20261202-1115.
+  The owner's 1-40 list (+ the 7 bugs above it), checked against the commits: all done except what waits on the owner: 32 logo pick
+  (docs/logo-options/dial/sheet.png), 40 press "Favourites copied between accounts" in Server admin (built, 065c7a0f), 9 (Settings 15 s: no
+  repro; the live log restarted with the deploy, read it next time it happens). The DJ panel phone walk needs a mock that gives the phone a
+  FLACie Web address.

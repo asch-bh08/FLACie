@@ -29,5 +29,10 @@ Screenshots: `docs/screens-b149.4/`. Web changes are committed but **not deploye
 - MSI built: FLACie-1.0.149.4-windows-x64.msi.
 - Released: https://github.com/asch-bh08/FLACie/releases/tag/v1.0.0-b149.4 (pre-release, APK + MSI).
 
-## Waiting for your word
+## Deployed 2 Dec ~19:55 (your word): everything below is now live; rollback image rollback-20261202-pre-b149.4
+
+## Was waiting for your word
 - **Web deploy** of: the top-bar revert, the Search page box, the Home hero selector, the DJ sliders, the Server admin late-admin fix, and everything listed in HANDOFF-2026-12-02-evening §1 (selector rework, half circles, Import column, sign-in, 503 caller check).
+
+## The 1-40 list
+All done except what waits on you: **32** pick a logo (docs/logo-options/dial/sheet.png); **40** press "Favourites copied between accounts" in Server admin (it takes your hearts back out of Dad's, both backed up first); **9** (Settings slow) needs it to happen again so the server log can name it.

@@ -24,13 +24,17 @@ async function open(page: Page, url: string) {
   await page.goto(url); await ws; await page.waitForTimeout(1200);
 }
 
-for (const [w, h, tall] of [[1366, 900, 48], [390, 640, 44]]) {
-  test(`search at ${w}x${h}: kit field ${tall} tall, kit title and sections, filters as small buttons`, async ({ page }) => {
+// the Search page's own box is big and round, centred under the top bar, and the top bar has none there (owner, 2 Dec)
+for (const [w, h, tall] of [[1366, 900, 60], [390, 640, 52]]) {
+  test(`search at ${w}x${h}: the page's own box ${tall} tall, kit title and sections, filters as small buttons`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await open(page, '/search?q=aurora');
-    const field = await page.locator('form.top-search').evaluate((e) => { const s = getComputedStyle(e); return { h: e.getBoundingClientRect().height, r: s.borderTopLeftRadius }; });
+    await expect(page.locator('.topbar form.top-search')).toHaveCount(0);
+    const field = await page.locator('main form.page-search').evaluate((e) => { const s = getComputedStyle(e), r = e.getBoundingClientRect(), m = e.parentElement!.getBoundingClientRect();
+      return { h: r.height, r: s.borderTopLeftRadius, off: Math.abs((r.left + r.right) / 2 - (m.left + m.right) / 2) }; });
     expect(field.h).toBeCloseTo(tall, 0);
-    expect(field.r).toBe('24px');
+    expect(field.r).toBe(`${tall / 2}px`);
+    expect(field.off).toBeLessThan(2);
     await expect(page.locator('h2.section.k-section').first()).toBeVisible();
     const size = await page.locator('h2.section.k-section').first().evaluate((e) => getComputedStyle(e).fontSize);
     // the section role from design/tokens.json (--k-type-section), not a number typed here (30 Nov: one type hierarchy)

@@ -102,11 +102,11 @@ fun SearchPill(
         modifier.fillMaxWidth().height(height).clip(shape).background(background)
             .onFocusChanged { inside = it.hasFocus }
             .border(if (inside) FocusRingWidth else 1.dp, if (inside) Color.White else if (value.isNotEmpty()) sc.accent else borderColor, shape)
-            .padding(horizontal = 14.dp),
+            .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         GlyphIcon(Glyph.SEARCH, Modifier.size(18.dp), sc.onBgDim)
-        Box(Modifier.padding(start = 10.dp).weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.padding(start = 12.dp).weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
             if (value.isEmpty()) Txt(placeholder, size = textSize + 1f, color = sc.onBgDim)
             BasicTextField(
                 tfv, { tfv = it; if (it.text != value) onValueChange(it.text) }, singleLine = true, cursorBrush = SolidColor(sc.accent),

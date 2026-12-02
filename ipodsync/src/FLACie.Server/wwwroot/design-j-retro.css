@@ -12,7 +12,9 @@
   border-radius: 999px; border: 1px solid rgba(255,255,255,.2); background: rgba(18,18,22,.86); color: #f2f1f5; backdrop-filter: none;
   font: 600 15px/1 var(--sans); letter-spacing: 0; text-decoration: none; transition: transform .18s var(--j-spring, ease), background-color .18s;
 }
-.ipod-exit { padding-left: 10px; }
+/* the one close X (item 29/30): Retro's exit, and Options while the panel is open; the shape of .k-close everywhere else */
+.ipod-exit.k-x, .ipod-gear.k-x { width: 44px; min-width: 44px; padding: 0; border-radius: var(--k-r-btn, 16px); }
+.ipod-gear.k-x svg { display: block; }
 .ipod-gear:active, .ipod-exit:active { transform: scale(.95); }
 .ipod-gear:focus-visible, .ipod-exit:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 /* the word says it: Options opens the panel, Done puts it away */

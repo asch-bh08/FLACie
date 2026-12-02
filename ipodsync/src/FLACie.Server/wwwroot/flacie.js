@@ -1721,6 +1721,20 @@ window.flacie = (() => {
     // a song's menu is a short scrollable list: bring its last part (the Hi-Res question) into view
     menuToEnd() { document.querySelectorAll(".menu").forEach(m => { m.scrollTop = m.scrollHeight; }); },
     // a popup that closes when you click or tap anywhere outside it (selector = the popup's wrapper), or press Escape
+    // a chip menu that just opened is kept whole on screen (2 Dec: the phone's sleep timer list ran past the bottom, "Turn off" out of reach):
+    // it opens upward when there is more room above its button, else it takes the room below and scrolls
+    fitPop(root) {
+      const pop = root && root.querySelector('.chip-pop'); if (!pop) return;
+      for (const k of ['top', 'bottom', 'max-height']) pop.style.removeProperty(k);
+      const m = 8, r = pop.getBoundingClientRect(), a = (root.firstElementChild || root).getBoundingClientRect();
+      if (r.bottom <= innerHeight - m && r.top >= m) return;
+      const below = innerHeight - m - a.bottom - 8, above = a.top - m - 8;
+      if (above > below && r.height > below) {
+        pop.style.setProperty('top', 'auto', 'important'); pop.style.setProperty('bottom', 'calc(100% + 8px)', 'important');
+        pop.style.setProperty('max-height', Math.max(120, Math.floor(above)) + 'px', 'important');
+      } else pop.style.setProperty('max-height', Math.max(120, Math.floor(innerHeight - m - Math.max(m, r.top))) + 'px', 'important');
+      pop.style.overflowY = 'auto';
+    },
     watchOutside(selector, ref) {
       window.flacie.unwatchOutside();
       const down = e => { if (!e.target.closest(selector)) ref.invokeMethodAsync("Dismiss").catch(() => { }); };

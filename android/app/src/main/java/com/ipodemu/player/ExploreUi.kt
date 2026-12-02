@@ -135,10 +135,12 @@ fun ExploreScreen(nav: PlayerNav, snap: PlayerSnap) {
         // a short screen (the RG Rotate is 360 dp tall): no title bar, so the header leaves room for the list; Favorites moves into the row of views
         if (!shortScreen) ModernTopBar("Explore", null) { IconAction(Glyph.HEART, "Favourites and sources", { nav.push(Screen.Sources) }) }
         // the five views, as one quiet row
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            // design I: the tabs are outlined chips, the open one filled (as on the web's Explore)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            // design I: the tabs are outlined chips, the open one filled (as on the web's Explore); they share the width, never cut at the edge
             val modern = LocalStyle.current.modern
-            for (t in listOf("Songs", "Albums", "Artists", "Genres", "Charts")) if (modern) DesignChip(t, tab == t, { tab = t }) else GlossPill(t, { tab = t }, primary = tab == t, height = 38.dp)
+            val tabs = listOf("Songs", "Albums", "Artists", "Genres", "Charts")
+            if (modern) TabChips(tabs, tab, { tab = it }, Modifier.weight(1f))
+            else Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (t in tabs) GlossPill(t, { tab = t }, primary = tab == t, height = 38.dp) }
             if (shortScreen) IconAction(Glyph.HEART, "Favourites and sources", { nav.push(Screen.Sources) })
         }
         if (tab == "Charts") { ChartsPanel(nav, snap); return@Column }

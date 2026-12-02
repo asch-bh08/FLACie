@@ -17,6 +17,8 @@
 /* the title is cut only sideways (its '…'): cut below too, the serif's descenders lost their tails ('Lovegame', 1z-dj-ask) */
 .player .bar-text b i { font-style: italic; }
 .player .bar-text small { font-size: 13px; color: rgba(244, 239, 230, .75); min-width: 0; max-width: 100%; }
+/* the download tag is a line of its own under the artist (beside it, "Downloading · Waiting for a peer…" was cut to "a pee…"; 1i-download-tags) */
+.player .bar-text .dl-tag { flex: 0 0 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .player .bar-chip { font: 500 11px/1 'DM Mono', ui-monospace, monospace; color: rgba(244, 239, 230, .8); border: 1px solid rgba(244, 239, 230, .3); border-radius: 999px; padding: 3px 8px; white-space: nowrap; }
 
 /* the controls: bare shuffle and repeat, tinted pill previous / next, a rounded-square play button in the cover colour */

@@ -55,6 +55,16 @@
         try { await Js.InvokeVoidAsync("flacie.watchOutside", ".chip-menu.open", self); } catch (Exception) { }
     }
 
+    // once the open menu is drawn: kept whole on screen (flacie.fitPop)
+    bool fitted;
+    protected override async Task OnAfterRenderAsync(bool first)
+    {
+        if (!open) { fitted = false; return; }
+        if (fitted) return;
+        fitted = true;
+        try { await Js.InvokeVoidAsync("flacie.fitPop", root); } catch (Exception) { }
+    }
+
     [JSInvokable] public void Dismiss() { if (!open) return; open = false; InvokeAsync(StateHasChanged); }
 
     public void Dispose() { self?.Dispose(); try { _ = Js.InvokeVoidAsync("flacie.unwatchOutside").AsTask().ContinueWith(_ => { }); } catch (Exception) { } }

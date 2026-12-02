@@ -26,10 +26,12 @@ object KitIconDraw {
         Glyph.LYRICS to "lyrics", Glyph.DEVICES to "devices", Glyph.JAM to "jam", Glyph.INFO to "info", Glyph.CASSETTE to "retro", Glyph.DJ to "dj",
         Glyph.SHARE to "share", Glyph.CAR to "car", Glyph.EQ to "eq", Glyph.MOON to "moon", Glyph.SHIELD to "shield", Glyph.LOGOUT to "logout",
         Glyph.PENCIL to "pencil", Glyph.DOWNLOAD to "download", Glyph.HEADPHONES to "headphones", Glyph.IMPORT to "import",
+        // kept on this phone: a phone with the arrow going into it, never the tray arrow of Download (item 37, owner: two names, two icons)
+        Glyph.DOWNLOADED to "save-offline",
     )
 
-    /** Glyphs only the phone has (the web has no such icon): the server marks, the iPod, the clock and the "kept on this phone" mark. */
-    val PHONE_ONLY = setOf(Glyph.CLOCK, Glyph.IPOD, Glyph.JELLYFIN, Glyph.PLEX, Glyph.NAS, Glyph.DOWNLOADED)
+    /** Glyphs only the phone has (the web has no such icon): the server marks, the iPod, and the clock. */
+    val PHONE_ONLY = setOf(Glyph.CLOCK, Glyph.IPOD, Glyph.JELLYFIN, Glyph.PLEX, Glyph.NAS)
 
     private val parsed = HashMap<String, List<Path>>()
     private fun paths(icon: String): List<Path>? =

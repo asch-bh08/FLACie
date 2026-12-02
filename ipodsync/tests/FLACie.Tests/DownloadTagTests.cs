@@ -160,7 +160,7 @@ public class DownloadTagTests : IDisposable
         Assert.Equal("Streaming", SourceLabel.PlayingFromLine(TrackSource.Cloud));
         Assert.Equal("NAS", SourceLabel.Short(TrackSource.Nas));
         Assert.Equal("Playing from NAS", SourceLabel.PlayingFromLine(TrackSource.Nas));
-        Assert.Equal("Playing from Jellyfin", SourceLabel.PlayingFromLine(TrackSource.Jellyfin));
+        Assert.Equal("Playing from Library", SourceLabel.PlayingFromLine(TrackSource.Jellyfin));   // a listener's word (item 37)
         Assert.Contains("play", SourceLabel.StreamingHint);                                  // the hint stays
     }
 

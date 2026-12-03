@@ -75,7 +75,8 @@ for (const [route, text] of pages) {
 test('the Explore filter bar narrows the results', async ({ page }) => {
   const problems = watch(page);
   await page.goto('/explore');
-  const box = page.locator('input[type="search"]').first();
+  // Explore's own filter box (the top bar's box opens its dropdown and leaves the page alone since 3 Dec)
+  const box = page.locator('main input[type="search"]').first();
   // typing before the live connection is up is lost, so type again until the page reacts
   await expect(async () => {
     await box.fill('');

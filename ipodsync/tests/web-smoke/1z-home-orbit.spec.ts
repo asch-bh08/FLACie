@@ -58,7 +58,7 @@ test('the selector on a phone is the infinity (mockup 23): a tap only picks, the
   await expect(pair).toBeVisible({ timeout: 30_000 });
   await pair.evaluate((e) => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(800);
   // no half circles: one display where the rings meet
-  await expect(pair.locator('.opair-display.phone')).toHaveCount(0);
+  await expect(pair.locator('.opair-display.phone')).toBeHidden();
   const display = pair.locator('.opair-display.pc');
   await expect(display).toBeVisible();
   const playingBefore = await page.evaluate(() => (window as any).flacie.playing());

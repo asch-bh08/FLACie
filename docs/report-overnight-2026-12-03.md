@@ -43,4 +43,4 @@ Owner AFK, "don't stop, don't ask". Nothing deployed to the web. b149.5 is a pre
 | Phone smoke on the b149.5 APK | 26 of 27: the new ring-seek check moved the song 2.7 s with the page still, under its first 3 s bar (set to 1.5 s for the mock's short songs) |
 | Phone weak signal (EDGE) | two skips played in 0.7 s and 0.5 s |
 | Phone resources | 125 MB memory, ~7 % of a core while playing with Now Playing open (one read 48 %); "slow frames 100 %" is the emulator's software GPU, not meaningful |
-| Phone DJ test | 5 of 7: spoken requests with the server up, down and with no signal all pass. The two "DJ heard over the first song / after a skip" checks didn't run: the test couldn't reach a song list (its way to the Songs list is out of date since the tab bar changed). Next: fix the test, not the app. |
+| Phone DJ test (b149.5 APK) | 8 of 8: heard over the first song and after a skip, no line dropped, spoken requests with the server up/down/no signal, the DJ menu opens with its volume row in sight (docs/screens-b149.5/phone-dj-sheet.png). (The test's way to the Songs list was out of date: fixed.) |

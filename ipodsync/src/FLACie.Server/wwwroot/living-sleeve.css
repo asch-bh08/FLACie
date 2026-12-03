@@ -205,7 +205,7 @@
 @media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
   .ls-hero, .ls-phone, .ls-opt { display: none !important; }
   .ls-top { padding: 18px 28px 0; }
-  .ls-where { background: none; padding: 0; color: var(--ink-2); }
+  .ls-where { background: none; padding: 2px 6px; color: var(--ink-2); }   /* (6 px each side: with none, the first letter's edge was cut by its own overflow: owner, 3 Dec "clipping") */
   .ls-tint { background: var(--tone); color: var(--tonefg); }
   /* the player covers the whole window (the app's own top bar and its padding included), so no band is left empty above it */
   .ls, body.np-open .ls { inset: 0; z-index: 60; padding-top: 0; }

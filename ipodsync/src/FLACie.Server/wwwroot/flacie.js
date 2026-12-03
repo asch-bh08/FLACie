@@ -908,6 +908,15 @@ window.flacie = (() => {
       setTimeout(go, 60);
     });
   })();
+  // the DJ panel is drawn outside Now Playing, so it missed the cover's colours the other pop-ups have (owner, 3 Dec: "why is the DJ page
+  // different colours"): when it opens, it takes Now Playing's colours (else the page's)
+  (() => {
+    const VARS = ["--np-accent", "--np-accent-2", "--np-accent-fg", "--ground", "--tone", "--tonefg"];
+    const paint = (pop) => { const src = document.querySelector(".np.ls") || document.documentElement; const cs = getComputedStyle(src); for (const v of VARS) { const x = cs.getPropertyValue(v).trim(); if (x) pop.style.setProperty(v, x); } };
+    const obs = new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n instanceof Element) { if (n.matches(".dj-pop")) paint(n); n.querySelectorAll?.(".dj-pop").forEach(paint); } });
+    const go = () => obs.observe(document.body, { childList: true, subtree: true });
+    if (document.body) go(); else addEventListener("DOMContentLoaded", go, { once: true });
+  })();
   // Now Playing's boxes that hide their overflow can still be scrolled sideways by the browser (a focus or a scroll-into-view inside them), which
   // slid the cover and the title off the left edge (owner, 3 Dec: "clipping", the cover cut off on a PC): any such sideways scroll is put back
   document.addEventListener("scroll", (e) => {

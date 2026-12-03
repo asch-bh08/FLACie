@@ -562,3 +562,16 @@ body .sp.imp { max-width: 960px; margin-inline: auto; }
   .home-hero .home-hero-actions .home-now .cover { width: 60px !important; height: 60px !important; }
   .home-hero .home-hero-actions .home-now .home-now-text b { font-size: 18px; }
 }
+
+/* the lyrics fade out at the panel's top and bottom instead of being cut off under the tabs (owner, 3 Dec: "still clipping") */
+.ls-panel:has(> .ls-lyrics, .ls-lyrics) { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 56px, #000 calc(100% - 64px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 56px, #000 calc(100% - 64px), transparent 100%); }
+/* the equaliser in the DJ panel's look: its presets as one row of chips that wraps, its sliders the DJ's */
+.chip-pop.eq-pop .seg.eq-presets { display: flex !important; flex-direction: row !important; flex-wrap: wrap !important; grid-template-columns: none !important; gap: 4px; padding: 3px; border-radius: 16px; background: color-mix(in srgb, var(--ink, #fff) 10%, transparent); }
+.chip-pop.eq-pop .seg.eq-presets button { flex: 1 1 auto !important; width: auto !important; min-height: 34px; padding: 0 12px; border-radius: 13px !important; background: none; font-size: 13px; font-weight: 600; }
+.chip-pop.eq-pop .eq-band input[type=range] { -webkit-appearance: none; appearance: none; height: 28px; background: none; cursor: pointer; }
+.chip-pop.eq-pop .eq-band input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 6px; background: linear-gradient(to right, var(--np-accent, var(--accent)) var(--fill, 50%), #ffffff2e var(--fill, 50%)); }
+.chip-pop.eq-pop .eq-band input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -6px; border-radius: 50%; background: #fff; box-shadow: 0 1px 6px #0008; }
+.chip-pop.eq-pop .eq-band input[type=range]::-moz-range-track { height: 6px; border-radius: 6px; background: #ffffff2e; }
+.chip-pop.eq-pop .eq-band input[type=range]::-moz-range-progress { height: 6px; border-radius: 6px; background: var(--np-accent, var(--accent)); }
+.chip-pop.eq-pop .eq-band span { color: var(--ink, #fff); }

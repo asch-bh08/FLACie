@@ -732,11 +732,15 @@ private fun HomeScreen(nav: PlayerNav, snap: PlayerSnap) {
     val art = app.ui.homePickArt ?: snap.track?.artKey ?: app.userData.recents.firstOrNull()?.let { k -> app.library.byPath()[k]?.artKey }
     val p = rememberSleevePalette(art)
     val base = LocalScheme.current
+    // the page in the cover's MAIN colour, darkened (owner, 3 Dec: "why is the colour blue not the colour of the album art": the ground and
+    // tone came from the cover's second colour, so M.I.A.'s green and purple Kala gave a blue page)
+    val top = androidx.compose.runtime.remember(p) { androidx.compose.runtime.derivedStateOf { androidx.compose.ui.graphics.lerp(p.main.value, Color.Black, .62f) } }
+    val ground = androidx.compose.runtime.remember(p) { androidx.compose.runtime.derivedStateOf { androidx.compose.ui.graphics.lerp(p.main.value, Color.Black, .84f) } }
     val scheme = remember(p, base) {
-        Scheme(p.tone, p.ground, p.main, mutableStateOf(base.onBg), mutableStateOf(base.onBgDim),
-            androidx.compose.runtime.derivedStateOf { androidx.compose.ui.graphics.lerp(p.tone.value, Color.White, .10f) }, mutableStateOf(base.cardBorder), true)
+        Scheme(top, ground, p.main, mutableStateOf(base.onBg), mutableStateOf(base.onBgDim),
+            androidx.compose.runtime.derivedStateOf { androidx.compose.ui.graphics.lerp(p.main.value, Color.Black, .70f) }, mutableStateOf(base.cardBorder), true)
     }
-    Box(Modifier.fillMaxSize().drawBehind { drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(p.tone.value, p.ground.value), endY = size.height * .3f)) }) {
+    Box(Modifier.fillMaxSize().drawBehind { drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(top.value, ground.value), endY = size.height * .45f)) }) {
         androidx.compose.runtime.CompositionLocalProvider(LocalScheme provides scheme) {
             HomeScreenBody(nav, snap)
             // typing in Home's box: a dropdown over Home, as Spotify's (owner, 3 Dec: "take over but not"); Home stays under it

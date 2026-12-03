@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -86,7 +87,7 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
     val haptic = LocalHapticFeedback.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var onList by rememberSaveable { mutableStateOf(picks.isEmpty()) }
-    val step = 36f
+    val step = 26f
     // each ring's turn in degrees: cover k sits at k * step + turn (0 faces the middle); unbounded, wrapped, so it loops
     val turnL = remember(picks.size) { androidx.compose.animation.core.Animatable(-(picks.indexOfFirst { it.now }.coerceAtLeast(0)) * step) }
     val turnR = remember(lists.size) { androidx.compose.animation.core.Animatable(0f) }
@@ -106,30 +107,36 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
         androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(18000, easing = androidx.compose.animation.core.LinearEasing)), label = "spin")
     BoxWithConstraints(Modifier.fillMaxWidth().semantics { contentDescription = "Quick picks and your playlists" }) {
         val w = maxWidth.value
-        val coverD = (w * .15f).coerceIn(48f, 72f)
-        val r = w * .36f                     // each half circle's radius
-        val h = r * 2 + coverD + 8f
+        // the middle one and the two half circles side by side, never on top of each other (b149.9 had the rings under the middle one: owner,
+        // "stupid"): each ring's innermost cover stops short of the middle one, and the ring's centre is off the screen's edge
+        val centreD = (w * .5f).coerceAtMost(300f)
+        val coverD = (w * .14f).coerceIn(44f, 64f)
+        val r = w * .4f                      // each half circle's radius
+        val inner = (w - centreD) / 2 - 10f - coverD / 2   // where the cover facing the middle sits (its centre)
+        val h = maxOf(centreD + 24f, 2 * r * .94f + coverD)
         val cy = h / 2
-        val centreD = (w * .56f).coerceAtMost(300f)
         Column(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                MonoLabel("Quick picks", color = sc.onBg.copy(alpha = .75f)); Spacer(Modifier.weight(1f)); MonoLabel("Your playlists", color = sc.onBg.copy(alpha = .75f))
+            }
             Box(Modifier.fillMaxWidth().height(h.dp)) {
-                MonoLabel("Quick picks", Modifier.padding(start = 16.dp), color = sc.onBg.copy(alpha = .75f))
-                MonoLabel("Your playlists", Modifier.align(Alignment.TopEnd).padding(end = 16.dp), color = sc.onBg.copy(alpha = .75f))
                 for (right in listOf(false, true)) {
                     val items = if (right) lists else picks
                     if (items.isEmpty()) continue
                     val turn = if (right) turnR else turnL
                     val n = items.size
                     // the ring's centre is off the edge, so a half circle shows; a sideways swipe on it turns it (up and down are the page's)
-                    val ox = if (right) w + r * .42f else -r * .42f
+                    val ox = if (right) w - inner + r else inner - r
                     Box(Modifier.fillMaxSize().pointerInput(n, right) {
                         detectHorizontalDragGestures(onDragEnd = { settle(turn) }, onDragCancel = { settle(turn) }) { ch, dx ->
                             ch.consume(); onList = right; scope.launch { turn.snapTo(turn.value + (if (right) -dx else dx) * .35f / density) }
                         }
                     }) {
                         for (k in 0 until n) {
-                            var a = (k * step + turn.value) % 360f; if (a > 180f) a -= 360f; if (a < -180f) a += 360f
-                            if (kotlin.math.abs(a) > 84f) continue
+                            // wrapped by the number of covers, not 360 degrees, so the loop is seamless however many there are
+                            var rel = (k + turn.value / step) % n; if (rel >= n / 2f) rel -= n; if (rel < -n / 2f) rel += n
+                            val a = rel * step
+                            if (kotlin.math.abs(a) > 80f) continue
                             val rad = Math.toRadians(a.toDouble())
                             val x = ox + (if (right) -1 else 1) * r * Math.cos(rad).toFloat(); val y = cy + r * Math.sin(rad).toFloat()
                             val on = (right == curIsList) && kotlin.math.abs(a) < step / 2
@@ -137,7 +144,7 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                             val shape = if (right) RoundedCornerShape((d * .28f).dp) else CircleShape
                             val it = items[k]
                             ArtImage(it.artKey, Modifier.offset((x - d / 2).dp, (y - d / 2).dp).size(d.dp)
-                                .graphicsLayer { alpha = 1f - (kotlin.math.abs(a) / 84f) * .45f }
+                                .graphicsLayer { alpha = 1f - (kotlin.math.abs(a) / 80f) * .5f }
                                 .border(if (on) 3.dp else 2.dp, if (on) sc.accent else Color.White.copy(alpha = .2f), shape).clip(shape)
                                 .clickable { onList = right; bring(turn, k, n) }
                                 .semantics { contentDescription = (if (right) "Playlist " else "") + it.title + ", " + it.sub; selected = on; role = Role.Button },

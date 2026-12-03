@@ -1,5 +1,7 @@
 package com.ipodemu.player
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
@@ -65,6 +67,10 @@ object NowPlayingFit {
     private data class Step(val compactBand: Boolean, val tip: Boolean, val titleSp: Float, val titleLines: Int, val chips: Boolean, val actions: Actions, val big: Boolean, val minCover: Float)
 
     // each step is tried in turn; the first whose cover is at least its minCover is the plan
+    /** From this width the Now Playing 50/50 switch shows (the Fold open, tablets). */
+    const val WIDE_TOGGLE_W = 600f
+    /** The switch's state, shared by the top bar and the layout (read from Prefs.npSideBySide at first use). */
+    var sideBySide by androidx.compose.runtime.mutableStateOf<Boolean?>(null)
     private val steps = listOf(
         Step(false, true, 52f, 2, true, Actions.FULL, true, MIN_COVER),
         Step(true, true, 52f, 2, true, Actions.FULL, true, COMPACT_COVER),
@@ -81,9 +87,11 @@ object NowPlayingFit {
      * [width] and [height] are the whole Now Playing screen (it draws under the system bars), [top] the status bar / cutout inset and [bottom]
      * the navigation bar inset.
      */
-    fun plan(width: Float, height: Float, fontScale: Float = 1f, top: Float = 24f, bottom: Float = 24f): Plan {
+    fun plan(width: Float, height: Float, fontScale: Float = 1f, top: Float = 24f, bottom: Float = 24f, sideBySide: Boolean = false): Plan {
         val fs = fontScale.coerceAtLeast(.85f)
         val layout = when {
+            // the 50/50 switch on a wide screen (the Fold open): the cover beside the panel, half each, held either way
+            sideBySide && width >= WIDE_TOGGLE_W -> Layout.SIDE
             // a tablet or the Fold open, held upright, is a tall phone: one column, the cover as big as the height allows (owner, 28 Nov: the cover
             // was too small there, held to half the width beside the panel)
             width >= WIDE_MIN_W && height >= WIDE_MIN_H && width > height -> Layout.WIDE

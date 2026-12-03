@@ -173,7 +173,24 @@ else
 }
 }
 @code {
-    [SupplyParameterFromQuery(Name = "q")] public string? HomeQ { get; set; }
+    // the search typed on Home (/?q=). Read from the address by Home itself, and the view swapped only after the navigation has finished: with
+    // [SupplyParameterFromQuery] the results (a component that reads the address too) came and went while Blazor was telling those components
+    // about the change, which threw "Collection was modified" and ended the page's live connection (clearing a search froze Home, 3 Dec)
+    string? HomeQ;
+    static string? QueryOf(string uri) { var q = System.Web.HttpUtility.ParseQueryString(new Uri(uri).Query)["q"]; return string.IsNullOrWhiteSpace(q) ? null : q; }
+    protected override async Task OnInitializedAsync()
+    {
+        HomeQ = QueryOf(Nav.Uri);
+        Nav.LocationChanged += HomeLocation;
+        await base.OnInitializedAsync();
+    }
+    void HomeLocation(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        var next = QueryOf(e.Location);
+        if (next == HomeQ) return;
+        _ = InvokeAsync(async () => { await Task.Yield(); HomeQ = QueryOf(Nav.Uri); StateHasChanged(); });
+    }
+    public override void Dispose() { Nav.LocationChanged -= HomeLocation; base.Dispose(); }
     static readonly HashSet<string> TopShelves = ["quick-picks", "frequently-played"];
     RenderFragment ShelfView(Shelf sh) => @<text>
         <section class="shelf" aria-label="@sh.Title">

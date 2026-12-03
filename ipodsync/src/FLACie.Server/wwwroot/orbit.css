@@ -670,3 +670,35 @@ body .ls-dock .ls-volpill-pop :is(.pop-max, .pop-dial, .vd-end) > span:not(.dot)
 /* the dial page never runs off the top of a short window: it scrolls inside the pop-up, and the dial gets smaller */
 .ls-volpill-pop.on-dial { max-height: calc(100dvh - 110px); overflow-y: auto; overscroll-behavior: contain; }
 @media (max-height: 760px) { .vdial { width: 200px; height: 200px; } .vd-tick { transform: rotate(var(--a)) translateX(98px); } .vd-face { inset: 28px; } .vd-pointer { transform: rotate(var(--ang)) translateX(56px); } .vd-pct { font-size: 34px; } }
+
+/* ==== NEW LOOK "playlist" (owner, 3 Dec: "improve the playlist page to match the vibe of the rest of the app, like the DJ popup").
+   Rollback: Settings > New looks > Playlist page (puts html.old-playlist), or delete this block. Before/after: docs/rollbacks.md.
+   The page wears its own cover's colours (flacie.npAccent on .pl-page): a wash of its ground from the top, the header and the song list on the DJ
+   panel's dark cards (its ground, 22 px corners, accent rim and shadow), every button in the DJ panel's style, the playing row lit in the accent. ==== */
+html:not(.old-playlist) .pl-page { position: relative; isolation: isolate; }
+html:not(.old-playlist) .pl-page :is(.pl-hero, .pl-main > ol.tracks:has(> li), .pl-recs, .missing-list) {
+  background: color-mix(in srgb, var(--ground, #163a3f) 88%, #000); border: 0; border-radius: 22px;
+  box-shadow: 0 18px 50px #0007, 0 0 0 1px color-mix(in srgb, var(--np-accent, var(--accent)) 24%, transparent); }
+html:not(.old-playlist) .pl-page .pl-wash { opacity: .5; }
+html:not(.old-playlist) .pl-page .pl-hero .eyebrow, html:not(.old-playlist) .pl-page .shelf-head h2 { font: 700 12px/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--np-accent, var(--accent)); }
+html:not(.old-playlist) .pl-page .pl-hero .pl-play { border-radius: 16px; box-shadow: 0 8px 24px color-mix(in srgb, var(--np-accent, var(--accent)) 35%, transparent); }
+html:not(.old-playlist) .pl-page .pl-hero :is(.pl-shuffle, .pl-icon, .pl-tool, .pl-tools .btn) { border: 0; border-radius: 16px; background: color-mix(in srgb, var(--ink, #fff) 12%, transparent); color: var(--ink, #fff);
+  transition: background-color .15s, transform .12s; }
+html:not(.old-playlist) .pl-page .pl-hero :is(.pl-shuffle, .pl-icon, .pl-tool, .pl-tools .btn):hover:not(:disabled) { background: color-mix(in srgb, var(--ink, #fff) 20%, transparent); filter: none; transform: translateY(-1px); }
+html:not(.old-playlist) .pl-page .pl-hero .pl-dj.set { background: color-mix(in srgb, var(--np-accent, var(--accent)) 26%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--np-accent, var(--accent)) 70%, transparent); }
+html:not(.old-playlist) .pl-page .track { border-radius: 14px; }
+html:not(.old-playlist) .pl-page .track:hover { background: color-mix(in srgb, var(--ink, #fff) 7%, transparent); }
+html:not(.old-playlist) .pl-page .track.now { background: color-mix(in srgb, var(--np-accent, var(--accent)) 22%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--np-accent, var(--accent)) 45%, transparent); }
+html:not(.old-playlist) .pl-page .track .track-title { font-weight: 700; }
+html:not(.old-playlist) .pl-page .track :is(.icon-btn, .fav-btn):hover { background: color-mix(in srgb, var(--ink, #fff) 12%, transparent); }
+html:not(.old-playlist) .pl-page .menu.pl-menu { background: color-mix(in srgb, var(--ground, #163a3f) 90%, #000); border: 0; border-radius: 22px;
+  box-shadow: 0 18px 50px #0008, 0 0 0 1px color-mix(in srgb, var(--np-accent, var(--accent)) 22%, transparent); }
+
+/* ==== NEW LOOK "volume" rollback (Settings > New looks > Volume dial and Max): the Sound pop-up's Max as the small MAX word it was, no dial ==== */
+html.old-volume .ls-volpill-pop .pop-dial { display: none !important; }
+html.old-volume .ls-volpill-pop .vol-max.pop-max { height: 36px; min-width: 64px; padding: 0 12px; gap: 0; border-radius: 10px; background: transparent; box-shadow: none;
+  border: 1px solid color-mix(in srgb, var(--ink, #fff) 28%, transparent); font: 600 var(--k-type-label, 11px)/1 var(--k-type-label-family, monospace); letter-spacing: .12em; text-transform: uppercase; }
+html.old-volume .ls-volpill-pop .vol-max.pop-max svg { display: none; }
+html.old-volume .ls-volpill-pop .vol-max.pop-max.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg, #1a120c); }
+/* (on a phone the account button sits at the top right of the page: the header card starts under it instead of behind it) */
+@media (max-width: 760px) { html:not(.old-playlist) .pl-page { padding-top: 22px; } }

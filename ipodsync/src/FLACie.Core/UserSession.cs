@@ -485,6 +485,17 @@ public sealed class UserSession
 
     public IReadOnlyList<string> RecentSearches => (Profile["searches"] as JsonArray ?? []).Select(x => x?.GetValue<string>() ?? "").Where(x => x.Length > 0).ToList();
 
+    /// <summary>The new looks this person turned back to the old ones (<see cref="Looks"/>), kept in the profile so the phone follows.</summary>
+    public IReadOnlyList<string> OldLooks => (Profile["oldLooks"] as JsonArray ?? []).Select(x => x?.GetValue<string>() ?? "").Where(Looks.Known).Distinct().ToList();
+    public bool LookOn(string id) => !OldLooks.Contains(id);
+    public void SetLook(string id, bool on)
+    {
+        var now = OldLooks.Where(x => x != id).ToList();
+        if (!on) now.Add(id);
+        Profile["oldLooks"] = new JsonArray(now.Select(x => (JsonNode)JsonValue.Create(x)!).ToArray());
+        Changed?.Invoke();
+    }
+
     /// <summary>Remembers a search: newest first, each once (any case), the half-typed steps to it ("beat" before "beatles") dropped, the last ten kept.</summary>
     public void AddRecentSearch(string q)
     {
@@ -501,6 +512,14 @@ public sealed class UserSession
 
     public IReadOnlyList<PlaylistEntry> Favorites => (Profile["favorites"] as JsonArray ?? []).OfType<JsonObject>().Select(Entry).ToList();
 
+    /// <summary>How far a search lifts this person's own song among close matches (<see cref="SearchRank.MaxBoost"/>): a favourite most, a good rating some.
+    /// The favourites are looked up once per search (a set), not once per song.</summary>
+    public Func<Track, int> SearchBoost()
+    {
+        var paths = new HashSet<string>(Favorites.Select(f => f.Path));
+        var keys = new HashSet<string>(Favorites.Select(f => Matching.MatchKey(f.Title, f.Artist)));
+        return t => (paths.Contains(t.Path) || keys.Contains(Matching.MatchKey(t)) ? 30 : 0) + (Rating(t) >= 4 ? 10 : 0);
+    }
     public bool IsFavorite(Track t) => Favorites.Any(f => f.Path == t.Path || Matching.MatchKey(f.Title, f.Artist) == Matching.MatchKey(t));
 
     public void ToggleFavorite(Track t)

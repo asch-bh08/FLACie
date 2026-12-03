@@ -19,6 +19,7 @@ window.flacie = (() => {
   let volLimit = 1;
   try { const l = parseFloat(localStorage.getItem("flacie.volLimit")); if (l > 0 && l <= 1) volLimit = l; } catch { }
   let userVolAt = -1e9;
+  try { const ol = localStorage.getItem("flacie.oldLooks"); if (ol) ol.split(" ").filter(Boolean).forEach(c => document.documentElement.classList.add(c)); } catch { }
   const applyVol = () => { audio.volume = Math.min(1, Math.max(0, Math.min(baseVolume, volLimit) * fadeGain * loudGain * xfadeGain)) * duckGain; };
   // fade between songs: the end fades out and the start fades in (not across the tracks of one album); the same arithmetic as the app: cosine, over at most a third of the song
   const cosFade = (rem, f) => rem >= f ? 1 : rem <= 0 ? 0 : 0.5 - 0.5 * Math.cos(Math.PI * rem / f);
@@ -1854,6 +1855,14 @@ window.flacie = (() => {
       return Math.round(volLimit * 100);
     },
     // even out volume: the song's own gain as a multiplier (1 = untouched)
+    // the new looks this person turned off (FLACie.Core.Looks): an old-<id> class each on the page, so the old look is back at once
+    oldLooks(csv) {
+      const want = new Set(String(csv || "").split(",").filter(Boolean).map(x => "old-" + x));
+      const html = document.documentElement;
+      [...html.classList].filter(c => c.startsWith("old-") && !want.has(c)).forEach(c => html.classList.remove(c));
+      want.forEach(c => html.classList.add(c));
+      try { localStorage.setItem("flacie.oldLooks", [...want].join(" ")); } catch { }
+    },
     // the song's own even-out gain (1 = untouched), for the volume dial's numbers
     loudGain() { return loudGain; },
     loud(f) { if (f === undefined || f === null) return audio.volume; loudGain = Math.min(4, Math.max(0, Number(f) || 1)); applyVol(); return audio.volume; },

@@ -98,7 +98,8 @@ public static class SearchRank
 
     static int Best(string t, string[] words, string glue, int weight, bool fuzzy, bool shortOk = false)
     {
-        var best = 0;
+        // the whole field typed without its spaces is as good as the word ("golddust" is "Gold Dust": owner, 3 Dec)
+        var best = words.Length > 1 && glue == t ? weight * 3 : 0;
         foreach (var w in words)
         {
             int s;
@@ -144,15 +145,21 @@ public static class SearchRank
     }
 
     /// <summary>The items that match, best first. Typos are tried only when fewer than [enough] match cleanly.</summary>
-    public static List<T> Rank<T>(IEnumerable<T> items, Func<T, Doc> doc, string query, int take, int enough = 4)
+    /// <summary>[boost] adds to a match's score (never makes a match): the person's own songs (favourites, rated, played, offline) come first
+    /// among close matches (owner, 3 Dec: "golddust" gave Danny Brown's "Golddust" above their own favourite "Gold Dust" by DJ Fresh).</summary>
+    public static List<T> Rank<T>(IEnumerable<T> items, Func<T, Doc> doc, string query, int take, int enough = 4, Func<T, int>? boost = null)
     {
         var q = new Query(query);
         if (q.Empty) return [];
         var list = items as IList<T> ?? items.ToList();
         var hits = Run(list, doc, q, false);
         if (hits.Count < enough) hits = Run(list, doc, q, true);
+        if (boost != null) hits = hits.Select(h => (h.item, h.score + Math.Clamp(boost(h.item), 0, MaxBoost))).ToList();
         return hits.OrderByDescending(h => h.score).Take(take).Select(h => h.item).ToList();
     }
+
+    /// <summary>The most a person's own song is lifted: enough to pass a slightly better match by a stranger, not an exact title over a word start.</summary>
+    public const int MaxBoost = 40;
 
     static List<(T item, int score)> Run<T>(IList<T> list, Func<T, Doc> doc, Query q, bool fuzzy)
     {

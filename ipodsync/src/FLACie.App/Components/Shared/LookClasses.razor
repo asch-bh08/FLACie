@@ -1,0 +1,14 @@
+@inherits UserComponent
+@inject IJSRuntime LookJs
+@* Puts an old-<id> class on the page for each new look this person turned off (FLACie.Core.Looks): the new look's rules are all under
+   html:not(.old-<id>), so the old one is back at once. Nothing to draw. *@
+@code {
+    string sent = "\u0001";
+    protected override async Task OnAfterRenderAsync(bool first)
+    {
+        var now = string.Join(",", Session.OldLooks);
+        if (now == sent) return;
+        sent = now;
+        try { await LookJs.InvokeVoidAsync("flacie.oldLooks", now); } catch (JSDisconnectedException) { } catch (InvalidOperationException) { }
+    }
+}

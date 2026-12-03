@@ -175,6 +175,19 @@
 
 <AlexaSettings />
 
+@* each new look with a switch to go back to how it was (owner, 3 Dec: "easy roll backs for each menu"); kept in the account, so the phone follows *@
+<section class="panel set" id="looks">
+    <div class="set-head"><h2>New looks</h2><p class="hint">Turn one off to have that part look as it did before. Saved in your account, so your phone follows.</p></div>
+    @foreach (var l in FLACie.Core.Looks.All)
+    {
+        var lk = l;
+        <label class="switch-row">
+            <span><b>@lk.Name</b><small>@lk.Changed (since @lk.Since)</small></span>
+            <input type="checkbox" role="switch" checked="@Session.LookOn(lk.Id)" @onchange="e => { Session.SetLook(lk.Id, (bool)(e.Value ?? false)); SaveProfile(); }" aria-label="@($"New look: {lk.Name}")" />
+            <i class="switch" aria-hidden="true"></i>
+        </label>
+    }
+</section>
 <section class="panel set" id="account">
     <div class="set-head"><h2>Account</h2></div>
     <p>Signed in with @(Session.Kind == "nas" ? "a NAS" : "Jellyfin") as <b>@Session.DisplayName</b>.</p>

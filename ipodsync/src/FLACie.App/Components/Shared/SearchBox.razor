@@ -81,7 +81,7 @@
     {
         var t = q.Trim();
         if (t.Length == 0) { words = []; songs = []; artists = []; albums = []; return; }
-        var r = Lib.Search(t);
+        var r = Lib.Search(t, Session.SearchBoost());
         songs = r.Songs.Take(4).ToList(); artists = r.Artists.Take(2).ToList(); albums = r.Albums.Take(2).ToList();
         // the words to finish: past searches that start with what is typed, then the top song's and artist's names
         words = Session.RecentSearches.Where(x => x.StartsWith(t, StringComparison.OrdinalIgnoreCase) && !x.Equals(t, StringComparison.OrdinalIgnoreCase))

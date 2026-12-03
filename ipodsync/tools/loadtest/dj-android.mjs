@@ -83,7 +83,7 @@ async function main() {
   // what the phone wrote back to the shared profile: its services show whether it took FLACie Web's address
   try { const back = JSON.parse((await (await fetch(`${MOCK}/DisplayPreferences/ipodplayer`, { headers: { 'X-Emby-Token': 'mock-token' } })).json()).CustomPrefs?.['ipodplayer.profile'] ?? '{}'); log('profile after sign-in: updated', back.updated ?? '(never pushed)', 'services', JSON.stringify(back.services ?? {}).slice(0, 300)); } catch (e) { log('profile unreadable:', e.message); }
   // play the first song in Search's song list
-  const ui2 = dump(); const nav = ui2 && find(ui2, 'Search', { minY: 2000 }); if (nav) tapNode(nav); await sleep(2000);
+  const ui2 = dump(); const nav = ui2 && ui2.find((x) => label(x).toLowerCase() === 'library' && x.cy >= 1900);   // the songs list is Library > Songs (the tab words are capitals now) if (nav) tapNode(nav); await sleep(2000);
   const chip = (dump() ?? []).find((n) => label(n) === 'Songs'); if (chip) tapNode(chip); await sleep(2000);
   const row = (dump() ?? []).filter((n) => /^Song \d+$/.test(label(n)) && n.cy > 700 && n.cy < 2000)[0];
   step('songs');

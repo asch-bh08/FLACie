@@ -29,7 +29,7 @@ Owner AFK, "don't stop, don't ask". Nothing deployed to the web. b149.5 is a pre
 ## Not done / for you
 - 1i-download-tags:532 (the last failing web test): it passes when the tests before it run without line 453 ("More music: an album and a song open full screen first"). After 453, a search for the artist alone ("JME") shows "Nothing in your library matches" although "P" by JME is there ("P JME" still finds it). Either a search bug with artist-only queries after a catalogue preview, or the test's own state: needs a closer look (narrowed with runs of 184+250+{431,453,481}+532; ruled out: a stale search index, since the library is replaced whole when songs come in).
 - Home design: still waiting on your pick (now 21 mockups).
-- Home (phone width, web): a few Quick-pick bubbles overlap, so one can be tapped through another's icon.
+- (Checked: Home's Quick-pick bubbles at 390 don't overlap each other; the only overlap is the picked bubble's own Play button, by design.)
 - Press-everything covers Server admin and Retro only lightly (a full-screen scene hides the rest).
 - Web not deployed (needs your word).
 

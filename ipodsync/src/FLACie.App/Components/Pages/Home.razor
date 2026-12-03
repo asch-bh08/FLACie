@@ -83,7 +83,7 @@ var lastTrack = LastPlayed;
             @* the circle selector as the owner drew it (1 Dec): Quick picks and Your playlists, one display between them. Up in the hero over its cover
                art (owner, 2 Dec: "use the hero's room, make it bigger and better"): on a PC a dial, the two halves of one ring of covers hugging the big
                display, their headings outside; on a phone two half circles on opposite edges (OrbitPair) *@
-            <OrbitPair Infinity="true" Left="@(new OrbitPair.Side("Quick picks", "QUICK PICK", qp is null ? [] : QuickItems(qp), QuickHead(qp), "left"))"
+            <OrbitPair Infinity="true" PlayRow="(l, i, c) => PlayFull(l, i, c)" Left="@(new OrbitPair.Side("Quick picks", "QUICK PICK", qp is null ? [] : QuickItems(qp), QuickHead(qp), "left"))"
                        Right="@(new OrbitPair.Side("Your playlists", "PLAYLIST", PlaylistItems(), PlaylistsHead, "right"))"
                        Playing="@PlayingItem()" />
         }
@@ -405,12 +405,14 @@ else
         ? new Orbit.Item("now:" + t.Path, t.ArtKey, Lib.DisplayTitle(t), t.Artist, () => { Player.Toggle(); return Task.CompletedTask; }, Now: true, Kind: "PLAYING NOW")
         : null;
     List<Orbit.Item> QuickItems(Shelf qp) => qp.Tracks.Take(10).Select((t, i) => new Orbit.Item(t.Path, t.ArtKey, Lib.DisplayTitle(t), t.Artist,
-        () => PlayFull(qp.Tracks, i, qp.Title), Now: Player.Current?.Path == t.Path, Warm: Warm(t))).ToList();
+        () => PlayFull(qp.Tracks, i, qp.Title), Now: Player.Current?.Path == t.Path, Warm: Warm(t),
+        Songs: () => Lib.Albums.FirstOrDefault(g => g.Tracks[0].AlbumKey == t.AlbumKey)?.Tracks is { Count: > 0 } al && t.Album.Length > 0 ? al : [t])).ToList();
     List<Orbit.Item> PlaylistItems() => Session.Playlists.OrderByDescending(p => p.Modified).Take(10).Select(p =>
     {
         var art = Session.Resolve(p.Entries.Take(8)).Select(t => t.ArtKey).FirstOrDefault(k => k is not null);
         return new Orbit.Item(p.Id, art, p.Name, $"{p.Entries.Count} {(p.Entries.Count == 1 ? "song" : "songs")}",
-            () => PlayFull(Session.Resolve(p.Entries).ToList(), 0, p.Name), Href: $"/playlist/{p.Id}");
+            () => PlayFull(Session.Resolve(p.Entries).ToList(), 0, p.Name), Href: $"/playlist/{p.Id}",
+            Songs: () => Session.Resolve(p.Entries.Take(12)).ToList());
     }).ToList();
 
     static string Lead(string title) { var t = title.TrimEnd(); var i = t.LastIndexOf(' '); return i < 0 ? "" : t[..(i + 1)]; }

@@ -34,12 +34,31 @@
     }
     @* the PC's one display, between the two rings *@
     @if (Shown is { } pc) { @Display(pc.Item, pc.Side, "opair-display pc") }
+    @* the space under the infinity (mockup 23, owner 3 Dec: "use the space below it well", the same as the phone): the first songs of the one picked *@
+    @if (Infinity && Shown is { } sh && sh.Item.Songs?.Invoke() is { Count: > 0 } songs)
+    {
+        var isList = sh.Side.Class == Right.Class;
+        <div class="opair-rows">
+            <div class="opair-rows-head"><span>@(isList ? "In " + sh.Item.Title : "From the album · " + (songs[0].Album.Length > 0 ? songs[0].Album : sh.Item.Title))</span>
+                @if (sh.Item.Href is { } href) { <a href="@href">See all</a> } else if (!isList) { <a href="/album/@Uri.EscapeDataString(songs[0].AlbumKey)">See all</a> }</div>
+            @for (var ri = 0; ri < Math.Min(3, songs.Count); ri++)
+            {
+                var at = ri; var t = songs[ri];
+                <button type="button" class="opair-row" @onclick="() => PlayRow is null ? Task.CompletedTask : PlayRow(songs, at, sh.Item.Title)">
+                    <Cover ArtKey="@t.ArtKey" Size="40" /><span class="opair-row-text"><b>@t.Title</b><small>@t.Artist</small></span>
+                    <span class="opair-row-time">@(t.DurationMs > 0 ? $"{t.DurationMs / 60000}:{t.DurationMs / 1000 % 60:00}" : "")</span>
+                </button>
+            }
+        </div>
+    }
 </section>
 
 @code {
     /// <summary>The infinity at every width (owner, 3 Dec: mockup 23): the two rings side by side with the display where they meet, on a phone too
     /// (no half circles on the edges).</summary>
     [Parameter] public bool Infinity { get; set; }
+    /// <summary>Plays one of the songs listed under the infinity (the list, the place in it, what it is called).</summary>
+    [Parameter] public Func<IReadOnlyList<FLACie.Core.Track>, int, string, Task>? PlayRow { get; set; }
     /// <summary>One ring: its covers, its heading (with the section's own buttons), and what its display calls an item ("QUICK PICK").</summary>
     public sealed record Side(string Label, string Kind, IReadOnlyList<Orbit.Item> Items, RenderFragment Head, string Class);
 

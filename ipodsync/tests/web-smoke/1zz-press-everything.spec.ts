@@ -53,7 +53,6 @@ const blazorBroke = (page: Page) => page.evaluate(() => { const e = document.get
 
 for (const [w, h, size] of [[390, 844, 'phone'], [1440, 900, 'PC']] as const) {
   test.describe(`press everything (${size})`, () => {
-    test.describe.configure({ mode: 'serial' });
     for (const route of PAGES) {
       test(`${route} at ${size}: every button can be pressed without an error`, async ({ page }) => {
         test.setTimeout(240_000);
@@ -90,7 +89,9 @@ for (const [w, h, size] of [[390, 844, 'phone'], [1440, 900, 'PC']] as const) {
           if (await modal.count()) { await expect(modal).toHaveCount(0, { timeout: 2500 }).catch(async () => { await page.keyboard.press('Escape'); await page.waitForTimeout(1200); }); }
           if (await modal.count()) problems.push(`"${name}" opened a full-screen view Escape does not close`);
           // whatever opened closes with Escape (a pop-up left open covered the rest of the page)
-          if (await page.locator('button.scrim').filter({ visible: true }).count()) { problems.push(`"${name}" opened something Escape does not close`); await page.locator('button.scrim').filter({ visible: true }).last().click({ force: true }).catch(() => { }); }
+          const scrims = page.locator('button.scrim').filter({ visible: true });
+          await expect(scrims).toHaveCount(0, { timeout: 2000 }).catch(() => { });   // Blazor closes it on its round trip: a busy PC takes a moment
+          if (await scrims.count()) { problems.push(`"${name}" opened something Escape does not close`); await page.locator('button.scrim').filter({ visible: true }).last().click({ force: true }).catch(() => { }); }
           // the press took us elsewhere (a link-like button), or a full-screen view stayed: back to the page under test
           const here = new URL(page.url()); const want = new URL(route, page.url());
           if (here.pathname !== want.pathname) { await page.goto(route); await page.waitForTimeout(800); }

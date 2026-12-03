@@ -88,7 +88,7 @@ fun rememberDjEditor(app: App): DjEditor {
  * lights it; under it, in one place, how often the DJ talks, when it skips, its voice and what it says between songs. They are the settings of
  * Settings → DJ, saved the same way ([DjEditor]); "All DJ settings" opens that section.
  */
-fun djPanelSheet(app: App, nav: PlayerNav) = SheetSpec("DJ", null, emptyList(), body = { colours -> DjPanelBody(app, nav, colours) })
+fun djPanelSheet(app: App, nav: PlayerNav) = SheetSpec("DJ", null, emptyList(), icon = Glyph.DJ, body = { colours -> DjPanelBody(app, nav, colours) })
 
 @Composable
 private fun DjPanelBody(app: App, nav: PlayerNav, c: SheetColours) {
@@ -138,7 +138,9 @@ private fun DjPanelBody(app: App, nav: PlayerNav, c: SheetColours) {
 }
 
 @Composable
-private fun DjGroup(text: String, c: SheetColours) = Label(text, Modifier.padding(start = 24.dp, top = 14.dp, bottom = 4.dp), color = c.dim)
+private fun DjGroup(text: String, c: SheetColours) =
+    if (Looks.on("popups")) PopGroup(text, c.dim, Modifier.padding(start = 24.dp, top = 16.dp, bottom = 6.dp))
+    else Label(text, Modifier.padding(start = 24.dp, top = 14.dp, bottom = 4.dp), color = c.dim)
 
 @Composable
 private fun DjSwitchRow(title: String, desc: String?, on: Boolean, c: SheetColours, onClick: () -> Unit) {
@@ -146,7 +148,7 @@ private fun DjSwitchRow(title: String, desc: String?, on: Boolean, c: SheetColou
         .clickable(onClick = onClick).padding(horizontal = 24.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(Modifier.weight(1f)) {
-            Body(title, color = c.ink, weight = FontWeight.Medium, maxLines = 2)
+            Body(title, color = c.ink, weight = if (Looks.on("popups")) FontWeight.Bold else FontWeight.Medium, maxLines = 2)
             if (desc != null) Small(desc, color = c.dim, maxLines = 3)
         }
         Switch(on)
@@ -155,6 +157,8 @@ private fun DjSwitchRow(title: String, desc: String?, on: Boolean, c: SheetColou
 
 @Composable
 private fun DjChoices(labels: List<String>, picked: Int, c: SheetColours, onPick: (Int) -> Unit) {
+    // the web's DJ pop-up: one segmented bar (the "popups" look); off: the outlined chips
+    if (Looks.on("popups")) { PopSegmented(labels, picked, c.accent(), c.ink, Modifier.padding(horizontal = 24.dp, vertical = 4.dp), onPick); return }
     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
     androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

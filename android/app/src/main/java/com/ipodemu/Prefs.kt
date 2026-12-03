@@ -320,6 +320,10 @@ class Prefs(ctx: Context) {
     var adminGuided: Boolean
         get() = sp.getBoolean("adminGuided", false)
         set(v) = sp.edit().putBoolean("adminGuided", v).apply()
+    /** The new looks turned back to the old ones (player/Looks), kept in the account so the web follows. */
+    var oldLooks: Set<String>
+        get() = sp.getStringSet("oldlooks", null) ?: emptySet()
+        set(v) = sp.edit().putStringSet("oldlooks", v).apply()
     /** Search's recent searches, newest first (see player/RecentSearches). */
     var recentSearches: List<String>
         get() = (sp.getString("recentsearches", "") ?: "").split('\n').filter { it.isNotEmpty() }

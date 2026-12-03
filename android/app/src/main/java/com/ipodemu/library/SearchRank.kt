@@ -112,7 +112,8 @@ object SearchRank {
     }
 
     private fun best(t: String, words: List<String>, weight: Int, fuzzy: Boolean, shortOk: Boolean = false): Int {
-        var best = 0
+        // the whole field typed without its spaces is as good as the word ("golddust" is "Gold Dust": owner, 3 Dec; the web's Search.cs too)
+        var best = if (words.size > 1 && words.joinToString("") == t) weight * 3 else 0
         for (w in words) {
             val s = when {
                 w == t -> weight * 3
@@ -152,14 +153,22 @@ object SearchRank {
     }
 
     /** The items that match, best first. Typos are tried only when fewer than [enough] match cleanly. */
-    fun <T> rank(items: List<T>, doc: (T) -> Doc, query: String, take: Int, enough: Int = 4): List<T> {
+    /**
+     * [boost] adds to a match's score (never makes a match): the person's own songs (favourites, rated, offline) come first among close matches
+     * (owner, 3 Dec: "golddust" gave Danny Brown's "Golddust" above their own favourite, offline "Gold Dust" by DJ Fresh). The web's Search.cs too.
+     */
+    fun <T> rank(items: List<T>, doc: (T) -> Doc, query: String, take: Int, enough: Int = 4, boost: ((T) -> Int)? = null): List<T> {
         val q = Query(query)
         if (q.empty) return emptyList()
         fun run(fuzzy: Boolean) = items.mapNotNull { val s = score(q, doc(it), fuzzy); if (s > 0) it to s else null }
         var hits = run(false)
         if (hits.size < enough) hits = run(true)
+        if (boost != null) hits = hits.map { it.first to it.second + boost(it.first).coerceIn(0, MAX_BOOST) }
         return hits.sortedByDescending { it.second }.take(take).map { it.first }
     }
+
+    /** The most a person's own song is lifted: enough to pass a slightly better match by a stranger, not an exact title over a word start. */
+    const val MAX_BOOST = 40
 
     /** True when every typed word hits, with typos allowed: for filtering online catalog results. */
     fun matches(query: String, title: String, artist: String, album: String = "") = score(Query(query), Doc(title, artist, album), true) > 0

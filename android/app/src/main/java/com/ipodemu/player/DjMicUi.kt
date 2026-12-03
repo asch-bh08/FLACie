@@ -244,11 +244,17 @@ fun DjMicButton(size: Dp = 44.dp, tint: Color = Color.White, glass: Color = Colo
 @Composable
 private fun MicWhyDialog(onContinue: () -> Unit, onDismiss: () -> Unit) {
     val sc = LocalScheme.current
+    val djPop = if (Looks.on("popups")) popupColours() else null
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
         // scrolls when a phone on its side at big text is shorter than the words (Continue was below the screen), the buttons wrap on a narrow one,
         // and the words are never cut (Txt is one line unless told)
         androidx.compose.foundation.layout.Column(
-            Modifier.widthIn(max = 420.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp)).background(sc.top.mix(Color.Black, .4f))
+            Modifier.widthIn(max = 420.dp)
+                // the "popups" look: the DJ panel's card; off: as it was
+                .then(if (djPop != null) Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(22.dp))
+                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(djPop.top(), djPop.bottom())))
+                    .border(1.dp, djPop.accent().copy(alpha = .24f), androidx.compose.foundation.shape.RoundedCornerShape(22.dp))
+                    else Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp)).background(sc.top.mix(Color.Black, .4f)))
                 .verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp),
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp),
         ) {

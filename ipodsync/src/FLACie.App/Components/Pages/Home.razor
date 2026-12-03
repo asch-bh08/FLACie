@@ -83,7 +83,7 @@ var lastTrack = LastPlayed;
             @* the circle selector as the owner drew it (1 Dec): Quick picks and Your playlists, one display between them. Up in the hero over its cover
                art (owner, 2 Dec: "use the hero's room, make it bigger and better"): on a PC a dial, the two halves of one ring of covers hugging the big
                display, their headings outside; on a phone two half circles on opposite edges (OrbitPair) *@
-            <OrbitPair Left="@(new OrbitPair.Side("Quick picks", "QUICK PICK", qp is null ? [] : QuickItems(qp), QuickHead(qp), "left"))"
+            <OrbitPair Infinity="true" Left="@(new OrbitPair.Side("Quick picks", "QUICK PICK", qp is null ? [] : QuickItems(qp), QuickHead(qp), "left"))"
                        Right="@(new OrbitPair.Side("Your playlists", "PLAYLIST", PlaylistItems(), PlaylistsHead, "right"))"
                        Playing="@PlayingItem()" />
         }

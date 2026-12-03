@@ -3,7 +3,7 @@
    plays, so a stray click never starts the wrong song). Each ring leaves a gap on the side facing the display, so it never hides a cover.
    On a phone the two rings become half circles on opposite edges, each with its own display beside it, to save room; a swipe up or down turns
    the half circle (flacie.js orbitTurn) and the cover nearest the display is the one shown. *@
-<section class="opair @(Ring(Left).Count == 0 || Ring(Right).Count == 0 ? "single" : "")" aria-label="Quick picks and your playlists">
+<section class="opair @(Infinity ? "inf" : "") @(Ring(Left).Count == 0 || Ring(Right).Count == 0 ? "single" : "")" aria-label="Quick picks and your playlists">
     @foreach (var side in new[] { Left, Right })
     {
         var s = side; var shown = ShownOf(s);
@@ -37,6 +37,9 @@
 </section>
 
 @code {
+    /// <summary>The infinity at every width (owner, 3 Dec: mockup 23): the two rings side by side with the display where they meet, on a phone too
+    /// (no half circles on the edges).</summary>
+    [Parameter] public bool Infinity { get; set; }
     /// <summary>One ring: its covers, its heading (with the section's own buttons), and what its display calls an item ("QUICK PICK").</summary>
     public sealed record Side(string Label, string Kind, IReadOnlyList<Orbit.Item> Items, RenderFragment Head, string Class);
 

@@ -2434,7 +2434,7 @@ document.addEventListener("click", (e) => {
   let ring = null, x0 = 0, y0 = 0, t0 = 0, moved = false, dead = false;
   addEventListener("pointerdown", (e) => {
     const stage = e.target.closest?.(".opair-stage");
-    if (!stage || !narrow()) return;
+    if (!stage || !narrow() || stage.closest(".opair.inf")) return;   // (the infinity, mockup 23, doesn't turn: its covers are tapped)
     ring = stage.querySelector("[data-orbit-turn]"); if (!ring) return;
     x0 = e.clientX; y0 = e.clientY; t0 = +(ring.dataset.turn || 0); moved = false; dead = false;
   }, true);
@@ -2457,7 +2457,7 @@ document.addEventListener("click", (e) => {
   addEventListener("pointerup", up, true); addEventListener("pointercancel", up, true);
   // a cover tapped on the arc turns the short way round to the middle
   addEventListener("click", (e) => {
-    const item = e.target.closest?.(".opair-stage .opair-item"); if (!item || !narrow()) return;
+    const item = e.target.closest?.(".opair-stage .opair-item"); if (!item || !narrow() || item.closest(".opair.inf")) return;
     const r = item.closest("[data-orbit-turn]"), all = [...r.querySelectorAll(".opair-item")], i = all.indexOf(item), n = all.length;
     const now = -(+(r.dataset.turn || 0)) / STEP; let d = (i - now) % n; if (d > n / 2) d -= n; if (d < -n / 2) d += n;
     r.dataset.turn = String(-Math.round(now + d) * STEP); paint(r);
@@ -2466,7 +2466,7 @@ document.addEventListener("click", (e) => {
   // rings don't turn
   const ringObserver = new MutationObserver(() => document.querySelectorAll("[data-orbit-turn]").forEach((r) => {
     if (r.dataset.turn) return;
-    if (!narrow()) { r.dataset.turn = "0"; return; }
+    if (!narrow() || r.closest(".opair.inf")) { r.dataset.turn = "0"; return; }
     const k = Math.min(2, r.querySelectorAll(".opair-slot").length - 1);
     r.dataset.turn = String(-Math.max(0, k) * STEP); paint(r);
     if (k > 0) r.querySelectorAll(".opair-item")[k]?.click();

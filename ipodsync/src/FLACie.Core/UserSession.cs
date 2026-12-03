@@ -618,6 +618,8 @@ public sealed class UserSession
                 }
                 foreach (var d in Profile["deleted"] as JsonArray ?? []) sb.Append('-').Append(d?.ToString());
                 foreach (var h in Profile["hidden"] as JsonArray ?? []) sb.Append('~').Append(h?.ToString());
+                // the favourites and ratings too: a song loved on the web shows on the phone within seconds, as Spotify's (owner, 3 Dec)
+                sb.Append("#f").Append(Profile["favorites"]?.ToJsonString()).Append("#g").Append(Profile["favgone"]?.ToJsonString()).Append("#r").Append(Profile["ratings"]?.ToJsonString());
                 text = sb.ToString();
             }
             return Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(text)))[..12].ToLowerInvariant();

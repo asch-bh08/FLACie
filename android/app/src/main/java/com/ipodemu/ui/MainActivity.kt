@@ -274,9 +274,10 @@ class MainActivity : ComponentActivity() {
     override fun onGenericMotionEvent(event: MotionEvent): Boolean =
         (wheelMode && ipodView?.onHat(event) == true) || super.onGenericMotionEvent(event)
 
-    // FLACie Web playlist changes reach the open app within about ten seconds (owner, 5 Nov)
+    // FLACie Web's changes (playlists, favourites, ratings) reach the open app within a few seconds (owner, 5 Nov; 3 Dec: "as Spotify, it updates
+    // instantly"): a cheap stamp asked every 4 s, the account fetched only when it changed
     private val playlistPoll = object : Runnable {
-        override fun run() { app.account.checkWebPlaylists(); idleHandler.postDelayed(this, 10_000L) }
+        override fun run() { app.account.checkWebPlaylists(); idleHandler.postDelayed(this, 4_000L) }
     }
     override fun onPause() { idleHandler.removeCallbacks(idleCheck); idleHandler.removeCallbacks(playlistPoll); super.onPause() }
 

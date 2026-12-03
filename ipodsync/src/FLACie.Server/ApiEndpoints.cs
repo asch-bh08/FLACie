@@ -205,6 +205,15 @@ public static class ApiEndpoints
             return Results.Json(new { rev = s.PlaylistsRevision });
         });
 
+        // the phone saved the account (a favourite, a playlist, a rating): the server reads it again now, so open web pages show it at once (owner, 3 Dec:
+        // "if I fav a song it doesn't show on the phone till ... can't we call the update when the thing happens")
+        app.MapPost("/api/account/changed", async (HttpContext ctx, SessionStore store, JellyfinClient jf) =>
+        {
+            if (await Who(ctx, store, jf) is not { } s) return Results.Unauthorized();
+            var changed = await s.RefreshProfileAsync(jf, ctx.RequestAborted);
+            return Results.Json(new { changed });
+        }).DisableAntiforgery();
+
         // "music played" from the phone for songs that do not go through Jellyfin (the NAS, the file mover): the server cannot see those streams, so the app says
         // when one starts, that it is still playing (about every ten seconds) and when it stops. Jellyfin songs are never reported: Jellyfin announces them itself.
         app.MapPost("/api/played", async (HttpContext ctx, SessionStore store, JellyfinClient jf, PlayTracker plays, Notifier notify, PlayedReport r) =>

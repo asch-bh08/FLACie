@@ -264,6 +264,8 @@ class FlacieWebClient(private val prefs: Prefs) {
 
     /** A stamp of this account's playlists on FLACie Web: differs after any change made there (the phone polls it, see [PlaylistWatch]). */
     fun playlistsRev(): String = JSONObject(send("/api/playlists/rev", "GET")).optString("rev")
+    /** The phone saved the account (a favourite, a playlist): FLACie Web reads it again, so its open pages show the change at once. */
+    fun accountChanged() { send("/api/account/changed", "POST", "{}") }
 
     /** Devices, "Where you were": every device's last day of play states (owner, 25 Nov). */
     fun where(): List<WhereYouWere.Device> = WhereYouWere.parse(send("/api/where", "GET"))

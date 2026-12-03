@@ -254,6 +254,8 @@ class AccountSync(private val app: App) {
         if (prefs.hasJellyfinAccount) try { pushJellyfin(profile) } catch (e: Exception) { failure = e }
         failure?.let { throw it }
         prefs.accountSyncedAt = System.currentTimeMillis()
+        // FLACie Web reads the account again now, so an open web page shows the change at once (owner, 3 Dec: "can't we call the update when the thing happens")
+        try { FlacieWebClient(prefs).takeIf { it.available }?.accountChanged() } catch (_: Exception) { }
     }
 
     private suspend fun pushJellyfin(profile: JSONObject) {

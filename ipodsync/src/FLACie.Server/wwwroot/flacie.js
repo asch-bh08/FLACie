@@ -893,14 +893,17 @@ window.flacie = (() => {
       if (restoring || saveTimer) return;
       saveTimer = setTimeout(() => { saveTimer = 0; if (restoring) return; const m = read(); m[here()] = scrollY; try { sessionStorage.setItem(KEY, JSON.stringify(m)); } catch { } }, 200);
     }, { passive: true });
+    // the person scrolls while it waits: their scroll wins
+    for (const ev of ["wheel", "touchstart", "keydown"]) addEventListener(ev, () => { restoring = 0; }, { passive: true });
     addEventListener("popstate", () => {
       const y = read()[here()];
       if (!(y > 0)) return;
-      const until = Date.now() + 3000, id = ++restoring;
+      // up to 8 s for the list to grow back (3 s was too short on a busy PC or a slow line: Back landed half way, 3 Dec); then as far as it goes
+      const until = Date.now() + 8000, id = ++restoring;
       const go = () => {
         if (id !== restoring) return;
         if (document.documentElement.scrollHeight >= y + innerHeight * 0.5) { scrollTo(0, y); setTimeout(() => { if (id === restoring) { scrollTo(0, y); restoring = 0; } }, 250); return; }
-        if (Date.now() < until) setTimeout(go, 100); else restoring = 0;
+        if (Date.now() < until) setTimeout(go, 100); else { scrollTo(0, Math.min(y, document.documentElement.scrollHeight - innerHeight)); restoring = 0; }
       };
       setTimeout(go, 60);
     });

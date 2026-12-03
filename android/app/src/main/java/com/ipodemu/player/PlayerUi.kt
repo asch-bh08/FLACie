@@ -1006,7 +1006,8 @@ private fun HomeHero(last: Track?, nav: PlayerNav, onShuffleAll: () -> Unit, art
                         ArtImage(key, Modifier.fillMaxSize().then(if (arts.size == 1) Modifier.pan() else Modifier.drift()), corner = 0.dp)
                     }
                 }
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x55000000), .25f to Color.Transparent, .45f to Palette.bg.copy(alpha = .35f), .8f to Palette.bg.copy(alpha = .9f), 1f to Palette.bg)))
+                // (into the page's own colour, the cover's wash: into the plain dark it left a hard band under the hero, owner 3 Dec "why the sudden colour change")
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x55000000), .25f to Color.Transparent, .45f to sc.bottom.copy(alpha = .35f), .8f to sc.bottom.copy(alpha = .9f), 1f to sc.bottom)))
             } else Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(cols.tone), Palette.bg))))
             // the web's top bar: the search box at the left (a tap opens Search), then Settings and the account
             Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {

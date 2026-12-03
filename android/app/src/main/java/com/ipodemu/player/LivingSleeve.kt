@@ -534,7 +534,10 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
                 SText(t.artist.ifEmpty { "Unknown Artist" }, Modifier.align(Alignment.CenterVertically).clickable(enabled = t.artist.isNotEmpty()) {
                     nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ARTIST, t.albumArtist.ifEmpty { t.artist }))
                 }, size = 15.5f, weight = FontWeight.Bold)
-                if (fit.chips) Row(Modifier.align(Alignment.CenterVertically), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // on a wide screen (the Fold open, a tablet) they sit on the artist's own line and cost no height: always shown there (owner, 3 Dec:
+                // "where is the labels" on the Fold)
+                val wideRow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+                if (fit.chips || wideRow) Row(Modifier.align(Alignment.CenterVertically), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     // the web's chips: Streaming in blue for a cloud song, the format with its sampling dimmed, and where a library song plays from
                     val cloud = t.source == com.ipodemu.library.TrackSource.CLOUD
                     if (cloud) SleeveChip("Streaming", Color(0xCC12233B), Color(0xFF6DB3FF))

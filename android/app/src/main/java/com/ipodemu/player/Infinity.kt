@@ -46,6 +46,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.animation.core.animateFloat
+import kotlinx.coroutines.launch
 import com.ipodemu.library.Track
 
 /**
@@ -68,70 +73,91 @@ object InfinityLayout {
 data class InfinityItem(val key: String, val artKey: String?, val title: String, val sub: String, val play: () -> Unit, val rows: () -> List<Track>, val open: () -> Unit, val now: Boolean = false)
 
 /**
- * Home's selector, mockup 23 (owner, 3 Dec: "23 but the playlist ... displayed as a rounder square in the centre like it is in the picker wheel,
- * also use the space below it well"): Quick picks round the left loop of an infinity sign and the playlists round the right one; the chosen one
- * big where the loops cross (round for a song, a rounded square for a playlist) with Play; under it its name, and the first songs in it.
- * A tap on a cover only chooses it (and Home takes its colours, [onChosen]); only Play or a song row plays. Up and down stay the page's scroll.
+ * Home's selector (owner, 3 Dec, after b149.8: "use the space better, the album art in the middle bigger, a semi circle on either edge that rotates
+ * with the pics, an infinite carousel"): Quick picks on a half circle at the left edge and the playlists on one at the right, each turned by a
+ * sideways swipe and looping; the cover facing the middle is the one chosen on that side, and the last side touched shows big in the middle (round
+ * for a song, spinning while it plays; a rounded square for a playlist). A tap on the middle plays it (no separate Play button); a tap on a cover
+ * turns it to the middle. Under it its name and its first songs. Up and down stay the page's scroll.
  */
 @Composable
 fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen: (String?) -> Unit = {}) {
     if (picks.isEmpty() && lists.isEmpty()) return
     val sc = LocalScheme.current
     val haptic = LocalHapticFeedback.current
-    // the chosen one: the side (true = a playlist) and its place; the song playing now if it is a quick pick, else the first
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     var onList by rememberSaveable { mutableStateOf(picks.isEmpty()) }
-    var at by rememberSaveable { mutableIntStateOf(picks.indexOfFirst { it.now }.coerceAtLeast(0)) }
-    val side = if (onList) lists else picks
-    val cur = side.getOrNull(at) ?: (picks.firstOrNull() ?: lists.first())
-    val curIsList = (onList && lists.getOrNull(at) != null) || picks.isEmpty()
-    LaunchedEffect(cur.key) { onChosen(cur.artKey) }
-    fun choose(list: Boolean, i: Int) { if (list != onList || i != at) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onList = list; at = i }
+    val step = 36f
+    // each ring's turn in degrees: cover k sits at k * step + turn (0 faces the middle); unbounded, wrapped, so it loops
+    val turnL = remember(picks.size) { androidx.compose.animation.core.Animatable(-(picks.indexOfFirst { it.now }.coerceAtLeast(0)) * step) }
+    val turnR = remember(lists.size) { androidx.compose.animation.core.Animatable(0f) }
+    fun idx(turn: Float, n: Int) = if (n == 0) 0 else (((kotlin.math.round(-turn / step).toInt()) % n) + n) % n
+    val atL = idx(turnL.value, picks.size); val atR = idx(turnR.value, lists.size)
+    val curIsList = (onList && lists.isNotEmpty()) || picks.isEmpty()
+    val cur = if (curIsList) lists[atR] else picks[atL]
+    LaunchedEffect(cur.key) { onChosen(cur.artKey); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+    fun settle(a: androidx.compose.animation.core.Animatable<Float, androidx.compose.animation.core.AnimationVector1D>) =
+        scope.launch { a.animateTo(kotlin.math.round(a.value / step) * step, androidx.compose.animation.core.spring(dampingRatio = .8f, stiffness = 300f)) }
+    fun bring(a: androidx.compose.animation.core.Animatable<Float, androidx.compose.animation.core.AnimationVector1D>, k: Int, n: Int) = scope.launch {
+        val now = -a.value / step; var d = (k - now) % n; if (d > n / 2f) d -= n; if (d < -n / 2f) d += n
+        a.animateTo(-kotlin.math.round(now + d) * step, androidx.compose.animation.core.spring(dampingRatio = .8f, stiffness = 300f))
+    }
+    // the playing song in the middle turns like a record (as the old carousel's did)
+    val spin by androidx.compose.animation.core.rememberInfiniteTransition(label = "spin").animateFloat(0f, 360f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(18000, easing = androidx.compose.animation.core.LinearEasing)), label = "spin")
     BoxWithConstraints(Modifier.fillMaxWidth().semantics { contentDescription = "Quick picks and your playlists" }) {
-        val w = maxWidth
-        val h = 340.dp
-        val a = (w.value * .47f).toDouble(); val cx = w.value / 2.0; val cy = 170.0
-        // bigger (owner, 3 Dec: "too small ... we won't be able to tell what song it is")
-        val coverD = 60.dp; val chosenD = 72.dp; val centreD = 128.dp
+        val w = maxWidth.value
+        val coverD = (w * .15f).coerceIn(48f, 72f)
+        val r = w * .36f                     // each half circle's radius
+        val h = r * 2 + coverD + 8f
+        val cy = h / 2
+        val centreD = (w * .56f).coerceAtMost(300f)
         Column(Modifier.fillMaxWidth()) {
-            Box(Modifier.fillMaxWidth().height(h)) {
-                // the dotted figure of eight the covers sit on
-                Canvas(Modifier.fillMaxSize()) {
-                    val p = Path()
-                    for (k in 0..120) { val (x, y) = InfinityLayout.point(k / 120.0 * Math.PI * 2, a, cx, cy); val o = Offset(x.toFloat() * density, y.toFloat() * density); if (k == 0) p.moveTo(o.x, o.y) else p.lineTo(o.x, o.y) }
-                    drawPath(p, sc.onBg.copy(alpha = .16f), style = Stroke(width = 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 8.dp.toPx()))))
+            Box(Modifier.fillMaxWidth().height(h.dp)) {
+                MonoLabel("Quick picks", Modifier.padding(start = 16.dp), color = sc.onBg.copy(alpha = .75f))
+                MonoLabel("Your playlists", Modifier.align(Alignment.TopEnd).padding(end = 16.dp), color = sc.onBg.copy(alpha = .75f))
+                for (right in listOf(false, true)) {
+                    val items = if (right) lists else picks
+                    if (items.isEmpty()) continue
+                    val turn = if (right) turnR else turnL
+                    val n = items.size
+                    // the ring's centre is off the edge, so a half circle shows; a sideways swipe on it turns it (up and down are the page's)
+                    val ox = if (right) w + r * .42f else -r * .42f
+                    Box(Modifier.fillMaxSize().pointerInput(n, right) {
+                        detectHorizontalDragGestures(onDragEnd = { settle(turn) }, onDragCancel = { settle(turn) }) { ch, dx ->
+                            ch.consume(); onList = right; scope.launch { turn.snapTo(turn.value + (if (right) -dx else dx) * .35f / density) }
+                        }
+                    }) {
+                        for (k in 0 until n) {
+                            var a = (k * step + turn.value) % 360f; if (a > 180f) a -= 360f; if (a < -180f) a += 360f
+                            if (kotlin.math.abs(a) > 84f) continue
+                            val rad = Math.toRadians(a.toDouble())
+                            val x = ox + (if (right) -1 else 1) * r * Math.cos(rad).toFloat(); val y = cy + r * Math.sin(rad).toFloat()
+                            val on = (right == curIsList) && kotlin.math.abs(a) < step / 2
+                            val d = if (on) coverD * 1.12f else coverD
+                            val shape = if (right) RoundedCornerShape((d * .28f).dp) else CircleShape
+                            val it = items[k]
+                            ArtImage(it.artKey, Modifier.offset((x - d / 2).dp, (y - d / 2).dp).size(d.dp)
+                                .graphicsLayer { alpha = 1f - (kotlin.math.abs(a) / 84f) * .45f }
+                                .border(if (on) 3.dp else 2.dp, if (on) sc.accent else Color.White.copy(alpha = .2f), shape).clip(shape)
+                                .clickable { onList = right; bring(turn, k, n) }
+                                .semantics { contentDescription = (if (right) "Playlist " else "") + it.title + ", " + it.sub; selected = on; role = Role.Button },
+                                corner = if (right) (d * .28f).dp else (d / 2).dp)
+                        }
+                    }
                 }
-                MonoLabel("Quick picks", Modifier.padding(start = 16.dp, top = 4.dp), color = sc.onBg.copy(alpha = .75f))
-                MonoLabel("Your playlists", Modifier.align(Alignment.TopEnd).padding(end = 16.dp, top = 4.dp), color = sc.onBg.copy(alpha = .75f))
-                for ((list, items) in listOf(false to picks, true to lists)) items.take(5).forEachIndexed { i, it ->
-                    val on = list == onList && i == at
-                    val d = if (on) chosenD else coverD
-                    val (x, y) = InfinityLayout.point(InfinityLayout.angle(i, minOf(items.size, 5), !list), a, cx, cy)
-                    val shape = if (list) RoundedCornerShape(if (on) 18.dp else 14.dp) else CircleShape
-                    ArtImage(it.artKey, Modifier.offset((x.toFloat() - d.value / 2).dp, (y.toFloat() - d.value / 2).dp).size(d)
-                        .border(if (on) 3.dp else 2.dp, if (on) sc.accent else Color.White.copy(alpha = .2f), shape).clip(shape)
-                        .clickable { choose(list, i) }
-                        .semantics { contentDescription = (if (list) "Playlist " else "") + it.title + ", " + it.sub; selected = on; role = Role.Button },
-                        corner = if (list) 14.dp else d / 2)
-                }
-                // the chosen one, big where the loops cross: round for a song, a rounded square for a playlist (the same shapes as on the loops)
-                val centreShape = if (curIsList) RoundedCornerShape(30.dp) else CircleShape
-                Box(Modifier.offset((cx.toFloat() - centreD.value / 2).dp, (cy.toFloat() - centreD.value / 2).dp).size(centreD)
-                    .border(5.dp, Palette.bg, centreShape).border(7.dp, sc.accent, centreShape).clip(centreShape)
+                // the chosen one, big in the middle; a tap plays it
+                val centreShape = if (curIsList) RoundedCornerShape((centreD * .18f).dp) else CircleShape
+                Box(Modifier.align(Alignment.Center).size(centreD.dp).border(5.dp, Palette.bg, centreShape).border(7.dp, sc.accent, centreShape).clip(centreShape)
                     .clickable(onClick = cur.play).semantics { contentDescription = "Play ${cur.title}"; role = Role.Button }) {
-                    ArtImage(cur.artKey, Modifier.fillMaxSize(), corner = if (curIsList) 30.dp else centreD / 2)
-                }
-                Box(Modifier.offset((cx.toFloat() + centreD.value / 2 - 30).dp, (cy.toFloat() + centreD.value / 2 - 30).dp).size(46.dp).clip(CircleShape)
-                    .background(sc.accent).clickable(onClick = cur.play).semantics { contentDescription = "Play ${cur.title}"; role = Role.Button }, contentAlignment = Alignment.Center) {
-                    GlyphIcon(Glyph.PLAY, Modifier.size(18.dp), Color(DesignColour.readableOn(sc.accent.toArgb())))
-                }
-                // its name under the crossing
-                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    MonoLabel(if (curIsList) "Playlist" else "Quick pick", color = sc.accent)
-                    SerifTitle(cur.title, size = 24f, maxLines = 1, align = TextAlign.Center, italicWords = 0)
-                    KitTxt(cur.sub, KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 1)
+                    ArtImage(cur.artKey, Modifier.fillMaxSize().graphicsLayer { if (!curIsList && cur.now) rotationZ = spin }, corner = if (curIsList) (centreD * .18f).dp else (centreD / 2).dp)
                 }
             }
-            // the space under it (owner: "use the space below it well"): what is in the chosen one, its first three songs; See all opens it
+            Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                MonoLabel(if (curIsList) "Playlist" else if (cur.now) "Playing now" else "Quick pick", color = sc.accent)
+                SerifTitle(cur.title, size = 24f, maxLines = 1, align = TextAlign.Center, italicWords = 0)
+                KitTxt(cur.sub, KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 1)
+            }
+            // what is in the chosen one: its first three songs; See all opens it
             val rows = remember(cur.key) { cur.rows().take(3) }
             if (rows.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

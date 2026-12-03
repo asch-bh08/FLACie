@@ -100,7 +100,7 @@ test.describe('the frame on a PC', () => {
     const bar = (await page.locator('.player .bar').boundingBox())!, play = (await page.locator('.player .play').boundingBox())!;
     expect(Math.abs((play.x + play.width / 2) - (bar.x + bar.width / 2))).toBeLessThan(40);
     const seek = page.locator('.player .seek');
-    const [t0, input, t1] = [(await seek.locator('span').first().boundingBox())!, (await seek.locator('input').boundingBox())!, (await seek.locator('span').last().boundingBox())!];
+    const [t0, input, t1] = [(await seek.locator('.time-restart, span').first().boundingBox())!, (await seek.locator('input').boundingBox())!, (await seek.locator('span').last().boundingBox())!];
     expect(t0.x + t0.width).toBeLessThanOrEqual(input.x + 2); expect(t1.x).toBeGreaterThanOrEqual(input.x + input.width - 2);
     expect(input.width).toBeGreaterThan(200);
     expect(input.y).toBeGreaterThan(play.y);

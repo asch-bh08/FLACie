@@ -157,7 +157,8 @@ class MainActivity : ComponentActivity() {
         applyBrightness()
         super.onResume()
         refreshPermissions()
-        idleHandler.removeCallbacks(playlistPoll); idleHandler.post(playlistPoll)
+        // the open line to FLACie Web: the account's changes (favourites, playlists) arrive as soon as they are saved
+        (application as? com.ipodemu.App)?.account?.startWatching()
         // the app can sit in the background for days: back on screen, a sync over 10 minutes old (or one that failed) is done again
         // downloads that waited while the app was in the background (Android may cut a background app off the network): looked at again now
         (application as? com.ipodemu.App)?.offline?.kick()
@@ -279,7 +280,7 @@ class MainActivity : ComponentActivity() {
     private val playlistPoll = object : Runnable {
         override fun run() { app.account.checkWebPlaylists(); idleHandler.postDelayed(this, 4_000L) }
     }
-    override fun onPause() { idleHandler.removeCallbacks(idleCheck); idleHandler.removeCallbacks(playlistPoll); super.onPause() }
+    override fun onPause() { idleHandler.removeCallbacks(idleCheck); (application as? com.ipodemu.App)?.account?.stopWatching(); super.onPause() }
 
     override fun onDestroy() {
         if (app.ui.permissions === permissionActions) app.ui.permissions = null

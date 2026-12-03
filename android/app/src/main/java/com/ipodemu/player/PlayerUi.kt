@@ -1090,7 +1090,7 @@ private fun HomeSearchDrop(nav: PlayerNav) {
             songs.take(1).map { (it.title + " " + it.artist).lowercase() } + artists.take(1).map { it.name.lowercase() })
             .filter { !it.equals(q, true) }.distinctBy { it.lowercase() }.take(3)
     }
-    fun all() { app.ui.homeSearching = false; if (q.isNotEmpty()) app.prefs.recentSearches = RecentSearches.add(app.prefs.recentSearches, q); nav.push(Screen.Search) }
+    fun all() { app.ui.homeSearching = false; if (q.isNotEmpty()) { app.prefs.recentSearches = RecentSearches.add(app.prefs.recentSearches, q); app.account.schedulePush() }; nav.push(Screen.Search) }
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { app.ui.homeSearching = false })
         Column(Modifier.fillMaxWidth()) {
@@ -2205,7 +2205,7 @@ private fun SongLinkCard(link: com.ipodemu.library.SongLinks.Song) {
 private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = false) {
     val appR = LocalApp.current
     // remembered once the person stops typing for a moment
-    LaunchedEffect(appR.ui.searchQuery) { val q = appR.ui.searchQuery.trim(); if (q.length >= 2) { delay(2500); appR.prefs.recentSearches = RecentSearches.add(appR.prefs.recentSearches, q) } }
+    LaunchedEffect(appR.ui.searchQuery) { val q = appR.ui.searchQuery.trim(); if (q.length >= 2) { delay(2500); appR.prefs.recentSearches = RecentSearches.add(appR.prefs.recentSearches, q); appR.account.schedulePush() } }
     val app = LocalApp.current
     val libRev = rememberLibRev(app.library)
     // the focused text field used to swallow the first Back press; leave the screen straight away

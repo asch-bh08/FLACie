@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -173,12 +174,39 @@ class AccountSync(private val app: App) {
         }
     }
 
+    /**
+     * The open line to FLACie Web while the app is on screen (owner, 3 Dec: "on Spotify if I like a song on web I see it update instantly"): one request
+     * held by the server until the account changes, then the account is fetched and the next request made. A server without the line is asked every 4 s.
+     */
+    private var lineJob: Job? = null
+    private var lineRev = ""
+    fun startWatching() {
+        if (!prefs.signedIn || lineJob?.isActive == true) return
+        lineJob = scope.launch {
+            var noLine = false
+            while (isActive) {
+                try {
+                    val web = FlacieWebClient(prefs)
+                    if (!web.available) { delay(30_000); continue }
+                    val rev = if (noLine) { delay(4_000); web.playlistsRev() } else web.waitRev(lineRev)
+                    if (rev != lineRev) {
+                        if (watch.changed(rev)) { lock.withLock { syncNow() }; watch.taken(rev) }
+                        lineRev = rev
+                    }
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (_: FlacieWebClient.NoWait) { noLine = true }
+                catch (_: Exception) { delay(5_000) }
+            }
+        }
+    }
+    fun stopWatching() { lineJob?.cancel(); lineJob = null }
+
     private var pushJob: Job? = null
     /** Debounced push after a local change (playlist edit, favourite, a service connected). */
     fun schedulePush() {
         if (!prefs.signedIn) return
         pushJob?.cancel()
-        pushJob = scope.launch { delay(4000); try { lock.withLock { push() } } catch (e: Exception) { status = FriendlyError.of(e, "Sync failed") } }
+        pushJob = scope.launch { delay(400); try { lock.withLock { push() } } catch (e: Exception) { status = FriendlyError.of(e, "Sync failed") } }
     }
 
     /** The profile lives in every account this install has: the Jellyfin user's settings and a file on the NAS share.
@@ -311,6 +339,8 @@ class AccountSync(private val app: App) {
             // removals too, with their time, so other devices take them away instead of bringing them back (FavoriteSync)
             .put("favgone", JSONArray().also { a -> ud.favGone.toList().forEach { g -> val m = if (g.t.isBlank()) meta(g.p) else null; a.put(JSONObject().put("p", g.p).put("t", m?.optString("t") ?: g.t).put("a", m?.optString("a") ?: g.a).put("w", g.w)) } })
             .put("ratings", ud.ratings.toJson())
+            // the recent searches follow the account, as on the web (owner, 3 Dec: "searching, everything that could possibly save")
+            .put("searches", JSONArray(p.recentSearches))
             .put("playlists", lists)
             .put("deleted", JSONArray(ud.deletedPlaylists.toList()))
             .put("hidden", JSONArray(p.hiddenPlaylists.toList()))
@@ -372,6 +402,9 @@ class AccountSync(private val app: App) {
         // old on-device playlists hidden on another install stay hidden here
         r.optJSONArray("hidden")?.let { a -> p.hiddenPlaylists = p.hiddenPlaylists + List(a.length()) { a.getString(it) } }
         val incomingRatings = app.userData.ratings.parse(r.optJSONArray("ratings"))
+        // the account's recent searches (the web's and other phones'), this phone's own first, ten at most
+        r.optJSONArray("searches")?.let { a -> val theirs = List(a.length()) { a.optString(it) }.filter { it.isNotBlank() }
+            p.recentSearches = (p.recentSearches + theirs).distinctBy { it.lowercase() }.take(10) }
         // the play history FLACie Web keeps: merged with this phone's plays, so Recently Played (and the car's) follows the account
         val hist = r.optJSONArray("history") ?: JSONArray()
         val incomingHistory = List(hist.length()) { hist.optJSONObject(it) }.filterNotNull().map { HistorySync.Entry(it.optString("p"), it.optString("t"), it.optString("a"), it.optLong("w")) }.filter { it.p.isNotEmpty() }

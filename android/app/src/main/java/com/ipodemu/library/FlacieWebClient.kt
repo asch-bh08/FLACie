@@ -264,6 +264,21 @@ class FlacieWebClient(private val prefs: Prefs) {
 
     /** A stamp of this account's playlists on FLACie Web: differs after any change made there (the phone polls it, see [PlaylistWatch]). */
     fun playlistsRev(): String = JSONObject(send("/api/playlists/rev", "GET")).optString("rev")
+    /**
+     * The open line to the account (`GET /api/account/wait`): answered at once when [rev] is not the account's stamp any more, else held by the server until
+     * the account changes (up to 25 s). Returns the stamp. A server without it answers 404: [NoWait] (the phone then asks every few seconds).
+     */
+    fun waitRev(rev: String): String {
+        val c = open("/api/account/wait?rev=" + java.net.URLEncoder.encode(rev, "UTF-8"), "GET")
+        c.readTimeout = 40_000
+        try {
+            if (c.responseCode == 404) throw NoWait()
+            if (c.responseCode !in 200..299) throw java.io.IOException("http ${c.responseCode}")
+            return JSONObject(c.inputStream.bufferedReader().use { it.readText() }).optString("rev")
+        } finally { c.disconnect() }
+    }
+    class NoWait : java.io.IOException("this FLACie Web has no open line")
+
     /** The phone saved the account (a favourite, a playlist): FLACie Web reads it again, so its open pages show the change at once. */
     fun accountChanged() { send("/api/account/changed", "POST", "{}") }
 

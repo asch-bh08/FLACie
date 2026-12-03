@@ -366,7 +366,15 @@ public sealed class UserSession
         if (Nas is { } na) try { await Task.Run(() => NasClient.WriteText(na, na.ProfilePath, indented), ct); } catch (Exception e) { failure = e; }
         if (Jellyfin is { } ja) try { await jf.PushProfileAsync(ja, compact, ct); } catch (Exception e) { failure = e; }
         if (failure is not null) throw failure;
+        // the account is saved where the phones read it: any phone waiting on it is told now (owner, 3 Dec: "Spotify is instant")
+        AccountChanged?.Invoke();
     }
+
+    /// <summary>The account changed and is saved (this device saved it, or another device's change was read in): a phone waiting on
+    /// <c>/api/account/wait</c> is answered at once.</summary>
+    public event Action? AccountChanged;
+    /// <summary>Tells the phones waiting on this account that it changed (after another device's change was read in).</summary>
+    public void NotifyAccountChanged() => AccountChanged?.Invoke();
 
     long profileSeen;
 
@@ -618,8 +626,10 @@ public sealed class UserSession
                 }
                 foreach (var d in Profile["deleted"] as JsonArray ?? []) sb.Append('-').Append(d?.ToString());
                 foreach (var h in Profile["hidden"] as JsonArray ?? []) sb.Append('~').Append(h?.ToString());
-                // the favourites and ratings too: a song loved on the web shows on the phone within seconds, as Spotify's (owner, 3 Dec)
-                sb.Append("#f").Append(Profile["favorites"]?.ToJsonString()).Append("#g").Append(Profile["favgone"]?.ToJsonString()).Append("#r").Append(Profile["ratings"]?.ToJsonString());
+                // everything else the account keeps too (favourites, ratings, recent searches, settings...): any saved change reaches the phone at once, as
+                // Spotify's (owner, 3 Dec: "do it for adding to playlist and searching, everything that could possibly save"); the save time and the
+                // sign-in details are left out (they change on every save without anything to show)
+                foreach (var (k, v) in Profile) if (k is not ("playlists" or "deleted" or "hidden" or "updated" or "account" or "v")) sb.Append('#').Append(k).Append('=').Append(v?.ToJsonString());
                 text = sb.ToString();
             }
             return Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(text)))[..12].ToLowerInvariant();

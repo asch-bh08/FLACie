@@ -211,8 +211,26 @@ public static class ApiEndpoints
         {
             if (await Who(ctx, store, jf) is not { } s) return Results.Unauthorized();
             var changed = await s.RefreshProfileAsync(jf, ctx.RequestAborted);
+            if (changed) s.NotifyAccountChanged();
             return Results.Json(new { changed });
         }).DisableAntiforgery();
+
+        // GET ?rev= -> { rev }: the phone's open line to its account (owner, 3 Dec: "Spotify is instant"). Answered at once when the account's stamp is not
+        // the one the phone has, else held until the account changes and is saved (a favourite on the web, a playlist edit), at most 25 s; the phone asks
+        // again straight away. No polling: a heart tapped on the web shows on the phone as soon as it is saved.
+        app.MapGet("/api/account/wait", async (HttpContext ctx, string? rev, SessionStore store, JellyfinClient jf) =>
+        {
+            if (await Who(ctx, store, jf) is not { } s) return Results.Unauthorized();
+            ctx.Response.Headers.CacheControl = "no-store";
+            if (s.PlaylistsRevision != (rev ?? "")) return Results.Json(new { rev = s.PlaylistsRevision });
+            var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            void On() => changed.TrySetResult();
+            s.AccountChanged += On;
+            try { await Task.WhenAny(changed.Task, Task.Delay(TimeSpan.FromSeconds(25), ctx.RequestAborted)); }
+            catch (OperationCanceledException) { }
+            finally { s.AccountChanged -= On; }
+            return Results.Json(new { rev = s.PlaylistsRevision });
+        });
 
         // "music played" from the phone for songs that do not go through Jellyfin (the NAS, the file mover): the server cannot see those streams, so the app says
         // when one starts, that it is still playing (about every ten seconds) and when it stops. Jellyfin songs are never reported: Jellyfin announces them itself.

@@ -38,6 +38,8 @@ Owner AFK, "don't stop, don't ask". Nothing deployed to the web. b149.5 is a pre
 | Still failing | 1i-download-tags:532 (the "Recently downloaded" tag on the search list; failed on the old build too), 1x-new-look:142 at 1440 (Info tab: a click waited for a "stable" button on a busy PC), 1z-scroll-kept (Back to /songs restores 688 px of 1500 in the test; restores exactly by hand) |
 | Press-everything (new, 42 page/size runs) | 40 passed; the 2 failures were Server admin's Details dialog (fixed after) |
 | Android unit tests | 1254 pass (2 skipped) |
+| C# tests | 2432 of 2435 pass; the 2 failures (an Alexa recommend test, an Autoplay ordering test) pass when run again alone: timing under load |
+| Released | **b149.5 pre-release**, APK + MSI: https://github.com/asch-bh08/FLACie/releases/tag/v1.0.0-b149.5 (web not deployed) |
 | Phone smoke on the b149.5 APK | 26 of 27: the new ring-seek check moved the song 2.7 s with the page still, under its first 3 s bar (set to 1.5 s for the mock's short songs) |
 | Phone weak signal (EDGE) | two skips played in 0.7 s and 0.5 s |
 | Phone resources | 125 MB memory, ~7 % of a core while playing with Now Playing open (one read 48 %); "slow frames 100 %" is the emulator's software GPU, not meaningful |

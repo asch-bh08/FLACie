@@ -36,6 +36,8 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     public async Task SetVolumeAsync(double v) { Volume = await audio.VolumeAsync(Math.Clamp(v, 0, 1)); if (Volume > 0) lastVolume = Volume; Changed?.Invoke(); }
     public Task ToggleMuteAsync() => SetVolumeAsync(Volume > 0 ? 0 : lastVolume);
     double? beforeMax;
+    /// <summary>The level Max will go back to (null when not at max, or after a reload).</summary>
+    public double? BeforeMax => beforeMax;
     /// <summary>Max in one move, and back to where it was (FLACie.Core.VolumeMax): the bar's Max, a double click on the speaker, M+Shift.</summary>
     public Task ToggleMaxAsync() { var (v, before) = FLACie.Core.VolumeMax.Toggle(Volume, beforeMax); beforeMax = before; return SetVolumeAsync(v); }
     /// <summary>Where the queue came from ("Pop", an album, "Favourites"), shown as "Playing from".</summary>

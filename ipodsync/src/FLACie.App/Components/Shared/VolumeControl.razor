@@ -5,8 +5,7 @@
     @* the sound and the bar follow the pointer in the page itself; the player is told once it is let go (owner, 12 Nov: "glitchy, jumps with the mouse": each
        move went to the server and back, and a redraw in between put the old level back under the pointer). The wheel moves it 5 a notch *@
     <input type="range" min="0" max="100" step="1" value="@((int)Math.Round(Player.Volume * 100))" aria-label="Volume" aria-valuetext="@((int)Math.Round(Player.Volume * 100))%" style="--fill:@((int)Math.Round(Player.Volume * 100))%"
-           oninput="flacie.volume(this.value / 100); this.style.setProperty('--fill', this.value + '%')"
-           onwheel="event.preventDefault(); this.value = Math.max(0, Math.min(100, Number(this.value) + (event.deltaY < 0 ? 5 : -5))); this.dispatchEvent(new Event('input', { bubbles: true })); this.dispatchEvent(new Event('change', { bubbles: true }))"
+           oninput="flacie.userVolume(this.value / 100); this.style.setProperty('--fill', this.value + '%')"
            @onchange="OnVolume" />
     @* Max in one move, and back to where it was (owner, 30 Nov: "vibe moments"; FLACie.Core.VolumeMax). Out of sight in the bar (a button more
        moved Play off the middle): the mini player presses it, and the visible one is in Now Playing's Sound pop-up; here a double click on the

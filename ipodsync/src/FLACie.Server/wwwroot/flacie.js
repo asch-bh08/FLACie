@@ -18,6 +18,7 @@ window.flacie = (() => {
   // "Volume limit" (as on the phone): the volume never goes above this share, whatever the slider says; 1 = off, kept in this browser
   let volLimit = 1;
   try { const l = parseFloat(localStorage.getItem("flacie.volLimit")); if (l > 0 && l <= 1) volLimit = l; } catch { }
+  let userVolAt = -1e9;
   const applyVol = () => { audio.volume = Math.min(1, Math.max(0, Math.min(baseVolume, volLimit) * fadeGain * loudGain * xfadeGain)) * duckGain; };
   // fade between songs: the end fades out and the start fades in (not across the tracks of one album); the same arithmetic as the app: cosine, over at most a third of the song
   const cosFade = (rem, f) => rem >= f ? 1 : rem <= 0 ? 0 : 0.5 - 0.5 * Math.cos(Math.PI * rem / f);
@@ -1853,10 +1854,16 @@ window.flacie = (() => {
       return Math.round(volLimit * 100);
     },
     // even out volume: the song's own gain as a multiplier (1 = untouched)
+    // the song's own even-out gain (1 = untouched), for the volume dial's numbers
+    loudGain() { return loudGain; },
     loud(f) { if (f === undefined || f === null) return audio.volume; loudGain = Math.min(4, Math.max(0, Number(f) || 1)); applyVol(); return audio.volume; },
-    volume(v) {
+    // the person moving a volume bar or the dial: applied at once, and for a moment the server's echoes of the earlier levels are ignored (they
+    // land after the next notch or drag step and would put the old level back)
+    userVolume(v) { userVolAt = performance.now(); return this.volume(v, true); },
+    volume(v, mine) {
       // the graphs read their own twin of the stream at full volume, so they look the same at any volume
       if (v === undefined || v === null) return baseVolume;
+      if (!mine && performance.now() - userVolAt < 900) return baseVolume;
       const x = Math.min(1, Math.max(0, v));
       baseVolume = x; applyVol();
       if (djAudio) djAudio.volume = clipVol();
@@ -2490,4 +2497,105 @@ document.addEventListener("click", (e) => {
   // once there is a body (a page loading this script in its head has none yet)
   const watchRing = () => ringObserver.observe(document.body, { childList: true, subtree: true });
   if (document.body) watchRing(); else addEventListener("DOMContentLoaded", watchRing, { once: true });
+})();
+
+// ---- the volume's feel (owner, 3 Dec: "exponential, so if I swipe fast or drag with the mouse it goes faster") and the volume dial ----
+// Same rule as FLACie.Core.VolumeFeel and the phone's VolumeFeel.kt: slow drags follow the pointer, fast ones go up to four times as far.
+(() => {
+  const gain = (speed) => Math.min(4, Math.exp(Math.max(0, Math.abs(speed) - 0.3) * 1.6));
+  const clamp = (v) => Math.min(1, Math.max(0, v));
+  const fire = (el, type) => el.dispatchEvent(new Event(type, { bubbles: true }));
+
+  // every volume slider: a press puts the level where it is pressed, then a drag moves it by the drag times the gain
+  document.addEventListener("pointerdown", (e) => {
+    const r = e.target.closest && e.target.closest('input[type=range][aria-label="Volume"]');
+    if (!r || e.button > 0 || r.disabled) return;
+    e.preventDefault();
+    const box = r.getBoundingClientRect();
+    let level = clamp((e.clientX - box.left) / box.width), lx = e.clientX, lt = e.timeStamp;
+    const set = () => { r.value = String(Math.round(level * 100)); fire(r, "input"); };
+    set();
+    try { r.setPointerCapture(e.pointerId); } catch { }
+    r.focus({ preventScroll: true });
+    const move = (ev) => {
+      const dx = ev.clientX - lx, dt = Math.max(1, ev.timeStamp - lt);
+      level = clamp(level + (dx / box.width) * gain(dx / dt)); lx = ev.clientX; lt = ev.timeStamp; set();
+    };
+    const up = () => { r.removeEventListener("pointermove", move); r.removeEventListener("pointerup", up); r.removeEventListener("pointercancel", up); fire(r, "change"); };
+    r.addEventListener("pointermove", move); r.addEventListener("pointerup", up); r.addEventListener("pointercancel", up);
+  }, true);
+
+  // the wheel on any volume bar or the dial: 2% a notch, up to three times that when the wheel is spun fast (notches under 80 ms apart)
+  const wheelStep = (el, e) => {
+    const dt = e.timeStamp - (el._wheelAt || -1e9); el._wheelAt = e.timeStamp;
+    const fast = dt < 80 ? Math.min(3, 80 / Math.max(dt, 1)) : 1;
+    return (e.deltaY < 0 || e.deltaX < 0 ? 1 : -1) * 0.02 * fast;
+  };
+  document.addEventListener("wheel", (e) => {
+    const r = e.target.closest && e.target.closest('input[type=range][aria-label="Volume"]');
+    if (!r || r.disabled || (!e.deltaY && !e.deltaX)) return;
+    e.preventDefault();
+    r.value = String(Math.round(clamp(Number(r.value) / 100 + wheelStep(r, e)) * 100)); fire(r, "input");
+    clearTimeout(r._wheelT); r._wheelT = setTimeout(() => fire(r, "change"), 250);
+  }, { capture: true, passive: false });
+
+  // the dial: drag round it (faster turns go further), the wheel, the arrow keys; it clicks every 5% (a buzz on phones that have one)
+  const paint = (d, level) => {
+    d.style.setProperty("--lv", String(level));
+    d.style.setProperty("--ang", (135 + 270 * level) + "deg");
+    const pct = d.querySelector(".vd-pct"), db = d.querySelector(".vd-db");
+    if (pct) pct.textContent = Math.round(level * 100) + "%";
+    if (db) db.textContent = level <= 0.0005 ? "Silent" : level >= 0.9995 ? "0 dB" : (20 * Math.log10(level)).toFixed(1) + " dB";
+    d.setAttribute("aria-valuenow", String(Math.round(level * 100)));
+    d.setAttribute("aria-valuetext", Math.round(level * 100) + "%");
+    d.querySelectorAll(".vd-tick").forEach((t, i) => t.classList.toggle("lit", i / 20 <= level + 1e-9));
+    const tick = Math.floor(level * 20 + 1e-9);
+    if (d._tick !== undefined && tick !== d._tick) {
+      try { navigator.vibrate && navigator.vibrate(tick === 0 || tick === 20 ? 18 : 5); } catch { }
+      // a small press of the knob for each click (an animation of its own: no forced layout on every notch)
+      const face = d.querySelector(".vd-face");
+      if (face && face.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) face.animate([{ scale: "1" }, { scale: ".97" }, { scale: "1" }], { duration: 120, easing: "ease-out" });
+    }
+    d._tick = tick;
+  };
+  const commit = (d) => { const inp = d.querySelector("input.vd-value"); if (inp) { inp.value = String(Math.round(d._level * 100)); fire(inp, "change"); } };
+  const setLevel = (d, level, live = true) => { d._userAt = performance.now(); d._level = clamp(level); paint(d, d._level); if (live) window.flacie.userVolume(d._level); };
+  const stats = (d) => {
+    const s = d.closest(".vdial-page")?.querySelector("[data-stat=song]");
+    if (s && window.flacie.loudGain) { const f = window.flacie.loudGain(); s.textContent = f <= 0 ? "Silent" : Math.abs(f - 1) < 0.005 ? "Untouched" : ((f > 1 ? "+" : "") + (20 * Math.log10(f)).toFixed(1) + " dB"); }
+  };
+  const bind = (d) => {
+    if (d._bound) return; d._bound = true;
+    d._level = clamp(Number(d.dataset.level) || 0); paint(d, d._level); stats(d);
+    const knob = d.querySelector(".vd-face") || d;
+    knob.addEventListener("pointerdown", (e) => {
+      if (e.button > 0) return;
+      e.preventDefault();
+      const box = knob.getBoundingClientRect(), cx = box.left + box.width / 2, cy = box.top + box.height / 2, rad = box.width / 2;
+      let la = Math.atan2(e.clientY - cy, e.clientX - cx) * 180 / Math.PI, lt = e.timeStamp;
+      try { knob.setPointerCapture(e.pointerId); } catch { }
+      d.classList.add("vd-held"); d.focus({ preventScroll: true });
+      const move = (ev) => {
+        const a = Math.atan2(ev.clientY - cy, ev.clientX - cx) * 180 / Math.PI;
+        let da = a - la; if (da > 180) da -= 360; if (da < -180) da += 360;
+        const dt = Math.max(1, ev.timeStamp - lt), speed = (Math.abs(da) * Math.PI / 180 * rad) / dt;
+        setLevel(d, d._level + (da / 270) * gain(speed)); la = a; lt = ev.timeStamp;
+      };
+      const up = () => { knob.removeEventListener("pointermove", move); knob.removeEventListener("pointerup", up); knob.removeEventListener("pointercancel", up); d.classList.remove("vd-held"); commit(d); };
+      knob.addEventListener("pointermove", move); knob.addEventListener("pointerup", up); knob.addEventListener("pointercancel", up);
+    });
+    d.addEventListener("wheel", (e) => { if (!e.deltaY && !e.deltaX) return; e.preventDefault(); setLevel(d, d._level + wheelStep(d, e)); clearTimeout(d._wt); d._wt = setTimeout(() => commit(d), 250); }, { passive: false });
+    d.addEventListener("keydown", (e) => {
+      const step = { ArrowUp: 0.02, ArrowRight: 0.02, ArrowDown: -0.02, ArrowLeft: -0.02, PageUp: 0.1, PageDown: -0.1 }[e.key];
+      const to = e.key === "Home" ? 0 : e.key === "End" ? 1 : undefined;
+      if (step === undefined && to === undefined) return;
+      e.preventDefault(); setLevel(d, to ?? d._level + step); commit(d);
+    });
+  };
+  // dials come and go with the pop-up; each is wired once, and a level changed elsewhere (Max, Min, another device) is drawn on it
+  // (not for a moment after the person moved it: the server's echo of the last notch can land after the next one and undo it)
+  window.flacie.dialSync = (level) => document.querySelectorAll(".vdial").forEach((d) => { bind(d); if (performance.now() - (d._userAt || -1e9) < 900) { stats(d); return; } d._level = clamp(level); paint(d, d._level); stats(d); });
+  // (only added nodes are looked at: the page changes every second while a song plays)
+  new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.matches(".vdial")) bind(n); else n.querySelectorAll && n.querySelectorAll(".vdial").forEach(bind); } })
+    .observe(document.documentElement, { childList: true, subtree: true });
 })();

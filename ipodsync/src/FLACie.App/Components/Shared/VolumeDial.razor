@@ -1,0 +1,56 @@
+@inherits UserComponent
+@inject IJSRuntime DialJs
+@* The volume dial (owner, 3 Dec: "a volume dial with nice UI and theme that matches, with a max min button and nice dials clicks haptics and
+   feedback as well as stats"): the Sound pop-up's second page. Drag round the dial (a fast turn goes further, FLACie.Core.VolumeFeel), the wheel
+   or the arrow keys; it clicks every 5% (a buzz on a phone that has one). The sound follows at once; the player is told when it is let go.
+   flacie.js draws it while it moves. *@
+<div class="vdial-page">
+    <div class="vdial-head">
+        <button type="button" class="icon-btn vdial-back" @onclick="OnBack" aria-label="Back to sound options" title="Back"><Icon Name="chevron-left" Size="20" /></button>
+        <b>Volume</b>
+    </div>
+    <div class="vdial" role="slider" tabindex="0" aria-label="Volume dial" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@Pct" aria-valuetext="@Pct%"
+         data-level="@Player.Volume.ToString(System.Globalization.CultureInfo.InvariantCulture)" style="--lv:@Lv; --ang:@Ang">
+        <svg class="vd-arc" viewBox="0 0 240 240" aria-hidden="true">
+            <path class="vd-track" d="M 49.29 190.71 A 100 100 0 1 1 190.71 190.71" pathLength="100" />
+            <path class="vd-fill" d="M 49.29 190.71 A 100 100 0 1 1 190.71 190.71" pathLength="100" />
+        </svg>
+        @for (var i = 0; i <= 20; i++)
+        {
+            <i class="vd-tick @(i % 5 == 0 ? "big" : "") @(i / 20.0 <= Player.Volume + 1e-9 ? "lit" : "")" style="--a:@((135 + 270 * i / 20.0).ToString(System.Globalization.CultureInfo.InvariantCulture))deg" aria-hidden="true"></i>
+        }
+        <div class="vd-face">
+            <span class="vd-pointer" aria-hidden="true"></span>
+            <span class="vd-read"><b class="vd-pct">@Pct%</b><small class="vd-db">@FLACie.Core.VolumeFeel.Db(Player.Volume)</small></span>
+        </div>
+        <input class="vd-value" type="hidden" @onchange="OnValue" />
+    </div>
+    <div class="vdial-ends">
+        <button type="button" class="vd-end @(Player.Volume <= 0.0005 ? "on" : "")" @onclick="Player.ToggleMuteAsync" aria-label="@(Player.Volume <= 0.0005 ? "Volume back up" : "Volume to silent")"><Icon Name="volume-0" Size="18" /><span>Min</span></button>
+        <button type="button" class="vd-end vd-max @(FLACie.Core.VolumeMax.AtMax(Player.Volume) ? "on" : "")" @onclick="Player.ToggleMaxAsync" aria-pressed="@(FLACie.Core.VolumeMax.AtMax(Player.Volume) ? "true" : "false")"
+                aria-label="@(FLACie.Core.VolumeMax.AtMax(Player.Volume) ? "Volume back down" : "Volume to max")" title="Max (Shift+M)"><Icon Name="volume-2" Size="18" /><span>@(FLACie.Core.VolumeMax.AtMax(Player.Volume) ? "Back down" : "Max")</span></button>
+    </div>
+    <dl class="vdial-stats">
+        <div><dt>Level</dt><dd>@Pct%</dd></div>
+        <div><dt>Loudness</dt><dd>@FLACie.Core.VolumeFeel.Db(Player.Volume)</dd></div>
+        <div><dt>Song gain</dt><dd data-stat="song">@(Player.LevelVolume ? "…" : "Untouched")</dd></div>
+        <div><dt>Even out</dt><dd>@(Player.LevelVolume ? "On" : "Off")</dd></div>
+        <div><dt>Fade</dt><dd>@(Player.FadeSecs == 0 ? "Off" : Player.FadeSecs + " s")</dd></div>
+        <div><dt>Before max</dt><dd>@(Player.BeforeMax is double b ? Math.Round(b * 100) + "%" : "—")</dd></div>
+    </dl>
+</div>
+@code {
+    [Parameter] public EventCallback OnBack { get; set; }
+    int Pct => (int)Math.Round(Player.Volume * 100);
+    string Lv => Player.Volume.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+    string Ang => (135 + 270 * Player.Volume).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "deg";
+    double drawn = -1;
+    Task OnValue(ChangeEventArgs e) => int.TryParse(e.Value?.ToString(), out var v) ? Player.SetVolumeAsync(v / 100.0) : Task.CompletedTask;
+    // a level changed by Max, Min or another device: the dial is drawn by flacie.js while it moves, so it is told here
+    protected override async Task OnAfterRenderAsync(bool first)
+    {
+        if (Math.Abs(drawn - Player.Volume) < 1e-6) return;
+        drawn = Player.Volume;
+        try { await DialJs.InvokeVoidAsync("flacie.dialSync", Player.Volume); } catch (JSDisconnectedException) { } catch (InvalidOperationException) { }
+    }
+}

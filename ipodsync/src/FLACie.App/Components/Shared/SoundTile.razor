@@ -9,8 +9,7 @@
         <Icon Name="@(Player.Volume == 0 ? "volume-0" : Player.Volume < 0.5 ? "volume-1" : "volume-2")" Size="22" />
     </button>
     <input class="ls-volpill-bar" type="range" min="0" max="100" step="1" value="@Pct" aria-label="Volume" aria-valuetext="@Pct%" style="--fill:@Pct%"
-           oninput="flacie.volume(this.value / 100); this.style.setProperty('--fill', this.value + '%'); this.nextElementSibling.textContent = this.value + '%'"
-           onwheel="event.preventDefault(); this.value = Math.max(0, Math.min(100, Number(this.value) + (event.deltaY < 0 ? 5 : -5))); this.dispatchEvent(new Event('input', { bubbles: true })); this.dispatchEvent(new Event('change', { bubbles: true }))"
+           oninput="flacie.userVolume(this.value / 100); this.style.setProperty('--fill', this.value + '%'); this.nextElementSibling.textContent = this.value + '%'"
            @onchange="OnVolume" />
     <b class="ls-volpill-num" aria-hidden="true">@Pct%</b>
     <button type="button" class="ls-volpill-more @(Player.LevelVolume || Player.FadeSecs > 0 ? "on" : "")" @onclick="Toggle" aria-label="Sound options" aria-haspopup="dialog" aria-expanded="@(open ? "true" : "false")" title="Sound options">
@@ -20,15 +19,25 @@
     <span class="ls-volpill-word" aria-hidden="true">Volume</span>
     @if (open)
     {
-        <div class="ls-volpill-pop" role="dialog" aria-label="Sound options">
+        <div class="ls-volpill-pop @(dial ? "on-dial" : "")" role="dialog" aria-label="Sound options">
+            @if (dial)
+            {
+                <VolumeDial OnBack="() => dial = false" />
+            }
+            else
+            {
             @* on a narrow window (a tablet, a zoomed laptop) the bar has no room for the slider: it is here instead *@
             <label class="ls-volpill-popbar"><button type="button" class="ls-volpill-mute @(Player.Volume == 0 ? "on" : "")" @onclick="Player.ToggleMuteAsync" @onclick:preventDefault="true" aria-label="@(Player.Volume == 0 ? "Unmute" : "Mute")" title="@(Player.Volume == 0 ? "Unmute" : "Mute")"><Icon Name="@(Player.Volume == 0 ? "volume-0" : "volume-2")" Size="20" /></button>
                 <input class="ls-volpill-bar" type="range" min="0" max="100" step="1" value="@Pct" aria-label="Volume" aria-valuetext="@Pct%" style="--fill:@Pct%"
-                       oninput="flacie.volume(this.value / 100); this.style.setProperty('--fill', this.value + '%')" @onchange="OnVolume" />
+                       oninput="flacie.userVolume(this.value / 100); this.style.setProperty('--fill', this.value + '%')" @onchange="OnVolume" />
             </label>
-            @* Max in one move and back (owner, 30 Nov: "a Max button in the volume pop-up") *@
-            <button type="button" class="vol-max pop-max @(FLACie.Core.VolumeMax.AtMax(Player.Volume) ? "on" : "")" @onclick="Player.ToggleMaxAsync" aria-pressed="@(FLACie.Core.VolumeMax.AtMax(Player.Volume) ? "true" : "false")"
-                    aria-label="@(FLACie.Core.VolumeMax.AtMax(Player.Volume) ? "Volume back down" : "Volume to max")" title="Max (Shift+M)">MAX</button>
+            @* Max in one move and back (owner, 30 Nov: "a Max button in the volume pop-up"), made a proper button (3 Dec: "make this button better"),
+               beside the way into the volume dial *@
+            <div class="pop-vol-row">
+                <button type="button" class="vol-max pop-max @(FLACie.Core.VolumeMax.AtMax(Player.Volume) ? "on" : "")" @onclick="Player.ToggleMaxAsync" aria-pressed="@(FLACie.Core.VolumeMax.AtMax(Player.Volume) ? "true" : "false")"
+                        aria-label="@(FLACie.Core.VolumeMax.AtMax(Player.Volume) ? "Volume back down" : "Volume to max")" title="Max (Shift+M)"><Icon Name="volume-2" Size="18" /><span>@(FLACie.Core.VolumeMax.AtMax(Player.Volume) ? "Back down" : "Max")</span></button>
+                <button type="button" class="pop-dial" @onclick="() => dial = true" aria-label="Open the volume dial"><span class="pop-dial-mini" style="--lv:@Player.Volume.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)" aria-hidden="true"></span><span>Volume dial</span><Icon Name="chevron-right" Size="16" /></button>
+            </div>
             <label class="switch-row sound-row">
                 <span><b>Even out volume</b><small>Loud songs down, quiet ones up</small></span>
                 <input type="checkbox" role="switch" aria-label="Even out volume" checked="@Player.LevelVolume" @onchange="e => Player.SetLevelVolumeAsync((bool)(e.Value ?? false))" />
@@ -44,12 +53,13 @@
                     }
                 </div>
             </div>
+            }
             <button type="button" class="k-close ls-volpill-close" @onclick="Close" aria-label="Close" title="Close"><Icon Name="x" Size="22" /></button>
         </div>
     }
 </div>
 @code {
-    bool open;
+    bool open, dial;
     int Pct => (int)Math.Round(Player.Volume * 100);
     Task OnVolume(ChangeEventArgs e) => int.TryParse(e.Value?.ToString(), out var v) ? Player.SetVolumeAsync(v / 100.0) : Task.CompletedTask;
     void Key(KeyboardEventArgs e) { if (e.Key == "Escape") _ = Close(); }
@@ -57,7 +67,7 @@
     DotNetObjectReference<SoundTile>? me;
     async Task Toggle()
     {
-        open = !open;
+        open = !open; dial = false;
         me ??= DotNetObjectReference.Create(this);
         try { if (open) await PopJs.InvokeVoidAsync("flacie.watchOutside", ".ls-volpill", me); else await PopJs.InvokeVoidAsync("flacie.unwatchOutside"); } catch (Exception) { }
     }

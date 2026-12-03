@@ -22,6 +22,9 @@ Owner AFK, "don't stop, don't ask". Nothing deployed to the web. b149.5 is a pre
 - Known flaky specs made steady: sleep timer (a click raced the countdown), CD player at 1024 (clicked while sliding in). Android CoverReliability's "file missing" check runs off Windows only (Windows replaces files differently from a phone).
 - Server log: the entrance watch's empty knock (every 2 min) no longer logged as a warning; it buried real ones.
 
+## Found after the release (fixed, in the next build)
+- Phone DJ menu: the two volume rows sat 8 dp left of the rows above them (seen in the DJ test's screenshot).
+
 ## Not done / for you
 - Home design: still waiting on your pick (now 21 mockups).
 - Home (phone width, web): a few Quick-pick bubbles overlap, so one can be tapped through another's icon.
@@ -36,7 +39,7 @@ Owner AFK, "don't stop, don't ask". Nothing deployed to the web. b149.5 is a pre
 |---|---|
 | Web suite, full (850 specs, on the build before tonight's web changes) | 819 passed, 16 failed, 2 flaky. Rerun on tonight's build: 11 of the 16 pass. |
 | Still failing | 1i-download-tags:532 (the "Recently downloaded" tag on the search list; failed on the old build too), 1x-new-look:142 at 1440 (Info tab: a click waited for a "stable" button on a busy PC), 1z-scroll-kept (Back to /songs restores 688 px of 1500 in the test; restores exactly by hand) |
-| Press-everything (new, 42 page/size runs) | 40 passed; the 2 failures were Server admin's Details dialog (fixed after) |
+| Press-everything (new, 42 page/size runs) | 40 passed; the 2 failures were Server admin's Details dialog: fixed, and Server admin now passes at both sizes |
 | Android unit tests | 1254 pass (2 skipped) |
 | C# tests | 2432 of 2435 pass; the 2 failures (an Alexa recommend test, an Autoplay ordering test) pass when run again alone: timing under load |
 | Released | **b149.5 pre-release**, APK + MSI: https://github.com/asch-bh08/FLACie/releases/tag/v1.0.0-b149.5 (web not deployed) |

@@ -22,7 +22,7 @@ Owner AFK, "don't stop, don't ask". Nothing deployed to the web. b149.5 is a pre
 - Known flaky specs made steady: sleep timer (a click raced the countdown), CD player at 1024 (clicked while sliding in). Android CoverReliability's "file missing" check runs off Windows only (Windows replaces files differently from a phone).
 - Server log: the entrance watch's empty knock (every 2 min) no longer logged as a warning; it buried real ones.
 
-## Found after the release (fixed, in the next build)
+## Found after b149.5 (fixed, released in b149.6)
 - Web: Back to a long list (Songs) could land half way when the list loaded slowly; now waits up to 8 s, and your own scroll wins.
 - Phone DJ menu: the two volume rows sat 8 dp left of the rows above them (seen in the DJ test's screenshot).
 
@@ -43,6 +43,7 @@ Owner AFK, "don't stop, don't ask". Nothing deployed to the web. b149.5 is a pre
 | Press-everything (new, 42 page/size runs) | 40 passed; the 2 failures were Server admin's Details dialog: fixed, and Server admin now passes at both sizes |
 | Android unit tests | 1254 pass (2 skipped) |
 | C# tests | 2432 of 2435 pass; the 2 failures (an Alexa recommend test, an Autoplay ordering test) pass when run again alone: timing under load |
+| Released (morning) | **b149.6 pre-release** (Android 170 + MSI 1.0.149.6): the DJ menu margin and Back-to-list fix; phone smoke 27/27 on its APK. https://github.com/asch-bh08/FLACie/releases/tag/v1.0.0-b149.6 |
 | Released | **b149.5 pre-release**, APK + MSI: https://github.com/asch-bh08/FLACie/releases/tag/v1.0.0-b149.5 (web not deployed) |
 | Phone smoke on the b149.5 APK | 26 of 27: the new ring-seek check moved the song 2.7 s with the page still, under its first 3 s bar (set to 1.5 s for the mock's short songs) |
 | Phone smoke on the code after b149.5 (DJ menu margin, cold start timing) | **27 of 27** (the ring-seek check now drags on one side of the ring's 12 o'clock seam). One earlier run failed at sign-in ("Can't reach the server": the emulator's network, not the app); the next run passed. Cold start 2.1 s to the first frame. |

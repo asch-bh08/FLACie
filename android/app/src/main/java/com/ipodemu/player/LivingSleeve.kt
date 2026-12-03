@@ -861,7 +861,12 @@ private fun SleeveTime(pos: State<Long>, dur: State<Long>, scrub: State<Float>) 
         append(fmtTime(if (s >= 0f) (s * d).toLong() else pos.value))
         withStyle(SpanStyle(color = InkDim)) { append(" / " + fmtTime(d.coerceAtLeast(0))) }
     }
-    SText(text, Modifier.padding(top = 2.dp), family = SleeveFonts.mono, size = 15f, weight = FontWeight.Medium, align = TextAlign.Center)
+    // a tap on the time goes back to the start of the song, however near the end (owner, 3 Dec: "hard to go back to the beginning without pressing
+    // skip back"); 48 dp tall to hit
+    val app = LocalApp.current
+    SText(text, Modifier.padding(top = 2.dp).clip(RoundedCornerShape(10.dp)).clickable { app.player.seekTo(0L) }
+        .semantics { contentDescription = "Back to the start of the song"; role = androidx.compose.ui.semantics.Role.Button }.heightIn(min = 40.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+        family = SleeveFonts.mono, size = 15f, weight = FontWeight.Medium, align = TextAlign.Center)
 }
 
 /** Lyrics or Info in a card over the cover's place, with its name, the song and a way back to the cover at the top; the content scrolls inside it. */

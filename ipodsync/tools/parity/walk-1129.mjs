@@ -245,6 +245,8 @@ const more = async () => { await openNp(); await tapRe(/^(More|More options)$/, 
 const steps = {
   'library-empty': async () => { await fresh(); await tab('Library'); },
   home: async () => { await fresh(); await tab('Home'); },
+  // Home's infinity selector (mockup 23), scrolled into view (the admin's setup card sits above it on a fresh account)
+  'home-infinity': async () => { await fresh(); await tab('Home'); await sleep(1500); for (let k = 0; k < 6; k++) { const hit = nodesNow().find((n) => /Quick picks and your playlists/.test(label(n))); if (hit && hit.y1 < 1100) break; adb(['shell', 'input swipe 540 1800 540 900 400'], { quiet: true }); await sleep(900); } },
   // Library with the songs in (old bug 1: tiles cut at 360); library-empty is only shot before the seed
   library: async () => { await fresh(); await tab('Library'); await sleep(800); },
   // Search > Explore (the chip row under the empty search bar) with the Filters panel open (item 20: the web's one-tap chips), then with Lossless tapped on
@@ -285,7 +287,7 @@ const steps = {
   'ipod-home': async () => { await fresh(); await tab('Settings'); await tapRe(/^Appearance$/, 0.1); await tapRe(/^Mode/, 0.1); await tapRe(/^Classic$/, 0.2); await sleep(3000); },
 };
 const only = arg('screens') ? arg('screens').split(',') : null;
-const ORDER = ['library-empty', 'SEED', 'home', 'search', 'song-menu', 'album', 'artist', 'genre', 'playlist', 'favourites', 'np', 'np-more', 'np-info', 'np-info-seek', 'np-lyrics', 'graph', 'devices', 'car', 'settings', 'settings-look', 'search-empty', 'account-menu', 'import', 'audio-test', 'library', 'library-filters', 'library-filters-on', 'dj-panel'];
+const ORDER = ['library-empty', 'SEED', 'home', 'home-infinity', 'search', 'song-menu', 'album', 'artist', 'genre', 'playlist', 'favourites', 'np', 'np-more', 'np-info', 'np-info-seek', 'np-lyrics', 'graph', 'devices', 'car', 'settings', 'settings-look', 'search-empty', 'account-menu', 'import', 'audio-test', 'library', 'library-filters', 'library-filters-on', 'dj-panel'];
 const out = {};
 // item 35 (owner, 30 Nov: "every page feels like a slightly different app"): one page frame. Each page's title position and its content's left
 // edge are recorded; at the end the pages that differ from the usual at that size are listed (full-screen views have no page frame)

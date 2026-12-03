@@ -21,7 +21,7 @@
     </div>
     @* a seek bar under the song (owner, 12 Nov: the player bar's controls in car mode too) *@
     <div class="car-seek">
-        <span>@Time(Player.Position)</span>
+        <button type="button" class="time-restart" aria-label="Back to the start of the song" title="Back to the start" @onclick="() => Player.Seek(0)">@Time(Player.Position)</button>
         <input type="range" min="0" max="@Math.Max(1, Player.Duration)" step="1" value="@hold.Value(Player.Position)" aria-label="Seek" style="--fill:@Fill()%" @onpointerdown="hold.Press" @onpointerup="hold.Release" @onpointercancel="hold.Release" @oninput="hold.Input" @onchange="OnSeek" />
         <span>@Time(Player.Duration)</span>
     </div>

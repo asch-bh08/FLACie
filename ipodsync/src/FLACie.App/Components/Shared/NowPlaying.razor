@@ -71,7 +71,7 @@
                     <button class="ls-heart @(Session.IsFavorite(t) ? "on" : "")" @onclick="() => { Toast.Hearted(Session, t, SaveProfile); }" aria-label="@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")" title="@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")"><Icon Name="@(Session.IsFavorite(t) ? "heart-fill" : "heart")" Size="24" /></button>
                 </div>
                 <div class="ls-bar">
-                    <div class="ls-times"><span>@Time(Player.Position)</span> <span class="ls-dur">/ @Time(Player.Duration)</span></div>
+                    <div class="ls-times"><button type="button" class="time-restart" aria-label="Back to the start of the song" title="Back to the start" @onclick="() => Player.Seek(0)">@Time(Player.Position)</button> <span class="ls-dur">/ @Time(Player.Duration)</span></div>
                     <div class="ls-transport @(Player.Dj is null ? "" : "has-dj")">
                         @* the DJ for this queue only (a new queue starts on what Settings and the playlist say): first in the row, so the row balances round
                            the play button with the mic at the other end (owner, 7 Nov: "the DJ button on the left"); as on the phone. White when off, the
@@ -224,7 +224,7 @@
                         <div class="ls-side-song"><Cover ArtKey="@(Art.KeyFor(t))" Size="44" /><span><b>@t.Title</b><small>@t.Artist</small></span></div>
                         <div class="ls-side-seek">
                             <input type="range" min="0" max="@Math.Max(1, Player.Duration)" step="1" value="@hold.Value(Player.Position)" aria-label="Seek" aria-valuetext="@Spoken(Player.Position, Player.Duration)" style="--fill:@(Player.Duration > 0 ? Player.Position * 100 / Player.Duration : 0)%" @oninput="hold.Input" @onchange="OnSeek" />
-                            <span class="ls-side-times"><span>@Time(Player.Position)</span><span>@Time(Player.Duration)</span></span>
+                            <span class="ls-side-times"><button type="button" class="time-restart" aria-label="Back to the start of the song" title="Back to the start" @onclick="() => Player.Seek(0)">@Time(Player.Position)</button><span>@Time(Player.Duration)</span></span>
                         </div>
                         <div class="ls-side-tr">
                             <button class="ls-slot ls-slot-shuf @(Player.Shuffle ? "on" : "")" @onclick="() => { Player.ToggleShuffle(); }" aria-label="Shuffle @(Player.Shuffle ? "on" : "off")" aria-pressed="@(Player.Shuffle ? "true" : "false")"><Icon Name="shuffle" Size="20" /><span>Shuffle</span></button>
@@ -429,7 +429,7 @@
                     <form class="menu-new sub" @onsubmit="() => NewPlaylist(t)" @onsubmit:preventDefault="true"><input type="text" placeholder="New playlist name" aria-label="New playlist name" @bind="newName" @bind:event="oninput" maxlength="120" /><button type="submit" class="k-btn-sm" disabled="@(string.IsNullOrWhiteSpace(newName))">Create</button></form>
                     @foreach (var p in Session.Playlists)
                     {
-                        <button role="menuitem" class="sub" @onclick="() => { Toast.Added(Session, p, t, SaveProfile); CloseMore(); }">@p.Name</button>
+                        <button role="menuitem" class="sub pl-pick" @onclick="() => { Toast.Added(Session, p, t, SaveProfile); CloseMore(); }"><Cover ArtKey="@(Session.Resolve(p.Entries.Take(8)).Select(x => x.ArtKey).FirstOrDefault(k => k is not null))" Size="36" Class="pl-thumb" /><span>@p.Name</span><small class="menu-val">@p.Entries.Count</small></button>
                     }
                 }
                 <small class="nps-label">Song</small>

@@ -24,7 +24,7 @@
                     <button class="icon-btn @(Player.Repeat > 0 ? "on" : "")" data-pip="repeat" @onclick="() => { Player.CycleRepeat(); }" aria-label="@(Player.Repeat switch { 1 => "Repeat all", 2 => "Repeat one", _ => "Repeat off" })" title="@(Player.Repeat switch { 1 => "Repeat all", 2 => "Repeat one", _ => "Repeat off" })"><Icon Name="@(Player.Repeat == 2 ? "repeat-one" : "repeat")" /></button>
                 </div>
                 <div class="seek" @onclick:stopPropagation="true">
-                    <span>@Time(Player.Position)</span>
+                    <button type="button" class="time-restart" aria-label="Back to the start of the song" title="Back to the start" @onclick="() => Player.Seek(0)">@Time(Player.Position)</button>
                     <input type="range" min="0" max="@Math.Max(1, Player.Duration)" step="1" value="@hold.Value(Player.Position)" aria-label="Seek" aria-valuetext="@Spoken(Player.Position, Player.Duration)" style="@Fill(hold.Value(Player.Position), Player.Duration)" @onpointerdown="hold.Press" @onpointerup="hold.Release" @onpointercancel="hold.Release" @oninput="hold.Input" @onchange="OnSeek" />
                     <span>@Time(Player.Duration)</span>
                 </div>

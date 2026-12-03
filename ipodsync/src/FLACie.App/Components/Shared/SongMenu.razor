@@ -19,7 +19,8 @@
         <form class="menu-new sub" @onsubmit="NewPlaylist" @onsubmit:preventDefault="true"><input type="text" placeholder="New playlist name" aria-label="New playlist name" @bind="newName" @bind:event="oninput" maxlength="120" /><button type="submit" class="k-btn-sm" disabled="@(string.IsNullOrWhiteSpace(newName))">Create</button></form>
         @foreach (var p in Session.Playlists)
         {
-            <button role="menuitem" class="sub" @onclick="() => { Toast.Added(Session, p, Song, SaveProfile); Close(); }">Add to @p.Name</button>
+            @* each playlist with its cover (owner, 3 Dec: "fix the playlists add to where there's no covers") *@
+            <button role="menuitem" class="sub pl-pick" @onclick="() => { Toast.Added(Session, p, Song, SaveProfile); Close(); }"><Cover ArtKey="@(Session.Resolve(p.Entries.Take(8)).Select(x => x.ArtKey).FirstOrDefault(k => k is not null))" Size="36" Class="pl-thumb" /><span>@p.Name</span><small class="menu-val">@p.Entries.Count</small></button>
         }
     }
     <span class="menu-label" aria-hidden="true">GO TO</span>

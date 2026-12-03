@@ -737,7 +737,11 @@ private fun HomeScreen(nav: PlayerNav, snap: PlayerSnap) {
             androidx.compose.runtime.derivedStateOf { androidx.compose.ui.graphics.lerp(p.tone.value, Color.White, .10f) }, mutableStateOf(base.cardBorder), true)
     }
     Box(Modifier.fillMaxSize().drawBehind { drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(p.tone.value, p.ground.value), endY = size.height * .3f)) }) {
-        androidx.compose.runtime.CompositionLocalProvider(LocalScheme provides scheme) { HomeScreenBody(nav, snap) }
+        androidx.compose.runtime.CompositionLocalProvider(LocalScheme provides scheme) {
+            HomeScreenBody(nav, snap)
+            // typing in Home's box: a dropdown over Home, as Spotify's (owner, 3 Dec: "take over but not"); Home stays under it
+            if (app.ui.homeSearching) HomeSearchDrop(nav)
+        }
     }
 }
 
@@ -817,7 +821,6 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
     val moodCovers by androidx.compose.runtime.produceState(emptyMap<String, List<String>>(), homeRev, moodList) {
         value = kotlinx.coroutines.withContext(Dispatchers.Default) { moodList.associateWith { m -> com.ipodemu.library.HomeShelves.moodTracks(lib, m).mapNotNull { it.artKey }.distinct().take(3) } }
     }
-    if (LocalStyle.current.modern && app.ui.homeSearching) { HomeSearchTakeover(nav, snap); return }
     Column(Modifier.fillMaxSize()) {
         val modern = LocalStyle.current.modern
         if (!modern) TopBar(if (app.prefs.timeInTitle) clock else "FLACie", nav, showBack = false) {
@@ -1054,18 +1057,72 @@ private fun HomeSearchField(nav: PlayerNav, modifier: Modifier = Modifier, focus
     }
 }
 
-/** Home while searching: its search box at the top and the Search page's results under it, filling the page (Back or ✕ gives Home back). */
+/**
+ * Home's search dropdown (owner, 3 Dec: "take over but not", with Spotify's as the picture): Home dimmed under it, the box at the top, and under
+ * the box words to finish the search (past searches), then the best songs (a tap plays), artists and albums with their pictures, and All results,
+ * which opens Search. A tap outside or Back closes it; the typed words stay for the next time.
+ */
 @Composable
-private fun HomeSearchTakeover(nav: PlayerNav, snap: PlayerSnap) {
+private fun HomeSearchDrop(nav: PlayerNav) {
     val app = LocalApp.current
-    BackHandler(enabled = nav.sheet == null && !app.ui.pickerOpen) { app.ui.searchQuery = ""; app.ui.homeSearching = false }
-    Column(Modifier.fillMaxSize()) {
-        Spacer(Modifier.windowInsetsTopHeight(androidx.compose.foundation.layout.WindowInsets.statusBars))
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            HomeSearchField(nav, Modifier.weight(1f), focus = app.ui.searchQuery.isNotEmpty())
-            AccountAction()
+    val sc = LocalScheme.current
+    val q = app.ui.searchQuery.trim()
+    BackHandler(enabled = nav.sheet == null && !app.ui.pickerOpen) { app.ui.homeSearching = false }
+    var songs by remember { mutableStateOf<List<Track>>(emptyList()) }
+    var artists by remember { mutableStateOf<List<com.ipodemu.library.Group>>(emptyList()) }
+    var albums by remember { mutableStateOf<List<com.ipodemu.library.Group>>(emptyList()) }
+    LaunchedEffect(q) {
+        if (q.isEmpty()) { songs = emptyList(); artists = emptyList(); albums = emptyList(); return@LaunchedEffect }
+        delay(120)
+        val lib = app.library
+        val r = withContext(Dispatchers.Default) {
+            val docs = com.ipodemu.library.searchDocs(lib)
+            Triple(com.ipodemu.library.AutoplaySpread.oneVersion(com.ipodemu.library.SearchRank.rank(lib.songs(), { docs.song(it) }, q, 8)).take(4),
+                SearchArtists.matching(lib.artists(), q).take(2),
+                com.ipodemu.library.SearchRank.rank(lib.albums(), { docs.album(it) }, q, 2))
         }
-        Box(Modifier.weight(1f)) { SearchScreen(nav, snap, embedded = true) }
+        songs = r.first; artists = r.second; albums = r.third
+    }
+    val words = remember(q, songs, artists) {
+        (app.prefs.recentSearches.filter { it.startsWith(q, true) && !it.equals(q, true) } +
+            songs.take(1).map { (it.title + " " + it.artist).lowercase() } + artists.take(1).map { it.name.lowercase() })
+            .filter { !it.equals(q, true) }.distinctBy { it.lowercase() }.take(3)
+    }
+    fun all() { app.ui.homeSearching = false; if (q.isNotEmpty()) app.prefs.recentSearches = RecentSearches.add(app.prefs.recentSearches, q); nav.push(Screen.Search) }
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { app.ui.homeSearching = false })
+        Column(Modifier.fillMaxWidth()) {
+            Spacer(Modifier.windowInsetsTopHeight(androidx.compose.foundation.layout.WindowInsets.statusBars))
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                HomeSearchField(nav, Modifier.weight(1f), focus = true)
+                AccountAction()
+            }
+            if (q.isNotEmpty()) Column(
+                Modifier.padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth().heightIn(max = 520.dp).clip(RoundedCornerShape(22.dp))
+                    .background(androidx.compose.ui.graphics.lerp(sc.bottom, Color.Black, .35f)).border(1.dp, sc.accent.copy(alpha = .22f), RoundedCornerShape(22.dp))
+                    .verticalScroll(rememberScrollState()).padding(8.dp),
+            ) {
+                words.forEach { w -> DropRow({ app.ui.searchQuery = w }, "Search for $w", { Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { GlyphIcon(Glyph.SEARCH, Modifier.size(18.dp), sc.onBgDim) } }, w, null) }
+                artists.forEach { a -> DropRow({ app.ui.homeSearching = false; nav.push(Screen.Detail(DetailKind.ARTIST, a.name)) }, "Artist ${a.name}", { ArtImage(a.artKey, Modifier.size(40.dp), thumb = true, corner = 20.dp) }, a.name, "Artist") }
+                songs.forEach { t -> DropRow({ app.ui.homeSearching = false; app.player.play(listOf(t), 0, null, from = "search") }, "Play ${t.title} by ${t.artist}", { ArtImage(t.artKey, Modifier.size(40.dp), thumb = true, corner = 8.dp) }, t.title, "Song · ${t.artist}") }
+                albums.forEach { g -> DropRow({ app.ui.homeSearching = false; nav.push(Screen.Detail(DetailKind.ALBUM, g.tracks.first().albumKey)) }, "Album ${g.name}", { ArtImage(g.artKey, Modifier.size(40.dp), thumb = true, corner = 8.dp) }, g.name, "Album · ${g.tracks.first().albumArtist.ifEmpty { g.tracks.first().artist }}") }
+                DropRow({ all() }, "All results for $q", { Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { GlyphIcon(Glyph.SEARCH, Modifier.size(18.dp), sc.accent) } }, "All results for “$q”", null)
+            }
+        }
+    }
+}
+
+/** One row of [HomeSearchDrop]: a picture or icon, a title and a line under it. */
+@Composable
+private fun DropRow(onClick: () -> Unit, desc: String, lead: @Composable () -> Unit, title: String, sub: String?) {
+    val sc = LocalScheme.current
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).semantics { contentDescription = desc }.padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        lead()
+        Column(Modifier.weight(1f)) {
+            KitTxt(title, KitStyle.BODY, ipod = 15f, weight = FontWeight.SemiBold, maxLines = 1)
+            if (sub != null) KitTxt(sub, KitStyle.SMALL, ipod = 12.5f, color = sc.onBgDim, maxLines = 1)
+        }
     }
 }
 

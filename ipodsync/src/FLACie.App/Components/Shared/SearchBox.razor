@@ -1,7 +1,11 @@
 @inherits UserComponent
 @implements IDisposable
 @* The one search box: in the top bar on every page but Search, and big near the top of the Search page itself (owner, 2 Dec: "middle-middle
-   top, not very top"). It mirrors the Search page's address, so Back and a shared link show what was searched. *@
+   top, not very top"). On the Search page it mirrors the address, so Back and a shared link show what was searched.
+   Anywhere else, typing opens a dropdown under the box, as Spotify's (owner, 3 Dec: "take over but not", with a screenshot of it): searches to
+   finish the words, then the best few songs, artists and albums with their covers; Enter or "All results" opens the Search page. The page
+   under it stays where it is. *@
+<div class="sbox @(Big ? "" : "sbox-top") @(open && !onSearch && q.Trim().Length > 0 ? "open" : "")">
 <form class="top-search @Class" role="search" @onsubmit="Go">
     <Icon Name="search" Size="@(Big ? 24 : 18)" />
     @* 300 ms after the last key: at 150 (2 Dec) a fast typist sent searches faster than the server answered them, the page's live connection backed up and
@@ -11,12 +15,41 @@
     @* speak to search; a request to the DJ ("play my pop playlist") is carried out instead *@
     <DjMic Class="icon-btn" Size="@(Big ? 22 : 18)" OnHeard="Spoken" />
 </form>
+@if (open && !onSearch && q.Trim().Length > 0)
+{
+    <button class="scrim sbox-scrim" aria-label="Close search suggestions" @onclick="Close"></button>
+    <div class="sbox-drop" role="listbox" aria-label="Search suggestions">
+        @foreach (var s in words)
+        {
+            <button type="button" class="sbox-row sbox-word" role="option" @onclick="() => Search(s)"><Icon Name="search" Size="18" /><span>@s</span></button>
+        }
+        @foreach (var a in artists)
+        {
+            var art = a;
+            <a class="sbox-row" role="option" href="/artist/@Uri.EscapeDataString(art.Name)" @onclick="Close"><Cover ArtKey="@art.ArtKey" Size="40" Class="round" /><span class="sbox-text"><b>@art.Name</b><small>Artist</small></span></a>
+        }
+        @foreach (var t in songs)
+        {
+            var song = t;
+            <button type="button" class="sbox-row" role="option" @onclick="() => PlaySong(song)"><Cover ArtKey="@(song.ArtKey)" Size="40" /><span class="sbox-text"><b>@song.Title</b><small>Song · @song.Artist</small></span><span class="sbox-play" aria-hidden="true"><Icon Name="play" Size="16" /></span></button>
+        }
+        @foreach (var g in albums)
+        {
+            var al = g;
+            <a class="sbox-row" role="option" href="@AlbumLink(al)" @onclick="Close"><Cover ArtKey="@al.ArtKey" Size="40" /><span class="sbox-text"><b>@al.Name</b><small>Album · @(al.Tracks[0].AlbumArtist.Length > 0 ? al.Tracks[0].AlbumArtist : al.Tracks[0].Artist)</small></span></a>
+        }
+        <button type="button" class="sbox-row sbox-all" role="option" @onclick="Go"><Icon Name="search" Size="18" /><span>All results for “@q.Trim()”</span><kbd>Enter</kbd></button>
+    </div>
+}
+</div>
 
 @code {
     [Parameter] public string Class { get; set; } = "";
     /// <summary>The Search page's own box: bigger icons (its size is in the CSS, .page-search).</summary>
     [Parameter] public bool Big { get; set; }
     string q = "";
+    bool open, onSearch;
+    List<string> words = []; List<Track> songs = []; List<Group> artists = [], albums = [];
 
     protected override async Task OnInitializedAsync()
     {
@@ -25,26 +58,47 @@
         SyncFromUrl();
     }
 
-    void OnLocation(object? s, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) { SyncFromUrl(); InvokeAsync(StateHasChanged); }
+    void OnLocation(object? s, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) { open = false; SyncFromUrl(); InvokeAsync(StateHasChanged); }
 
     void SyncFromUrl()
     {
         var uri = new Uri(Nav.Uri);
-        if (uri.AbsolutePath != "/search" && uri.AbsolutePath != "/") { if (q.Length > 0 && !uri.AbsolutePath.StartsWith("/search")) q = ""; return; }
+        onSearch = uri.AbsolutePath == "/search";
+        if (!onSearch) { if (q.Length > 0 && !uri.AbsolutePath.StartsWith("/search") && !open) q = ""; return; }
         var m = System.Web.HttpUtility.ParseQueryString(uri.Query)["q"] ?? "";
         if (m != q) q = m;
     }
 
-    // typing searches as you go, after a short pause (the box waits in the browser); the Search page follows the address
-    void OnText(string text) { q = text; Navigate(); }
-    void Go() { Navigate(); }
-    void Spoken(string text) { q = text; Navigate(); }
-    void Clear() { q = ""; Navigate(); }
+    // on the Search page typing searches as you go (the page follows the address); anywhere else the dropdown follows the typing
+    void OnText(string text)
+    {
+        q = text;
+        if (onSearch) { Navigate(); return; }
+        open = q.Trim().Length > 0;
+        Suggest();
+    }
+    void Suggest()
+    {
+        var t = q.Trim();
+        if (t.Length == 0) { words = []; songs = []; artists = []; albums = []; return; }
+        var r = Lib.Search(t);
+        songs = r.Songs.Take(4).ToList(); artists = r.Artists.Take(2).ToList(); albums = r.Albums.Take(2).ToList();
+        // the words to finish: past searches that start with what is typed, then the top song's and artist's names
+        words = Session.RecentSearches.Where(x => x.StartsWith(t, StringComparison.OrdinalIgnoreCase) && !x.Equals(t, StringComparison.OrdinalIgnoreCase))
+            .Concat(songs.Take(1).Select(x => (x.Title + " " + x.Artist).ToLowerInvariant()))
+            .Concat(artists.Take(1).Select(x => x.Name.ToLowerInvariant()))
+            .Where(x => !x.Equals(t, StringComparison.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase).Take(3).ToList();
+    }
+    void Go() { open = false; Navigate(); }
+    void Search(string text) { q = text; open = false; Navigate(); }
+    void Close() { open = false; }
+    async Task PlaySong(Track t) { open = false; await Player.Play([t], 0, "Search"); }
+    void Spoken(string text) { q = text; open = false; Navigate(); }
+    void Clear() { q = ""; open = false; if (onSearch) Navigate(); }
     void Navigate()
     {
         var path = new Uri(Nav.Uri).AbsolutePath;
-        // on Home the results take over Home itself (/?q=); the first letter adds a history step, so Back gives Home back
-        if (path == "/") { var had = Nav.Uri.Contains("?q="); Nav.NavigateTo(q.Trim().Length > 0 ? "/?q=" + Uri.EscapeDataString(q) : "/", replace: had); return; }
+        if (q.Trim().Length > 0 && !onSearch) { Session.AddRecentSearch(q.Trim()); SaveProfile(); }
         Nav.NavigateTo("/search" + (q.Trim().Length > 0 ? "?q=" + Uri.EscapeDataString(q) : ""), replace: path == "/search");
     }
 

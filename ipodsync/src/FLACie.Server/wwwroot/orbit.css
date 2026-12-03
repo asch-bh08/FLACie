@@ -497,3 +497,55 @@ body .sp.imp { max-width: 960px; margin-inline: auto; }
   .home-hero > .opair.inf .opair-text { padding: 34% 14% 9%; }
   .home-hero > .opair.inf .opair-kind { font-size: 9px; }
 }
+
+/* The search box's dropdown (owner, 3 Dec: "take over but not", Spotify's): under the box, over the page, in the DJ panel's look (its ground,
+   radius and accent rim); searches to finish the words, then songs, artists and albums with covers, and All results */
+.sbox { position: relative; flex: 1; min-width: 0; display: flex; }
+.sbox > .top-search { flex: 1; }
+.sbox-scrim { position: fixed; inset: 0; z-index: 88; background: #0006; border: 0; padding: 0; cursor: default; }
+.sbox.open > .top-search { position: relative; z-index: 89; }
+.sbox-drop { position: absolute; z-index: 90; left: 0; right: 0; top: calc(100% + 8px); display: flex; flex-direction: column; padding: 8px;
+  max-height: min(70dvh, 560px); overflow-y: auto; border-radius: 22px; background: color-mix(in srgb, var(--ground, #163a3f) 90%, #000); color: var(--ink, #fff);
+  box-shadow: 0 18px 50px #0008, 0 0 0 1px color-mix(in srgb, var(--np-accent, var(--accent, #e8774f)) 22%, transparent); animation: ls-volpill-in .18s cubic-bezier(.3, 1.4, .5, 1); transform-origin: top center; }
+.sbox-row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 10px; border: 0; border-radius: 14px; background: none; color: inherit;
+  font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.sbox-row:hover, .sbox-row:focus-visible { background: #ffffff12; outline: none; }
+.sbox-row > svg { flex: none; width: 40px; opacity: .75; }
+.sbox-row .cover { flex: none; width: 40px !important; height: 40px !important; border-radius: 8px; }
+.sbox-row .cover.round, .sbox-row .round img { border-radius: 50% !important; }
+.sbox-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.sbox-text b, .sbox-word span { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sbox-text small { color: var(--ink-2, #ffffffa6); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sbox-play { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--np-accent, var(--accent)); color: #1a120c; opacity: 0; }
+.sbox-row:hover .sbox-play, .sbox-row:focus-visible .sbox-play { opacity: 1; }
+.sbox-all { margin-top: 4px; border-top: 1px solid #ffffff14; border-radius: 0 0 14px 14px; }
+.sbox-all span { flex: 1; font-weight: 600; }
+.sbox-all kbd { font: 500 11px var(--k-type-label-family, monospace); padding: 3px 6px; border-radius: 6px; border: 1px solid #ffffff33; opacity: .7; }
+@media (hover: none) { .sbox-play { opacity: 1; } }
+
+/* the elapsed time is a button: a tap goes back to the start of the song, however near the end (owner, 3 Dec: "hard to go back to the beginning
+   without pressing skip back") */
+.time-restart { all: unset; cursor: pointer; border-radius: 8px; padding: 2px 4px; margin: -2px -4px; font: inherit; color: inherit; }
+.time-restart:hover { background: #ffffff14; }
+.time-restart:focus-visible { outline: 2px solid var(--np-accent, var(--accent)); }
+.pl-pick { display: flex !important; align-items: center; gap: 12px; }
+.pl-pick > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-pick .pl-thumb, .pl-pick .pl-thumb img { flex: none; width: 36px !important; height: 36px !important; border-radius: 8px !important; object-fit: cover; }
+
+/* Every pop-up in the DJ panel's look (owner, 3 Dec: "change all the popups to be in the style of the DJ one"): the sound, speed and sleep,
+   equaliser, devices and song menus share its ground, 22 px corners, accent rim and shadow; their switches, segments and sliders are its */
+:is(.ls-volpill-pop, .chip-pop, .devpop, .menu.nps, .song-sheet) {
+  background: color-mix(in srgb, var(--ground, #163a3f) 90%, #000) !important; color: var(--ink, #fff);
+  border: 0 !important; border-radius: 22px !important;
+  box-shadow: 0 18px 50px #0008, 0 0 0 1px color-mix(in srgb, var(--np-accent, var(--accent, #e8774f)) 22%, transparent) !important;
+  animation: ls-volpill-in .2s cubic-bezier(.3, 1.4, .5, 1); }
+:is(.ls-volpill-pop, .chip-pop, .devpop, .menu.nps, .song-sheet) :is(.menu-label, .nps-label, h3, .devpop-head) {
+  font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2, var(--dim)); }
+:is(.ls-volpill-pop, .chip-pop, .devpop) .switch { background: color-mix(in srgb, var(--ink, #fff) 18%, transparent); }
+:is(.ls-volpill-pop, .chip-pop, .devpop) .switch-row input:checked ~ .switch { background: var(--np-accent, var(--accent, #e8774f)); }
+:is(.ls-volpill-pop, .chip-pop) .seg { display: flex; flex-wrap: wrap; gap: 4px; padding: 3px; border-radius: 16px; background: color-mix(in srgb, var(--ink, #fff) 10%, transparent); }
+:is(.ls-volpill-pop, .chip-pop) .seg button { flex: 1 1 auto; min-height: 34px; padding: 0 10px; border: 0; border-radius: 13px; background: none; color: var(--ink-2, inherit); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+:is(.ls-volpill-pop, .chip-pop) .seg button:is([aria-pressed="true"], .sel, .on) { background: var(--np-accent, var(--accent, #e8774f)); color: #1a120c; }
+.chip-pop.eq-pop button.sel { background: var(--np-accent, var(--accent, #e8774f)) !important; color: #1a120c !important; }
+:is(.ls-volpill-pop, .chip-pop, .devpop) input[type="range"] { accent-color: var(--np-accent, var(--accent, #e8774f)); }
+.devpop :is(.dev, .device, li > button)[aria-current="true"], .devpop .on { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--np-accent, var(--accent)) 70%, transparent); }

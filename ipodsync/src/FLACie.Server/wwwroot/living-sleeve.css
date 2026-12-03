@@ -11,7 +11,7 @@
   --accent: var(--np-accent);   /* the app's own accent (switches, the queue's now-playing mark) takes the cover's colour in here */
   --ink: #f4efe6; --ink-2: #f4efe6c7; --ink-3: #f4efe673; --glass: #ffffff12; --glass-2: #ffffff1f; --line: #f4efe666;
   --serif: 'Instrument Serif', Georgia, serif; --sans: 'Archivo', system-ui, sans-serif; --mono: 'DM Mono', ui-monospace, monospace;
-  position: fixed; inset: var(--top) 0 0 0; z-index: 45; display: flex; flex-direction: column; overflow: hidden;
+  position: fixed; inset: var(--top) 0 0 0; z-index: 45; display: flex; flex-direction: column; overflow: hidden; overflow: clip;   /* clip: not even the browser can scroll it sideways */
   background: var(--ground); color: var(--ink); font-family: var(--sans); isolation: isolate; transition: background 1.2s;
 }
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .ls { inset: 0; z-index: 60; } }

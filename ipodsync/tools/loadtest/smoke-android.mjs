@@ -50,6 +50,7 @@ const pos = (d) => azIndex.get(titleOf(d)) ?? null;
 // dumpsys, a few hundred ms on the old PC, so these are coarse: good for spotting a slowdown between builds, not for fine tuning). Written
 // into the result file and docs/audit/speed-phone.md; never a pass/fail check.
 const timings = { start: [], skip: [] };
+let resources = null;
 async function playFirstVisible() {
   let t0 = null;
   for (let i = 0; i < 5; i++) {
@@ -127,6 +128,19 @@ async function main() {
 
   // timings: three single skips, each after the song has settled
   for (let i = 0; i < 3; i++) { await sleep(1500); await timeOneSkip(); }
+  // the same on a weak signal (owner, 3 Dec, in the car: "infinite loading a song"): the emulator's line slowed to EDGE with GPRS's delay, two skips
+  // timed; each must play within 20 s (a song that can't start gives way or is fetched fresh well before then). The line is put back after.
+  timings.weakSkip = [];
+  try {
+    adb(['emu', 'network', 'speed', 'edge'], { quiet: true }); adb(['emu', 'network', 'delay', 'gprs'], { quiet: true });
+    for (let i = 0; i < 2; i++) {
+      await sleep(1500);
+      const was = mediaSession().description, t0 = Date.now(); key('KEYCODE_MEDIA_NEXT');
+      let ms = -1; for (let k = 0; k < 300; k++) { const m = mediaSession(); if (m.state === 3 && m.description && m.description !== was) { ms = Date.now() - t0; break; } await sleep(100); }
+      timings.weakSkip.push(ms);
+    }
+  } finally { adb(['emu', 'network', 'speed', 'full'], { quiet: true }); adb(['emu', 'network', 'delay', 'none'], { quiet: true }); }
+  check('on a weak (EDGE) signal a skipped-to song plays within 20 s', timings.weakSkip.length > 0 && timings.weakSkip.every((ms) => ms >= 0 && ms <= 20000), timings.weakSkip.join(', ') + ' ms');
 
   // 5. 40-skip burst (app in front, as a user pressing Next in the app would; keys one after the other)
   await sleep(1000);
@@ -255,6 +269,23 @@ async function main() {
     shot(S('13-up-next-end'));
   }
 
+  // 8b. what the app costs (owner, 3 Dec: "battery and data usage and RAM, CPU, GPU"): memory, CPU while a song plays with Now Playing open, and the
+  // share of slow frames (GPU) over the run; written to docs/audit/resources-phone.md. Limits are generous, to catch a leak or a busy loop, not to tune.
+  try {
+    const mem = sh(`dumpsys meminfo ${PKG}`, { quiet: true });
+    const pssKb = Number(/TOTAL PSS:\s+(\d+)/.exec(mem)?.[1] ?? /TOTAL\s+(\d+)/.exec(mem)?.[1] ?? 0);
+    key('KEYCODE_MEDIA_PLAY'); await sleep(2000);
+    const cpu = [];
+    for (let i = 0; i < 5; i++) { const t = sh(`top -b -n 1 -o %CPU,ARGS`, { quiet: true }).split('\n').find((l) => l.includes(PKG) && !l.includes(':')); if (t) cpu.push(Number(t.trim().split(/\s+/)[0]) || 0); await sleep(1000); }
+    const gfx = sh(`dumpsys gfxinfo ${PKG}`, { quiet: true });
+    const frames = Number(/Total frames rendered: (\d+)/.exec(gfx)?.[1] ?? 0), janky = /Janky frames: (\d+) \(([\d.]+)%\)/.exec(gfx);
+    resources = { pssMb: Math.round(pssKb / 1024), cpuWhilePlaying: cpu, frames, jankyPercent: janky ? Number(janky[2]) : null };
+    const cpuMed = cpu.length ? [...cpu].sort((a, b) => a - b)[Math.floor(cpu.length / 2)] : 0;
+    check('memory under 450 MB', pssKb > 0 && pssKb < 450 * 1024, `${resources.pssMb} MB`);
+    check('CPU while playing with Now Playing open under 60 % of a core (median)', cpuMed < 60, cpu.join(', ') + ' %');
+    key('KEYCODE_MEDIA_PAUSE');
+  } catch (e) { console.error('[smoke] resources not read', e.message); }
+
   // 9. crashes and ANRs
   const crash = sh('logcat -b crash -d', { quiet: true }).split('\n').filter((l) => l.trim() && !/^-+ beginning/.test(l));
   const procs = [...new Set(crash.map((l) => /Process: ([\w.:]+)/.exec(l)?.[1]).filter(Boolean))];
@@ -285,6 +316,20 @@ Written by ipodsync/tools/loadtest/smoke-android.mjs (label ${arg('label', '')})
 `
       + Object.entries(timings).map(([k, v]) => `| ${k} | ${med(v) ?? '-'} | ${v.join(', ')} |`).join('\n') + '\n');
   } catch (e) { console.error('speed-phone.md not written', e); }
+  try {
+    if (resources) fs.writeFileSync(path.join(here, '..', '..', '..', 'docs', 'audit', 'resources-phone.md'), `# What the phone app costs (emulator, mock library)
+
+Written by ipodsync/tools/loadtest/smoke-android.mjs (label ${arg('label', '')}) on ${result.finishedAt}. An emulator on a 4-core PC: compare runs, not phones.
+
+| what | value |
+|---|---|
+| memory (total PSS) | ${resources.pssMb} MB |
+| CPU while playing, Now Playing open (% of one core, 5 reads) | ${resources.cpuWhilePlaying.join(', ')} |
+| frames drawn over the run | ${resources.frames} |
+| slow frames (janky, GPU) | ${resources.jankyPercent ?? '-'} % |
+`);
+    result.resources = resources;
+  } catch (e) { console.error('resources-phone.md not written', e); }
   result.passed = checks.filter((c) => c.pass).length; result.failed = checks.filter((c) => !c.pass).length;
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, JSON.stringify(result, null, 1));

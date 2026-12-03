@@ -912,7 +912,7 @@ window.flacie = (() => {
   // any pop-up with a "tap outside to close" layer (button.scrim: the account menu, More, song menus, pickers) closes with Escape too: the topmost
   // open one, as a tap outside it would (the press-everything test found the account menu stayed open over the page, 3 Dec)
   document.addEventListener("keydown", e => {
-    if (e.key !== "Escape" || e.defaultPrevented) return;
+    if (e.key !== "Escape") return;   // (even when a box used Escape first: an open pop-up is what the person sees)
     const open = Array.from(document.querySelectorAll("button.scrim")).filter(s => s.getClientRects().length > 0);
     if (open.length) open[open.length - 1].click();
   });

@@ -160,7 +160,12 @@ async function main() {
   check('pause works', paused.state === 2, `state ${paused.state}`);
   await sleep(4000);   // the queue is written to disk a moment after changes
   sh(`am force-stop ${PKG}`); await sleep(2500);
-  launch(); await sleep(6000);
+  // a cold start, timed by Android itself (am start -W: until the first frame is drawn); the owner, 3 Dec: "how the app loads" (a number to compare
+  // builds by, not a pass/fail check)
+  const cold = String(sh(`am start -W -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true, timeout: 60000 }) ?? '');
+  const coldMs = Number(/TotalTime:\s*(\d+)/.exec(cold)?.[1] ?? -1);
+  if (coldMs > 0) timings.coldStart = [coldMs];
+  await sleep(6000);
   ui = await waitUi((x) => x.some((q) => /^Song \d+$/.test(label(q)) && q.cy > 1950) || has(x, titleOf(paused.description)), 60000, 2000);
   const mini = ui && find(ui, titleOf(paused.description), { minY: 1950 });
   shot(S('06-relaunched'));

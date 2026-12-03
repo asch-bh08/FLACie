@@ -1229,3 +1229,10 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
   (docs/logo-options/dial/sheet.png), 40 press "Favourites copied between accounts" in Server admin (built, 065c7a0f), 9 (Settings 15 s: no
   repro; the live log restarted with the deploy, read it next time it happens). The DJ panel phone walk needs a mock that gives the phone a
   FLACie Web address.
+
+## 3 Dec ~00:30- Local: overnight (owner AFK, "don't stop, don't ask"; release-ready pass)
+- Mockup 21 on the canvas (17's crates as 02's infinity loops), page "21 crate infinity" first.
+- Phone downloads stuck on "Waiting for a connection" (owner): small favourites/single songs (<=45 MB, 200 MB a day) come down on mobile data; the notice opens Offline music, has Download now, is ongoing only while the service is foreground, a stale one is cleared at start; Download now on the Offline screens. (4350fea0)
+- Home search takes over Home (phone: results under Home's box; web: /?q=), Versions heading (phone + web), big Top result (phone song + catalog, web catalog), mojibake repair in the download bar. (4350fea0)
+- Weak signal: a song stuck at its start gives way to the next song on the phone; the start watch survives a dead zone's failed tries; "No signal" said once. DJ offline: the phone's own line every other song; Data saver = phone voice. Escape closes any scrim pop-up (web). New spec 1zz-press-everything. (ee8c1e0f)
+- Running: full web suite (n3-full.log, before tonight's web changes), press-everything on the shots server (n3-press.log). Not deployed, no APK yet.

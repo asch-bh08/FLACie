@@ -13,7 +13,7 @@ public sealed class ProfileSyncService(SessionStore sessions, JellyfinClient jf,
         {
             try { await Task.Delay(TimeSpan.FromSeconds(20), ct); } catch (OperationCanceledException) { break; }
             foreach (var s in sessions.Active.ToList())
-                try { if (await s.RefreshProfileAsync(jf, ct)) log.LogInformation("profile of {user} updated from another device", s.DisplayName); }
+                try { if (await s.RefreshProfileAsync(jf, ct)) { s.NotifyAccountChanged(); log.LogInformation("profile of {user} updated from another device", s.DisplayName); } }
                 catch (OperationCanceledException) { throw; }
                 catch (Exception e) { log.LogDebug(e, "profile refresh failed"); }
         }

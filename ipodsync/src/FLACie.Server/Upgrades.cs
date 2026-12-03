@@ -109,6 +109,10 @@ public sealed class UpgradeWorker(
     /// <summary>A copy that can still be improved without Hi-Res: YouTube's, or any lossy file.</summary>
     static bool LossyCopy(UpgradeEntry e) => e.Source == OpenSourceSettings.YtdlId || Lossy.Contains(e.Format.ToLowerInvariant());
 
+    /// <summary>Whether a finished download goes on the upgrade list: only a copy that is not FLAC (or another lossless file) already. A CD-quality FLAC is
+    /// kept as it is, and Hi-Res for it is only on request (owner, 3 Dec: "keep the auto upgrades for files that aren't already FLAC").</summary>
+    public static bool WantsUpgrade(string ext, string? source) => source == OpenSourceSettings.YtdlId || Lossy.Contains((ext ?? "").ToLowerInvariant());
+
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
         // the Windows app's copy leaves this to the always-on server, as it does the daily charts
@@ -156,6 +160,8 @@ public sealed class UpgradeWorker(
             var fm = fileMover(s);
             if (!await fm.CanRetireAsync(ct)) return "idle: the file mover has no /retire yet (it needs redeploying); the list is kept";
             if (!e.OwnRip && !log.For(e.UserId).Any(r => r.Done && r.File == e.File)) { store.Remove(e); continue; }
+            // a FLAC already (put on the list before 3 Dec, or swapped for a lossless copy since): nothing more to do on its own
+            if (!e.OwnRip && !LossyCopy(e)) { store.Remove(e); continue; }
             var old = await fm.ProbeAsync(e.File, ct);
             if (old is { Gone: true }) { store.Remove(e); continue; }   // gone from the library: nothing left to upgrade
             if (old is null) continue;                                   // the file mover could not read it just now: another time
@@ -210,7 +216,9 @@ public sealed class UpgradeWorker(
         if (lossless)
         {
             e.File = copy.File; e.Format = Path.GetExtension(copy.File).TrimStart('.').ToLowerInvariant(); e.Source = "soulseek"; e.LosslessTaken = true;
-            return Later(e, "swapped for a lossless copy; still looking for Hi-Res");
+            // lossless now: done (no Hi-Res on its own any more, owner 3 Dec)
+            store.Remove(e);
+            return $"swapped {name} for a lossless copy";
         }
         store.Remove(e);
         return $"upgraded {name} to Hi-Res";

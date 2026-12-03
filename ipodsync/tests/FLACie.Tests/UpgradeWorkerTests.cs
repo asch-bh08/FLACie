@@ -178,8 +178,7 @@ public class UpgradeWorkerTests : IDisposable
     [Fact]
     public async Task Nothing_found_waits_an_hour_then_six_hours()
     {
-        var r = Make(oldFile: "Artist/Artist - Song.flac", source: "soulseek");   // lossless already: no lossless step
-        r.Mover.Files["Artist/Artist - Song.flac"] = new ProbeFacts("flac", 44_100, 16, 30_000_000, 200_000);
+        var r = Make();   // a YouTube copy: lossy, so it is looked for
         await r.Worker.RunOnceAsync(default);
         var e = Assert.Single(r.Store.All());
         Assert.Equal(1, e.Attempts);
@@ -188,11 +187,32 @@ public class UpgradeWorkerTests : IDisposable
         await r.Worker.RunOnceAsync(default);
         Assert.Equal(2, r.Store.All()[0].Attempts);
         Assert.InRange(r.Store.All()[0].NextTry, DateTime.UtcNow.AddHours(5.9), DateTime.UtcNow.AddHours(6.1));
-        Assert.Equal([false, false], r.Fetches);
+    }
+
+    // owner, 3 Dec: Gold Dust, a CD-quality FLAC already, was swapped for a 24-bit copy on its own; "keep the auto upgrades for files that aren't
+    // already FLAC"
+    [Fact]
+    public async Task A_FLAC_already_on_the_list_is_left_alone_and_taken_off()
+    {
+        var r = Make(oldFile: "Artist/Artist - Song.flac", source: "soulseek");
+        r.Mover.Files["Artist/Artist - Song.flac"] = new ProbeFacts("flac", 44_100, 16, 30_000_000, 200_000);
+        await r.Worker.RunOnceAsync(default);
+        Assert.Empty(r.Store.All());
+        Assert.Empty(r.Fetches);
     }
 
     [Fact]
-    public async Task A_YouTube_copy_with_no_HiRes_anywhere_is_swapped_for_lossless_and_stays_on_the_list()
+    public void Only_a_copy_that_is_not_FLAC_goes_on_the_list()
+    {
+        Assert.True(UpgradeWorker.WantsUpgrade("mp3", "soulseek"));
+        Assert.True(UpgradeWorker.WantsUpgrade("m4a", "soulseek"));
+        Assert.True(UpgradeWorker.WantsUpgrade("flac", OpenSourceSettings.YtdlId));
+        Assert.False(UpgradeWorker.WantsUpgrade("flac", "soulseek"));
+        Assert.False(UpgradeWorker.WantsUpgrade("FLAC", "qobuz"));
+    }
+
+    [Fact]
+    public async Task A_YouTube_copy_with_no_HiRes_anywhere_is_swapped_for_lossless_and_then_done()
     {
         var r = Make();
         const string Lossless = "Artist/Artist - Song.flac";
@@ -200,14 +220,8 @@ public class UpgradeWorkerTests : IDisposable
         await r.Worker.RunOnceAsync(default);
         Assert.Equal([false, true], r.Fetches);
         Assert.Contains("retire " + Old, r.Mover.Calls);
-        var e = Assert.Single(r.Store.All());
-        Assert.True(e.LosslessTaken);
-        Assert.Equal(Lossless, e.File);
-        Assert.Equal(1, e.Attempts);
-        // the next look is for Hi-Res only
-        e.NextTry = DateTime.UtcNow.AddSeconds(-1);
-        await r.Worker.RunOnceAsync(default);
-        Assert.Equal([false, true, false], r.Fetches);
+        // lossless now: off the list, no Hi-Res on its own (owner, 3 Dec)
+        Assert.Empty(r.Store.All());
     }
 
     [Fact]

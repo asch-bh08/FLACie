@@ -98,7 +98,10 @@ public sealed class DownloadManager(IHttpClientFactory hf, WebCatalog catalog, D
         if (job.Stage == DownloadStage.Done && job.File is not null) ScanSoon(s);
         // smart downloads: a song that arrived below Hi-Res (YouTube, a 320, a CD-quality FLAC) goes on the upgrade list, once, and the background worker
         // swaps it for a verified Hi-Res copy when one turns up. An album's songs and Lidarr's (no file of ours) are not on it.
-        if (job is { Stage: DownloadStage.Done, HiRes: false, IsAlbum: false, File: { Length: > 0 } file } && job.Title.Length > 0 && upgrades is not null)
+        // only a copy that is not FLAC already (YouTube's, an MP3, an M4A ...): a CD-quality FLAC is kept as it is (owner, 3 Dec: "it was already FLAC
+        // 16-bit", Gold Dust was swapped for a 24-bit copy on its own); Hi-Res for those is only on request
+        if (job is { Stage: DownloadStage.Done, HiRes: false, IsAlbum: false, File: { Length: > 0 } file } && job.Title.Length > 0 && upgrades is not null
+            && UpgradeWorker.WantsUpgrade(Path.GetExtension(file).TrimStart('.'), job.Source))
             try
             {
                 upgrades.Add(new UpgradeEntry

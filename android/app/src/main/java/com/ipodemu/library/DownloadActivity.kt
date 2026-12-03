@@ -13,7 +13,7 @@ object DownloadActivity {
         @Suppress("NAME_SHADOWING") val fetching = if (admin) fetching else emptyList()
         val parts = ArrayList<String>()
         if (fetching.isNotEmpty()) {
-            // text decoded with the wrong character set somewhere upstream ("Golddust Â· Danny Brown", owner's screenshot 3 Dec) is repaired first
+            // text decoded with the wrong character set somewhere upstream (a middle dot read as two Latin-1 letters, owner's screenshot 3 Dec) is repaired first
             val (rawLabel, message) = fetching.first(); val label = fixMojibake(rawLabel)
             val pc = percent.find(message)?.value?.replace(" ", "")
             parts += if (fetching.size == 1) "Getting ${label.substringBefore(" · ")}" + (pc?.let { " · $it" } ?: "")

@@ -553,7 +553,8 @@ fun SwitchPill(on: Boolean) = Switch(on)
 
 /** A DJ level (0-100 %) as a plain drag slider: shown as it moves, saved once when the finger lifts (or on a tap). */
 @Composable
-internal fun DjLevelRow(title: String, desc: String, value: Int, ink: Color? = null, dim: Color? = null, accent: Color? = null, onSet: (Int) -> Unit) {
+/** [side]: the row's side margin, the same as the rows around it (16 in Settings, 24 in the DJ sheet: it sat 8 dp left of them there, 3 Dec). */
+internal fun DjLevelRow(title: String, desc: String, value: Int, ink: Color? = null, dim: Color? = null, accent: Color? = null, side: androidx.compose.ui.unit.Dp = 16.dp, onSet: (Int) -> Unit) {
     val sc = LocalScheme.current
     val inkC = ink ?: sc.onBg; val dimC = dim ?: sc.onBgDim; val accentC = accent ?: sc.accent
     var dragging by remember { mutableStateOf(false) }
@@ -561,7 +562,7 @@ internal fun DjLevelRow(title: String, desc: String, value: Int, ink: Color? = n
     // the saved value only moves the knob when the finger is not on it
     androidx.compose.runtime.LaunchedEffect(value) { if (!dragging) shown = value }
     val inset = with(androidx.compose.ui.platform.LocalDensity.current) { 10.dp.toPx() }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = side, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Body(title, color = inkC, maxLines = 2)

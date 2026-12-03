@@ -110,8 +110,8 @@ private fun DjPanelBody(app: App, nav: PlayerNav, c: SheetColours) {
     }
     DjGroup("Its voice", c)
     DjChoices(DjStyle.entries.map { it.label }, dj.style.ordinal, c) { i -> val n = DjStyle.entries[i]; ed.save(JSONObject().put("style", n.wire), dj.copy(style = n)) }
-    DjLevelRow("DJ volume", "How loud the DJ's voice is", dj.volume, c.ink, c.dim, c.accent()) { v -> ed.save(JSONObject().put("volume", v), dj.copy(volume = v)) }
-    DjLevelRow("Music under the DJ", "How loud the song stays while the DJ talks", dj.duck, c.ink, c.dim, c.accent()) { v -> ed.save(JSONObject().put("duck", v), dj.copy(duck = v)) }
+    DjLevelRow("DJ volume", "How loud the DJ's voice is", dj.volume, c.ink, c.dim, c.accent(), side = 24.dp) { v -> ed.save(JSONObject().put("volume", v), dj.copy(volume = v)) }
+    DjLevelRow("Music under the DJ", "How loud the song stays while the DJ talks", dj.duck, c.ink, c.dim, c.accent(), side = 24.dp) { v -> ed.save(JSONObject().put("duck", v), dj.copy(duck = v)) }
     DjSwitchRow("Device voice", "This phone's own voice instead of the DJ's", dj.deviceVoice, c) {
         ed.save(JSONObject().put("deviceVoice", !dj.deviceVoice), dj.copy(deviceVoice = !dj.deviceVoice))
     }

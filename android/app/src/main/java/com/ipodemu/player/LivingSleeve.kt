@@ -211,7 +211,8 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
         val nav0 = 0.dp   // AppRoot's safeArea already keeps clear of Android's navigation: adding it again left a big gap on three-button phones (S22)
         val top0 = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
         val fontScale = LocalDensity.current.fontScale
-        val fit = remember(maxWidth, maxHeight, fontScale, top0, nav0) { NowPlayingFit.plan(maxWidth.value, maxHeight.value, fontScale, top0.value, nav0.value) }
+        val sideOn = NowPlayingFit.sideBySide ?: LocalApp.current.prefs.npSideBySide
+        val fit = remember(maxWidth, maxHeight, fontScale, top0, nav0, sideOn) { NowPlayingFit.plan(maxWidth.value, maxHeight.value, fontScale, top0.value, nav0.value, sideOn) }
         val wide = fit.layout == NowPlayingFit.Layout.WIDE
         if (wide) {
             Row(Modifier.fillMaxSize()) {
@@ -509,6 +510,18 @@ private fun SleeveTopBar(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePa
         Spacer(Modifier.width(gap + 2.dp))
         // Settings always up here, as on the web's player (owner, 25 Nov: "there's still no settings in Now Playing on mobile": it was only in More);
         // on a phone it takes Retro's place (Retro is in More), with room (a tablet, an open Fold) both are here
+        // on a wide screen: the 50/50 switch, as the web's swap button (owner, 3 Dec: "I liked the 50 50 ... maybe a nice toggle")
+        if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= NowPlayingFit.WIDE_TOGGLE_W) {
+            val app = LocalApp.current
+            val on = NowPlayingFit.sideBySide ?: app.prefs.npSideBySide
+            GlassButton(if (on) "One column" else "Side by side", { val v = !on; app.prefs.npSideBySide = v; NowPlayingFit.sideBySide = v }, big) {
+                androidx.compose.foundation.Canvas(Modifier.size(22.dp)) {
+                    val s = size.minDimension; val sw = 2.dp.toPx(); val r = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx())
+                    if (on) { drawRoundRect(Color.White, topLeft = androidx.compose.ui.geometry.Offset(sw, s * .2f), size = androidx.compose.ui.geometry.Size(s - 2 * sw, s * .6f), cornerRadius = r, style = androidx.compose.ui.graphics.drawscope.Stroke(sw)) }
+                    else { val w2 = (s - 3 * sw) / 2; for (k in 0..1) drawRoundRect(Color.White, topLeft = androidx.compose.ui.geometry.Offset(sw + k * (w2 + sw), s * .2f), size = androidx.compose.ui.geometry.Size(w2, s * .6f), cornerRadius = r, style = androidx.compose.ui.graphics.drawscope.Stroke(sw)) }
+                }
+            }
+        }
         GlassButton("Settings", { nav.nowPlaying = false; nav.push(Screen.Settings) }, big) { GlyphIcon(Glyph.GEAR, Modifier.size(22.dp), Color.White) }
         if (this@BoxWithConstraints.maxWidth >= 600.dp) { Spacer(Modifier.width(gap + 2.dp)); GlassButton("Retro", { openRetro(ctx) }, big) { GlyphIcon(Glyph.CASSETTE, Modifier.size(22.dp), Color.White) } }
     }
@@ -1373,7 +1386,8 @@ fun RemoteSleeveBody(s: com.ipodemu.library.JellyfinConnect.Session, onClose: ()
         val top0 = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
         val fontScale = LocalDensity.current.fontScale
         // the same plan as this phone's player: on a short screen the frame's band compacts first; only a sliver no plan fits scrolls
-        val fit = remember(maxWidth, maxHeight, fontScale, top0, nav0) { NowPlayingFit.plan(maxWidth.value, maxHeight.value, fontScale, top0.value, nav0.value) }
+        val sideOn = NowPlayingFit.sideBySide ?: LocalApp.current.prefs.npSideBySide
+        val fit = remember(maxWidth, maxHeight, fontScale, top0, nav0, sideOn) { NowPlayingFit.plan(maxWidth.value, maxHeight.value, fontScale, top0.value, nav0.value, sideOn) }
         val wide = fit.layout == NowPlayingFit.Layout.WIDE
         val cramped = !fit.fits
         Column(

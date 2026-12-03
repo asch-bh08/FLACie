@@ -119,6 +119,10 @@ class Prefs(ctx: Context) {
     var offlinePaused: Boolean
         get() = sp.getBoolean("offlinepaused", false)
         set(v) = sp.edit().putBoolean("offlinepaused", v).apply()
+    /** Now Playing on a wide screen (the Fold open, a tablet): the cover beside the panel, half each (owner, 3 Dec: "I liked the 50 50"), or one column. */
+    var npSideBySide: Boolean
+        get() = sp.getBoolean("npSide", true)
+        set(v) = sp.edit().putBoolean("npSide", v).apply()
     var offlineWifiOnly: Boolean
         get() = sp.getBoolean("offWifi", true)
         set(v) = sp.edit().putBoolean("offWifi", v).apply()

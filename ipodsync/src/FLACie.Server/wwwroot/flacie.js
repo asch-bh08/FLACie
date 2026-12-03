@@ -908,6 +908,13 @@ window.flacie = (() => {
       setTimeout(go, 60);
     });
   })();
+  // Now Playing's boxes that hide their overflow can still be scrolled sideways by the browser (a focus or a scroll-into-view inside them), which
+  // slid the cover and the title off the left edge (owner, 3 Dec: "clipping", the cover cut off on a PC): any such sideways scroll is put back
+  document.addEventListener("scroll", (e) => {
+    const el = e.target;
+    if (!(el instanceof Element) || el.scrollLeft === 0 || !el.closest(".np.ls")) return;
+    if (getComputedStyle(el).overflowX === "hidden") el.scrollLeft = 0;
+  }, true);
   // a song row's "..." menu closes on a click outside it or Escape: press its own toggle, which Blazor already handles
   const closeRowMenu = () => document.querySelector(".track button[aria-expanded=true]")?.click();
   document.addEventListener("pointerdown", e => { if (!e.target.closest(".track .menu, .track button[aria-expanded]")) closeRowMenu(); }, true);

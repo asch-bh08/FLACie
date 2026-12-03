@@ -108,11 +108,22 @@ object PrefetchPlan {
 object StartWatch {
     const val FRESH_MS = 12_000L
     const val SKIP_MS = 30_000L
-    enum class Act { WAIT, FRESH, SKIP }
+    /** With no signal, how long a song may sit loading before a song on the phone further down the queue plays instead. */
+    const val LOCAL_OFFLINE_MS = 6_000L
+    /** With a signal too weak to start the song (fetched fresh already), how long before a song on the phone plays instead. */
+    const val LOCAL_WEAK_MS = 20_000L
+    /** With no signal and nothing on the phone to play, when the person is told it is waiting (once): a spinner alone looked endless. */
+    const val SAY_MS = 15_000L
+    /** LOCAL: play the next song kept on the phone (owner, 3 Dec, in the car: "infinite loading a song"); SAY: tell the person it waits for signal. */
+    enum class Act { WAIT, FRESH, SKIP, LOCAL, SAY }
 
-    /** [loadingMs]: how long this song has been loading at its start; [freshTried]: it was fetched fresh already. */
-    fun act(loadingMs: Long, online: Boolean, freshTried: Boolean, hasNext: Boolean): Act = when {
+    /** [loadingMs]: how long this song has been loading at its start; [freshTried]: it was fetched fresh already; [localAhead]: a song later in the
+     *  queue plays from the phone; [said]: the person was told already. */
+    fun act(loadingMs: Long, online: Boolean, freshTried: Boolean, hasNext: Boolean, localAhead: Boolean = false, said: Boolean = false): Act = when {
+        !online && localAhead && loadingMs >= LOCAL_OFFLINE_MS -> Act.LOCAL
+        !online && !said && loadingMs >= SAY_MS -> Act.SAY
         !online -> Act.WAIT
+        freshTried && localAhead && loadingMs >= LOCAL_WEAK_MS -> Act.LOCAL
         !freshTried && loadingMs >= FRESH_MS -> Act.FRESH
         freshTried && loadingMs >= SKIP_MS && hasNext -> Act.SKIP
         else -> Act.WAIT

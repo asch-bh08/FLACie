@@ -151,3 +151,23 @@ data class DjCue(val text: String, val caption: String, val clip: String?, val b
         } catch (_: Exception) { null }
     }
 }
+
+/**
+ * The DJ with no FLACie Web to ask (no signal in the car, the server down): a short line the phone makes itself and says in its own voice, so the DJ
+ * doesn't just go quiet (owner, 3 Dec: "also for DJ when offline and low data"). Every other song, so it isn't on every one. Pure, unit-tested.
+ */
+object OfflineDjLine {
+    private val forms = listOf(
+        "That was %1\$s. Next, %3\$s by %4\$s.",
+        "%1\$s by %2\$s there. Here's %3\$s.",
+        "Still with you, even without signal. Up next, %3\$s by %4\$s.",
+        "Coming up: %3\$s, from %4\$s.",
+    )
+    /** The cue for [nextTitle] after [prevTitle], or null on the songs it stays quiet for. [n]: how many songs have changed so far (picks the words). */
+    fun cue(prevTitle: String, prevArtist: String, nextTitle: String, nextArtist: String, n: Int): DjCue? {
+        if (n % 2 == 1 || nextTitle.isBlank()) return null
+        val f = forms[(n / 2) % forms.size]
+        val text = String.format(f, prevTitle.ifBlank { "that one" }, prevArtist.ifBlank { "them" }, nextTitle, nextArtist.ifBlank { "someone good" })
+        return DjCue(text, text, null, backup = true)
+    }
+}

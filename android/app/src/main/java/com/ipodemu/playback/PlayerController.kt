@@ -661,10 +661,15 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         val body = dj.request(djSurface, DjSong.of(next), DjSong.of(cur), contextId, now.hour, DjCoordinator.weekday(now.dayOfWeek), loved).toString()
         val nextPath = next.path
         val askedAt = djLead.asked()
+        val prevTitle = cur.title; val prevArtist = cur.artist
         djExec.execute {
             var why = ""
-            val cue = try { djWeb.djNext(body) } catch (e: Exception) { why = e.message ?: e.javaClass.simpleName; null }
+            var cue = try { djWeb.djNext(body) } catch (e: Exception) { why = e.message ?: e.javaClass.simpleName; null }
             if (cue != null) djLead.answered(askedAt)   // a slow server is asked earlier next time
+            // FLACie Web couldn't be reached (no signal, the server down): the phone's own short line in its own voice, every other song (owner, 3 Dec)
+            if (cue == null && why.isNotEmpty()) cue = OfflineDjLine.cue(prevTitle, prevArtist, next.title, next.artist, offlineDjCount++)?.also { why = "offline: the phone's own line" }
+            // Data saver pinned: no voice clips over the network, the phone's voice says the line
+            if (cue != null && cue.clip != null && cue.backup && dataSaver) cue = cue.copy(clip = null)
             handler.post {
                 val kept = dj.accept(ticket, nextPath, cue)
                 // the DJ's steps in the log (owner, 6 Nov: "the DJ still doesn't speak"): asked, answered, said or dropped, and why
@@ -676,6 +681,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     }
 
     private val djAskLater = Runnable { djAsk() }
+    /** How many offline lines were considered ([OfflineDjLine]: every other song). */
+    @Volatile private var offlineDjCount = 0
     private var djWaitNoted: String? = null
     private val djLead = DjLead()
 
@@ -1576,15 +1583,43 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         if (state == Player.STATE_BUFFERING && exo.playWhenReady && exo.currentPosition < 1000 && path != null) {
             if (startLoad?.first != path) { startLoad = path to android.os.SystemClock.elapsedRealtime(); startFreshTried = false }
             handler.removeCallbacks(startCheck); handler.postDelayed(startCheck, 2_000)
+        // a dead zone: the start fails and is retried (IDLE with an error between tries). The watch goes on through that: it used to start over at
+        // every try, so the song was never fetched fresh, skipped or swapped for one on the phone, and loaded for ever (owner, 3 Dec, in the car)
+        } else if (state == Player.STATE_IDLE && exo.playerError != null && exo.playWhenReady && startLoad?.first == path) {
+            handler.removeCallbacks(startCheck); handler.postDelayed(startCheck, 2_000)
         } else if (state != Player.STATE_BUFFERING) { startLoad = null; handler.removeCallbacks(startCheck) }
     }
+
+    /** The next song in the queue that plays from the phone (downloaded: a file or content address), or -1. */
+    private fun nextLocalIndex(): Int {
+        val from = exo.currentMediaItemIndex + 1
+        for (i in from until exo.mediaItemCount) { val sch = exo.getMediaItemAt(i).localConfiguration?.uri?.scheme; if (sch == "file" || sch == "content") return i }
+        return -1
+    }
+    private var startSaid = false
 
     private fun checkStart() {
         val (path, since) = startLoad ?: return
         val t = current
-        if (t == null || t.path != path || exo.playbackState != Player.STATE_BUFFERING || exo.currentPosition >= 1000 || !exo.playWhenReady) { startLoad = null; return }
+        val stuck = exo.playbackState == Player.STATE_BUFFERING || (exo.playbackState == Player.STATE_IDLE && exo.playerError != null)
+        if (t == null || t.path != path || !stuck || exo.currentPosition >= 1000 || !exo.playWhenReady) { startLoad = null; return }
         val loading = android.os.SystemClock.elapsedRealtime() - since
-        when (StartWatch.act(loading, online(), startFreshTried, exo.hasNextMediaItem())) {
+        if (loading < 2_500) startSaid = false
+        val local = nextLocalIndex()
+        when (StartWatch.act(loading, online(), startFreshTried, exo.hasNextMediaItem(), localAhead = local >= 0, said = startSaid)) {
+            StartWatch.Act.LOCAL -> {
+                val lt = exo.getMediaItemAt(local).localConfiguration?.tag as? Track
+                Diag.add("skip", "\"${t.title}\" couldn't load in ${loading / 1000}s (${if (online()) "weak signal" else "no signal"}): playing \"${lt?.title}\" from the phone")
+                android.widget.Toast.makeText(ctx, "${if (online()) "Weak signal" else "No signal"}: playing \"${lt?.title ?: "a song"}\" from this phone", android.widget.Toast.LENGTH_LONG).show()
+                startLoad = null
+                selfSeekTo(local, 0L); exo.prepare()
+                return
+            }
+            StartWatch.Act.SAY -> {
+                startSaid = true
+                Diag.add("stuck", "\"${t.title}\" waiting for signal (${loading / 1000}s), nothing in the queue on the phone")
+                android.widget.Toast.makeText(ctx, "No signal: \"${t.title}\" plays when the connection is back. Downloaded songs play without signal.", android.widget.Toast.LENGTH_LONG).show()
+            }
             StartWatch.Act.FRESH -> {
                 android.util.Log.w("FLACie", "\"${t.title}\" still loading at its start after ${loading}ms: fetching it fresh")
                 Diag.add("stuck", "\"${t.title}\" loading ${loading / 1000}s at its start: fetched fresh (${t.path.substringBefore("/Audio/")})")

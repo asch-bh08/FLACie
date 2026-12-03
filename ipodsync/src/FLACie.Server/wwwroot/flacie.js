@@ -909,6 +909,13 @@ window.flacie = (() => {
   const closeRowMenu = () => document.querySelector(".track button[aria-expanded=true]")?.click();
   document.addEventListener("pointerdown", e => { if (!e.target.closest(".track .menu, .track button[aria-expanded]")) closeRowMenu(); }, true);
   document.addEventListener("keydown", e => { if (e.key === "Escape") closeRowMenu(); });
+  // any pop-up with a "tap outside to close" layer (button.scrim: the account menu, More, song menus, pickers) closes with Escape too: the topmost
+  // open one, as a tap outside it would (the press-everything test found the account menu stayed open over the page, 3 Dec)
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape" || e.defaultPrevented) return;
+    const open = Array.from(document.querySelectorAll("button.scrim")).filter(s => s.getClientRects().length > 0);
+    if (open.length) open[open.length - 1].click();
+  });
   // a reload keeps the #now-playing in the address but not the player; drop it
   if (location.hash === "#now-playing") history.replaceState(null, "", location.pathname + location.search);
   // ---- mini player (picture in picture): the cover, the title and a few controls in a small window that stays on top when you switch tabs or apps ----

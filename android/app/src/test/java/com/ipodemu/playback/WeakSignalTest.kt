@@ -121,7 +121,21 @@ class WeakSignalTest {
         assertEquals(StartWatch.Act.WAIT, StartWatch.act(loadingMs = StartWatch.FRESH_MS + 1_000, online = true, freshTried = true, hasNext = true))
         assertEquals(StartWatch.Act.SKIP, StartWatch.act(loadingMs = StartWatch.SKIP_MS, online = true, freshTried = true, hasNext = true))
         assertEquals("the last song: nothing to skip to", StartWatch.Act.WAIT, StartWatch.act(loadingMs = StartWatch.SKIP_MS, online = true, freshTried = true, hasNext = false))
-        assertEquals("no signal: waiting is right", StartWatch.Act.WAIT, StartWatch.act(loadingMs = 600_000, online = false, freshTried = false, hasNext = true))
+        assertEquals("no signal, nothing on the phone: waiting is right", StartWatch.Act.WAIT, StartWatch.act(loadingMs = 600_000, online = false, freshTried = false, hasNext = true, said = true))
+    }
+
+    // owner, 3 Dec, in the car: "it was infinite loading a song"
+    @Test fun withNoSignalASongOnThePhonePlaysInstead() {
+        assertEquals(StartWatch.Act.WAIT, StartWatch.act(loadingMs = 3_000, online = false, freshTried = false, hasNext = true, localAhead = true))
+        assertEquals(StartWatch.Act.LOCAL, StartWatch.act(loadingMs = StartWatch.LOCAL_OFFLINE_MS, online = false, freshTried = false, hasNext = true, localAhead = true))
+    }
+    @Test fun withNoSignalAndNothingOnThePhoneThePersonIsToldOnce() {
+        assertEquals(StartWatch.Act.SAY, StartWatch.act(loadingMs = StartWatch.SAY_MS, online = false, freshTried = false, hasNext = true))
+        assertEquals(StartWatch.Act.WAIT, StartWatch.act(loadingMs = StartWatch.SAY_MS + 5_000, online = false, freshTried = false, hasNext = true, said = true))
+    }
+    @Test fun aSignalTooWeakToStartTheSongGivesWayToOneOnThePhone() {
+        assertEquals("fetched fresh first", StartWatch.Act.FRESH, StartWatch.act(loadingMs = StartWatch.FRESH_MS, online = true, freshTried = false, hasNext = true, localAhead = true))
+        assertEquals(StartWatch.Act.LOCAL, StartWatch.act(loadingMs = StartWatch.LOCAL_WEAK_MS, online = true, freshTried = true, hasNext = true, localAhead = true))
         assertTrue(StartWatch.SKIP_MS > StartWatch.FRESH_MS)
     }
 }

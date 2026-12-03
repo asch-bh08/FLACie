@@ -49,6 +49,8 @@ class UiState(private val prefs: Prefs) {
     var openDownloadsRequest by mutableIntStateOf(0)
     /** Home is showing its search results (it took over the page as the person typed); Back or ✕ gives Home back. */
     var homeSearching by mutableStateOf(false)
+    /** The cover chosen on Home's infinity selector: Home takes its colours (mockup 23). */
+    var homePickArt by mutableStateOf<String?>(null)
     var pickerOpen by mutableStateOf(false)
     /** Sync mode setup overlay (Settings > Sync), same pattern as [pickerOpen]. */
     var syncSetupOpen by mutableStateOf(false)

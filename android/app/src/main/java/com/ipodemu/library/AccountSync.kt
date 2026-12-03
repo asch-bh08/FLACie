@@ -341,6 +341,8 @@ class AccountSync(private val app: App) {
             .put("ratings", ud.ratings.toJson())
             // the recent searches follow the account, as on the web (owner, 3 Dec: "searching, everything that could possibly save")
             .put("searches", JSONArray(p.recentSearches))
+            // the looks turned back to the old ones (player/Looks): the web follows them, and the other way round
+            .put("oldLooks", JSONArray(p.oldLooks.toList()))
             .put("playlists", lists)
             .put("deleted", JSONArray(ud.deletedPlaylists.toList()))
             .put("hidden", JSONArray(p.hiddenPlaylists.toList()))
@@ -405,6 +407,9 @@ class AccountSync(private val app: App) {
         // the account's recent searches (the web's and other phones'), this phone's own first, ten at most
         r.optJSONArray("searches")?.let { a -> val theirs = List(a.length()) { a.optString(it) }.filter { it.isNotBlank() }
             p.recentSearches = (p.recentSearches + theirs).distinctBy { it.lowercase() }.take(10) }
+        // the looks turned back on the web or another phone (the account's list wins: it is a few switches, last one set counts)
+        r.optJSONArray("oldLooks")?.let { a -> val theirs = List(a.length()) { a.optString(it) }.filter { com.ipodemu.player.Looks.known(it) }.toSet()
+            if (theirs != p.oldLooks) { p.oldLooks = theirs; kotlinx.coroutines.withContext(Dispatchers.Main) { com.ipodemu.player.Looks.off = theirs } } }
         // the play history FLACie Web keeps: merged with this phone's plays, so Recently Played (and the car's) follows the account
         val hist = r.optJSONArray("history") ?: JSONArray()
         val incomingHistory = List(hist.length()) { hist.optJSONObject(it) }.filterNotNull().map { HistorySync.Entry(it.optString("p"), it.optString("t"), it.optString("a"), it.optLong("w")) }.filter { it.p.isNotEmpty() }

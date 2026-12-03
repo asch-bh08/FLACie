@@ -483,6 +483,21 @@ class SheetColours(
     val ink: Color, val dim: Color, val faint: Color, val line: Color,
 )
 
+/**
+ * NEW LOOK "popups" (owner, 3 Dec: "the DJ style popup, add that everywhere on mobile, every menu, pop-up, page"; rollback: Settings > New looks >
+ * Menus and pop-ups, docs/rollbacks.md): every sheet in the DJ panel's colours, the playing (else the last) song's cover tone and ground with its
+ * accent, as Now Playing's sheets have always had. Off: [plainSheetColours], as before.
+ */
+@Composable
+fun popupColours(): SheetColours {
+    if (!Looks.on("popups")) return plainSheetColours()
+    val app = LocalApp.current
+    val art = remember { app.player.current?.artKey ?: app.userData.recents.firstOrNull()?.let { k -> app.library.byPath()[k]?.artKey } }
+    if (art == null) return plainSheetColours()
+    val p = rememberSleevePalette(art)
+    return remember(p) { SheetColours({ popGround(p.ground.value) }, { popGround(p.ground.value) }, { p.main.value }, Ink, InkDim, InkFaint, Line) }
+}
+
 /** The colours of a sheet over an ordinary screen: the scheme's ground, darkened, as the old ActionSheet had. */
 @Composable
 fun plainSheetColours(): SheetColours {
@@ -576,7 +591,7 @@ fun CloseX(onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = Loc
  */
 @Composable
 fun Sheet(
-    spec: SheetSpec?, onDismiss: () -> Unit, colours: SheetColours = plainSheetColours(), focusFirst: Boolean = false,
+    spec: SheetSpec?, onDismiss: () -> Unit, colours: SheetColours = popupColours(), focusFirst: Boolean = false,
     onPick: (SheetItem) -> Unit = { onDismiss(); it.onClick() },
 ) {
     var last by remember { mutableStateOf<SheetSpec?>(null) }
@@ -601,6 +616,10 @@ fun Sheet(
         val s = last ?: return@AnimatedVisibility
         if (focusFirst) LaunchedEffect(s) { try { first.requestFocus() } catch (_: Exception) {} }
         val accent = colours.accent()
+        val djLook = Looks.on("popups")
+        // a short list of choices, one of them picked (speed, sleep, sort...): the DJ panel's chips instead of rows (the "popups" look)
+        val chips = djLook && s.body == null && s.art == null && s.items.size in 2..8 && s.items.any { it.selected } &&
+            s.items.all { !it.tile && it.art == null && it.group == null && it.label.length <= 18 }
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)), contentAlignment = Alignment.BottomCenter) {
             val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
             val rise = rememberSheetRise(s, maxHeight, .9f, onDismiss)
@@ -609,7 +628,7 @@ fun Sheet(
                     .graphicsLayer { translationY = drag.value + rise.pull }
                     .nestedScroll(rise.connection)
                     .clip(shape).drawBehind { drawRect(Brush.verticalGradient(listOf(colours.top(), colours.bottom()), endY = 360.dp.toPx())) }
-                    .border(1.dp, colours.line, shape)
+                    .border(1.dp, if (djLook) accent.copy(alpha = .24f) else colours.line, shape)
                     .pointerInput(Unit) { detectTapGestures { } },
             ) {
                 // the one close X, top right, the web's .k-close (item 29); the handle still drags the sheet away
@@ -641,6 +660,10 @@ fun Sheet(
                         if (s.tiles.isNotEmpty()) Row(rise.row(-2).fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             s.tiles.forEachIndexed { i, item -> SheetTile(item, colours, accent, Modifier.weight(1f).then(if (i == 0 && focusFirst) Modifier.focusRequester(first) else Modifier)) { onPick(item) } }
                         }
+                    } else if (djLook) Column(rise.row(-3).padding(start = 24.dp, end = 64.dp, bottom = 6.dp)) {
+                        // the web's DJ pop-up: the icon and the name in the bold sans
+                        PopTitle(s.title, s.icon, colours.ink)
+                        if (!s.subtitle.isNullOrEmpty()) Small(s.subtitle, color = colours.dim, maxLines = 8)
                     } else Column(rise.row(-3).padding(start = 24.dp, end = 64.dp, bottom = 6.dp).semantics(mergeDescendants = true) { heading() }) {
                         Title(s.title, color = colours.ink, maxLines = 3)
                         if (!s.subtitle.isNullOrEmpty()) Small(s.subtitle, color = colours.dim, maxLines = 8)
@@ -648,15 +671,21 @@ fun Sheet(
                     if (s.body != null) { rise.wholeBody(); s.body.invoke(this, colours) }
                     else if (s.items.isEmpty()) Body("One moment…", Modifier.padding(24.dp), color = colours.dim)
                     var group: String? = null
-                    s.items.forEachIndexed { i, item ->
+                    if (chips) {
+                        // the web's .seg: one bar, the picked one filled in the accent
+                        PopSegmented(s.items.map { it.label }, s.items.indexOfFirst { it.selected }, accent, colours.ink,
+                            rise.row(0).padding(horizontal = 24.dp, vertical = 10.dp).then(if (focusFirst) Modifier.focusRequester(first) else Modifier)) { i -> onPick(s.items[i]) }
+                    } else s.items.forEachIndexed { i, item ->
                         if (item.group != null && item.group != group) {
                             group = item.group
-                            Label(item.group, Modifier.padding(start = 24.dp, top = 14.dp, bottom = 4.dp).semantics { heading() }, color = colours.dim)
+                            if (djLook) PopGroup(item.group, colours.dim, Modifier.padding(start = 24.dp, top = 16.dp, bottom = 6.dp))
+                            else Label(item.group, Modifier.padding(start = 24.dp, top = 14.dp, bottom = 4.dp).semantics { heading() }, color = colours.dim)
                         }
                         val on = item.selected
                         if (item.tile) SheetTileRow(item, colours, rise.row(i).then(if (i == 0 && focusFirst) Modifier.focusRequester(first) else Modifier)) { onPick(item) }
                         else Row(
-                            rise.row(i).fillMaxWidth().heightIn(min = 56.dp)
+                            rise.row(i).fillMaxWidth()
+                                .heightIn(min = 56.dp)
                                 .then(if (i == 0 && focusFirst) Modifier.focusRequester(first) else Modifier)
                                 .semantics(mergeDescendants = true) { role = Role.Button; if (on) stateDescription = "Selected" }
                                 .clickable { onPick(item) }
@@ -665,7 +694,7 @@ fun Sheet(
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
                             GlyphIcon(item.glyph, Modifier.size(24.dp), if (on) accent else colours.ink)
-                            Body(item.label, Modifier.weight(1f), color = if (on) accent else colours.ink, weight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 3)
+                            Body(item.label, Modifier.weight(1f), color = if (on) accent else colours.ink, weight = if (on || djLook) FontWeight.Bold else FontWeight.Medium, maxLines = 3)
                             if (on) GlyphIcon(Glyph.CHECK, Modifier.size(20.dp), accent)
                         }
                     }

@@ -111,7 +111,9 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
         // "stupid"): each ring's innermost cover stops short of the middle one, and the ring's centre is off the screen's edge
         val centreD = (w * .5f).coerceAtMost(300f)
         val coverD = (w * .14f).coerceIn(44f, 64f)
-        val r = w * .4f                      // each half circle's radius
+        // each half circle's radius; capped, so on the Fold open or a tablet the selector stays a selector, not a whole screen (at 0.4 of 840 dp it
+        // was 700 dp tall): there the rings' centres come onto the screen and more of each circle shows
+        val r = (w * .4f).coerceAtMost(170f)
         val inner = (w - centreD) / 2 - 10f - coverD / 2   // where the cover facing the middle sits (its centre)
         val h = maxOf(centreD + 24f, 2 * r * .94f + coverD)
         val cy = h / 2

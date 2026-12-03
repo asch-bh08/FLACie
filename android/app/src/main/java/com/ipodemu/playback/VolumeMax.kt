@@ -14,6 +14,8 @@ object VolumeMax {
         if (current < 0.995f) 1f to current else (before?.takeIf { it > 0f && it < 0.995f } ?: 0.6f) to null
 
     private var before: Float? = null
+    /** The level Max goes back to (null when not at max). */
+    val beforeMax: Float? get() = before
 
     /** Toggles the media volume; true when it is now at max. */
     fun toggle(ctx: Context): Boolean {

@@ -173,6 +173,8 @@ sealed interface Screen {
 class SheetSpec(val title: String, val subtitle: String?, val items: List<SheetItem>, val art: String? = null, val tiles: List<SheetItem> = emptyList(),
     /** what the iPod skins list instead (their sheet is untouched: one flat list, as before) */
     val classic: List<SheetItem>? = null,
+    /** the title's icon in the "popups" look (the web's DJ pop-up has its headset beside "DJ") */
+    val icon: Glyph? = null,
     /** a panel of its own controls instead of rows (the DJ panel): drawn under the title in the sheet's colours */
     val body: (@androidx.compose.runtime.Composable androidx.compose.foundation.layout.ColumnScope.(SheetColours) -> Unit)? = null)
 
@@ -1084,7 +1086,7 @@ private fun HomeSearchDrop(nav: PlayerNav) {
         val lib = app.library
         val r = withContext(Dispatchers.Default) {
             val docs = com.ipodemu.library.searchDocs(lib)
-            Triple(com.ipodemu.library.AutoplaySpread.oneVersion(com.ipodemu.library.SearchRank.rank(lib.songs(), { docs.song(it) }, q, 8)).take(4),
+            Triple(com.ipodemu.library.AutoplaySpread.oneVersion(com.ipodemu.library.SearchRank.rank(lib.songs(), { docs.song(it) }, q, 8, boost = searchBoost(app))).take(4),
                 SearchArtists.matching(lib.artists(), q).take(2),
                 com.ipodemu.library.SearchRank.rank(lib.albums(), { docs.album(it) }, q, 2))
         }
@@ -1342,7 +1344,7 @@ fun SongList(
             }
             // a playlist's songs sit on one card, as on the web (PlaylistLookUi.kt)
             itemsIndexed(tracks, key = { i, t -> "$i${t.path}" }, contentType = { _, _ -> "song" }) { i, t ->
-                Column(if (look != null) Modifier.playlistCardRow(i, tracks.size) else Modifier) { missingBefore[i]?.forEach { (mt, ma) -> missingRow(mt, ma) }; row(i, t) }
+                Column(if (look != null) Modifier.playlistCardRow(i, tracks.size, look) else Modifier) { missingBefore[i]?.forEach { (mt, ma) -> missingRow(mt, ma) }; row(i, t) }
             }
             missingBefore[tracks.size]?.let { last -> item { Column { last.forEach { (mt, ma) -> missingRow(mt, ma) } } } }
         }
@@ -1353,7 +1355,7 @@ fun SongList(
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { GlossPill("Download all ${missing.size}", { missing.forEach { (t, a) -> app.library.requestDownload(a, t, "", 0) } }, icon = Glyph.DOWNLOADED, height = 34.dp) }
             }
             itemsIndexed(missing, key = { i, m -> "m$i${m.first}" }) { i, (t, a) ->
-                if (look != null) Box(Modifier.playlistCardRow(i, missing.size)) { missingRow(t, a) } else missingRow(t, a)
+                if (look != null) Box(Modifier.playlistCardRow(i, missing.size, look)) { missingRow(t, a) } else missingRow(t, a)
             }
         }
         if (footer != null) item(contentType = "footer") { footer() }
@@ -2238,7 +2240,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
             val docs = com.ipodemu.library.searchDocs(lib)
             Results(
                 // a song's mixes and versions as one row, the plain one (owner, 13 Nov)
-                com.ipodemu.library.AutoplaySpread.oneVersion(com.ipodemu.library.SearchRank.rank(lib.songs(), { docs.song(it) }, q, 150)),
+                com.ipodemu.library.AutoplaySpread.oneVersion(com.ipodemu.library.SearchRank.rank(lib.songs(), { docs.song(it) }, q, 150, boost = searchBoost(app))),
                 com.ipodemu.library.SearchRank.rank(lib.albums(), { docs.album(it) }, q, 30),
             )
         }
@@ -3178,13 +3180,17 @@ private fun AccountMenu(name: String, onClose: () -> Unit, onPick: (AccountPick)
     // as the web's account panel (1 Dec): on a phone it drops from the top across the screen, on a tablet it is a card at the right
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
     val narrow = cfg.screenWidthDp < 600
+    val djPop = if (Looks.on("popups")) popupColours() else null
     androidx.compose.ui.window.Popup(alignment = if (narrow) Alignment.TopCenter else Alignment.TopEnd, offset = androidx.compose.ui.unit.IntOffset(0, 140), onDismissRequest = onClose,
         properties = androidx.compose.ui.window.PopupProperties(focusable = true)) {
         // at most the screen less a margin, scrolling: on a phone on its side at big text Sign out was below the screen (SheetFit)
         Column((if (narrow) Modifier.padding(horizontal = 8.dp).width((cfg.screenWidthDp - 16).dp) else Modifier.padding(end = 8.dp).widthIn(min = 300.dp, max = 340.dp))
             .heightIn(max = SheetFit.popupMaxHeight(cfg.screenHeightDp.toFloat()).dp)
-            .clip(RoundedCornerShape(16.dp)).background(sc.top.mix(Color.Black, .45f))
-            .border(1.dp, sc.cardBorder, RoundedCornerShape(16.dp)).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
+            // the "popups" look: the DJ panel's card (the playing song's ground, 22 dp corners, an accent rim); off: as it was
+            .then(if (djPop != null) Modifier.clip(RoundedCornerShape(22.dp)).background(Brush.verticalGradient(listOf(djPop.top(), djPop.bottom())))
+                .border(1.dp, djPop.accent().copy(alpha = .24f), RoundedCornerShape(22.dp))
+                else Modifier.clip(RoundedCornerShape(16.dp)).background(sc.top.mix(Color.Black, .45f)).border(1.dp, sc.cardBorder, RoundedCornerShape(16.dp)))
+            .verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(40.dp).clip(CircleShape).background(sc.accent), contentAlignment = Alignment.Center) {
                     KitTxt(name.take(1).uppercase().ifEmpty { "?" }, KitStyle.BODY, ipod = 18f, color = Color.White, weight = FontWeight.Bold)
@@ -3601,3 +3607,11 @@ object OneLibrary {
     fun title(kind: LibKind): String = if (sourceOf(kind) != null) "Songs" else kind.title
 }
 
+
+/**
+ * How far a search lifts the person's own song among close matches (SearchRank.MAX_BOOST): a favourite most, a copy on the phone and a good
+ * rating some (owner, 3 Dec: "if a song is downloaded offline and faved, surely it would be the first match"). The web's UserSession.SearchBoost.
+ */
+internal fun searchBoost(app: com.ipodemu.App): (com.ipodemu.library.Track) -> Int = { t ->
+    (if (app.userData.isFavorite(t)) 30 else 0) + (if (app.offline.isDownloaded(t.path)) 10 else 0) + (if (app.userData.rating(t) >= 4) 10 else 0)
+}

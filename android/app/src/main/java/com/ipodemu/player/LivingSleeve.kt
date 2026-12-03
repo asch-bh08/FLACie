@@ -150,12 +150,12 @@ import kotlin.math.max
  * on a wide screen (600 dp and up) it is always there as a second column on the right.
  */
 
-private val Ink = Color(0xFFF4EFE6)
-private val InkDim = Color(0xB8F4EFE6)
-private val InkFaint = Color(0x70F4EFE6)
+internal val Ink = Color(0xFFF4EFE6)
+internal val InkDim = Color(0xB8F4EFE6)
+internal val InkFaint = Color(0x70F4EFE6)
 private val OnMain = Color(0xFF1A120C)
 private val Glass = Color(0x47000000)
-private val Line = Color(0x40F4EFE6)
+internal val Line = Color(0x40F4EFE6)
 
 /** The cover's colours, as States: read inside draw blocks they repaint without recomposing anything. */
 internal class SleevePalette(val main: State<Color>, val second: State<Color>, val ground: State<Color>, val tone: State<Color>, val toneFg: State<Color>)
@@ -1202,8 +1202,10 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
                 if (t.isMusic) add(MoreRow("Fix the match…", { GlyphIcon(Glyph.SEARCH, Modifier.size(24.dp), it) }, null, true, close { musicBrainzSheet(app, nav, t) }))
             }
             val playback = listOf(
-                // max in one move and back (owner, 30 Nov: "vibe moments"): the phone's media volume, the web's Max
-                MoreRow("Volume to max", { GlyphIcon(Glyph.VOLUME, Modifier.size(24.dp), it) }, "Again goes back", false, close {
+                // the volume dial (owner, 3 Dec: "click into a volume row: a volume dial"), with Max and Min on it; it was "Volume to max" (30 Nov)
+                if (Looks.on("volume")) MoreRow("Volume…", { GlyphIcon(Glyph.VOLUME, Modifier.size(24.dp), it) }, volumeNow(ctx), true, close { nav.sheet = volumeDialSheet(app) })
+                // (the "volume" look turned off: Max in one move and back, as it was)
+                else MoreRow("Volume to max", { GlyphIcon(Glyph.VOLUME, Modifier.size(24.dp), it) }, "Again goes back", false, close {
                     app.ui.say(if (com.ipodemu.playback.VolumeMax.toggle(ctx)) "Volume at max" else "Volume back down")
                 }),
                 MoreRow("Speed", { GaugeIcon(it) }, com.ipodemu.playback.SpeedPolicy.label(app.player.speed), true, close { nav.sheet = speedSheet(app) }),
@@ -1352,7 +1354,10 @@ private fun rememberLyrics(t: Track): LyricsState {
 /** A menu of the player (a SheetSpec) as the kit's one Sheet, washed in the cover's tone and ground with its accent for the chosen value. */
 @Composable
 private fun DesignSheet(spec: SheetSpec?, p: SleevePalette, onDismiss: () -> Unit) {
-    val colours = remember(p) { SheetColours({ p.tone.value }, { p.ground.value }, { p.main.value }, Ink, InkDim, InkFaint, Line) }
+    // the "popups" look: one solid ground, as the web's DJ pop-up; off: the tone fading into the ground, as before
+    val dj = Looks.on("popups")
+    val colours = remember(p, dj) { if (dj) SheetColours({ popGround(p.ground.value) }, { popGround(p.ground.value) }, { p.main.value }, Ink, InkDim, InkFaint, Line)
+        else SheetColours({ p.tone.value }, { p.ground.value }, { p.main.value }, Ink, InkDim, InkFaint, Line) }
     Sheet(spec, onDismiss, colours)
 }
 // ---- another device's song: the same player, driving that device ------------------------------------------------------------

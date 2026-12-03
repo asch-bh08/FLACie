@@ -2,6 +2,7 @@ package com.ipodemu.player
 
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
@@ -273,6 +274,14 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                     }
                 }
                 at["look"] = 4
+                // each new look with a switch to go back to how it was (owner, 3 Dec: "easy roll backs for each menu"); kept in the account, the web follows
+                item(key = "looks") {
+                    SetPanel("New looks", "Turn one off to have that part look as it did before. Saved in your account, so FLACie Web follows.") {
+                        Looks.all.forEach { l ->
+                            SettingRow(l.name, if (Looks.on(l.id)) "On" else "Off", toggle = true, desc = "${l.changed} (since ${l.since})") { Looks.set(app, l.id, !Looks.on(l.id)) }
+                        }
+                    }
+                }
                 item(key = "look") {
                     SetPanel("Appearance", "Personal tweaks, saved on this phone only (the web has its own in its Settings).") {
                         val accName = Tweaks.ACCENTS.firstOrNull { it.second == prefs.accentColor }?.first ?: "Custom"
@@ -507,7 +516,12 @@ internal fun setMatches(q: String, vararg text: String?): Boolean {
 @Composable
 internal fun SetPanel(title: String, hint: String?, content: @Composable () -> Unit) {
     if (LocalSetQuery.current.isNotBlank()) { Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) { content() }; return }
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Palette.surface).border(1.dp, Palette.line, RoundedCornerShape(20.dp)).padding(vertical = 16.dp)) {
+    // the "popups" look: each panel a DJ panel card (the playing song's dark ground, 22 dp corners, an accent rim); off: the plain surface
+    val dj = if (Looks.on("popups")) popupColours() else null
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth()
+        .then(if (dj != null) Modifier.clip(RoundedCornerShape(22.dp)).drawBehind { drawRect(Brush.verticalGradient(listOf(dj.top(), dj.bottom()), endY = 420.dp.toPx())) }.border(1.dp, dj.accent().copy(alpha = .24f), RoundedCornerShape(22.dp))
+            else Modifier.clip(RoundedCornerShape(20.dp)).background(Palette.surface).border(1.dp, Palette.line, RoundedCornerShape(20.dp)))
+        .padding(vertical = 16.dp)) {
         Section(title, Modifier.padding(horizontal = 16.dp))
         if (hint != null) Small(hint, Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp), color = LocalScheme.current.onBgDim, maxLines = 6)
         content()

@@ -46,6 +46,7 @@ class App : Application() {
         super.onCreate()
         Boot.mark("Application.onCreate start")
         prefs = Prefs(this)
+        com.ipodemu.player.Looks.off = prefs.oldLooks.filter { com.ipodemu.player.Looks.known(it) }.toSet()
         // the old cover folder (covers changed in Jellyfin showed stale): covers are fetched again, into a new one; deleted off the main thread
         bg.launch { File(filesDir, "art").deleteRecursively() }
         art = ArtCache(File(filesDir, "art2"))

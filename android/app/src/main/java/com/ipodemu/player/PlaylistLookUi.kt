@@ -46,6 +46,10 @@ internal val GlassRim = Kit.glassRim
 /** The first cover's colours, for the page's tinted parts. Rows read it from [LocalPlaylistLook]; null everywhere else keeps the plain rows. */
 class PlaylistLook(val colours: SleeveColours) {
     val accent = Color(colours.main)
+    /** NEW LOOK "playlist" (owner, 3 Dec: "the playlist page to match the vibe of the rest of the app, like the DJ popup"; rollback: Settings >
+     *  New looks > Playlist page, docs/rollbacks.md): the cards on the cover's dark ground, as the DJ panel, with an accent rim. Off: the glass. */
+    val cardFill: Color get() = if (Looks.on("playlist")) androidx.compose.ui.graphics.lerp(Color(colours.ground), Color.Black, .12f) else GlassFill
+    val cardRim: Color get() = if (Looks.on("playlist")) accent.copy(alpha = .24f) else GlassRim
 }
 
 val LocalPlaylistLook = compositionLocalOf<PlaylistLook?> { null }
@@ -100,23 +104,24 @@ fun ToolSlot(label: String, icon: Glyph, onClick: () -> Unit, modifier: Modifier
 fun PlaylistHeroCard(look: PlaylistLook, art: String?, content: @Composable ColumnScope.() -> Unit) {
     // square at the foot: the songs' card continues straight on from it, one card (owner, 2 Dec: "why two separate boxes")
     val shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
-    Box(Modifier.fillMaxWidth().clip(shape).background(GlassFill).border(1.dp, GlassRim, shape)) {
+    Box(Modifier.fillMaxWidth().clip(shape).background(look.cardFill).border(1.dp, look.cardRim, shape)) {
         // the cover's colours behind the card (a plain faint fill on phones too old to blur), and the accent faintly when there is no cover
-        if (art != null) ArtImage(art, Modifier.matchParentSize().blur(48.dp).alpha(.4f), thumb = true, corner = 0.dp)
+        if (art != null) ArtImage(art, Modifier.matchParentSize().blur(48.dp).alpha(if (Looks.on("playlist")) .5f else .4f), thumb = true, corner = 0.dp)
         else Box(Modifier.matchParentSize().background(look.accent.copy(alpha = .14f)))
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
     }
 }
 
 /** The songs' glass card is drawn a row at a time (the rows are a lazy list): the first rounds the top, the last the bottom (the web's ol.tracks card). */
-fun Modifier.playlistCardRow(index: Int, count: Int): Modifier {
+fun Modifier.playlistCardRow(index: Int, count: Int, look: PlaylistLook? = null): Modifier {
     // (square at the top and the header's own side edges: the hero card above runs straight into it)
     val top = 0.dp
     val bottom = if (index == count - 1) 22.dp else 0.dp
-    return this.padding(horizontal = 16.dp).clip(RoundedCornerShape(top, top, bottom, bottom)).background(GlassFill)
+    return this.padding(horizontal = 16.dp).clip(RoundedCornerShape(top, top, bottom, bottom)).background(look?.cardFill ?: GlassFill)
         .padding(start = 4.dp, end = 4.dp, top = if (index == 0) 4.dp else 0.dp, bottom = if (index == count - 1) 4.dp else 0.dp)
 }
 
 /** The playing row: tinted in the cover's colour, as Now Playing's queue marks it. */
 fun Modifier.playlistNowRow(look: PlaylistLook?, now: Boolean): Modifier =
-    if (look != null && now) this.clip(RoundedCornerShape(16.dp)).background(look.accent.copy(alpha = .20f)) else this
+    if (look != null && now) this.clip(RoundedCornerShape(16.dp)).background(look.accent.copy(alpha = .20f))
+        .then(if (Looks.on("playlist")) Modifier.border(1.dp, look.accent.copy(alpha = .45f), RoundedCornerShape(16.dp)) else Modifier) else this

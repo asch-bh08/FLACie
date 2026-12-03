@@ -31,6 +31,10 @@ else
     <Frame Title="@p.Name" Hero="true" />
     <div class="pl-page" @ref="heroEl">
     <header class="pl-hero">
+        @* NEW LOOK "playlist" (owner, 3 Dec: "a whole new playlist page"): four of its albums' covers as one square when it has four, else the cover;
+           the old look shows the one cover (html.old-playlist hides the mosaic) *@
+        @{ var mosaic = tracks.Select(t => t.ArtKey).Where(k => k is not null).Distinct().Take(4).ToList(); }
+        @if (mosaic.Count == 4) { <div class="pl-mosaic" aria-hidden="true">@foreach (var mk in mosaic) { <Cover ArtKey="@mk" /> }</div> }
         <Cover ArtKey="@(tracks.Select(t => t.ArtKey).FirstOrDefault(k => k is not null))" Class="pl-cover" />
         @* the cover blurred behind the card, as each Devices card has its song's (after the cover, so the cover stays the first picture here) *@
         @if (tracks.Select(t => t.ArtKey).FirstOrDefault(k => k is not null) is { } washKey) { <div class="pl-wash" aria-hidden="true"><Cover ArtKey="@washKey" /></div> }
@@ -49,6 +53,16 @@ else
                 var (head, last) = SplitTitle(p.Name); <h1>@head<i>@last</i></h1>
             }
             <p class="sub pl-facts">@tracks.Count @(tracks.Count == 1 ? "song" : "songs")@(Length(tracks) is { Length: > 0 } len ? " · " + len : "")@(tracks.Count < p.Entries.Count ? $" ({p.Entries.Count - tracks.Count} not in this library)" : "")@(waiting is { Count: > 0 } ? $" · {waiting.Count} still to come" : "")</p>
+            @* the new look's numbers, as the volume dial's tiles (hidden in the old look) *@
+            @if (tracks.Count > 0)
+            {
+                <dl class="pl-stats">
+                    <div><dt>Songs</dt><dd>@tracks.Count</dd></div>
+                    <div><dt>Length</dt><dd>@(Length(tracks) is { Length: > 0 } ln ? ln : "—")</dd></div>
+                    <div><dt>Artists</dt><dd>@tracks.Select(t => FLACie.Core.Matching.PrimaryArtist(t.Artist)).Distinct().Count()</dd></div>
+                    <div><dt>Hi-Res</dt><dd>@tracks.Count(t => QuickFormats.Of(t) == "HI-RES")</dd></div>
+                </dl>
+            }
             <div class="chips">
                 <button class="btn primary pl-play" @onclick="() => Player.PlayInOrder(tracks, p.Name, DjSwitches.KeyOf(p))" disabled="@(tracks.Count == 0)" aria-label="Play" title="Play"><Icon Name="play" Size="26" /></button>
                 <button class="btn pl-shuffle" @onclick="() => Player.ShuffleAll(tracks, p.Name, DjSwitches.KeyOf(p))" disabled="@(tracks.Count == 0)" aria-label="Shuffle" title="Shuffle"><Icon Name="shuffle" Size="22" /></button>
@@ -94,6 +108,7 @@ else
         </div>
     </header>
     <div class="pl-main">
+    @if (tracks.Count > 0) { <div class="pl-list-head" aria-hidden="true"><b>Songs</b><small>@tracks.Count</small></div> }
     @if (tracks.Count == 0 && waiting is not { Count: > 0 }) { <EmptyState Glyph="playlists" Line="Nothing in this playlist yet." Sub="Use the ⋯ menu on any song and pick “Add to playlist”."><a class="btn" href="/songs">Find songs to add</a></EmptyState> }
     <TrackList Tracks="tracks" Waiting="waiting" OnRetry="Retry" PlayContext="@p.Name" PlayContextId="@DjSwitches.KeyOf(p)" OnRemove="i => Remove(p, tracks, i)" OnMove="(a, b) => Move(p, tracks, a, b)" />
     @{ var missing = imp is not null || Session.Loading || Lib.Songs.Count == 0 ? [] : p.Entries.Where(e => Session.ResolveEntry(e) is null && e.Title.Length > 0).ToList(); }

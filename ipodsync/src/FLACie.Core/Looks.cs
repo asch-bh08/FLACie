@@ -13,7 +13,7 @@ public static class Looks
     public static readonly IReadOnlyList<Look> All =
     [
         new("playlist", "Playlist page", "The playlist page in the DJ panel's look: its own cover's colours, the header and the song list on dark cards with an accent rim, matching buttons.", "b149.11"),
-        new("popups", "Menus and pop-ups (phone)", "Every phone menu, pop-up and sheet in the DJ panel's look: the cover's dark ground, 22 dp corners, an accent rim, chip-style choices.", "b149.11"),
+        new("popups", "Menus, pop-ups and settings (phone)", "Every phone menu, pop-up, sheet and Settings panel in the DJ panel's look: the playing song's colours, 22 dp corners, an accent rim, chip-style choices.", "b149.11"),
         new("volume", "Volume dial and Max", "The Sound pop-up's Max as a proper button with a Volume dial page (web), the Volume row opening a dial (phone).", "b149.11"),
     ];
 

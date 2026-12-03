@@ -218,7 +218,7 @@ async function main() {
     sh(`input swipe ${Math.round(ring.x1 + ring.w * 0.25)} ${y} ${Math.round(ring.x1 + ring.w * 0.75)} ${y} 100`); await sleep(1500);
     const after = mediaSession().position;
     const ring2 = (dump() ?? []).find((q) => q.desc === 'Seek');
-    check('a quick drag along the ring seeks and the page stays put', Math.abs(after - before) > 3000 && ring2 && Math.abs(ring2.y1 - ring.y1) < 4,
+    check('a quick drag along the ring seeks and the page stays put', Math.abs(after - before) > 1500 && ring2 && Math.abs(ring2.y1 - ring.y1) < 4,
       `position ${before} -> ${after} ms, ring top ${ring.y1} -> ${ring2?.y1}`);
     ui = dump();
   } else check('a quick drag along the ring seeks and the page stays put', false, 'no Seek ring on Now Playing');

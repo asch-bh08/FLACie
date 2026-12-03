@@ -859,18 +859,20 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
             if (modern && mood == null && (qp != null || lists.isNotEmpty())) item(key = "infinity") {
                 val nowPath = snap.track?.path
                 val songsOf = remember(libRev) { lib.songs() }
-                val picks = (qp?.tracks ?: emptyList()).filterNot { com.ipodemu.library.HomeShelves.isNew(it) }.take(5).map { t ->
+                // worked out once per library, history or playlist change, not on every redraw (Home redraws as the song plays: resolving the
+                // playlists' covers each time froze a slow phone)
+                val picks = remember(qp, libRev, nowPath) { (qp?.tracks ?: emptyList()).filterNot { com.ipodemu.library.HomeShelves.isNew(it) }.take(5).map { t ->
                     InfinityItem(t.path, t.artKey, t.title, t.artist, play = { playShelf(app, qp!!.tracks, t, qp.title) },
                         rows = { songsOf.filter { it.album == t.album && it.album.isNotBlank() && (it.albumArtist.ifEmpty { it.artist } == t.albumArtist.ifEmpty { t.artist }) }.sortedWith(compareBy({ it.discNo }, { it.trackNo })).ifEmpty { listOf(t) } },
                         open = { nav.push(Screen.Detail(DetailKind.ALBUM, t.albumKey)) }, now = t.path == nowPath)
-                }
-                val pls = lists.take(5).map { pl ->
+                } }
+                val pls = remember(lists.size, lists.firstOrNull()?.id, libRev, app.userData.rev) { lists.take(5).map { pl ->
                     val ts = pl.paths.asSequence().take(8).mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }.toList()
                     InfinityItem(pl.id, ts.firstNotNullOfOrNull { it.artKey }, pl.name, "${pl.paths.size} ${if (pl.paths.size == 1) "song" else "songs"}",
                         play = { val all = pl.paths.mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }; if (all.isNotEmpty()) playShelf(app, all, all.first(), pl.name) },
                         rows = { pl.paths.asSequence().mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }.take(3).toList() },
                         open = { nav.push(Screen.Detail(DetailKind.USER, pl.id)) })
-                }
+                } }
                 Box(Modifier.entranceRise(entrance, 1)) { InfinityPair(picks, pls) { art -> app.ui.homePickArt = art } }
             }
             // the moods (owner, 12 Nov: "these huge random buttons, why?"): smaller cards in one row that scrolls, each with a fan of covers from its own

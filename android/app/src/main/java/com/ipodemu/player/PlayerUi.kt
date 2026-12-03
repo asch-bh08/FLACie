@@ -728,7 +728,8 @@ fun BackdropArt(nav: PlayerNav, artKey: String?) {
 private fun HomeScreen(nav: PlayerNav, snap: PlayerSnap) {
     if (LocalHardware.current || !LocalStyle.current.modern) { HomeScreenBody(nav, snap); return }
     val app = LocalApp.current
-    val art = snap.track?.artKey ?: app.userData.recents.firstOrNull()?.let { k -> app.library.byPath()[k]?.artKey }
+    // the cover chosen on Home's infinity (mockup 23: the screen takes the picked one's colours), else the playing or last song's
+    val art = app.ui.homePickArt ?: snap.track?.artKey ?: app.userData.recents.firstOrNull()?.let { k -> app.library.byPath()[k]?.artKey }
     val p = rememberSleevePalette(art)
     val base = LocalScheme.current
     val scheme = remember(p, base) {
@@ -848,35 +849,26 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
             // cut in half at the edge of a phone). Each chip has its own 6 dp above and below, so the lines need no extra gap
             // the moods as colourful tiles (owner, 11 Nov: "Home B"), two to a row with the first one wide; a tile again goes back to everything. As on the web
             // Quick picks first (owner, 12 Nov: "push the important stuff to the top"): one press plays. As on the web
-            if (modern && mood == null) shelves.firstOrNull { it.id == "quick-picks" }?.let { sh ->
-                item(key = "quick-picks-top") {
-                    Column(Modifier.entranceRise(entrance, 1)) {
-                        Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.weight(1f)) { SectionHeader(sh.title) }
-                            if (modern) AccentPlay("Play all") { app.player.play(sh.tracks.filterNot { com.ipodemu.library.HomeShelves.isNew(it) }, 0, null, sh.title, from = "home") } else GlossPill("Play all", { app.player.play(sh.tracks.filterNot { com.ipodemu.library.HomeShelves.isNew(it) }, 0, null, sh.title, from = "home") }, icon = Glyph.PLAY, height = 28.dp)
-                        }
-                        QuickPicks(sh.tracks, nav) { i -> sh.tracks.getOrNull(i)?.let { playShelf(app, sh.tracks, it, sh.title) } }
-                    }
-                }
-            }
-            // playlists right under Quick picks, as on the web's top half (owner, 25 Nov: "I feel like I've lost my playlists": they were fifth, under
-            // the moods and Artists on repeat), with All to the Playlists page
+            // Quick picks and the playlists on one infinity sign (owner, 3 Dec: mockup 23, the two half circles before it): the chosen one big in the
+            // middle, its first songs under it; Home takes its colours. A tap only chooses; Play or a song row plays
             val lists = shownPlaylists(app); val by0 = lib.byPath()
-            if (lists.isNotEmpty() && mood == null) {
-                item(key = "playlists-head") {
-                    Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) { SectionHeader("Your playlists") }
-                    }
+            val qp = if (modern && mood == null) shelves.firstOrNull { it.id == "quick-picks" } else null
+            if (modern && mood == null && (qp != null || lists.isNotEmpty())) item(key = "infinity") {
+                val nowPath = snap.track?.path
+                val songsOf = remember(libRev) { lib.songs() }
+                val picks = (qp?.tracks ?: emptyList()).filterNot { com.ipodemu.library.HomeShelves.isNew(it) }.take(5).map { t ->
+                    InfinityItem(t.path, t.artKey, t.title, t.artist, play = { playShelf(app, qp!!.tracks, t, qp.title) },
+                        rows = { songsOf.filter { it.album == t.album && it.album.isNotBlank() && (it.albumArtist.ifEmpty { it.artist } == t.albumArtist.ifEmpty { t.artist }) }.sortedWith(compareBy({ it.discNo }, { it.trackNo })).ifEmpty { listOf(t) } },
+                        open = { nav.push(Screen.Detail(DetailKind.ALBUM, t.albumKey)) }, now = t.path == nowPath)
                 }
-                // the circle selector, as the web's ring (owner, 30 Nov): the newest ten; every playlist is in Library, so no "All"
-                item {
-                    CoverCarousel(lists.take(10).map { pl ->
-                        val ts = pl.paths.asSequence().take(8).mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }.toList()
-                        CarouselItem(pl.id, ts.firstNotNullOfOrNull { it.artKey }, pl.name, "${pl.paths.size} ${if (pl.paths.size == 1) "song" else "songs"}",
-                            play = { val all = pl.paths.mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }; if (all.isNotEmpty()) playShelf(app, all, all.first(), pl.name) },
-                            open = { nav.push(Screen.Detail(DetailKind.USER, pl.id)) })
-                    }, "Your playlists", right = true)   // the half circle on the right edge, opposite Quick picks (owner, 1 Dec)
+                val pls = lists.take(5).map { pl ->
+                    val ts = pl.paths.asSequence().take(8).mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }.toList()
+                    InfinityItem(pl.id, ts.firstNotNullOfOrNull { it.artKey }, pl.name, "${pl.paths.size} ${if (pl.paths.size == 1) "song" else "songs"}",
+                        play = { val all = pl.paths.mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }; if (all.isNotEmpty()) playShelf(app, all, all.first(), pl.name) },
+                        rows = { pl.paths.asSequence().mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }.take(3).toList() },
+                        open = { nav.push(Screen.Detail(DetailKind.USER, pl.id)) })
                 }
+                Box(Modifier.entranceRise(entrance, 1)) { InfinityPair(picks, pls) { art -> app.ui.homePickArt = art } }
             }
             // the moods (owner, 12 Nov: "these huge random buttons, why?"): smaller cards in one row that scrolls, each with a fan of covers from its own
             // songs, so you can see what is in it; a card again goes back to everything. As on the web

@@ -283,7 +283,7 @@ else
         q = next;
         pending?.Cancel();
         webSongs = []; webAlbums = []; webPaused = false; openVersions.Clear(); preAlbum = null; preSong = null; copiesOpen = false;
-        askedSong = q.Length < 2 ? null : SearchLayout.AskedSong(q, Lib.Search(q).Songs.FirstOrDefault()?.Title);
+        askedSong = q.Length < 2 ? null : SearchLayout.AskedSong(q, Lib.Search(q, Session.SearchBoost()).Songs.FirstOrDefault()?.Title);
         if (q.Length < 2) { webBusy = false; lists = []; return; }
         // our own lists at once only when they are built already; otherwise LoadLists builds them in the background
         lists = MadePlaylists.Ready(Session, DateTime.UtcNow) is { } ready && Lib.Songs.Count > 0 ? MadePlaylists.Search(ready, q) : [];
@@ -316,7 +316,7 @@ else
             // (the library's own match index, not every song's key worked out again on each search)
             var haveAlbums = Lib.Albums.Select(a => a.Tracks[0].AlbumKey).ToHashSet();
             webSongs = songs.Where(s => Lib.Find(s.Title, s.Artist) is null).ToList();
-            askedSong = SearchLayout.AskedSong(query, Lib.Search(query).Songs.FirstOrDefault()?.Title);
+            askedSong = SearchLayout.AskedSong(query, Lib.Search(query, Session.SearchBoost()).Songs.FirstOrDefault()?.Title);
             webAlbums = albums.Where(a => !haveAlbums.Contains(Matching.PrimaryArtist(a.Artist) + "|" + Matching.AlbumNorm(a.CleanTitle))).ToList();
             webBusy = false;
             await InvokeAsync(StateHasChanged);

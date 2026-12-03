@@ -11,7 +11,7 @@
     var fuzzy = false; var suggestion = "";
     if (ranked)
     {
-        var r = Lib.Search(q);
+        var r = Lib.Search(q, Session.SearchBoost());
         songsAll = r.Songs; albumsAll = r.Albums; artistsAll = r.Artists;
         if (r.Songs.Count == 0 && r.Albums.Count == 0 && r.Artists.Count == 0 && words.Count > 0)
         {

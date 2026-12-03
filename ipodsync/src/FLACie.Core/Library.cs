@@ -50,17 +50,17 @@ public sealed class Library
 
     /// <summary>Songs matching every word of the query (punctuation-blind), best first.</summary>
     /// <summary>The library's results for [q]; two or more words are also tried joined, after them (owner, 30 Nov: "bubble gum" missed "Bubblegum Bitch").</summary>
-    public (IReadOnlyList<Track> Songs, IReadOnlyList<Group> Albums, IReadOnlyList<Group> Artists) Search(string q)
+    public (IReadOnlyList<Track> Songs, IReadOnlyList<Group> Albums, IReadOnlyList<Group> Artists) Search(string q, Func<Track, int>? boost = null)
     {
-        var r = SearchOnce(q);
+        var r = SearchOnce(q, boost);
         var words = SearchRank.Words(q);
         if (words.Length < 2) return r;
-        var j = SearchOnce(string.Concat(words));
+        var j = SearchOnce(string.Concat(words), boost);
         static IReadOnlyList<T> Merge<T>(IReadOnlyList<T> a, IReadOnlyList<T> b, int max) => a.Concat(b.Where(x => !a.Contains(x))).Take(max).ToList();
         return (Merge(r.Songs, j.Songs, 100), Merge(r.Albums, j.Albums, 24), Merge(r.Artists, j.Artists, 12));
     }
 
-    (IReadOnlyList<Track> Songs, IReadOnlyList<Group> Albums, IReadOnlyList<Group> Artists) SearchOnce(string q)
+    (IReadOnlyList<Track> Songs, IReadOnlyList<Group> Albums, IReadOnlyList<Group> Artists) SearchOnce(string q, Func<Track, int>? boost = null)
     {
         if (SearchRank.Words(q).Length == 0) return ([], [], []);
         songDocs ??= Songs.Select(t => new SearchRank.Doc(t.Title, t.Artist, t.Album)).ToArray();
@@ -68,7 +68,7 @@ public sealed class Library
         artistDocs ??= Artists.Select(g => new SearchRank.Doc(g.Name, "", "")).ToArray();
         var si = Enumerable.Range(0, Songs.Count).ToList(); var ai = Enumerable.Range(0, Albums.Count).ToList(); var ri = Enumerable.Range(0, Artists.Count).ToList();
         return (
-            OneVersion(OneCopy(SearchRank.Rank(si, i => songDocs[i], q, 100).Select(i => Songs[i]))),
+            OneVersion(OneCopy(SearchRank.Rank(si, i => songDocs[i], q, 100, boost: boost == null ? null : i => boost(Songs[i])).Select(i => Songs[i]))),
             SearchRank.Rank(ai, i => albumDocs[i], q, 24).Select(i => Albums[i]).ToList(),
             SearchRank.Rank(ri, i => artistDocs[i], q, 12).Select(i => Artists[i]).ToList());
     }

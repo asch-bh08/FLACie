@@ -3,7 +3,7 @@
    plays, so a stray click never starts the wrong song). Each ring leaves a gap on the side facing the display, so it never hides a cover.
    On a phone the two rings become half circles on opposite edges, each with its own display beside it, to save room; a swipe up or down turns
    the half circle (flacie.js orbitTurn) and the cover nearest the display is the one shown. *@
-<section class="opair @(Infinity ? "inf" : "") @(Ring(Left).Count == 0 || Ring(Right).Count == 0 ? "single" : "")" aria-label="Quick picks and your playlists">
+<section class="opair @(Infinity ? "inf" : "") @(Ring(Left).Count == 0 || Ring(Right).Count == 0 ? "single" : "")" @onmouseleave="BackToPlaying" aria-label="Quick picks and your playlists">
     @foreach (var side in new[] { Left, Right })
     {
         var s = side; var shown = ShownOf(s);
@@ -90,6 +90,9 @@
     // not back to the recommended one"): pointing picks it (picking never plays)
     void Point(Side s, Orbit.Item i) { hover = null; Pick(s, i); }
     void Leave(Side s, Orbit.Item i) { }
+    // the pointer leaves the selector while a song plays: the middle shows the song playing again (owner, 3 Dec: "when now playing is playing always put
+    // that back in the middle instead of whatever was hovered last")
+    void BackToPlaying() { if (Infinity && Playing is not null) { chosen = null; hover = null; } }
     void Pick(Side s, Orbit.Item i) { chosen = (s.Class, i.Key); chosenPerSide[s.Class] = i.Key; pickedDuring = Playing?.Key; }
     bool PickStands => chosen is not null && (Playing is null || pickedDuring == Playing.Key);
 

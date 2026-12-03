@@ -596,3 +596,12 @@ body .sp.imp { max-width: 960px; margin-inline: auto; }
 .opair-row-text b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .opair-row-text small { color: var(--ink-2, #ffffffa6); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .opair-row-time { flex: none; font: 500 12px 'DM Mono', monospace; color: var(--ink-2, #ffffffa6); }
+/* on a PC the picked one's songs sit to the left of Quick picks, level with the rings, so the empty sides are used and nothing important waits
+   below the fold (owner, 3 Dec); the two rings stay in the middle, the display where they meet */
+@media (min-width: 1101px) {
+  .home-hero > .opair.inf:not(.single) { grid-template-columns: 1fr var(--st) var(--st) 1fr; max-width: none; column-gap: 0; }
+  .home-hero > .opair.inf:not(.single) > .opair-side.left { grid-column: 2; grid-row: 1; }
+  .home-hero > .opair.inf:not(.single) > .opair-side.right { grid-column: 3; grid-row: 1; }
+  .home-hero > .opair.inf:not(.single) .opair-side .opair-stage { margin-left: auto; margin-right: auto; }
+  .home-hero > .opair.inf:not(.single) > .opair-rows { grid-column: 1; grid-row: 1; align-self: center; justify-self: end; width: min(360px, 100%); margin: 0 32px 0 0; }
+}

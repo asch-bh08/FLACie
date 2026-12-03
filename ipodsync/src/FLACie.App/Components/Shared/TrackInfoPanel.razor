@@ -161,7 +161,7 @@ else
     string Hint => mode switch
     {
         "rate" => "How much data each second of the song uses, next to common formats.",
-        "curve" => $"How loud each pitch is right now: deep sounds on the left, high sounds on the right, up to {(Info!.SampleRateHz > 0 ? (Info.SampleRateHz / 2000.0).ToString("0.#") : "22")} kHz (half this file's sample rate). A lossless file usually has sound out to the right edge; an MP3 is cut off by its encoder (about 16 kHz at 128 kbps, about 20 kHz at 320 kbps: the dashed line marks it).",
+        "curve" => $"How loud each pitch is right now: deep sounds on the left, high sounds on the right, up to half the rate your browser plays at (about 24 kHz on most devices: the browser plays every song at the rate of your speakers). {(Info!.SampleRateHz > 48000 ? "This file holds sound up to " + (Info.SampleRateHz / 2000.0).ToString("0.#") + " kHz: the spectrum of the whole file further down shows all of it. " : "")}A lossless file usually has sound out to the right edge; an MP3 is cut off by its encoder (about 16 kHz at 128 kbps, about 20 kHz at 320 kbps: the dashed line marks it).",
         "leds" => "The song as it plays, deep sounds on the left and high ones on the right.",
         "wall" => "Pitch runs up the side (deep at the bottom, high at the top) and brighter means louder. The newest sound is on the right and scrolls left.",
         "loud" => "How loud the song is right now, in dB (0 is the loudest a file can go), and the last ten seconds of it.",

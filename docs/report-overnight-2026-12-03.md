@@ -23,6 +23,7 @@ Owner AFK, "don't stop, don't ask". Nothing deployed to the web. b149.5 is a pre
 - Server log: the entrance watch's empty knock (every 2 min) no longer logged as a warning; it buried real ones.
 
 ## Found after the release (fixed, in the next build)
+- Web: Back to a long list (Songs) could land half way when the list loaded slowly; now waits up to 8 s, and your own scroll wins.
 - Phone DJ menu: the two volume rows sat 8 dp left of the rows above them (seen in the DJ test's screenshot).
 
 ## Not done / for you
@@ -38,7 +39,7 @@ Owner AFK, "don't stop, don't ask". Nothing deployed to the web. b149.5 is a pre
 | Check | Result |
 |---|---|
 | Web suite, full (850 specs, on the build before tonight's web changes) | 819 passed, 16 failed, 2 flaky. Rerun on tonight's build: 11 of the 16 pass. |
-| Still failing | 1i-download-tags:532 (the "Recently downloaded" tag on the search list; failed on the old build too), 1x-new-look:142 at 1440 (Info tab: a click waited for a "stable" button on a busy PC), 1z-scroll-kept (Back to /songs restores 688 px of 1500 in the test; restores exactly by hand) |
+| Still failing | 1i-download-tags:532 only (the "Recently downloaded" tag on a search row; failed on the build before tonight too). Fixed after the release: Back to a list waited only 3 s for the list to grow back (1z-scroll-kept now passes); 1n-search-typing and 1x-new-look:142 pass. |
 | Press-everything (new, 42 page/size runs) | 40 passed; the 2 failures were Server admin's Details dialog: fixed, and Server admin now passes at both sizes |
 | Android unit tests | 1254 pass (2 skipped) |
 | C# tests | 2432 of 2435 pass; the 2 failures (an Alexa recommend test, an Autoplay ordering test) pass when run again alone: timing under load |

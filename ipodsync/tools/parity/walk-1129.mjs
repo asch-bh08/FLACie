@@ -57,7 +57,7 @@ tapNode(ui.find((n) => label(n).includes('Sign in with Jellyfin')));
 ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 30000, 1000);
 for (const size of sizes) { sh(`wm size ${size.w * 2}x${size.h * 2}`); sh('wm density 320'); await sleep(3000); shot(path.join(SHOTS, `${size.id}-signin-jellyfin.png`)); }
 sh('wm size 1080x2400'); sh('wm density 420'); await sleep(3000);
-ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 30000, 1000);
+ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 90000, 1500);
 const field = ui.find((n) => /EditText/.test(n.cls)), addr = `http://10.0.2.2:${PORT}`;
 for (let i = 0; i < 4; i++) {
   tapAt(field.cx, field.cy); await sleep(600); key('KEYCODE_MOVE_END'); key('--longpress KEYCODE_DEL'); await sleep(300);
@@ -246,7 +246,9 @@ const steps = {
   'library-empty': async () => { await fresh(); await tab('Library'); },
   home: async () => { await fresh(); await tab('Home'); },
   // Home's infinity selector (mockup 23), scrolled into view (the admin's setup card sits above it on a fresh account)
-  'home-infinity': async () => { await fresh(); await tab('Home'); await sleep(1500); for (let k = 0; k < 6; k++) { const hit = nodesNow().find((n) => /Quick picks and your playlists/.test(label(n))); if (hit && hit.y1 < 1100) break; adb(['shell', 'input swipe 540 1800 540 900 400'], { quiet: true }); await sleep(900); } },
+  'home-infinity': async () => { await fresh(); await tab('Home'); await sleep(1500); for (let k = 0; k < 6; k++) { const hit = nodesNow().find((n) => /Quick picks and your playlists/.test(label(n))); if (hit && hit.y1 < 1100) break; adb(['shell', 'input swipe 540 1800 540 900 400'], { quiet: true }); await sleep(900); }
+    // a freeze here is saved with its report (where the app was stuck)
+    { await sleep(4000); const rep = adb(['shell', 'dumpsys dropbox --print data_app_anr'], { quiet: true, timeout: 60000 }) || ''; fs.writeFileSync(path.join(SHOTS, `anr-home-${Date.now()}.txt`), rep); log('  ANR reports so far saved (' + rep.length + ' bytes)'); } },
   // Library with the songs in (old bug 1: tiles cut at 360); library-empty is only shot before the seed
   library: async () => { await fresh(); await tab('Library'); await sleep(800); },
   // Search > Explore (the chip row under the empty search bar) with the Filters panel open (item 20: the web's one-tap chips), then with Lossless tapped on

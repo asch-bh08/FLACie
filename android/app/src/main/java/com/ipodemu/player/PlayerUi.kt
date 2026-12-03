@@ -1012,7 +1012,7 @@ private fun HomeHero(last: Track?, nav: PlayerNav, onShuffleAll: () -> Unit, art
                 }
                 // (into the page's own colour, the cover's wash: into the plain dark it left a hard band under the hero, owner 3 Dec "why the sudden colour change")
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x55000000), .25f to Color.Transparent, .45f to sc.bottom.copy(alpha = .35f), .8f to sc.bottom.copy(alpha = .9f), 1f to sc.bottom)))
-            } else Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(cols.tone), Palette.bg))))
+            } else Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(sc.top, sc.bottom))))
             // the web's top bar: the search box at the left (a tap opens Search), then Settings and the account
             Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 // a place to type, right here (owner, 2 Dec: "search should just be a place to type, not take you to the Search page"): the

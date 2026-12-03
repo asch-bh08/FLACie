@@ -45,6 +45,10 @@ class UiState(private val prefs: Prefs) {
     /** A Spotify or Deezer playlist link shared to FLACie (MainActivity): Playlists opens its link box with it; null once taken. */
     var sharedLink by mutableStateOf<String?>(null)
     var sharedLinkRequest by mutableIntStateOf(0)
+    /** Bumped when the downloads notice is tapped: the app opens Offline music. */
+    var openDownloadsRequest by mutableIntStateOf(0)
+    /** Home is showing its search results (it took over the page as the person typed); Back or ✕ gives Home back. */
+    var homeSearching by mutableStateOf(false)
     var pickerOpen by mutableStateOf(false)
     /** Sync mode setup overlay (Settings > Sync), same pattern as [pickerOpen]. */
     var syncSetupOpen by mutableStateOf(false)

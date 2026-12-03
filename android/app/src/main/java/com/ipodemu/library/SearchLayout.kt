@@ -83,4 +83,15 @@ object SearchLayout {
         val core = titleCore(ownedTitle)
         return catalog.partition { titleCore(titleOf(it)) != core }
     }
+
+    /**
+     * The "Versions" section (owner, 3 Dec: versions shown in the list under their own heading, not folded away): the other mixes and versions of
+     * the songs shown, in their order, each once, none that is already a row of its own. [versionsOf] gives a song's group (itself included).
+     */
+    fun <T> versions(shown: List<T>, id: (T) -> String, versionsOf: (T) -> List<T>, max: Int = 12): List<T> {
+        val seen = HashSet<String>(); shown.forEach { seen += id(it) }
+        val out = ArrayList<T>()
+        for (t in shown) for (v in versionsOf(t)) { if (out.size >= max) return out; if (seen.add(id(v))) out += v }
+        return out
+    }
 }

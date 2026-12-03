@@ -100,7 +100,19 @@ async function main() {
   // a picture of Now Playing with the DJ on, for a person to look at: its row of seven controls (owner, 7 Nov: DJ on the left, the mic on the right)
   // (the mini player's title, just above the tab bar)
   const mini = (dump() ?? []).filter((n) => /^Song \d+$/.test(label(n)) && n.cy > 1900 && n.cy < 2200).pop();
-  if (mini) { tapNode(mini); await sleep(2500); step('now-playing'); sh('input keyevent KEYCODE_BACK', { quiet: true }); }
+  let sheetCheck = null;
+  if (mini) {
+    tapNode(mini); await sleep(2500); step('now-playing');
+    // the DJ button's own sheet (owner, 2 Dec: it opened as a sliver, its title row alone): it opens at half height, its volume rows in sight
+    const djBtn = (dump() ?? []).find((n) => /^DJ (on|off) for this queue$/.test(label(n)));
+    if (djBtn) {
+      tapNode(djBtn); await sleep(1800); step('dj-sheet');
+      const rows = (dump() ?? []).filter((n) => /^DJ volume/.test(label(n)));
+      sheetCheck = [`the DJ sheet opens with its volume row in sight (${rows.length ? 'y ' + rows[0].cy : 'not found'})`, rows.length > 0 && rows[0].cy < 2300, ''];
+      sh('input keyevent KEYCODE_BACK', { quiet: true }); await sleep(800);
+    } else sheetCheck = ['the DJ sheet opens with its volume row in sight', false, 'no DJ button on Now Playing'];
+    sh('input keyevent KEYCODE_BACK', { quiet: true });
+  }
 
   // 4b. spoken requests ("Hey Google, play ... on FLACie", the same path as the car's voice search) with the server up, down, and no signal at all
   // (owner, 25 Nov: "it plays the song 2 mins later", "doesn't understand play X when there's no signal"). The answer must come at once or within the
@@ -159,6 +171,7 @@ async function main() {
   const dropped = lines.filter((t) => /line dropped/.test(t));
   check('no line is dropped while its voice is made', dropped.length === 0, dropped.join(' | '));
   for (const [name, pass, detail] of voiceChecks) check(name, pass, detail ?? '');
+  if (sheetCheck) check(...sheetCheck);
   const failed = checks.filter((c) => !c.pass).length;
   console.log(`dj: ${checks.length - failed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);

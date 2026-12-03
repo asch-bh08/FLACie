@@ -21,6 +21,8 @@ class OfflineEntry(
     var state: OfflineState, var reason: OfflineReason, var bytes: Long, var total: Long, val addedMs: Long, var error: String? = null,
     /** The file extension the server's answer gave (flac, mp3 ...), known once the download has started. */
     var ext: String = "",
+    /** The song's size as the library knows it (before any download): small songs may come down on mobile data ([OfflineMath.okOnData]). */
+    var sizeHint: Long = 0L,
 ) {
     fun toTrack(): Track = Track(
         path = path, title = title, artist = artist, album = album, albumArtist = albumArtist, genre = genre, trackNo = trackNo, discNo = discNo,
@@ -52,7 +54,7 @@ class OfflineIndex {
             if (have.state == OfflineState.FAILED) { have.state = OfflineState.QUEUED; have.error = null }
             return have
         }
-        val e = OfflineEntry(key, t.path, t.title, t.artist, t.album, t.albumArtist, t.genre, t.durationMs, t.artKey, t.trackNo, t.discNo, t.year, OfflineState.QUEUED, reason, 0L, 0L, nowMs)
+        val e = OfflineEntry(key, t.path, t.title, t.artist, t.album, t.albumArtist, t.genre, t.durationMs, t.artKey, t.trackNo, t.discNo, t.year, OfflineState.QUEUED, reason, 0L, 0L, nowMs, sizeHint = t.size.coerceAtLeast(0L))
         map[key] = e
         return e
     }
@@ -62,6 +64,8 @@ class OfflineIndex {
 
     /** The next song to download: queued ones in the order they were added; a song left "downloading" by a crash counts as queued. */
     fun next(): OfflineEntry? = map.values.firstOrNull { it.state == OfflineState.QUEUED || it.state == OfflineState.DOWNLOADING }
+    /** The next song to download that [ok] allows (the first small one, while only those may come down on mobile data). */
+    fun nextWhere(ok: (OfflineEntry) -> Boolean): OfflineEntry? = map.values.firstOrNull { (it.state == OfflineState.QUEUED || it.state == OfflineState.DOWNLOADING) && ok(it) }
 
     val doneBytes: Long get() = map.values.filter { it.state == OfflineState.DONE }.sumOf { it.bytes }
     val doneCount: Int get() = map.values.count { it.state == OfflineState.DONE }
@@ -73,7 +77,7 @@ class OfflineIndex {
         for (e in map.values) a.put(JSONObject()
             .put("k", e.key).put("p", e.path).put("ti", e.title).put("ar", e.artist).put("al", e.album).put("aa", e.albumArtist).put("g", e.genre)
             .put("d", e.durationMs).put("ak", e.artKey ?: "").put("tn", e.trackNo).put("dn", e.discNo).put("y", e.year)
-            .put("st", e.state.name).put("r", e.reason.name).put("b", e.bytes).put("t", e.total).put("ad", e.addedMs).put("er", e.error ?: "").put("x", e.ext))
+            .put("st", e.state.name).put("r", e.reason.name).put("b", e.bytes).put("t", e.total).put("ad", e.addedMs).put("er", e.error ?: "").put("x", e.ext).put("sh", e.sizeHint))
         return JSONObject().put("v", VERSION).put("e", a).toString()
     }
 
@@ -94,7 +98,7 @@ class OfflineIndex {
                 val state = runCatching { OfflineState.valueOf(o.optString("st")) }.getOrDefault(OfflineState.QUEUED)
                 val reason = runCatching { OfflineReason.valueOf(o.optString("r")) }.getOrDefault(OfflineReason.MANUAL)
                 idx.map[key] = OfflineEntry(key, path, o.optString("ti"), o.optString("ar"), o.optString("al"), o.optString("aa"), o.optString("g"), o.optLong("d"),
-                    o.optString("ak").ifEmpty { null }, o.optInt("tn"), o.optInt("dn"), o.optInt("y"), state, reason, o.optLong("b"), o.optLong("t"), o.optLong("ad"), o.optString("er").ifEmpty { null }, o.optString("x"))
+                    o.optString("ak").ifEmpty { null }, o.optInt("tn"), o.optInt("dn"), o.optInt("y"), state, reason, o.optLong("b"), o.optLong("t"), o.optLong("ad"), o.optString("er").ifEmpty { null }, o.optString("x"), o.optLong("sh"))
             }
             return idx
         }
@@ -156,6 +160,19 @@ object OfflineMath {
 
     /** Whether downloading may go on now: never with no network, and not on mobile data when the person asked for Wi-Fi only. */
     fun networkAllowed(wifiOnly: Boolean, connected: Boolean, metered: Boolean): Boolean = connected && !(wifiOnly && metered)
+
+    /** A song this size or smaller may come down on mobile data with "Wi-Fi only" on (most single songs; a FLAC album track is 20-40 MB). */
+    const val SMALL_ON_DATA = 45L * 1024 * 1024
+    /** At most this much a day on mobile data for those songs. */
+    const val DATA_DAY_CAP = 200L * 1024 * 1024
+
+    /**
+     * Whether a waiting song may come down on mobile data although downloads are "Wi-Fi only": a favourite or a song picked on its own, small enough,
+     * within the day's allowance. Playlists wait for Wi-Fi. (Owner, 3 Dec: a favourite sat at "waiting" on mobile data and stayed stuck after; "maybe
+     * auto download on Wi-Fi or if it's small enough download on data".) A song whose size the library doesn't know waits.
+     */
+    fun okOnData(e: OfflineEntry, usedTodayBytes: Long): Boolean =
+        e.reason != OfflineReason.PLAYLIST && e.sizeHint in 1..SMALL_ON_DATA && usedTodayBytes + (e.sizeHint - e.bytes).coerceAtLeast(0L) <= DATA_DAY_CAP
 
     /** One downloaded album's share of the space: its name, artist, how many songs and bytes (finished downloads only). */
     data class AlbumUse(val album: String, val artist: String, val songs: Int, val bytes: Long, val paths: List<String>)

@@ -303,6 +303,7 @@ fun PlayerHost(nav: PlayerNav) {
         while (app.connect.available) { if (app.connect.connected) app.connect.loadSessions(); delay(if (app.connect.remoteNow() != null) 3_000 else 8_000) }
     }
     // a playlist link shared to FLACie: show Playlists, whose link box takes it (NewPlaylistRow)
+    LaunchedEffect(ui.openDownloadsRequest) { if (ui.openDownloadsRequest > 0) { nav.nowPlaying = false; nav.push(Screen.Downloads) } }
     LaunchedEffect(ui.sharedLinkRequest) { if (ui.sharedLinkRequest > 0) { nav.nowPlaying = false; nav.push(Screen.Lib(LibKind.PLAYLISTS)) } }
     LaunchedEffect(ui.nowPlayingRequest) { if (ui.nowPlayingRequest > 0 && app.player.hasQueue) { nav.coverFrom = null; nav.nowPlaying = true } }
     val libRev = rememberLibRev(app.library)
@@ -815,6 +816,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
     val moodCovers by androidx.compose.runtime.produceState(emptyMap<String, List<String>>(), homeRev, moodList) {
         value = kotlinx.coroutines.withContext(Dispatchers.Default) { moodList.associateWith { m -> com.ipodemu.library.HomeShelves.moodTracks(lib, m).mapNotNull { it.artKey }.distinct().take(3) } }
     }
+    if (LocalStyle.current.modern && app.ui.homeSearching) { HomeSearchTakeover(nav, snap); return }
     Column(Modifier.fillMaxSize()) {
         val modern = LocalStyle.current.modern
         if (!modern) TopBar(if (app.prefs.timeInTitle) clock else "FLACie", nav, showBack = false) {
@@ -1013,21 +1015,7 @@ private fun HomeHero(last: Track?, nav: PlayerNav, onShuffleAll: () -> Unit, art
             Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 // a place to type, right here (owner, 2 Dec: "search should just be a place to type, not take you to the Search page"): the
                 // results show under the hero as you type; the same query as Search, so "All results" carries on there
-                Row(
-                    Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(50)).background(Color(0x59000000)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(50))
-                        .padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    GlyphIcon(Glyph.SEARCH, Modifier.size(18.dp), Color.White.copy(alpha = .8f))
-                    Box(Modifier.weight(1f).padding(start = 12.dp)) {
-                        if (app.ui.searchQuery.isEmpty()) KitTxt("Search songs, albums, artists", KitStyle.SMALL, ipod = 14f, color = Color.White.copy(alpha = .7f), maxLines = 1)
-                        androidx.compose.foundation.text.BasicTextField(app.ui.searchQuery, { app.ui.searchQuery = it }, Modifier.fillMaxWidth().semantics { contentDescription = "Search" },
-                            singleLine = true, textStyle = TextStyle(color = Color.White, fontSize = 15.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
-                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
-                            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { nav.push(Screen.Search) }))
-                    }
-                    if (app.ui.searchQuery.isNotEmpty()) IconAction(Glyph.CLOSE, "Clear", { app.ui.searchQuery = "" }, size = 36.dp, tint = Color.White.copy(alpha = .8f))
-                }
+                HomeSearchField(nav, Modifier.weight(1f))
                 // (no Settings cog here: Settings is always a tab at the bottom, and two cogs on one screen was one icon too many: owner, 7 Nov)
                 account()
             }
@@ -1040,7 +1028,52 @@ private fun HomeHero(last: Track?, nav: PlayerNav, onShuffleAll: () -> Unit, art
                 HeroButtons(cols, last, onShuffleAll, nav)
             }
         }
-        HomeSearchResults(nav)
+    }
+}
+
+/**
+ * Home's search box (owner, 2 Dec: "a place to type, not take you to the Search page"). Typing turns Home into the search results, still on Home
+ * ([HomeSearchTakeover]; owner, 3 Dec: "make it take over the page but still in home"); the same query as Search. [focus]: take the keyboard at once
+ * (the field moves between the hero and the results' top, and the person is mid-word).
+ */
+@Composable
+private fun HomeSearchField(nav: PlayerNav, modifier: Modifier = Modifier, focus: Boolean = false) {
+    val app = LocalApp.current
+    val fr = remember { FocusRequester() }
+    if (focus) LaunchedEffect(Unit) { try { fr.requestFocus() } catch (_: Exception) {} }
+    var field by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(app.ui.searchQuery, androidx.compose.ui.text.TextRange(app.ui.searchQuery.length))) }
+    if (field.text != app.ui.searchQuery) field = androidx.compose.ui.text.input.TextFieldValue(app.ui.searchQuery, androidx.compose.ui.text.TextRange(app.ui.searchQuery.length))
+    Row(
+        modifier.height(48.dp).clip(RoundedCornerShape(50)).background(Color(0x59000000)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(50))
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GlyphIcon(Glyph.SEARCH, Modifier.size(18.dp), Color.White.copy(alpha = .8f))
+        Box(Modifier.weight(1f).padding(start = 12.dp)) {
+            if (app.ui.searchQuery.isEmpty()) KitTxt("Search songs, albums, artists", KitStyle.SMALL, ipod = 14f, color = Color.White.copy(alpha = .7f), maxLines = 1)
+            val keys = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+            androidx.compose.foundation.text.BasicTextField(field, { field = it; app.ui.searchQuery = it.text; if (it.text.isNotEmpty()) app.ui.homeSearching = true },
+                Modifier.fillMaxWidth().focusRequester(fr).semantics { contentDescription = "Search" },
+                singleLine = true, textStyle = TextStyle(color = Color.White, fontSize = 15.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { keys?.hide() }))
+        }
+        if (app.ui.searchQuery.isNotEmpty() || app.ui.homeSearching) IconAction(Glyph.CLOSE, "Clear search", { app.ui.searchQuery = ""; app.ui.homeSearching = false }, size = 36.dp, tint = Color.White.copy(alpha = .8f))
+    }
+}
+
+/** Home while searching: its search box at the top and the Search page's results under it, filling the page (Back or ✕ gives Home back). */
+@Composable
+private fun HomeSearchTakeover(nav: PlayerNav, snap: PlayerSnap) {
+    val app = LocalApp.current
+    BackHandler(enabled = nav.sheet == null && !app.ui.pickerOpen) { app.ui.searchQuery = ""; app.ui.homeSearching = false }
+    Column(Modifier.fillMaxSize()) {
+        Spacer(Modifier.windowInsetsTopHeight(androidx.compose.foundation.layout.WindowInsets.statusBars))
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            HomeSearchField(nav, Modifier.weight(1f), focus = app.ui.searchQuery.isNotEmpty())
+            AccountAction()
+        }
+        Box(Modifier.weight(1f)) { SearchScreen(nav, snap, embedded = true) }
     }
 }
 
@@ -2106,14 +2139,14 @@ private fun SongLinkCard(link: com.ipodemu.library.SongLinks.Song) {
 }
 
 @Composable
-private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap) {
+private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = false) {
     val appR = LocalApp.current
     // remembered once the person stops typing for a moment
     LaunchedEffect(appR.ui.searchQuery) { val q = appR.ui.searchQuery.trim(); if (q.length >= 2) { delay(2500); appR.prefs.recentSearches = RecentSearches.add(appR.prefs.recentSearches, q) } }
     val app = LocalApp.current
     val libRev = rememberLibRev(app.library)
     // the focused text field used to swallow the first Back press; leave the screen straight away
-    BackHandler(enabled = !app.ui.pickerOpen && nav.sheet == null && nav.nameDialog == null && nav.stack.size > 1) { nav.pop() }
+    BackHandler(enabled = !embedded && !app.ui.pickerOpen && nav.sheet == null && nav.nameDialog == null && nav.stack.size > 1) { nav.pop() }
     val sc = LocalScheme.current
     var query by app.ui::searchQuery
     var results by remember { mutableStateOf(Results(emptyList(), emptyList())) }
@@ -2189,7 +2222,8 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap) {
         val imeUp = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
         // a short screen (the 360 dp RG Rotate) drops the big title when Search is a tab of its own, so the field and the results get the room
         val shortNoTitle = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 500 && nav.stack.size <= 1
-        if (shortNoTitle) Spacer(Modifier.height(4.dp))
+        if (embedded) { /* Home's own box is above */ }
+        else if (shortNoTitle) Spacer(Modifier.height(4.dp))
         // the big title only while nothing is typed: results get the room (owner, 29 Nov: "loads of wasted space and less results")
         else if (!imeUp && query.isBlank()) TopBar("Search your music", nav, showBack = true)
         else Spacer(Modifier.windowInsetsTopHeight(androidx.compose.foundation.layout.WindowInsets.statusBars))
@@ -2197,7 +2231,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap) {
         // with nothing typed it is the big bar (owner, 30 Nov: "search needs to be better... big bar with history and then all the recents under"),
         // as the web's Search; once typing, the usual size so results get the room
         val big = query.isBlank()
-        SearchPill(query, { query = it }, "Songs, albums, artists", Modifier.padding(16.dp), shape = RoundedCornerShape(if (big) 28.dp else 24.dp), background = Kit.surface2, borderColor = Kit.glassRim,
+        if (!embedded) SearchPill(query, { query = it }, "Songs, albums, artists", Modifier.padding(16.dp), shape = RoundedCornerShape(if (big) 28.dp else 24.dp), background = Kit.surface2, borderColor = Kit.glassRim,
             height = if (big) 60.dp else 48.dp, textSize = if (big) 19f else 16f, onSubmit = { searchFocus.clearFocus() }, trailing = {
                 if (query.isNotEmpty()) IconAction(Glyph.CLOSE, "Clear search", { query = "" }, tint = sc.onBgDim, size = 44.dp, iconScale = 0.45f)
                 // speak to search; a request to the DJ ("play my pop playlist") is carried out instead
@@ -2225,7 +2259,6 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap) {
         val rankedSongs = remember(r.songs, q) { r.songs.sortedBy { songScore(it) } }
         // each song's other mixes and versions in the library (search shows one row per song: AutoplaySpread.oneVersion)
         val versionsOf = remember(libRev) { app.library.songs().groupBy { it.songKey }.filterValues { it.size > 1 } }
-        val openVersions = remember(q) { androidx.compose.runtime.mutableStateListOf<String>() }
         val libBest = rankedSongs.firstOrNull()
         // the catalog's song named exactly what was typed beats the library's partial match (owner, 1 Dec, "luxury"); not one the library has
         val catTopIdx = remember(q, w.songs, libBest, ownedSongs) {
@@ -2338,6 +2371,17 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap) {
             top = showTop, songs = libSongs.isNotEmpty() && !artistMode, artists = libArtists.isNotEmpty() && !artistMode, albums = r.albums.isNotEmpty() && !artistMode,
             playlists = ownLists.isNotEmpty() && picks == null, made = picks == null && !artistMode && (made.isNotEmpty() || only == "playlists"),
             download = hasWeb || (!app.ui.guest && only != "playlists"), only = only)
+        val shownSongs = if (songsExpanded || only == "songs" || picks != null) libSongs else libSongs.take(4)
+        val versionRows = remember(topSong, shownSongs, versionsOf, only, picks == null, artistMode) {
+            if (picks != null || artistMode || (only != "" && only != "songs")) emptyList()
+            else com.ipodemu.library.SearchLayout.versions(listOfNotNull(topSong.takeIf { showTop }) + shownSongs, { it.path }, { versionsOf[it.songKey].orEmpty() })
+        }
+        val versionSection: (androidx.compose.foundation.lazy.LazyListScope, List<Track>) -> Unit = { scope, vers ->
+            if (vers.isNotEmpty()) {
+                scope.item(key = "versions-h") { SectionHeader("Versions") }
+                scope.itemsIndexed(vers, key = { _, v -> "v${v.path}" }) { _, v -> TrackRow(v, nav, snap, onPlay = { app.player.play(listOf(v), 0, null, from = "search") }, kind = "Version") }
+            }
+        }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = if (picks != null) 150.dp else 24.dp)) {
             // a SoundCloud or YouTube song link pasted into search (owner, 8 Nov): FLACie Web gets just that song
             com.ipodemu.library.SongLinks.of(query)?.let { link -> item(key = "songlink") { SongLinkCard(link) } }
@@ -2370,11 +2414,19 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap) {
                 } else if (catTop != null) {
                     // a song to download as the Top result: the same card's look, the catalog row inside it (Download, its page, its menu)
                     item(key = "topweb${catTop.artist}|${catTop.title}") {
-                        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(Kit.rCard))
-                            .background(sc.accent.copy(alpha = .10f)).border(1.dp, sc.onBg.copy(alpha = .09f), RoundedCornerShape(Kit.rCard)).padding(vertical = 8.dp)) {
-                            Label("Top result · Not in your library yet", Modifier.padding(horizontal = 16.dp, vertical = 4.dp), color = sc.onBg.copy(alpha = .8f), maxLines = 1)
-                            webSongRow(catTop)
-                        }
+                        val s = catTop
+                        val owned = ownedSongs[com.ipodemu.library.matchKey(s.title, s.artist)]
+                        val st = dl[app.library.songKey(s.artist, s.title)]
+                        val more = w.versions[versionKey(s)].orEmpty()
+                        val line = st?.takeIf { it.stage != DownloadStage.DONE }?.let { x -> if (x.stage == DownloadStage.FAILED) x.message else com.ipodemu.library.DownloadTags.runningText(com.ipodemu.library.DownloadTags.stageText(x.stage, x.message)) }
+                            ?: (if (owned != null) "In your library" else "Not in your library yet") + (if (s.album.isNotBlank()) " · ${s.album}" else "")
+                        CatalogTopCard(s.title, s.artist, s.artUrl, line, owned != null,
+                            onOpen = { searchFocus.clearFocus(); nav.push(Screen.CatalogSong(s, more)) },
+                            onAct = { searchFocus.clearFocus()
+                                if (owned != null) app.player.play(listOf(owned), 0, null, from = "search")
+                                else if (st == null || st.stage == DownloadStage.FAILED) { app.library.requestDownload(s.artist, s.title, s.album, s.durationMs, artUrl = s.artUrl); app.ui.say("Getting “${s.title}”…") }
+                                else nav.push(Screen.CatalogSong(s, more)) },
+                            onMore = { searchFocus.clearFocus(); nav.push(Screen.CatalogSong(s, more)) })
                     }
                 } else if (topSong != null) {
                     item(key = "top${topSong.path}") {
@@ -2382,17 +2434,8 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap) {
                             onPlay = { searchFocus.clearFocus(); if (snap.track?.path == topSong.path) { if (!snap.playing) app.player.toggle(); nav.coverFrom = null; nav.nowPlaying = true } else { app.player.play(listOf(topSong), 0, null, from = "search") } },
                             onMore = { searchFocus.clearFocus(); openTrackSheet(app, nav, topSong) })
                     }
-                    // the song's other mixes and versions, folded under the card
-                    val vers = versionsOf[topSong.songKey]?.filter { it.path != topSong.path }.orEmpty()
-                    if (vers.isNotEmpty()) item(key = "topvers") {
-                        val open = topSong.path in openVersions
-                        Column {
-                            KitTxt(if (open) "Hide versions" else "+${vers.size} ${if (vers.size == 1) "version" else "versions"}", KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(start = 16.dp, top = 4.dp)
-                                .clip(RoundedCornerShape(12.dp)).clickable { if (open) openVersions.remove(topSong.path) else openVersions.add(topSong.path) }.padding(horizontal = 12.dp, vertical = 12.dp)
-                                .semantics { role = androidx.compose.ui.semantics.Role.Button }, color = sc.accent, weight = FontWeight.SemiBold)
-                            if (open) vers.forEach { v -> TrackRow(v, nav, snap, onPlay = { app.player.play(listOf(v), 0, null, from = "search") }, kind = "Version") }
-                        }
-                    }
+                    // no Songs section under it: the card's own versions come right after it, under their heading (owner, 3 Dec)
+                    if (com.ipodemu.library.SearchLayout.Section.SONGS !in order) versionSection(this, versionRows)
                 }
                 com.ipodemu.library.SearchLayout.Section.SONGS -> {
                     item { SectionHeader("Songs") }
@@ -2401,17 +2444,11 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap) {
                         val id = "L" + t.path
                         Box(Modifier.riseFirstTime("s$i${t.path}", i)) { TrackRow(t, nav, snap, onPlay = { app.player.play(listOf(t), 0, null, from = "search") }, sheetExtra = listOf(SheetItem("Select", Glyph.CHECK, group = SongMenuGroups.MORE) { picks = PickSet().toggle(id) }),
                             picked = picks?.contains(id), onPick = { picks = (picks ?: PickSet()).toggle(id) }, kind = "Song") }
-                        // the song's other mixes and versions, folded under it (owner, 13 Nov; the web's "+1 version")
-                        val vers = versionsOf[t.songKey]?.filter { it.path != t.path }.orEmpty()
-                        if (vers.isNotEmpty()) {
-                            val open = t.path in openVersions
-                            KitTxt(if (open) "Hide versions" else "+${vers.size} ${if (vers.size == 1) "version" else "versions"}", KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(start = 72.dp, bottom = 8.dp)
-                                .clip(RoundedCornerShape(12.dp)).clickable { if (open) openVersions.remove(t.path) else openVersions.add(t.path) }.padding(horizontal = 12.dp, vertical = 8.dp)
-                                .semantics { role = androidx.compose.ui.semantics.Role.Button }, color = LocalScheme.current.accent, weight = FontWeight.SemiBold)
-                            if (open) Column(Modifier.padding(start = 24.dp)) { vers.forEach { v -> TrackRow(v, nav, snap, onPlay = { app.player.play(listOf(v), 0, null, from = "search") }, kind = "Version") } }
-                        }
                     }
                     if (!songsExpanded && only != "songs" && picks == null && libSongs.size > 4) item { ShowMoreRow(libSongs.size - 4) { songsExpanded = true } }
+                    // the songs' other mixes and versions in the list under their own heading, not folded away (owner, 3 Dec: "show them in the
+                    // list but under a heading Versions, not hidden, to help fill out the space")
+                    versionSection(this, versionRows)
                 }
                 com.ipodemu.library.SearchLayout.Section.ARTISTS -> {
                     item { SectionHeader("Artists") }
@@ -2792,39 +2829,71 @@ private fun BestResultCard(t: Track, onPlay: () -> Unit, onMore: () -> Unit) {
     val hiRes = remember(t, AudioFacts.version) { t.hiRes }
     val fmt = remember(t.path) { trackExt(t).uppercase() }
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
-    // big text or a very narrow phone: a smaller cover, so the title keeps its room
-    // compact (owner, 29 Nov: the card took half the screen): a smaller cover, Play and More beside it, not on a row of their own
-    val cover = if (cfg.fontScale >= 1.3f || cfg.screenWidthDp < 340) 76.dp else 88.dp
-    val shape = RoundedCornerShape(Kit.rCard)
+    // a stand-out card (owner, 3 Dec: "make the top result a big stand outier"), as Spotify's: a big cover, the title big in the serif, the cover's
+    // colours behind it, a big round Play; still well under half the screen (owner, 29 Nov: it once took half)
+    val cover = if (cfg.fontScale >= 1.3f || cfg.screenWidthDp < 340) 96.dp else 124.dp
+    val shape = RoundedCornerShape(Kit.rCard + 4.dp)
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clip(shape)
-            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(cols.main).copy(alpha = .30f), Color(cols.ground).copy(alpha = .55f))))
-            .border(1.dp, sc.onBg.copy(alpha = .09f), shape)
-            .clickable(onClick = onPlay).padding(12.dp)
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(shape)
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(cols.main).copy(alpha = .55f), Color(cols.ground).copy(alpha = .85f))))
+            .border(1.dp, sc.onBg.copy(alpha = .12f), shape)
+            .clickable(onClick = onPlay).padding(16.dp)
             .semantics { contentDescription = "Top result: ${t.title} by ${t.artist}, ${if (kept) "downloaded" else "in your library"}" },
     ) {
-        Row(verticalAlignment = Alignment.Top) {
-            if (t.artKey == null && fallbackArtUrl != null) RemoteArtImage(fallbackArtUrl, Modifier.size(cover).coverShadow(14.dp), corner = 14.dp)
-            else ArtImage(t.artKey, Modifier.size(cover).coverShadow(14.dp), corner = 14.dp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (t.artKey == null && fallbackArtUrl != null) RemoteArtImage(fallbackArtUrl, Modifier.size(cover).coverShadow(18.dp), corner = 16.dp)
+            else ArtImage(t.artKey, Modifier.size(cover).coverShadow(18.dp), corner = 16.dp)
             Column(Modifier.weight(1f).padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFF7CE0A0)))
-                    Label(if (kept) "Song · Downloaded" else "Song · In your library", color = sc.onBg.copy(alpha = .8f), maxLines = 2)
-                }
-                Title(t.title, maxLines = 2)
-                KitTxt(listOf(t.artist, t.album).filter { it.isNotEmpty() }.joinToString(" · "), KitStyle.SMALL, ipod = 14f, color = sc.onBgDim, maxLines = 1)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (hiRes) HiResBadge(compact = true) else FormatChip(fmt)
-                    DownloadedMark(t.path, 15.dp)
-                }
+                MonoLabel("Top result", color = sc.onBg.copy(alpha = .8f))
+                SerifTitle(t.title, size = if (t.title.length > 22) 24f else 30f, maxLines = 2, italicWords = 0)
+                KitTxt(listOf(t.artist, t.album).filter { it.isNotEmpty() }.joinToString(" · "), KitStyle.SMALL, ipod = 14f, color = sc.onBg.copy(alpha = .8f), maxLines = 1)
             }
-            // Play round in the cover's colour (no word: the obvious button, as Home's and the web's Top result), More under it
-            Column(Modifier.padding(start = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Box(Modifier.size(Kit.touch).clip(RoundedCornerShape(Kit.rButton)).background(Color(cols.main)).clickable(onClick = onPlay)
-                    .semantics { contentDescription = "Play ${t.title}"; role = androidx.compose.ui.semantics.Role.Button }, contentAlignment = Alignment.Center) {
-                    GlyphIcon(Glyph.PLAY, Modifier.size(22.dp), Color(DesignColour.readableOn(cols.main)))
-                }
-                IconAction(Glyph.MORE, "More for ${t.title}", onMore, size = Kit.touch)
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (hiRes) HiResBadge(compact = true) else FormatChip(fmt)
+            Label(if (kept) "Downloaded" else "In your library", color = sc.onBg.copy(alpha = .75f), maxLines = 1)
+            DownloadedMark(t.path, 15.dp)
+            Spacer(Modifier.weight(1f))
+            IconAction(Glyph.MORE, "More for ${t.title}", onMore, size = Kit.touch)
+            Box(Modifier.size(56.dp).clip(CircleShape).background(Color(cols.main)).clickable(onClick = onPlay)
+                .semantics { contentDescription = "Play ${t.title}"; role = androidx.compose.ui.semantics.Role.Button }, contentAlignment = Alignment.Center) {
+                GlyphIcon(Glyph.PLAY, Modifier.size(24.dp), Color(DesignColour.readableOn(cols.main)))
+            }
+        }
+    }
+}
+
+/**
+ * The Top result when it is a song to download (not in the library yet): the same stand-out card as [BestResultCard], with what the download is
+ * doing and a big Download (owner, 3 Dec: it was a plain row in a thin box).
+ */
+@Composable
+private fun CatalogTopCard(title: String, artist: String, artUrl: String?, line: String, owned: Boolean, onOpen: () -> Unit, onAct: () -> Unit, onMore: () -> Unit) {
+    val sc = LocalScheme.current
+    val cfg = androidx.compose.ui.platform.LocalConfiguration.current
+    val cover = if (cfg.fontScale >= 1.3f || cfg.screenWidthDp < 340) 96.dp else 124.dp
+    val shape = RoundedCornerShape(Kit.rCard + 4.dp)
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(shape)
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(sc.accent.copy(alpha = .28f), Kit.surface2)))
+            .border(1.dp, sc.onBg.copy(alpha = .12f), shape)
+            .clickable(onClick = onOpen).padding(16.dp)
+            .semantics { contentDescription = "Top result: $title by $artist, ${if (owned) "in your library" else "not in your library yet"}" },
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            RemoteArtImage(artUrl, Modifier.size(cover).coverShadow(18.dp), corner = 16.dp)
+            Column(Modifier.weight(1f).padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                MonoLabel(if (owned) "Top result" else "Top result · to download", color = sc.onBg.copy(alpha = .8f))
+                SerifTitle(title, size = if (title.length > 22) 24f else 30f, maxLines = 2, italicWords = 0)
+                KitTxt(artist, KitStyle.SMALL, ipod = 14f, color = sc.onBg.copy(alpha = .8f), maxLines = 1)
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            KitTxt(line, KitStyle.SMALL, ipod = 13f, color = sc.onBg.copy(alpha = .75f), maxLines = 2, modifier = Modifier.weight(1f))
+            IconAction(Glyph.MORE, "More for $title", onMore, size = Kit.touch)
+            Box(Modifier.size(56.dp).clip(CircleShape).background(sc.accent).clickable(onClick = onAct)
+                .semantics { contentDescription = (if (owned) "Play " else "Download ") + title; role = androidx.compose.ui.semantics.Role.Button }, contentAlignment = Alignment.Center) {
+                GlyphIcon(if (owned) Glyph.PLAY else Glyph.DOWNLOAD, Modifier.size(24.dp), Color(DesignColour.readableOn(sc.accent.toArgb())))
             }
         }
     }
@@ -3464,27 +3533,3 @@ object OneLibrary {
     fun title(kind: LibKind): String = if (sourceOf(kind) != null) "Songs" else kind.title
 }
 
-/** What Home's search box finds as you type, under the hero: the first songs (a tap plays one) and "All results" for the Search page. */
-@Composable
-private fun HomeSearchResults(nav: PlayerNav) {
-    val app = LocalApp.current
-    val q = app.ui.searchQuery.trim()
-    var found by remember { mutableStateOf<List<Track>>(emptyList()) }
-    LaunchedEffect(q) {
-        if (q.length < 2) { found = emptyList(); return@LaunchedEffect }
-        kotlinx.coroutines.delay(140)
-        found = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            val lib = app.library; val docs = com.ipodemu.library.searchDocs(lib)
-            com.ipodemu.library.AutoplaySpread.oneVersion(com.ipodemu.library.SearchRank.rank(lib.songs(), { docs.song(it) }, q, 6))
-        }
-    }
-    if (q.length < 2) return
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clip(RoundedCornerShape(18.dp)).background(Kit.glassFill).padding(vertical = 4.dp)) {
-        if (found.isEmpty()) Small("Nothing in your library yet. Search everywhere for “$q”", Modifier.padding(16.dp))
-        found.forEachIndexed { i, t -> SongRow(t.title, t.artist, { app.player.play(found, i, false, "Search") }, artKey = t.artKey) }
-        Row(Modifier.fillMaxWidth().clickable { nav.push(Screen.Search) }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            KitTxt("All results for “$q”", KitStyle.BODY, ipod = 15f, modifier = Modifier.weight(1f), weight = FontWeight.SemiBold)
-            GlyphIcon(Glyph.CHEVRON, Modifier.size(18.dp), LocalScheme.current.onBgDim)
-        }
-    }
-}

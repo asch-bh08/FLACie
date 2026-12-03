@@ -265,7 +265,7 @@ var pairPlaylists = hasHero && (plays.Count > 0 || Made.Count > 0) && Shows("pla
         {
             @* the song itself, big, in Now Playing's look: its cover's colours, the serif title with the last word in italics, the format chip, what it is
                to you ("In your library"), Play and the song's menu (owner, 25 Nov) *@
-            var hs = heroSong; var fmt = QuickFormats.Of(hs); var facts = FormatIndex.Current?.Get(hs); var vers = Lib.OtherVersions(hs);
+            var hs = heroSong; var fmt = QuickFormats.Of(hs); var facts = FormatIndex.Current?.Get(hs);
             var hsArtist = hs.AlbumArtist.Length > 0 ? hs.AlbumArtist : hs.Artist;
             <div class="sr-hero song sr-best" @ref="heroEl" @onclick="() => PlayFull([hs], context)">
                 <button class="sr-art sr-cover" aria-label="Play @hs.Title and open the player" @onclick='() => PlayFull([hs], context)' @onclick:stopPropagation><Cover ArtKey="@(Art.KeyFor(hs))" Size="232" Class="square" Eager="true" /></button>
@@ -282,7 +282,6 @@ var pairPlaylists = hasHero && (plays.Count > 0 || Made.Count > 0) && Shows("pla
                     <DownloadTag Session="Session" Artist="@hs.Artist" Title="@hs.Title" Track="hs" />
                     <span class="sr-hero-actions" @onclick:stopPropagation>
                         <button class="btn sr-go sr-go-ic" aria-label="@(On([hs]) ? "Pause" : "Play") @hs.Title" title="@(On([hs]) ? "Pause" : "Play")" @onclick='() => PlayOnly([hs], context)'><Icon Name="@(On([hs]) ? "pause" : "play")" Size="24" /></button>
-                        @if (vers.Count > 0) { <button class="btn sr-vers" aria-expanded="@(heroVersions ? "true" : "false")" @onclick="() => heroVersions = !heroVersions">+@vers.Count @(vers.Count == 1 ? "version" : "versions")</button> }
                         <span class="sr-menu-wrap">
                             <button class="icon-btn sr-menu-btn" aria-haspopup="menu" aria-expanded="@(heroMenu ? "true" : "false")" aria-label="More for @hs.Title" @onclick="() => { heroMenu = !heroMenu; heroSub = false; }" title="More for @hs.Title"><Icon Name="more" /></button>
                             @if (heroMenu)
@@ -294,7 +293,6 @@ var pairPlaylists = hasHero && (plays.Count > 0 || Made.Count > 0) && Shows("pla
                     </span>
                 </div>
             </div>
-            @if (heroVersions && vers.Count > 0) { <div class="sr-hero-versions"><TrackList Tracks="vers" PlayContext="@context" Single="true" ThumbSize="40" KindTag="Version" /></div> }
         }
     </section>
     @if (pairPlaylists)
@@ -324,7 +322,7 @@ var listSongs = only == "" && heroSong is not null && hasHero ? songs.Where(t =>
 {
     <section aria-label="Songs" class="sr-section">
         <h2 class="section k-section">@((MarkupString)(ranked ? "<i>Songs</i>" : "Recently added <i>songs</i>"))</h2>
-        @if (listSongs.Count > 0) { <TrackList Tracks="listSongs.Take(listShown).ToList()" PlayContext="@context" Single="true" ThumbSize="48" KindTag="@(ranked ? "Song" : null)" ShowVersions="ranked" /> }
+        @if (listSongs.Count > 0) { <TrackList Tracks="listSongs.Take(listShown).ToList()" PlayContext="@context" Single="true" ThumbSize="48" KindTag="@(ranked ? "Song" : null)" /> }
         @if (moreSongs.Count > 0)
         {
             @* more of the found songs' artists (and songs with one of the words typed): covers to tap, so a thin search still has plenty to play *@
@@ -343,6 +341,15 @@ var listSongs = only == "" && heroSong is not null && hasHero ? songs.Where(t =>
             else { <button class="k-btn-sm sr-more" @onclick="() => showAll = true">Show all @listSongs.Count songs</button> }
         }
         else if (showAll && listSongs.Count > SongRows) { <button class="k-btn-sm sr-more" @onclick="() => showAll = false">Show fewer songs</button> }
+    </section>
+}
+@* the found songs' other mixes and versions, in the list under their own heading (owner, 3 Dec: "show them in the list but have them under a
+   heading Versions, not hidden, to help fill out the space"): the Top result's and the shown songs', each once, none already a row *@
+@if (ranked && Shows("songs") && VersionRows(heroSong is not null && hasHero && only == "" ? heroSong : null, listSongs.Take(listShown)) is { Count: > 0 } versionRows)
+{
+    <section aria-label="Versions" class="sr-section sr-versions">
+        <h2 class="section k-section"><i>Versions</i></h2>
+        <TrackList Tracks="versionRows" PlayContext="@context" Single="true" ThumbSize="48" KindTag="Version" />
     </section>
 }
 @* a search: Artists before Albums (as the chips read); the browse view keeps the newest albums first *@
@@ -437,6 +444,16 @@ var listSongs = only == "" && heroSong is not null && hasHero ? songs.Where(t =>
     [Inject] IJSRuntime Js { get; set; } = default!;
     ElementReference heroEl;
     bool heroMenu, heroSub, heroVersions;
+
+    /// <summary>The Versions section's rows: the other versions of [top] and of [shown], in their order, each once, none already shown, at most 12.</summary>
+    List<Track> VersionRows(Track? top, IEnumerable<Track> shown)
+    {
+        var list = (top is null ? shown : shown.Prepend(top)).ToList();
+        var seen = list.Select(t => t.Path).ToHashSet(StringComparer.Ordinal);
+        var outp = new List<Track>();
+        foreach (var t in list) foreach (var v in Lib.OtherVersions(t)) { if (outp.Count >= 12) return outp; if (seen.Add(v.Path)) outp.Add(v); }
+        return outp;
+    }
     string? heroArtKey, tintedFor;
     static string Lead(string title) { var s = title.TrimEnd(); var i = s.LastIndexOf(' '); return i < 0 ? "" : s[..(i + 1)]; }
     static string Last(string title) { var s = title.TrimEnd(); var i = s.LastIndexOf(' '); return i < 0 ? s : s[(i + 1)..]; }

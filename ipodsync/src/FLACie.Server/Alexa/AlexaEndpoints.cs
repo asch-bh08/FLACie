@@ -53,6 +53,9 @@ public static class AlexaEndpoints
             var buf = new byte[8192]; int n;
             while ((n = await ctx.Request.Body.ReadAsync(buf, ctx.RequestAborted)) > 0) { ms.Write(buf, 0, n); if (ms.Length > AlexaRequestVerifier.MaxBodyBytes) return Results.StatusCode(413); }
             var body = ms.ToArray();
+            // the entrance watch (ops/entrance-watch) knocks with an empty, unsigned POST every couple of minutes to see the address answers:
+            // refused the same way, but not logged as a warning (it buried the real ones: 107 a day on 2 Dec)
+            if (body.Length == 0 && string.IsNullOrEmpty(ctx.Request.Headers["SignatureCertChainUrl"].ToString())) { log.LogDebug("Alexa request refused: empty knock"); return Results.StatusCode(400); }
             // the skill ids are read fresh: they can be changed in Settings without a restart
             var verifier = guards.VerifierFor(store.Config.SkillIds, ctx.RequestServices);
             var v = await verifier.VerifyAsync(ctx.Request.Headers["SignatureCertChainUrl"].ToString(), ctx.Request.Headers["Signature-256"].ToString(), ctx.Request.Headers["Signature"].ToString(), body, ctx.RequestAborted);

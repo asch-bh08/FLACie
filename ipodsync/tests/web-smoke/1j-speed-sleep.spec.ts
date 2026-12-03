@@ -32,8 +32,12 @@ const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 async function open(page: Page, label: string) { await pill(page, label).click(); await expect(page.locator('#speed-sleep .chip-pop:not(.m-ghost)')).toBeVisible(); }
 /** Opens a pill's menu and picks the entry that starts with [option]. */
 async function pick(page: Page, label: string, option: string) {
-  await open(page, label);
-  await page.locator('#speed-sleep .chip-pop button').filter({ hasText: new RegExp('^\\s*' + esc(option)) }).first().click();
+  // the sleep timer's countdown redraws the open menu every second: a click that lands as its button is swapped fails, and is tried again
+  // (a person's tap is not raced like this: checked by hand in the pane, 2 Dec)
+  await expect(async () => {
+    if (!(await page.locator('#speed-sleep .chip-pop:not(.m-ghost)').isVisible())) await open(page, label);
+    await page.locator('#speed-sleep .chip-pop button').filter({ hasText: new RegExp('^\\s*' + esc(option)) }).first().click({ timeout: 3000 });
+  }).toPass({ timeout: 20_000 });
 }
 
 // on a phone, where they are the Options pop-up's icons (on a PC, Web A puts speed and sleep in More and the sound in the Sound tile: 1x-new-look)

@@ -4,11 +4,15 @@
 @inherits UserComponent
 @inject ExploreState X
 @inject IJSRuntime Js
-<Frame />
-<PageTitle>@(q.Length > 0 ? q + " · " : "")Search · FLACie</PageTitle>
-<h1 class="sr-only">Search</h1>
-@* the page's own big box, centred a little below the top bar (owner, 2 Dec); the top bar has none on this page *@
-<SearchBox Class="page-search" Big="true" />
+@if (!Embedded)
+{
+    <Frame />
+    <PageTitle>@(q.Length > 0 ? q + " · " : "")Search · FLACie</PageTitle>
+    <h1 class="sr-only">Search</h1>
+    @* the page's own big box, centred a little below the top bar (owner, 2 Dec); the top bar has none on this page *@
+    <SearchBox Class="page-search" Big="true" />
+}
+else { <h1 class="sr-only">Search results</h1> }
 @{ var jobs = Downloads.JobsOf(Session).Where(j => j.Kind == "Search").ToList(); }
 @if (jobs.Count > 0)
 {
@@ -105,6 +109,8 @@ else
 @code {
     string? linkAsked;
     [Parameter, SupplyParameterFromQuery(Name = "q")] public string? Q { get; set; }
+    /// <summary>Drawn inside Home while searching there (Home's own top-bar box types; no page frame, title or big box of its own).</summary>
+    [Parameter] public bool Embedded { get; set; }
     [Inject] WebCatalog Catalog { get; set; } = default!;
     [Inject] IDownloads Downloads { get; set; } = default!;
     string MoreLabel(string title) => (Downloads.Allowed ? "More download options for " : "More options for ") + title;
@@ -128,7 +134,29 @@ else
     string? askedSong; bool copiesOpen;
     /// <summary>One catalog song: open its page, Download (or "In your library" once it is there), and its menu (Hi-Res, Find on YouTube).</summary>
     // a song to download as the Top result (owner, 1 Dec, "luxury"): its row, with Download, inside the Top result's frame
-    RenderFragment<int> CatalogHero => i => @<div class="sr-hero sr-hero-dl"><span class="sr-hero-sub">Song · Not in your library yet</span><ul class="tracks">@SongRow(webSongs[i])</ul></div>;
+    // the Top result when it is a song to download: the library's big card (cover, serif title, a big round button), not a row in a box (owner, 3 Dec:
+    // "make the top result a big stand outier"); the row's Download, its page and its versions are all here
+    RenderFragment<int> CatalogHero => i => CatalogCard(webSongs[i]);
+    RenderFragment CatalogCard(CatalogSong s)
+    {
+        var jb = Downloads.JobFor(Session, s.Artist, s.Title); var inLib = Lib.Find(s.Title, s.Artist);
+        var more = webSongs.Count(x => VersionKey(x) == VersionKey(s)) - 1;
+        var words = s.Title.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return @<div class="sr-hero song sr-best sr-hero-dl" @onclick="() => { preAlbum = null; preSong = s; }">
+            <button class="sr-art sr-cover" aria-label="Open @s.Title" @onclick="() => { preAlbum = null; preSong = s; }" @onclick:stopPropagation><Cover ArtKey="@(s.ArtUrl is null ? null : Art.ExternalKey(s.ArtUrl))" Size="232" Class="square" Eager="true" /></button>
+            <div class="sr-hero-text">
+                <span class="sr-eyebrow">Song<span aria-hidden="true"> · </span><span class="sr-have">@(inLib is not null ? "In your library" : "Not in your library yet")</span></span>
+                <span class="sr-hero-title">@(words.Length > 1 ? string.Join(' ', words[..^1]) + " " : "")<i>@(words.Length > 0 ? words[^1] : s.Title)</i></span>
+                <span class="sr-hero-sub">@s.Artist@(s.Album.Length > 0 ? " · " + s.Album : "")@(more > 0 ? $" · {more} other version{(more == 1 ? "" : "s")} below" : "")</span>
+                @if (jb is { Stage: DownloadStage.Failed }) { <span class="track-dl bad"><i aria-hidden="true"></i>@jb.Message</span> } else { <DownloadTag Session="Session" Artist="@s.Artist" Title="@s.Title" /> }
+                <span class="sr-hero-actions" @onclick:stopPropagation>
+                    @if (inLib is not null) { <button class="btn sr-go sr-go-ic" aria-label="Play @s.Title" title="Play" @onclick='async () => await Player.Play([inLib], 0, "Search")'><Icon Name="play" Size="24" /></button> }
+                    else if (Downloads.Allowed) { <button class="btn sr-go" disabled="@(!Session.Services.Any || jb is { Finished: false })" @onclick="() => Downloads.Song(Session, s)"><Icon Name="download" Size="20" />@(jb is { Finished: false } ? "Downloading…" : jb is { Stage: DownloadStage.Failed } ? "Try again" : "Download")</button> }
+                    <button class="btn" @onclick="() => { preAlbum = null; preSong = s; }">Open</button>
+                </span>
+            </div>
+        </div>;
+    }
 
     RenderFragment SongRow(CatalogSong s)
     {

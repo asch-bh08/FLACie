@@ -195,6 +195,19 @@ async function main() {
   if (miniNode) { tapAt(400, miniNode.cy); await sleep(2500); }
   shot(S('10-now-playing'));
   ui = dump();
+  // a quick drag along the top of the tick ring seeks, and doesn't scroll the page (owner, 2 Dec: "I can't seek without accidentally scrolling";
+  // the ring used to wait 150 ms and hand an early move to the page). Paused, so the position only moves by the seek.
+  const ring = ui && ui.find((q) => q.desc === 'Seek');
+  if (ring) {
+    const before = mediaSession().position;
+    const y = ring.y1 + 12;
+    sh(`input swipe ${Math.round(ring.x1 + ring.w * 0.25)} ${y} ${Math.round(ring.x1 + ring.w * 0.75)} ${y} 100`); await sleep(1500);
+    const after = mediaSession().position;
+    const ring2 = (dump() ?? []).find((q) => q.desc === 'Seek');
+    check('a quick drag along the ring seeks and the page stays put', Math.abs(after - before) > 3000 && ring2 && Math.abs(ring2.y1 - ring.y1) < 4,
+      `position ${before} -> ${after} ms, ring top ${ring.y1} -> ${ring2?.y1}`);
+    ui = dump();
+  } else check('a quick drag along the ring seeks and the page stays put', false, 'no Seek ring on Now Playing');
   // no Up next button in the row since 26 Nov (owner): More lists it (the Up next line under the controls and swiping go there too)
   // icons only since 28 Nov: the button is named "More options" (its word is gone)
   const moreBtn = ui && ui.filter((q) => /^More( options)?$/.test(label(q))).sort((a, b) => b.cy - a.cy)[0];

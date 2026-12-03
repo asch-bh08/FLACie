@@ -334,6 +334,7 @@ class Library(ctx: Context, val art: ArtCache) {
                         placesAhead: Int = 0,
                         /** The cover search showed it with: FLACie Web keeps it as its cover (owner, 6 Nov). */
                         artUrl: String? = null, then: ((Track) -> Unit)? = null) {
+        @Suppress("NAME_SHADOWING") val title = fixMojibake(title); @Suppress("NAME_SHADOWING") val artist = fixMojibake(artist); @Suppress("NAME_SHADOWING") val album = fixMojibake(album)
         val key = songKey(artist, title)
         // what to do with the song once it is here (the car's "Download and play"), on the main thread
         if (then != null) thenPlay[key] = then

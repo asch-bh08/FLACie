@@ -85,4 +85,14 @@ class SearchLayoutTest {
 
     @Test fun aVersionOfTheNameStillCounts() =
         assertEquals(0, SearchLayout.catalogTop("luxury", null, listOf("Luxury (Remastered)")))
+
+    @Test fun versionsListEachOtherVersionOnceAndNoneShownAlready() {
+        val groups = mapOf("a" to listOf("a", "a-remix", "a-live"), "b" to listOf("b", "a-remix", "b-demo"), "c" to listOf("c"))
+        val v = SearchLayout.versions(listOf("a", "b", "c", "a-live"), { it }, { groups[it].orEmpty() })
+        org.junit.Assert.assertEquals(listOf("a-remix", "b-demo"), v)
+    }
+    @Test fun versionsStopAtTheCap() {
+        val v = SearchLayout.versions(listOf("a"), { it }, { (1..30).map { n -> "a$n" } }, max = 5)
+        org.junit.Assert.assertEquals(5, v.size)
+    }
 }

@@ -5,9 +5,17 @@
 @inject HitsService Hits
 @inject IDownloads Downloads
 <Frame />
-<PageTitle>FLACie</PageTitle>
+<PageTitle>@(HomeQ is { Length: > 0 } ? HomeQ.Trim() + " · " : "")FLACie</PageTitle>
+@* typing in the top bar's box on Home turns Home into the search results, still on Home (owner, 3 Dec: "take over the page but still in home");
+   the query is in the address (/?q=), so Back gives Home back; ✕ clears it *@
+@if (HomeQ is { Length: > 0 })
+{
+    <section class="home-search" aria-label="Search results"><Search Embedded="true" /></section>
+}
+else
+{
 @* design I: the cover of what played last runs across the top and fades into the page, in its own colours (flacie.npAccent); a mono greeting over a serif headline *@
-@{ var lastTrack = LastPlayed; }
+var lastTrack = LastPlayed;
 @* a slow glow in the cover's colours behind the whole of Home (owner, 12 Nov: "aliveness, vibeyness") *@
 <div class="home-aura" aria-hidden="true"><i></i><i></i><i></i></div>
 <header class="home-hero" @ref="heroEl">
@@ -163,7 +171,9 @@ else
     }
 }
 }
+}
 @code {
+    [SupplyParameterFromQuery(Name = "q")] public string? HomeQ { get; set; }
     static readonly HashSet<string> TopShelves = ["quick-picks", "frequently-played"];
     RenderFragment ShelfView(Shelf sh) => @<text>
         <section class="shelf" aria-label="@sh.Title">

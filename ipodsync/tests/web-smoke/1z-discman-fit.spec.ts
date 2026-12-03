@@ -19,7 +19,11 @@ for (const [w, h] of [[1440, 900], [390, 844], [1024, 768]]) {
     await signIn(page);
     await page.goto('/retro'); await page.waitForTimeout(2500);
     await page.getByTestId('ipod-gear').click();
-    await page.locator('[data-testid=ipod-panel] [data-scene="discman"]').click();
+    // the panel slides in: at 1024 its scene buttons were still moving when clicked ("element is not stable", flaky since 1 Dec), so the click is sent to the button itself
+    const scene = page.locator('[data-testid=ipod-panel] [data-scene="discman"]');
+    await expect(scene).toBeVisible();
+    await scene.dispatchEvent('click');
+    await expect(page.locator('.dm-body')).toBeVisible({ timeout: 10_000 });
     await page.getByTestId('ipod-gear').click();
     await page.waitForTimeout(1200);
     const outside = await page.evaluate(() => {

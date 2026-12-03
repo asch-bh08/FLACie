@@ -30,7 +30,7 @@
     void SyncFromUrl()
     {
         var uri = new Uri(Nav.Uri);
-        if (uri.AbsolutePath != "/search") { if (q.Length > 0 && !uri.AbsolutePath.StartsWith("/search")) q = ""; return; }
+        if (uri.AbsolutePath != "/search" && uri.AbsolutePath != "/") { if (q.Length > 0 && !uri.AbsolutePath.StartsWith("/search")) q = ""; return; }
         var m = System.Web.HttpUtility.ParseQueryString(uri.Query)["q"] ?? "";
         if (m != q) q = m;
     }
@@ -42,8 +42,10 @@
     void Clear() { q = ""; Navigate(); }
     void Navigate()
     {
-        var onSearch = new Uri(Nav.Uri).AbsolutePath == "/search";
-        Nav.NavigateTo("/search" + (q.Trim().Length > 0 ? "?q=" + Uri.EscapeDataString(q) : ""), replace: onSearch);
+        var path = new Uri(Nav.Uri).AbsolutePath;
+        // on Home the results take over Home itself (/?q=); the first letter adds a history step, so Back gives Home back
+        if (path == "/") { var had = Nav.Uri.Contains("?q="); Nav.NavigateTo(q.Trim().Length > 0 ? "/?q=" + Uri.EscapeDataString(q) : "/", replace: had); return; }
+        Nav.NavigateTo("/search" + (q.Trim().Length > 0 ? "?q=" + Uri.EscapeDataString(q) : ""), replace: path == "/search");
     }
 
     public override void Dispose() { Nav.LocationChanged -= OnLocation; base.Dispose(); }

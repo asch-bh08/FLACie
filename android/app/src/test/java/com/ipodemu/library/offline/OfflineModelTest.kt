@@ -168,4 +168,36 @@ class OfflineModelTest {
         assertEquals("Waiting for Wi-Fi", OfflineMath.waitReason(paused = false, wifiOnly = true, connected = true, metered = true))
         assertEquals("Waiting for a connection", OfflineMath.waitReason(paused = false, wifiOnly = false, connected = false, metered = false))
     }
+
+    // ---- small songs on mobile data (owner, 3 Dec: a favourite sat at "waiting" on mobile data) ----
+    private val mb = 1024L * 1024
+    @Test fun aSmallFavouriteMayComeDownOnMobileData() {
+        val e = OfflineIndex().add(t(1, size = 9 * mb), OfflineReason.FAVORITE, 1)
+        assertEquals(9 * mb, e.sizeHint)
+        assertTrue(OfflineMath.okOnData(e, usedTodayBytes = 0))
+    }
+    @Test fun playlistsBigSongsAndUnknownSizesWaitForWifi() {
+        val ix = OfflineIndex()
+        assertFalse("a playlist waits", OfflineMath.okOnData(ix.add(t(1, size = 5 * mb), OfflineReason.PLAYLIST, 1), 0))
+        assertFalse("too big", OfflineMath.okOnData(ix.add(t(2, size = 60 * mb), OfflineReason.MANUAL, 2), 0))
+        assertFalse("size unknown", OfflineMath.okOnData(ix.add(t(3), OfflineReason.FAVORITE, 3), 0))
+    }
+    @Test fun theDaysAllowanceIsKept() {
+        val e = OfflineIndex().add(t(1, size = 30 * mb), OfflineReason.MANUAL, 1)
+        assertTrue(OfflineMath.okOnData(e, OfflineMath.DATA_DAY_CAP - 30 * mb))
+        assertFalse(OfflineMath.okOnData(e, OfflineMath.DATA_DAY_CAP - 29 * mb))
+        e.bytes = 2 * mb   // only what is left of a part-downloaded song counts
+        assertTrue(OfflineMath.okOnData(e, OfflineMath.DATA_DAY_CAP - 29 * mb))
+    }
+    @Test fun nextWherePassesOverSongsThatMustWait() {
+        val ix = OfflineIndex()
+        ix.add(t(1, size = 80 * mb), OfflineReason.PLAYLIST, 1); val small = ix.add(t(2, size = 8 * mb), OfflineReason.FAVORITE, 2)
+        assertEquals(small, ix.nextWhere { OfflineMath.okOnData(it, 0) })
+        small.state = OfflineState.DONE
+        assertNull(ix.nextWhere { OfflineMath.okOnData(it, 0) })
+    }
+    @Test fun theSizeSurvivesTheFile() {
+        val ix = OfflineIndex(); ix.add(t(1, size = 7 * mb), OfflineReason.FAVORITE, 1)
+        assertEquals(7 * mb, OfflineIndex.decode(ix.encode()).entries.single().sizeHint)
+    }
 }

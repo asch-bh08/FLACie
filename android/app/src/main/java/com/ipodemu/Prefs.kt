@@ -122,6 +122,12 @@ class Prefs(ctx: Context) {
     var offlineWifiOnly: Boolean
         get() = sp.getBoolean("offWifi", true)
         set(v) = sp.edit().putBoolean("offWifi", v).apply()
+    /** Bytes downloaded on mobile data today for small songs ([com.ipodemu.library.offline.OfflineMath.okOnData]); a new day starts at 0. */
+    fun offlineDataToday(day: String = java.time.LocalDate.now().toString()): Long = if (sp.getString("offDataDay", "") == day) sp.getLong("offDataBytes", 0L) else 0L
+    fun addOfflineData(bytes: Long, day: String = java.time.LocalDate.now().toString()) {
+        if (bytes <= 0) return
+        sp.edit().putString("offDataDay", day).putLong("offDataBytes", offlineDataToday(day) + bytes).apply()
+    }
     /** Keep favourites offline automatically (and let them go when they stop being favourites). */
     var offlineAutoFavorites: Boolean
         get() = sp.getBoolean("offAuto", false)

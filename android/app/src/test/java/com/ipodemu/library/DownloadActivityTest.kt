@@ -24,4 +24,8 @@ class DownloadActivityTest {
         assertEquals("Downloading 2 songs · 10%", DownloadActivity.line(listOf("A · x" to "Search"), 2, 10, admin = false))
         assertEquals("Getting A · 45%", DownloadActivity.line(listOf("A · x" to "Downloading 45 %"), 0, -1, admin = true))
     }
+
+    @Test fun aMangledSeparatorIsRepairedBeforeTheNameIsCut() {
+        org.junit.Assert.assertEquals("Getting Golddust", DownloadActivity.line(listOf("Golddust Â· Danny Brown" to "Starting"), 0, -1))
+    }
 }

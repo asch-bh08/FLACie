@@ -86,6 +86,9 @@ fun OfflineScreen(nav: PlayerNav) {
                         }
                     }
                 }
+                // waiting for Wi-Fi: one tap sends what waits over mobile data this time (owner, 3 Dec: the waiting song couldn't be got at)
+                if (m.pendingCount > 0 && m.waitReason() == com.ipodemu.library.offline.OfflineManager.WAIT_WIFI)
+                    item { Card { OfflineRow("Download now on mobile data") { m.downloadNow(); tick++ } } }
                 if (m.failedCount > 0) item { Card { OfflineRow("Try the failed ones again") { m.retryFailed() } } }
                 // what each album takes, biggest first: a tap offers to remove that album's downloads
                 val albums = OfflineMath.byAlbum(entries)
@@ -235,6 +238,9 @@ fun DownloadsScreen(nav: PlayerNav) {
                         }
                     }
                 }
+                // waiting for Wi-Fi on mobile data: send what waits now (owner, 3 Dec: a favourite sat at "waiting" and couldn't be got at)
+                if (pending > 0 && m.waitReason() == com.ipodemu.library.offline.OfflineManager.WAIT_WIFI)
+                    item { Card { OfflineRow("Download now on mobile data") { m.downloadNow() } } }
                 // on the Downloads screen itself too: the owner looked for it here, not in the gear's settings
                 item { var on by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(app.prefs.offlineAutoFavorites) }
                     Card { OfflineRow("Download favourites automatically", toggle = on) { app.prefs.offlineAutoFavorites = !on; on = !on; app.offlineSyncSoon() } } }

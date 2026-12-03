@@ -165,7 +165,8 @@ test.describe.serial('talk to the DJ', () => {
     await expect(mic).toBeVisible();
     await page.evaluate(() => { (window as any).__said = 'delta hum'; });
     await mic.click();
-    await page.waitForURL(/\/search\?q=delta%20hum/, { timeout: 15_000 });
+    // on Home the results take over Home (owner, 3 Dec)
+    await page.waitForURL(/\/\?q=delta%20hum/, { timeout: 15_000 });
     await expect(page.getByRole('searchbox', { name: 'Search' })).toHaveValue('delta hum');
     // a request is carried out instead of searched for
     await page.evaluate(() => { (window as any).__said = 'play Echo Harbour'; });

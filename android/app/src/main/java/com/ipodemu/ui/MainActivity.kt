@@ -108,6 +108,8 @@ class MainActivity : ComponentActivity() {
             intent.action = null
             return
         }
+        // the downloads notice was tapped: Offline music
+        if (intent?.getStringExtra(com.ipodemu.library.offline.OfflineManager.EXTRA_OPEN) == "downloads") { app.ui.openDownloadsRequest++; intent.removeExtra(com.ipodemu.library.offline.OfflineManager.EXTRA_OPEN); return }
         // "Share" from Spotify or Deezer: only a playlist or album link is taken (anything else shared as text is ignored), and it is only put in the link box
         if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") {
             com.ipodemu.library.LinkImport.recognise(intent.getStringExtra(Intent.EXTRA_TEXT))?.let { app.ui.sharedLink = it; app.ui.sharedLinkRequest++ }
@@ -157,6 +159,8 @@ class MainActivity : ComponentActivity() {
         refreshPermissions()
         idleHandler.removeCallbacks(playlistPoll); idleHandler.post(playlistPoll)
         // the app can sit in the background for days: back on screen, a sync over 10 minutes old (or one that failed) is done again
+        // downloads that waited while the app was in the background (Android may cut a background app off the network): looked at again now
+        (application as? com.ipodemu.App)?.offline?.kick()
         (application as? com.ipodemu.App)?.let { if (System.currentTimeMillis() - it.prefs.accountSyncedAt > 600_000L) it.account.sync(background = true) }
         ipodView?.updateHinge()
         hideSystemBars()

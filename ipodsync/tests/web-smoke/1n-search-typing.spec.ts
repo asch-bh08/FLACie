@@ -31,7 +31,9 @@ test.describe.serial('typing in search boxes', () => {
     await expect(box).toHaveValue(text);
     await page.waitForTimeout(1200);
     await expect(box).toHaveValue(text);                                    // after the searches came back it is still what was typed
-    await expect(page).toHaveURL(/\/search\?q=harbour%2011%20brass%20monkeys/);
+    // typed on Home: the results take over Home itself (owner, 3 Dec), the query in Home's address
+    await expect(page).toHaveURL(/\/\?q=harbour%2011%20brass%20monkeys/);
+    await expect(page.locator('section.home-search')).toBeVisible();
     const seen: string[] = await page.evaluate(() => (window as any).__seen);
     for (let i = 1; i < seen.length; i++) expect(text.startsWith(seen[i]) && seen[i].length > seen[i - 1].length, 'the text only grows: ' + JSON.stringify(seen[i - 1]) + ' then ' + JSON.stringify(seen[i])).toBe(true);
     // typing in the middle of the text and deleting works too
@@ -41,7 +43,8 @@ test.describe.serial('typing in search boxes', () => {
     // the clear button empties the box and the search
     await page.getByRole('button', { name: 'Clear search' }).click();
     await expect(box).toHaveValue('');
-    await expect(page).toHaveURL(/\/search$/);
+    await expect(page).toHaveURL(/:\d+\/$/);
+    await expect(page.locator('section.home-search')).toHaveCount(0);
     // the guard itself: the server's text never goes over the box while it has the focus, and does go in once it has not
     await box.click(); await page.keyboard.type('abc');
     await page.evaluate(() => (window as any).flacie.textBoxSet(document.querySelector('input[aria-label="Search"]'), 'SERVER'));
@@ -70,7 +73,7 @@ test.describe.serial('typing in search boxes', () => {
     await expect.poll(live, { timeout: 20_000 }).toBe(true);
     await page.keyboard.type(' 11', { delay: 40 });
     await expect(box).toHaveValue('harbour 11');
-    await expect(page).toHaveURL(/\/search\?q=harbour%2011/);
+    await expect(page).toHaveURL(/\/\?q=harbour%2011/);
     await expect(box).toBeFocused();
     await expect(box).toHaveValue('harbour 11');
   });

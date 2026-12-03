@@ -84,6 +84,8 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
         try {
             cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() { override fun onAvailable(network: Network) { kick() } })
         } catch (_: Exception) {}
+        // a notice left by an earlier run of the app (it can outlive the process) goes; the worker posts a fresh one if there is work
+        try { (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(NOTE_ID) } catch (_: Exception) {}
         if (index.pendingCount > 0) kick()
     }
 
@@ -205,6 +207,7 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
     private fun changed() { rev++; stateRev++ }
 
     fun networkOk(): Boolean {
+        if (dataOnce) return cm.activeNetwork != null
         val n = cm.activeNetwork ?: return false
         val caps = cm.getNetworkCapabilities(n) ?: return false
         val connected = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
@@ -215,7 +218,7 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
     fun waitReason(): String? {
         val caps = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }
         val connected = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
-        return OfflineMath.waitReason(prefs.offlinePaused, prefs.offlineWifiOnly, connected, cm.isActiveNetworkMetered)
+        return OfflineMath.waitReason(prefs.offlinePaused, prefs.offlineWifiOnly && !dataOnce, connected, cm.isActiveNetworkMetered)
     }
 
     /** Starts the worker if there is something to do and it is not already running. */
@@ -228,8 +231,13 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
         try {
             var idleChecks = 0
             while (scope.isActive) {
-                val e = synchronized(lock) { index.next() } ?: break
-                val why = waitReason()
+                val first = synchronized(lock) { index.next() } ?: break
+                val reason = waitReason()
+                // "Wi-Fi only" on mobile data: a small favourite or single song still comes down (within the day's allowance); playlists wait
+                val small = if (reason == WAIT_WIFI) synchronized(lock) { index.nextWhere { OfflineMath.okOnData(it, prefs.offlineDataToday()) } } else null
+                val onData = small != null
+                val e = small ?: first
+                val why: String? = if (onData) null else reason
                 if (why != null) {
                     statusLine = why
                     // paused: stop now (Resume kicks it again); waiting for a network: look again every 5 s for up to an hour
@@ -240,7 +248,8 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
                 idleChecks = 0
                 // music is streaming and still coming in: it goes first (looked at again every 2 s; the player stops reading once it is well ahead)
                 if (yieldTo()) { statusLine = "Waiting while music streams"; delay(2_000); continue }
-                try { downloadOne(e) }
+                val before = e.bytes
+                try { downloadOne(e); if (onData) prefs.addOfflineData(e.bytes - before) }
                 catch (ex: CancellationException) { throw ex }
                 // it gave way to the music: back in line as it was, the bytes so far kept, and not counted as a failure
                 catch (ex: GaveWay) { synchronized(lock) { if (index[e.key] != null && e.state == OfflineState.DOWNLOADING) { e.state = OfflineState.QUEUED; save() } }; changed(); continue }
@@ -264,7 +273,9 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
             }
         } finally {
             statusLine = ""
+            if (synchronized(lock) { index.pendingCount } == 0) dataOnce = false
             stopService()
+            try { (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(NOTE_ID) } catch (_: Exception) {}
             changed()
         }
     }
@@ -361,11 +372,28 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
         }
     }
 
+    /**
+     * The downloads notice. A tap opens the app on Downloads; while it waits for Wi-Fi it offers "Download now" (on mobile data, this once).
+     * Ongoing only while the download service holds the foreground: a notice posted when Android refused the service could outlive the app and stay
+     * stuck, untappable, on "Waiting for a connection" (owner, 3 Dec).
+     */
     fun notification(text: String): Notification {
         channel()
-        return NotificationCompat.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_stat_flacie).setContentTitle("FLACie downloads").setContentText(text)
-            .setOngoing(true).setOnlyAlertOnce(true).setPriority(NotificationCompat.PRIORITY_LOW).build()
+        val flags = android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+        val open = android.app.PendingIntent.getActivity(ctx, 0, Intent(ctx, com.ipodemu.ui.MainActivity::class.java).putExtra(EXTRA_OPEN, "downloads")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), flags)
+        val b = NotificationCompat.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_stat_flacie).setContentTitle("FLACie downloads").setContentText(text)
+            .setContentIntent(open).setOngoing(foreground).setOnlyAlertOnce(true).setPriority(NotificationCompat.PRIORITY_LOW)
+        if (text == WAIT_WIFI) b.addAction(0, "Download now", android.app.PendingIntent.getBroadcast(ctx, 1, Intent(ctx, DownloadNowReceiver::class.java), flags))
+        return b.build()
     }
+
+    /** True while [DownloadService] holds the foreground (set by the service). */
+    @Volatile var foreground = false
+
+    /** "Download now" from the notice: what is waiting comes down on mobile data this time (until the queue empties or the app restarts). */
+    @Volatile var dataOnce = false
+    fun downloadNow() { dataOnce = true; kick() }
 
     private var lastNote = 0L
     private fun progressNotification(e: OfflineEntry) {
@@ -386,6 +414,9 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
     companion object {
         const val CHANNEL = "downloads"
         const val NOTE_ID = 4711
+        const val WAIT_WIFI = "Waiting for Wi-Fi"
+        /** MainActivity's extra: which screen to open ("downloads"). */
+        const val EXTRA_OPEN = "open"
     }
 }
 
@@ -398,7 +429,15 @@ class DownloadService : Service() {
         val n = m.notification(m.statusLine.ifEmpty { "Starting" })
         try {
             if (Build.VERSION.SDK_INT >= 29) startForeground(OfflineManager.NOTE_ID, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else startForeground(OfflineManager.NOTE_ID, n)
-        } catch (_: Exception) { stopSelf() }
+            m.foreground = true
+        } catch (_: Exception) { m.foreground = false; stopSelf() }
         return START_NOT_STICKY
     }
+
+    override fun onDestroy() { com.ipodemu.App.of(this).offline.foreground = false; super.onDestroy() }
+}
+
+/** The notice's "Download now": what waits for Wi-Fi comes down on mobile data this time. */
+class DownloadNowReceiver : android.content.BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) { com.ipodemu.App.of(context).offline.downloadNow() }
 }

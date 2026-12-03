@@ -474,15 +474,17 @@ body .sp.imp { max-width: 960px; margin-inline: auto; }
    playlist shows as a rounded square there, as on its ring (a song stays round) */
 .opair-display.right .opair-disc { border-radius: 26%; clip-path: inset(0 round 26%); }
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
-  .home-hero > .opair.inf { --st: min(50vw, 300px); grid-template-columns: 1fr 1fr; column-gap: 0; margin: 34px auto 0; width: 100%; }
+  /* bigger (owner, 3 Dec: "the whole thing is a bit too small, same with the covers: we won't be able to tell what song it is"): each ring wider
+     than its half, the two overlapping in the middle under the display */
+  .home-hero > .opair.inf { --st: min(62vw, 340px); grid-template-columns: 1fr 1fr; column-gap: 0; margin: 40px auto 0; width: 100%; }
   .home-hero > .opair.inf .opair-stage { width: var(--st); aspect-ratio: 1; height: auto; overflow: visible; }
-  .home-hero > .opair.inf .opair-side.left .opair-stage { margin-left: auto; margin-right: calc(var(--st) * -.06); }
-  .home-hero > .opair.inf .opair-side.right .opair-stage { margin-right: auto; margin-left: calc(var(--st) * -.06); }
+  .home-hero > .opair.inf .opair-side.left .opair-stage { margin-left: auto; margin-right: min(0px, calc(100% - var(--st))); }
+  .home-hero > .opair.inf .opair-side.right .opair-stage { margin-right: auto; margin-left: min(0px, calc(100% - var(--st))); }
   /* (the half circles' swipe turns each ring by script, --turn inline: the infinity's rings stay put, their covers on the outer sides) */
-  .home-hero > .opair.inf .opair-ring { --d: 15cqw; --turn: 0deg !important; --opair-gap: calc(240deg / max(var(--m, var(--n)) - 1, 1)); --span: min(240deg, calc((var(--n) - 1) * var(--opair-gap))); }
+  .home-hero > .opair.inf .opair-ring { --d: 21cqw; --r: 37cqw; --turn: 0deg !important; --opair-gap: calc(240deg / max(var(--m, var(--n)) - 1, 1)); --span: min(240deg, calc((var(--n) - 1) * var(--opair-gap))); }
   /* the playlists' covers are rounded squares on their ring too, as the mockup */
   .home-hero > .opair.inf .opair-side.right .opair-item, .home-hero > .opair.inf .opair-side.right .opair-item :is(img, .cover) { border-radius: 28% !important; }
-  .home-hero > .opair.inf .opair-display.pc { display: block; width: calc(var(--st) * .52); top: 50%; }
+  .home-hero > .opair.inf .opair-display.pc { display: block; width: calc(var(--st) * .5); top: 50%; }
   /* one ring (no playlists yet): the display beside it, in the other half */
   .home-hero > .opair.inf.single .opair-display.pc { left: 75%; width: calc(var(--st) * .8); }
   .home-hero > .opair.inf .opair-display.phone { display: none; }
@@ -551,3 +553,12 @@ body .sp.imp { max-width: 960px; margin-inline: auto; }
 .devpop :is(.dev, .device, li > button)[aria-current="true"], .devpop .on { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--np-accent, var(--accent)) 70%, transparent); }
 /* in the seek rows the time button keeps the time's own width and alignment */
 .seek .time-restart, .player .seek .time-restart { flex: none; width: 44px; text-align: right; box-sizing: border-box; margin: 0; padding: 2px 0; font-variant-numeric: tabular-nums; }
+
+/* Home's top on a phone (owner, 3 Dec: "now playing needs to be the same size or the whole top"): Carry on / Playing now across the whole width,
+   with a bigger cover; Shuffle all is gone from here */
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
+  .home-hero .home-hero-actions { width: 100%; display: flex; }
+  .home-hero .home-hero-actions .home-now { flex: 1; width: 100%; max-width: none; min-height: 76px; }
+  .home-hero .home-hero-actions .home-now .cover { width: 60px !important; height: 60px !important; }
+  .home-hero .home-hero-actions .home-now .home-now-text b { font-size: 18px; }
+}

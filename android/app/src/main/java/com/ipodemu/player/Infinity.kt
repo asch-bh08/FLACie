@@ -88,9 +88,10 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
     fun choose(list: Boolean, i: Int) { if (list != onList || i != at) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onList = list; at = i }
     BoxWithConstraints(Modifier.fillMaxWidth().semantics { contentDescription = "Quick picks and your playlists" }) {
         val w = maxWidth
-        val h = 300.dp
-        val a = (w.value * .46f).toDouble(); val cx = w.value / 2.0; val cy = 150.0
-        val coverD = 50.dp; val chosenD = 62.dp; val centreD = 112.dp
+        val h = 340.dp
+        val a = (w.value * .47f).toDouble(); val cx = w.value / 2.0; val cy = 170.0
+        // bigger (owner, 3 Dec: "too small ... we won't be able to tell what song it is")
+        val coverD = 60.dp; val chosenD = 72.dp; val centreD = 128.dp
         Column(Modifier.fillMaxWidth()) {
             Box(Modifier.fillMaxWidth().height(h)) {
                 // the dotted figure of eight the covers sit on

@@ -72,7 +72,7 @@ var lastTrack = LastPlayed;
                     <span class="home-now-text"><small><span class="eq on" aria-hidden="true"><i></i><i></i><i></i></span>Playing now</small><b>@now.Title</b><span>@now.Artist</span></span>
                 </button>
             }
-            <button class="btn primary shuffle-all" data-np @onclick='() => ShuffleFull(Lib.Songs, "Your library")' disabled="@(Lib.Songs.Count == 0)"><Icon Name="shuffle" Size="18" />Shuffle all</button>
+            @* (no Shuffle all here: owner, 3 Dec, "what can I shuffle, playlists?": unclear next to the selector; Shuffle stays on Library and lists) *@
         </div>
     </div>
     @if (!(Waiting || (shelves.Count == 0 && building)) && mood is null)

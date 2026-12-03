@@ -1132,17 +1132,29 @@ private fun DropRow(onClick: () -> Unit, desc: String, lead: @Composable () -> U
 @Composable
 private fun HeroButtons(cols: SleeveColours, last: Track?, onShuffleAll: () -> Unit, nav: PlayerNav) {
     val app = LocalApp.current
-    // (they wrap rather than run off a narrow phone at big text)
-    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            AccentPill("Shuffle all", Glyph.SHUFFLE, cols, onShuffleAll)
-            if (last != null) TonePill("Resume", Glyph.PLAY, cols, {
-                // the song still loaded opens the player (resuming it); one from history starts again
-                if (app.player.current?.path == last.path) { if (!app.player.isPlaying) app.player.toggle(); nav.coverFrom = null; nav.nowPlaying = true }
-                else app.player.play(listOf(last), 0, null, "Recently Played")
-            })
+    val sc = LocalScheme.current
+    // (no Shuffle all: owner, 3 Dec, "what can I shuffle, playlists?") the song to carry on, across the whole width with its cover (owner: "now
+    // playing needs to be the same size or the whole top"), as the web's Carry on card
+    if (last == null) return
+    val playingIt = app.player.current?.path == last.path && app.player.isPlaying
+    Row(Modifier.fillMaxWidth().heightIn(min = 76.dp).clip(RoundedCornerShape(20.dp)).background(Color(0x40000000)).border(1.dp, Color.White.copy(alpha = .14f), RoundedCornerShape(20.dp))
+        .clickable {
+            // the song still loaded opens the player (resuming it); one from history starts again
+            if (app.player.current?.path == last.path) { if (!app.player.isPlaying) app.player.toggle(); nav.coverFrom = null; nav.nowPlaying = true }
+            else app.player.play(listOf(last), 0, null, "Recently Played")
+        }.semantics { contentDescription = (if (playingIt) "Playing now: " else "Carry on: ") + last.title + " by " + last.artist }
+        .padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        ArtImage(last.artKey, Modifier.size(60.dp), corner = 12.dp)
+        Column(Modifier.weight(1f)) {
+            MonoLabel(if (playingIt) "Playing now" else "Carry on", color = Color(cols.main))
+            KitTxt(last.title, KitStyle.BODY, ipod = 18f, weight = FontWeight.Bold, maxLines = 1)
+            KitTxt(last.artist, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 1)
+        }
+        Box(Modifier.size(48.dp).clip(CircleShape).background(Color(cols.main)), contentAlignment = Alignment.Center) {
+            GlyphIcon(if (playingIt) Glyph.PAUSE else Glyph.PLAY, Modifier.size(20.dp), Color(DesignColour.readableOn(cols.main)))
         }
     }
+}
 
 
 @Composable

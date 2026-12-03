@@ -64,7 +64,8 @@ for (const [w, h] of [[390, 844], [1440, 900]]) {
       const h1 = hero.locator('h1');
       expect(await h1.evaluate((e) => getComputedStyle(e).fontFamily)).toContain('Instrument Serif');
       await expect(h1.locator('i')).toHaveCount(1);
-      await expect(page.getByRole('button', { name: /Shuffle/ }).first()).toBeVisible();
+      // (no Shuffle all in the hero since 3 Dec: owner, "what can I shuffle?")
+      await expect(page.locator('.home-hero .shuffle-all')).toHaveCount(0);
       await expect(page.getByRole('group', { name: 'Moods' })).toBeVisible();
       const shelf = page.locator('.shelf-head h2').first();
       expect(await shelf.evaluate((e) => getComputedStyle(e).fontFamily)).toContain('Instrument Serif');

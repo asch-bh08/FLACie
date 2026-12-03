@@ -49,7 +49,8 @@ test.describe.serial('typing in search boxes', () => {
     await box.click(); await page.keyboard.type('abc');
     await page.evaluate(() => (window as any).flacie.textBoxSet(document.querySelector('input[aria-label="Search"]'), 'SERVER'));
     await expect(box).toHaveValue('abc');
-    await page.locator('body').click({ position: { x: 5, y: 300 } });
+    // the box loses the focus (on Home its results now fill the page, so a click at the edge lands on them: the box is left directly)
+    await box.evaluate((el) => (el as HTMLInputElement).blur());
     await page.evaluate(() => (window as any).flacie.textBoxSet(document.querySelector('input[aria-label="Search"]'), 'SERVER'));
     await expect(box).toHaveValue('SERVER');
     // a shared link fills the box

@@ -50,33 +50,34 @@ for (const [name, w, h] of [['PC 1440x900', 1440, 900], ['laptop 1280x720', 1280
   });
 }
 
-test('the circle selector on a phone: a half circle on the edge, a swipe turns it and picks, never plays', async ({ page }) => {
+test('the selector on a phone is the infinity (mockup 23): a tap only picks, the display shows it, a playlist is a rounded square, all on screen', async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
-  const side = page.getByRole('region', { name: 'Quick picks', exact: true });
-  await expect(side).toBeVisible({ timeout: 30_000 });
-  await side.evaluate((e) => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(800);
-  const title = side.locator('.opair-display.phone .opair-title');
-  await expect(title).toBeVisible();
-  const before = await title.textContent();
-  const stage = (await side.locator('.opair-stage').boundingBox())!;
+  const pair = page.locator('.home-hero > .opair.inf');
+  await expect(pair).toBeVisible({ timeout: 30_000 });
+  await pair.evaluate((e) => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(800);
+  // no half circles: one display where the rings meet
+  await expect(pair.locator('.opair-display.phone')).toHaveCount(0);
+  const display = pair.locator('.opair-display.pc');
+  await expect(display).toBeVisible();
   const playingBefore = await page.evaluate(() => (window as any).flacie.playing());
-  // a SIDEWAYS swipe on the half circle turns it (up and down scroll the page; owner, 2 Dec); a mouse drag stands in for the finger
-  await page.mouse.move(stage.x + 40, stage.y + stage.height * 0.5);
-  await page.mouse.down();
-  for (let i = 1; i <= 8; i++) await page.mouse.move(stage.x + 40 + i * 15, stage.y + stage.height * 0.5);
-  await page.mouse.up();
-  // and an up-and-down swipe there scrolls the page, the half circle stays put
-  const turned = await side.locator('[data-orbit-turn]').getAttribute('data-turn');
-  await page.mouse.move(stage.x + 40, stage.y + stage.height * 0.6); await page.mouse.down();
-  for (let i = 1; i <= 6; i++) await page.mouse.move(stage.x + 40, stage.y + stage.height * 0.6 - i * 15);
-  await page.mouse.up();
-  expect(await side.locator('[data-orbit-turn]').getAttribute('data-turn')).toBe(turned);
-  await expect(title).not.toHaveText(before!, { timeout: 5000 });
+  // a tap on a quick pick only picks it
+  const pick = pair.locator('.opair-side.left .opair-item').nth(1);
+  const name = (await pick.getAttribute('aria-label'))!.split(',')[0];
+  await pick.click({ force: true });
+  await expect(display.locator('.opair-title')).toHaveText(name, { timeout: 5000 });
   await page.waitForTimeout(600);
   expect(await page.evaluate(() => (window as any).flacie.playing())).toBe(playingBefore);
-  // the covers of the half circle stay inside the window
-  const off = await side.locator('.opair-slot:not(.off) .opair-item').evaluateAll((els) => els.filter((e) => { const r = e.getBoundingClientRect(); return r.left < -1 || r.right > innerWidth + 1; }).length);
+  // a playlist (when there is one) shows as a rounded square, a song as a circle
+  expect(await display.locator('.opair-disc').evaluate((e) => getComputedStyle(e).clipPath)).toContain('circle');
+  const list = pair.locator('.opair-side.right .opair-item').first();
+  if (await list.count()) {
+    await list.click({ force: true });
+    await expect(pair.locator('.opair-display.pc.right')).toBeVisible();
+    expect(await pair.locator('.opair-display.pc.right .opair-disc').evaluate((e) => getComputedStyle(e).clipPath)).toContain('inset');
+  }
+  // every cover inside the window
+  const off = await pair.locator('.opair-item').evaluateAll((els) => els.filter((e) => { const r = e.getBoundingClientRect(); return r.left < -1 || r.right > innerWidth + 1; }).length);
   expect(off).toBe(0);
 });

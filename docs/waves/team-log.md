@@ -1253,3 +1253,4 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
   - Web: PC Home's middle is click-only and has each side's list; the dial has no sideways scroll and a flat look.
   - Smoke 27/27; 2,450 tests pass.
   - Web DEPLOYED ~13:30 on the owner's word (rollback-20261204-pre-b149.12). Next b149.13 / Android 177.
+- 4 Dec ~14:30 Local: b149.13 RELEASED (pre-release, APK 177 + MSI): scroll-to-turn half circles, whole-cover Quick picks, Fold ovals, 50/50 bar colour + foot, wide-screen controls, playlist rim over rows, matching DJ/Download buttons. Smoke 27/27, 2,450 tests. Web unchanged since the b149.12 deploy. Not seen on a real phone yet: scrolling the rings. Next b149.14 / Android 178.

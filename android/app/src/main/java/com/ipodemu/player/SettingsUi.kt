@@ -522,7 +522,7 @@ internal fun SetPanel(title: String, hint: String?, content: @Composable () -> U
         .then(if (dj != null) Modifier.clip(RoundedCornerShape(22.dp)).drawBehind { drawRect(Brush.verticalGradient(listOf(dj.top(), dj.bottom()), endY = 420.dp.toPx())) }.border(1.dp, dj.accent().copy(alpha = .24f), RoundedCornerShape(22.dp))
             else Modifier.clip(RoundedCornerShape(20.dp)).background(Palette.surface).border(1.dp, Palette.line, RoundedCornerShape(20.dp)))
         .padding(vertical = 16.dp)) {
-        Section(title, Modifier.padding(horizontal = 16.dp))
+        if (dj != null) PopTitle(title, null, dj.ink, Modifier.padding(horizontal = 16.dp)) else Section(title, Modifier.padding(horizontal = 16.dp))
         if (hint != null) Small(hint, Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp), color = LocalScheme.current.onBgDim, maxLines = 6)
         content()
     }

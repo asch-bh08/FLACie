@@ -106,7 +106,9 @@ fun PlaylistHeroCard(look: PlaylistLook, art: String?, content: @Composable Colu
     val shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
     Box(Modifier.fillMaxWidth().clip(shape).background(look.cardFill).border(1.dp, look.cardRim, shape)) {
         // the cover's colours behind the card (a plain faint fill on phones too old to blur), and the accent faintly when there is no cover
-        if (art != null) ArtImage(art, Modifier.matchParentSize().blur(48.dp).alpha(if (Looks.on("playlist")) .5f else .4f), thumb = true, corner = 0.dp)
+        // (the new look: the DJ pop-up's one solid ground, no blurred cover behind it, so it is the songs' card's colour too)
+        if (Looks.on("playlist")) Unit
+        else if (art != null) ArtImage(art, Modifier.matchParentSize().blur(48.dp).alpha(.4f), thumb = true, corner = 0.dp)
         else Box(Modifier.matchParentSize().background(look.accent.copy(alpha = .14f)))
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
     }

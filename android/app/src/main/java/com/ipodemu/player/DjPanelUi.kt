@@ -151,7 +151,8 @@ private fun DjSwitchRow(title: String, desc: String?, on: Boolean, c: SheetColou
             Body(title, color = c.ink, weight = if (Looks.on("popups")) FontWeight.Bold else FontWeight.Medium, maxLines = 2)
             if (desc != null) Small(desc, color = c.dim, maxLines = 3)
         }
-        Switch(on)
+        // the "popups" look: the cover's colour, as the web DJ pop-up's switches
+        Switch(on, accent = if (Looks.on("popups")) c.accent() else null)
     }
 }
 

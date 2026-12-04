@@ -31,3 +31,7 @@
 **Owner's open notes:**
 - The AA playlist (Jellyfin AA1) is 11.08 GB: 336 songs, 1 file missing.
 - Not yet tried on a real phone: the wheel scroll vs page flick (b149.14).
+
+**Do first (owner, 4 Dec 19:04, screenshot):** search "bubble gum" puts the catalogue song "Bubble Gum" by Clairo (to download) as the TOP RESULT, above their own offline Hi-Res "Bubblegum Bitch" by Sipsimees.
+- Cause: the top-result pick compares library and catalogue by plain score. An exact two-word title beats the joined-words match ("bubblegum"), and the own-song boost (SearchBoost: favourite, offline, rating) only reorders within the library.
+- Fix on phone (SearchLayout/BestResultCard) and web (Search.razor top result): a library song the person owns (favourite, offline, played) that matches, joined words included, wins the top result over anything to download. The catalogue match goes to its own row.

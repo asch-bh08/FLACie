@@ -467,10 +467,10 @@ fun EmptyState(
 
 /** A setting's On/Off as a switch: 44 × 26, a white 22 dp knob, the accent track when on. Drawn only; the row around it takes the tap. */
 @Composable
-fun Switch(on: Boolean, modifier: Modifier = Modifier) {
+fun Switch(on: Boolean, modifier: Modifier = Modifier, accent: Color? = null) {
     val sc = LocalScheme.current
     val x by animateDpAsState(if (on) 20.dp else 2.dp, tween(160), label = "knob")
-    Box(modifier.size(width = 44.dp, height = 26.dp).clip(RoundedCornerShape(13.dp)).background(if (on) sc.accent else Kit.surface3)) {
+    Box(modifier.size(width = 44.dp, height = 26.dp).clip(RoundedCornerShape(13.dp)).background(if (on) accent ?: sc.accent else Kit.surface3)) {
         Box(Modifier.padding(start = x, top = 2.dp).size(22.dp).clip(CircleShape).background(Color.White))
     }
 }

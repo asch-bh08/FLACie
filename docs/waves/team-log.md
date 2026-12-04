@@ -1252,4 +1252,4 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
   - Playlist: buttons fill the row, the rim round the whole card, a quiet playing row.
   - Web: PC Home's middle is click-only and has each side's list; the dial has no sideways scroll and a flat look.
   - Smoke 27/27; 2,450 tests pass.
-  - The WEB IS NOT DEPLOYED (it waits for the owner's word; the shots server has it). Next b149.13 / Android 177.
+  - Web DEPLOYED ~13:30 on the owner's word (rollback-20261204-pre-b149.12). Next b149.13 / Android 177.

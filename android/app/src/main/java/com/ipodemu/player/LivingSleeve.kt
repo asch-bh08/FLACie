@@ -218,13 +218,13 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
             // the 50/50 view (owner, 4 Dec: "like web, one side cover and title, one side Up next, Lyrics or Info"): the top bar across the whole
             // width above both halves (inside the left half it squeezed the song's place to "IB" and crowded the switch), the stage on the left
             // and the panel on the right
-            Column(Modifier.fillMaxSize()) {
-                // (in the stage's own top colour, so it reads as one with it: on the ground it was a band of another colour; owner, 4 Dec)
-                Box(Modifier.fillMaxWidth().background(palette.tone.value).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+            // one fade for the whole screen, top bar and both halves (no bands or edges of colour)
+            Column(Modifier.fillMaxSize().drawBehind { drawRect(Brush.verticalGradient(listOf(palette.tone.value, palette.ground.value), endY = size.height * .75f)) }) {
+                Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
                     SleeveTopBar(snap, nav, t, palette) { moreMode = "playback" }
                 }
                 Row(Modifier.weight(1f).fillMaxWidth()) {
-                    SleeveStage(snap, nav, t, palette, wide = true, tab = tab, onOpen = { tab = it }, onMore = { moreMode = "all" }, onOptions = { moreMode = "playback" }, modifier = Modifier.weight(1f).widthIn(max = 560.dp).fillMaxHeight(), fit = fit, topBar = false)
+                    SleeveStage(snap, nav, t, palette, wide = true, tab = tab, onOpen = { tab = it }, onMore = { moreMode = "all" }, onOptions = { moreMode = "playback" }, modifier = Modifier.weight(1.25f).fillMaxHeight(), fit = fit, topBar = false)
                     SleevePanel(snap, nav, t, palette, tab, { tab = it }, onClose = null,
                         Modifier.weight(1f).fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).padding(start = 16.dp, end = 24.dp, top = 8.dp, bottom = 12.dp))
                 }
@@ -349,8 +349,9 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
     // then, because the prefetcher fills the cache with them as the song goes on
     LaunchedEffect(t.path) { delay(4000); while (true) { try { WaveAnalyzer.prefetch(app, app.player.upNext(2).map { it.second }) } catch (_: Exception) { }; delay(20_000) } }
     BoxWithConstraints(modifier.drawBehind {
-        // the cover's tone at the top sinking into the ground, as on the web player
-        drawRect(Brush.verticalGradient(listOf(p.tone.value, p.ground.value), endY = size.height * .7f))
+        // the cover's tone at the top sinking into the ground, as on the web player; in the 50/50 view the whole screen has the one fade
+        // (each half painting its own, starting under the top bar, made hard edges of colour: owner, 4 Dec)
+        if (topBar) drawRect(Brush.verticalGradient(listOf(p.tone.value, p.ground.value), endY = size.height * .7f))
     }) {
         val h = maxHeight
         // nothing scrolls: a short phone shrinks the cover, then the frame's band, then puts the secondary things behind More (NowPlayingFit), and a phone

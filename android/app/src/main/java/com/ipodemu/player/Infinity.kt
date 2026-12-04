@@ -158,7 +158,8 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                         val t = if (right) turnR else turnL
                         // on a half circle itself (the strip it sits in at the screen's edge) a scroll up or down turns it like a wheel (owner, 4 Dec:
                         // "I don't mean a swipe, I mean a scroll"); anywhere else up and down stay the page's and only a sideways swipe turns a ring
-                        val strip = inner + coverD * .8f
+                        // only the covers' own column counts as the wheel (a thumb near them scrolling the page grabbed it: owner, 4 Dec)
+                        val strip = inner + coverD * .4f
                         val onRing = if (right) xDp > w - strip else xDp < strip
                         val slop = viewConfiguration.touchSlop
                         var dragging = false; var byScroll = false
@@ -168,7 +169,9 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                             if (!ch.pressed) break
                             val ox = ch.position.x - down.position.x; val oy = ch.position.y - down.position.y
                             if (!dragging) {
-                                if (onRing && kotlin.math.abs(oy) > slop && kotlin.math.abs(oy) >= kotlin.math.abs(ox)) { dragging = true; byScroll = true; onList = right }
+                                // a quick flick up or down is the page's scroll, even over the ring; a slower, deliberate drag on the ring turns it
+                                // (owner, 4 Dec: "I keep accidentally doing it when trying to scroll down the home screen")
+                                if (onRing && kotlin.math.abs(oy) > slop && kotlin.math.abs(oy) >= kotlin.math.abs(ox) && ch.uptimeMillis - down.uptimeMillis > 110) { dragging = true; byScroll = true; onList = right }
                                 else if (kotlin.math.abs(ox) > slop && kotlin.math.abs(ox) > kotlin.math.abs(oy)) { dragging = true; onList = right }
                                 else if (kotlin.math.abs(oy) > slop) break
                             }
@@ -212,10 +215,11 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                     }
                 }
                 // the chosen one, big in the middle; a tap plays it
-                val centreShape = if (curIsList) RoundedCornerShape((centreD * .18f).dp) else CircleShape
+                // a rounded square for a Quick pick too (owner, 4 Dec), the whole cover, as the half circles now show it
+                val centreShape = RoundedCornerShape((centreD * .18f).dp)
                 Box(Modifier.align(Alignment.Center).size(centreD.dp).border(5.dp, Palette.bg, centreShape).border(7.dp, sc.accent, centreShape).clip(centreShape)
                     .clickable(onClick = cur.play).semantics { contentDescription = "Play ${cur.title}"; role = Role.Button }) {
-                    ArtImage(cur.artKey, Modifier.fillMaxSize().graphicsLayer { if (!curIsList && cur.now) rotationZ = spin }, corner = if (curIsList) (centreD * .18f).dp else (centreD / 2).dp)
+                    ArtImage(cur.artKey, Modifier.fillMaxSize(), corner = (centreD * .18f).dp)
                 }
             }
             Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {

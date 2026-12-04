@@ -218,7 +218,8 @@ object NowPlayingFit {
 
     /** A tablet or an unfolded Fold: the player in the left half (up to 520 dp), its own row of actions, and a margin over the gesture bar. */
     private fun wide(width: Float, height: Float, fs: Float, top: Float, bottom: Float, s: Step): Plan {
-        val w = min(width / 2f, 520f)
+        // the stage takes 5/9 of the width in the 50/50 view (the cover and buttons were held to half, leaving empty height under them: owner, 4 Dec)
+        val w = min(width * 5f / 9f, 640f)
         val actions = (if (height < 700f) 8f else 14f) + (if (s.actions == Actions.FULL) SLOT_H else 44f)
         // (the foot keeps only the gesture bar's room: the 92 dp held back for a mini player left empty space under the buttons; owner, 4 Dec)
         val fixed = top + 60f + 4f + timeRowHeight(fs) + gaps(height) + titleBlock(w, fs, s.titleSp, s.titleLines, s.chips) + controlsHeight(w, s.big) + 12f + actions + max(20f, bottom + 12f)

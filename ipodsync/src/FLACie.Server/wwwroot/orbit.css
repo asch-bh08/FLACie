@@ -803,3 +803,5 @@ html:not(.old-playlist) .pl-page :is(.pl-recs, .missing-list) .shelf-head h2 i {
   .lib-tile .lib-glyph { width: 34px; height: 34px; flex: none; }
   .lib-tile .lib-tile-text b { white-space: normal; overflow-wrap: anywhere; font-size: 14px; }
 }
+/* (4 Dec sweep) the Fold's cover screen: album and artist grids two across (one huge card a row before) */
+@media (max-width: 370px) { .grid:not(.chip-pop) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 10px; } }

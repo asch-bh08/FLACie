@@ -40,24 +40,30 @@
     @* the phone's words under the half circles: what is in the middle (the PC has them on the disc) *@
     @if (Infinity && Shown is { } cap)
     {
-        <div class="opair-caption" aria-hidden="true"><span class="opair-kind">@(cap.Item.Now ? "Playing now" : cap.Item.Kind ?? cap.Side.Kind)</span><b>@cap.Item.Title</b>@if (cap.Item.Sub.Length > 0) { <small>@cap.Item.Sub</small> }</div>
+        <div class="opair-caption" aria-hidden="true"><span class="opair-kind">@cap.Side.Kind</span><b>@cap.Item.Title</b>@if (cap.Item.Sub.Length > 0) { <small>@cap.Item.Sub</small> }</div>
     }
     @* the space under the infinity (mockup 23, owner 3 Dec: "use the space below it well", the same as the phone): the first songs of the one picked *@
-    @if (Infinity && Shown is { } sh && sh.Item.Songs?.Invoke() is { Count: > 0 } songs)
+    @* under each ring (a PC: beside it, on its own side) the first songs of the one picked there, each side keeping its own pick (owner, 4 Dec:
+       "make it correspond either side, and just have Quick picks there anyway and playlists"); a phone shows the list of the one in the middle *@
+    @if (Infinity)
     {
-        var isList = sh.Side.Class == Right.Class;
-        <div class="opair-rows">
-            <div class="opair-rows-head"><span>@(isList ? "In " + sh.Item.Title : "From the album · " + (songs[0].Album.Length > 0 ? songs[0].Album : sh.Item.Title))</span>
-                @if (sh.Item.Href is { } href) { <a href="@href">See all</a> } else if (!isList) { <a href="/album/@Uri.EscapeDataString(songs[0].AlbumKey)">See all</a> }</div>
-            @for (var ri = 0; ri < Math.Min(3, songs.Count); ri++)
-            {
-                var at = ri; var t = songs[ri];
-                <button type="button" class="opair-row" @onclick="() => PlayRow is null ? Task.CompletedTask : PlayRow(songs, at, sh.Item.Title)">
-                    <Cover ArtKey="@t.ArtKey" Size="40" /><span class="opair-row-text"><b>@t.Title</b><small>@t.Artist</small></span>
-                    <span class="opair-row-time">@(t.DurationMs > 0 ? $"{t.DurationMs / 60000}:{t.DurationMs / 1000 % 60:00}" : "")</span>
-                </button>
-            }
-        </div>
+        @foreach (var rs in new[] { Left, Right })
+        {
+            var side = rs; var isList = side.Class == Right.Class;
+            if (ShownOf(side) is not { } it || it.Songs?.Invoke() is not { Count: > 0 } songs) { continue; }
+            <div class="opair-rows @side.Class @(Shown is { } cur && cur.Side.Class == side.Class ? "cur" : "")">
+                <div class="opair-rows-head"><span><b>@(isList ? "Your playlists" : "Quick picks")</b> · @(isList ? it.Title : (songs[0].Album.Length > 0 ? songs[0].Album : it.Title))</span>
+                    @if (it.Href is { } href) { <a href="@href">See all</a> } else if (!isList) { <a href="/album/@Uri.EscapeDataString(songs[0].AlbumKey)">See all</a> }</div>
+                @for (var ri = 0; ri < Math.Min(3, songs.Count); ri++)
+                {
+                    var at = ri; var t = songs[ri];
+                    <button type="button" class="opair-row" @onclick="() => PlayRow is null ? Task.CompletedTask : PlayRow(songs, at, it.Title)">
+                        <Cover ArtKey="@t.ArtKey" Size="40" /><span class="opair-row-text"><b>@t.Title</b><small>@t.Artist</small></span>
+                        <span class="opair-row-time">@(t.DurationMs > 0 ? $"{t.DurationMs / 60000}:{t.DurationMs / 1000 % 60:00}" : "")</span>
+                    </button>
+                }
+            </div>
+        }
     }
 </section>
 
@@ -96,36 +102,39 @@
     bool Picked(Side s, Orbit.Item i) => chosenPerSide.TryGetValue(s.Class, out var k) && k == i.Key;
     // a cover pointed at stays in the display after the pointer leaves it (owner, 2 Dec: "change the pick in the middle to that one permanently,
     // not back to the recommended one"): pointing picks it (picking never plays)
-    void Point(Side s, Orbit.Item i) { hover = null; Pick(s, i); }
+    // the infinity's middle shows only what was clicked (owner, 4 Dec: "the middle selector shouldn't change", "why does it snap like that"): pointing
+    // does nothing there; the old circles still pick on pointing
+    void Point(Side s, Orbit.Item i) { if (Infinity) return; hover = null; Pick(s, i); }
     void Leave(Side s, Orbit.Item i) { }
     // the pointer leaves the selector while a song plays: the middle shows the song playing again (owner, 3 Dec: "when now playing is playing always put
     // that back in the middle instead of whatever was hovered last")
-    void BackToPlaying() { if (Infinity && Playing is not null) { chosen = null; hover = null; } }
+    void BackToPlaying() { }   // (the infinity no longer goes back to the playing song: "Playing now" is Home's own, at its top left)
     void Pick(Side s, Orbit.Item i) { chosen = (s.Class, i.Key); chosenPerSide[s.Class] = i.Key; pickedDuring = Playing?.Key; }
-    bool PickStands => chosen is not null && (Playing is null || pickedDuring == Playing.Key);
+    bool PickStands => chosen is not null && (Infinity || Playing is null || pickedDuring == Playing.Key);
 
     Orbit.Item? Find((string Side, string Key)? at) => at is { } a ? Ring(SideOf(a.Side)).FirstOrDefault(x => x.Key == a.Key) : null;
     (Orbit.Item Item, Side Side)? Shown =>
         Find(hover) is { } h ? (h, SideOf(hover!.Value.Side)) : PickStands && Find(chosen) is { } c ? (c, SideOf(chosen!.Value.Side))
-        : Playing is { } np ? (np, Left)
+        : !Infinity && Playing is { } np ? (np, Left)
         : Ring(Left).FirstOrDefault() is { } l ? (l, Left) : Ring(Right).FirstOrDefault() is { } r ? (r, Right) : null;
     // each half circle's own display (the phone): its pointed or picked cover, else its first
     // (the Quick picks side shows the song playing, as the PC's display, until a cover of its own is picked during that song)
     Orbit.Item? ShownOf(Side s) =>
         (hover is { } h && h.Side == s.Class ? Find(hover) : null)
         ?? (chosenPerSide.TryGetValue(s.Class, out var k) && (s.Class != Left.Class || PickStands) ? Ring(s).FirstOrDefault(x => x.Key == k) : null)
-        ?? (s.Class == Left.Class ? Playing : null) ?? Ring(s).FirstOrDefault();
+        ?? (s.Class == Left.Class && !Infinity ? Playing : null) ?? Ring(s).FirstOrDefault();
 
     // the display: a dial of glowing segments turning round the disc (the ring's track made solid), and the disc itself: the cover, its words
     // over its foot; it spins like a record when it is the song playing (owner, 1 Dec: "too plain, make it unique")
-    RenderFragment Display(Orbit.Item c, Side s, string cls) => @<div class="@cls @s.Class @(c.Now ? "now" : "")" aria-live="polite">
+    // (the infinity's middle never spins as "playing now": that is Home's own, at its top left; owner, 4 Dec)
+    RenderFragment Display(Orbit.Item c, Side s, string cls) => @<div class="@cls @s.Class @(c.Now && !Infinity ? "now" : "")" aria-live="polite">
         <span class="opair-dial" aria-hidden="true"></span>
         <div class="opair-disc">
         <Cover ArtKey="@c.ArtKey" Class="opair-art" Full="true" />
         @* on a phone the big cover itself plays (as the phone app: no separate Play button) *@
         @if (Infinity) { <button type="button" class="opair-disc-play" data-np @onclick="() => c.Play()" aria-label="@("Play " + c.Title)"></button> }
         <div class="opair-text">
-            <span class="opair-kind">@(c.Kind ?? s.Kind)</span>
+            <span class="opair-kind">@(Infinity ? s.Kind : c.Kind ?? s.Kind)</span>
             <b class="opair-title">@c.Title</b>
             @if (c.Sub.Length > 0) { <span class="opair-sub">@c.Sub</span> }
             <span class="opair-actions">

@@ -90,8 +90,9 @@ object NowPlayingFit {
     fun plan(width: Float, height: Float, fontScale: Float = 1f, top: Float = 24f, bottom: Float = 24f, sideBySide: Boolean = false): Plan {
         val fs = fontScale.coerceAtLeast(.85f)
         val layout = when {
-            // the 50/50 switch on a wide screen (the Fold open): the cover beside the panel, half each, held either way
-            sideBySide && width >= WIDE_TOGGLE_W -> Layout.SIDE
+            // the 50/50 switch on a wide screen (the Fold open), held either way: the stage (cover, title, controls) on one half and Up next / Lyrics /
+            // Info on the other, as the web's player (owner, 4 Dec: "make it go back to how it was, like web")
+            sideBySide && width >= WIDE_TOGGLE_W -> Layout.WIDE
             // a tablet or the Fold open, held upright, is a tall phone: one column, the cover as big as the height allows (owner, 28 Nov: the cover
             // was too small there, held to half the width beside the panel)
             width >= WIDE_MIN_W && height >= WIDE_MIN_H && width > height -> Layout.WIDE

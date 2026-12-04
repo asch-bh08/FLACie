@@ -51,6 +51,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.animation.core.animateFloat
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.ipodemu.library.Track
 
@@ -92,29 +93,46 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
     val turnL = remember(picks.size) { androidx.compose.animation.core.Animatable(-(picks.indexOfFirst { it.now }.coerceAtLeast(0)) * step) }
     val turnR = remember(lists.size) { androidx.compose.animation.core.Animatable(0f) }
     fun idx(turn: Float, n: Int) = if (n == 0) 0 else (((kotlin.math.round(-turn / step).toInt()) % n) + n) % n
-    val atL = idx(turnL.value, picks.size); val atR = idx(turnR.value, lists.size)
+    // what is picked on each side, apart from where the ring has turned to (owner, 4 Dec: "make them spin on their own and you can tap on any"): the
+    // rings drift round by themselves; a tap on any cover picks it; a swipe on one side turns that side and picks the cover it stops on
+    var pickL by rememberSaveable { mutableStateOf(picks.indexOfFirst { it.now }.coerceAtLeast(0)) }
+    var pickR by rememberSaveable { mutableStateOf(0) }
     val curIsList = (onList && lists.isNotEmpty()) || picks.isEmpty()
-    val cur = if (curIsList) lists[atR] else picks[atL]
+    val cur = if (curIsList) lists[pickR.coerceIn(0, lists.size - 1)] else picks[pickL.coerceIn(0, picks.size - 1)]
     LaunchedEffect(cur.key) { onChosen(cur.artKey); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
-    fun settle(a: androidx.compose.animation.core.Animatable<Float, androidx.compose.animation.core.AnimationVector1D>) =
-        scope.launch { a.animateTo(kotlin.math.round(a.value / step) * step, androidx.compose.animation.core.spring(dampingRatio = .8f, stiffness = 300f)) }
+    fun settle(a: androidx.compose.animation.core.Animatable<Float, androidx.compose.animation.core.AnimationVector1D>, n: Int, right: Boolean) = scope.launch {
+        a.animateTo(kotlin.math.round(a.value / step) * step, androidx.compose.animation.core.spring(dampingRatio = .8f, stiffness = 300f))
+        if (right) pickR = idx(a.value, n) else pickL = idx(a.value, n)
+    }
     fun bring(a: androidx.compose.animation.core.Animatable<Float, androidx.compose.animation.core.AnimationVector1D>, k: Int, n: Int) = scope.launch {
         val now = -a.value / step; var d = (k - now) % n; if (d > n / 2f) d -= n; if (d < -n / 2f) d += n
         a.animateTo(-kotlin.math.round(now + d) * step, androidx.compose.animation.core.spring(dampingRatio = .8f, stiffness = 300f))
+    }
+    // the drift: a cover every 6 s or so, both rings, paused for 5 s after any touch (and with reduced motion off)
+    var touchedAt by remember { mutableStateOf(0L) }
+    // (25 small steps a second, not every frame: a slow drift, light on the battery; off with reduced motion)
+    if (Tweaks.motion) LaunchedEffect(picks.size, lists.size) {
+        while (true) {
+            delay(40)
+            if (System.currentTimeMillis() - touchedAt > 5000 && !turnL.isRunning && !turnR.isRunning) {
+                turnL.snapTo(turnL.value - .18f); turnR.snapTo(turnR.value - .18f)
+            }
+        }
     }
     // the playing song in the middle turns like a record (as the old carousel's did)
     val spin by androidx.compose.animation.core.rememberInfiniteTransition(label = "spin").animateFloat(0f, 360f,
         androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(18000, easing = androidx.compose.animation.core.LinearEasing)), label = "spin")
     BoxWithConstraints(Modifier.fillMaxWidth().semantics { contentDescription = "Quick picks and your playlists" }) {
         val w = maxWidth.value
-        // the middle one and the two half circles side by side, never on top of each other (b149.9 had the rings under the middle one: owner,
-        // "stupid"): each ring's innermost cover stops short of the middle one, and the ring's centre is off the screen's edge
-        val centreD = (w * .5f).coerceAtMost(300f)
-        val coverD = (w * .14f).coerceIn(44f, 64f)
-        // each half circle's radius; capped, so on the Fold open or a tablet the selector stays a selector, not a whole screen (at 0.4 of 840 dp it
-        // was 700 dp tall): there the rings' centres come onto the screen and more of each circle shows
-        val r = (w * .4f).coerceAtMost(170f)
+        val wide = w >= 600f
+        // the middle one and the two half circles side by side, never on top of each other: each ring's innermost cover stops short of the middle one
+        val centreD = (w * .5f).coerceAtMost(if (wide) 320f else 300f)
+        val coverD = if (wide) (w * .1f).coerceIn(56f, 84f) else (w * .14f).coerceIn(44f, 64f)
+        val r = (w * .4f).coerceAtMost(170f)            // the up-and-down radius
         val inner = (w - centreD) / 2 - 10f - coverD / 2   // where the cover facing the middle sits (its centre)
+        // across: a circle on a phone; on the Fold open or a tablet an oval reaching from the screen's edge to the middle one, so the rings fill the
+        // room either side instead of leaving it empty (owner, 4 Dec: "there's clearly spaces either side, make it fit well")
+        val rx = if (wide) inner - (coverD / 2 + 10f) else r
         val h = maxOf(centreD + 24f, 2 * r * .94f + coverD)
         val cy = h / 2
         Column(Modifier.fillMaxWidth()) {
@@ -122,33 +140,43 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                 MonoLabel("Quick picks", color = sc.onBg.copy(alpha = .75f)); Spacer(Modifier.weight(1f)); MonoLabel("Your playlists", color = sc.onBg.copy(alpha = .75f))
             }
             Box(Modifier.fillMaxWidth().height(h.dp)) {
-                for (right in listOf(false, true)) {
-                    val items = if (right) lists else picks
-                    if (items.isEmpty()) continue
-                    val turn = if (right) turnR else turnL
-                    val n = items.size
-                    // the ring's centre is off the edge, so a half circle shows; a sideways swipe on it turns it (up and down are the page's)
-                    val ox = if (right) w - inner + r else inner - r
-                    Box(Modifier.fillMaxSize().pointerInput(n, right) {
-                        detectHorizontalDragGestures(onDragEnd = { settle(turn) }, onDragCancel = { settle(turn) }) { ch, dx ->
-                            ch.consume(); onList = right; scope.launch { turn.snapTo(turn.value + (if (right) -dx else dx) * .35f / density) }
-                        }
-                    }) {
+                // ONE touch area for both rings (b149.11 had a full-size one per ring, the playlists' on top: Quick picks could not be tapped and a swipe
+                // on them turned the playlists): a swipe turns the ring on the half of the screen it starts on
+                var dragRight by remember { mutableStateOf(false) }
+                Box(Modifier.fillMaxSize().pointerInput(picks.size, lists.size) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { o -> dragRight = (o.x / density) > w / 2 && lists.isNotEmpty() || picks.isEmpty(); touchedAt = System.currentTimeMillis() },
+                        onDragEnd = { if (dragRight) settle(turnR, lists.size, true) else settle(turnL, picks.size, false); onList = dragRight },
+                        onDragCancel = { if (dragRight) settle(turnR, lists.size, true) else settle(turnL, picks.size, false) },
+                    ) { ch, dx ->
+                        ch.consume(); touchedAt = System.currentTimeMillis()
+                        val t = if (dragRight) turnR else turnL
+                        scope.launch { t.snapTo(t.value + (if (dragRight) -dx else dx) * .35f / density) }
+                    }
+                }) {
+                    for (right in listOf(false, true)) {
+                        val items = if (right) lists else picks
+                        if (items.isEmpty()) continue
+                        val turn = if (right) turnR else turnL
+                        val n = items.size
+                        val pick = if (right) pickR else pickL
+                        // the ring's centre is off the edge (a phone) or at it (an oval on a wide screen)
+                        val ox = if (right) w - inner + rx else inner - rx
                         for (k in 0 until n) {
                             // wrapped by the number of covers, not 360 degrees, so the loop is seamless however many there are
                             var rel = (k + turn.value / step) % n; if (rel >= n / 2f) rel -= n; if (rel < -n / 2f) rel += n
                             val a = rel * step
                             if (kotlin.math.abs(a) > 80f) continue
                             val rad = Math.toRadians(a.toDouble())
-                            val x = ox + (if (right) -1 else 1) * r * Math.cos(rad).toFloat(); val y = cy + r * Math.sin(rad).toFloat()
-                            val on = (right == curIsList) && kotlin.math.abs(a) < step / 2
+                            val x = ox + (if (right) -1 else 1) * rx * Math.cos(rad).toFloat(); val y = cy + r * Math.sin(rad).toFloat()
+                            val on = (right == curIsList) && k == pick
                             val d = if (on) coverD * 1.12f else coverD
                             val shape = if (right) RoundedCornerShape((d * .28f).dp) else CircleShape
                             val it = items[k]
                             ArtImage(it.artKey, Modifier.offset((x - d / 2).dp, (y - d / 2).dp).size(d.dp)
-                                .graphicsLayer { alpha = 1f - (kotlin.math.abs(a) / 80f) * .5f }
+                                .graphicsLayer { alpha = 1f - (kotlin.math.abs(a) / 80f) * .45f }
                                 .border(if (on) 3.dp else 2.dp, if (on) sc.accent else Color.White.copy(alpha = .2f), shape).clip(shape)
-                                .clickable { onList = right; bring(turn, k, n) }
+                                .clickable { touchedAt = System.currentTimeMillis(); onList = right; if (right) pickR = k else pickL = k; bring(turn, k, n) }
                                 .semantics { contentDescription = (if (right) "Playlist " else "") + it.title + ", " + it.sub; selected = on; role = Role.Button },
                                 corner = if (right) (d * .28f).dp else (d / 2).dp)
                         }

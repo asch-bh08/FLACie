@@ -730,17 +730,17 @@ fun BackdropArt(nav: PlayerNav, artKey: String?) {
 private fun HomeScreen(nav: PlayerNav, snap: PlayerSnap) {
     if (LocalHardware.current || !LocalStyle.current.modern) { HomeScreenBody(nav, snap); return }
     val app = LocalApp.current
-    // the cover chosen on Home's infinity (mockup 23: the screen takes the picked one's colours), else the playing or last song's
-    val art = app.ui.homePickArt ?: snap.track?.artKey ?: app.userData.recents.firstOrNull()?.let { k -> app.library.byPath()[k]?.artKey }
+    // the colours of the cover at the top of Home (the song playing, else the one to carry on with), exactly as Now Playing paints that song
+    // (owner, 4 Dec: "the home screen colours still don't match the cover that's in the home screen, like Now Playing does"): its tone fading
+    // into its ground. The cover picked in the selector only lights its own ring
+    val art = snap.track?.artKey ?: app.userData.recents.firstOrNull()?.let { k -> app.library.byPath()[k]?.artKey } ?: app.ui.homePickArt
     val p = rememberSleevePalette(art)
     val base = LocalScheme.current
-    // the page in the cover's MAIN colour, darkened (owner, 3 Dec: "why is the colour blue not the colour of the album art": the ground and
-    // tone came from the cover's second colour, so M.I.A.'s green and purple Kala gave a blue page)
-    val top = androidx.compose.runtime.remember(p) { androidx.compose.runtime.derivedStateOf { androidx.compose.ui.graphics.lerp(p.main.value, Color.Black, .62f) } }
-    val ground = androidx.compose.runtime.remember(p) { androidx.compose.runtime.derivedStateOf { androidx.compose.ui.graphics.lerp(p.main.value, Color.Black, .84f) } }
+    val top = p.tone
+    val ground = p.ground
     val scheme = remember(p, base) {
         Scheme(top, ground, p.main, mutableStateOf(base.onBg), mutableStateOf(base.onBgDim),
-            androidx.compose.runtime.derivedStateOf { androidx.compose.ui.graphics.lerp(p.main.value, Color.Black, .70f) }, mutableStateOf(base.cardBorder), true)
+            androidx.compose.runtime.derivedStateOf { androidx.compose.ui.graphics.lerp(p.tone.value, Color.White, .10f) }, mutableStateOf(base.cardBorder), true)
     }
     Box(Modifier.fillMaxSize().drawBehind { drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(top.value, ground.value), endY = size.height * .45f)) }) {
         androidx.compose.runtime.CompositionLocalProvider(LocalScheme provides scheme) {
@@ -2121,9 +2121,10 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
                         IconMain(Glyph.PLAY, "Play", Color(c.main), Color(DesignColour.readableOn(c.main)), { app.player.play(tracks, 0, false, title, djKey) },
                             Modifier.fillMaxWidth().then(if (wide) Modifier.widthIn(max = 360.dp) else Modifier), iconSize = 26.dp)
                         val toolBg = LocalScheme.current.onBg.copy(alpha = .12f); val toolFg = LocalScheme.current.onBg
-                        val slot = Modifier.size(42.dp)
-                        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        // the buttons share the row's whole width, 48 tall (owner, 4 Dec: "small and squished but there's space left"); alone (Favourites'
+                        // Shuffle) one fills the row
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            val slot = Modifier.weight(1f).heightIn(min = 48.dp)
                             IconMain(Glyph.SHUFFLE, "Shuffle", toolBg, toolFg, { app.player.play(tracks, tracks.indices.random(), true, title, djKey) }, slot)
                             if (isList) IconMain(Glyph.SHARE, "Share", toolBg, toolFg, { shareSongs(app, "playlist", title, tracks) }, slot)
                             if (kind == "Playlist" && playlistId != null) IconMain(Glyph.PENCIL, "Edit", toolBg, toolFg, { nav.push(Screen.EditPlaylist(playlistId)) }, slot)

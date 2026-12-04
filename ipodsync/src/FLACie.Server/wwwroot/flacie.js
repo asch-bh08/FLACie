@@ -2583,7 +2583,7 @@ document.addEventListener("click", (e) => {
       const box = knob.getBoundingClientRect(), cx = box.left + box.width / 2, cy = box.top + box.height / 2, rad = box.width / 2;
       let la = Math.atan2(e.clientY - cy, e.clientX - cx) * 180 / Math.PI, lt = e.timeStamp;
       try { knob.setPointerCapture(e.pointerId); } catch { }
-      d.classList.add("vd-held"); d.focus({ preventScroll: true });
+      d.classList.add("vd-held");
       const move = (ev) => {
         const a = Math.atan2(ev.clientY - cy, ev.clientX - cx) * 180 / Math.PI;
         let da = a - la; if (da > 180) da -= 360; if (da < -180) da += 360;

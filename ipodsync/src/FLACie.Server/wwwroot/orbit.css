@@ -604,7 +604,16 @@ body .sp.imp { max-width: 960px; margin-inline: auto; }
   .home-hero > .opair.inf:not(.single) > .opair-side.right { grid-column: 3; grid-row: 1; }
   .home-hero > .opair.inf:not(.single) .opair-side .opair-stage { margin-left: auto; margin-right: auto; }
   .home-hero > .opair.inf:not(.single) > .opair-rows { grid-column: 1; grid-row: 1; align-self: center; justify-self: end; width: min(360px, 100%); margin: 0 32px 0 0; }
+  /* (4 Dec) each ring's list on its own side: Quick picks' left of the left ring, the playlists' right of the right ring, both always shown */
+  .home-hero > .opair.inf:not(.single) > .opair-rows.right { grid-column: 4; justify-self: start; margin: 0 0 0 32px; }
+  .home-hero > .opair.inf:not(.single) > .opair-rows:not(.cur) { display: flex !important; }
+  /* the middle in the grid itself, where the two rings meet, so it can never slide over one ring (4 Dec: at 1635 wide it sat on Quick picks) */
+  .home-hero > .opair.inf:not(.single) > .opair-display.pc { position: relative !important; grid-column: 2 / 4; grid-row: 1; justify-self: center; align-self: center;
+    left: auto !important; top: auto !important; right: auto !important; transform: none !important; translate: none !important; margin: 0 !important; z-index: 5; }
 }
+/* a phone or a tablet: only the list of the one in the middle */
+.home-hero > .opair.inf > .opair-rows:not(.cur) { display: none; }
+.opair-rows-head b { font-weight: 700; color: var(--ink, #fff); }
 
 /* The volume's feel and dial (owner, 3 Dec: "make this button better", "a volume dial with nice UI and theme that matches, a max min button,
    nice dial clicks, haptics and feedback, and stats"). The sliders take the pointer themselves (flacie.js: fast drags go further), so a touch
@@ -805,3 +814,28 @@ html:not(.old-playlist) .pl-page :is(.pl-recs, .missing-list) .shelf-head h2 i {
 }
 /* (4 Dec sweep) the Fold's cover screen: album and artist grids two across (one huge card a row before) */
 @media (max-width: 370px) { .grid:not(.chip-pop) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 10px; } }
+/* (4 Dec) the volume dial: no sideways scroll (its tick ring was wider than the pop-up), a ring only for the keyboard, and the DJ pop-up's look:
+   flat translucent faces instead of the shiny knob, the stats' words in its bold sans capitals */
+.ls-volpill-pop.on-dial { overflow-x: hidden !important; min-width: min(360px, 94vw); }
+.vdial-page { overflow: hidden; padding: 0 2px; box-sizing: border-box; }
+.vdial { width: 224px; height: 224px; }
+.vd-tick { transform: rotate(var(--a)) translateX(106px); }
+.vd-face { inset: 30px; background: color-mix(in srgb, var(--ink, #fff) 9%, color-mix(in srgb, var(--ground, #163a3f) 85%, #000));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink, #fff) 10%, transparent), 0 10px 26px #0007; }
+.vdial.vd-held .vd-face { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--acc) 60%, transparent), 0 8px 20px #0007; }
+.vd-pointer { transform: rotate(var(--ang)) translateX(62px); }
+.vd-pct { font-family: var(--sans); font-weight: 800; }
+.vdial:focus { outline: none; box-shadow: none; }
+.vdial:focus-visible { outline: 2px solid var(--acc); outline-offset: 4px; box-shadow: none; }
+.vdial-stats dt { font: 700 10px/1.2 var(--sans); letter-spacing: .08em; }
+.vd-end { border-radius: 16px; }
+@media (max-height: 760px) { .vdial { width: 200px; height: 200px; } .vd-tick { transform: rotate(var(--a)) translateX(94px); } .vd-face { inset: 26px; } .vd-pointer { transform: rotate(var(--ang)) translateX(54px); } }
+@media (min-width: 1101px) {
+  /* the side columns may shrink below their lists' width (the right list's See all was cut at the screen's edge), and the middle is a little
+     smaller so the rings' inner covers show beside it */
+  .home-hero > .opair.inf:not(.single) { grid-template-columns: minmax(0, 1fr) var(--st) var(--st) minmax(0, 1fr); }
+  .home-hero > .opair.inf:not(.single) > .opair-rows { width: auto; max-width: 340px; min-width: 0; }
+  .home-hero > .opair.inf:not(.single) > .opair-rows.left { margin: 0 24px 0 16px; justify-self: stretch; }
+  .home-hero > .opair.inf:not(.single) > .opair-rows.right { margin: 0 16px 0 24px; justify-self: stretch; }
+  .home-hero > .opair.inf:not(.single) > .opair-display.pc { width: calc(var(--st) * .44) !important; }
+}

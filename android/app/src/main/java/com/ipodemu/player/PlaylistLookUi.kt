@@ -18,6 +18,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
@@ -104,7 +105,10 @@ fun ToolSlot(label: String, icon: Glyph, onClick: () -> Unit, modifier: Modifier
 fun PlaylistHeroCard(look: PlaylistLook, art: String?, content: @Composable ColumnScope.() -> Unit) {
     // square at the foot: the songs' card continues straight on from it, one card (owner, 2 Dec: "why two separate boxes")
     val shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
-    Box(Modifier.fillMaxWidth().clip(shape).background(look.cardFill).border(1.dp, look.cardRim, shape)) {
+    // the new look: the rim round the top and both sides only, so it runs on down the songs' card and goes round the whole page's card (owner,
+    // 4 Dec: "the border around the whole thing, not just the title and buttons"); the old look keeps its own rim
+    Box(Modifier.fillMaxWidth().clip(shape).background(look.cardFill)
+        .then(if (Looks.on("playlist")) Modifier.drawBehind { rimPath(look.cardRim, 22.dp.toPx(), top = true) } else Modifier.border(1.dp, look.cardRim, shape))) {
         // the cover's colours behind the card (a plain faint fill on phones too old to blur), and the accent faintly when there is no cover
         // (the new look: the DJ pop-up's one solid ground, no blurred cover behind it, so it is the songs' card's colour too)
         if (Looks.on("playlist")) Unit
@@ -119,11 +123,37 @@ fun Modifier.playlistCardRow(index: Int, count: Int, look: PlaylistLook? = null)
     // (square at the top and the header's own side edges: the hero card above runs straight into it)
     val top = 0.dp
     val bottom = if (index == count - 1) 22.dp else 0.dp
-    return this.padding(horizontal = 16.dp).clip(RoundedCornerShape(top, top, bottom, bottom)).background(look?.cardFill ?: GlassFill)
+    return this.padding(horizontal = 16.dp)
+        // the new look's rim down both sides, round the foot on the last row (see PlaylistHeroCard)
+        .then(if (look != null && Looks.on("playlist")) Modifier.drawBehind { rimPath(look.cardRim, if (index == count - 1) 22.dp.toPx() else 0f, top = false, last = index == count - 1) } else Modifier)
+        .clip(RoundedCornerShape(top, top, bottom, bottom)).background(look?.cardFill ?: GlassFill)
         .padding(start = 4.dp, end = 4.dp, top = if (index == 0) 4.dp else 0.dp, bottom = if (index == count - 1) 4.dp else 0.dp)
 }
 
 /** The playing row: tinted in the cover's colour, as Now Playing's queue marks it. */
 fun Modifier.playlistNowRow(look: PlaylistLook?, now: Boolean): Modifier =
-    if (look != null && now) this.clip(RoundedCornerShape(16.dp)).background(look.accent.copy(alpha = .20f))
-        .then(if (Looks.on("playlist")) Modifier.border(1.dp, look.accent.copy(alpha = .45f), RoundedCornerShape(16.dp)) else Modifier) else this
+    // the new look: no fill, only the row's own live bars on its cover and its name in the accent (owner, 4 Dec: "not fully highlighted, but
+    // highlighted with a little now playing live symbol"); the old look tints the row
+    if (look != null && now && !Looks.on("playlist")) this.clip(RoundedCornerShape(16.dp)).background(look.accent.copy(alpha = .20f)) else this
+
+/** The rim of the playlist's one card, drawn a piece at a time: [top] the head (round top corners and the sides), else a row (the sides, and the
+ *  round foot when [last]). [r] the corner radius. */
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.rimPath(color: Color, r: Float, top: Boolean, last: Boolean = false) {
+    val sw = 1.dp.toPx(); val h = size.height; val w = size.width; val x0 = sw / 2; val x1 = w - sw / 2
+    val path = androidx.compose.ui.graphics.Path()
+    if (top) {
+        path.moveTo(x0, h); path.lineTo(x0, r)
+        path.arcTo(androidx.compose.ui.geometry.Rect(x0, sw / 2, x0 + 2 * r, sw / 2 + 2 * r), 180f, 90f, false)
+        path.lineTo(x1 - r, sw / 2)
+        path.arcTo(androidx.compose.ui.geometry.Rect(x1 - 2 * r, sw / 2, x1, sw / 2 + 2 * r), 270f, 90f, false)
+        path.lineTo(x1, h)
+    } else if (last) {
+        val yb = h - sw / 2
+        path.moveTo(x0, 0f); path.lineTo(x0, yb - r)
+        path.arcTo(androidx.compose.ui.geometry.Rect(x0, yb - 2 * r, x0 + 2 * r, yb), 180f, -90f, false)
+        path.lineTo(x1 - r, yb)
+        path.arcTo(androidx.compose.ui.geometry.Rect(x1 - 2 * r, yb - 2 * r, x1, yb), 90f, -90f, false)
+        path.lineTo(x1, 0f)
+    } else { path.moveTo(x0, 0f); path.lineTo(x0, h); path.moveTo(x1, 0f); path.lineTo(x1, h) }
+    drawPath(path, color, style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
+}

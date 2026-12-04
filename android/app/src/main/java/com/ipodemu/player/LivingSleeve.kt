@@ -215,10 +215,18 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
         val fit = remember(maxWidth, maxHeight, fontScale, top0, nav0, sideOn) { NowPlayingFit.plan(maxWidth.value, maxHeight.value, fontScale, top0.value, nav0.value, sideOn) }
         val wide = fit.layout == NowPlayingFit.Layout.WIDE
         if (wide) {
-            Row(Modifier.fillMaxSize()) {
-                SleeveStage(snap, nav, t, palette, wide = true, tab = tab, onOpen = { tab = it }, onMore = { moreMode = "all" }, onOptions = { moreMode = "playback" }, modifier = Modifier.weight(1f).widthIn(max = 520.dp).fillMaxHeight(), fit = fit)
-                SleevePanel(snap, nav, t, palette, tab, { tab = it }, onClose = null,
-                    Modifier.weight(1f).fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing).padding(start = 24.dp, end = 32.dp, top = 64.dp, bottom = 12.dp))
+            // the 50/50 view (owner, 4 Dec: "like web, one side cover and title, one side Up next, Lyrics or Info"): the top bar across the whole
+            // width above both halves (inside the left half it squeezed the song's place to "IB" and crowded the switch), the stage on the left
+            // and the panel on the right
+            Column(Modifier.fillMaxSize()) {
+                Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+                    SleeveTopBar(snap, nav, t, palette) { moreMode = "playback" }
+                }
+                Row(Modifier.weight(1f).fillMaxWidth()) {
+                    SleeveStage(snap, nav, t, palette, wide = true, tab = tab, onOpen = { tab = it }, onMore = { moreMode = "all" }, onOptions = { moreMode = "playback" }, modifier = Modifier.weight(1f).widthIn(max = 560.dp).fillMaxHeight(), fit = fit, topBar = false)
+                    SleevePanel(snap, nav, t, palette, tab, { tab = it }, onClose = null,
+                        Modifier.weight(1f).fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).padding(start = 16.dp, end = 24.dp, top = 8.dp, bottom = 12.dp))
+                }
             }
         } else {
             BackHandler(enabled = pane != "art" && moreMode == null && nav.sheet == null) { pane = "art" }
@@ -334,7 +342,7 @@ private fun Modifier.fadeEdges(top: Dp = 40.dp, bottom: Dp = 64.dp): Modifier = 
 // ---- the stage: hero cover, top bar, title, controls, actions ------------------------------------------------------------
 
 @Composable
-private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePalette, wide: Boolean, tab: String?, onOpen: (String) -> Unit, onMore: () -> Unit, onOptions: () -> Unit, modifier: Modifier, card: String? = null, fit: NowPlayingFit.Plan) {
+private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePalette, wide: Boolean, tab: String?, onOpen: (String) -> Unit, onMore: () -> Unit, onOptions: () -> Unit, modifier: Modifier, card: String? = null, fit: NowPlayingFit.Plan, topBar: Boolean = true) {
     val app = LocalApp.current
     // the next two songs' shapes are made while this one plays, so the frame is drawn the moment each starts (as the web does); looked at again now and
     // then, because the prefetcher fills the cache with them as the song goes on
@@ -381,14 +389,14 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
                 } else Spacer(Modifier.height(maxDp(nav0, 8.dp)))
             }
         } else Column(
-            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(if (topBar) WindowInsetsSides.Top + WindowInsetsSides.Horizontal else WindowInsetsSides.Horizontal))
                 .then(if (cramped) Modifier.verticalScroll(scroll) else Modifier).padding(bottom = bottomClear),
             horizontalAlignment = Alignment.CenterHorizontally,
             // whatever height is left (more once the first-run tip has gone) is shared out between the parts, not left as one empty band at the
             // foot (owner, 26 Nov: "when that help prompt goes there's empty space")
             verticalArrangement = if (cramped) Arrangement.Top else Arrangement.SpaceBetween,
         ) {
-            SleeveTopBar(snap, nav, t, p, onOptions)
+            if (topBar) SleeveTopBar(snap, nav, t, p, onOptions)
             // the cover in its frame of bars takes whatever height is left, as a square: on a short screen the plan has already made room by
             // compacting the band and putting the secondary things away, so the time, the title and the controls below are always on screen
             // only as tall as the cover's square (fill = false): the height a tall phone has spare is no longer split into gaps above and below
@@ -522,6 +530,8 @@ private fun SleeveTopBar(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePa
                 }
             }
         }
+        // (a gap after the switch, as between every other button: it touched Settings, which read as clipped)
+        if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= NowPlayingFit.WIDE_TOGGLE_W) Spacer(Modifier.width(gap + 2.dp))
         GlassButton("Settings", { nav.nowPlaying = false; nav.push(Screen.Settings) }, big) { GlyphIcon(Glyph.GEAR, Modifier.size(22.dp), Color.White) }
         if (this@BoxWithConstraints.maxWidth >= 600.dp) { Spacer(Modifier.width(gap + 2.dp)); GlassButton("Retro", { openRetro(ctx) }, big) { GlyphIcon(Glyph.CASSETTE, Modifier.size(22.dp), Color.White) } }
     }

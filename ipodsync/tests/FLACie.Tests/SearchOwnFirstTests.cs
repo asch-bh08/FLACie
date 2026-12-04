@@ -19,11 +19,11 @@ public class SearchOwnFirstTests
     }
 
     [Fact] public void TheBoostNeverMakesAMatch() =>
-        Assert.Single(SearchRank.Rank([("Gold Dust", "DJ Fresh"), ("Kryptonite", "DJ Fresh")], D, "gold dust", 10, boost: _ => 40));
+        Assert.Single(SearchRank.Rank(new (string title, string artist)[] { ("Gold Dust", "DJ Fresh"), ("Kryptonite", "DJ Fresh") }, D, "gold dust", 10, boost: _ => 40));
 
     [Fact] public void TheBoostDoesNotLiftAWordStartAboveAnExactTitle()
     {
-        var r = SearchRank.Rank([("Golden Days", "Mine"), ("Gold", "Stranger")], D, "gold", 10, boost: s => s.artist == "Mine" ? SearchRank.MaxBoost : 0);
+        var r = SearchRank.Rank(new (string title, string artist)[] { ("Golden Days", "Mine"), ("Gold", "Stranger") }, D, "gold", 10, boost: s => s.artist == "Mine" ? SearchRank.MaxBoost : 0);
         Assert.Equal("Stranger", r[0].artist);
     }
 }

@@ -790,3 +790,16 @@ html:not(.old-playlist) .pl-page :is(.pl-recs, .missing-list) .shelf-head h2 i {
   html .home-hero > .opair.inf > .opair-caption small { font-size: 12px; color: var(--dim); }
   html .home-hero > .opair.inf > .opair-rows { position: static; margin: 10px 0 0; width: auto; }
 }
+/* (4 Dec sweep) the search box's wrapper (.sbox, since the dropdown) went with the box: it kept a place in the title bar and pushed the account
+   button down onto the page, over cards, the A-Z strip and the settings tabs, at phone width and in narrow windows */
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait), (min-width: 761px) and (orientation: landscape) and (max-width: 1100px) {
+  .topbar.has-title > .sbox { display: none; }
+}
+/* a narrow phone (an S22, the Fold's cover screen): every song list gives the song's name the room, the length goes (it is in the song's menu) */
+@media (max-width: 370px) { .tracks .track .track-time { display: none; } }
+/* (4 Dec sweep) the Fold's cover screen: Library's tiles keep their whole names ("Favouri..." was cut): a smaller icon and gap, the name may wrap */
+@media (max-width: 370px) {
+  .lib-tile { gap: 8px; padding-left: 10px; padding-right: 10px; }
+  .lib-tile .lib-glyph { width: 34px; height: 34px; flex: none; }
+  .lib-tile .lib-tile-text b { white-space: normal; overflow-wrap: anywhere; font-size: 14px; }
+}

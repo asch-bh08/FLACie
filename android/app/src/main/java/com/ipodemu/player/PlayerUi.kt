@@ -2093,9 +2093,42 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
     val cap = DetailFit.coverCap(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())
     val isList = kind == "Playlist"
     val listId = playlistId ?: "folder:$title"
+    val newLook = Looks.on("playlist")
     PlaylistHeroCard(look, art) {
+        // NEW LOOK "playlist" (owner, 3 Dec: "a whole new playlist page", the web's): the cover (four of its albums' covers when it has four) big
+        // in the middle, the name in the bold sans, four numbers, Play across the card and the rest under it. Off: the small cover beside the name
+        if (newLook) Column(Modifier.fillMaxWidth().entranceRise(since, 0), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val side = minOf(cfg.screenWidthDp * .64f, 280f).dp
+            val mosaic = remember(tracks) { tracks.mapNotNull { it.artKey }.distinct().take(4) }
+            if (mosaic.size == 4) Column(Modifier.size(side).coverShadow(16.dp, 18.dp).clip(RoundedCornerShape(18.dp)), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                for (r in 0..1) Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    for (c in 0..1) ArtImage(mosaic[r * 2 + c], Modifier.weight(1f).fillMaxHeight(), thumb = true, corner = 0.dp)
+                }
+            } else ArtImage(art, Modifier.size(side).coverShadow(16.dp, 18.dp), corner = 18.dp)
+            if (kind.isNotEmpty()) PopGroup(kind, look.accent)
+            KitTxt(title, KitStyle.BODY, ipod = if (title.length > 18) 26f else 32f, weight = FontWeight.ExtraBold, maxLines = 3, align = TextAlign.Center)
+            if (tracks.isNotEmpty()) {
+                val stats = remember(tracks) {
+                    val ms = tracks.sumOf { it.durationMs }; val min = (ms / 60_000).toInt()
+                    listOf("Songs" to "${tracks.size}", "Length" to (if (min >= 60) "${min / 60} h ${min % 60} min" else "$min min"),
+                        "Artists" to "${tracks.map { com.ipodemu.library.primaryArtist(it.artist) }.distinct().size}", "Hi-Res" to "${tracks.count { it.hiRes }}")
+                }
+                // two by two, so the words are whole on a phone and in the Fold's narrow column
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    stats.chunked(2).forEach { pair -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        pair.forEach { (k, v) ->
+                            Row(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(LocalScheme.current.onBg.copy(alpha = .08f)).padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                KitTxt(k.uppercase(), KitStyle.SMALL, ipod = 11f, weight = FontWeight.Bold, color = LocalScheme.current.onBgDim, maxLines = 1, modifier = Modifier.weight(1f))
+                                KitTxt(v, KitStyle.BODY, ipod = 16f, weight = FontWeight.ExtraBold, maxLines = 1)
+                            }
+                        }
+                    } }
+                }
+            } else if (facts.isNotEmpty()) MonoLabel(facts, maxLines = 2)
+        }
         // a small cover beside the name, so the first screen shows the songs and not mostly the cover (owner, 26 Nov)
-        Row(Modifier.entranceRise(since, 0), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        else Row(Modifier.entranceRise(since, 0), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             ArtImage(art, Modifier.size(if (cfg.screenWidthDp >= 600) 160.dp else 104.dp).coverShadow(12.dp, 14.dp), corner = 14.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (kind.isNotEmpty()) MonoLabel(kind)
@@ -2105,13 +2138,20 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
         }
         // Play is the list in order and Shuffle is shuffled, whatever the shuffle switch was (two buttons, two meanings)
         // icons only, with Share and Edit beside them (owner, 28 Nov: "no labels on the obvious stuff"), Play the widest; as the web's playlist page
+        // the new look: Play across the card on its own row
+        if (newLook && tracks.isNotEmpty()) {
+            val c = look.colours
+            IconMain(Glyph.PLAY, "Play", Color(c.main), Color(DesignColour.readableOn(c.main)), { app.player.play(tracks, 0, false, title, djKey) }, Modifier.fillMaxWidth().entranceRise(since, 3), iconSize = 30.dp)
+        }
         if (tracks.isNotEmpty()) Row(Modifier.entranceRise(since, 4), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val c = look.colours
-            IconMain(Glyph.PLAY, "Play", Color(c.main), Color(DesignColour.readableOn(c.main)), { app.player.play(tracks, 0, false, title, djKey) }, Modifier.weight(1.6f), iconSize = 30.dp)
-            IconMain(Glyph.SHUFFLE, "Shuffle", Color(c.tone), Color(c.toneFg), { app.player.play(tracks, tracks.indices.random(), true, title, djKey) }, Modifier.weight(1f))
-            if (isList) IconMain(Glyph.SHARE, "Share", Color(c.tone), Color(c.toneFg), { shareSongs(app, "playlist", title, tracks) }, Modifier.weight(1f))
+            if (!newLook) IconMain(Glyph.PLAY, "Play", Color(c.main), Color(DesignColour.readableOn(c.main)), { app.player.play(tracks, 0, false, title, djKey) }, Modifier.weight(1.6f), iconSize = 30.dp)
+            // (the new look: the web DJ pop-up's translucent squares; the old: the cover's tone)
+            val toolBg = if (newLook) LocalScheme.current.onBg.copy(alpha = .12f) else Color(c.tone); val toolFg = if (newLook) LocalScheme.current.onBg else Color(c.toneFg)
+            IconMain(Glyph.SHUFFLE, "Shuffle", toolBg, toolFg, { app.player.play(tracks, tracks.indices.random(), true, title, djKey) }, Modifier.weight(1f))
+            if (isList) IconMain(Glyph.SHARE, "Share", toolBg, toolFg, { shareSongs(app, "playlist", title, tracks) }, Modifier.weight(1f))
             // its own page, so it is plain you are editing (owner, 26 Nov: "I didn't even know that was edit mode")
-            if (kind == "Playlist" && playlistId != null) IconMain(Glyph.PENCIL, "Edit", Color(c.tone), Color(c.toneFg), { nav.push(Screen.EditPlaylist(playlistId)) }, Modifier.weight(1f))
+            if (kind == "Playlist" && playlistId != null) IconMain(Glyph.PENCIL, "Edit", toolBg, toolFg, { nav.push(Screen.EditPlaylist(playlistId)) }, Modifier.weight(1f))
             // Save offline and the DJ on the same row (owner, 2 Dec: the offline button sat alone on a row of its own)
             if (isList) KeepOfflineChip(tracks, nav, listId, title, slot = Modifier.weight(1f))
             if (playlistId != null && djKey != null && app.player.djAvailable) PlaylistDjChip(djKey, slot = Modifier.weight(1f), accent = look.accent)

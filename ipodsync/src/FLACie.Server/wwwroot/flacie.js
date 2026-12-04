@@ -2608,3 +2608,23 @@ document.addEventListener("click", (e) => {
   new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.matches(".vdial")) bind(n); else n.querySelectorAll && n.querySelectorAll(".vdial").forEach(bind); } })
     .observe(document.documentElement, { childList: true, subtree: true });
 })();
+
+// Home's half circles on a phone-width browser (4 Dec, as the phone app): a sideways swipe on one side turns it one cover (the next or the one before)
+(() => {
+  let sx = 0, sy = 0, side = null;
+  document.addEventListener("pointerdown", (e) => {
+    const s = e.target.closest && e.target.closest(".home-hero > .opair.inf .opair-side");
+    if (!s || innerWidth > 760) { side = null; return; }
+    side = s; sx = e.clientX; sy = e.clientY;
+  }, true);
+  document.addEventListener("pointerup", (e) => {
+    if (!side) return;
+    const dx = e.clientX - sx, dy = e.clientY - sy, s = side; side = null;
+    if (Math.abs(dx) < 36 || Math.abs(dx) < Math.abs(dy) * 1.3) return;
+    const steps = Math.min(3, Math.max(1, Math.round(Math.abs(dx) / 70)));
+    const left = s.classList.contains("left");
+    const rel = (left ? (dx < 0 ? 1 : -1) : (dx > 0 ? 1 : -1)) * steps;
+    const slot = s.querySelector('.opair-slot[data-rel="' + rel + '"] .opair-item');
+    if (slot) slot.click();
+  }, true);
+})();

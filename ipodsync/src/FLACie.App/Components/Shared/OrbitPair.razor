@@ -12,11 +12,14 @@
             <div class="opair-head">@s.Head</div>
             <div class="opair-stage">
                 <span class="opair-track" aria-hidden="true"></span>
-                <ul class="opair-ring" style="--n: @Ring(s).Count; --m: @Math.Max(Ring(Left).Count, Ring(Right).Count)" data-orbit-turn>
-                    @for (var i = 0; i < Ring(s).Count; i++)
+                @{ var ring = Ring(s); var selAt = Math.Max(0, ring.FindIndex(x => x.Key == shown?.Key)); }
+                <ul class="opair-ring" style="--n: @ring.Count; --m: @Math.Max(Ring(Left).Count, Ring(Right).Count)" data-orbit-turn>
+                    @for (var i = 0; i < ring.Count; i++)
                     {
-                        var item = Ring(s)[i]; var at = i;
-                        <li class="opair-slot" style="--i: @at" @key="(at, item.Key)">
+                        var item = ring[i]; var at = i;
+                        @* the phone's half circle (4 Dec, as the phone app): each cover's place from the one facing the middle, looping round *@
+                        var rel = ((at - selAt) % ring.Count + ring.Count) % ring.Count; if (rel > ring.Count / 2) { rel -= ring.Count; }
+                        <li class="opair-slot @(Math.Abs(rel) > 3 ? "far" : "")" style="--i: @at; --rel: @rel" data-rel="@rel" @key="(at, item.Key)">
                             <button class="opair-item @(Picked(s, item) ? "chosen" : "") @(item.Now ? "now" : "")" data-warm="@item.Warm"
                                     aria-pressed="@(Picked(s, item) ? "true" : "false")" aria-label="@(item.Title + (item.Sub.Length > 0 ? ", " + item.Sub : ""))" title="@item.Title"
                                     @onclick="() => Pick(s, item)" @onmouseenter="() => Point(s, item)" @onmouseleave="() => Leave(s, item)" @onfocus="() => Point(s, item)">
@@ -34,6 +37,11 @@
     }
     @* the PC's one display, between the two rings *@
     @if (Shown is { } pc) { @Display(pc.Item, pc.Side, "opair-display pc") }
+    @* the phone's words under the half circles: what is in the middle (the PC has them on the disc) *@
+    @if (Infinity && Shown is { } cap)
+    {
+        <div class="opair-caption" aria-hidden="true"><span class="opair-kind">@(cap.Item.Now ? "Playing now" : cap.Item.Kind ?? cap.Side.Kind)</span><b>@cap.Item.Title</b>@if (cap.Item.Sub.Length > 0) { <small>@cap.Item.Sub</small> }</div>
+    }
     @* the space under the infinity (mockup 23, owner 3 Dec: "use the space below it well", the same as the phone): the first songs of the one picked *@
     @if (Infinity && Shown is { } sh && sh.Item.Songs?.Invoke() is { Count: > 0 } songs)
     {
@@ -114,6 +122,8 @@
         <span class="opair-dial" aria-hidden="true"></span>
         <div class="opair-disc">
         <Cover ArtKey="@c.ArtKey" Class="opair-art" Full="true" />
+        @* on a phone the big cover itself plays (as the phone app: no separate Play button) *@
+        @if (Infinity) { <button type="button" class="opair-disc-play" data-np @onclick="() => c.Play()" aria-label="@("Play " + c.Title)"></button> }
         <div class="opair-text">
             <span class="opair-kind">@(c.Kind ?? s.Kind)</span>
             <b class="opair-title">@c.Title</b>

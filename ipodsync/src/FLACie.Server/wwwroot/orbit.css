@@ -714,22 +714,22 @@ html:not(.old-playlist) .pl-page .track { border-radius: 14px; }
 html:not(.old-playlist) .pl-page .track:hover { background: color-mix(in srgb, var(--ink, #fff) 7%, transparent); }
 html:not(.old-playlist) .pl-page .track.now { background: color-mix(in srgb, var(--np-accent, var(--accent)) 22%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--np-accent, var(--accent)) 45%, transparent); }
 html:not(.old-playlist) .pl-page .track .track-title { font-weight: 700; }
-/* a PC: the two columns, the card staying put while the songs scroll */
-@media (min-width: 1100px) {
-  html:not(.old-playlist) .pl-page { display: grid; grid-template-columns: minmax(300px, 360px) minmax(0, 1fr); column-gap: 28px; align-items: start; }
-  html:not(.old-playlist) .pl-page > .pl-hero { grid-column: 1; grid-row: 1 / span 30; position: sticky; top: 16px; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 16px; margin: 0; padding: 20px; }
-  html:not(.old-playlist) .pl-page > :not(.pl-hero) { grid-column: 2; min-width: 0; }
-  html:not(.old-playlist) .pl-page > .pl-hero .pl-cover { width: 100%; }
-  html:not(.old-playlist) .pl-page > .pl-hero .pl-hero-text { flex: none; }
-}
-/* a phone or a narrow window: one column, the cover big in the middle */
-@media (max-width: 1099px) {
-  html:not(.old-playlist) .pl-page > .pl-hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; padding: 20px 16px 16px; }
-  html:not(.old-playlist) .pl-page > .pl-hero :is(.pl-cover, .pl-mosaic) { width: min(64vw, 280px); height: auto; aspect-ratio: 1; }
-  html:not(.old-playlist) .pl-page > .pl-hero .pl-hero-text { width: 100%; align-items: center; }
-  html:not(.old-playlist) .pl-page > .pl-hero .pl-stats { width: 100%; text-align: left; }
-  html:not(.old-playlist) .pl-page > .pl-hero .chips { justify-content: center; }
-}
+/* mockup 14, "Cover and Play" (owner, 4 Dec: "14"): the cover beside the name, Play across the rest of the width under the name and the other
+   buttons under Play; the four numbers under them across the card; then the songs straight away. The same on a PC, bigger. */
+html:not(.old-playlist) .pl-page > .pl-hero { --plc: 110px; display: grid; grid-template-columns: var(--plc) minmax(0, 1fr); column-gap: 14px; row-gap: 8px;
+  align-items: start; margin: 0 0 14px; padding: 14px; text-align: left; }
+html:not(.old-playlist) .pl-page > .pl-hero .pl-hero-text { display: contents; }
+html:not(.old-playlist) .pl-page > .pl-hero :is(.pl-mosaic, .pl-cover) { grid-column: 1; grid-row: 1 / span 3; width: var(--plc); height: var(--plc); aspect-ratio: 1; }
+html:not(.old-playlist) .pl-page > .pl-hero .eyebrow { grid-column: 2; grid-row: 1; margin: 0; }
+html:not(.old-playlist) .pl-page > .pl-hero :is(h1, .pl-rename) { grid-column: 2; grid-row: 2; margin: 0; font-size: clamp(20px, 5.4vw, 40px); overflow-wrap: anywhere; }
+html:not(.old-playlist) .pl-page > .pl-hero .chips { grid-column: 2; grid-row: 3; align-self: end; }
+html:not(.old-playlist) .pl-page > .pl-hero .pl-stats { grid-column: 1 / -1; grid-row: 4; margin: 4px 0 0; }
+html:not(.old-playlist) .pl-page > .pl-hero .pl-facts { grid-column: 1 / -1; }
+html:not(.old-playlist) .pl-page > .pl-hero .chips > .pl-play { height: 48px; }
+html:not(.old-playlist) .pl-page > .pl-hero :is(.pl-shuffle, .pl-icon, .pl-tool) { width: 42px; height: 42px; min-width: 42px; }
+@media (min-width: 761px) { html:not(.old-playlist) .pl-page > .pl-hero { --plc: 200px; column-gap: 24px; padding: 20px; } html:not(.old-playlist) .pl-page > .pl-hero .chips > .pl-play { height: 54px; max-width: 360px !important; } }
+/* a narrow phone (an S22 is 360 wide, the Z Fold's cover screen about 344): a smaller cover, so the name and the buttons keep their room */
+@media (max-width: 370px) { html:not(.old-playlist) .pl-page > .pl-hero { --plc: 92px; column-gap: 12px; padding: 12px; } html:not(.old-playlist) .pl-page .pl-stats { gap: 6px; } html:not(.old-playlist) .pl-page .pl-stats dd { font-size: 15px; } }
 /* (on a phone the account button sits at the top right of the page: the card starts under it instead of behind it) */
 @media (max-width: 760px) { html:not(.old-playlist) .pl-page { padding-top: 22px; } }
 
@@ -744,3 +744,49 @@ html:not(.old-playlist) .pl-page .pl-hero .chips > .pl-play { flex: 1 1 100% !im
 /* the other sections' headings as the DJ pop-up's: bold sans, not the serif */
 html:not(.old-playlist) .pl-page :is(.pl-recs, .missing-list) .shelf-head h2 { font: 800 20px/1.15 var(--sans); letter-spacing: -.01em; }
 html:not(.old-playlist) .pl-page :is(.pl-recs, .missing-list) .shelf-head h2 i { font-style: normal; }
+/* a narrow phone (an S22, the Fold's cover screen): the song's name keeps its room (the length goes, it is in the song's menu and Now Playing),
+   and the numbers are a size smaller so "1 h 9 min" fits */
+@media (max-width: 370px) {
+  html:not(.old-playlist) .pl-page .track .track-time { display: none; }
+  html:not(.old-playlist) .pl-page .pl-stats > div { padding: 8px 7px 7px; }
+  html:not(.old-playlist) .pl-page .pl-stats dd { font-size: 14px; }
+  html:not(.old-playlist) .pl-page .pl-stats dt { font-size: 9px; letter-spacing: .05em; }
+}
+
+/* ==== Home's selector on a phone-width browser as the phone app's (b149.10, owner 3 Dec: "a semi circle on either edge that rotates with the
+   pics, an infinite carousel, the album art in the middle bigger, click the middle one to play"; 4 Dec sweep: the old infinity broke at 360 and
+   at the Fold's sizes). Quick picks on a half circle at the left edge, playlists at the right, five covers a side with the chosen one facing the
+   middle; a tap on a cover (or a sideways swipe, flacie.js) turns it there. The big cover in the middle plays on a tap. The PC keeps its rings. ==== */
+.opair-caption, .opair-disc-play { display: none; }
+@media (max-width: 760px) {
+  html .home-hero > .opair.inf { display: block; position: relative; width: 100%; margin: 26px 0 0; padding: 0; }
+  /* (sizes from the screen's width, and the across positions as a share of the selector's own width: "100%" in left is that width) */
+  html .home-hero > .opair.inf > * { --hD: min(50vw, 300px); --hc: clamp(44px, 14vw, 64px); --hr: min(40vw, 170px);
+    --hH: max(calc(var(--hD) + 24px), calc(2 * var(--hr) + var(--hc))); --hin: calc((100% - var(--hD)) / 2 - 10px - var(--hc) / 2); --hox: calc(var(--hin) - var(--hr)); }
+  html .home-hero > .opair.inf > .opair-side { position: absolute; left: 0; right: 0; top: 0; height: calc(var(--hH) + 28px); pointer-events: none; margin: 0; }
+  html .home-hero > .opair.inf .opair-head { position: absolute; top: 0; z-index: 6; pointer-events: auto; }
+  html .home-hero > .opair.inf .opair-stage { position: absolute; left: 0; right: 0; top: 28px; height: var(--hH); width: auto; aspect-ratio: auto; margin: 0 !important; overflow: visible; }
+  html .home-hero > .opair.inf .opair-track, html .home-hero > .opair.inf .opair-display.phone, html .home-hero > .opair.inf .opair-mini-play { display: none !important; }
+  html .home-hero > .opair.inf .opair-ring { position: absolute; inset: 0; width: auto; height: auto; transform: none !important; animation: none !important; margin: 0; padding: 0; }
+  html .home-hero > .opair.inf .opair-slot { --ha: calc(var(--rel) * 26deg); position: absolute; inset: auto; width: var(--hc); height: var(--hc); margin: 0; transform: none !important;
+    top: calc(var(--hH) / 2 + var(--hr) * sin(var(--ha)) - var(--hc) / 2); opacity: calc(1 - abs(var(--rel)) * .14); pointer-events: auto;
+    transition: top .35s cubic-bezier(.3, 1.2, .5, 1), left .35s cubic-bezier(.3, 1.2, .5, 1), opacity .3s; }
+  html .home-hero > .opair.inf .opair-side.left .opair-slot { left: calc(var(--hox) + var(--hr) * cos(var(--ha)) - var(--hc) / 2); }
+  html .home-hero > .opair.inf .opair-side.right .opair-slot { left: calc(100% - var(--hox) - var(--hr) * cos(var(--ha)) - var(--hc) / 2); }
+  html .home-hero > .opair.inf .opair-slot.far { opacity: 0; pointer-events: none; }
+  html .home-hero > .opair.inf .opair-item { width: 100% !important; height: 100% !important; padding: 0; transform: none !important; }
+  html .home-hero > .opair.inf .opair-item :is(img, .cover) { width: 100% !important; height: 100% !important; }
+  html .home-hero > .opair.inf .opair-slot:has(.chosen) { width: calc(var(--hc) * 1.12); height: calc(var(--hc) * 1.12); }
+  html .home-hero > .opair.inf .opair-item.chosen { box-shadow: 0 0 0 3px var(--np-accent, var(--accent)), 0 10px 24px #000a; }
+  html .home-hero > .opair.inf > .opair-display.pc { display: block; position: absolute; left: 50%; top: calc(28px + var(--hH) / 2); width: var(--hD); height: var(--hD); transform: translate(-50%, -50%); z-index: 5; margin: 0; }
+  html .home-hero > .opair.inf > .opair-display.pc .opair-dial, html .home-hero > .opair.inf > .opair-display.pc .opair-text { display: none; }
+  html .home-hero > .opair.inf > .opair-display.pc .opair-disc { width: 100%; height: 100%; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 5px #0d141c, 0 0 0 8px var(--np-accent, var(--accent)), 0 22px 50px #000c; }
+  html .home-hero > .opair.inf > .opair-display.pc.right .opair-disc { border-radius: 18%; }
+  html .home-hero > .opair.inf > .opair-display.pc .opair-art { width: 100% !important; height: 100% !important; }
+  html .home-hero > .opair.inf .opair-disc-play { display: block; position: absolute; inset: 0; z-index: 3; border: 0; padding: 0; background: none; cursor: pointer; border-radius: inherit; }
+  html .home-hero > .opair.inf > .opair-caption { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: calc(28px + var(--hH) + 6px) 20px 4px; text-align: center; }
+  html .home-hero > .opair.inf > .opair-caption .opair-kind { font: 700 11px/1.2 var(--mono, monospace); letter-spacing: .12em; text-transform: uppercase; color: var(--np-accent, var(--accent)); }
+  html .home-hero > .opair.inf > .opair-caption b { font: 400 24px/1.1 var(--serif); }
+  html .home-hero > .opair.inf > .opair-caption small { font-size: 12px; color: var(--dim); }
+  html .home-hero > .opair.inf > .opair-rows { position: static; margin: 10px 0 0; width: auto; }
+}

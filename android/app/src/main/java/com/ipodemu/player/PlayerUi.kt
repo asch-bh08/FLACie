@@ -2099,20 +2099,24 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
         // in the middle, the name in the bold sans, four numbers, Play across the card and the rest under it. Off: the small cover beside the name
         // mockup 14, "Cover and Play" (owner, 4 Dec: "14"): the cover beside the name, Play under the name and the other buttons under Play,
         // then the four numbers across the card; the songs follow straight away
-        if (newLook) Column(Modifier.fillMaxWidth().entranceRise(since, 0), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            val wide = cfg.screenWidthDp >= 600
-            val side = when { wide -> 180.dp; cfg.screenWidthDp < 370 -> 92.dp; else -> 110.dp }
+        // sized by the card's own width, not the screen's: on the Fold open the card is a column beside the songs (4 Dec sweep: "PL A..." "Lat e...")
+        if (newLook) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) { val cardW = maxWidth
+        Column(Modifier.fillMaxWidth().entranceRise(since, 0), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            val wide = cardW >= 520.dp
+            // a very narrow card (the Fold open's side column): the cover big on top and the rest under it; the row wraps by itself
+            val side = when { wide -> 180.dp; cardW < 255.dp -> minOf(cardW, 220.dp); cardW < 340.dp -> 84.dp; else -> 110.dp }
             val c = look.colours
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (wide) 20.dp else 12.dp)) {
+            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+            androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (wide) 20.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val mosaic = remember(tracks) { tracks.mapNotNull { it.artKey }.distinct().take(4) }
                 if (mosaic.size == 4) Column(Modifier.size(side).coverShadow(12.dp, 14.dp).clip(RoundedCornerShape(16.dp)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     for (r in 0..1) Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         for (k in 0..1) ArtImage(mosaic[r * 2 + k], Modifier.weight(1f).fillMaxHeight(), thumb = true, corner = 0.dp)
                     }
                 } else ArtImage(art, Modifier.size(side).coverShadow(12.dp, 14.dp), corner = 16.dp)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.widthIn(min = 150.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (kind.isNotEmpty()) PopGroup(kind, look.accent)
-                    KitTxt(title, KitStyle.BODY, ipod = if (title.length > 16 || cfg.screenWidthDp < 370) 20f else 23f, weight = FontWeight.ExtraBold, maxLines = 2)
+                    KitTxt(title, KitStyle.BODY, ipod = if (title.length > 16 || cardW < 370.dp) 20f else 23f, weight = FontWeight.ExtraBold, maxLines = 2)
                     if (tracks.isNotEmpty()) {
                         IconMain(Glyph.PLAY, "Play", Color(c.main), Color(DesignColour.readableOn(c.main)), { app.player.play(tracks, 0, false, title, djKey) },
                             Modifier.fillMaxWidth().then(if (wide) Modifier.widthIn(max = 360.dp) else Modifier), iconSize = 26.dp)
@@ -2135,16 +2139,21 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
                     listOf("Songs" to "${tracks.size}", "Length" to (if (min >= 60) "${min / 60} h ${min % 60}" else "$min min"),
                         "Artists" to "${tracks.map { com.ipodemu.library.primaryArtist(it.artist) }.distinct().size}", "Hi-Res" to "${tracks.count { it.hiRes }}")
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    stats.forEach { (k, v) ->
-                        Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(LocalScheme.current.onBg.copy(alpha = .08f)).padding(horizontal = 8.dp, vertical = 8.dp)) {
-                            KitTxt(k.uppercase(), KitStyle.SMALL, ipod = 10f, weight = FontWeight.Bold, color = LocalScheme.current.onBgDim, maxLines = 1)
-                            KitTxt(v, KitStyle.BODY, ipod = 15f, weight = FontWeight.ExtraBold, maxLines = 1)
+                // four in a row when the card is wide enough for their words, else two by two (4 Dec sweep: "LENG..." on an S22 and the Fold's cover)
+                val perRow = if (cardW >= 400.dp) 4 else 2
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    stats.chunked(perRow).forEach { rowStats -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        rowStats.forEach { (k, v) ->
+                            Row(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(LocalScheme.current.onBg.copy(alpha = .08f)).padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                // the word above its number, so neither is cut however narrow (the Fold open's side column cut "LE... 45 min")
+                                Column { KitTxt(k.uppercase(), KitStyle.SMALL, ipod = 10f, weight = FontWeight.Bold, color = LocalScheme.current.onBgDim, maxLines = 1); KitTxt(v, KitStyle.BODY, ipod = 15f, weight = FontWeight.ExtraBold, maxLines = 1) }
+                            }
                         }
-                    }
+                    } }
                 }
             } else if (facts.isNotEmpty()) MonoLabel(facts, maxLines = 2)
-        }
+        } }
         // a small cover beside the name, so the first screen shows the songs and not mostly the cover (owner, 26 Nov)
         else Row(Modifier.entranceRise(since, 0), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             ArtImage(art, Modifier.size(if (cfg.screenWidthDp >= 600) 160.dp else 104.dp).coverShadow(12.dp, 14.dp), corner = 14.dp)

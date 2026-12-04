@@ -48,6 +48,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.animation.core.animateFloat
@@ -127,12 +130,13 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
         val wide = w >= 600f
         // the middle one and the two half circles side by side, never on top of each other: each ring's innermost cover stops short of the middle one
         val centreD = (w * .5f).coerceAtMost(if (wide) 320f else 300f)
-        val coverD = if (wide) (w * .1f).coerceIn(56f, 84f) else (w * .14f).coerceIn(44f, 64f)
-        val r = (w * .4f).coerceAtMost(170f)            // the up-and-down radius
+        val coverD = if (wide) (w * .085f).coerceIn(56f, 76f) else (w * .14f).coerceIn(44f, 64f)
+        // the up-and-down radius: on the Fold open or a tablet taller (there is the height), so the covers sit apart instead of on each other
+        // (owner, 4 Dec: "still weird spaced, the covers overlapping and gaps on the sides")
+        val r = if (wide) (w * .28f).coerceIn(170f, 230f) else (w * .4f).coerceAtMost(170f)
         val inner = (w - centreD) / 2 - 10f - coverD / 2   // where the cover facing the middle sits (its centre)
-        // across: a circle on a phone; on the Fold open or a tablet an oval reaching from the screen's edge to the middle one, so the rings fill the
-        // room either side instead of leaving it empty (owner, 4 Dec: "there's clearly spaces either side, make it fit well")
-        val rx = if (wide) inner - (coverD / 2 + 10f) else r
+        // across: a circle on a phone; on a wide screen an oval reaching right out to the screen's edge from beside the middle one
+        val rx = if (wide) inner - (coverD / 2 + 4f) else r
         val h = maxOf(centreD + 24f, 2 * r * .94f + coverD)
         val cy = h / 2
         Column(Modifier.fillMaxWidth()) {
@@ -143,15 +147,39 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                 // ONE touch area for both rings (b149.11 had a full-size one per ring, the playlists' on top: Quick picks could not be tapped and a swipe
                 // on them turned the playlists): a swipe turns the ring on the half of the screen it starts on
                 var dragRight by remember { mutableStateOf(false) }
+                // watched BEFORE the covers see the touch (the Initial pass): each cover takes the first touch for its tap, so a swipe starting on a
+                // cover never reached a plain drag detector and the rings would not turn (owner, 4 Dec: "scrolling the semi circle just doesn't
+                // work"). Sideways past the touch slop it turns the ring on that half (and the cover's tap is cancelled); up or down is the page's
                 Box(Modifier.fillMaxSize().pointerInput(picks.size, lists.size) {
-                    detectHorizontalDragGestures(
-                        onDragStart = { o -> dragRight = (o.x / density) > w / 2 && lists.isNotEmpty() || picks.isEmpty(); touchedAt = System.currentTimeMillis() },
-                        onDragEnd = { if (dragRight) settle(turnR, lists.size, true) else settle(turnL, picks.size, false); onList = dragRight },
-                        onDragCancel = { if (dragRight) settle(turnR, lists.size, true) else settle(turnL, picks.size, false) },
-                    ) { ch, dx ->
-                        ch.consume(); touchedAt = System.currentTimeMillis()
-                        val t = if (dragRight) turnR else turnL
-                        scope.launch { t.snapTo(t.value + (if (dragRight) -dx else dx) * .35f / density) }
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        val xDp = down.position.x / density
+                        val right = (xDp > w / 2 && lists.isNotEmpty()) || picks.isEmpty()
+                        val t = if (right) turnR else turnL
+                        // on a half circle itself (the strip it sits in at the screen's edge) a scroll up or down turns it like a wheel (owner, 4 Dec:
+                        // "I don't mean a swipe, I mean a scroll"); anywhere else up and down stay the page's and only a sideways swipe turns a ring
+                        val strip = inner + coverD * .8f
+                        val onRing = if (right) xDp > w - strip else xDp < strip
+                        val slop = viewConfiguration.touchSlop
+                        var dragging = false; var byScroll = false
+                        while (true) {
+                            val ev = awaitPointerEvent(PointerEventPass.Initial)
+                            val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!ch.pressed) break
+                            val ox = ch.position.x - down.position.x; val oy = ch.position.y - down.position.y
+                            if (!dragging) {
+                                if (onRing && kotlin.math.abs(oy) > slop && kotlin.math.abs(oy) >= kotlin.math.abs(ox)) { dragging = true; byScroll = true; onList = right }
+                                else if (kotlin.math.abs(ox) > slop && kotlin.math.abs(ox) > kotlin.math.abs(oy)) { dragging = true; onList = right }
+                                else if (kotlin.math.abs(oy) > slop) break
+                            }
+                            if (dragging) {
+                                ch.consume(); touchedAt = System.currentTimeMillis()
+                                // down the screen moves the covers down the arc (their angle grows with the turn)
+                                val dd = if (byScroll) (ch.position.y - ch.previousPosition.y) * .42f else (if (right) -1 else 1) * (ch.position.x - ch.previousPosition.x) * .35f
+                                scope.launch { t.snapTo(t.value + dd / density) }
+                            }
+                        }
+                        if (dragging) settle(t, if (right) lists.size else picks.size, right)
                     }
                 }) {
                     for (right in listOf(false, true)) {
@@ -171,14 +199,15 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                             val x = ox + (if (right) -1 else 1) * rx * Math.cos(rad).toFloat(); val y = cy + r * Math.sin(rad).toFloat()
                             val on = (right == curIsList) && k == pick
                             val d = if (on) coverD * 1.12f else coverD
-                            val shape = if (right) RoundedCornerShape((d * .28f).dp) else CircleShape
+                            // whole covers on both sides (owner, 4 Dec: "the quick picks look weird, I can't really tell what they are": the circle cut most away)
+                            val shape = RoundedCornerShape((d * .22f).dp)
                             val it = items[k]
                             ArtImage(it.artKey, Modifier.offset((x - d / 2).dp, (y - d / 2).dp).size(d.dp)
                                 .graphicsLayer { alpha = 1f - (kotlin.math.abs(a) / 80f) * .45f }
                                 .border(if (on) 3.dp else 2.dp, if (on) sc.accent else Color.White.copy(alpha = .2f), shape).clip(shape)
                                 .clickable { touchedAt = System.currentTimeMillis(); onList = right; if (right) pickR = k else pickL = k; bring(turn, k, n) }
                                 .semantics { contentDescription = (if (right) "Playlist " else "") + it.title + ", " + it.sub; selected = on; role = Role.Button },
-                                corner = if (right) (d * .28f).dp else (d / 2).dp)
+                                corner = (d * .22f).dp)
                         }
                     }
                 }

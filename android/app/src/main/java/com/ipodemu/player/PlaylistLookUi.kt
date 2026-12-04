@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
@@ -96,9 +97,11 @@ fun PlTag(text: String, kind: TagKind = TagKind.PLAIN, small: Boolean = false) =
 /** A quieter action of the page: the kit's Slot, the icon over its word, so four fit a phone's row with their words whole (owner, 26 Nov: the
  *  cut-off pills looked odd); [on] fills it with the ink as every slot does now. [accent] is kept for old callers. */
 @Composable
-fun ToolSlot(label: String, icon: Glyph, onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean = false, @Suppress("UNUSED_PARAMETER") accent: Color = LocalScheme.current.accent) =
-    // an icon alone, its word read out (item 22, owner 30 Nov: "no words under icons", as the web's playlist page since 1 Dec)
-    IconButton(icon, label, onClick, modifier, on = on)
+fun ToolSlot(label: String, icon: Glyph, onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean = false, accent: Color = LocalScheme.current.accent) =
+    // the new look: the same filled square as Shuffle, Share and Edit beside it (owner, 4 Dec: "the DJ and download button are slightly
+    // different"), lit in the cover's colour when on; the old look: an icon alone, its word read out (item 22, owner 30 Nov)
+    if (Looks.on("playlist")) IconMain(icon, label, if (on) accent.copy(alpha = .30f) else LocalScheme.current.onBg.copy(alpha = .12f), LocalScheme.current.onBg, onClick, modifier)
+    else IconButton(icon, label, onClick, modifier, on = on)
 
 /** The hero: a glass card with the cover blurred behind it (a Devices card), holding the cover, the title, the facts and the buttons. */
 @Composable
@@ -125,7 +128,8 @@ fun Modifier.playlistCardRow(index: Int, count: Int, look: PlaylistLook? = null)
     val bottom = if (index == count - 1) 22.dp else 0.dp
     return this.padding(horizontal = 16.dp)
         // the new look's rim down both sides, round the foot on the last row (see PlaylistHeroCard)
-        .then(if (look != null && Looks.on("playlist")) Modifier.drawBehind { rimPath(look.cardRim, if (index == count - 1) 22.dp.toPx() else 0f, top = false, last = index == count - 1) } else Modifier)
+        // (drawn after the row's own fill: drawn behind, the fill covered it and the rim stopped at the songs; owner, 4 Dec)
+        .then(if (look != null && Looks.on("playlist")) Modifier.drawWithContent { drawContent(); rimPath(look.cardRim, if (index == count - 1) 22.dp.toPx() else 0f, top = false, last = index == count - 1) } else Modifier)
         .clip(RoundedCornerShape(top, top, bottom, bottom)).background(look?.cardFill ?: GlassFill)
         .padding(start = 4.dp, end = 4.dp, top = if (index == 0) 4.dp else 0.dp, bottom = if (index == count - 1) 4.dp else 0.dp)
 }

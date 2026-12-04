@@ -219,7 +219,8 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
             // width above both halves (inside the left half it squeezed the song's place to "IB" and crowded the switch), the stage on the left
             // and the panel on the right
             Column(Modifier.fillMaxSize()) {
-                Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+                // (in the stage's own top colour, so it reads as one with it: on the ground it was a band of another colour; owner, 4 Dec)
+                Box(Modifier.fillMaxWidth().background(palette.tone.value).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
                     SleeveTopBar(snap, nav, t, palette) { moreMode = "playback" }
                 }
                 Row(Modifier.weight(1f).fillMaxWidth()) {
@@ -427,7 +428,10 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
                 Spacer(Modifier.height(if (h < 700.dp) 10.dp else 16.dp))
             }
             val grow = if (cramped || wide) 1f else NowPlayingFit.heightGrow(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.toFloat())
-            SleeveControls(snap, p, Modifier.padding(horizontal = 16.dp), fit.bigControls, grow)
+            // on a wide screen (the Fold open, a tablet) the row is held to a comfortable width and its buttons are bigger, instead of five small
+            // buttons spread across the whole screen (owner, 4 Dec: "too far apart and small, use the space better")
+            val wideScreen = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+            SleeveControls(snap, p, Modifier.padding(horizontal = 16.dp).then(if (wideScreen) Modifier.widthIn(max = 600.dp) else Modifier), fit.bigControls, if (wideScreen) maxOf(grow, 1.3f) else grow)
             Spacer(Modifier.height(12.dp))
             val room = spare + if (peekOn) peekH else 0.dp
             // the full line (cover, two lines) from 56 dp of room, a slim one-line one from 28 (owner, 30 Nov: the S22 had room for it; the cover gives up a few dp for it)

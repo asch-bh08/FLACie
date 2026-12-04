@@ -220,7 +220,8 @@ object NowPlayingFit {
     private fun wide(width: Float, height: Float, fs: Float, top: Float, bottom: Float, s: Step): Plan {
         val w = min(width / 2f, 520f)
         val actions = (if (height < 700f) 8f else 14f) + (if (s.actions == Actions.FULL) SLOT_H else 44f)
-        val fixed = top + 60f + 4f + timeRowHeight(fs) + gaps(height) + titleBlock(w, fs, s.titleSp, s.titleLines, s.chips) + controlsHeight(w, s.big) + 12f + actions + max(92f, bottom + 24f)
+        // (the foot keeps only the gesture bar's room: the 92 dp held back for a mini player left empty space under the buttons; owner, 4 Dec)
+        val fixed = top + 60f + 4f + timeRowHeight(fs) + gaps(height) + titleBlock(w, fs, s.titleSp, s.titleLines, s.chips) + controlsHeight(w, s.big) + 12f + actions + max(20f, bottom + 12f)
         return make(Layout.WIDE, frameSide(w, height - fixed), s, fixed, height)
     }
 

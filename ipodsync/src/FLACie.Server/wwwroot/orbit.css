@@ -776,7 +776,8 @@ html:not(.old-playlist) .pl-page :is(.pl-recs, .missing-list) .shelf-head h2 i {
    at the Fold's sizes). Quick picks on a half circle at the left edge, playlists at the right, five covers a side with the chosen one facing the
    middle; a tap on a cover (or a sideways swipe, flacie.js) turns it there. The big cover in the middle plays on a tap. The PC keeps its rings. ==== */
 .opair-caption, .opair-disc-play { display: none; }
-@media (max-width: 760px) {
+/* (and a tablet held upright: at 768x1024 the PC's rings were squeezed into a bunched C with the big cover off to one side, 5 Dec sweep) */
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   html .home-hero > .opair.inf { display: block; position: relative; width: 100%; margin: 26px 0 0; padding: 0; }
   /* (sizes from the screen's width, and the across positions as a share of the selector's own width: "100%" in left is that width) */
   html .home-hero > .opair.inf > * { --hD: min(50vw, 300px); --hc: clamp(44px, 14vw, 64px); --hr: min(40vw, 170px);

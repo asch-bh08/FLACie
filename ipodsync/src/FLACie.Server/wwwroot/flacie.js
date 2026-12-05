@@ -2614,7 +2614,8 @@ document.addEventListener("click", (e) => {
   let sx = 0, sy = 0, side = null;
   document.addEventListener("pointerdown", (e) => {
     const s = e.target.closest && e.target.closest(".home-hero > .opair.inf .opair-side");
-    if (!s || innerWidth > 760) { side = null; return; }
+    // (a phone, and a tablet held upright: the half circles' width, orbit.css; 5 Dec sweep, the tablet got the PC's squeezed rings)
+    if (!s || !matchMedia("(max-width: 760px), (max-width: 1100px) and (orientation: portrait)").matches) { side = null; return; }
     side = s; sx = e.clientX; sy = e.clientY;
   }, true);
   document.addEventListener("pointerup", (e) => {

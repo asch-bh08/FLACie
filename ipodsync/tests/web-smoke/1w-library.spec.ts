@@ -30,9 +30,10 @@ for (const [w, h] of [[390, 844], [1366, 768]]) {
     await open(page, '/library');
     await expect(page.locator('.topbar .frame-title')).toHaveText(/Your library/);   // the frame's title (ONE APP 1k)
     const names = await page.locator('.lib-tile b').allTextContents();
-    expect(names).toEqual(['Favourites', 'Playlists', 'Artists', 'Albums', 'Songs', 'Genres']);
+    // then where the music is, a tile per source (owner, 5 Dec): the mock library is all Jellyfin
+    expect(names).toEqual(['Favourites', 'Playlists', 'Artists', 'Albums', 'Songs', 'Genres', 'Jellyfin']);
     const hrefs = await page.locator('.lib-tile').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
-    expect(hrefs).toEqual(['/favorites', '/playlists', '/artists', '/albums', '/songs', '/genres']);
+    expect(hrefs).toEqual(['/favorites', '/playlists', '/artists', '/albums', '/songs', '/genres', '/songs?source=jellyfin']);
     const tile = await page.locator('.lib-tile').first().boundingBox();
     expect(tile!.height).toBeGreaterThanOrEqual(63.5);
     await expect(page.locator('.lib-section-head .k-btn-sm')).toBeVisible();

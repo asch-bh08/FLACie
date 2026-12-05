@@ -77,15 +77,22 @@ public class EngineTests
     }
 
     [Fact]
-    public void Never_the_same_artist_twice_running()
+    public void The_same_artist_may_follow_with_a_song_you_love_but_an_unknown_one_waits()
     {
+        // owner, 5 Dec: no hard caps on an artist; a song they love by the same artist may come straight after, one they don't know comes after another
+        // artist's equally good song
         var space = Song("Out of Space", "The Prodigy", "Rave");
         var firestarter = Song("Firestarter", "The Prodigy", "Rave");
         var guetta = Song("Sexy Bitch", "David Guetta", "Club");
         var picks = Next([space, firestarter, guetta], [Did(ListenKind.Heart, firestarter), Did(ListenKind.Heart, guetta)],
             new() { [space] = Banger, [firestarter] = Banger, [guetta] = Club }, [space]);
-        Assert.False(Has(picks, firestarter));
+        Assert.True(Has(picks, firestarter));
         Assert.True(Has(picks, guetta));
+        var breathe = Song("Breathe", "The Prodigy", "Rave");
+        var insomnia = Song("Insomnia", "Faithless", "Rave");
+        picks = Next([space, breathe, insomnia], [], new() { [space] = Banger, [breathe] = Banger, [insomnia] = Banger }, [space]);
+        Assert.Equal(insomnia, picks.Select(p => p.Track).OfType<Track>().First());
+        Assert.True(Has(picks, breathe));   // never left out for its artist
     }
 
     [Fact]
@@ -163,12 +170,12 @@ public class EngineTests
         var hated = Song("Hated", "Someone", "Rave");
         var vibes = new Dictionary<Track, Vibe> { [space] = Banger, [same] = Banger, [other] = Banger, [hated] = Banger };
         var hour = 1 / 24.0;
-        // everything heard in the last hour: the 4-hour rule gives way first, so another artist still comes before the same one
+        // everything heard in the last hour: the 4-hour rule gives way, and nothing is left out but the thumbs-down
         var picks = Next([space, same, other, hated], [Heard(space, hour), Heard(same, hour), Heard(other, hour), Heard(hated, hour), Did(ListenKind.ThumbDown, hated)], vibes, [space]);
         Assert.True(Has(picks, other));
-        Assert.False(Has(picks, same));
+        Assert.True(Has(picks, same));   // the same artist is no rail any more (owner, 5 Dec): this listener plays The Prodigy, so it may come first
         Assert.False(Has(picks, hated));
-        // with only the same artist left, the artist rule gives way too; the thumbs-down never does
+        // with only the same artist left: that, never the thumbs-down
         picks = Next([space, same, hated], [Heard(space, hour), Heard(same, hour), Heard(hated, hour), Did(ListenKind.ThumbDown, hated)], vibes, [space]);
         Assert.True(Has(picks, same));
         Assert.False(Has(picks, hated));

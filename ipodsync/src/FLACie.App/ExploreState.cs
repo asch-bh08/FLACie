@@ -9,6 +9,8 @@ namespace FLACie.Server;
 public sealed class ExploreState
 {
     public string Query = "", Letter = "", Genre = "", Decade = "", Format = "", Depth = "", Rate = "", Codec = "", Kbps = "", Sort = "az";
+    /// <summary>Where the songs come from ("jellyfin", "nas", "plex", "cloud"), from the Library page's source tiles (owner, 5 Dec).</summary>
+    public string Source = "";
     /// <summary>True when the last list found nothing exactly for the text and is showing close matches instead (typos).</summary>
     /// <summary>How the Overview tab orders its songs and albums: best (as ranked or newest first), az, artist, new, year or long.</summary>
     public string OverviewSort = "best";
@@ -20,9 +22,9 @@ public sealed class ExploreState
     public int Version { get; private set; }
     public event Action? Changed;
 
-    public bool Filtering => Query.Length > 0 || Letter.Length > 0 || Genre.Length > 0 || Decade.Length > 0 || Format.Length > 0 || Depth.Length > 0 || Rate.Length > 0 || Codec.Length > 0 || Kbps.Length > 0;
+    public bool Filtering => Query.Length > 0 || Letter.Length > 0 || Genre.Length > 0 || Decade.Length > 0 || Format.Length > 0 || Depth.Length > 0 || Rate.Length > 0 || Codec.Length > 0 || Kbps.Length > 0 || Source.Length > 0;
     public void Touch() { Version++; Changed?.Invoke(); }
-    public void Clear() { Query = Letter = Genre = Decade = Format = Depth = Rate = Codec = Kbps = ""; Touch(); }
+    public void Clear() { Query = Letter = Genre = Decade = Format = Depth = Rate = Codec = Kbps = Source = ""; Touch(); }
 
     /// <summary>Bit depths and sample-rate bands to filter by (from the real format of each file, see <see cref="FormatIndex"/>).</summary>
     public static readonly (string, string)[] DepthChoices = [("16", "16-bit"), ("24", "24-bit"), ("32", "32-bit")];
@@ -113,7 +115,8 @@ public sealed class ExploreState
         && (Depth.Length == 0 || DepthOk(t, Depth))
         && (Rate.Length == 0 || RateOk(t, Rate))
         && (Codec.Length == 0 || CodecOk(t, Codec))
-        && (Kbps.Length == 0 || KbpsOk(t, Kbps));
+        && (Kbps.Length == 0 || KbpsOk(t, Kbps))
+        && (Source.Length == 0 || t.Source.ToString().Equals(Source, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The filter choices (genre, decade, quality, codec, bit rate, bit depth, sample rate) without the text: so Search can narrow its results with the same chips.</summary>
     public bool Allows(Track t) => Match(t);

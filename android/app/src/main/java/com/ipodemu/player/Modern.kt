@@ -287,18 +287,18 @@ fun LibraryHome(nav: PlayerNav) {
                     LibTile("Genres", Glyph.STAR, "${lib.genres().size}") { nav.push(Screen.Lib(LibKind.GENRES)) },
                 ))
             }
-            // where the songs come from, when there is more than one place
+            // where the songs come from, as tiles of their own under Browse (owner, 5 Dec: the Jellyfin / Plex / NAS buttons back, Songs kept): each opens
+            // Songs with that source's chip on. Shown with one source too: Jellyfin is what the app is
+            fun n(k: Int) = "$k ${if (k == 1) "song" else "songs"}"
             val sources = buildList {
-                if (lib.jellyfinTracks.isNotEmpty()) add(Triple("Jellyfin ${lib.jellyfinTracks.size}", Glyph.JELLYFIN, LibKind.JELLYFIN))
-                if (lib.plexTracks.isNotEmpty()) add(Triple("Plex ${lib.plexTracks.size}", Glyph.PLEX, LibKind.PLEX))
-                lib.nasOnlyTracks().takeIf { it.isNotEmpty() }?.let { add(Triple("NAS only ${it.size}", Glyph.NAS, LibKind.NAS)) }
-                if (lib.memos.isNotEmpty()) add(Triple("Voice memos ${lib.memos.size}", Glyph.MIC, LibKind.MEMOS))
+                if (lib.jellyfinTracks.isNotEmpty()) add(LibTile("Jellyfin", Glyph.JELLYFIN, n(lib.jellyfinTracks.size)) { nav.push(Screen.Lib(LibKind.JELLYFIN)) })
+                if (lib.plexTracks.isNotEmpty()) add(LibTile("Plex", Glyph.PLEX, n(lib.plexTracks.size)) { nav.push(Screen.Lib(LibKind.PLEX)) })
+                lib.nasOnlyTracks().takeIf { it.isNotEmpty() }?.let { add(LibTile("NAS", Glyph.NAS, n(it.size) + " only there") { nav.push(Screen.Lib(LibKind.NAS)) }) }
+                if (lib.memos.isNotEmpty()) add(LibTile("Voice memos", Glyph.MIC, "${lib.memos.size}") { nav.push(Screen.Lib(LibKind.MEMOS)) })
             }
-            if (sources.isNotEmpty()) item(key = "sources") {
-                @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-                androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for ((label, g, kind) in sources) SmallButton(label, { nav.push(Screen.Lib(kind)) }, icon = g)
-                }
+            if (sources.isNotEmpty()) {
+                item(key = "sources-head") { Section("Where your music is", Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp)) }
+                item(key = "sources") { Box(Modifier.padding(bottom = 16.dp)) { LibTiles(sources) } }
             }
         }
     }

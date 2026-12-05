@@ -44,6 +44,13 @@
     void Never(Track t) { gone.Add(t.Path); list = list.Where(x => x.Path != t.Path).ToList(); rows = list.Select((x, i) => new Row(x, i)).ToList(); }
     void Refresh() { Build(); StateHasChanged(); }
     void ClearFilters() { X.Clear(); Refresh(); }
-    protected override void OnParametersSet() => Build();
+    /// <summary>/songs?source=jellyfin: the Library page's source tiles open Songs with only that source's songs.</summary>
+    [SupplyParameterFromQuery(Name = "source")] public string? From { get; set; }
+    string? fromApplied;
+    protected override void OnParametersSet()
+    {
+        if (From is { Length: > 0 } f && f != fromApplied) { fromApplied = f; X.Source = f.ToLowerInvariant(); X.Touch(); }
+        Build();
+    }
     protected override bool ShouldRender() { Build(); return true; }
 }

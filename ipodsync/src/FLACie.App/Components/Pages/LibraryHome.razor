@@ -40,9 +40,31 @@
         <a class="lib-tile k-card" href="/genres"><span class="lib-glyph"><Icon Name="star" Size="22" /></span><span class="lib-tile-text"><b>Genres</b><small>@Genres</small></span></a>
     </div>
 </section>
+@* where the songs come from, a tile each (owner, 5 Dec: the Jellyfin / NAS buttons back, Songs kept); each opens Songs with only that source's songs *@
+@if (Sources.Count > 0)
+{
+    <section class="lib-section">
+        <h2 class="k-section">Where your music is</h2>
+        <div class="lib-tiles" aria-label="Where your music is">
+            @foreach (var (src, n) in Sources)
+            {
+                <a class="lib-tile k-card" href="/songs?source=@src.ToString().ToLowerInvariant()"><span class="lib-glyph"><Icon Name="@(src == TrackSource.Jellyfin ? "jellyfin" : src == TrackSource.Cloud ? "download" : "folder")" Size="22" /></span><span class="lib-tile-text"><b>@(src == TrackSource.Cloud ? "New downloads" : SourceLabel.Short(src))</b><small>@Count(n, "song")</small></span></a>
+            }
+        </div>
+    </section>
+}
 </div>
 @code {
     static string Count(int n, string one) => $"{n} {one}{(n == 1 ? "" : "s")}";
+    List<(TrackSource, int)> Sources
+    {
+        get
+        {
+            if (!ReferenceEquals(sourcesFor, Lib)) { sourcesFor = Lib; sources = Lib.Songs.GroupBy(t => t.Source).OrderByDescending(g => g.Count()).Select(g => (g.Key, g.Count())).ToList(); }
+            return sources;
+        }
+    }
+    List<(TrackSource, int)> sources = []; Library? sourcesFor;
     // counted once per library, not on every render
     Library? countedFor; int genres;
     int Genres { get { if (!ReferenceEquals(countedFor, Lib)) { countedFor = Lib; genres = Lib.Songs.Select(t => t.Genre).Where(g => g.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Count(); } return genres; } }

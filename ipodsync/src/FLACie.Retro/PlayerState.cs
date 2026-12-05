@@ -108,8 +108,6 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         UseEngine(cur, seen);
     }
 
-    /// <summary>The artist of the song the person chose (the one before Autoplay took over), else the one playing: Autoplay keeps that artist to a couple of
-    /// songs and never plays an artist twice in a row (AutoplaySpread; owner, 12 Nov).</summary>
     /// <summary>The songs (any version: <see cref="Matching.SongKey"/>) queued, playing or heard lately: Autoplay plays none of them again.</summary>
     HashSet<string> HeardSongs(Track cur)
     {
@@ -125,11 +123,9 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     Track? LeadSeed() => AutoplaySpread.Lead(Queue, AutoplayFrom, Index);
     List<Track> SpreadArtists(IReadOnlyList<Track> list, Track cur)
     {
-        var seed = SeedArtist(cur);
-        // the seed artist's songs Autoplay already played in this run count towards its cap (owner, 25 Nov)
-        var already = AutoplayFrom > 0 && AutoplayFrom < Queue.Count
-            ? Queue.Skip(AutoplayFrom).Count(t => Matching.PrimaryArtist(t.Artist) == Matching.PrimaryArtist(seed)) : 0;
-        return AutoplaySpread.Spread(list, t => t.Artist, seed, t => session?.Favorites.Any(f => f.Path == t.Path) ?? false, already: already);
+        // no caps on an artist (owner, 5 Dec): the songs keep the engine's order; a new one only steps past the artist just before it (the queue's last)
+        var before = Queue.Count > 0 ? Queue[^1].Artist : SeedArtist(cur);
+        return AutoplaySpread.Spread(list, t => t.Artist, before, t => session is { } s && (s.Favorites.Any(f => f.Path == t.Path) || s.Rating(t) >= 4));
     }
 
     // ---- the listening log: how much of each song was really heard (a seek does not count as listening) ----
@@ -229,7 +225,6 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
             if (cts.IsCancellationRequested) return;
             RefreshSuggestions(); DjAhead(); Changed?.Invoke();
             var s = session;
-            // (at most two of the seed's own artist are fetched: the rest are other artists', so Autoplay is not a run of one artist's songs)
             // one version of a song only, and none of one already queued or heard (owner, 12 Nov: three Dreamers in a row)
             var missing = AutoplaySpread.Spread(AutoplaySpread.OneVersion(suggested.Where(x => lib.Find(x.Title, x.Artist) is null), x => x.Title, x => x.Artist, HeardSongs(seed)),
                 x => x.Artist, seed.Artist).Take(8).ToList();

@@ -89,7 +89,8 @@ for (const [name, size] of [['phone', { width: 390, height: 844 }], ['pc', { wid
       expect(await radius(share)).toBeGreaterThanOrEqual(14);
       const shownTags = await list.locator('.track .pills .badge, .track .track-src, .track .track-tag').evaluateAll((els) =>
         els.filter((e) => getComputedStyle(e).display !== 'none').map((e) => ({ cls: e.className, r: parseFloat(getComputedStyle(e).borderRadius), border: getComputedStyle(e).borderStyle })));
-      for (const t of shownTags) { expect(t.cls).toMatch(/hires|cloud/); expect(t.r).toBeGreaterThanOrEqual(10); expect(t.border).toBe('solid'); }
+      // Hi-Res, a song still streaming, and where each song is from (owner, 5 Dec: the Jellyfin label back)
+      for (const t of shownTags) { expect(t.cls).toMatch(/hires|cloud|jellyfin|nas|plex|track-src/); expect(t.r).toBeGreaterThanOrEqual(10); expect(t.border).toBe('solid'); }
       // the quieter actions are equal rounded slots, the icon over its word (the phone's ToolSlot). Rename, Remove duplicates and Delete are on the Edit
       // page; a PC also has them in a More slot after Edit (owner, 27 Nov: there's room), a phone keeps Download / DJ / Share / Edit
       const more = hero.getByRole('button', { name: 'More for this playlist' });

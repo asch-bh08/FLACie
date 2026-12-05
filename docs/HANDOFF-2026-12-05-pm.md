@@ -16,10 +16,9 @@ Owner is AFK. Their words: "release test deploy fix" and "watch limits, handoff 
     - `android/.../player/Focus.kt`, SearchPill: the first tap no longer ends editing (`held` flag).
     - The owner said: "I have to click search twice to get into the text box".
 
-## Running when this was written
-The `C:\FLACie-handoff\night5\home-time.ps1` run, output in `home-time.log`:
-- boots the emulator, smokes the current APK (10,000-song mock), then cold-starts the app 3 times and prints the FLACieBoot timing lines;
-- owner, 5 Dec: "loading the home screen is like 2s then everything pops up".
+## Not measured yet: Home's 2 s first paint
+`C:\FLACie-handoff
+ight5\home-time.ps1` was written to time it, but the emulator would not boot (stopped at 17:20; the AVD's *.lock files were cleared after). Run it under `heavy.ps1 -Lane phone` and read `home-time.log`. It boots the emulator, smokes the current APK with the 10,000-song mock, then cold-starts the app 3 times and prints the FLACieBoot lines. The owner said on 5 Dec: "loading the home screen is like 2s then everything pops up".
 
 ## Next, in order
 1. Read `home-time.log`: which step sits between "first frame" and "home: shelves drawn". Leads:

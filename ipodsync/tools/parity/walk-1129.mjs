@@ -214,7 +214,8 @@ const tapRe = async (re, minY = 0.12) => {
   for (let i = 0; i < 4; i++) {
     const n = nodesNow().find((x) => re.test(label(x)) && x.cy > H * minY && x.cy < H * 0.96 && x.w > 0);
     if (n) { tapNode(n); await sleep(2500); return; }
-    sh(`input swipe ${W / 2} ${H * 0.7} ${W / 2} ${H * 0.35} 400`); await sleep(1200);
+    // (from 58% up: at 375x667 70% is on the mini player, and a drag there opens Now Playing instead of scrolling)
+    sh(`input swipe ${W / 2} ${H * 0.58} ${W / 2} ${H * 0.25} 400`); await sleep(1200);
   }
   // a "FLACie isn't responding" dialog in the way: keep Android's report of it (the main thread's stack), so the freeze can be fixed, not guessed
   if (nodesNow().some((x) => /isn.t responding/i.test(label(x)))) {

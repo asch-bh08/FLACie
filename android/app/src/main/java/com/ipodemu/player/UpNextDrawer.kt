@@ -207,24 +207,29 @@ fun PendingDrawerRow(r: UpNextMerge.PendingRow) {
 private fun DrawerRow(t: Track, current: Boolean, onMore: (() -> Unit)? = null, onClick: () -> Unit) {
     val app = LocalApp.current
     val sc = LocalScheme.current
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (current) sc.accent.copy(alpha = .14f) else Color.Transparent).clickable(onClick = onClick).then(if (current) Modifier.drawBehind { drawRect(sc.accent, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height)) } else Modifier).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Box(Modifier.size(46.dp)) {
+    // in a narrow column (the Fold open's 50/50 panel is ~200 dp) the gaps, the cover and More shrink and the time steps aside, so the name keeps
+    // its line (sweep 5 Dec: "Song / 102" broken over two lines)
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val narrow = maxWidth < 300.dp
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (current) sc.accent.copy(alpha = .14f) else Color.Transparent).clickable(onClick = onClick).then(if (current) Modifier.drawBehind { drawRect(sc.accent, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height)) } else Modifier).padding(horizontal = if (narrow) 8.dp else 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (narrow) 8.dp else 16.dp)) {
+        Box(Modifier.size(if (narrow) 40.dp else 46.dp)) {
             ArtImage(t.artKey, Modifier.fillMaxSize(), thumb = true, corner = 7.dp)
             if (current) Box(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)).background(Color(0x77000000)), contentAlignment = Alignment.Center) { EqualizerBars(Modifier.size(20.dp), LocalApp.current.player.wantsToPlay, Color.White) }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Txt(t.title, size = 15f, weight = FontWeight.SemiBold, color = if (current) sc.accent else sc.onBg, maxLines = 2)
-            Txt(queueRowSubtitle(t.artist, t.album), size = 12.5f, color = sc.onBgDim, maxLines = 2)
+            Txt(queueRowSubtitle(t.artist, t.album), size = 12.5f, color = sc.onBgDim, maxLines = if (narrow) 1 else 2)
             DownloadTagLine(t, compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 520)
         }
         DownloadedMark(t.path, 14.dp)
         // the time steps aside at big text on a narrow phone, as in the song lists (ListFit)
         val cfg = androidx.compose.ui.platform.LocalConfiguration.current
-        if (t.durationMs > 0 && ListFit.showTime(cfg.screenWidthDp.toFloat(), cfg.fontScale)) Txt(fmtTime(t.durationMs), size = 12.5f, color = sc.onBgDim)
+        if (t.durationMs > 0 && !narrow && ListFit.showTime(cfg.screenWidthDp.toFloat(), cfg.fontScale)) Txt(fmtTime(t.durationMs), size = 12.5f, color = sc.onBgDim)
         if (onMore != null) Box(
-            Modifier.size(48.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = "More for ${t.title}" }.clickable(onClick = onMore),
+            Modifier.size(if (narrow) 40.dp else 48.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = "More for ${t.title}" }.clickable(onClick = onMore),
             contentAlignment = Alignment.Center,
         ) { GlyphIcon(Glyph.MORE, Modifier.size(18.dp), sc.onBgDim.copy(alpha = sc.onBgDim.alpha * .7f)) }   // quieter than the song itself (owner, 9 Nov: the row buttons were too loud)
+    }
     }
 }
 

@@ -1002,7 +1002,9 @@ private fun HomeHero(last: Track?, nav: PlayerNav, onShuffleAll: () -> Unit, art
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
     val hero = remember(cfg.screenWidthDp, cfg.screenHeightDp, cfg.fontScale) { HomeFit.hero(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat(), cfg.fontScale) }
     Column {
-        Box(Modifier.fillMaxWidth().height(hero.height.dp)) {
+        // with no covers to show yet (a new account, nothing played) the hero is only as tall as its words and buttons: its full height was an
+        // empty band of colour at the top of Home (sweep 5 Dec, S22)
+        Box(Modifier.fillMaxWidth().height(if (arts.isEmpty()) minOf(hero.height, 224f).dp else hero.height.dp)) {
             if (arts.isNotEmpty()) {
                 // the covers drift and breathe behind the greeting, one fading into the next every fifteen seconds (owner, 12 Nov: "alive", "faded nicely")
                 var shown by remember(arts) { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -2106,6 +2108,8 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
             // a very narrow card (the Fold open's side column): the cover big on top and the rest under it; the row wraps by itself
             val side = when { wide -> 180.dp; cardW < 255.dp -> minOf(cardW, 220.dp); cardW < 340.dp -> 84.dp; else -> 110.dp }
             val c = look.colours
+            // Shuffle alone (Favourites) is a whole row across the card under the cover, not a slot in the name's column (owner, 4 Dec)
+            val onlyShuffle = !isList && !(playlistId != null && djKey != null && app.player.djAvailable)
             @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (wide) 20.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val mosaic = remember(tracks) { tracks.mapNotNull { it.artKey }.distinct().take(4) }
@@ -2123,7 +2127,7 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
                         val toolBg = LocalScheme.current.onBg.copy(alpha = .12f); val toolFg = LocalScheme.current.onBg
                         // the buttons share the row's whole width, 48 tall (owner, 4 Dec: "small and squished but there's space left"); alone (Favourites'
                         // Shuffle) one fills the row
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (!onlyShuffle) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             val slot = Modifier.weight(1f).heightIn(min = 48.dp)
                             IconMain(Glyph.SHUFFLE, "Shuffle", toolBg, toolFg, { app.player.play(tracks, tracks.indices.random(), true, title, djKey) }, slot)
                             if (isList) IconMain(Glyph.SHARE, "Share", toolBg, toolFg, { shareSongs(app, "playlist", title, tracks) }, slot)
@@ -2134,6 +2138,8 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
                     }
                 }
             }
+            if (tracks.isNotEmpty() && onlyShuffle) IconMain(Glyph.SHUFFLE, "Shuffle", LocalScheme.current.onBg.copy(alpha = .12f), LocalScheme.current.onBg,
+                { app.player.play(tracks, tracks.indices.random(), true, title, djKey) }, Modifier.fillMaxWidth().heightIn(min = 48.dp))
             if (tracks.isNotEmpty()) {
                 val stats = remember(tracks) {
                     val ms = tracks.sumOf { it.durationMs }; val min = (ms / 60_000).toInt()
@@ -3493,14 +3499,24 @@ private fun AdminGuideCard(nav: PlayerNav) {
             Triple("The DJ and Alexa", "An AI DJ that talks between songs, and asking Alexa to play.", "DJ settings" to { nav.push(Screen.Settings) }),
             Triple("Devices and Jams", "Move the music between phones, PCs and speakers, or listen together.", "Devices" to { app.ui.devicesOpen = true }),
         )
-        steps.forEachIndexed { i, (title, what, go) ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                KitTxt("${i + 1}", KitStyle.BODY, ipod = 15f, weight = FontWeight.Bold, color = sc.onBgDim)
-                Column(Modifier.weight(1f)) {
-                    KitTxt(title, KitStyle.BODY, ipod = 15f, weight = FontWeight.Bold)
-                    KitTxt(what, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 3)
+        // on a narrow phone (an S22 is 360 wide) the button goes under its words, which then keep the card's width (owner, 4 Dec: "text being cut off
+        // and buttons squished")
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val stack = maxWidth < 420.dp
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                steps.forEachIndexed { i, (title, what, go) ->
+                    Row(verticalAlignment = if (stack) Alignment.Top else Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        KitTxt("${i + 1}", KitStyle.BODY, ipod = 15f, weight = FontWeight.Bold, color = sc.onBgDim)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Column {
+                                KitTxt(title, KitStyle.BODY, ipod = 15f, weight = FontWeight.Bold)
+                                KitTxt(what, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 4)
+                            }
+                            if (stack) go?.let { (label, action) -> SmallButton(label, action) }
+                        }
+                        if (!stack) go?.let { (label, action) -> SmallButton(label, action) }
+                    }
                 }
-                go?.let { (label, action) -> SmallButton(label, action) }
             }
         }
         SmallButton("Done", { done = true; app.prefs.adminGuided = true }, selected = true)

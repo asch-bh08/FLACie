@@ -82,8 +82,11 @@ public class DjAskTests
     [InlineData("play my pop playlist", AskIntent.Playlist, "pop")]
     [InlineData("play the running playlist", AskIntent.Playlist, "running")]
     [InlineData("play playlist called road trip", AskIntent.Playlist, "road trip")]
-    [InlineData("play my favourites", AskIntent.Loved, null)]
-    [InlineData("Play my favorites", AskIntent.Loved, null)]
+    [InlineData("play my favourites", AskIntent.Favourites, null)]
+    [InlineData("Play my favorites", AskIntent.Favourites, null)]
+    [InlineData("play my favs", AskIntent.Favourites, null)]
+    [InlineData("shuffle my faves", AskIntent.Favourites, null)]
+    [InlineData("play songs i love", AskIntent.Loved, null)]
     [InlineData("play my liked songs", AskIntent.Favourites, null)]
     [InlineData("play my most played", AskIntent.MostPlayed, null)]
     [InlineData("play my frequently played songs", AskIntent.MostPlayed, null)]
@@ -468,7 +471,8 @@ public class DjAskTests
         var e = new DjAskEngine(); var p = new FakePlayer();
         async Task Say(string words) => await DjAskRunner.RunAsync(p, await e.AnswerAsync(u, words, u.Library[2].Path, []));
         await Say("play my pop playlist"); Assert.Equal("play Pop", p.Log[^1]); Assert.Equal(2, p.Queue.Count);
-        await Say("play my favourites"); Assert.Equal("play Songs you love", p.Log[^1]);
+        await Say("play my favourites"); Assert.Equal("play Favourites", p.Log[^1]);   // the Favourites list itself (owner, 5 Dec)
+        await Say("play songs i love"); Assert.Equal("play Songs you love", p.Log[^1]);
         await Say("play my most played"); Assert.Equal("play Most played", p.Log[^1]); Assert.Equal([u.Library[1].Path], p.Queue);
         await Say("next"); Assert.Equal("next", p.Log[^1]);
         await Say("pause"); Assert.Equal("pause", p.Log[^1]);

@@ -36,14 +36,21 @@ class AppBrowseSource(private val app: App) : BrowseSource {
     override fun resume(): Track? = app.player.carryOnSong()
     override fun quickPicks(): List<Track> = com.ipodemu.player.quickPicksForCar(app)
     // the phone's More music, for the car's search (a guest has no downloads, and offline the catalog can't be asked)
+    // (no signal: not asked at all, so the car's search answers at once from the phone instead of waiting out a network timeout: owner, 5 Dec)
     override fun catalog(query: String): List<BrowseTree.CatalogSong> =
-        if (app.ui.guest) emptyList() else try { com.ipodemu.library.WebCatalog.songs(query, 10).map { BrowseTree.CatalogSong(it.artist, it.title, it.album, it.durationMs) } } catch (_: Exception) { emptyList() }
+        if (app.ui.guest || !app.player.online()) emptyList() else try { com.ipodemu.library.WebCatalog.songs(query, 10).map { BrowseTree.CatalogSong(it.artist, it.title, it.album, it.durationMs) } } catch (_: Exception) { emptyList() }
     private val owned by lazy { app.library.songs().mapTo(HashSet()) { com.ipodemu.library.matchKey(it.title, it.artist) } }
     override fun owns(title: String, artist: String): Boolean = com.ipodemu.library.matchKey(title, artist) in owned
     override fun albums(): List<Group> = app.library.albums()
     override fun artists(): List<Group> = app.library.artists()
     override fun search(query: String): List<Track> {
         val q = query.trim().lowercase(); if (q.isEmpty()) return emptyList()
-        return app.library.songs().asSequence().filter { it.title.lowercase().contains(q) || it.artist.lowercase().contains(q) || it.album.lowercase().contains(q) }.take(50).toList()
+        // spaces ignored too ("golddust" finds "Gold Dust", as the phone's Search); with no signal only the songs on the phone, which can play (owner, 5 Dec:
+        // search in the car offline)
+        val glued = q.replace(" ", "")
+        val offline = !app.player.online()
+        fun hit(t: Track) = t.title.lowercase().contains(q) || t.artist.lowercase().contains(q) || t.album.lowercase().contains(q) ||
+            (glued.length >= 3 && t.title.lowercase().replace(" ", "").contains(glued))
+        return app.library.songs().asSequence().filter { (!offline || app.offline.isDownloaded(it.path)) && hit(it) }.take(50).toList()
     }
 }

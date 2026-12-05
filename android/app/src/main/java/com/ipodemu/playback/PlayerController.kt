@@ -1643,7 +1643,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     }
 
     /** The phone has a network that reaches the internet. */
-    private fun online(): Boolean = try {
+    internal fun online(): Boolean = try {
         val cm = ctx.getSystemService(android.net.ConnectivityManager::class.java)
         cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
     } catch (_: Exception) { true }

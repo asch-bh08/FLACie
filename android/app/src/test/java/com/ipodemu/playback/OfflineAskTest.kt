@@ -129,6 +129,15 @@ class OfflineAskTest {
         assertEquals("No signal: shuffling your favourites from your downloads.", a.say)
     }
 
+    // owner, 5 Dec: "play my favs" in the car with no signal
+    @Test fun playMyFavsIsTheFavourites() {
+        for (said in listOf("play my favs", "my faves", "play my favourite songs")) {
+            val a = OfflineAsk.answer(said, OfflineAsk.Why.NO_SIGNAL, lib(heads, maps, favs = listOf(heads, maps, firestarter)))
+            assertEquals(said, DjAskDo.PLAY, a.doThis)
+            assertEquals(said, setOf(heads.path, maps.path), a.songs.map { it.path }.toSet())
+        }
+    }
+
     @Test fun shuffleEverythingOnThePhone() {
         val a = OfflineAsk.answer("shuffle", OfflineAsk.Why.NO_SIGNAL, lib(heads, maps))
         assertTrue(a.shuffle); assertEquals(2, a.songs.size)

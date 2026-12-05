@@ -52,8 +52,10 @@ public static partial class DjAskRules
         (new(@"^(?:play )?(?:more|more songs|more music|some more) like (?:this|that|this one|this song)$|^more of (?:this|that)$|^(?:play |find me |give me )?(?:something|stuff|songs|music|more stuff|more songs|more music|more) (?:like|similar to) (?:this|that|this one|this song|that one)$|^(?:play |find me |give me )?(?:something|some|more) similar$|^similar (?:songs|music|stuff)$|^(?:play )?(?:songs|music|stuff) (?:like|similar to) (?:this|this one)$|^keep (?:this|the|that) (?:vibe|mood|feel|energy) going$|^keep it going$|^more like this one$"), AskIntent.MoreLike),
         (new(@"^(?:play )?less like (?:this|that|this one|this song)$|^(?:play )?something (?:different|else)$|^not (?:really )?my (?:thing|vibe)$|^(?:change|mix|switch) it up$|^(?:im |i am )?not (?:really )?feeling (?:this|it|this one|this song)$|^(?:play )?something (?:else|different) please$"), AskIntent.LessLike),
         (new(@"^(?:thumbs down|dislike(?: this| it| this song)?|i (?:dont|do not) like (?:this|it|this song)|i hate (?:this|it|this song))$"), AskIntent.ThumbsDown),
-        (new(@"^(?:play |shuffle )?(?:my |the )?(?:liked songs|hearted songs|hearts|liked|hearted)$"), AskIntent.Favourites),
-        (new(@"^(?:play |shuffle )?(?:my |the )?(?:favourites|favorites|favs|faves|favourite songs|favorite songs|loved songs|songs i (?:like|love))$"), AskIntent.Loved),
+        // "my favourites" / "my favs" is the Favourites list itself, shuffled, as the Favourites page plays it (owner, 5 Dec: it was the "loved" mix, so
+        // songs not in their favourites came on and favourites already heard came round again); "songs I love" keeps the mix
+        (new(@"^(?:play |shuffle )?(?:my |the )?(?:liked songs|hearted songs|hearts|liked|hearted|favourites|favorites|favs|faves|favourite songs|favorite songs)$"), AskIntent.Favourites),
+        (new(@"^(?:play |shuffle )?(?:my |the )?(?:loved songs|songs i (?:like|love))$"), AskIntent.Loved),
         (new(@"^(?:play )?(?:my |the )?(?:most played|most listened(?: to)?|frequently played|top|most popular)(?: songs| tracks| music)?$|^play what i play (?:the )?most$|^play my top songs$"), AskIntent.MostPlayed),
         (new(@"^(?:play )?(?:me )?something (?:i (?:havent|have not|never) (?:heard|listened to|played)|ive never heard|new to me)(?: before| yet)?$|^(?:play )?(?:songs|music) i (?:havent|have not|never) heard(?: before| yet)?$"), AskIntent.Unheard),
         (new(@"^(?:shuffle|shuffle (?:my |the )?(?:library|music|songs|everything|all|all my (?:music|songs))|play (?:my |the )?(?:whole )?library|shuffle all|play everything|play all my (?:music|songs))$"), AskIntent.ShuffleLibrary),
@@ -260,8 +262,8 @@ public static partial class DjAskAi
         "Work out what they mean, the way a friend who knows their music would, using the facts given (their playlists, top artists, phrases they have used, the time, the conversation so far). " +
         "Reply with JSON only, no other words, in one of three forms. " +
         "1) To do something: {\"action\": \"...\", \"query\": \"...\"}. Actions: play (query: the song, artist or album named, spelt properly even when they described it), playlist (query: the playlist's name), " +
-        "loved (the songs they love: what they play through and come back to, and their hearted songs; use it for \"my favourites\", \"my favs\", \"my faves\", \"songs I love\"), " +
-        "favourites (only the songs they hearted, when they say hearted or liked), most_played, unheard, shuffle_library, mood (query: the mood or genre in a few words, like \"chill\" or \"upbeat gym\" or \"jazz\"), " +
+        "loved (the songs they love: what they play through and come back to, and their hearted songs; use it for \"songs I love\", \"stuff I love\"), " +
+        "favourites (their Favourites list, the songs they hearted; use it for \"my favourites\", \"my favs\", \"my faves\", hearted, liked), most_played, unheard, shuffle_library, mood (query: the mood or genre in a few words, like \"chill\" or \"upbeat gym\" or \"jazz\"), " +
         "next, pause, resume, volume_up, volume_down, whats_this, who_sings, more_like (query, optional: \"slower\" or \"faster\"), less_like, thumbs_down, dj_on, dj_off, " +
         "play_from (query: the song; add \"playlist\": the playlist's name; plays the song, then the rest of that playlist), " +
         "add_to_playlist (query: the song, or \"this\" for the one playing; add \"playlist\": the name; add \"play\": true when they also want it played next), " +

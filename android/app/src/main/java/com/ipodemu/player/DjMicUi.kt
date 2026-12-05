@@ -281,8 +281,29 @@ object MicSpeech {
     /** The on-device recogniser failed at once this session: the online one is used from then on. */
     @Volatile var onDeviceBroken = false
 
+    /** No network that reaches the internet: the online recogniser can't work (owner, 5 Dec: "make the DJ work offline in Android Auto"). */
+    private fun offline(ctx: Context): Boolean = try {
+        val cm = ctx.getSystemService(android.net.ConnectivityManager::class.java)
+        cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) != true
+    } catch (_: Exception) { false }
+
+    private var packAsked = false
+
+    /** While there is signal, the on-device English pack is fetched once (Android 13+), so the mic understands with no signal later, in the car. */
+    private fun fetchPack(ctx: Context) {
+        if (packAsked || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || offline(ctx)) return
+        packAsked = true
+        try {
+            if (!SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx)) return
+            val r = SpeechRecognizer.createOnDeviceSpeechRecognizer(ctx)
+            r.triggerModelDownload(intent(ctx)); r.destroy()
+        } catch (e: Exception) { android.util.Log.w("FLACie", "speech pack: ${e.message}") }
+    }
+
     private fun build(ctx: Context): SpeechRecognizer? = try {
-        if (!onDeviceBroken && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx)) SpeechRecognizer.createOnDeviceSpeechRecognizer(ctx)
+        fetchPack(ctx)
+        // with no signal the on-device one is tried again even after it failed once this session: the online one can only fail then
+        if ((!onDeviceBroken || offline(ctx)) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx)) SpeechRecognizer.createOnDeviceSpeechRecognizer(ctx)
         else SpeechRecognizer.createSpeechRecognizer(ctx)
     } catch (_: Exception) { null }
 
@@ -310,7 +331,11 @@ object MicSpeech {
     fun recycle(ctx: Context) { if (armed > 0 && warm == null) warm = build(ctx.applicationContext) }
 
     /** The pre-warmed recogniser if there is one, else a new one. */
-    fun create(ctx: Context): SpeechRecognizer? = warm?.also { warm = null } ?: build(ctx)
+    fun create(ctx: Context): SpeechRecognizer? {
+        // the one kept ready may be the online one, made while there was signal: with none now, a fresh on-device one instead
+        if (onDeviceBroken && offline(ctx)) { warm?.let { try { it.destroy() } catch (_: Exception) { } }; warm = null }
+        return warm?.also { warm = null } ?: build(ctx)
+    }
 
     /** A short beep: the recogniser is really listening now. */
     fun beep() {

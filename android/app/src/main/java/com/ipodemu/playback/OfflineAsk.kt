@@ -39,7 +39,7 @@ object OfflineAsk {
     private val resume = Regex("^(?:|resume|carry on|keep (?:playing|going)|continue|unpause|go on)(?: (?:the )?(?:music|song|it))?$")
     private val louder = Regex("\\b(?:louder|volume up|turn (?:it |the music |the volume )?up)\\b")
     private val quieter = Regex("\\b(?:quieter|softer|volume down|turn (?:it |the music |the volume )?down)\\b")
-    private val favourites = Regex("^(?:my |the )?(?:favou?rites?|liked songs|loved songs|songs i (?:like|love)|hearted songs)$")
+    private val favourites = Regex("^(?:my |the )?(?:favou?rites?|favs|faves|favou?rite songs|liked songs|loved songs|songs i (?:like|love)|hearted songs)$")
     private val downloads = Regex("^(?:my |the )?(?:downloads|downloaded (?:songs|music)|offline music|music on (?:my|the) phone)$")
     private val everything = Regex("^(?:(?:some |my |the )?(?:library|music|everything|all|songs|whole library)|anything|something)$")
     private val playlist = Regex("^(?:my |the )?(.+?)\\s+playlist$|^(?:my |the )?playlist\\s+(.+)$")

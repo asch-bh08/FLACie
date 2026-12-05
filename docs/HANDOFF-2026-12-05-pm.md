@@ -4,9 +4,9 @@ Owner is AFK. Their words: "release test deploy fix" and "watch limits, handoff 
 
 ## State
 - **Released:** b149.15 (Android 179 + MSI 1.0.149.15), tag at c800fafc.
-- **Web live:** b149.15 code at 25cdf05d (deployed ~15:40). Rollbacks kept on the server: `rollback-20261205-pre-b149.15`, `rollback-20261204-pre-b149.12`.
+- **Web live:** 280c94eb (deployed ~17:00: b149.15 plus the 280c94eb web fixes below). Rollbacks kept on the server: `rollback-20261205-pre-b149.15`, `rollback-20261204-pre-b149.12`.
 - **Committed since, NOT released or deployed** (branch ui/living-sleeve, pushed):
-  - 280c94eb, web:
+  - 280c94eb, web (DEPLOYED ~17:00, not in a release yet):
     - the song menu opened from Search's Top result had a 380 px cover and 340 px playlist thumbs over its choices (live bug);
     - "Add to <playlist>" named for screen readers again;
     - phone and tablet Home: five whole covers a side, evenly spaced, the big cover centred even with no playlists;

@@ -19,7 +19,7 @@
                         var item = ring[i]; var at = i;
                         @* the phone's half circle (4 Dec, as the phone app): each cover's place from the one facing the middle, looping round *@
                         var rel = ((at - selAt) % ring.Count + ring.Count) % ring.Count; if (rel > ring.Count / 2) { rel -= ring.Count; }
-                        <li class="opair-slot @(Math.Abs(rel) > 3 ? "far" : "")" style="--i: @at; --rel: @rel" data-rel="@rel" @key="(at, item.Key)">
+                        <li class="opair-slot @(Math.Abs(rel) > 2 ? "far" : "")" style="--i: @at; --rel: @rel" data-rel="@rel" @key="(at, item.Key)">
                             <button class="opair-item @(Picked(s, item) ? "chosen" : "") @(item.Now ? "now" : "")" data-warm="@item.Warm"
                                     aria-pressed="@(Picked(s, item) ? "true" : "false")" aria-label="@(item.Title + (item.Sub.Length > 0 ? ", " + item.Sub : ""))" title="@item.Title"
                                     @onclick="() => Pick(s, item)" @onmouseenter="() => Point(s, item)" @onmouseleave="() => Leave(s, item)" @onfocus="() => Point(s, item)">

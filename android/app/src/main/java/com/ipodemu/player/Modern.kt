@@ -245,12 +245,15 @@ fun LibraryHome(nav: PlayerNav) {
             // design I, as Home and the web (owner, 25 Nov: "the Library page on mobile doesn't match the app or web": it was a long list of the same
             // pink rows). Your things as four tiles, your playlists as covers, then the library itself as four tiles; the sources as chips
             item(key = "mine") {
+                val narrowLib = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 400
                 LibTiles(listOf(
                     LibTile("Favourites", Glyph.HEART_FILLED, "${ud.favorites.size} songs") { nav.push(Screen.Detail(DetailKind.FAVORITES)) },
                     LibTile("Recent", Glyph.CLOCK, "${ud.recents.size} played") { nav.push(Screen.Detail(DetailKind.RECENT)) },
                     // the songs kept for listening without signal, apart from the new music fetched into the library ("Downloads", as the screen it opens)
-                    LibTile("Offline music", Glyph.DOWNLOADED, "${app.offline.doneCount} songs, play without signal") { nav.push(Screen.Downloads) },
-                    LibTile("New songs", Glyph.PLUS, "${ud.downloads.size} recently added") { nav.push(Screen.Detail(DetailKind.DOWNLOADS)) },
+                    // a narrow phone (an S22, 360) has ~94 dp for the words: "Offline / music" broke over two lines and its line ran to four (sweep 5 Dec)
+                    if (narrowLib) LibTile("Offline", Glyph.DOWNLOADED, "${app.offline.doneCount} songs") { nav.push(Screen.Downloads) }
+                    else LibTile("Offline music", Glyph.DOWNLOADED, "${app.offline.doneCount} songs, play without signal") { nav.push(Screen.Downloads) },
+                    LibTile("New songs", Glyph.PLUS, if (narrowLib) "${ud.downloads.size} added" else "${ud.downloads.size} recently added") { nav.push(Screen.Detail(DetailKind.DOWNLOADS)) },
                 ))
             }
             val lists = shownPlaylists(app)

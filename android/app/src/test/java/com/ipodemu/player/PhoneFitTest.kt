@@ -125,8 +125,11 @@ class PhoneFitTest {
     // ---- album and artist pages ----
 
     @Test fun detailCoverLeavesPlayOnScreenOnItsSide() {
-        assertEquals(300f, DetailFit.coverCap(360f, 640f))
-        assertEquals(340f, DetailFit.coverCap(320f, 568f, 340f))
+        // upright: 30% of the height (at least 180), so a short phone shows Play and the first songs (sweep 5 Dec, 375x667)
+        assertEquals(192f, DetailFit.coverCap(360f, 640f))
+        assertEquals(180f, DetailFit.coverCap(320f, 568f, 340f))
+        assertEquals(274.5f, DetailFit.coverCap(412f, 915f), .1f)
+        assertEquals(300f, DetailFit.coverCap(768f, 1024f))
         for ((w, h) in listOf(568f to 320f, 640f to 360f, 915f to 412f)) assertTrue(DetailFit.coverCap(w, h) <= h * .45f + .5f)
         assertTrue(DetailFit.coverCap(568f, 280f) >= 140f)
     }

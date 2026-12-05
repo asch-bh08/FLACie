@@ -188,7 +188,8 @@ object ListFit {
  * landscape, the header column up to 300 dp and scrolling. The serif title (42 sp, 34 for a long one) is kept under 50 sp as drawn.
  */
 object DetailFit {
-    fun coverCap(width: Float, height: Float, max: Float = 300f): Float = if (width > height) min(max, max(140f, height * .45f)) else max
+    // upright, the cover is at most 30% of the height too, so a short phone (375x667) shows Play and the first songs without scrolling (sweep 5 Dec)
+    fun coverCap(width: Float, height: Float, max: Float = 300f): Float = if (width > height) min(max, max(140f, height * .45f)) else min(max, max(180f, height * .30f))
 
     fun twoPane(width: Float, height: Float): Boolean = width >= 560f && width > height * 1.25f
 

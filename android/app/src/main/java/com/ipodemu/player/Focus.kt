@@ -94,8 +94,11 @@ fun SearchPill(
     val targetFr = remember { FocusRequester() }
     var tfv by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
     if (tfv.text != value) tfv = TextFieldValue(value, TextRange(value.length))
+    // the field has really had the focus since editing began: only then does losing it end the editing (owner, 5 Dec: "I have to click search twice
+    // to get into the text box": the "not focused" the field reports as editing switches on, before the focus lands, ended it at once)
+    var held by remember { mutableStateOf(false) }
     LaunchedEffect(editing) {
-        if (editing) { try { fieldFr.requestFocus() } catch (_: Exception) {}; keyboard?.show() }
+        if (editing) { held = false; try { fieldFr.requestFocus() } catch (_: Exception) {}; keyboard?.show() }
         else if (refocusTarget) { refocusTarget = false; try { targetFr.requestFocus() } catch (_: Exception) {} }
     }
     Row(
@@ -117,7 +120,7 @@ fun SearchPill(
                     .semantics { contentDescription = placeholder }   // the placeholder is drawn beside the field, so a screen reader would find it unnamed
                     .focusProperties { canFocus = editing }
                     .focusRequester(fieldFr)
-                    .onFocusChanged { if (!it.isFocused && editing) { editing = false; keyboard?.hide() } }
+                    .onFocusChanged { if (it.isFocused) held = true else if (editing && held) { editing = false; held = false; keyboard?.hide() } }
                     .onPreviewKeyEvent { ev ->
                         if (!editing || ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                         if (ev.key == Key.DirectionCenter) { keyboard?.show(); return@onPreviewKeyEvent true }

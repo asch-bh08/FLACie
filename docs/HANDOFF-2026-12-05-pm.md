@@ -1,0 +1,52 @@
+# Handoff, 5 Dec afternoon (weekly limit at 87–90% on this account)
+
+Owner is AFK. Their words: "release test deploy fix" and "watch limits, handoff at 90% weekly for another account". The web deploy is approved by those words. Pre-releases never need asking. Never offer b150.
+
+## State
+- **Released:** b149.15 (Android 179 + MSI 1.0.149.15), tag at c800fafc.
+- **Web live:** b149.15 code at 25cdf05d (deployed ~15:40). Rollbacks kept on the server: `rollback-20261205-pre-b149.15`, `rollback-20261204-pre-b149.12`.
+- **Committed since, NOT released or deployed** (branch ui/living-sleeve, pushed):
+  - 280c94eb, web:
+    - the song menu opened from Search's Top result had a 380 px cover and 340 px playlist thumbs over its choices (live bug);
+    - "Add to <playlist>" named for screen readers again;
+    - phone and tablet Home: five whole covers a side, evenly spaced, the big cover centred even with no playlists;
+    - the old failing web specs updated to today's looks.
+  - Uncommitted phone fixes (commit them first):
+    - `android/.../player/PlayerUi.kt`, HomeSearchField: the whole pill takes the tap.
+    - `android/.../player/Focus.kt`, SearchPill: the first tap no longer ends editing (`held` flag).
+    - The owner said: "I have to click search twice to get into the text box".
+
+## Running when this was written
+The `C:\FLACie-handoff\night5\home-time.ps1` run, output in `home-time.log`:
+- boots the emulator, smokes the current APK (10,000-song mock), then cold-starts the app 3 times and prints the FLACieBoot timing lines;
+- owner, 5 Dec: "loading the home screen is like 2s then everything pops up".
+
+## Next, in order
+1. Read `home-time.log`: which step sits between "first frame" and "home: shelves drawn". Leads:
+   - `HomeScreen` in `PlayerUi.kt` around line 770: `home` comes from `HomeCache.last` or the disk snapshot `app.homeSnapshot` (read in `App.onCreate`);
+   - the Infinity selector's playlists resolve through `lib.byPath()`, empty until the library loads, so the covers pop in later;
+   - `entranceRise`'s 30 ms stagger;
+   - the hero covers.
+   Fix what the log shows.
+2. Bump to b149.16 / Android 180 in four files:
+   - `android/app/build.gradle.kts`
+   - `FLACie.Server.csproj` InformationalVersion
+   - `IpodSync.Maui.csproj` InstallerVersion
+   - `ipodsync/tests/FLACie.Tests/G2Tests.cs`
+3. Phone: build `C:\FLACie-handoff\night\release-phone-b14916.ps1`. Make it with `sed 's/b14915/b14916/g; s/b149\.15/b149.15/...'` from `release-phone-b14915.ps1`. It runs the release build, the unit tests and the smoke (27 checks).
+   - If the smoke fails with "no login screen", the emulator is still at a walk's wm size: boot it, `adb shell wm size reset; wm density reset`, then rerun `C:\FLACie-handoff\night\smoke.ps1`.
+   - Never run the emulator alongside gradle, Playwright or the MSI build (16 GB PC).
+4. MSI: `heavy.ps1 -Lane phone -Dir C:/FLACie/ipodsync -Cmd "powershell -File tools\build-installer.ps1 -Out C:\FLACie-handoff\release-b149.16"`.
+5. Tests:
+   - all server and web: `dotnet test ipodsync/tests/FLACie.Tests` (2,453, all green at 14:30);
+   - the web batch: `npx playwright test 1z-signin-look 2-login 1z-playlists 1z-polish 1z-home-orbit 1z-home-pick 1y-home 1z-library 1w-library 1w-normal-user 1z-song-lists 1z-search-top 1z-search-tags 1w-sizes 1z-fit-everywhere 1i-download-tags 1z-playing-row 1-pages` under `heavy.ps1 -Lane web` (all passed in parts by 16:45).
+6. Release notes: `docs/private/release-bodies/v1.0.0-b149.16.md` (gitignored, like the others). Then `gh release create v1.0.0-b149.16 --prerelease --target $(git rev-parse HEAD) --title "FLACie 1.0 b149.16" --notes-file ... <apk> <msi>`.
+7. Deploy the web with the recipe in memory (deploy-recipe.md). Tag a rollback first, `rollback-20261205-pre-b149.16`, and remove the oldest. Then check healthz and the logs.
+
+## Today's other work (all in b149.15)
+- Jellyfin label, tags, Library source tiles and sign-in cards.
+- "My favs" plays the hearted list.
+- No Autoplay artist caps: Engine.Blend's soft costs.
+- Car search and mic work offline.
+- Every-size sweep fixes.
+- The report: `docs/report-overnight-2026-12-05.md`.

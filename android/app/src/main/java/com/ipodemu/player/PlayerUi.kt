@@ -1055,15 +1055,19 @@ private fun HomeSearchField(nav: PlayerNav, modifier: Modifier = Modifier, focus
     if (focus) LaunchedEffect(Unit) { try { fr.requestFocus() } catch (_: Exception) {} }
     var field by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(app.ui.searchQuery, androidx.compose.ui.text.TextRange(app.ui.searchQuery.length))) }
     if (field.text != app.ui.searchQuery) field = androidx.compose.ui.text.input.TextFieldValue(app.ui.searchQuery, androidx.compose.ui.text.TextRange(app.ui.searchQuery.length))
+    val keys = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    // the whole pill takes the tap, not only the line of text inside it (owner, 5 Dec: "I have to click search twice to get into the text box": a tap
+    // on the icon, or above or below the words, did nothing)
+    val pillTap = remember { MutableInteractionSource() }
     Row(
         modifier.height(48.dp).clip(RoundedCornerShape(50)).background(Color(0x59000000)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(50))
+            .clickable(pillTap, indication = null) { try { fr.requestFocus() } catch (_: Exception) { }; keys?.show() }
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         GlyphIcon(Glyph.SEARCH, Modifier.size(18.dp), Color.White.copy(alpha = .8f))
-        Box(Modifier.weight(1f).padding(start = 12.dp)) {
+        Box(Modifier.weight(1f).fillMaxHeight().padding(start = 12.dp), contentAlignment = Alignment.CenterStart) {
             if (app.ui.searchQuery.isEmpty()) KitTxt("Search songs, albums, artists", KitStyle.SMALL, ipod = 14f, color = Color.White.copy(alpha = .7f), maxLines = 1)
-            val keys = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
             androidx.compose.foundation.text.BasicTextField(field, { field = it; app.ui.searchQuery = it.text; if (it.text.isNotEmpty()) app.ui.homeSearching = true },
                 Modifier.fillMaxWidth().focusRequester(fr).semantics { contentDescription = "Search" },
                 singleLine = true, textStyle = TextStyle(color = Color.White, fontSize = 15.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),

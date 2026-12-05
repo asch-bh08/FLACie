@@ -83,6 +83,22 @@ class SearchLayoutTest {
     @Test fun noExactCatalogNameLeavesTheLibrarysBest() =
         assertEquals(null, SearchLayout.catalogTop("luxury", "HeadBand", listOf("Luxurious", "Luxury Life")))
 
+    // owner, 4 Dec: "bubble gum" put Clairo's "Bubble Gum" (to download) above their own offline "Bubblegum Bitch"
+    @Test fun yourOwnSongNamedLikeTheSearchBeatsADownload() =
+        assertEquals(null, SearchLayout.catalogTop("bubble gum", "Bubblegum Bitch", listOf("Bubble Gum"), libraryBestIsOwn = true))
+
+    @Test fun aLibrarySongYouHaveNeverTouchedStillLosesToTheExactName() =
+        assertEquals(0, SearchLayout.catalogTop("bubble gum", "Bubblegum Bitch", listOf("Bubble Gum"), libraryBestIsOwn = false))
+
+    @Test fun yourOwnSongMustBeNamedLikeTheSearch() =
+        assertEquals(1, SearchLayout.catalogTop("luxury", "HeadBand", listOf("Luxurious", "Luxury"), libraryBestIsOwn = true))
+
+    @Test fun namedLikeIgnoresSpaces() {
+        assertEquals(true, SearchLayout.namedLike("golddust", "Gold Dust"))
+        assertEquals(true, SearchLayout.namedLike("bubble gum", "Bubblegum Bitch"))
+        assertEquals(false, SearchLayout.namedLike("gum", "Bubblegum Bitch"))
+    }
+
     @Test fun aVersionOfTheNameStillCounts() =
         assertEquals(0, SearchLayout.catalogTop("luxury", null, listOf("Luxury (Remastered)")))
 

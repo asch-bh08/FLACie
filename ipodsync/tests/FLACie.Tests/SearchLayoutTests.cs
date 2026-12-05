@@ -62,6 +62,16 @@ public class SearchLayoutTests
 
     [Fact] public void The_librarys_exact_song_stays_on_top() => Assert.Null(SearchLayout.CatalogTop("luxury", "Luxury", ["Luxury"]));
 
+    // owner, 4 Dec: "bubble gum" put Clairo's "Bubble Gum" (to download) above their own offline "Bubblegum Bitch"
+    [Fact] public void Your_own_song_named_like_the_search_beats_a_download() => Assert.Null(SearchLayout.CatalogTop("bubble gum", "Bubblegum Bitch", ["Bubble Gum"], true));
+    [Fact] public void A_library_song_never_touched_still_loses_to_the_exact_name() => Assert.Equal(0, SearchLayout.CatalogTop("bubble gum", "Bubblegum Bitch", ["Bubble Gum"], false));
+    [Fact] public void Your_own_song_must_be_named_like_the_search() => Assert.Equal(1, SearchLayout.CatalogTop("luxury", "HeadBand", ["Luxurious", "Luxury"], true));
+    [Fact] public void Named_like_ignores_spaces()
+    {
+        Assert.True(SearchLayout.NamedLike("golddust", "Gold Dust"));
+        Assert.True(SearchLayout.NamedLike("bubble gum", "Bubblegum Bitch"));
+        Assert.False(SearchLayout.NamedLike("gum", "Bubblegum Bitch"));
+    }
     [Fact] public void No_exact_catalog_name_leaves_the_librarys_best() => Assert.Null(SearchLayout.CatalogTop("luxury", "HeadBand", ["Luxurious", "Luxury Life"]));
 
     [Fact] public void A_version_of_the_name_still_counts() => Assert.Equal(0, SearchLayout.CatalogTop("luxury", null, ["Luxury (Remastered)"]));

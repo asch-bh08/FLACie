@@ -520,6 +520,8 @@ public sealed class UserSession
         var keys = new HashSet<string>(Favorites.Select(f => Matching.MatchKey(f.Title, f.Artist)));
         return t => (paths.Contains(t.Path) || keys.Contains(Matching.MatchKey(t)) ? 30 : 0) + (Rating(t) >= 4 ? 10 : 0);
     }
+    /// <summary>This person's own song for search's Top result: a favourite, rated well, or played (the phone also counts one kept offline).</summary>
+    public bool IsOwnSong(Track t) => SearchBoost()(t) > 0 || (t.JellyfinId is { } id && PlayStats.Any(p => p.Plays > 0 && string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase)));
     public bool IsFavorite(Track t) => Favorites.Any(f => f.Path == t.Path || Matching.MatchKey(f.Title, f.Artist) == Matching.MatchKey(t));
 
     public void ToggleFavorite(Track t)

@@ -58,11 +58,20 @@ object SearchLayout {
      * exactly what was typed, when the library's best song is not. The order: the library's exact name, then the catalog's exact name, then the
      * library's best partial match ("luxury" finds "HeadBand" on the album Underground Luxury; the song "Luxury" beats it).
      */
-    fun catalogTop(query: String, libraryBest: String?, catalogTitles: List<String>): Int? {
+    fun catalogTop(query: String, libraryBest: String?, catalogTitles: List<String>, libraryBestIsOwn: Boolean = false): Int? {
         val typed = SearchRank.words(query)
         if (typed.isEmpty()) return null
         if (libraryBest != null && SearchRank.words(titleCore(libraryBest)) == typed) return null
+        // owner, 4 Dec ("bubble gum" put Clairo's "Bubble Gum" to download above their own offline "Bubblegum Bitch"): your own song (a favourite,
+        // one kept offline, rated or played) whose name starts with what was typed, its words joined or not, stays the Top result
+        if (libraryBest != null && libraryBestIsOwn && namedLike(query, libraryBest)) return null
         return catalogTitles.indexOfFirst { SearchRank.words(titleCore(it)) == typed }.takeIf { it >= 0 }
+    }
+
+    /** The name starts with what was typed, spaces ignored: "bubble gum" names "Bubblegum Bitch", "golddust" names "Gold Dust". */
+    fun namedLike(query: String, title: String): Boolean {
+        val typed = SearchRank.words(query).joinToString("")
+        return typed.isNotEmpty() && SearchRank.words(titleCore(title)).joinToString("").startsWith(typed)
     }
 
     /** The song whatever the version and whoever sings it: "Heads Will Roll", "Heads Will Roll (A-Trak Remix)" and "Heads Will Roll - Live" are one. */

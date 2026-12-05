@@ -573,18 +573,21 @@ test.describe.serial('download tags', () => {
 
   // ---- the limit on reports (last: it uses the hour's quota up) ----
 
-  test('POST /api/downloaded: at most 200 reports an hour per user', async () => {
+  test('POST /api/downloaded: at most 200 reports an hour per user', async ({}, info) => {
     test.setTimeout(180_000);   // 230 reports one after another: more than the default half minute on a busy machine (the page was closed under it)
+    // its own account (the mock's listener), so spending the hour's 200 never leaves the tests above (or their retries) with a 429 (5 Dec)
+    const LISTENER = { 'X-Emby-Token': 'mock-token-listener', 'content-type': 'application/json' };
+    const send = (title: string) => page.request.post('/api/downloaded', { headers: LISTENER, data: JSON.stringify({ artist: 'Limit Test', title }) });
     let first429 = -1, ok = 0;
     for (let i = 0; i < 230; i++) {
-      const r = await report({ artist: 'Limit Test', title: 'Limit ' + i });
+      const r = await send('Limit ' + i);
       if (r.status() === 429) { first429 = i; break; }
       expect(r.status()).toBe(200);
       ok++;
     }
-    expect(first429).toBeGreaterThan(0);
-    // every one counted, from the first test on: exactly 200 were taken in this hour (the 429 is not counted as accepted)
-    expect(accepted).toBe(200);
-    expect((await report({ artist: 'Limit Test', title: 'Still over' })).status()).toBe(429);
+    expect(first429).toBeGreaterThanOrEqual(0);
+    // exactly 200 taken in this hour (the server counts per account and the run starts it afresh; a retry finds some already spent)
+    if (info.retry === 0) expect(ok).toBe(200); else expect(ok).toBeLessThanOrEqual(200);
+    expect((await send('Still over')).status()).toBe(429);
   });
 });

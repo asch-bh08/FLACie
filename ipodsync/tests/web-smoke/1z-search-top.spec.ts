@@ -130,7 +130,9 @@ test.describe.serial('the song asked for is the Top result', () => {
     // owner, 26 Nov: narrow, the Top result is first and full width, the playlists stacked under it
     const tb = (await top.boundingBox())!, vw = page.viewportSize()!.width;
     expect(tb.width).toBeGreaterThan(vw - 60);
-    const lb = await page.getByRole('region', { name: 'Playlists' }).boundingBox();
+    // (only when this account has a playlist the words name: the region is optional, so it is not waited for)
+    const pls = page.getByRole('region', { name: 'Playlists' });
+    const lb = (await pls.count()) ? await pls.first().boundingBox() : null;
     if (lb) expect(lb.y).toBeGreaterThanOrEqual(tb.y + tb.height - 2);
     // the top card starts within the first screen, with its title readable
     const t = (await top.locator('.sr-hero-title').boundingBox())!;
@@ -185,8 +187,10 @@ test.describe.serial('the song asked for is the Top result', () => {
     await expect(top.getByRole('button', { name: /^(Play|Pause) 2026$/ })).toBeVisible();
     const lists = page.getByRole('region', { name: 'Playlists' });
     await expect(lists.locator('.card', { hasText: '2026' })).toBeVisible();
-    const tb = (await top.boundingBox())!, lb = (await lists.boundingBox())!;
-    expect(Math.abs(tb.width - lb.width)).toBeLessThanOrEqual(4);
+    // side by side: the Playlists column (its first card; the region itself is a layout wrapper with no box) starts right of the Top result, level with it
+    const tb = (await top.boundingBox())!, cb = (await lists.locator('.card').first().boundingBox())!;
+    expect(cb.x).toBeGreaterThanOrEqual(tb.x + tb.width - 2);
+    expect(Math.abs(cb.y - tb.y)).toBeLessThanOrEqual(60);   // (the card sits under its column's heading)
     // narrow: the same Top result, first
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(400);

@@ -62,7 +62,9 @@ for (const [name, size] of [['phone', { width: 390, height: 844 }], ['pc', { wid
       const hero = page.locator('.pl-hero');
       await expect(hero).toBeVisible();
       const t = hero.locator('h1');
-      expect(await font(t)).toContain('Instrument Serif');
+      // the new look (mockup 14, owner 4 Dec): the name in the bold sans (the old look's serif is in Settings > New looks)
+      expect(await font(t)).toContain('Archivo');
+      expect(Number(await t.evaluate((e) => getComputedStyle(e).fontWeight))).toBeGreaterThanOrEqual(700);
       const words = (await t.innerText()).trim().split(/\s+/);
       expect((await t.locator('i').innerText()).trim()).toBe(words[words.length - 1]);
       expect(await font(hero.locator('.pl-facts'))).toContain('DM Mono');
@@ -131,7 +133,7 @@ for (const [name, size] of [['phone', { width: 390, height: 844 }], ['pc', { wid
 
       await live(page, '/favorites');
       const fh = page.locator('.pl-hero h1');
-      expect(await font(fh)).toContain('Instrument Serif');
+      expect(await font(fh)).toContain('Archivo');   // the new look's bold sans (mockup 14), as the playlist
       await expect(fh.locator('i')).toBeVisible();
       expect(await font(page.locator('.pl-hero .pl-facts'))).toContain('DM Mono');
       expect(await radius(page.locator('.pl-hero').getByRole('button', { name: 'Play', exact: true }))).toBeGreaterThanOrEqual(14);

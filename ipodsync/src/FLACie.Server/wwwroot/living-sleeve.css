@@ -980,6 +980,9 @@ body.np-open .dj-bar { display: none; }
 .menu.nps { width: min(420px, calc(100vw - 24px)); min-width: 0; max-height: min(82vh, 720px); padding: 14px 10px 10px; border-radius: 22px; overflow-y: auto; }
 .nps-head { display: flex; align-items: center; gap: 14px; padding: 2px 10px 12px; }
 .nps-head .cover { flex: none; width: 56px !important; height: 56px !important; border-radius: 10px; overflow: hidden; }
+/* a song's menu opened from inside a card whose own cover rules reach every cover in it (Search's Top result made it 380 px and hid the song's name,
+   5 Dec): the menu's small cover stays small wherever it opens */
+.nps-head .cover:not(#nps-none) { width: 56px !important; height: 56px !important; aspect-ratio: auto; box-shadow: none; border-radius: 10px; }
 .nps-head > span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .nps-head b { font: 400 24px/1.1 var(--k-serif, Georgia, serif); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nps-head b i { font-style: italic; }

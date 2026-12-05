@@ -429,7 +429,7 @@
                     <form class="menu-new sub" @onsubmit="() => NewPlaylist(t)" @onsubmit:preventDefault="true"><input type="text" placeholder="New playlist name" aria-label="New playlist name" @bind="newName" @bind:event="oninput" maxlength="120" /><button type="submit" class="k-btn-sm" disabled="@(string.IsNullOrWhiteSpace(newName))">Create</button></form>
                     @foreach (var p in Session.Playlists)
                     {
-                        <button role="menuitem" class="sub pl-pick" @onclick="() => { Toast.Added(Session, p, t, SaveProfile); CloseMore(); }"><Cover ArtKey="@(Session.Resolve(p.Entries.Take(8)).Select(x => x.ArtKey).FirstOrDefault(k => k is not null))" Size="36" Class="pl-thumb" /><span>@p.Name</span><small class="menu-val">@p.Entries.Count</small></button>
+                        <button role="menuitem" class="sub pl-pick" aria-label="Add to @p.Name" @onclick="() => { Toast.Added(Session, p, t, SaveProfile); CloseMore(); }"><Cover ArtKey="@(Session.Resolve(p.Entries.Take(8)).Select(x => x.ArtKey).FirstOrDefault(k => k is not null))" Size="36" Class="pl-thumb" /><span>@p.Name</span><small class="menu-val">@p.Entries.Count</small></button>
                     }
                 }
                 <small class="nps-label">Song</small>

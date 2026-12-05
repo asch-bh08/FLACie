@@ -133,12 +133,11 @@ test('the player bar offers the mini player (picture in picture) where the brows
 
 test('an Apple Lossless song plays: the server decodes it to WAV (browsers cannot play ALAC)', async ({ page }) => {
   const problems = watch(page);
-  await page.goto('/songs');
-  await page.waitForTimeout(2000);
-  await expect(async () => {   // typing before the live connection is up is lost: type again until the list narrows
-    await page.locator('input[type="search"]').first().fill('Velvet');
-    await expect(page.locator('section[aria-label="Top result"]', { hasText: 'Velvet 1' })).toBeVisible({ timeout: 3000 });   // the search's Top result (25 Nov redesign)
-  }).toPass({ timeout: 30_000 });
+  // Search with the words in its address (/songs has its own filter box now, which shows no Top result)
+  await expect(async () => {
+    await page.goto('/search?q=Velvet%201');
+    await expect(page.locator('section[aria-label="Top result"]', { hasText: 'Velvet 1' })).toBeVisible({ timeout: 8000 });   // the search's Top result (25 Nov redesign)
+  }).toPass({ timeout: 40_000 });
   const streamed = page.waitForResponse((r) => r.url().includes('/stream?p=') && r.url().includes('s1'), { timeout: 20_000 });
   await page.locator('section[aria-label="Top result"]', { hasText: 'Velvet 1' }).getByRole('button', { name: /^Play/ }).first().click();   // song 1 of the mock library
   const res = await streamed;

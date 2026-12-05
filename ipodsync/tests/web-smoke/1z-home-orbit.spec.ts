@@ -15,7 +15,7 @@ async function signIn(page: Page) {
 }
 
 for (const [name, w, h] of [['PC 1440x900', 1440, 900], ['laptop 1280x720', 1280, 720]] as const) {
-  test(`the circle selector on a ${name}: hover shows it in the display, a click only chooses, Play plays`, async ({ page }) => {
+  test(`the circle selector on a ${name}: hover leaves the display alone, a click only chooses, Play plays`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: w, height: h });
     await signIn(page);
@@ -26,14 +26,16 @@ for (const [name, w, h] of [['PC 1440x900', 1440, 900], ['laptop 1280x720', 1280
     expect(await items.count()).toBeGreaterThan(2);
     const display = page.locator('.opair-display.pc');
     const title = display.locator('.opair-title');
+    // owner, 4 Dec: "the middle doesn't change on hover" (no hover snapping): only a click chooses
     const first = await title.textContent();
     await items.nth(2).hover();
-    await expect(title).not.toHaveText(first!, { timeout: 5000 });
-    const third = await title.textContent();
+    await page.waitForTimeout(600);
+    await expect(title).toHaveText(first!);
+    const third = (await items.nth(2).getAttribute('aria-label'))!.split(',')[0];
     const playingBefore = await page.evaluate(() => (window as any).flacie.playing());
     await items.nth(2).click();
     await page.mouse.move(5, 5);
-    await expect(title).toHaveText(third!);
+    await expect(title).toHaveText(third, { timeout: 5000 });
     await page.waitForTimeout(800);
     expect(await page.evaluate(() => (window as any).flacie.playing())).toBe(playingBefore);
     // no ring cover hidden behind the display, none cut off at the window's sides
@@ -77,7 +79,7 @@ test('the selector on a phone is the infinity (mockup 23): a tap only picks, the
     await expect(pair.locator('.opair-display.pc.right')).toBeVisible();
     expect(await pair.locator('.opair-display.pc.right .opair-disc').evaluate((e) => getComputedStyle(e).clipPath)).toContain('inset');
   }
-  // every cover inside the window
-  const off = await pair.locator('.opair-item').evaluateAll((els) => els.filter((e) => { const r = e.getBoundingClientRect(); return r.left < -1 || r.right > innerWidth + 1; }).length);
+  // every cover you can see inside the window (the half circles, 4 Dec: the covers beyond the five a side wait hidden, .far, round the back)
+  const off = await pair.locator('.opair-slot:not(.far) .opair-item').evaluateAll((els) => els.filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.left < -1 || r.right > innerWidth + 1); }).length);
   expect(off).toBe(0);
 });

@@ -541,7 +541,8 @@ body .sp.imp { max-width: 960px; margin-inline: auto; }
 .time-restart:focus-visible { outline: 2px solid var(--np-accent, var(--accent)); }
 .pl-pick { display: flex !important; align-items: center; gap: 12px; }
 .pl-pick > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pl-pick .pl-thumb, .pl-pick .pl-thumb img { flex: none; width: 36px !important; height: 36px !important; border-radius: 8px !important; object-fit: cover; }
+/* (:not(#id) outranks a card's own "every cover in me" rules: inside Search's Top result these thumbs grew to 340 px over the menu, 5 Dec) */
+.pl-pick .pl-thumb:not(#pl-none), .pl-pick .pl-thumb:not(#pl-none) img { flex: none; width: 36px !important; height: 36px !important; aspect-ratio: auto; box-shadow: none; border-radius: 8px !important; object-fit: cover; }
 
 /* Every pop-up in the DJ panel's look (owner, 3 Dec: "change all the popups to be in the style of the DJ one"): the sound, speed and sleep,
    equaliser, devices and song menus share its ground, 22 px corners, accent rim and shadow; their switches, segments and sliders are its */
@@ -781,23 +782,29 @@ html:not(.old-playlist) .pl-page :is(.pl-recs, .missing-list) .shelf-head h2 i {
   html .home-hero > .opair.inf { display: block; position: relative; width: 100%; margin: 26px 0 0; padding: 0; }
   /* (sizes from the screen's width, and the across positions as a share of the selector's own width: "100%" in left is that width) */
   html .home-hero > .opair.inf > * { --hD: min(50vw, 300px); --hc: clamp(44px, 14vw, 64px); --hr: min(40vw, 170px);
-    --hH: max(calc(var(--hD) + 24px), calc(2 * var(--hr) + var(--hc))); --hin: calc((100% - var(--hD)) / 2 - 10px - var(--hc) / 2); --hox: calc(var(--hin) - var(--hr)); }
+    --hH: max(calc(var(--hD) + 24px), calc(4 * (var(--hc) + 8px) + var(--hc) * 1.12)); --hin: calc((100% - var(--hD)) / 2 - 10px - var(--hc) / 2); --hox: calc(var(--hin) - var(--hr)); }
   html .home-hero > .opair.inf > .opair-side { position: absolute; left: 0; right: 0; top: 0; height: calc(var(--hH) + 28px); pointer-events: none; margin: 0; }
   html .home-hero > .opair.inf .opair-head { position: absolute; top: 0; z-index: 6; pointer-events: auto; }
   html .home-hero > .opair.inf .opair-stage { position: absolute; left: 0; right: 0; top: 28px; height: var(--hH); width: auto; aspect-ratio: auto; margin: 0 !important; overflow: visible; }
   html .home-hero > .opair.inf .opair-track, html .home-hero > .opair.inf .opair-display.phone, html .home-hero > .opair.inf .opair-mini-play { display: none !important; }
   html .home-hero > .opair.inf .opair-ring { position: absolute; inset: 0; width: auto; height: auto; transform: none !important; animation: none !important; margin: 0; padding: 0; }
   html .home-hero > .opair.inf .opair-slot { --ha: calc(var(--rel) * 26deg); position: absolute; inset: auto; width: var(--hc); height: var(--hc); margin: 0; transform: none !important;
-    top: calc(var(--hH) / 2 + var(--hr) * sin(var(--ha)) - var(--hc) / 2); opacity: calc(1 - abs(var(--rel)) * .14); pointer-events: auto;
+    /* five a side, evenly down the side a cover and 8 px apart, so they never overlap (5 Dec: on the circle the outer ones bunched at the ends) */
+    top: calc(var(--hH) / 2 + var(--rel) * (var(--hc) + 8px) - var(--hc) / 2); opacity: calc(1 - abs(var(--rel)) * .14); pointer-events: auto;
     transition: top .35s cubic-bezier(.3, 1.2, .5, 1), left .35s cubic-bezier(.3, 1.2, .5, 1), opacity .3s; }
-  html .home-hero > .opair.inf .opair-side.left .opair-slot { left: calc(var(--hox) + var(--hr) * cos(var(--ha)) - var(--hc) / 2); }
-  html .home-hero > .opair.inf .opair-side.right .opair-slot { left: calc(100% - var(--hox) - var(--hr) * cos(var(--ha)) - var(--hc) / 2); }
+  /* across: an oval, so the outer covers (two places from the middle, 52 degrees) stop 4 px inside the screen's edge and every cover shown is whole
+     (5 Dec: on a circle they were half off the screen); the middle one stays where it was, next to the big cover */
+  html .home-hero > .opair.inf .opair-slot { --hx: calc(4px + (var(--hin) - var(--hc) / 2 - 4px) * (cos(var(--ha)) - .6157) / .3843); }
+  html .home-hero > .opair.inf .opair-side.left .opair-slot { left: var(--hx); }
+  html .home-hero > .opair.inf .opair-side.right .opair-slot { left: calc(100% - var(--hx) - var(--hc)); }
   html .home-hero > .opair.inf .opair-slot.far { opacity: 0; pointer-events: none; }
   html .home-hero > .opair.inf .opair-item { width: 100% !important; height: 100% !important; padding: 0; transform: none !important; }
   html .home-hero > .opair.inf .opair-item :is(img, .cover) { width: 100% !important; height: 100% !important; }
   html .home-hero > .opair.inf .opair-slot:has(.chosen) { width: calc(var(--hc) * 1.12); height: calc(var(--hc) * 1.12); }
   html .home-hero > .opair.inf .opair-item.chosen { box-shadow: 0 0 0 3px var(--np-accent, var(--accent)), 0 10px 24px #000a; }
   html .home-hero > .opair.inf > .opair-display.pc { display: block; position: absolute; left: 50%; top: calc(28px + var(--hH) / 2); width: var(--hD); height: var(--hD); transform: translate(-50%, -50%); z-index: 5; margin: 0; }
+  /* one side only (a new account with no playlists): the big cover stays in the middle, not at 75% as the PC's one-ring layout puts it (5 Dec) */
+  html .home-hero > .opair.inf.single > .opair-display.pc { left: 50%; width: var(--hD); }
   html .home-hero > .opair.inf > .opair-display.pc .opair-dial, html .home-hero > .opair.inf > .opair-display.pc .opair-text { display: none; }
   html .home-hero > .opair.inf > .opair-display.pc .opair-disc { width: 100%; height: 100%; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 5px #0d141c, 0 0 0 8px var(--np-accent, var(--accent)), 0 22px 50px #000c; }
   html .home-hero > .opair.inf > .opair-display.pc.right .opair-disc { border-radius: 18%; }

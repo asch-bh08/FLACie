@@ -17,7 +17,8 @@
   .detail-head > div.detail-text { flex: 0 0 auto; }
 
   .track .pills .badge:not(.fmt) { display: none; }
-  .track-src { display: inline-block; margin-left: 8px; vertical-align: 1px; font-family: var(--mono); font-weight: 500; font-size: var(--k-type-label); letter-spacing: .06em; border-radius: 6px; padding: 2px 6px; background: var(--surface-3); color: var(--dim); }
+  .track-src { display: inline-block; margin-right: 6px; vertical-align: 1px;   /* before the artist (5 Dec): at the end the line's "…" cut it off */
+    font-family: var(--mono); font-weight: 500; font-size: var(--k-type-label); letter-spacing: .06em; border-radius: 6px; padding: 2px 6px; background: var(--surface-3); color: var(--dim); }
 
   /* the bar: the device picker comes back beside Stop */
   .player .bar-right > .devpick { display: block; }

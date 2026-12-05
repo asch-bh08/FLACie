@@ -1,53 +1,27 @@
 namespace FLACie.Core;
 
 /// <summary>
-/// Autoplay never floods one artist (owner, 12 Nov: "I asked it to play Dreamer and then about ten songs by Livin' Joy, not ones I know, just because I
-/// asked for one artist's song"). Of the next songs, at most [maxSeed] are by the artist of the song asked for (songs the person loves do not count
-/// towards that), and no artist plays twice in a row while something else can go between. The order is kept otherwise.
+/// Autoplay's order (owner, 5 Dec: "remove the hard cap on artists in a row ... what if I like all the songs from that artist, just make the algorithm
+/// that good that it recommends the songs I actually like or match the vibe, no hard caps"): every song the engine chose is kept, in its order (the engine
+/// already weighs what the person likes and what fits, with soft costs for an artist again: Engine.Blend). Only a song new to them (not loved) that would
+/// follow its own artist straight away swaps with the next song by someone else; songs they love may run together. The caps it had (2 by the seed's
+/// artist, 3 in a row, 4 in 10) are gone. The phone's AutoplaySpread does the same.
 /// </summary>
 public static class AutoplaySpread
 {
-    public const int MaxSeed = 2;
-    /// <summary>Songs the person loves may come more often when they fit (owner, 26 Nov: "I don't mind them all being from the same artist as long as
-    /// the song is good and I like it and it matches the vibe"), but never a flood: at most [MaxRun] by one artist in a row and [MaxWindow] in any [Window].</summary>
-    public const int MaxRun = 3, MaxWindow = 4, Window = 10, MaxLoved = 4;
-
-    /// <summary>[already]: the seed artist's songs Autoplay has queued or played so far in this run. The cap is for the whole run, not each refill (owner,
-    /// 25 Nov: Heads Will Roll, then 10-20 Yeah Yeah Yeahs songs). Songs by the seed artist that the person loves have their own, higher cap ([maxLoved]);
-    /// songs they do not know stay at [maxSeed]. A loved song may follow its own artist (up to [MaxRun] in a row); an unknown one never does.</summary>
-    public static List<T> Spread<T>(IReadOnlyList<T> songs, Func<T, string> artistOf, string seedArtist, Func<T, bool>? loved = null, int maxSeed = MaxSeed,
-        int already = 0, int maxLoved = MaxLoved)
+    public static List<T> Spread<T>(IReadOnlyList<T> songs, Func<T, string> artistOf, string beforeArtist, Func<T, bool>? loved = null)
     {
-        var seed = Matching.PrimaryArtist(seedArtist);
         string A(T t) => Matching.PrimaryArtist(artistOf(t));
         bool L(T t) => loved?.Invoke(t) ?? false;
-        var kept = new List<T>(); var seedCount = already; var lovedCount = 0;
-        foreach (var t in songs)
+        var output = new List<T>(); var left = songs.ToList();
+        while (left.Count > 0)
         {
-            if (A(t) == seed)
-            {
-                if (L(t)) { if (lovedCount >= maxLoved) continue; lovedCount++; }
-                else { if (seedCount >= maxSeed) continue; seedCount++; }
-            }
-            kept.Add(t);
+            var before = output.Count == 0 ? Matching.PrimaryArtist(beforeArtist) : A(output[^1]);
+            var i = 0;
+            if (!L(left[0]) && A(left[0]) == before) { var j = left.FindIndex(t => A(t) != before); if (j > 0) i = j; }
+            output.Add(left[i]); left.RemoveAt(i);
         }
-        // no artist twice in a row (a loved song may make a run of up to MaxRun): a song that would break that waits for the next one that does not
-        int Run(List<T> o) { var n = 0; for (var i = o.Count - 1; i >= 0 && A(o[i]) == A(o[^1]); i--) n++; return n; }
-        bool Fits(List<T> o, T t) => o.Count == 0 || A(o[^1]) != A(t) || (L(t) && L(o[^1]) && Run(o) < MaxRun);
-        var output = new List<T>(); var waiting = new List<T>();
-        foreach (var t in kept)
-        {
-            if (!Fits(output, t)) { waiting.Add(t); continue; }
-            output.Add(t);
-            for (var i = 0; i < waiting.Count; i++)
-                if (Fits(output, waiting[i])) { output.Add(waiting[i]); waiting.RemoveAt(i); i = -1; }
-        }
-        output.AddRange(waiting);   // nothing else could go between: they come last
-        // hard rule: no artist more than MaxWindow times in any Window songs in a row
-        var final = new List<T>();
-        foreach (var t in output)
-            if (final.Skip(Math.Max(0, final.Count - (Window - 1))).Count(x => A(x) == A(t)) < MaxWindow) final.Add(t);
-        return final;
+        return output;
     }
 
     /// <summary>One version of each song, and none of a song already heard or queued ([heard] holds their <see cref="Matching.SongKey"/>s): Autoplay played

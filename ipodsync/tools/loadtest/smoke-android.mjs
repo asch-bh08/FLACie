@@ -69,6 +69,10 @@ async function timeOneSkip() {
   for (let i = 0; i < 120; i++) { const m = mediaSession(); if (m.state === 3 && m.description && m.description !== was) { timings.skip.push(Date.now() - t0); return; } await sleep(100); }
 }
 
+// the mini player's song name is in the bottom fifth of the 2400 px screen, above the tab bar (it sat at 1930 on 5 Dec, under a 1950 line before);
+// the lowest "Song N" there is the mini player's, not a list row behind it
+const MINI_Y = 1850;
+
 async function main() {
   await startMock();
   const ver = /versionName=(\S+)/.exec(sh(`dumpsys package ${PKG}`, { quiet: true }))?.[1];
@@ -166,8 +170,8 @@ async function main() {
   const coldMs = Number(/TotalTime:\s*(\d+)/.exec(cold)?.[1] ?? -1);
   if (coldMs > 0) timings.coldStart = [coldMs];
   await sleep(6000);
-  ui = await waitUi((x) => x.some((q) => /^Song \d+$/.test(label(q)) && q.cy > 1950) || has(x, titleOf(paused.description)), 60000, 2000);
-  const mini = ui && find(ui, titleOf(paused.description), { minY: 1950 });
+  ui = await waitUi((x) => x.some((q) => /^Song \d+$/.test(label(q)) && q.cy > MINI_Y) || has(x, titleOf(paused.description)), 60000, 2000);
+  const mini = ui && find(ui, titleOf(paused.description), { minY: MINI_Y });
   shot(S('06-relaunched'));
   check('relaunch restores the queue (mini player names the paused song)', !!mini, `paused on ${titleOf(paused.description)} at ${paused.position} ms`);
   const mini2 = ui && ui.filter((q) => /^Song \d+$/.test(label(q)) && q.cy > 1700).map(label);
@@ -210,7 +214,7 @@ async function main() {
   const cur = mediaSession();
   // open Now Playing (tap the mini player), then the queue pane
   ui = dump();
-  const miniNode = ui && ui.filter((q) => /^Song \d+$/.test(label(q)) && q.cy > 1950 && q.cy < 2150)[0];
+  const miniNode = ui && ui.filter((q) => /^Song \d+$/.test(label(q)) && q.cy > MINI_Y && q.cy < 2150).sort((a, b) => b.cy - a.cy)[0];
   if (miniNode) { tapAt(400, miniNode.cy); await sleep(2500); }
   shot(S('10-now-playing'));
   ui = dump();

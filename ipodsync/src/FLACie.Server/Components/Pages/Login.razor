@@ -10,26 +10,31 @@
         <div class="brand"><Logo Size="46" Class="big" /></div>
         @* the new look (owner, 30 Nov: "overhaul the sign-in with the new rules"): a title in the type roles, the card frosted over slow colour *@
         <h1 class="login-title">Your music, <i>everywhere</i></h1>
-        <p class="lede">Sign in to play your music. Your playlists and settings follow you to the FLACie app on your phone and PC.</p>
+        <p class="lede">FLACie plays the music on your Jellyfin server@(AllowNas ? " or your NAS" : ""). Sign in once: your playlists and settings follow you to the FLACie app on your phone and PC.</p>
 
         @if (!string.IsNullOrEmpty(Error))
         {
             <p class="form-error" role="alert">@Error</p>
         }
 
-        @* the choice only where there is one (a NAS sign-in allowed): a lone "Jellyfin" tab was a server word a listener didn't need (item 37/38) *@
-        @if (AllowNas)
-        {
-            <div class="tabs" role="tablist">
-                <a href="/login" class="tab @(Tab != "nas" ? "on" : "")" role="tab" aria-selected="@(Tab != "nas")">Jellyfin</a>
-                <a href="/login?tab=nas" class="tab @(Tab == "nas" ? "on" : "")" role="tab" aria-selected="@(Tab == "nas")">NAS</a>
-            </div>
-        }
+        @* where the music is, named (owner, 5 Dec: "add them back better": Jellyfin is what the app is). One card per way in, with its icon and what it is;
+           with no NAS sign-in on this server the Jellyfin card stands alone and says so *@
+        <div class="login-src" role="@(AllowNas ? "tablist" : null)" aria-label="Where your music is">
+            <a href="/login" class="src @(Tab != "nas" ? "on" : "")" role="@(AllowNas ? "tab" : null)" aria-selected="@(AllowNas ? (Tab != "nas").ToString().ToLowerInvariant() : null)">
+                <span class="src-ic"><Icon Name="jellyfin" Size="24" /></span><span class="src-text"><b>Jellyfin</b><small>Your music server</small></span>
+            </a>
+            @if (AllowNas)
+            {
+                <a href="/login?tab=nas" class="src @(Tab == "nas" ? "on" : "")" role="tab" aria-selected="@((Tab == "nas").ToString().ToLowerInvariant())">
+                    <span class="src-ic"><Icon Name="folder" Size="24" /></span><span class="src-text"><b>NAS</b><small>Music on a network drive</small></span>
+                </a>
+            }
+        </div>
 
         @if (Tab != "nas")
         {
             <section id="qc" class="qc" hidden>
-                <p>Enter this code in a signed-in Jellyfin app (Settings &gt; Quick Connect):</p>
+                <p>Enter this code in a Jellyfin app you're signed in to (Settings &gt; Quick Connect):</p>
                 <p class="qc-code" id="qc-code"></p>
                 <button type="button" class="btn ghost" id="qc-cancel">Cancel</button>
             </section>
@@ -40,10 +45,11 @@
                     <label for="server">Jellyfin server</label>
                     <input id="server" name="server" type="url" inputmode="url" autocomplete="url" placeholder="https://jellyfin.example.com" required />
                 }
-                <button type="button" class="btn primary" id="qc-start">Sign in with Quick Connect</button>
+                <button type="button" class="btn primary" id="qc-start"><Icon Name="jellyfin" Size="20" />Sign in with Jellyfin</button>
+                <p class="hint login-how">Quick Connect: you get a code to approve in any Jellyfin app you're signed in to. No password typed here.</p>
                 <details>
                     @* a quiet button with the icon set's chevron (turned when open), not the browser's triangle (item 38) *@
-                    <summary class="login-more"><Icon Name="chevron-down" Size="18" />Use username and password</summary>
+                    <summary class="login-more"><Icon Name="chevron-down" Size="18" />Use your Jellyfin username and password</summary>
                     <label for="user">Username</label>
                     <input id="user" name="user" autocomplete="username" autocapitalize="off" />
                     <label for="password">Password</label>

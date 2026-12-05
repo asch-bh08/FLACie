@@ -192,8 +192,8 @@ class DownloadTagsTest {
         assertEquals("Streaming", SourceLabel.badge(TrackSource.CLOUD))
         assertEquals("Streaming", SourceLabel.line(TrackSource.CLOUD))
         assertEquals("NAS", SourceLabel.badge(TrackSource.NAS))
-        assertEquals("Library", SourceLabel.badge(TrackSource.JELLYFIN))   // a listener's word (item 37)
-        assertEquals("Library", SourceLabel.line(TrackSource.JELLYFIN))
+        assertEquals("Jellyfin", SourceLabel.badge(TrackSource.JELLYFIN))   // owner, 5 Dec: the name back
+        assertEquals("Jellyfin", SourceLabel.line(TrackSource.JELLYFIN))
         assertEquals("Local", SourceLabel.line(TrackSource.LOCAL))
         // beta 54 forbade the word "Streaming" alone as a badge; the owner asked for exactly that again (blue), and only for a new download
         for (s in TrackSource.entries) assertEquals("only a new download is called Streaming: $s", s == TrackSource.CLOUD, SourceLabel.badge(s) == "Streaming")

@@ -28,9 +28,9 @@ public sealed record EngineOptions(int Take = 10, bool Explicit = true, double N
 public static class Engine
 {
     const double Gate = 0.6;
-    /// <summary>At most this many songs by one artist in any <see cref="Window"/> picks in a row: <see cref="PerWindow"/> for songs not yet known,
-    /// <see cref="EarnedPerWindow"/> for songs the person loves or plays a lot that fit; and never more than <see cref="EarnedRun"/> back to back.</summary>
-    public const int PerWindow = 2, EarnedPerWindow = 4, EarnedRun = 3, Window = 10;
+    /// <summary>The soft costs of an artist again (see Blend; no hard caps since 5 Dec): per song by them already picked, and for coming right after
+    /// them; an earned song (one the person loves or plays a lot that fits) pays only <see cref="EarnedShare"/> of each. Scores run about 0 to 1.</summary>
+    public const double Repeat = 0.08, BackToBack = 0.12, EarnedShare = 0.15, ShareLift = 0.04;
     const double EarnedFit = 0.7;
     static bool IsEarned(WhyParts w) => w.Liked || (w.ArtistPlayed && w.Fit >= EarnedFit);
     static readonly Regex ExplicitTag = new(@"[(\[]\s*explicit\s*[)\]]", RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -138,68 +138,51 @@ public static class Engine
         // a song tied to what played (its artist, a related artist or song, its genre, a playlist it is played from) before one that only has a similar
         // vibe and is loved: Voodoo People from search was followed by Party In The USA (owner, 12 Nov). Untied ones come in only when too few are tied
         if (cands.Count(c => c.Tied) >= o.Take) cands = cands.Where(c => c.Tied).ToList();
-        // the rails, given way one at a time only when they would leave nothing
-        var ok = cands.Where(c => !c.Recent && !c.SameArtist).ToList();
-        if (ok.Count == 0) ok = cands.Where(c => !c.SameArtist).ToList();
+        // songs heard lately wait while there are others; the artist that just played is no rail any more, only a soft cost in Blend (5 Dec)
+        var ok = cands.Where(c => !c.Recent).ToList();
         if (ok.Count == 0) ok = cands;
         return Blend(ok, o, prevArtist, seed);
     }
 
-    /// <summary>Half known, half new (by NewShare), one per artist while there is enough to choose from, taken in turn so the list alternates; then
-    /// spread so no artist plays twice in a row or more than <see cref="PerWindow"/> times in any <see cref="Window"/>. Only a pool of one or two
-    /// artists may break that (there is nothing else to play).</summary>
+    /// <summary>
+    /// The picks, best first, with no hard caps on an artist (owner, 5 Dec: "remove the hard cap on artists in a row ... what if I like all the songs from
+    /// that artist, just make the algorithm that good that it recommends the songs I actually like or match the vibe, no hard caps"). Each next pick is
+    /// the candidate with the best score after soft costs: another song by an artist already picked costs a little (<see cref="Repeat"/>), right after
+    /// that artist a little more (<see cref="BackToBack"/>), and for a song the person loves or plays a lot that fits (earned) both are a fraction of that,
+    /// so a run of songs they like stays together and one they don't know yet only wins when it really is the better match. The known / new share
+    /// (NewShare) is a gentle lift for the kind that is behind, not a quota. Nothing is ever left out for its artist.
+    /// </summary>
     static List<Pick> Blend(List<Cand> cands, EngineOptions o, string prevArtist, Track? seed)
     {
-        var sorted = cands.OrderByDescending(c => c.Score).ToList();
+        var left = cands.OrderByDescending(c => c.Score).ToList();
         var wantNew = (int)Math.Round(o.Take * o.NewShare);
-        var used = new HashSet<Cand>(); var per = new Dictionary<string, int>();
-        List<Cand> Take(bool fresh, int n, int cap, int capEarned)
-        {
-            var got = new List<Cand>();
-            foreach (var c in sorted)
-            {
-                if (got.Count >= n) break;
-                if (c.Fresh != fresh || used.Contains(c) || per.GetValueOrDefault(c.Artist) >= (IsEarned(c.Why) ? capEarned : cap)) continue;
-                used.Add(c); per[c.Artist] = per.GetValueOrDefault(c.Artist) + 1; got.Add(c);
-            }
-            return got;
-        }
-        var flood = sorted.Select(c => c.Artist).Distinct().Count() <= 2;
-        var windows = (int)Math.Ceiling(o.Take / (double)Window);
-        var most = flood ? int.MaxValue : PerWindow * windows; var mostEarned = flood ? int.MaxValue : EarnedPerWindow * windows;
-        var known = Take(false, o.Take - wantNew, 1, 1); var fresh = Take(true, wantNew, 1, 1);
-        // short of one kind: more of the other, then the same artist again (up to the spread's limit)
-        foreach (var (cap, capEarned) in new[] { (1, 1), (Math.Min(most, PerWindow), Math.Min(mostEarned, EarnedPerWindow)), (most, mostEarned) })
-        {
-            if (known.Count + fresh.Count < o.Take) fresh.AddRange(Take(true, o.Take - known.Count - fresh.Count, cap, capEarned));
-            if (known.Count + fresh.Count < o.Take) known.AddRange(Take(false, o.Take - known.Count - fresh.Count, cap, capEarned));
-        }
-        var order = new List<Cand>();
-        for (var i = 0; i < Math.Max(known.Count, fresh.Count); i++)
-            foreach (var list in new[] { known, fresh })
-                if (i < list.Count) order.Add(list[i]);
-        return Spread(order, prevArtist, flood).Select(c => new Pick(c.Track, c.New, c.Score, Why(seed, c.Why.Artist, c.Why.Fit, c.Why.Love, c.Why.Liked, c.Why.ArtistPlayed, c.Why.Together))).ToList();
-    }
-
-    /// <summary>The picks in their order, each next one the first that fits: not by the artist just before it (unless both are earned songs and fewer than
-    /// <see cref="EarnedRun"/> in a row), and its artist has fewer than <see cref="PerWindow"/> songs (<see cref="EarnedPerWindow"/> if it is an earned one) in
-    /// the last <see cref="Window"/>. Songs that never fit are left out, unless [flood] (one or two artists is all there is).</summary>
-    static List<Cand> Spread(List<Cand> order, string prevArtist, bool flood)
-    {
-        var res = new List<Cand>(); var left = order.ToList();
-        while (left.Count > 0)
+        var res = new List<Cand>(); var per = new Dictionary<string, int>();
+        while (res.Count < o.Take && left.Count > 0)
         {
             var before = res.Count > 0 ? res[^1].Artist : prevArtist;
-            var recent = res.Skip(Math.Max(0, res.Count - (Window - 1))).ToList();
-            var run = 0; for (var k = res.Count - 1; k >= 0 && res[k].Artist == before; k--) run++;
-            var i = left.FindIndex(c => (c.Artist != before || (res.Count > 0 && IsEarned(c.Why) && IsEarned(res[^1].Why) && run < EarnedRun))
-                && recent.Count(r => r.Artist == c.Artist) < (IsEarned(c.Why) ? EarnedPerWindow : PerWindow)
-                && (!IsEarned(c.Why) || recent.Count(r => r.Artist == c.Artist && !IsEarned(r.Why)) < PerWindow));
-            if (i < 0 && flood) i = left.FindIndex(c => c.Artist != before) is var j && j >= 0 ? j : 0;
-            if (i < 0) break;
-            res.Add(left[i]); left.RemoveAt(i);
+            // the known / new split (NewShare) is kept while both kinds have songs left: it is about familiar and new, not about artists
+            var newSoFar = res.Count(c => c.Fresh);
+            var newFull = newSoFar >= wantNew && left.Any(c => !c.Fresh);
+            var knownFull = res.Count - newSoFar >= o.Take - wantNew && left.Any(c => c.Fresh);
+            var newBehind = newSoFar * o.Take < wantNew * Math.Max(1, res.Count);
+            var best = -1; var bestScore = double.MinValue;
+            for (var i = 0; i < left.Count; i++)
+            {
+                var c = left[i];
+                if ((c.Fresh && newFull) || (!c.Fresh && knownFull)) continue;
+                var knownBehind = !newBehind;
+                var earned = IsEarned(c.Why);
+                var same = c.Artist.Length > 0 ? per.GetValueOrDefault(c.Artist) : 0;
+                var adj = c.Score
+                    - same * (earned ? Repeat * EarnedShare : Repeat)
+                    - (c.Artist.Length > 0 && c.Artist == before ? (earned ? BackToBack * EarnedShare : BackToBack) : 0)
+                    + ((c.Fresh && newBehind) || (!c.Fresh && knownBehind && res.Count > 0) ? ShareLift : 0);
+                if (adj > bestScore) { bestScore = adj; best = i; }
+            }
+            var pick = left[best]; left.RemoveAt(best); res.Add(pick);
+            if (pick.Artist.Length > 0) per[pick.Artist] = per.GetValueOrDefault(pick.Artist) + 1;
         }
-        return res;
+        return res.Select(c => new Pick(c.Track, c.New, c.Score, Why(seed, c.Why.Artist, c.Why.Fit, c.Why.Love, c.Why.Liked, c.Why.ArtistPlayed, c.Why.Together))).ToList();
     }
 
     static bool IsExplicit(string title, string album) => ExplicitTag.IsMatch(title) || ExplicitTag.IsMatch(album);

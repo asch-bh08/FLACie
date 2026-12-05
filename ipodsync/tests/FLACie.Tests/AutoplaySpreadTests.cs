@@ -7,64 +7,28 @@ public class AutoplaySpreadTests
 {
     static List<string> S(params string[] artists) => artists.ToList();
 
+    // owner, 5 Dec: "remove the hard cap on artists in a row ... what if I like all the songs from that artist ... no hard caps"
     [Fact]
-    public void After_one_song_of_an_artist_at_most_two_more_of_theirs_follow()
+    public void No_song_is_dropped_for_its_artist()
     {
-        // owner, 12 Nov: "Dreamer" then about ten Livin' Joy songs he did not know
-        var next = AutoplaySpread.Spread(S("Livin' Joy", "Livin' Joy", "Livin' Joy", "Haddaway", "Livin' Joy", "Corona", "Livin' Joy"), a => a, "Livin' Joy");
-        Assert.Equal(2, next.Count(a => a == "Livin' Joy"));
-        Assert.Contains("Haddaway", next); Assert.Contains("Corona", next);
+        var songs = S("Livin' Joy", "Livin' Joy", "Livin' Joy", "Haddaway", "Livin' Joy", "Corona", "Livin' Joy");
+        Assert.Equal(songs.Order(), AutoplaySpread.Spread(songs, a => a, "Livin' Joy").Order());
     }
 
     [Fact]
-    public void No_artist_twice_in_a_row_while_another_can_go_between()
+    public void Loved_songs_by_one_artist_stay_together_in_their_order()
+    {
+        var loved = Enumerable.Range(0, 8).Select(i => ($"song {i}", "Yeah Yeah Yeahs")).ToList();
+        Assert.Equal(loved, AutoplaySpread.Spread(loved, s => s.Item2, "Yeah Yeah Yeahs", _ => true));
+    }
+
+    [Fact]
+    public void A_new_song_does_not_follow_its_own_artist_while_another_can_go_between()
     {
         var next = AutoplaySpread.Spread(S("A", "A", "B", "C", "C", "D"), a => a, "Z");
         for (var i = 1; i < next.Count; i++) Assert.NotEqual(next[i - 1], next[i]);
         Assert.Equal(6, next.Count);
-    }
-
-    [Fact]
-    public void Songs_they_love_by_that_artist_are_not_counted_as_unknown_ones()
-    {
-        var songs = new List<(string Artist, bool Loved)> { ("X", true), ("Y", false), ("X", true), ("Z", false), ("X", false), ("W", false), ("X", false), ("X", false) };
-        var next = AutoplaySpread.Spread(songs, s => s.Artist, "X", s => s.Loved);
-        Assert.Equal(2, next.Count(s => s.Artist == "X" && s.Loved));
-        Assert.Equal(2, next.Count(s => s.Artist == "X" && !s.Loved));   // unknown ones stay at two
-    }
-
-    [Fact]
-    public void The_cap_holds_across_refills_and_for_loved_songs_too()
-    {
-        // owner, 25 Nov: "I play Heads Will Roll and the next 10-20 songs are by Yeah Yeah Yeahs". Each refill gave two more, and loved ones were never capped.
-        var refill = S("Yeah Yeah Yeahs", "Yeah Yeah Yeahs", "MGMT", "Yeah Yeah Yeahs");
-        Assert.Empty(AutoplaySpread.Spread(refill, a => a, "Yeah Yeah Yeahs", already: 2).Where(a => a == "Yeah Yeah Yeahs"));
-        var loved = Enumerable.Repeat(("Yeah Yeah Yeahs", true), 8).Append(("MGMT", false)).ToList();
-        // owner, 26 Nov: loved ones may come more often, but never 10-20 of one artist: at most 4 (the most in any 10)
-        Assert.Equal(4, AutoplaySpread.Spread(loved, s => s.Item1, "Yeah Yeah Yeahs", s => s.Item2).Count(s => s.Item1 == "Yeah Yeah Yeahs"));
-    }
-
-    [Fact]
-    public void Loved_songs_by_one_artist_may_run_three_in_a_row_but_unknown_ones_never_twice()
-    {
-        // owner, 26 Nov: "I don't mind them all being from the same artist as long as the song is good and I like it"
-        var loved = Enumerable.Repeat(("X", true), 6).Concat([("Y", false), ("Z", false)]).ToList();
-        var next = AutoplaySpread.Spread(loved, s => s.Item1, "Q", s => s.Item2);
-        var run = 0; var worst = 0; string? prev = null;
-        foreach (var s in next) { run = s.Item1 == prev ? run + 1 : 1; prev = s.Item1; worst = Math.Max(worst, run); }
-        Assert.Equal(3, worst);
-        for (var i = 0; i < next.Count; i++) Assert.True(next.Skip(i).Take(10).Count(s => s.Item1 == "X") <= 4);
-        // not loved: never back to back, whichever artist
-        var plain = AutoplaySpread.Spread(S("A", "A", "A", "B", "C"), a => a, "Q");
-        for (var i = 1; i < 3; i++) Assert.NotEqual(plain[i - 1], plain[i]);
-    }
-
-    [Fact]
-    public void No_artist_more_than_four_times_in_any_ten()
-    {
-        var songs = Enumerable.Range(0, 12).Select(i => i % 2 == 0 ? ("X", true) : ("Y" + i, false)).ToList();
-        var next = AutoplaySpread.Spread(songs, s => s.Item1, "Q", s => s.Item2);
-        for (var i = 0; i < next.Count; i++) Assert.True(next.Skip(i).Take(10).Count(s => s.Item1 == "X") <= 4);
+        Assert.Equal(S("A", "A", "A"), AutoplaySpread.Spread(S("A", "A", "A"), a => a, "A"));   // nothing else: kept as it is
     }
 
     [Fact]

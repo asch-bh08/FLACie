@@ -72,9 +72,10 @@ fun LoginScreen() {
             when (page) {
                 0 -> {
                     KitTxt("Choose where your music comes from. Sign in to keep your music, playlists and settings in sync on every device.", KitStyle.BODY, ipod = 16f, color = Color(0xCCFFFFFF), maxLines = 6)
-                    LoginChoice("Sign in with Jellyfin", "Use a Jellyfin server account. Streams your server anywhere.", primary = true, focusFirst = true) { page = 1 }
-                    LoginChoice("Sign in with a NAS", "Use the login for a network share (SMB). Plays the music on it and keeps your profile there.") { page = 2 }
-                    LoginChoice("Music on this device", "Play the music stored on this phone. No account and no internet needed. Nothing is synced.") { page = 3 }
+                    // each way in with its icon, as the web's sign-in cards (owner, 5 Dec: Jellyfin and NAS "back, better")
+                    LoginChoice("Sign in with Jellyfin", "Your Jellyfin server's account. Quick Connect or a password. Streams your music anywhere.", Glyph.JELLYFIN, primary = true, focusFirst = true) { page = 1 }
+                    LoginChoice("Sign in with a NAS", "The login for a network share (SMB). Plays the music on it and keeps your profile there.", Glyph.NAS) { page = 2 }
+                    LoginChoice("Music on this device", "The music stored on this phone. No account and no internet needed. Nothing is synced.", Glyph.DEVICES) { page = 3 }
                     KitTxt("What FLACie will ask for, and when", KitStyle.BODY, ipod = 15f, color = Color.White, weight = FontWeight.SemiBold, maxLines = 3)
                     KitTxt("Nothing right now. Music on this device: access to the music files on this phone, only if you pick it. Notifications: so the player shows controls on the lock screen, asked the first time you play something.", KitStyle.SMALL, ipod = 14f, color = Color(0xBBFFFFFF), maxLines = 12)
                 }
@@ -132,7 +133,7 @@ fun NasSignInForm() {
 }
 
 @Composable
-private fun LoginChoice(title: String, detail: String, primary: Boolean = false, focusFirst: Boolean = false, onClick: () -> Unit) {
+private fun LoginChoice(title: String, detail: String, glyph: Glyph, primary: Boolean = false, focusFirst: Boolean = false, onClick: () -> Unit) {
     val sc = LocalScheme.current
     // D-pad / gamepad: the first choice starts focused (A picks it), and the focused one gets a visible ring
     val src = remember { MutableInteractionSource() }
@@ -140,15 +141,20 @@ private fun LoginChoice(title: String, detail: String, primary: Boolean = false,
     val fr = remember { FocusRequester() }
     if (focusFirst) LaunchedEffect(Unit) { try { fr.requestFocus() } catch (_: Exception) {} }
     val shape = RoundedCornerShape(16.dp)
-    Column(
+    androidx.compose.foundation.layout.Row(
         Modifier.fillMaxWidth().then(if (focusFirst) Modifier.focusRequester(fr) else Modifier).clip(shape)
             .background(if (primary) sc.accent.copy(alpha = 0.18f) else Color(0x14FFFFFF))
-            .border(if (focused) 2.5.dp else 0.dp, if (focused) Color.White else Color.Transparent, shape)
+            .border(if (focused) 2.5.dp else if (primary) 1.dp else 0.dp, if (focused) Color.White else if (primary) sc.accent.copy(alpha = .7f) else Color.Transparent, shape)
             .clickable(interactionSource = src, indication = null, onClick = onClick)
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        KitTxt(title, KitStyle.BODY, ipod = 18f, color = Color.White, weight = FontWeight.SemiBold, maxLines = 3)
-        KitTxt(detail, KitStyle.SMALL, ipod = 14f, color = Color(0xBBFFFFFF), maxLines = 8)
+        Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(if (primary) sc.accent.copy(alpha = .26f) else Color(0x1FFFFFFF)), contentAlignment = Alignment.Center) {
+            GlyphIcon(glyph, Modifier.size(24.dp), if (primary) sc.accent else Color.White)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            KitTxt(title, KitStyle.BODY, ipod = 18f, color = Color.White, weight = FontWeight.SemiBold, maxLines = 3)
+            KitTxt(detail, KitStyle.SMALL, ipod = 14f, color = Color(0xBBFFFFFF), maxLines = 8)
+        }
     }
 }

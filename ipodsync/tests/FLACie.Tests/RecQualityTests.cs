@@ -51,9 +51,8 @@ public class RecQualityTests(ITestOutputHelper output)
     {
         var s = Average("Heads Will Roll", [F["Heads Will Roll"]], RecFixture.Indie);
         Assert.Equal(10, s.Count);
-        Assert.True(s.Artists >= 7, $"{s.Artists} artists");
-        Assert.True(s.MaxPerArtist <= 2, $"{s.MaxPerArtist} by one artist");
-        Assert.Equal(0, s.InARow);
+        // no caps on an artist since 5 Dec (the listener plays Yeah Yeah Yeahs most: they may come often); still a spread over the scene
+        Assert.True(s.Artists >= 5, $"{s.Artists} artists");
         Assert.True(s.InScene >= 0.8, $"in scene {s.InScene:0.00}");
         Assert.Equal(0, s.Versions);
         Assert.Equal(0, s.OtherVersions);
@@ -76,8 +75,7 @@ public class RecQualityTests(ITestOutputHelper output)
     {
         var s = Average("Teenage Dream", [F["Teenage Dream"]], RecFixture.PopScene);
         Assert.True(s.InScene >= 0.7, $"in scene {s.InScene:0.00}");
-        Assert.True(s.MaxPerArtist <= 2);
-        Assert.Equal(0, s.InARow);
+        Assert.True(s.Artists >= 5, $"{s.Artists} artists");
     }
 
     [Fact]
@@ -106,7 +104,7 @@ public class RecQualityTests(ITestOutputHelper output)
     [Fact]
     public void An_autoplay_run_of_twenty_after_one_song_is_not_one_artists_catalogue()
     {
-        var worst = 0; var worstWindow = 0; var worstRun = 0; var fewest = int.MaxValue;
+        var worst = 0; var worstWindow = 0; var worstRun = 0; var fewest = int.MaxValue; var fewestArtists = int.MaxValue;
         foreach (var seed in Seeds)
         {
             var hwr = F["Heads Will Roll"];
@@ -116,10 +114,11 @@ public class RecQualityTests(ITestOutputHelper output)
                 var have = queue.Select(t => Matching.SongKey(t.Title, t.Artist)).ToHashSet();
                 var fresh = Engine.Next(F.Lib, F.Taste, t => F.Vibes.GetValueOrDefault(t), [hwr], F.RelatedOf(hwr), RecFixture.Now, new EngineOptions(Take: 30, Seed: seed + refill))
                     .Select(p => p.Track).OfType<Track>().Where(t => have.Add(Matching.SongKey(t.Title, t.Artist))).Take(10).ToList();
-                queue.AddRange(AutoplaySpread.Spread(fresh, t => t.Artist, hwr.Artist, already: queue.Skip(1).Count(t => A(t) == A(hwr))));
+                queue.AddRange(AutoplaySpread.Spread(fresh, t => t.Artist, queue[^1].Artist));
             }
             var run = queue.Skip(1).Take(20).ToList();
             fewest = Math.Min(fewest, run.Count);
+            fewestArtists = Math.Min(fewestArtists, run.Select(A).Distinct().Count());
             worst = Math.Max(worst, run.Count(t => A(t) == "yeah yeah yeahs"));
             for (var i = 0; i < queue.Count; i++) worstWindow = Math.Max(worstWindow, queue.Skip(i).Take(10).GroupBy(A).Max(g => g.Count()));
             for (var i = 0; i < queue.Count; i++) { var r = 1; while (i + r < queue.Count && A(queue[i + r]) == A(queue[i])) r++; worstRun = Math.Max(worstRun, r); }
@@ -127,9 +126,10 @@ public class RecQualityTests(ITestOutputHelper output)
         }
         output.WriteLine($"autoplay run of 20 after Heads Will Roll: songs the engine supplied (fewest) {fewest}, Yeah Yeah Yeahs songs (most) {worst}, most by one artist in any 10 in a row {worstWindow}");
         Assert.Equal(20, fewest);
-        Assert.True(worst <= 3, $"{worst} Yeah Yeah Yeahs songs in 20");
-        Assert.True(worstWindow <= 4, $"{worstWindow} by one artist in ten");   // owner, 26 Nov: loved ones may come more often, never more than 4 in 10
-        Assert.True(worstRun <= 3, $"{worstRun} by one artist in a row");
+        // owner, 5 Dec: no hard caps ("what if I like all the songs from that artist"): the listener's favourite band may come often, but the run is
+        // still the scene, not one artist's catalogue
+        Assert.True(worst <= 12, $"{worst} Yeah Yeahs songs in 20");
+        Assert.True(fewestArtists >= 6, $"{fewestArtists} artists in 20");
     }
 
     /// <summary>Replayed listening: how often the song the person really played next is among the ten picks (the person's own habits are a signal).</summary>

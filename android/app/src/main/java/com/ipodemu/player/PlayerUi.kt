@@ -479,7 +479,9 @@ fun TrackRow(
     val showTime = ListFit.showTime(cfg.screenWidthDp.toFloat(), cfg.fontScale)
     // a download tag (running, recently finished, failed, or "New download" for a Cloud song past the hour) takes a third line under the artist;
     // the "New download" marker is left to the row's own badge where that is shown
-    val badgeShown = !narrow && Tweaks.badges && app.library.mixedSources
+    // the source tag on every song, one source or several (owner, 5 Dec: "add the Jellyfin label back to the song, because that's what the app is"):
+    // at the right on a wide screen, small before the artist on a phone
+    val badgeShown = Tweaks.badges
     // a playlist's page (PlaylistLookUi.kt): fewer, calmer tags, the download state as a pill, the playing row tinted
     val look = LocalPlaylistLook.current
     val cloud = t.source == com.ipodemu.library.TrackSource.CLOUD
@@ -520,7 +522,7 @@ fun TrackRow(
                 if (fav && !LocalNoHearts.current) GlyphIcon(Glyph.HEART_FILLED, Modifier.size(18.dp), sc.accent)
                 if (look != null) {
                     // only what says something: Hi-Res, and Streaming (a song not filed into the library yet); a phone puts them before the artist
-                    if (!narrow && Tweaks.badges) { if (hiRes) PlTag("✦ Hi-Res", TagKind.HIRES); if (cloud) PlTag(com.ipodemu.library.SourceLabel.badge(t.source), TagKind.CLOUD) }
+                    if (!narrow && Tweaks.badges) { if (hiRes) PlTag("✦ Hi-Res", TagKind.HIRES); if (cloud) PlTag(com.ipodemu.library.SourceLabel.badge(t.source), TagKind.CLOUD) else SourceBadge(t.source) }
                 } else {
                     if (hiRes && !narrow) HiResBadge()
                     if (!narrow) SourceBadge(t.source)
@@ -538,10 +540,14 @@ fun TrackRow(
             KitTxt(t.title, KitStyle.BODY, ipod = 16f, color = if (hi) Color.White else if (isCurrent) sc.accent else sc.onBg, weight = if (isCurrent) FontWeight.Bold else FontWeight.Medium)
             // search rows say what they are first ("Song · …"), as on the web (owner, 7 Nov: "a label like Spotify")
             val sub = remember(t.artist, t.album, kind) { (kind?.let { "$it · " } ?: "") + (if (t.artist.isEmpty()) t.album else if (t.album.isEmpty()) t.artist else t.artist + " · " + t.album) }
-            val lead = look != null && narrow && Tweaks.badges && (hiRes || cloud)
-            if (lead) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val lead = look != null && narrow && Tweaks.badges
+            if (lead) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (hiRes) PlTag("✦ Hi-Res", TagKind.HIRES, small = true)
-                if (cloud) PlTag(com.ipodemu.library.SourceLabel.badge(t.source), TagKind.CLOUD, small = true)
+                if (cloud) PlTag(com.ipodemu.library.SourceLabel.badge(t.source), TagKind.CLOUD, small = true) else SourceBadge(t.source, compact = true)
+                if (sub.isNotEmpty()) KitTxt(sub, KitStyle.SMALL, ipod = 13f, modifier = Modifier.weight(1f), color = if (hi) Color(0xDDFFFFFF) else sc.onBgDim)
+            } else if (look == null && narrow && Tweaks.badges) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (hiRes) HiResBadge(compact = true)
+                SourceBadge(t.source, compact = true)
                 if (sub.isNotEmpty()) KitTxt(sub, KitStyle.SMALL, ipod = 13f, modifier = Modifier.weight(1f), color = if (hi) Color(0xDDFFFFFF) else sc.onBgDim)
             } else if (look == null && narrow && hiRes) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 HiResBadge(compact = true)
@@ -567,11 +573,11 @@ private fun sourceBack(s: com.ipodemu.library.TrackSource, color: Color): Color 
     if (s == com.ipodemu.library.TrackSource.CLOUD) Color(0xFF12233B) else color.copy(alpha = 0.16f)
 
 @Composable
-private fun SourceBadge(source: com.ipodemu.library.TrackSource) {
-    if (!Tweaks.badges || !LocalApp.current.library.mixedSources) return
+private fun SourceBadge(source: com.ipodemu.library.TrackSource, compact: Boolean = false) {
+    if (!Tweaks.badges) return
     val color = sourceColor(source)
-    Box(Modifier.clip(RoundedCornerShape(50)).background(sourceBack(source, color)).padding(horizontal = 7.dp, vertical = 4.dp)) {
-        KitTxt(com.ipodemu.library.SourceLabel.badge(source), KitStyle.SMALL, ipod = 11f, color = color, weight = FontWeight.SemiBold)
+    Box(Modifier.clip(RoundedCornerShape(50)).background(sourceBack(source, color)).padding(horizontal = if (compact) 5.dp else 7.dp, vertical = if (compact) 2.dp else 4.dp)) {
+        KitTxt(com.ipodemu.library.SourceLabel.badge(source), KitStyle.SMALL, ipod = if (compact) 10f else 11f, color = color, weight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -1193,7 +1199,8 @@ fun AlbumCard(g: Group, modifier: Modifier = Modifier, onClick: () -> Unit) {
         ArtImage(g.artKey, Modifier.fillMaxWidth().aspectRatio(1f).pressLift(src).coverShadow(12.dp, 8.dp).border(if (focused) 3.dp else 0.dp, if (focused) sc.accent else Color.Transparent, RoundedCornerShape(12.dp)), corner = 12.dp)
         KitTxt(g.name, KitStyle.SMALL, ipod = 14f, modifier = Modifier.padding(top = 8.dp), weight = FontWeight.SemiBold)
         KitTxt(g.tracks.firstOrNull()?.artist ?: "", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim)
-        g.tracks.firstOrNull()?.let { Box(Modifier.padding(top = 4.dp)) { SourceBadge(it.source) } }
+        // (cover cards keep the tag only when there are several sources: under every cover on a shelf it is noise)
+        if (LocalApp.current.library.mixedSources) g.tracks.firstOrNull()?.let { Box(Modifier.padding(top = 4.dp)) { SourceBadge(it.source) } }
     }
 }
 
@@ -1208,7 +1215,7 @@ private fun TrackCard(t: Track, modifier: Modifier = Modifier, onClick: () -> Un
         KitTxt(t.artist, KitStyle.SMALL, ipod = 12f, color = sc.onBgDim)
         if (com.ipodemu.library.HomeShelves.isNew(t)) KitTxt("New · tap to get it", KitStyle.SMALL, ipod = 11f, color = sc.accent)
         DownloadTagLine(t, size = 11f, compact = true, showNew = !(Tweaks.badges && LocalApp.current.library.mixedSources))
-        Box(Modifier.padding(top = 4.dp)) { SourceBadge(t.source) }
+        if (LocalApp.current.library.mixedSources) Box(Modifier.padding(top = 4.dp)) { SourceBadge(t.source) }
     }
 }
 

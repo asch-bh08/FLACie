@@ -67,6 +67,8 @@ public class DjFavouritesTests
         Assert.Equal("Wannabe", titles[0]);
         Assert.DoesNotContain("Toxic", titles); Assert.DoesNotContain("Firework", titles);
         Assert.Equal(1990, DjFavourites.Decade("nineties")); Assert.Equal(2000, DjFavourites.Decade("00s")); Assert.Equal(1980, DjFavourites.Decade("1980s"));
+        // "my favourites" is the Favourites list itself, the hearted songs (owner, 5 Dec), not the songs played most
+        u.Hearts.Add(u.Library.First(t => t.Title == "Wannabe"));
         var all = await Ask(u, "play my favourites");
         Assert.Equal(DjAskDo.Play, all.Do);
         Assert.Equal("Wannabe", u.Find(all.Paths![0])!.Title);

@@ -51,7 +51,7 @@
     var heroSong = ranked && topKind == FLACie.Core.SearchLayout.TopKind.Song ? best : null;
     // a song to download named exactly what was typed beats the library's partial match (owner, 1 Dec, "luxury"); the library's song goes back in Songs
     int? catHero = ranked && CatalogTop is not null && topKind is FLACie.Core.SearchLayout.TopKind.Song or FLACie.Core.SearchLayout.TopKind.None
-        ? FLACie.Core.SearchLayout.CatalogTop(q, best?.Title, CatalogTitles) : null;
+        ? FLACie.Core.SearchLayout.CatalogTop(q, best?.Title, CatalogTitles, best is not null && Session.IsOwnSong(best)) : null;
     if (catHero is not null) heroSong = null;
     heroArtKey = heroSong is not null && only == "" ? Art.KeyFor(heroSong) : null;
     var shown = showAll || only == "songs" ? songs.Count : Math.Min(songs.Count, SongRows);

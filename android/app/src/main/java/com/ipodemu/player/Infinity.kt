@@ -46,7 +46,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import kotlinx.coroutines.launch
 import com.ipodemu.library.Track
 
@@ -87,86 +87,109 @@ object DialLayout {
 data class InfinityItem(val key: String, val artKey: String?, val title: String, val sub: String, val play: () -> Unit, val rows: () -> List<Track>, val open: () -> Unit, val now: Boolean = false)
 
 /**
- * Home's selector, mockup 11 (owner, 6 Dec): one ring round the big cover with every Quick pick and then every playlist, seven out at a time
- * ([DialLayout]). A slow drag round the ring turns it and it snaps cover by cover with a tick; a quick flick up or down stays the page's scroll; it
- * drifts slowly on its own, and the pick stays put until a tap or a turn; a tap on any cover picks it and turns it to the top. The switch jumps
- * to Quick picks or Your playlists and lights up for the half the pick is in; the line under the ring says where you are. The big cover in the
- * middle (a rounded square) plays. Under it its name and its first songs. The web's Home has the same dial (OrbitDial.razor).
+ * Home's selector, mockup 11, made clearer (owner, 6 Dec: "it shouldn't cycle through the playlists and quick picks itself: stay on Quick picks,
+ * then show the playlists when you switch, with a clear signal it changed; better feedback and haptics; clearer labels like the web; the
+ * scrolling feels weird"). The ring holds ONE set, Quick picks or Your playlists, seven out at a time ([DialLayout]); the switch above swaps the
+ * set (the ring fades round to the new one, a firm tick, the name under it says which), and a sideways swipe on the switch does too. A sideways
+ * swipe on the ring turns it like a wheel, flings, and settles on a cover with a tick for each one it passes; up and down stay the page's
+ * scroll. It never moves on its own. A tap on a cover turns it to the top. The big cover in the middle carries its name and a play button. Under
+ * it its first songs. The web's Home has the same dial (OrbitDial.razor).
  */
 @Composable
 fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen: (String?) -> Unit = {}) {
-    val all = remember(picks, lists) { picks + lists }
-    if (all.isEmpty()) return
-    val n = all.size
+    if (picks.isEmpty() && lists.isEmpty()) return
     val sc = LocalScheme.current
-    val haptic = LocalHapticFeedback.current
+    val view = androidx.compose.ui.platform.LocalView.current
+    fun tick() { view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK) }
+    fun firm() { view.performHapticFeedback(if (android.os.Build.VERSION.SDK_INT >= 30) android.view.HapticFeedbackConstants.CONFIRM else android.view.HapticFeedbackConstants.VIRTUAL_KEY) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    // which set the ring holds: Quick picks first (the playlists when there are no picks)
+    var onList by rememberSaveable { mutableStateOf(picks.isEmpty()) }
+    if (onList && lists.isEmpty()) onList = false
+    if (!onList && picks.isEmpty()) onList = true
+    val all = if (onList) lists else picks
+    val n = all.size
     val nowAt = all.indexOfFirst { it.now }.coerceAtLeast(0)
-    // the pick, by key, so it survives the lists being rebuilt (a new song played, the hour moving on)
-    var pickKey by rememberSaveable { mutableStateOf(all[nowAt].key) }
+    // the pick in each set, by key, so it survives the lists being rebuilt (a new song played, the hour moving on)
+    var pickKeyQ by rememberSaveable { mutableStateOf(picks.getOrNull(picks.indexOfFirst { it.now }.coerceAtLeast(0))?.key) }
+    var pickKeyL by rememberSaveable { mutableStateOf(lists.firstOrNull()?.key) }
+    val pickKey = if (onList) pickKeyL else pickKeyQ
     val pick = all.indexOfFirst { it.key == pickKey }.let { if (it < 0) nowAt else it }
     // where the ring has turned to, in covers: cover pos is at the top; unbounded, wrapped by the count so it loops
-    val pos = remember(n) { androidx.compose.animation.core.Animatable(pick.toFloat()) }
+    val pos = remember(onList, n) { androidx.compose.animation.core.Animatable(pick.toFloat()) }
+    // the ring fading round as the set changes
+    val swap = remember { androidx.compose.animation.core.Animatable(1f) }
     val cur = all[pick]
-    val onList = pick >= picks.size
     LaunchedEffect(cur.key) { onChosen(cur.artKey) }
-    val spring = androidx.compose.animation.core.spring<Float>(dampingRatio = .8f, stiffness = 300f)
-    var touchedAt by remember { mutableStateOf(0L) }
+    val spring = androidx.compose.animation.core.spring<Float>(dampingRatio = .82f, stiffness = 380f)
+    fun setPick(k: Int) { if (onList) pickKeyL = all[k].key else pickKeyQ = all[k].key }
     fun bring(k: Int) = scope.launch {
         val d = DialLayout.offset(k, pos.value, n)
         pos.animateTo(kotlin.math.round(pos.value + d), spring)
     }
-    fun choose(k: Int) { touchedAt = System.currentTimeMillis(); pickKey = all[k].key; bring(k) }
-    // the drift: about a cover every 25 s, paused for 5 s after any touch, off with reduced motion; it never changes the pick (owner, 4 Dec)
-    if (Tweaks.motion) LaunchedEffect(n) {
-        while (true) {
-            delay(40)
-            if (System.currentTimeMillis() - touchedAt > 5000 && !pos.isRunning) pos.snapTo(pos.value + .0016f)   // 0.04 covers a second, as the web
-        }
+    fun choose(k: Int) { setPick(k); tick(); bring(k) }
+    fun switchTo(list: Boolean) {
+        if (list == onList || (list && lists.isEmpty()) || (!list && picks.isEmpty())) return
+        firm()
+        scope.launch { swap.snapTo(0f); swap.animateTo(1f, androidx.compose.animation.core.tween(320)) }
+        onList = list
     }
-    BoxWithConstraints(Modifier.fillMaxWidth().semantics { contentDescription = "Quick picks and your playlists" }) {
+    BoxWithConstraints(Modifier.fillMaxWidth().semantics { contentDescription = if (onList) "Your playlists" else "Quick picks" }) {
         val w = maxWidth.value
         // square, as wide as the screen allows; on the Fold open and a tablet up to 620 dp, so it fills them instead of floating
         val side = minOf(w - 8f, 620f, androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .66f)
         val sz = DialLayout.sizes(side, w)
         val c = side / 2
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            // the switch: jumps to each half, lit for the half the pick is in
-            Row(Modifier.clip(RoundedCornerShape(50)).background(Color(0x47000000)).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                if (picks.isNotEmpty()) DialChip("Quick picks", !onList) { choose(0) }
-                if (lists.isNotEmpty()) DialChip("Your playlists", onList) { choose(picks.size) }
+            // the switch: one set or the other; a sideways swipe on it swaps too
+            Row(Modifier.clip(RoundedCornerShape(50)).background(Color(0x47000000)).padding(3.dp)
+                .pointerInput(onList) {
+                    var dx = 0f
+                    detectHorizontalDragGestures(onDragStart = { dx = 0f }, onDragEnd = { if (dx < -40f) switchTo(true) else if (dx > 40f) switchTo(false) }) { ch, d -> ch.consume(); dx += d }
+                }, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (picks.isNotEmpty()) DialChip("Quick picks", !onList) { switchTo(false) }
+                if (lists.isNotEmpty()) DialChip("Your playlists", onList) { switchTo(true) }
             }
-            Box(Modifier.size(side.dp).pointerInput(n) {
-                // a slow drag round the ring turns it; a quick flick up or down is the page's (owner, 4 Dec: "I keep accidentally doing it when trying
-                // to scroll down the home screen"). Watched before the covers see the touch, so a drag that starts on a cover still turns the ring.
+            Box(Modifier.size(side.dp).graphicsLayer { alpha = .35f + .65f * swap.value; rotationZ = (1f - swap.value) * -14f }.pointerInput(onList, n) {
+                // a sideways swipe turns the ring like a wheel under the finger (a cover per ~1.1 cover widths), flings, and settles on a cover with a
+                // tick for each one it passes; a mostly up-or-down move is the page's scroll. Watched before the covers see the touch, so a swipe that
+                // starts on a cover still turns the ring.
+                val per = sz.cover * 1.1f * density
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     val slop = viewConfiguration.touchSlop
-                    val cx = c * density; val cy = c * density
-                    fun ang(o: Offset) = kotlin.math.atan2(o.y - cy, o.x - cx)
-                    var last = ang(down.position); var turning = false
+                    val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
+                    vt.addPosition(down.uptimeMillis, down.position)
+                    var turning = false; val p0 = pos.value
                     var lastTop = DialLayout.index(pos.value, n)
+                    scope.launch { pos.stop() }
                     while (true) {
                         val ev = awaitPointerEvent(PointerEventPass.Initial)
                         val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
                         if (!ch.pressed) break
+                        vt.addPosition(ch.uptimeMillis, ch.position)
                         val dx = ch.position.x - down.position.x; val dy = ch.position.y - down.position.y
                         if (!turning) {
                             if (kotlin.math.abs(dx) < slop && kotlin.math.abs(dy) < slop) continue
-                            val quick = ch.uptimeMillis - down.uptimeMillis < 110
-                            if (kotlin.math.abs(dy) > kotlin.math.abs(dx) * 1.1f && quick) break
-                            turning = true; last = ang(ch.position)
+                            if (kotlin.math.abs(dy) > kotlin.math.abs(dx)) break   // the page's scroll
+                            turning = true
                         }
-                        ch.consume(); touchedAt = System.currentTimeMillis()
-                        val a = ang(ch.position); var da = a - last; if (da > Math.PI) da -= (2 * Math.PI).toFloat(); if (da < -Math.PI) da += (2 * Math.PI).toFloat(); last = a
-                        val to = pos.value - (da / DialLayout.STEP).toFloat()
+                        ch.consume()
+                        val to = p0 - dx / per
                         scope.launch { pos.snapTo(to) }
                         val top = DialLayout.index(to, n)
-                        if (top != lastTop) { lastTop = top; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+                        if (top != lastTop) { lastTop = top; tick() }
                     }
                     if (turning) scope.launch {
-                        pos.animateTo(kotlin.math.round(pos.value), spring)
-                        pickKey = all[DialLayout.index(pos.value, n)].key
+                        // the fling: where it would coast to, rounded to a cover, never more than five covers on
+                        val v = -vt.calculateVelocity().x / per
+                        val coast = (v * .22f).coerceIn(-5f, 5f)
+                        val target = kotlin.math.round(pos.value + coast)
+                        var lt = DialLayout.index(pos.value, n)
+                        pos.animateTo(target, androidx.compose.animation.core.spring(dampingRatio = .85f, stiffness = 140f), initialVelocity = v) {
+                            val t = DialLayout.index(value, n); if (t != lt) { lt = t; tick() }
+                        }
+                        setPick(DialLayout.index(pos.value, n)); firm()
                     }
                 }
             }) {
@@ -201,9 +224,21 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                 Box(Modifier.align(Alignment.Center).size(sz.middle.dp).border(5.dp, Palette.bg, centreShape).border(7.dp, sc.accent, centreShape).clip(centreShape)
                     .clickable(onClick = cur.play).semantics { contentDescription = "Play ${cur.title}"; role = Role.Button }) {
                     ArtImage(cur.artKey, Modifier.fillMaxSize(), corner = (sz.middle * .18f).dp)
+                    // its name and a play button on the cover itself, as the web (owner, 6 Dec: "clearer text labels, tiles, play")
+                    Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000), Color(0xD9000000))))
+                        .padding(start = 12.dp, end = 10.dp, top = 28.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            KitTxt(cur.title, KitStyle.BODY, ipod = 14f, weight = FontWeight.Bold, maxLines = 1, color = Color(0xFFF4EFE6))
+                            if (cur.sub.isNotBlank()) KitTxt(cur.sub, KitStyle.SMALL, ipod = 12f, maxLines = 1, color = Color(0xCCF4EFE6))
+                        }
+                        Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(sc.accent), contentAlignment = Alignment.Center) {
+                            GlyphIcon(Glyph.PLAY, Modifier.size(22.dp), tint = Color(0xFF111111))
+                        }
+                    }
                 }
             }
-            MonoLabel(if (onList) "Playlists  ${pick - picks.size + 1}/${lists.size}" else "Quick picks  ${pick + 1}/${picks.size}", color = sc.onBg.copy(alpha = .75f))
+            MonoLabel(if (onList) "Your playlists  ${pick + 1}/${n}" else "Quick picks  ${pick + 1}/${n}", color = sc.onBg.copy(alpha = .75f))
             Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 MonoLabel(if (onList) "Playlist" else if (cur.now) "Playing now" else "Quick pick", color = sc.accent)
                 SerifTitle(cur.title, size = 24f, maxLines = 1, align = TextAlign.Center, italicWords = 0)

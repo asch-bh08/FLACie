@@ -163,6 +163,7 @@ builder.Services.AddSingleton<LyricsSyncService>();
 // "What's this song?" against the library's own fingerprints (6 Dec)
 builder.Services.AddSingleton<RecogniseService>();
 builder.Services.AddSingleton<RemixSearch>();
+builder.Services.AddSingleton<IRemixSearch>(sp => sp.GetRequiredService<RemixSearch>());
 builder.Services.AddSingleton<ILyricsTiming>(sp => sp.GetRequiredService<LyricsSyncService>());
 builder.Services.AddSingleton(sp => new LyricsService(sp.GetRequiredService<IHttpClientFactory>().CreateClient("catalog"), sp.GetRequiredService<JellyfinClient>(), Path.Combine(dataDir, "lyrics")));
 // one device id per server install, so Jellyfin lists FLACie Web as one device

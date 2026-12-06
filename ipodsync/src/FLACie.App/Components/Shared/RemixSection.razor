@@ -1,0 +1,61 @@
+@* SoundCloud's remixes, flips and edits in Search (owner, 6 Dec: "why do we not have remixes at all, like from SoundCloud? under the song when you
+   search it normally, the top result when you search for them"). Asked of FLACie Web's RemixSearch (yt-dlp's SoundCloud search); Download takes
+   the track's page through the song-link download, so it joins the library. The phone's search has the same section. *@
+@inherits UserComponent
+@inject IServiceProvider Services
+@if (found is { Count: > 0 } list)
+{
+    <section class="sr-dl sr-remix" aria-label="Remixes">
+        <h2 class="section k-section">@(Remixes.AskedFor(Query) ? "Remixes" : "Remixes and edits")</h2>
+        <p class="sr-dl-note">From SoundCloud@(Downloads.Allowed ? ": Download puts it in your library" : "").</p>
+        <ul class="tracks">
+            @foreach (var t in list.Take(Remixes.AskedFor(Query) ? 10 : 5))
+            {
+                <li class="track">
+                    <span class="track-main">
+                        <Cover ArtKey="@(t.ArtUrl is null ? null : Art.ExternalKey(t.ArtUrl))" Size="44" />
+                        <span class="track-text"><span class="track-title">@t.Title</span><span class="track-sub">Remix · @t.Artist@(t.Genre.Length > 0 ? " · " + t.Genre : "")</span></span>
+                    </span>
+                    <span class="track-time">@(t.DurationMs > 0 ? $"{t.DurationMs / 60000}:{t.DurationMs / 1000 % 60:00}" : "")</span>
+                    <span class="track-actions">
+                        @if (Downloads.Allowed)
+                        {
+                            @if (asked.Contains(t.Url)) { <span class="hint" role="status">Getting it…</span> }
+                            else { <button type="button" class="k-btn-sm" disabled="@(!Session.Services.Any)" @onclick="() => Get(t)" aria-label="@("Download " + t.Title)"><Icon Name="download" Size="16" />Download</button> }
+                        }
+                    </span>
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+@code {
+    [Parameter] public string Query { get; set; } = "";
+    [Inject] IDownloads Downloads { get; set; } = default!;
+    List<Remixes.Track>? found;
+    string shownFor = "\u0000";
+    readonly HashSet<string> asked = [];
+    CancellationTokenSource? cts;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var q = Query.Trim();
+        if (q == shownFor) return;
+        shownFor = q; found = null;
+        cts?.Cancel(); cts = new();
+        var me = cts.Token;
+        if (q.Length < 2 || Services.GetService(typeof(IRemixSearch)) is not IRemixSearch rs) return;
+        try
+        {
+            await Task.Delay(500, me);
+            var got = Remixes.Shown(await rs.Search(Session, q, me), q);
+            if (!me.IsCancellationRequested) { found = got; StateHasChanged(); }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    void Get(Remixes.Track t) { asked.Add(t.Url); Downloads.Link(Session, t.Url); }
+
+    public override void Dispose() { cts?.Cancel(); base.Dispose(); }
+}

@@ -54,3 +54,9 @@ public static partial class Remixes
     static string S(JsonObject o, string k) => o[k] is JsonValue v && v.TryGetValue<string>(out var s) ? s : "";
     static double D(JsonObject o, string k) => o[k] is JsonValue v && v.TryGetValue<double>(out var d) ? d : 0;
 }
+
+/// <summary>Finds SoundCloud's tracks for a search (FLACie Web's RemixSearch); the web's Search page asks it through this.</summary>
+public interface IRemixSearch
+{
+    Task<List<Remixes.Track>> Search(UserSession s, string q, CancellationToken ct);
+}

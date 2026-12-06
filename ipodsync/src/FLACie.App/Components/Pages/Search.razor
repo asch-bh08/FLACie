@@ -62,12 +62,16 @@ else
     <ExploreBar Compact="true" Changed="OnFilters" />
     @* F26.3: Playlists is one of the kind chips (one choice) and shows only playlists; genre and decade come from the Filters panel above.
        Downloadable (owner, 25 Nov) shows only the catalog's music below *@
+    @* a search naming a version ("fancy hoodtrap"): SoundCloud's remixes lead (owner, 6 Dec) *@
+    @if (Remixes.AskedFor(q) && kind is "" or "songs" or "downloadable") { <RemixSection Query="@q" /> }
     <ResultSections Query="@q" Rev="@X.Version" Context="Search" Made="@lists" ListsKind="true" AllLists="@filterLists" OnKind="KindPicked" ShowEmpty="@(!(webBusy || webSongs.Count > 0 || webAlbums.Count > 0))" OnQuery="Suggest" Downloadable="@(webSongs.Count + webAlbums.Count)"
                    CatalogTitles="@(webSongs.Select(s => s.Title).ToList())" CatalogTop="CatalogHero" />
     @if (webPaused) { <p class="hint" role="status">Online results are paused for a moment: that was a lot of searches in one minute. Your library's results are still here.</p> }
     @* music to download is songs and albums: not shown while Playlists or Artists is picked (F26.3). It comes last and quieter than the library's
        results (owner, 25 Nov: "heads will roll" showed downloads above the song the library has), and the catalog's copies of the song asked for,
        when the library has it, are folded under one line ("keep them irrelevant because we have the song") *@
+    @* a normal search: the song's remixes and edits under the library's results, before the catalog *@
+    @if (!Remixes.AskedFor(q) && q.Trim().Length >= 2 && kind is "" or "songs" or "downloadable") { <RemixSection Query="@q" /> }
     @if ((webBusy || webSongs.Count > 0 || webAlbums.Count > 0) && kind is "" or "songs" or "albums" or "downloadable")
     {
         var (rows, copies) = SearchLayout.FoldCopies(ShownWebSongs(), s => s.Title, askedSong);

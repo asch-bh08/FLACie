@@ -33,7 +33,8 @@ object AppShortcuts {
 
     private fun plain(ctx: Context, id: String, short: String, long: String, icon: Int, action: String, rank: Int) =
         ShortcutInfoCompat.Builder(ctx, id).setShortLabel(short).setLongLabel(long).setIcon(IconCompat.createWithResource(ctx, icon))
-            .setIntent(open(ctx, action)).setRank(rank).build()
+            // What's this song? listens in the background, so the song in another app keeps playing (RecogniseInBackground.kt)
+            .setIntent(if (action == RECOGNISE) Intent(ctx, RecogniseTrampoline::class.java).setAction(Intent.ACTION_VIEW).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) else open(ctx, action)).setRank(rank).build()
 
     /** Sets the menu (off the main thread: the cover is read from the disk). Quiet on any failure: it's a convenience. */
     fun publish(app: App) {

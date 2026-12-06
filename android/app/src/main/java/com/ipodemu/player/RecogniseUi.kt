@@ -194,7 +194,7 @@ private const val REC_BARS = 44
  * The phone's mic as AAC in an MP4, mono 44.1 kHz at 48 kbps (~60 KB for the ten seconds; the server reads anything ffmpeg does). VOICE_RECOGNITION
  * rather than MIC: phones may run noise suppression on MIC, which takes the music away with the noise. Null when the mic can't start.
  */
-private fun startRecorder(ctx: Context, file: File): MediaRecorder? {
+internal fun startRecorder(ctx: Context, file: File): MediaRecorder? {
     @Suppress("DEPRECATION")
     val r = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(ctx) else MediaRecorder()
     return try {
@@ -213,7 +213,7 @@ private fun startRecorder(ctx: Context, file: File): MediaRecorder? {
 }
 
 /** Stops and lets go of the mic; false when nothing usable was written (stop() throws then). */
-private fun stopRecorder(r: MediaRecorder): Boolean {
+internal fun stopRecorder(r: MediaRecorder): Boolean {
     val ok = try { r.stop(); true } catch (_: Exception) { false }
     try { r.release() } catch (_: Exception) { }
     return ok

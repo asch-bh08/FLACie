@@ -5,6 +5,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />
@@ -121,6 +122,15 @@
         </activity>
         <!-- Quick Settings (owner, 6 Dec: "the top right swipe-down menu"; mockups Q1/Q2, ui/Tiles.kt): What's this song? opens the listen screen,
              FLACie plays and pauses with the song's name under it -->
+        <!-- What's this song? in the background from the tile and the shortcut (6 Dec): a trampoline that shows nothing, and the mic service -->
+        <activity
+            android:name=".ui.RecogniseTrampoline"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <service android:name=".ui.RecogniseListenService" android:exported="false" android:foregroundServiceType="microphone" />
         <service
             android:name=".ui.RecogniseTile"
             android:exported="true"

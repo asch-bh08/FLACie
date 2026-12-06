@@ -24,6 +24,18 @@ private fun TileService.openApp(action: String?) {
     if (isLocked) unlockAndRun { go() } else go()
 }
 
+/** Starts [RecogniseTrampoline] from a tile, closing the shade (a PendingIntent from Android 14); it starts the background listen and closes. */
+@SuppressLint("StartActivityAndCollapseDeprecated")
+@Suppress("DEPRECATION")
+private fun TileService.listenInBackground() {
+    val i = Intent(this, RecogniseTrampoline::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    fun go() {
+        if (Build.VERSION.SDK_INT >= 34) startActivityAndCollapse(PendingIntent.getActivity(this, 7, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        else startActivityAndCollapse(i)
+    }
+    if (isLocked) unlockAndRun { go() } else go()
+}
+
 /**
  * Quick Settings: "What's this song?" (owner, 6 Dec: "the top right swipe-down menu"; mockup Q1/Q2). One tap closes the shade and opens the listen
  * screen, which starts listening at once. Greyed with the reason when there is no FLACie Web to match against (the mockup's offline state).
@@ -41,8 +53,9 @@ class RecogniseTile : TileService() {
 
     override fun onClick() {
         if (!RecogniseWeb.available(App.of(this).prefs)) { openApp(null); return }
-        qsTile?.let { it.state = Tile.STATE_ACTIVE; it.subtitle = "Opening…"; it.updateTile() }
-        openApp(AppShortcuts.RECOGNISE)
+        qsTile?.let { it.state = Tile.STATE_ACTIVE; it.subtitle = "Listening…"; it.updateTile() }
+        // listens in the background (RecogniseInBackground.kt): what's playing in another app keeps playing (owner, 6 Dec)
+        listenInBackground()
     }
 }
 

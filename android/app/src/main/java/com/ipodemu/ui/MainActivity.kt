@@ -102,6 +102,18 @@ class MainActivity : ComponentActivity() {
     private fun handleIntent(intent: Intent?) {
         // the icon's long-press menu (S2) and the Quick Settings tile: What's this song?, Carry on, the DJ, Search, Favourites (owner, 6 Dec)
         if (AppShortcuts.handle(app, intent?.action)) { intent?.action = null; return }
+        // What's this song? answered in the background (RecogniseInBackground.kt): "Carry on from 1:42" / "Play from the start" on its notification
+        if (intent?.action == RecogniseListenService.PLAY) {
+            val t = intent.getStringExtra("path")?.let { app.library.byPath()[it] }
+            if (t != null) { app.player.playFrom(listOf(t), 0, intent.getLongExtra("atMs", 0L)); app.ui.requestNowPlaying() }
+            getSystemService(android.app.NotificationManager::class.java).cancel(RecogniseListenService.RESULT_ID)
+            intent.action = null; return
+        }
+        if (intent?.action == Intent.ACTION_SEARCH && intent.hasExtra("query")) {
+            app.ui.searchQuery = intent.getStringExtra("query").orEmpty(); app.ui.openRequest = com.ipodemu.UiState.OPEN_SEARCH
+            getSystemService(android.app.NotificationManager::class.java).cancel(RecogniseListenService.RESULT_ID)
+            intent.action = null; return
+        }
         // a home-screen widget's cover or song name (6 Dec): Now Playing
         if (intent?.action == com.ipodemu.ui.widget.FlacieWidget.OPEN_NOW_PLAYING) { if (app.player.hasQueue) { ipodView?.openNowPlaying(); app.ui.requestNowPlaying() }; intent.action = null; return }
         if (intent?.action == android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) {

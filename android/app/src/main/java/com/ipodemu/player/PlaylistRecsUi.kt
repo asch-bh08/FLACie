@@ -53,15 +53,17 @@ fun PlaylistRecsSection(playlistId: String, songs: List<Track>, title: String) {
     val ticked = remember(playlistId) { androidx.compose.runtime.mutableStateListOf<String>() }
     val inList = songs.mapTo(HashSet()) { it.matchKey }
     LaunchedEffect(playlistId, skip) {
-        picks = null
         val key = ud.playlists.firstOrNull { it.id == playlistId }?.let { it.jfId ?: it.id } ?: playlistId
+        val store = app.getSharedPreferences("playlist_recs", android.content.Context.MODE_PRIVATE)
+        val slot = "$key#$skip"
+        fun mine(raw: List<PlaylistRecs.Pick>) = PlaylistRecs.onPhone(raw, { p -> app.library.resolve(p.path, p.title to p.artist) }, inList)
+        // the last answer at once (shown while the server is asked again), else the placeholders
+        val kept = withContext(Dispatchers.IO) { PlaylistRecs.saved(store, slot)?.let(::mine) }
+        picks = kept?.takeIf { it.isNotEmpty() }
         val got = try {
-            withContext(Dispatchers.IO) {
-                val raw = web.recommendPlaylist(key, PlaylistRecs.N, skip)
-                PlaylistRecs.onPhone(raw, { p -> app.library.resolve(p.path, p.title to p.artist) }, inList)
-            }
+            withContext(Dispatchers.IO) { web.recommendPlaylist(key, PlaylistRecs.N, skip).also { PlaylistRecs.save(store, slot, it) }.let(::mine) }
         } catch (_: Exception) { null }
-        if (got.isNullOrEmpty()) failed = true else picks = got
+        if (got.isNullOrEmpty()) { if (picks == null) failed = true } else picks = got
     }
     if (failed) return
     // on a playlist page: a glass card of its own, as on the web (PlaylistLookUi.kt)

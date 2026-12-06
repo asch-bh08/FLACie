@@ -1,0 +1,55 @@
+using System.Collections.Concurrent;
+using System.Text.Json.Nodes;
+using FLACie.Core;
+
+namespace FLACie.Server;
+
+/// <summary>
+/// GET /api/remixes?q=: SoundCloud's remixes, flips and edits for a search (<see cref="Remixes"/>), from flacie-ytdl's /find-tracks (yt-dlp's
+/// SoundCloud search, the owner's pick). Kept 30 minutes per search, so typing and coming back don't ask again; a pick downloads through
+/// /api/downloads/start {url}. Empty when the download services aren't set up or SoundCloud can't be reached.
+/// </summary>
+public sealed class RemixSearch(IHttpClientFactory hf, ILogger<RemixSearch> log)
+{
+    readonly ConcurrentDictionary<string, (DateTime At, List<Remixes.Track> Found)> cache = new();
+    readonly ConcurrentDictionary<string, Task<List<Remixes.Track>>> flights = new();
+
+    public async Task<List<Remixes.Track>> Search(UserSession s, string q, CancellationToken ct)
+    {
+        q = q.Trim();
+        if (q.Length < 2 || s.Services.FileMoverUrl.Length == 0) return [];
+        var key = q.ToLowerInvariant();
+        if (cache.TryGetValue(key, out var hit) && DateTime.UtcNow - hit.At < TimeSpan.FromMinutes(30)) return hit.Found;
+        // the same search asked twice at once (typing, two devices) asks SoundCloud once
+        var task = flights.GetOrAdd(key, _ => Ask(s, q, key));
+        try { return await task.WaitAsync(ct); }
+        finally { if (task.IsCompleted) flights.TryRemove(key, out _); }
+    }
+
+    async Task<List<Remixes.Track>> Ask(UserSession s, string q, string key)
+    {
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Post, s.Services.FileMoverUrl.TrimEnd('/') + "/find-tracks")
+            { Content = new StringContent(new JsonObject { ["q"] = q }.ToJsonString(), System.Text.Encoding.UTF8, "application/json") };
+            req.Headers.TryAddWithoutValidation("X-Api-Key", s.Services.FileMoverKey);
+            using var res = await hf.CreateClient("downloads").SendAsync(req);
+            if (!res.IsSuccessStatusCode) { log.LogInformation("Remixes: find-tracks answered {Code}", (int)res.StatusCode); return []; }
+            var found = Remixes.Parse(JsonNode.Parse(await res.Content.ReadAsStringAsync()), q);
+            cache[key] = (DateTime.UtcNow, found);
+            if (cache.Count > 400) foreach (var old in cache.Where(c => DateTime.UtcNow - c.Value.At > TimeSpan.FromMinutes(30)).Select(c => c.Key).ToList()) cache.TryRemove(old, out _);
+            return found;
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException) { return []; }
+        finally { flights.TryRemove(key, out _); }
+    }
+
+    public static void Map(WebApplication app) =>
+        app.MapGet("/api/remixes", async (HttpContext ctx, string? q, SessionStore store, JellyfinClient jf, RemixSearch rs) =>
+        {
+            if (await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } s) return Results.Unauthorized();
+            var query = q ?? "";
+            var shown = Remixes.Shown(await rs.Search(s, query, ctx.RequestAborted), query).Take(10);
+            return Results.Ok(new { asked = Remixes.AskedFor(query), remixes = shown.Select(t => new { title = t.Title, artist = t.Artist, url = t.Url, artUrl = t.ArtUrl, durationMs = t.DurationMs, genre = t.Genre }) });
+        });
+}

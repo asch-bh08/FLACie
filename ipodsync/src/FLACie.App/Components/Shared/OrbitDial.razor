@@ -16,7 +16,7 @@
         @for (var i = 0; i < All.Count; i++)
         {
             var at = i; var item = All[i];
-            <button type="button" class="odial-item @(at == cur ? "chosen" : "") @(at >= Picks.Count ? "pl" : "")" data-i="@at" @key="item.Key"
+            <button type="button" class="odial-item @(at == cur ? "chosen" : "") @(at >= Picks.Count ? "pl" : "")" data-i="@at" @key="item.Key" data-warm="@item.Warm"
                     aria-pressed="@(at == cur ? "true" : "false")" aria-label="@((at >= Picks.Count ? "Playlist " : "") + item.Title + (item.Sub.Length > 0 ? ", " + item.Sub : ""))" title="@item.Title"
                     @onclick="() => Pick(at)">
                 <Cover ArtKey="@item.ArtKey" Size="96" />
@@ -27,7 +27,7 @@
         {
             <div class="odial-mid">
                 <Cover ArtKey="@c.ArtKey" Full="true" />
-                <button type="button" class="odial-play" data-np @onclick="() => c.Play()" aria-label="@("Play " + c.Title)" title="Play"></button>
+                <button type="button" class="odial-play" data-np data-warm="@c.Warm" @onclick="() => c.Play()" aria-label="@("Play " + c.Title)" title="Play"></button>
             </div>
         }
     </div>

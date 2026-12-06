@@ -28,6 +28,8 @@ for (const [name, w, h] of [['PC 1440x900', 1440, 900], ['laptop 1280x720', 1280
     expect(await shown(page)).toBe(Math.min(7, total));
     const title = dial.locator('.opair-caption b');
     const first = await title.textContent();
+    // the mouse on the ring holds the drift still, as a person's would before a click
+    await dial.locator('.odial-mid').hover();
     // the covers round the top: the one right of the pick
     const next = page.locator('.odial-item[data-i="1"]');
     await next.hover();

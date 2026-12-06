@@ -54,7 +54,8 @@ test('a Home song pointed at before it is pressed starts without waiting for its
   // finds (3 here). A click picks it into the middle; the middle plays.
   await page.locator('.odial-item:not(.pl)').first().waitFor({ state: 'attached', timeout: 30_000 });
   await page.evaluate(() => { const all = document.querySelectorAll('.odial-item:not(.pl)'); (all[all.length - 1] as HTMLElement).click(); });
-  await page.waitForTimeout(2200);   // a person looking at it before the click
+  await page.locator('.odial-play').hover();   // the pointer resting on the big cover before the click warms the song (data-warm)
+  await page.waitForTimeout(2200);
   const ms = await page.evaluate(async () => {
     const w = window as any; const before = w.__flaciePlayingAt || 0; const t0 = performance.now();
     (document.querySelector('.odial-play') as HTMLElement).click();

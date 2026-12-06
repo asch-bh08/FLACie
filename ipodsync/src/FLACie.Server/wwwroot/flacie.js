@@ -2675,7 +2675,7 @@ document.addEventListener("click", (e) => {
       } else if (d.v) {
         d.p += d.v * dt; d.v *= Math.exp(-dt * 3.2); d.dirty = true;
         if (Math.abs(d.v) < .9) { d.v = 0; d.target = Math.round(d.p); }
-      } else if (!still() && !document.hidden && t - d.idle > 2200 && d.visible) { d.p += .04 * dt; d.dirty = true; }
+      } else if (!still() && !document.hidden && !d.over && t - d.idle > 2200 && d.visible) { d.p += .04 * dt; d.dirty = true; }
       if (d.dirty) { d.dirty = false; draw(d); }
     }
     if (dials.size) requestAnimationFrame(frame); else running = false;
@@ -2688,6 +2688,9 @@ document.addEventListener("click", (e) => {
     new IntersectionObserver((es) => { d.visible = es.some(e => e.isIntersecting); }).observe(stage);
     const ang = (e) => { const r = stage.getBoundingClientRect(); return Math.atan2(e.clientY - r.top - d.cy, e.clientX - r.left - d.cx); };
     let st = null, moved = false;
+    // the drift holds still while a mouse is over the ring, so a cover never slides out from under the pointer as it is clicked
+    stage.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") d.over = true; });
+    stage.addEventListener("pointerleave", () => { d.over = false; d.idle = performance.now(); });
     stage.addEventListener("pointerdown", (e) => {
       if (e.button > 0) return;
       st = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now(), a: ang(e), acc: 0, p0: d.p, samples: [], touch: e.pointerType !== "mouse" };

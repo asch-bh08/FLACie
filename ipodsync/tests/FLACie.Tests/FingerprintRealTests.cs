@@ -21,10 +21,12 @@ public class FingerprintRealTests(ITestOutputHelper out_)
         var dir = Environment.GetEnvironmentVariable("FLACIE_FP_DIR");
         if (dir is null || !Directory.Exists(dir)) return;
         var songs = Directory.GetFiles(dir, "*.raw").ToDictionary(Path.GetFileNameWithoutExtension, Load);
-        var ix = new FingerprintIndex();
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        foreach (var (k, pcm) in songs) ix.Add(k, Fingerprint.Of(pcm));
-        out_.WriteLine($"indexed {songs.Count} songs in {sw.ElapsedMilliseconds} ms");
+        var hashed = songs.Select(kv => (kv.Key, (IReadOnlyList<Fingerprint.Hash>)Fingerprint.Of(kv.Value))).ToList();
+        out_.WriteLine($"indexed {songs.Count} songs in {sw.ElapsedMilliseconds} ms, {hashed.Sum(h => h.Item2.Count) / songs.Values.Sum(v => v.Length / (double)Fingerprint.Rate):0} hashes a second");
+        var file = Path.GetTempFileName();
+        FingerprintStore.Build(hashed).Save(file);
+        var ix = FingerprintStore.Load(file)!; File.Delete(file);
         var rnd = new Random(3);
         foreach (var (k, pcm) in songs)
             foreach (var at in new[] { 20.0, 75.0, 140.0 })
@@ -33,7 +35,7 @@ public class FingerprintRealTests(ITestOutputHelper out_)
                     var a = (int)(at * Fingerprint.Rate); var n = 8 * Fingerprint.Rate;
                     var clip = new float[n];
                     for (var i = 0; i < n; i++) clip[i] = 0.5f * pcm[a + i] + (float)((rnd.NextDouble() - .5) * 2 * noise);
-                    var m = ix.Best(Fingerprint.Of(clip));
+                    var m = ix.Top(Fingerprint.Of(clip)).FirstOrDefault();
                     out_.WriteLine($"{k} at {at}s noise {noise}: {m}");
                     Assert.Equal(k, m!.Id);
                 }

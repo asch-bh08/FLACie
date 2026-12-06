@@ -15,9 +15,11 @@ public class FingerprintTests
         var note = 0; double f = 0, bass = 0;
         for (var i = 0; i < n; i++)
         {
-            if (i % (Fingerprint.Rate / 4) == 0) { note++; f = 220 * Math.Pow(2, rnd.Next(0, 24) / 12.0); if (note % 4 == 0) bass = 55 * Math.Pow(2, rnd.Next(0, 12) / 12.0); }
+            if (i % (Fingerprint.Rate / 8) == 0) { note++; f = 220 * Math.Pow(2, rnd.Next(0, 36) / 12.0); if (note % 4 == 0) bass = 55 * Math.Pow(2, rnd.Next(0, 12) / 12.0); }
             var t = i / (double)Fingerprint.Rate;
-            x[i] = (float)(0.4 * Math.Sin(2 * Math.PI * f * t) + 0.15 * Math.Sin(2 * Math.PI * 2 * f * t) + 0.25 * Math.Sin(2 * Math.PI * bass * t)
+            // a melody with its harmonics, a second voice a fifth up an octave, a bass line, a drum tick: enough strong peaks to thin, as real music has
+            x[i] = (float)(0.4 * Math.Sin(2 * Math.PI * f * t) + 0.15 * Math.Sin(2 * Math.PI * 2 * f * t) + 0.12 * Math.Sin(2 * Math.PI * 3 * f * t)
+                + 0.2 * Math.Sin(2 * Math.PI * f * 3 * t * (1 + (note % 3) * 0.12)) + 0.25 * Math.Sin(2 * Math.PI * bass * t)
                 + (i % (Fingerprint.Rate / 2) < 80 ? (rnd.NextDouble() - 0.5) : 0));
         }
         return x;

@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { setupDone } from './setup-done';
 
 // Home's circle selector, mockup 11 (owner, 6 Dec): one ring round the big cover with every Quick pick and then every playlist, seven out at a
 // time. Pointing at a cover leaves the middle alone; a click picks it (never plays); the middle plays; a drag round the ring turns it and picks
@@ -12,6 +13,7 @@ async function signIn(page: Page) {
   await page.waitForURL((u) => !u.pathname.startsWith('/login'));
   await page.waitForLoadState('load');
   await page.waitForTimeout(1500);
+  if (new URL(page.url()).pathname === '/') await setupDone(page);   // the circle selector waits for the setup guide's Done
 }
 
 const shown = (page: Page) => page.locator('.odial-item').evaluateAll((els) => els.filter((e) => getComputedStyle(e).visibility !== 'hidden' && +getComputedStyle(e).opacity > .05).length);

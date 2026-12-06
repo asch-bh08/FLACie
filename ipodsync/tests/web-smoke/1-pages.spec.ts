@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { setupDone } from './setup-done';
 
 // Every page of FLACie Web, signed in against the mock Jellyfin (see mock-jellyfin.mjs): each must open, show its content,
 // and raise no page error or Blazor error banner.
@@ -26,6 +27,7 @@ async function signIn(page: Page) {
   // let the page we land on finish loading, so leaving it for the page under test does not abort it half way
   await page.waitForLoadState('load');
   await page.waitForTimeout(1500);
+  if (new URL(page.url()).pathname === '/') await setupDone(page);   // the circle selector waits for the setup guide's Done
 }
 
 test.beforeEach(async ({ page }) => {

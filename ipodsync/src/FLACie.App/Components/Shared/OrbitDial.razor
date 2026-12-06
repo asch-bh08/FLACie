@@ -6,7 +6,7 @@
    middle (a rounded square) plays; pointing at a cover never changes it. The phone app has the same dial (player/Infinity.kt). *@
 @implements IAsyncDisposable
 @inject IJSRuntime Js
-<section class="odial" aria-label="Quick picks and your playlists">
+<section class="odial @Class" aria-label="@(Lists.Count == 0 ? "Quick picks" : Picks.Count == 0 ? "Your playlists" : "Quick picks and your playlists")">
     <div class="odial-chips" role="tablist" aria-label="Show">
         @if (Picks.Count > 0) { <button type="button" role="tab" class="@(cur < Picks.Count ? "on" : "")" aria-selected="@(cur < Picks.Count ? "true" : "false")" @onclick="() => Jump(0)">Quick picks</button> }
         @if (Lists.Count > 0) { <button type="button" role="tab" class="@(cur >= Picks.Count ? "on" : "")" aria-selected="@(cur >= Picks.Count ? "true" : "false")" @onclick="() => Jump(Picks.Count)">Your playlists</button> }
@@ -36,23 +36,7 @@
     @if (Current is { } cap)
     {
         <div class="odial-count" aria-hidden="true">@(cur < Picks.Count ? $"Quick picks  {cur + 1}/{Picks.Count}" : $"Playlists  {cur - Picks.Count + 1}/{Lists.Count}")</div>
-        <div class="opair-caption" aria-live="polite"><span class="opair-kind">@(cur < Picks.Count ? (cap.Now ? "PLAYING NOW" : "QUICK PICK") : "PLAYLIST")</span><b>@cap.Title</b>@if (cap.Sub.Length > 0) { <small>@cap.Sub</small> }</div>
-        @if (cap.Songs?.Invoke() is { Count: > 0 } songs)
-        {
-            var isList = cur >= Picks.Count;
-            <div class="opair-rows cur odial-rows">
-                <div class="opair-rows-head"><span><b>@(isList ? "In" : "From the album")</b> · @(isList ? cap.Title : (songs[0].Album.Length > 0 ? songs[0].Album : cap.Title))</span>
-                    @if (cap.Href is { } href) { <a href="@href">See all</a> } else if (!isList) { <a href="/album/@Uri.EscapeDataString(songs[0].AlbumKey)">See all</a> }</div>
-                @for (var ri = 0; ri < Math.Min(3, songs.Count); ri++)
-                {
-                    var at = ri; var t = songs[ri];
-                    <button type="button" class="opair-row" @onclick="() => PlayRow is null ? Task.CompletedTask : PlayRow(songs, at, cap.Title)">
-                        <Cover ArtKey="@t.ArtKey" Size="40" /><span class="opair-row-text"><b>@t.Title</b><small>@t.Artist</small></span>
-                        <span class="opair-row-time">@(t.DurationMs > 0 ? $"{t.DurationMs / 60000}:{t.DurationMs / 1000 % 60:00}" : "")</span>
-                    </button>
-                }
-            </div>
-        }
+        @if (Text) { <OrbitCaption Item="@cap" IsList="@(cur >= Picks.Count)" PlayRow="@PlayRow" Class="odial-text" /> }
     }
 </section>
 
@@ -63,13 +47,18 @@
     [Parameter] public IReadOnlyList<Orbit.Item> Lists { get; set; } = [];
     /// <summary>Plays one of the songs listed under the dial (the list, the place in it, what it is called).</summary>
     [Parameter] public Func<IReadOnlyList<FLACie.Core.Track>, int, string, Task>? PlayRow { get; set; }
+    /// <summary>The name and songs of the picked one under (or, with room, beside) the dial; off when Home shows them between two dials.</summary>
+    [Parameter] public bool Text { get; set; } = true;
+    [Parameter] public string Class { get; set; } = "";
+    /// <summary>The picked one changed (Home's middle between two dials).</summary>
+    [Parameter] public EventCallback<Orbit.Item?> OnItem { get; set; }
     /// <summary>The picked cover changed: Home takes its colours from it (as the phone app).</summary>
     [Parameter] public EventCallback<string?> OnChosen { get; set; }
 
     ElementReference stage;
     DotNetObjectReference<OrbitDial>? me;
     int cur = -1, shownCount = -1;
-    string? chosenKey, toldArt = "\u0000";
+    string? chosenKey, toldArt = "\u0000", toldKey = "\u0000";
 
     List<Orbit.Item> All => [.. Picks, .. Lists];
     Orbit.Item? Current => cur >= 0 && cur < All.Count ? All[cur] : null;
@@ -89,6 +78,7 @@
         if (first) { me = DotNetObjectReference.Create(this); try { await Js.InvokeVoidAsync("flacie.orbitDial", stage, me, Math.Max(0, cur)); } catch (Exception) { } }
         else if (All.Count != shownCount) { try { await Js.InvokeVoidAsync("flacie.orbitDialLayout", stage); } catch (Exception) { } }
         shownCount = All.Count;
+        if (Current?.Key != toldKey) { toldKey = Current?.Key; await OnItem.InvokeAsync(Current); }
         var art = Current?.ArtKey;
         if (art != toldArt) { toldArt = art; await OnChosen.InvokeAsync(art); }
     }

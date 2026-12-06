@@ -19,7 +19,7 @@ async function signIn(page: Page) {
 const shown = (page: Page) => page.locator('.odial-item').evaluateAll((els) => els.filter((e) => getComputedStyle(e).visibility !== 'hidden' && +getComputedStyle(e).opacity > .05).length);
 
 for (const [name, w, h] of [['PC 1440x900', 1440, 900], ['laptop 1280x720', 1280, 720], ['phone 390x844', 390, 844], ['Fold open 673x841', 673, 841]] as const) {
-  test(`the dial on a ${name}: seven out, pointing leaves the middle, a click picks, the middle plays, all on screen`, async ({ page }) => {
+  test(`the dial on a ${name}: seven out, resting the mouse on a cover picks it, a click picks, the middle plays, all on screen`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: w, height: h });
     await signIn(page);
@@ -28,17 +28,20 @@ for (const [name, w, h] of [['PC 1440x900', 1440, 900], ['laptop 1280x720', 1280
     await dial.locator('.odial-stage').evaluate((e) => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(800);
     const total = await page.locator('.odial-item').count();
     expect(await shown(page)).toBe(Math.min(7, total));
-    const title = dial.locator('.opair-caption b');
+    const title = dial.locator('.ocap-text b');
     const first = await title.textContent();
+    expect(first).toBeTruthy();
     // the mouse on the ring holds the drift still, as a person's would before a click
     await dial.locator('.odial-mid').hover();
-    // the covers round the top: the one right of the pick
+    // the covers round the top: the one right of the pick. Resting the mouse on it makes it the big one (owner, 6 Dec: "hover changes the
+    // cover selected in the middle"), and playing nothing
     const next = page.locator('.odial-item[data-i="1"]');
-    await next.hover();
-    await page.waitForTimeout(600);
-    await expect(title).toHaveText(first!);
     const playingBefore = await page.evaluate(() => (window as any).flacie.playing());
     const name1 = (await next.getAttribute('aria-label'))!.replace(/^Playlist /, '').split(',')[0];
+    if (test.info().project.use.hasTouch !== true && w > 700) {
+      await next.hover();
+      await expect(title).toHaveText(name1, { timeout: 5000 });
+    }
     await next.click();
     await expect(title).toHaveText(name1, { timeout: 5000 });
     await page.waitForTimeout(800);

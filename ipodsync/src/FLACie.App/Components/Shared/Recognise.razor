@@ -64,10 +64,11 @@
         open = true; tab = fromTab; state = "listen"; error = null; Found = null; guesses.Clear(); levels.Clear(); ready = true;
         StateHasChanged();
         me ??= DotNetObjectReference.Create(this);
-        string json;
+        string? json = null;
         try { json = await Js.InvokeAsync<string>("flacie.recognise", TimeSpan.FromSeconds(60), me, fromTab); }
-        catch (Exception) { json = "{\"error\":\"FLACie couldn't listen.\"}"; }
+        catch (Exception) { }
         state = "done";
+        if (json is null) { error = "FLACie couldn't listen."; StateHasChanged(); return; }
         var o = System.Text.Json.Nodes.JsonNode.Parse(json);
         error = o?["error"]?.GetValue<string>();
         ready = o?["ready"]?.GetValue<bool>() ?? true;

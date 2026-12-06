@@ -17,7 +17,11 @@ public static class Fingerprint
     public const double StepSeconds = Hop / (double)Rate;
     // the bands peaks are looked for in (FFT bins of 7.8 Hz): ~100 Hz to ~3.4 kHz, where melodies and voices are and a phone's mic hears well
     static readonly int[] Bands = [13, 25, 40, 60, 90, 130, 190, 280, 435];
-    const int FanOut = 5, MaxDt = 63, MinDt = 1;
+    const int FanOut = 4, MaxDt = 63, MinDt = 1;
+    /// <summary>A peak is kept only when fewer than this many louder ones are within <see cref="ThinFrames"/> of it: about 6 a second, so the
+    /// whole library (14,400 songs) fits in a few hundred MB. The rule looks only at the peak's own neighbourhood, so a clip and the song it was
+    /// cut from keep the same peaks wherever the clip starts.</summary>
+    const int ThinKeep = 3, ThinFrames = 8;
 
     /// <summary>One hash: a pair of peaks, and when the first of them is (in steps of <see cref="StepSeconds"/>).</summary>
     public readonly record struct Hash(uint Key, int At);
@@ -55,6 +59,7 @@ public static class Fingerprint
         var re = new float[Fft]; var im = new float[Fft]; var mag = new float[Fft / 2];
         var avg = new float[Bands.Length - 1];
         var cand = new List<(float Level, int Bin)>(Bands.Length);
+        var levels = new List<float>(frames * 3);
         for (var t = 0; t < frames; t++)
         {
             var off = t * Hop;
@@ -71,9 +76,19 @@ public static class Fingerprint
                 if (t > 0 && lv > avg[b] + 2.0f) cand.Add((lv - avg[b], best));
                 avg[b] = t == 0 ? lv : avg[b] * 0.9f + lv * 0.1f;
             }
-            foreach (var c in cand.OrderByDescending(c => c.Level).Take(3).OrderBy(c => c.Bin)) peaks.Add((t, c.Bin));
+            foreach (var c in cand.OrderByDescending(c => c.Level).Take(3).OrderBy(c => c.Bin)) { peaks.Add((t, c.Bin)); levels.Add(c.Level); }
         }
-        return peaks;
+        // thinned: the strongest few in every half second
+        var kept = new List<(int, int)>(peaks.Count / 4);
+        for (int i = 0, lo = 0; i < peaks.Count; i++)
+        {
+            while (peaks[lo].Item1 < peaks[i].Item1 - ThinFrames) lo++;
+            var louder = 0;
+            for (var j = lo; j < peaks.Count && peaks[j].Item1 <= peaks[i].Item1 + ThinFrames && louder < ThinKeep; j++)
+                if (levels[j] > levels[i] || (levels[j] == levels[i] && j < i)) louder++;
+            if (louder < ThinKeep) kept.Add(peaks[i]);
+        }
+        return kept;
     }
 
     /// <summary>In-place radix-2 FFT.</summary>
@@ -154,4 +169,92 @@ public sealed class FingerprintIndex
         var diff = (int)(top.Key & 0x1FFFFF); if (diff > 0xFFFFF) diff -= 0x200000;
         return new Match(songs[(int)(top.Key >> 21)], top.Value, perSong.Count > 1 ? perSong[1].Value : 0, diff * Fingerprint.StepSeconds);
     }
+}
+
+/// <summary>
+/// The whole library's fingerprints packed for lookup (14,400 songs in a few hundred MB): a table of where each of the 2^24 possible hashes starts,
+/// then every (song, time) entry as one 32-bit number (15 bits of song, 17 of time: songs up to 70 minutes). Built from each song's own hash list,
+/// saved and loaded as one file.
+/// </summary>
+public sealed class FingerprintStore
+{
+    const int Keys = 1 << 24, SongBits = 15, TimeBits = 17;
+    public const int MaxSongs = 1 << SongBits;
+    readonly uint[] start;      // Keys + 1
+    readonly uint[] entries;
+    public IReadOnlyList<string> Ids { get; }
+
+    FingerprintStore(uint[] start, uint[] entries, IReadOnlyList<string> ids) { this.start = start; this.entries = entries; Ids = ids; }
+
+    /// <summary>Packs [songs] (an id each, and its hashes); songs past <see cref="MaxSongs"/> are left out.</summary>
+    public static FingerprintStore Build(IReadOnlyList<(string Id, IReadOnlyList<Fingerprint.Hash> Hashes)> songs)
+    {
+        var n = Math.Min(songs.Count, MaxSongs);
+        var count = new uint[Keys + 1];
+        for (var s = 0; s < n; s++) foreach (var h in songs[s].Hashes) count[h.Key & (Keys - 1)]++;
+        var start = new uint[Keys + 1];
+        for (var k = 0; k < Keys; k++) start[k + 1] = start[k] + count[k];
+        var entries = new uint[start[Keys]];
+        var at = (uint[])start.Clone();
+        for (var s = 0; s < n; s++)
+            foreach (var h in songs[s].Hashes)
+                if (h.At < 1 << TimeBits) entries[at[h.Key & (Keys - 1)]++] = (uint)s << TimeBits | (uint)h.At;
+        return new FingerprintStore(start, entries, [.. songs.Take(n).Select(x => x.Id)]);
+    }
+
+    /// <summary>The songs that best match a clip, best first: how many hashes lined up, and where in the song the clip starts.</summary>
+    public List<FingerprintIndex.Match> Top(IReadOnlyList<Fingerprint.Hash> clip, int n = 3)
+    {
+        var votes = new Dictionary<long, int>();
+        foreach (var h in clip)
+        {
+            var k = h.Key & (Keys - 1);
+            for (var i = start[k]; i < start[k + 1]; i++)
+            {
+                var e = entries[i]; long song = e >> TimeBits; var t = (int)(e & ((1 << TimeBits) - 1));
+                var key = song << 21 | (uint)((t - h.At) & 0x1FFFFF);
+                votes[key] = votes.GetValueOrDefault(key) + 1;
+            }
+        }
+        var best = votes.GroupBy(v => v.Key >> 21).Select(g => g.MaxBy(v => v.Value)).OrderByDescending(v => v.Value).Take(n + 1).ToList();
+        var res = new List<FingerprintIndex.Match>();
+        for (var i = 0; i < Math.Min(n, best.Count); i++)
+        {
+            var diff = (int)(best[i].Key & 0x1FFFFF); if (diff > 0xFFFFF) diff -= 0x200000;
+            res.Add(new FingerprintIndex.Match(Ids[(int)(best[i].Key >> 21)], best[i].Value, i + 1 < best.Count ? best[i + 1].Value : 0, diff * Fingerprint.StepSeconds));
+        }
+        return res;
+    }
+
+    public void Save(string file)
+    {
+        var tmp = file + ".tmp";
+        using (var w = new BinaryWriter(File.Create(tmp)))
+        {
+            w.Write(0x46504631); w.Write(Ids.Count); foreach (var id in Ids) w.Write(id);
+            w.Write(entries.Length);
+            foreach (var x in start) w.Write(x);
+            foreach (var x in entries) w.Write(x);
+        }
+        File.Move(tmp, file, true);
+    }
+
+    public static FingerprintStore? Load(string file)
+    {
+        try
+        {
+            using var r = new BinaryReader(File.OpenRead(file));
+            if (r.ReadInt32() != 0x46504631) return null;
+            var ids = new string[r.ReadInt32()]; for (var i = 0; i < ids.Length; i++) ids[i] = r.ReadString();
+            var entries = new uint[r.ReadInt32()];
+            var start = new uint[Keys + 1]; for (var i = 0; i <= Keys; i++) start[i] = r.ReadUInt32();
+            for (var i = 0; i < entries.Length; i++) entries[i] = r.ReadUInt32();
+            return new FingerprintStore(start, entries, ids);
+        }
+        catch (Exception e) when (e is IOException or EndOfStreamException) { return null; }
+    }
+
+    /// <summary>A song's hashes as kept between runs (8 bytes each), and back.</summary>
+    public static byte[] Pack(IReadOnlyList<Fingerprint.Hash> hs) { var b = new byte[hs.Count * 8]; for (var i = 0; i < hs.Count; i++) { BitConverter.TryWriteBytes(b.AsSpan(i * 8), hs[i].Key); BitConverter.TryWriteBytes(b.AsSpan(i * 8 + 4), hs[i].At); } return b; }
+    public static List<Fingerprint.Hash> Unpack(byte[] b) { var l = new List<Fingerprint.Hash>(b.Length / 8); for (var i = 0; i + 8 <= b.Length; i += 8) l.Add(new(BitConverter.ToUInt32(b, i), BitConverter.ToInt32(b, i + 4))); return l; }
 }

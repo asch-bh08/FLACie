@@ -17,6 +17,7 @@ test('an admin sees the setup guide on Home until Done, and again at /setup', as
   const guide = page.locator('.admin-guide');
   await expect(guide).toBeVisible({ timeout: 20_000 });
   await expect(guide.locator('.guide-steps li')).toHaveCount(5);
+  await expect(page.locator('.odial')).toHaveCount(0);   // no circle selector while the guide is up (owner, 6 Dec)
   await page.screenshot({ path: 'C:/FLACie/docs/screens-b149/web-admin-guide.png' });
   await guide.getByRole('button', { name: 'Done' }).click();
   await expect(guide).toHaveCount(0);

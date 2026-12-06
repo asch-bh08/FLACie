@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { setupDone } from './setup-done';
 
 // The owner hears 3-4 s of nothing between songs. A real Jellyfin takes a while to send a big FLAC's first byte; the page reads the start of the next song
 // early, but the server threw those bytes away, so Next waited for the first byte all over again. With a slow first byte (1.5 s here) the next song must
@@ -15,6 +16,7 @@ async function signIn(page: Page) {
   await page.waitForURL((u) => !u.pathname.startsWith('/login'));
   await page.waitForLoadState('load');
   await page.waitForTimeout(1500);
+  if (new URL(page.url()).pathname === '/') await setupDone(page);   // the circle selector waits for the setup guide's Done
 }
 
 test.afterEach(async ({ request }) => { await request.get(`${MOCK}/__stream?first=0`); });

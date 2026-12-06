@@ -9,7 +9,7 @@ namespace FLACie.Server;
 /// SoundCloud search, the owner's pick). Kept 30 minutes per search, so typing and coming back don't ask again; a pick downloads through
 /// /api/downloads/start {url}. Empty when the download services aren't set up or SoundCloud can't be reached.
 /// </summary>
-public sealed class RemixSearch(IHttpClientFactory hf, ILogger<RemixSearch> log)
+public sealed class RemixSearch(IHttpClientFactory hf, ILogger<RemixSearch> log) : IRemixSearch
 {
     readonly ConcurrentDictionary<string, (DateTime At, List<Remixes.Track> Found)> cache = new();
     readonly ConcurrentDictionary<string, Task<List<Remixes.Track>>> flights = new();

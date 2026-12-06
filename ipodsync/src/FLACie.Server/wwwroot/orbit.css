@@ -881,6 +881,15 @@ html:not(.old-playlist) .pl-page :is(.pl-recs, .missing-list) .shelf-head h2 i {
 .odial-mid .cover, .odial-mid img { display: block; width: 100% !important; height: 100% !important; }
 .odial-play { position: absolute; inset: 0; border: 0; background: none; cursor: pointer; }
 .odial-play:focus-visible { outline: 3px solid #f4efe6; outline-offset: -6px; }
+/* the name and a play button on the big cover (owner, 6 Dec); clicks go through to the cover's own play button */
+.odial-label { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: flex-end; gap: 10px; padding: 34% 7% 7%; pointer-events: none;
+  background: linear-gradient(to top, #000000c8, #00000080 45%, transparent); color: #f4efe6; }
+.odial-label-text { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: left; }
+.odial-label-text b { font-size: clamp(15px, 1.3vw, 20px); font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.odial-label-text small { font-size: 13px; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.odial-label-play { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--accent); color: #111;
+  box-shadow: 0 4px 14px #00000066; transition: transform .15s ease; }
+.odial-mid:hover .odial-label-play { transform: scale(1.08); }
 .odial-notch { position: absolute; left: 50%; top: calc(50% - var(--odial-s) / 2 - 18px); transform: translateX(-50%); width: 0; height: 0; z-index: 41; pointer-events: none;
   border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 9px solid #f4efe6; }
 .odial-count { font: 500 11px var(--k-mono, ui-monospace, monospace); letter-spacing: .14em; text-transform: uppercase; color: #f4efe6c7; white-space: pre; }

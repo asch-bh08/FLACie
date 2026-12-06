@@ -2632,7 +2632,7 @@ document.addEventListener("click", (e) => {
 
 // Home's circle selector, mockup 11 (OrbitDial.razor; owner, 6 Dec): one ring of every Quick pick then every playlist round the big cover, only the
 // seven round the top out. The turning runs here, every frame, so it keeps up with the pointer; where it stops is told to the page (Settled), which
-// changes the big cover. A mouse drag anywhere on the ring turns it; on a touch screen up and down stay the page's scroll and a sideways or round
+// changes the big cover. A mouse drag anywhere on the ring turns it (round, or a straight swipe sideways); a mouse resting on a cover makes it the big one; on a touch screen up and down stay the page's scroll and a sideways or round
 // drag turns it. It snaps cover by cover, drifts slowly on its own (not with reduced motion), and the arrow keys turn it a cover at a time.
 (() => {
   const STEP = Math.PI * 0.76 / 3, VIS = 3.3;
@@ -2690,9 +2690,17 @@ document.addEventListener("click", (e) => {
     let st = null, moved = false;
     // the drift holds still while a mouse is over the ring, so a cover never slides out from under the pointer as it is clicked
     stage.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") d.over = true; });
-    stage.addEventListener("pointerleave", () => { d.over = false; d.idle = performance.now(); });
+    stage.addEventListener("pointerleave", () => { d.over = false; d.idle = performance.now(); clearTimeout(d.hoverT); if (d.hovered != null && !d.drag) { goTo(d, d.hovered); } d.hovered = null; });
+    // a mouse resting on a cover makes it the big one (the ring holds still under the pointer; it turns that cover to the top on leaving)
+    stage.addEventListener("pointerover", (e) => {
+      if (e.pointerType !== "mouse" || d.drag || st) return;
+      const it = e.target.closest && e.target.closest(".odial-item"); clearTimeout(d.hoverT);
+      if (!it) return;
+      d.hoverT = setTimeout(() => { d.hovered = +it.dataset.i; net.invokeMethodAsync("Hovered", d.hovered).catch(() => { }); }, 120);
+    });
     stage.addEventListener("pointerdown", (e) => {
       if (e.button > 0) return;
+      clearTimeout(d.hoverT); d.hovered = null;
       st = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now(), a: ang(e), acc: 0, p0: d.p, samples: [], touch: e.pointerType !== "mouse" };
       moved = false; d.target = null; d.v = 0; d.idle = Infinity;
     });
@@ -2707,7 +2715,9 @@ document.addEventListener("click", (e) => {
       }
       const a = ang(e); let da = a - st.a; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; st.a = a; st.acc += da;
       const before = Math.round(d.p);
-      d.p = st.p0 - st.acc / STEP; d.dirty = true;
+      // round the ring, or a straight swipe sideways (owner, 6 Dec: "a mouse drag like a swipe"): whichever turns it further
+      const round = st.acc / STEP, swipe = dx / (d.cd * 1.15);
+      d.p = st.p0 - (Math.abs(swipe) > Math.abs(round) ? swipe : round); d.dirty = true;
       st.samples.push([performance.now(), d.p]); if (st.samples.length > 6) st.samples.shift();
       if (Math.round(d.p) !== before && navigator.vibrate) { try { navigator.vibrate(4); } catch { } }
     });

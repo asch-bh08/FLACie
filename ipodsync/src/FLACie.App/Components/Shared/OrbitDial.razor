@@ -28,6 +28,8 @@
             <div class="odial-mid">
                 <Cover ArtKey="@c.ArtKey" Full="true" />
                 <button type="button" class="odial-play" data-np data-warm="@c.Warm" @onclick="() => c.Play()" aria-label="@("Play " + c.Title)" title="Play"></button>
+                @* the name and a play button on the cover itself (owner, 6 Dec: "a play button and text still on or under the album art") *@
+                <div class="odial-label" aria-hidden="true"><span class="odial-label-text"><b>@c.Title</b>@if (c.Sub.Length > 0) { <small>@c.Sub</small> }</span><span class="odial-label-play"><Icon Name="play" Size="22" /></span></div>
             </div>
         }
     </div>
@@ -95,6 +97,8 @@
 
     /// <summary>The ring stopped on a cover after a drag or a key (flacie.js).</summary>
     [JSInvokable] public Task Settled(int i) { Pick(i); StateHasChanged(); return Task.CompletedTask; }
+    /// <summary>A mouse rested on a cover: it becomes the big one in the middle (owner, 6 Dec: "hover changes the cover selected in the middle").</summary>
+    [JSInvokable] public Task Hovered(int i) { if (i != cur) { Pick(i); StateHasChanged(); } return Task.CompletedTask; }
     /// <summary>Enter on the ring plays the one in the middle.</summary>
     [JSInvokable] public Task PlayCurrent() => Current?.Play() ?? Task.CompletedTask;
 

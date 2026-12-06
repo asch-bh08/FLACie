@@ -216,6 +216,30 @@ FIND_MAX = 12
 YT_FIND_MAX = 8
 
 
+def find_tracks(q):
+    """POST /find-tracks {"q"} (owner, 6 Dec: "remixes from SoundCloud in the results: under the song when you search it normally, the top result when
+    you search for them"): SoundCloud's tracks for a search through yt-dlp's own SoundCloud search (scsearch, names, links and lengths only, cheap;
+    one is downloaded with /ytdl {url} when picked). Answers {tracks: [{title, uploader, url, duration, art, plays, genre}]}."""
+    q = (q or "").strip()[:120]
+    if len(q) < 2:
+        raise ValueError("missing words")
+    out = []
+    for e in search(q, 15, "scsearch"):
+        url = e.get("webpage_url") or e.get("url") or ""
+        if not url.startswith("https://soundcloud.com/"):
+            continue
+        art = ""
+        for th in e.get("thumbnails") or []:
+            if th.get("id") in ("t500x500", "t300x300", "large"):
+                art = th.get("url") or art
+                if th.get("id") == "t500x500":
+                    break
+        out.append({"title": (e.get("title") or "")[:200], "uploader": (e.get("uploader") or "")[:200], "url": url[:400],
+                    "duration": float(e.get("duration") or 0), "art": art[:400], "plays": int(e.get("view_count") or 0),
+                    "genre": ((e.get("genres") or [""])[0] or "")[:60]})
+    return {"tracks": out}
+
+
 def find_sets(q):
     """POST /find-sets {"q"} (owner, 12 Nov: "if I search for a playlist I saw on Spotify or my mate's one it should be in my library"): anyone's
     public SoundCloud playlists whose name matches, through yt-dlp's own SoundCloud API access (search/playlists; names, links and counts only, cheap;
@@ -417,7 +441,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self._reply(404, {"error": str(e)})
             except Exception as e:
                 return self._reply(400, {"error": str(e)})
-        if self.path in ("/playlist", "/artist-sets", "/find-sets"):
+        if self.path in ("/playlist", "/artist-sets", "/find-sets", "/find-tracks"):
             try:
                 body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
             except Exception as e:
@@ -426,6 +450,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 try:
                     if self.path == "/find-sets":
                         return self._reply(200, find_sets(str(body.get("q") or "")))
+                    if self.path == "/find-tracks":
+                        return self._reply(200, find_tracks(str(body.get("q") or "")))
                     return self._reply(200, read_playlist(str(body.get("url") or "")) if self.path == "/playlist" else artist_sets(str(body.get("q") or "")))
                 except ValueError as e:
                     return self._reply(400, {"error": str(e)})

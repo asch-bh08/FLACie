@@ -19,7 +19,7 @@ ROOT = os.path.realpath(os.environ.get("FILEMOVE_ROOT", "/data"))
 REPLACED = ".flacie-replaced"
 # what this file mover can do, for GET /health: FLACie Web's upgrade worker only swaps files when "retire" is listed (an older file mover without it
 # would leave two copies of a song in the library)
-ROUTES = ["move", "fetch", "probe", "ytdl", "file", "retire", "purge", "playlist", "artist-sets", "find-sets"]
+ROUTES = ["move", "fetch", "probe", "ytdl", "file", "retire", "purge", "playlist", "artist-sets", "find-sets", "find-tracks"]
 MAX_FETCH = 700 * 1024 * 1024
 YTDL_BASE = "http://172.17.0.1:8091"
 
@@ -64,7 +64,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         if not self._authed():
             return
-        if self.path in ("/ytdl", "/probe", "/playlist", "/artist-sets", "/find-sets"):
+        if self.path in ("/ytdl", "/probe", "/playlist", "/artist-sets", "/find-sets", "/find-tracks"):
             self._forward(self.path)
             return
         if self.path == "/fetch":

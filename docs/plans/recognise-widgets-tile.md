@@ -50,7 +50,9 @@ if I sing". Mockups first (design canvas, numbered); the owner picks; then build
 6. Device-audio fallback.
 7. Paid service + humming (owner OKs cost).
 
-## Open questions for the owner
+## Owner's answers (6 Dec)
+- A recognised song you don't own **downloads straight away** (the card shows its progress; Play once it's in).
+- Widgets: **all sizes, customisable** (resizable; the owner picks what shows: cover, controls, listen button, Up next, DJ; colours from the cover or the theme).
+
+## Still open
 - Which paid service, and a monthly cap (only after 1–6 work)?
-- Should a recognised song you don't own download straight away, or just show Download?
-- Widget: which size(s) first?

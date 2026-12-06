@@ -184,7 +184,9 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                         // the fling: where it would coast to, rounded to a cover, never more than five covers on
                         val v = -vt.calculateVelocity().x / per
                         val coast = (v * .22f).coerceIn(-5f, 5f)
-                        val target = kotlin.math.round(pos.value + coast)
+                        // never a whole turn or more in one swipe: with a few playlists it came round to the cover it started on (emulator, 6 Dec)
+                        val most = (n - 1).coerceAtLeast(0).toFloat()
+                        val target = kotlin.math.round((pos.value + coast).coerceIn(p0 - most, p0 + most))
                         var lt = DialLayout.index(pos.value, n)
                         pos.animateTo(target, androidx.compose.animation.core.spring(dampingRatio = .85f, stiffness = 140f), initialVelocity = v) {
                             val t = DialLayout.index(value, n); if (t != lt) { lt = t; tick() }

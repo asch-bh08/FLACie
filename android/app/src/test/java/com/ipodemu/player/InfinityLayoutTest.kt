@@ -21,8 +21,8 @@ class InfinityLayoutTest {
         assertEquals(7, out)
         assertEquals(1f, DialLayout.scale(0f), 1e-6f)
         assertTrue(DialLayout.scale(3f) < DialLayout.scale(1f))
-        // the outermost ones that show stay above the middle's foot (never round the bottom, under the big cover)
-        assertTrue(Math.toDegrees(DialLayout.angle(3.3f)) + 90 < 150)
+        // the outermost ones that still show (three places out) stay well clear of the bottom, under the big cover
+        assertTrue(DialLayout.alpha(3f) > 0f && Math.toDegrees(DialLayout.angle(3f)) + 90 < 150)
     }
 
     @Test fun neighboursDoNotOverlapAndClearTheMiddle() {

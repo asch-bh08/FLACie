@@ -12,6 +12,14 @@ object PlaylistRecs {
 
     class Pick(val path: String, val title: String, val artist: String)
 
+    /** The last answer for each playlist (and Refresh step), kept on the phone so the section shows at once next time and is checked again behind
+     *  it (owner, 6 Dec: "why do recommended songs for a playlist take so long to load"). */
+    fun save(prefs: android.content.SharedPreferences, key: String, picks: List<Pick>) {
+        val a = org.json.JSONArray(); picks.forEach { a.put(JSONObject().put("path", it.path).put("title", it.title).put("artist", it.artist)) }
+        prefs.edit().putString(key, JSONObject().put("picks", a).toString()).apply()
+    }
+    fun saved(prefs: android.content.SharedPreferences, key: String): List<Pick>? = prefs.getString(key, null)?.let { try { parse(it) } catch (_: Exception) { null } }
+
     /** The server's answer: `{ picks: [ { path, title, artist, ... } ] }`. */
     fun parse(json: String): List<Pick> {
         val a = JSONObject(json).optJSONArray("picks") ?: return emptyList()

@@ -2476,6 +2476,19 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         if (full != null) made = full
         RemoteArt.prefetch(app, made.mapNotNull { it.picture })
     }
+    // SoundCloud's remixes, flips and edits (owner, 6 Dec): under the song for a normal search, leading when the search names a version
+    var remixes by remember { mutableStateOf<com.ipodemu.library.FlacieWebClient.Remixes?>(null) }
+    val scope2 = androidx.compose.runtime.rememberCoroutineScope()
+    LaunchedEffect(query) {
+        val q = query.trim()
+        remixes = null
+        if (q.length < 2 || app.ui.guest) return@LaunchedEffect
+        val web = com.ipodemu.library.FlacieWebClient(app.prefs)
+        if (!web.available) return@LaunchedEffect
+        delay(550)
+        val got = withContext(Dispatchers.IO) { try { web.remixes(q) } catch (e: Exception) { null } }
+        if (got != null) { remixes = got; RemoteArt.prefetch(app, got.list.take(8).mapNotNull { it.artUrl }) }
+    }
     Column(Modifier.fillMaxSize().imePadding()) {
         // the big title goes while typing, so more results fit above the keyboard
         val imeUp = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
@@ -2655,6 +2668,24 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                 scope.itemsIndexed(vers, key = { _, v -> "v${v.path}" }) { _, v -> TrackRow(v, nav, snap, onPlay = { app.player.play(listOf(v), 0, null, from = "search") }, kind = "Version") }
             }
         }
+        val rmx = remixes?.takeIf { it.list.isNotEmpty() && picks == null && (only == "" || only == "songs" || only == "downloadable") }
+        val remixSection: (androidx.compose.foundation.lazy.LazyListScope) -> Unit = { scope ->
+            if (rmx != null) {
+                scope.item(key = "rmx-h") { SectionHeader(if (rmx.asked) "Remixes" else "Remixes and edits") }
+                scope.item(key = "rmx-l") { Label("From SoundCloud · Download puts it in your library", Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp), maxLines = 1) }
+                scope.itemsIndexed(rmx.list.take(if (rmx.asked) 10 else 5), key = { _, x -> "rmx" + x.url }) { _, x ->
+                    val mins = x.durationMs / 60000; val secs = x.durationMs / 1000 % 60
+                    WebRow(x.title, "Remix · ${x.artist}" + (if (x.durationMs > 0) " · $mins:${secs.toString().padStart(2, '0')}" else "") + (if (x.genre.isNotBlank()) " · ${x.genre}" else ""), x.artUrl, null, null,
+                        onPlay = { }, onDownload = {
+                            searchFocus.clearFocus()
+                            scope2.launch {
+                                val ok = withContext(Dispatchers.IO) { try { com.ipodemu.library.FlacieWebClient(app.prefs).startLink(x.url); true } catch (_: Exception) { false } }
+                                app.ui.say(if (ok) "Getting “${x.title}” from SoundCloud…" else "FLACie Web couldn't start that download", warn = !ok)
+                            }
+                        }, actionLabel = "Download ${x.title}")
+                }
+            }
+        }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = if (picks != null) 150.dp else 24.dp)) {
             // a SoundCloud or YouTube song link pasted into search (owner, 8 Nov): FLACie Web gets just that song
             com.ipodemu.library.SongLinks.of(query)?.let { link -> item(key = "songlink") { SongLinkCard(link) } }
@@ -2676,6 +2707,8 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                 }
             }
             if (artistMode && artistTop != null && artistPage != null) ArtistResults(artistTop, artistPage, made, similarArtists, nav, snap, featuring) { searchFocus.clearFocus() }
+            // a search naming the version ("fancy hoodtrap"): the remixes lead
+            if (rmx?.asked == true) remixSection(this)
             for (sec in order) when (sec) {
                 com.ipodemu.library.SearchLayout.Section.TOP -> if (topKind == com.ipodemu.library.SearchLayout.TopKind.PLAYLIST && topList != null) {
                     item(key = "toplist${topList.list.id}") {
@@ -2789,6 +2822,8 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                     item(key = "made") { ListRow(made, nav) { searchFocus.clearFocus() } }
                 }
                 com.ipodemu.library.SearchLayout.Section.DOWNLOAD -> {
+                    // a normal search: the song's remixes under the library's results, before the catalog
+                    if (rmx != null && !rmx.asked) remixSection(this)
                     item(key = "dlhead") {
                         Column(Modifier.fillMaxWidth().padding(top = 16.dp)) {
                             Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(1.dp).background(sc.onBg.copy(alpha = .12f)))

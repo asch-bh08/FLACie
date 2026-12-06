@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The home-screen widget (owner, 6 Dec: "widgets", all sizes, customisable; ui/widget/FlacieWidget.kt). One resizable widget: its layout follows
+     its size (W1 2x1 to W6 4x4), 4 x 2 when added (the mockup's suggestion). No timed updates: it changes when the song or play state does (battery).
+     The customise screen (W7) opens when it is added and from the launcher's reconfigure. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp"
+    android:minHeight="110dp"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="40dp"
+    android:maxResizeWidth="600dp"
+    android:maxResizeHeight="600dp"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="0"
+    android:initialLayout="@layout/widget_big"
+    android:previewLayout="@layout/widget_big"
+    android:previewImage="@mipmap/ic_launcher"
+    android:description="@string/widget_description"
+    android:configure="com.ipodemu.ui.widget.WidgetSetupActivity"
+    android:widgetFeatures="reconfigurable"
+    android:widgetCategory="home_screen" />

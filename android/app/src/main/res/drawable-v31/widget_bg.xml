@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home-screen widget's frame on Android 12+: square, the widget's outline gives the corners (the customise screen's Corner roundness) -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#FF0F2629" />
+</shape>

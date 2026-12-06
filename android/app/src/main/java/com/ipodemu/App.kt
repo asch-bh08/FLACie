@@ -102,6 +102,8 @@ class App : Application() {
         plays = com.ipodemu.library.PlaysReporter(prefs, player, bg)
         com.ipodemu.library.WhereReporter(this, bg)   // Devices, "Where you were": where this phone is, for the server's day of states (owner, 25 Nov)
         player.onQueueLow = { autoplay.queueLow() }
+        // home-screen widgets (owner, 6 Dec: "widgets"): they follow the song, play/pause and Up next; the updater ignores the player's other events
+        player.observe { com.ipodemu.ui.widget.WidgetUpdater.playerChanged(this) }
         // another copy of a song the server lost: never the lost one itself (the phone's library can still list it: Moves Like Jagger, 2 Nov), else any song of that title
         offline.relocate = { e ->
             fun other(t: com.ipodemu.library.Track?) = t?.takeIf { com.ipodemu.library.offline.OfflineMath.keyOf(it.path) != e.key && it.path.startsWith("http") }

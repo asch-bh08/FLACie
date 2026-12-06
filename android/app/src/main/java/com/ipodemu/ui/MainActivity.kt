@@ -102,6 +102,8 @@ class MainActivity : ComponentActivity() {
     private fun handleIntent(intent: Intent?) {
         // the icon's long-press menu (S2) and the Quick Settings tile: What's this song?, Carry on, the DJ, Search, Favourites (owner, 6 Dec)
         if (AppShortcuts.handle(app, intent?.action)) { intent?.action = null; return }
+        // a home-screen widget's cover or song name (6 Dec): Now Playing
+        if (intent?.action == com.ipodemu.ui.widget.FlacieWidget.OPEN_NOW_PLAYING) { if (app.player.hasQueue) { ipodView?.openNowPlaying(); app.ui.requestNowPlaying() }; intent.action = null; return }
         if (intent?.action == android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) {
             val words = com.ipodemu.playback.VoicePlay.words(intent.getStringExtra(android.app.SearchManager.QUERY), intent.getStringExtra(android.provider.MediaStore.EXTRA_MEDIA_FOCUS),
                 intent.getStringExtra(android.provider.MediaStore.EXTRA_MEDIA_ARTIST), intent.getStringExtra(android.provider.MediaStore.EXTRA_MEDIA_ALBUM),

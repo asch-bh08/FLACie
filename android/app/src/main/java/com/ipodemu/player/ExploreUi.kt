@@ -258,7 +258,7 @@ private fun ChartsPanel(nav: PlayerNav, snap: PlayerSnap) {
         try { songs = withContext(Dispatchers.IO) { web.chart(current) } } catch (e: Exception) { error = e.message ?: "The chart couldn't be loaded" }
     }
     val libRev = LocalLibRev.current
-    val owned = remember(libRev) { app.library.songs().associateBy { matchKey(it.title, it.artist) } }
+    val owned = remember(libRev) { app.library.songs().associateBy { it.matchKey } }   // (each song's key worked out once: Track.matchKey)
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for ((id, name) in charts) GlossPill(name, { current = id }, primary = current == id, height = 34.dp)
     }

@@ -119,7 +119,8 @@
         try
         {
             var l = await LyricsSvc.GetAsync(t, Session.Jellyfin);
-            var lines = l is { Synced: true } ? l.Lines.Where(x => x.TimeMs >= 0).Select(x => new { t = x.TimeMs, text = x.Text }).ToArray() : [];
+            var nudge = LyricsSvc.Nudge(t);
+            var lines = l is { Synced: true } ? l.Lines.Where(x => x.TimeMs >= 0).Select(x => new { t = x.TimeMs + nudge, text = x.Text }).ToArray() : [];
             if (lyricsFor == t.Path) await PageJs.InvokeVoidAsync("flacie.pipLyrics", (object)lines);
         }
         catch (Exception) { }

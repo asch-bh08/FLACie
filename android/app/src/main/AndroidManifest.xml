@@ -97,5 +97,7 @@
                 <action android:name="android.intent.action.MEDIA_BUTTON" />
             </intent-filter>
         </receiver>
+        <!-- lets the shell profile the release build (simpleperf / am profile) to find slow starts; no other app or user gains anything -->
+        <profileable android:shell="true" />
     </application>
 </manifest>

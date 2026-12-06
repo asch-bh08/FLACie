@@ -152,6 +152,13 @@ class ArtCache(private val dir: File) {
         val exists = f.exists()
         if (!index.needsFetch(ik, exists)) {
             if (!exists) index.entry(ik)?.let { e -> android.util.Log.i("FLACieCover", "${key.take(12)} not asked: miss remembered at ${e.missAt} tag=${e.missTag} want=${e.want}") }
+            // a picture saved cut off before the check below existed (6 Dec) is fetched again, once a run per picture
+            if (exists && checkedWhole.add(ik) && !withContext(Dispatchers.IO) { CoverFiles.complete(f) }) {
+                android.util.Log.i("FLACieCover", "${key.take(12)} saved cut off: fetched again")
+                withContext(Dispatchers.IO) { f.delete() }; index.forgetFile(ik)
+                synchronized(this) { mem.remove(ik); mem.remove("t$key") }
+                return ensureJf(key, full, p)
+            }
             touch(f); return f
         }
         val fx = jfFetch ?: return f.takeIf { exists }
@@ -176,7 +183,13 @@ class ArtCache(private val dir: File) {
             synchronized(this) { mem.remove(ik); mem.remove("t$key") }
             return null
         }
+        // a picture cut off on the way (or served while the server was still writing it, just after a download) is not kept: asked again later
+        if (r.code in 200..299 && r.body.isNotEmpty() && !CoverFiles.complete(r.body, if (r.headers["content-encoding"] == null) r.headers["content-length"]?.toLongOrNull() ?: -1 else -1)) {
+            android.util.Log.i("FLACieCover", "${key.take(12)} came cut off (${r.body.size} bytes of ${r.headers["content-length"] ?: "?"}): not kept")
+            throw TransientFailure()
+        }
         if (r.code in 200..299 && r.body.isNotEmpty()) {
+            checkedWhole.add(ik)
             withContext(Dispatchers.IO) { CoverFiles.saveAtomically(f, r.body) }
             index.saved(ik, want, r.headers["etag"]); saveIndexSoon()
             synchronized(this) { fetchFailed.remove(ik); mem.remove(ik); mem.remove("t$key") }
@@ -185,6 +198,9 @@ class ArtCache(private val dir: File) {
         }
         throw TransientFailure()
     }
+
+    /** The saved pictures already checked for being whole this run ([CoverFiles.complete]). */
+    private val checkedWhole: MutableSet<String> = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap())
 
     /** Only the last few Now Playing pictures are kept. */
     private fun trimFull() {

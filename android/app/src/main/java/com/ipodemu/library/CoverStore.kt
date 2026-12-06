@@ -222,4 +222,38 @@ object CoverFiles {
             catch (_: java.nio.file.AtomicMoveNotSupportedException) { java.nio.file.Files.move(tmp.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING) }
         } finally { if (tmp.exists()) tmp.delete() }
     }
+
+    /**
+     * The whole picture arrived: as long as the server said ([contentLength], -1 when it didn't), and a JPEG ends with its end mark, a PNG with IEND.
+     * A cut-off JPEG still decodes, as its top strip over a grey block (owner, 6 Dec: Fancy's cover just after its download), so a cut-off one is never
+     * kept or drawn. Other formats (WebP) are taken as they come.
+     */
+    fun complete(bytes: ByteArray, contentLength: Long = -1): Boolean {
+        if (bytes.isEmpty()) return false
+        if (contentLength >= 0 && contentLength != bytes.size.toLong()) return false
+        return completeTail(bytes, bytes.size, head0 = bytes[0], head1 = if (bytes.size > 1) bytes[1] else 0)
+    }
+
+    /** [complete] for a saved file, reading only its first two and last 32 bytes. */
+    fun complete(f: File): Boolean = try {
+        java.io.RandomAccessFile(f, "r").use { r ->
+            val n = r.length()
+            if (n < 4) return false
+            val h0 = r.readByte(); val h1 = r.readByte()
+            val k = minOf(32L, n).toInt()
+            val tail = ByteArray(k); r.seek(n - k); r.readFully(tail)
+            completeTail(tail, k, h0, h1)
+        }
+    } catch (_: Exception) { true }   // can't tell: drawn as before
+
+    private fun completeTail(b: ByteArray, size: Int, head0: Byte, head1: Byte): Boolean {
+        val from = maxOf(0, size - 32)
+        return when {
+            // JPEG: FF D8 at the start, FF D9 at the end (some encoders pad a few bytes after it)
+            head0 == 0xFF.toByte() && head1 == 0xD8.toByte() -> (from until size - 1).any { b[it] == 0xFF.toByte() && b[it + 1] == 0xD9.toByte() }
+            // PNG: the IEND chunk closes it
+            head0 == 0x89.toByte() && head1 == 'P'.code.toByte() -> (from until size - 3).any { b[it] == 'I'.code.toByte() && b[it + 1] == 'E'.code.toByte() && b[it + 2] == 'N'.code.toByte() && b[it + 3] == 'D'.code.toByte() }
+            else -> true
+        }
+    }
 }

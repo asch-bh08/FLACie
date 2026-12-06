@@ -650,8 +650,13 @@ private fun SleeveControls(snap: PlayerSnap, p: SleevePalette, modifier: Modifie
         val kw = (maxWidth.value / need).coerceAtMost(tall)
         val kh = if (tall > 1f) tall else kw
         val ki = minOf(kh, 1.25f)
-        val ts = if (tall > 1f) TransportSizes(base.toggleW * kw, base.toggleH * kh, base.skipW * kw, base.skipH * kh, base.playW * kw, base.playH * kh, base.icon * ki, base.playIcon * ki) else base
-        val k = if (tall > 1f) 1f else kw
+        // a row wider than the five need: they widen to share it, with the same 10 dp gaps, instead of the room becoming big gaps that left shuffle and
+        // repeat stranded at the edges (owner, 6 Dec: "why are the buttons like that")
+        val fill = (maxWidth.value / need).coerceIn(1f, 1.6f)
+        val ts = if (tall > 1f) TransportSizes(base.toggleW * kw, base.toggleH * kh, base.skipW * kw, base.skipH * kh, base.playW * kw, base.playH * kh, base.icon * ki, base.playIcon * ki)
+            else if (fill > 1.01f) TransportSizes(base.toggleW * fill, base.toggleH, base.skipW * fill, base.skipH, base.playW * fill, base.playH, base.icon, base.playIcon)
+            else base
+        val k = if (tall > 1f || fill > 1.01f) 1f else kw
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(ts.toggleW * k, ts.toggleH * k)) { SleeveToggleFill(Glyph.SHUFFLE, if (snap.shuffle) "Shuffle on" else "Shuffle off", snap.shuffle, p, ts.toggleH.value * k, ts.icon) { app.shuffleTap() } }
             SleevePillButton(Glyph.PREV, "Previous", p, sized = ts, k = k) { app.player.prev() }

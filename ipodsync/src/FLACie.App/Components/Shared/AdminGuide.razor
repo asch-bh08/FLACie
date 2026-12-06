@@ -29,11 +29,19 @@
                 <a class="k-btn-sm" href="/devices">Devices</a>
             </li>
         </ol>
-        @if (!Always) { <button class="k-btn primary" @onclick="() => { Session.MarkAdminGuided(); SaveProfile(); }">Done</button> }
+        @if (!Always) { <button class="k-btn primary" @onclick="Done">Done</button> }
     </section>
 }
 
 @code {
     /// <summary>Shown even after Done (the /setup page).</summary>
     [Parameter] public bool Always { get; set; }
+    /// <summary>Done was pressed (Home brings its circle selector back).</summary>
+    [Parameter] public EventCallback OnDone { get; set; }
+
+    /// <summary>The setup guide is still showing (or about to, while the profile loads) for this person: Home leaves its circle selector out
+    /// meanwhile (owner, 6 Dec: "remove the circle selector until the setup is done or closed, it takes up loads of space").</summary>
+    public static bool Open(UserSession? s, IConfiguration conf) => s is not null && AdminAccess.Is(s, conf) && (!s.ProfileLoaded || !s.AdminGuided);
+
+    async Task Done() { Session.MarkAdminGuided(); SaveProfile(); await OnDone.InvokeAsync(); }
 }

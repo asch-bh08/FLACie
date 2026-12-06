@@ -4,6 +4,7 @@
 @inject JellyfinClient Jf
 @inject HitsService Hits
 @inject IDownloads Downloads
+@inject IConfiguration Conf
 <Frame />
 <PageTitle>@(HomeQ is { Length: > 0 } ? HomeQ.Trim() + " · " : "")FLACie</PageTitle>
 @* typing in the top bar's box on Home turns Home into the search results, still on Home (owner, 3 Dec: "take over the page but still in home");
@@ -78,7 +79,8 @@ var lastTrack = LastPlayed;
     @if (!(Waiting || (shelves.Count == 0 && building)) && mood is null)
     {
         var qp = shelves.FirstOrDefault(x => x.Id == "quick-picks");
-        @if (qp is not null || Session.Playlists.Count > 0)
+        @* not while the setup guide is up (owner, 6 Dec: "remove the circle selector until the setup is done or closed") *@
+        @if ((qp is not null || Session.Playlists.Count > 0) && !AdminGuide.Open(Session, Conf))
         {
             @* the circle selector as the owner drew it (1 Dec): Quick picks and Your playlists, one display between them. Up in the hero over its cover
                art (owner, 2 Dec: "use the hero's room, make it bigger and better"): on a PC a dial, the two halves of one ring of covers hugging the big
@@ -105,7 +107,7 @@ var lastTrack = LastPlayed;
     }
 </header>
 <LibraryStatus ShowLoading="@(!Waiting)" />
-<AdminGuide />
+<AdminGuide OnDone="StateHasChanged" />
 @if (Session.ProfileLoaded && !Session.Welcomed)
 {
     @* the first visit: where things are, in three lines; it goes for good with Got it (kept in the profile, so every device knows) *@

@@ -62,3 +62,16 @@ ight5\home-time.ps1` was written to time it, but the emulator would not boot (st
    - Code: phone `android/.../library/Lyrics.kt`, web `ipodsync/src/FLACie.Core/Lyrics.cs`. They already prefer LRCLIB's same artist and title within 3 s of the song's length (1 Dec).
    - Idea: score each synced candidate against the file. Compare the length difference, check that the first lyric line isn't before the song's first audible sound (the file's leading silence or intro, from the analysis or the waveform), and check that the last line isn't after the end. Shift by the measured offset when there's a constant lead or lag. Add a per-song "Lyrics early / late" nudge (±0.5 s steps) in the Lyrics sheet, saved per song, on phone and web.
    - Test with Gold Dust.
+4. **"A big improvement of the circle selector"** (owner, 6 Dec; the Home Quick picks / playlists selector, phone and web). Mockups first; the owner picks from a numbered set, as with the playlist page (mockup 14).
+   - Make ~10 options on the design canvas, three per page for the phone plus "all 10".
+   - Cover what's been asked over the last days:
+     - whole covers, never cut at the edge;
+     - a slow scroll turns the wheel, a flick scrolls the page;
+     - drift on its own;
+     - tap any cover;
+     - the middle is a rounded square;
+     - the hover doesn't change the middle (PC);
+     - it fills the Fold and tablets properly;
+     - its colours follow the cover.
+   - Ideas: a true wheel with depth (covers shrink and fade toward the ends), a carousel arc above the big cover, both rings merged into one dial with a Quick picks / Playlists switch, covers that snap with haptics, a mini "now playing" ring.
+   - Build the chosen one on phone (`player/Infinity.kt`) and web (`OrbitPair.razor` + `orbit.css`), then sweep every size.

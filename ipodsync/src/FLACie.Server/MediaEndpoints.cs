@@ -199,6 +199,7 @@ public static class MediaEndpoints
         {
             // a signed-in browser, or the phone app by its token (it asks for the shape of every song it plays)
             if (await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } s) return Results.Unauthorized();
+            ctx.RequestServices.GetService<RecogniseService>()?.Prime(s);   // the library's fingerprints start (once) for "What's this song?"
             if (WaveFile(s, p) is not { } file) return known is "1" ? Results.NoContent() : Results.NotFound();
             if (File.Exists(file))
             {
@@ -225,6 +226,21 @@ public static class MediaEndpoints
             if (bars is not { Length: 200 } || bars.Any(b => b is < 0 or > 255)) return Results.BadRequest();
             if (!File.Exists(file)) await File.WriteAllBytesAsync(file, bars.Select(b => (byte)b).ToArray());   // the first shape sent is kept
             return Results.NoContent();
+        }).DisableAntiforgery().RateLimited("wave");
+
+        // "What's this song?" (6 Dec): a short recording (any format; the phone's AAC, the browser's WebM) matched against the library's fingerprints.
+        // found: the exact song (the remix the owner has) and where in it; guesses: the best few when nothing is sure; ready: false while the library is
+        // still being fingerprinted for the first time (progress says how far).
+        app.MapPost("/api/recognise", async (HttpContext ctx, SessionStore store, JellyfinClient jf, RecogniseService rec) =>
+        {
+            if (await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } s) return Results.Unauthorized();
+            using var ms = new MemoryStream();
+            await ctx.Request.Body.CopyToAsync(ms, ctx.RequestAborted);
+            if (ms.Length is 0 or > 4 << 20) return Results.BadRequest();
+            var a = await rec.Recognise(s, ms.ToArray());
+            object Song(RecogniseService.Heard h) => new { path = h.Song.Path, title = h.Song.Title, artist = h.Song.Artist, album = h.Song.Album, artKey = h.Song.ArtKey, at = h.AtSeconds, sure = h.Sure };
+            var p = rec.Progress;
+            return Results.Json(new { ready = a.Ready, found = a.Found is { } f ? Song(f) : null, guesses = a.Guesses.Select(Song), progress = new { done = p.Done, total = p.Total } });
         }).DisableAntiforgery().RateLimited("wave");
 
         // the phone's lyrics lined up with the song (LyricsSyncService, 6 Dec): the server's own lyrics for the song, whether their timing has been checked

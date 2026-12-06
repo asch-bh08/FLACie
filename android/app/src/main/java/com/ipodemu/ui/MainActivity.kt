@@ -37,7 +37,7 @@ class MainActivity : ComponentActivity() {
 
     private val app get() = App.of(this)
     private val wheelMode get() = app.ui.wheelActive && !app.ui.pickerOpen && !app.ui.syncSetupOpen &&
-        !app.ui.jellyfinSetupOpen && !app.ui.plexSetupOpen && !app.ui.nasSetupOpen && !app.ui.lidarrSetupOpen && !app.ui.downloadsOpen && !app.ui.headphonesOpen && !app.ui.accountOpen && !app.ui.devicesOpen && !app.ui.jamOpen && !app.ui.carOpen && app.ui.loginMode.isNotEmpty()   // these overlays take keys themselves
+        !app.ui.jellyfinSetupOpen && !app.ui.plexSetupOpen && !app.ui.nasSetupOpen && !app.ui.lidarrSetupOpen && !app.ui.downloadsOpen && !app.ui.headphonesOpen && !app.ui.accountOpen && !app.ui.devicesOpen && !app.ui.jamOpen && !app.ui.carOpen && !app.ui.recogniseOpen && app.ui.loginMode.isNotEmpty()   // these overlays take keys themselves
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -100,6 +100,8 @@ class MainActivity : ComponentActivity() {
 
     /** Audio opened from another app plays immediately and shows Now Playing. "Hey Google, play ... on FLACie" plays what was asked (VoicePlay). */
     private fun handleIntent(intent: Intent?) {
+        // the icon's long-press menu (S2) and the Quick Settings tile: What's this song?, Carry on, the DJ, Search, Favourites (owner, 6 Dec)
+        if (AppShortcuts.handle(app, intent?.action)) { intent?.action = null; return }
         if (intent?.action == android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) {
             val words = com.ipodemu.playback.VoicePlay.words(intent.getStringExtra(android.app.SearchManager.QUERY), intent.getStringExtra(android.provider.MediaStore.EXTRA_MEDIA_FOCUS),
                 intent.getStringExtra(android.provider.MediaStore.EXTRA_MEDIA_ARTIST), intent.getStringExtra(android.provider.MediaStore.EXTRA_MEDIA_ALBUM),
@@ -281,7 +283,12 @@ class MainActivity : ComponentActivity() {
     private val playlistPoll = object : Runnable {
         override fun run() { app.account.checkWebPlaylists(); idleHandler.postDelayed(this, 4_000L) }
     }
-    override fun onPause() { idleHandler.removeCallbacks(idleCheck); (application as? com.ipodemu.App)?.account?.stopWatching(); super.onPause() }
+    override fun onPause() {
+        idleHandler.removeCallbacks(idleCheck); (application as? com.ipodemu.App)?.account?.stopWatching()
+        // the icon's long-press menu: Carry on names the song playing as the app leaves the screen (S2; set here, where Android doesn't rate-limit it)
+        AppShortcuts.publish(app)
+        super.onPause()
+    }
 
     override fun onDestroy() {
         if (app.ui.permissions === permissionActions) app.ui.permissions = null

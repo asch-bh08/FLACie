@@ -97,6 +97,28 @@
                 <action android:name="android.intent.action.MEDIA_BUTTON" />
             </intent-filter>
         </receiver>
+        <!-- Quick Settings (owner, 6 Dec: "the top right swipe-down menu"; mockups Q1/Q2, ui/Tiles.kt): What's this song? opens the listen screen,
+             FLACie plays and pauses with the song's name under it -->
+        <service
+            android:name=".ui.RecogniseTile"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_recognise"
+            android:label="What's this song?"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".ui.PlayTile"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_play"
+            android:label="FLACie"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
         <!-- lets the shell profile the release build (simpleperf / am profile) to find slow starts; no other app or user gains anything -->
         <profileable android:shell="true" />
     </application>

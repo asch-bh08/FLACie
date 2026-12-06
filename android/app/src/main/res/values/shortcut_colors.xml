@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- the app shortcuts' ground (S2): the kit's slate, Kit.bg -->
+    <color name="shortcut_ground">#FF101416</color>
+</resources>

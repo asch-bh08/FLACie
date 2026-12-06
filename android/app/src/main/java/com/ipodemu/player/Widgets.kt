@@ -114,6 +114,9 @@ enum class Glyph {
     DOWNLOAD,
     /** The audio test (headphones) and Import music, the web's "headphones" and "import" (one menu on every platform, 1 Dec). Last, so stored ordinals keep their meaning. */
     HEADPHONES, IMPORT,
+    /** "What's this song?" (owner, 6 Dec, mockup L2): the web's "wave", the sound it listens to. Carry on (S2's first shortcut, R3's main
+     *  button): the web's "refresh", round and back to where it was. Last, so stored ordinals keep their meaning. */
+    WAVE, REFRESH,
 }
 
 @Composable
@@ -259,7 +262,7 @@ fun DrawScope.drawGlyph(g: Glyph, c: Color) {
             drawLine(c, Offset(x(.4f), y(.5f)), Offset(x(.86f), y(.5f)), w, StrokeCap.Round)
             drawPath(path { moveTo(x(.7f), y(.34f)); lineTo(x(.86f), y(.5f)); lineTo(x(.7f), y(.66f)) }, c, style = line)
         }
-        Glyph.DOWNLOAD, Glyph.HEADPHONES, Glyph.IMPORT -> {}   // (drawn from the shared set above, never here)
+        Glyph.DOWNLOAD, Glyph.HEADPHONES, Glyph.IMPORT, Glyph.WAVE, Glyph.REFRESH -> {}   // (drawn from the shared set above, never here)
         Glyph.PENCIL -> {
             // the body from the tip (lower left) to the cap (upper right), a line across where the cap starts
             drawPath(path { moveTo(x(.18f), y(.82f)); lineTo(x(.24f), y(.6f)); lineTo(x(.66f), y(.18f)); cubicTo(x(.7f), y(.14f), x(.86f), y(.3f), x(.82f), y(.34f))

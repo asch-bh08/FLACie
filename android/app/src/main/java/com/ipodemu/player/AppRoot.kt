@@ -101,6 +101,8 @@ fun AppRoot(activity: MainActivity) {
             if (ui.jamOpen && ipod) overlay { JamScreen() }
             // car mode (owner, 12 Nov: "I liked it better the first time"): its own screen again
             if (ui.carOpen) overlay { CarScreen { ui.carOpen = false } }
+            // "What's this song?" (owner, 6 Dec, mockups L2 + R3): full screen in the cover's colours, over whichever look is on; it draws its own ground
+            if (ui.recogniseOpen && ui.loginMode.isNotEmpty()) CompositionLocalProvider(LocalStyle provides oStyle) { RecogniseScreen { ui.recogniseOpen = false } }
             // why we are about to ask for a permission (music on this phone, notifications): never before sign-in
             ui.permissionReason?.let { need -> if (ui.loginMode.isNotEmpty()) overlay { PermissionReasonScreen(need) } }
             // first run and after signing out: nothing else until the user signs in or picks guest

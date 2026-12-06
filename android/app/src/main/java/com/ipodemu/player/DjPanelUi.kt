@@ -103,6 +103,16 @@ private fun DjPanelBody(app: App, nav: PlayerNav, c: SheetColours) {
     var flips by remember { mutableIntStateOf(0) }
     val on = remember(dj, flips) { app.player.djOn }
     DjSwitchRow("DJ", if (on) "On for what's playing now" else "Off for what's playing now", on, c) { app.player.flipDj(); flips++ }
+    // What's this song? from the DJ too (owner, 6 Dec: "the button beside the DJ"): the panel closes and the listen screen opens
+    if (RecogniseWeb.available(app.prefs)) Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics { role = Role.Button }.clickable { nav.sheet = null; app.ui.recogniseOpen = true }
+        .padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        GlyphIcon(Glyph.WAVE, Modifier.size(22.dp), c.accent())
+        Column(Modifier.weight(1f)) {
+            Body("What's this song?", color = c.ink, weight = if (Looks.on("popups")) FontWeight.Bold else FontWeight.Medium, maxLines = 2)
+            Small("Listens for ten seconds and finds it in your library", color = c.dim, maxLines = 3)
+        }
+        GlyphIcon(Glyph.CHEVRON, Modifier.size(18.dp), c.dim)
+    }
     DjGroup("How often it talks", c)
     DjChoices(DjChatty.entries.map { it.label }, dj.chatty.ordinal, c) { i -> val n = DjChatty.entries[i]; ed.save(JSONObject().put("chatty", n.wire), dj.copy(chatty = n)) }
     DjSwitchRow("Talk after skips", "Off: quiet for a couple of songs after a skip", dj.talkAfterSkips, c) {

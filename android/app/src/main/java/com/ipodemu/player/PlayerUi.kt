@@ -332,6 +332,16 @@ fun PlayerHost(nav: PlayerNav) {
     LaunchedEffect(ui.openDownloadsRequest) { if (ui.openDownloadsRequest > 0) { nav.nowPlaying = false; nav.push(Screen.Downloads) } }
     LaunchedEffect(ui.sharedLinkRequest) { if (ui.sharedLinkRequest > 0) { nav.nowPlaying = false; nav.push(Screen.Lib(LibKind.PLAYLISTS)) } }
     LaunchedEffect(ui.nowPlayingRequest) { if (ui.nowPlayingRequest > 0 && app.player.hasQueue) { nav.coverFrom = null; nav.nowPlaying = true } }
+    // the app shortcuts (S2: Ask the DJ, Search, Favourites) and What's this song?'s "Search for it" open their place here
+    LaunchedEffect(ui.openRequest) {
+        val what = ui.openRequest ?: return@LaunchedEffect
+        ui.openRequest = null
+        when (what) {
+            com.ipodemu.UiState.OPEN_SEARCH -> { nav.nowPlaying = false; nav.sheet = null; if (ui.ipodTheme) nav.push(Screen.Search) else nav.selectTab(Tab.SEARCH) }
+            com.ipodemu.UiState.OPEN_FAVOURITES -> { nav.nowPlaying = false; nav.sheet = null; nav.push(Screen.Detail(DetailKind.FAVORITES)) }
+            com.ipodemu.UiState.OPEN_DJ -> nav.sheet = djPanelSheet(app, nav)
+        }
+    }
     val libRev = rememberLibRev(app.library)
 
     androidx.compose.runtime.CompositionLocalProvider(LocalLibRev provides libRev) {
@@ -1086,7 +1096,7 @@ private fun HomeSearchField(nav: PlayerNav, modifier: Modifier = Modifier, focus
     Row(
         modifier.height(48.dp).clip(RoundedCornerShape(50)).background(Color(0x59000000)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(50))
             .clickable(pillTap, indication = null) { try { fr.requestFocus() } catch (_: Exception) { }; keys?.show() }
-            .padding(horizontal = 16.dp),
+            .padding(start = 16.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         GlyphIcon(Glyph.SEARCH, Modifier.size(18.dp), Color.White.copy(alpha = .8f))
@@ -1100,6 +1110,8 @@ private fun HomeSearchField(nav: PlayerNav, modifier: Modifier = Modifier, focus
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { keys?.hide(); onSubmit() }))
         }
         if (app.ui.searchQuery.isNotEmpty() || app.ui.homeSearching) IconAction(Glyph.CLOSE, "Clear search", { app.ui.searchQuery = ""; app.ui.homeSearching = false }, size = 36.dp, tint = Color.White.copy(alpha = .8f))
+        // What's this song? at the box's end while nothing is typed (owner, 6 Dec), as the web's search box has it beside its mic
+        else RecogniseButton(tint = Color.White.copy(alpha = .85f))
     }
 }
 
@@ -2434,7 +2446,11 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
             height = if (big) 60.dp else 48.dp, textSize = if (big) 19f else 16f, onSubmit = { searchFocus.clearFocus() }, trailing = {
                 if (query.isNotEmpty()) IconAction(Glyph.CLOSE, "Clear search", { query = "" }, tint = sc.onBgDim, size = 44.dp, iconScale = 0.45f)
                 // speak to search; a request to the DJ ("play my pop playlist") is carried out instead
-                else DjMicButton(size = 38.dp, tint = sc.onBg, glass = Color.Transparent, onSearch = { query = it }, touch = 46.dp)
+                else Row(verticalAlignment = Alignment.CenterVertically) {
+                    // What's this song? beside the mic (owner, 6 Dec; the web's search box has the same)
+                    RecogniseButton(tint = sc.onBg)
+                    DjMicButton(size = 38.dp, tint = sc.onBg, glass = Color.Transparent, onSearch = { query = it }, touch = 46.dp)
+                }
             })
         val online = rememberOnline()
         if (!online) OfflineChip(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp), "Offline: searching only the music on this device")

@@ -240,9 +240,11 @@ fun DjMicButton(size: Dp = 44.dp, tint: Color = Color.White, glass: Color = Colo
     else Box(visual.then(action), contentAlignment = Alignment.Center) { glyph() }
 }
 
-/** Why FLACie wants the microphone, asked once before Android's own question: stays until Continue or Not now. */
+/** Why FLACie wants the microphone, asked once before Android's own question: stays until Continue or Not now. "What's this song?" asks with its
+ *  own [title] and [why] (RecogniseUi.kt): one mic permission for both, ever (plan, 6 Dec). */
 @Composable
-private fun MicWhyDialog(onContinue: () -> Unit, onDismiss: () -> Unit) {
+internal fun MicWhyDialog(onContinue: () -> Unit, onDismiss: () -> Unit, title: String = "Talk to the DJ",
+    why: String = "FLACie listens only while the mic is lit, to hear what you ask. Your phone's speech recogniser turns it into words, and only the words go to FLACie. Some phones do that on their own servers.") {
     val sc = LocalScheme.current
     val djPop = if (Looks.on("popups")) popupColours() else null
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
@@ -258,8 +260,8 @@ private fun MicWhyDialog(onContinue: () -> Unit, onDismiss: () -> Unit) {
                 .verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp),
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp),
         ) {
-            KitTxt("Talk to the DJ", KitStyle.SECTION, ipod = 20f, weight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 2)
-            KitTxt("FLACie listens only while the mic is lit, to hear what you ask. Your phone's speech recogniser turns it into words, and only the words go to FLACie. Some phones do that on their own servers.", KitStyle.BODY, ipod = 15f, maxLines = 12)
+            KitTxt(title, KitStyle.SECTION, ipod = 20f, weight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 2)
+            KitTxt(why, KitStyle.BODY, ipod = 15f, maxLines = 12)
             @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp, Alignment.End), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
                 GlossPill("Not now", onDismiss)

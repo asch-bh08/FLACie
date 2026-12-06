@@ -1,0 +1,536 @@
+package com.ipodemu.player
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.media.MediaRecorder
+import android.os.Build
+import android.os.SystemClock
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import com.ipodemu.library.Track
+import com.ipodemu.library.songKey
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/**
+ * "What's this song?" on the phone (owner, 6 Dec; mockups L2 and R3, https://claude.ai/artifact/5xENjf1ffVs61A5UHisBAi). One full screen that
+ * listens and then answers. L2: bars that move with what the mic really hears and a mic meter under them, so "the mic hears nothing" shows at
+ * once; a "Hum or sing it" switch (humming isn't matched yet, so that side says so and doesn't record). R3: the answer full screen in the cover's
+ * colours: the exact song in the library with "Carry on from 1:42", the best guesses when it isn't sure, or, big and clear, "Not in your library"
+ * (owner: "make it clearer that it's not in the library, tiny text doesn't cut it"). Opened from the wave beside the search box's mic, the DJ
+ * panel, the app shortcut and the Quick Settings tile ([com.ipodemu.UiState.recogniseOpen]); the matching is FLACie Web's ([RecogniseWeb]).
+ */
+@Composable
+fun RecogniseScreen(onClose: () -> Unit) {
+    val app = LocalApp.current
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var phase by remember { mutableStateOf(Phase.IDLE) }
+    var hum by remember { mutableStateOf(false) }
+    val levels = remember { mutableStateListOf<Float>() }
+    var elapsed by remember { mutableLongStateOf(0L) }
+    var clipStart by remember { mutableLongStateOf(0L) }
+    var reply by remember { mutableStateOf<Recognise.Reply?>(null) }
+    var problem by remember { mutableStateOf("") }
+    var explaining by remember { mutableStateOf(false) }
+    var job by remember { mutableStateOf<Job?>(null) }
+    // FLACie's own song is paused while the mic listens (it would only hear itself), and carries on when the screen closes with nothing chosen
+    var pausedByUs by remember { mutableStateOf(false) }
+
+    fun close(played: Boolean = false) {
+        job?.cancel()
+        if (pausedByUs && !played && !app.player.isPlaying) app.player.resume()
+        pausedByUs = false
+        onClose()
+    }
+    BackHandler { close() }
+
+    fun listen() {
+        job?.cancel()
+        reply = null; problem = ""; levels.clear(); elapsed = 0; phase = Phase.LISTEN
+        if (app.player.isPlaying) { app.player.pause(); pausedByUs = true }
+        job = scope.launch {
+            val file = File(ctx.cacheDir, "recognise.m4a")
+            val rec = startRecorder(ctx, file)
+            if (rec == null) { problem = "The mic is busy. Close the other app using it and try again."; phase = Phase.PROBLEM; return@launch }
+            phase = Phase.LISTEN
+            clipStart = SystemClock.elapsedRealtime()
+            var ok = false
+            try {
+                while (elapsed < Recognise.CLIP_MS) {
+                    delay(70)
+                    elapsed = SystemClock.elapsedRealtime() - clipStart
+                    levels.add(Recognise.level(try { rec.maxAmplitude } catch (_: Exception) { 0 }))
+                    if (levels.size > REC_BARS) levels.removeAt(0)
+                }
+                ok = true
+            } finally { ok = stopRecorder(rec) && ok }
+            if (!ok) { problem = "The recording didn't come through. Try again."; phase = Phase.PROBLEM; return@launch }
+            phase = Phase.CHECK
+            val bytes = withContext(Dispatchers.IO) { try { file.readBytes() } catch (_: Exception) { ByteArray(0) }.also { file.delete() } }
+            try {
+                reply = withContext(Dispatchers.IO) { RecogniseWeb.send(app.prefs, bytes) }
+                phase = Phase.RESULT
+            } catch (e: RecogniseWeb.Failed) { problem = Recognise.problem(e.code); phase = Phase.PROBLEM }
+        }
+    }
+
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) listen() else { problem = "FLACie needs the microphone to hear the song. You can allow it in the phone's settings for FLACie."; phase = Phase.PROBLEM }
+    }
+    // mic first, no prompt of our own after the first time (plan, 6 Dec): one mic permission, shared with the DJ's mic
+    fun start() {
+        if (!RecogniseWeb.available(app.prefs)) {
+            problem = "What's this song? needs FLACie Web: it matches the recording against your library's songs. Sign in to your account in Settings."
+            phase = Phase.PROBLEM; return
+        }
+        when {
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> listen()
+            !app.prefs.micAsked -> explaining = true
+            else -> ask.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+    // opening it is the tap that listens (the tile, the shortcut: one touch, as Google's music button)
+    LaunchedEffect(Unit) { start() }
+    DisposableEffect(Unit) { onDispose { job?.cancel() } }
+
+    if (explaining) MicWhyDialog(
+        onContinue = { explaining = false; app.prefs.micAsked = true; ask.launch(Manifest.permission.RECORD_AUDIO) },
+        onDismiss = { explaining = false; phase = Phase.IDLE },
+        title = "What's this song?",
+        why = "FLACie listens for ten seconds while the bars move, then sends that recording to your FLACie Web to find the song in your library. Nothing is kept.",
+    )
+
+    val r = reply
+    if (phase == Phase.RESULT && r != null) {
+        RecogniseResult(r, clipStart, onAgain = { hum = false; start() }, onClose = { played -> close(played) })
+        return
+    }
+    val snap = rememberSnap(app.player, app.prefs)
+    CoverGround(snap.track?.artKey) {
+        ListenPanel(phase, hum, levels, elapsed, problem,
+            onHum = { on ->
+                hum = on
+                // humming can't be matched yet: the switch stops the listening rather than send a hum the server can't place
+                if (on) { job?.cancel(); job = null; phase = Phase.IDLE } else start()
+            },
+            onListen = { start() }, onClose = { close() })
+    }
+}
+
+private enum class Phase { IDLE, LISTEN, CHECK, RESULT, PROBLEM }
+
+/** How many bars L2 draws (the mockup's 38, plus a few so a wide screen's bars aren't fat). */
+private const val REC_BARS = 44
+
+/**
+ * The phone's mic as AAC in an MP4, mono 44.1 kHz at 48 kbps (~60 KB for the ten seconds; the server reads anything ffmpeg does). VOICE_RECOGNITION
+ * rather than MIC: phones may run noise suppression on MIC, which takes the music away with the noise. Null when the mic can't start.
+ */
+private fun startRecorder(ctx: Context, file: File): MediaRecorder? {
+    @Suppress("DEPRECATION")
+    val r = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(ctx) else MediaRecorder()
+    return try {
+        r.setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)
+        r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+        r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+        r.setAudioChannels(1); r.setAudioSamplingRate(44_100); r.setAudioEncodingBitRate(48_000)
+        r.setOutputFile(file.path)
+        r.prepare(); r.start()
+        r
+    } catch (e: Exception) {
+        android.util.Log.w("FLACie", "recognise: mic didn't start: ${e.message}")
+        try { r.release() } catch (_: Exception) { }
+        null
+    }
+}
+
+/** Stops and lets go of the mic; false when nothing usable was written (stop() throws then). */
+private fun stopRecorder(r: MediaRecorder): Boolean {
+    val ok = try { r.stop(); true } catch (_: Exception) { false }
+    try { r.release() } catch (_: Exception) { }
+    return ok
+}
+
+/** The cover's colours behind everything (as Now Playing): the ground fading from the cover's tone into the app's slate; buttons take its main colour. */
+@Composable
+private fun CoverGround(artKey: String?, content: @Composable () -> Unit) {
+    val cols = rememberCoverColours(artKey)
+    val main = Color(cols.main)
+    val scheme = remember(cols) { Scheme(Color(cols.ground), Kit.bg, main, Kit.ink, Kit.dim, Kit.surface, Kit.line, true) }
+    CompositionLocalProvider(LocalScheme provides scheme) {
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to main.mix(Color.Black, .55f), .45f to Color(cols.ground), 1f to Kit.bg))) {
+            Box(Modifier.fillMaxSize().safeArea()) { content() }
+        }
+    }
+}
+
+// ---- L2: listening ---------------------------------------------------------------------------------------------
+
+@Composable
+private fun ListenPanel(phase: Phase, hum: Boolean, levels: List<Float>, elapsed: Long, problem: String,
+                        onHum: (Boolean) -> Unit, onListen: () -> Unit, onClose: () -> Unit) {
+    val sc = LocalScheme.current
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SerifTitle("What's this song?", Modifier.weight(1f).semantics { heading() }, size = 30f, maxLines = 2)
+            IconAction(Glyph.CLOSE, "Close", onClose, tint = sc.onBg)
+        }
+        // the switch at the top (L2): a song playing nearby, or a tune hummed or sung
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SmallButton("Song playing", { if (hum) onHum(false) }, Modifier.weight(1f), selected = !hum, icon = Glyph.WAVE)
+            SmallButton("Hum or sing it", { if (!hum) onHum(true) }, Modifier.weight(1f), selected = hum, icon = Glyph.NOTE)
+        }
+        if (hum) HumStage() else WaveStage(levels, live = phase == Phase.LISTEN)
+        val (big, small) = when {
+            hum -> "Coming soon" to "Humming and singing can't be matched yet"
+            phase == Phase.LISTEN -> "Listening…" to Recognise.listenLine(elapsed)
+            phase == Phase.CHECK -> "Checking your library…" to "This takes a few seconds"
+            phase == Phase.PROBLEM -> "Couldn't check" to ""
+            else -> "Ready" to "Hold the phone near the music"
+        }
+        Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            SerifTitle(big, size = 34f, maxLines = 2)
+            if (small.isNotEmpty()) Label(small, maxLines = 2)
+        }
+        if (!hum && (phase == Phase.LISTEN || phase == Phase.CHECK)) ProgressLine(if (phase == Phase.CHECK) 1f else elapsed / Recognise.CLIP_MS.toFloat(), "Listening")
+        when {
+            hum -> Note(Glyph.NOTE, "FLACie can't match a hummed or sung tune yet: that's coming. Switch to Song playing to have it listen to a recording.")
+            phase == Phase.PROBLEM -> Note(Glyph.INFO, problem)
+            else -> Note(Glyph.INFO, "FLACie's own music pauses while it listens. If headphones are in, the mic may hear nothing: play the song out loud.")
+        }
+        when {
+            hum -> MainButton("Listen", {}, Modifier.fillMaxWidth(), icon = Glyph.WAVE, enabled = false)
+            phase == Phase.LISTEN || phase == Phase.CHECK -> SmallButton("Cancel", onClose, Modifier.fillMaxWidth())
+            phase == Phase.PROBLEM -> MainButton("Try again", onListen, Modifier.fillMaxWidth(), icon = Glyph.WAVE)
+            else -> MainButton("Listen", onListen, Modifier.fillMaxWidth(), icon = Glyph.WAVE)
+        }
+    }
+}
+
+/** L2's stage: a bar per moment of what the mic heard, newest on the right, and the mic meter under them saying whether it hears anything. */
+@Composable
+private fun WaveStage(levels: List<Float>, live: Boolean) {
+    val sc = LocalScheme.current
+    val accent = sc.accent
+    val hears = Recognise.hears(levels)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(150.dp).semantics { contentDescription = if (!live) "Sound level" else if (hears) "Sound level: the mic hears it" else "Sound level: the mic hears nothing" }) {
+            val gap = 3.dp.toPx()
+            val w = (size.width - gap * (REC_BARS - 1)) / REC_BARS
+            val brush = Brush.verticalGradient(listOf(accent, accent.mix(Kit.ink, .55f)))
+            for (i in 0 until REC_BARS) {
+                // the newest level at the right edge; before any sound, a low even row
+                val v = levels.getOrNull(levels.size - REC_BARS + i) ?: 0f
+                val h = size.height * (.06f + .94f * v)
+                drawRoundRect(brush, Offset(i * (w + gap), (size.height - h) / 2), Size(w, h), CornerRadius(w / 2))
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GlyphIcon(Glyph.MIC, Modifier.size(16.dp), sc.onBgDim)
+            Label("Mic")
+            val now = levels.takeLast(4).maxOrNull() ?: 0f
+            Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(8.dp)).background(Color(0x1AFFFFFF))) {
+                Box(Modifier.fillMaxWidth(now.coerceIn(0f, 1f)).height(8.dp).clip(RoundedCornerShape(8.dp))
+                    .background(Brush.horizontalGradient(listOf(Color(0xFF7FD68A), accent, Color(0xFFE8574F)))))
+            }
+            Label(if (!live) "ready" else if (hears) "hears it" else "hears nothing", color = if (live && !hears) Kit.amber else sc.onBgDim)
+        }
+    }
+}
+
+/** The hum side's stage: L2 draws the tune as a glowing line; until humming is matched it is a still picture of one. */
+@Composable
+private fun HumStage() {
+    val accent = LocalScheme.current.accent
+    Canvas(Modifier.fillMaxWidth().height(150.dp).semantics { contentDescription = "A hummed tune drawn as a line" }) {
+        val guide = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 6.dp.toPx()))
+        for (y in listOf(.23f, .5f, .77f)) drawLine(Color(0x1CFFFFFF), Offset(0f, size.height * y), Offset(size.width, size.height * y), 2.dp.toPx(), pathEffect = guide)
+        val pts = listOf(.02f to .73f, .18f to .47f, .32f to .6f, .48f to .27f, .62f to .4f, .77f to .67f, .98f to .3f)
+        val p = Path().apply {
+            moveTo(size.width * pts[0].first, size.height * pts[0].second)
+            for (k in 1 until pts.size) {
+                val (x0, y0) = pts[k - 1]; val (x1, y1) = pts[k]
+                val mx = (x0 + x1) / 2 * size.width
+                cubicTo(mx, size.height * y0, mx, size.height * y1, size.width * x1, size.height * y1)
+            }
+        }
+        drawPath(p, accent.copy(alpha = .25f), style = Stroke(12.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(p, accent.copy(alpha = .55f), style = Stroke(4.dp.toPx(), cap = StrokeCap.Round))
+    }
+}
+
+@Composable
+private fun ProgressLine(fraction: Float, what: String) {
+    val sc = LocalScheme.current
+    Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(6.dp)).background(Color(0x1FFFFFFF))
+        .semantics { contentDescription = what; progressBarRangeInfo = ProgressBarRangeInfo(fraction.coerceIn(0f, 1f), 0f..1f) }) {
+        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(6.dp).clip(RoundedCornerShape(6.dp)).background(sc.accent))
+    }
+}
+
+/** A hint on glass with its icon (the mockup's .hint). */
+@Composable
+private fun Note(icon: Glyph, text: String) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Kit.rCard)).background(Color(0x14FFFFFF)).border(1.dp, Kit.glassRim, RoundedCornerShape(Kit.rCard)).padding(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        GlyphIcon(icon, Modifier.size(22.dp), LocalScheme.current.onBgDim)
+        Small(text, Modifier.weight(1f), maxLines = 8)
+    }
+}
+
+// ---- R3: the answer --------------------------------------------------------------------------------------------
+
+@Composable
+private fun RecogniseResult(r: Recognise.Reply, clipStart: Long, onAgain: () -> Unit, onClose: (played: Boolean) -> Unit) {
+    val app = LocalApp.current
+    // the server's path is the library's key; a song the phone's library spells differently is found by its title and artist
+    val byPath = remember(r) { app.library.byPath() }
+    fun track(h: Recognise.Hit): Track? = byPath[h.path] ?: h.title.takeIf { it.isNotBlank() }?.let { app.library.findSong(it, h.artist) }
+    val view = remember(r) { Recognise.view(r) { track(it) != null } }
+    // the time since the clip began, ticking, so "Carry on from" is where the song is in the room now
+    val now by produceState(SystemClock.elapsedRealtime()) { while (true) { delay(1000); value = SystemClock.elapsedRealtime() } }
+    fun carryOn(h: Recognise.Hit, t: Track) {
+        app.player.playFrom(listOf(t), 0, Recognise.carryOnMs(h.atSec, SystemClock.elapsedRealtime() - clipStart, t.durationMs))
+        app.ui.requestNowPlaying(); onClose(true)
+    }
+    val found = r.found?.let { h -> track(h)?.let { h to it } }
+    val guesses = remember(r) { r.guesses.mapNotNull { h -> track(h)?.let { h to it } } }
+    val art = when (view) { Recognise.View.FOUND -> found?.second?.artKey; Recognise.View.GUESSES -> guesses.firstOrNull()?.second?.artKey; else -> null }
+    CoverGround(art) {
+        Column(Modifier.fillMaxSize()) {
+            val top = when (view) {
+                Recognise.View.FOUND -> Recognise.foundLine(r.found?.sure ?: 0)
+                Recognise.View.GUESSES -> "Not sure which"
+                Recognise.View.LEARNING -> "Getting ready"
+                Recognise.View.NOT_FOUND -> "Not found"
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconAction(Glyph.BACK, "Listen again", onAgain)
+                Label(top, Modifier.weight(1f), align = TextAlign.Center, color = LocalScheme.current.onBg.copy(alpha = .8f))
+                IconAction(Glyph.CLOSE, "Close", { onClose(false) })
+            }
+            Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                when (view) {
+                    Recognise.View.FOUND -> found?.let { (h, t) -> Found(h, t, now - clipStart, { carryOn(h, t) }, onClose) }
+                    Recognise.View.GUESSES -> Guesses(guesses, { (h, t) -> carryOn(h, t) }, onAgain)
+                    Recognise.View.LEARNING -> Learning(r, onAgain)
+                    Recognise.View.NOT_FOUND -> NotInLibrary(r.found, onAgain) { query ->
+                        app.ui.searchQuery = query
+                        app.ui.openRequest = com.ipodemu.UiState.OPEN_SEARCH
+                        onClose(false)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** R3, found: the huge cover, the serif title, "From your library · heard at 1:42", Carry on as the main button, and the other versions you have. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Found(h: Recognise.Hit, t: Track, sinceClipMs: Long, onCarryOn: () -> Unit, onClose: (Boolean) -> Unit) {
+    val app = LocalApp.current
+    val sc = LocalScheme.current
+    var note by remember { mutableStateOf<String?>(null) }
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val side: Dp = minOf(maxWidth - 24.dp, 320.dp)
+        ArtImage(t.artKey, Modifier.size(side).coverShadow(14.dp, 20.dp).semantics { contentDescription = "Cover of ${t.title}" }, corner = 14.dp, full = true)
+    }
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        SerifTitle(t.title, Modifier.semantics { heading() }, size = 34f, maxLines = 3, align = TextAlign.Center)
+        Body(t.artist, color = sc.onBgDim, maxLines = 2, align = TextAlign.Center)
+    }
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        RecChip("From your library", Glyph.CHECK, on = true)
+        RecChip("Heard at ${Recognise.clock(h.atSec)}")
+    }
+    val from = Recognise.clock(Recognise.carryOnMs(h.atSec, sinceClipMs, t.durationMs) / 1000.0)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconMain(Glyph.QUEUE, "Add to queue", Kit.glassFill, sc.onBg, { app.player.addToQueue(t); note = "Added to the queue" }, Modifier.width(kitSizes().main))
+        MainButton("Carry on from $from", onCarryOn, Modifier.weight(1f), icon = Glyph.REFRESH)
+        IconMain(Glyph.PLAY, "Play from the start", Kit.glassFill, sc.onBg, {
+            app.player.play(listOf(t), 0, null, from = "recognise"); app.ui.requestNowPlaying(); onClose(true)
+        }, Modifier.width(kitSizes().main))
+    }
+    note?.let { Small(it, Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, align = TextAlign.Center) }
+    OtherVersions(t, onClose)
+}
+
+/** The library's other recordings of the same song (the remix and the original: the same songKey that Search groups by), a tap plays one. */
+@Composable
+private fun OtherVersions(t: Track, onClose: (Boolean) -> Unit) {
+    val app = LocalApp.current
+    val versions by produceState(emptyList<Track>(), t.path) {
+        value = withContext(Dispatchers.Default) {
+            val key = t.songKey
+            app.library.songs().filter { it.path != t.path && it.songKey == key }.distinctBy { it.title.lowercase() + "|" + it.album.lowercase() }.take(12)
+        }
+    }
+    if (versions.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Label("Other versions you have")
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            for (v in versions) Column(
+                Modifier.width(112.dp).clip(RoundedCornerShape(12.dp)).semantics(mergeDescendants = true) { role = Role.Button; contentDescription = "Play ${v.title}, ${v.album}" }
+                    .clickable { app.player.play(listOf(v), 0, null, from = "recognise"); app.ui.requestNowPlaying(); onClose(true) }.padding(bottom = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                ArtImage(v.artKey, Modifier.size(112.dp), thumb = true, corner = 10.dp)
+                Small(v.title, color = LocalScheme.current.onBg, maxLines = 2)
+                if (v.album.isNotBlank()) Label(v.album, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** R3, not sure: the best three from the library with how sure each is (owner, 6 Dec: "a best guess for the song found in the library if it's
+ *  not fully found"; the same layout as humming will use). A tap plays it from where the room is. */
+@Composable
+private fun Guesses(guesses: List<Pair<Recognise.Hit, Track>>, onPick: (Pair<Recognise.Hit, Track>) -> Unit, onAgain: () -> Unit) {
+    val sc = LocalScheme.current
+    SerifTitle("Best guesses", Modifier.semantics { heading() }, size = 38f, maxLines = 2)
+    Body("Not sure which. Is it one of these?", color = sc.onBgDim, maxLines = 2)
+    guesses.forEachIndexed { i, g ->
+        val (h, t) = g
+        val cover = if (i == 0) 88.dp else 56.dp
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(Kit.rCard)).background(if (i == 0) Color(0x1CFFFFFF) else Color(0x0DFFFFFF))
+                .semantics(mergeDescendants = true) { role = Role.Button; contentDescription = "Play ${t.title} by ${t.artist}, ${h.sure}% sure" }
+                .clickable { onPick(g) }.padding(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ArtImage(t.artKey, Modifier.size(cover), thumb = i != 0, corner = 10.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Body(t.title, weight = FontWeight.SemiBold, maxLines = 2)
+                Small(t.artist, maxLines = 1)
+                Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(5.dp)).background(Color(0x1FFFFFFF))) {
+                    Box(Modifier.fillMaxWidth(h.sure / 100f).height(5.dp).clip(RoundedCornerShape(5.dp)).background(sc.accent))
+                }
+            }
+            Label("${h.sure}%", color = if (i == 0) sc.accent else sc.onBgDim)
+        }
+    }
+    guesses.firstOrNull()?.let { top -> MainButton("Play the top one", { onPick(top) }, Modifier.fillMaxWidth(), icon = Glyph.PLAY) }
+    SmallButton("Listen again", onAgain, Modifier.fillMaxWidth(), icon = Glyph.WAVE)
+}
+
+/**
+ * R3, nothing: big and clear (owner, 6 Dec: "make it clearer that it's not in the library, tiny text doesn't cut it"): a large banner, then Search.
+ * [heard]: a song FLACie Web found that this phone's library doesn't have (yet): named, and Search opens with it typed.
+ */
+@Composable
+private fun NotInLibrary(heard: Recognise.Hit?, onAgain: () -> Unit, onSearch: (String) -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().padding(top = 24.dp).clip(RoundedCornerShape(24.dp)).background(Color(0x24FFFFFF))
+            .border(2.dp, LocalScheme.current.accent, RoundedCornerShape(24.dp)).padding(24.dp)
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        SerifTitle("Not in your library", Modifier.semantics { heading() }, size = 46f, maxLines = 3, italicWords = 2)
+        Body(if (heard != null && heard.title.isNotBlank()) "FLACie Web heard ${heard.title} by ${heard.artist}, but this phone's library doesn't have it yet."
+            else "It isn't one of your songs, or it was too quiet to hear.", maxLines = 6)
+    }
+    // TODO(recognise stage 2, plan §1.2): songs that aren't in the library need an online recogniser (AudD or ACRCloud, once the owner OKs the price);
+    //  then the song is downloaded straight away (owner's answer, 6 Dec) and this banner shows its progress and Play. Until then: Search.
+    MainButton("Search for it", { onSearch(heard?.let { "${it.title} ${it.artist}".trim() } ?: "") }, Modifier.fillMaxWidth(), icon = Glyph.SEARCH)
+    SmallButton("Listen again", onAgain, Modifier.fillMaxWidth(), icon = Glyph.WAVE)
+}
+
+/** R3 while FLACie Web still fingerprints the library for the first time (a few hours for ~14,000 songs): how far it has got. */
+@Composable
+private fun Learning(r: Recognise.Reply, onAgain: () -> Unit) {
+    SerifTitle("Still learning your library", Modifier.semantics { heading() }, size = 38f, maxLines = 3)
+    Body(if (r.total > 0) "${r.done} of ${r.total} songs so far. It does this once, in the background; songs it has learnt are found already."
+        else "It does this once, in the background. Try again in a while.", color = LocalScheme.current.onBgDim, maxLines = 5)
+    if (r.total > 0) ProgressLine(r.done / r.total.toFloat(), Recognise.learning(r.done, r.total))
+    MainButton("Listen again", onAgain, Modifier.fillMaxWidth(), icon = Glyph.WAVE)
+}
+
+/** The mockup's chip: a tag on glass, lit (the cover's colour) for "From your library". */
+@Composable
+private fun RecChip(text: String, icon: Glyph? = null, on: Boolean = false) {
+    val sc = LocalScheme.current
+    val fg = if (on) Color(DesignColour.readableOn(sc.accent.toArgbInt())) else sc.onBg
+    Row(Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(50)).background(if (on) sc.accent else Color(0x1FFFFFFF)).padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) GlyphIcon(icon, Modifier.size(14.dp), fg)
+        Small(text, color = fg, weight = FontWeight.SemiBold)
+    }
+}
+
+/** The wave beside the search box's mic and in the DJ panel: opens "What's this song?". Only with FLACie Web (it does the matching). */
+@Composable
+fun RecogniseButton(tint: Color = LocalScheme.current.onBg, size: Dp = 48.dp) {
+    val app = LocalApp.current
+    if (!RecogniseWeb.available(app.prefs)) return
+    IconAction(Glyph.WAVE, "What's this song?", { app.ui.recogniseOpen = true }, tint = tint, size = size, iconScale = .46f)
+}

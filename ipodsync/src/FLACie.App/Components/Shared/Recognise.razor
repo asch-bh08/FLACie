@@ -1,0 +1,93 @@
+@* "What's this song?" on the web (owner, 6 Dec; mockups L2 + R3, https://claude.ai/artifact/5xENjf1ffVs61A5UHisBAi): a button that listens for
+   10 s (the mic, or a browser tab's sound), the level drawn live, then the answer full screen in the cover's colours: the exact song in the
+   library and where it was ("Carry on from 1:42"), the best guesses when nothing is sure, or, big and clear, "Not in your library". The
+   phone app has the same (player/Recognise). The server matches against the library's fingerprints (RecogniseService). *@
+@inherits UserComponent
+@inject IJSRuntime Js
+<button type="button" class="@Class" aria-label="What's this song?" title="What's this song?" @onclick="() => Open(false)"><Icon Name="wave" Size="@Size" /></button>
+@if (open)
+{
+    <div class="rec-full" role="dialog" aria-modal="true" aria-label="What's this song?" style="@(Found is { } f && f.ArtKey is { } ak ? "--rec-art:url('/art/" + Uri.EscapeDataString(CoverOverrides.Map(ak)!) + "')" : "")">
+        <div class="rec-top">
+            <span class="rec-kicker">@(state switch { "listen" => "Listening", "check" => "Checking", _ => "What's this song?" })</span>
+            <button type="button" class="icon-btn" aria-label="Close" @onclick="Close"><Icon Name="x" Size="22" /></button>
+        </div>
+        @if (state is "listen" or "check")
+        {
+            <div class="rec-bars" aria-hidden="true">@foreach (var l in levels) { <i style="transform:scaleY(@((0.06 + l * 0.94).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)))"></i> }</div>
+            <p class="rec-big">@(state == "listen" ? "Listening…" : "Checking your library…")</p>
+            @if (state == "listen" && !tab) { <button type="button" class="rec-link" @onclick="() => Open(true)">Headphones in? Listen to a browser tab's sound instead</button> }
+        }
+        else if (error is { } e) { <p class="rec-big">@e</p><button type="button" class="k-btn primary" @onclick="() => Open(tab)">Try again</button> }
+        else if (!ready) { <p class="rec-big">Still learning your library</p><p class="rec-sub">@done of @total songs so far. It does this once, in the background.</p> }
+        else if (Found is { } song)
+        {
+            <Cover ArtKey="@song.ArtKey" Class="rec-cover" Full="true" />
+            <h2 class="rec-title">@song.Title</h2><p class="rec-sub">@song.Artist</p>
+            <p class="rec-chip">From your library · heard at @Clock(at)</p>
+            <div class="rec-actions">
+                <button type="button" class="k-btn primary" @onclick="() => PlayAt(song, at)"><Icon Name="play" Size="20" /> Carry on from @Clock(at)</button>
+                <button type="button" class="k-btn" @onclick="() => PlayAt(song, 0)">Play from the start</button>
+            </div>
+        }
+        else if (guesses.Count > 0)
+        {
+            <h2 class="rec-title">Best <i>guesses</i></h2>
+            <p class="rec-sub">Not sure which. Is it one of these?</p>
+            @foreach (var (g, sure, gat) in guesses)
+            {
+                <button type="button" class="rec-guess" @onclick="() => PlayAt(g, gat)"><Cover ArtKey="@g.ArtKey" Size="56" /><span><b>@g.Title</b><small>@g.Artist</small><span class="rec-bar"><i style="width:@sure%"></i></span></span><span class="rec-pct">@sure%</span></button>
+            }
+        }
+        else
+        {
+            @* big and clear (owner, 6 Dec: "make it clearer that it's not in the library, the tiny text doesn't cut it") *@
+            <div class="rec-none"><b>Not in your library</b><span>It isn't one of your songs, or it was too quiet to hear.</span></div>
+            <div class="rec-actions"><button type="button" class="k-btn primary" @onclick="() => Open(tab)">Listen again</button><a class="k-btn" href="/search" @onclick="Close">Search for it</a></div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public string Class { get; set; } = "icon-btn";
+    [Parameter] public int Size { get; set; } = 18;
+    bool open, tab, ready = true;
+    string state = "";
+    string? error;
+    readonly List<double> levels = [];
+    Track? Found; double at; int done, total;
+    readonly List<(Track, int, double)> guesses = [];
+    DotNetObjectReference<Recognise>? me;
+
+    async Task Open(bool fromTab)
+    {
+        open = true; tab = fromTab; state = "listen"; error = null; Found = null; guesses.Clear(); levels.Clear(); ready = true;
+        StateHasChanged();
+        me ??= DotNetObjectReference.Create(this);
+        string json;
+        try { json = await Js.InvokeAsync<string>("flacie.recognise", TimeSpan.FromSeconds(60), me, fromTab); }
+        catch (Exception) { json = "{\"error\":\"FLACie couldn't listen.\"}"; }
+        state = "done";
+        var o = System.Text.Json.Nodes.JsonNode.Parse(json);
+        error = o?["error"]?.GetValue<string>();
+        ready = o?["ready"]?.GetValue<bool>() ?? true;
+        done = o?["progress"]?["done"]?.GetValue<int>() ?? 0; total = o?["progress"]?["total"]?.GetValue<int>() ?? 0;
+        if (o?["found"] is System.Text.Json.Nodes.JsonObject f && Session.FindByPath(f["path"]!.GetValue<string>()) is { } t) { Found = t; at = f["at"]?.GetValue<double>() ?? 0; }
+        foreach (var g in (o?["guesses"] as System.Text.Json.Nodes.JsonArray ?? []).OfType<System.Text.Json.Nodes.JsonObject>())
+            if (Session.FindByPath(g["path"]!.GetValue<string>()) is { } gt) guesses.Add((gt, g["sure"]?.GetValue<int>() ?? 0, g["at"]?.GetValue<double>() ?? 0));
+        StateHasChanged();
+    }
+
+    [JSInvokable] public Task Level(double v) { levels.Add(v); if (levels.Count > 40) levels.RemoveAt(0); if (levels.Count == 100) state = "check"; StateHasChanged(); return Task.CompletedTask; }
+
+    async Task PlayAt(Track t, double seconds)
+    {
+        open = false;
+        await Player.Play([t], 0, "What's this song?");
+        if (seconds > 1) Player.Seek(seconds);
+    }
+
+    void Close() => open = false;
+    static string Clock(double s) => $"{(int)s / 60}:{(int)s % 60:00}";
+    public override void Dispose() { me?.Dispose(); base.Dispose(); }
+}

@@ -891,3 +891,29 @@ html:not(.old-playlist) .pl-page :is(.pl-recs, .missing-list) .shelf-head h2 i {
 .home-hero:has(> .odial) { flex-wrap: wrap; align-content: flex-end; }
 .home-hero > .odial { width: 100%; min-width: 0; margin-top: 24px; }
 .home-hero:has(> .odial) :is(h1, .home-greet, .hero-now-by) { text-shadow: 0 2px 18px #000b; }
+
+/* "What's this song?" on the web (Recognise.razor, 6 Dec): full screen in the cover's colours (R3) */
+.rec-full { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; align-items: center; gap: 14px; overflow-y: auto;
+  padding: calc(env(safe-area-inset-top, 0px) + 20px) max(20px, env(safe-area-inset-right, 0px)) 40px max(20px, env(safe-area-inset-left, 0px));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 45%, #101416), #101416 60%); color: #f4efe6; }
+.rec-top { width: min(100%, 560px); display: flex; align-items: center; justify-content: space-between; }
+.rec-kicker { font: 500 12px var(--k-mono, ui-monospace, monospace); letter-spacing: .14em; text-transform: uppercase; color: #f4efe6c7; }
+.rec-bars { width: min(100%, 520px); height: 160px; display: flex; align-items: center; gap: 4px; margin-top: 40px; }
+.rec-bars i { flex: 1; height: 100%; border-radius: 4px; background: linear-gradient(var(--accent), color-mix(in srgb, var(--accent) 40%, #f4efe6)); transition: transform .1s linear; }
+.rec-big { font: 400 32px/1.1 var(--k-serif, Georgia, serif); margin: 8px 0 0; text-align: center; }
+.rec-sub { margin: 0; color: #f4efe6c7; text-align: center; }
+.rec-link { border: 0; background: none; color: #f4efe6; text-decoration: underline; text-underline-offset: 4px; min-height: 44px; cursor: pointer; font: inherit; }
+.rec-cover, .rec-cover img { width: min(72vw, 320px) !important; height: min(72vw, 320px) !important; border-radius: 16px; box-shadow: 0 20px 50px #0009; margin-top: 12px; }
+.rec-title { font: 400 38px/1.05 var(--k-serif, Georgia, serif); margin: 6px 0 0; text-align: center; }
+.rec-chip { margin: 0; padding: 6px 12px; border-radius: 12px; background: #ffffff1f; font-size: 14px; }
+.rec-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.rec-guess { width: min(100%, 520px); display: flex; align-items: center; gap: 12px; padding: 10px; border: 0; border-radius: 16px; background: #ffffff14; color: inherit; text-align: left; cursor: pointer; font: inherit; }
+.rec-guess > span:nth-child(2) { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rec-guess small { color: #f4efe6a0; }
+.rec-bar { height: 6px; border-radius: 6px; background: #ffffff1f; margin-top: 6px; overflow: hidden; }
+.rec-bar i { display: block; height: 100%; background: var(--accent); }
+.rec-pct { font: 500 16px var(--k-mono, ui-monospace, monospace); }
+.rec-none { width: min(100%, 520px); margin-top: 60px; padding: 28px 20px; border-radius: 22px; background: #ffffff14; border: 2px solid #f4efe666; text-align: center; display: flex; flex-direction: column; gap: 8px; }
+.rec-none b { font: 400 40px/1.05 var(--k-serif, Georgia, serif); }
+.rec-none span { color: #f4efe6c7; font-size: 16px; }
+@media (prefers-reduced-motion: reduce) { .rec-bars i { transition: none; } }

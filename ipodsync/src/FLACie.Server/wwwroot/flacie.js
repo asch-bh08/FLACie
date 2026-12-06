@@ -2737,3 +2737,26 @@ document.addEventListener("click", (e) => {
   window.flacie.orbitDialTo = (stage, k) => { const d = stage && stage._odial; if (d) goTo(d, k); };
   window.flacie.orbitDialGone = (stage) => { const d = stage && stage._odial; if (d) dials.delete(d); };
 })();
+
+// "What's this song?" on the web (Recognise.razor, 6 Dec): 10 s from the mic (or, with tab = true, a browser tab's sound), the level drawn live by the
+// page, then sent to /api/recognise; the answer (JSON text) goes back to the component. A bar per 100 ms of level goes to onLevel.
+window.flacie.recognise = async (net, tab) => {
+  let stream;
+  try {
+    stream = tab ? await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true }) : await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch { return JSON.stringify({ error: tab ? "No tab sound was shared." : "The microphone wasn't allowed." }); }
+  const audio = new MediaStream(stream.getAudioTracks());
+  if (!audio.getAudioTracks().length) { stream.getTracks().forEach(t => t.stop()); return JSON.stringify({ error: "That tab is sharing no sound." }); }
+  const ctx = new AudioContext(); const an = ctx.createAnalyser(); an.fftSize = 512; ctx.createMediaStreamSource(audio).connect(an);
+  const buf = new Uint8Array(an.fftSize);
+  const tick = setInterval(() => { an.getByteTimeDomainData(buf); let m = 0; for (const v of buf) m = Math.max(m, Math.abs(v - 128)); net.invokeMethodAsync("Level", m / 128).catch(() => { }); }, 100);
+  const rec = new MediaRecorder(audio); const parts = [];
+  rec.ondataavailable = e => parts.push(e.data);
+  const done = new Promise(r => rec.onstop = r);
+  rec.start(); await new Promise(r => setTimeout(r, 10000)); rec.stop(); await done;
+  clearInterval(tick); stream.getTracks().forEach(t => t.stop()); ctx.close();
+  try {
+    const res = await fetch("/api/recognise", { method: "POST", body: new Blob(parts, { type: rec.mimeType }), credentials: "same-origin" });
+    return res.ok ? await res.text() : JSON.stringify({ error: "FLACie couldn't check it (" + res.status + ")." });
+  } catch { return JSON.stringify({ error: "FLACie couldn't be reached." }); }
+};

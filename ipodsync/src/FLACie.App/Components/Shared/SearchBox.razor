@@ -14,6 +14,8 @@
     @if (q.Length > 0) { <button type="button" class="icon-btn" aria-label="Clear search" @onclick="Clear" title="Clear search"><Icon Name="x" Size="@(Big ? 20 : 16)" /></button> }
     @* speak to search; a request to the DJ ("play my pop playlist") is carried out instead *@
     <DjMic Class="icon-btn" Size="@(Big ? 22 : 18)" OnHeard="Spoken" />
+    @* "What's this song?" beside it (6 Dec) *@
+    <Recognise Class="icon-btn" Size="@(Big ? 22 : 18)" />
 </form>
 @if (open && !onSearch && q.Trim().Length > 0)
 {

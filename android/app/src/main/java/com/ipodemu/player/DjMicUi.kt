@@ -291,10 +291,15 @@ object MicSpeech {
 
     private var packAsked = false
 
-    /** While there is signal, the on-device English pack is fetched once (Android 13+), so the mic understands with no signal later, in the car. */
+    /** While there is signal, the on-device English pack is fetched once (Android 13+), so the mic understands with no signal later, in the car.
+     *  Asked once ever, remembered (owner, 6 Dec: Google's "Download English (UK) update" box came up after every update and at random app
+     *  starts, because asking again made Google offer each new version of the pack). */
     private fun fetchPack(ctx: Context) {
         if (packAsked || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || offline(ctx)) return
         packAsked = true
+        val prefs = ctx.getSharedPreferences("dj_mic", Context.MODE_PRIVATE)
+        if (prefs.getBoolean("pack_asked", false)) return
+        prefs.edit().putBoolean("pack_asked", true).apply()
         try {
             if (!SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx)) return
             val r = SpeechRecognizer.createOnDeviceSpeechRecognizer(ctx)

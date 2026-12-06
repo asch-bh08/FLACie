@@ -85,7 +85,22 @@ var lastTrack = LastPlayed;
                display, their headings outside; on a phone two half circles on opposite edges (OrbitPair) *@
             @* one dial since 6 Dec (mockup 11, OrbitDial): every Quick pick then every playlist on one ring, seven out at a time; Home takes the picked
                cover's colours, as the phone app *@
-            <OrbitDial Picks="@(qp is null ? [] : QuickItems(qp))" Lists="@PlaylistItems()" PlayRow="(l, i, c) => PlayFull(l, i, c)" OnChosen="Chosen" />
+            @* adaptive (owner, 6 Dec), by the room the hero has (orbit.css, container queries on .odial-host): widest, two dials (Quick picks, Your
+               playlists) with the picked one's cover, name and songs between them; then the name and songs only between; then the two dials with
+               the text below; then the one dial with the text at its sides; narrowest, the one dial with the text below. Both sets are on the page,
+               the room shows one. *@
+            var qItems = qp is null ? new List<Orbit.Item>() : QuickItems(qp); var pItems = PlaylistItems();
+            <div class="odial-host">
+                @if (qItems.Count > 0 && pItems.Count > 0)
+                {
+                    <div class="odial-twin">
+                        <OrbitDial Picks="@qItems" Text="false" Class="twin-l" OnItem="i => TwinPick(i, false)" OnChosen="Chosen" />
+                        <OrbitCaption Item="@twinItem" IsList="@twinList" Art="true" Rows="4" Class="odial-centre" PlayRow="(l, i, c) => PlayFull(l, i, c)" />
+                        <OrbitDial Lists="@pItems" Text="false" Class="twin-r" OnItem="i => TwinPick(i, true)" OnChosen="Chosen" />
+                    </div>
+                }
+                <OrbitDial Picks="@qItems" Lists="@pItems" Class="solo" PlayRow="(l, i, c) => PlayFull(l, i, c)" OnChosen="Chosen" />
+            </div>
         }
     }
 </header>
@@ -340,6 +355,20 @@ else
     long builtSlot = -1, builtLast = -1; int builtSongs = -1, builtRev = -1;
 
     // the dial's picked cover: Home's colours follow it (owner, 4 Dec: "its colours follow the cover"); until then, what played last
+    // the middle between the two dials: whichever dial was turned last (the Quick picks' at first)
+    Orbit.Item? twinItem; bool twinList, qSeen, pSeen;
+    void TwinPick(Orbit.Item? i, bool list)
+    {
+        if (i is null) return;
+        // each dial's first report is where it starts, not a turn: the Quick picks' start fills the middle, the playlists' only if nothing has
+        if (list ? !pSeen : !qSeen)
+        {
+            if (list) pSeen = true; else qSeen = true;
+            if (twinItem is not null && (list || !twinList)) return;
+        }
+        if (twinItem?.Key == i.Key && twinList == list) return;
+        twinItem = i; twinList = list; StateHasChanged();
+    }
     string? chosenArt;
     void Chosen(string? art) { if (art == chosenArt) return; chosenArt = art; StateHasChanged(); }
 

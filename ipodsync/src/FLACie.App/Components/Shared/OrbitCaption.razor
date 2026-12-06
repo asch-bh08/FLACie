@@ -1,0 +1,42 @@
+@* What's picked on Home's circle selector: its name, a play button and its first songs, and (with Art) its cover above. Under or beside the one
+   dial (OrbitDial), or between the two dials on a wide screen (owner, 6 Dec: "two dials either side, the selected one's cover art or its text
+   and list between them; as the screen gets smaller no cover in the middle, just text; then no text in the middle, it goes below"). *@
+@if (Item is { } cap)
+{
+    <div class="ocap @Class">
+        @if (Art)
+        {
+            <button type="button" class="ocap-art" data-warm="@cap.Warm" @onclick="() => cap.Play()" aria-label="@("Play " + cap.Title)"><Cover ArtKey="@cap.ArtKey" Full="true" /></button>
+        }
+        <div class="ocap-head">
+            <span class="ocap-text"><span class="opair-kind">@(IsList ? "PLAYLIST" : cap.Now ? "PLAYING NOW" : "QUICK PICK")</span><b>@cap.Title</b>@if (cap.Sub.Length > 0) { <small>@cap.Sub</small> }</span>
+            <button type="button" class="ocap-play" data-warm="@cap.Warm" @onclick="() => cap.Play()" aria-label="@("Play " + cap.Title)" title="Play"><Icon Name="play" Size="22" /></button>
+        </div>
+        @if (cap.Songs?.Invoke() is { Count: > 0 } songs)
+        {
+            <div class="opair-rows cur odial-rows">
+                <div class="opair-rows-head"><span><b>@(IsList ? "In" : "From the album")</b> · @(IsList ? cap.Title : (songs[0].Album.Length > 0 ? songs[0].Album : cap.Title))</span>
+                    @if (cap.Href is { } href) { <a href="@href">See all</a> } else if (!IsList) { <a href="/album/@Uri.EscapeDataString(songs[0].AlbumKey)">See all</a> }</div>
+                @for (var ri = 0; ri < Math.Min(Rows, songs.Count); ri++)
+                {
+                    var at = ri; var t = songs[ri];
+                    <button type="button" class="opair-row" @onclick="() => PlayRow is null ? Task.CompletedTask : PlayRow(songs, at, cap.Title)">
+                        <Cover ArtKey="@t.ArtKey" Size="40" /><span class="opair-row-text"><b>@t.Title</b><small>@t.Artist</small></span>
+                        <span class="opair-row-time">@(t.DurationMs > 0 ? $"{t.DurationMs / 60000}:{t.DurationMs / 1000 % 60:00}" : "")</span>
+                    </button>
+                }
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public Orbit.Item? Item { get; set; }
+    /// <summary>A playlist (else a Quick pick).</summary>
+    [Parameter] public bool IsList { get; set; }
+    /// <summary>The cover above the name (the widest screens' middle).</summary>
+    [Parameter] public bool Art { get; set; }
+    [Parameter] public int Rows { get; set; } = 3;
+    [Parameter] public string Class { get; set; } = "";
+    [Parameter] public Func<IReadOnlyList<FLACie.Core.Track>, int, string, Task>? PlayRow { get; set; }
+}

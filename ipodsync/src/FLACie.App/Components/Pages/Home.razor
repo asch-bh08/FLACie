@@ -92,7 +92,7 @@ var lastTrack = LastPlayed;
                the text below; then the one dial with the text at its sides; narrowest, the one dial with the text below. Both sets are on the page,
                the room shows one. *@
             var qItems = qp is null ? new List<Orbit.Item>() : QuickItems(qp); var pItems = PlaylistItems();
-            <div class="odial-host">
+            <div class="odial-host @(qItems.Count > 0 && pItems.Count > 0 ? "has-twin" : "")">
                 @if (qItems.Count > 0 && pItems.Count > 0)
                 {
                     <div class="odial-twin">

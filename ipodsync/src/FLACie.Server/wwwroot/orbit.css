@@ -934,7 +934,8 @@ html:not(.old-playlist) .pl-page :is(.pl-recs, .missing-list) .shelf-head h2 i {
 .odial-twin { display: none; }
 .odial-host > .odial.solo { margin-top: 0; }
 @container (min-width: 900px) {
-  .odial-host > .odial.solo { display: none; }
+  /* (only when both dials are there: someone with no playlists, or no Quick picks, keeps the one dial at any width) */
+  .odial-host.has-twin > .odial.solo { display: none; }
   .odial-twin { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px) minmax(0, 1fr); align-items: center; gap: 12px; }
   .odial-twin > .odial { margin: 0; }
   .odial-twin .odial-stage { width: min(100%, 520px, 60vh); }

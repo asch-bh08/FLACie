@@ -759,6 +759,26 @@ fun BackdropArt(nav: PlayerNav, artKey: String?) {
     DisposableEffect(artKey) { nav.overrideArt = artKey; onDispose { if (nav.overrideArt == artKey) nav.overrideArt = null } }
 }
 
+/** A page in a cover's colours exactly as Now Playing and Home paint it: its tone fading into its ground behind the page, its main colour as the
+ *  accent (owner, 6 Dec: the playlist page's colours "didn't match", Home's and Now Playing's do). */
+@Composable
+fun CoverColoured(art: String?, content: @Composable () -> Unit) {
+    val p = rememberSleevePalette(art)
+    val base = LocalScheme.current
+    val top = p.tone; val ground = p.ground
+    val scheme = remember(p, base) {
+        Scheme(top, ground, p.main, mutableStateOf(base.onBg), mutableStateOf(base.onBgDim),
+            androidx.compose.runtime.derivedStateOf { androidx.compose.ui.graphics.lerp(p.tone.value, Color.White, .10f) }, mutableStateOf(base.cardBorder), true)
+    }
+    Box(Modifier.fillMaxSize().drawBehind { drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(top.value, ground.value), endY = size.height * .45f)) }) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalScheme provides scheme) { content() }
+    }
+}
+
+/** [CoverColoured] when [on], else the page as it is. */
+@Composable
+fun CoverColouredIf(on: Boolean, art: String?, content: @Composable () -> Unit) { if (on) CoverColoured(art, content) else content() }
+
 // ---- home ---------------------------------------------------------------------------------------------------------
 
 /**
@@ -1870,6 +1890,7 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
     val listLook = LocalStyle.current.modern && (d.kind == DetailKind.USER || d.kind == DetailKind.FOLDER || d.kind == DetailKind.FAVORITES)
     val look = if (listLook) rememberPlaylistLook(art) else null
     androidx.compose.runtime.CompositionLocalProvider(LocalPlaylistLook provides look, LocalNoHearts provides (d.kind == DetailKind.FAVORITES)) {
+    CoverColouredIf(listLook, art) {
     Column(Modifier.fillMaxSize()) {
         val heroPage = LocalStyle.current.modern && (d.kind == DetailKind.ALBUM || d.kind == DetailKind.ARTIST || d.kind == DetailKind.USER || d.kind == DetailKind.FOLDER || listLook)
         TopBar(if (heroPage) "" else title.ifEmpty { "Playlist" }, nav, showBack = true)
@@ -1905,6 +1926,7 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
                 })
             }
         }
+    }
     }
     }
 }
@@ -2142,6 +2164,31 @@ private fun DetailHeader(art: String?, title: String, line1: String, line2: Stri
     }
 }
 
+/** One of a playlist's quieter buttons with its word under it, sharing the row's width. */
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.PlTool(word: String, content: @Composable (Modifier) -> Unit) =
+    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        content(Modifier.fillMaxWidth().heightIn(min = 48.dp))
+        KitTxt(word, KitStyle.SMALL, ipod = 11f, weight = FontWeight.SemiBold, color = LocalScheme.current.onBgDim, maxLines = 1)
+    }
+
+/** A playlist's download options (owner, 6 Dec: "clicking the download button, what does that do? it should be a page for download options"):
+ *  keep it on the phone and follow it (new songs come too), save the songs once, take them off the phone, or the downloads page. */
+private fun downloadOptions(app: App, nav: PlayerNav, tracks: List<Track>, listId: String, title: String): SheetSpec {
+    val m = app.offline
+    val kept = m.isKept(listId)
+    val st = m.keepStatus(tracks)
+    return SheetSpec("Download “$title”", st.label, listOfNotNull(
+        if (!kept) SheetItem("Keep it on this phone (new songs too)", Glyph.DOWNLOADED) {
+            m.setKept(listId, true); val n = m.keep(tracks, com.ipodemu.library.offline.OfflineReason.PLAYLIST)
+            app.ui.say(if (n > 0) "Saving ${com.ipodemu.library.offline.OfflineMath.songs(n)}. New songs added to “$title” are saved too" else "Already on this phone"); app.offlineSyncSoon()
+        } else SheetItem("Stop following it (keep what's saved)", Glyph.CHECK) { m.setKept(listId, false); app.ui.say("New songs in “$title” won't be saved") },
+        SheetItem("Save these songs once", Glyph.DOWN) { val n = m.keep(tracks, com.ipodemu.library.offline.OfflineReason.MANUAL); app.ui.say(if (n > 0) "Saving ${com.ipodemu.library.offline.OfflineMath.songs(n)}" else "Already on this phone") },
+        SheetItem("Remove them from this phone", Glyph.CLOSE) { m.setKept(listId, false); tracks.forEach { m.remove(it.path) }; app.ui.say("Removed from this phone") },
+        SheetItem("Downloads and storage", Glyph.GEAR) { nav.push(Screen.Downloads) },
+    ))
+}
+
 /** A playlist's More: Rename, Remove duplicates, Delete (and Share where the page has no Share button of its own). */
 private fun playlistMoreSheet(app: App, nav: PlayerNav, title: String, playlistId: String, tracks: List<Track>, withShare: Boolean) = SheetSpec(title, "Playlist", listOfNotNull(
     if (withShare) SheetItem("Share", Glyph.SHARE) { shareSongs(app, "playlist", title, tracks) } else null,
@@ -2195,18 +2242,19 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
                     if (tracks.isNotEmpty()) {
                         IconMain(Glyph.PLAY, "Play", Color(c.main), Color(DesignColour.readableOn(c.main)), { app.player.play(tracks, 0, false, title, djKey) },
                             Modifier.fillMaxWidth().then(if (wide) Modifier.widthIn(max = 360.dp) else Modifier), iconSize = 26.dp)
-                        val toolBg = LocalScheme.current.onBg.copy(alpha = .12f); val toolFg = LocalScheme.current.onBg
-                        // the buttons share the row's whole width, 48 tall (owner, 4 Dec: "small and squished but there's space left"); alone (Favourites'
-                        // Shuffle) one fills the row
-                        if (!onlyShuffle) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            val slot = Modifier.weight(1f).heightIn(min = 48.dp)
-                            IconMain(Glyph.SHUFFLE, "Shuffle", toolBg, toolFg, { app.player.play(tracks, tracks.indices.random(), true, title, djKey) }, slot)
-                            if (isList) IconMain(Glyph.SHARE, "Share", toolBg, toolFg, { shareSongs(app, "playlist", title, tracks) }, slot)
-                            if (kind == "Playlist" && playlistId != null) IconMain(Glyph.PENCIL, "Edit", toolBg, toolFg, { nav.push(Screen.EditPlaylist(playlistId)) }, slot)
-                            if (isList) KeepOfflineChip(tracks, nav, listId, title, slot = slot)
-                            if (playlistId != null && djKey != null && app.player.djAvailable) PlaylistDjChip(djKey, slot = slot, accent = look.accent)
-                        }
                     }
+                }
+            }
+            // the quieter buttons across the whole card, each with its word under it (owner, 6 Dec: "the buttons are squished and hard to tell what
+            // they are, but there's empty space next to them"); the Download one opens the download options
+            if (tracks.isNotEmpty() && !onlyShuffle) {
+                val toolBg = LocalScheme.current.onBg.copy(alpha = .12f); val toolFg = LocalScheme.current.onBg
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PlTool("Shuffle") { IconMain(Glyph.SHUFFLE, "Shuffle", toolBg, toolFg, { app.player.play(tracks, tracks.indices.random(), true, title, djKey) }, it) }
+                    if (isList) PlTool("Share") { IconMain(Glyph.SHARE, "Share", toolBg, toolFg, { shareSongs(app, "playlist", title, tracks) }, it) }
+                    if (kind == "Playlist" && playlistId != null) PlTool("Edit") { IconMain(Glyph.PENCIL, "Edit", toolBg, toolFg, { nav.push(Screen.EditPlaylist(playlistId)) }, it) }
+                    if (isList) PlTool("Download") { IconMain(Glyph.DOWNLOADED, "Download options", toolBg, toolFg, { nav.sheet = downloadOptions(app, nav, tracks, listId, title) }, it) }
+                    if (playlistId != null && djKey != null && app.player.djAvailable) PlTool("DJ") { PlaylistDjChip(djKey, slot = it, accent = look.accent) }
                 }
             }
             if (tracks.isNotEmpty() && onlyShuffle) IconMain(Glyph.SHUFFLE, "Shuffle", LocalScheme.current.onBg.copy(alpha = .12f), LocalScheme.current.onBg,

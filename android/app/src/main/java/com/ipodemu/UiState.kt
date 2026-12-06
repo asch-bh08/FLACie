@@ -47,6 +47,11 @@ class UiState(private val prefs: Prefs) {
     var sharedLinkRequest by mutableIntStateOf(0)
     /** Bumped when the downloads notice is tapped: the app opens Offline music. */
     var openDownloadsRequest by mutableIntStateOf(0)
+    /** "What's this song?" (owner, 6 Dec, RecogniseUi.kt): full screen over everything, from the search box's wave, the DJ panel, the shortcut or the tile. */
+    var recogniseOpen by mutableStateOf(false)
+    /** A place to open, asked from outside the screens (an app shortcut, the "Search for it" of What's this song?): one of the OPEN_ names; the
+     *  player takes it and sets it back to null. */
+    var openRequest by mutableStateOf<String?>(null)
     /** Home is showing its search results (it took over the page as the person typed); Back or ✕ gives Home back. */
     var homeSearching by mutableStateOf(false)
     /** The cover chosen on Home's infinity selector: Home takes its colours (mockup 23). */
@@ -107,4 +112,10 @@ class UiState(private val prefs: Prefs) {
     fun refreshFromPrefs() { com.ipodemu.player.Tweaks.load(prefs); normalise(); uiTheme = prefs.uiTheme; viewMode = prefs.viewMode; model = prefs.model; colorway = prefs.colorway; dynamicColor = prefs.dynamicColor; rev++ }
 
     init { refreshFromPrefs() }   // last: all state fields must exist first
+
+    companion object {
+        const val OPEN_SEARCH = "search"
+        const val OPEN_FAVOURITES = "favourites"
+        const val OPEN_DJ = "dj"
+    }
 }

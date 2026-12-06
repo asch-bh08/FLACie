@@ -26,6 +26,7 @@ object KitIconDraw {
         Glyph.LYRICS to "lyrics", Glyph.DEVICES to "devices", Glyph.JAM to "jam", Glyph.INFO to "info", Glyph.CASSETTE to "retro", Glyph.DJ to "dj",
         Glyph.SHARE to "share", Glyph.CAR to "car", Glyph.EQ to "eq", Glyph.MOON to "moon", Glyph.SHIELD to "shield", Glyph.LOGOUT to "logout",
         Glyph.PENCIL to "pencil", Glyph.DOWNLOAD to "download", Glyph.HEADPHONES to "headphones", Glyph.IMPORT to "import",
+        Glyph.WAVE to "wave", Glyph.REFRESH to "refresh",
         // kept on this phone: a phone with the arrow going into it, never the tray arrow of Download (item 37, owner: two names, two icons)
         Glyph.DOWNLOADED to "save-offline",
     )

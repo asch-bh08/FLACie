@@ -49,3 +49,16 @@ ight5\home-time.ps1` was written to time it, but the emulator would not boot (st
 - Car search and mic work offline.
 - Every-size sweep fixes.
 - The report: `docs/report-overnight-2026-12-05.md`.
+
+## Owner, 6 Dec ~11:20 (phone screenshots, Gold Dust playing from Favourites). Do these with the b149.16 work
+1. **The Up next line under the controls vanishes after toggling shuffle** (in Favourites), and doesn't come back after pressing repeat or shuffle again.
+   - Code: `SleeveUpNextPeek` in `android/.../player/LivingSleeve.kt` (~line 1499).
+   - Likely cause: `remember(snap.index, snap.rev, snap.count, snap.shuffle, snap.track?.path) { app.player.upNext(1)... }` caches null if the shuffle order is rebuilt a moment after the toggle, and `snap.repeat` isn't a key. Read `upNext(1)` live, or key it on the player's order change too.
+   - Test: toggle shuffle on and off on a list; the line must always show the next song.
+2. **Repeat one: no Up next line, and the controls get bigger instead.** The owner said "use the extra space, and if for some reason it's not there just use the space anyway": whenever the Up next line isn't shown (repeat one, the end of the queue, or anything else), the transport row and the Lyrics / Info / More row grow to fill the space.
+   - Code: the Now Playing column layout around `SleeveUpNextPeek` and the controls, in `LivingSleeve.kt` / `NowPlayingFit.kt`.
+   - Check at 360x780 (S22), 412x915 and the Fold.
+3. **Lyrics slightly out of sync** (Gold Dust, DJ Fresh, 3:11, FLAC): "can we add a check for this".
+   - Code: phone `android/.../library/Lyrics.kt`, web `ipodsync/src/FLACie.Core/Lyrics.cs`. They already prefer LRCLIB's same artist and title within 3 s of the song's length (1 Dec).
+   - Idea: score each synced candidate against the file. Compare the length difference, check that the first lyric line isn't before the song's first audible sound (the file's leading silence or intro, from the analysis or the waveform), and check that the last line isn't after the end. Shift by the measured offset when there's a constant lead or lag. Add a per-song "Lyrics early / late" nudge (±0.5 s steps) in the Lyrics sheet, saved per song, on phone and web.
+   - Test with Gold Dust.

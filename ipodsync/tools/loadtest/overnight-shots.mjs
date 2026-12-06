@@ -99,7 +99,7 @@ async function main() {
   check('the ring stays put on its own', still === after, `${after} -> ${still}`);
 
   // Now Playing on repeat one
-  const mini = (dump() ?? []).find((n) => n.cy > 1650 && n.cy < 1800 && label(n).length > 0);
+  const mini = (dump() ?? []).find((n) => n.cy > 2020 && n.cy < 2170 && n.cx < 700 && /^Song \d+/.test(label(n)));
   if (mini) { tapNode(mini); await sleep(2500); }
   for (let i = 0; i < 3; i++) {
     got = dump() ?? [];

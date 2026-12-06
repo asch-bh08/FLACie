@@ -442,7 +442,10 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
             val next = if (wide || card != null || snap.repeat == RepeatCycle.ONE) null else app.player.upNext(1).firstOrNull()?.second
             // with no line, its room goes to the play row and the row below (owner, 6 Dec: "use the extra space")
             val slotH = NowPlayingFit.SLOT_H * grow
-            val free = if (next == null && card == null && !wide && !cramped) NowPlayingFit.freeWithoutUpNext(fit, spare.value + given) else 0f
+            // repeat one: its own line where Up next goes, counting the times round (owner, 6 Dec: "a line like repeating this song, then a counter
+            // 1 2 3 4, how many times listened, with cool stuff"), instead of the controls stretching into the room
+            val onRepeat = snap.repeat == RepeatCycle.ONE && !wide && card == null && !cramped
+            val free = if (next == null && !onRepeat && card == null && !wide && !cramped) NowPlayingFit.freeWithoutUpNext(fit, spare.value + given) else 0f
             val g = NowPlayingFit.given(free, fit.bigControls, slotH)
             if (g != given) SideEffect { given = g }
             if (card == null) SideEffect { onFootGrow(NowPlayingFit.footGrow(free, slotH)) }
@@ -459,6 +462,7 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
                 // a height of 0 (a frame with nothing in it) is not kept: the room judged without the line would then never let it back (6 Dec)
                 Box(Modifier.onSizeChanged { if (it.height > 0) peekH = with(d) { it.height.toDp() } }) { SleeveUpNextPeek(next, p, slimPeek) { onOpen("queue") } }
             }
+            if (onRepeat) SleeveRepeatLine(t)
             // on a phone the Lyrics / Up next / Info / More row sits at the foot of the screen, under every pane
             if (wide) { Spacer(Modifier.height(if (h < 700.dp) 8.dp else 14.dp)); SleeveActions(snap, wide, tab, onOpen, { nav.sheet = playlistPicker(app, nav, t) }, fit.actions, onMore = onMore) }
         }
@@ -1559,6 +1563,38 @@ private fun RemotePlayHere(p: SleevePalette, onClick: () -> Unit) {
 
 
 /** The next song, in the room a tall phone has under the controls: a tap opens Up next. Nothing when the queue ends here. */
+/** Repeat one's line where Up next goes: "On repeat", the time round it is on now as a row of numbered beads (1 2 3 4…, the current one lit, the
+ *  last eight shown), and how many times the song has been played in all on this phone, with when it was first counted when known. */
+@Composable
+private fun SleeveRepeatLine(t: Track) {
+    val app = LocalApp.current
+    val ud = app.userData
+    ud.rev   // follows the play count
+    val total = ud.plays[t.path] ?: 0
+    // the count when repeat was switched on (or the song changed), so the first time round is 1
+    val start = remember(t.path) { total }
+    val round = (total - start + 1).coerceAtLeast(1)
+    Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Ink.copy(alpha = .07f))
+        .semantics { contentDescription = "On repeat, time $round round. Played $total times in all" }
+        .padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        GlyphIcon(Glyph.REPEAT_ONE, Modifier.size(22.dp), Ink.copy(alpha = .85f))
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            SText("ON REPEAT", size = 10.5f, color = Ink.copy(alpha = .6f), maxLines = 1)
+            SText(if (total > 1) "Played $total times in all" else "Repeating this song", size = 14f, color = Ink, maxLines = 1)
+        }
+        // the times round: numbered beads, the one playing now lit
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            for (k in maxOf(1, round - 7)..round) {
+                val now = k == round
+                Box(Modifier.size(if (now) 26.dp else 20.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (now) Ink else Ink.copy(alpha = .16f)),
+                    contentAlignment = Alignment.Center) {
+                    SText("$k", size = if (now) 12f else 10f, color = if (now) Color.Black else Ink.copy(alpha = .8f), maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun SleeveUpNextPeek(next: Track, p: SleevePalette, slim: Boolean = false, onOpen: () -> Unit) {
     // [slim]: one line, about 32 dp, for the smaller gap a shorter phone has (an S22): no cover, "UP NEXT" and the song side by side

@@ -97,6 +97,28 @@
                 <action android:name="android.intent.action.MEDIA_BUTTON" />
             </intent-filter>
         </receiver>
+        <!-- the home-screen widget (owner, 6 Dec: "widgets"; mockups W1-W7, ui/widget/FlacieWidget.kt): one resizable widget, its layout follows its size -->
+        <receiver android:name=".ui.widget.FlacieWidget" android:exported="true" android:label="FLACie">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/flacie_widget_info" />
+        </receiver>
+        <!-- the widget's play/pause, previous and next: only its own PendingIntents reach it, so no other app can drive the player through it -->
+        <receiver android:name=".ui.widget.WidgetActionReceiver" android:exported="false" />
+        <!-- W7, the widget's customise screen: opens when the widget is added and from the launcher's reconfigure (the launcher starts it, so exported) -->
+        <activity
+            android:name=".ui.widget.WidgetSetupActivity"
+            android:exported="true"
+            android:label="Customise widget"
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|uiMode">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
         <!-- Quick Settings (owner, 6 Dec: "the top right swipe-down menu"; mockups Q1/Q2, ui/Tiles.kt): What's this song? opens the listen screen,
              FLACie plays and pauses with the song's name under it -->
         <service

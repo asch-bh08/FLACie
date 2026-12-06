@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home-screen widget: the cover's place when the song has none (or nothing is queued), the wave on a faint square -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><shape android:shape="rectangle"><solid android:color="#22FFFFFF" /><corners android:radius="12dp" /></shape></item>
+    <item android:drawable="@drawable/ic_tile_recognise" android:gravity="center" android:width="24dp" android:height="24dp" />
+</layer-list>

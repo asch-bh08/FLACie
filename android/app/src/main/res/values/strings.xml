@@ -1,1 +1,5 @@
-<resources><string name="app_name">FLACie</string></resources>
+<resources>
+    <string name="app_name">FLACie</string>
+    <!-- the widget picker's line under FLACie's widget (6 Dec, mockup W8) -->
+    <string name="widget_description">The song playing, play controls and What\'s this song?. Resize it for more; tap the pencil to choose what shows.</string>
+</resources>

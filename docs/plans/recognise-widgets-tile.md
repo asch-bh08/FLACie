@@ -54,5 +54,15 @@ if I sing". Mockups first (design canvas, numbered); the owner picks; then build
 - A recognised song you don't own **downloads straight away** (the card shows its progress; Play once it's in).
 - Widgets: **all sizes, customisable** (resizable; the owner picks what shows: cover, controls, listen button, Up next, DJ; colours from the cover or the theme).
 
+## Owner's picks from the mockups (6 Dec, https://claude.ai/artifact/5xENjf1ffVs61A5UHisBAi)
+- Listen sheet **L2** (live waveform + mic level; hum mode draws the tune).
+- Result card **R3** (full-screen in the cover's colour), but:
+  - "Not in your library" must be **big and clear**, not tiny text (a large banner or badge over the cover, said in the title area too).
+  - When the match isn't sure, show **best guesses from the library** (top 3 with how sure each is), not "nothing found". The same guesses
+    layout as humming.
+- Widgets **W1–W6 as the defaults** for each size, and **W7** customise screen (parts on/off, colours, corners, opacity, live preview).
+- Shortcuts **S2** (Carry on first, with its cover).
+- Tiles Q1/Q2 (both tiles) unless told otherwise.
+
 ## Still open
 - Which paid service, and a monthly cap (only after 1–6 work)?

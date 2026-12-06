@@ -1116,7 +1116,18 @@ private fun SleeveLyrics(t: Track, playing: Boolean, big: Boolean = false) {
         is LyricsState.Ready -> {
             // the song's own nudge ("Lyrics early / late", kept per song): every line moved by it, the highlight and a tap on a line too
             var nudge by remember(t.path) { androidx.compose.runtime.mutableLongStateOf(app.lyrics.nudge(t)) }
-            val l = remember(s.lyrics, nudge) { s.lyrics.shifted(nudge) }
+            // lined up with this recording by FLACie Web (it listened to the song once), for the few songs whose lyric sources disagree; looked at again
+            // a minute later while the lyrics are open, as the server may still be listening
+            var auto by remember(t.path) { androidx.compose.runtime.mutableLongStateOf(0L) }
+            LaunchedEffect(t.path, s.lyrics) {
+                if (s.lyrics.alts.isEmpty()) return@LaunchedEffect
+                repeat(3) { n ->
+                    val o = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.lyrics.serverOffset(t, s.lyrics) }
+                    if (o != null) { auto = o; return@LaunchedEffect }
+                    kotlinx.coroutines.delay(60_000L * (n + 1))
+                }
+            }
+            val l = remember(s.lyrics, nudge, auto) { s.lyrics.shifted(auto + nudge) }
             val pos = rememberPosition(app.player, playing && l.synced)
             // the current line is a derived number: the list is only touched when the song moves on to the next line
             val current by remember(l) { derivedStateOf { if (!l.synced) -1 else l.lines.indexOfLast { it.timeMs <= pos.value + 250 } } }
@@ -1168,9 +1179,9 @@ private fun SleeveLyrics(t: Track, playing: Boolean, big: Boolean = false) {
                             if (nudge != 0L) {
                                 KitTxt("Shown ${com.ipodemu.library.LyricsTiming.describe(nudge)}", KitStyle.SMALL, ipod = 12f, color = InkDim)
                                 LyricsSyncButton("Reset", "Show the lyrics at their own times") { set(0) }
-                            }
+                            } else if (auto != 0L) KitTxt("Lined up with this recording", KitStyle.SMALL, ipod = 12f, color = InkDim)
                         }
-                        for (alt in s.lyrics.alts) if (alt != nudge) Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (auto == 0L) for (alt in s.lyrics.alts) if (alt != nudge) Row(verticalAlignment = Alignment.CenterVertically) {
                             KitTxt("Another version is timed ${com.ipodemu.library.LyricsTiming.describe(alt)}", KitStyle.SMALL, ipod = 12f, modifier = Modifier.weight(1f, fill = false).padding(end = 12.dp), color = InkDim)
                             LyricsSyncButton("Use it", "Show the lyrics ${com.ipodemu.library.LyricsTiming.describe(alt)}") { set(alt) }
                         }

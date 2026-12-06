@@ -89,6 +89,32 @@ class LyricsProvider(private val app: App) {
         return l.withAlts(LyricsTiming.alternatives(l.lines, others))
     }
 
+    /**
+     * How much later to show [own] so it lines up with this recording (ms), as FLACie Web worked it out by listening to the song (its
+     * LyricsSyncService, Whisper on frank; owner, 6 Dec: "fix it for every song"), or null when it hasn't (yet), isn't reachable, or the phone isn't
+     * signed in to one. Only asked for songs whose lyric sources disagree ([Lyrics.alts]): the others are right as they are. The server's own copy
+     * of the lyrics may be timed differently from the phone's: the two are lined up by their words first ([LyricsTiming.shift]).
+     */
+    fun serverOffset(t: Track, own: Lyrics): Long? {
+        val p = app.prefs
+        if (!own.synced || own.alts.isEmpty() || p.flacieWebUrl.isBlank() || !p.hasJellyfinAccount) return null
+        return try {
+            val c = URL(p.flacieWebUrl.trimEnd('/') + "/api/lyrics-sync?p=" + enc(t.path)).openConnection() as HttpURLConnection
+            c.connectTimeout = 5_000; c.readTimeout = 15_000
+            c.setRequestProperty("X-Emby-Token", p.accountToken)
+            c.setRequestProperty("X-Jellyfin-Server", p.accountServer.trimEnd('/'))
+            try {
+                if (c.responseCode != 200) return null
+                val o = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+                if (!o.optBoolean("checked")) return null
+                val arr = o.optJSONArray("lines") ?: return null
+                val theirs = List(arr.length()) { i -> arr.getJSONObject(i).let { LyricLine(it.optLong("t"), it.optString("text")) } }
+                val apart = if (theirs.isEmpty()) 0L else LyricsTiming.shift(own.lines, theirs) ?: return null
+                apart + o.optLong("offset")
+            } finally { c.disconnect() }
+        } catch (_: Exception) { null }
+    }
+
     private val nudges by lazy { app.getSharedPreferences("lyrics_nudge", android.content.Context.MODE_PRIVATE) }
 
     /** How much later this song's lyrics are shown (negative: sooner), in ms, set with "Lyrics early" / "Lyrics late"; kept per song. */

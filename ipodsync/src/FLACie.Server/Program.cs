@@ -158,6 +158,9 @@ builder.Services.AddHostedService<VibeFillService>();
 builder.Services.AddSingleton(sp => new RelatedCache(sp.GetRequiredService<DataPaths>(), sp.GetRequiredService<WebCatalog>()));   // songs that go with a song, kept a week
 builder.Services.AddHostedService<ProfileSyncService>();
 builder.Services.AddHostedService<LibrarySyncService>();
+// lyrics lined up with each song's own recording, once per song (6 Dec)
+builder.Services.AddSingleton<LyricsSyncService>();
+builder.Services.AddSingleton<ILyricsTiming>(sp => sp.GetRequiredService<LyricsSyncService>());
 builder.Services.AddSingleton(sp => new LyricsService(sp.GetRequiredService<IHttpClientFactory>().CreateClient("catalog"), sp.GetRequiredService<JellyfinClient>(), Path.Combine(dataDir, "lyrics")));
 // one device id per server install, so Jellyfin lists FLACie Web as one device
 var deviceIdFile = Path.Combine(dataDir, "device-id");

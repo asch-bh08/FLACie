@@ -227,6 +227,22 @@ public static class MediaEndpoints
             return Results.NoContent();
         }).DisableAntiforgery().RateLimited("wave");
 
+        // the phone's lyrics lined up with the song (LyricsSyncService, 6 Dec): the server's own lyrics for the song, whether their timing has been checked
+        // against the recording, and the offset to add to them. The phone lines its own copy of the lyrics up to these (LyricsTiming.shift) and adds
+        // the offset; only songs whose lyric sources disagree are ever checked, so most answers are "checked: false".
+        app.MapGet("/api/lyrics-sync", async (HttpContext ctx, string p, SessionStore store, JellyfinClient jf, LyricsService lyrics, LyricsSyncService sync) =>
+        {
+            if (await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } s) return Results.Unauthorized();
+            if (WaveTrack(s, p) is not { } t) return Results.NotFound();
+            if (await lyrics.GetAsync(t, s.Jellyfin, ctx.RequestAborted) is not { Synced: true } l) return Results.Json(new { @checked = false, offset = 0L, lines = Array.Empty<object>() });
+            var offset = sync.OffsetFor(s, t, l);
+            return Results.Json(new
+            {
+                @checked = sync.Known(t) is not null, offset,
+                lines = l.Lines.Where(x => x.TimeMs >= 0 && x.Text.Length > 0).Take(40).Select(x => new { t = x.TimeMs, text = x.Text }),
+            });
+        }).RateLimited("wave");
+
         // sharing a song or a playlist (the phone app asks here; the web makes shares itself): its songs by title and artist, kept under a random id, and
         // the link to send (/s/{id}); whoever opens it signs in as themselves and plays the songs from their own library
         app.MapPost("/api/share", async (HttpContext ctx, ShareStore shares, SessionStore store, JellyfinClient jf) =>

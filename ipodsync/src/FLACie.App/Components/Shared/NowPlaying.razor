@@ -136,7 +136,7 @@
                                 {
                                     var line = lyrics.Lines[i];
                                     <li>
-                                        @if (lyrics.Synced) { <button @onclick="() => Player.Seek((line.TimeMs + nudge) / 1000.0)">@(line.Text.Length == 0 ? "♪" : line.Text)</button> }
+                                        @if (lyrics.Synced) { <button @onclick="() => Player.Seek((line.TimeMs + Shift) / 1000.0)">@(line.Text.Length == 0 ? "♪" : line.Text)</button> }
                                         else { <span>@(line.Text.Length == 0 ? " " : line.Text)</span> }
                                     </li>
                                 }
@@ -149,8 +149,9 @@
                                     <button type="button" class="ls-sync-b" @onclick="() => Nudge(true)" title="The words come before the singing: show them later" data-testid="lyrics-early">Lyrics early</button>
                                     <button type="button" class="ls-sync-b" @onclick="() => Nudge(false)" title="The words come after the singing: show them sooner" data-testid="lyrics-late">Lyrics late</button>
                                     @if (nudge != 0) { <span class="ls-sync-now">Shown @LyricsTiming.Describe(nudge)</span><button type="button" class="ls-sync-b" @onclick="() => SetNudge(0)">Reset</button> }
+                                    else if (auto != 0) { <span class="ls-sync-now" data-testid="lyrics-lined-up">Lined up with this recording</span> }
                                 </div>
-                                @foreach (var alt in lyrics.Alts ?? [])
+                                @foreach (var alt in auto != 0 ? [] : lyrics.Alts ?? [])
                                 {
                                     if (alt == nudge) continue;
                                     <p class="ls-hint ls-sync-alt" data-testid="lyrics-alt">Another version is timed @LyricsTiming.Describe(alt) <button type="button" class="ls-sync-b" @onclick="() => SetNudge(alt)">Use it</button></p>
@@ -421,7 +422,7 @@
     RenderFragment Pending(CatalogSong f) => @<li class="q-item q-pending">
         <div class="q-row"><Cover ArtKey="@(f.ArtUrl is null ? null : Art.ExternalKey(f.ArtUrl))" Size="44" /><span><b>@f.Title</b><small>@f.Artist@(f.Album.Length > 0 ? " · " + f.Album : "")</small><DownloadTag Session="Session" Artist="@f.Artist" Title="@f.Title" /></span><span class="q-time">@Time(f.DurationMs / 1000.0)</span></div>
     </li>;
-    public override void Dispose() { infoCts?.Cancel(); if (onDls is not null) Dls.Unsubscribe(Session, onDls); self?.Dispose(); _ = Js.InvokeVoidAsync("flacie.npWaveStop").AsTask().ContinueWith(_ => { }); _ = Js.InvokeVoidAsync("flacie.npReset").AsTask().ContinueWith(_ => { }); base.Dispose(); }
+    public override void Dispose() { if (timing is not null && timingHooked) timing.Done -= TimingDone; infoCts?.Cancel(); if (onDls is not null) Dls.Unsubscribe(Session, onDls); self?.Dispose(); _ = Js.InvokeVoidAsync("flacie.npWaveStop").AsTask().ContinueWith(_ => { }); _ = Js.InvokeVoidAsync("flacie.npReset").AsTask().ContinueWith(_ => { }); base.Dispose(); }
     /// <summary>The "..." menu: drawn beside the heart (PC) and in the phone's lower row; only one of the two is shown, and it opens where it was pressed.</summary>
     RenderFragment MoreMenu(string at, Track t) => @<div class="np-more @at">
         <button class="ls-icon ls-more-btn" @onclick="() => ToggleMore(at)" aria-label="More options" aria-haspopup="menu" aria-expanded="@(more && moreAt == at ? "true" : "false")" title="More"><Icon Name="more" Size="@(at == "p" ? 24 : 22)" /></button>
@@ -563,7 +564,7 @@
         if (wantLyrics != lyricsPushed)
         {
             lyricsPushed = wantLyrics;
-            try { if (wantLyrics is null) await Js.InvokeVoidAsync("flacie.clearLyrics"); else await Js.InvokeVoidAsync("flacie.setLyrics", lyrics!.Lines.Select(l => l.TimeMs + nudge).ToArray()); } catch (Exception) { }
+            try { if (wantLyrics is null) await Js.InvokeVoidAsync("flacie.clearLyrics"); else await Js.InvokeVoidAsync("flacie.setLyrics", lyrics!.Lines.Select(l => l.TimeMs + Shift).ToArray()); } catch (Exception) { }
         }
     }
 
@@ -614,9 +615,32 @@
         lyricsFor = t.Path; lyricsLoading = true; lyrics = null; lyricsPushed = null;
         await InvokeAsync(StateHasChanged);
         var got = await LyricsSvc.GetAsync(t, Session.Jellyfin);
-        if (lyricsFor == t.Path) { lyrics = got; nudge = LyricsSvc.Nudge(t); lyricsLoading = false; }
+        if (lyricsFor == t.Path) { lyrics = got; nudge = LyricsSvc.Nudge(t); auto = got is null ? 0 : Timing?.OffsetFor(Session, t, got) ?? 0; lyricsLoading = false; }
         await InvokeAsync(StateHasChanged);
     }
+
+    /// <summary>The lyrics lined up with this recording by the server (LyricsSyncService: Whisper heard the song once), ms; 0 until it has.</summary>
+    long auto;
+    /// <summary>Where every line is moved to: the song's own timing plus the person's nudge.</summary>
+    long Shift => auto + nudge;
+    ILyricsTiming? timing; bool timingHooked;
+    ILyricsTiming? Timing
+    {
+        get
+        {
+            timing ??= Services.GetService(typeof(ILyricsTiming)) as ILyricsTiming;
+            // a song's timing worked out while its lyrics are open: shown at once
+            if (timing is not null && !timingHooked) { timingHooked = true; timing.Done += TimingDone; }
+            return timing;
+        }
+    }
+    void TimingDone(string _) => InvokeAsync(() =>
+    {
+        if (lyrics is null || Player.Current is not { } t || lyricsFor != t.Path) return;
+        var a = Timing?.OffsetFor(Session, t, lyrics) ?? 0;
+        if (a != auto) { auto = a; lyricsPushed = null; StateHasChanged(); }
+    });
+    [Inject] IServiceProvider Services { get; set; } = default!;
 
     /// <summary>How much later this song's lyrics are shown (ms; negative: sooner), kept per song on the server.</summary>
     long nudge;

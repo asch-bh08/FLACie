@@ -192,6 +192,27 @@ object NowPlayingFit {
      *  1.25 by 960 dp. Only used where the plan already fits (never on a short or sideways phone). */
     fun heightGrow(screenH: Float): Float = 1f + .25f * ((screenH - 780f) / 180f).coerceIn(0f, 1f)
 
+    /**
+     * The room the Up next line would have under the controls, for when it isn't there (repeat one, the queue's end): the play row and the
+     * Lyrics / Info / More row grow into it (owner, 6 Dec: "use the extra space, and if for some reason it's not there just use the space anyway").
+     * [room]: the height measured under the controls as if nothing had grown (the measured gap plus [given] last time), so growing never takes
+     * away the room it grew from; 8 dp of it is always left, so the cover never shrinks for it.
+     */
+    fun freeWithoutUpNext(p: Plan, room: Float): Float =
+        if (p.layout != Layout.STACKED || !p.fits) 0f else (room - 8f).coerceIn(0f, 80f)
+
+    /** How much taller previous / play / next get with [free] dp to share (half of it). */
+    fun transportTall(free: Float, big: Boolean): Float = (1f + free * .5f / playH(big)).coerceIn(1f, 1.4f)
+
+    /** How much taller the Lyrics / Info / More row gets with [free] dp to share (the other half); [slotH]: its height before growing. */
+    fun footGrow(free: Float, slotH: Float = SLOT_H): Float = (1f + free * .5f / slotH).coerceIn(1f, 1.6f)
+
+    /** The height the two rows took for themselves: what [freeWithoutUpNext] adds back next time. */
+    fun given(free: Float, big: Boolean, slotH: Float = SLOT_H): Float =
+        (transportTall(free, big) - 1f) * playH(big) + (footGrow(free, slotH) - 1f) * slotH
+
+    private fun playH(big: Boolean) = if (big) PLAY_H else PLAY_H_TIGHT
+
     fun controlsScale(room: Float, big: Boolean = true): Float = (min(room, 520f) / transportW(big)).coerceIn(.8f, 1f)
 
     private fun gaps(stageH: Float) = if (stageH < 700f) 8f + 10f else 14f + 16f

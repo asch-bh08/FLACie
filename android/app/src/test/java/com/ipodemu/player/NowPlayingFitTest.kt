@@ -245,4 +245,26 @@ class NowPlayingFitTest {
             assertTrue("$p", p.fits && p.bigControls && p.actions == Actions.COMPACT)
         }
     }
+
+    // owner, 6 Dec: with no Up next line (repeat one, the queue's end) "use the extra space": the play row and the foot row grow into it
+    @Test fun noUpNextLineGivesItsRoomToTheControls() {
+        for ((w, h) in listOf(360f to 780f, 412f to 915f, 393f to 851f)) {
+            val p = NowPlayingFit.plan(w, h)
+            for (room in listOf(30f, 60f, 120f)) {
+                val free = NowPlayingFit.freeWithoutUpNext(p, room)
+                assertTrue("$w x $h room $room: free $free", free > 0f)
+                assertTrue(NowPlayingFit.transportTall(free, p.bigControls) > 1f)
+                assertTrue(NowPlayingFit.footGrow(free) > 1f)
+                // the rows never take more than the room there is, and 8 dp of it is left
+                assertTrue(NowPlayingFit.given(free, p.bigControls) <= room - 8f + .01f)
+            }
+        }
+        // no room, nothing grows
+        assertEquals(0f, NowPlayingFit.freeWithoutUpNext(NowPlayingFit.plan(360f, 780f), 6f), 0f)
+        // capped, so a tall tablet's buttons don't become huge
+        assertTrue(NowPlayingFit.transportTall(500f, true) <= 1.4f)
+        assertTrue(NowPlayingFit.footGrow(500f) <= 1.6f)
+        // a phone on its side has no line under the controls to give away
+        assertEquals(0f, NowPlayingFit.freeWithoutUpNext(NowPlayingFit.plan(800f, 360f), 120f), 0f)
+    }
 }

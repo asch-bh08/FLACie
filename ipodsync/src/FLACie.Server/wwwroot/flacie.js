@@ -2629,3 +2629,108 @@ document.addEventListener("click", (e) => {
     if (slot) slot.click();
   }, true);
 })();
+
+// Home's circle selector, mockup 11 (OrbitDial.razor; owner, 6 Dec): one ring of every Quick pick then every playlist round the big cover, only the
+// seven round the top out. The turning runs here, every frame, so it keeps up with the pointer; where it stops is told to the page (Settled), which
+// changes the big cover. A mouse drag anywhere on the ring turns it; on a touch screen up and down stay the page's scroll and a sideways or round
+// drag turns it. It snaps cover by cover, drifts slowly on its own (not with reduced motion), and the arrow keys turn it a cover at a time.
+(() => {
+  const STEP = Math.PI * 0.76 / 3, VIS = 3.3;
+  const wrap = (o, n) => { o = ((o % n) + n) % n; return o >= n / 2 ? o - n : o; };
+  const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const dials = new Set();
+  function lay(d) {
+    const W = d.stage.clientWidth, H = d.stage.clientHeight; if (!W || !H) return;
+    const half = Math.min(W, H) / 2;
+    d.cd = Math.min(half * .36, 118); d.R = half - d.cd * .55 - 2; d.cx = W / 2; d.cy = H / 2;
+    d.S = Math.min((d.R - d.cd * .62) * 1.38, W * .5);
+    d.items = [...d.stage.querySelectorAll(".odial-item")]; d.n = d.items.length;
+    for (const el of d.items) { el.style.width = d.cd + "px"; el.style.height = d.cd + "px"; }
+    d.stage.style.setProperty("--odial-s", d.S + "px");
+    const tr = d.stage.querySelector(".odial-track");
+    if (tr) { const o = 2 * d.R + d.cd * 1.05; tr.style.width = tr.style.height = o + "px"; tr.style.borderWidth = d.cd * 1.05 + "px"; }
+    d.dirty = true;
+  }
+  function draw(d) {
+    const n = d.n; if (!n) return;
+    d.items.forEach((el, k) => {
+      const o = wrap(k - d.p, n), a = -Math.PI / 2 + o * STEP, f = Math.min(1, Math.abs(o) / VIS);
+      const op = Math.max(0, Math.min(1, (VIS - Math.abs(o)) / .9));
+      el.style.transform = `translate(${(d.cx + d.R * Math.cos(a) - d.cd / 2).toFixed(1)}px,${(d.cy + d.R * Math.sin(a) - d.cd / 2).toFixed(1)}px) scale(${(1 - .42 * f * f).toFixed(3)})`;
+      el.style.opacity = op.toFixed(3); el.style.zIndex = String(30 - Math.round(f * 10));
+      el.style.visibility = op < .03 ? "hidden" : "visible"; el.tabIndex = op < .5 ? -1 : 0;
+    });
+  }
+  const idx = (d) => ((Math.round(d.p) % d.n) + d.n) % d.n;
+  function goTo(d, k) { if (!d.n) return; d.v = 0; d.target = Math.round(d.p + wrap(k - d.p, d.n)); d.idle = performance.now(); }
+  let last = performance.now(), running = false;
+  function frame(t) {
+    const dt = Math.min(.05, (t - last) / 1000); last = t;
+    for (const d of [...dials]) {
+      if (!d.stage.isConnected) { dials.delete(d); continue; }
+      if (d.drag) { /* the pointer has it */ }
+      else if (d.target != null) {
+        d.p += (d.target - d.p) * (still() ? 1 : 1 - Math.exp(-dt * 11)); d.dirty = true;
+        if (Math.abs(d.target - d.p) < .002) { d.p = d.target; d.target = null; if (d.tell) { d.tell = false; d.net.invokeMethodAsync("Settled", idx(d)).catch(() => { }); } }
+      } else if (d.v) {
+        d.p += d.v * dt; d.v *= Math.exp(-dt * 3.2); d.dirty = true;
+        if (Math.abs(d.v) < .9) { d.v = 0; d.target = Math.round(d.p); }
+      } else if (!still() && !document.hidden && t - d.idle > 2200 && d.visible) { d.p += .04 * dt; d.dirty = true; }
+      if (d.dirty) { d.dirty = false; draw(d); }
+    }
+    if (dials.size) requestAnimationFrame(frame); else running = false;
+  }
+  function start() { if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); } }
+  function bind(stage, net, at) {
+    const d = { stage, net, p: at, v: 0, target: null, idle: performance.now(), drag: null, visible: true, tell: false };
+    stage._odial = d; dials.add(d); lay(d); draw(d); start();
+    new ResizeObserver(() => { lay(d); draw(d); }).observe(stage);
+    new IntersectionObserver((es) => { d.visible = es.some(e => e.isIntersecting); }).observe(stage);
+    const ang = (e) => { const r = stage.getBoundingClientRect(); return Math.atan2(e.clientY - r.top - d.cy, e.clientX - r.left - d.cx); };
+    let st = null, moved = false;
+    stage.addEventListener("pointerdown", (e) => {
+      if (e.button > 0) return;
+      st = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now(), a: ang(e), acc: 0, p0: d.p, samples: [], touch: e.pointerType !== "mouse" };
+      moved = false; d.target = null; d.v = 0; d.idle = Infinity;
+    });
+    stage.addEventListener("pointermove", (e) => {
+      if (!st || e.pointerId !== st.id) return;
+      const dx = e.clientX - st.x0, dy = e.clientY - st.y0;
+      if (!d.drag) {
+        if (Math.hypot(dx, dy) < 7) return;
+        // a touch moving mostly up or down is the page's scroll (the stage lets the browser have it: touch-action pan-y)
+        if (st.touch && Math.abs(dy) > Math.abs(dx) * 1.1) { st = null; d.idle = performance.now(); return; }
+        d.drag = true; moved = true; try { stage.setPointerCapture(e.pointerId); } catch { }
+      }
+      const a = ang(e); let da = a - st.a; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; st.a = a; st.acc += da;
+      const before = Math.round(d.p);
+      d.p = st.p0 - st.acc / STEP; d.dirty = true;
+      st.samples.push([performance.now(), d.p]); if (st.samples.length > 6) st.samples.shift();
+      if (Math.round(d.p) !== before && navigator.vibrate) { try { navigator.vibrate(4); } catch { } }
+    });
+    const end = (e) => {
+      if (!st || e.pointerId !== st.id) return;
+      const s = st; st = null;
+      if (!d.drag) { d.idle = performance.now(); return; }
+      d.drag = null;
+      let v = 0; const a = s.samples[0], b = s.samples[s.samples.length - 1];
+      if (a && b && b[0] > a[0]) v = (b[1] - a[1]) / ((b[0] - a[0]) / 1000);
+      d.v = still() ? 0 : Math.max(-9, Math.min(9, v));
+      if (Math.abs(d.v) < .9) { d.v = 0; d.target = Math.round(d.p); }
+      d.tell = true; d.idle = performance.now();
+    };
+    stage.addEventListener("pointerup", end); stage.addEventListener("pointercancel", end);
+    // a drag is not a click: the cover under the pointer at its end is not picked
+    stage.addEventListener("click", (e) => { if (moved) { moved = false; e.stopPropagation(); e.preventDefault(); return; }
+      const it = e.target.closest(".odial-item"); if (it) goTo(d, +it.dataset.i); }, true);
+    stage.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight" || e.key === "ArrowDown") { goTo(d, idx(d) + 1); d.tell = true; e.preventDefault(); }
+      else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { goTo(d, idx(d) - 1); d.tell = true; e.preventDefault(); }
+      else if ((e.key === "Enter" || e.key === " ") && e.target === stage) { net.invokeMethodAsync("PlayCurrent").catch(() => { }); e.preventDefault(); }
+    });
+  }
+  window.flacie.orbitDial = (stage, net, at) => { if (stage && !stage._odial) bind(stage, net, at); };
+  window.flacie.orbitDialLayout = (stage) => { const d = stage && stage._odial; if (d) { lay(d); draw(d); } };
+  window.flacie.orbitDialTo = (stage, k) => { const d = stage && stage._odial; if (d) goTo(d, k); };
+  window.flacie.orbitDialGone = (stage) => { const d = stage && stage._odial; if (d) dials.delete(d); };
+})();

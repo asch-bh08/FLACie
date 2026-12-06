@@ -23,6 +23,13 @@
         {
             <button type="button" class="sbox-row sbox-word" role="option" @onclick="() => Search(s)"><Icon Name="search" Size="18" /><span>@s</span></button>
         }
+        @* the online catalog's best song for the words when the library has no song of that name, as on the phone (owner, 6 Dec: "fancy" showed songs
+           off albums called Fancy... and not Iggy Azalea's Fancy); one the library has plays, one it hasn't opens all the results, where it can be got *@
+        @if (web is { } w)
+        {
+            if (webOwned is { } own) { <button type="button" class="sbox-row" role="option" @onclick="() => PlaySong(own)"><Cover ArtKey="@(own.ArtKey)" Size="40" /><span class="sbox-text"><b>@own.Title</b><small>Song · @own.Artist</small></span><span class="sbox-play" aria-hidden="true"><Icon Name="play" Size="16" /></span></button> }
+            else { <button type="button" class="sbox-row" role="option" @onclick="Go" data-testid="sbox-web"><img class="sbox-web-art" src="@w.ArtUrl" alt="" width="40" height="40" loading="lazy" /><span class="sbox-text"><b>@w.Title</b><small>Song · @w.Artist · Not in your library yet</small></span></button> }
+        }
         @foreach (var a in artists)
         {
             var art = a;
@@ -47,8 +54,10 @@
     [Parameter] public string Class { get; set; } = "";
     /// <summary>The Search page's own box: bigger icons (its size is in the CSS, .page-search).</summary>
     [Parameter] public bool Big { get; set; }
+    [Inject] WebCatalog Catalog { get; set; } = default!;
     string q = "";
     bool open, onSearch;
+    CatalogSong? web; Track? webOwned; CancellationTokenSource? webAsk;
     List<string> words = []; List<Track> songs = []; List<Group> artists = [], albums = [];
 
     protected override async Task OnInitializedAsync()
@@ -76,11 +85,32 @@
         if (onSearch) { Navigate(); return; }
         open = q.Trim().Length > 0;
         Suggest();
+        _ = SuggestWeb(q.Trim());
+    }
+
+    /// <summary>The catalog's top song for [t], unless the library's rows already have a song of that name (Suggest).</summary>
+    async Task SuggestWeb(string t)
+    {
+        webAsk?.Cancel();
+        var ask = webAsk = new CancellationTokenSource();
+        web = null; webOwned = null;
+        if (t.Length < 2) return;
+        try
+        {
+            var s = (await Catalog.SongsAsync(t, 5, ask.Token)).FirstOrDefault();
+            if (ask.IsCancellationRequested || s is null || songs.Any(x => x.Title.Equals(s.Title, StringComparison.OrdinalIgnoreCase))) return;
+            var key = Matching.MatchKey(s.Title, s.Artist);
+            webOwned = Lib.Songs.FirstOrDefault(x => Matching.MatchKey(x) == key);
+            web = s;
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception) { }
     }
     void Suggest()
     {
         var t = q.Trim();
-        if (t.Length == 0) { words = []; songs = []; artists = []; albums = []; return; }
+        if (t.Length == 0) { words = []; songs = []; artists = []; albums = []; web = null; webOwned = null; return; }
         var r = Lib.Search(t, Session.SearchBoost());
         songs = r.Songs.Take(4).ToList(); artists = r.Artists.Take(2).ToList(); albums = r.Albums.Take(2).ToList();
         // the words to finish: past searches that start with what is typed, then the top song's and artist's names
@@ -102,5 +132,5 @@
         Nav.NavigateTo("/search" + (q.Trim().Length > 0 ? "?q=" + Uri.EscapeDataString(q) : ""), replace: path == "/search");
     }
 
-    public override void Dispose() { Nav.LocationChanged -= OnLocation; base.Dispose(); }
+    public override void Dispose() { Nav.LocationChanged -= OnLocation; webAsk?.Cancel(); base.Dispose(); }
 }

@@ -83,9 +83,9 @@ var lastTrack = LastPlayed;
             @* the circle selector as the owner drew it (1 Dec): Quick picks and Your playlists, one display between them. Up in the hero over its cover
                art (owner, 2 Dec: "use the hero's room, make it bigger and better"): on a PC a dial, the two halves of one ring of covers hugging the big
                display, their headings outside; on a phone two half circles on opposite edges (OrbitPair) *@
-            <OrbitPair Infinity="true" PlayRow="(l, i, c) => PlayFull(l, i, c)" Left="@(new OrbitPair.Side("Quick picks", "QUICK PICK", qp is null ? [] : QuickItems(qp), QuickHead(qp), "left"))"
-                       Right="@(new OrbitPair.Side("Your playlists", "PLAYLIST", PlaylistItems(), PlaylistsHead, "right"))"
-                       Playing="@PlayingItem()" />
+            @* one dial since 6 Dec (mockup 11, OrbitDial): every Quick pick then every playlist on one ring, seven out at a time; Home takes the picked
+               cover's colours, as the phone app *@
+            <OrbitDial Picks="@(qp is null ? [] : QuickItems(qp))" Lists="@PlaylistItems()" PlayRow="(l, i, c) => PlayFull(l, i, c)" OnChosen="Chosen" />
         }
     }
 </header>
@@ -339,6 +339,10 @@ else
     List<string> moods = []; string? mood; List<Track> moodTracks = [];
     long builtSlot = -1, builtLast = -1; int builtSongs = -1, builtRev = -1;
 
+    // the dial's picked cover: Home's colours follow it (owner, 4 Dec: "its colours follow the cover"); until then, what played last
+    string? chosenArt;
+    void Chosen(string? art) { if (art == chosenArt) return; chosenArt = art; StateHasChanged(); }
+
     void Pick(string m) { if (mood == m) { mood = null; return; } mood = m; moodTracks = HomeBuilder.MoodTracks(Lib, m, DateTime.UtcNow); }
 
     // the shelves are rebuilt when the library or history changes, and each hour (the Daily Mix moves on then)
@@ -347,7 +351,7 @@ else
     {
         if (Session is null) return;
         // the hero takes its colours from that cover, once per cover
-        var art = LastPlayed?.ArtKey is { } k ? "/art/" + Uri.EscapeDataString(CoverOverrides.Map(k)!) : null;
+        var art = (chosenArt ?? LastPlayed?.ArtKey) is { } k ? "/art/" + Uri.EscapeDataString(CoverOverrides.Map(k)!) : null;
         if (art != heroFor) { heroFor = art; try { await Js.InvokeVoidAsync("flacie.npAccent", heroEl, art); } catch (Exception) { } }
         var slot = HomeBuilder.Slot(DateTime.UtcNow);
         if (slot != tasteSlot && Lib.Songs.Count > 0) { tasteSlot = slot; _ = LoadTasteAsync(); }

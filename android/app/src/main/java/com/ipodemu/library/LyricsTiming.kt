@@ -1,0 +1,72 @@
+package com.ipodemu.library
+
+import kotlin.math.abs
+import kotlin.math.roundToLong
+
+/**
+ * Checks a song's synced lyrics against the song (owner, 6 Dec: Gold Dust "slightly out of sync, can we add a check for this"). LRCLIB often has
+ * the same song timed more than one way (Gold Dust's first line at 0.66 s on the single, 2.16 s on the compilations, both 192 s long): the other
+ * timings are offered beside the lyrics as "another version is 1.5 s later", and every song can be nudged earlier or later by hand.
+ * The web has the same rules (FLACie.Core LyricsTiming).
+ */
+object LyricsTiming {
+    /** One press of "Lyrics early" / "Lyrics late". */
+    const val NUDGE_STEP_MS = 500L
+    /** The furthest a nudge goes either way. */
+    const val NUDGE_MAX_MS = 10_000L
+    /** Another version timed closer than this is the same timing. */
+    const val SAME_MS = 300L
+
+    /**
+     * How much later [other] has the same words than [chosen] (negative: earlier): the middle value over the lines both have, matched by their words
+     * (the n-th "It's like gold dust" with the n-th). Null with fewer than three lines in common (a different song or translation).
+     */
+    fun shift(chosen: List<LyricLine>, other: List<LyricLine>): Long? {
+        val at = HashMap<String, MutableList<Long>>()
+        for (l in other) { val k = key(l.text); if (k.isNotEmpty() && l.timeMs >= 0) at.getOrPut(k) { ArrayList() }.add(l.timeMs) }
+        val seen = HashMap<String, Int>()
+        val diffs = ArrayList<Long>()
+        for (l in chosen) {
+            val k = key(l.text)
+            if (k.isEmpty() || l.timeMs < 0) continue
+            val n = seen[k] ?: 0
+            seen[k] = n + 1
+            at[k]?.getOrNull(n)?.let { diffs += it - l.timeMs }
+        }
+        if (diffs.size < 3) return null
+        diffs.sort()
+        return diffs[diffs.size / 2]
+    }
+
+    /** The other timings worth offering, as shifts from [chosen] (rounded to 0.1 s): at least [SAME_MS] away and from each other, nearest first, at most three. */
+    fun alternatives(chosen: List<LyricLine>, others: List<List<LyricLine>>): List<Long> {
+        val shifts = ArrayList<Long>()
+        for (o in others) {
+            val s = shift(chosen, o) ?: continue
+            if (abs(s) < SAME_MS) continue
+            val r = (s / 100.0).roundToLong() * 100
+            if (shifts.all { abs(it - r) >= SAME_MS }) shifts += r
+        }
+        return shifts.sortedBy { abs(it) }.take(3)
+    }
+
+    /** The last sung line starts after the song has ended: timed for a longer edition, so it runs late. */
+    fun runsPastEnd(lines: List<LyricLine>, durationMs: Long): Boolean {
+        if (durationMs <= 0) return false
+        val last = lines.lastOrNull { it.timeMs >= 0 && key(it.text).isNotEmpty() } ?: return false
+        return last.timeMs > durationMs + 1000
+    }
+
+    /** A nudge one step further: "Lyrics early" moves them later (+), "Lyrics late" earlier (-), kept within [NUDGE_MAX_MS]. */
+    fun step(nudgeMs: Long, lyricsEarly: Boolean): Long = (nudgeMs + if (lyricsEarly) NUDGE_STEP_MS else -NUDGE_STEP_MS).coerceIn(-NUDGE_MAX_MS, NUDGE_MAX_MS)
+
+    /** "1.5 s later", "0.5 s earlier", or "" for none. */
+    fun describe(ms: Long): String = if (ms == 0L) "" else "%.1f s %s".format(java.util.Locale.ROOT, abs(ms) / 1000.0, if (ms > 0) "later" else "earlier")
+
+    /** The cache file's list of other timings ("1500,-200"), and back. */
+    fun write(alts: List<Long>): String = alts.joinToString(",")
+    fun read(s: String): List<Long> = s.split(',').mapNotNull { it.trim().toLongOrNull() }
+
+    /** Words only: lower case letters and digits. */
+    private fun key(s: String) = buildString { for (c in s) if (c.isLetterOrDigit()) append(c.lowercaseChar()) }
+}

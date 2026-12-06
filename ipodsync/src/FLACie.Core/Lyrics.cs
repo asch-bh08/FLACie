@@ -5,8 +5,9 @@ namespace FLACie.Core;
 
 public sealed record LyricLine(long TimeMs, string Text);
 
-/// <summary><see cref="Synced"/>: every line has a timestamp (highlight the current line); otherwise plain text.</summary>
-public sealed record Lyrics(IReadOnlyList<LyricLine> Lines, bool Synced, string Source);
+/// <summary><see cref="Synced"/>: every line has a timestamp (highlight the current line); otherwise plain text.
+/// <see cref="Alts"/>: other timings of the same song on LRCLIB, as shifts from these lines in ms (LyricsTiming), offered beside the lyrics.</summary>
+public sealed record Lyrics(IReadOnlyList<LyricLine> Lines, bool Synced, string Source, IReadOnlyList<long>? Alts = null);
 
 /// <summary>
 /// Lyrics for any song, first hit wins (same order as the Android app): Jellyfin's own lyrics for a Jellyfin item, then LRCLIB
@@ -23,7 +24,7 @@ public sealed partial class LyricsService(HttpClient http, JellyfinClient jf, st
     public async Task<Lyrics?> GetAsync(Track t, JellyfinAccount? account, CancellationToken ct = default)
     {
         Directory.CreateDirectory(cacheDir);
-        var key = Convert.ToHexString(System.Security.Cryptography.MD5.HashData(System.Text.Encoding.UTF8.GetBytes(Matching.MatchKey(t))));
+        var key = Key(t);
         lock (mem) if (mem.TryGetValue(key, out var hit)) return hit;
         var file = Path.Combine(cacheDir, key + ".lrc");
         Lyrics? result;
@@ -34,7 +35,14 @@ public sealed partial class LyricsService(HttpClient http, JellyfinClient jf, st
             if (cached.StartsWith("#none")) result = cached.TrimEnd() == "#none" || DateTime.UtcNow - File.GetLastWriteTimeUtc(file) > MissFor ? await Fetch(t, account, file, ct) : null;
             // saved before LRCLIB's exact match came first: Jellyfin's file is looked at again once (the new order marks what it saves with "\t2")
             else if (head.TrimEnd('\r') is "Jellyfin" or "Jellyfin\t2") result = await Fetch(t, account, file, ct) ?? Parse(cached[(nl + 1)..], "Jellyfin");
-            else result = Parse(cached[(nl + 1)..], head.Split('\t')[0].TrimEnd('\r'));
+            else
+            {
+                var parts = head.TrimEnd('\r').Split('\t');
+                result = Parse(cached[(nl + 1)..], parts[0]);
+                // saved before the timing check (6 Dec): the other timings are looked for once, and written into the header
+                if (parts.Length >= 3) result = result is null ? null : result with { Alts = LyricsTiming.Read(parts[2]) };
+                else if (result is { Synced: true } && result.Source != "Local .lrc") { result = await WithAlts(t, result, new Ask(), ct); Save(file, result); }
+            }
         }
         else
         {
@@ -52,7 +60,7 @@ public sealed partial class LyricsService(HttpClient http, JellyfinClient jf, st
     public RetryPolicy Retry { get; init; } = RetryPolicy.Quick;
 
     /// <summary>One song's lookup: whether some question to LRCLIB got no real answer (then "none found" is not to be believed).</summary>
-    sealed class Ask { public bool Unanswered; public System.Runtime.CompilerServices.StrongBox<Lyrics?>? Exact; }
+    sealed class Ask { public bool Unanswered; public System.Runtime.CompilerServices.StrongBox<Lyrics?>? Exact; public System.Runtime.CompilerServices.StrongBox<JsonNode?>? Search; }
 
     async Task<Lyrics?> Fetch(Track t, JellyfinAccount? account, string file, CancellationToken ct, Ask? ask = null)
     {
@@ -65,13 +73,66 @@ public sealed partial class LyricsService(HttpClient http, JellyfinClient jf, st
         // F18.1: no synced lyrics yet: NetEase's, when it has them for the same recording
         if (l is not { Synced: true } && await FromNetease(t, ct, ask) is { } ne) l = ne;
         if (l is null && ask.Unanswered) return null;
-        try
-        {
-            File.WriteAllText(file, l is null ? "#none 2" : l.Source + "\t3\n" + string.Join("\n", l.Lines.Select(x => l.Synced ? $"[{Stamp(x.TimeMs)}]{x.Text}" : x.Text)));
-        }
-        catch (IOException) { }
+        if (l is { Synced: true }) l = await WithAlts(t, l, ask, ct);
+        Save(file, l);
         return l;
     }
+
+    /// <summary>The song's lyrics as cached: the source, "\t3", then the other timings ("1500,-200"; LyricsTiming), and the lines.</summary>
+    static void Save(string file, Lyrics? l)
+    {
+        try
+        {
+            File.WriteAllText(file, l is null ? "#none 2" : l.Source + "\t3\t" + LyricsTiming.Write(l.Alts ?? []) + "\n" + string.Join("\n", l.Lines.Select(x => l.Synced ? $"[{Stamp(x.TimeMs)}]{x.Text}" : x.Text)));
+        }
+        catch (IOException) { }
+    }
+
+    /// <summary>
+    /// The timing check (owner, 6 Dec: Gold Dust "slightly out of sync, can we add a check for this"): the other synced versions of this song on LRCLIB
+    /// within 3 s of its length, and how much earlier or later each has the same words. Offered beside the lyrics; none when LRCLIB can't be asked.
+    /// </summary>
+    async Task<Lyrics> WithAlts(Track t, Lyrics l, Ask ask, CancellationToken ct)
+    {
+        if (t.DurationMs <= 0 || await Search(t, ct, ask) is not JsonArray arr) return l with { Alts = l.Alts ?? [] };
+        var others = arr.OfType<JsonObject>()
+            .Where(h => Has(h, "syncedLyrics") && Math.Abs((h["duration"]?.GetValue<double>() ?? 0) - t.DurationMs / 1000.0) <= 3)
+            .Select(h => Parse(h["syncedLyrics"]!.GetValue<string>(), "LRCLIB")?.Lines).OfType<IReadOnlyList<LyricLine>>();
+        return l with { Alts = LyricsTiming.Alternatives(l.Lines, others) };
+    }
+
+    /// <summary>LRCLIB's search on title and lead artist, asked once per lookup.</summary>
+    async Task<JsonNode?> Search(Track t, CancellationToken ct, Ask ask)
+    {
+        if (ask.Search is { } done) return done.Value;
+        var title = t.Title.Trim();
+        var lead = LeadArtist(t.Artist.Trim()) is { Length: > 0 } l ? l : t.Artist.Trim();
+        var found = title.Length == 0 ? null
+            : await Http($"{Lrclib}/search?track_name={Uri.EscapeDataString(StripFeat(title))}&artist_name={Uri.EscapeDataString(lead)}", ct, ask) is { } q ? ParseJson(q) : null;
+        ask.Search = new(found);
+        return found;
+    }
+
+    static string Key(Track t) => Convert.ToHexString(System.Security.Cryptography.MD5.HashData(System.Text.Encoding.UTF8.GetBytes(Matching.MatchKey(t))));
+
+    /// <summary>How much later this song's lyrics are shown (negative: earlier), in ms, set with "Lyrics early" / "Lyrics late"; kept per song on the
+    /// server, for every account (the timing belongs to the song).</summary>
+    public long Nudge(Track t)
+    {
+        try { return File.Exists(NudgeFile(t)) && long.TryParse(File.ReadAllText(NudgeFile(t)).Trim(), out var v) ? v : 0; } catch (IOException) { return 0; }
+    }
+
+    public void SetNudge(Track t, long ms)
+    {
+        try
+        {
+            Directory.CreateDirectory(cacheDir);
+            if (ms == 0) File.Delete(NudgeFile(t)); else File.WriteAllText(NudgeFile(t), Math.Clamp(ms, -LyricsTiming.NudgeMaxMs, LyricsTiming.NudgeMaxMs).ToString());
+        }
+        catch (IOException) { }
+    }
+
+    string NudgeFile(Track t) => Path.Combine(cacheDir, Key(t) + ".nudge");
 
     async Task<Lyrics?> FromJellyfin(Track t, JellyfinAccount? a, CancellationToken ct)
     {
@@ -105,23 +166,18 @@ public sealed partial class LyricsService(HttpClient http, JellyfinClient jf, st
     /// <summary>The same artist and title within 3 s of this song's length (an exact miss is often only the album's name): timed for this recording.</summary>
     async Task<Lyrics?> FromLrclibNear(Track t, CancellationToken ct, Ask ask)
     {
-        var title = t.Title.Trim(); var artist = t.Artist.Trim();
-        if (title.Length == 0 || t.DurationMs <= 0) return null;
-        var lead = LeadArtist(artist) is { Length: > 0 } l ? l : artist;
-        return await Http($"{Lrclib}/search?track_name={Uri.EscapeDataString(StripFeat(title))}&artist_name={Uri.EscapeDataString(lead)}", ct, ask) is { } q && ParseJson(q) is JsonArray arr
-            && Closest(arr, t, 3) is { } best ? FromJson(best) : null;
+        if (t.Title.Trim().Length == 0 || t.DurationMs <= 0) return null;
+        return await Search(t, ct, ask) is JsonArray arr && Closest(arr, t, 3) is { } best ? FromJson(best) : null;
     }
 
     async Task<Lyrics?> FromLrclib(Track t, CancellationToken ct, Ask ask)
     {
-        var title = t.Title.Trim(); var artist = t.Artist.Trim();
+        var title = t.Title.Trim();
         if (title.Length == 0) return null;
         static string Enc(string s) => Uri.EscapeDataString(s);
-        var lead = LeadArtist(artist) is { Length: > 0 } l ? l : artist;
         if (await FromLrclibExact(t, ct, ask) is { } hit) return hit;
         // no exact match (another album/edition, or length off): search, and take the closest-length hit that has lyrics
-        if (await Http($"{Lrclib}/search?track_name={Enc(StripFeat(title))}&artist_name={Enc(lead)}", ct, ask) is { } q && ParseJson(q) is JsonArray arr
-            && Closest(arr, t, 20) is { } best) return FromJson(best);   // (more than 20 s off: a different recording)
+        if (await Search(t, ct, ask) is JsonArray arr && Closest(arr, t, 20) is { } best) return FromJson(best);   // (more than 20 s off: a different recording)
         // nothing under this artist: the file may carry the wrong one (owner, 30 Nov: MARINA's "Bubblegum Bitch" tagged with its uploader). The
         // title alone, taken only when a hit is within 2 s of this song's length: LRCLIB has five other songs of that name, all other lengths
         if (t.DurationMs <= 0) return null;
@@ -133,7 +189,9 @@ public sealed partial class LyricsService(HttpClient http, JellyfinClient jf, st
     static JsonObject? Closest(JsonArray arr, Track t, double withinS)
     {
         double Off(JsonObject h) => t.DurationMs > 0 ? Math.Abs((h["duration"]?.GetValue<double>() ?? 0) - t.DurationMs / 1000.0) : 0;
-        var best = arr.OfType<JsonObject>().Where(h => Has(h, "syncedLyrics") || Has(h, "plainLyrics")).MinBy(h => Off(h) + (Has(h, "syncedLyrics") ? 0 : 5));
+        // synced lyrics whose last line comes after this song has ended are timed for a longer edition: they run late (the timing check, 6 Dec)
+        double Late(JsonObject h) => Has(h, "syncedLyrics") && Parse(h["syncedLyrics"]!.GetValue<string>(), "LRCLIB") is { } p && LyricsTiming.RunsPastEnd(p.Lines, t.DurationMs) ? 4 : 0;
+        var best = arr.OfType<JsonObject>().Where(h => Has(h, "syncedLyrics") || Has(h, "plainLyrics")).MinBy(h => Off(h) + (Has(h, "syncedLyrics") ? 0 : 5) + Late(h));
         return best is null || Off(best) > withinS ? null : best;
     }
 

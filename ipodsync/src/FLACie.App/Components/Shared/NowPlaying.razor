@@ -136,11 +136,26 @@
                                 {
                                     var line = lyrics.Lines[i];
                                     <li>
-                                        @if (lyrics.Synced) { <button @onclick="() => Player.Seek(line.TimeMs / 1000.0)">@(line.Text.Length == 0 ? "♪" : line.Text)</button> }
+                                        @if (lyrics.Synced) { <button @onclick="() => Player.Seek((line.TimeMs + nudge) / 1000.0)">@(line.Text.Length == 0 ? "♪" : line.Text)</button> }
                                         else { <span>@(line.Text.Length == 0 ? " " : line.Text)</span> }
                                     </li>
                                 }
                             </ol>
+                            @* the timing check (owner, 6 Dec: Gold Dust "slightly out of sync, can we add a check for this"): nudge them half a second at a
+                               time, or take another version's timing; kept per song, as on the phone *@
+                            @if (lyrics.Synced)
+                            {
+                                <div class="ls-sync" data-testid="lyrics-sync">
+                                    <button type="button" class="ls-sync-b" @onclick="() => Nudge(true)" title="The words come before the singing: show them later" data-testid="lyrics-early">Lyrics early</button>
+                                    <button type="button" class="ls-sync-b" @onclick="() => Nudge(false)" title="The words come after the singing: show them sooner" data-testid="lyrics-late">Lyrics late</button>
+                                    @if (nudge != 0) { <span class="ls-sync-now">Shown @LyricsTiming.Describe(nudge)</span><button type="button" class="ls-sync-b" @onclick="() => SetNudge(0)">Reset</button> }
+                                </div>
+                                @foreach (var alt in lyrics.Alts ?? [])
+                                {
+                                    if (alt == nudge) continue;
+                                    <p class="ls-hint ls-sync-alt" data-testid="lyrics-alt">Another version is timed @LyricsTiming.Describe(alt) <button type="button" class="ls-sync-b" @onclick="() => SetNudge(alt)">Use it</button></p>
+                                }
+                            }
                             <p class="ls-hint ls-src">Lyrics from @lyrics.Source</p>
                         }
                     }
@@ -548,7 +563,7 @@
         if (wantLyrics != lyricsPushed)
         {
             lyricsPushed = wantLyrics;
-            try { if (wantLyrics is null) await Js.InvokeVoidAsync("flacie.clearLyrics"); else await Js.InvokeVoidAsync("flacie.setLyrics", lyrics!.Lines.Select(l => l.TimeMs).ToArray()); } catch (Exception) { }
+            try { if (wantLyrics is null) await Js.InvokeVoidAsync("flacie.clearLyrics"); else await Js.InvokeVoidAsync("flacie.setLyrics", lyrics!.Lines.Select(l => l.TimeMs + nudge).ToArray()); } catch (Exception) { }
         }
     }
 
@@ -599,8 +614,19 @@
         lyricsFor = t.Path; lyricsLoading = true; lyrics = null; lyricsPushed = null;
         await InvokeAsync(StateHasChanged);
         var got = await LyricsSvc.GetAsync(t, Session.Jellyfin);
-        if (lyricsFor == t.Path) { lyrics = got; lyricsLoading = false; }
+        if (lyricsFor == t.Path) { lyrics = got; nudge = LyricsSvc.Nudge(t); lyricsLoading = false; }
         await InvokeAsync(StateHasChanged);
+    }
+
+    /// <summary>How much later this song's lyrics are shown (ms; negative: sooner), kept per song on the server.</summary>
+    long nudge;
+    void Nudge(bool lyricsEarly) => SetNudge(LyricsTiming.Step(nudge, lyricsEarly));
+    void SetNudge(long ms)
+    {
+        if (Player.Current is not { } t) return;
+        nudge = ms;
+        LyricsSvc.SetNudge(t, ms);
+        lyricsPushed = null;   // the times go to the browser again, moved
     }
 
     static string SourceName(Track t) => SourceLabel.PlayingFrom(t.Source);

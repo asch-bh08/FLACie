@@ -12,8 +12,14 @@ import java.net.URLEncoder
 
 class LyricLine(val timeMs: Long, val text: String)
 
-/** [synced] = every line has a timestamp (karaoke-style highlighting); otherwise plain text. */
-class Lyrics(val lines: List<LyricLine>, val synced: Boolean, val source: String)
+/** [synced] = every line has a timestamp (karaoke-style highlighting); otherwise plain text. [alts]: other timings of the same song on LRCLIB, as
+ *  shifts from these lines in ms ([LyricsTiming]), offered beside the lyrics. */
+class Lyrics(val lines: List<LyricLine>, val synced: Boolean, val source: String, val alts: List<Long> = emptyList()) {
+    fun withAlts(a: List<Long>) = Lyrics(lines, synced, source, a)
+    /** Every timed line [ms] later (negative: sooner), for the song's "Lyrics early / late" nudge. */
+    fun shifted(ms: Long): Lyrics = if (ms == 0L || !synced) this
+        else Lyrics(lines.map { if (it.timeMs >= 0) LyricLine((it.timeMs + ms).coerceAtLeast(0), it.text) else it }, synced, source, alts)
+}
 
 /**
  * Lyrics for any track, first hit wins (as the web finds them, 6 Nov):
@@ -42,7 +48,18 @@ class LyricsProvider(private val app: App) {
             cached.startsWith(MISS) -> if (System.currentTimeMillis() - f.lastModified() > WEEK) fetch(t).also { save(f, it) } else null
             // saved from Jellyfin before LRCLIB's exact match came first: asked again once
             stale(cached.substringBefore('\n')) -> fetch(t).also { save(f, it) }
-            else -> parse(cached.substringAfter('\n'), sourceOf(cached.substringBefore('\n')))
+            else -> {
+                val head = cached.substringBefore('\n')
+                val l = parse(cached.substringAfter('\n'), sourceOf(head))
+                val fields = head.split('\t')
+                when {
+                    l == null -> null
+                    fields.size >= 3 -> l.withAlts(LyricsTiming.read(fields[2]))
+                    // saved before the timing check (6 Dec): the other timings are looked for once, and written into the header
+                    l.synced && l.source != "Local .lrc" -> withAlts(t, l).also { save(f, it) }
+                    else -> l
+                }
+            }
         }
         synchronized(mem) { mem[key] = result }
         result
@@ -50,12 +67,37 @@ class LyricsProvider(private val app: App) {
 
     private fun save(f: File, l: Lyrics?) {
         try {
-            f.writeText(if (l == null) MISS else header(l.source) + "\n" + l.lines.joinToString("\n") { if (l.synced) "[${stamp(it.timeMs)}]${it.text}" else it.text })
+            f.writeText(if (l == null) MISS else header(l.source) + "\t" + LyricsTiming.write(l.alts) + "\n" + l.lines.joinToString("\n") { if (l.synced) "[${stamp(it.timeMs)}]${it.text}" else it.text })
         } catch (_: Exception) {}
     }
 
     private suspend fun fetch(t: Track): Lyrics? =
-        lrclibExact(t) ?: lrclibNear(t) ?: fromJellyfin(t) ?: fromSidecar(t) ?: lrclibSearch(t)
+        (lrclibExact(t) ?: lrclibNear(t) ?: fromJellyfin(t) ?: fromSidecar(t) ?: lrclibSearch(t))?.let { if (it.synced) withAlts(t, it) else it }
+
+    /**
+     * The timing check (owner, 6 Dec: Gold Dust "slightly out of sync, can we add a check for this"): the other synced versions of this song on LRCLIB
+     * within 3 s of its length, and how much earlier or later each has the same words. Offered beside the lyrics; none when LRCLIB can't be asked.
+     */
+    private fun withAlts(t: Track, l: Lyrics): Lyrics {
+        val title = t.title.trim(); val lead = primaryArtistDisplay(t.artist.trim()).ifEmpty { t.artist.trim() }
+        if (title.isEmpty() || t.durationMs <= 0) return l
+        val body = http("$LRCLIB/search?track_name=${enc(stripFeat(title))}&artist_name=${enc(lead)}", UA) ?: return l
+        val arr = try { JSONArray(body) } catch (_: Exception) { return l }
+        val others = List(arr.length()) { arr.getJSONObject(it) }
+            .filter { kotlin.math.abs(it.optDouble("duration", 0.0) - t.durationMs / 1000.0) <= 3 }
+            .mapNotNull { h -> h.optString("syncedLyrics").takeIf { it.isNotBlank() && it != "null" }?.let { parse(it, "LRCLIB")?.lines } }
+        return l.withAlts(LyricsTiming.alternatives(l.lines, others))
+    }
+
+    private val nudges by lazy { app.getSharedPreferences("lyrics_nudge", android.content.Context.MODE_PRIVATE) }
+
+    /** How much later this song's lyrics are shown (negative: sooner), in ms, set with "Lyrics early" / "Lyrics late"; kept per song. */
+    fun nudge(t: Track): Long = nudges.getLong(cacheKey(t), 0L)
+
+    fun setNudge(t: Track, ms: Long) {
+        val v = ms.coerceIn(-LyricsTiming.NUDGE_MAX_MS, LyricsTiming.NUDGE_MAX_MS)
+        nudges.edit().apply { if (v == 0L) remove(cacheKey(t)) else putLong(cacheKey(t), v) }.apply()
+    }
 
     private val jfId = Regex("/Audio/([0-9a-fA-F]{32})/stream")
 
@@ -125,7 +167,12 @@ class LyricsProvider(private val app: App) {
         fun off(h: JSONObject) = if (t.durationMs > 0) kotlin.math.abs(h.optDouble("duration", 0.0) - t.durationMs / 1000.0) else 0.0
         val best = List(arr.length()) { arr.getJSONObject(it) }
             .filter { !it.optString("syncedLyrics").isNullOrBlank() || !it.optString("plainLyrics").isNullOrBlank() }
-            .minByOrNull { off(it) + if (it.optString("syncedLyrics").isNullOrBlank()) 5 else 0 } ?: return null
+            // synced lyrics whose last line comes after this song has ended are timed for a longer edition: they run late (the timing check, 6 Dec)
+            .minByOrNull { h ->
+                val synced = h.optString("syncedLyrics").takeIf { it.isNotBlank() && it != "null" }
+                val late = synced != null && parse(synced, "LRCLIB")?.let { LyricsTiming.runsPastEnd(it.lines, t.durationMs) } == true
+                off(h) + (if (synced == null) 5 else 0) + (if (late) 4 else 0)
+            } ?: return null
         return if (off(best) > withinS) null else best
     }
 
@@ -153,7 +200,7 @@ class LyricsProvider(private val app: App) {
         fun header(source: String) = source + "\t3"
         fun sourceOf(header: String) = header.substringBefore('\t')
         /** Saved from Jellyfin under an older order (before LRCLIB's length-matched search came ahead of it): fetched again once. */
-        fun stale(header: String) = sourceOf(header) == "Jellyfin" && !header.endsWith("\t3")
+        fun stale(header: String) = sourceOf(header) == "Jellyfin" && header.split('\t').getOrNull(1) != "3"
         private const val WEEK = 7L * 24 * 3600 * 1000
         private val stampRe = Regex("""\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?]""")
 

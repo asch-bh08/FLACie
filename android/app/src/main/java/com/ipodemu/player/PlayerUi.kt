@@ -261,6 +261,30 @@ fun rememberLibRev(lib: com.ipodemu.library.Library): Int {
     return rev
 }
 
+/**
+ * A number that moves only when the library's songs or albums really change, not on every change the library reports: each download's progress
+ * reports one too, and work keyed on [rememberLibRev] (the Search page's maps of every song) ran on every tick of it, so the app crawled at a few
+ * frames a second while a song downloaded (owner, 6 Dec). Read [libRev] so the caller looks again when the library reports a change.
+ */
+@Composable
+fun rememberLibData(lib: com.ipodemu.library.Library, libRev: Int): Int {
+    val seen = remember { LibSeen() }
+    @Suppress("UNUSED_EXPRESSION") libRev
+    val s = lib.songs(); val a = lib.albums()
+    if (seen.songs !== s || seen.albums !== a) { seen.songs = s; seen.albums = a; seen.rev++ }
+    return seen.rev
+}
+
+class LibSeen { var songs: Any? = null; var albums: Any? = null; var rev = 0 }
+
+/** The Search page's maps of the whole library, worked out off the main thread once per real library change ([rememberLibData]). */
+private class SearchOwned(
+    val songs: Map<String, Track> = emptyMap(),
+    val albums: Map<String, com.ipodemu.library.Group> = emptyMap(),
+    val versions: Map<String, List<Track>> = emptyMap(),
+    val filters: com.ipodemu.library.ListFilters? = null,
+)
+
 
 @OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
 @Composable
@@ -1049,7 +1073,7 @@ private fun HomeHero(last: Track?, nav: PlayerNav, onShuffleAll: () -> Unit, art
  * (the field moves between the hero and the results' top, and the person is mid-word).
  */
 @Composable
-private fun HomeSearchField(nav: PlayerNav, modifier: Modifier = Modifier, focus: Boolean = false) {
+private fun HomeSearchField(nav: PlayerNav, modifier: Modifier = Modifier, focus: Boolean = false, onSubmit: () -> Unit = {}) {
     val app = LocalApp.current
     val fr = remember { FocusRequester() }
     if (focus) LaunchedEffect(Unit) { try { fr.requestFocus() } catch (_: Exception) {} }
@@ -1072,7 +1096,8 @@ private fun HomeSearchField(nav: PlayerNav, modifier: Modifier = Modifier, focus
                 Modifier.fillMaxWidth().focusRequester(fr).semantics { contentDescription = "Search" },
                 singleLine = true, textStyle = TextStyle(color = Color.White, fontSize = 15.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
-                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { keys?.hide() }))
+                // the keyboard's search key opens all the results, as "All results" does (owner, 6 Dec: it only hid the keyboard)
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { keys?.hide(); onSubmit() }))
         }
         if (app.ui.searchQuery.isNotEmpty() || app.ui.homeSearching) IconAction(Glyph.CLOSE, "Clear search", { app.ui.searchQuery = ""; app.ui.homeSearching = false }, size = 36.dp, tint = Color.White.copy(alpha = .8f))
     }
@@ -1092,7 +1117,13 @@ private fun HomeSearchDrop(nav: PlayerNav) {
     var songs by remember { mutableStateOf<List<Track>>(emptyList()) }
     var artists by remember { mutableStateOf<List<com.ipodemu.library.Group>>(emptyList()) }
     var albums by remember { mutableStateOf<List<com.ipodemu.library.Group>>(emptyList()) }
-    LaunchedEffect(q) {
+    // the online catalog's best song for the words, when the library has no song of that name (owner, 6 Dec: "fancy" showed three songs off albums
+    // called Fancy... and not Iggy Azalea's Fancy, which the full Search page had as its top result)
+    var web by remember { mutableStateOf<WebCatalog.Song?>(null) }
+    var webMore by remember { mutableStateOf<List<WebCatalog.Song>>(emptyList()) }
+    val libData = rememberLibData(app.library, LocalLibRev.current)
+    // keyed on the library too: a download that lands while the words are there shows up without retyping
+    LaunchedEffect(q, libData) {
         if (q.isEmpty()) { songs = emptyList(); artists = emptyList(); albums = emptyList(); return@LaunchedEffect }
         delay(120)
         val lib = app.library
@@ -1104,6 +1135,17 @@ private fun HomeSearchDrop(nav: PlayerNav) {
         }
         songs = r.first; artists = r.second; albums = r.third
     }
+    LaunchedEffect(q) {
+        web = null; webMore = emptyList()
+        if (q.length < 2 || app.ui.guest) return@LaunchedEffect
+        delay(450)
+        val g = withContext(Dispatchers.IO) { try { WebCatalog.songGroups(q) } catch (_: Exception) { emptyList() } }.firstOrNull() ?: return@LaunchedEffect
+        g.first.artUrl?.let { RemoteArt.prefetch(app, listOf(it)) }
+        web = g.first; webMore = g.second
+    }
+    // the catalog's song goes first unless the library already has a song of that very name among the rows; one that is in the library plays from it
+    val webOwned = remember(web, libData) { web?.let { w -> val k = com.ipodemu.library.matchKey(w.title, w.artist); app.library.songs().firstOrNull { it.matchKey == k } } }
+    val webTop = web?.takeIf { w -> songs.none { it.title.equals(w.title, true) } }
     val words = remember(q, songs, artists) {
         (app.prefs.recentSearches.filter { it.startsWith(q, true) && !it.equals(q, true) } +
             songs.take(1).map { (it.title + " " + it.artist).lowercase() } + artists.take(1).map { it.name.lowercase() })
@@ -1115,7 +1157,7 @@ private fun HomeSearchDrop(nav: PlayerNav) {
         Column(Modifier.fillMaxWidth()) {
             Spacer(Modifier.windowInsetsTopHeight(androidx.compose.foundation.layout.WindowInsets.statusBars))
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                HomeSearchField(nav, Modifier.weight(1f), focus = true)
+                HomeSearchField(nav, Modifier.weight(1f), focus = true, onSubmit = { all() })
                 AccountAction()
             }
             if (q.isNotEmpty()) Column(
@@ -1124,6 +1166,12 @@ private fun HomeSearchDrop(nav: PlayerNav) {
                     .verticalScroll(rememberScrollState()).padding(8.dp),
             ) {
                 words.forEach { w -> DropRow({ app.ui.searchQuery = w }, "Search for $w", { Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { GlyphIcon(Glyph.SEARCH, Modifier.size(18.dp), sc.onBgDim) } }, w, null) }
+                webTop?.let { w ->
+                    if (webOwned != null) DropRow({ app.ui.homeSearching = false; app.player.play(listOf(webOwned), 0, null, from = "search") }, "Play ${webOwned.title} by ${webOwned.artist}",
+                        { ArtImage(webOwned.artKey, Modifier.size(40.dp), thumb = true, corner = 8.dp) }, webOwned.title, "Song · ${webOwned.artist}")
+                    else DropRow({ app.ui.homeSearching = false; nav.push(Screen.CatalogSong(w, webMore)) }, "${w.title} by ${w.artist}, not in your library yet",
+                        { RemoteArtImage(w.artUrl, Modifier.size(40.dp), corner = 8.dp) }, w.title, "Song · ${w.artist} · Not in your library yet")
+                }
                 artists.forEach { a -> DropRow({ app.ui.homeSearching = false; nav.push(Screen.Detail(DetailKind.ARTIST, a.name)) }, "Artist ${a.name}", { ArtImage(a.artKey, Modifier.size(40.dp), thumb = true, corner = 20.dp) }, a.name, "Artist") }
                 songs.forEach { t -> DropRow({ app.ui.homeSearching = false; app.player.play(listOf(t), 0, null, from = "search") }, "Play ${t.title} by ${t.artist}", { ArtImage(t.artKey, Modifier.size(40.dp), thumb = true, corner = 8.dp) }, t.title, "Song · ${t.artist}") }
                 albums.forEach { g -> DropRow({ app.ui.homeSearching = false; nav.push(Screen.Detail(DetailKind.ALBUM, g.tracks.first().albumKey)) }, "Album ${g.name}", { ArtImage(g.artKey, Modifier.size(40.dp), thumb = true, corner = 8.dp) }, g.name, "Album · ${g.tracks.first().albumArtist.ifEmpty { g.tracks.first().artist }}") }
@@ -2307,8 +2355,9 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
     val fr = remember { FocusRequester() }
     val searchFocus = androidx.compose.ui.platform.LocalFocusManager.current
     // no auto-focus: it popped the keyboard, whose first Back press hid it instead of leaving the screen (and trapped controller focus in the field)
-    // Keyed on libRev too, so a download landing updates the results without retyping.
-    LaunchedEffect(query, libRev) {
+    // Keyed on the library too, so a download landing updates the results without retyping (its progress ticks don't: rememberLibData)
+    val libData = rememberLibData(app.library, libRev)
+    LaunchedEffect(query, libData) {
         val q = query.trim()
         if (q.isEmpty()) { results = Results(emptyList(), emptyList()); return@LaunchedEffect }
         delay(140)
@@ -2395,8 +2444,16 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         // owned copies of web hits: a song you have plays instead of offering a download
         // a copy per library change, so rows recompose as download progress arrives
         val dl = remember(libRev) { HashMap(app.library.downloads) }
-        val ownedSongs = remember(libRev) { app.library.songs().associateBy { com.ipodemu.library.matchKey(it.title, it.artist) } }
-        val ownedAlbums = remember(libRev) { app.library.albums().associateBy { ownedAlbumKey(it.tracks.firstOrNull()?.artist.orEmpty(), it.name) } }
+        var owned by remember { mutableStateOf(SearchOwned()) }
+        LaunchedEffect(libData) {
+            val songs = app.library.songs(); val albums = app.library.albums()
+            owned = withContext(Dispatchers.Default) {
+                SearchOwned(songs.associateBy { it.matchKey }, albums.associateBy { ownedAlbumKey(it.tracks.firstOrNull()?.artist.orEmpty(), it.name) },
+                    songs.groupBy { it.songKey }.filterValues { it.size > 1 }, com.ipodemu.library.ListFilters.of(songs))
+            }
+        }
+        val ownedSongs = owned.songs
+        val ownedAlbums = owned.albums
         val nothingAtAll = made.isEmpty() && r.songs.isEmpty() && r.albums.isEmpty() && w.songs.isEmpty() && w.albums.isEmpty() && !webLoading
         // Ranked simply: an exact title match beats a prefix match beats a loose contains/artist-only match.
         fun songScore(t: Track) = when {
@@ -2408,7 +2465,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         }
         val rankedSongs = remember(r.songs, q) { r.songs.sortedBy { songScore(it) } }
         // each song's other mixes and versions in the library (search shows one row per song: AutoplaySpread.oneVersion)
-        val versionsOf = remember(libRev) { app.library.songs().groupBy { it.songKey }.filterValues { it.size > 1 } }
+        val versionsOf = owned.versions
         val libBest = rankedSongs.firstOrNull()
         // the catalog's song named exactly what was typed beats the library's partial match (owner, 1 Dec, "luxury"); not one the library has
         val boost = remember(libRev) { searchBoost(app) }
@@ -2420,9 +2477,9 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         val catTop = catTopIdx?.let { w.songs[it] }
         val topSong = if (catTop != null) null else libBest
         // F6.3: a search naming an artist is laid out like their page (Top result with their top 5 songs, then Popular, Albums, Singles & EPs, Playlists, similar names)
-        val artistTop = remember(q, libRev) { if (q.length < 2) null else com.ipodemu.library.SearchRankTop.artist(app.library.artists(), q, app.userData.plays) }
-        val artistPage = remember(artistTop, libRev) { artistTop?.let { com.ipodemu.library.ArtistPage.of(it, app.library.albums(), app.userData.plays) } }
-        val similarArtists = remember(artistTop, libRev) { if (artistTop == null) emptyList() else SearchArtists.similar(app.library.artists(), q, artistTop) }
+        val artistTop = remember(q, libData) { if (q.length < 2) null else com.ipodemu.library.SearchRankTop.artist(app.library.artists(), q, app.userData.plays) }
+        val artistPage = remember(artistTop, libData) { artistTop?.let { com.ipodemu.library.ArtistPage.of(it, app.library.albums(), app.userData.plays) } }
+        val similarArtists = remember(artistTop, libData) { if (artistTop == null) emptyList() else SearchArtists.similar(app.library.artists(), q, artistTop) }
         // "Lists with <artist> in": lists the server has already read that hold the artist's songs
         var featuring by remember(artistTop?.name) { mutableStateOf<List<com.ipodemu.library.MadeLists.Summary>>(emptyList()) }
         LaunchedEffect(artistTop?.name) {
@@ -2433,8 +2490,8 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
             if (c.available) featuring = withContext(Dispatchers.IO) { try { c.featuring(name) } catch (e: Exception) { emptyList() } }
         }
         val restSongs = if (topSong != null) rankedSongs.drop(1) else rankedSongs
-        val byPath = remember(libRev) { app.library.byPath() }
-        val ownLists = remember(q, libRev, app.userData.rev) {
+        val byPath = remember(libData) { app.library.byPath() }
+        val ownLists = remember(q, libData, app.userData.rev) {
             com.ipodemu.library.PlaylistHits.find(shownPlaylists(app), { it.name }, { pl -> pl.paths.mapNotNull { byPath[it] }.map { com.ipodemu.library.PlaylistHits.Song(it.title, it.artist) } }, q)
         }
         var songsExpanded by remember(q) { mutableStateOf(false) }
@@ -2444,7 +2501,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         // the Playlists chip's lists (null while asking) and its genre and decade
         var listGenre by remember { mutableStateOf("") }
         var listDecade by remember { mutableStateOf("") }
-        val listFilters = remember(libRev) { com.ipodemu.library.ListFilters.of(app.library.songs()) }
+        val listFilters = owned.filters ?: com.ipodemu.library.ListFilters(emptyList(), emptyList())
         var allLists by remember(q) { mutableStateOf<List<com.ipodemu.library.MadeLists.Summary>?>(null) }
         val webLists = !app.ui.guest && remember { com.ipodemu.library.FlacieWebClient(app.prefs) }.available
         LaunchedEffect(q, only, listGenre, listDecade) {

@@ -24,6 +24,23 @@ object Boot {
         val t0 = SystemClock.elapsedRealtime()
         try { return block() } finally { Log.i(TAG, "${sinceStart()} ms  $name took ${SystemClock.elapsedRealtime() - t0} ms") }
     }
+    /**
+     * What the main thread is doing, every [everyMs] for [forMs] from now: its top frames logged under FLACieStack (names as in the build; a release
+     * build's are read back with its mapping.txt). Started by `am start --ez bootstacks true` only: finds what holds the first screens up (6 Dec:
+     * Home's first frame and its second were 2 s apart, the emulator's profiler too slow to say why).
+     */
+    fun sampleMain(forMs: Long = 9000, everyMs: Long = 100) {
+        val main = android.os.Looper.getMainLooper().thread
+        Thread({
+            val end = SystemClock.elapsedRealtime() + forMs
+            while (SystemClock.elapsedRealtime() < end) {
+                val st = main.stackTrace
+                val top = st.take(14).joinToString(" < ") { "${it.className}.${it.methodName}:${it.lineNumber}" }
+                Log.i("FLACieStack", "${sinceStart()} ms ${main.state} $top")
+                try { Thread.sleep(everyMs) } catch (_: InterruptedException) { return@Thread }
+            }
+        }, "boot-sampler").apply { isDaemon = true }.start()
+    }
 }
 
 /**

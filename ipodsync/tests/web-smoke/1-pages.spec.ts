@@ -159,12 +159,12 @@ test('Quick picks learn from what Jellyfin says was played: songs of that artist
   // played also rank high, so the test looks for the counted artist's songs in the row, not for which song is first.)
   await expect(async () => {
     await page.goto('/');
-    const shelf = page.locator('[aria-label="Quick picks"]');
-    // (the circle selector since 30 Nov: a round cover per pick, labelled "title, artist")
-    await expect(shelf.locator('.opair-item').first()).toBeVisible({ timeout: 2500 });
-    await expect(shelf.locator('.opair-item[aria-label$=", Aurora Vale"]')).not.toHaveCount(0, { timeout: 2500 });
+    const shelf = page.locator('[aria-label="Quick picks and your playlists"]');
+    // (the one dial since 6 Dec, mockup 11: a cover per pick, labelled "title, artist"; playlists are .pl)
+    await expect(shelf.locator('.odial-item:not(.pl)').first()).toBeVisible({ timeout: 2500 });
+    await expect(shelf.locator('.odial-item:not(.pl)[aria-label$=", Aurora Vale"]')).not.toHaveCount(0, { timeout: 2500 });
     // (one or two, not three or more: picks never flood one artist since 25 Nov, owner: "the next 10-20 songs are by Yeah Yeah Yeahs")
-    expect(await shelf.locator('.opair-item[aria-label$=", Aurora Vale"]').count()).toBeGreaterThanOrEqual(1);   // the artist whose songs Jellyfin counted
+    expect(await shelf.locator('.odial-item:not(.pl)[aria-label$=", Aurora Vale"]').count()).toBeGreaterThanOrEqual(1);   // the artist whose songs Jellyfin counted
   }).toPass({ timeout: 40_000 });
   expect(problems).toEqual([]);
 });

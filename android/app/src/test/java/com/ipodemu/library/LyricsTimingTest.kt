@@ -1,0 +1,51 @@
+package com.ipodemu.library
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Owner, 6 Dec: Gold Dust's lyrics slightly out of sync, "can we add a check for this". LRCLIB has it timed two ways, 1.5 s apart. */
+class LyricsTimingTest {
+    private val single = "[00:00.66] It's like gold dust\n[00:02.96] You hear me coming through your speakers\n[00:05.10] Gold dust\n[00:08.00] Light it up\n[03:00.73] "
+    private val compilation = "[00:02.16] It's like gold dust\n[00:04.26] You hear me coming through your spe-ea-kers\n[00:06.60] Gold dust\n[00:09.50] Light it up\n[03:03.02] "
+
+    private fun l(lrc: String) = LyricsProvider.parse(lrc, "LRCLIB")!!.lines
+
+    @Test fun theCompilationTimingIsFound1point5sLater() {
+        assertEquals(1500L, LyricsTiming.shift(l(single), l(compilation)))
+        assertEquals(-1500L, LyricsTiming.shift(l(compilation), l(single)))
+    }
+
+    @Test fun tooFewLinesInCommonIsNoAnswer() {
+        assertNull(LyricsTiming.shift(l(single), l("[00:01.00]Something else\n[00:02.00]Entirely\n[00:03.00]It's like gold dust")))
+    }
+
+    @Test fun theSameTimingIsNotOfferedAndEachIsOfferedOnce() {
+        val alts = LyricsTiming.alternatives(l(single), listOf(l(single), l(compilation), l(compilation), l(single.replace("[00:0", "[00:1"))))
+        assertEquals(1500L, alts.first())
+        assertFalse(0L in alts)
+        assertEquals(alts.size, alts.distinct().size)
+    }
+
+    @Test fun lyricsForALongerEditionRunPastTheEnd() {
+        assertTrue(LyricsTiming.runsPastEnd(l("[00:01.00]a\n[00:02.00]b\n[03:40.00]last words"), 191_000))
+        assertFalse(LyricsTiming.runsPastEnd(l(single), 191_000))
+        assertFalse(LyricsTiming.runsPastEnd(l(single), 0))
+    }
+
+    @Test fun aNudgeMovesHalfASecondAndStopsAtTen() {
+        assertEquals(500L, LyricsTiming.step(0, lyricsEarly = true))
+        assertEquals(-500L, LyricsTiming.step(0, lyricsEarly = false))
+        assertEquals(10_000L, LyricsTiming.step(10_000, lyricsEarly = true))
+        assertEquals("1.5 s later", LyricsTiming.describe(1500))
+        assertEquals("0.5 s earlier", LyricsTiming.describe(-500))
+        assertEquals("", LyricsTiming.describe(0))
+    }
+
+    @Test fun otherTimingsSurviveTheCacheFile() {
+        assertEquals(listOf(1500L, -200L), LyricsTiming.read(LyricsTiming.write(listOf(1500L, -200L))))
+        assertTrue(LyricsTiming.read("").isEmpty())
+    }
+}

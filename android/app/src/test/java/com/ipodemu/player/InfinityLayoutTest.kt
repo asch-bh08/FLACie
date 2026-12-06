@@ -4,25 +4,36 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Mockup 11 (owner, 6 Dec): one ring, every Quick pick and playlist on it, seven out at a time round the top. */
 class InfinityLayoutTest {
-    private val a = 180.0; private val cx = 195.0; private val cy = 150.0
-    @Test fun theTipsAreAtTheEndsAndTheLoopsCrossInTheMiddle() {
-        val (rx, ry) = InfinityLayout.point(0.0, a, cx, cy); assertEquals(cx + a, rx, 1e-9); assertEquals(cy, ry, 1e-9)
-        val (lx, _) = InfinityLayout.point(Math.PI, a, cx, cy); assertEquals(cx - a, lx, 1e-9)
-        val (mx, my) = InfinityLayout.point(Math.PI / 2, a, cx, cy); assertEquals(cx, mx, 1e-9); assertEquals(cy, my, 1e-9)
+    @Test fun theRingLoopsAndThePickIsAtTheTop() {
+        assertEquals(0f, DialLayout.offset(5, 5f, 22), 1e-4f)
+        assertEquals(1f, DialLayout.offset(6, 5f, 22), 1e-4f)
+        // the last cover is just before the first: the ring loops
+        assertEquals(-1f, DialLayout.offset(21, 0f, 22), 1e-4f)
+        assertEquals(-Math.PI / 2, DialLayout.angle(0f), 1e-9)
+        assertEquals(3, DialLayout.index(25f, 22))
+        assertEquals(21, DialLayout.index(-1f, 22))
     }
-    @Test fun quickPicksAreOnTheLeftLoopAndPlaylistsOnTheRight() {
-        for (k in 0 until 5) {
-            assertTrue(InfinityLayout.point(InfinityLayout.angle(k, 5, left = true), a, cx, cy).first < cx)
-            assertTrue(InfinityLayout.point(InfinityLayout.angle(k, 5, left = false), a, cx, cy).first > cx)
+
+    @Test fun sevenAreOutAndTheRestWaitBehindTheMiddle() {
+        val out = (0 until 22).count { DialLayout.alpha(DialLayout.offset(it, 0f, 22)) > 0f }
+        assertEquals(7, out)
+        assertEquals(1f, DialLayout.scale(0f), 1e-6f)
+        assertTrue(DialLayout.scale(3f) < DialLayout.scale(1f))
+        // the outermost ones that show stay above the middle's foot (never round the bottom, under the big cover)
+        assertTrue(Math.toDegrees(DialLayout.angle(3.3f)) + 90 < 150)
+    }
+
+    @Test fun neighboursDoNotOverlapAndClearTheMiddle() {
+        for (side in listOf(360f, 400f, 620f)) {
+            val s = DialLayout.sizes(side)
+            // two covers next to each other at the top, at full size, are apart
+            val gap = 2 * s.radius * Math.sin(DialLayout.STEP / 2)
+            assertTrue("$side: covers overlap", gap >= s.cover)
+            // the top cover clears the big one in the middle
+            assertTrue("$side: top cover on the middle", s.radius - s.cover / 2 > s.middle / 2)
+            assertTrue("$side: ring off the square", s.radius + s.cover / 2 <= side / 2)
         }
     }
-    @Test fun coversStayClearOfTheBigOneInTheMiddle() {
-        // the middle shows the chosen one 112 dp across; a 62 dp cover's centre must stay over 70 dp from it so they don't overlap much
-        for (k in 0 until 5) for (left in listOf(true, false)) {
-            val (x, y) = InfinityLayout.point(InfinityLayout.angle(k, 5, left), a, cx, cy)
-            assertTrue("cover $k ${if (left) "left" else "right"} too near the middle", Math.hypot(x - cx, y - cy) > 70)
-        }
-    }
-    @Test fun oneCoverSitsAtTheTip() { assertEquals(Math.PI, InfinityLayout.angle(0, 1, left = true), 1e-9) }
 }

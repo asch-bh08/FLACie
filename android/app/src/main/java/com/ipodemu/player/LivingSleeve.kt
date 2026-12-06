@@ -232,9 +232,12 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
         } else {
             BackHandler(enabled = pane != "art" && moreMode == null && nav.sheet == null) { pane = "art" }
             Column(Modifier.fillMaxSize()) {
+                // how much taller the row at the foot is while the cover's page has no Up next line (repeat one, the queue's end)
+                var footGrow by remember { mutableFloatStateOf(1f) }
                 PanePager(PaneNav(pane, toggle, { pane = it }), Modifier.weight(1f).fillMaxWidth()) { id ->
                     when (id) {
-                        "art" -> SleeveStage(snap, nav, t, palette, wide = false, tab = null, onOpen = toggle, onMore = { moreMode = "all" }, onOptions = { moreMode = "playback" }, modifier = Modifier.fillMaxSize(), fit = fit)
+                        "art" -> SleeveStage(snap, nav, t, palette, wide = false, tab = null, onOpen = toggle, onMore = { moreMode = "all" }, onOptions = { moreMode = "playback" }, modifier = Modifier.fillMaxSize(), fit = fit,
+                            onFootGrow = { if (it != footGrow) footGrow = it })
                         // Lyrics and Info take the cover's place as a card of its size: the title, the seek line and the controls stay where they are
                         "lyrics", "info" -> SleeveStage(snap, nav, t, palette, wide = false, tab = null, onOpen = toggle, onMore = { moreMode = "all" }, onOptions = { moreMode = "playback" }, modifier = Modifier.fillMaxSize(), card = id, fit = fit)
                         else -> SleevePane(id, snap, nav, t, palette) { pane = "art" }
@@ -254,7 +257,7 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
                 if (fit.layout != NowPlayingFit.Layout.SIDE) {
                     if (fit.actions == NowPlayingFit.Actions.MORE_ONLY) Spacer(Modifier.height(maxDp(nav0 + 10.dp, 18.dp)))
                     else Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = maxDp(nav0 + 12.dp, 16.dp))) {
-                        SleeveActions(snap, false, pane, grow = if (fit.fits && fit.layout != NowPlayingFit.Layout.SIDE) NowPlayingFit.heightGrow(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.toFloat()) else 1f,
+                        SleeveActions(snap, false, pane, grow = if (fit.fits && fit.layout != NowPlayingFit.Layout.SIDE) NowPlayingFit.heightGrow(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.toFloat()) * (if (pane == "art") footGrow else 1f) else 1f,
                             onOpen = toggle, onAdd = addToPlaylist, actions = fit.actions, fill = Color(0x14FFFFFF)) { moreMode = "all" }
                     }
                 }
@@ -343,7 +346,7 @@ private fun Modifier.fadeEdges(top: Dp = 40.dp, bottom: Dp = 64.dp): Modifier = 
 // ---- the stage: hero cover, top bar, title, controls, actions ------------------------------------------------------------
 
 @Composable
-private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePalette, wide: Boolean, tab: String?, onOpen: (String) -> Unit, onMore: () -> Unit, onOptions: () -> Unit, modifier: Modifier, card: String? = null, fit: NowPlayingFit.Plan, topBar: Boolean = true) {
+private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePalette, wide: Boolean, tab: String?, onOpen: (String) -> Unit, onMore: () -> Unit, onOptions: () -> Unit, modifier: Modifier, card: String? = null, fit: NowPlayingFit.Plan, topBar: Boolean = true, onFootGrow: (Float) -> Unit = {}) {
     val app = LocalApp.current
     // the next two songs' shapes are made while this one plays, so the frame is drawn the moment each starts (as the web does); looked at again now and
     // then, because the prefetcher fills the cache with them as the song goes on
@@ -408,6 +411,8 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
             // that made it show (that loop flickered the line and moved the buttons under the finger; owner, 26 Nov)
             var peekH by remember { mutableStateOf(0.dp) }
             var peekOn by remember { mutableStateOf(false) }
+            // the height the play row and the foot row took for themselves while there is no Up next line (added back to what is measured)
+            var given by remember { mutableStateOf(0f) }
             BoxWithConstraints(if (cramped) Modifier.fillMaxWidth().height(200.dp) else Modifier.fillMaxWidth().weight(1f, fill = false).padding(top = 4.dp), contentAlignment = Alignment.Center) {
                 val side = minOf(maxWidth - 16.dp, maxHeight, NowPlayingFit.COVER_MAX.dp)
                 if (!cramped) SideEffect { spare = maxHeight - side }
@@ -432,16 +437,27 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
             // on a wide screen (the Fold open, a tablet) the row is held to a comfortable width and its buttons are bigger, instead of five small
             // buttons spread across the whole screen (owner, 4 Dec: "too far apart and small, use the space better")
             val wideScreen = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
-            SleeveControls(snap, p, Modifier.padding(horizontal = 16.dp).then(if (wideScreen) Modifier.widthIn(max = 600.dp) else Modifier), fit.bigControls, if (wideScreen) maxOf(grow, 1.3f) else grow)
+            // the next song in play order (shuffle included), read afresh each time: a remembered one went stale when the shuffle order was rebuilt
+            // after the toggle, and the line vanished for good (owner, 6 Dec). Repeat one has no line: the song plays again.
+            val next = if (wide || card != null || snap.repeat == RepeatCycle.ONE) null else app.player.upNext(1).firstOrNull()?.second
+            // with no line, its room goes to the play row and the row below (owner, 6 Dec: "use the extra space")
+            val slotH = NowPlayingFit.SLOT_H * grow
+            val free = if (next == null && card == null && !wide && !cramped) NowPlayingFit.freeWithoutUpNext(fit, spare.value + given) else 0f
+            val g = NowPlayingFit.given(free, fit.bigControls, slotH)
+            if (g != given) SideEffect { given = g }
+            if (card == null) SideEffect { onFootGrow(NowPlayingFit.footGrow(free, slotH)) }
+            SleeveControls(snap, p, Modifier.padding(horizontal = 16.dp).then(if (wideScreen) Modifier.widthIn(max = 600.dp) else Modifier), fit.bigControls, if (wideScreen) maxOf(grow, 1.3f) else grow,
+                tall = NowPlayingFit.transportTall(free, fit.bigControls))
             Spacer(Modifier.height(12.dp))
             val room = spare + if (peekOn) peekH else 0.dp
             // the full line (cover, two lines) from 56 dp of room, a slim one-line one from 28 (owner, 30 Nov: the S22 had room for it; the cover gives up a few dp for it)
-            val wantPeek = !wide && card == null && room > 28.dp
+            val wantPeek = next != null && room > 28.dp
             val slimPeek = room <= 56.dp
             if (wantPeek != peekOn) SideEffect { peekOn = wantPeek }
-            if (peekOn) {
+            if (peekOn && next != null) {
                 val d = LocalDensity.current
-                Box(Modifier.onSizeChanged { peekH = with(d) { it.height.toDp() } }) { SleeveUpNextPeek(snap, p, slimPeek) { onOpen("queue") } }
+                // a height of 0 (a frame with nothing in it) is not kept: the room judged without the line would then never let it back (6 Dec)
+                Box(Modifier.onSizeChanged { if (it.height > 0) peekH = with(d) { it.height.toDp() } }) { SleeveUpNextPeek(next, p, slimPeek) { onOpen("queue") } }
             }
             // on a phone the Lyrics / Up next / Info / More row sits at the foot of the screen, under every pane
             if (wide) { Spacer(Modifier.height(if (h < 700.dp) 8.dp else 14.dp)); SleeveActions(snap, wide, tab, onOpen, { nav.sheet = playlistPicker(app, nav, t) }, fit.actions, onMore = onMore) }
@@ -617,16 +633,21 @@ private fun rememberWaveShape(t: Track): State<IntArray?> {
 }
 
 @Composable
-private fun SleeveControls(snap: PlayerSnap, p: SleevePalette, modifier: Modifier, big: Boolean, grow: Float = 1f) {
+private fun SleeveControls(snap: PlayerSnap, p: SleevePalette, modifier: Modifier, big: Boolean, grow: Float = 1f, tall: Float = 1f) {
     val app = LocalApp.current
     // shuffle | previous | play | next | repeat, big (owner, 26 Nov: car mode's feel), play the biggest.
     // NowPlayingFit says big or a step down; only a very narrow screen shrinks them further, gaps too, so the three always fit
     BoxWithConstraints(modifier.fillMaxWidth().widthIn(max = 520.dp)) {
         // fixed sizes from design/tokens.json, the web's too (owner, 29 Nov: the phone's shuffle was a stretched bar, the web's a square: "ONE APP");
         // only a screen too narrow for the five shrinks them all together
-        val ts = Kit.transport(!big, short = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < KitTokens.SHORT_BELOW_H)
-        val need = (ts.toggleW * 2 + ts.skipW * 2 + ts.playW).value + 4 * 10f
-        val k = (maxWidth.value / need).coerceAtMost(1f)
+        val base = Kit.transport(!big, short = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < KitTokens.SHORT_BELOW_H)
+        val need = (base.toggleW * 2 + base.skipW * 2 + base.playW).value + 4 * 10f
+        // [tall] > 1 when the Up next line isn't there: the buttons take its room, taller always, wider as far as the row allows (owner, 6 Dec)
+        val kw = (maxWidth.value / need).coerceAtMost(tall)
+        val kh = if (tall > 1f) tall else kw
+        val ki = minOf(kh, 1.25f)
+        val ts = if (tall > 1f) TransportSizes(base.toggleW * kw, base.toggleH * kh, base.skipW * kw, base.skipH * kh, base.playW * kw, base.playH * kh, base.icon * ki, base.playIcon * ki) else base
+        val k = if (tall > 1f) 1f else kw
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(ts.toggleW * k, ts.toggleH * k)) { SleeveToggleFill(Glyph.SHUFFLE, if (snap.shuffle) "Shuffle on" else "Shuffle off", snap.shuffle, p, ts.toggleH.value * k, ts.icon) { app.shuffleTap() } }
             SleevePillButton(Glyph.PREV, "Previous", p, sized = ts, k = k) { app.player.prev() }
@@ -1085,6 +1106,7 @@ private sealed interface LyricsState {
  * Lyrics as big bold left-aligned lines straight on the background (no box). When they are timed, the line being sung is bright and a little larger,
  * the others dim, and the list keeps that line in the middle; tapping a line jumps the song there. Plain lyrics just scroll.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun SleeveLyrics(t: Track, playing: Boolean, big: Boolean = false) {
     val app = LocalApp.current
@@ -1092,7 +1114,9 @@ private fun SleeveLyrics(t: Track, playing: Boolean, big: Boolean = false) {
         LyricsState.Loading -> KitTxt("Looking for lyrics…", KitStyle.BODY, ipod = 16f, modifier = Modifier.padding(4.dp), color = InkDim)
         LyricsState.None -> KitTxt("No lyrics for this song.", KitStyle.BODY, ipod = 16f, modifier = Modifier.padding(4.dp), color = InkDim)
         is LyricsState.Ready -> {
-            val l = s.lyrics
+            // the song's own nudge ("Lyrics early / late", kept per song): every line moved by it, the highlight and a tap on a line too
+            var nudge by remember(t.path) { androidx.compose.runtime.mutableLongStateOf(app.lyrics.nudge(t)) }
+            val l = remember(s.lyrics, nudge) { s.lyrics.shifted(nudge) }
             val pos = rememberPosition(app.player, playing && l.synced)
             // the current line is a derived number: the list is only touched when the song moves on to the next line
             val current by remember(l) { derivedStateOf { if (!l.synced) -1 else l.lines.indexOfLast { it.timeMs <= pos.value + 250 } } }
@@ -1133,10 +1157,38 @@ private fun SleeveLyrics(t: Track, playing: Boolean, big: Boolean = false) {
                         color = color, maxLines = 8, lineHeight = 1.2f,
                     )
                 }
+                // the timing check (owner, 6 Dec: Gold Dust "slightly out of sync, can we add a check for this"): nudge them half a second at a time,
+                // or take another version's timing (LyricsTiming); as on the web
+                if (l.synced) item {
+                    fun set(ms: Long) { nudge = ms; app.lyrics.setNudge(t, ms) }
+                    Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            LyricsSyncButton("Lyrics early", "The words come before the singing: show them later") { set(com.ipodemu.library.LyricsTiming.step(nudge, lyricsEarly = true)) }
+                            LyricsSyncButton("Lyrics late", "The words come after the singing: show them sooner") { set(com.ipodemu.library.LyricsTiming.step(nudge, lyricsEarly = false)) }
+                            if (nudge != 0L) {
+                                KitTxt("Shown ${com.ipodemu.library.LyricsTiming.describe(nudge)}", KitStyle.SMALL, ipod = 12f, color = InkDim)
+                                LyricsSyncButton("Reset", "Show the lyrics at their own times") { set(0) }
+                            }
+                        }
+                        for (alt in s.lyrics.alts) if (alt != nudge) Row(verticalAlignment = Alignment.CenterVertically) {
+                            KitTxt("Another version is timed ${com.ipodemu.library.LyricsTiming.describe(alt)}", KitStyle.SMALL, ipod = 12f, modifier = Modifier.weight(1f, fill = false).padding(end = 12.dp), color = InkDim)
+                            LyricsSyncButton("Use it", "Show the lyrics ${com.ipodemu.library.LyricsTiming.describe(alt)}") { set(alt) }
+                        }
+                    }
+                }
                 item { KitTxt("Lyrics via ${l.source}", KitStyle.SMALL, ipod = 12f, modifier = Modifier.padding(top = 12.dp), color = InkFaint) }
             }
         }
     }
+}
+
+/** One of the lyrics' timing buttons: a 44 dp glass pill with its word (the web's .ls-sync-b). */
+@Composable
+private fun LyricsSyncButton(word: String, description: String, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    Box(Modifier.heightIn(min = 44.dp).clip(shape).background(Ink.copy(alpha = .10f)).focusRing(shape)
+        .semantics { contentDescription = "$word. $description"; role = Role.Button }.clickable(onClick = onClick).padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center) { KitTxt(word, KitStyle.SMALL, ipod = 12f, color = Ink) }
 }
 
 // ---- the More sheet ----------------------------------------------------------------------------------------------------------
@@ -1497,10 +1549,7 @@ private fun RemotePlayHere(p: SleevePalette, onClick: () -> Unit) {
 
 /** The next song, in the room a tall phone has under the controls: a tap opens Up next. Nothing when the queue ends here. */
 @Composable
-private fun SleeveUpNextPeek(snap: PlayerSnap, p: SleevePalette, slim: Boolean = false, onOpen: () -> Unit) {
-    val app = LocalApp.current
-    // the next song in play order (shuffle included), the same as the top of Up next: the queue's stored order was wrong with shuffle on
-    val next = remember(snap.index, snap.rev, snap.count, snap.shuffle, snap.track?.path) { app.player.upNext(1).firstOrNull()?.second } ?: return
+private fun SleeveUpNextPeek(next: Track, p: SleevePalette, slim: Boolean = false, onOpen: () -> Unit) {
     // [slim]: one line, about 32 dp, for the smaller gap a shorter phone has (an S22): no cover, "UP NEXT" and the song side by side
     if (slim) {
         Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Ink.copy(alpha = .07f))

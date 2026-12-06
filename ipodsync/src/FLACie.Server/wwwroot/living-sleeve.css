@@ -122,6 +122,13 @@
 .ls-panel::-webkit-scrollbar { display: none; }
 .ls-hint { color: var(--ink-2); font-size: 15px; }
 .ls-src { font-size: var(--k-type-meta); color: var(--ink-3); margin-top: 24px; }
+/* the lyrics' timing: Lyrics early / Lyrics late, the shift, another version's timing (6 Dec) */
+.ls-sync { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 24px; }
+.ls-sync-b { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 0; background: color-mix(in srgb, var(--ink) 10%, transparent); color: var(--ink);
+  font: inherit; font-size: var(--k-type-meta); cursor: pointer; }
+.ls-sync-b:hover { background: color-mix(in srgb, var(--ink) 16%, transparent); }
+.ls-sync-now { font-size: var(--k-type-meta); color: var(--ink-2); }
+.ls-sync-alt { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
 
 /* lyrics: big, left aligned, no box; the line being sung is bright and a little larger, the rest stay quiet */
 .ls-lyrics { list-style: none; margin: 0; padding: 18vh 0 30vh; display: flex; flex-direction: column; gap: 18px; font-size: clamp(22px, 2.3vw, 32px); font-weight: 800; line-height: 1.22; letter-spacing: -.015em; }

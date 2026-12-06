@@ -523,6 +523,7 @@ body .sp.imp { max-width: 960px; margin-inline: auto; }
 .sbox-row:hover, .sbox-row:focus-visible { background: #ffffff12; outline: none; }
 .sbox-row > svg { flex: none; width: 40px; opacity: .75; }
 .sbox-row .cover { flex: none; width: 40px !important; height: 40px !important; border-radius: 8px; }
+.sbox-web-art { flex: none; width: 40px; height: 40px; border-radius: 8px; object-fit: cover; background: var(--k-surface-2, #ffffff14); }
 .sbox-row .cover.round, .sbox-row .round img { border-radius: 50% !important; }
 .sbox-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .sbox-text b, .sbox-word span { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -856,3 +857,37 @@ html:not(.old-playlist) .pl-page :is(.pl-recs, .missing-list) .shelf-head h2 i {
   .home-hero > .opair.inf:not(.single) > .opair-rows.right { margin: 0 16px 0 24px; justify-self: stretch; }
   .home-hero > .opair.inf:not(.single) > .opair-display.pc { width: calc(var(--st) * .44) !important; }
 }
+
+/* Home's circle selector, mockup 11 (OrbitDial.razor, 6 Dec): one ring round the big cover, seven covers out at a time; flacie.js orbitDial places them */
+.odial { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; margin: 8px auto 0; }
+.odial-chips { display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: #00000047; box-shadow: inset 0 0 0 1px #ffffff1f; }
+.odial-chips button { min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: none; color: #f4efe6c7; font: 600 13px var(--k-sans, system-ui, sans-serif); cursor: pointer; }
+.odial-chips button.on { background: #f4efe6; color: #1a1714; }
+.odial-chips button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* square, as wide as there is room for, never taller than most of the screen: the Fold open and a tablet get a big ring, not a phone's floating */
+.odial-stage { position: relative; width: min(100%, 620px, 66vh); aspect-ratio: 1; touch-action: pan-y; user-select: none; -webkit-user-select: none; outline: none; --odial-s: 40%; }
+.odial-stage:focus-visible { box-shadow: 0 0 0 2px #f4efe673; border-radius: 24px; }
+.odial-track { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border-radius: 50%; border: 0 solid #f4efe612; box-sizing: border-box; pointer-events: none; }
+.odial-item { position: absolute; left: 0; top: 0; padding: 0; border: 0; border-radius: 22%; overflow: hidden; background: #ffffff14; cursor: pointer; will-change: transform, opacity;
+  box-shadow: inset 0 0 0 1px #ffffff1f, 0 4px 0 -1px #0000004d; }
+.odial-item .cover, .odial-item img { display: block; width: 100% !important; height: 100% !important; border-radius: inherit; transition: transform .18s ease; }
+/* pointing only lifts a cover a little: it never changes the big one (owner, 4 Dec) */
+@media (hover: hover) { .odial-item:hover img { transform: scale(1.06); } }
+.odial-item.chosen { box-shadow: 0 0 0 3px var(--accent), 0 6px 0 -1px #00000066; }
+.odial-item:focus-visible { outline: 2px solid #f4efe6; outline-offset: 2px; }
+.odial-item.pl::after { content: ""; position: absolute; right: 7%; bottom: 7%; width: 16%; height: 16%; border-radius: 30%; background: #000000a0; box-shadow: inset 0 0 0 1.5px #f4efe6; }
+.odial-mid { position: absolute; left: 50%; top: 50%; width: var(--odial-s); height: var(--odial-s); transform: translate(-50%, -50%); border-radius: 18%; overflow: hidden; z-index: 40;
+  box-shadow: 0 0 0 5px var(--bg, #101416), 0 0 0 7px var(--accent), 0 22px 44px #000000a0; }
+.odial-mid .cover, .odial-mid img { display: block; width: 100% !important; height: 100% !important; }
+.odial-play { position: absolute; inset: 0; border: 0; background: none; cursor: pointer; }
+.odial-play:focus-visible { outline: 3px solid #f4efe6; outline-offset: -6px; }
+.odial-notch { position: absolute; left: 50%; top: calc(50% - var(--odial-s) / 2 - 18px); transform: translateX(-50%); width: 0; height: 0; z-index: 41; pointer-events: none;
+  border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 9px solid #f4efe6; }
+.odial-count { font: 500 11px var(--k-mono, ui-monospace, monospace); letter-spacing: .14em; text-transform: uppercase; color: #f4efe6c7; white-space: pre; }
+.odial .opair-caption { position: static; text-align: center; }
+.odial-rows { width: min(100%, 560px); }
+@media (prefers-reduced-motion: reduce) { .odial-item img { transition: none; } }
+/* in Home's hero, the dial takes its own full-width line under the greeting, as the old selector did */
+.home-hero:has(> .odial) { flex-wrap: wrap; align-content: flex-end; }
+.home-hero > .odial { width: 100%; min-width: 0; margin-top: 24px; }
+.home-hero:has(> .odial) :is(h1, .home-greet, .hero-now-by) { text-shadow: 0 2px 18px #000b; }

@@ -1,8 +1,8 @@
 import { test, expect, Page } from '@playwright/test';
 
-// The circle selector as the owner drew it (1 Dec): on a PC Quick picks and Your playlists half each, one display between them showing what is
-// pointed at or clicked; a click on a ring only chooses, the display's Play plays; no ring cover behind the display. On a phone two half circles
-// on opposite edges, each with its own display; a swipe up or down turns one and picks the cover nearest its display, and never plays.
+// Home's circle selector, mockup 11 (owner, 6 Dec): one ring round the big cover with every Quick pick and then every playlist, seven out at a
+// time. Pointing at a cover leaves the middle alone; a click picks it (never plays); the middle plays; a drag round the ring turns it and picks
+// where it stops; the switch jumps to the playlists. Nothing that shows is cut at the window's edge or hidden behind the middle.
 async function signIn(page: Page) {
   await page.goto('/login');
   await page.locator('#jf-form summary').click();
@@ -14,72 +14,67 @@ async function signIn(page: Page) {
   await page.waitForTimeout(1500);
 }
 
-for (const [name, w, h] of [['PC 1440x900', 1440, 900], ['laptop 1280x720', 1280, 720]] as const) {
-  test(`the circle selector on a ${name}: hover leaves the display alone, a click only chooses, Play plays`, async ({ page }) => {
+const shown = (page: Page) => page.locator('.odial-item').evaluateAll((els) => els.filter((e) => getComputedStyle(e).visibility !== 'hidden' && +getComputedStyle(e).opacity > .05).length);
+
+for (const [name, w, h] of [['PC 1440x900', 1440, 900], ['laptop 1280x720', 1280, 720], ['phone 390x844', 390, 844], ['Fold open 673x841', 673, 841]] as const) {
+  test(`the dial on a ${name}: seven out, pointing leaves the middle, a click picks, the middle plays, all on screen`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: w, height: h });
     await signIn(page);
-    const ring = page.getByRole('region', { name: 'Quick picks', exact: true });
-    await expect(ring).toBeVisible({ timeout: 30_000 });
-    await ring.evaluate((e) => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(500);
-    const items = ring.locator('.opair-item');
-    expect(await items.count()).toBeGreaterThan(2);
-    const display = page.locator('.opair-display.pc');
-    const title = display.locator('.opair-title');
-    // owner, 4 Dec: "the middle doesn't change on hover" (no hover snapping): only a click chooses
+    const dial = page.locator('.odial');
+    await expect(dial).toBeVisible({ timeout: 30_000 });
+    await dial.locator('.odial-stage').evaluate((e) => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(800);
+    const total = await page.locator('.odial-item').count();
+    expect(await shown(page)).toBe(Math.min(7, total));
+    const title = dial.locator('.opair-caption b');
     const first = await title.textContent();
-    await items.nth(2).hover();
+    // the covers round the top: the one right of the pick
+    const next = page.locator('.odial-item[data-i="1"]');
+    await next.hover();
     await page.waitForTimeout(600);
     await expect(title).toHaveText(first!);
-    const third = (await items.nth(2).getAttribute('aria-label'))!.split(',')[0];
     const playingBefore = await page.evaluate(() => (window as any).flacie.playing());
-    await items.nth(2).click();
-    await page.mouse.move(5, 5);
-    await expect(title).toHaveText(third, { timeout: 5000 });
+    const name1 = (await next.getAttribute('aria-label'))!.replace(/^Playlist /, '').split(',')[0];
+    await next.click();
+    await expect(title).toHaveText(name1, { timeout: 5000 });
     await page.waitForTimeout(800);
     expect(await page.evaluate(() => (window as any).flacie.playing())).toBe(playingBefore);
-    // no ring cover hidden behind the display, none cut off at the window's sides
-    const hidden = await page.evaluate(() => {
-      const d = document.querySelector('.opair-display.pc')!.getBoundingClientRect();
-      return [...document.querySelectorAll('.opair-item')].filter((e) => {
+    // nothing that shows is cut at the window's sides or hidden behind the big cover
+    const bad = await page.evaluate(() => {
+      const m = document.querySelector('.odial-mid')!.getBoundingClientRect();
+      return [...document.querySelectorAll('.odial-item')].filter((e) => {
+        const cs = getComputedStyle(e); if (cs.visibility === 'hidden' || +cs.opacity < .3) return false;
         const r = e.getBoundingClientRect();
-        return r.width > 0 && (r.left < -1 || r.right > innerWidth + 1 || (r.right > d.left + 8 && r.left < d.right - 8 && r.bottom > d.top + 8 && r.top < d.bottom - 8));
+        return r.left < -1 || r.right > innerWidth + 1 || (r.right > m.left + 8 && r.left < m.right - 8 && r.bottom > m.top + 8 && r.top < m.bottom - 8);
       }).length;
     });
-    expect(hidden).toBe(0);
-    await display.locator('.orbit-play').click();
+    expect(bad).toBe(0);
+    await dial.locator('.odial-play').click();
     await expect.poll(() => page.evaluate(() => (window as any).flacie.playing()), { timeout: 15_000 }).toBe(true);
   });
 }
 
-test('the selector on a phone is the infinity (mockup 23): a tap only picks, the display shows it, a playlist is a rounded square, all on screen', async ({ page }) => {
+test('the dial turns with a drag round it, and the switch jumps to the playlists', async ({ page }) => {
   test.setTimeout(120_000);
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1280, height: 900 });
   await signIn(page);
-  const pair = page.locator('.home-hero > .opair.inf');
-  await expect(pair).toBeVisible({ timeout: 30_000 });
-  await pair.evaluate((e) => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(800);
-  // no half circles: one display where the rings meet
-  await expect(pair.locator('.opair-display.phone')).toBeHidden();
-  const display = pair.locator('.opair-display.pc');
-  await expect(display).toBeVisible();
-  const playingBefore = await page.evaluate(() => (window as any).flacie.playing());
-  // a tap on a quick pick only picks it
-  const pick = pair.locator('.opair-side.left .opair-item').nth(1);
-  const name = (await pick.getAttribute('aria-label'))!.split(',')[0];
-  await pick.click({ force: true });
-  await expect(display.locator('.opair-title')).toHaveText(name, { timeout: 5000 });
-  await page.waitForTimeout(600);
-  expect(await page.evaluate(() => (window as any).flacie.playing())).toBe(playingBefore);
-  // a playlist (when there is one) shows as a rounded square, a song as a circle
-  expect(await display.locator('.opair-disc').evaluate((e) => getComputedStyle(e).clipPath)).toContain('circle');
-  const list = pair.locator('.opair-side.right .opair-item').first();
-  if (await list.count()) {
-    await list.click({ force: true });
-    await expect(pair.locator('.opair-display.pc.right')).toBeVisible();
-    expect(await pair.locator('.opair-display.pc.right .opair-disc').evaluate((e) => getComputedStyle(e).clipPath)).toContain('inset');
+  const dial = page.locator('.odial');
+  await expect(dial).toBeVisible({ timeout: 30_000 });
+  const stage = dial.locator('.odial-stage');
+  await stage.evaluate((e) => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(800);
+  const count = dial.locator('.odial-count');
+  const before = await count.textContent();
+  // from the right of the ring round to below it: a quarter turn, several covers
+  const b = (await stage.boundingBox())!;
+  const cx = b.x + b.width / 2, cy = b.y + b.height / 2, r = b.width * .4;
+  await page.mouse.move(cx + r, cy);
+  await page.mouse.down();
+  for (let i = 1; i <= 12; i++) { const a = (i / 12) * Math.PI / 2; await page.mouse.move(cx + r * Math.cos(a), cy + r * Math.sin(a)); await page.waitForTimeout(30); }
+  await page.mouse.up();
+  await expect(count).not.toHaveText(before!, { timeout: 5000 });
+  if (await dial.getByRole('tab', { name: 'Your playlists' }).count()) {
+    await dial.getByRole('tab', { name: 'Your playlists' }).click();
+    await expect(count).toHaveText(/^Playlists/, { timeout: 5000 });
+    await expect(dial.locator('.opair-kind')).toHaveText('PLAYLIST');
   }
-  // every cover you can see inside the window (the half circles, 4 Dec: the covers beyond the five a side wait hidden, .far, round the back)
-  const off = await pair.locator('.opair-slot:not(.far) .opair-item').evaluateAll((els) => els.filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.left < -1 || r.right > innerWidth + 1); }).length);
-  expect(off).toBe(0);
 });

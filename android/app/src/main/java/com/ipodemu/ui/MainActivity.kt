@@ -60,6 +60,7 @@ class MainActivity : ComponentActivity() {
         // Debug aid: `am start --es fake 1080x2400` letterboxes the UI into that aspect ratio to test layouts.
         // `--es fakedp 360` also renders it at that width in dp (e.g. a Z Fold cover screen), and `--es fakecutout 32`
         // simulates a camera cutout that tall at the top, for checking safe-area handling on a device without one.
+        if (intent?.getBooleanExtra("bootstacks", false) == true) Boot.sampleMain()
         val fake = intent?.getStringExtra("fake")?.split("x")?.mapNotNull { it.toFloatOrNull() }
         val fakeDp = intent?.getStringExtra("fakedp")?.toFloatOrNull()
         val fakeCutout = intent?.getStringExtra("fakecutout")?.toFloatOrNull() ?: 0f

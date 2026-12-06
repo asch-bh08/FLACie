@@ -1,0 +1,108 @@
+@* Home's circle selector, mockup 11 (owner, 6 Dec: "combine 01 and 03, there's too many covers on 03 but we need that many quick picks"): ONE ring
+   round the big cover holding every Quick pick and then every playlist, but only the seven round the top are out; they shrink and fade toward the
+   sides and the rest wait behind the middle. A drag round the ring turns it (flacie.js orbitDial: the turning runs in the browser, so it keeps up
+   with the finger), it snaps cover by cover, and drifts slowly on its own; a click on any cover picks it and turns it to the top. The switch jumps
+   to Quick picks or Your playlists and lights up for the half the pick is in; the line under the ring says where you are. The big cover in the
+   middle (a rounded square) plays; pointing at a cover never changes it. The phone app has the same dial (player/Infinity.kt). *@
+@implements IAsyncDisposable
+@inject IJSRuntime Js
+<section class="odial" aria-label="Quick picks and your playlists">
+    <div class="odial-chips" role="tablist" aria-label="Show">
+        @if (Picks.Count > 0) { <button type="button" role="tab" class="@(cur < Picks.Count ? "on" : "")" aria-selected="@(cur < Picks.Count ? "true" : "false")" @onclick="() => Jump(0)">Quick picks</button> }
+        @if (Lists.Count > 0) { <button type="button" role="tab" class="@(cur >= Picks.Count ? "on" : "")" aria-selected="@(cur >= Picks.Count ? "true" : "false")" @onclick="() => Jump(Picks.Count)">Your playlists</button> }
+    </div>
+    <div class="odial-stage" @ref="stage" tabindex="0" aria-label="Turn with the arrow keys; Enter plays the one in the middle" data-odial>
+        <span class="odial-track" aria-hidden="true"></span>
+        @for (var i = 0; i < All.Count; i++)
+        {
+            var at = i; var item = All[i];
+            <button type="button" class="odial-item @(at == cur ? "chosen" : "") @(at >= Picks.Count ? "pl" : "")" data-i="@at" @key="item.Key"
+                    aria-pressed="@(at == cur ? "true" : "false")" aria-label="@((at >= Picks.Count ? "Playlist " : "") + item.Title + (item.Sub.Length > 0 ? ", " + item.Sub : ""))" title="@item.Title"
+                    @onclick="() => Pick(at)">
+                <Cover ArtKey="@item.ArtKey" Size="96" />
+            </button>
+        }
+        <span class="odial-notch" aria-hidden="true"></span>
+        @if (Current is { } c)
+        {
+            <div class="odial-mid">
+                <Cover ArtKey="@c.ArtKey" Full="true" />
+                <button type="button" class="odial-play" data-np @onclick="() => c.Play()" aria-label="@("Play " + c.Title)" title="Play"></button>
+            </div>
+        }
+    </div>
+    @if (Current is { } cap)
+    {
+        <div class="odial-count" aria-hidden="true">@(cur < Picks.Count ? $"Quick picks  {cur + 1}/{Picks.Count}" : $"Playlists  {cur - Picks.Count + 1}/{Lists.Count}")</div>
+        <div class="opair-caption" aria-live="polite"><span class="opair-kind">@(cur < Picks.Count ? (cap.Now ? "PLAYING NOW" : "QUICK PICK") : "PLAYLIST")</span><b>@cap.Title</b>@if (cap.Sub.Length > 0) { <small>@cap.Sub</small> }</div>
+        @if (cap.Songs?.Invoke() is { Count: > 0 } songs)
+        {
+            var isList = cur >= Picks.Count;
+            <div class="opair-rows cur odial-rows">
+                <div class="opair-rows-head"><span><b>@(isList ? "In" : "From the album")</b> · @(isList ? cap.Title : (songs[0].Album.Length > 0 ? songs[0].Album : cap.Title))</span>
+                    @if (cap.Href is { } href) { <a href="@href">See all</a> } else if (!isList) { <a href="/album/@Uri.EscapeDataString(songs[0].AlbumKey)">See all</a> }</div>
+                @for (var ri = 0; ri < Math.Min(3, songs.Count); ri++)
+                {
+                    var at = ri; var t = songs[ri];
+                    <button type="button" class="opair-row" @onclick="() => PlayRow is null ? Task.CompletedTask : PlayRow(songs, at, cap.Title)">
+                        <Cover ArtKey="@t.ArtKey" Size="40" /><span class="opair-row-text"><b>@t.Title</b><small>@t.Artist</small></span>
+                        <span class="opair-row-time">@(t.DurationMs > 0 ? $"{t.DurationMs / 60000}:{t.DurationMs / 1000 % 60:00}" : "")</span>
+                    </button>
+                }
+            </div>
+        }
+    }
+</section>
+
+@code {
+    /// <summary>The Quick picks (songs), first round the ring.</summary>
+    [Parameter] public IReadOnlyList<Orbit.Item> Picks { get; set; } = [];
+    /// <summary>Your playlists, after them.</summary>
+    [Parameter] public IReadOnlyList<Orbit.Item> Lists { get; set; } = [];
+    /// <summary>Plays one of the songs listed under the dial (the list, the place in it, what it is called).</summary>
+    [Parameter] public Func<IReadOnlyList<FLACie.Core.Track>, int, string, Task>? PlayRow { get; set; }
+    /// <summary>The picked cover changed: Home takes its colours from it (as the phone app).</summary>
+    [Parameter] public EventCallback<string?> OnChosen { get; set; }
+
+    ElementReference stage;
+    DotNetObjectReference<OrbitDial>? me;
+    int cur = -1, shownCount = -1;
+    string? chosenKey, toldArt = "\u0000";
+
+    List<Orbit.Item> All => [.. Picks, .. Lists];
+    Orbit.Item? Current => cur >= 0 && cur < All.Count ? All[cur] : null;
+
+    protected override void OnParametersSet()
+    {
+        var all = All;
+        // the pick is kept by its key when the lists are rebuilt (each hour, a new song played); the song playing now starts picked
+        var at = chosenKey is null ? -1 : all.FindIndex(x => x.Key == chosenKey);
+        if (at < 0) at = Math.Max(0, all.FindIndex(x => x.Now));
+        cur = all.Count == 0 ? -1 : at;
+        chosenKey = Current?.Key;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool first)
+    {
+        if (first) { me = DotNetObjectReference.Create(this); try { await Js.InvokeVoidAsync("flacie.orbitDial", stage, me, Math.Max(0, cur)); } catch (Exception) { } }
+        else if (All.Count != shownCount) { try { await Js.InvokeVoidAsync("flacie.orbitDialLayout", stage); } catch (Exception) { } }
+        shownCount = All.Count;
+        var art = Current?.ArtKey;
+        if (art != toldArt) { toldArt = art; await OnChosen.InvokeAsync(art); }
+    }
+
+    void Pick(int i) { if (i < 0 || i >= All.Count) return; cur = i; chosenKey = All[i].Key; }
+
+    /// <summary>The ring stopped on a cover after a drag or a key (flacie.js).</summary>
+    [JSInvokable] public Task Settled(int i) { Pick(i); StateHasChanged(); return Task.CompletedTask; }
+    /// <summary>Enter on the ring plays the one in the middle.</summary>
+    [JSInvokable] public Task PlayCurrent() => Current?.Play() ?? Task.CompletedTask;
+
+    async Task Jump(int i) { Pick(i); try { await Js.InvokeVoidAsync("flacie.orbitDialTo", stage, i); } catch (Exception) { } }
+
+    public async ValueTask DisposeAsync()
+    {
+        try { await Js.InvokeVoidAsync("flacie.orbitDialGone", stage); } catch (Exception) { }
+        me?.Dispose();
+    }
+}

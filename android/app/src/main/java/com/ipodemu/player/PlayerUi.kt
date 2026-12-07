@@ -945,12 +945,12 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
                 val songsOf = remember(libRev) { lib.songs() }
                 // worked out once per library, history or playlist change, not on every redraw (Home redraws as the song plays: resolving the
                 // playlists' covers each time froze a slow phone)
-                val picks = remember(qp, libRev, nowPath) { (qp?.tracks ?: emptyList()).filterNot { com.ipodemu.library.HomeShelves.isNew(it) }.take(5).map { t ->
+                val picks = remember(qp, libRev, nowPath) { (qp?.tracks ?: emptyList()).filterNot { com.ipodemu.library.HomeShelves.isNew(it) }.take(40).map { t ->   // (no fixed five: the full ring takes them all, owner 7 Dec)
                     InfinityItem(t.path, t.artKey, t.title, t.artist, play = { playShelf(app, qp!!.tracks, t, qp.title) },
                         rows = { songsOf.filter { it.album == t.album && it.album.isNotBlank() && (it.albumArtist.ifEmpty { it.artist } == t.albumArtist.ifEmpty { t.artist }) }.sortedWith(compareBy({ it.discNo }, { it.trackNo })).ifEmpty { listOf(t) } },
                         open = { nav.push(Screen.Detail(DetailKind.ALBUM, t.albumKey)) }, now = t.path == nowPath)
                 } }
-                val pls = remember(lists.size, lists.firstOrNull()?.id, libRev, app.userData.rev) { lists.take(5).map { pl ->
+                val pls = remember(lists.size, lists.firstOrNull()?.id, libRev, app.userData.rev) { lists.take(40).map { pl ->
                     val ts = pl.paths.asSequence().take(8).mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }.toList()
                     InfinityItem(pl.id, ts.firstNotNullOfOrNull { it.artKey }, pl.name, "${pl.paths.size} ${if (pl.paths.size == 1) "song" else "songs"}",
                         play = { val all = pl.paths.mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }; if (all.isNotEmpty()) playShelf(app, all, all.first(), pl.name) },

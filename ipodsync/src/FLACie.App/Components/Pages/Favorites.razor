@@ -6,16 +6,31 @@
 @* design I: like a playlist, a hero with the first song's cover in its own colours, a serif title with the last word in italics, mono facts, a big Play and a tinted Shuffle *@
 @* the colours are set on the whole page, so the playing row takes them too (as on a playlist) *@
 <Frame Title="Favourites" Hero="true" />
-<div class="pl-page fav-page" @ref="heroEl">
+@* the same page as a playlist (owner, 7 Dec: "just make favs like playlists"): the card across the top with four covers, the name, Play, the
+   buttons and the four numbers, the songs under it *@
+<div class="pl-page" @ref="heroEl">
 <header class="pl-hero">
+    @{ var mosaic = tracks.Select(t => t.ArtKey).Where(k => k is not null).Distinct().Take(4).ToList(); }
+    @if (mosaic.Count == 4) { <div class="pl-mosaic" aria-hidden="true">@foreach (var mk in mosaic) { <Cover ArtKey="@mk" /> }</div> }
     <Cover ArtKey="@(tracks.Select(t => t.ArtKey).FirstOrDefault(k => k is not null))" Class="pl-cover" />
     @if (tracks.Select(t => t.ArtKey).FirstOrDefault(k => k is not null) is { } washKey) { <div class="pl-wash" aria-hidden="true"><Cover ArtKey="@washKey" /></div> }
     <div class="pl-hero-text">
+        <p class="eyebrow">Your favourites</p>
         <h1><i>Favourites</i></h1>
         <p class="sub pl-facts">@tracks.Count @(tracks.Count == 1 ? "song" : "songs")@(Length(tracks) is { Length: > 0 } len ? " · " + len : "")</p>
+        @if (tracks.Count > 0)
+        {
+            <dl class="pl-stats">
+                <div><dt>Songs</dt><dd>@tracks.Count</dd></div>
+                <div><dt>Length</dt><dd>@(Length(tracks) is { Length: > 0 } ln ? ln : "—")</dd></div>
+                <div><dt>Artists</dt><dd>@tracks.Select(t => FLACie.Core.Matching.PrimaryArtist(t.Artist)).Distinct().Count()</dd></div>
+                <div><dt>Hi-Res</dt><dd>@tracks.Count(t => QuickFormats.Of(t) == "HI-RES")</dd></div>
+            </dl>
+        }
         <div class="chips">
             <button class="btn primary pl-play" @onclick='() => Player.PlayInOrder(tracks, "Favourites")' disabled="@(tracks.Count == 0)" aria-label="Play" title="Play"><Icon Name="play" Size="26" /></button>
             <button class="btn pl-shuffle" @onclick='() => Player.ShuffleAll(tracks, "Favourites")' disabled="@(tracks.Count == 0)" aria-label="Shuffle" title="Shuffle" data-word="Shuffle"><Icon Name="shuffle" Size="22" /></button>
+            <button class="btn pl-icon" disabled="@(tracks.Count == 0)" @onclick='() => Sharing.ShareAsync(Session, "playlist", "Favourites", tracks)' aria-label="Share" title="Share" data-word="Share"><Icon Name="share" Size="22" /></button>
             @if (Session.Favorites.Count > 0)
             {
                 <div class="pl-tools">
@@ -25,7 +40,7 @@
                     <Slot Class="btn pl-tool pl-slot" OnClick="() => confirmClear = false" Icon="check" Label="Keep them" />
                 }
                 @* a quiet word apart from Play and Shuffle, never a main button one slip away (owner, 30 Nov); it still asks before it clears *@
-                else { <button class="rs-clear fav-clear" @onclick="() => confirmClear = true">Clear all…</button> }
+                else { <button class="btn pl-icon pl-tool fav-clear" @onclick="() => confirmClear = true" aria-label="Clear all favourites" title="Clear all" data-word="Clear all"><Icon Name="x" Size="22" /></button> }
                 </div>
             }
         </div>
@@ -40,6 +55,7 @@
 </div>
 </div>
 @code {
+    [Inject] Sharing Sharing { get; set; } = default!;
     ElementReference heroEl; string? heroFor = "";
     [Inject] Toasts Toast { get; set; } = default!;
     bool confirmClear;

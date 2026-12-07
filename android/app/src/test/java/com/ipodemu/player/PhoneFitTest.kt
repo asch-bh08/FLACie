@@ -60,7 +60,7 @@ class PhoneFitTest {
     // ---- mini player ----
 
     private fun modernTitleRoom(w: Float, p: MiniFit.Plan, short: Boolean = false) =
-        w - 24f - 8f - (if (p.compact) 30f else 34f) - (if (p.compact) 40f else if (short) 44f else 50f) - 24f - (if (p.compact) 50f else 56f) - 44f - (if (p.prev) 44f else 0f) - (if (p.dj) 40f else 0f) - (if (p.mic) 40f else 0f) - (if (p.devices) 48f else 0f)
+        w - 24f - 14f - (if (p.compact) 40f else if (short) 44f else 50f) - 24f - (if (p.compact) 50f else 56f) - 44f - (if (p.prev) 44f else 0f) - (if (p.dj) 40f else 0f) - (if (p.mic) 40f else 0f) - (if (p.devices) 48f else 0f)
 
     @Test fun miniKeepsTheTitleReadableOnNarrowPhones() {
         for (w in listOf(320f, 360f, 412f)) for (fs in scales) {

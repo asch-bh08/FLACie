@@ -975,3 +975,8 @@ html[data-theme="light"]:not(.old-playlist) .pl-page :is(.pl-hero, .pl-main > ol
 html[data-theme="light"] .menu.nps {
   --ink: #f4efe6; --dim: #f4efe6b8; --faint: #f4efe680; --line: #f4efe62a; --i-line: #f4efe62a; --surface-2: #ffffff14; --surface-3: #ffffff1f; --accent-text: var(--accent);
   color: var(--ink); }
+/* focus, seen with the keyboard (1z-focus-ring, 1w-a11y): the big cover's play button lights inside the cover (an outline was cut by its rounded
+   corners); the songs listed between the two dials show their ring as they do under the one dial */
+.odial-play:focus-visible { outline: none; box-shadow: inset 0 0 0 3px #f4efe6; }
+.ocap .opair-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ocap .ocap-play:focus-visible, .ocap .ocap-art:focus-visible { outline: 2px solid #f4efe6; outline-offset: 3px; }

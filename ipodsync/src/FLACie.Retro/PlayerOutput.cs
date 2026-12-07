@@ -19,6 +19,9 @@ public interface IPlayerOutput
     Task<bool> ReadyAsync();
     /// <summary>Sets the volume (0 to 1) when given one; answers the volume.</summary>
     Task<double> VolumeAsync(double? volume);
+    /// <summary>A level the person chose with a button (Mute, Max, Shift+M): the browser applies it even just after a drag of the volume bar, when
+    /// it otherwise ignores the server's echoes of the bar for a moment (1z-back-closes, 1x-new-look: Max and Mute were dropped).</summary>
+    Task<double> UserVolumeAsync(double volume) => VolumeAsync(volume);
     Task RateAsync(double speed);
     /// <summary>Level volume: the gain that evens out loud and quiet songs.</summary>
     Task LoudAsync(double factor);
@@ -57,6 +60,7 @@ public sealed class PageOutput(IJSRuntime js) : IPlayerOutput
     public async Task SeekAsync(double seconds) => await js.InvokeVoidAsync("flacie.seek", seconds);
     public async Task<bool> ReadyAsync() => await js.InvokeAsync<bool>("flacie.ready");
     public async Task<double> VolumeAsync(double? volume) => await js.InvokeAsync<double>("flacie.volume", volume);
+    public async Task<double> UserVolumeAsync(double volume) => await js.InvokeAsync<double>("flacie.userVolume", volume);
     public async Task RateAsync(double speed) => await js.InvokeVoidAsync("flacie.rate", speed);
     public async Task LoudAsync(double factor) => await js.InvokeVoidAsync("flacie.loud", factor);
     public async Task CrossfadeAsync(int seconds, bool fadeIn, bool fadeOut) => await js.InvokeVoidAsync("flacie.xfade", seconds, fadeIn, fadeOut);

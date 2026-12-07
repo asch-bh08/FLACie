@@ -361,7 +361,8 @@ test.describe.serial('download tags', () => {
     await openNowPlaying();
     const autoplay = page.locator('.switch-row', { hasText: 'Add similar songs' }).locator('input');
     if (await autoplay.isChecked()) await autoplay.uncheck();            // an online catalog must not extend the queue while a spec looks at it
-    await expect(page.locator('.upnext li.q-item:not(.q-played)')).toHaveCount(3, { timeout: 15_000 });
+    // (songs Autoplay is still fetching show as pending rows: not the album's)
+    await expect(page.locator('.upnext li.q-item:not(.q-played):not(.q-pending)')).toHaveCount(3, { timeout: 15_000 });
     await expect(qrow('Harbour 11').locator('.dl-tag')).toHaveText(/^Recently downloaded · \d+ min ago$/);
     await expect(qrow('Orbit 10').locator('.dl-tag')).toHaveCount(0);
     await expect(qrow('Lantern 12').locator('.dl-tag')).toHaveCount(0);

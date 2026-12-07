@@ -60,7 +60,7 @@ class PhoneFitTest {
     // ---- mini player ----
 
     private fun modernTitleRoom(w: Float, p: MiniFit.Plan, short: Boolean = false) =
-        w - 24f - 14f - (if (short) 44f else 50f) - 24f - 96f - (if (p.dj) 40f else 0f) - (if (p.mic) 40f else 0f) - (if (p.devices) 48f else 0f)
+        w - 24f - 8f - (if (p.compact) 30f else 34f) - (if (p.compact) 40f else if (short) 44f else 50f) - 24f - (if (p.compact) 50f else 56f) - 44f - (if (p.prev) 44f else 0f) - (if (p.dj) 40f else 0f) - (if (p.mic) 40f else 0f) - (if (p.devices) 48f else 0f)
 
     @Test fun miniKeepsTheTitleReadableOnNarrowPhones() {
         for (w in listOf(320f, 360f, 412f)) for (fs in scales) {
@@ -70,7 +70,8 @@ class PhoneFitTest {
     }
 
     @Test fun miniDropsTheMicFirstThenDevicesThenTheDj() {
-        val roomy = MiniFit.modern(480f, 1f, false, dj = true, devices = true)
+        // (since 7 Dec the ✕, previous, a bigger play and next take their room first)
+        val roomy = MiniFit.modern(600f, 1f, false, dj = true, devices = true)
         assertTrue(roomy.dj); assertTrue(roomy.mic); assertTrue(roomy.devices)
         val p = MiniFit.modern(360f, 1f, false, dj = true, devices = true)
         assertFalse(p.mic)
@@ -86,9 +87,10 @@ class PhoneFitTest {
             assertTrue("$fs short=$short: $p", text <= p.height - 6f)
             assertTrue(p.height <= (if (short) 58f else 66f) + MiniFit.GROW)
         }
-        // ordinary text: the bar as it was, with the download line and the format chip
+        // ordinary text: the bar as it was, with the download line; the format chip where there is room for it beside the controls
         val p = MiniFit.modern(412f, 1f, false, dj = false, devices = false)
-        assertEquals(66f, p.height); assertTrue(p.tag); assertTrue(p.chip)
+        assertEquals(66f, p.height); assertTrue(p.tag)
+        assertTrue(MiniFit.modern(480f, 1f, false, dj = false, devices = false).chip)
         assertFalse(MiniFit.modern(412f, 1.5f, false, dj = false, devices = false).tag)
     }
 

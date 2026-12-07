@@ -92,4 +92,16 @@ await playSong(3);
 u = dump();
 check('another song picked brings the bar back', !!hideBtn(u) && !cover(u));
 shot(path.join(SHOTS, '4-back.png'));
+// the bar at three phone widths: the ✕ at the left, previous / play / next at the right, the title never cut (owner, 7 Dec)
+{
+  const dens = Number((/(\d+)/.exec(sh('wm density', { quiet: true }) || '') || [0, 420])[1]);
+  for (const dp of [412, 360, 320]) {
+    sh(`wm size ${Math.round(dp * dens / 160)}x2400`, { quiet: true }); await sleep(2500);
+    const v = await dumpSure();
+    const prev = v.some((x) => label(x) === 'Previous' && x.cy > 1500), play = v.some((x) => /^(Pause|Play)$/.test(label(x)) && x.cy > 1500), nx = v.some((x) => label(x) === 'Next' && x.cy > 1500);
+    check(`${dp} dp: play and next on the bar${dp >= 360 ? ', previous too' : ''}`, play && nx && (dp < 360 || prev), `prev ${prev} play ${play} next ${nx}`);
+    shot(path.join(SHOTS, `5-bar-${dp}.png`));
+  }
+  sh('wm size reset', { quiet: true });
+}
 done();

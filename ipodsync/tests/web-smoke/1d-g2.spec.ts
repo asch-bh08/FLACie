@@ -56,7 +56,7 @@ test.describe('signed in', () => {
 
   test('Settings > About shows the version, the server, the data folder and the licences', async ({ page }) => {
     await page.goto('/settings');
-    await expect(page.locator('#about-version')).toHaveText('1.0 b149.9');
+    await expect(page.locator('#about-version')).toHaveText(/^1\.0 b\d+(\.\d+)?$/);   // (the version moves with every beta: its shape, not one number)
     await expect(page.locator('#about-server')).toContainText('127.0.0.1');
     await expect(page.locator('#about-data')).not.toBeEmpty();
     const lic = page.locator('#about a[href="/licenses"]');
@@ -130,7 +130,9 @@ test.describe('signed in', () => {
     await page.goto('/songs');
     await page.waitForTimeout(2000);
     await expect(async () => {
+      // (the box drops down its quick answers as you type, 3 Dec; Enter opens all the results, where the Top result is)
       await page.locator('input[type="search"]').first().fill('Velvet');
+      await page.locator('input[type="search"]').first().press('Enter');
       await expect(page.locator('section[aria-label="Top result"]', { hasText: 'Velvet 1' })).toBeVisible({ timeout: 3000 });   // the search's Top result (25 Nov redesign)
     }).toPass({ timeout: 30_000 });
     await page.locator('section[aria-label="Top result"]', { hasText: 'Velvet 1' }).getByRole('button', { name: /^Play/ }).first().click();

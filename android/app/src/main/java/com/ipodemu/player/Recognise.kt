@@ -49,7 +49,10 @@ object Recognise {
         val p = o.optJSONObject("progress")
         return Reply(
             ready = o.optBoolean("ready", true),
-            found = o.optJSONObject("found")?.let(::hit),
+            // a song Shazam named that FLACie Web's library lacks ("outside", owner 7 Dec) comes as a found song the phone doesn't have: "Not in your
+            // library", with its name and Search (or the phone's own copy, when the phone has it by name)
+            found = o.optJSONObject("found")?.let(::hit) ?: o.optJSONObject("outside")?.let { x -> str(x, "title")?.let { t ->
+                Hit("outside:$t", t, str(x, "artist") ?: "", str(x, "album") ?: "", null, x.optDouble("at", 0.0).takeIf { !it.isNaN() }?.coerceAtLeast(0.0) ?: 0.0, 95) } },
             guesses = (o.optJSONArray("guesses") ?: JSONArray()).let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(::hit) } }.take(3),
             done = p?.optInt("done", 0) ?: 0, total = p?.optInt("total", 0) ?: 0,
         )

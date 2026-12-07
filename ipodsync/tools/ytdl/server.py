@@ -421,6 +421,39 @@ def fetch_url(url, to_dir):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def shazam(clip):
+    """What a heard clip is, by Shazam's catalogue (owner, 7 Dec: "the whole reason I'd use it is I don't know the song"). Uses shazamio, which talks to
+    Shazam's servers the way Shazam's own app does: unofficial, against Shazam's terms like yt-dlp is against YouTube's, and it can stop working when
+    Shazam changes; it is updated every start, as yt-dlp is. FLACie asks only when the owner's library has no sure answer. Answers {"found": false}
+    or {"found": true, "title", "artist", "album", "cover", "atSec", "isrc", "url"}."""
+    import asyncio
+    from shazamio import Shazam
+    with tempfile.NamedTemporaryFile(suffix=".clip", delete=False) as f:
+        f.write(clip)
+        raw = f.name
+    wav = raw + ".wav"
+    try:
+        # whatever came (the phone's WAV, a browser's WebM or Ogg) as plain 16 kHz mono WAV, which Shazam's signature reads
+        subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-y", "-i", raw, "-ac", "1", "-ar", "16000", wav], check=True, timeout=30)
+        sz = Shazam()
+        go = getattr(sz, "recognize", None) or sz.recognize_song
+        out = asyncio.run(go(wav))
+    finally:
+        for x in (raw, wav):
+            try:
+                os.unlink(x)
+            except OSError:
+                pass
+    t = (out or {}).get("track")
+    if not t:
+        return {"found": False}
+    meta = {m.get("title"): m.get("text") for s in t.get("sections", []) for m in (s.get("metadata") or [])}
+    m = (out.get("matches") or [{}])[0]
+    return {"found": True, "title": t.get("title", ""), "artist": t.get("subtitle", ""), "album": meta.get("Album", ""),
+            "cover": (t.get("images") or {}).get("coverarthq") or (t.get("images") or {}).get("coverart") or "",
+            "atSec": m.get("offset") or 0, "isrc": t.get("isrc", ""), "url": t.get("url", "")}
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
     def _reply(self, code, obj):
         body = json.dumps(obj).encode()
@@ -433,6 +466,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         if self.headers.get("X-Api-Key") != API_KEY:
             return self._reply(401, {"error": "unauthorized"})
+        if self.path == "/shazam":
+            n = int(self.headers.get("Content-Length", 0))
+            if n <= 0 or n > 8 * 1024 * 1024:
+                return self._reply(400, {"error": "a clip of up to 8 MB"})
+            try:
+                return self._reply(200, shazam(self.rfile.read(n)))
+            except Exception as e:
+                return self._reply(502, {"error": str(e)})
         if self.path == "/probe":
             try:
                 body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")

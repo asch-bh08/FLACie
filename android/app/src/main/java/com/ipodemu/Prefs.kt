@@ -406,6 +406,10 @@ class Prefs(ctx: Context) {
         set(v) = sp.edit().putString("djSettings", v).putLong("djSettingsAt", System.currentTimeMillis()).apply()
     /** The DJ mic said why it wants the microphone once (before Android's own question). */
     /** The bar's "swipe it away" hint has been said once (owner, 7 Dec: the ✕ became a swipe). */
+    /** "Display over other apps" was asked for once, by What's this song?'s tile or shortcut (RecogniseTrampoline). */
+    var overlayAsked: Boolean
+        get() = sp.getBoolean("overlayAsked", false)
+        set(v) = sp.edit().putBoolean("overlayAsked", v).apply()
     var miniSwipeHinted: Boolean
         get() = sp.getBoolean("miniSwipeHinted", false)
         set(v) = sp.edit().putBoolean("miniSwipeHinted", v).apply()

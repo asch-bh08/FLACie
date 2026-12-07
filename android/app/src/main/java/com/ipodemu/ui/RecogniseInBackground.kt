@@ -43,6 +43,12 @@ class RecogniseTrampoline : Activity() {
         val app = App.of(this)
         val mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         if (mic && RecogniseWeb.available(app.prefs)) {
+            // once ever: "Display over other apps", so the listening and the answer show over TikTok (RecogniseOverlay); it listens meanwhile
+            if (!android.provider.Settings.canDrawOverlays(this) && !app.prefs.overlayAsked) {
+                app.prefs.overlayAsked = true
+                android.widget.Toast.makeText(this, "Allow FLACie to display over other apps, so the song shows over the app you're in the moment it's heard", android.widget.Toast.LENGTH_LONG).show()
+                try { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { }
+            }
             try {
                 startForegroundService(Intent(this, RecogniseListenService::class.java))
             } catch (e: Exception) {
@@ -59,7 +65,9 @@ class RecogniseTrampoline : Activity() {
 
 class RecogniseListenService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private var busy = false
+    /** Listening now (a second start then does nothing); the card of the last answer may still be up when it isn't. */
+    private var listeningNow = false
+    private var overlay: RecogniseOverlay? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -80,7 +88,8 @@ class RecogniseListenService : Service() {
             startActivity(Intent(this, MainActivity::class.java).setAction(AppShortcuts.RECOGNISE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             stopSelf(); return START_NOT_STICKY
         }
-        if (!busy) { busy = true; job = scope.launch { listen() } }
+        // a new listen while the last answer's card is up: the card goes, the new listen starts
+        if (!listeningNow) { listeningNow = true; overlay?.close(); job = scope.launch { listen() } }
         return START_NOT_STICKY
     }
 
@@ -103,20 +112,52 @@ class RecogniseListenService : Service() {
         var lastShown = -1L
         val nm = getSystemService(NotificationManager::class.java)
         var text: Answer? = null
+        // over the app you're in: the glow and the pill, then the song's card (owner, 7 Dec); the notification says it all the same
+        val overlay = RecogniseOverlay(this) { job?.cancel() }.also { this.overlay = it }
+        overlay.listening()
+        var picked = false
         try {
             val res = com.ipodemu.player.RecogniseListen.run(this, app.prefs, ::have,
-                onTick = { round, ms, _ -> val sec = ms / 1000 + round * 100; if (sec != lastShown) { lastShown = sec; nm.notify(LISTEN_ID, listening(round, ms)) } },
-                onChecking = { update("Checking your library…") })
+                onTick = { round, ms, level ->
+                    overlay.tick(Recognise.listenSub(round, ms), level)
+                    val sec = ms / 1000 + round * 100; if (sec != lastShown) { lastShown = sec; nm.notify(LISTEN_ID, listening(round, ms)) }
+                },
+                onChecking = { update("Checking your library…"); overlay.tick("Checking your library…", 0f) })
             text = if (res.reply == null) Answer("Couldn't check it", res.problem ?: "Try again.")
-            else { com.ipodemu.player.RecogniseListen.Last.keep(res.reply, res.clipStart); answer(app, res.reply, res.clipStart) }
+            else {
+                com.ipodemu.player.RecogniseListen.Last.keep(res.reply, res.clipStart)
+                answer(app, res.reply, res.clipStart)
+            }
         } catch (_: kotlinx.coroutines.CancellationException) { text = null }
-        if (wasPlaying && !app.player.isPlaying) app.player.resume()
-        text?.let { show(it) }
+        listeningNow = false
         stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
+        val a = text
+        when {
+            a == null -> overlay.close()
+            a.path != null -> {
+                val t = app.library.byPath()[a.path]
+                val cover = t?.let { try { app.art.load(it.artKey, thumb = true) } catch (_: Exception) { null } }
+                fun play(at: Long) {
+                    picked = true
+                    com.ipodemu.player.RecogniseListen.Last.seen = true
+                    nm.cancel(RESULT_ID)
+                    t?.let { app.player.playFrom(listOf(it), 0, at) }
+                }
+                overlay.found(a.title.substringBefore(" · "), t?.artist ?: "", Recognise.clock(a.heardSec), "Carry on from ${Recognise.clock(a.atMs / 1000.0)}", cover,
+                    onCarry = { play(a.atMs) }, onStart = { play(0L) },
+                    onOpen = { picked = true; startActivity(Intent(this, MainActivity::class.java).setAction(SHOW).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)) })
+            }
+            else -> overlay.missing(a.title, a.text, a.search?.let { q -> { startActivity(Intent(this, MainActivity::class.java).setAction(Intent.ACTION_SEARCH).putExtra("query", q).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)) } })
+        }
+        // the card says it: the notification goes in quietly, not popping up over the card
+        text?.let { show(it, quiet = overlay.showing) }
+        // the card stays its 10 s (or until it's swiped or used); the service with it
+        while (overlay.showing) delay(250)
+        if (wasPlaying && !picked && !listeningNow && !app.player.isPlaying) app.player.resume()
+        if (!listeningNow) stopSelf()
     }
 
-    private class Answer(val title: String, val text: String, val path: String? = null, val atMs: Long = 0, val search: String? = null)
+    private class Answer(val title: String, val text: String, val path: String? = null, val atMs: Long = 0, val search: String? = null, val heardSec: Double = 0.0)
 
     private fun answer(app: App, r: Recognise.Reply, clipStart: Long): Answer {
         val byPath = app.library.byPath()
@@ -127,14 +168,15 @@ class RecogniseListenService : Service() {
             Recognise.View.FOUND -> {
                 val h = r.found!!; val t = track(h)!!
                 val at = Recognise.carryOnMs(h.atSec, since, t.durationMs)
-                Answer("${t.title} · ${t.artist}", "In your library · heard at ${Recognise.clock(h.atSec)}", t.path, at)
+                Answer("${t.title} · ${t.artist}", "In your library · heard at ${Recognise.clock(h.atSec)}", t.path, at, heardSec = h.atSec)
             }
             Recognise.View.GUESSES -> {
                 val (h, t) = r.guesses.firstNotNullOf { g -> track(g)?.let { g to it } }
-                Answer("Maybe ${t.title}?", "${t.artist} · ${h.sure}% sure", t.path, Recognise.carryOnMs(h.atSec, since, t.durationMs))
+                Answer("Maybe ${t.title}?", "${t.artist} · ${h.sure}% sure", t.path, Recognise.carryOnMs(h.atSec, since, t.durationMs), heardSec = h.atSec)
             }
-            Recognise.View.NOT_FOUND -> Answer("Not in your library", r.found?.let { "Sounds like ${it.title} · ${it.artist}" } ?: "It isn't one of your songs, or it was too quiet to hear.",
-                search = r.found?.let { "${it.title} ${it.artist}" })
+            Recognise.View.NOT_FOUND -> r.found?.let { Answer("${it.title} · ${it.artist}", "Not in your library" + (if (it.path.startsWith("outside:")) " · named by Shazam" else ""),
+                search = "${it.title} ${it.artist}") }
+                ?: Answer("Not in your library", "It isn't one of your songs, or it was too quiet to hear.")
         }
     }
 
@@ -144,12 +186,12 @@ class RecogniseListenService : Service() {
         getSystemService(NotificationManager::class.java).notify(LISTEN_ID, n)
     }
 
-    private fun show(a: Answer) {
+    private fun show(a: Answer, quiet: Boolean = false) {
         fun pending(code: Int, i: Intent) = PendingIntent.getActivity(this, code, i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         // a tap on the answer opens it in FLACie, never a new listen (owner, 7 Dec)
         val open = pending(1, Intent(this, MainActivity::class.java).setAction(SHOW))
-        val b = NotificationCompat.Builder(this, CHANNEL_RESULT).setSmallIcon(R.drawable.ic_stat_flacie).setContentTitle(a.title).setContentText(a.text)
-            .setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH).setContentIntent(open)
+        val b = NotificationCompat.Builder(this, if (quiet) CHANNEL else CHANNEL_RESULT).setSmallIcon(R.drawable.ic_stat_flacie).setContentTitle(a.title).setContentText(a.text)
+            .setAutoCancel(true).setPriority(if (quiet) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_HIGH).setSilent(quiet).setContentIntent(open)
         if (a.path != null) {
             b.addAction(0, "Carry on from ${Recognise.clock(a.atMs / 1000.0)}", pending(2, Intent(this, MainActivity::class.java).setAction(PLAY).putExtra("path", a.path).putExtra("atMs", a.atMs)))
             b.addAction(0, "Play from the start", pending(3, Intent(this, MainActivity::class.java).setAction(PLAY).putExtra("path", a.path).putExtra("atMs", 0L)))
@@ -158,7 +200,7 @@ class RecogniseListenService : Service() {
         getSystemService(NotificationManager::class.java).notify(RESULT_ID, b.build())
     }
 
-    override fun onDestroy() { scope.cancel(); super.onDestroy() }
+    override fun onDestroy() { overlay?.close(); scope.cancel(); super.onDestroy() }
 
     companion object {
         const val CHANNEL = "recognise"

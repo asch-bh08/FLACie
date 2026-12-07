@@ -37,7 +37,8 @@ object RecogniseListen {
         var problem: String? = null
         var nextAt = Recognise.FIRST_CHECK_MS
         fun take(v: Any) { when (v) { is Recognise.Reply -> replies += v; is String -> if (replies.isEmpty()) problem = v } }
-        fun sure() = replies.isNotEmpty() && Recognise.view(Recognise.settle(replies), have) == Recognise.View.FOUND
+        // sure: a song of the library's, or one Shazam named that isn't in it (nothing more to hear either way)
+        fun sure() = replies.isNotEmpty() && Recognise.settle(replies).let { it.found != null || Recognise.view(it, have) == Recognise.View.FOUND }
         val start = SystemClock.elapsedRealtime()
         val buf = ShortArray(RATE / 10)
         try {

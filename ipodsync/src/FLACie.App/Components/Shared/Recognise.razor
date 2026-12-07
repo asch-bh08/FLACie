@@ -41,6 +41,14 @@
                 <button type="button" class="rec-guess" @onclick="() => PlayAt(g, gat)"><Cover ArtKey="@g.ArtKey" Size="56" /><span><b>@g.Title</b><small>@g.Artist</small><span class="rec-bar"><i style="width:@sure%"></i></span></span><span class="rec-pct">@sure%</span></button>
             }
         }
+        else if (outside is { } o)
+        {
+            @* a song FLACie doesn't have, named by Shazam's catalogue (owner, 7 Dec: "the whole reason I'd use it is because I don't know the song") *@
+            @if (o.Cover.Length > 0) { <img class="rec-cover" src="@o.Cover" alt="" referrerpolicy="no-referrer" /> }
+            <h2 class="rec-title">@o.Title</h2><p class="rec-sub">@o.Artist</p>
+            <p class="rec-chip">Not in your library · named by Shazam</p>
+            <div class="rec-actions"><a class="k-btn primary" href="@("/search?q=" + Uri.EscapeDataString(o.Title + " " + o.Artist))" @onclick="Close">Find it</a><button type="button" class="k-btn" @onclick="() => Open(tab)">Listen again</button></div>
+        }
         else
         {
             @* big and clear (owner, 6 Dec: "make it clearer that it's not in the library, the tiny text doesn't cut it") *@
@@ -58,6 +66,8 @@
     string? error;
     readonly List<double> levels = [];
     Track? Found; double at; int done, total;
+    record OutsideSong(string Title, string Artist, string Cover);
+    OutsideSong? outside;
     readonly List<(Track, int, double)> guesses = [];
     DotNetObjectReference<Recognise>? me;
 
@@ -65,7 +75,7 @@
     readonly List<RecogniseRounds.Go> goes = [];
     async Task Open(bool fromTab)
     {
-        open = true; focusBox = true; tab = fromTab; state = "listen"; error = null; Found = null; guesses.Clear(); levels.Clear(); ready = true; round = 1; goes.Clear();
+        open = true; focusBox = true; tab = fromTab; state = "listen"; error = null; Found = null; outside = null; guesses.Clear(); levels.Clear(); ready = true; round = 1; goes.Clear();
         StateHasChanged();
         me ??= DotNetObjectReference.Create(this);
         // quick checks (owner, 7 Dec: "speed it up"): the browser keeps recording and asks every 2.5 s with what it has heard so far; each answer
@@ -84,7 +94,8 @@
         if (a.Found is { } f && Session.FindByPath(f.Path) is { } t) { Found = t; at = f.At; }
         foreach (var g in a.Guesses) if (Session.FindByPath(g.Path) is { } gt) guesses.Add((gt, g.Sure, g.At));
         // "still learning" only when nothing at all came of it
-        ready = a.Ready || Found is not null || guesses.Count > 0;
+        ready = a.Ready || Found is not null || guesses.Count > 0 || outside is not null;
+        if (Found is not null) outside = null;
         StateHasChanged();
     }
 
@@ -96,7 +107,9 @@
         RecogniseRounds.Hit? Hit(System.Text.Json.Nodes.JsonNode? n) => n is System.Text.Json.Nodes.JsonObject h && h["path"]?.GetValue<string>() is { } path && Session.FindByPath(path) is not null
             ? new(path, h["sure"]?.GetValue<int>() ?? 0, h["at"]?.GetValue<double>() ?? 0) : null;
         goes.Add(new(Hit(o?["found"]), (o?["guesses"] as System.Text.Json.Nodes.JsonArray ?? []).Select(Hit).OfType<RecogniseRounds.Hit>().ToList(), o?["ready"]?.GetValue<bool>() ?? true));
-        var sure = RecogniseRounds.Settle(goes).Found is not null;
+        if (o?["outside"] is System.Text.Json.Nodes.JsonObject x && x["title"]?.ToString() is { Length: > 0 } ot)
+            outside = new(ot, x["artist"]?.ToString() ?? "", x["cover"]?.ToString() is { } c && c.StartsWith("https://") ? c : "");
+        var sure = RecogniseRounds.Settle(goes).Found is not null || outside is not null;
         if (!sure) { round = goes.Count + 1; InvokeAsync(StateHasChanged); }
         return Task.FromResult(sure);
     }

@@ -152,7 +152,9 @@ public sealed class RecogniseService(JellyfinClient jf, IHttpClientFactory hf, D
 
     /// <summary>One answer: the song and where in it the clip was, how sure (0-100), and the best guesses when no match is sure.</summary>
     public sealed record Heard(Track Song, double AtSeconds, int Sure);
-    public sealed record Answer(Heard? Found, IReadOnlyList<Heard> Guesses, bool Ready);
+    /// <summary>What Shazam's catalogue says a clip is, when the library had no sure answer and the song isn't in it.</summary>
+    public sealed record Outside(string Title, string Artist, string Album, string Cover, double AtSeconds, string Url);
+    public sealed record Answer(Heard? Found, IReadOnlyList<Heard> Guesses, bool Ready, Outside? Elsewhere = null);
 
     /// <summary>What [clip] is, from this person's library.</summary>
     public async Task<Answer> Recognise(UserSession s, byte[] clip)
@@ -175,8 +177,40 @@ public sealed class RecogniseService(JellyfinClient jf, IHttpClientFactory hf, D
         var heard = top.Select(m => (m, t: s.FindByPath(m.Id))).Where(x => x.t is not null)
             .Select(x => new Heard(x.t!, Math.Max(0, x.m.AtSeconds), Confidence(x.m, top))).ToList();
         if (top.Count > 0 && top[0].Sure && heard.Count > 0 && heard[0].Song.Path == top[0].Id) return new(heard[0], [], true);
+        // not sure from the library: Shazam's catalogue, through the helper on frank (owner, 7 Dec: "the whole reason I'd use it is because I don't know
+        // the song"). A song it names that the library has is the library's answer after all (the copy plays); one it lacks comes back as Elsewhere.
+        if (await Shazam(s, clip) is { } sz)
+        {
+            log.LogInformation("Recognise: Shazam says {Title} by {Artist}", sz.Title, sz.Artist);
+            if ((s.Library.Find(sz.Title, sz.Artist) ?? s.Library.FindLoose(sz.Title, sz.Artist)) is { } own) return new(new Heard(own, Math.Max(0, sz.AtSeconds), 95), [], true);
+            return new(null, [], true, sz);
+        }
         // not sure: the best guesses that have some evidence (owner, 6 Dec: "a best guess for the song found in the library if it's not fully found")
         return new(null, [.. heard.Where(h => h.Sure >= 5).Take(3)], true);
+    }
+
+    /// <summary>
+    /// Shazam's answer for a clip from the helper on frank (tools/ytdl /shazam: shazamio, unofficial, like yt-dlp), or null when there's no helper, it
+    /// doesn't know the song, or it fails (it stops working when Shazam changes, till the helper is updated: the library's answers still come).
+    /// </summary>
+    async Task<Outside?> Shazam(UserSession s, byte[] clip)
+    {
+        if (string.IsNullOrWhiteSpace(s.Services.FileMoverUrl)) return null;
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Post, s.Services.FileMoverUrl.TrimEnd('/') + "/shazam") { Content = new ByteArrayContent(clip) };
+            req.Headers.TryAddWithoutValidation("X-Api-Key", s.Services.FileMoverKey);
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+            using var res = await hf.CreateClient("downloads").SendAsync(req, cts.Token);
+            if (!res.IsSuccessStatusCode) { log.LogInformation("Recognise: Shazam helper answered {Code}", (int)res.StatusCode); return null; }
+            var o = System.Text.Json.Nodes.JsonNode.Parse(await res.Content.ReadAsStringAsync(cts.Token));
+            if (o?["found"]?.GetValue<bool>() != true) return null;
+            string Str(string k) => o[k]?.ToString() ?? "";
+            var title = Str("title"); if (title.Length == 0) return null;
+            return new(title, Str("artist"), Str("album"), Str("cover"), double.TryParse(Str("atSec"), System.Globalization.CultureInfo.InvariantCulture, out var at) ? at : 0, Str("url"));
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or InvalidOperationException)
+        { log.LogInformation("Recognise: Shazam helper failed: {Msg}", e.Message); return null; }
     }
 
     /// <summary>A rough "how sure" from the hashes that lined up, against the others' (0-100).</summary>

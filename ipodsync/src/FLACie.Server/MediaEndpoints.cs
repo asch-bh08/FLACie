@@ -240,7 +240,9 @@ public static class MediaEndpoints
             var a = await rec.Recognise(s, ms.ToArray());
             object Song(RecogniseService.Heard h) => new { path = h.Song.Path, title = h.Song.Title, artist = h.Song.Artist, album = h.Song.Album, artKey = h.Song.ArtKey, at = h.AtSeconds, sure = h.Sure };
             var p = rec.Progress;
-            return Results.Json(new { ready = a.Ready, found = a.Found is { } f ? Song(f) : null, guesses = a.Guesses.Select(Song), progress = new { done = p.Done, total = p.Total } });
+            // outside: a song Shazam named that isn't in the library (title, artist, album, its cover's web address, where in it)
+            return Results.Json(new { ready = a.Ready, found = a.Found is { } f ? Song(f) : null, guesses = a.Guesses.Select(Song), progress = new { done = p.Done, total = p.Total },
+                outside = a.Elsewhere is { } e ? new { title = e.Title, artist = e.Artist, album = e.Album, cover = e.Cover, at = e.AtSeconds, url = e.Url } : null });
         }).DisableAntiforgery().RateLimited("wave");
 
         // the phone's lyrics lined up with the song (LyricsSyncService, 6 Dec): the server's own lyrics for the song, whether their timing has been checked

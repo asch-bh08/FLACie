@@ -72,6 +72,47 @@ const answerNote = () => { const d = notes(); const i = d.indexOf('id=4712'); re
 const waitFor = async (f, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await f()) return true; await sleep(1500); } return false; };
 await sleep(4000);
 
+// 0. over another app (owner, 7 Dec: "make it overlay"): with "Display over other apps" allowed, the glow (touches pass through) and the pill
+// while it listens, then the song's card over the home screen; Carry on plays it without opening FLACie
+sh(`appops set ${PKG} SYSTEM_ALERT_WINDOW allow`, { quiet: true });
+const overlays = () => (sh('dumpsys window windows', { quiet: true, timeout: 30000 }) || '').split(/\n(?=  Window #)/).filter((w) => /ty=APPLICATION_OVERLAY|type=2038|TYPE_APPLICATION_OVERLAY/.test(w) && w.includes(PKG));
+goes = 0;
+sh('input keyevent KEYCODE_HOME'); await sleep(1500);
+sh(`am start -n ${PKG}/com.ipodemu.ui.RecogniseTrampoline`, { quiet: true });
+await sleep(2500);
+{
+  const w = overlays();
+  shot(path.join(SHOTS, '0-overlay-listening.png'));
+  check('overlay: the glow and the pill show over the home screen while it listens', w.length >= 2, `${w.length} windows`);
+  check('overlay: the glow lets touches through', w.some((x) => /NOT_TOUCHABLE/.test(x)));
+  const focus = (sh('dumpsys window', { quiet: true, timeout: 30000 }) || '').match(/mCurrentFocus=.*$/m)?.[0] || '';
+  check('overlay: the app underneath keeps the focus, FLACie does not open', !/MainActivity/.test(focus), focus);
+}
+await waitFor(() => /Song 5/.test(answerNote()), 45000);
+await sleep(1200);
+shot(path.join(SHOTS, '0-overlay-card.png'));
+{
+  // the screen reader's dump doesn't see other windows: the card is found by its window (the touchable overlay) and tapped where Carry on is
+  const card = overlays().find((x) => !/NOT_TOUCHABLE/.test(x));
+  const f = card && /frame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]/.exec(card);
+  check('overlay: the card is up after the answer', !!f && Number(f[4]) - Number(f[2]) > 300, f ? f[0] : 'no card window');
+  if (f) {
+    const [l, t, r, bt] = f.slice(1).map(Number);
+    // Carry on: the left button of the bottom row (the row sits above the 3 px timer, ~12 dp in)
+    tapAt(Math.round(l + (r - l) * 0.22), Math.round(bt - (bt - t) * 0.3));
+    await sleep(3000);
+    // the stand-in's audio is a few seconds long, so carrying on from 0:46 runs past its end at once: the check is that FLACie's player took Song 5
+    const m = mediaSession(); check("overlay: Carry on gives the song to FLACie's player", /Song 5/.test(m.description || '') && m.state !== null, JSON.stringify(m));
+    const focus = (sh('dumpsys window', { quiet: true, timeout: 30000 }) || '').match(/mCurrentFocus=.*$/m)?.[0] || '';
+    check('overlay: ...without opening FLACie', !/MainActivity/.test(focus), focus);
+  }
+  await sleep(1500);
+  check('overlay: the card is gone after Carry on', overlays().length === 0, `${overlays().length} windows`);
+  sh('input keyevent KEYCODE_MEDIA_PAUSE', { quiet: true });
+}
+sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity -a app.flacie.action.RECOGNISED_SHOW`, { quiet: true }); await sleep(1500); key('KEYCODE_BACK'); await sleep(800);
+sh(`appops set ${PKG} SYSTEM_ALERT_WINDOW deny`, { quiet: true });
+
 // 1. in the background, from the tile's trampoline: two goes, then the song
 goes = 0;
 sh('input keyevent KEYCODE_HOME'); await sleep(1500);

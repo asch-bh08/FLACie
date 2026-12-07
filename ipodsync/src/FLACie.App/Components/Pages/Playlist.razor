@@ -65,25 +65,25 @@ else
             }
             <div class="chips">
                 <button class="btn primary pl-play" @onclick="() => Player.PlayInOrder(tracks, p.Name, DjSwitches.KeyOf(p))" disabled="@(tracks.Count == 0)" aria-label="Play" title="Play"><Icon Name="play" Size="26" /></button>
-                <button class="btn pl-shuffle" @onclick="() => Player.ShuffleAll(tracks, p.Name, DjSwitches.KeyOf(p))" disabled="@(tracks.Count == 0)" aria-label="Shuffle" title="Shuffle"><Icon Name="shuffle" Size="22" /></button>
-                <button class="btn pl-icon" disabled="@(tracks.Count == 0)" @onclick='() => Sharing.ShareAsync(Session, "playlist", p.Name, tracks)' aria-label="Share" title="Share"><Icon Name="share" Size="22" /></button>
-                <a class="btn pl-icon pl-edit" href="@($"/playlist/{p.Id}/edit")" aria-label="Edit" title="Edit"><Icon Name="pencil" Size="22" /></a>
+                <button class="btn pl-shuffle" @onclick="() => Player.ShuffleAll(tracks, p.Name, DjSwitches.KeyOf(p))" disabled="@(tracks.Count == 0)" aria-label="Shuffle" title="Shuffle" data-word="Shuffle"><Icon Name="shuffle" Size="22" /></button>
+                <button class="btn pl-icon" disabled="@(tracks.Count == 0)" @onclick='() => Sharing.ShareAsync(Session, "playlist", p.Name, tracks)' aria-label="Share" title="Share" data-word="Share"><Icon Name="share" Size="22" /></button>
+                <a class="btn pl-icon pl-edit" href="@($"/playlist/{p.Id}/edit")" aria-label="Edit" title="Edit" data-word="Edit"><Icon Name="pencil" Size="22" /></a>
                 @* (Share and Edit are icons beside Play and Shuffle since 28 Nov, owner: "no labels on the obvious stuff"; what is left here has words)
                    the quieter actions: one row of equal rounded slots, the icon over its word, as the phone's ToolSlot (owner, 26 Nov). Rename, Remove
                    duplicates and Delete are on the Edit page; a PC has the room for them one tap away in More too (owner, 27 Nov), a phone keeps four slots *@
                 @* item 22 (owner, 30 Nov: "no words under icons"): the DJ, the import's downloads and More are icons like Share and Edit; the DJ's
                    choice is in its name and its look (lit for On, dimmed for Off). One row of round icons beside Play and Shuffle *@
                 <div class="pl-tools">
-                @if (imp is { } im2) { <a class="btn pl-icon pl-tool pl-downloads" href="@($"/imports/{im2.JobId}/downloads")" data-testid="pl-downloads" aria-label="This playlist's downloads" title="This playlist's downloads: what came in, what is still to come"><Icon Name="download" Size="22" /></a> }
+                @if (imp is { } im2) { <a class="btn pl-icon pl-tool pl-downloads" href="@($"/imports/{im2.JobId}/downloads")" data-testid="pl-downloads" data-word="Downloads" aria-label="This playlist's downloads" title="This playlist's downloads: what came in, what is still to come"><Icon Name="download" Size="22" /></a> }
                 @* the DJ on this playlist, remembered for it (and on the phone): Auto follows Settings → DJ; On or Off wins over that whenever this playlist plays *@
                 @if (Player.Dj is { } dj)
                 {
                     var djChoice = DjSwitches.OfPlaylist(dj.Settings(Session), DjSwitches.KeyOf(p));
                     var djName = $"DJ: {DjSwitches.Label(djChoice)}";
-                    <button type="button" class="@($"btn pl-icon pl-tool pl-dj {(djChoice is null ? "" : djChoice == true ? "set on" : "set off")}")" @onclick="() => CycleDj(p)" aria-label="@djName" title="@($"{djName}. Auto follows your DJ settings; On or Off is kept for this playlist. Tap to change.")"><Icon Name="dj" Size="22" /></button>
+                    <button type="button" data-word="DJ" class="@($"btn pl-icon pl-tool pl-dj {(djChoice is null ? "" : djChoice == true ? "set on" : "set off")}")" @onclick="() => CycleDj(p)" aria-label="@djName" title="@($"{djName}. Auto follows your DJ settings; On or Off is kept for this playlist. Tap to change.")"><Icon Name="dj" Size="22" /></button>
                 }
                 <div class="pl-more pl-more-slot">
-                    <button type="button" class="btn pl-icon pl-tool" @onclick="ToggleMore" aria-label="More for this playlist" title="More" aria-haspopup="menu" aria-expanded="@(more ? "true" : "false")"><Icon Name="more" Size="22" /></button>
+                    <button type="button" class="btn pl-icon pl-tool" @onclick="ToggleMore" aria-label="More for this playlist" title="More" data-word="More" aria-haspopup="menu" aria-expanded="@(more ? "true" : "false")"><Icon Name="more" Size="22" /></button>
                     @if (more)
                     {
                         <div class="menu pl-menu" role="menu" aria-label="More for this playlist">

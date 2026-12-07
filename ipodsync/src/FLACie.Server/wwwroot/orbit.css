@@ -980,3 +980,25 @@ html[data-theme="light"] .menu.nps {
 .odial-play:focus-visible { outline: none; box-shadow: inset 0 0 0 3px #f4efe6; }
 .ocap .opair-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ocap .ocap-play:focus-visible, .ocap .ocap-art:focus-visible { outline: 2px solid #f4efe6; outline-offset: 3px; }
+/* a PC's tall side card (owner's Favourites at 2000 px, 7 Dec): the rows sit together at the top instead of being shared out over the card's
+   whole height (the name floated in the middle and Play fell to the foot) */
+html:not(.old-playlist) .pl-page > .pl-hero { align-content: start; }
+html:not(.old-playlist) .pl-page > .pl-hero .chips { align-self: start; }
+/* the playlist's quieter buttons share the row under Play, each with its word (owner, 7 Dec, the web playlist page: "squished at the left, the
+   room beside them empty"; the phone's page does the same since 6 Dec) */
+html:not(.old-playlist) .pl-page .pl-hero .chips > :is(.pl-shuffle, .pl-icon, .pl-tool):not(.pl-play),
+html:not(.old-playlist) .pl-page .pl-hero .pl-tools > :is(.pl-icon, .pl-tool) {
+  flex: 1 1 0; width: auto !important; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+html:not(.old-playlist) .pl-page .pl-hero [data-word]::after { content: attr(data-word); font: 600 14px/1 var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 760px) {
+  html:not(.old-playlist) .pl-page .pl-hero [data-word] { flex-direction: column; gap: 3px; height: 56px !important; }
+  html:not(.old-playlist) .pl-page .pl-hero [data-word]::after { font-size: 11px; }
+}
+/* (on a PC; a phone keeps More where it was, in the page's own corner) */
+@media (min-width: 761px) {
+  html:not(.old-playlist) .pl-page .pl-hero .pl-more-slot { flex: 1 1 0; min-width: 0; display: flex; position: relative; }
+  html:not(.old-playlist) .pl-page .pl-hero .pl-more-slot > .pl-tool { flex: 1 1 auto; width: 100% !important; }
+}
+/* Favourites on a wide screen (its card beside the songs): the card is as tall as what is on it, not the whole column (owner, 7 Dec: empty card) */
+html:not(.old-playlist) .pl-page > .pl-hero { align-self: start; }
+html:not(.old-playlist) .fav-page > .pl-hero { min-height: 0; }

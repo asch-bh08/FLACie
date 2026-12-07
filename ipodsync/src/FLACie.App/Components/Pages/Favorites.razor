@@ -15,7 +15,7 @@
         <p class="sub pl-facts">@tracks.Count @(tracks.Count == 1 ? "song" : "songs")@(Length(tracks) is { Length: > 0 } len ? " · " + len : "")</p>
         <div class="chips">
             <button class="btn primary pl-play" @onclick='() => Player.PlayInOrder(tracks, "Favourites")' disabled="@(tracks.Count == 0)" aria-label="Play" title="Play"><Icon Name="play" Size="26" /></button>
-            <button class="btn pl-shuffle" @onclick='() => Player.ShuffleAll(tracks, "Favourites")' disabled="@(tracks.Count == 0)" aria-label="Shuffle" title="Shuffle"><Icon Name="shuffle" Size="22" /></button>
+            <button class="btn pl-shuffle" @onclick='() => Player.ShuffleAll(tracks, "Favourites")' disabled="@(tracks.Count == 0)" aria-label="Shuffle" title="Shuffle" data-word="Shuffle"><Icon Name="shuffle" Size="22" /></button>
             @if (Session.Favorites.Count > 0)
             {
                 <div class="pl-tools">

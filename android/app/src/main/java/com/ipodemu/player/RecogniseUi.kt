@@ -112,17 +112,17 @@ fun RecogniseScreen(onClose: () -> Unit) {
     }
     BackHandler { close() }
 
-    var round by remember { mutableStateOf(1) }
+    var round by remember { mutableStateOf(0) }
     fun listen() {
         job?.cancel()
-        reply = null; problem = ""; levels.clear(); elapsed = 0; round = 1; phase = Phase.LISTEN
+        reply = null; problem = ""; levels.clear(); elapsed = 0; round = 0; phase = Phase.LISTEN
         if (app.player.isPlaying) { app.player.pause(); pausedByUs = true }
         val byPath = app.library.byPath()
         job = scope.launch {
             // goes of ten seconds until it's sure (RecogniseListen): the next go records while the last is checked
             val res = RecogniseListen.run(ctx, app.prefs, have = { h -> byPath[h.path] != null || (h.title.isNotBlank() && app.library.findSong(h.title, h.artist) != null) },
                 onTick = { r, ms, level ->
-                    if (r != round) { round = r; levels.clear() }
+                    round = r
                     elapsed = ms; levels.add(level); if (levels.size > REC_BARS) levels.removeAt(0)
                 },
                 onChecking = { phase = Phase.CHECK })
@@ -264,11 +264,11 @@ private fun ListenPanel(phase: Phase, hum: Boolean, levels: List<Float>, elapsed
             SerifTitle(big, size = 34f, maxLines = 2)
             if (small.isNotEmpty()) Label(small, maxLines = 2)
         }
-        if (!hum && (phase == Phase.LISTEN || phase == Phase.CHECK)) ProgressLine(if (phase == Phase.CHECK) 1f else elapsed / Recognise.CLIP_MS.toFloat(), "Listening")
+        if (!hum && (phase == Phase.LISTEN || phase == Phase.CHECK)) ProgressLine(if (phase == Phase.CHECK) 1f else elapsed / Recognise.MAX_LISTEN_MS.toFloat(), "Listening")
         when {
             hum -> Note(Glyph.NOTE, "FLACie can't match a hummed or sung tune yet: that's coming. Switch to Song playing to have it listen to a recording.")
             phase == Phase.PROBLEM -> Note(Glyph.INFO, problem)
-            phase == Phase.LISTEN || phase == Phase.CHECK -> Note(Glyph.INFO, "It stops by itself as soon as it's sure, in up to ${Recognise.MAX_ROUNDS * Recognise.CLIP_MS / 1000} seconds. FLACie's own music is paused meanwhile. Go back to another app and it keeps listening there, the answer comes as a notification.")
+            phase == Phase.LISTEN || phase == Phase.CHECK -> Note(Glyph.INFO, "It stops by itself as soon as it's sure, often in a few seconds, at most ${Recognise.MAX_LISTEN_MS / 1000}. FLACie's own music is paused meanwhile. Go back to another app and it keeps listening there, the answer comes as a notification.")
             else -> Note(Glyph.INFO, "FLACie's own music pauses while it listens. If headphones are in, the mic may hear nothing: play the song out loud.")
         }
         when {

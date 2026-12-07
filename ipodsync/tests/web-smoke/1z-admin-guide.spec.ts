@@ -11,7 +11,21 @@ async function signIn(page: Page, user: string) {
   await page.waitForTimeout(1500);
 }
 
+// the stand-in Jellyfin keeps ONE profile for every account, and other specs press Done on the guide (setup-done.ts) to reach the dial: it is
+// put back to "not done" first
+const MOCK = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`;
+async function guideNotDone() {
+  const h = { authorization: 'MediaBrowser Token="mock-token"', 'content-type': 'application/json' };
+  const url = `${MOCK}/DisplayPreferences/ipodplayer?userId=u1&client=ipodplayer`;
+  const cur = await (await fetch(url, { headers: h })).json().catch(() => ({})) as any;
+  const raw = cur?.CustomPrefs?.['ipodplayer.profile'];
+  if (!raw) return;
+  const prof = JSON.parse(raw); prof.adminGuided = false; prof.updated = Date.now();
+  await fetch(url, { method: 'POST', headers: h, body: JSON.stringify({ ...cur, CustomPrefs: { ...cur.CustomPrefs, 'ipodplayer.profile': JSON.stringify(prof) } }) });
+}
+
 test('an admin sees the setup guide on Home until Done, and again at /setup', async ({ page }) => {
+  await guideNotDone();
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page, 'dropped');   // (an admin account of its own, so Done here does not change the tester's Home for other specs)
   const guide = page.locator('.admin-guide');

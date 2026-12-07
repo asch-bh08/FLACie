@@ -29,7 +29,8 @@ for (const [name, w, h] of [['PC 1440x900', 1440, 900], ['laptop 1280x720', 1280
     await dial.locator('.odial-stage').evaluate((e) => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(800);
     const total = await dial.locator('.odial-item').count();
     expect(await shown(page)).toBe(Math.min(7, total));
-    const title = dial.locator('.ocap-text b');
+    // (the name under the dial, or, with two dials, between them)
+    const title = page.locator('.odial-host .ocap-text b').locator('visible=true').first();
     const first = await title.textContent();
     expect(first).toBeTruthy();
     // the mouse on the ring holds the drift still, as a person's would before a click

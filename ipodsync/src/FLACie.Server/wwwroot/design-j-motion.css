@@ -394,3 +394,6 @@ ol.tracks > li { animation: m-rise .36s var(--m-ease) both; }
 @media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
   .home-fade { background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 20%, transparent), color-mix(in srgb, var(--bg) 50%, transparent) 55%, transparent) !important; }
 }
+/* the hero's cover fades out at its foot at every width: scrolled, it sinks slower than the page (a-par) and on a phone or a narrow window its
+   hard bottom edge slid out under the hero as a solid band of the cover's colour (6 Dec, seen with the two-dial Home at 390 and 800 px) */
+.home-hero-art { -webkit-mask-image: linear-gradient(to bottom, #000 45%, transparent 98%); mask-image: linear-gradient(to bottom, #000 45%, transparent 98%); }

@@ -2633,7 +2633,7 @@ document.addEventListener("click", (e) => {
 // Home's circle selector, mockup 11 (OrbitDial.razor; owner, 6 Dec): one ring of every Quick pick then every playlist round the big cover, only the
 // seven round the top out. The turning runs here, every frame, so it keeps up with the pointer; where it stops is told to the page (Settled), which
 // changes the big cover. A mouse drag anywhere on the ring turns it (round, or a straight swipe sideways); a mouse resting on a cover makes it the big one; on a touch screen up and down stay the page's scroll and a sideways or round
-// drag turns it. It snaps cover by cover, drifts slowly on its own (not with reduced motion), and the arrow keys turn it a cover at a time.
+// drag turns it. It snaps cover by cover, never moves on its own, and the arrow keys turn it a cover at a time.
 (() => {
   const STEP = Math.PI * 0.76 / 3, VIS = 3.3;
   const wrap = (o, n) => { o = ((o % n) + n) % n; return o >= n / 2 ? o - n : o; };
@@ -2675,7 +2675,8 @@ document.addEventListener("click", (e) => {
       } else if (d.v) {
         d.p += d.v * dt; d.v *= Math.exp(-dt * 3.2); d.dirty = true;
         if (Math.abs(d.v) < .9) { d.v = 0; d.target = Math.round(d.p); }
-      } else if (!still() && !document.hidden && !d.over && t - d.idle > 2200 && d.visible) { d.p += .04 * dt; d.dirty = true; }
+      }
+      // (no drift on its own any more: owner, 6 Dec, of the phone's: "why does it cycle through itself, it should be locked"; the web does the same)
       if (d.dirty) { d.dirty = false; draw(d); }
     }
     if (dials.size) requestAnimationFrame(frame); else running = false;

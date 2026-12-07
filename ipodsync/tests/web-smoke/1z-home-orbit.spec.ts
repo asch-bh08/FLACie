@@ -16,17 +16,18 @@ async function signIn(page: Page) {
   if (new URL(page.url()).pathname === '/') await setupDone(page);   // the circle selector waits for the setup guide's Done
 }
 
-const shown = (page: Page) => page.locator('.odial-item').evaluateAll((els) => els.filter((e) => getComputedStyle(e).visibility !== 'hidden' && +getComputedStyle(e).opacity > .05).length);
+const shown = (page: Page) => page.locator('.odial:visible').first().locator('.odial-item').evaluateAll((els) => els.filter((e) => getComputedStyle(e).visibility !== 'hidden' && +getComputedStyle(e).opacity > .05).length);
 
 for (const [name, w, h] of [['PC 1440x900', 1440, 900], ['laptop 1280x720', 1280, 720], ['phone 390x844', 390, 844], ['Fold open 673x841', 673, 841]] as const) {
   test(`the dial on a ${name}: seven out, resting the mouse on a cover picks it, a click picks, the middle plays, all on screen`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: w, height: h });
     await signIn(page);
-    const dial = page.locator('.odial');
+    // (the one on screen: with playlists too, a wide screen's two dials and the one dial are both on the page, the room shows one)
+    const dial = page.locator('.odial:visible').first();
     await expect(dial).toBeVisible({ timeout: 30_000 });
     await dial.locator('.odial-stage').evaluate((e) => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(800);
-    const total = await page.locator('.odial-item').count();
+    const total = await dial.locator('.odial-item').count();
     expect(await shown(page)).toBe(Math.min(7, total));
     const title = dial.locator('.ocap-text b');
     const first = await title.textContent();
@@ -35,7 +36,7 @@ for (const [name, w, h] of [['PC 1440x900', 1440, 900], ['laptop 1280x720', 1280
     await dial.locator('.odial-mid').hover();
     // the covers round the top: the one right of the pick. Resting the mouse on it makes it the big one (owner, 6 Dec: "hover changes the
     // cover selected in the middle"), and playing nothing
-    const next = page.locator('.odial-item[data-i="1"]');
+    const next = dial.locator('.odial-item[data-i="1"]');
     const playingBefore = await page.evaluate(() => (window as any).flacie.playing());
     const name1 = (await next.getAttribute('aria-label'))!.replace(/^Playlist /, '').split(',')[0];
     if (test.info().project.use.hasTouch !== true && w > 700) {
@@ -48,8 +49,9 @@ for (const [name, w, h] of [['PC 1440x900', 1440, 900], ['laptop 1280x720', 1280
     expect(await page.evaluate(() => (window as any).flacie.playing())).toBe(playingBefore);
     // nothing that shows is cut at the window's sides or hidden behind the big cover
     const bad = await page.evaluate(() => {
-      const m = document.querySelector('.odial-mid')!.getBoundingClientRect();
-      return [...document.querySelectorAll('.odial-item')].filter((e) => {
+      const d = [...document.querySelectorAll('.odial')].find((x) => (x as HTMLElement).offsetParent !== null)!;
+      const m = d.querySelector('.odial-mid')!.getBoundingClientRect();
+      return [...d.querySelectorAll('.odial-item')].filter((e) => {
         const cs = getComputedStyle(e); if (cs.visibility === 'hidden' || +cs.opacity < .3) return false;
         const r = e.getBoundingClientRect();
         return r.left < -1 || r.right > innerWidth + 1 || (r.right > m.left + 8 && r.left < m.right - 8 && r.bottom > m.top + 8 && r.top < m.bottom - 8);
@@ -65,7 +67,7 @@ test('the dial turns with a drag round it, and the switch jumps to the playlists
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1280, height: 900 });
   await signIn(page);
-  const dial = page.locator('.odial');
+  const dial = page.locator('.odial:visible').first();
   await expect(dial).toBeVisible({ timeout: 30_000 });
   const stage = dial.locator('.odial-stage');
   await stage.evaluate((e) => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(800);

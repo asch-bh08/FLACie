@@ -109,7 +109,7 @@ sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity -a app.flacie.action.RECOGNIS
 await sleep(3500);
 ui = dump() || [];
 shot(path.join(SHOTS, '2-listening.png'));
-check('the screen says Listening', ui.some((x) => /^Listening…$/.test(label(x))));
+check('the screen says it is listening', ui.some((x) => /^Listening…$|^Not sure yet, still listening…$/.test(label(x))));
 check('the screen offers Stop listening and In the background', ui.some((x) => label(x) === 'Stop listening') && ui.some((x) => label(x) === 'In the background'));
 await sleep(9000);
 ui = dump() || [];

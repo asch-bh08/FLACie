@@ -1328,8 +1328,14 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     var listenFrom: String? = null; private set
 
     /** [contextId]: the playlist it came from, for the DJ's per-playlist switch (the Jellyfin playlist id when it has one, else the app's own id). */
+    /** How many times a list was started with [play] in this run: the mini bar closed with its ✕ comes back on the next one. */
+    @Volatile var plays = 0
+        private set
+
     fun play(list: List<Track>, index: Int, shuffle: Boolean? = null, context: String? = null, contextId: String? = null, from: String? = null) {
         contextName = context; listenFrom = from
+        // counted so a closed mini bar comes back when another song is picked (MiniDock)
+        plays++
         // a new queue started by anything but an answer: the request still waiting is dropped
         if (!carryingOut) askGate.cancel()
         if (interceptor?.play(list, index) == true) return

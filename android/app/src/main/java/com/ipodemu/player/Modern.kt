@@ -166,13 +166,18 @@ private fun tabPress(nav: PlayerNav): (Tab) -> Unit {
 
 /** Bottom navigation bar for phones and the Fold's cover screen. */
 @Composable
-fun BottomNav(nav: PlayerNav) {
+fun BottomNav(nav: PlayerNav, dock: PlayerSnap? = null) {
     val sc = LocalScheme.current
     val cur = nav.currentTab()
     // no room for Android's own navigation here: AppRoot's safeArea keeps the tabs above it (lifting them too doubled the gap on an S22)
     Row(Modifier.fillMaxWidth().background(Palette.bg).drawBehind { drawLine(Palette.line, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), 1f) }.height(76.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         val press = tabPress(nav)
-        shownTabs().forEach { t -> NavItem(t, t == cur && t.root != null, Modifier.weight(1f).fillMaxHeight()) { press(t) } }
+        // with the mini bar folded away the song's cover sits in the middle of the tabs (MiniDock)
+        val tabs = shownTabs(); val mid = (tabs.size + 1) / 2
+        tabs.forEachIndexed { i, t ->
+            if (i == mid) DockCover(dock, nav)
+            NavItem(t, t == cur && t.root != null, Modifier.weight(1f).fillMaxHeight(), dockRoom = dock != null) { press(t) }
+        }
     }
 }
 
@@ -201,7 +206,7 @@ fun NavRail(nav: PlayerNav) {
 }
 
 @Composable
-private fun NavItem(t: Tab, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun NavItem(t: Tab, selected: Boolean, modifier: Modifier, dockRoom: Boolean = false, onClick: () -> Unit) {
     val sc = LocalScheme.current
     val src = remember { MutableInteractionSource() }
     val focused by src.collectIsFocusedAsState()
@@ -216,7 +221,7 @@ private fun NavItem(t: Tab, selected: Boolean, modifier: Modifier, onClick: () -
             GlyphIcon(t.glyph, Modifier.size(24.dp).bumpOnChange(selected), col)
             // the word whole on every phone (owner, 30 Nov: "SETTI…", "LIBRA…" cut on a 320 dp phone): where a tab is under 76 dp the caps lose
             // their tracking and step down to 10 sp, so "SETTINGS" needs ~48 dp
-            val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / shownTabs().size < 76
+            val narrow = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - (if (dockRoom) 72 else 0)) / shownTabs().size < 76
             if (narrow && LocalStyle.current.modern) androidx.compose.foundation.text.BasicText(t.label.uppercase(), Modifier.padding(top = 4.dp),
                 style = KitText.label(col, TextAlign.Center).copy(fontSize = 10.sp, letterSpacing = 0.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium), maxLines = 1, softWrap = false)
             else KitTxt(t.label, KitStyle.LABEL, ipod = 12f, modifier = Modifier.padding(top = 4.dp), color = col, weight = if (selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, align = TextAlign.Center)

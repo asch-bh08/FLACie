@@ -374,8 +374,7 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
     // what fits (MiniFit, unit tested): at big text the download line goes and the title is smaller before the bar grows a little; on a narrow
     // phone the title keeps its room before the mic, then Devices, then the DJ (all three are on Now Playing too). The rail takes 80 dp on its side
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
-    // (the ✕ takes 34 dp of it where there is a tab bar to fold into)
-    val rowW = cfg.screenWidthDp - (if (cfg.screenWidthDp >= 600 || cfg.screenWidthDp >= cfg.screenHeightDp) 80 else 0) - 34
+    val rowW = cfg.screenWidthDp - (if (cfg.screenWidthDp >= 600 || cfg.screenWidthDp >= cfg.screenHeightDp) 80 else 0)
     val fit = MiniFit.modern(rowW.toFloat(), cfg.fontScale, short, snap.dj != null, !app.ui.guest && hasOthers)
     Box(
         Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = if (short) 4.dp else 6.dp, bottom = if (short) 4.dp else 10.dp).height(fit.height.dp)
@@ -396,8 +395,11 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
             .focusRing(shape)
             .clickable { nav.coverFrom = null; nav.nowPlaying = true }
     ) {
-        Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            ArtImage(t.artKey, Modifier.size(if (short) 44.dp else 50.dp).sharedCover(nav.coverFrom == null).popIn(t.path, 0.7f), thumb = true, corner = 10.dp)
+        Row(Modifier.fillMaxSize().padding(start = 2.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            // the ✕ at the left end, away from the playback controls (owner, 7 Dec: "move the X to the other side"): it folds the bar into the
+            // song's chip at the top of the page; it comes back with the next song picked
+            IconAction(Glyph.CLOSE, "Hide the bar", { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); app.ui.tuckMini(true) }, tint = sc.onBgDim, size = if (fit.compact) 30.dp else 34.dp, iconScale = .42f)
+            ArtImage(t.artKey, Modifier.size(if (fit.compact) 40.dp else if (short) 44.dp else 50.dp).sharedCover(nav.coverFrom == null).popIn(t.path, 0.7f), thumb = true, corner = 10.dp)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 SerifTitle(t.title, size = fit.titleSp)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
@@ -414,17 +416,16 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
                 if (fit.dj) IconAction(Glyph.DJ, djLabel(on), { nav.sheet = djPanelSheet(app, nav) }, tint = if (on) main else sc.onBg, size = 40.dp, iconScale = .5f)
                 if (fit.mic) DjMicButton(40.dp, tint = sc.onBg, glass = Color.Transparent)
             }
-            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(42.dp).clip(CircleShape).background(main)) {
+            // previous, play and next together at the right, each a full touch target, play the biggest (owner, 7 Dec: "playback controls more accessible")
+            if (fit.prev) IconAction(Glyph.PREV, "Previous", { app.player.prev() }, size = 44.dp, iconScale = .5f)
+            Box(Modifier.size(if (fit.compact) 50.dp else 56.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(if (fit.compact) 46.dp else 50.dp).clip(CircleShape).background(main)) {
                     // a long press is volume to max and back (owner, 30 Nov: max "without opening anything"), with a tick
-                    IconAction(if (snap.playing) Glyph.PAUSE else Glyph.PLAY, if (snap.playing) "Pause" else "Play", { app.player.toggle() }, tint = Color(DesignColour.readableOn(main.toArgb())), size = 42.dp, iconScale = .46f,
+                    IconAction(if (snap.playing) Glyph.PAUSE else Glyph.PLAY, if (snap.playing) "Pause" else "Play", { app.player.toggle() }, tint = Color(DesignColour.readableOn(main.toArgb())), size = if (fit.compact) 46.dp else 50.dp, iconScale = .46f,
                         onLongClick = { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); app.ui.say(if (com.ipodemu.playback.VolumeMax.toggle(ctx)) "Volume at max" else "Volume back down") })
                 }
             }
-            IconAction(Glyph.NEXT, "Next", { app.player.next() })
-            // the ✕ folds the bar into the song's chip at the top of the page (owner, 7 Dec: "in the way a lot"); it comes back with the next song picked.
-            // Not with the rail: there is no tab bar to fold into
-            IconAction(Glyph.CLOSE, "Hide the bar", { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); app.ui.tuckMini(true) }, tint = sc.onBgDim, size = 34.dp, iconScale = .42f)
+            IconAction(Glyph.NEXT, "Next", { app.player.next() }, size = 44.dp, iconScale = .5f)
         }
     }
 }

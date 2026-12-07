@@ -101,7 +101,9 @@ object ClassicFit {
  * goes first, then the Devices button, then the DJ (both are on Now Playing too). The format chip beside the artist only shows at ordinary text sizes.
  */
 object MiniFit {
-    data class Plan(val height: Float, val titleSp: Float, val tag: Boolean, val chip: Boolean, val dj: Boolean, val mic: Boolean, val devices: Boolean)
+    data class Plan(val height: Float, val titleSp: Float, val tag: Boolean, val chip: Boolean, val dj: Boolean, val mic: Boolean, val devices: Boolean, val prev: Boolean = true,
+                    /** Under 380 dp: a smaller cover (40), ✕ (30) and play (50), so the title keeps its [MIN_TITLE]. */
+                    val compact: Boolean = false)
 
     const val MIN_TITLE = 96f
     const val GROW = 16f
@@ -118,14 +120,18 @@ object MiniFit {
         if (text() > base - 8f) tag = false
         if (text() > base - 8f) titleSp = 17f
         val height = max(base, min(text() + 10f, base + GROW))
-        // the row: outer and inner padding, the cover, the column's padding, play and next
-        val room = width - 24f - 14f - (if (short) 44f else 50f) - 24f - 48f - 48f
-        var showDj = dj; var showMic = dj && width >= 380f; var showDev = devices
-        fun used() = (if (showDj) 40f else 0f) + (if (showMic) 40f else 0f) + (if (showDev) 48f else 0f)
+        // the row: outer and inner padding, the ✕ at the left, the cover, the column's padding, then previous, play (52) and next: the playback
+        // controls always stay (owner, 7 Dec: "playback controls more accessible"); Devices, the mic and the DJ give way first
+        val compact = width < 380f   // (an S22 at 360 keeps previous: owner, 7 Dec)
+        val room = width - 24f - 8f - (if (compact) 30f else 34f) - (if (compact) 40f else if (short) 44f else 50f) - 24f - (if (compact) 50f else 56f) - 44f
+        var showDj = dj; var showMic = dj && width >= 380f; var showDev = devices; var showPrev = true
+        fun used() = (if (showDj) 40f else 0f) + (if (showMic) 40f else 0f) + (if (showDev) 48f else 0f) + (if (showPrev) 44f else 0f)
         if (room - used() < need(fs)) showMic = false
         if (room - used() < need(fs)) showDev = false
         if (room - used() < need(fs)) showDj = false
-        return Plan(height, titleSp, tag, !short && fs <= 1.15f && room - used() >= need(fs) + 40f, showDj, showMic, showDev)
+        // the narrowest phones: previous goes last of all (it is on Now Playing too); play and next always stay
+        if (room - used() < need(fs)) showPrev = false
+        return Plan(height, titleSp, tag, !short && fs <= 1.15f && room - used() >= need(fs) + 40f, showDj, showMic, showDev, showPrev, compact)
     }
 
     /** The iPod skins' bar: 56 dp, growing for big text; play, next and the DJ keep 48 dp touch targets. */

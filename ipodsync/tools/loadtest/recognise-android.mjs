@@ -102,7 +102,9 @@ shot(path.join(SHOTS, '0-overlay-card.png'));
     tapAt(Math.round(l + (r - l) * 0.22), Math.round(bt - (bt - t) * 0.3));
     await sleep(3000);
     // the stand-in's audio is a few seconds long, so carrying on from 0:46 runs past its end at once: the check is that FLACie's player took Song 5
-    const m = mediaSession(); check("overlay: Carry on gives the song to FLACie's player", /Song 5/.test(m.description || '') && m.state !== null, JSON.stringify(m));
+    const m = mediaSession(); const ok = /Song 5/.test(m.description || '') && m.state !== null;
+    check("overlay: Carry on gives the song to FLACie's player", ok, JSON.stringify(m));
+    if (!ok) console.log((sh('logcat -d -t 400 -s FLACie:I ExoPlayerImpl:E AndroidRuntime:E', { quiet: true, timeout: 30000 }) || '').split('\n').filter((l) => /recognise|Exo|FATAL|play/i.test(l)).slice(-25).join('\n'));
     const focus = (sh('dumpsys window', { quiet: true, timeout: 30000 }) || '').match(/mCurrentFocus=.*$/m)?.[0] || '';
     check('overlay: ...without opening FLACie', !/MainActivity/.test(focus), focus);
   }

@@ -138,6 +138,7 @@ class RecogniseListenService : Service() {
                 val t = app.library.byPath()[a.path]
                 val cover = t?.let { try { app.art.load(it.artKey, thumb = true) } catch (_: Exception) { null } }
                 fun play(at: Long) {
+                    android.util.Log.i("FLACie", "recognise overlay: play ${t?.title} from $at ms")
                     picked = true
                     com.ipodemu.player.RecogniseListen.Last.seen = true
                     nm.cancel(RESULT_ID)

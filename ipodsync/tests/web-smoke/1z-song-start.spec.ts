@@ -54,13 +54,15 @@ test('a Home song pointed at before it is pressed starts without waiting for its
   await page.goto('/');
   // a Quick pick on the dial: not one of the songs just played (their starts are kept already). The last one: the ring holds as many as the engine
   // finds (3 here). A click picks it into the middle; the middle plays.
-  await page.locator('.odial-item:not(.pl)').first().waitFor({ state: 'attached', timeout: 30_000 });
-  await page.evaluate(() => { const all = document.querySelectorAll('.odial-item:not(.pl)'); (all[all.length - 1] as HTMLElement).click(); });
-  await page.locator('.odial-play').hover();   // the pointer resting on the big cover before the click warms the song (data-warm)
+  // (the dial on screen: with playlists too, a wide screen's two dials and the one dial are both on the page)
+  const dial = page.locator('.odial:visible').first();
+  await dial.locator('.odial-item:not(.pl)').first().waitFor({ state: 'attached', timeout: 30_000 });
+  await dial.evaluate((d) => { const all = d.querySelectorAll('.odial-item:not(.pl)'); (all[all.length - 1] as HTMLElement).click(); });
+  await dial.locator('.odial-play').hover();   // the pointer resting on the big cover before the click warms the song (data-warm)
   await page.waitForTimeout(2200);
-  const ms = await page.evaluate(async () => {
+  const ms = await dial.evaluate(async (d) => {
     const w = window as any; const before = w.__flaciePlayingAt || 0; const t0 = performance.now();
-    (document.querySelector('.odial-play') as HTMLElement).click();
+    (d.querySelector('.odial-play') as HTMLElement).click();
     for (let i = 0; i < 100; i++) { await new Promise((r) => setTimeout(r, 50)); if ((w.__flaciePlayingAt || 0) > before) return w.__flaciePlayingAt - t0; }
     return 99999;
   });

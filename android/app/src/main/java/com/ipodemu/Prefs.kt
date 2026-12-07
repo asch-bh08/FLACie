@@ -262,6 +262,10 @@ class Prefs(ctx: Context) {
     var motion: Boolean
         get() = sp.getBoolean("motion", true)
         set(v) = sp.edit().putBoolean("motion", v).apply()
+    /** The mini player as the cover in the middle of the tabs only, never the bar (Settings > Appearance; owner, 7 Dec). */
+    var miniCoverOnly: Boolean
+        get() = sp.getBoolean("minicoveronly", false)
+        set(v) = sp.edit().putBoolean("minicoveronly", v).apply()
     var compactLists: Boolean
         get() = sp.getBoolean("compactlists", false)
         set(v) = sp.edit().putBoolean("compactlists", v).apply()

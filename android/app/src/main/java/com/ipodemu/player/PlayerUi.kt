@@ -217,7 +217,9 @@ class PlayerNav {
 @androidx.compose.runtime.Immutable
 data class PlayerSnap(val track: Track?, val playing: Boolean, val shuffle: Boolean, val repeat: Int, val index: Int, val count: Int, val rev: Int = 0, val speed: Float = 1f, val sleep: com.ipodemu.playback.SleepMode = com.ipodemu.playback.SleepMode.OFF, val dj: Boolean? = null,
                       /** The DJ's words while it talks (Captions), or null. */
-                      val djCaption: String? = null)
+                      val djCaption: String? = null,
+                      /** [PlayerController.plays]: a new pick brings a closed mini bar back. */
+                      val plays: Int = 0)
 
 @Composable
 fun rememberSnap(player: PlayerController, prefs: Prefs): PlayerSnap {
@@ -225,7 +227,7 @@ fun rememberSnap(player: PlayerController, prefs: Prefs): PlayerSnap {
     DisposableEffect(player) { val d = player.observe { tick++ }; onDispose { d() } }
     @Suppress("UNUSED_EXPRESSION") tick
     return PlayerSnap(player.current, player.wantsToPlay, prefs.shuffle, prefs.repeat, player.queueIndex, player.queue.size, player.queueRev, player.speed, player.sleepMode,
-        if (player.djAvailable) player.djOn else null, player.djCaption)
+        if (player.djAvailable) player.djOn else null, player.djCaption, player.plays)
 }
 
 @Composable
@@ -413,15 +415,26 @@ fun PlayerHost(nav: PlayerNav) {
             else if (remoteId != null && !snap.playing && !nav.nowPlaying && modern && !LocalHardware.current) {
                 AnimatedVisibility(remember { androidx.compose.animation.core.MutableTransitionState(false).apply { targetState = true } }, enter = slideInVertically(androidx.compose.animation.core.spring(0.8f, 380f)) { it } + androidx.compose.animation.fadeIn(tween(160))) { RemoteMiniPlayer(remoteId!!) }
             } else {
-                val showMini = snap.track != null && !nav.nowPlaying && (modern || nav.top != Screen.Home) && !LocalHardware.current
+                // a pick of another song brings a bar closed with its ✕ back (a restart does too: miniTucked is not saved)
+                val firstPlays = remember { snap.plays }
+                LaunchedEffect(snap.plays) { if (snap.plays != firstPlays) app.ui.tuckMini(false) }
+                val docked = modern && !rail && MiniDock.docked(app.ui.miniTucked, app.ui.miniCoverOnly)
+                val showMini = snap.track != null && !nav.nowPlaying && (modern || nav.top != Screen.Home) && !LocalHardware.current && !docked
                 val miniState = remember { androidx.compose.animation.core.MutableTransitionState(false) }
-                miniState.targetState = showMini
+                // the bar folds down into the cover in the tabs (its ✕) and grows back out of it; otherwise it slides up and fades as before
+                val dockMove = remember { androidx.compose.runtime.mutableStateOf(false) }
+                if (miniState.targetState != showMini) { dockMove.value = docked || (miniState.currentState == false && app.ui.miniTuckedOnce); miniState.targetState = showMini }
+                val toDock = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1.6f)
+                val enter = if (dockMove.value && Tweaks.motion) androidx.compose.animation.scaleIn(androidx.compose.animation.core.spring(0.62f, 420f), initialScale = .12f, transformOrigin = toDock) + androidx.compose.animation.fadeIn(tween(140))
+                    else slideInVertically(androidx.compose.animation.core.spring(0.8f, 380f)) { it } + androidx.compose.animation.fadeIn(tween(160))
+                val exit = if (dockMove.value && Tweaks.motion) androidx.compose.animation.scaleOut(tween(260, easing = androidx.compose.animation.core.FastOutLinearInEasing), targetScale = .1f, transformOrigin = toDock) + fadeOut(tween(220, 60))
+                    else fadeOut(tween(160))
                 // the bar slides up from the bottom the first time a song starts (and when coming back from the full player); it fades out as the full player opens, the cover flies on
-                AnimatedVisibility(miniState, enter = slideInVertically(androidx.compose.animation.core.spring(0.8f, 380f)) { it } + androidx.compose.animation.fadeIn(tween(160)), exit = fadeOut(tween(160))) {
+                AnimatedVisibility(miniState, enter = enter, exit = exit) {
                     androidx.compose.runtime.CompositionLocalProvider(LocalSharedCover provides SharedCoverScope(sharedLayout, this)) { snap.track?.let { MiniPlayer(snap, nav) } }
                 }
             }
-            if (modern && !rail && !typing) BottomNav(nav)
+            if (modern && !rail && !typing) BottomNav(nav, if (docked0(app, modern, rail) && !nav.nowPlaying) snap else null)
         }
         }
         }
@@ -441,6 +454,8 @@ fun PlayerHost(nav: PlayerNav) {
     }
     }
 }
+
+private fun docked0(app: com.ipodemu.App, modern: Boolean, rail: Boolean) = modern && !rail && MiniDock.docked(app.ui.miniTucked, app.ui.miniCoverOnly)
 
 @Composable
 private fun ScreenContent(screen: Screen, nav: PlayerNav, snap: PlayerSnap) {
@@ -3458,6 +3473,21 @@ private fun AccountMenu(name: String, onClose: () -> Unit, onPick: (AccountPick)
                         Slot(label, glyph, { onPick(pick) }, Modifier.weight(1f))
                     }
                     repeat(3 - row.size) { Box(Modifier.weight(1f)) }
+                }
+                // the player bar or the cover in the tabs, one tap here as well as in Settings (owner, 7 Dec)
+                if (!NavRailRule.useRail(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())) {
+                    val coverOnly = app.ui.miniCoverOnly
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(sc.onBg.copy(alpha = .06f))
+                        .semantics(mergeDescendants = true) { contentDescription = "Player as the cover in the tabs, ${if (coverOnly) "on" else "off"}" }
+                        .clickable { app.ui.changeMiniCoverOnly(!coverOnly); if (coverOnly) app.ui.tuckMini(false) }.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        GlyphIcon(Glyph.NOTE, Modifier.size(20.dp), sc.onBg)
+                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                            KitTxt("Player as a cover", KitStyle.BODY, ipod = 15f, weight = FontWeight.SemiBold)
+                            KitTxt(if (coverOnly) "In the middle of the tabs, no bar" else "Off: the bar, its ✕ for the cover", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim)
+                        }
+                        SwitchPill(coverOnly)
+                    }
                 }
                 if (AccountPick.SIGN_OUT in picks) SmallButton("Sign out", { onPick(AccountPick.SIGN_OUT) }, Modifier.fillMaxWidth(), icon = Glyph.LOGOUT)
             }

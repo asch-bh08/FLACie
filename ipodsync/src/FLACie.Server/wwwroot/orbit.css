@@ -71,22 +71,30 @@
 /* The account panel (owner, 30 Nov: "I feel very trapped in the profile / settings pop-up"): on a PC a panel that slides in from the right, the page
    still there beside it; on a phone it drops down from the top. A tap outside (the scrim), or the avatar again, closes it */
 @media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
-  body .topbar .top-account .account-menu.am-more { transform: none !important; translate: none !important; position: fixed !important; top: 0 !important; right: 0 !important; bottom: 0 !important; left: auto !important; width: min(380px, 92vw) !important; max-height: none !important;
+  /* (it slides with the translate property: "transform: none !important" here, to undo the kit's centring, also cancelled a transform animation,
+     so it used to blink in with the generic pop instead. No backdrop blur: blurring the moving dials under a full-height panel every frame made it
+     lag as it opened, owner 7 Dec; a near-solid panel instead) */
+  body .topbar .top-account .account-menu.am-more { transform: none !important; position: fixed !important; top: 0 !important; right: 0 !important; bottom: 0 !important; left: auto !important; width: min(380px, 92vw) !important; max-height: none !important;
     margin: 0 !important; padding: 24px 20px !important; border-radius: 22px 0 0 22px !important; border: 0 !important; border-left: 1px solid #f4efe61f !important;
-    background: var(--k-chrome, var(--surface-2)) !important; -webkit-backdrop-filter: blur(24px) saturate(1.2); backdrop-filter: blur(24px) saturate(1.2);
-    box-shadow: -24px 0 60px #0008 !important; overflow-y: auto; z-index: 70 !important; animation: am-in-side .28s cubic-bezier(.2, .9, .3, 1) both; }
+    background: color-mix(in srgb, var(--surface-2) 97%, transparent) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+    box-shadow: -24px 0 60px #0008 !important; overflow-y: auto; z-index: 70 !important; will-change: translate; animation: am-in-side .32s cubic-bezier(.2, .9, .3, 1) both !important; }
+  body .topbar .top-account .account-menu.am-more.m-ghost { animation: am-out-side .22s cubic-bezier(.4, 0, 1, 1) forwards !important; }
   .top-account .scrim { position: fixed; inset: 0; z-index: 69; background: #0006; border: 0; animation: am-fade .2s both; }
 }
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
-  body .topbar .top-account .account-menu.am-more { transform: none !important; translate: none !important; position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; bottom: auto !important; width: auto !important; max-height: 86vh !important;
+  body .topbar .top-account .account-menu.am-more { transform: none !important; position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; bottom: auto !important; width: auto !important; max-height: 86vh !important;
     margin: 0 !important; padding: calc(env(safe-area-inset-top, 0px) + 18px) 16px 18px !important; border-radius: 0 0 24px 24px !important; overflow-y: auto; z-index: 70 !important;
-    animation: am-in-top .26s cubic-bezier(.2, .9, .3, 1) both; }
+    animation: am-in-top .28s cubic-bezier(.2, .9, .3, 1) both !important; }
+  body .topbar .top-account .account-menu.am-more.m-ghost { animation: am-out-top .2s cubic-bezier(.4, 0, 1, 1) forwards !important; }
   .top-account .scrim { position: fixed; inset: 0; z-index: 69; background: #0008; border: 0; animation: am-fade .2s both; }
 }
-@keyframes am-in-side { from { transform: translateX(100%); } }
-@keyframes am-in-top { from { transform: translateY(-100%); } }
+@keyframes am-in-side { from { translate: 100% 0; } }
+@keyframes am-out-side { to { translate: 100% 0; } }
+@keyframes am-in-top { from { translate: 0 -100%; } }
+@keyframes am-out-top { to { translate: 0 -100%; } }
 @keyframes am-fade { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .top-account .account-menu.am-more, .top-account .scrim { animation: none; } }
+@media (prefers-reduced-motion: reduce) { body .topbar .top-account .account-menu.am-more, .top-account .scrim { animation: none !important; } }
+:root.pref-calm body .topbar .top-account .account-menu.am-more { animation: none !important; }
 /* (a blurred top bar holds its fixed children inside it, so the panel was the bar's height on Home: no blur while the panel is open) */
 .topbar:has(.account-menu.am-more) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 
@@ -1002,3 +1010,7 @@ html:not(.old-playlist) .pl-page .pl-hero [data-word]::after { content: attr(dat
 /* Favourites on a wide screen (its card beside the songs): the card is as tall as what is on it, not the whole column (owner, 7 Dec: empty card) */
 html:not(.old-playlist) .pl-page > .pl-hero { align-self: start; }
 html:not(.old-playlist) .fav-page > .pl-hero { min-height: 0; }
+
+/* the count line inside the ring, under the big cover (owner, 7 Dec: "full dial, the text in the dial under the cover art") */
+.odial-stage > .odial-count { position: absolute; left: 50%; top: calc(50% + var(--odial-s) / 2 + 10px); transform: translateX(-50%); z-index: 45; pointer-events: none;
+  padding: 4px 10px; border-radius: 999px; background: #0000005c; text-shadow: 0 1px 6px #000c; }

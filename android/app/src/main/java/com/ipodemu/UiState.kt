@@ -20,6 +20,17 @@ class UiState(private val prefs: Prefs) {
     /** Account sign-in overlay (Settings > Account, or first-run). */
     var accountOpen by mutableStateOf(false)
     var devicesOpen by mutableStateOf(false)
+    /** The mini bar was closed with its ✕: the song is the cover in the tabs until another song is picked or the app starts again (not saved). */
+    var miniTucked by mutableStateOf(false)
+        private set
+    /** True once the bar has been folded away: its next coming back grows out of the cover in the tabs instead of sliding up. */
+    var miniTuckedOnce = false
+        private set
+    fun tuckMini(v: Boolean) { if (v) miniTuckedOnce = true; miniTucked = v }
+    /** Settings: the cover in the tabs always, the bar never (see [Prefs.miniCoverOnly]). */
+    var miniCoverOnly by mutableStateOf(prefs.miniCoverOnly)
+        private set
+    fun changeMiniCoverOnly(v: Boolean) { prefs.miniCoverOnly = v; miniCoverOnly = v }
     /** The full-screen remote for music playing on another device (RemoteUi.kt). */
     var remoteOpen by mutableStateOf(false)
     /** The device the remote shows when it was opened from its bar or its card in Devices; null lets it pick the one playing. */

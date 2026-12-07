@@ -70,6 +70,27 @@ object DialLayout {
     fun scale(o: Float): Float { val f = (kotlin.math.abs(o) / VISIBLE.toFloat()).coerceAtMost(1f); return 1f - .42f * f * f }
     /** How much of it shows: whole near the top, fading out past [VISIBLE]. */
     fun alpha(o: Float): Float = ((VISIBLE.toFloat() - kotlin.math.abs(o)) / .9f).coerceIn(0f, 1f)
+    /** A full ring (owner, 7 Dec: "make it a full dial", "no hard caps"): [step] between covers, how far either side of the top they show
+     *  ([visible]), and the sizes. Every cover goes round it, smaller (not under 36 dp) when more than fit at full size; only past that does the
+     *  ring hold fewer than there are, an odd number of places, all filled. The web's orbitDial lay() is the same. */
+    data class Ring(val step: Double, val visible: Float, val sizes: Sizes)
+    fun ring(side: Float, n: Int, width: Float = side): Ring {
+        val half = side / 2
+        var cover = (half * .36f).coerceAtMost(118f); var radius = half - cover * .55f - 2f
+        val each = (2 * Math.PI * radius / maxOf(n, 1) / 1.1).toFloat()
+        if (n > 0 && each < cover) { cover = maxOf(36f, each); radius = half - cover * .55f - 2f }
+        val sizes = Sizes(cover, radius, minOf((radius - cover * .62f) * 1.38f, width * .5f))
+        val fit = maxOf(4, kotlin.math.floor(2 * Math.PI * radius / (cover * 1.1)).toInt())
+        if (n <= fit) return Ring(2 * Math.PI / maxOf(n, 4), n + 1f, sizes)
+        val k = if (fit % 2 == 1) fit else fit - 1
+        return Ring(2 * Math.PI / k, (k - 1) / 2f + .45f, sizes)
+    }
+    fun angle(o: Float, step: Double): Double = -Math.PI / 2 + o * step
+    /** On a full ring: a little smaller away from the top. */
+    fun scale(o: Float, visible: Float): Float { val f = (kotlin.math.abs(o) / visible).coerceAtMost(1f); return 1f - .12f * f * f }
+    /** Whole while it has a place on the ring, fading only as it turns past the last one. */
+    fun alpha(o: Float, visible: Float): Float = ((visible - kotlin.math.abs(o)) / .3f).coerceIn(0f, 1f)
+
     /** The cover at the top. */
     fun index(pos: Float, n: Int): Int = if (n == 0) 0 else ((kotlin.math.round(pos).toInt() % n) + n) % n
 
@@ -89,7 +110,7 @@ data class InfinityItem(val key: String, val artKey: String?, val title: String,
 /**
  * Home's selector, mockup 11, made clearer (owner, 6 Dec: "it shouldn't cycle through the playlists and quick picks itself: stay on Quick picks,
  * then show the playlists when you switch, with a clear signal it changed; better feedback and haptics; clearer labels like the web; the
- * scrolling feels weird"). The ring holds ONE set, Quick picks or Your playlists, seven out at a time ([DialLayout]); the switch above swaps the
+ * scrolling feels weird"). The ring holds ONE set, Quick picks or Your playlists, all of it round a full ring ([DialLayout.ring]); the switch above swaps the
  * set (the ring fades round to the new one, a firm tick, the name under it says which), and a sideways swipe on the switch does too. A sideways
  * swipe on the ring turns it like a wheel, flings, and settles on a cover with a tick for each one it passes; up and down stay the page's
  * scroll. It never moves on its own. A tap on a cover turns it to the top. The big cover in the middle carries its name and a play button. Under
@@ -138,7 +159,8 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
         val w = maxWidth.value
         // square, as wide as the screen allows; on the Fold open and a tablet up to 620 dp, so it fills them instead of floating
         val side = minOf(w - 8f, 620f, androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .66f)
-        val sz = DialLayout.sizes(side, w)
+        val ring = DialLayout.ring(side, n, w)
+        val sz = ring.sizes
         val c = side / 2
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             // the switch: one set or the other; a sideways swipe on it swaps too
@@ -201,10 +223,10 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                 }
                 for (k in 0 until n) {
                     val o = DialLayout.offset(k, pos.value, n)
-                    val al = DialLayout.alpha(o)
+                    val al = DialLayout.alpha(o, ring.visible)
                     if (al <= .02f) continue
-                    val a = DialLayout.angle(o)
-                    val s = DialLayout.scale(o)
+                    val a = DialLayout.angle(o, ring.step)
+                    val s = DialLayout.scale(o, ring.visible)
                     val d = sz.cover
                     val x = c + sz.radius * Math.cos(a).toFloat(); val y = c + sz.radius * Math.sin(a).toFloat()
                     val on = k == pick
@@ -220,6 +242,10 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                 // the notch over the middle points at the top place
                 Canvas(Modifier.align(Alignment.Center).offset(y = (-(sz.middle / 2) - 14f).dp).size(14.dp, 9.dp)) {
                     drawPath(Path().apply { moveTo(size.width / 2, 0f); lineTo(size.width, size.height); lineTo(0f, size.height); close() }, Color(0xFFF4EFE6))
+                }
+                // where we are, inside the ring under the big cover (owner, 7 Dec: the ring is full, no gap left for it)
+                Box(Modifier.align(Alignment.Center).offset(y = (sz.middle / 2 + 18f).dp).clip(RoundedCornerShape(50)).background(Color(0x5C000000)).padding(horizontal = 10.dp, vertical = 3.dp)) {
+                    MonoLabel(if (onList) "Your playlists  ${pick + 1}/${n}" else "Quick picks  ${pick + 1}/${n}", color = sc.onBg.copy(alpha = .85f))
                 }
                 // the chosen one, big in the middle, a rounded square; a tap plays it
                 val centreShape = RoundedCornerShape((sz.middle * .18f).dp)
@@ -240,7 +266,6 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                     }
                 }
             }
-            MonoLabel(if (onList) "Your playlists  ${pick + 1}/${n}" else "Quick picks  ${pick + 1}/${n}", color = sc.onBg.copy(alpha = .75f))
             Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 MonoLabel(if (onList) "Playlist" else if (cur.now) "Playing now" else "Quick pick", color = sc.accent)
                 SerifTitle(cur.title, size = 24f, maxLines = 1, align = TextAlign.Center, italicWords = 0)

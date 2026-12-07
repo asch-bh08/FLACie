@@ -23,6 +23,12 @@
             </button>
         }
         <span class="odial-notch" aria-hidden="true"></span>
+        @* where we are, in the gap at the foot of the ring (owner, 7 Dec: the covers there were faded for nothing; the ring is full now and only
+           this line's room is left open) *@
+        @if (Current is not null)
+        {
+            <div class="odial-count" aria-hidden="true">@(cur < Picks.Count ? $"Quick picks  {cur + 1}/{Picks.Count}" : $"Playlists  {cur - Picks.Count + 1}/{Lists.Count}")</div>
+        }
         @if (Current is { } c)
         {
             <div class="odial-mid">
@@ -35,7 +41,6 @@
     </div>
     @if (Current is { } cap)
     {
-        <div class="odial-count" aria-hidden="true">@(cur < Picks.Count ? $"Quick picks  {cur + 1}/{Picks.Count}" : $"Playlists  {cur - Picks.Count + 1}/{Lists.Count}")</div>
         @if (Text) { <OrbitCaption Item="@cap" IsList="@(cur >= Picks.Count)" PlayRow="@PlayRow" Class="odial-text" /> }
     }
 </section>

@@ -16,13 +16,29 @@ class InfinityLayoutTest {
         assertEquals(21, DialLayout.index(-1f, 22))
     }
 
-    @Test fun sevenAreOutAndTheRestWaitBehindTheMiddle() {
-        val out = (0 until 22).count { DialLayout.alpha(DialLayout.offset(it, 0f, 22)) > 0f }
-        assertEquals(7, out)
-        assertEquals(1f, DialLayout.scale(0f), 1e-6f)
-        assertTrue(DialLayout.scale(3f) < DialLayout.scale(1f))
-        // the outermost ones that still show (three places out) stay well clear of the bottom, under the big cover
-        assertTrue(DialLayout.alpha(3f) > 0f && Math.toDegrees(DialLayout.angle(3f)) + 90 < 150)
+    @Test fun aFullRingWithNoCap() {
+        // ten fit at full size: all ten out, evenly round the whole ring
+        val r10 = DialLayout.ring(400f, 10)
+        assertEquals(10, (0 until 10).count { DialLayout.alpha(DialLayout.offset(it, 0f, 10), r10.visible) >= 1f })
+        assertEquals(2 * Math.PI / 10, r10.step, 1e-9)
+        // twenty-two: the covers shrink so they all fit
+        val r22 = DialLayout.ring(400f, 22)
+        assertTrue(r22.sizes.cover < r10.sizes.cover)
+        assertEquals(22, (0 until 22).count { DialLayout.alpha(DialLayout.offset(it, 0f, 22), r22.visible) >= 1f })
+        // two hundred: as many as fit at the smallest size, every place filled, none half-faded
+        val r200 = DialLayout.ring(400f, 200)
+        val shown = (0 until 200).map { DialLayout.alpha(DialLayout.offset(it, 0f, 200), r200.visible) }
+        assertEquals(Math.round(2 * Math.PI / r200.step).toInt(), shown.count { it >= 1f })
+        assertEquals(0, shown.count { it > 0f && it < 1f })
+    }
+
+    @Test fun aFullRingsCoversDoNotOverlap() {
+        for (side in listOf(320f, 400f, 620f)) for (n in listOf(3, 10, 22, 60)) {
+            val r = DialLayout.ring(side, n)
+            val gap = 2 * r.sizes.radius * Math.sin(r.step / 2)
+            assertTrue("$side/$n: covers overlap", gap >= r.sizes.cover * .99)
+            assertTrue("$side/$n: ring off the square", r.sizes.radius + r.sizes.cover / 2 <= side / 2)
+        }
     }
 
     @Test fun neighboursDoNotOverlapAndClearTheMiddle() {

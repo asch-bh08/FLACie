@@ -19,7 +19,7 @@ async function signIn(page: Page) {
 const shown = (page: Page) => page.locator('.odial:visible').first().locator('.odial-item').evaluateAll((els) => els.filter((e) => getComputedStyle(e).visibility !== 'hidden' && +getComputedStyle(e).opacity > .05).length);
 
 for (const [name, w, h] of [['PC 1440x900', 1440, 900], ['laptop 1280x720', 1280, 720], ['phone 390x844', 390, 844], ['Fold open 673x841', 673, 841]] as const) {
-  test(`the dial on a ${name}: seven out, resting the mouse on a cover picks it, a click picks, the middle plays, all on screen`, async ({ page }) => {
+  test(`the dial on a ${name}: a full ring, resting the mouse on a cover picks it, a click picks, the middle plays, all on screen`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: w, height: h });
     await signIn(page);
@@ -28,7 +28,9 @@ for (const [name, w, h] of [['PC 1440x900', 1440, 900], ['laptop 1280x720', 1280
     await expect(dial).toBeVisible({ timeout: 30_000 });
     await dial.locator('.odial-stage').evaluate((e) => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(800);
     const total = await dial.locator('.odial-item').count();
-    expect(await shown(page)).toBe(Math.min(7, total));
+    // a full ring, no cap (owner, 7 Dec): every cover while they fit, else every place filled (an odd number, the same each side of the top)
+    const out = await shown(page);
+    expect(out === total || (out >= 9 && out % 2 === 1), `${out} of ${total} out`).toBe(true);
     // (the name under the dial, or, with two dials, between them)
     const title = page.locator('.odial-host .ocap-text b').locator('visible=true').first();
     const first = await title.textContent();

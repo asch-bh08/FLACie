@@ -2635,15 +2635,27 @@ document.addEventListener("click", (e) => {
 // changes the big cover. A mouse drag anywhere on the ring turns it (round, or a straight swipe sideways); a mouse resting on a cover makes it the big one; on a touch screen up and down stay the page's scroll and a sideways or round
 // drag turns it. It snaps cover by cover, never moves on its own, and the arrow keys turn it a cover at a time.
 (() => {
-  const STEP = Math.PI * 0.76 / 3, VIS = 3.3;
+  // no fixed number out (owner, 7 Dec: "7 at a time? no hard caps"): as many covers as the ring's size fits sit round it, a cover's width apart,
+  // and only one slot at its foot is left open, for the count line. lay() works out d.step and d.vis from the size; these are the starting values
+  const STEP0 = Math.PI * 0.76 / 3, VIS0 = 3.45;
   const wrap = (o, n) => { o = ((o % n) + n) % n; return o >= n / 2 ? o - n : o; };
   const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const dials = new Set();
   function lay(d) {
     const W = d.stage.clientWidth, H = d.stage.clientHeight; if (!W || !H) return;
     const half = Math.min(W, H) / 2;
-    d.cd = Math.min(half * .36, 118); d.R = half - d.cd * .55 - 2; d.cx = W / 2; d.cy = H / 2;
+    // a full ring, no gap (owner, 7 Dec: "make it a full dial"; "no hard caps"): every cover round it, smaller covers when there are more than fit at
+    // full size (not under 44 px); only past that does the ring turn through more than it shows, the one at its foot changing as it turns
+    const n0 = d.stage.querySelectorAll(".odial-item").length;
+    let cd = Math.min(half * .36, 118), R = half - cd * .55 - 2;
+    const each = 2 * Math.PI * R / Math.max(n0, 1) / 1.1;
+    if (n0 && each < cd) { cd = Math.max(44, each); R = half - cd * .55 - 2; }
+    d.cd = cd; d.R = R; d.cx = W / 2; d.cy = H / 2;
     d.S = Math.min((d.R - d.cd * .62) * 1.38, W * .5);
+    const fit = Math.max(4, Math.floor(2 * Math.PI * d.R / (d.cd * 1.1)));
+    if (n0 <= fit) { d.step = 2 * Math.PI / Math.max(n0, 4); d.vis = n0 + 1; }
+    // (an odd number of slots: the same count each side of the top, every slot filled)
+    else { const k = fit % 2 ? fit : fit - 1; d.step = 2 * Math.PI / k; d.vis = (k - 1) / 2 + .45; }
     d.items = [...d.stage.querySelectorAll(".odial-item")]; d.n = d.items.length;
     for (const el of d.items) { el.style.width = d.cd + "px"; el.style.height = d.cd + "px"; }
     d.stage.style.setProperty("--odial-s", d.S + "px");
@@ -2654,9 +2666,12 @@ document.addEventListener("click", (e) => {
   function draw(d) {
     const n = d.n; if (!n) return;
     d.items.forEach((el, k) => {
+      const STEP = d.step || STEP0, VIS = d.vis || VIS0;
       const o = wrap(k - d.p, n), a = -Math.PI / 2 + o * STEP, f = Math.min(1, Math.abs(o) / VIS);
-      const op = Math.max(0, Math.min(1, (VIS - Math.abs(o)) / .9));
-      el.style.transform = `translate(${(d.cx + d.R * Math.cos(a) - d.cd / 2).toFixed(1)}px,${(d.cy + d.R * Math.sin(a) - d.cd / 2).toFixed(1)}px) scale(${(1 - .42 * f * f).toFixed(3)})`;
+      // every cover round the ring at full strength; only the ones turning through the gap at the foot (where the count line sits) fade, quickly
+      // (owner, 7 Dec: "only make them faded when there's no space, and use that space for text")
+      const op = Math.max(0, Math.min(1, (VIS - Math.abs(o)) / .3));   // (1 for all of them while every cover fits round the ring)
+      el.style.transform = `translate(${(d.cx + d.R * Math.cos(a) - d.cd / 2).toFixed(1)}px,${(d.cy + d.R * Math.sin(a) - d.cd / 2).toFixed(1)}px) scale(${(1 - .12 * f * f).toFixed(3)})`;
       el.style.opacity = op.toFixed(3); el.style.zIndex = String(30 - Math.round(f * 10));
       el.style.visibility = op < .03 ? "hidden" : "visible"; el.tabIndex = op < .5 ? -1 : 0;
     });
@@ -2717,7 +2732,7 @@ document.addEventListener("click", (e) => {
       const a = ang(e); let da = a - st.a; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; st.a = a; st.acc += da;
       const before = Math.round(d.p);
       // round the ring, or a straight swipe sideways (owner, 6 Dec: "a mouse drag like a swipe"): whichever turns it further
-      const round = st.acc / STEP, swipe = dx / (d.cd * 1.15);
+      const round = st.acc / (d.step || STEP0), swipe = dx / (d.cd * 1.15);
       d.p = st.p0 - (Math.abs(swipe) > Math.abs(round) ? swipe : round); d.dirty = true;
       st.samples.push([performance.now(), d.p]); if (st.samples.length > 6) st.samples.shift();
       if (Math.round(d.p) !== before && navigator.vibrate) { try { navigator.vibrate(4); } catch { } }

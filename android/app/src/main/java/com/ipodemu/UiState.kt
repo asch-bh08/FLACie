@@ -60,6 +60,8 @@ class UiState(private val prefs: Prefs) {
     var openDownloadsRequest by mutableIntStateOf(0)
     /** "What's this song?" (owner, 6 Dec, RecogniseUi.kt): full screen over everything, from the search box's wave, the DJ panel, the shortcut or the tile. */
     var recogniseOpen by mutableStateOf(false)
+    /** Open "What's this song?" on the last background answer ([com.ipodemu.player.RecogniseListen.Last]) instead of listening again. */
+    var recogniseShowLast by mutableStateOf(false)
     /** A place to open, asked from outside the screens (an app shortcut, the "Search for it" of What's this song?): one of the OPEN_ names; the
      *  player takes it and sets it back to null. */
     var openRequest by mutableStateOf<String?>(null)

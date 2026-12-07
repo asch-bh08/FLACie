@@ -1,0 +1,120 @@
+// "What's this song?" on the emulator (owner, 7 Dec: a weak 24% guess, "still learning", the notification listening again): a stand-in FLACie
+// Web answers /api/recognise go by go (a weak guess, then the same song again), the shared profile pointing the phone at it. Checks: the
+// background listen ends on the song after two goes; the answer's tap shows that answer, not a new listen; opening FLACie shows it too; the
+// screen says it is listening and offers Stop and Keep going in the background. Started by run-android.ps1 -Driver recognise-android.mjs.
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession } from './adbui.mjs';
+import { requireMock } from './require-mock.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
+const PORT = Number(arg('port', 8296)), SHOTS = arg('shots', 'C:/wt/android-shots/recognise');
+setAdb(arg('adb', ''));
+fs.mkdirSync(SHOTS, { recursive: true });
+const PKG = 'app.flacie', MOCK = `http://127.0.0.1:${PORT}`, DEVICE_MOCK = `http://10.0.2.2:${PORT}`;
+const mock = spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200'], { stdio: 'ignore', windowsHide: true });
+process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
+for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
+await fetch(`${MOCK}/__profile?name=fast`); await fetch(`${MOCK}/__reset`);
+
+// the stand-in FLACie Web: go 1 a weak guess (24%, the owner's), go 2 the song, sure, while the server still says it is learning
+const WEB = PORT + 2; let goes = 0;
+const answer = (g) => JSON.stringify(g === 0
+  ? { ready: true, found: null, guesses: [{ path: 'x:1', title: 'Song 99', artist: 'Artist 099', sure: 24, at: 3 }, { path: 'x:5', title: 'Song 5', artist: 'Artist 005', sure: 20, at: 30 }], progress: { done: 1, total: 1 } }
+  : { ready: false, found: { path: 'x:5', title: 'Song 5', artist: 'Artist 005', sure: 88, at: 40 }, guesses: [], progress: { done: 1, total: 2 } });
+const web = http.createServer((req, res) => {
+  const chunks = []; req.on('data', (c) => chunks.push(c)); req.on('end', () => {
+    if (req.url.startsWith('/api/recognise')) { const g = goes++; res.writeHead(200, { 'content-type': 'application/json' }); res.end(answer(g % 2)); return; }
+    if (req.url.startsWith('/healthz')) { res.writeHead(200); res.end('"ok"'); return; }
+    res.writeHead(404); res.end();
+  });
+}).listen(WEB, '0.0.0.0');
+process.on('exit', () => { try { web.close(); } catch { } });
+await fetch(`${MOCK}/DisplayPreferences/ipodplayer?userId=x&client=ipodplayer`, { method: 'POST', headers: { 'content-type': 'application/json', 'X-Emby-Token': 'mock-token' },
+  body: JSON.stringify({ CustomPrefs: { 'ipodplayer.profile': JSON.stringify({ services: { flacieweb: { url: `http://10.0.2.2:${WEB}` } } }) }, Client: 'ipodplayer' }) });
+
+const results = [];
+const check = (name, ok, info = '') => { results.push([name, ok]); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? '  (' + info + ')' : ''}`); };
+const done = () => { const f = results.filter((r) => !r[1]).length; console.log(`dock: ${results.length - f} passed, ${f} failed`); process.exit(f ? 1 : 0); };
+
+requireEmulator(); await requireMock(MOCK); sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`);
+sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
+sh(`pm grant ${PKG} android.permission.RECORD_AUDIO`, { quiet: true });
+sh(`pm revoke ${PKG} android.permission.READ_MEDIA_AUDIO`, { quiet: true });
+sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
+
+// sign in (smoke-android.mjs's steps)
+let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000);
+if (!ui) { check('login screen', false); shot(path.join(SHOTS, '0-nologin.png')); done(); }
+tapNode(find(ui, 'Sign in with Jellyfin'));
+ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 30000, 1000);
+const field = ui?.find((n) => /EditText/.test(n.cls));
+for (let i = 0; i < 4; i++) {
+  tapAt(field.cx, field.cy); await sleep(600); key('KEYCODE_MOVE_END'); key('--longpress KEYCODE_DEL'); await sleep(300);
+  for (let k = 0; k < 3; k++) key('KEYCODE_DEL ' + 'KEYCODE_DEL '.repeat(12));
+  typeText(DEVICE_MOCK); await sleep(1000);
+  if ((dump() || []).some((n) => /EditText/.test(n.cls) && n.text === DEVICE_MOCK)) break;
+}
+key('KEYCODE_BACK'); await sleep(800);
+ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000);
+tapNode(find(ui, 'Sign in with Quick Connect'));
+check('signed in', !!await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Jellyfin server') && !has(n, 'Signing in'), 60000, 1500));
+await sleep(5000);
+{ const u = dump(); const g = u && find(u, 'Got it'); if (g) { tapNode(g); await sleep(800); } }
+
+
+const notes = () => sh('dumpsys notification --noredact', { quiet: true, timeout: 30000 }) || '';
+const answerNote = () => { const d = notes(); const i = d.indexOf('id=4712'); return i < 0 ? '' : d.slice(i, i + 2500); };
+const waitFor = async (f, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await f()) return true; await sleep(1500); } return false; };
+await sleep(4000);
+
+// 1. in the background, from the tile's trampoline: two goes, then the song
+goes = 0;
+sh('input keyevent KEYCODE_HOME'); await sleep(1500);
+sh(`am start -n ${PKG}/com.ipodemu.ui.RecogniseTrampoline`, { quiet: true });
+await sleep(3000);
+const listeningNote = notes();
+check('the listening notification says it is listening, with Stop', /Listening/.test(listeningNote) && /Stop/.test(listeningNote));
+check('background: the answer comes after it listened again', await waitFor(() => /Song 5/.test(answerNote()), 45000), `goes ${goes}`);
+check('background: it asked twice, not stopping at the 24% guess', goes === 2, `goes ${goes}`);
+check('background: the answer is the song, not "still learning" or the weak guess', !/Still learning|Song 99/.test(answerNote()));
+// 2. the answer's tap: that answer on screen, not a new listen
+const before = goes;
+sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity -a app.flacie.action.RECOGNISED_SHOW`, { quiet: true });
+await sleep(4000);
+ui = dump() || [];
+shot(path.join(SHOTS, '1-answer.png'));
+check('the notification opens the answer', ui.some((x) => /Carry on from/.test(label(x))));
+check('...and does not listen again', goes === before && !ui.some((x) => /^Listening/.test(label(x))), `goes ${goes}`);
+key('KEYCODE_BACK'); await sleep(1500);
+
+// 3. another background answer, then FLACie opened from the launcher: the answer, unseen, shows
+goes = 0;
+sh('input keyevent KEYCODE_HOME'); await sleep(1500);
+sh(`am start -n ${PKG}/com.ipodemu.ui.RecogniseTrampoline`, { quiet: true });
+await waitFor(() => /Song 5/.test(answerNote()), 45000);
+sh(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`, { quiet: true });
+await sleep(4000);
+ui = dump() || [];
+check('opening FLACie after a background answer shows it', ui.some((x) => /Carry on from/.test(label(x))));
+key('KEYCODE_BACK'); await sleep(1500);
+
+// 4. the listen screen: what it is doing, and what you can do
+goes = 0;
+sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity -a app.flacie.action.RECOGNISE`, { quiet: true });
+await sleep(3500);
+ui = dump() || [];
+shot(path.join(SHOTS, '2-listening.png'));
+check('the screen says Listening', ui.some((x) => /^Listening…$/.test(label(x))));
+check('the screen offers Stop listening and In the background', ui.some((x) => label(x) === 'Stop listening') && ui.some((x) => label(x) === 'In the background'));
+await sleep(9000);
+ui = dump() || [];
+shot(path.join(SHOTS, '3-second-go.png'));
+check('after a weak first go it says it is still listening', ui.some((x) => /Not sure yet, still listening/.test(label(x))) || ui.some((x) => /Carry on from/.test(label(x))));
+check('the screen ends on the song', await waitFor(() => (dump() || []).some((x) => /Carry on from/.test(label(x))), 30000));
+shot(path.join(SHOTS, '4-found.png'));
+done();

@@ -103,7 +103,13 @@ class MainActivity : ComponentActivity() {
         // the icon's long-press menu (S2) and the Quick Settings tile: What's this song?, Carry on, the DJ, Search, Favourites (owner, 6 Dec)
         if (AppShortcuts.handle(app, intent?.action)) { intent?.action = null; return }
         // What's this song? answered in the background (RecogniseInBackground.kt): "Carry on from 1:42" / "Play from the start" on its notification
+        if (intent?.action == RecogniseListenService.SHOW) {
+            app.ui.recogniseShowLast = true; app.ui.recogniseOpen = true
+            getSystemService(android.app.NotificationManager::class.java).cancel(RecogniseListenService.RESULT_ID)
+            intent.action = null; return
+        }
         if (intent?.action == RecogniseListenService.PLAY) {
+            com.ipodemu.player.RecogniseListen.Last.seen = true
             val t = intent.getStringExtra("path")?.let { app.library.byPath()[it] }
             if (t != null) { app.player.playFrom(listOf(t), 0, intent.getLongExtra("atMs", 0L)); app.ui.requestNowPlaying() }
             getSystemService(android.app.NotificationManager::class.java).cancel(RecogniseListenService.RESULT_ID)
@@ -182,6 +188,11 @@ class MainActivity : ComponentActivity() {
         (application as? com.ipodemu.App)?.let { if (System.currentTimeMillis() - it.prefs.accountSyncedAt > 600_000L) it.account.sync(background = true) }
         ipodView?.updateHinge()
         hideSystemBars()
+        // FLACie opened just after a background "What's this song?" answer nobody has looked at: that answer, not a new listen (owner, 7 Dec)
+        if (com.ipodemu.player.RecogniseListen.Last.fresh() && !app.ui.recogniseOpen) {
+            app.ui.recogniseShowLast = true; app.ui.recogniseOpen = true
+            getSystemService(android.app.NotificationManager::class.java).cancel(RecogniseListenService.RESULT_ID)
+        }
     }
 
     // onResume alone misses this: a transient system-bar reveal (edge swipe, or a status-bar tap) doesn't pause the

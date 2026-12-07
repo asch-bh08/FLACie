@@ -35,7 +35,8 @@ const server = http.createServer((req, res) => {
   res.writeHead(404); res.end();
 });
 test.beforeAll(async () => { await new Promise<void>((ok) => server.listen(FM, '127.0.0.1', ok)); });
-test.afterAll(async () => { await new Promise<void>((ok) => server.close(() => ok())); });
+// (the server keeps its connections to the stand-in open, the remixes search's among them: dropped, or close() waits for them)
+test.afterAll(async () => { (server as any).closeAllConnections?.(); await new Promise<void>((ok) => server.close(() => ok())); });
 
 async function signIn(page: Page) {
   await page.goto('/login');

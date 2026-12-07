@@ -187,45 +187,68 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                 if (lists.isNotEmpty()) DialChip("Your playlists", onList) { switchTo(true) }
             }
             Box(Modifier.size(side.dp).graphicsLayer { alpha = .35f + .65f * swap.value; rotationZ = (1f - swap.value) * -14f }.pointerInput(onList, n) {
-                // a sideways swipe turns the ring like a wheel under the finger (a cover per ~1.1 cover widths), flings, and settles on a cover with a
-                // tick for each one it passes; a mostly up-or-down move is the page's scroll. Watched before the covers see the touch, so a swipe that
-                // starts on a cover still turns the ring.
+                // the feel (owner, 7 Dec: "hard to move and no real feedback"): a finger on the ring turns it round with it, like a wheel (the angle it
+                // moves through, so going down the side turns it too); anywhere else a sideways swipe turns it. The middle and its words follow the cover
+                // at the top as it passes, with a tick; a flick coasts on and settles on a cover. A sideways swipe on the big cover in the middle swaps
+                // Quick picks and Your playlists. A mostly up-or-down move that doesn't start on the ring is the page's scroll.
                 val per = sz.cover * 1.1f * density
+                val cx = c * density; val cy = c * density
+                val midR = sz.middle / 2 * density
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     val slop = viewConfiguration.touchSlop
-                    val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
-                    vt.addPosition(down.uptimeMillis, down.position)
-                    var turning = false; val p0 = pos.value
+                    val r0 = kotlin.math.hypot(down.position.x - cx, down.position.y - cy)
+                    val onRing = r0 > midR + 6f && r0 < (sz.radius + sz.cover * .75f) * density
+                    val onMiddle = r0 <= midR
+                    val a0 = kotlin.math.atan2(down.position.y - cy, down.position.x - cx)
+                    var turning = false; var swapping = false; val p0 = pos.value
                     var lastTop = DialLayout.index(pos.value, n)
+                    // recent (time, position) for the fling, in covers a second, whichever way it was turned
+                    val hist = ArrayDeque<Pair<Long, Float>>()
                     scope.launch { pos.stop() }
+                    var total = 0f; var prevA = a0
+                    var lastDx = 0f
                     while (true) {
                         val ev = awaitPointerEvent(PointerEventPass.Initial)
                         val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
                         if (!ch.pressed) break
-                        vt.addPosition(ch.uptimeMillis, ch.position)
                         val dx = ch.position.x - down.position.x; val dy = ch.position.y - down.position.y
-                        if (!turning) {
+                        lastDx = dx
+                        if (!turning && !swapping) {
                             if (kotlin.math.abs(dx) < slop && kotlin.math.abs(dy) < slop) continue
-                            if (kotlin.math.abs(dy) > kotlin.math.abs(dx)) break   // the page's scroll
-                            turning = true
+                            if (onMiddle) { if (kotlin.math.abs(dy) > kotlin.math.abs(dx)) break; swapping = true }   // the page's scroll, or a swap
+                            else if (!onRing && kotlin.math.abs(dy) > kotlin.math.abs(dx)) break   // the page's scroll
+                            else turning = true
                         }
                         ch.consume()
-                        val to = p0 - dx / per
+                        if (swapping) continue
+                        val to = if (onRing) {
+                            // the angle the finger has moved through round the middle, in covers (one step a cover)
+                            val a = kotlin.math.atan2(ch.position.y - cy, ch.position.x - cx)
+                            var d = a - prevA
+                            if (d > Math.PI) d -= (2 * Math.PI).toFloat() else if (d < -Math.PI) d += (2 * Math.PI).toFloat()
+                            prevA = a; total += d
+                            p0 - total / ring.step.toFloat()
+                        } else p0 - dx / per
                         scope.launch { pos.snapTo(to) }
+                        hist.addLast(ch.uptimeMillis to to); while (hist.size > 6) hist.removeFirst()
                         val top = DialLayout.index(to, n)
-                        if (top != lastTop) { lastTop = top; tick() }
+                        // the middle follows the cover at the top as it passes, with a tick
+                        if (top != lastTop) { lastTop = top; tick(); setPick(top) }
                     }
-                    if (turning) scope.launch {
-                        // the fling: where it would coast to, rounded to a cover, never more than five covers on
-                        val v = -vt.calculateVelocity().x / per
-                        val coast = (v * .22f).coerceIn(-5f, 5f)
+                    if (swapping) {
+                        if (lastDx < -48f) switchTo(!onList) else if (lastDx > 48f) switchTo(!onList)
+                    } else if (turning) scope.launch {
+                        // the fling: covers a second over the last moments, where it would coast to, rounded to a cover, never more than five covers on
+                        val v = if (hist.size >= 2) (hist.last().second - hist.first().second) / ((hist.last().first - hist.first().first).coerceAtLeast(1) / 1000f) else 0f
+                        val coast = (v * .2f).coerceIn(-5f, 5f)
                         // never a whole turn or more in one swipe: with a few playlists it came round to the cover it started on (emulator, 6 Dec)
                         val most = (n - 1).coerceAtLeast(0).toFloat()
                         val target = kotlin.math.round((pos.value + coast).coerceIn(p0 - most, p0 + most))
                         var lt = DialLayout.index(pos.value, n)
-                        pos.animateTo(target, androidx.compose.animation.core.spring(dampingRatio = .85f, stiffness = 140f), initialVelocity = v) {
-                            val t = DialLayout.index(value, n); if (t != lt) { lt = t; tick() }
+                        // a snappier settle than before: it lands on the cover like a detent
+                        pos.animateTo(target, androidx.compose.animation.core.spring(dampingRatio = .8f, stiffness = 300f), initialVelocity = v) {
+                            val t = DialLayout.index(value, n); if (t != lt) { lt = t; tick(); setPick(t) }
                         }
                         setPick(DialLayout.index(pos.value, n)); firm()
                     }
@@ -240,7 +263,8 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                     val al = DialLayout.alpha(o, ring.visible)
                     if (al <= .02f) continue
                     val a = DialLayout.angle(o, ring.step)
-                    val s = DialLayout.scale(o, ring.visible)
+                    // the cover at the top grows a little as it passes (the feedback the owner missed, 7 Dec)
+                    val s = DialLayout.scale(o, ring.visible) * (1f + .18f * (1f - (kotlin.math.abs(o) * 2f).coerceAtMost(1f)))
                     val d = sz.cover
                     val x = c + sz.radius * Math.cos(a).toFloat(); val y = c + sz.radius * Math.sin(a).toFloat()
                     val on = k == pick

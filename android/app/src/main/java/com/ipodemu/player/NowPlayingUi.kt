@@ -1,5 +1,9 @@
 package com.ipodemu.player
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -376,8 +380,39 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
     val rowW = cfg.screenWidthDp - (if (cfg.screenWidthDp >= 600 || cfg.screenWidthDp >= cfg.screenHeightDp) 80 else 0)
     val fit = MiniFit.modern(rowW.toFloat(), cfg.fontScale, short, snap.dj != null, !app.ui.guest && hasOthers)
+    // swipe it off the screen, left or right, to tuck it into the song's chip at the top (owner, 7 Dec: "just a swipe mechanic, wipe it off the
+    // screen"): it follows the finger and fades; let go past a third of the way, or with a flick, and it flies off; else it springs back
+    val swipeX = remember { androidx.compose.animation.core.Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
+    val barW = cfg.screenWidthDp * density
+    // the first time the bar shows, a word on how to put it away (once ever)
+    LaunchedEffect(Unit) { if (!app.prefs.miniSwipeHinted) { app.prefs.miniSwipeHinted = true; kotlinx.coroutines.delay(1500); app.ui.say("Swipe the bar left or right to tuck it away at the top") } }
     Box(
         Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = if (short) 4.dp else 6.dp, bottom = if (short) 4.dp else 10.dp).height(fit.height.dp)
+            .graphicsLayer {
+                translationX = swipeX.value
+                val f = (kotlin.math.abs(swipeX.value) / barW).coerceIn(0f, 1f)
+                alpha = 1f - f * 1.2f; rotationZ = swipeX.value / barW * 6f
+            }
+            .pointerInput(Unit) {
+                val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
+                detectHorizontalDragGestures(
+                    onDragStart = { vt.resetTracking(); scope.launch { swipeX.stop() } },
+                    onDragEnd = {
+                        val v = vt.calculateVelocity().x
+                        val away = kotlin.math.abs(swipeX.value) > barW / 3 || (kotlin.math.abs(v) > 1600f && kotlin.math.sign(v) == kotlin.math.sign(swipeX.value))
+                        scope.launch {
+                            if (away) {
+                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                swipeX.animateTo(kotlin.math.sign(swipeX.value) * barW * 1.1f, androidx.compose.animation.core.tween(160), initialVelocity = v)
+                                app.ui.tuckMini(true)
+                            } else swipeX.animateTo(0f, androidx.compose.animation.core.spring(.6f, 500f), initialVelocity = v)
+                        }
+                    },
+                    onDragCancel = { scope.launch { swipeX.animateTo(0f) } },
+                ) { ch, d -> ch.consume(); vt.addPosition(ch.uptimeMillis, ch.position); scope.launch { swipeX.snapTo(swipeX.value + d) } }
+            }
             .coverShadow(18.dp, 8.dp).clip(shape)
             .background(Brush.horizontalGradient(listOf(tone, Palette.surface)))
             // the progress goes all the way round the bar's edge, from the top middle clockwise, as the frame round Now Playing's cover (owner, 29 Nov);
@@ -393,12 +428,11 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
                 }
             }
             .focusRing(shape)
+            // (no ✕: TalkBack gets "Tuck the bar away" as an action of the bar instead)
+            .semantics { this.customActions = listOf(androidx.compose.ui.semantics.CustomAccessibilityAction("Tuck the bar away") { app.ui.tuckMini(true); true }) }
             .clickable { nav.coverFrom = null; nav.nowPlaying = true }
     ) {
-        Row(Modifier.fillMaxSize().padding(start = 2.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            // the ✕ at the left end, away from the playback controls (owner, 7 Dec: "move the X to the other side"): it folds the bar into the
-            // song's chip at the top of the page; it comes back with the next song picked
-            IconAction(Glyph.CLOSE, "Hide the bar", { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); app.ui.tuckMini(true) }, tint = sc.onBgDim, size = if (fit.compact) 30.dp else 34.dp, iconScale = .42f)
+        Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             ArtImage(t.artKey, Modifier.size(if (fit.compact) 40.dp else if (short) 44.dp else 50.dp).sharedCover(nav.coverFrom == null).popIn(t.path, 0.7f), thumb = true, corner = 10.dp)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 SerifTitle(t.title, size = fit.titleSp)

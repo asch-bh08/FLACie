@@ -123,7 +123,7 @@ object MiniFit {
         // the row: outer and inner padding, the ✕ at the left, the cover, the column's padding, then previous, play (52) and next: the playback
         // controls always stay (owner, 7 Dec: "playback controls more accessible"); Devices, the mic and the DJ give way first
         val compact = width < 380f   // (an S22 at 360 keeps previous: owner, 7 Dec)
-        val room = width - 24f - 8f - (if (compact) 30f else 34f) - (if (compact) 40f else if (short) 44f else 50f) - 24f - (if (compact) 50f else 56f) - 44f
+        val room = width - 24f - 14f - (if (compact) 40f else if (short) 44f else 50f) - 24f - (if (compact) 50f else 56f) - 44f
         var showDj = dj; var showMic = dj && width >= 380f; var showDev = devices; var showPrev = true
         fun used() = (if (showDj) 40f else 0f) + (if (showMic) 40f else 0f) + (if (showDev) 48f else 0f) + (if (showPrev) 44f else 0f)
         if (room - used() < need(fs)) showMic = false

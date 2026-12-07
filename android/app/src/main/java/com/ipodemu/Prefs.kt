@@ -405,6 +405,10 @@ class Prefs(ctx: Context) {
         get() = sp.getString("djSettings", "") ?: ""
         set(v) = sp.edit().putString("djSettings", v).putLong("djSettingsAt", System.currentTimeMillis()).apply()
     /** The DJ mic said why it wants the microphone once (before Android's own question). */
+    /** The bar's "swipe it away" hint has been said once (owner, 7 Dec: the ✕ became a swipe). */
+    var miniSwipeHinted: Boolean
+        get() = sp.getBoolean("miniSwipeHinted", false)
+        set(v) = sp.edit().putBoolean("miniSwipeHinted", v).apply()
     var micAsked: Boolean
         get() = sp.getBoolean("micAsked", false)
         set(v) = sp.edit().putBoolean("micAsked", v).apply()

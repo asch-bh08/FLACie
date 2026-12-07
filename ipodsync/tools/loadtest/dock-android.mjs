@@ -52,7 +52,9 @@ const dumpSure = async () => { for (let i = 0; i < 5; i++) { const u = dump(); i
 const tapNav = (name) => { const u = dump(); const n = u && u.find((x) => label(x).toLowerCase() === name.toLowerCase() && x.cy >= 2000); if (n) { tapNode(n); return true; } return false; };
 const isNp = (u) => !!u && (has(u, 'Lyrics') || has(u, 'Up next') || u.some((x) => /Close Now Playing|Collapse|Close player/.test(label(x))));
 const cover = (u) => u?.find((x) => /Open Now Playing\. Hold/.test(label(x)) || /Open Now Playing\. Hold/.test(x.desc || ''));
-const hideBtn = (u) => u?.find((x) => label(x) === 'Hide the bar');
+// the bar (its Next button at the bottom), and putting it away: a swipe off the screen (owner, 7 Dec: the ✕ became a swipe)
+const hideBtn = (u) => u?.find((x) => label(x) === 'Next' && x.cy > 1500);
+const swipeAway = (b) => sh(`input swipe 250 ${b.cy} 1000 ${b.cy} 140`);
 async function playSong(nth) {
   tapNav('Library'); await sleep(1800);
   { const u = dump(); const chip = u && find(u, /^Songs$/); if (chip) { tapNode(chip); await sleep(2500); } }
@@ -63,15 +65,15 @@ async function playSong(nth) {
 
 await playSong(0);
 let u = await dumpSure();
-check('the bar shows its ✕', !!hideBtn(u));
+check('the bar shows', !!hideBtn(u));
 shot(path.join(SHOTS, '1-bar.png'));
 if (!hideBtn(u)) done();
-tapNode(hideBtn(u)); await sleep(1500);
+swipeAway(hideBtn(u)); await sleep(1500);
 u = await dumpSure();
-check('✕: the bar goes', !hideBtn(u));
+check('a swipe sideways puts the bar away', !hideBtn(u));
 const c = cover(u);
-check('✕: the song is a chip at the top', !!c && c.cy < 500, c ? `at y ${c.cy}` : 'none');
-check('✕: all five tabs stay (Devices too)', (u || []).some((x) => label(x).toLowerCase() === 'devices' && x.cy >= 2000));
+check('swiped: the song is a chip at the top', !!c && c.cy < 500, c ? `at y ${c.cy}` : 'none');
+check('swiped: all five tabs stay (Devices too)', (u || []).some((x) => label(x).toLowerCase() === 'devices' && x.cy >= 2000));
 shot(path.join(SHOTS, '2-chip.png'));
 if (!c) done();
 await sleep(1200);   // (the chip pops in: tapped mid-animation the tap can miss)
@@ -92,6 +94,42 @@ await playSong(3);
 u = dump();
 check('another song picked brings the bar back', !!hideBtn(u) && !cover(u));
 shot(path.join(SHOTS, '4-back.png'));
+// the Home dial (owner, 7 Dec: "hard to move, no real feedback, swap playlists by swipe"): a finger down the ring's right side turns it like a
+// wheel (the page doesn't scroll); after songs have played, so Home has Quick picks, the middle follows; a sideways swipe on the middle swaps the set when there are playlists
+{
+  tapNav('Home'); await sleep(2500);
+  // (the middle cover's description is "Play …"; Home may need a little scroll to bring the dial into view)
+  const findMid = (v) => v.find((x) => /^Play /.test(x.desc || '') && x.w > 200 && x.cy > 400 && x.cy < 1800);
+  let h = await dumpSure();
+  // (the setup guide hides the dial until its Done, at the guide's foot: down to it, Done, back up to the top of Home)
+  sh('wm size reset', { quiet: true }); await sleep(1500); h = await dumpSure();
+  for (let i = 0; i < 5; i++) {
+    const d = h.find((x) => label(x) === 'Done');
+    if (d) { tapNode(d); await sleep(1500); break; }
+    sh('input swipe 540 1600 540 900 300'); await sleep(900); h = await dumpSure();
+  }
+  for (let i = 0; i < 5; i++) { sh('input swipe 540 700 540 1700 200'); await sleep(500); }
+  await sleep(1200); h = await dumpSure();
+  let mid = findMid(h);
+  for (let i = 0; i < 3 && !mid; i++) { sh('input swipe 540 1500 540 1100 300'); await sleep(1000); h = await dumpSure(); mid = findMid(h); }
+  if (mid) {
+    const before = mid.desc;
+    const ringX = Math.min(1040, mid.cx + Math.round(mid.w * 0.95));
+    sh(`input swipe ${ringX} ${mid.cy - 220} ${ringX} ${mid.cy + 220} 400`); await sleep(1800);
+    h = await dumpSure();
+    const after = findMid(h) || {};
+    check('dial: a finger down the ring turns it, the middle follows', !!after.cy && after.desc !== before, `${before} -> ${after.desc}`);
+    check('dial: ...and the page did not scroll', !!after.cy && Math.abs(after.cy - mid.cy) < 40, `${mid.cy} -> ${after.cy}`);
+    shot(path.join(SHOTS, '0-dial.png'));
+    const lists = h.some((x) => label(x) === 'Your playlists');
+    if (lists) {
+      sh(`input swipe ${after.cx + 150} ${after.cy} ${after.cx - 150} ${after.cy} 200`); await sleep(1500);
+      h = await dumpSure();
+      check('dial: a sideways swipe on the middle swaps to the playlists', h.some((x) => /Your playlists  \d/.test(label(x))));
+    }
+  } else { shot(path.join(SHOTS, '0-dial-missing.png')); check('dial: on Home', false, 'no middle cover found: ' + h.filter((x) => x.desc).map((x) => x.desc).slice(0, 12).join(' | ')); }
+}
+
 // the bar at three phone widths: the ✕ at the left, previous / play / next at the right, the title never cut (owner, 7 Dec)
 {
   const dens = Number((/(\d+)/.exec(sh('wm density', { quiet: true }) || '') || [0, 420])[1]);

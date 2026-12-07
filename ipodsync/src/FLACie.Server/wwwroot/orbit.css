@@ -1059,3 +1059,5 @@ body:has(.player.docked) .toast { bottom: calc(var(--tabs, 0px) + 18px); }
 .am-toggle small { opacity: .7; font-size: 12.5px; }
 .switch.on { background: var(--accent); }
 .switch.on::after { transform: translateX(18px); }
+/* (the cover sat bright over the profile panel's dimmed page: the panel's dimming lives inside the top bar's layer, so the cover steps aside instead) */
+body:has(.account-menu.am-more) .dock-cover { opacity: 0; pointer-events: none; transition: opacity .15s; }

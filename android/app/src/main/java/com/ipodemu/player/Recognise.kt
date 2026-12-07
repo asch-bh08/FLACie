@@ -21,6 +21,13 @@ object Recognise {
      *  listen again and it got it, but it was very clear the first time"): one go was too few for a sure answer through a phone's mic. */
     const val MAX_ROUNDS = 3
 
+    /** Listening in checks (owner, 7 Dec: "speed it up, Google takes half a second sometimes"): the first check after this much sound, then one
+     *  every [CHECK_EVERY_MS], each sending the last [WINDOW_MS]; it stops the moment one is sure, or after [MAX_LISTEN_MS]. */
+    const val FIRST_CHECK_MS = 2_500L
+    const val CHECK_EVERY_MS = 2_500L
+    const val WINDOW_MS = 12_000L
+    const val MAX_LISTEN_MS = 30_000L
+
     /** A guess less sure than this is not offered as the answer (the 24% one); the same song on top in two goes counts as found. */
     const val GUESS_MIN = 35
 
@@ -78,7 +85,8 @@ object Recognise {
     fun settle(replies: List<Reply>): Reply {
         val last = replies.lastOrNull() ?: return Reply(true, null, emptyList(), 0, 0)
         replies.lastOrNull { it.found != null }?.let { return it }
-        replies.mapNotNull { it.guesses.firstOrNull() }.groupBy { it.path }.values.firstOrNull { it.size >= 2 }?.let { twice ->
+        // (a top guess under 20% doesn't count: checks of overlapping sound agree on weak ones too)
+        replies.mapNotNull { it.guesses.firstOrNull()?.takeIf { g -> g.sure >= 20 } }.groupBy { it.path }.values.firstOrNull { it.size >= 2 }?.let { twice ->
             val best = twice.maxBy { it.sure }
             return Reply(true, best.copy(sure = twice.maxOf { it.sure }), emptyList(), last.done, last.total)
         }
@@ -136,10 +144,10 @@ object Recognise {
     fun listenLine(elapsedMs: Long): String = clock(elapsedMs / 1000.0) + " · listening up to " + clock(CLIP_MS / 1000.0)
 
     /** The big words while it listens: what it is doing, so it's plain it's listening (owner, 7 Dec: "not very clear that it's listening"). */
-    fun listenTitle(round: Int): String = if (round <= 1) "Listening…" else "Not sure yet, still listening…"
+    fun listenTitle(unsure: Int): String = if (unsure <= 0) "Listening…" else "Not sure yet, still listening…"
     /** The line under it: how long, and that it stops the moment it's sure. */
-    fun listenSub(round: Int, elapsedMs: Long): String =
-        "${(elapsedMs / 1000).coerceAtLeast(0)} s · " + if (round <= 1) "hold the phone near the music" else "go $round of $MAX_ROUNDS, it stops as soon as it's sure"
+    fun listenSub(unsure: Int, elapsedMs: Long): String =
+        "${(elapsedMs / 1000).coerceAtLeast(0)} s · " + if (unsure <= 0) "hold the phone near the music" else "it stops as soon as it's sure"
 }
 
 /** FLACie Web's /api/recognise: the recording up, the answer back. Signed in as WaveAnalyzer's calls are (the account's Jellyfin token and server). */

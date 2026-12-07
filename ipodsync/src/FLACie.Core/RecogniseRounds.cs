@@ -19,7 +19,8 @@ public static class RecogniseRounds
     {
         if (goes.Count == 0) return new(null, [], true);
         if (goes.LastOrDefault(g => g.Found is not null) is { } sure) return sure;
-        var twice = goes.Select(g => g.Guesses.FirstOrDefault()).OfType<Hit>().GroupBy(h => h.Path).FirstOrDefault(g => g.Count() >= 2);
+        // (a top guess under 20% doesn't count: checks of overlapping sound agree on weak ones too)
+        var twice = goes.Select(g => g.Guesses.FirstOrDefault()).OfType<Hit>().Where(h => h.Sure >= 20).GroupBy(h => h.Path).FirstOrDefault(g => g.Count() >= 2);
         if (twice is not null) { var best = twice.MaxBy(h => h.Sure)!; return new(best, [], true); }
         var guesses = goes.SelectMany(g => g.Guesses).GroupBy(h => h.Path).Select(g => g.MaxBy(h => h.Sure)!)
             .Where(h => h.Sure >= GuessMin).OrderByDescending(h => h.Sure).Take(3).ToList();

@@ -1,6 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 
-// "What's this song?" in goes (owner, 7 Dec: "it said a random song at 24%, then I said listen again and it got it"): a weak guess is not the answer,
+// "What's this song?" in quick checks (owner, 7 Dec: "it said a random song at 24%, then I said listen again and it got it"): a weak guess is not the answer,
 // it listens again by itself, and the same song on top twice is found. The recordings are stood in for (flacie.recognise), the answers are real paths.
 async function signIn(page: Page) {
   await page.goto('/login');
@@ -29,7 +29,11 @@ test('a weak guess listens again; the same song twice is found', async ({ page }
       { ready: true, found: null, guesses: [{ path: o, title: 'Random', artist: 'Nobody', sure: 24, at: 3 }, { path: p, title: 'X', artist: 'Y', sure: 20, at: 30 }], progress: { done: 1, total: 1 } },
       { ready: false, found: null, guesses: [{ path: p, title: 'X', artist: 'Y', sure: 31, at: 40 }], progress: { done: 1, total: 2 } },
     ];
-    w.flacie.recognise = async () => { await new Promise((r) => setTimeout(r, 300)); return JSON.stringify(answers[Math.min(w.__goes++, answers.length - 1)]); };
+    // the browser's quick checks stood in for: each answer goes to the page, which says when to stop (and a third is never asked for)
+    w.flacie.recogniseLive = async (net: any) => {
+      for (let i = 0; i < 6; i++) { await new Promise((r) => setTimeout(r, 300)); w.__goes++; if (await net.invokeMethodAsync('Heard', JSON.stringify(answers[Math.min(i, answers.length - 1)]))) break; }
+      return JSON.stringify({ ok: true });
+    };
   }, [path!, other]);
   await page.getByRole('button', { name: "What's this song?" }).first().click();
   // two goes, then the song: not "Still learning", not the 24% guess

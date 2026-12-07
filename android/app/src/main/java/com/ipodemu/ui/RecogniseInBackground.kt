@@ -72,7 +72,7 @@ class RecogniseListenService : Service() {
         if (intent?.action == STOP) { job?.cancel(); return START_NOT_STICKY }
         resumeAfter = resumeAfter || intent?.getBooleanExtra("resume", false) == true
         try {
-            val n = listening(1, 0)
+            val n = listening(0, 0)
             if (Build.VERSION.SDK_INT >= 30) startForeground(LISTEN_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE) else startForeground(LISTEN_ID, n)
         } catch (e: Exception) {
             // the mic can't be used from here (Android refused the start): the listen screen instead
@@ -89,7 +89,7 @@ class RecogniseListenService : Service() {
         .setContentTitle("What's this song? " + Recognise.listenTitle(round))
         .setContentText(Recognise.listenSub(round, ms))
         .setOngoing(true).setSilent(true).setOnlyAlertOnce(true)
-        .setProgress(Recognise.CLIP_MS.toInt(), ms.toInt().coerceIn(0, Recognise.CLIP_MS.toInt()), false)
+        .setProgress(Recognise.MAX_LISTEN_MS.toInt(), ms.toInt().coerceIn(0, Recognise.MAX_LISTEN_MS.toInt()), false)
         .addAction(0, "Stop", PendingIntent.getService(this, 6, Intent(this, RecogniseListenService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         .build()
 

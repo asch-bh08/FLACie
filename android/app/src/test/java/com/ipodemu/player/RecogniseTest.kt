@@ -74,10 +74,24 @@ class RecogniseTest {
         assertEquals(55, s.guesses[1].sure)
     }
 
+    @Test fun weakGuessesAgreeingIsNotFound() {
+        // checks of overlapping sound agree on weak guesses too: under 20% they don't count
+        assertNull(Recognise.settle(listOf(guesses(hit("x", 12)), guesses(hit("x", 15)))).found)
+    }
+
+    @Test fun aWavIsTheLastWindowOfSound() {
+        val pcm = ByteArray(16_000 * 2 * 20) { (it % 7).toByte() }
+        val w = RecogniseListen.wav(pcm, 12_000)
+        assertEquals(44 + 16_000 * 2 * 12, w.size)
+        assertEquals("RIFF", String(w, 0, 4)); assertEquals("WAVE", String(w, 8, 4)); assertEquals("data", String(w, 36, 4))
+        // its sound is the end of the recording
+        assertEquals(pcm.last(), w.last())
+    }
+
     @Test fun theListeningWordsSayWhatItIsDoing() {
-        assertEquals("Listening…", Recognise.listenTitle(1))
-        assertEquals("Not sure yet, still listening…", Recognise.listenTitle(2))
-        assertEquals("4 s · go 2 of 3, it stops as soon as it's sure", Recognise.listenSub(2, 4_200))
+        assertEquals("Listening…", Recognise.listenTitle(0))
+        assertEquals("Not sure yet, still listening…", Recognise.listenTitle(1))
+        assertEquals("4 s · it stops as soon as it's sure", Recognise.listenSub(1, 4_200))
     }
 
     @Test fun stillFingerprintingIsLearningWhateverElseCame() {

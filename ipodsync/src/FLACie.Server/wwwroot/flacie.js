@@ -2834,3 +2834,44 @@ window.flacie.recognise = async (net, tab) => {
   new MutationObserver(soon).observe(document.documentElement, { childList: true, subtree: true });
   soon();
 })();
+
+// "What's this song?" in quick checks (owner, 7 Dec: "speed it up, Google takes half a second sometimes"): the recording runs on, and what has
+// been heard so far goes to /api/recognise after 2.5 s and then every 2.5 s (one check at a time), each answer handed to the page (net.Heard),
+// which says whether it is sure; the listening stops at once when it is, or after 30 s. A tab's sound is one stream, shared once.
+window.flacie.recogniseLive = async (net, tab) => {
+  let stream;
+  try { stream = tab ? await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true }) : await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch { return JSON.stringify({ error: tab ? "No tab sound was shared." : "The microphone wasn't allowed." }); }
+  const audio = new MediaStream(stream.getAudioTracks());
+  if (!audio.getAudioTracks().length) { stream.getTracks().forEach(t => t.stop()); return JSON.stringify({ error: "That tab is sharing no sound." }); }
+  const ctx = new AudioContext(); const an = ctx.createAnalyser(); an.fftSize = 512; ctx.createMediaStreamSource(audio).connect(an);
+  const buf = new Uint8Array(an.fftSize);
+  const tick = setInterval(() => { an.getByteTimeDomainData(buf); let m = 0; for (const v of buf) m = Math.max(m, Math.abs(v - 128)); net.invokeMethodAsync("Level", m / 128).catch(() => { }); }, 100);
+  const rec = new MediaRecorder(audio); const parts = [];
+  rec.ondataavailable = e => { if (e.data && e.data.size) parts.push(e.data); };
+  rec.start(500);
+  const t0 = performance.now();
+  let done = false, busy = false, nextAt = 2500, lastError = null, answers = 0;
+  const check = async () => {
+    busy = true;
+    try {
+      const res = await fetch("/api/recognise", { method: "POST", body: new Blob(parts, { type: rec.mimeType }), credentials: "same-origin" });
+      const text = res.ok ? await res.text() : JSON.stringify({ error: "FLACie couldn't check it (" + res.status + ")." });
+      if (res.ok) answers++; else lastError = text;
+      if (res.ok && await net.invokeMethodAsync("Heard", text)) done = true;
+    } catch { lastError = JSON.stringify({ error: "FLACie couldn't be reached." }); }
+    busy = false;
+  };
+  while (!done) {
+    await new Promise(r => setTimeout(r, 100));
+    if (await net.invokeMethodAsync("Stopped").catch(() => true)) break;
+    const t = performance.now() - t0;
+    if (t >= 30000) break;
+    if (!busy && t >= nextAt && parts.length) { nextAt = t + 2500; check(); }
+  }
+  // the last check, if one is still out
+  while (busy) await new Promise(r => setTimeout(r, 100));
+  try { rec.stop(); } catch { }
+  clearInterval(tick); stream.getTracks().forEach(t => t.stop()); ctx.close();
+  return answers ? JSON.stringify({ ok: true }) : (lastError ?? JSON.stringify({ error: "FLACie couldn't hear anything." }));
+};

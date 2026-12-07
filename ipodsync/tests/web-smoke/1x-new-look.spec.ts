@@ -363,8 +363,9 @@ test.describe('the full-screen player bar on a PC', () => {
     await bar.focus(); await page.keyboard.press('ArrowUp');
     await expect.poll(() => bar.inputValue()).toBe(String(set + 1));
     await page.mouse.move(tb.x + tb.width / 2, tb.y + tb.height / 2); await page.mouse.wheel(0, -100);
-    await expect.poll(() => bar.inputValue()).toBe(String(set + 6));
-    await expect.poll(vol).toBe(set + 6);
+    // (2% a notch since the volume dial came in: flacie.js wheelStep)
+    await expect.poll(() => bar.inputValue()).toBe(String(set + 3));
+    await expect.poll(vol).toBe(set + 3);
     // mute and back
     await page.locator('.ls-volpill-mute').click();
     await expect.poll(vol).toBe(0);

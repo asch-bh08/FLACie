@@ -136,7 +136,8 @@ body.np-open .dl-activity { display: none; }
 /* a short wide window (a laptop at 150% zoom): the bar was 60px tall with 72px of controls in it, so play and the seek line hung below the window. A
    slightly taller bar, a smaller cover and a lower play button */
 @media (orientation: landscape) and (max-height: 520px) and (min-width: 761px) and (orientation: landscape), (orientation: landscape) and (max-height: 520px) and (min-width: 1101px) {
-  :root { --bar: 72px; }
+  /* (78: at 72 the time under the seek line still ended 2 px below a 512 px window, 1z-np-fits-all) */
+  :root { --bar: 78px; }
   .player .bar-song .cover { width: 46px; height: 46px; }
   .player .play { height: 44px; }
 }

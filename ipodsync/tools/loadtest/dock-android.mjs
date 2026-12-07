@@ -97,6 +97,8 @@ shot(path.join(SHOTS, '4-back.png'));
 // the Home dial (owner, 7 Dec: "hard to move, no real feedback, swap playlists by swipe"): a finger down the ring's right side turns it like a
 // wheel (the page doesn't scroll); after songs have played, so Home has Quick picks, the middle follows; a sideways swipe on the middle swaps the set when there are playlists
 {
+  // Home works out Quick picks as the app starts: started again now that songs have played, so the dial has them
+  sh(`am force-stop ${PKG}`); await sleep(1000); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(8000);
   tapNav('Home'); await sleep(2500);
   // (the middle cover's description is "Play …"; Home may need a little scroll to bring the dial into view)
   const findMid = (v) => v.find((x) => /^Play /.test(x.desc || '') && x.w > 200 && x.cy > 400 && x.cy < 1800);
@@ -110,6 +112,8 @@ shot(path.join(SHOTS, '4-back.png'));
   }
   for (let i = 0; i < 5; i++) { sh('input swipe 540 700 540 1700 200'); await sleep(500); }
   await sleep(1200); h = await dumpSure();
+  shot(path.join(SHOTS, '0-home-top.png'));
+  console.log('HOME-TOP', h.filter((x) => x.desc || x.text).map((x) => `${x.desc || x.text}@${x.cx},${x.cy},w${x.w}`).slice(0, 40).join(' | '));
   let mid = findMid(h);
   for (let i = 0; i < 3 && !mid; i++) { sh('input swipe 540 1500 540 1100 300'); await sleep(1000); h = await dumpSure(); mid = findMid(h); }
   if (mid) {

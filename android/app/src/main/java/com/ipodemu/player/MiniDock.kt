@@ -38,6 +38,19 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.ime
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.Canvas
 import kotlinx.coroutines.launch
 
 /** Where the mini player is (owner, 7 Dec): the bar by default; its ✕ folds it into the song's cover in the middle of the tabs until another song
@@ -146,5 +159,138 @@ private fun DockCoverFace(snap: PlayerSnap, t: com.ipodemu.library.Track, nav: P
                 }
             }
         }
+    }
+}
+
+/** The chip's widths (dp): its most, and under [WORDS] it is just the cover (no word cut off: owner, 7 Dec). */
+object ChipFit {
+    const val MAX = 150f
+    const val MIN = 40f
+    const val WORDS = 86f
+
+    /**
+     * The header row's split (the web's top bar does the same with flex): beside a search box both shrink as the row narrows, the search box three
+     * times as fast (its basis 200, the chip's 140); beside a page's title the title keeps the room it needs and the chip has what is left.
+     * [room]: the width the title or search and the chip share; [titleWidth]: the title's one-line width, or null beside a search box.
+     * Returns the chip's width.
+     */
+    fun chipWidth(room: Float, titleWidth: Float?): Float {
+        if (titleWidth != null) return (room - titleWidth - 8f).coerceIn(MIN, MAX - 10f)
+        val over = (200f + 140f + 8f) - room
+        if (over <= 0f) return 140f
+        // (the search box keeps at least its magnifier and the What's this song? button, ~100 dp)
+        return (140f - over * 140f / (200f * 3f + 140f)).coerceAtMost(room - 100f - 8f).coerceIn(MIN, 140f)
+    }
+}
+
+/**
+ * A page's header with the playing song's chip beside its title or search box (owner, 7 Dec: the bar's ✕ makes the song a chip at the top, on every
+ * page; both shrink smoothly; a title wins; nothing cut off). [main] is the title or the search box; the chip shows only while the bar is folded away.
+ */
+@Composable
+fun HeaderWithChip(modifier: Modifier = Modifier, title: Boolean, main: @Composable () -> Unit) {
+    val app = LocalApp.current
+    val snap = rememberSnap(app.player, app.prefs)
+    val nav = LocalPlayerNav.current
+    val on = MiniDock.docked(app.ui.miniTucked, app.ui.miniCoverOnly) && snap.track != null && LocalStyle.current.modern && !LocalHardware.current
+    if (!on) { Box(modifier) { main() }; return }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    androidx.compose.ui.layout.SubcomposeLayout(modifier) { c ->
+        val room = c.maxWidth.toFloat() / density.density
+        val titleW = if (title) subcompose("measure") { main() }.first().maxIntrinsicWidth(c.maxHeight).toFloat() / density.density else null
+        val chipW = ChipFit.chipWidth(room, titleW)
+        val gap = 8.dp.roundToPx()
+        val chipPx = (chipW * density.density).toInt()
+        val mainP = subcompose("main") { main() }.first().measure(c.copy(minWidth = 0, maxWidth = (c.maxWidth - chipPx - gap).coerceAtLeast(0)))
+        val chipP = subcompose("chip") { HeaderChip(snap, nav) }.first().measure(androidx.compose.ui.unit.Constraints.fixed(chipPx, 40.dp.roundToPx()))
+        val h = maxOf(mainP.height, chipP.height)
+        layout(c.maxWidth, h) {
+            mainP.place(0, (h - mainP.height) / 2)
+            chipP.place(c.maxWidth - chipPx, (h - chipP.height) / 2)
+        }
+    }
+}
+
+/**
+ * The song as a chip: its cover with the song's progress round it, its name (rolling slowly when it doesn't fit, never cut with "…"), and bars
+ * while it plays; under [ChipFit.WORDS] wide, just the cover with the bars on it. Tap: Now Playing; hold: play / pause.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+fun NowChip(snap: PlayerSnap, nav: PlayerNav?, modifier: Modifier = Modifier) {
+    val app = LocalApp.current
+    val t = snap.track ?: return
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val cols = rememberCoverColours(t.artKey)
+    val main = Color(cols.main); val tone = Color(cols.tone)
+    val pos by rememberPosition(app.player, snap.playing)
+    val dur = app.player.durationMs
+    val frac = if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.height(40.dp).clip(RoundedCornerShape(20.dp))
+        .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(tone, Palette.surface)))
+        .drawWithContent { drawContent(); drawRoundRect(main, cornerRadius = androidx.compose.ui.geometry.CornerRadius(20.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx())) }
+        .semantics { contentDescription = "${t.title} by ${t.artist}. Open Now Playing. Hold to ${if (snap.playing) "pause" else "play"}" }
+        .combinedClickable(
+            onClick = { if (nav != null) { nav.coverFrom = null; nav.nowPlaying = true } else app.ui.requestNowPlaying() },
+            onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); app.player.toggle() })) {
+        val words = maxWidth.value >= ChipFit.WORDS
+        Row(Modifier.fillMaxSize().padding(start = 4.dp, end = if (words) 10.dp else 4.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = if (words) Arrangement.spacedBy(7.dp) else Arrangement.Center) {
+            Box(Modifier.size(32.dp).drawWithContent {
+                drawContent()
+                drawArc(Color.White.copy(alpha = .18f), 0f, 360f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+                if (frac > 0f) drawArc(main, -90f, 360f * frac, false, style = androidx.compose.ui.graphics.drawscope.Stroke(2.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+            }, contentAlignment = Alignment.Center) {
+                ArtImage(t.artKey, Modifier.size(26.dp), thumb = true, circle = true)
+                if (!words) PlayingBars(snap.playing, main, Modifier.align(Alignment.BottomEnd).size(10.dp))
+            }
+            if (words) {
+                // a name too long for the chip rolls round slowly (Modifier.basicMarquee moves only text wider than its box)
+                androidx.compose.foundation.text.BasicText("${t.title} · ${t.artist}", Modifier.weight(1f).basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1200, velocity = 28.dp),
+                    style = androidx.compose.ui.text.TextStyle(color = Palette.ink, fontSize = 12.5.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), maxLines = 1, softWrap = false)
+                PlayingBars(snap.playing, main, Modifier.size(width = 12.dp, height = 12.dp))
+            }
+        }
+    }
+}
+
+/** The header's chip, telling the pinned one whether it is on screen (scrolled off the top, or gone with its page: the pinned one shows). */
+@Composable
+private fun HeaderChip(snap: PlayerSnap, nav: PlayerNav?) {
+    val app = LocalApp.current
+    val top = androidx.compose.foundation.layout.WindowInsets.statusBars.getTop(androidx.compose.ui.platform.LocalDensity.current)
+    DisposableEffect(Unit) { onDispose { app.ui.headerChipShown = false } }
+    NowChip(snap, nav, Modifier.fillMaxSize().onGloballyPositioned { co ->
+        val shown = co.isAttached && co.positionInWindow().y >= top - 2
+        if (app.ui.headerChipShown != shown) app.ui.headerChipShown = shown
+    })
+}
+
+/** Three bars moving while the song plays, still when paused. */
+@Composable
+private fun PlayingBars(playing: Boolean, colour: Color, modifier: Modifier) {
+    val tr = androidx.compose.animation.core.rememberInfiniteTransition(label = "bars")
+    val k by tr.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(1000, easing = androidx.compose.animation.core.LinearEasing)), label = "k")
+    val still = !playing || !Tweaks.motion
+    Canvas(modifier) {
+        val w = size.width / 5f
+        for (i in 0 until 3) {
+            val ph = (k + i * .33f) % 1f
+            val hgt = if (still) .4f else .3f + .7f * kotlin.math.abs(kotlin.math.sin(ph * Math.PI)).toFloat()
+            drawRoundRect(colour, topLeft = androidx.compose.ui.geometry.Offset(i * 2 * w, size.height * (1 - hgt)), size = androidx.compose.ui.geometry.Size(w, size.height * hgt),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(w / 2))
+        }
+    }
+}
+
+/** The chip pinned at the top right while no header shows one (scrolled away, or a page without it): just the cover. */
+@Composable
+fun PinnedChip(snap: PlayerSnap, nav: PlayerNav, modifier: Modifier = Modifier) {
+    val app = LocalApp.current
+    // (not while typing: the search box is at the top then, and the keyboard is up)
+    val typing = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
+    val show = MiniDock.docked(app.ui.miniTucked, app.ui.miniCoverOnly) && snap.track != null && !nav.nowPlaying && !app.ui.headerChipShown && !typing
+    androidx.compose.animation.AnimatedVisibility(show, modifier, enter = scaleIn(spring(0.5f, 500f), initialScale = .4f) + fadeIn(tween(120)), exit = scaleOut(tween(150), targetScale = .4f) + fadeOut(tween(120))) {
+        NowChip(snap, nav, Modifier.size(40.dp).coverShadow(20.dp, 8.dp))
     }
 }

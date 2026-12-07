@@ -63,29 +63,8 @@
             </div>
         </div>
     </section>
-    @if (Player.BarDocked)
-    {
-        @* the song as its cover in the middle of the tab bar (on a PC, at the foot of the side menu), its edge the song's progress. Tap: Now Playing.
-           Swipe sideways: next or previous. Swipe up: the bar back (not while "Player as a cover" is on) *@
-        <button type="button" class="dock-cover" @key="t.Path" data-np aria-label="@($"{t.Title}. Open Now Playing. Swipe sideways to skip")" title="@t.Title"
-                style="--p: @(Player.Duration > 0 ? Math.Clamp(Player.Position / Player.Duration * 100, 0, 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) : "0")%"
-                @onpointerdown="DockDown" @onpointerup="DockUp" @onclick="DockClick">
-            <Cover ArtKey="@(Art.KeyFor(t))" Size="96" Eager="true" />
-            @if (!Player.Playing) { <span class="dock-paused" aria-hidden="true"><Icon Name="play" Size="14" /></span> }
-        </button>
-    }
 }
 @code {
-    // the cover in the tab bar: where a press started, so a swipe is told from a tap
-    double dockX, dockY; bool dockSwiped;
-    void DockDown(PointerEventArgs e) { dockX = e.ClientX; dockY = e.ClientY; dockSwiped = false; }
-    async Task DockUp(PointerEventArgs e)
-    {
-        double dx = e.ClientX - dockX, dy = e.ClientY - dockY;
-        if (Math.Abs(dx) >= 36 && Math.Abs(dx) > Math.Abs(dy)) { dockSwiped = true; if (dx < 0) await Player.Next(); else await Player.Prev(); }
-        else if (-dy >= 30 && -dy > Math.Abs(dx)) { dockSwiped = true; if (!Player.BarCoverOnly) Player.TuckBar(false); }
-    }
-    void DockClick() { if (dockSwiped) { dockSwiped = false; return; } Open(); }
     // drawn again on each tick of the player's clock: the bar shows the time and the progress line
     protected override bool FollowsTime => true;
     bool open, volumeLoaded, pipOk, pipOn, barMore;

@@ -34,6 +34,15 @@
     if (!OnSearch) { <SearchBox /> } else { <span class="top-search-gap" aria-hidden="true"></span> }
     }
     <div class="top-account">
+        @* the song as a chip beside the account while the bar is folded away (owner, 7 Dec; the phone app's MiniDock.NowChip): the cover, the name
+           (rolling slowly when it doesn't fit, never cut with "…"), bars while it plays; tap: Now Playing, hold: play / pause *@
+        @if (Player.BarDocked && Player.Current is { } now)
+        {
+            <button type="button" class="top-chip @(Player.Playing ? "" : "paused")" @ref="chipEl" aria-label="@($"{now.Title} by {now.Artist}. Open Now Playing. Hold to {(Player.Playing ? "pause" : "play")}")" title="@now.Title"
+                    @onpointerdown="ChipDown" @onpointerup="ChipUp" @onkeydown="ChipKey">
+                <span class="tc-cover"><Cover ArtKey="@(Art.KeyFor(now))" Size="64" /></span><span class="tc-name"><span>@now.Title · @now.Artist</span></span><span class="tc-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+            </button>
+        }
         <button class="avatar-btn" @onclick="() => open = !open" aria-haspopup="menu" aria-expanded="@(open ? "true" : "false")" aria-label="@("Account: " + Session.DisplayName)"><span class="avatar">@Initial</span></button>
         @if (open)
         {
@@ -64,7 +73,7 @@
                 </div>
                 @* the player bar or the song's cover in the tabs, one tap here (owner, 7 Dec); the bar's ✕ does it until the next song *@
                 <button type="button" role="menuitemcheckbox" class="am-toggle" aria-checked="@(Player.BarCoverOnly ? "true" : "false")" @onclick="ToggleCoverOnly">
-                    <Icon Name="play" Size="20" /><span><b>Player as a cover</b><small>@(Player.BarCoverOnly ? "The song's cover in the tabs, no bar" : "Off: the bar, its ✕ for the cover")</small></span><span class="switch @(Player.BarCoverOnly ? "on" : "")" aria-hidden="true"></span>
+                    <Icon Name="play" Size="20" /><span><b>Player at the top</b><small>@(Player.BarCoverOnly ? "A small chip by your account, no bar" : "Off: the bar, its ✕ for the chip")</small></span><span class="switch @(Player.BarCoverOnly ? "on" : "")" aria-hidden="true"></span>
                 </button>
                 @if (AppHost.Server) { <form method="post" action="/auth/logout" data-enhance="false"><button role="menuitem" class="k-btn-sm am-out" type="submit"><Icon Name="logout" Size="18" />Sign out</button></form> }
                 else { <a role="menuitem" class="k-btn-sm am-out" href="/signout" @onclick="() => open = false"><Icon Name="logout" Size="18" />Sign out</a> }
@@ -78,6 +87,24 @@
     [Parameter] public bool MenuOpen { get; set; }
     [Parameter] public EventCallback OnMenu { get; set; }
     bool open;
+    ElementReference chipEl;
+    DateTime chipDownAt;
+    void ChipDown(PointerEventArgs e) => chipDownAt = DateTime.UtcNow;
+    async Task ChipUp(PointerEventArgs e)
+    {
+        // held: play / pause (the phone's chip does the same); a tap: Now Playing
+        if ((DateTime.UtcNow - chipDownAt).TotalMilliseconds >= 450) await Player.Toggle(); else Player.RequestFullScreen();
+    }
+    // a name wider than the chip rolls (flacie.chipRoll measures it); looked at after each render the chip is on
+    string? rolledFor;
+    protected override async Task OnAfterRenderAsync(bool first)
+    {
+        await base.OnAfterRenderAsync(first);
+        var key = Player.BarDocked && Player.Current is { } c ? c.Path : null;
+        if (key is not null && key != rolledFor) { rolledFor = key; try { await PageJs.InvokeVoidAsync("flacie.chipRoll", chipEl); } catch (Exception) { } }
+        else if (key is null) rolledFor = null;
+    }
+    void ChipKey(KeyboardEventArgs e) { if (e.Key is "Enter" or " ") Player.RequestFullScreen(); }
     async Task ToggleCoverOnly()
     {
         Player.SetBarCoverOnly(!Player.BarCoverOnly);

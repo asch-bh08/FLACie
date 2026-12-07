@@ -2,7 +2,7 @@ import { test, expect, Page } from '@playwright/test';
 import { setupDone } from './setup-done';
 
 // Home's circle selector, mockup 11 (owner, 6 Dec): one ring round the big cover with every Quick pick and then every playlist, seven out at a
-// time. Pointing at a cover leaves the middle alone; a click picks it (never plays); the middle plays; a drag round the ring turns it and picks
+// time (since 7 Dec: a full ring, no cap). Pointing at a cover leaves the middle alone; a click picks it (never plays); the middle plays; a drag round the ring turns it and picks
 // where it stops; the switch jumps to the playlists. Nothing that shows is cut at the window's edge or hidden behind the middle.
 async function signIn(page: Page) {
   await page.goto('/login');

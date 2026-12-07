@@ -153,8 +153,9 @@ private fun shownTabs(): List<Tab> {
     return tabsFor(app.ui.guest)
 }
 
-/** Pure, unit-tested: the five tabs, Devices left out for a guest. */
-fun tabsFor(guest: Boolean): List<Tab> = Tab.entries.filter { it != Tab.DEVICES || !guest }
+/** Pure, unit-tested: the five tabs, Devices left out for a guest, and while the song's cover sits in the tabs (owner, 7 Dec: Devices is in the
+ *  account menu then, and the cover in the middle of four). */
+fun tabsFor(guest: Boolean, docked: Boolean = false): List<Tab> = Tab.entries.filter { it != Tab.DEVICES || (!guest && !docked) }
 
 /** A tab's press: a page tab switches page; Devices opens its panel. */
 @Composable
@@ -173,7 +174,7 @@ fun BottomNav(nav: PlayerNav, dock: PlayerSnap? = null) {
     Row(Modifier.fillMaxWidth().background(Palette.bg).drawBehind { drawLine(Palette.line, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), 1f) }.height(76.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         val press = tabPress(nav)
         // with the mini bar folded away the song's cover sits in the middle of the tabs (MiniDock)
-        val tabs = shownTabs(); val mid = (tabs.size + 1) / 2
+        val tabs = tabsFor(LocalApp.current.ui.guest, docked = dock != null); val mid = (tabs.size + 1) / 2
         tabs.forEachIndexed { i, t ->
             if (i == mid) DockCover(dock, nav)
             NavItem(t, t == cur && t.root != null, Modifier.weight(1f).fillMaxHeight(), dockRoom = dock != null) { press(t) }

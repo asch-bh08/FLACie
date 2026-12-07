@@ -49,6 +49,8 @@ test('a Home song pointed at before it is pressed starts without waiting for its
   await page.goto('/artist/Hires%20Lab');
   await page.getByRole('link', { name: /Lab Album/ }).first().click();
   for (const n of [0, 1, 2]) { await page.locator('.tracks .track-main').nth(n).click(); await page.waitForTimeout(600); }
+  // (Stop playing is in the bar's More since 7 Dec: the ✕ folds the bar into a cover)
+  await page.locator('.player [aria-label="More player options"]').click().catch(() => {});
   await page.locator('.player [aria-label="Stop playing and close the player"]').click().catch(() => {});
   await request.get(`${MOCK}/__stream?first=1500`);
   await page.goto('/');

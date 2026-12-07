@@ -4,6 +4,7 @@
 @inject IServiceProvider TopServices
 @implements IDisposable
 @inject PageFrame Frame
+@inject IJSRuntime PageJs
 @* Along the top, like YT Music: the logo, one search box that works from every page, and the account at the right. *@
 @* ONE APP 1k, the one frame's top bar: back (top left, the same icon on every page but the five tab roots) · the page's serif title (last word in
    italics) · up to two actions · the account. A tab root shows the logo where back would be. *@
@@ -61,6 +62,10 @@
                     @if (Dls.Allowed) { <a role="menuitem" class="k-slot" href="/downloads" @onclick="() => open = false"><Icon Name="download" Size="22" /><span>Downloads</span></a> }
                 }
                 </div>
+                @* the player bar or the song's cover in the tabs, one tap here (owner, 7 Dec); the bar's ✕ does it until the next song *@
+                <button type="button" role="menuitemcheckbox" class="am-toggle" aria-checked="@(Player.BarCoverOnly ? "true" : "false")" @onclick="ToggleCoverOnly">
+                    <Icon Name="play" Size="20" /><span><b>Player as a cover</b><small>@(Player.BarCoverOnly ? "The song's cover in the tabs, no bar" : "Off: the bar, its ✕ for the cover")</small></span><span class="switch @(Player.BarCoverOnly ? "on" : "")" aria-hidden="true"></span>
+                </button>
                 @if (AppHost.Server) { <form method="post" action="/auth/logout" data-enhance="false"><button role="menuitem" class="k-btn-sm am-out" type="submit"><Icon Name="logout" Size="18" />Sign out</button></form> }
                 else { <a role="menuitem" class="k-btn-sm am-out" href="/signout" @onclick="() => open = false"><Icon Name="logout" Size="18" />Sign out</a> }
             </div>
@@ -73,6 +78,11 @@
     [Parameter] public bool MenuOpen { get; set; }
     [Parameter] public EventCallback OnMenu { get; set; }
     bool open;
+    async Task ToggleCoverOnly()
+    {
+        Player.SetBarCoverOnly(!Player.BarCoverOnly);
+        try { await PageJs.InvokeVoidAsync("flacie.stash", "flacie.dock", Player.BarCoverOnly ? "1" : "0"); } catch (Exception) { }
+    }
     bool OnSearch => new Uri(Nav.Uri).AbsolutePath == "/search";
     string Initial => Session.DisplayName.Length > 0 ? Session.DisplayName[..1].ToUpperInvariant() : "?";
 

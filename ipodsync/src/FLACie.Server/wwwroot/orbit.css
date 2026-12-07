@@ -1014,3 +1014,48 @@ html:not(.old-playlist) .fav-page > .pl-hero { min-height: 0; }
 /* the count line inside the ring, under the big cover (owner, 7 Dec: "full dial, the text in the dial under the cover art") */
 .odial-stage > .odial-count { position: absolute; left: 50%; top: calc(50% + var(--odial-s) / 2 + 10px); transform: translateX(-50%); z-index: 45; pointer-events: none;
   padding: 4px 10px; border-radius: 999px; background: #0000005c; text-shadow: 0 1px 6px #000c; }
+/* no room inside (a phone's smaller ring, full of covers): just under the dial */
+.odial-stage.count-out { margin-bottom: 34px; }
+.odial-stage.count-out > .odial-count { top: calc(100% + 6px); }
+
+/* ---- the player bar's ✕ and the song's cover in the tabs (owner, 7 Dec: the bar "is in the way a lot"; the phone app the same, MiniDock.kt) ----
+   The ✕ folds the bar down into the cover; the next song picked, a swipe up on the cover, or turning "Player as a cover" off grows it back.
+   The cover sits in the middle of the tab bar on a phone-width window (the tabs part for it) and at the foot of the side menu on a PC.
+   Only scale, translate and opacity move. */
+.player { transform-origin: 50% 100%; transition: scale .46s cubic-bezier(.3, 1.35, .5, 1), translate .46s cubic-bezier(.3, 1.35, .5, 1), opacity .18s; }
+.player.docked { scale: .1; translate: 0 48px; opacity: 0; pointer-events: none;
+  transition: scale .26s cubic-bezier(.5, 0, .9, .6), translate .26s cubic-bezier(.5, 0, .9, .6), opacity .18s .08s; }
+body:has(.player.docked) .content { padding-bottom: calc(var(--tabs) + 100px); }
+/* (a PC's Now Playing stops above the bar: down to the foot with the bar folded away. A phone-width one already fills the screen: left alone, it
+   stopped short and the page showed under it, owner 7 Dec) */
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) { body:has(.player.docked) .np { bottom: 0; } }
+/* the cover steps aside while Now Playing is open */
+body.np-open .dock-cover, body:has(.np) .dock-cover { opacity: 0; pointer-events: none; }
+body:has(.player.docked) .toast { bottom: calc(var(--tabs, 0px) + 18px); }
+.bar-tuck { opacity: .7; }
+.bar-tuck:hover, .bar-tuck:focus-visible { opacity: 1; }
+.dock-cover { position: fixed; z-index: 40; width: 62px; height: 62px; padding: 4px; border: 0; border-radius: 18px; cursor: pointer; touch-action: none;
+  left: calc(var(--rail) / 2 - 31px); bottom: 18px;
+  background: conic-gradient(var(--accent) 0 var(--p, 0%), #ffffff2a var(--p, 0%) 100%); box-shadow: 0 10px 26px #000c;
+  animation: dock-pop .5s cubic-bezier(.3, 1.5, .5, 1) .12s both; transition: scale .15s; }
+.dock-cover:active { scale: .94; }
+.dock-cover .cover, .dock-cover img { display: block; width: 100% !important; height: 100% !important; border-radius: 14px !important; }
+.dock-paused { position: absolute; inset: 4px; border-radius: 14px; display: grid; place-items: center; background: #0008; color: var(--ink, #f4efe6); }
+.dock-cover:focus-visible { outline: 2px solid #f4efe6; outline-offset: 3px; }
+@keyframes dock-pop { from { scale: 0; rotate: -14deg; opacity: 0; } 60% { opacity: 1; } }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
+  /* Devices leaves the tabs while the cover is there (it is in the More panel at this width) and the four part in the middle for it (owner, 7 Dec) */
+  body:has(.dock-cover) .rail .rail-main > a.rail-tab { display: none !important; }
+  body:has(.dock-cover) .rail-main { display: grid; grid-template-columns: 1fr 1fr 70px 1fr 1fr; width: 100%; }
+  body:has(.dock-cover) .rail-main > a:nth-child(3) { grid-column: 4; }
+  .dock-cover { left: 50%; margin-left: -31px; bottom: calc(env(safe-area-inset-bottom, 0px) + var(--tabs) - 46px); }
+}
+@media (prefers-reduced-motion: reduce) { .player, .player.docked { transition: none; } .dock-cover { animation: none; } }
+:root.pref-calm .player, :root.pref-calm .player.docked { transition: none; } :root.pref-calm .dock-cover { animation: none; }
+/* the More panel's switch row */
+.account-menu.am-more .am-toggle { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0 0 10px; padding: 12px 14px; border: 0; border-radius: 16px;
+  background: color-mix(in srgb, var(--ink, #f4efe6) 6%, transparent); color: inherit; text-align: left; cursor: pointer; font: inherit; }
+.am-toggle > span:not(.switch) { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.am-toggle small { opacity: .7; font-size: 12.5px; }
+.switch.on { background: var(--accent); }
+.switch.on::after { transform: translateX(18px); }

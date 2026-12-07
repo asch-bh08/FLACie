@@ -5,7 +5,7 @@
     @if (Player.DjPanelOpen && Player.Dj is not null) { <DjPanel /> }
     @if (open) { var g = openGen; <NowPlaying @key="g" OnClosing="() => closingGen = g" OnClose="() => { if (g == openGen) open = false; }" /> }
     @* data-pip-*: what the mini player (flacie-pip.js) shows beside the song: the next song and the seek bar's loudness shape *@
-    <section class="player" aria-label="Player" @ref="barEl" data-pip-path="@t.Path" data-pip-next="@NextLine()">
+    <section class="player @(Player.BarDocked ? "docked" : "")" aria-label="Player" @ref="barEl" inert="@Player.BarDocked" data-pip-path="@t.Path" data-pip-next="@NextLine()">
         <input class="bar-progress" type="range" min="0" max="@Math.Max(1, Player.Duration)" step="1" value="@hold.Value(Player.Position)" aria-label="Seek" aria-valuetext="@Spoken(Player.Position, Player.Duration)" style="@Fill(hold.Value(Player.Position), Player.Duration)" @onpointerdown="hold.Press" @onpointerup="hold.Release" @onpointercancel="hold.Release" @oninput="hold.Input" @onchange="OnSeek" />
         @* a phone: the progress goes all the way round the floating bar's edge from the top middle, as the frame round Now Playing's cover and the
            phone app's mini player (owner, 29 Nov); flacie.barRing draws the edge, the dash is how far the song is *@
@@ -50,18 +50,42 @@
                             @* a narrow window or an upright tablet (761-1000 wide): shuffle and repeat leave the bar so every button fits, and wait here *@
                             <button role="menuitem" class="bar-narrow @(Player.Shuffle ? "on" : "")" @onclick="() => { Player.ToggleShuffle(); barMore = false; }" aria-label="Shuffle @(Player.Shuffle ? "on" : "off")"><Icon Name="shuffle" Size="18" /><span><b>Shuffle@(Player.Shuffle ? " (on)" : "")</b><small>Play this queue in any order</small></span></button>
                             <button role="menuitem" class="bar-narrow @(Player.Repeat > 0 ? "on" : "")" @onclick="() => { Player.CycleRepeat(); barMore = false; }" aria-label="@(Player.Repeat switch { 1 => "Repeat all", 2 => "Repeat one", _ => "Repeat off" })"><Icon Name="@(Player.Repeat == 2 ? "repeat-one" : "repeat")" Size="18" /><span><b>@(Player.Repeat switch { 1 => "Repeat all", 2 => "Repeat one", _ => "Repeat" })</b><small>Off, the whole queue, or this song</small></span></button>
+                            <button role="menuitem" @onclick="async () => { barMore = false; await Player.StopAsync(); }" aria-label="Stop playing and close the player"><Icon Name="x" Size="18" /><span><b>Stop playing</b><small>Close the player</small></span></button>
                             @if (pipOk) { <button role="menuitem" class="@(pipOn ? "on" : "")" @onclick="async () => { barMore = false; await TogglePip(); }" aria-label="Mini player (picture in picture)"><Icon Name="pip" Size="18" /><span><b>Mini player@(pipOn ? " (on)" : "")</b><small>Cover and controls on top of other tabs</small></span></button> }
                         </div>
                     }
                 </div>
                 <VolumeControl />
                 <button class="icon-btn" data-np @onclick="Open" aria-label="Full screen player" title="Full screen player"><Icon Name="expand" /></button>
-                <button class="icon-btn" @onclick="Player.StopAsync" aria-label="Stop playing and close the player" title="Stop playing"><Icon Name="x" /></button>
+                @* the ✕ folds the bar into the song's cover in the tab bar (owner, 7 Dec: the bar was "in the way a lot"); the next song picked brings it
+                   back. Stop playing is in More now *@
+                <button class="icon-btn bar-tuck" @onclick="() => Player.TuckBar(true)" aria-label="Hide the bar" title="Hide the bar: the song becomes a cover"><Icon Name="x" /></button>
             </div>
         </div>
     </section>
+    @if (Player.BarDocked)
+    {
+        @* the song as its cover in the middle of the tab bar (on a PC, at the foot of the side menu), its edge the song's progress. Tap: Now Playing.
+           Swipe sideways: next or previous. Swipe up: the bar back (not while "Player as a cover" is on) *@
+        <button type="button" class="dock-cover" @key="t.Path" data-np aria-label="@($"{t.Title}. Open Now Playing. Swipe sideways to skip")" title="@t.Title"
+                style="--p: @(Player.Duration > 0 ? Math.Clamp(Player.Position / Player.Duration * 100, 0, 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) : "0")%"
+                @onpointerdown="DockDown" @onpointerup="DockUp" @onclick="DockClick">
+            <Cover ArtKey="@(Art.KeyFor(t))" Size="96" Eager="true" />
+            @if (!Player.Playing) { <span class="dock-paused" aria-hidden="true"><Icon Name="play" Size="14" /></span> }
+        </button>
+    }
 }
 @code {
+    // the cover in the tab bar: where a press started, so a swipe is told from a tap
+    double dockX, dockY; bool dockSwiped;
+    void DockDown(PointerEventArgs e) { dockX = e.ClientX; dockY = e.ClientY; dockSwiped = false; }
+    async Task DockUp(PointerEventArgs e)
+    {
+        double dx = e.ClientX - dockX, dy = e.ClientY - dockY;
+        if (Math.Abs(dx) >= 36 && Math.Abs(dx) > Math.Abs(dy)) { dockSwiped = true; if (dx < 0) await Player.Next(); else await Player.Prev(); }
+        else if (-dy >= 30 && -dy > Math.Abs(dx)) { dockSwiped = true; if (!Player.BarCoverOnly) Player.TuckBar(false); }
+    }
+    void DockClick() { if (dockSwiped) { dockSwiped = false; return; } Open(); }
     // drawn again on each tick of the player's clock: the bar shows the time and the progress line
     protected override bool FollowsTime => true;
     bool open, volumeLoaded, pipOk, pipOn, barMore;
@@ -195,6 +219,8 @@
             volumeLoaded = true;
             try { await Player.LoadVolumeAsync(); await Player.LoadAutoplayAsync(); } catch (InvalidOperationException) { }
             Player.SetStashKey(Session.Jellyfin?.UserId ?? Session.Nas?.User ?? "guest");
+            // "Player as a cover" (the More panel), kept in this browser
+            try { if (await PageJs.InvokeAsync<string?>("flacie.unstash", "flacie.dock") == "1") Player.SetBarCoverOnly(true); } catch (Exception) { }
             _ = Player.RestoreAsync(Session);
             _ = RegisterClient();
             try { pipOk = await PageJs.InvokeAsync<bool>("flacie.pipSupported"); StateHasChanged(); } catch (Exception) { }

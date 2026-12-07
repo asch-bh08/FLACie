@@ -3406,6 +3406,7 @@ internal fun AccountAction() {
                 AccountPick.IMPORT -> app.ui.importOpen = true
                 AccountPick.AUDIO_TEST -> app.ui.headphonesOpen = true
                 AccountPick.SETTINGS -> { nav.nowPlaying = false; nav.push(Screen.Settings) }
+                AccountPick.DEVICES -> { nav.nowPlaying = false; nav.selectTab(Tab.DEVICES) }
                 AccountPick.SIGN_OUT -> { app.account.signOut(); app.ui.setLogin("") }
             }
         }
@@ -3414,12 +3415,13 @@ internal fun AccountAction() {
 
 /** What More (the account menu) offers, in the web's order (TopBar.razor): Account, Settings, Import music, Car mode, Audio test, Retro, then
  * Server admin and Downloads (administrators), and Sign out apart at the end. */
-enum class AccountPick { ACCOUNT, SETTINGS, IMPORT, CAR, AUDIO_TEST, RETRO, DASHBOARD, DOWNLOADS, SIGN_OUT }
+enum class AccountPick { ACCOUNT, SETTINGS, DEVICES, IMPORT, CAR, AUDIO_TEST, RETRO, DASHBOARD, DOWNLOADS, SIGN_OUT }
 
 /** The menu's items for this person: the administrators' two only for administrators; Sign out only when signed in. Pure, unit-tested. */
-fun accountPicks(admin: Boolean, signedIn: Boolean): List<AccountPick> = buildList {
+fun accountPicks(admin: Boolean, signedIn: Boolean, devices: Boolean = false): List<AccountPick> = buildList {
     // Import is for everyone (owner, 30 Nov): the server decides per song what it may fetch
-    add(AccountPick.ACCOUNT); add(AccountPick.SETTINGS); if (signedIn) add(AccountPick.IMPORT); add(AccountPick.CAR); add(AccountPick.AUDIO_TEST); add(AccountPick.RETRO)
+    // Devices here while the song's cover has its place in the tabs ([tabsFor])
+    add(AccountPick.ACCOUNT); add(AccountPick.SETTINGS); if (devices) add(AccountPick.DEVICES); if (signedIn) add(AccountPick.IMPORT); add(AccountPick.CAR); add(AccountPick.AUDIO_TEST); add(AccountPick.RETRO)
     if (admin) { add(AccountPick.DASHBOARD); add(AccountPick.DOWNLOADS) }
     if (signedIn) add(AccountPick.SIGN_OUT)
 }
@@ -3455,13 +3457,15 @@ private fun AccountMenu(name: String, onClose: () -> Unit, onPick: (AccountPick)
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(sc.onBg.copy(alpha = .1f)))
             // ONE APP 1f, the redesigned More: every place as a kit slot, three to a row, and Sign out apart as a small button (the web's TopBar is the same)
-            val picks = accountPicks(app.ui.isAdmin && !app.ui.guest, app.prefs.accountKind.isNotEmpty())
+            val dockedTabs = !app.ui.guest && (app.ui.miniTucked || app.ui.miniCoverOnly) && app.player.current != null && !NavRailRule.useRail(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())
+            val picks = accountPicks(app.ui.isAdmin && !app.ui.guest, app.prefs.accountKind.isNotEmpty(), devices = dockedTabs)
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (row in picks.filter { it != AccountPick.SIGN_OUT }.chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (pick in row) {
                         val (label, glyph) = when (pick) {
                             AccountPick.ACCOUNT -> "Account" to Glyph.ARTIST
                             AccountPick.SETTINGS -> "Settings" to Glyph.GEAR
+                            AccountPick.DEVICES -> "Devices" to Glyph.DEVICES
                             AccountPick.IMPORT -> "Import music" to Glyph.IMPORT
                             AccountPick.CAR -> "Car mode" to Glyph.CAR
                             AccountPick.AUDIO_TEST -> "Audio test" to Glyph.HEADPHONES

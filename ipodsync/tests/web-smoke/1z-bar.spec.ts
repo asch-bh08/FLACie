@@ -83,7 +83,7 @@ test.describe('on a phone', () => {
     expect(p.y + p.height).toBeLessThanOrEqual(844 - 62);
     expect(p.x).toBeGreaterThanOrEqual(8); expect(p.x + p.width).toBeLessThanOrEqual(382);
     expect(parseFloat(await page.locator('.player').evaluate((e) => getComputedStyle(e).borderTopLeftRadius))).toBeGreaterThanOrEqual(16);
-    for (const sel of ['.player .play', '.player button[aria-label="Next"]', '.player button[aria-label="Stop playing and close the player"]']) {
+    for (const sel of ['.player .play', '.player button[aria-label="Next"]', '.player button[aria-label="Hide the bar"]']) {
       const b = (await page.locator(sel).first().boundingBox())!;
       expect(b.y + b.height, sel).toBeLessThanOrEqual(844 - 62);
       expect(b.x + b.width, sel).toBeLessThanOrEqual(390);
@@ -97,7 +97,7 @@ test.describe('on a PC', () => {
   test('every control of today\'s bar is still there', async ({ page }) => {
     // (Retro and the mini player are in the bar's More menu, in words: owner, 7 Nov)
     await page.locator('.player').getByRole('button', { name: 'More player options' }).click();
-    for (const label of [/^Shuffle/, 'Previous', /^(Pause|Play)$/, 'Next', /^Repeat/, 'Retro', 'Mute', 'Full screen player', 'Stop playing and close the player', 'Open Now Playing'])
+    for (const label of [/^Shuffle/, 'Previous', /^(Pause|Play)$/, 'Next', /^Repeat/, 'Retro', 'Mute', 'Full screen player', 'Hide the bar', 'Open Now Playing'])
       await expect(page.locator('.player').getByRole(label === 'Retro' ? 'menuitem' : 'button', { name: label }).first(), String(label)).toBeVisible();
     await expect(page.locator('.player .seek input')).toBeVisible();
     await expect(page.locator('.player input[aria-label="Volume"]')).toBeVisible();

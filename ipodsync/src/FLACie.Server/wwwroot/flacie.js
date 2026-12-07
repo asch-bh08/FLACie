@@ -2651,11 +2651,25 @@ document.addEventListener("click", (e) => {
     const each = 2 * Math.PI * R / Math.max(n0, 1) / 1.1;
     if (n0 && each < cd) { cd = Math.max(44, each); R = half - cd * .55 - 2; }
     d.cd = cd; d.R = R; d.cx = W / 2; d.cy = H / 2;
-    d.S = Math.min((d.R - d.cd * .62) * 1.38, W * .5);
+    // (the big cover leaves 30 px of the ring's inside under it for the count line, so the line never sits on the covers at the foot)
+    d.S = Math.min((d.R - d.cd * .62) * 1.38, W * .5, 2 * (d.R - d.cd * .5 - 30));
     const fit = Math.max(4, Math.floor(2 * Math.PI * d.R / (d.cd * 1.1)));
     if (n0 <= fit) { d.step = 2 * Math.PI / Math.max(n0, 4); d.vis = n0 + 1; }
     // (an odd number of slots: the same count each side of the top, every slot filled)
     else { const k = fit % 2 ? fit : fit - 1; d.step = 2 * Math.PI / k; d.vis = (k - 1) / 2 + .45; }
+    // the count line goes inside the ring, under the big cover, where it misses every cover; else just under the dial (owner, 7 Dec: "the text
+    // under it or in the dial under the cover art")
+    const cnt = d.stage.querySelector(".odial-count");
+    if (cnt) {
+      const w = (cnt.offsetWidth || 150) / 2 + 4, y0 = d.S / 2 + 6, y1 = y0 + (cnt.offsetHeight || 22) + 8, h = d.cd / 2;
+      let hit = false;
+      for (let o = -Math.floor(Math.min(n0, 64) / 2); o <= Math.floor(Math.min(n0, 64) / 2) && !hit; o++) {
+        if (Math.abs(o) > d.vis) continue;
+        const a = -Math.PI / 2 + o * d.step, x = d.R * Math.cos(a), y = d.R * Math.sin(a);
+        if (x + h > -w && x - h < w && y + h > y0 && y - h < y1) hit = true;
+      }
+      d.stage.classList.toggle("count-out", hit);
+    }
     d.items = [...d.stage.querySelectorAll(".odial-item")]; d.n = d.items.length;
     for (const el of d.items) { el.style.width = d.cd + "px"; el.style.height = d.cd + "px"; }
     d.stage.style.setProperty("--odial-s", d.S + "px");

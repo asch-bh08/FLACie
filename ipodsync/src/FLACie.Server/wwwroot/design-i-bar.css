@@ -67,7 +67,7 @@
   .player .bar-controls .buttons { gap: 6px; }
   .player .play { width: 54px; height: 44px; border-radius: 16px; }
   .player .bar-controls .buttons .icon-btn:nth-child(2), .player .bar-controls .buttons .icon-btn:nth-child(4) { width: 42px; height: 40px; }
-  .player .bar-right > :not([aria-label^="Stop"]) { display: none; }
+  .player .bar-right > :not(.bar-tuck) { display: none; }   /* (the ✕, which folds the bar into the cover since 7 Dec; it stopped playing before) */
   .player .bar-progress { top: auto; bottom: -8px; left: 16px; right: 16px; width: calc(100% - 32px); }
   /* the progress round the card's whole edge (the ring), not a line at its foot; the line still seeks, unseen (owner, 29 Nov) */
   .player .bar-ring { display: block; }

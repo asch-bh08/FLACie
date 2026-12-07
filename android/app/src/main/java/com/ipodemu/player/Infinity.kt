@@ -79,11 +79,24 @@ object DialLayout {
         var cover = (half * .36f).coerceAtMost(118f); var radius = half - cover * .55f - 2f
         val each = (2 * Math.PI * radius / maxOf(n, 1) / 1.1).toFloat()
         if (n > 0 && each < cover) { cover = maxOf(36f, each); radius = half - cover * .55f - 2f }
-        val sizes = Sizes(cover, radius, minOf((radius - cover * .62f) * 1.38f, width * .5f))
+        // (the big cover leaves 30 dp of the ring's inside under it for the count line)
+        val sizes = Sizes(cover, radius, minOf((radius - cover * .62f) * 1.38f, width * .5f, 2 * (radius - cover * .5f - 30f)))
         val fit = maxOf(4, kotlin.math.floor(2 * Math.PI * radius / (cover * 1.1)).toInt())
         if (n <= fit) return Ring(2 * Math.PI / maxOf(n, 4), n + 1f, sizes)
         val k = if (fit % 2 == 1) fit else fit - 1
         return Ring(2 * Math.PI / k, (k - 1) / 2f + .45f, sizes)
+    }
+    /** Whether the count line (about [labelW] dp wide) fits inside the ring under the big cover, clear of every cover; else it goes under the dial. */
+    fun countInside(r: Ring, n: Int, labelW: Float = 150f, labelH: Float = 24f): Boolean {
+        val w = labelW / 2 + 4; val y0 = r.sizes.middle / 2 + 6; val y1 = y0 + labelH + 8; val h = r.sizes.cover / 2
+        val m = minOf(n, 64) / 2
+        for (o in -m..m) {
+            if (kotlin.math.abs(o) > r.visible) continue
+            val a = -Math.PI / 2 + o * r.step
+            val x = (r.sizes.radius * Math.cos(a)).toFloat(); val y = (r.sizes.radius * Math.sin(a)).toFloat()
+            if (x + h > -w && x - h < w && y + h > y0 && y - h < y1) return false
+        }
+        return true
     }
     fun angle(o: Float, step: Double): Double = -Math.PI / 2 + o * step
     /** On a full ring: a little smaller away from the top. */
@@ -161,6 +174,7 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
         val side = minOf(w - 8f, 620f, androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .66f)
         val ring = DialLayout.ring(side, n, w)
         val sz = ring.sizes
+        val countIn = DialLayout.countInside(ring, n)
         val c = side / 2
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             // the switch: one set or the other; a sideways swipe on it swaps too
@@ -244,7 +258,7 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                     drawPath(Path().apply { moveTo(size.width / 2, 0f); lineTo(size.width, size.height); lineTo(0f, size.height); close() }, Color(0xFFF4EFE6))
                 }
                 // where we are, inside the ring under the big cover (owner, 7 Dec: the ring is full, no gap left for it)
-                Box(Modifier.align(Alignment.Center).offset(y = (sz.middle / 2 + 18f).dp).clip(RoundedCornerShape(50)).background(Color(0x5C000000)).padding(horizontal = 10.dp, vertical = 3.dp)) {
+                if (countIn) Box(Modifier.align(Alignment.Center).offset(y = (sz.middle / 2 + 18f).dp).clip(RoundedCornerShape(50)).background(Color(0x5C000000)).padding(horizontal = 10.dp, vertical = 3.dp)) {
                     MonoLabel(if (onList) "Your playlists  ${pick + 1}/${n}" else "Quick picks  ${pick + 1}/${n}", color = sc.onBg.copy(alpha = .85f))
                 }
                 // the chosen one, big in the middle, a rounded square; a tap plays it
@@ -266,6 +280,8 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                     }
                 }
             }
+            // no room inside the ring for the count: just under the dial
+            if (!countIn) MonoLabel(if (onList) "Your playlists  ${pick + 1}/${n}" else "Quick picks  ${pick + 1}/${n}", color = sc.onBg.copy(alpha = .75f))
             Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 MonoLabel(if (onList) "Playlist" else if (cur.now) "Playing now" else "Quick pick", color = sc.accent)
                 SerifTitle(cur.title, size = 24f, maxLines = 1, align = TextAlign.Center, italicWords = 0)

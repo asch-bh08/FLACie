@@ -364,6 +364,8 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     public async Task Play(IReadOnlyList<Track> list, int index, string? context = null, string? contextId = null, string? listenContext = null)
     {
         if (list.Count == 0) return;
+        // another song picked brings a bar closed with its ✕ back (owner, 7 Dec; the phone app the same)
+        BarTucked = false;
         if (Interceptor?.Play(list, index) == true) return;
         await StartAsync(list, index, 0, false, context, contextId, listenContext: listenContext);
     }
@@ -846,6 +848,14 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     public bool DjOn => dj is not null && session is not null && DjRules.EffectiveOn(dj.Settings(session), DjSurface, ContextId, QueueDj);
 
     /// <summary>The DJ panel is showing (the DJ button in the player bar and Now Playing opens it; it holds the on/off switch and every DJ setting).</summary>
+    /// <summary>The player bar was closed with its ✕: the song is a cover in the tab bar until another song is picked or the page is opened again (not saved).</summary>
+    public bool BarTucked { get; private set; }
+    /// <summary>The More panel's "Player as a cover": the cover always, never the bar (kept in the browser, flacie.dock).</summary>
+    public bool BarCoverOnly { get; private set; }
+    public bool BarDocked => BarTucked || BarCoverOnly;
+    public void TuckBar(bool v) { if (BarTucked == v) return; BarTucked = v; Changed?.Invoke(); }
+    public void SetBarCoverOnly(bool v) { BarCoverOnly = v; if (!v) BarTucked = false; Changed?.Invoke(); }
+
     public bool DjPanelOpen { get; private set; }
     public void ToggleDjPanel() { DjPanelOpen = !DjPanelOpen; Changed?.Invoke(); }
     public void CloseDjPanel() { if (!DjPanelOpen) return; DjPanelOpen = false; Changed?.Invoke(); }

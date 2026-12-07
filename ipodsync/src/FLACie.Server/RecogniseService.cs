@@ -220,3 +220,24 @@ public sealed class RecogniseService(JellyfinClient jf, IHttpClientFactory hf, D
         return (int)Math.Clamp(Math.Round(100 * Math.Max(0, m.Score - 3) / total), 0, 99);
     }
 }
+
+/// <summary>
+/// Starts the library's fingerprinting without waiting for a song to be played (it used to start on the first song's waveform request): after a
+/// deploy the whole library is fingerprinted again (version 3, 7 Dec) and the owner may be away. Looks every few minutes for a signed-in session.
+/// </summary>
+public sealed class RecogniseStarter(SessionStore sessions, RecogniseService rec) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stop)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromMinutes(2), stop);
+            while (!stop.IsCancellationRequested)
+            {
+                if (sessions.Active.FirstOrDefault(s => !s.Loading && s.Jellyfin is not null && s.Library.Songs.Count > 0) is { } s) rec.Prime(s);
+                await Task.Delay(TimeSpan.FromMinutes(5), stop);
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+}

@@ -162,6 +162,7 @@ builder.Services.AddHostedService<LibrarySyncService>();
 builder.Services.AddSingleton<LyricsSyncService>();
 // "What's this song?" against the library's own fingerprints (6 Dec)
 builder.Services.AddSingleton<RecogniseService>();
+builder.Services.AddHostedService<RecogniseStarter>();   // fingerprinting starts without waiting for a song to play (7 Dec)
 builder.Services.AddSingleton<RemixSearch>();
 builder.Services.AddSingleton<IRemixSearch>(sp => sp.GetRequiredService<RemixSearch>());
 builder.Services.AddSingleton<ILyricsTiming>(sp => sp.GetRequiredService<LyricsSyncService>());

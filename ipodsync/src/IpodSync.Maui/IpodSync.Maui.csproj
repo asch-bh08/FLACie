@@ -30,7 +30,7 @@
         <!-- Versions -->
         <!-- three parts only: MAUI refuses 1.0.149.2 (its newer Resizetizer checks, new PC 1 Dec); the installer's own four-part number is InstallerVersion -->
         <ApplicationDisplayVersion>1.0.149</ApplicationDisplayVersion>
-        <InstallerVersion>1.0.149.20</InstallerVersion>
+        <InstallerVersion>1.0.149.21</InstallerVersion>
         <!-- Android versionCode: must go up with every APK released, or phones refuse the update. -->
         <ApplicationVersion>92</ApplicationVersion>
 

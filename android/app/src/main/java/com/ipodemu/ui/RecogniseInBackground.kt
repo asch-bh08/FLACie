@@ -63,11 +63,16 @@ class RecogniseListenService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    private var job: kotlinx.coroutines.Job? = null
+    private var resumeAfter = false
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         channel(this)
-        val n = NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat_flacie).setContentTitle("Listening…")
-            .setContentText("What's this song? Ten seconds").setOngoing(true).setSilent(true).setProgress(0, 0, true).build()
+        // the listening notification's Stop
+        if (intent?.action == STOP) { job?.cancel(); return START_NOT_STICKY }
+        resumeAfter = resumeAfter || intent?.getBooleanExtra("resume", false) == true
         try {
+            val n = listening(1, 0)
             if (Build.VERSION.SDK_INT >= 30) startForeground(LISTEN_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE) else startForeground(LISTEN_ID, n)
         } catch (e: Exception) {
             // the mic can't be used from here (Android refused the start): the listen screen instead
@@ -75,33 +80,38 @@ class RecogniseListenService : Service() {
             startActivity(Intent(this, MainActivity::class.java).setAction(AppShortcuts.RECOGNISE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             stopSelf(); return START_NOT_STICKY
         }
-        if (!busy) { busy = true; scope.launch { listen() } }
+        if (!busy) { busy = true; job = scope.launch { listen() } }
         return START_NOT_STICKY
     }
+
+    /** "Listening… 4 s", its bar filling over the go, and Stop (owner, 7 Dec: "not very clear that it's listening or what options you have"). */
+    private fun listening(round: Int, ms: Long) = NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat_flacie)
+        .setContentTitle("What's this song? " + Recognise.listenTitle(round))
+        .setContentText(Recognise.listenSub(round, ms))
+        .setOngoing(true).setSilent(true).setOnlyAlertOnce(true)
+        .setProgress(Recognise.CLIP_MS.toInt(), ms.toInt().coerceIn(0, Recognise.CLIP_MS.toInt()), false)
+        .addAction(0, "Stop", PendingIntent.getService(this, 6, Intent(this, RecogniseListenService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        .build()
 
     private suspend fun listen() {
         val app = App.of(this)
         // FLACie's own song would only be heard back: paused while it listens, carried on after unless a song was picked
-        val wasPlaying = app.player.isPlaying
-        if (wasPlaying) app.player.pause()
-        val file = File(cacheDir, "recognise-bg.m4a")
-        val rec = startRecorder(this, file)
-        var text: Answer
-        if (rec == null) text = Answer("The mic is busy", "Another app is using it. Try again in a moment.")
-        else {
-            val start = SystemClock.elapsedRealtime()
-            var ok = false
-            try { while (SystemClock.elapsedRealtime() - start < Recognise.CLIP_MS) delay(200); ok = true } finally { ok = stopRecorder(rec) && ok }
-            text = if (!ok) Answer("The recording didn't come through", "Try again.")
-            else {
-                update("Checking your library…")
-                val bytes = withContext(Dispatchers.IO) { try { file.readBytes() } catch (_: Exception) { ByteArray(0) }.also { file.delete() } }
-                try { answer(app, withContext(Dispatchers.IO) { RecogniseWeb.send(app.prefs, bytes) }, start) }
-                catch (e: RecogniseWeb.Failed) { Answer("Couldn't check it", Recognise.problem(e.code)) }
-            }
-        }
+        val wasPlaying = app.player.isPlaying || resumeAfter
+        if (app.player.isPlaying) app.player.pause()
+        val byPath = app.library.byPath()
+        fun have(h: Recognise.Hit) = byPath[h.path] != null || (h.title.isNotBlank() && app.library.findSong(h.title, h.artist) != null)
+        var lastShown = -1L
+        val nm = getSystemService(NotificationManager::class.java)
+        var text: Answer? = null
+        try {
+            val res = com.ipodemu.player.RecogniseListen.run(this, app.prefs, ::have,
+                onTick = { round, ms, _ -> val sec = ms / 1000 + round * 100; if (sec != lastShown) { lastShown = sec; nm.notify(LISTEN_ID, listening(round, ms)) } },
+                onChecking = { update("Checking your library…") })
+            text = if (res.reply == null) Answer("Couldn't check it", res.problem ?: "Try again.")
+            else { com.ipodemu.player.RecogniseListen.Last.keep(res.reply, res.clipStart); answer(app, res.reply, res.clipStart) }
+        } catch (_: kotlinx.coroutines.CancellationException) { text = null }
         if (wasPlaying && !app.player.isPlaying) app.player.resume()
-        show(text)
+        text?.let { show(it) }
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -136,7 +146,8 @@ class RecogniseListenService : Service() {
 
     private fun show(a: Answer) {
         fun pending(code: Int, i: Intent) = PendingIntent.getActivity(this, code, i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val open = pending(1, Intent(this, MainActivity::class.java).setAction(AppShortcuts.RECOGNISE))
+        // a tap on the answer opens it in FLACie, never a new listen (owner, 7 Dec)
+        val open = pending(1, Intent(this, MainActivity::class.java).setAction(SHOW))
         val b = NotificationCompat.Builder(this, CHANNEL_RESULT).setSmallIcon(R.drawable.ic_stat_flacie).setContentTitle(a.title).setContentText(a.text)
             .setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH).setContentIntent(open)
         if (a.path != null) {
@@ -156,6 +167,10 @@ class RecogniseListenService : Service() {
         const val RESULT_ID = 4712
         /** The answer's "Carry on" and "Play": MainActivity plays [path] from [atMs]. */
         const val PLAY = "app.flacie.action.RECOGNISED_PLAY"
+        /** The answer notification's tap: MainActivity opens "What's this song?" on that answer. */
+        const val SHOW = "app.flacie.action.RECOGNISED_SHOW"
+        /** The listening notification's Stop. */
+        const val STOP = "app.flacie.action.RECOGNISE_STOP"
 
         fun channel(ctx: Context) {
             val nm = ctx.getSystemService(NotificationManager::class.java)

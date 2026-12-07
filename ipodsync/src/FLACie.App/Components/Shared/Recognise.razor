@@ -15,7 +15,9 @@
         @if (state is "listen" or "check")
         {
             <div class="rec-bars" aria-hidden="true">@foreach (var l in levels) { <i style="transform:scaleY(@((0.06 + l * 0.94).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)))"></i> }</div>
-            <p class="rec-big">@(state == "listen" ? "Listening…" : "Checking your library…")</p>
+            <p class="rec-big">@(state != "listen" ? "Checking your library…" : round <= 1 ? "Listening…" : "Not sure yet, still listening…")</p>
+            <p class="rec-sub">@(round <= 1 ? "Hold it near the music. It stops by itself as soon as it's sure." : $"Go {round} of {RecogniseRounds.MaxRounds}: it stops as soon as it's sure.")</p>
+            <div class="rec-actions"><button type="button" class="k-btn" @onclick="Close">Stop listening</button></div>
             @if (state == "listen" && !tab) { <button type="button" class="rec-link" @onclick="() => Open(true)">Headphones in? Listen to a browser tab's sound instead</button> }
         }
         else if (error is { } e) { <p class="rec-big">@e</p><button type="button" class="k-btn primary" @onclick="() => Open(tab)">Try again</button> }
@@ -59,24 +61,42 @@
     readonly List<(Track, int, double)> guesses = [];
     DotNetObjectReference<Recognise>? me;
 
+    int round = 1;
     async Task Open(bool fromTab)
     {
-        open = true; focusBox = true; tab = fromTab; state = "listen"; error = null; Found = null; guesses.Clear(); levels.Clear(); ready = true;
+        open = true; focusBox = true; tab = fromTab; state = "listen"; error = null; Found = null; guesses.Clear(); levels.Clear(); ready = true; round = 1;
         StateHasChanged();
         me ??= DotNetObjectReference.Create(this);
-        string? json = null;
-        try { json = await Js.InvokeAsync<string>("flacie.recognise", TimeSpan.FromSeconds(60), me, fromTab); }
-        catch (Exception) { }
+        // goes of ten seconds until one is sure (RecogniseRounds; owner, 7 Dec: a weak 24% guess after one go, the song found on the next). A tab's
+        // sound is one go: sharing it again would ask the browser again each time
+        var goes = new List<RecogniseRounds.Go>();
+        var max = fromTab ? 1 : RecogniseRounds.MaxRounds;
+        for (round = 1; round <= max && open; round++)
+        {
+            state = "listen"; levels.Clear(); StateHasChanged();
+            string? json = null;
+            try { json = await Js.InvokeAsync<string>("flacie.recognise", TimeSpan.FromSeconds(60), me, fromTab); }
+            catch (Exception) { }
+            if (!open) return;
+            if (json is null) { if (goes.Count == 0) error = "FLACie couldn't listen."; break; }
+            var o = System.Text.Json.Nodes.JsonNode.Parse(json);
+            if (o?["error"]?.GetValue<string>() is { } err) { if (goes.Count == 0) error = err; break; }
+            done = o?["progress"]?["done"]?.GetValue<int>() ?? 0; total = o?["progress"]?["total"]?.GetValue<int>() ?? 0;
+            RecogniseRounds.Hit? Hit(System.Text.Json.Nodes.JsonNode? n) => n is System.Text.Json.Nodes.JsonObject h && h["path"]?.GetValue<string>() is { } path && Session.FindByPath(path) is not null
+                ? new(path, h["sure"]?.GetValue<int>() ?? 0, h["at"]?.GetValue<double>() ?? 0) : null;
+            goes.Add(new(Hit(o?["found"]), (o?["guesses"] as System.Text.Json.Nodes.JsonArray ?? []).Select(Hit).OfType<RecogniseRounds.Hit>().ToList(), o?["ready"]?.GetValue<bool>() ?? true));
+            if (!RecogniseRounds.More(goes)) break;
+        }
         state = "done";
         if (!open) return;
-        if (json is null) { error = "FLACie couldn't listen."; StateHasChanged(); return; }
-        var o = System.Text.Json.Nodes.JsonNode.Parse(json);
-        error = o?["error"]?.GetValue<string>();
-        ready = o?["ready"]?.GetValue<bool>() ?? true;
-        done = o?["progress"]?["done"]?.GetValue<int>() ?? 0; total = o?["progress"]?["total"]?.GetValue<int>() ?? 0;
-        if (o?["found"] is System.Text.Json.Nodes.JsonObject f && Session.FindByPath(f["path"]!.GetValue<string>()) is { } t) { Found = t; at = f["at"]?.GetValue<double>() ?? 0; }
-        foreach (var g in (o?["guesses"] as System.Text.Json.Nodes.JsonArray ?? []).OfType<System.Text.Json.Nodes.JsonObject>())
-            if (Session.FindByPath(g["path"]!.GetValue<string>()) is { } gt) guesses.Add((gt, g["sure"]?.GetValue<int>() ?? 0, g["at"]?.GetValue<double>() ?? 0));
+        if (goes.Count > 0)
+        {
+            var a = RecogniseRounds.Settle(goes);
+            if (a.Found is { } f && Session.FindByPath(f.Path) is { } t) { Found = t; at = f.At; }
+            foreach (var g in a.Guesses) if (Session.FindByPath(g.Path) is { } gt) guesses.Add((gt, g.Sure, g.At));
+            // "still learning" only when nothing at all came of it
+            ready = a.Ready || Found is not null || guesses.Count > 0;
+        }
         StateHasChanged();
     }
 

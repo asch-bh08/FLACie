@@ -112,33 +112,23 @@ fun RecogniseScreen(onClose: () -> Unit) {
     }
     BackHandler { close() }
 
+    var round by remember { mutableStateOf(1) }
     fun listen() {
         job?.cancel()
-        reply = null; problem = ""; levels.clear(); elapsed = 0; phase = Phase.LISTEN
+        reply = null; problem = ""; levels.clear(); elapsed = 0; round = 1; phase = Phase.LISTEN
         if (app.player.isPlaying) { app.player.pause(); pausedByUs = true }
+        val byPath = app.library.byPath()
         job = scope.launch {
-            val file = File(ctx.cacheDir, "recognise.m4a")
-            val rec = startRecorder(ctx, file)
-            if (rec == null) { problem = "The mic is busy. Close the other app using it and try again."; phase = Phase.PROBLEM; return@launch }
-            phase = Phase.LISTEN
-            clipStart = SystemClock.elapsedRealtime()
-            var ok = false
-            try {
-                while (elapsed < Recognise.CLIP_MS) {
-                    delay(70)
-                    elapsed = SystemClock.elapsedRealtime() - clipStart
-                    levels.add(Recognise.level(try { rec.maxAmplitude } catch (_: Exception) { 0 }))
-                    if (levels.size > REC_BARS) levels.removeAt(0)
-                }
-                ok = true
-            } finally { ok = stopRecorder(rec) && ok }
-            if (!ok) { problem = "The recording didn't come through. Try again."; phase = Phase.PROBLEM; return@launch }
-            phase = Phase.CHECK
-            val bytes = withContext(Dispatchers.IO) { try { file.readBytes() } catch (_: Exception) { ByteArray(0) }.also { file.delete() } }
-            try {
-                reply = withContext(Dispatchers.IO) { RecogniseWeb.send(app.prefs, bytes) }
-                phase = Phase.RESULT
-            } catch (e: RecogniseWeb.Failed) { problem = Recognise.problem(e.code); phase = Phase.PROBLEM }
+            // goes of ten seconds until it's sure (RecogniseListen): the next go records while the last is checked
+            val res = RecogniseListen.run(ctx, app.prefs, have = { h -> byPath[h.path] != null || (h.title.isNotBlank() && app.library.findSong(h.title, h.artist) != null) },
+                onTick = { r, ms, level ->
+                    if (r != round) { round = r; levels.clear() }
+                    elapsed = ms; levels.add(level); if (levels.size > REC_BARS) levels.removeAt(0)
+                },
+                onChecking = { phase = Phase.CHECK })
+            clipStart = res.clipStart
+            if (res.reply == null) { problem = res.problem ?: "Couldn't check it. Try again."; phase = Phase.PROBLEM }
+            else { reply = res.reply; phase = Phase.RESULT }
         }
     }
 
@@ -157,8 +147,15 @@ fun RecogniseScreen(onClose: () -> Unit) {
             else -> ask.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
-    // opening it is the tap that listens (the tile, the shortcut: one touch, as Google's music button)
-    LaunchedEffect(Unit) { start() }
+    // opening it is the tap that listens (the tile, the shortcut: one touch, as Google's music button); opened from the answer's notification, or
+    // FLACie opened just after a background listen, it shows that answer instead (owner, 7 Dec: "it should bring the results, not start listening again")
+    LaunchedEffect(Unit) {
+        val last = RecogniseListen.Last.reply
+        if (app.ui.recogniseShowLast && last != null) {
+            app.ui.recogniseShowLast = false; RecogniseListen.Last.seen = true
+            reply = last; clipStart = RecogniseListen.Last.clipStart; phase = Phase.RESULT
+        } else { app.ui.recogniseShowLast = false; start() }
+    }
     DisposableEffect(Unit) { onDispose { job?.cancel() } }
 
     if (explaining) MicWhyDialog(
@@ -175,13 +172,20 @@ fun RecogniseScreen(onClose: () -> Unit) {
     }
     val snap = rememberSnap(app.player, app.prefs)
     CoverGround(snap.track?.artKey) {
-        ListenPanel(phase, hum, levels, elapsed, problem,
+        ListenPanel(phase, hum, levels, elapsed, round, problem,
             onHum = { on ->
                 hum = on
                 // humming can't be matched yet: the switch stops the listening rather than send a hum the server can't place
                 if (on) { job?.cancel(); job = null; phase = Phase.IDLE } else start()
             },
-            onListen = { start() }, onClose = { close() })
+            onListen = { start() }, onClose = { close() },
+            onBackground = {
+                // the background listener takes over (it pauses and carries on FLACie's song itself) and FLACie gets out of the way
+                job?.cancel(); val resume = pausedByUs; pausedByUs = false
+                try { ctx.startForegroundService(android.content.Intent(ctx, com.ipodemu.ui.RecogniseListenService::class.java).putExtra("resume", resume)) } catch (_: Exception) { }
+                onClose()
+                (ctx as? android.app.Activity)?.moveTaskToBack(true)
+            })
     }
 }
 
@@ -235,8 +239,8 @@ private fun CoverGround(artKey: String?, content: @Composable () -> Unit) {
 // ---- L2: listening ---------------------------------------------------------------------------------------------
 
 @Composable
-private fun ListenPanel(phase: Phase, hum: Boolean, levels: List<Float>, elapsed: Long, problem: String,
-                        onHum: (Boolean) -> Unit, onListen: () -> Unit, onClose: () -> Unit) {
+private fun ListenPanel(phase: Phase, hum: Boolean, levels: List<Float>, elapsed: Long, round: Int, problem: String,
+                        onHum: (Boolean) -> Unit, onListen: () -> Unit, onClose: () -> Unit, onBackground: () -> Unit = {}) {
     val sc = LocalScheme.current
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -251,7 +255,7 @@ private fun ListenPanel(phase: Phase, hum: Boolean, levels: List<Float>, elapsed
         if (hum) HumStage() else WaveStage(levels, live = phase == Phase.LISTEN)
         val (big, small) = when {
             hum -> "Coming soon" to "Humming and singing can't be matched yet"
-            phase == Phase.LISTEN -> "Listening…" to Recognise.listenLine(elapsed)
+            phase == Phase.LISTEN -> Recognise.listenTitle(round) to Recognise.listenSub(round, elapsed)
             phase == Phase.CHECK -> "Checking your library…" to "This takes a few seconds"
             phase == Phase.PROBLEM -> "Couldn't check" to ""
             else -> "Ready" to "Hold the phone near the music"
@@ -264,11 +268,16 @@ private fun ListenPanel(phase: Phase, hum: Boolean, levels: List<Float>, elapsed
         when {
             hum -> Note(Glyph.NOTE, "FLACie can't match a hummed or sung tune yet: that's coming. Switch to Song playing to have it listen to a recording.")
             phase == Phase.PROBLEM -> Note(Glyph.INFO, problem)
+            phase == Phase.LISTEN || phase == Phase.CHECK -> Note(Glyph.INFO, "It stops by itself as soon as it's sure, in up to ${Recognise.MAX_ROUNDS * Recognise.CLIP_MS / 1000} seconds. FLACie's own music is paused meanwhile. Go back to another app and it keeps listening there, the answer comes as a notification.")
             else -> Note(Glyph.INFO, "FLACie's own music pauses while it listens. If headphones are in, the mic may hear nothing: play the song out loud.")
         }
         when {
             hum -> MainButton("Listen", {}, Modifier.fillMaxWidth(), icon = Glyph.WAVE, enabled = false)
-            phase == Phase.LISTEN || phase == Phase.CHECK -> SmallButton("Cancel", onClose, Modifier.fillMaxWidth())
+            // what you can do while it listens, in words (owner, 7 Dec: "not very clear ... what options you have")
+            phase == Phase.LISTEN || phase == Phase.CHECK -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SmallButton("Stop listening", onClose, Modifier.weight(1f), icon = Glyph.CLOSE)
+                SmallButton("In the background", onBackground, Modifier.weight(1f), icon = Glyph.WAVE)
+            }
             phase == Phase.PROBLEM -> MainButton("Try again", onListen, Modifier.fillMaxWidth(), icon = Glyph.WAVE)
             else -> MainButton("Listen", onListen, Modifier.fillMaxWidth(), icon = Glyph.WAVE)
         }

@@ -37,6 +37,49 @@ class RecogniseTest {
         assertEquals(Recognise.View.NOT_FOUND, Recognise.view(r) { true })
     }
 
+    @Test fun aSongItKnowsIsFoundEvenWhileItStillLearnsTheRest() {
+        val r = Recognise.parse(foundJson.replace("\"ready\":true", "\"ready\":false"))
+        assertEquals(Recognise.View.FOUND, Recognise.view(r) { true })
+    }
+
+    private fun hit(path: String, sure: Int) = Recognise.Hit(path, path, "A", "", null, 10.0, sure)
+    private fun guesses(vararg h: Recognise.Hit) = Recognise.Reply(true, null, h.toList(), 1, 1)
+
+    @Test fun aWeakOneOffGuessIsNotTheAnswer() {
+        // the owner's 24%: not offered, and it listens again
+        val one = listOf(guesses(hit("random", 24)))
+        assertEquals(Recognise.View.NOT_FOUND, Recognise.view(Recognise.settle(one)) { true })
+        assertTrue(Recognise.more(one) { true })
+    }
+
+    @Test fun theSameTopGuessTwiceIsFound() {
+        val two = listOf(guesses(hit("song", 30), hit("other", 20)), guesses(hit("song", 41)))
+        val s = Recognise.settle(two)
+        assertEquals("song", s.found!!.path); assertEquals(41, s.found!!.sure)
+        assertFalse(Recognise.more(two) { true })
+    }
+
+    @Test fun aSureGoStopsTheListening() {
+        val r = Recognise.parse(foundJson)
+        assertFalse(Recognise.more(listOf(guesses(hit("x", 20)), r)) { true })
+        assertEquals("jf:abc", Recognise.settle(listOf(guesses(hit("x", 20)), r)).found!!.path)
+    }
+
+    @Test fun afterThreeGoesTheLikelyGuessesShowSurestFirst() {
+        val three = listOf(guesses(hit("a", 50), hit("b", 36)), guesses(hit("c", 60), hit("a", 55)), guesses(hit("d", 12)))
+        assertFalse(Recognise.more(three) { true })
+        val s = Recognise.settle(three)
+        assertNull(s.found)
+        assertEquals(listOf("c", "a", "b"), s.guesses.map { it.path })
+        assertEquals(55, s.guesses[1].sure)
+    }
+
+    @Test fun theListeningWordsSayWhatItIsDoing() {
+        assertEquals("Listening…", Recognise.listenTitle(1))
+        assertEquals("Not sure yet, still listening…", Recognise.listenTitle(2))
+        assertEquals("4 s · go 2 of 3, it stops as soon as it's sure", Recognise.listenSub(2, 4_200))
+    }
+
     @Test fun stillFingerprintingIsLearningWhateverElseCame() {
         val r = Recognise.parse("""{"ready":false,"found":null,"guesses":[],"progress":{"done":3200,"total":14400}}""")
         assertEquals(Recognise.View.LEARNING, Recognise.view(r) { true })

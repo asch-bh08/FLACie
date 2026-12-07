@@ -19,6 +19,7 @@ public sealed class RecogniseService(JellyfinClient jf, IHttpClientFactory hf, D
     readonly object gate = new();
     UserSession? latest;
     bool running;
+    readonly object loadGate = new();
     /// <summary>Songs fingerprinted, and how many there are, for the status line.</summary>
     public (int Done, int Total, bool Running) Progress { get; private set; }
 
@@ -40,7 +41,7 @@ public sealed class RecogniseService(JellyfinClient jf, IHttpClientFactory hf, D
     async Task Work()
     {
         Directory.CreateDirectory(SongsDir);
-        store ??= FingerprintStore.Load(IndexFile);
+        lock (loadGate) store ??= FingerprintStore.Load(IndexFile);
         var s = latest!;
         var songs = s.Library.Songs.Where(t => t.Source is TrackSource.Jellyfin or TrackSource.Nas).ToList();
         var done = songs.Count(t => File.Exists(Path.Combine(SongsDir, FileName(t.Path))));
@@ -119,6 +120,9 @@ public sealed class RecogniseService(JellyfinClient jf, IHttpClientFactory hf, D
     public async Task<Answer> Recognise(UserSession s, byte[] clip)
     {
         Prime(s);
+        // the index saved on disk is read now, not when the background fingerprinting gets to it: the first listen after a restart (every deploy)
+        // said "still learning your library" to songs it knew (owner, 7 Dec)
+        if (store is null && File.Exists(IndexFile)) { try { lock (loadGate) store ??= FingerprintStore.Load(IndexFile); } catch (IOException) { } }
         if (store is null) return new(null, [], false);
         if (await Pcm(clip, TimeSpan.FromSeconds(20)) is not { Length: > 0 } pcm) return new(null, [], true);
         var top = store.Top(Fingerprint.Of(pcm), 4);

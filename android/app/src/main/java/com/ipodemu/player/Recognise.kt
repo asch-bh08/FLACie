@@ -17,6 +17,13 @@ object Recognise {
     /** How long it listens: ten seconds is what the fingerprints need through a phone's mic with noise (27 of 27 real songs found, 6 Dec). */
     const val CLIP_MS = 10_000L
 
+    /** It listens in goes of [CLIP_MS] and stops at the first sure one, up to this many (owner, 7 Dec: "it said a random song at 24%, then I said
+     *  listen again and it got it, but it was very clear the first time"): one go was too few for a sure answer through a phone's mic. */
+    const val MAX_ROUNDS = 3
+
+    /** A guess less sure than this is not offered as the answer (the 24% one); the same song on top in two goes counts as found. */
+    const val GUESS_MIN = 35
+
     /** Under this mic level the whole time, the mic "hears nothing" (headphones in, the phone in a pocket): said live under the bars (L2). */
     const val HEARS_SOMETHING = 0.12f
 
@@ -56,11 +63,32 @@ object Recognise {
      * library" says so plainly.
      */
     fun view(r: Reply, have: (Hit) -> Boolean): View = when {
-        !r.ready -> View.LEARNING
         r.found != null && have(r.found) -> View.FOUND
         r.guesses.any(have) -> View.GUESSES
+        // still fingerprinting says so only when nothing was found: a song it has learnt is an answer even while it learns the rest (owner, 7 Dec:
+        // it said "still learning your library" to a song it knew)
+        !r.ready -> View.LEARNING
         else -> View.NOT_FOUND
     }
+
+    /**
+     * Every go so far as one answer: the latest sure match; else the same song on top in two goes (they agree: found, as sure as the surer of the
+     * two); else the guesses of all the goes that are sure enough ([GUESS_MIN]), each song once, the surest first.
+     */
+    fun settle(replies: List<Reply>): Reply {
+        val last = replies.lastOrNull() ?: return Reply(true, null, emptyList(), 0, 0)
+        replies.lastOrNull { it.found != null }?.let { return it }
+        replies.mapNotNull { it.guesses.firstOrNull() }.groupBy { it.path }.values.firstOrNull { it.size >= 2 }?.let { twice ->
+            val best = twice.maxBy { it.sure }
+            return Reply(true, best.copy(sure = twice.maxOf { it.sure }), emptyList(), last.done, last.total)
+        }
+        val guesses = replies.flatMap { it.guesses }.groupBy { it.path }.values.map { g -> g.maxBy { it.sure } }
+            .filter { it.sure >= GUESS_MIN }.sortedByDescending { it.sure }.take(3)
+        return Reply(replies.any { it.ready }, null, guesses, last.done, last.total)
+    }
+
+    /** Whether to listen another go: not sure yet, and goes left. */
+    fun more(replies: List<Reply>, have: (Hit) -> Boolean): Boolean = replies.size < MAX_ROUNDS && view(settle(replies), have) != View.FOUND
 
     /** "1:42": a time in a song, as Now Playing writes it. */
     fun clock(sec: Double): String {
@@ -106,6 +134,12 @@ object Recognise {
 
     /** "0:04 · listening up to 0:10" under the bars. */
     fun listenLine(elapsedMs: Long): String = clock(elapsedMs / 1000.0) + " · listening up to " + clock(CLIP_MS / 1000.0)
+
+    /** The big words while it listens: what it is doing, so it's plain it's listening (owner, 7 Dec: "not very clear that it's listening"). */
+    fun listenTitle(round: Int): String = if (round <= 1) "Listening…" else "Not sure yet, still listening…"
+    /** The line under it: how long, and that it stops the moment it's sure. */
+    fun listenSub(round: Int, elapsedMs: Long): String =
+        "${(elapsedMs / 1000).coerceAtLeast(0)} s · " + if (round <= 1) "hold the phone near the music" else "go $round of $MAX_ROUNDS, it stops as soon as it's sure"
 }
 
 /** FLACie Web's /api/recognise: the recording up, the answer back. Signed in as WaveAnalyzer's calls are (the account's Jellyfin token and server). */

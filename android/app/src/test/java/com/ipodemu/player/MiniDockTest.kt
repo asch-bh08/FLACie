@@ -29,3 +29,19 @@ class DockedTabsTest {
         org.junit.Assert.assertFalse(AccountPick.DEVICES in accountPicks(admin = false, signedIn = true))
     }
 }
+
+class ChipFitTest {
+    @org.junit.Test fun besideTheSearchBoxBothShrinkTheSearchFaster() {
+        org.junit.Assert.assertEquals(140f, ChipFit.chipWidth(380f, null), .01f)
+        val w300 = ChipFit.chipWidth(300f, null)
+        org.junit.Assert.assertTrue(w300 < 140f && w300 > 120f)   // the search box gave up three times as much
+        org.junit.Assert.assertEquals(ChipFit.MIN, ChipFit.chipWidth(60f, null), .01f)
+    }
+    @org.junit.Test fun aTitleKeepsItsRoomTheChipHasTheRest() {
+        org.junit.Assert.assertEquals(140f, ChipFit.chipWidth(400f, 120f), .01f)
+        org.junit.Assert.assertEquals(92f, ChipFit.chipWidth(300f, 200f), .01f)
+        // a long title: the chip is just its cover, never less
+        org.junit.Assert.assertEquals(ChipFit.MIN, ChipFit.chipWidth(300f, 290f), .01f)
+        org.junit.Assert.assertTrue(ChipFit.chipWidth(300f, 200f) >= ChipFit.WORDS)
+    }
+}

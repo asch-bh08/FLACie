@@ -2800,3 +2800,37 @@ window.flacie.recognise = async (net, tab) => {
     return res.ok ? await res.text() : JSON.stringify({ error: "FLACie couldn't check it (" + res.status + ")." });
   } catch { return JSON.stringify({ error: "FLACie couldn't be reached." }); }
 };
+
+// The song's chip in the top bar (TopBar.razor, 7 Dec): a name wider than the chip rolls round slowly (a copy follows it so it loops), never cut
+// with "…" (owner: "I hate when text and words get cut off"); looked at again when the window changes size.
+(() => {
+  const roll = (chip) => {
+    const nm = chip && chip.querySelector(".tc-name"); if (!nm) return;
+    const sp = nm.firstElementChild; if (!sp.dataset.t) sp.dataset.t = sp.textContent;
+    sp.textContent = sp.dataset.t; nm.classList.remove("roll");
+    if (nm.clientWidth > 0 && sp.offsetWidth > nm.clientWidth + 1) {
+      sp.textContent = sp.dataset.t + "   ·   " + sp.dataset.t + "   ·   "; nm.classList.add("roll"); nm.style.setProperty("--dur", (sp.offsetWidth / 30) + "s");
+    }
+  };
+  window.flacie.chipRoll = (chip) => { if (chip) { delete chip.querySelector(".tc-name span")?.dataset.t; roll(chip); } };
+  let t; addEventListener("resize", () => { clearTimeout(t); t = setTimeout(() => roll(document.querySelector(".top-chip")), 150); });
+})();
+
+// The top search box's placeholder in whole words that fit (owner, 7 Dec: "I hate when text and words get cut off"): the long line, a shorter one,
+// or "Search", measured against the box as the window (or the song's chip beside it) changes its width.
+(() => {
+  const LINES = ["Search songs, albums, artists, or music to download", "Search songs, albums, artists", "Search", ""];
+  const ctx = document.createElement("canvas").getContext("2d");
+  const fit = () => {
+    for (const box of document.querySelectorAll(".top-search input[type=search], .top-search input")) {
+      const cs = getComputedStyle(box); ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      const room = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 4;
+      const pick = LINES.find((l) => ctx.measureText(l).width <= room) ?? "";
+      if (box.placeholder !== pick) box.placeholder = pick;
+    }
+  };
+  let t; const soon = () => { clearTimeout(t); t = setTimeout(fit, 80); };
+  addEventListener("resize", soon);
+  new MutationObserver(soon).observe(document.documentElement, { childList: true, subtree: true });
+  soon();
+})();

@@ -375,7 +375,7 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
     // phone the title keeps its room before the mic, then Devices, then the DJ (all three are on Now Playing too). The rail takes 80 dp on its side
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
     // (the ✕ takes 34 dp of it where there is a tab bar to fold into)
-    val rowW = cfg.screenWidthDp - (if (cfg.screenWidthDp >= 600 || cfg.screenWidthDp >= cfg.screenHeightDp) 80 else 0) - (if (railShown()) 0 else 34)
+    val rowW = cfg.screenWidthDp - (if (cfg.screenWidthDp >= 600 || cfg.screenWidthDp >= cfg.screenHeightDp) 80 else 0) - 34
     val fit = MiniFit.modern(rowW.toFloat(), cfg.fontScale, short, snap.dj != null, !app.ui.guest && hasOthers)
     Box(
         Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = if (short) 4.dp else 6.dp, bottom = if (short) 4.dp else 10.dp).height(fit.height.dp)
@@ -422,9 +422,9 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
                 }
             }
             IconAction(Glyph.NEXT, "Next", { app.player.next() })
-            // the ✕ folds the bar into the cover in the middle of the tabs (owner, 7 Dec: "in the way a lot"); it comes back with the next song picked.
+            // the ✕ folds the bar into the song's chip at the top of the page (owner, 7 Dec: "in the way a lot"); it comes back with the next song picked.
             // Not with the rail: there is no tab bar to fold into
-            if (!railShown()) IconAction(Glyph.CLOSE, "Hide the bar", { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); app.ui.tuckMini(true) }, tint = sc.onBgDim, size = 34.dp, iconScale = .42f)
+            IconAction(Glyph.CLOSE, "Hide the bar", { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); app.ui.tuckMini(true) }, tint = sc.onBgDim, size = 34.dp, iconScale = .42f)
         }
     }
 }

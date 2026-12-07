@@ -398,6 +398,8 @@ fun PlayerHost(nav: PlayerNav) {
                         // each screen on the back stack keeps its saved state (a list's scroll position), so Back returns to the same place in it
                         val key = "${nav.stack.size}:${nav.top}"
                         stateHolder.SaveableStateProvider(key) { ScreenContent(nav.top, nav, snap) }
+                        // the song's chip at the top right while no header shows it (the page scrolled, or one without it, as Settings and Search)
+                        if (modern) PinnedChip(snap, nav, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 14.dp, end = 12.dp))
                     }
                 }
             }
@@ -418,13 +420,14 @@ fun PlayerHost(nav: PlayerNav) {
                 // a pick of another song brings a bar closed with its ✕ back (a restart does too: miniTucked is not saved)
                 val firstPlays = remember { snap.plays }
                 LaunchedEffect(snap.plays) { if (snap.plays != firstPlays) app.ui.tuckMini(false) }
-                val docked = modern && !rail && MiniDock.docked(app.ui.miniTucked, app.ui.miniCoverOnly)
+                val docked = modern && MiniDock.docked(app.ui.miniTucked, app.ui.miniCoverOnly)
                 val showMini = snap.track != null && !nav.nowPlaying && (modern || nav.top != Screen.Home) && !LocalHardware.current && !docked
                 val miniState = remember { androidx.compose.animation.core.MutableTransitionState(false) }
                 // the bar folds down into the cover in the tabs (its ✕) and grows back out of it; otherwise it slides up and fades as before
                 val dockMove = remember { androidx.compose.runtime.mutableStateOf(false) }
                 if (miniState.targetState != showMini) { dockMove.value = docked || (miniState.currentState == false && app.ui.miniTuckedOnce); miniState.targetState = showMini }
-                val toDock = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1.6f)
+                // toward the chip at the top right (it was the tab bar's middle)
+                val toDock = androidx.compose.ui.graphics.TransformOrigin(0.94f, -9f)
                 val enter = if (dockMove.value && Tweaks.motion) androidx.compose.animation.scaleIn(androidx.compose.animation.core.spring(0.62f, 420f), initialScale = .12f, transformOrigin = toDock) + androidx.compose.animation.fadeIn(tween(140))
                     else slideInVertically(androidx.compose.animation.core.spring(0.8f, 380f)) { it } + androidx.compose.animation.fadeIn(tween(160))
                 val exit = if (dockMove.value && Tweaks.motion) androidx.compose.animation.scaleOut(tween(260, easing = androidx.compose.animation.core.FastOutLinearInEasing), targetScale = .1f, transformOrigin = toDock) + fadeOut(tween(220, 60))
@@ -434,7 +437,7 @@ fun PlayerHost(nav: PlayerNav) {
                     androidx.compose.runtime.CompositionLocalProvider(LocalSharedCover provides SharedCoverScope(sharedLayout, this)) { snap.track?.let { MiniPlayer(snap, nav) } }
                 }
             }
-            if (modern && !rail && !typing) BottomNav(nav, if (docked0(app, modern, rail) && !nav.nowPlaying) snap else null)
+            if (modern && !rail && !typing) BottomNav(nav)
         }
         }
         }
@@ -1096,7 +1099,7 @@ private fun HomeHero(last: Track?, nav: PlayerNav, onShuffleAll: () -> Unit, art
             Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 // a place to type, right here (owner, 2 Dec: "search should just be a place to type, not take you to the Search page"): the
                 // results show under the hero as you type; the same query as Search, so "All results" carries on there
-                HomeSearchField(nav, Modifier.weight(1f))
+                HeaderWithChip(Modifier.weight(1f), title = false) { HomeSearchField(nav, Modifier.fillMaxWidth()) }
                 // (no Settings cog here: Settings is always a tab at the bottom, and two cogs on one screen was one icon too many: owner, 7 Nov)
                 account()
             }
@@ -1136,7 +1139,11 @@ private fun HomeSearchField(nav: PlayerNav, modifier: Modifier = Modifier, focus
     ) {
         GlyphIcon(Glyph.SEARCH, Modifier.size(18.dp), Color.White.copy(alpha = .8f))
         Box(Modifier.weight(1f).fillMaxHeight().padding(start = 12.dp), contentAlignment = Alignment.CenterStart) {
-            if (app.ui.searchQuery.isEmpty()) KitTxt("Search songs, albums, artists", KitStyle.SMALL, ipod = 14f, color = Color.White.copy(alpha = .7f), maxLines = 1)
+            // whole words that fit, never cut off (owner, 7 Dec): the long line, then "Search", then nothing as the box narrows beside the song's chip
+            if (app.ui.searchQuery.isEmpty()) androidx.compose.foundation.layout.BoxWithConstraints {
+                val words = if (maxWidth >= 205.dp) "Search songs, albums, artists" else if (maxWidth >= 52.dp) "Search" else ""
+                if (words.isNotEmpty()) KitTxt(words, KitStyle.SMALL, ipod = 14f, color = Color.White.copy(alpha = .7f), maxLines = 1)
+            }
             androidx.compose.foundation.text.BasicTextField(field, { field = it; app.ui.searchQuery = it.text; if (it.text.isNotEmpty()) app.ui.homeSearching = true },
                 Modifier.fillMaxWidth().focusRequester(fr).semantics { contentDescription = "Search" },
                 singleLine = true, textStyle = TextStyle(color = Color.White, fontSize = 15.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
@@ -1204,7 +1211,7 @@ private fun HomeSearchDrop(nav: PlayerNav) {
         Column(Modifier.fillMaxWidth()) {
             Spacer(Modifier.windowInsetsTopHeight(androidx.compose.foundation.layout.WindowInsets.statusBars))
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                HomeSearchField(nav, Modifier.weight(1f), focus = true, onSubmit = { all() })
+                HeaderWithChip(Modifier.weight(1f), title = false) { HomeSearchField(nav, Modifier.fillMaxWidth(), focus = true, onSubmit = { all() }) }
                 AccountAction()
             }
             if (q.isNotEmpty()) Column(
@@ -3457,8 +3464,7 @@ private fun AccountMenu(name: String, onClose: () -> Unit, onPick: (AccountPick)
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(sc.onBg.copy(alpha = .1f)))
             // ONE APP 1f, the redesigned More: every place as a kit slot, three to a row, and Sign out apart as a small button (the web's TopBar is the same)
-            val dockedTabs = !app.ui.guest && (app.ui.miniTucked || app.ui.miniCoverOnly) && app.player.current != null && !NavRailRule.useRail(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())
-            val picks = accountPicks(app.ui.isAdmin && !app.ui.guest, app.prefs.accountKind.isNotEmpty(), devices = dockedTabs)
+            val picks = accountPicks(app.ui.isAdmin && !app.ui.guest, app.prefs.accountKind.isNotEmpty())
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (row in picks.filter { it != AccountPick.SIGN_OUT }.chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (pick in row) {
@@ -3482,13 +3488,13 @@ private fun AccountMenu(name: String, onClose: () -> Unit, onPick: (AccountPick)
                 if (!NavRailRule.useRail(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())) {
                     val coverOnly = app.ui.miniCoverOnly
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(sc.onBg.copy(alpha = .06f))
-                        .semantics(mergeDescendants = true) { contentDescription = "Player as the cover in the tabs, ${if (coverOnly) "on" else "off"}" }
+                        .semantics(mergeDescendants = true) { contentDescription = "Player as a chip at the top, ${if (coverOnly) "on" else "off"}" }
                         .clickable { app.ui.changeMiniCoverOnly(!coverOnly); if (coverOnly) app.ui.tuckMini(false) }.padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         GlyphIcon(Glyph.NOTE, Modifier.size(20.dp), sc.onBg)
                         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                            KitTxt("Player as a cover", KitStyle.BODY, ipod = 15f, weight = FontWeight.SemiBold)
-                            KitTxt(if (coverOnly) "In the middle of the tabs, no bar" else "Off: the bar, its ✕ for the cover", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim)
+                            KitTxt("Player at the top", KitStyle.BODY, ipod = 15f, weight = FontWeight.SemiBold)
+                            KitTxt(if (coverOnly) "A small chip by your account, no bar" else "Off: the bar, its ✕ for the chip", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim)
                         }
                         SwitchPill(coverOnly)
                     }

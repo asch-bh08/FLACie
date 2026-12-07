@@ -21,6 +21,8 @@ class UiState(private val prefs: Prefs) {
     var accountOpen by mutableStateOf(false)
     var devicesOpen by mutableStateOf(false)
     /** The mini bar was closed with its ✕: the song is the cover in the tabs until another song is picked or the app starts again (not saved). */
+    /** Whether a page's header shows the song's chip right now (MiniDock.HeaderChip): if not, the pinned one at the top right does. */
+    var headerChipShown by mutableStateOf(false)
     var miniTucked by mutableStateOf(false)
         private set
     /** True once the bar has been folded away: its next coming back grows out of the cover in the tabs instead of sliding up. */

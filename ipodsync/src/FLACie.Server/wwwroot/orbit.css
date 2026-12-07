@@ -1029,29 +1029,45 @@ body:has(.player.docked) .content { padding-bottom: calc(var(--tabs) + 100px); }
 /* (a PC's Now Playing stops above the bar: down to the foot with the bar folded away. A phone-width one already fills the screen: left alone, it
    stopped short and the page showed under it, owner 7 Dec) */
 @media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) { body:has(.player.docked) .np { bottom: 0; } }
-/* the cover steps aside while Now Playing is open */
-body.np-open .dock-cover, body:has(.np) .dock-cover { opacity: 0; pointer-events: none; }
+
 body:has(.player.docked) .toast { bottom: calc(var(--tabs, 0px) + 18px); }
 .bar-tuck { opacity: .7; }
 .bar-tuck:hover, .bar-tuck:focus-visible { opacity: 1; }
-.dock-cover { position: fixed; z-index: 40; width: 62px; height: 62px; padding: 4px; border: 0; border-radius: 18px; cursor: pointer; touch-action: none;
-  left: calc(var(--rail) / 2 - 31px); bottom: 18px;
-  background: conic-gradient(var(--accent) 0 var(--p, 0%), #ffffff2a var(--p, 0%) 100%); box-shadow: 0 10px 26px #000c;
-  animation: dock-pop .5s cubic-bezier(.3, 1.5, .5, 1) .12s both; transition: scale .15s; }
-.dock-cover:active { scale: .94; }
-.dock-cover .cover, .dock-cover img { display: block; width: 100% !important; height: 100% !important; border-radius: 14px !important; }
-.dock-paused { position: absolute; inset: 4px; border-radius: 14px; display: grid; place-items: center; background: #0008; color: var(--ink, #f4efe6); }
-.dock-cover:focus-visible { outline: 2px solid #f4efe6; outline-offset: 3px; }
-@keyframes dock-pop { from { scale: 0; rotate: -14deg; opacity: 0; } 60% { opacity: 1; } }
-@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
-  /* Devices leaves the tabs while the cover is there (it is in the More panel at this width) and the four part in the middle for it (owner, 7 Dec) */
-  body:has(.dock-cover) .rail .rail-main > a.rail-tab { display: none !important; }
-  body:has(.dock-cover) .rail-main { display: grid; grid-template-columns: 1fr 1fr 70px 1fr 1fr; width: 100%; }
-  body:has(.dock-cover) .rail-main > a:nth-child(3) { grid-column: 4; }
-  .dock-cover { left: 50%; margin-left: -31px; bottom: calc(env(safe-area-inset-bottom, 0px) + var(--tabs) - 46px); }
+/* the song's chip in the top bar, beside the account (owner, 7 Dec): it and the search box shrink together as the window narrows, smoothly; the
+   name rolls when it doesn't fit and goes (whole) when the chip is too narrow for words, leaving the cover with its bars; nothing cut with "…" */
+.top-account { display: flex; align-items: center; gap: 8px; }
+.top-chip { display: flex; align-items: center; gap: 7px; height: 38px; padding: 0 10px 0 4px; border-radius: 19px; border: 0; cursor: pointer; flex: none; position: relative; overflow: hidden;
+  /* the phone app's ChipFit: the chip and the search box share the row, the search box giving way three times as fast */
+  width: clamp(40px, calc(57px + 18.9vw), 140px); container-type: inline-size; touch-action: manipulation;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--np-accent, var(--accent)) 35%, var(--surface-2)), var(--surface-2)); box-shadow: inset 0 0 0 1.5px var(--np-accent, var(--accent));
+  color: var(--ink, #f4efe6); font: 600 12.5px var(--k-sans, system-ui, sans-serif); animation: chip-in .45s cubic-bezier(.3, 1.5, .5, 1) both; }
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) { .top-chip { width: 220px; } }
+/* on a phone-width window the logo steps aside for it: the search box keeps its room */
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { body:has(.top-chip) .topbar .top-brand { display: none; } }
+.top-chip:focus-visible { outline: 2px solid #f4efe6; outline-offset: 2px; }
+.top-chip .tc-cover { width: 30px; height: 30px; flex: none; border-radius: 50%; overflow: hidden; }
+.top-chip .tc-cover .cover, .top-chip .tc-cover img { width: 100% !important; height: 100% !important; border-radius: 50% !important; }
+.top-chip .tc-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-align: left;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 6px, #000 calc(100% - 6px), transparent); mask: linear-gradient(90deg, transparent, #000 6px, #000 calc(100% - 6px), transparent); }
+.top-chip .tc-name span { display: inline-block; padding: 0 6px; }
+.top-chip .tc-name.roll span { animation: chip-roll var(--dur, 6s) linear infinite; }
+.top-chip .tc-bars { display: flex; gap: 2px; align-items: flex-end; height: 12px; flex: none; }
+.top-chip .tc-bars i { width: 2.5px; height: 12px; background: var(--np-accent, var(--accent)); border-radius: 2px; transform-origin: bottom; animation: chip-eq 1s ease-in-out infinite; }
+.top-chip .tc-bars i:nth-child(2) { animation-delay: -.35s; } .top-chip .tc-bars i:nth-child(3) { animation-delay: -.7s; }
+.top-chip.paused .tc-bars i { animation-play-state: paused; }
+@container (max-width: 85px) {
+  .top-chip .tc-name { display: none; }
+  .top-chip .tc-bars { position: absolute; right: 4px; bottom: 5px; height: 9px; } .top-chip .tc-bars i { width: 2px; height: 9px; }
 }
-@media (prefers-reduced-motion: reduce) { .player, .player.docked { transition: none; } .dock-cover { animation: none; } }
-:root.pref-calm .player, :root.pref-calm .player.docked { transition: none; } :root.pref-calm .dock-cover { animation: none; }
+@container (max-width: 85px) { .top-chip > * { margin: 0 auto; } }
+@keyframes chip-roll { to { transform: translateX(-50%); } }
+@keyframes chip-eq { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+@keyframes chip-in { from { scale: .3; opacity: 0; } }
+body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: none; }
+/* the bar folds up toward the chip at the top right, and grows back down out of it */
+.player.docked { transform-origin: 92% -900%; }
+@media (prefers-reduced-motion: reduce) { .player, .player.docked { transition: none; } .top-chip, .top-chip .tc-bars i, .top-chip .tc-name.roll span { animation: none; } }
+:root.pref-calm .player, :root.pref-calm .player.docked { transition: none; } :root.pref-calm .top-chip, :root.pref-calm .top-chip .tc-bars i { animation: none; }
 /* the More panel's switch row */
 .account-menu.am-more .am-toggle { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0 0 10px; padding: 12px 14px; border: 0; border-radius: 16px;
   background: color-mix(in srgb, var(--ink, #f4efe6) 6%, transparent); color: inherit; text-align: left; cursor: pointer; font: inherit; }
@@ -1059,5 +1075,3 @@ body:has(.player.docked) .toast { bottom: calc(var(--tabs, 0px) + 18px); }
 .am-toggle small { opacity: .7; font-size: 12.5px; }
 .switch.on { background: var(--accent); }
 .switch.on::after { transform: translateX(18px); }
-/* (the cover sat bright over the profile panel's dimmed page: the panel's dimming lives inside the top bar's layer, so the cover steps aside instead) */
-body:has(.account-menu.am-more) .dock-cover { opacity: 0; pointer-events: none; transition: opacity .15s; }

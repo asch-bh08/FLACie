@@ -93,10 +93,11 @@ fun buildModernScheme(art: ArtColors?): Scheme {
 /** Modern title bar: 64dp tall, 48dp touch targets, back arrow + left-aligned title, actions on the right. */
 @Composable
 fun ModernTopBar(title: String, onBack: (() -> Unit)?, actions: @Composable () -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         if (onBack != null) IconAction(Glyph.BACK, "Back", onBack) else Box(Modifier.width(12.dp))
-        // design I: the screen's name in the serif, last word in italics
-        SerifTitle(title, Modifier.weight(1f).padding(start = 4.dp), size = 30f)
+        // design I: the screen's name in the serif, last word in italics; the song's chip beside it while the bar is folded away (the title keeps its
+        // room; a long one wraps to two lines, never cut off)
+        HeaderWithChip(Modifier.weight(1f).padding(start = 4.dp), title = true) { SerifTitle(title, size = 30f, maxLines = 2) }
         // the account button on every page, as on Home (it was Home only): the account, sign-in and sync are one tap from anywhere
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) { actions(); if (title != "Settings") AccountAction() }
     }
@@ -173,12 +174,8 @@ fun BottomNav(nav: PlayerNav, dock: PlayerSnap? = null) {
     // no room for Android's own navigation here: AppRoot's safeArea keeps the tabs above it (lifting them too doubled the gap on an S22)
     Row(Modifier.fillMaxWidth().background(Palette.bg).drawBehind { drawLine(Palette.line, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), 1f) }.height(76.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         val press = tabPress(nav)
-        // with the mini bar folded away the song's cover sits in the middle of the tabs (MiniDock)
-        val tabs = tabsFor(LocalApp.current.ui.guest, docked = dock != null); val mid = (tabs.size + 1) / 2
-        tabs.forEachIndexed { i, t ->
-            if (i == mid) DockCover(dock, nav)
-            NavItem(t, t == cur && t.root != null, Modifier.weight(1f).fillMaxHeight(), dockRoom = dock != null) { press(t) }
-        }
+        // (the song's chip is at the top of the page now, not in the tabs: all five tabs stay, owner 7 Dec)
+        shownTabs().forEach { t -> NavItem(t, t == cur && t.root != null, Modifier.weight(1f).fillMaxHeight()) { press(t) } }
     }
 }
 
@@ -244,7 +241,7 @@ fun LibraryHome(nav: PlayerNav) {
             // design I: the serif heading, as on the web; a tab's root has no back button
             item {
                 Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Title("Your library", Modifier.weight(1f).padding(start = 20.dp, top = 16.dp, bottom = 12.dp))   // (20 dp: where every page title starts; it was 16, item 35 frame check)
+                    HeaderWithChip(Modifier.weight(1f).padding(start = 20.dp, top = 16.dp, bottom = 12.dp), title = true) { Title("Your library") }   // (20 dp: where every page title starts; it was 16, item 35 frame check)
                     AccountAction()
                 }
             }

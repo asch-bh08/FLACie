@@ -1,5 +1,5 @@
-// The mini bar's ✕ and the cover in the tabs (owner, 7 Dec), on the emulator: ✕ folds the bar into the cover, a tap on it opens Now Playing, a swipe
-// sideways skips, a swipe up brings the bar back, another song picked brings it back too. Prints PASS/FAIL lines and a total; shots in --shots.
+// The mini bar's ✕ and the song's chip at the top (owner, 7 Dec), on the emulator: ✕ folds the bar into the chip by the account button, all five tabs
+// stay, a tap opens Now Playing, a hold pauses, scrolled it stays at the top right, another song picked brings the bar back. Prints PASS/FAIL lines and a total; shots in --shots.
 // Started by run-android.ps1 -Driver dock-android.mjs (its sign-in is smoke-android.mjs's).
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -68,25 +68,23 @@ tapNode(hideBtn(u)); await sleep(1500);
 u = dump();
 check('✕: the bar goes', !hideBtn(u));
 const c = cover(u);
-check('✕: the cover is in the tabs', !!c);
-check('✕: Devices leaves the tabs (it is in the account menu)', !(u || []).some((x) => label(x).toLowerCase() === 'devices' && x.cy >= 2000));
-shot(path.join(SHOTS, '2-cover.png'));
+check('✕: the song is a chip at the top', !!c && c.cy < 500, c ? `at y ${c.cy}` : 'none');
+check('✕: all five tabs stay (Devices too)', (u || []).some((x) => label(x).toLowerCase() === 'devices' && x.cy >= 2000));
+shot(path.join(SHOTS, '2-chip.png'));
 if (!c) done();
 tapAt(c.cx, c.cy); await sleep(2200);
-check('a tap on the cover opens Now Playing', isNp(dump()));
+check('a tap on the chip opens Now Playing', isNp(dump()));
 key('KEYCODE_BACK'); await sleep(2000);
-const before = mediaSession().description;
 const c2 = cover(dump());
-sh(`input swipe ${c2.cx} ${c2.cy} ${c2.cx - 300} ${c2.cy} 160`); await sleep(2500);
-const after = mediaSession().description;
-check('a swipe sideways on the cover skips', !!after && after !== before, `${before} -> ${after}`);
-shot(path.join(SHOTS, '3-skipped.png'));
-const c3 = cover(dump());
-sh(`input swipe ${c3.cx} ${c3.cy} ${c3.cx} ${c3.cy - 260} 220`); await sleep(2000);
+sh(`input swipe ${c2.cx} ${c2.cy} ${c2.cx} ${c2.cy} 900`); await sleep(1500);
+check('holding the chip pauses', mediaSession().state === 2, `state ${mediaSession().state}`);
+sh(`input swipe ${c2.cx} ${c2.cy} ${c2.cx} ${c2.cy} 900`); await sleep(1500);
+// scrolled: the header's chip goes up with the page, the pinned one stays at the top right
+sh('input swipe 540 1700 540 500 300'); await sleep(1500);
 u = dump();
-check('a swipe up brings the bar back', !!hideBtn(u) && !cover(u));
-if (hideBtn(u)) { tapNode(hideBtn(u)); await sleep(1500); }
-check('closed again', !!cover(dump()));
+const pin = cover(u);
+check('scrolled: the chip stays at the top', !!pin && pin.cy < 400 && pin.cx > 700, pin ? `at ${pin.cx},${pin.cy}` : 'none');
+shot(path.join(SHOTS, '3-scrolled.png'));
 await playSong(3);
 u = dump();
 check('another song picked brings the bar back', !!hideBtn(u) && !cover(u));

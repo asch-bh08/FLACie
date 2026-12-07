@@ -13,9 +13,13 @@ namespace FLACie.Server;
 public sealed class RecogniseService(JellyfinClient jf, IHttpClientFactory hf, DataPaths paths, ILogger<RecogniseService> log)
 {
     readonly string dir = Path.Combine(paths.Root, "fingerprints");
-    string SongsDir => Path.Combine(dir, "songs");
-    string IndexFile => Path.Combine(dir, "index.fp");
-    FingerprintStore? store;
+    // version 3's songs and index (7 Dec); the first version's ("songs", "index.fp") answer until every song has been done again, then go
+    string SongsDir => Path.Combine(dir, "songs3");
+    string IndexFile => Path.Combine(dir, "index3.fp");
+    string OldSongsDir => Path.Combine(dir, "songs");
+    string OldIndexFile => Path.Combine(dir, "index.fp");
+    FingerprintStore? store, oldStore;
+    bool oldLoaded, rebuilding;
     readonly object gate = new();
     UserSession? latest;
     bool running;
@@ -38,43 +42,77 @@ public sealed class RecogniseService(JellyfinClient jf, IHttpClientFactory hf, D
 
     static string FileName(string path) => Convert.ToHexString(System.Security.Cryptography.MD5.HashData(System.Text.Encoding.UTF8.GetBytes(path))) + ".fp";
 
+    /// <summary>A song's file is done when it has hashes, or it couldn't be read within the last day (27 songs Jellyfin couldn't give once were never
+    /// tried again: an empty file is tried again a day on).</summary>
+    static bool Done(string f) => File.Exists(f) && (new FileInfo(f).Length > 64 || File.GetLastWriteTimeUtc(f) > DateTime.UtcNow.AddDays(-1));
+
     async Task Work()
     {
         Directory.CreateDirectory(SongsDir);
-        lock (loadGate) store ??= FingerprintStore.Load(IndexFile);
+        LoadStores();
         var s = latest!;
         var songs = s.Library.Songs.Where(t => t.Source is TrackSource.Jellyfin or TrackSource.Nas).ToList();
-        var done = songs.Count(t => File.Exists(Path.Combine(SongsDir, FileName(t.Path))));
+        var done = songs.Count(t => Done(Path.Combine(SongsDir, FileName(t.Path))));
         Progress = (done, songs.Count, true);
         var added = 0;
         foreach (var t in songs)
         {
             var f = Path.Combine(SongsDir, FileName(t.Path));
-            if (File.Exists(f)) continue;
+            if (Done(f)) continue;
             var hashes = await HashesOf(latest ?? s, t);
             using (var w = new BinaryWriter(File.Create(f))) { w.Write(t.Path); var b = FingerprintStore.Pack(hashes ?? []); w.Write(b.Length); w.Write(b); }
+            if (File.Exists(f) && new FileInfo(f).Length <= 64) log.LogInformation("Fingerprinting: couldn't read {Title} ({Path})", t.Title, t.Path);
             done++; added++; Progress = (done, songs.Count, true);
-            if (added % 300 == 0) Rebuild();
-            await Task.Delay(250);
+            if (added % 500 == 0) Rebuild();
+            await Task.Delay(100);
         }
         if (added > 0 || store is null) Rebuild();
         Progress = (done, songs.Count, false);
+        // every song has a version 3 fingerprint: the first version's index goes (its ~250 MB in memory and on disk)
+        if (done >= songs.Count * 0.98 && (oldStore is not null || Directory.Exists(OldSongsDir)))
+        {
+            lock (loadGate) { oldStore = null; oldLoaded = true; }
+            try { if (Directory.Exists(OldSongsDir)) Directory.Delete(OldSongsDir, true); File.Delete(OldIndexFile); } catch (IOException) { }
+            GC.Collect();
+            log.LogInformation("Fingerprinting: the first version's index is gone");
+        }
         log.LogInformation("Fingerprinting: {Done} of {Total} songs ready", done, songs.Count);
     }
 
-    /// <summary>The index made again from every song's own file.</summary>
+    /// <summary>The indexes saved on disk, read now if they aren't yet: the first listen after a restart (every deploy) said "still learning your
+    /// library" to songs it knew (owner, 7 Dec).</summary>
+    void LoadStores()
+    {
+        lock (loadGate)
+        {
+            if (store is null && !rebuilding && File.Exists(IndexFile)) store = FingerprintStore.Load(IndexFile);
+            if (!oldLoaded) { oldLoaded = true; if (File.Exists(OldIndexFile) && (Progress.Total == 0 || Progress.Done < Progress.Total * 0.98)) oldStore = FingerprintStore.Load(OldIndexFile); }
+        }
+    }
+
+    /// <summary>The index made again from every song's own file (read twice, not held all at once).</summary>
     void Rebuild()
     {
-        var all = new List<(string, IReadOnlyList<Fingerprint.Hash>)>();
-        foreach (var f in Directory.EnumerateFiles(SongsDir, "*.fp"))
+        IEnumerable<(string, IReadOnlyList<Fingerprint.Hash>)> Songs()
         {
-            try { using var r = new BinaryReader(File.OpenRead(f)); var id = r.ReadString(); var b = r.ReadBytes(r.ReadInt32()); if (b.Length > 0) all.Add((id, FingerprintStore.Unpack(b))); }
-            catch (Exception e) when (e is IOException or EndOfStreamException) { }
+            foreach (var f in Directory.EnumerateFiles(SongsDir, "*.fp"))
+            {
+                (string, IReadOnlyList<Fingerprint.Hash>)? x = null;
+                try { using var r = new BinaryReader(File.OpenRead(f)); var id = r.ReadString(); var b = r.ReadBytes(r.ReadInt32()); if (b.Length > 0) x = (id, FingerprintStore.Unpack(b)); }
+                catch (Exception e) when (e is IOException or EndOfStreamException) { }
+                if (x is { } y) yield return y;
+            }
         }
-        var built = FingerprintStore.Build(all);
-        built.Save(IndexFile);
-        store = built;
-        GC.Collect();
+        // the old one's memory back before the new one is made (listens meanwhile use the first version's index, or wait for this)
+        lock (loadGate) { rebuilding = true; store = null; }
+        try
+        {
+            GC.Collect();
+            var built = FingerprintStore.Build(Songs);
+            built.Save(IndexFile);
+            store = built;
+        }
+        finally { rebuilding = false; GC.Collect(); }
     }
 
     /// <summary>A whole song's hashes (read from Jellyfin or the NAS, decoded by ffmpeg), or null when it can't be read.</summary>
@@ -120,12 +158,20 @@ public sealed class RecogniseService(JellyfinClient jf, IHttpClientFactory hf, D
     public async Task<Answer> Recognise(UserSession s, byte[] clip)
     {
         Prime(s);
-        // the index saved on disk is read now, not when the background fingerprinting gets to it: the first listen after a restart (every deploy)
-        // said "still learning your library" to songs it knew (owner, 7 Dec)
-        if (store is null && File.Exists(IndexFile)) { try { lock (loadGate) store ??= FingerprintStore.Load(IndexFile); } catch (IOException) { } }
-        if (store is null) return new(null, [], false);
+        try { LoadStores(); } catch (IOException) { }
+        var (now, old) = (store, oldStore);
+        if (now is null && old is null) return new(null, [], false);
         if (await Pcm(clip, TimeSpan.FromSeconds(20)) is not { Length: > 0 } pcm) return new(null, [], true);
-        var top = store.Top(Fingerprint.Of(pcm), 4);
+        var sw = Stopwatch.StartNew();
+        // version 3 first; while the library is being done again, the first version's index too, and whichever is sure (or has more) answers
+        var top = now?.Top(Fingerprint.Query(pcm), 4) ?? [];
+        if (old is not null && !(top.Count > 0 && top[0].Sure))
+        {
+            var o = old.Top(FingerprintV1.Query(pcm), 4);
+            if (o.Count > 0 && (o[0].Sure || top.Count == 0 || o[0].Score > top[0].Score)) top = o;
+        }
+        log.LogInformation("Recognise: {Secs:0.0}s clip, {Ms} ms: {Top}", pcm.Length / (double)Fingerprint.Rate, sw.ElapsedMilliseconds,
+            string.Join(" | ", top.Select(m => $"{s.FindByPath(m.Id)?.Title ?? "?"} {m.Score}/{m.Next}@{m.AtSeconds:0}{(m.Sure ? " sure" : "")}")));
         var heard = top.Select(m => (m, t: s.FindByPath(m.Id))).Where(x => x.t is not null)
             .Select(x => new Heard(x.t!, Math.Max(0, x.m.AtSeconds), Confidence(x.m, top))).ToList();
         if (top.Count > 0 && top[0].Sure && heard.Count > 0 && heard[0].Song.Path == top[0].Id) return new(heard[0], [], true);

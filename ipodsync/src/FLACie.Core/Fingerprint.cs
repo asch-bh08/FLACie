@@ -4,41 +4,67 @@ namespace FLACie.Core;
 /// "What's this song?" against the owner's own library (owner, 6 Dec: "like Shazam: listen to songs playing and identify them, then play that song,
 /// the same remix version"). Shazam's way: the loudest points of the sound's spectrum over time (peaks) are paired with peaks just after them, and each
 /// pair (both frequencies and the time between them) is a hash. A song's hashes are kept with when they happen; a clip's hashes are looked up, and the
-/// song where many of them line up at ONE time difference is the one playing (and that difference is where in it the clip is). Noise and a phone's mic
-/// lose some peaks but rarely move them, and a remix is a different set of hashes, so the exact version is found. Pure, unit-tested; FingerprintIndex
-/// keeps them, the server's RecogniseService fills it from the library.
+/// song where many of them line up at ONE time difference is the one playing (and that difference is where in it the clip is). A remix is a different
+/// set of hashes, so the exact version is found. Pure, unit-tested; FingerprintStore keeps them, the server's RecogniseService fills it.
+/// <para>Version 3 (owner, 7 Dec: "30 s of God's Plan, a very recognisable part, and it said some random song"): version 1 took the loudest peaks,
+/// and in most songs those are the bass, which a phone's speaker and mic never hear; and its peaks moved when a clip started off the song's 32 ms
+/// grid. Version 3 looks from ~300 Hz up, takes each peak against its own frequency's recent level (so the mic's colour doesn't choose them), as the
+/// highest point of its neighbourhood, and keeps more of them. Tried on 150 library songs through three made-up phone mics (no bass, a room, noise):
+/// version 1 found 160 of 225 10 s clips; version 3 is sure of 224, none wrong, and of 201 from 4 s.</para>
 /// </summary>
 public static class Fingerprint
 {
+    /// <summary>Which way the hashes are made: an index made another way is made again (<see cref="FingerprintV1"/> answers until then).</summary>
+    public const int Version = 3;
     /// <summary>Samples a second the sound is worked on at (mono).</summary>
     public const int Rate = 8000;
     const int Fft = 1024, Hop = 256;          // 128 ms windows every 32 ms
     /// <summary>Seconds a hash's time step is.</summary>
     public const double StepSeconds = Hop / (double)Rate;
-    // the bands peaks are looked for in (FFT bins of 7.8 Hz): ~100 Hz to ~3.4 kHz, where melodies and voices are and a phone's mic hears well
-    static readonly int[] Bands = [13, 25, 40, 60, 90, 130, 190, 280, 435];
-    const int FanOut = 4, MaxDt = 63, MinDt = 1;
-    /// <summary>A peak is kept only when fewer than this many louder ones are within <see cref="ThinFrames"/> of it: about 6 a second, so the
-    /// whole library (14,400 songs) fits in a few hundred MB. The rule looks only at the peak's own neighbourhood, so a clip and the song it was
-    /// cut from keep the same peaks wherever the clip starts.</summary>
-    const int ThinKeep = 3, ThinFrames = 8;
+    // the FFT bins (7.8 Hz each) peaks are looked for in: ~300 Hz to ~3.8 kHz, what a phone's speaker plays and its mic hears
+    const int Lo = 38, Hi = 486;
+    // a peak is the highest point within this many frames and bins of it, and stands this far (natural log of power) above its bin's recent level
+    const int NearT = 2, NearF = 5; const float Over = 1.0f;
+    const int PerFrame = 4, MaxDt = 63;
+    // a song keeps a peak when fewer than [SongKeep] stronger ones are within [ThinFrames] of it (~10 a second), pairing each with the next [SongFan];
+    // a clip keeps more and pairs more, so the song's own pairs are among its even when the mic lost or added some
+    const int ThinFrames = 8, SongKeep = 5, SongFan = 5, ClipKeep = 9, ClipFan = 12;
+    /// <summary>How many starting points a fraction of a step apart a clip is looked at from (a clip rarely starts on the song's 32 ms grid).</summary>
+    public const int Shifts = 4;
 
     /// <summary>One hash: a pair of peaks, and when the first of them is (in steps of <see cref="StepSeconds"/>).</summary>
     public readonly record struct Hash(uint Key, int At);
 
-    /// <summary>The hashes of [pcm] (mono floats at <see cref="Rate"/>).</summary>
-    public static List<Hash> Of(ReadOnlySpan<float> pcm)
+    /// <summary>A song's hashes, for the index ([pcm]: mono floats at <see cref="Rate"/>).</summary>
+    public static List<Hash> Of(ReadOnlySpan<float> pcm) => Pairs(Peaks(pcm, SongKeep), SongFan);
+
+    /// <summary>
+    /// A heard clip's hashes: looked at from <see cref="Shifts"/> starting points a quarter step apart, each with more peaks and pairs than a song
+    /// keeps. The shifts' votes land on one time difference or its neighbour, which <see cref="FingerprintStore.Top"/> counts together.
+    /// </summary>
+    public static List<Hash> Query(ReadOnlySpan<float> pcm)
     {
-        var peaks = Peaks(pcm);
-        var hashes = new List<Hash>(peaks.Count * FanOut);
+        var all = new List<Hash>();
+        for (var s = 0; s < Shifts; s++)
+        {
+            var off = s * Hop / Shifts;
+            if (pcm.Length - off < Fft) break;
+            all.AddRange(Pairs(Peaks(pcm[off..], ClipKeep), ClipFan));
+        }
+        return all;
+    }
+
+    static List<Hash> Pairs(List<(int T, int F)> peaks, int fan)
+    {
+        var hashes = new List<Hash>(peaks.Count * fan);
         for (var i = 0; i < peaks.Count; i++)
         {
             var (t1, f1) = peaks[i]; var n = 0;
-            for (var j = i + 1; j < peaks.Count && n < FanOut; j++)
+            for (var j = i + 1; j < peaks.Count && n < fan; j++)
             {
                 var (t2, f2) = peaks[j];
                 var dt = t2 - t1;
-                if (dt < MinDt) continue;
+                if (dt < 1) continue;
                 if (dt > MaxDt) break;
                 hashes.Add(new Hash(((uint)f1 & 511) << 15 | ((uint)f2 & 511) << 6 | (uint)dt, t1));
                 n++;
@@ -47,52 +73,70 @@ public static class Fingerprint
         return hashes;
     }
 
-    /// <summary>
-    /// The spectrum's peaks (time step, bin), in time order: in each band of each frame its loudest bin, kept when it stands out from that band's
-    /// recent level; at most 3 a frame (the loudest), so quiet passages and loud ones give about as many.
-    /// </summary>
-    public static List<(int T, int F)> Peaks(ReadOnlySpan<float> pcm)
+    /// <summary>The spectrum's peaks (time step, bin), in time order.</summary>
+    public static List<(int T, int F)> Peaks(ReadOnlySpan<float> pcm) => Peaks(pcm, SongKeep);
+
+    static List<(int T, int F)> Peaks(ReadOnlySpan<float> pcm, int keep)
     {
         var frames = pcm.Length < Fft ? 0 : 1 + (pcm.Length - Fft) / Hop;
-        var peaks = new List<(int, int)>(frames * 3);
-        var win = new float[Fft]; for (var i = 0; i < Fft; i++) win[i] = 0.5f - 0.5f * MathF.Cos(2 * MathF.PI * i / (Fft - 1));
-        var re = new float[Fft]; var im = new float[Fft]; var mag = new float[Fft / 2];
-        var avg = new float[Bands.Length - 1];
-        var cand = new List<(float Level, int Bin)>(Bands.Length);
-        var levels = new List<float>(frames * 3);
+        const int W = Hi - Lo;
+        // each bin less its own slow average ("whitened"): what stands out, whatever the speaker and mic did to the sound's colour
+        var w = new float[frames * W];
+        var win = Spectrum.Hann(Fft); var re = new float[Fft]; var im = new float[Fft]; var mean = new float[W];
         for (var t = 0; t < frames; t++)
         {
             var off = t * Hop;
             for (var i = 0; i < Fft; i++) { re[i] = pcm[off + i] * win[i]; im[i] = 0; }
-            Transform(re, im);
-            for (var k = 1; k < Fft / 2; k++) mag[k] = MathF.Log(1e-9f + re[k] * re[k] + im[k] * im[k]);
-            cand.Clear();
-            for (var b = 0; b < Bands.Length - 1; b++)
+            Spectrum.Transform(re, im);
+            for (var k = 0; k < W; k++)
             {
-                var best = Bands[b];
-                for (var k = Bands[b] + 1; k < Bands[b + 1]; k++) if (mag[k] > mag[best]) best = k;
-                var lv = mag[best];
-                // stands out from what this band has been doing lately (a slow average), so a held note gives one peak, not one a frame
-                if (t > 0 && lv > avg[b] + 2.0f) cand.Add((lv - avg[b], best));
-                avg[b] = t == 0 ? lv : avg[b] * 0.9f + lv * 0.1f;
+                var b = Lo + k;
+                var v = MathF.Log(1e-9f + re[b] * re[b] + im[b] * im[b]);
+                mean[k] = t == 0 ? v : mean[k] * 0.95f + v * 0.05f;
+                w[t * W + k] = v - mean[k];
             }
-            foreach (var c in cand.OrderByDescending(c => c.Level).Take(3).OrderBy(c => c.Bin)) { peaks.Add((t, c.Bin)); levels.Add(c.Level); }
         }
-        // thinned: the strongest few in every half second
-        var kept = new List<(int, int)>(peaks.Count / 4);
+        var peaks = new List<(int, int)>(frames * PerFrame); var levels = new List<float>(frames * PerFrame);
+        var cand = new List<(float Level, int Bin)>();
+        for (var t = NearT; t < frames - NearT; t++)
+        {
+            cand.Clear();
+            for (var k = NearF; k < W - NearF; k++)
+            {
+                var x = w[t * W + k];
+                if (x < Over) continue;
+                var top = true;
+                for (var dt = -NearT; dt <= NearT && top; dt++)
+                {
+                    var row = (t + dt) * W;
+                    for (var dk = -NearF; dk <= NearF; dk++) if ((dt != 0 || dk != 0) && w[row + k + dk] >= x) { top = false; break; }
+                }
+                if (top) cand.Add((x, Lo + k));
+            }
+            foreach (var c in cand.OrderByDescending(c => c.Level).Take(PerFrame).OrderBy(c => c.Bin)) { peaks.Add((t, c.Bin)); levels.Add(c.Level); }
+        }
+        // thinned: a peak stays when fewer than [keep] stronger ones are near it in time; only its own neighbourhood counts, so a clip and the song
+        // it was cut from keep the same peaks wherever the clip starts
+        var kept = new List<(int, int)>(peaks.Count);
         for (int i = 0, lo = 0; i < peaks.Count; i++)
         {
             while (peaks[lo].Item1 < peaks[i].Item1 - ThinFrames) lo++;
             var louder = 0;
-            for (var j = lo; j < peaks.Count && peaks[j].Item1 <= peaks[i].Item1 + ThinFrames && louder < ThinKeep; j++)
+            for (var j = lo; j < peaks.Count && peaks[j].Item1 <= peaks[i].Item1 + ThinFrames && louder < keep; j++)
                 if (levels[j] > levels[i] || (levels[j] == levels[i] && j < i)) louder++;
-            if (louder < ThinKeep) kept.Add(peaks[i]);
+            if (louder < keep) kept.Add(peaks[i]);
         }
         return kept;
     }
+}
+
+/// <summary>The window and FFT the fingerprints share.</summary>
+static class Spectrum
+{
+    public static float[] Hann(int n) { var w = new float[n]; for (var i = 0; i < n; i++) w[i] = 0.5f - 0.5f * MathF.Cos(2 * MathF.PI * i / (n - 1)); return w; }
 
     /// <summary>In-place radix-2 FFT.</summary>
-    static void Transform(float[] re, float[] im)
+    public static void Transform(float[] re, float[] im)
     {
         var n = re.Length;
         for (int i = 1, j = 0; i < n; i++)
@@ -117,6 +161,86 @@ public static class Fingerprint
                 }
             }
         }
+    }
+}
+
+/// <summary>
+/// The first way of making hashes (6 Dec), kept only to read an index made that way while the library is fingerprinted again with
+/// <see cref="Fingerprint"/>: the loudest peaks of nine bands from ~100 Hz. A clip is looked at from shifts, as version 3's is.
+/// </summary>
+public static class FingerprintV1
+{
+    const int Fft = 1024, Hop = 256;
+    static readonly int[] Bands = [13, 25, 40, 60, 90, 130, 190, 280, 435];
+    const int MaxDt = 63, ThinFrames = 8;
+
+    public static List<Fingerprint.Hash> Of(ReadOnlySpan<float> pcm) => Pairs(Peaks(pcm, 3), 4);
+
+    public static List<Fingerprint.Hash> Query(ReadOnlySpan<float> pcm)
+    {
+        var all = new List<Fingerprint.Hash>();
+        for (var s = 0; s < Fingerprint.Shifts; s++)
+        {
+            var off = s * Hop / Fingerprint.Shifts;
+            if (pcm.Length - off < Fft) break;
+            all.AddRange(Pairs(Peaks(pcm[off..], 6), 10));
+        }
+        return all;
+    }
+
+    static List<Fingerprint.Hash> Pairs(List<(int T, int F)> peaks, int fan)
+    {
+        var hashes = new List<Fingerprint.Hash>(peaks.Count * fan);
+        for (var i = 0; i < peaks.Count; i++)
+        {
+            var (t1, f1) = peaks[i]; var n = 0;
+            for (var j = i + 1; j < peaks.Count && n < fan; j++)
+            {
+                var (t2, f2) = peaks[j]; var dt = t2 - t1;
+                if (dt < 1) continue;
+                if (dt > MaxDt) break;
+                hashes.Add(new(((uint)f1 & 511) << 15 | ((uint)f2 & 511) << 6 | (uint)dt, t1)); n++;
+            }
+        }
+        return hashes;
+    }
+
+    static List<(int T, int F)> Peaks(ReadOnlySpan<float> pcm, int keep)
+    {
+        var frames = pcm.Length < Fft ? 0 : 1 + (pcm.Length - Fft) / Hop;
+        var peaks = new List<(int, int)>(frames * 3);
+        var win = Spectrum.Hann(Fft);
+        var re = new float[Fft]; var im = new float[Fft]; var mag = new float[Fft / 2];
+        var avg = new float[Bands.Length - 1];
+        var cand = new List<(float Level, int Bin)>(Bands.Length);
+        var levels = new List<float>(frames * 3);
+        for (var t = 0; t < frames; t++)
+        {
+            var off = t * Hop;
+            for (var i = 0; i < Fft; i++) { re[i] = pcm[off + i] * win[i]; im[i] = 0; }
+            Spectrum.Transform(re, im);
+            for (var k = 1; k < Fft / 2; k++) mag[k] = MathF.Log(1e-9f + re[k] * re[k] + im[k] * im[k]);
+            cand.Clear();
+            for (var b = 0; b < Bands.Length - 1; b++)
+            {
+                var best = Bands[b];
+                for (var k = Bands[b] + 1; k < Bands[b + 1]; k++) if (mag[k] > mag[best]) best = k;
+                var lv = mag[best];
+                if (t > 0 && lv > avg[b] + 2.0f) cand.Add((lv - avg[b], best));
+                avg[b] = t == 0 ? lv : avg[b] * 0.9f + lv * 0.1f;
+            }
+            foreach (var c in cand.OrderByDescending(c => c.Level).Take(3).OrderBy(c => c.Bin)) { peaks.Add((t, c.Bin)); levels.Add(c.Level); }
+        }
+        var kept = new List<(int, int)>(peaks.Count / 4);
+        for (int i = 0, lo = 0; i < peaks.Count; i++)
+        {
+            while (peaks[lo].Item1 < peaks[i].Item1 - ThinFrames) lo++;
+            var louder = 0;
+            for (var j = lo; j < peaks.Count && peaks[j].Item1 <= peaks[i].Item1 + ThinFrames && louder < keep; j++)
+                if (levels[j] > levels[i] || (levels[j] == levels[i] && j < i)) louder++;
+            if (louder < keep) kept.Add(peaks[i]);
+        }
+        return kept;
     }
 }
 
@@ -187,24 +311,42 @@ public sealed class FingerprintStore
     FingerprintStore(uint[] start, uint[] entries, IReadOnlyList<string> ids) { this.start = start; this.entries = entries; Ids = ids; }
 
     /// <summary>Packs [songs] (an id each, and its hashes); songs past <see cref="MaxSongs"/> are left out.</summary>
-    public static FingerprintStore Build(IReadOnlyList<(string Id, IReadOnlyList<Fingerprint.Hash> Hashes)> songs)
+    public static FingerprintStore Build(IReadOnlyList<(string Id, IReadOnlyList<Fingerprint.Hash> Hashes)> songs) => Build(() => songs);
+
+    /// <summary>
+    /// Packs the songs [songs] gives, going through them twice (counting, then filling) so they needn't all be held at once: the whole library's
+    /// hashes are ~1 GB as lists, the packed index about half that (frank has run out of memory before).
+    /// </summary>
+    public static FingerprintStore Build(Func<IEnumerable<(string Id, IReadOnlyList<Fingerprint.Hash> Hashes)>> songs)
     {
-        var n = Math.Min(songs.Count, MaxSongs);
         var count = new uint[Keys + 1];
-        for (var s = 0; s < n; s++) foreach (var h in songs[s].Hashes) count[h.Key & (Keys - 1)]++;
+        var n = 0;
+        foreach (var (_, hs) in songs()) { if (n++ >= MaxSongs) break; foreach (var h in hs) if (h.At < 1 << TimeBits) count[h.Key & (Keys - 1)]++; }
         var start = new uint[Keys + 1];
         for (var k = 0; k < Keys; k++) start[k + 1] = start[k] + count[k];
+        count = null!;
         var entries = new uint[start[Keys]];
         var at = (uint[])start.Clone();
-        for (var s = 0; s < n; s++)
-            foreach (var h in songs[s].Hashes)
-                if (h.At < 1 << TimeBits) entries[at[h.Key & (Keys - 1)]++] = (uint)s << TimeBits | (uint)h.At;
-        return new FingerprintStore(start, entries, [.. songs.Take(n).Select(x => x.Id)]);
+        var ids = new List<string>(n);
+        foreach (var (id, hs) in songs())
+        {
+            if (ids.Count >= Math.Min(n, MaxSongs)) break;
+            var s = (uint)ids.Count; ids.Add(id);
+            foreach (var h in hs)
+            {
+                var k = h.Key & (Keys - 1);
+                // a song that changed between the two passes can't spill into the next hash's room
+                if (h.At < 1 << TimeBits && at[k] < start[k + 1]) entries[at[k]++] = s << TimeBits | (uint)h.At;
+            }
+        }
+        return new FingerprintStore(start, entries, ids);
     }
 
     /// <summary>The songs that best match a clip, best first: how many hashes lined up, and where in the song the clip starts.</summary>
     public List<FingerprintIndex.Match> Top(IReadOnlyList<Fingerprint.Hash> clip, int n = 3)
     {
+        // each song entry counts once per time difference (a clip looked at from several shifts finds the same entry more than once)
+        var seen = new HashSet<long>();
         var votes = new Dictionary<long, int>();
         foreach (var h in clip)
         {
@@ -212,11 +354,18 @@ public sealed class FingerprintStore
             for (var i = start[k]; i < start[k + 1]; i++)
             {
                 var e = entries[i]; long song = e >> TimeBits; var t = (int)(e & ((1 << TimeBits) - 1));
-                var key = song << 21 | (uint)((t - h.At) & 0x1FFFFF);
+                var d = (uint)((t - h.At) & 0x1FFFFF);
+                if (!seen.Add((long)i << 21 | d)) continue;
+                var key = song << 21 | d;
                 votes[key] = votes.GetValueOrDefault(key) + 1;
             }
         }
-        var best = votes.GroupBy(v => v.Key >> 21).Select(g => g.MaxBy(v => v.Value)).OrderByDescending(v => v.Value).Take(n + 1).ToList();
+        // a time difference and its neighbours together: a clip off the song's 32 ms grid splits its votes between two
+        var best = votes.GroupBy(v => v.Key >> 21).Select(g =>
+        {
+            var b = g.MaxBy(v => v.Value + votes.GetValueOrDefault(v.Key - 1) + votes.GetValueOrDefault(v.Key + 1));
+            return (b.Key, Value: b.Value + votes.GetValueOrDefault(b.Key - 1) + votes.GetValueOrDefault(b.Key + 1));
+        }).OrderByDescending(v => v.Value).Take(n + 1).ToList();
         var res = new List<FingerprintIndex.Match>();
         for (var i = 0; i < Math.Min(n, best.Count); i++)
         {

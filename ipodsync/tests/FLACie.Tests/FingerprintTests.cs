@@ -72,4 +72,34 @@ public class FingerprintTests
         var m = ix.Best(Fingerprint.Of(Clip(Song(99, 90), 30, 8, 0.2, 5)));
         Assert.True(m is null || !m.Sure, $"{m}");
     }
+
+    /// <summary>Through a phone: no bass, a clip that starts between the song's 32 ms steps, noise (owner, 7 Dec: "30 s of God's Plan and it said
+    /// some random song").</summary>
+    static float[] Phone(float[] song, double from, double seconds, int seed)
+    {
+        var c = Clip(song, from, seconds, 0.15, seed);
+        // a crude high-pass (~300 Hz): the speaker and mic lose the bass
+        float prev = 0, prevOut = 0; const float a = 0.8f;
+        for (var i = 0; i < c.Length; i++) { var y = a * (prevOut + c[i] - prev); prev = c[i]; c[i] = prevOut = y; }
+        return c;
+    }
+
+    [Fact]
+    public void A_phone_heard_clip_off_the_grid_is_sure_from_the_store()
+    {
+        var songs = Enumerable.Range(20, 6).Select(i => ($"s{i}", (IReadOnlyList<Fingerprint.Hash>)Fingerprint.Of(Song(i, 120)))).ToList();
+        var store = FingerprintStore.Build(songs);
+        var m = store.Top(Fingerprint.Query(Phone(Song(23, 120), 47.0123, 5, 8)), 2)[0];
+        Assert.Equal("s23", m.Id);
+        Assert.True(m.Sure, $"{m}");
+        Assert.InRange(m.AtSeconds, 47.0123 - 0.1, 47.0123 + 0.1);
+    }
+
+    [Fact]
+    public void Built_in_two_passes_it_is_the_same_as_from_a_list()
+    {
+        var songs = Enumerable.Range(30, 3).Select(i => ($"s{i}", (IReadOnlyList<Fingerprint.Hash>)Fingerprint.Of(Song(i, 60)))).ToList();
+        var q = Fingerprint.Query(Clip(Song(31, 60), 20.05, 5, 0.1, 2));
+        Assert.Equal(FingerprintStore.Build(songs).Top(q), FingerprintStore.Build(() => songs).Top(q));
+    }
 }

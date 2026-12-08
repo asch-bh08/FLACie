@@ -1263,3 +1263,4 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
   - Lag while downloading: Search page maps rebuilt off-main only on real library changes (rememberLibData). Cut-off covers never kept (CoverFiles.complete).
   - Home's 2 s start: on the emulator the main thread waits on the render thread (GPU) between frames 1 and 2, not app code (Boot.sampleMain, `am start --ez bootstacks true`); fresh installs also run uncompiled until Android's background dexopt. Not fixed; measure on a real phone next.
   - C: was full (1.1 GB): emulator would not boot. Old release copies deleted with the owner's OK (9.4 GB free now). Pre-existing flaky: 1z-song-start "Next starts..." slow on its first run (same on b149.15 code).
+- 8 Dec eve (local account, 97% weekly): handed off. START: docs/HANDOFF-2026-12-08-week.md (tap-to-ear steps 2-8; speed fixes + /resolve committed, not deployed).

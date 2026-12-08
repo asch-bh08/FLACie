@@ -367,12 +367,13 @@ fun DrawScope.drawGlyph(g: Glyph, c: Color) {
 @Composable
 fun Txt(
     text: String, modifier: Modifier = Modifier, size: Float = 16f, weight: FontWeight = FontWeight.Normal,
-    color: Color = LocalScheme.current.onBg, maxLines: Int = 1, align: TextAlign = TextAlign.Start,
+    color: Color = LocalScheme.current.onBg, maxLines: Int = 1, align: TextAlign = TextAlign.Start, onTooLong: (() -> Unit)? = null,
 ) {
-    BasicText(
+    // never cut with "…" (owner, 7 Dec): too long shrinks a little, then rolls (NoCut.kt)
+    NoCutText(
         text, modifier,
         style = TextStyle(color = color, fontSize = size.sp, fontWeight = weight, fontFamily = LocalStyle.current.font, textAlign = align),
-        maxLines = maxLines, overflow = TextOverflow.Ellipsis,
+        maxLines = maxLines, onTooLong = onTooLong,
     )
 }
 

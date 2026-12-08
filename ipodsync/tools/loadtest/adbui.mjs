@@ -45,7 +45,7 @@ export function parseDump(xml) {
     const b = /\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]/.exec(a.bounds || '');
     if (!b) continue;
     const [x1, y1, x2, y2] = b.slice(1).map(Number);
-    nodes.push({ text: a.text || '', desc: a['content-desc'] || '', cls: a.class || '', id: a['resource-id'] || '', clickable: a.clickable === 'true', scrollable: a.scrollable === 'true',
+    nodes.push({ text: a.text || '', desc: a['content-desc'] || '', cls: a.class || '', id: a['resource-id'] || '', clickable: a.clickable === 'true', scrollable: a.scrollable === 'true', selected: a.selected === 'true',
       x1, y1, x2, y2, cx: Math.round((x1 + x2) / 2), cy: Math.round((y1 + y2) / 2), w: x2 - x1, h: y2 - y1 });
   }
   return nodes;

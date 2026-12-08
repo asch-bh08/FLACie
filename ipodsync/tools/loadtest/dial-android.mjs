@@ -99,7 +99,8 @@ const arc = (from, to, steps, hold = 0) => {
 // 3. a flick: coasts on, then settles on a cover at the top
 {
   const before = st;
-  const [x1, y1] = at(-50), [x2, y2] = at(40);
+  // across the top of the ring (a straight up-or-down move is the page's scroll since 8 Dec)
+  const [x1, y1] = at(-140), [x2, y2] = at(-40);
   sh(`input swipe ${x1} ${y1} ${x2} ${y2} 90`); await sleep(2500);
   const a = state(await dumpSure()); await sleep(1200); const b = state(await dumpSure());
   shot(S('4-flung'));

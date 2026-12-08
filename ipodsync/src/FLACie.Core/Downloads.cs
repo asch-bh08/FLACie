@@ -73,7 +73,8 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
         try
         {
             using var soon = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            soon.CancelAfter(TimeSpan.FromSeconds(6));
+            // 1.5 s at most: every source waits on this (owner, 8 Dec: "cut the download time"; it took up to 6 s for songs Shazam named)
+            soon.CancelAfter(TimeSpan.FromMilliseconds(1500));
             return ExpectedLength(await catalog.SongsAsync($"{Matching.PrimaryArtist(artist)} {WebCatalog.BaseTitle(title)}", 10, soon.Token), artist, title);
         }
         catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested) { return 0; }
@@ -97,7 +98,9 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
         if (entrants.Count > 0)
         {
             RaceWin? win;
-            try { win = await DownloadRace.RunAsync(entrants, late => _ = RetireAsync(late), ct); }
+            // the first good copy plays at once: no wait for a Hi-Res transfer still going (it was up to 7 s); the upgrade worker swaps in a lossless
+            // copy later by itself (owner, 8 Dec: "we can cut the download time")
+            try { win = await DownloadRace.RunAsync(entrants, late => _ = RetireAsync(late), ct, graceMs: 0); }
             finally { searching.Cancel(); }
             racing = await canRace;
             if (win is not null)

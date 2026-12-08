@@ -377,10 +377,13 @@ public sealed class DownloadManager(IHttpClientFactory hf, WebCatalog catalog, D
     {
         var coordinator = new DownloadCoordinator(hf.CreateClient("downloads"), catalog, s.Services, hf.CreateClient("downloads-long"));
         var got = new List<Track>(); string last = "";
+        // how long each step takes, in the log (owner, 8 Dec: "we can cut the download time": where it goes, not guessed)
+        var clock = System.Diagnostics.Stopwatch.StartNew();
         try
         {
             void On(DownloadStatus st)
             {
+                Console.WriteLine($"Download timing: {title} · {st.Stage} after {clock.ElapsedMilliseconds} ms{(st.Source is { Length: > 0 } src ? $" ({src})" : "")}: {st.Message}");
                 job.Apply(st); if (!st.Miss) last = st.Message;
                 if (st.NewTracks is { Count: > 0 } t) { got.AddRange(t); s.AddDownloaded(t); NoteDone(jobs, t); }
                 jobs.Raise();

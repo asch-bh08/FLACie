@@ -25,7 +25,7 @@
 
 .dv-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
 .dv-kind { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--dv-glass); border: 1px solid var(--dv-rim); color: var(--ink); }
-.dv-name { font-size: 16px; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 auto; }
+.dv-name { font-size: 16px; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: clip; white-space: nowrap; flex: 1 1 auto; }
 .dv-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .dv-chip { font-style: normal; font-family: var(--sans); font-size: var(--k-type-label); font-weight: 600; letter-spacing: .04em; padding: 3px 10px; border-radius: 999px;
   border: 1px solid var(--i-line, #f4efe659); color: var(--dim); white-space: nowrap; }
@@ -37,8 +37,8 @@
 .dv-now { display: flex; gap: 14px; align-items: center; min-width: 0; }
 .dv-now > .cover { flex: none; border-radius: 12px; overflow: hidden; box-shadow: 0 8px 24px #0006; }
 .dv-song { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.dv-song b { font-family: var(--serif); font-weight: 400; font-size: 22px; line-height: 1.05; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dv-song span { color: var(--dim); font-size: var(--k-type-meta); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dv-song b { font-family: var(--serif); font-weight: 400; font-size: 22px; line-height: 1.05; overflow: hidden; text-overflow: clip; white-space: nowrap; }
+.dv-song span { color: var(--dim); font-size: var(--k-type-meta); overflow: hidden; text-overflow: clip; white-space: nowrap; }
 .dv-bar { margin-top: 6px; height: 3px; border-radius: 3px; background: color-mix(in srgb, var(--ink, #f4efe6) 14%, transparent); overflow: hidden; }
 .dv-bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
 .dv-time { font-family: var(--mono); font-size: 11px; letter-spacing: .06em; color: var(--dim); font-variant-numeric: tabular-nums; }
@@ -81,8 +81,8 @@
 .dv-when b { font-family: var(--mono); font-weight: 500; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-text, var(--accent)); white-space: nowrap; }
 .dv-when small { font-family: var(--mono); font-size: 11px; color: var(--dim); }
 .dv-what { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.dv-what b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dv-what small { color: var(--dim); font-size: var(--k-type-meta); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dv-what b { font-weight: 600; white-space: normal; overflow-wrap: break-word; }
+.dv-what small { color: var(--dim); font-size: var(--k-type-meta); white-space: normal; overflow-wrap: break-word; }
 .dv-more { margin: 6px 10px 0; }
 .dv-status { margin: 12px 0 0; font-family: var(--mono); font-size: var(--k-type-meta); letter-spacing: .04em; color: var(--accent-text, var(--accent)); }
 .dv-foot { margin: 26px 0 8px; }

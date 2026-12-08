@@ -65,7 +65,7 @@ async function main() {
 
   // ---- the phone ----
   const open = async (name) => {
-    const nav = find(dump() ?? [], 'Library', { minY: 2000 }); if (nav) tapNode(nav); await sleep(1500);
+    const nav = find(dump() ?? [], /^library$/i, { minY: 2000 }); if (nav) tapNode(nav); await sleep(1500);
     const row = await waitUi((n) => has(n, 'Playlists'), 10000, 800); const r = row && find(row, 'Playlists'); if (r) tapNode(r); await sleep(1500);
     const lists = await waitUi((n) => has(n, name), 15000, 1000);
     if (!lists) return false;

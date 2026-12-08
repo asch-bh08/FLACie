@@ -1,5 +1,6 @@
 """FLACie yt-dlp service ("last resort" for songs Soulseek, the open sources and Lidarr do not have).
 
+POST /resolve {"url"} | {"videoId"} | {"artist", "title"}: a stream link only (fastlink.py)
 POST /ytdl  {"artist": "...", "title": "...", "durationSec": 213, "to": "Music/Artist/Artist - Title"}   (X-Api-Key, the file mover's key)
 Searches YouTube (official "Topic" uploads and official audio first), checks the length and the title, downloads the audio into
 /data/<to>.<ext> and answers {"ok": true, "ext": "m4a", "bytes": 3456789, "durationSec": 213, "channel": "..."}.
@@ -17,6 +18,8 @@ import tempfile
 import threading
 import unicodedata
 import urllib.parse
+
+import fastlink
 
 API_KEY = open("/key").read().strip()
 ROOT = "/data"
@@ -304,6 +307,16 @@ def probe(rel):
     }
 
 
+def find_video(artist, title, dur=0):
+    # the same ranked pick the download uses, so streaming and the later lossless file are the same recording
+    bt = base_title(title)
+    found = search(f"{artist} {bt} official audio") + search(f"{artist} - {bt} topic", 5)
+    cands = rank(found, artist, title, dur) or rank(found, artist, title, dur, relaxed=True)
+    if not cands:
+        raise LookupError("no matching upload")
+    return cands[0]["id"]
+
+
 def fetch_best(artist, title, dur, dest_noext, source="youtube"):
     bt = base_title(title)
     sc = source == "soundcloud"
@@ -474,6 +487,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self._reply(400, {"error": "a clip of up to 8 MB"})
             try:
                 return self._reply(200, shazam(self.rfile.read(n)))
+            except Exception as e:
+                return self._reply(502, {"error": str(e)})
+        if self.path == "/resolve":
+            # tap-to-ear: a playable link in about 0.15 s, no download (docs/HANDOFF-2026-12-08.md)
+            try:
+                body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+                dur = int(body.get("durationSec") or 0)
+                return self._reply(200, fastlink.resolve_link(body, lambda a, t: find_video(a, t, dur)))
+            except LookupError as e:
+                return self._reply(404, {"error": str(e)})
             except Exception as e:
                 return self._reply(502, {"error": str(e)})
         if self.path == "/probe":

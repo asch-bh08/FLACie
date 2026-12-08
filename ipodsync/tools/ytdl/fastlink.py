@@ -1,0 +1,170 @@
+"""Fast stream links for tap-to-ear (spec: docs/HANDOFF-2026-12-08.md, bottom).
+
+YouTube: one direct player call (android_vr client, visitorData) instead of yt-dlp's page, clients and formats: 0.13 s against 0.9 s.
+SoundCloud: the public api-v2 with the site's own app key: search 0.27 s, link 0.07 s.
+Anything that fails here falls back to yt-dlp, so a YouTube or SoundCloud change costs speed, never the song.
+Encrypted (DRM) SoundCloud uploads are skipped, never decrypted.
+"""
+import json
+import re
+import subprocess
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+_lock = threading.Lock()
+_visitor = {"id": None}
+_sc = {"id": None}
+
+
+def _get(url, headers=None, timeout=8):
+    req = urllib.request.Request(url, headers={"User-Agent": UA, **(headers or {})})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read().decode("utf-8", "replace")
+
+
+def _post(url, body, headers, timeout=8):
+    req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json", **headers})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read())
+
+
+# ---------- YouTube ----------
+
+def _client():
+    # the constants come from the installed yt-dlp, which updates on every container start, so they track YouTube's changes
+    try:
+        from yt_dlp.extractor.youtube._base import INNERTUBE_CLIENTS
+    except ImportError:
+        from yt_dlp.extractor.youtube import INNERTUBE_CLIENTS
+    c = INNERTUBE_CLIENTS["android_vr"]
+    return json.loads(json.dumps(c["INNERTUBE_CONTEXT"])), c.get("INNERTUBE_CONTEXT_CLIENT_NAME")
+
+
+def visitor(fresh=False):
+    with _lock:
+        if fresh or not _visitor["id"]:
+            m = re.search(r'"(Cg[A-Za-z0-9_\-%]{10,})"', _get("https://www.youtube.com/sw.js_data"))
+            _visitor["id"] = urllib.parse.unquote(m.group(1)) if m else None
+        return _visitor["id"]
+
+
+def youtube_direct(video_id):
+    ctx, name = _client()
+    for attempt in (0, 1):
+        vid = visitor(fresh=attempt == 1)
+        ctx["client"]["visitorData"] = vid
+        headers = {"User-Agent": ctx["client"].get("userAgent") or UA, "X-Goog-Visitor-Id": vid or "", "Origin": "https://www.youtube.com"}
+        if name:
+            headers["X-YouTube-Client-Name"] = str(name)
+            headers["X-YouTube-Client-Version"] = ctx["client"].get("clientVersion", "")
+        r = _post("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", {"context": ctx, "videoId": video_id, "contentCheckOk": True, "racyCheckOk": True}, headers)
+        status = (r.get("playabilityStatus") or {}).get("status")
+        if status == "LOGIN_REQUIRED" and attempt == 0:
+            continue  # stale visitor id: fetch a new one once
+        if status != "OK":
+            raise LookupError(f"youtube {status}")
+        fmts = [f for f in (r.get("streamingData") or {}).get("adaptiveFormats", []) if f.get("mimeType", "").startswith("audio/mp4") and f.get("url")]
+        if not fmts:
+            raise LookupError("youtube: no plain m4a link")
+        f = max(fmts, key=lambda f: f.get("bitrate", 0))
+        return {"streamUrl": f["url"], "source": "youtube", "videoId": video_id, "format": "AAC", "container": "m4a",
+                "bitrate": round(f.get("bitrate", 0) / 1000), "durationSec": int((r.get("videoDetails") or {}).get("lengthSeconds") or 0),
+                "bytes": int(f.get("contentLength") or 0), "via": "direct"}
+    raise LookupError("youtube LOGIN_REQUIRED")
+
+
+def youtube_ytdlp(video_id):
+    p = subprocess.run(["yt-dlp", "--no-warnings", "-f", "bestaudio[ext=m4a]/bestaudio", "-J", f"https://www.youtube.com/watch?v={video_id}"],
+                       capture_output=True, text=True, timeout=30)
+    j = json.loads(p.stdout)
+    f = (j.get("requested_formats") or [j])[0]
+    return {"streamUrl": j.get("url") or f.get("url"), "source": "youtube", "videoId": video_id, "format": (f.get("acodec") or "").split(".")[0].upper().replace("MP4A", "AAC"),
+            "container": j.get("ext", ""), "bitrate": round(j.get("abr") or 0), "durationSec": int(j.get("duration") or 0), "bytes": int(j.get("filesize") or 0), "via": "yt-dlp"}
+
+
+def youtube(video_id):
+    try:
+        return youtube_direct(video_id)
+    except Exception as e:  # noqa: BLE001 - any failure falls back to the slow, sure path
+        r = youtube_ytdlp(video_id)
+        r["directError"] = str(e)
+        return r
+
+
+# ---------- SoundCloud ----------
+
+def sc_client_id(fresh=False):
+    with _lock:
+        if fresh or not _sc["id"]:
+            page = _get("https://soundcloud.com/")
+            for src in reversed(re.findall(r'<script crossorigin src="(https://a-v2\.sndcdn\.com/assets/[^"]+\.js)"', page)):
+                m = re.search(r'client_id\s*:\s*"([A-Za-z0-9]{32})"', _get(src))
+                if m:
+                    _sc["id"] = m.group(1)
+                    break
+        return _sc["id"]
+
+
+def _sc_api(path, params):
+    for attempt in (0, 1):
+        q = urllib.parse.urlencode({**params, "client_id": sc_client_id(fresh=attempt == 1)})
+        try:
+            return json.loads(_get(f"https://api-v2.soundcloud.com{path}?{q}"))
+        except urllib.error.HTTPError as e:
+            if e.code == 401 and attempt == 0:
+                continue  # app key rotated
+            raise
+
+
+def _sc_link(track):
+    if track.get("policy") == "BLOCK":
+        raise LookupError("soundcloud: blocked here")
+    if track.get("policy") == "SNIP" or (track.get("full_duration") or 0) > (track.get("duration") or 0) + 5000:
+        raise LookupError("soundcloud: 30-second preview only")  # e.g. Drake's own God's Plan upload
+    for t in (track.get("media") or {}).get("transcodings", []):
+        proto = (t.get("format") or {}).get("protocol", "")
+        if "encrypted" in proto:
+            continue  # DRM: skip, never decrypt
+        if proto in ("hls", "progressive"):
+            u = _sc_api(urllib.parse.urlparse(t["url"]).path, {"track_authorization": track.get("track_authorization", "")})
+            mime = (t.get("format") or {}).get("mime_type", "")
+            return {"streamUrl": u["url"], "source": "soundcloud", "url": track.get("permalink_url", ""), "protocol": proto,
+                    "format": "AAC" if "mp4" in mime else ("Opus" if "opus" in mime else "MP3"), "container": "hls" if proto == "hls" else "mp3",
+                    "bitrate": 160 if "mp4" in mime else 128, "durationSec": round((track.get("duration") or 0) / 1000), "bytes": 0, "via": "direct"}
+    raise LookupError("soundcloud: only encrypted streams")
+
+
+def soundcloud(url):
+    return _sc_link(_sc_api("/resolve", {"url": url}))
+
+
+def soundcloud_search(query):
+    return (_sc_api("/search/tracks", {"q": query, "limit": 5}) or {}).get("collection", [])
+
+
+# ---------- one entry point ----------
+
+YT_ID = re.compile(r"(?:v=|youtu\.be/|/shorts/)([A-Za-z0-9_-]{11})")
+
+
+def resolve_link(body, find_video):
+    """body: {url} or {videoId} or {artist, title}; find_video(artist, title) -> videoId via the helper's own ranked search."""
+    t0 = time.monotonic()
+    url = str(body.get("url") or "")
+    if "soundcloud.com" in url:
+        try:
+            out = soundcloud(url)
+        except LookupError:
+            # encrypted or blocked upload: the same song from YouTube instead
+            out = youtube(find_video(str(body.get("artist") or ""), str(body.get("title") or "")))
+            out["fellBackFrom"] = "soundcloud"
+    else:
+        m = YT_ID.search(url)
+        vid = str(body.get("videoId") or "") or (m.group(1) if m else "") or find_video(str(body.get("artist") or ""), str(body.get("title") or ""))
+        out = youtube(vid)
+    out["ms"] = round((time.monotonic() - t0) * 1000)
+    return out

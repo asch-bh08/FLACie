@@ -3,5 +3,5 @@ FROM python:3.12-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg ca-certificates && rm -rf /var/lib/apt/lists/*
 RUN pip install --no-cache-dir --root-user-action=ignore yt-dlp shazamio
 WORKDIR /app
-COPY server.py /app/server.py
+COPY server.py fastlink.py /app/
 CMD ["sh", "-c", "pip install -q -U --root-user-action=ignore yt-dlp shazamio >/dev/null 2>&1; exec python /app/server.py"]

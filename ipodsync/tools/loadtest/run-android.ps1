@@ -30,7 +30,8 @@ function Adb { & $adb @args }
 
 $emu = $null
 function Stop-Emulator {
-  try { & $adb emu kill 2>$null | Out-Null } catch { }
+  # adb itself can hang when the emulator is in a bad way (8 Dec: two runs sat at 'shutting the emulator down' for hours): 15 s at most, then the kill below
+  try { $k = Start-Process -FilePath $adb -ArgumentList @('emu', 'kill') -WindowStyle Hidden -PassThru; if (-not $k.WaitForExit(15000)) { $k.Kill() } } catch { }
   Start-Sleep -Seconds 3
   Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^(emulator|qemu-system-x86_64.*|emulator64-crash-service)$' } | ForEach-Object { try { $_.Kill() } catch { } }
 }

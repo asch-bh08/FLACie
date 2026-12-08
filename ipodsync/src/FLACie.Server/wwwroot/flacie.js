@@ -952,7 +952,7 @@ window.flacie = (() => {
     };
     const CSS = "*{box-sizing:border-box}body{margin:0;background:#0d0d12;color:#f2f2f6;font:14px system-ui,-apple-system,Segoe UI,sans-serif;height:100vh;display:flex;flex-direction:column;overflow:hidden}"
       + ".art{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:12px 12px 0}.art img{max-width:100%;max-height:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;box-shadow:0 8px 30px #0008;background:#1b1b24}"
-      + ".t{padding:10px 16px 0;text-align:center}.t b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.t span{display:block;color:#a8a8b8;font-size:12.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"
+      + ".t{padding:10px 16px 0;text-align:center}.t b{display:block;font-size:15px;overflow-wrap:break-word}.t span{display:block;color:#a8a8b8;font-size:12.5px;margin-top:2px;overflow-wrap:break-word}"   // (wrapped, never cut with "…": owner, 7 Dec)
       + "input[type=range]{width:calc(100% - 32px);margin:10px 16px 0;accent-color:#ff4f7b;height:16px}.c{display:flex;justify-content:center;align-items:center;gap:14px;padding:6px 0 14px}"
       + "button{border:0;background:none;color:#f2f2f6;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;cursor:pointer}button:hover{background:#ffffff1c}"
       + "button.p{background:#f2f2f6;color:#0d0d12;width:52px;height:52px}button.p:hover{background:#fff}";
@@ -2875,3 +2875,141 @@ window.flacie.recogniseLive = async (net, tab) => {
   clearInterval(tick); stream.getTracks().forEach(t => t.stop()); ctx.close();
   return answers ? JSON.stringify({ ok: true }) : (lastError ?? JSON.stringify({ error: "FLACie couldn't hear anything." }));
 };
+
+// The player bar swipes away (owner, 7 Dec: "nah, just a swipe mechanic, wipe it off the screen left or right"), as the phone's mini player
+// (NowPlayingUi.kt ModernMiniPlayer): it follows the finger, or a mouse drag, and fades; let go past a third of its width, or with a flick, and it
+// flies off and tucks into the song's chip at the top (PlayerBar.TuckFromSwipe); else it springs back. A tap stays a tap, the seek lines and the
+// volume are left alone, and an up-and-down move is the page's scroll. The first time the bar shows, a word on it (once ever, in this browser).
+(() => {
+  let ref = null, g = null, eat = false;
+  const SKIP = "input, select, textarea, [contenteditable], .seek, .vol, .bar-menu, .bar-tuck-key";
+  const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("pref-calm");
+  const put = (bar, dx, w) => {
+    const f = Math.min(1, Math.abs(dx) / w);
+    bar.style.translate = dx + "px 0"; bar.style.rotate = (dx / w * 6) + "deg"; bar.style.opacity = String(Math.max(0, 1 - f * 1.2));
+  };
+  const clear = (bar) => { bar.style.translate = ""; bar.style.rotate = ""; bar.style.opacity = ""; };
+  window.flacie.barSwipe = (r) => {
+    ref = r;
+    if (!r) return;
+    let seen = null; try { seen = localStorage.getItem("flacie.barSwipeHint"); } catch { }
+    if (seen) return;
+    try { localStorage.setItem("flacie.barSwipeHint", "1"); } catch { }
+    // the hint: a small line over the bar for a few seconds while the bar leans one way and back, the way it goes (not a toast: that would push
+    // out whatever the page itself has just said)
+    setTimeout(() => {
+      const bar = document.querySelector(".player:not(.docked)"); if (!bar) return;
+      const tip = document.createElement("div"); tip.className = "bar-swipe-hint"; tip.setAttribute("role", "status");
+      tip.textContent = "Swipe the bar left or right to tuck it away at the top";
+      document.body.appendChild(tip);
+      if (!still()) bar.animate([{ translate: "0 0" }, { translate: "-8px 0" }, { translate: "0 0" }, { translate: "8px 0" }, { translate: "0 0" }], { duration: 1100, easing: "ease-in-out" });
+      setTimeout(() => { tip.classList.add("going"); setTimeout(() => tip.remove(), 400); }, 4500);
+    }, 1500);
+  };
+  addEventListener("pointerdown", (e) => {
+    if (!e.isPrimary || e.button > 0 || !ref) return;
+    const bar = e.target.closest?.(".player");
+    if (!bar || bar.classList.contains("docked") || e.target.closest(SKIP)) return;
+    g = { bar, id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, on: false, pts: [[e.timeStamp, e.clientX]] };
+  }, true);
+  addEventListener("pointermove", (e) => {
+    if (!g || e.pointerId !== g.id) return;
+    const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
+    if (!g.on) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { g = null; return; }   // up or down: the page's scroll, not a swipe
+      if (Math.abs(dx) < 10) return;
+      g.on = true; g.w = g.bar.getBoundingClientRect().width || innerWidth;
+      g.bar.dataset.swiping = ""; g.bar.style.transition = "";
+      g.bar.getAnimations().forEach((a) => { if (!(a instanceof CSSAnimation) && !(a instanceof CSSTransition)) a.cancel(); });   // (the hint's lean)
+      try { g.bar.setPointerCapture(e.pointerId); } catch { }
+      getSelection()?.removeAllRanges();
+    }
+    g.dx = dx; put(g.bar, dx, g.w);
+    g.pts.push([e.timeStamp, e.clientX]); while (g.pts.length > 2 && e.timeStamp - g.pts[0][0] > 100) g.pts.shift();
+    e.preventDefault();
+  }, true);
+  const end = (e) => {
+    if (!g || e.pointerId !== g.id) return;
+    const s = g; g = null;
+    if (!s.on) return;   // a tap: left to the bar
+    // the click that ends a swipe is not a click on what it started on
+    eat = true; setTimeout(() => { eat = false; }, 350);
+    // its speed (px per ms) over the last tenth of a second, and at least the last step of the move (a slow stream of moves still has one); a
+    // finger held still before it lets go is no flick
+    const k = Math.max(0, Math.min(s.pts.length - 2, s.pts.findIndex((p) => e.timeStamp - p[0] <= 100)));
+    const [t0, x0] = s.pts[k], v = (e.clientX - x0) / Math.max(16, e.timeStamp - t0);
+    const away = e.type === "pointerup" && (Math.abs(s.dx) > s.w / 3 || (Math.abs(v) > 0.5 && Math.sign(v) === Math.sign(s.dx)));
+    delete s.bar.dataset.swiping;
+    if (away) {
+      const tuck = () => {
+        ref?.invokeMethodAsync("TuckFromSwipe").catch(() => { });
+        // back in its own place once it has folded into the chip (unseen by then): the next song grows it back from there
+        let n = 0;
+        const back = () => {
+          if (s.bar.classList.contains("docked") || ++n > 40 || !s.bar.isConnected) { s.bar.style.transition = "none"; clear(s.bar); requestAnimationFrame(() => { s.bar.style.transition = ""; }); }
+          else setTimeout(back, 25);
+        };
+        back();
+      };
+      if (still()) { tuck(); return; }
+      s.bar.style.transition = "translate .16s ease-in, rotate .16s ease-in, opacity .16s ease-in";
+      put(s.bar, Math.sign(s.dx || 1) * s.w * 1.1, s.w);
+      setTimeout(tuck, 170);
+    } else {
+      s.bar.style.transition = still() ? "none" : "translate .38s cubic-bezier(.3, 1.35, .5, 1), rotate .38s cubic-bezier(.3, 1.35, .5, 1), opacity .2s";
+      clear(s.bar);
+      setTimeout(() => { if (s.bar.dataset.swiping === undefined) s.bar.style.transition = ""; }, 420);
+    }
+  };
+  addEventListener("pointerup", end, true);
+  addEventListener("pointercancel", end, true);
+  addEventListener("click", (e) => { if (eat) { eat = false; e.stopPropagation(); e.preventDefault(); } }, true);
+  // a cover picture would start the browser's own picture drag under a mouse
+  addEventListener("dragstart", (e) => { if (e.target.closest?.(".player")) e.preventDefault(); }, true);
+})();
+
+// The rolling words (owner, 7 Dec: "I HATE when text and words get cut off"): words that must stay on one line (the bar's song, a page's title in the
+// top bar, Now Playing's artist, a dial's label...) slide slowly to their end and back when they are wider than their box, never cut with "…". Rows
+// and cards wrap instead (the CSS). Only the box's own scroll moves, so Blazor's text is never touched; with less motion asked for, they wrap.
+(() => {
+  const ROLL = [".bar-text b", ".bar-text small", ".rn-text b", ".dd-val", ".graph-song b", ".graph-song small", ".dl-activity span", ".home-hero-actions .carry-title",
+    ".home-now-text b", ".home-now-text > span", ".car-artist", ".dv-name", ".dv-song b", ".dv-song span", ".frame-title", ".ls-where", ".ls-artist", ".dj-bar-dj span",
+    ".ls-peek b", ".ls-side-song b", ".ls-side-song small", ".nps-head b", ".nps-head small", ".orbit-title", ".orbit-sub", ".opair-title", ".opair-sub",
+    ".vdial-stats dd", ".pl-stats dd", ".odial-label-text b", ".odial-label-text small", ".ocap-text small"].join(",");
+  const SPEED = 28, WAIT = 1600;   // px a second; ms still at each end
+  const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("pref-calm");
+  const rolling = new Map();   // element -> { over, x, dir, until }
+  let raf = 0, last = 0;
+  const step = (t) => {
+    raf = 0; const dt = last ? Math.min(100, t - last) : 0; last = t;
+    for (const [el, s] of rolling) {
+      if (!el.isConnected) { rolling.delete(el); continue; }
+      if (t < s.until) continue;
+      s.x += s.dir * SPEED * dt / 1000;
+      if (s.x >= s.over) { s.x = s.over; s.dir = -1; s.until = t + WAIT; } else if (s.x <= 0) { s.x = 0; s.dir = 1; s.until = t + WAIT; }
+      el.scrollLeft = s.x;
+    }
+    if (rolling.size) raf = requestAnimationFrame(step); else last = 0;
+  };
+  const look = () => {
+    const calm = still();
+    for (const el of document.querySelectorAll(ROLL)) {
+      if (!el.clientWidth) continue;
+      const over = el.scrollWidth - el.clientWidth;
+      if (over > 1 && !calm) {
+        const s = rolling.get(el);
+        if (s) { s.over = over; if (s.x > over) s.x = over; }
+        else { rolling.set(el, { over, x: 0, dir: 1, until: performance.now() + WAIT }); el.scrollLeft = 0; }
+        if (el.dataset.roll !== "on") el.dataset.roll = "on";
+      } else if (over > 1) { if (el.dataset.roll !== "wrap") el.dataset.roll = "wrap"; }
+      else if (el.dataset.roll === "on" || (el.dataset.roll === "wrap" && !calm)) { rolling.delete(el); el.scrollLeft = 0; delete el.dataset.roll; }
+    }
+    if (rolling.size && !raf) raf = requestAnimationFrame(step);
+  };
+  let timer = 0;
+  const soon = () => { if (!timer) timer = setTimeout(() => { timer = 0; look(); }, 250); };
+  new MutationObserver(soon).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  addEventListener("resize", soon);
+  document.fonts?.ready.then(soon);
+  soon();
+})();

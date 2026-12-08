@@ -301,7 +301,7 @@ main.content:has(.home-hero) { isolation: isolate; position: relative; }
 .home-plgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .home-plgrid .card { min-width: 0; }
 .home-plgrid .cover.square { width: 100%; height: auto; aspect-ratio: 1; }
-.home-plgrid .card-title, .home-plgrid .card-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-plgrid .card-title, .home-plgrid .card-sub { white-space: normal; overflow-wrap: break-word; }
 @media (max-width: 1400px) { .home-picklist { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .home-plgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .home-split:has(> .home-feature:only-child) .home-plgrid { grid-template-columns: repeat(6, minmax(0, 1fr)); }

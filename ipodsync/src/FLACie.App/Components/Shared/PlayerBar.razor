@@ -57,11 +57,12 @@
                 </div>
                 <VolumeControl />
                 <button class="icon-btn" data-np @onclick="Open" aria-label="Full screen player" title="Full screen player"><Icon Name="expand" /></button>
-                @* the ✕ folds the bar into the song's cover in the tab bar (owner, 7 Dec: the bar was "in the way a lot"); the next song picked brings it
-                   back. Stop playing is in More now *@
-                <button class="icon-btn bar-tuck" @onclick="() => Player.TuckBar(true)" aria-label="Hide the bar" title="Hide the bar: the song becomes a cover"><Icon Name="x" /></button>
             </div>
         </div>
+        @* no ✕ (owner, 7 Dec: "nah, just a swipe mechanic, wipe it off the screen left or right"): the bar is swiped off into the song's chip at the
+           top (flacie.barSwipe); the next song picked brings it back. The keyboard and a screen reader get this button instead, unseen until it has
+           the focus, as the phone's "Tuck the bar away" action. Stop playing is in More *@
+        <button type="button" class="bar-tuck-key" @onclick="() => Player.TuckBar(true)">Tuck the bar away</button>
     </section>
 }
 @code {
@@ -165,6 +166,9 @@
     DotNetObjectReference<PlayerBar>? barRef;
     /// <summary>Back onto the "#now-playing" history entry (from a page the player linked to) brings the full-screen player back.</summary>
     [JSInvokable] public void ReopenFull() => InvokeAsync(() => { Open(); StateHasChanged(); });
+    /// <summary>The bar was swiped off the screen (flacie.barSwipe): it tucks into the song's chip at the top, as its hidden button does.</summary>
+    [JSInvokable] public void TuckFromSwipe() => InvokeAsync(() => Player.TuckBar(true));
+    bool swipeOn;
     void OnNavigated(object? s, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
     {
         // only a real page change closes it at once; the #now-playing in the address coming and going is the player's own open/close (which animates)
@@ -204,6 +208,12 @@
             _ = RegisterClient();
             try { pipOk = await PageJs.InvokeAsync<bool>("flacie.pipSupported"); StateHasChanged(); } catch (Exception) { }
             barRef = DotNetObjectReference.Create(this); try { await PageJs.InvokeVoidAsync("flacie.setBarRef", barRef); } catch (Exception) { }
+        }
+        // the swipe that tucks the bar away, and its one-time hint, once the bar is first on screen
+        if (!swipeOn && Player.Current is not null && barRef is not null)
+        {
+            swipeOn = true;
+            try { await PageJs.InvokeVoidAsync("flacie.barSwipe", barRef); } catch (Exception) { }
         }
     }
     readonly SeekHold hold = new();

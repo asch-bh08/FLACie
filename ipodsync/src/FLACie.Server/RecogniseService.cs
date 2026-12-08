@@ -54,22 +54,38 @@ public sealed class RecogniseService(JellyfinClient jf, IHttpClientFactory hf, D
         var songs = s.Library.Songs.Where(t => t.Source is TrackSource.Jellyfin or TrackSource.Nas).ToList();
         var done = songs.Count(t => Done(Path.Combine(SongsDir, FileName(t.Path))));
         Progress = (done, songs.Count, true);
-        var added = 0;
+        var added = 0; var addedReal = 0;
+        // songs that couldn't be read one after another: Jellyfin is down or the session's sign-in ran out. Stop (and take back the empty files
+        // just written) rather than mark the whole library done with nothing in it, which also deleted the first version's index (review, 8 Dec)
+        var failing = new List<string>();
         foreach (var t in songs)
         {
             var f = Path.Combine(SongsDir, FileName(t.Path));
             if (Done(f)) continue;
             var hashes = await HashesOf(latest ?? s, t);
             using (var w = new BinaryWriter(File.Create(f))) { w.Write(t.Path); var b = FingerprintStore.Pack(hashes ?? []); w.Write(b.Length); w.Write(b); }
-            if (File.Exists(f) && new FileInfo(f).Length <= 64) log.LogInformation("Fingerprinting: couldn't read {Title} ({Path})", t.Title, t.Path);
+            if (hashes is null or { Count: 0 })
+            {
+                log.LogInformation("Fingerprinting: couldn't read {Title} ({Path})", t.Title, t.Path);
+                failing.Add(f);
+                if (failing.Count >= 20)
+                {
+                    foreach (var x in failing) try { File.Delete(x); } catch (IOException) { }
+                    log.LogWarning("Fingerprinting: 20 songs in a row couldn't be read; stopped, to try again later");
+                    break;
+                }
+            }
+            else { failing.Clear(); addedReal++; }
             done++; added++; Progress = (done, songs.Count, true);
-            if (added % 500 == 0) Rebuild();
+            if (addedReal > 0 && added % 500 == 0) Rebuild();
             await Task.Delay(100);
         }
-        if (added > 0 || store is null) Rebuild();
+        // only songs with hashes need the index made again (an unreadable song tried again changes nothing in it)
+        if (addedReal > 0 || store is null) Rebuild();
+        var real = songs.Count(t => new FileInfo(Path.Combine(SongsDir, FileName(t.Path))) is { Exists: true, Length: > 64 });
         Progress = (done, songs.Count, false);
-        // every song has a version 3 fingerprint: the first version's index goes (its ~250 MB in memory and on disk)
-        if (done >= songs.Count * 0.98 && (oldStore is not null || Directory.Exists(OldSongsDir)))
+        // nearly every song has a version 3 fingerprint WITH hashes: the first version's index goes (its ~250 MB in memory and on disk)
+        if (real >= songs.Count * 0.98 && (oldStore is not null || Directory.Exists(OldSongsDir)))
         {
             lock (loadGate) { oldStore = null; oldLoaded = true; }
             try { if (Directory.Exists(OldSongsDir)) Directory.Delete(OldSongsDir, true); File.Delete(OldIndexFile); } catch (IOException) { }
@@ -103,11 +119,11 @@ public sealed class RecogniseService(JellyfinClient jf, IHttpClientFactory hf, D
                 if (x is { } y) yield return y;
             }
         }
-        // the old one's memory back before the new one is made (listens meanwhile use the first version's index, or wait for this)
-        lock (loadGate) { rebuilding = true; store = null; }
+        // the index in use keeps answering while the new one is made (it used to be dropped first, and every listen meanwhile said "still learning",
+        // review 8 Dec); frank has the room for both for the minute it takes
+        lock (loadGate) rebuilding = true;
         try
         {
-            GC.Collect();
             var built = FingerprintStore.Build(Songs);
             built.Save(IndexFile);
             store = built;

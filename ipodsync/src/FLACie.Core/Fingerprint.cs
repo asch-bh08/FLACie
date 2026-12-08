@@ -303,6 +303,7 @@ public sealed class FingerprintIndex
 public sealed class FingerprintStore
 {
     const int Keys = 1 << 24, SongBits = 15, TimeBits = 17;
+    const uint Empty = uint.MaxValue;
     public const int MaxSongs = 1 << SongBits;
     readonly uint[] start;      // Keys + 1
     readonly uint[] entries;
@@ -326,6 +327,8 @@ public sealed class FingerprintStore
         for (var k = 0; k < Keys; k++) start[k + 1] = start[k] + count[k];
         count = null!;
         var entries = new uint[start[Keys]];
+        // a song read in the first pass but not the second leaves room unfilled: marked, so it never votes as song 0 at time 0 (review, 8 Dec)
+        Array.Fill(entries, Empty);
         var at = (uint[])start.Clone();
         var ids = new List<string>(n);
         foreach (var (id, hs) in songs())
@@ -353,7 +356,8 @@ public sealed class FingerprintStore
             var k = h.Key & (Keys - 1);
             for (var i = start[k]; i < start[k + 1]; i++)
             {
-                var e = entries[i]; long song = e >> TimeBits; var t = (int)(e & ((1 << TimeBits) - 1));
+                var e = entries[i]; if (e == Empty) continue;
+                long song = e >> TimeBits; var t = (int)(e & ((1 << TimeBits) - 1));
                 var d = (uint)((t - h.At) & 0x1FFFFF);
                 if (!seen.Add((long)i << 21 | d)) continue;
                 var key = song << 21 | d;

@@ -1,5 +1,8 @@
 package com.ipodemu.ui
 
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -110,8 +113,12 @@ class MainActivity : ComponentActivity() {
         }
         if (intent?.action == RecogniseListenService.PLAY) {
             com.ipodemu.player.RecogniseListen.Last.seen = true
-            val t = intent.getStringExtra("path")?.let { app.library.byPath()[it] }
-            if (t != null) { app.player.playFrom(listOf(t), 0, intent.getLongExtra("atMs", 0L)); app.ui.requestNowPlaying() }
+            // FLACie may have been closed since the answer came: the saved library first, then the song (review, 8 Dec: it played nothing)
+            val path = intent.getStringExtra("path"); val atMs = intent.getLongExtra("atMs", 0L)
+            lifecycleScope.launch {
+                app.library.ready()
+                path?.let { app.library.byPath()[it] }?.let { t -> app.player.playFrom(listOf(t), 0, atMs); app.ui.requestNowPlaying() }
+            }
             getSystemService(android.app.NotificationManager::class.java).cancel(RecogniseListenService.RESULT_ID)
             intent.action = null; return
         }

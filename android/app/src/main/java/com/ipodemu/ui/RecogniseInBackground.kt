@@ -24,6 +24,7 @@ import com.ipodemu.player.stopRecorder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -73,6 +74,10 @@ class RecogniseListenService : Service() {
 
     private var job: kotlinx.coroutines.Job? = null
     private var resumeAfter = false
+    /** FLACie's song was paused for a listen and is owed a resume: kept across a second listen started while the card is up (review, 8 Dec: the
+     *  second listen saw nothing playing and the song never came back). */
+    private var pausedByUs = false
+    private var picked = false
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         channel(this)
@@ -105,17 +110,18 @@ class RecogniseListenService : Service() {
     private suspend fun listen() {
         val app = App.of(this)
         // FLACie's own song would only be heard back: paused while it listens, carried on after unless a song was picked
-        val wasPlaying = app.player.isPlaying || resumeAfter
-        if (app.player.isPlaying) app.player.pause()
-        val byPath = app.library.byPath()
-        fun have(h: Recognise.Hit) = byPath[h.path] != null || (h.title.isNotBlank() && app.library.findSong(h.title, h.artist) != null)
+        if (resumeAfter) { pausedByUs = true; resumeAfter = false }
+        if (app.player.isPlaying) { app.player.pause(); pausedByUs = true }
+        picked = false
+        // FLACie may have been closed (the tile over TikTok): the saved library loads while it listens, and the answer waits for it
+        val libraryReady = scope.async { app.library.ready() }
+        fun have(h: Recognise.Hit) = app.library.byPath()[h.path] != null || (h.title.isNotBlank() && app.library.findSong(h.title, h.artist) != null)
         var lastShown = -1L
         val nm = getSystemService(NotificationManager::class.java)
         var text: Answer? = null
         // over the app you're in: the glow and the pill, then the song's card (owner, 7 Dec); the notification says it all the same
         val overlay = RecogniseOverlay(this) { job?.cancel() }.also { this.overlay = it }
         overlay.listening()
-        var picked = false
         try {
             val res = com.ipodemu.player.RecogniseListen.run(this, app.prefs, ::have,
                 onTick = { round, ms, level ->
@@ -123,6 +129,7 @@ class RecogniseListenService : Service() {
                     val sec = ms / 1000 + round * 100; if (sec != lastShown) { lastShown = sec; nm.notify(LISTEN_ID, listening(round, ms)) }
                 },
                 onChecking = { update("Checking your library…"); overlay.tick("Checking your library…", 0f) })
+            libraryReady.await()
             text = if (res.reply == null) Answer("Couldn't check it", res.problem ?: "Try again.")
             else {
                 com.ipodemu.player.RecogniseListen.Last.keep(res.reply, res.clipStart)
@@ -154,7 +161,7 @@ class RecogniseListenService : Service() {
         text?.let { show(it, quiet = overlay.showing) }
         // the card stays its 10 s (or until it's swiped or used); the service with it
         while (overlay.showing) delay(250)
-        if (wasPlaying && !picked && !listeningNow && !app.player.isPlaying) app.player.resume()
+        if (!listeningNow) { if (pausedByUs && !picked && !app.player.isPlaying) app.player.resume(); pausedByUs = false }
         if (!listeningNow) stopSelf()
     }
 

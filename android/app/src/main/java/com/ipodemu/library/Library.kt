@@ -593,6 +593,12 @@ class Library(ctx: Context, val art: ArtCache) {
         }
     }
 
+    /**
+     * The saved library loaded, starting it if nothing has yet: "What's this song?" from the tile runs with FLACie closed, and with no songs loaded
+     * every answer was "Not in your library" and Carry on played nothing (review, 8 Dec). At most [timeoutMs].
+     */
+    suspend fun ready(timeoutMs: Long = 15_000) { if (!loaded) { start(); savedGate.waitForSaved(timeoutMs) } }
+
     /** Settings > Reload library: every song is read from the servers again (not only what changed), so a fix in how songs are read reaches the ones
      *  already on the phone (owner, 2 Nov: compilation songs kept a wrong cover until a full read). */
     fun rescan() { jfIndex.cursor = ""; start() }

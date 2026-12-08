@@ -48,6 +48,7 @@ class RecogniseOverlay(private val ctx: Context, private val onStop: () -> Unit)
     private var bars: Bars? = null
     private var sub: TextView? = null
     private var closeAt = 0L
+    private var answered = false
     /** Called once when everything has gone (faded, swiped, ✕, or [close]). */
     var onGone: () -> Unit = {}
     val showing get() = pill != null
@@ -71,7 +72,8 @@ class RecogniseOverlay(private val ctx: Context, private val onStop: () -> Unit)
             // touches go through an untrusted overlay only when it is drawn at 80% or less (Android 12+)
             wm.addView(g, params(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, false).apply { alpha = 0.8f })
             glow = g; g.breathe(true)
-            val p = Swipe(ctx) { close() }
+            // swiped away while it listens: the listening stops too, not just its pill (review, 8 Dec); once answered it only goes
+            val p = Swipe(ctx) { if (answered) close() else onStop() }
             p.addView(row(listeningRow()))
             wm.addView(p, params(ctx.resources.displayMetrics.widthPixels - 24.dp(), WindowManager.LayoutParams.WRAP_CONTENT, true).apply {
                 gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; y = 76.dp()
@@ -88,6 +90,7 @@ class RecogniseOverlay(private val ctx: Context, private val onStop: () -> Unit)
     /** It's sure: the pill becomes the song's card; [cover] tints the glow. Fades after 10 s. */
     fun found(title: String, artist: String, heard: String, carryOn: String, cover: Bitmap?, onCarry: () -> Unit, onStart: () -> Unit, onOpen: () -> Unit) {
         val p = pill ?: return
+        answered = true
         val card = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         val top = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val art = ImageView(ctx).apply {
@@ -114,6 +117,7 @@ class RecogniseOverlay(private val ctx: Context, private val onStop: () -> Unit)
     /** Not one of the library's: "Not in your library", or the song Shazam named with Search for it; gone in a few seconds (10 with a name). */
     fun missing(title: String, text: String, search: (() -> Unit)?) {
         val p = pill ?: return
+        answered = true
         val r = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         r.addView(logo(), LinearLayout.LayoutParams(36.dp(), 36.dp()))
         r.addView(texts(title, text, 18f), LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = 10.dp(); marginEnd = 8.dp() })

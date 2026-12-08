@@ -162,7 +162,7 @@ fun RecogniseScreen(onClose: () -> Unit) {
         onContinue = { explaining = false; app.prefs.micAsked = true; ask.launch(Manifest.permission.RECORD_AUDIO) },
         onDismiss = { explaining = false; phase = Phase.IDLE },
         title = "What's this song?",
-        why = "FLACie listens for ten seconds while the bars move, then sends that recording to your FLACie Web to find the song in your library. Nothing is kept.",
+        why = "FLACie listens only while the bars move, a few seconds at a time, and sends what it heard to your FLACie Web to find the song in your library. If your library doesn't have it, the clip is also checked with Shazam to name the song. Nothing is kept.",
     )
 
     val r = reply

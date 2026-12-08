@@ -43,7 +43,18 @@ try {
     # only an emulator this run boots is shut down at the end: refusing because another run owns one must leave that one alone (25 Nov: a refused run used to shut down the other run's emulator here)
     $script:ownsEmulator = $true
     Log "booting AVD $Avd headless (memory $Memory MB, gpu $Gpu)"
+    # a killed emulator leaves its lock files and the next one quits at once (8 Dec, twice): cleared when no emulator runs
+    if (-not (Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^qemu-system-x86_64' })) {
+      Remove-Item "$env:USERPROFILE\.android\avd\$Avd.avd\*.lock" -Force -Recurse -ErrorAction SilentlyContinue
+    }
     $emu = Start-Process -FilePath $emuExe -WindowStyle Hidden -PassThru -ArgumentList @('-avd', $Avd, '-no-window', '-no-audio', '-no-snapshot', '-no-boot-anim', '-gpu', $Gpu, '-memory', "$Memory", '-netfast')
+    # the device, or a clear failure: the emulator quitting or 5 minutes with no device (8 Dec: adb waited for ever on one that had quit)
+    $until = (Get-Date).AddMinutes(5)
+    while (-not ((& $adb devices) -match 'emulator-\d+\s+(device|offline)')) {
+      if ($emu.HasExited) { throw "the emulator quit while booting (exit $($emu.ExitCode))" }
+      if ((Get-Date) -gt $until) { throw 'no emulator came up in 5 minutes' }
+      Start-Sleep -Seconds 2
+    }
   }
   & $adb wait-for-device
   # this script uninstalls and clears the app: only ever on an emulator, never on a phone (even with -Reuse)

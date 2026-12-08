@@ -83,18 +83,18 @@ test.describe('phone only', () => {
     await page.screenshot({ path: 'test-results/shots/polish-songs-390.png' });
   });
 
-  test('bar: the device picker is back at 360px and nothing overflows', async ({ page }) => {
+  // 8 Dec: the phone-width bar has play and next only, the title gets the room; Devices is the tab just below (the ✕ went with the swipe)
+  test('bar: at 360px the title has the room and nothing overflows', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
     await page.goto('/artist/Hires%20Lab');
     await page.getByRole('link', { name: /Lab Album/ }).first().click();
     await page.locator('.tracks .track-main').first().click();
     await expect(page.locator('.player')).toBeVisible();
     await page.waitForTimeout(1500);
-    const dev = page.locator('.player .devpick button');
-    await expect(dev).toBeVisible();
+    await expect(page.locator('.player .devpick button')).toBeHidden();
     const p = (await page.locator('.player').boundingBox())!;
-    const d = (await dev.boundingBox())!;
-    expect(d.x).toBeGreaterThanOrEqual(p.x); expect(d.x + d.width).toBeLessThanOrEqual(p.x + p.width + 1);
+    expect(p.height).toBeLessThan(90);
+    await expect(page.getByRole('link', { name: 'Devices' }).last()).toBeVisible();
     expect(await noSideScroll(page)).toBe(true);
     const title = (await page.locator('.player .bar-text b').boundingBox())!;
     expect(title.width).toBeGreaterThan(60);

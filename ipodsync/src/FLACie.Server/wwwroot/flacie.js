@@ -2835,6 +2835,38 @@ window.flacie.recognise = async (net, tab) => {
   soon();
 })();
 
+// Every other box's placeholder in whole words that fit too (8 Dec: the Songs list's "Search songs by title, artist or a" at 360 px): the words
+// that fit, from the start, without a dangling "or", "by", "and" or comma at the end. The page's own placeholder is kept in data-full, so Blazor
+// setting it again (another tab) is taken as the new full line.
+(() => {
+  const ctx = document.createElement("canvas").getContext("2d");
+  const TAIL = /[\s,;:–-]+(or|and|by|of|to|for|in|the|a|&)?\s*$/i;
+  const fitOne = (box) => {
+    const now = box.getAttribute("placeholder") ?? "";
+    if (now !== box.dataset.pick) box.dataset.full = now;
+    const full = box.dataset.full ?? "";
+    if (!full || !box.clientWidth) return;
+    const cs = getComputedStyle(box); ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    const room = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 4;
+    let pick = full;
+    if (ctx.measureText(full).width > room) {
+      const words = full.split(" "); pick = "";
+      for (let n = words.length - 1; n >= 1; n--) {
+        let c = words.slice(0, n).join(" ");
+        for (let i = 0; i < 3; i++) c = c.replace(TAIL, "");
+        if (c && ctx.measureText(c).width <= room) { pick = c; break; }
+      }
+    }
+    box.dataset.pick = pick;
+    if (now !== pick) box.setAttribute("placeholder", pick);
+  };
+  const fit = () => { for (const box of document.querySelectorAll("input[placeholder]:not(.top-search input), textarea[placeholder]")) fitOne(box); };
+  let t; const soon = () => { clearTimeout(t); t = setTimeout(fit, 80); };
+  addEventListener("resize", soon);
+  new MutationObserver(soon).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["placeholder"] });
+  soon();
+})();
+
 // "What's this song?" in quick checks (owner, 7 Dec: "speed it up, Google takes half a second sometimes"): the recording runs on, and what has
 // been heard so far goes to /api/recognise after 2.5 s and then every 2.5 s (one check at a time), each answer handed to the page (net.Heard),
 // which says whether it is sure; the listening stops at once when it is, or after 30 s. A tab's sound is one stream, shared once.

@@ -70,7 +70,7 @@
   .player .bar-controls .buttons .icon-btn:nth-child(2), .player .bar-controls .buttons .icon-btn:nth-child(4) { width: 42px; height: 40px; }
   /* nothing on the right now: the ✕ that folded the bar into the chip (7 Dec) gave way to a swipe (owner, 7 Dec: "just a swipe mechanic"), so the
      song has that room */
-  .player .bar-right { display: none; }
+  .player .bar-right { display: none; }   /* nothing on the right at phone widths (8 Dec: the ✕ went with the swipe; Devices is in the tabs just below) */
   .player .bar-progress { top: auto; bottom: -8px; left: 16px; right: 16px; width: calc(100% - 32px); }
   /* the progress round the card's whole edge (the ring), not a line at its foot; the line still seeks, unseen (owner, 29 Nov) */
   .player .bar-ring { display: block; }

@@ -100,14 +100,11 @@ fun DownloadTagLine(
         else -> if (pill) sc.accent else sc.onBgDim   // running and "New download": the quiet secondary text colour (the accent changes with the user's setting); a pill is in the accent, as on the web
     }
     // [pill]: a playlist's rows draw the tag as the Devices chip, an outlined round pill in its own ink (the web's .pl-page .dl-tag)
-    BasicText(
+    NoCutText(
         text, if (pill) modifier.padding(top = 4.dp).clip(RoundedCornerShape(50)).border(1.dp, (if (hi) Color.White else ink).copy(alpha = .6f), RoundedCornerShape(50)).padding(horizontal = 9.dp, vertical = 2.dp) else modifier.fillMaxWidth(),
         style = TextStyle(color = ink, fontSize = size.sp, fontWeight = FontWeight.SemiBold, fontFamily = LocalStyle.current.font, textAlign = align),
-        maxLines = 1, overflow = TextOverflow.Ellipsis,
-        onTextLayout = { r ->
-            // does not fit: the shorter wording, then the age alone (a tag with nothing shorter keeps its ellipsis)
-            if (r.hasVisualOverflow) form = when (form) { TagForm.FULL -> TagForm.COMPACT; TagForm.COMPACT -> TagForm.AGE_ONLY; TagForm.AGE_ONLY -> TagForm.AGE_ONLY }
-        },
+        // does not fit even a little smaller: the shorter wording, then the age alone; a tag with nothing shorter rolls (never "…", owner 7 Dec)
+        onTooLong = { if (form != TagForm.AGE_ONLY) form = when (form) { TagForm.FULL -> TagForm.COMPACT; else -> TagForm.AGE_ONLY } },
     )
 }
 

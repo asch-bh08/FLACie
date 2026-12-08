@@ -1,0 +1,118 @@
+package com.ipodemu.player
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
+import kotlin.math.ceil
+import kotlin.math.roundToInt
+
+/**
+ * Text is never cut with "…" (owner, 7 Dec: "I HATE when text and words get cut off"; before that "SETTI…", "LIBRA…" on a 320 dp phone).
+ * A line that doesn't fit first shrinks a little, down to [FLOOR] of its size; one still too long rolls slowly round its box instead
+ * (Modifier.basicMarquee, as the mini player's chip does), and only moves while it doesn't fit. Several lines step down to the floor size
+ * once, then take the lines they need. A caller with a shorter wording (a song row's artist without its album) hears [onTooLong] first.
+ */
+object NoCut {
+    /** The smallest a line shrinks to (85 % of its size) before it rolls instead: small enough to save most names, not so small it reads as a different style. */
+    const val FLOOR = 0.85f
+
+    /** The scale for a line [fullPx] wide in [roomPx] of room: 1 when it fits, a little smaller down to [FLOOR], or null when even that is too wide (it rolls). */
+    fun scaleFor(fullPx: Int, roomPx: Int): Float? = when {
+        fullPx <= roomPx -> 1f
+        fullPx * FLOOR <= roomPx -> roomPx.toFloat() / fullPx
+        else -> null
+    }
+
+    /**
+     * A song row's second line: "Song · Artist · Album" (the kind only in search). [dropAlbum]: the line was too long for the row even a little
+     * smaller, so the album goes whole and the artist stays; a song with no artist keeps its album.
+     */
+    fun songLine(kind: String?, artist: String, album: String, dropAlbum: Boolean = false): String =
+        (kind?.let { "$it · " } ?: "") + when {
+            artist.isEmpty() -> album
+            album.isEmpty() || dropAlbum -> artist
+            else -> "$artist · $album"
+        }
+}
+
+/**
+ * One line that is never cut: shrunk in the drawing (a layer's scale, so a list row doesn't compose again for it) or rolled by the marquee.
+ * The marquee sits under the measuring, so it only gets less room than the words when they are too long even at the floor size.
+ * [onTooLong] is called (during layout) when the line would roll.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+internal fun Modifier.noCutLine(align: TextAlign, onTooLong: (() -> Unit)? = null): Modifier = this
+    .layout { m, c ->
+        if (!c.hasBoundedWidth) {
+            val p = m.measure(c)
+            return@layout layout(p.width, p.height) { p.place(0, 0) }
+        }
+        val full = m.maxIntrinsicWidth(Constraints.Infinity)
+        val s = NoCut.scaleFor(full, c.maxWidth)
+        if (s == null || s == 1f) {
+            if (s == null) onTooLong?.invoke()
+            val p = m.measure(c)
+            layout(p.width, p.height) { p.place(0, 0) }
+        } else {
+            // the words at their full width (so the marquee has nothing to roll), drawn a little smaller to fit
+            val p = m.measure(Constraints(0, full, c.minHeight, c.maxHeight))
+            val seen = full * s
+            val w = c.constrainWidth(ceil(seen).toInt())
+            val x = when (align) { TextAlign.Center -> (w - seen) / 2f; TextAlign.End, TextAlign.Right -> w - seen; else -> 0f }
+            layout(w, c.constrainHeight(p.height)) {
+                p.placeWithLayer(x.roundToInt(), 0) { scaleX = s; scaleY = s; transformOrigin = TransformOrigin(0f, .5f) }
+            }
+        }
+    }
+    // rolls only while the words are wider than the box; a long pause at each end so a row isn't always moving
+    .basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, repeatDelayMillis = 2500, velocity = 30.dp)
+
+/** [style] a step smaller (the floor size), line height with it. */
+internal fun TextStyle.atFloor(): TextStyle = copy(
+    fontSize = if (fontSize.isSp) fontSize * NoCut.FLOOR else fontSize,
+    lineHeight = if (lineHeight.isSp) lineHeight * NoCut.FLOOR else lineHeight,
+)
+
+/** Plain words, never cut: one line shrinks then rolls; [maxLines] over one wraps, steps down once, then takes the lines it needs. */
+@Composable
+fun NoCutText(text: String, modifier: Modifier = Modifier, style: TextStyle, maxLines: Int = 1, onTooLong: (() -> Unit)? = null) {
+    if (maxLines == 1) {
+        BasicText(text, modifier.noCutLine(style.textAlign, onTooLong), style = style, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+        return
+    }
+    var step by remember(text) { mutableIntStateOf(0) }
+    BasicText(
+        text, modifier, style = if (step >= 1) style.atFloor() else style, maxLines = if (step >= 2) Int.MAX_VALUE else maxLines, overflow = TextOverflow.Clip,
+        onTextLayout = { r -> if (r.hasVisualOverflow && step < 2) step++ },
+    )
+}
+
+/** As [NoCutText], for words with styled parts (a title's italic last word). */
+@Composable
+fun NoCutText(text: AnnotatedString, modifier: Modifier = Modifier, style: TextStyle, maxLines: Int = 1, onTooLong: (() -> Unit)? = null) {
+    if (maxLines == 1) {
+        BasicText(text, modifier.noCutLine(style.textAlign, onTooLong), style = style, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+        return
+    }
+    var step by remember(text) { mutableIntStateOf(0) }
+    BasicText(
+        text, modifier, style = if (step >= 1) style.atFloor() else style, maxLines = if (step >= 2) Int.MAX_VALUE else maxLines, overflow = TextOverflow.Clip,
+        onTextLayout = { r -> if (r.hasVisualOverflow && step < 2) step++ },
+    )
+}

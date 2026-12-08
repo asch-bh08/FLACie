@@ -259,10 +259,10 @@ fun NowChip(snap: PlayerSnap, nav: PlayerNav?, modifier: Modifier = Modifier) {
 private fun HeaderChip(snap: PlayerSnap, nav: PlayerNav?) {
     val app = LocalApp.current
     val top = androidx.compose.foundation.layout.WindowInsets.statusBars.getTop(androidx.compose.ui.platform.LocalDensity.current)
-    DisposableEffect(Unit) { onDispose { app.ui.headerChipShown = false } }
+    val me = remember { Any() }
+    DisposableEffect(Unit) { onDispose { app.ui.headerChip(me, false) } }
     NowChip(snap, nav, Modifier.fillMaxSize().onGloballyPositioned { co ->
-        val shown = co.isAttached && co.positionInWindow().y >= top - 2
-        if (app.ui.headerChipShown != shown) app.ui.headerChipShown = shown
+        app.ui.headerChip(me, co.isAttached && co.positionInWindow().y >= top - 2)
     })
 }
 

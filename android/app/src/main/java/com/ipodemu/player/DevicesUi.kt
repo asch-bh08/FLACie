@@ -132,7 +132,7 @@ fun DevicesScreen() {
                             if (playing) GlossPill("Play here", { c.takeOver(s) }, icon = Glyph.PLAY, primary = true, height = 40.dp)
                             // its Now Playing: the same player as this phone's, driving that device (owner, 26 Nov)
                             if (playing && s.controllable) GlossPill("Now Playing", { ui.remoteId = s.id; ui.remoteOpen = true; ui.devicesOpen = false }, icon = Glyph.NOTE, height = 40.dp)
-                            if (here != null && s.controllable) GlossPill("Send to " + short(s.device), { c.sendTo(s) }, icon = Glyph.DEVICES, height = 40.dp)
+                            if (here != null && s.controllable) GlossPill("Send to " + s.device, { c.sendTo(s) }, icon = Glyph.DEVICES, height = 40.dp)
                         }
                         // its remote: icons on a row of their own under the worded buttons (owner, 28 Nov: "no labels on the obvious stuff"), as the web
                         if (playing && s.controllable) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -161,7 +161,7 @@ fun DevicesScreen() {
                 else -> {
                     if (where.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         DesignChip("All devices", filter == null, { filter = null })
-                        for (d in where) DesignChip(short(named(app, d)), filter == d.deviceId, { filter = d.deviceId })
+                        for (d in where) DesignChip(named(app, d), filter == d.deviceId, { filter = d.deviceId })
                     }
                     for (d in where.filter { filter == null || it.deviceId == filter }) {
                         val open = d.deviceId in expanded
@@ -186,8 +186,6 @@ fun DevicesScreen() {
 }
 
 private enum class ChipTone { PLAIN, YOU, ON, OFF, MONO }
-
-private fun short(name: String) = if (name.length > 18) name.take(17) + "…" else name
 
 /** This phone's own past, named so it is clear which one it is. */
 private fun named(app: com.ipodemu.App, d: WhereYouWere.Device) = if (d.deviceId == app.prefs.deviceId) d.device + " (this one)" else d.device

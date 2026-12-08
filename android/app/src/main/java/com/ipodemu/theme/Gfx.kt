@@ -26,7 +26,7 @@ object Gfx {
     val MONO_BOLD: Typeface = Typeface.create("monospace", Typeface.BOLD)
 
     private fun reset(color: Int, style: Paint.Style = Paint.Style.FILL) {
-        p.shader = null; p.color = color; p.style = style; p.strokeWidth = 1f
+        p.shader = null; p.color = color; p.style = style; p.strokeWidth = 1f; p.textScaleX = 1f
         p.isAntiAlias = true; p.strokeCap = Paint.Cap.BUTT; p.strokeJoin = Paint.Join.MITER
     }
 
@@ -84,12 +84,12 @@ object Gfx {
              face: Typeface = SANS, align: Paint.Align = Paint.Align.LEFT, maxW: Float = Float.MAX_VALUE,
              aa: Boolean = true): Float {
         reset(color); p.typeface = face; p.textSize = size; p.textAlign = align; p.isAntiAlias = aa
-        val t = if (maxW < Float.MAX_VALUE) ellipsize(s, maxW) else s
-        c.drawText(t, x, y, p)
-        return p.measureText(t)
+        if (maxW < Float.MAX_VALUE) fit(s, maxW)
+        c.drawText(s, x, y, p)
+        return p.measureText(s)
     }
 
-    /** Wraps [s] to at most [maxLines] lines (ellipsized), baseline of the first line at [y]. Returns height used. */
+    /** Wraps [s] to at most [maxLines] lines (the last one fitted, never cut with "…"), baseline of the first line at [y]. Returns height used. */
     fun textLines(c: Canvas, s: String, x: Float, y: Float, size: Float, color: Int, face: Typeface,
                   maxW: Float, maxLines: Int, lineH: Float): Float {
         reset(color); p.typeface = face; p.textSize = size; p.textAlign = Paint.Align.LEFT
@@ -98,7 +98,7 @@ object Gfx {
             var cnt = p.breakText(rest, true, maxW, null)
             val line: String
             if (cnt >= rest.length) { line = rest; rest = "" }
-            else if (n == maxLines - 1) { line = ellipsize(rest, maxW); rest = "" }
+            else if (n == maxLines - 1) { line = rest; fit(rest, maxW); rest = "" }
             else {
                 val sp = rest.lastIndexOf(' ', cnt)
                 if (sp > 0) cnt = sp
@@ -110,15 +110,20 @@ object Gfx {
     }
 
     fun measure(s: String, size: Float, face: Typeface = SANS): Float {
-        p.typeface = face; p.textSize = size; return p.measureText(s)
+        p.typeface = face; p.textSize = size; p.textScaleX = 1f; return p.measureText(s)
     }
 
-    /** Assumes p already holds the desired typeface/size. */
-    private fun ellipsize(s: String, maxW: Float): String {
-        if (p.measureText(s) <= maxW) return s
-        val ell = "…"
-        val n = p.breakText(s, true, (maxW - p.measureText(ell)).coerceAtLeast(0f), null)
-        return s.substring(0, n).trimEnd() + ell
+    /**
+     * Never "…" (owner, 7 Dec: "I HATE when text and words get cut off"): words too wide for [maxW] are drawn a little smaller (to 85 %), then
+     * a little narrower (to 80 % wide), which saves nearly every name. Only past that do they run to the edge. Assumes p holds the face and size.
+     */
+    private fun fit(s: String, maxW: Float) {
+        val w = p.measureText(s)
+        if (w <= maxW || w <= 0f) return
+        val shrink = (maxW / w).coerceAtLeast(0.85f)
+        p.textSize *= shrink
+        val w2 = p.measureText(s)
+        if (w2 > maxW) p.textScaleX = (maxW / w2).coerceAtLeast(0.8f)
     }
 
     fun chevron(c: Canvas, cx: Float, cy: Float, h: Float, color: Int, w: Float = 2f) {

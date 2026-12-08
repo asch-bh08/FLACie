@@ -156,7 +156,9 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
     val cur = all[pick]
     LaunchedEffect(cur.key) { onChosen(cur.artKey) }
     val spring = androidx.compose.animation.core.spring<Float>(dampingRatio = .82f, stiffness = 380f)
-    fun setPick(k: Int) { if (onList) pickKeyL = all[k].key else pickKeyQ = all[k].key }
+    // the newest lists: the ring's touch handler lives across recompositions, and Quick picks are rebuilt when the song changes (same count, other songs)
+    val allNow = androidx.compose.runtime.rememberUpdatedState(all)
+    fun setPick(k: Int) { val l = allNow.value; if (k !in l.indices) return; if (onList) pickKeyL = l[k].key else pickKeyQ = l[k].key }
     fun bring(k: Int) = scope.launch {
         val d = DialLayout.offset(k, pos.value, n)
         pos.animateTo(kotlin.math.round(pos.value + d), spring)
@@ -186,7 +188,7 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                 if (picks.isNotEmpty()) DialChip("Quick picks", !onList) { switchTo(false) }
                 if (lists.isNotEmpty()) DialChip("Your playlists", onList) { switchTo(true) }
             }
-            Box(Modifier.size(side.dp).graphicsLayer { alpha = .35f + .65f * swap.value; rotationZ = (1f - swap.value) * -14f }.pointerInput(onList, n) {
+            Box(Modifier.size(side.dp).graphicsLayer { alpha = .35f + .65f * swap.value; rotationZ = (1f - swap.value) * -14f }.pointerInput(onList, n, side, ring) {   // (the sizes too: the app handles a turn or a fold itself, review 8 Dec)
                 // the feel (owner, 7 Dec: "hard to move and no real feedback"): a finger on the ring turns it round with it, like a wheel (the angle it
                 // moves through, so going down the side turns it too); anywhere else a sideways swipe turns it. The middle and its words follow the cover
                 // at the top as it passes, with a tick; a flick coasts on and settles on a cover. A sideways swipe on the big cover in the middle swaps
@@ -207,10 +209,11 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                     val hist = ArrayDeque<Pair<Long, Float>>()
                     scope.launch { pos.stop() }
                     var total = 0f; var prevA = a0
-                    var lastDx = 0f
+                    var lastDx = 0f; var upAt = down.uptimeMillis
                     while (true) {
                         val ev = awaitPointerEvent(PointerEventPass.Initial)
                         val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                        upAt = ch.uptimeMillis
                         if (!ch.pressed) break
                         val dx = ch.position.x - down.position.x; val dy = ch.position.y - down.position.y
                         lastDx = dx
@@ -237,8 +240,14 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                         if (top != lastTop) { lastTop = top; tick(); setPick(top) }
                     }
                     if (swapping) {
-                        if (lastDx < -48f) switchTo(!onList) else if (lastDx > 48f) switchTo(!onList)
-                    } else if (turning) scope.launch {
+                        val far = 48.dp.toPx()
+                        if (lastDx < -far) switchTo(!onList) else if (lastDx > far) switchTo(!onList)
+                    } else if (turning) {
+                        // only the moves of the last 100 ms count: dragged, held still, then let go, it settles where it is (review, 8 Dec: it coasted
+                        // up to five covers on old speed)
+                        while (hist.isNotEmpty() && upAt - hist.first().first > 100) hist.removeFirst()
+                    }
+                    if (!swapping && turning) scope.launch {
                         // the fling: covers a second over the last moments, where it would coast to, rounded to a cover, never more than five covers on
                         val v = if (hist.size >= 2) (hist.last().second - hist.first().second) / ((hist.last().first - hist.first().first).coerceAtLeast(1) / 1000f) else 0f
                         val coast = (v * .2f).coerceIn(-5f, 5f)

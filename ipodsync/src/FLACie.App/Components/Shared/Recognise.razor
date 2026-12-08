@@ -96,6 +96,8 @@
         // "still learning" only when nothing at all came of it
         ready = a.Ready || Found is not null || guesses.Count > 0 || outside is not null;
         if (Found is not null) outside = null;
+        // Shazam's name stopped the listening: it is the answer, not an earlier weak guess (review, 8 Dec)
+        else if (outside is not null) guesses.Clear();
         StateHasChanged();
     }
 

@@ -76,13 +76,15 @@ public sealed class SlskdClient(HttpClient http, string url, string apiKey)
         var start = Environment.TickCount64; long firstSeen = 0;
         while (Environment.TickCount64 - start < timeoutMs + 2_000)
         {
-            await Task.Delay(500, ct);
+            // looked at every quarter second, and the race starts soon after the first answers (owner, 8 Dec: "cut the download time"; it waited
+            // 2.5 s after five answers, 5 s after fewer, before anything downloaded). The race takes several sharers at once anyway.
+            await Task.Delay(250, ct);
             JsonNode? s; try { s = JsonNode.Parse(await Send(HttpMethod.Get, $"/api/v0/searches/{id}", null, ct)); } catch (IOException) { continue; } catch (HttpRequestException) { continue; }
             if (s?["isComplete"]?.GetValue<bool>() == true || (s?["state"]?.GetValue<string>() ?? "").Contains("Completed")) break;
             var n = s?["responseCount"]?.GetValue<int>() ?? 0;
             if (n > 0 && firstSeen == 0) firstSeen = Environment.TickCount64;
             var since = firstSeen == 0 ? 0 : Environment.TickCount64 - firstSeen;
-            if (n >= enough || (n >= 5 && since > 2_500) || (n > 0 && since > 5_000))
+            if (n >= enough || (n >= 5 && since > 1_000) || (n > 0 && since > 2_500))
             {
                 try { await Send(HttpMethod.Put, $"/api/v0/searches/{id}", null, ct); } catch { }
                 await WaitComplete(id, ct);

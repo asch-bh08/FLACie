@@ -63,6 +63,29 @@ object RecogniseListen {
         } finally { try { rec.stop() } catch (_: Exception) { }; rec.release() }
         pending?.let { onChecking(); take(it.await()) }
         if (replies.isEmpty()) Result(null, start, problem ?: "Couldn't check it. Try again.") else Result(Recognise.settle(replies), start, null)
+    }.also { r -> r.reply?.found?.let { h -> if (h.outside && !have(h)) fetch(ctx, h) } }
+
+    /**
+     * A song Shazam named that the library hasn't got: it is downloaded straight away, the moment the answer comes (owner, 8 Dec: "don't make me
+     * search, auto download it in the background the millisecond the result comes through"), the quickest copy first; once it is here a
+     * notification says so, with Play. The search tags show it on its way meanwhile.
+     */
+    private fun fetch(ctx: Context, h: Recognise.Hit) {
+        val app = com.ipodemu.App.of(ctx)
+        android.util.Log.i("FLACie", "recognise: fetching ${h.title} by ${h.artist} (not in the library)")
+        app.library.requestDownload(h.artist, h.title, h.album, artUrl = h.cover, then = { t -> ready(ctx.applicationContext, t) })
+    }
+
+    private fun ready(ctx: Context, t: com.ipodemu.library.Track) {
+        val ui = com.ipodemu.ui.RecogniseListenService
+        ui.channel(ctx)
+        val play = android.app.PendingIntent.getActivity(ctx, 7, android.content.Intent(ctx, com.ipodemu.ui.MainActivity::class.java).setAction(ui.PLAY)
+            .putExtra("path", t.path).putExtra("atMs", 0L).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+        val n = androidx.core.app.NotificationCompat.Builder(ctx, ui.CHANNEL_RESULT).setSmallIcon(com.ipodemu.R.drawable.ic_stat_flacie)
+            .setContentTitle("${t.title} is in your library").setContentText("${t.artist} · the song you asked about").setAutoCancel(true)
+            .setContentIntent(play).addAction(0, "Play", play).build()
+        try { ctx.getSystemService(android.app.NotificationManager::class.java).notify(ui.RESULT_ID + 1, n) } catch (_: SecurityException) { }
     }
 
     /** The mic as VOICE_RECOGNITION (phones may run noise suppression on MIC, which takes the music away with the noise); null when it can't start. */

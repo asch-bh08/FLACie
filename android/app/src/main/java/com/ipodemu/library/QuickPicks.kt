@@ -125,6 +125,18 @@ object QuickPicks {
             .entries.sortedByDescending { t.artist[it.key] ?: 0.0 }.take(n).map { it.value.first().artist }
     }
 
+    /** What counts as one of the best: a share of the top pick's score. */
+    const val STRONG = 0.6
+    /** The last pick's strong songs (by match key): Home's dial shows these, however many (at least a few when there are any). */
+    @Volatile var strongKeys: Set<String> = emptySet()
+
+    /** The picks for the dial: the strong ones in the shelf's order, never fewer than [atLeast] while the shelf has them. */
+    fun forDial(shelf: List<Track>, atLeast: Int = 5): List<Track> {
+        val strong = strongKeys
+        val s = shelf.filter { it.matchKey in strong }
+        return if (s.size >= atLeast || s.size == shelf.size) s else s + shelf.filter { it.matchKey !in strong }.take(atLeast - s.size)
+    }
+
     fun pick(songs: List<Track>, ud: UserData, jf: List<JfPlay>, hits: Set<String>, slot: Long, nowMs: Long, again: Set<String>, take: Int = 20, perArtist: Int = 2): List<Track> =
         pick(songs, Signals(ud), jf, hits, slot, nowMs, again, take, perArtist)
 
@@ -152,6 +164,10 @@ object QuickPicks {
             return got
         }
         if (loved.isEmpty() && fresh.isEmpty()) return emptyList()
+        // the strong ones, for Home's dial (owner, 8 Dec: "22 quick picks is a bit much, just the best ones the algorithm thinks, still no hard caps"):
+        // songs you love or that fit what you play, scoring at least 60% of the best; the shelf still fills up to [take] for the car and the lists
+        val best = (loved + fresh).maxOfOrNull { it.second } ?: 0.0
+        strongKeys = (loved + fresh).filter { it.second >= best * STRONG }.mapTo(HashSet()) { it.first.matchKey }
         // songs you love: two of one artist at most; new ones may bring an artist to three (their best-known songs are what you want from artists you play)
         val a1 = take(loved, Math.round(take * 0.6f), perArtist); val b1 = take(fresh, take - a1.size, perArtist + 1)
         // short of songs (a small history or library): more of what you love, then more new ones with a looser limit, and only then songs that merely share a taste

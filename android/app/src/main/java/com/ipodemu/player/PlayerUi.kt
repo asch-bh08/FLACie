@@ -948,19 +948,21 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
                 val songsOf = remember(libRev) { lib.songs() }
                 // worked out once per library, history or playlist change, not on every redraw (Home redraws as the song plays: resolving the
                 // playlists' covers each time froze a slow phone)
-                val picks = remember(qp, libRev, nowPath) { (qp?.tracks ?: emptyList()).filterNot { com.ipodemu.library.HomeShelves.isNew(it) }.take(40).map { t ->   // (no fixed five: the full ring takes them all, owner 7 Dec)
+                val picks = remember(qp, libRev, nowPath) { com.ipodemu.library.QuickPicks.forDial((qp?.tracks ?: emptyList()).filterNot { com.ipodemu.library.HomeShelves.isNew(it) }).map { t ->   // (the strong ones, however many: owner 7-8 Dec, no hard caps but not 22)
                     InfinityItem(t.path, t.artKey, t.title, t.artist, play = { playShelf(app, qp!!.tracks, t, qp.title) },
                         rows = { songsOf.filter { it.album == t.album && it.album.isNotBlank() && (it.albumArtist.ifEmpty { it.artist } == t.albumArtist.ifEmpty { t.artist }) }.sortedWith(compareBy({ it.discNo }, { it.trackNo })).ifEmpty { listOf(t) } },
-                        open = { nav.push(Screen.Detail(DetailKind.ALBUM, t.albumKey)) }, now = t.path == nowPath)
+                        open = { nav.push(Screen.Detail(DetailKind.ALBUM, t.albumKey)) }, now = t.path == nowPath,
+                        shuffle = { val all = qp!!.tracks.filterNot { com.ipodemu.library.HomeShelves.isNew(it) }; if (all.isNotEmpty()) app.player.shuffleAll(all) })
                 } }
                 val pls = remember(lists.size, lists.firstOrNull()?.id, libRev, app.userData.rev) { lists.take(40).map { pl ->
                     val ts = pl.paths.asSequence().take(8).mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }.toList()
                     InfinityItem(pl.id, ts.firstNotNullOfOrNull { it.artKey }, pl.name, "${pl.paths.size} ${if (pl.paths.size == 1) "song" else "songs"}",
                         play = { val all = pl.paths.mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }; if (all.isNotEmpty()) playShelf(app, all, all.first(), pl.name) },
-                        rows = { pl.paths.asSequence().mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }.take(3).toList() },
-                        open = { nav.push(Screen.Detail(DetailKind.USER, pl.id)) })
+                        rows = { pl.paths.mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) } },
+                        open = { nav.push(Screen.Detail(DetailKind.USER, pl.id)) },
+                        shuffle = { val all = pl.paths.mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }; if (all.isNotEmpty()) app.player.shuffleAll(all) })
                 } }
-                Box(Modifier.entranceRise(entrance, 1)) { InfinityPair(picks, pls) { art -> app.ui.homePickArt = art } }
+                Box(Modifier.entranceRise(entrance, 1)) { InfinityPair(picks, pls, onMore = { t -> openTrackSheet(app, nav, t) }) { art -> app.ui.homePickArt = art } }
             }
             // the moods (owner, 12 Nov: "these huge random buttons, why?"): smaller cards in one row that scrolls, each with a fan of covers from its own
             // songs, so you can see what is in it; a card again goes back to everything. As on the web
@@ -2519,16 +2521,19 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         val imeUp = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
         // a short screen (the 360 dp RG Rotate) drops the big title when Search is a tab of its own, so the field and the results get the room
         val shortNoTitle = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 500 && nav.stack.size <= 1
+        // the big title only while nothing is typed: results get the room (owner, 29 Nov: "loads of wasted space and less results")
+        val titleShown = !embedded && !shortNoTitle && !imeUp && query.isBlank()
         if (embedded) { /* Home's own box is above */ }
         else if (shortNoTitle) Spacer(Modifier.height(4.dp))
-        // the big title only while nothing is typed: results get the room (owner, 29 Nov: "loads of wasted space and less results")
-        else if (!imeUp && query.isBlank()) TopBar("Search your music", nav, showBack = true)
+        else if (titleShown) TopBar("Search your music", nav, showBack = true)
         else Spacer(Modifier.windowInsetsTopHeight(androidx.compose.foundation.layout.WindowInsets.statusBars))
         // the kit search field (ONE APP 1b): a rounded pill, r24, 48 tall, surface fill, the mic inside; the web's field is the same
         // with nothing typed it is the big bar (owner, 30 Nov: "search needs to be better... big bar with history and then all the recents under"),
         // as the web's Search; once typing, the usual size so results get the room
         val big = query.isBlank()
-        if (!embedded) SearchPill(query, { query = it }, "Songs, albums, artists", Modifier.padding(16.dp), shape = RoundedCornerShape(if (big) 28.dp else 24.dp), background = Kit.surface2, borderColor = Kit.glassRim,
+        // the title row (with the song's chip) goes while typing or with results: the chip then sits beside the box, sharing the row, never on top of it
+        // (owner, 8 Dec: "the circle now playing top right is overlapping, too small and weird ... like the chip already half and half")
+        if (!embedded) HeaderWithChip(Modifier.padding(16.dp), title = false, chip = !titleShown) { SearchPill(query, { query = it }, "Songs, albums, artists", Modifier, shape = RoundedCornerShape(if (big) 28.dp else 24.dp), background = Kit.surface2, borderColor = Kit.glassRim,
             height = if (big) 60.dp else 48.dp, textSize = if (big) 19f else 16f, onSubmit = { searchFocus.clearFocus() }, trailing = {
                 if (query.isNotEmpty()) IconAction(Glyph.CLOSE, "Clear search", { query = "" }, tint = sc.onBgDim, size = 44.dp, iconScale = 0.45f)
                 // speak to search; a request to the DJ ("play my pop playlist") is carried out instead
@@ -2537,7 +2542,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                     RecogniseButton(tint = sc.onBg)
                     DjMicButton(size = 38.dp, tint = sc.onBg, glass = Color.Transparent, onSearch = { query = it }, touch = 46.dp)
                 }
-            })
+            }) }
         val online = rememberOnline()
         if (!online) OfflineChip(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp), "Offline: searching only the music on this device")
         val r = results

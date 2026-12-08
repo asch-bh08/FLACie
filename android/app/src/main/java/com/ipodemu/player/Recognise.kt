@@ -36,7 +36,11 @@ object Recognise {
 
     /** One song the server heard: the library song's path (as the phone's library keys it), its words and cover, where in it the clip began
      *  ([atSec]) and how sure it is (0-100). */
-    data class Hit(val path: String, val title: String, val artist: String, val album: String, val artKey: String?, val atSec: Double, val sure: Int)
+    data class Hit(val path: String, val title: String, val artist: String, val album: String, val artKey: String?, val atSec: Double, val sure: Int,
+        /** A song Shazam named that the library lacks ("outside:"), and its cover's web address. */
+        val cover: String? = null) {
+        val outside get() = path.startsWith("outside:")
+    }
 
     /** The server's answer. [ready] false: it is still fingerprinting the library for the first time ([done] of [total] songs so far). */
     data class Reply(val ready: Boolean, val found: Hit?, val guesses: List<Hit>, val done: Int, val total: Int)
@@ -52,7 +56,8 @@ object Recognise {
             // a song Shazam named that FLACie Web's library lacks ("outside", owner 7 Dec) comes as a found song the phone doesn't have: "Not in your
             // library", with its name and Search (or the phone's own copy, when the phone has it by name)
             found = o.optJSONObject("found")?.let(::hit) ?: o.optJSONObject("outside")?.let { x -> str(x, "title")?.let { t ->
-                Hit("outside:$t", t, str(x, "artist") ?: "", str(x, "album") ?: "", null, x.optDouble("at", 0.0).takeIf { !it.isNaN() }?.coerceAtLeast(0.0) ?: 0.0, 95) } },
+                Hit("outside:$t", t, str(x, "artist") ?: "", str(x, "album") ?: "", null, x.optDouble("at", 0.0).takeIf { !it.isNaN() }?.coerceAtLeast(0.0) ?: 0.0, 95,
+                    str(x, "cover")?.takeIf { it.startsWith("https://") }) } },
             guesses = (o.optJSONArray("guesses") ?: JSONArray()).let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let(::hit) } }.take(3),
             done = p?.optInt("done", 0) ?: 0, total = p?.optInt("total", 0) ?: 0,
         )

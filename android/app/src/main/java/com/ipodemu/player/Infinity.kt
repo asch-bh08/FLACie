@@ -35,6 +35,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -118,7 +120,9 @@ object DialLayout {
 }
 
 /** One choice on the [InfinityPair]: a quick pick (a song) or a playlist; [rows] are what is in it (its album's songs, or the playlist's). */
-data class InfinityItem(val key: String, val artKey: String?, val title: String, val sub: String, val play: () -> Unit, val rows: () -> List<Track>, val open: () -> Unit, val now: Boolean = false)
+data class InfinityItem(val key: String, val artKey: String?, val title: String, val sub: String, val play: () -> Unit, val rows: () -> List<Track>, val open: () -> Unit, val now: Boolean = false,
+    /** Shuffle play: the playlist, or for a Quick pick all the picks, in a random order (owner, 8 Dec: "add a shuffle button") */
+    val shuffle: () -> Unit = play)
 
 /**
  * Home's selector, mockup 11, made clearer (owner, 6 Dec: "it shouldn't cycle through the playlists and quick picks itself: stay on Quick picks,
@@ -130,7 +134,7 @@ data class InfinityItem(val key: String, val artKey: String?, val title: String,
  * it its first songs. The web's Home has the same dial (OrbitDial.razor).
  */
 @Composable
-fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen: (String?) -> Unit = {}) {
+fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onMore: (Track) -> Unit = {}, onChosen: (String?) -> Unit = {}) {
     if (picks.isEmpty() && lists.isEmpty()) return
     val sc = LocalScheme.current
     val view = androidx.compose.ui.platform.LocalView.current
@@ -169,6 +173,24 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
         firm()
         scope.launch { swap.snapTo(0f); swap.animateTo(1f, androidx.compose.animation.core.tween(320)) }
         onList = list
+    }
+    // Spin (owner, 8 Dec: "a random button where it spins the wheel and picks a random song or playlist"): the ring whirls round two to three
+    // times, slowing, and lands on a cover chosen at random (never the one it started on), ticking past each one
+    var spinning by remember { mutableStateOf(false) }
+    fun spin() {
+        if (n < 2 || spinning) return
+        val start = DialLayout.index(pos.value, n)
+        val to = (0 until n).filter { it != start }.random()
+        val turns = (2 + (0..1).random()) * n
+        val target = kotlin.math.round(pos.value) + turns + DialLayout.offset(to, kotlin.math.round(pos.value), n)
+        spinning = true; firm()
+        scope.launch {
+            var lt = start
+            pos.animateTo(target, androidx.compose.animation.core.tween(1700 + 120 * minOf(n, 10), easing = androidx.compose.animation.core.CubicBezierEasing(.15f, .7f, .2f, 1f))) {
+                val t = DialLayout.index(value, n); if (t != lt) { lt = t; tick() }
+            }
+            setPick(DialLayout.index(pos.value, n)); firm(); spinning = false
+        }
     }
     BoxWithConstraints(Modifier.fillMaxWidth().semantics { contentDescription = if (onList) "Your playlists" else "Quick picks" }) {
         val w = maxWidth.value
@@ -219,6 +241,9 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                         lastDx = dx
                         if (!turning && !swapping) {
                             if (kotlin.math.abs(dx) < slop && kotlin.math.abs(dy) < slop) continue
+                            // a clearly up-or-down move is the page's scroll wherever it starts (owner, 8 Dec: "I can't scroll down the home page now",
+                            // the dial fills most of the screen and a finger on its ring turned it); round or sideways turns the ring
+                            if (kotlin.math.abs(dy) > kotlin.math.abs(dx) * 1.6f) break
                             if (onMiddle) { if (kotlin.math.abs(dy) > kotlin.math.abs(dx)) break; swapping = true }   // the page's scroll, or a swap
                             else if (!onRing && kotlin.math.abs(dy) > kotlin.math.abs(dx)) break   // the page's scroll
                             else turning = true
@@ -320,9 +345,18 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                 SerifTitle(cur.title, size = 24f, maxLines = 1, align = TextAlign.Center, italicWords = 0)
                 KitTxt(cur.sub, KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 1)
             }
-            // what is in the chosen one: its first three songs; See all opens it
-            val rows = remember(cur.key) { cur.rows().take(3) }
-            if (rows.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+            // Play, Shuffle and Spin under it (owner, 8 Dec: "it feels a little bland, add a shuffle button and a random button")
+            Row(Modifier.padding(top = 6.dp, bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                DialAction(Glyph.PLAY, "Play", primary = true, onClick = cur.play)
+                DialAction(Glyph.SHUFFLE, "Shuffle", onClick = cur.shuffle)
+                if (n > 1) DialAction(Glyph.STAR, if (spinning) "Spinning" else "Spin", onClick = { spin() })
+            }
+            // what is in the chosen one: its first songs, then more on Show more, more each time (3, 6, 12, 24 ...: owner, 8 Dec "exponential,
+            // show more, even more, all"); See all opens it; each song has its menu
+            val allRows = remember(cur.key) { cur.rows() }
+            var shown by rememberSaveable(cur.key) { mutableStateOf(3) }
+            val rows = allRows.take(shown)
+            if (rows.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).animateContentSize()) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     MonoLabel((if (onList) "In " else "From the album · ") + (if (onList) cur.title else rows.first().album.ifBlank { cur.title }), Modifier.weight(1f))
                     KitTxt("See all", KitStyle.SMALL, ipod = 12f, color = sc.accent, weight = FontWeight.SemiBold,
@@ -330,7 +364,7 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                 }
                 val app = LocalApp.current
                 rows.forEachIndexed { i, t ->
-                    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(10.dp)).clickable { app.player.play(rows, i, null, cur.title, from = "home") }
+                    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(10.dp)).clickable { app.player.play(allRows, i, null, cur.title, from = "home") }
                         .semantics { contentDescription = "Play ${t.title} by ${t.artist}" }.padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         ArtImage(t.artKey, Modifier.size(40.dp), thumb = true, corner = 9.dp)
@@ -339,10 +373,36 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                             KitTxt(t.artist, KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 1)
                         }
                         if (t.durationMs > 0) MonoLabel(timeOf(t.durationMs))
+                        IconAction(Glyph.MORE, "More for ${t.title}", { onMore(t) }, size = 44.dp)
                     }
+                }
+                // more of it, doubling each time; the last step is everything
+                if (allRows.size > shown) {
+                    val next = (shown * 2).let { if (it >= allRows.size) allRows.size else it }
+                    val word = if (next >= allRows.size) "Show all ${allRows.size}" else if (shown <= 3) "Show more" else "Show even more"
+                    KitTxt(word, KitStyle.SMALL, ipod = 12f, color = sc.accent, weight = FontWeight.SemiBold,
+                        modifier = Modifier.align(Alignment.CenterHorizontally).clip(RoundedCornerShape(12.dp)).clickable { shown = next }
+                            .padding(horizontal = 18.dp, vertical = 12.dp).semantics { role = Role.Button })
                 }
             }
         }
+    }
+}
+
+/** One of Play, Shuffle and Spin under the dial: a pill, the accent for Play. */
+@Composable
+private fun DialAction(g: Glyph, word: String, primary: Boolean = false, onClick: () -> Unit) {
+    val sc = LocalScheme.current
+    // a little press-in and spring back
+    val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState()
+    val k by androidx.compose.animation.core.animateFloatAsState(if (pressed) .92f else 1f, androidx.compose.animation.core.spring(.45f, 700f), label = "press")
+    Row(Modifier.graphicsLayer { scaleX = k; scaleY = k }.heightIn(min = 44.dp).clip(RoundedCornerShape(50)).background(if (primary) sc.accent else Color(0x33FFFFFF))
+        .clickable(interactionSource = src, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick)
+        .semantics { role = Role.Button; contentDescription = word }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        GlyphIcon(g, Modifier.size(18.dp), tint = if (primary) Color(0xFF111111) else Color(0xFFF4EFE6))
+        KitTxt(word, KitStyle.SMALL, ipod = 13f, weight = FontWeight.SemiBold, color = if (primary) Color(0xFF111111) else Color(0xFFF4EFE6), maxLines = 1)
     }
 }
 

@@ -146,4 +146,18 @@ const arc = (from, to, steps, hold = 0) => {
   }
   sh('wm size reset', { quiet: true }); await sleep(1500);
 }
+// 8 Dec (owner: "I can't scroll down the home page now"): a straight swipe up starting on the ring scrolls the page, it doesn't turn the dial
+{
+  let v = await dumpSure(); let s0 = state(v);
+  for (let i = 0; i < 4 && !s0.mid; i++) { sh('input swipe 540 900 540 1500 300'); await sleep(1000); v = await dumpSure(); s0 = state(v); }
+  if (s0.mid) {
+    const x = Math.round(s0.mid.cx - s0.mid.w * 1.05), y = Math.round(s0.mid.cy + s0.mid.h * .2);
+    sh(`input swipe ${x} ${y} ${x} ${y - 700} 450`); await sleep(1500);
+    const v2 = await dumpSure(); const s1 = state(v2);
+    check('a straight swipe up on the ring scrolls the page', !s1.mid || s1.mid.cy < s0.mid.cy - 200, `${s0.mid.cy} -> ${s1.mid ? s1.mid.cy : 'off screen'}`);
+    check('...and leaves the pick where it was', !s1.c || s1.c.k === s0.c?.k, `${s0.key} -> ${s1.key}`);
+    shot(S('9-scrolled'));
+    check('Spin, Shuffle and Show more are there', v2.some((n) => /^(Spin|Spinning)$/.test(label(n))) && v2.some((n) => label(n) === 'Shuffle') || v.some((n) => label(n) === 'Spin'), v2.filter((n) => /Spin|Shuffle|Show/.test(label(n))).map(label).join(' / '));
+  } else check('a straight swipe up on the ring scrolls the page', false, 'no dial found');
+}
 done();

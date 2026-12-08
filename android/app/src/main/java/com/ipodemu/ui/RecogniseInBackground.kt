@@ -192,7 +192,7 @@ class RecogniseListenService : Service() {
                 val (h, t) = r.guesses.firstNotNullOf { g -> track(g)?.let { g to it } }
                 Answer("Maybe ${t.title}?", "${t.artist} · ${h.sure}% sure", t.path, Recognise.carryOnMs(h.atSec, since, t.durationMs), heardSec = h.atSec)
             }
-            Recognise.View.NOT_FOUND -> r.found?.let { Answer("${it.title} · ${it.artist}", "Not in your library" + (if (it.path.startsWith("outside:")) " · named by Shazam" else ""),
+            Recognise.View.NOT_FOUND -> r.found?.let { Answer("${it.title} · ${it.artist}", if (it.outside) "Not in your library yet · downloading it now" else "Not in your library",
                 search = "${it.title} ${it.artist}") }
                 ?: Answer("Not in your library", "It isn't one of your songs, or it was too quiet to hear.")
         }

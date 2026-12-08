@@ -188,12 +188,12 @@ object ChipFit {
  * page; both shrink smoothly; a title wins; nothing cut off). [main] is the title or the search box; the chip shows only while the bar is folded away.
  */
 @Composable
-fun HeaderWithChip(modifier: Modifier = Modifier, title: Boolean, main: @Composable () -> Unit) {
+fun HeaderWithChip(modifier: Modifier = Modifier, title: Boolean, chip: Boolean = true, main: @Composable () -> Unit) {
     val app = LocalApp.current
     val snap = rememberSnap(app.player, app.prefs)
     val nav = LocalPlayerNav.current
     val on = MiniDock.docked(app.ui.miniTucked, app.ui.miniCoverOnly) && snap.track != null && LocalStyle.current.modern && !LocalHardware.current
-    if (!on) { Box(modifier) { main() }; return }
+    if (!on || !chip) { Box(modifier) { main() }; return }
     val density = androidx.compose.ui.platform.LocalDensity.current
     androidx.compose.ui.layout.SubcomposeLayout(modifier) { c ->
         val room = c.maxWidth.toFloat() / density.density
@@ -231,7 +231,9 @@ fun NowChip(snap: PlayerSnap, nav: PlayerNav?, modifier: Modifier = Modifier) {
         .drawWithContent { drawContent(); drawRoundRect(main, cornerRadius = androidx.compose.ui.geometry.CornerRadius(20.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx())) }
         .semantics { contentDescription = "${t.title} by ${t.artist}. Open Now Playing. Hold to ${if (snap.playing) "pause" else "play"}" }
         .combinedClickable(
-            onClick = { if (nav != null) { nav.coverFrom = null; nav.nowPlaying = true } else app.ui.requestNowPlaying() },
+            // its cover flies up into Now Playing and back down into the chip when it closes (owner, 8 Dec: "nice animations and smooth transitions ...
+            // closing Now Playing to the chip and opening it from it")
+            onClick = { if (nav != null) nav.openFromCover("chip") else app.ui.requestNowPlaying() },
             onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); app.player.toggle() })) {
         val words = maxWidth.value >= ChipFit.WORDS
         Row(Modifier.fillMaxSize().padding(start = 4.dp, end = if (words) 10.dp else 4.dp), verticalAlignment = Alignment.CenterVertically,
@@ -241,7 +243,7 @@ fun NowChip(snap: PlayerSnap, nav: PlayerNav?, modifier: Modifier = Modifier) {
                 drawArc(Color.White.copy(alpha = .18f), 0f, 360f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
                 if (frac > 0f) drawArc(main, -90f, 360f * frac, false, style = androidx.compose.ui.graphics.drawscope.Stroke(2.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
             }, contentAlignment = Alignment.Center) {
-                ArtImage(t.artKey, Modifier.size(26.dp), thumb = true, circle = true)
+                ArtImage(t.artKey, Modifier.size(26.dp).then(if (nav != null) Modifier.sharedCoverFrom("chip", nav) else Modifier), thumb = true, circle = true)
                 if (!words) PlayingBars(snap.playing, main, Modifier.align(Alignment.BottomEnd).size(10.dp))
             }
             if (words) {

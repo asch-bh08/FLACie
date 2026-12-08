@@ -22,7 +22,11 @@ class UiState(private val prefs: Prefs) {
     var devicesOpen by mutableStateOf(false)
     /** The mini bar was closed with its ✕: the song is the cover in the tabs until another song is picked or the app starts again (not saved). */
     /** Whether a page's header shows the song's chip right now (MiniDock.HeaderChip): if not, the pinned one at the top right does. */
-    var headerChipShown by mutableStateOf(false)
+    val headerChipShown: Boolean get() = headerChips.isNotEmpty()
+    // which pages' header chips are on screen, by owner: going page to page, the old page's goodbye can come after the new page has said its
+    // chip is showing, and a single on/off then put the pinned chip up as well (review, 8 Dec)
+    private val headerChips = androidx.compose.runtime.mutableStateListOf<Any>()
+    fun headerChip(owner: Any, shown: Boolean) { if (shown) { if (owner !in headerChips) headerChips.add(owner) } else headerChips.remove(owner) }
     var miniTucked by mutableStateOf(false)
         private set
     /** True once the bar has been folded away: its next coming back grows out of the cover in the tabs instead of sliding up. */

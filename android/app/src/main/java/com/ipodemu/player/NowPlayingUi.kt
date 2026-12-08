@@ -386,6 +386,8 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
     val scope = rememberCoroutineScope()
     val density = androidx.compose.ui.platform.LocalDensity.current.density
     val barW = cfg.screenWidthDp * density
+    // a new song brings the bar back, perhaps while it was still flying off: it comes back in place, whole (review, 8 Dec)
+    LaunchedEffect(app.ui.miniTucked) { if (!app.ui.miniTucked) swipeX.snapTo(0f) }
     // the first time the bar shows, a word on how to put it away (once ever)
     LaunchedEffect(Unit) { if (!app.prefs.miniSwipeHinted) { app.prefs.miniSwipeHinted = true; kotlinx.coroutines.delay(1500); app.ui.say("Swipe the bar left or right to tuck it away at the top") } }
     Box(
@@ -393,9 +395,9 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
             .graphicsLayer {
                 translationX = swipeX.value
                 val f = (kotlin.math.abs(swipeX.value) / barW).coerceIn(0f, 1f)
-                alpha = 1f - f * 1.2f; rotationZ = swipeX.value / barW * 6f
+                alpha = (1f - f * 1.2f).coerceIn(0f, 1f); rotationZ = swipeX.value / barW * 6f
             }
-            .pointerInput(Unit) {
+            .pointerInput(barW) {   // keyed on the width: the app handles a turn or a fold itself, so the old width would stay
                 val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
                 detectHorizontalDragGestures(
                     onDragStart = { vt.resetTracking(); scope.launch { swipeX.stop() } },
@@ -407,6 +409,8 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
                                 haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                                 swipeX.animateTo(kotlin.math.sign(swipeX.value) * barW * 1.1f, androidx.compose.animation.core.tween(160), initialVelocity = v)
                                 app.ui.tuckMini(true)
+                                // back in place once the bar has gone (its exit takes 260 ms), so a bar that comes back is not off the screen
+                                kotlinx.coroutines.delay(300); swipeX.snapTo(0f)
                             } else swipeX.animateTo(0f, androidx.compose.animation.core.spring(.6f, 500f), initialVelocity = v)
                         }
                     },

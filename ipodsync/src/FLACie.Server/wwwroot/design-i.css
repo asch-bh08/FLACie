@@ -156,7 +156,7 @@ section.set[hidden] { display: none !important; }
 /* Home: Carry on (the song paused or played last) beside Shuffle all */
 .home-hero-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .home-hero-actions .carry-on { max-width: min(420px, 100%); }
-.home-hero-actions .carry-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.home-hero-actions .carry-title { overflow: hidden; text-overflow: clip; white-space: nowrap; min-width: 0; }
 .home-hero-actions .shuffle-all:not(.primary) { background: rgba(16,12,10,.78); color: #fff; border: 1px solid rgba(255,255,255,.3); }
 
 /* search results: Show only (All, Songs, Albums, Artists, Playlists) */
@@ -220,7 +220,7 @@ section.set[hidden] { display: none !important; }
 .artist-bubble .cover { width: 96px; height: 96px; border-radius: 50%; box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--accent); transition: transform .25s cubic-bezier(.3, 1.5, .5, 1); }
 .artist-bubble .cover img { border-radius: 50%; }
 .artist-bubble:hover .cover { transform: scale(1.05); }
-.artist-bubble span { font-size: 13px; font-weight: 600; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.artist-bubble span { font-size: 13px; font-weight: 600; width: 100%; white-space: normal; overflow-wrap: break-word; }
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .mood-tile { font-size: 16px; border-radius: 18px; }
   .mood-tile:first-child { font-size: 18px; }
@@ -238,7 +238,7 @@ section.set[hidden] { display: none !important; }
 .home-now .cover img { border-radius: 14px; }
 .home-now-text { display: flex; flex-direction: column; min-width: 0; }
 .home-now-text small { display: flex; align-items: center; font-family: var(--mono); font-size: var(--k-type-label); letter-spacing: .12em; text-transform: uppercase; color: var(--accent-text, var(--accent)); }
-.home-now-text b, .home-now-text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-now-text b, .home-now-text > span { overflow: hidden; text-overflow: clip; white-space: nowrap; }
 .home-now-text > span { font-size: 13px; color: var(--dim); }
 /* Carry on is the Playing now card (owner, 30 Nov): its label's play mark sits where the moving bars do */
 .home-now.carry-on { max-width: min(380px, 100%); }

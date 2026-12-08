@@ -5,8 +5,9 @@ Branch `ui/living-sleeve`, everything pushed (last: cff342d2). This account hit 
 ## State
 - Released: beta **1.0 b149.27** (APK + MSI) and web deployed to frank to match.
 - Live on frank: Shazam fallback for "What's this song?" (helper `/shazam` + filemove forward), fingerprint v3 index.
+- **Web deployed 8 Dec evening** with the download-speed fixes (rollback image: flacie-web:rollback-pre-speed).
 - **Committed, NOT deployed** (needs the owner to say "deploy"):
-  - Download speed: 1690bea6 (race picks a winner sooner, no grace wait), ad3751a8 (Soulseek answers polled every 250 ms with earlier cut-offs), helper DL_GATE (3 downloads at once, separate from searches).
+  - Helper half of the speed work; already live on web: 1690bea6 (race picks a winner sooner, no grace wait), ad3751a8 (Soulseek answers polled every 250 ms with earlier cut-offs), helper DL_GATE (3 downloads at once, separate from searches).
   - cff342d2 helper `/resolve` + `tools/ytdl/fastlink.py` (step 1 of tap-to-ear, below).
   - Deploy commands: memory `deploy-recipe.md`; helper = copy server.py + fastlink.py + Dockerfile to frank, rebuild flacie-ytdl.
 

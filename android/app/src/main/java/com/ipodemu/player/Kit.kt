@@ -160,14 +160,15 @@ object KitText {
     fun titleParts(text: String): Pair<String, String> = splitLastWords(text, if (text.isNotBlank() && text.none { it.isLetter() }) -1 else 1)
 }
 
+// never cut with "…" (owner, 7 Dec): a line too long shrinks a little, then rolls (NoCut.kt)
 @Composable
-private fun KitTextLine(text: AnnotatedString, style: TextStyle, modifier: Modifier, maxLines: Int) =
-    BasicText(text, modifier, style = style, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+private fun KitTextLine(text: AnnotatedString, style: TextStyle, modifier: Modifier, maxLines: Int, onTooLong: (() -> Unit)? = null) =
+    NoCutText(text, modifier, style, maxLines, onTooLong)
 
 /** Plain words take BasicText's String path: cheaper to lay out than an AnnotatedString, which counted on a 10,000-song list's rows (29 Nov). */
 @Composable
-private fun KitTextLine(text: String, style: TextStyle, modifier: Modifier, maxLines: Int) =
-    BasicText(text, modifier, style = style, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+private fun KitTextLine(text: String, style: TextStyle, modifier: Modifier, maxLines: Int, onTooLong: (() -> Unit)? = null) =
+    NoCutText(text, modifier, style, maxLines, onTooLong)
 
 /** A screen's heading: serif 30, the last word in italics. */
 @Composable
@@ -190,13 +191,13 @@ private fun titleString(lead: String, last: String) = androidx.compose.ui.text.b
 
 /** Running text and row titles: sans 16 (SemiBold for a row's title). */
 @Composable
-fun Body(text: String, modifier: Modifier = Modifier, color: Color = LocalScheme.current.onBg, weight: FontWeight = FontWeight.Normal, maxLines: Int = 1, align: TextAlign = TextAlign.Start) =
-    KitTextLine(text, KitText.body(color, weight, align), modifier, maxLines)
+fun Body(text: String, modifier: Modifier = Modifier, color: Color = LocalScheme.current.onBg, weight: FontWeight = FontWeight.Normal, maxLines: Int = 1, align: TextAlign = TextAlign.Start, onTooLong: (() -> Unit)? = null) =
+    KitTextLine(text, KitText.body(color, weight, align), modifier, maxLines, onTooLong)
 
 /** Second lines, notes and hints: sans 14, dim. */
 @Composable
-fun Small(text: String, modifier: Modifier = Modifier, color: Color = LocalScheme.current.onBgDim, weight: FontWeight = FontWeight.Normal, maxLines: Int = 1, align: TextAlign = TextAlign.Start) =
-    KitTextLine(text, KitText.small(color, weight, align), modifier, maxLines)
+fun Small(text: String, modifier: Modifier = Modifier, color: Color = LocalScheme.current.onBgDim, weight: FontWeight = FontWeight.Normal, maxLines: Int = 1, align: TextAlign = TextAlign.Start, onTooLong: (() -> Unit)? = null) =
+    KitTextLine(text, KitText.small(color, weight, align), modifier, maxLines, onTooLong)
 
 /** Counts, times and group names: DM Mono 11 in spaced capitals. */
 @Composable
@@ -214,13 +215,15 @@ enum class KitStyle { TITLE, SECTION, BODY, SMALL, LABEL }
 fun KitTxt(
     text: String, style: KitStyle, ipod: Float, modifier: Modifier = Modifier, color: Color = LocalScheme.current.onBg,
     weight: FontWeight = FontWeight.Normal, maxLines: Int = 1, align: TextAlign = TextAlign.Start,
+    /** the line would have to roll: a caller with a shorter wording switches to it (a song row drops the album) */
+    onTooLong: (() -> Unit)? = null,
 ) {
-    if (!LocalStyle.current.modern) { Txt(text, modifier, size = ipod, weight = weight, color = color, maxLines = maxLines, align = align); return }
+    if (!LocalStyle.current.modern) { Txt(text, modifier, size = ipod, weight = weight, color = color, maxLines = maxLines, align = align, onTooLong = onTooLong); return }
     when (style) {
         KitStyle.TITLE -> Title(text, modifier, color, maxLines, align)
         KitStyle.SECTION -> Section(text, modifier, color, maxLines, align)
-        KitStyle.BODY -> Body(text, modifier, color, weight, maxLines, align)
-        KitStyle.SMALL -> Small(text, modifier, color, weight, maxLines, align)
+        KitStyle.BODY -> Body(text, modifier, color, weight, maxLines, align, onTooLong)
+        KitStyle.SMALL -> Small(text, modifier, color, weight, maxLines, align, onTooLong)
         KitStyle.LABEL -> Label(text, modifier, color, maxLines, align)
     }
 }
@@ -262,7 +265,7 @@ fun MainButton(
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
     ) {
         if (icon != null) { GlyphIcon(icon, Modifier.size(18.dp), fg); if (text.isNotEmpty()) Box(Modifier.width(9.dp)) }
-        if (text.isNotEmpty()) BasicText(text, style = TextStyle(color = fg, fontSize = 15.sp, fontFamily = DesignFonts.sans, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (text.isNotEmpty()) NoCutText(text, style = TextStyle(color = fg, fontSize = 15.sp, fontFamily = DesignFonts.sans, fontWeight = FontWeight.SemiBold))
     }
 }
 
@@ -289,7 +292,7 @@ fun SmallButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
     ) {
         if (icon != null) { GlyphIcon(icon, Modifier.size(KitTokens.chipIcon), fg); if (text.isNotEmpty()) Box(Modifier.width(KitTokens.chipGap)) }
-        if (text.isNotEmpty()) BasicText(text, style = TextStyle(color = fg, fontSize = textSp.sp, fontFamily = DesignFonts.sans, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (text.isNotEmpty()) NoCutText(text, style = TextStyle(color = fg, fontSize = textSp.sp, fontFamily = DesignFonts.sans, fontWeight = FontWeight.SemiBold))
     }
 }
 
@@ -318,7 +321,7 @@ fun Slot(
         val fg = if (on) onInk else ink
         if (iconOnly) { GlyphIcon(icon, Modifier.size(if (compact) 22.dp else 26.dp), fg); return@Column }
         if (!compact) GlyphIcon(icon, Modifier.size(22.dp), fg)
-        BasicText(word, style = TextStyle(color = fg, fontSize = 12.5.sp, fontFamily = DesignFonts.sans, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        NoCutText(word, style = TextStyle(color = fg, fontSize = 12.5.sp, fontFamily = DesignFonts.sans, fontWeight = FontWeight.SemiBold))
     }
 }
 
@@ -378,7 +381,7 @@ fun StatusTag(text: String, tone: StatusTone = KitTags.toneFor(text), modifier: 
     val ink = Color(KitTags.statusInk(tone, LocalScheme.current.accent.toArgbInt()))
     val shape = RoundedCornerShape(50)
     Box(modifier.clip(shape).border(1.dp, ink.copy(alpha = KitTags.rimAlpha(tone)), shape).padding(horizontal = if (compact) 7.dp else 10.dp, vertical = if (compact) 0.dp else 3.dp)) {
-        BasicText(text, style = TextStyle(color = ink, fontSize = 11.5.sp, fontFamily = DesignFonts.sans, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        NoCutText(text, style = TextStyle(color = ink, fontSize = 11.5.sp, fontFamily = DesignFonts.sans, fontWeight = FontWeight.SemiBold))
     }
 }
 
@@ -392,11 +395,10 @@ fun FormatTag(text: AnnotatedString, modifier: Modifier = Modifier, bg: Color? =
     val hi = KitTags.formatIsHiRes(text.text)
     val fill = bg ?: if (hi) Kit.amber else Color(0x1FFFFFFF)
     val ink = fg ?: if (hi) Kit.onAmber else Kit.ink
-    BasicText(
+    NoCutText(
         AnnotatedString(text.text.uppercase(), text.spanStyles, text.paragraphStyles),
         modifier.clip(RoundedCornerShape(Kit.rFormat)).background(fill).padding(horizontal = 7.dp, vertical = 4.dp),
         style = TextStyle(color = ink, fontSize = 10.5.sp, fontFamily = DesignFonts.mono, fontWeight = FontWeight.SemiBold, letterSpacing = .06f.em),
-        maxLines = 1, overflow = TextOverflow.Ellipsis,
     )
 }
 

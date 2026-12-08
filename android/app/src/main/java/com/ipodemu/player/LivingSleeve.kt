@@ -169,20 +169,20 @@ private fun SText(
     text: AnnotatedString, modifier: Modifier = Modifier, family: FontFamily = SleeveFonts.sans, size: Float = 14f, weight: FontWeight = FontWeight.Medium,
     color: Color = Ink, maxLines: Int = 1, spacing: Float = 0f, lineHeight: Float = 0f, align: TextAlign = TextAlign.Start,
 ) {
-    BasicText(
+    NoCutText(
         text, modifier,
         style = TextStyle(
             color = color, fontSize = size.sp, fontWeight = weight, fontFamily = family, letterSpacing = spacing.em, textAlign = align,
             lineHeight = if (lineHeight > 0f) (size * lineHeight).sp else androidx.compose.ui.unit.TextUnit.Unspecified,
         ),
-        maxLines = maxLines, overflow = TextOverflow.Ellipsis,
+        maxLines = maxLines,
     )
 }
 
 @Composable
 private fun SText(text: String, modifier: Modifier = Modifier, family: FontFamily = SleeveFonts.sans, size: Float = 14f, weight: FontWeight = FontWeight.Medium, color: Color = Ink, maxLines: Int = 1, spacing: Float = 0f) =
-    // plain words on BasicText's String path (lighter than wrapping them in an AnnotatedString)
-    BasicText(text, modifier, style = TextStyle(color = color, fontSize = size.sp, fontWeight = weight, fontFamily = family, letterSpacing = spacing.em), maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+    // plain words on BasicText's String path (lighter than wrapping them in an AnnotatedString); never cut with "…" (NoCut.kt)
+    NoCutText(text, modifier, style = TextStyle(color = color, fontSize = size.sp, fontWeight = weight, fontFamily = family, letterSpacing = spacing.em), maxLines = maxLines)
 
 @Composable
 fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {

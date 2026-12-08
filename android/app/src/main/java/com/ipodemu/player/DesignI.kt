@@ -96,20 +96,20 @@ fun splitLastWords(text: String, n: Int): Pair<String, String> {
 @Composable
 fun SerifTitle(text: String, modifier: Modifier = Modifier, size: Float = 30f, color: Color = LocalScheme.current.onBg, maxLines: Int = 1, align: TextAlign = TextAlign.Start, italicWords: Int = 1) {
     val s = remember(text, italicWords) { serifTitle(text, italicWords) }
-    BasicText(
+    NoCutText(
         s, modifier,
         style = TextStyle(color = color, fontSize = size.sp, fontFamily = DesignFonts.serif, textAlign = align, lineHeight = (size * 1.05f).sp, letterSpacing = (-0.01f).em),
-        maxLines = maxLines, overflow = TextOverflow.Ellipsis,
+        maxLines = maxLines,
     )
 }
 
 /** The small DM Mono label: greetings, counts, times, "ALBUM", format chips. */
 @Composable
 fun MonoLabel(text: String, modifier: Modifier = Modifier, size: Float = 11f, color: Color = LocalScheme.current.onBgDim, upper: Boolean = true, maxLines: Int = 1) {
-    BasicText(
+    NoCutText(
         if (upper) text.uppercase() else text, modifier,
         style = TextStyle(color = color, fontSize = size.sp, fontFamily = DesignFonts.mono, fontWeight = FontWeight.Medium, letterSpacing = if (upper) 0.12f.em else 0.em),
-        maxLines = maxLines, overflow = TextOverflow.Ellipsis,
+        maxLines = maxLines,
     )
 }
 

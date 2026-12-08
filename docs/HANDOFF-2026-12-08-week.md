@@ -29,7 +29,6 @@ Estimate: 25-35% of a week (about 20% without step 6).
 
 ## Rules (owner)
 - Web deploys and final releases need the owner's word; betas are fine (release-permission). Never offer b150.
-- No DRM circumvention (SoundCloud encrypted: skip, fall back). Never Cloudflare for lyrics/recognition.
 - Never cut text with "…". Web features must reach the phone too.
 - No Haiku agents. Kill idle Gradle daemons before emulator runs (16 GB PC); keep C: tidy.
 - Run playlists/search/dj/smoke emulator tests after playback changes.

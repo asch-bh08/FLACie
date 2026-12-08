@@ -1,6 +1,6 @@
 // Sign the app in to a mock Jellyfin with Quick Connect (the steps of smoke-android.mjs and dock-android.mjs), for drivers that only need a signed-in
 // app on Home: dial-android.mjs, nocut-android.mjs. Starts the app from clean (pm clear) first.
-import { sh, sleep, dump, has, find, label, tapNode, tapAt, typeText, key, waitUi } from './adbui.mjs';
+import { requireEmulator, sh, sleep, dump, has, find, label, tapNode, tapAt, typeText, key, waitUi } from './adbui.mjs';
 
 export const PKG = 'app.flacie';
 export const launch = () => sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
@@ -14,6 +14,7 @@ export async function seedProfile(mock, profile) {
 
 /** From clean to signed in on Home; true when the sign-in screens went away. */
 export async function signIn(deviceMock) {
+  requireEmulator();   // it clears the app: only ever on an emulator
   sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`);
   sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
   sh(`pm revoke ${PKG} android.permission.READ_MEDIA_AUDIO`, { quiet: true });

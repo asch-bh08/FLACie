@@ -88,9 +88,11 @@ await sleep(2500);
   const focus = (sh('dumpsys window', { quiet: true, timeout: 30000 }) || '').match(/mCurrentFocus=.*$/m)?.[0] || '';
   check('overlay: the app underneath keeps the focus, FLACie does not open', !/MainActivity/.test(focus), focus);
 }
-await waitFor(() => /Song 5/.test(answerNote()), 45000);
-await sleep(1200);
-shot(path.join(SHOTS, '0-overlay-card.png'));
+// the card stays 10 s: found by its window as soon as it's up, the screenshot taken after the tap (a slow emulator's screenshot and dumps used to
+// take most of those 10 s, and the tap landed on nothing)
+const cardUp = () => overlays().some((x) => { const m = !/NOT_TOUCHABLE/.test(x) && /frame=\[\d+,(\d+)\]\[\d+,(\d+)\]/.exec(x); return !!m && Number(m[2]) - Number(m[1]) > 300; });
+for (let i = 0; i < 40 && !cardUp(); i++) await sleep(700);
+await sleep(1200);   // the card's grow-in settled (a tap in its first moments fell on the pill it was growing from)
 {
   // the screen reader's dump doesn't see other windows: the card is found by its window (the touchable overlay) and tapped where Carry on is
   const card = overlays().find((x) => !/NOT_TOUCHABLE/.test(x));
@@ -100,11 +102,12 @@ shot(path.join(SHOTS, '0-overlay-card.png'));
     const [l, t, r, bt] = f.slice(1).map(Number);
     // Carry on: the left button of the bottom row (the row sits above the 3 px timer, ~12 dp in)
     tapAt(Math.round(l + (r - l) * 0.22), Math.round(bt - (bt - t) * 0.3));
-    await sleep(3000);
+    shot(path.join(SHOTS, '0-overlay-card.png'));
+    await sleep(2500);
     // the stand-in's audio is a few seconds long, so carrying on from 0:46 runs past its end at once: the check is that FLACie's player took Song 5
     const m = mediaSession(); const ok = /Song 5/.test(m.description || '') && m.state !== null;
     check("overlay: Carry on gives the song to FLACie's player", ok, JSON.stringify(m));
-    if (!ok) console.log((sh('logcat -d -t 400 -s FLACie:I ExoPlayerImpl:E AndroidRuntime:E', { quiet: true, timeout: 30000 }) || '').split('\n').filter((l) => /recognise|Exo|FATAL|play/i.test(l)).slice(-25).join('\n'));
+    if (!ok) console.log((sh('logcat -d -t 3000', { quiet: true, timeout: 30000 }) || '').split('\n').filter((l) => /recognise overlay|FLACie.*play|ExoPlayer|FATAL/i.test(l)).slice(-25).join('\n'));
     const focus = (sh('dumpsys window', { quiet: true, timeout: 30000 }) || '').match(/mCurrentFocus=.*$/m)?.[0] || '';
     check('overlay: ...without opening FLACie', !/MainActivity/.test(focus), focus);
   }

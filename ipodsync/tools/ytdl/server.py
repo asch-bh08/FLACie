@@ -21,7 +21,9 @@ import urllib.parse
 API_KEY = open("/key").read().strip()
 ROOT = "/data"
 MAX_BYTES = 120 * 1024 * 1024
-GATE = threading.Semaphore(2)  # at most two songs at once
+GATE = threading.Semaphore(2)  # at most two searches (remixes, playlists, sets) at once
+# downloads have their own three, so a song someone is waiting for never queues behind a search (8 Dec: "cut the download time")
+DL_GATE = threading.Semaphore(3)
 
 # uploads that are a different recording of the song unless the wanted title says so itself
 BAD = ["live", "cover", "remix", "karaoke", "instrumental", "sped up", "speed up", "slowed", "reverb", "nightcore", "8d", "mashup", "tribute", "acoustic",
@@ -507,7 +509,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         except Exception as e:
             return self._reply(400, {"error": str(e)})
         if body.get("url"):
-            with GATE:
+            with DL_GATE:
                 try:
                     return self._reply(200, fetch_url(str(body["url"]), str(body.get("toDir") or "")))
                 except ValueError as e:
@@ -527,7 +529,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         for ext in ("m4a", "opus", "mp3", "webm", "wav", "flac", "aiff"):  # already there: nothing to do
             if os.path.exists(f"{dest}.{ext}"):
                 return self._reply(200, {"ok": True, "ext": ext, "existing": True, "bytes": os.path.getsize(f"{dest}.{ext}"), "durationSec": 0, "channel": ""})
-        with GATE:
+        with DL_GATE:
             try:
                 self._reply(200, fetch_best(artist, title, int(body.get("durationSec") or 0), dest, source))
             except LookupError as e:

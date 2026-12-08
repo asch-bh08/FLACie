@@ -73,7 +73,7 @@
                 </div>
                 @* the player bar or the song's cover in the tabs, one tap here (owner, 7 Dec); the bar's ✕ does it until the next song *@
                 <button type="button" role="menuitemcheckbox" class="am-toggle" aria-checked="@(Player.BarCoverOnly ? "true" : "false")" @onclick="ToggleCoverOnly">
-                    <Icon Name="play" Size="20" /><span><b>Player at the top</b><small>@(Player.BarCoverOnly ? "A small chip by your account, no bar" : "Off: the bar, its ✕ for the chip")</small></span><span class="switch @(Player.BarCoverOnly ? "on" : "")" aria-hidden="true"></span>
+                    <Icon Name="play" Size="20" /><span><b>Player at the top</b><small>@(Player.BarCoverOnly ? "A small chip by your account, no bar" : "Off: the bar; swipe it away for the chip")</small></span><span class="switch @(Player.BarCoverOnly ? "on" : "")" aria-hidden="true"></span>
                 </button>
                 @if (AppHost.Server) { <form method="post" action="/auth/logout" data-enhance="false"><button role="menuitem" class="k-btn-sm am-out" type="submit"><Icon Name="logout" Size="18" />Sign out</button></form> }
                 else { <a role="menuitem" class="k-btn-sm am-out" href="/signout" @onclick="() => open = false"><Icon Name="logout" Size="18" />Sign out</a> }

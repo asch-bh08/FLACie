@@ -19,8 +19,8 @@
 .orbit-centre-art, .orbit-centre-art img { position: absolute; inset: 0; width: 100% !important; height: 100% !important; object-fit: cover; border-radius: 50%; }
 .orbit-centre-text { position: absolute; inset: 40% 0 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; padding: 0 16% 12%;
   text-align: center; background: linear-gradient(to bottom, transparent, #000c 60%); color: #fff; }
-.orbit-title { font: 700 var(--k-type-item, 15px)/1.2 var(--k-type-item-family, sans-serif); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.orbit-sub { font-size: var(--k-type-meta, 13px); color: #ffffffb3; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.orbit-title { font: 700 var(--k-type-item, 15px)/1.2 var(--k-type-item-family, sans-serif); max-width: 100%; overflow: hidden; text-overflow: clip; white-space: nowrap; }
+.orbit-sub { font-size: var(--k-type-meta, 13px); color: #ffffffb3; max-width: 100%; overflow: hidden; text-overflow: clip; white-space: nowrap; }
 .orbit-actions { display: flex; gap: 8px; margin-top: 6px; }
 .orbit-play, .orbit-open { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 14px; cursor: pointer; text-decoration: none; }
 .orbit-play { background: var(--accent); color: var(--accent-fg, #1a120c); }
@@ -253,7 +253,7 @@ body.drag-scrolling, body.drag-scrolling * { user-select: none !important; curso
   background: color-mix(in srgb, var(--ink, #fff) 5%, transparent); transition: background-color .15s; }
 .imp-dl .imp-dl-row:hover { background: color-mix(in srgb, var(--ink, #fff) 9%, transparent); }
 .imp-dl .imp-dl-song { display: flex; flex-direction: column; min-width: 0; }
-.imp-dl .imp-dl-song b, .imp-dl .imp-dl-song small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imp-dl .imp-dl-song b, .imp-dl .imp-dl-song small { white-space: normal; overflow-wrap: break-word; }
 .imp-dl .imp-dl-song small { color: var(--dim); font-size: var(--k-type-meta, 13px); }
 .imp-dl .imp-dl-why { color: var(--danger, #ff8a80) !important; white-space: normal !important; }
 .imp-dl .imp-dl-chip { padding: 4px 10px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--ink, #fff) 22%, transparent); font: 500 var(--k-type-label, 11px)/1.2 var(--k-type-label-family, monospace); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
@@ -307,8 +307,8 @@ body.drag-scrolling, body.drag-scrolling * { user-select: none !important; curso
   background: linear-gradient(to bottom, transparent, #000c 60%); }
 .opair-kind { font: 500 var(--k-type-label, 11px)/1 var(--k-type-label-family, monospace); letter-spacing: .12em; color: color-mix(in srgb, var(--accent) 70%, #fff); }
 .opair-title { font: 400 clamp(18px, 2.2cqw, 26px)/1.1 var(--k-type-title-family, serif); }
-.opair-title { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.opair-sub { font-size: var(--k-type-meta, 13px); color: #ffffffbb; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.opair-title { max-width: 100%; overflow: hidden; text-overflow: clip; white-space: nowrap; }
+.opair-sub { font-size: var(--k-type-meta, 13px); color: #ffffffbb; max-width: 100%; overflow: hidden; text-overflow: clip; white-space: nowrap; }
 .opair-actions { display: flex; gap: 8px; margin-top: 6px; }
 .opair-display.phone { display: none; }
 @media (prefers-reduced-motion: reduce) { .opair-slot, .opair-item { transition: none; } }
@@ -534,8 +534,8 @@ body .sp.imp { max-width: 960px; margin-inline: auto; }
 .sbox-web-art { flex: none; width: 40px; height: 40px; border-radius: 8px; object-fit: cover; background: var(--k-surface-2, #ffffff14); }
 .sbox-row .cover.round, .sbox-row .round img { border-radius: 50% !important; }
 .sbox-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.sbox-text b, .sbox-word span { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sbox-text small { color: var(--ink-2, #ffffffa6); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sbox-text b, .sbox-word span { font-weight: 600; white-space: normal; overflow-wrap: break-word; }
+.sbox-text small { color: var(--ink-2, #ffffffa6); font-size: 13px; white-space: normal; overflow-wrap: break-word; }
 .sbox-play { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--np-accent, var(--accent)); color: #1a120c; opacity: 0; }
 .sbox-row:hover .sbox-play, .sbox-row:focus-visible .sbox-play { opacity: 1; }
 .sbox-all { margin-top: 4px; border-top: 1px solid #ffffff14; border-radius: 0 0 14px 14px; }
@@ -549,7 +549,7 @@ body .sp.imp { max-width: 960px; margin-inline: auto; }
 .time-restart:hover { background: #ffffff14; }
 .time-restart:focus-visible { outline: 2px solid var(--np-accent, var(--accent)); }
 .pl-pick { display: flex !important; align-items: center; gap: 12px; }
-.pl-pick > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-pick > span { flex: 1; min-width: 0; white-space: normal; overflow-wrap: break-word; }
 /* (:not(#id) outranks a card's own "every cover in me" rules: inside Search's Top result these thumbs grew to 340 px over the menu, 5 Dec) */
 .pl-pick .pl-thumb:not(#pl-none), .pl-pick .pl-thumb:not(#pl-none) img { flex: none; width: 36px !important; height: 36px !important; aspect-ratio: auto; box-shadow: none; border-radius: 8px !important; object-fit: cover; }
 
@@ -606,14 +606,14 @@ body .sp.imp { max-width: 960px; margin-inline: auto; }
 .opair-rows { grid-column: 1 / -1; width: min(640px, 100%); margin: 14px auto 0; display: flex; flex-direction: column; gap: 2px; position: relative; z-index: 3; }
 .opair-rows-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 8px 4px;
   font: 500 var(--k-type-label, 11px)/1.2 var(--k-type-label-family, 'DM Mono', monospace); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2, #ffffffb3); }
-.opair-rows-head span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.opair-rows-head span { min-width: 0; white-space: normal; overflow-wrap: break-word; }
 .opair-rows-head a { flex: none; color: var(--np-accent, var(--accent)); text-decoration: none; letter-spacing: .06em; }
 .opair-row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 8px; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .opair-row:hover, .opair-row:focus-visible { background: #ffffff12; outline: none; }
 .opair-row .cover { flex: none; width: 40px !important; height: 40px !important; border-radius: 9px; }
 .opair-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.opair-row-text b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.opair-row-text small { color: var(--ink-2, #ffffffa6); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.opair-row-text b { font-weight: 600; white-space: normal; overflow-wrap: break-word; }
+.opair-row-text small { color: var(--ink-2, #ffffffa6); font-size: 13px; white-space: normal; overflow-wrap: break-word; }
 .opair-row-time { flex: none; font: 500 12px 'DM Mono', monospace; color: var(--ink-2, #ffffffa6); }
 /* on a PC the picked one's songs sit to the left of Quick picks, level with the rings, so the empty sides are used and nothing important waits
    below the fold (owner, 3 Dec); the two rings stay in the middle, the display where they meet */
@@ -691,7 +691,7 @@ input[type=range][aria-label="Volume"] { touch-action: none; }
 .vdial-stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; width: 100%; margin: 0; }
 .vdial-stats > div { padding: 10px 10px 9px; border-radius: 14px; background: color-mix(in srgb, var(--ink, #fff) 7%, transparent); min-width: 0; }
 .vdial-stats dt { font: 600 10px/1.2 var(--k-type-label-family, monospace); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2, var(--dim)); }
-.vdial-stats dd { margin: 4px 0 0; font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vdial-stats dd { margin: 4px 0 0; font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: clip; }
 @media (prefers-reduced-motion: reduce) { .vdial.vd-click .vd-face { animation: none; } .vd-fill { transition: none; } }
 /* (the dock hides words under its own buttons' icons: not in this pop-up's buttons) */
 body .ls-dock .ls-volpill-pop :is(.pop-max, .pop-dial, .vd-end) > span:not(.dot) { display: inline-block !important; }
@@ -722,7 +722,7 @@ html:not(.old-playlist) .pl-page .pl-hero:not(:has(.pl-stats)) .pl-facts { displ
 html:not(.old-playlist) .pl-page .pl-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 4px 0 6px; }
 html:not(.old-playlist) .pl-page .pl-stats > div { min-width: 0; padding: 10px 10px 9px; border-radius: 14px; background: color-mix(in srgb, var(--ink, #fff) 8%, transparent); }
 html:not(.old-playlist) .pl-page .pl-stats dt { font: 700 10px/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2, var(--dim)); }
-html:not(.old-playlist) .pl-page .pl-stats dd { margin: 4px 0 0; font-weight: 800; font-size: 17px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html:not(.old-playlist) .pl-page .pl-stats dd { margin: 4px 0 0; font-weight: 800; font-size: 17px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: clip; }
 /* Play across the card, the rest as the DJ pop-up's square buttons under it */
 html:not(.old-playlist) .pl-page .pl-hero .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 html:not(.old-playlist) .pl-page .pl-hero .pl-play { flex: 1 1 100%; height: 54px; border-radius: 16px; font-size: 17px; box-shadow: 0 10px 26px color-mix(in srgb, var(--np-accent, var(--accent)) 35%, transparent); }
@@ -893,8 +893,8 @@ html:not(.old-playlist) .pl-page :is(.pl-recs, .missing-list) .shelf-head h2 i {
 .odial-label { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: flex-end; gap: 10px; padding: 34% 7% 7%; pointer-events: none;
   background: linear-gradient(to top, #000000c8, #00000080 45%, transparent); color: #f4efe6; }
 .odial-label-text { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: left; }
-.odial-label-text b { font-size: clamp(15px, 1.3vw, 20px); font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.odial-label-text small { font-size: 13px; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.odial-label-text b { font-size: clamp(15px, 1.3vw, 20px); font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: clip; }
+.odial-label-text small { font-size: 13px; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: clip; }
 .odial-label-play { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--accent); color: #111;
   box-shadow: 0 4px 14px #00000066; transition: transform .15s ease; }
 .odial-mid:hover .odial-label-play { transform: scale(1.08); }
@@ -956,8 +956,8 @@ html:not(.old-playlist) .pl-page :is(.pl-recs, .missing-list) .shelf-head h2 i {
 .ocap-head { display: flex; align-items: center; gap: 12px; }
 .ocap-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-shadow: 0 2px 14px #000b; }
 .ocap-text .opair-kind { font: 700 11px/1.2 var(--k-mono, ui-monospace, monospace); letter-spacing: .12em; color: var(--accent); }
-.ocap-text b { font: 400 clamp(22px, 2vw, 30px)/1.1 var(--serif, serif); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.ocap-text small { font-size: 13px; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ocap-text b { font: 400 clamp(22px, 2vw, 30px)/1.1 var(--serif, serif); }
+.ocap-text small { font-size: 13px; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: clip; }
 .ocap-play { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border: 0; border-radius: 50%; background: var(--accent); color: #111; cursor: pointer; box-shadow: 0 4px 14px #00000066; }
 .ocap-play:hover { transform: scale(1.06); }
 .ocap .odial-rows { width: 100%; margin: 0; }
@@ -997,7 +997,7 @@ html:not(.old-playlist) .pl-page > .pl-hero .chips { align-self: start; }
 html:not(.old-playlist) .pl-page .pl-hero .chips > :is(.pl-shuffle, .pl-icon, .pl-tool):not(.pl-play),
 html:not(.old-playlist) .pl-page .pl-hero .pl-tools > :is(.pl-icon, .pl-tool) {
   flex: 1 1 0; width: auto !important; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
-html:not(.old-playlist) .pl-page .pl-hero [data-word]::after { content: attr(data-word); font: 600 14px/1 var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html:not(.old-playlist) .pl-page .pl-hero [data-word]::after { content: attr(data-word); font: 600 14px/1 var(--sans); white-space: normal; overflow-wrap: break-word; }
 @media (max-width: 760px) {
   html:not(.old-playlist) .pl-page .pl-hero [data-word] { flex-direction: column; gap: 3px; height: 56px !important; }
   html:not(.old-playlist) .pl-page .pl-hero [data-word]::after { font-size: 11px; }
@@ -1031,8 +1031,23 @@ body:has(.player.docked) .content { padding-bottom: calc(var(--tabs) + 100px); }
 @media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) { body:has(.player.docked) .np { bottom: 0; } }
 
 body:has(.player.docked) .toast { bottom: calc(var(--tabs, 0px) + 18px); }
-.bar-tuck { opacity: .7; }
-.bar-tuck:hover, .bar-tuck:focus-visible { opacity: 1; }
+/* the swipe that tucks the bar away (owner, 7 Dec: "just a swipe mechanic, wipe it off the screen left or right"; flacie.barSwipe): sideways moves
+   are the bar's, up and down stay the page's scroll; while it follows the finger nothing eases it */
+.player { touch-action: pan-y; }
+.player .bar { -webkit-user-select: none; user-select: none; }
+.player[data-swiping] { transition: none !important; cursor: grabbing; }
+/* its button for the keyboard and a screen reader, "Tuck the bar away": unseen until it has the focus, then a pill over the bar's top right */
+.player .bar-tuck-key { position: absolute; right: 12px; top: -46px; z-index: 2; padding: 9px 14px; border: 0; border-radius: 999px; background: #f4efe6; color: #101416;
+  font: 600 14px var(--k-sans, system-ui, sans-serif); cursor: pointer; box-shadow: 0 6px 18px #0007; }
+.player .bar-tuck-key:not(:focus) { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; box-shadow: none; }
+.player .bar-tuck-key:focus-visible { outline: 2px solid var(--np-accent, var(--accent)); outline-offset: 2px; }
+/* the one-time word on the swipe, just over the bar (flacie.barSwipe): wraps rather than cut, gone after a few seconds */
+.bar-swipe-hint { position: fixed; z-index: 37; left: 50%; translate: -50% 0; bottom: calc(var(--tabs, 0px) + var(--bar, 80px) + 22px + env(safe-area-inset-bottom, 0px));
+  max-width: min(420px, calc(100vw - 32px)); padding: 9px 16px; border-radius: 14px; background: #f4efe6; color: #101416; text-align: center;
+  font: 600 13.5px/1.35 var(--k-sans, system-ui, sans-serif); box-shadow: 0 8px 24px #0006; pointer-events: none; animation: chip-in .45s cubic-bezier(.3, 1.5, .5, 1) both;
+  transition: opacity .35s; }
+.bar-swipe-hint.going { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .bar-swipe-hint { animation: none; } }
 /* the song's chip in the top bar, beside the account (owner, 7 Dec): it and the search box shrink together as the window narrows, smoothly; the
    name rolls when it doesn't fit and goes (whole) when the chip is too narrow for words, leaving the cover with its bars; nothing cut with "…" */
 .top-account { display: flex; align-items: center; gap: 8px; }

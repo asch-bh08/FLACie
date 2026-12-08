@@ -72,8 +72,8 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 5px; font-
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 24px 18px; }
 .card { min-width: 0; display: flex; flex-direction: column; gap: 4px; text-decoration: none; border-radius: var(--radius); padding: 8px; margin: -8px; }
 .card:hover { background: var(--surface); }
-.card-title { font-weight: 650; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.card-sub { color: var(--dim); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card-title { font-weight: 650; margin-top: 6px; white-space: normal; overflow-wrap: break-word; }
+.card-sub { color: var(--dim); font-size: 13px; white-space: normal; overflow-wrap: break-word; }
 .card.artist { text-align: center; }
 .row-scroll { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(150px, 172px); gap: 18px; overflow-x: auto; padding: 8px; margin: -8px; scrollbar-width: thin; }
 .detail-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 28px; margin-bottom: 26px; }
@@ -88,8 +88,10 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 5px; font-
 .track-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; background: none; border: 0; padding: 9px 4px; text-align: left; }
 .track-no { width: 28px; text-align: right; color: var(--dim); font-variant-numeric: tabular-nums; }
 .track-text { min-width: 0; display: flex; flex-direction: column; }
-.track-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.track-sub { color: var(--dim); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* a song's name and its artist line wrap to more lines when they don't fit, never cut with "…" (owner, 7 Dec: "I HATE when text and words get cut
+   off"); words that must stay on one line roll slowly instead (flacie.js, the rolling words) */
+.track-title { font-weight: 600; white-space: normal; overflow-wrap: break-word; }
+.track-sub { color: var(--dim); font-size: 13px; white-space: normal; overflow-wrap: break-word; }
 .track-time { color: var(--dim); font-size: 13px; font-variant-numeric: tabular-nums; width: 44px; text-align: right; }
 .pills { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .badge { font-size: 11px; font-weight: 700; letter-spacing: .02em; padding: 3px 9px; border-radius: 999px; background: #2a1520; color: #ff8fab; white-space: nowrap; }
@@ -159,7 +161,7 @@ input[type=range]:hover::-webkit-slider-runnable-track { background: linear-grad
 .bar { height: var(--bar); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr); align-items: center; gap: 20px; padding: 0 20px; }
 .bar-song { display: flex; align-items: center; gap: 14px; min-width: 0; background: none; border: 0; text-align: left; padding: 0; justify-self: start; max-width: 100%; }
 .bar-text { display: flex; flex-direction: column; min-width: 0; }
-.bar-text b, .bar-text small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar-text b, .bar-text small { white-space: nowrap; overflow: hidden; text-overflow: clip; }
 .bar-text small { color: var(--dim); }
 .bar-controls { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
 .buttons { display: flex; align-items: center; justify-content: center; gap: 8px; }
@@ -183,7 +185,7 @@ input[type=range]:hover::-webkit-slider-runnable-track { background: linear-grad
 .upnext button { display: flex; align-items: center; gap: 14px; width: 100%; padding: 8px; background: none; border: 0; border-radius: 10px; text-align: left; }
 .upnext button:hover { background: #ffffff12; }
 .upnext span { display: flex; flex-direction: column; min-width: 0; }
-.upnext b, .upnext small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.upnext b, .upnext small { white-space: normal; overflow-wrap: break-word; }
 .upnext small { color: var(--dim); }
 .lyrics { list-style: none; margin: 0; padding: 24px 0 40vh; font-size: clamp(20px, 2.4vw, 30px); font-weight: 750; line-height: 1.3; letter-spacing: -.01em; }
 .lyrics li { margin: 0 0 14px; color: #ffffff55; transition: color .25s; }
@@ -296,7 +298,7 @@ div.q-row { display: flex; }
 button.q-row:hover { background: #ffffff12; }
 .q-row > span:not(.q-time) { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .q-row small { color: var(--dim); }
-.q-row b, .q-row small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.q-row b, .q-row small { white-space: normal; overflow-wrap: break-word; }
 .q-time { color: var(--dim); font-size: 13px; font-variant-numeric: tabular-nums; }
 .q-item { display: flex; align-items: center; gap: 2px; }
 .q-item > .q-row { flex: 1; min-width: 0; width: auto; }
@@ -320,7 +322,7 @@ button.q-row:hover { background: #ffffff12; }
 .dev { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 12px; background: var(--surface); }
 .dev.here { outline: 1px solid var(--accent); }
 .dev > span:not(.dev-actions) { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.dev small { color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dev small { color: var(--dim); white-space: normal; overflow-wrap: break-word; }
 .dev .check { color: var(--accent-text); }
 .dev-actions { display: flex; flex-direction: column; gap: 4px; }
 .dev-actions .btn { padding: 7px 12px; font-size: 13px; }
@@ -342,7 +344,7 @@ button.q-row:hover { background: #ffffff12; }
 .rn-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
 .rn-text small { display: flex; align-items: center; gap: 6px; color: var(--accent-2); font-weight: 700; font-size: var(--k-type-meta); }
 .rn-text small:last-child { color: var(--dim); font-weight: 500; }
-.rn-text b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rn-text b { white-space: nowrap; overflow: hidden; text-overflow: clip; }
 .rn-controls { display: flex; align-items: center; gap: 6px; }
 .play.small { width: 36px; height: 36px; }
 .rn-progress { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--accent); }
@@ -452,7 +454,7 @@ html { scrollbar-width: thin; scrollbar-color: var(--surface-3) transparent; }
 .pick { display: flex; align-items: center; gap: 14px; width: 100%; padding: 6px 8px; background: none; border: 0; border-radius: 10px; text-align: left; }
 .pick:hover { background: var(--surface); }
 .pick span { min-width: 0; display: flex; flex-direction: column; }
-.pick b, .pick small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pick b, .pick small { white-space: normal; overflow-wrap: break-word; }
 .pick small { color: var(--dim); }
 @media (max-width: 1100px) { .pick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .pick-grid { grid-template-columns: minmax(0, 1fr); } }
@@ -463,7 +465,7 @@ html { scrollbar-width: thin; scrollbar-color: var(--surface-3) transparent; }
 .chart-row:hover { background: var(--surface); }
 .chart-row .rank { width: 28px; text-align: right; color: var(--dim); font-variant-numeric: tabular-nums; font-weight: 700; }
 .chart-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.chart-text b, .chart-text small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chart-text b, .chart-text small { white-space: normal; overflow-wrap: break-word; }
 .chart-text small { color: var(--dim); }
 
 /* ---- tidier rail: grouped, quieter ---- */
@@ -615,7 +617,7 @@ button.stat.on { border-color: var(--accent); background: color-mix(in srgb, var
 .jf-head b { display: block; font-size: 15px; text-shadow: 0 1px 6px #0008; }
 .jf-head small { display: block; opacity: .85; font-size: 13px; text-shadow: 0 1px 6px #0008; }
 .jf-line { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; font-weight: 600; text-shadow: 0 1px 6px #000a; }
-.jf-line span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jf-line span:first-child { min-width: 0; white-space: normal; overflow-wrap: break-word; }
 .jf-line span:last-child { flex: none; font-variant-numeric: tabular-nums; }
 .jf-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255,255,255,.2); }
 .jf-progress i { display: block; height: 100%; background: var(--accent); }
@@ -634,7 +636,7 @@ button.stat.on { border-color: var(--accent); background: color-mix(in srgb, var
 .modal .row-actions { justify-content: flex-end; margin-top: 16px; }
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .jf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .jf-top { min-height: 130px; } }
 .jf-head > div { min-width: 0; }
-.jf-head b, .jf-head small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jf-head b, .jf-head small { white-space: normal; overflow-wrap: break-word; }
 
 /* ---- full-screen player on a phone or a narrow window (portrait), laid out like YouTube Music ----
    the whole screen: header, a cover that takes whatever height is left, title, seek, controls, and the three tabs along the bottom;
@@ -664,7 +666,7 @@ button.stat.on { border-color: var(--accent); background: color-mix(in srgb, var
   .rail-group { display: contents; }
   .rail { justify-content: stretch; }
   .jf-line { flex-direction: column; align-items: flex-start; gap: 1px; }
-  .jf-line span:first-child { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .jf-line span:first-child { white-space: normal; }
 }
 @media (max-width: 480px) { .jf-grid { grid-template-columns: minmax(0, 1fr); } .jf-top { min-height: 160px; } }
 /* the mini player: cover and controls centred in the bar, clear of the progress line along its top edge */
@@ -711,7 +713,7 @@ body.np-open .np { top: 0; padding-top: var(--top); }
 .dl-row.running:first-of-type { border-top: 0; }
 .dl-row > summary::-webkit-details-marker { display: none; }
 .dl-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.dl-main b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dl-main b { white-space: normal; overflow-wrap: break-word; }
 .dl-main small { color: var(--dim); }
 .dl-main .dl-why { color: var(--danger); }
 .dl-meta { font-size: var(--k-type-meta); }
@@ -885,8 +887,8 @@ body.np-open .player .bar, body.np-open .player .bar:hover { cursor: default; }
 /* the quiet "Playing from ..." line above the tab strip: swipe up from it for the queue */
 /* queue polish: the playing row has an accent bar on its left edge, and the artist / album line may take two lines before it is cut off */
 .upnext li.now { box-shadow: inset 3px 0 0 var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
-.q-row small { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.q-row b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.q-row small { white-space: normal; }
+.q-row b { white-space: normal; }
 /* the format badges stay one inline row of equal-height pills */
 .pills .badge { white-space: nowrap; line-height: 1.5; }
 
@@ -909,7 +911,7 @@ body.np-open .player .bar, body.np-open .player .bar:hover { cursor: default; }
   .src-move .btn.icon { min-width: 44px; height: 40px; }
 }
 /* the phone tab bar never lets one label run into its neighbour (at 320px eight tabs get 40px each) */
-@media (max-width: 400px) { .rail a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 9.5px; } }
+@media (max-width: 400px) { .rail a { white-space: normal; overflow-wrap: break-word; font-size: 9.5px; } }
 /* the "Listening on ..." strip on a very narrow phone: previous goes (play and next stay) so the song name gets room */
 @media (max-width: 400px) { .remote-now { gap: 10px; padding: 8px 10px; } .rn-controls { gap: 0; } .rn-controls .icon-btn:first-child { display: none; } }
 @media (max-width: 340px) { .rn-controls .icon-btn:nth-child(3) { display: none; } }
@@ -949,7 +951,7 @@ body.np-open .player .bar, body.np-open .player .bar:hover { cursor: default; }
 .dd.on .dd-btn { border-color: color-mix(in srgb, var(--accent) 70%, var(--line)); background: color-mix(in srgb, var(--accent) 12%, var(--bg)); }
 .dd-label { font-size: var(--k-type-meta); letter-spacing: .05em; text-transform: uppercase; color: var(--dim); font-weight: 700; flex: none; }
 .dd.on .dd-label { color: var(--accent-text); }
-.dd-val { font-weight: 650; font-size: 14px; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dd-val { font-weight: 650; font-size: 14px; max-width: 150px; overflow: hidden; text-overflow: clip; white-space: nowrap; }
 .dd-btn > svg:last-child { flex: none; color: var(--dim); transition: transform .15s; }
 .dd.open .dd-btn > svg:last-child { transform: rotate(180deg); }
 .dd-menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 60; min-width: 100%; width: max-content; max-width: min(320px, 90vw); max-height: 240px; overflow-y: auto; overscroll-behavior: contain; scroll-behavior: smooth; scrollbar-width: thin; background: var(--surface-2); border: 1px solid var(--line); border-radius: 14px; padding: 6px; box-shadow: 0 18px 50px #000b; display: flex; flex-direction: column; gap: 2px; animation: dd-in .12s ease-out; }
@@ -1132,8 +1134,9 @@ html.buffering .play { --play-ic-dim: .55; }
    It is the same quiet status text as the download line in the search results (.track-dl); the age ticks in place, so nothing around it moves. ---- */
 .dl-tag { min-width: 0; max-width: 100%; margin-top: 2px; font-size: var(--k-type-meta); line-height: 1.35; font-variant-numeric: tabular-nums; }
 .dl-tag .dl-tag-text { min-width: 0; display: flex; flex-direction: row; align-items: baseline; white-space: nowrap; }
-/* the words give way first (with an ellipsis), the age after them is never cut */
-.dl-tag .dl-pre { min-width: 0; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* no room: the words wrap and the age goes under them, nothing cut with "…" (owner, 7 Dec: "I HATE when text and words get cut off") */
+.dl-tag .dl-tag-text { flex-wrap: wrap; }
+.dl-tag .dl-pre { min-width: 0; display: block; white-space: normal; overflow-wrap: break-word; }
 .dl-tag .dl-dot, .dl-tag .dl-age { flex: none; display: block; white-space: pre; font-variant-numeric: tabular-nums; }
 .bar-text .dl-tag { margin-top: 1px; }
 .q-row .dl-tag { font-size: 11px; margin-top: 2px; }
@@ -1175,7 +1178,7 @@ html.buffering .play { --play-ic-dim: .55; }
 .mb-results li { display: grid; grid-template-columns: 48px 1fr auto; align-items: center; gap: 10px; padding: 8px 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; }
 .mb-score { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--accent-text); }
 .mb-text { display: grid; min-width: 0; }
-.mb-text b, .mb-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mb-text b, .mb-text small { white-space: normal; overflow-wrap: break-word; }
 .mb-text small { color: var(--dim); }
 
 .mb-pics { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 12px; }
@@ -1304,7 +1307,7 @@ html.buffering .play { --play-ic-dim: .55; }
 /* a song link pasted into Search (owner, 8 Nov) */
 .song-link-card { display: flex; align-items: center; gap: 14px; margin: 0 0 18px; padding: 14px 16px; border-radius: 18px; background: var(--surface-2, rgba(255,255,255,.06)); }
 .song-link-card > span:first-of-type { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.song-link-card small { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.song-link-card small { color: var(--dim); white-space: normal; overflow-wrap: break-word; }
 @media (max-width: 600px) { .song-link-card { flex-wrap: wrap; } .song-link-card .btn { width: 100%; } }
 
 /* phone bottom bar: the four main places, each a quarter of the width with its word (owner, overhaul 9 Nov); the rest is in the account menu */
@@ -1319,8 +1322,8 @@ html.buffering .play { --play-ic-dim: .55; }
 .graph-now { display: none; }
 .graph-box:fullscreen .graph-now, .graph-box.full .graph-now { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
 .graph-song { display: flex; flex-direction: column; min-width: 0; flex: 0 1 34%; }
-.graph-song b { font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.graph-song small { color: var(--ink-2, var(--dim)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.graph-song b { font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: clip; }
+.graph-song small { color: var(--ink-2, var(--dim)); white-space: nowrap; overflow: hidden; text-overflow: clip; }
 .graph-seek { display: flex; align-items: center; gap: 10px; flex: 1 1 300px; min-width: 0; font-family: var(--mono, monospace); font-size: 13px; font-variant-numeric: tabular-nums; }
 .graph-seek input { flex: 1; min-width: 0; height: 28px; margin: 0; background: none; appearance: none; -webkit-appearance: none; cursor: pointer; }
 .graph-seek input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--np-accent, var(--accent)) var(--fill), color-mix(in srgb, var(--ink, #fff) 20%, transparent) var(--fill)); }

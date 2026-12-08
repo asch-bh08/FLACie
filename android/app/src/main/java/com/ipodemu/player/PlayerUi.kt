@@ -591,20 +591,23 @@ fun TrackRow(
         Column {
             KitTxt(t.title, KitStyle.BODY, ipod = 16f, color = if (hi) Color.White else if (isCurrent) sc.accent else sc.onBg, weight = if (isCurrent) FontWeight.Bold else FontWeight.Medium)
             // search rows say what they are first ("Song · …"), as on the web (owner, 7 Nov: "a label like Spotify")
-            val sub = remember(t.artist, t.album, kind) { (kind?.let { "$it · " } ?: "") + (if (t.artist.isEmpty()) t.album else if (t.album.isEmpty()) t.artist else t.artist + " · " + t.album) }
+            // too long for the row even a little smaller: the album goes whole and the artist stays (owner, 7 Dec: artist names were cut with "…")
+            var dropAlbum by remember(t.path, kind) { mutableStateOf(false) }
+            val sub = remember(t.artist, t.album, kind, dropAlbum) { NoCut.songLine(kind, t.artist, t.album, dropAlbum) }
+            val tooLong = remember(t.path, kind) { { dropAlbum = true } }
             val lead = look != null && narrow && Tweaks.badges
             if (lead) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (hiRes) PlTag("✦ Hi-Res", TagKind.HIRES, small = true)
                 if (cloud) PlTag(com.ipodemu.library.SourceLabel.badge(t.source), TagKind.CLOUD, small = true) else SourceBadge(t.source, compact = true)
-                if (sub.isNotEmpty()) KitTxt(sub, KitStyle.SMALL, ipod = 13f, modifier = Modifier.weight(1f), color = if (hi) Color(0xDDFFFFFF) else sc.onBgDim)
+                if (sub.isNotEmpty()) KitTxt(sub, KitStyle.SMALL, ipod = 13f, modifier = Modifier.weight(1f), color = if (hi) Color(0xDDFFFFFF) else sc.onBgDim, onTooLong = tooLong)
             } else if (look == null && narrow && Tweaks.badges) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (hiRes) HiResBadge(compact = true)
                 SourceBadge(t.source, compact = true)
-                if (sub.isNotEmpty()) KitTxt(sub, KitStyle.SMALL, ipod = 13f, modifier = Modifier.weight(1f), color = if (hi) Color(0xDDFFFFFF) else sc.onBgDim)
+                if (sub.isNotEmpty()) KitTxt(sub, KitStyle.SMALL, ipod = 13f, modifier = Modifier.weight(1f), color = if (hi) Color(0xDDFFFFFF) else sc.onBgDim, onTooLong = tooLong)
             } else if (look == null && narrow && hiRes) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 HiResBadge(compact = true)
-                if (sub.isNotEmpty()) KitTxt(sub, KitStyle.SMALL, ipod = 13f, modifier = Modifier.weight(1f), color = if (hi) Color(0xDDFFFFFF) else sc.onBgDim)
-            } else if (sub.isNotEmpty()) KitTxt(sub, KitStyle.SMALL, ipod = 13f, color = if (hi) Color(0xDDFFFFFF) else sc.onBgDim)
+                if (sub.isNotEmpty()) KitTxt(sub, KitStyle.SMALL, ipod = 13f, modifier = Modifier.weight(1f), color = if (hi) Color(0xDDFFFFFF) else sc.onBgDim, onTooLong = tooLong)
+            } else if (sub.isNotEmpty()) KitTxt(sub, KitStyle.SMALL, ipod = 13f, color = if (hi) Color(0xDDFFFFFF) else sc.onBgDim, onTooLong = tooLong)
             if (tagged) DownloadTagLine(t, hi = hi, showNew = !badgeShown && look == null, pill = look != null)
         }
     }

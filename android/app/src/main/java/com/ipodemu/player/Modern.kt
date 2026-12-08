@@ -220,8 +220,8 @@ private fun NavItem(t: Tab, selected: Boolean, modifier: Modifier, dockRoom: Boo
             // the word whole on every phone (owner, 30 Nov: "SETTI…", "LIBRA…" cut on a 320 dp phone): where a tab is under 76 dp the caps lose
             // their tracking and step down to 10 sp, so "SETTINGS" needs ~48 dp
             val narrow = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - (if (dockRoom) 72 else 0)) / shownTabs().size < 76
-            if (narrow && LocalStyle.current.modern) androidx.compose.foundation.text.BasicText(t.label.uppercase(), Modifier.padding(top = 4.dp),
-                style = KitText.label(col, TextAlign.Center).copy(fontSize = 10.sp, letterSpacing = 0.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium), maxLines = 1, softWrap = false)
+            if (narrow && LocalStyle.current.modern) NoCutText(t.label.uppercase(), Modifier.padding(top = 4.dp),
+                style = KitText.label(col, TextAlign.Center).copy(fontSize = 10.sp, letterSpacing = 0.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium))
             else KitTxt(t.label, KitStyle.LABEL, ipod = 12f, modifier = Modifier.padding(top = 4.dp), color = col, weight = if (selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, align = TextAlign.Center)
         }
     }

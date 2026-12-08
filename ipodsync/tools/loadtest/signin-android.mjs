@@ -1,0 +1,59 @@
+// Sign the app in to a mock Jellyfin with Quick Connect (the steps of smoke-android.mjs and dock-android.mjs), for drivers that only need a signed-in
+// app on Home: dial-android.mjs, nocut-android.mjs. Starts the app from clean (pm clear) first.
+import { sh, sleep, dump, has, find, label, tapNode, tapAt, typeText, key, waitUi } from './adbui.mjs';
+
+export const PKG = 'app.flacie';
+export const launch = () => sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
+
+/** Seeds the mock's shared profile (what the app reads as this account's playlists and favourites). */
+export async function seedProfile(mock, profile) {
+  const r = await fetch(`${mock}/DisplayPreferences/ipodplayer?userId=x&client=ipodplayer`, { method: 'POST', headers: { 'X-Emby-Token': 'mock-token', 'content-type': 'application/json' },
+    body: JSON.stringify({ CustomPrefs: { 'ipodplayer.profile': JSON.stringify(profile) }, Client: 'ipodplayer' }) });
+  if (!r.ok) throw new Error('profile not seeded: HTTP ' + r.status);
+}
+
+/** From clean to signed in on Home; true when the sign-in screens went away. */
+export async function signIn(deviceMock) {
+  sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`);
+  sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
+  sh(`pm revoke ${PKG} android.permission.READ_MEDIA_AUDIO`, { quiet: true });
+  launch();
+  let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000);
+  if (!ui) return false;
+  tapNode(find(ui, 'Sign in with Jellyfin'));
+  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 30000, 1000);
+  const field = ui?.find((n) => /EditText/.test(n.cls));
+  if (!field) return false;
+  for (let i = 0; i < 4; i++) {
+    tapAt(field.cx, field.cy); await sleep(600); key('KEYCODE_MOVE_END'); key('--longpress KEYCODE_DEL'); await sleep(300);
+    for (let k = 0; k < 3; k++) key('KEYCODE_DEL ' + 'KEYCODE_DEL '.repeat(12));
+    typeText(deviceMock); await sleep(1000);
+    if ((dump() || []).some((n) => /EditText/.test(n.cls) && n.text === deviceMock)) break;
+  }
+  key('KEYCODE_BACK'); await sleep(800);
+  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000);
+  if (!ui) return false;
+  tapNode(find(ui, 'Sign in with Quick Connect'));
+  const ok = !!await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Jellyfin server') && !has(n, 'Signing in'), 60000, 1500);
+  await sleep(5000);
+  const u = dump(); const g = u && find(u, 'Got it'); if (g) { tapNode(g); await sleep(800); }
+  return ok;
+}
+
+/** A screen read now and then comes back empty on the emulator: read again until it has something. */
+export async function dumpSure() { for (let i = 0; i < 5; i++) { const u = dump(); if (u && u.length > 5) return u; await sleep(800); } return dump() || []; }
+
+/** Taps a tab of the bottom bar by name. */
+export function tapNav(name) { const u = dump(); const n = u && u.find((x) => label(x).toLowerCase() === name.toLowerCase() && x.cy >= 1900); if (n) { tapNode(n); return true; } return false; }
+
+/** The admin's setup guide sits on Home above everything until its Done: scroll down to it and press it, then back to the top. */
+export async function dismissGuide() {
+  let h = await dumpSure();
+  for (let i = 0; i < 6; i++) {
+    const d = h.find((x) => label(x) === 'Done');
+    if (d) { tapNode(d); await sleep(1500); break; }
+    sh('input swipe 540 1600 540 900 300'); await sleep(900); h = await dumpSure();
+  }
+  for (let i = 0; i < 5; i++) { sh('input swipe 540 700 540 1700 200'); await sleep(400); }
+  await sleep(1000);
+}

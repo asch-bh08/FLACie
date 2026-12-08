@@ -10,6 +10,9 @@
 //   --first ms     an audio answer waits this long before its first byte (a real Jellyfin opening a big FLAC from disk; song-starts-web.mjs)
 //   --wavsec 3     length of every song's audio in seconds (3; use 180 to test seeking)  --nopic 1  three songs the server has no picture for at all
 //   --album-art 1  tracks also carry their album's cover (AlbumId + AlbumPrimaryImageTag), as a Jellyfin with embedded art does (default 1)
+//   --played n     the account has played the first n songs (Filters=IsPlayed answers them with play counts, last played 3 days ago), so the
+//                  app's Quick picks have a history to work from and Home shows its dial (dial-android.mjs); default 0, none played
+//   --long 1       every 4th song has a long title, artist and album (featured artists, remaster notes), for the no-"…" checks (nocut-android.mjs)
 // The same switches can be changed while it runs:  GET /__config?latency=300&jitter=100&flaky=0.1&ratelimit=40
 // Account: tester / pw (administrator), token "mock-token". Library: user id "u1", 10,000 audio items by default.
 //   GET /__stats   requests by kind, per-second peak, in flight now and peak, image variants, streams opened/aborted, since the last /__reset
@@ -25,6 +28,10 @@ const arg = (name, def) => { const i = process.argv.indexOf('--' + name); return
 const PORT = Number(arg('port', 8196)), HOST = arg('host', '0.0.0.0'), N = Number(arg('items', 10000));
 const cfg = { latency: Number(arg('latency', 0)), jitter: Number(arg('jitter', 0)), flaky: Number(arg('flaky', 0)), ratelimit: Number(arg('ratelimit', 0)), capacity: Number(arg('capacity', 0)), streamms: Number(arg('streamms', 0)), first: Number(arg('first', 0)) };
 const ALBUM_ART = Number(arg('album-art', 1)) !== 0;
+const PLAYED = Number(arg('played', 0)), LONG = Number(arg('long', 0)) !== 0;
+// the long names: real-world shapes that run past a phone's row (owner, 7 Dec: "Smack…" cut in the song list)
+const LONG_TITLES = ['Smack That (feat. Eminem) [Extended Club Mix]', 'The Boy Is Mine (Remastered 2022) [Live at the Apollo Theater]', 'Everything Now (Continued) - Single Version with Orchestra', 'Stop Making Sense: Once in a Lifetime (Live in Hollywood)'];
+const LONG_ARTISTS = ['Akon, Eminem & The Very Long Featured Orchestra', 'Brandy & Monica with The London Philharmonic', 'Arcade Fire and Friends of the Neighbourhood', 'Talking Heads Featuring Bernie Worrell & Friends'];
 const PROFILES = { fast: { latency: 0, jitter: 0, flaky: 0, ratelimit: 0, capacity: 0 }, slow: { latency: 300, jitter: 100, flaky: 0, ratelimit: 0, capacity: 8 },
   flaky: { latency: 30, jitter: 20, flaky: 0.1, ratelimit: 0, capacity: 0 }, ratelimit: { latency: 30, jitter: 20, flaky: 0, ratelimit: 20, capacity: 0 } };
 
@@ -47,6 +54,10 @@ for (let i = 0; i < N; i++) {
     DateCreated: new Date(base + i * 60_000).toISOString(), DateLastSaved: new Date(base + i * 60_000).toISOString(),
     ImageTags: { Primary: 'tag' + (i % 997) }, ...(ALBUM_ART ? { AlbumPrimaryImageTag: 'alb' + (al % (artists.length * 5)) } : {}), MediaType: 'Audio', Type: 'Audio', _kind: k,
   });
+  if (LONG && i % 4 === 1) {
+    const x = songs[songs.length - 1], j = Math.floor(i / 4) % LONG_TITLES.length;
+    x.Name = LONG_TITLES[j]; x.Artists = [LONG_ARTISTS[j]]; x.AlbumArtist = LONG_ARTISTS[j]; x.Album = `${LONG_ARTISTS[j]}: The Complete Deluxe Anniversary Edition ${(al % 5) + 1}`;
+  }
 }
 // songs the server has no picture for at all (not for the song, not for its album): the app must look one up in the public catalog, one lookup per album (--nopic 0 turns them off)
 if (Number(arg('nopic', 1)) !== 0) for (let j = 0; j < 3; j++) {
@@ -143,6 +154,12 @@ http.createServer(async (req, res) => {
   if (p === '/Users/Me') return json(res, 200, me);
   if (p.startsWith('/DisplayPreferences/')) { if (m === 'POST') { prefs = JSON.parse((await readBody(req)) || '{}'); return json(res, 204); } return json(res, 200, prefs); }
   if (p === '/Users/u1/Items') {
+    if (q.get('Filters') === 'IsPlayed' && PLAYED > 0) {
+      // the first n songs, played a few times each, three days ago (older than the six hours Quick picks keep a just-played song out)
+      const when = new Date(Date.now() - 3 * 86_400_000).toISOString();
+      const played = songs.slice(0, PLAYED).map((x, i) => ({ ...strip(x), UserData: { Played: true, PlayCount: 2 + (i % 5), LastPlayedDate: when, IsFavorite: false } }));
+      return json(res, 200, { Items: played, TotalRecordCount: played.length });
+    }
     if (q.get('Filters') === 'IsPlayed' || q.get('Filters') === 'IsFavorite') return json(res, 200, { Items: [], TotalRecordCount: 0 });
     if (q.get('IncludeItemTypes') !== 'Audio') return json(res, 200, { Items: [], TotalRecordCount: 0 });
     const start = Number(q.get('StartIndex') || 0), limit = Number(q.get('Limit') || 100);

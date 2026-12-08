@@ -137,8 +137,10 @@ class RecogniseListenService : Service() {
             }
         } catch (_: kotlinx.coroutines.CancellationException) { text = null }
         listeningNow = false
-        stopForeground(STOP_FOREGROUND_REMOVE)
+        // still a foreground service while the card is up: FLACie in the background may not start its player's service, so Carry on from the card
+        // did nothing once FLACie had been out of sight a minute (8 Dec, the emulator walk); the listening notification says the answer meanwhile
         val a = text
+        if (a == null || !overlay.showing) stopForeground(STOP_FOREGROUND_REMOVE) else update(a.title)
         when {
             a == null -> overlay.close()
             a.path != null -> {
@@ -149,7 +151,14 @@ class RecogniseListenService : Service() {
                     picked = true
                     com.ipodemu.player.RecogniseListen.Last.seen = true
                     nm.cancel(RESULT_ID)
-                    t?.let { app.player.playFrom(listOf(it), 0, at) }
+                    t?.let {
+                        try { app.player.playFrom(listOf(it), 0, at) }
+                        catch (e: Exception) {
+                            // Android wouldn't let the player start from here: FLACie opens and plays it, as the notification's Carry on does
+                            android.util.Log.w("FLACie", "recognise overlay: couldn't play here: ${e.message}")
+                            startActivity(Intent(this, MainActivity::class.java).setAction(PLAY).putExtra("path", it.path).putExtra("atMs", at).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+                        }
+                    }
                 }
                 overlay.found(a.title.substringBefore(" · "), t?.artist ?: "", Recognise.clock(a.heardSec), "Carry on from ${Recognise.clock(a.atMs / 1000.0)}", cover,
                     onCarry = { play(a.atMs) }, onStart = { play(0L) },
@@ -161,6 +170,7 @@ class RecogniseListenService : Service() {
         text?.let { show(it, quiet = overlay.showing) }
         // the card stays its 10 s (or until it's swiped or used); the service with it
         while (overlay.showing) delay(250)
+        if (!listeningNow) stopForeground(STOP_FOREGROUND_REMOVE)
         if (!listeningNow) { if (pausedByUs && !picked && !app.player.isPlaying) app.player.resume(); pausedByUs = false }
         if (!listeningNow) stopSelf()
     }

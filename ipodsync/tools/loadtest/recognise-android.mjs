@@ -105,9 +105,11 @@ await sleep(1200);   // the card's grow-in settled (a tap in its first moments f
     shot(path.join(SHOTS, '0-overlay-card.png'));
     await sleep(2500);
     // the stand-in's audio is a few seconds long, so carrying on from 0:46 runs past its end at once: the check is that FLACie's player took Song 5
-    const m = mediaSession(); const ok = /Song 5/.test(m.description || '') && m.state !== null;
+    // (and Autoplay then adds another, so what plays a few seconds on isn't Song 5: the app's own line says what Carry on started; 8 Dec)
+    const log = sh('logcat -d', { quiet: true, timeout: 60000 }) || '';
+    const m = mediaSession(); const ok = /recognise overlay: play Song 5 from \d+ ms/.test(log) || /Song 5/.test(m.description || '');
     check("overlay: Carry on gives the song to FLACie's player", ok, JSON.stringify(m));
-    if (!ok) console.log((sh('logcat -d -t 3000', { quiet: true, timeout: 30000 }) || '').split('\n').filter((l) => /recognise overlay|FLACie.*play|ExoPlayer|FATAL/i.test(l)).slice(-25).join('\n'));
+    if (!ok) fs.writeFileSync(path.join(SHOTS, 'logcat-carry-on.txt'), log || '(no log)');
     const focus = (sh('dumpsys window', { quiet: true, timeout: 30000 }) || '').match(/mCurrentFocus=.*$/m)?.[0] || '';
     check('overlay: ...without opening FLACie', !/MainActivity/.test(focus), focus);
   }

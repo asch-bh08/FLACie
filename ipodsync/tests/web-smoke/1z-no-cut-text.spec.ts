@@ -107,3 +107,25 @@ test('a long title that must stay one line rolls slowly instead of being cut', a
   expect(new Set(seen.xs).size).toBeGreaterThan(2);
   await page.screenshot({ path: 'test-results/shots/no-cut-roll-360.png' });
 });
+
+// A box's placeholder is cut too when it runs past the box (8 Dec: "Search songs by title, artist or a" on the Songs list at 360): whole words only
+test('placeholders fit their boxes in whole words at 320 and 360', async ({ page }) => {
+  await signIn(page);
+  for (const width of [320, 360]) {
+    await page.setViewportSize({ width, height: 780 });
+    for (const path of ['/library?tab=Songs', '/library?tab=Albums', '/library', '/search']) {
+      await page.goto(path); await page.waitForLoadState('load'); await page.waitForTimeout(700);
+      const over = await page.evaluate(() => {
+        const c = document.createElement('canvas').getContext('2d')!; const bad: string[] = [];
+        for (const box of Array.from(document.querySelectorAll('input[placeholder], textarea[placeholder]')) as HTMLInputElement[]) {
+          if (!box.getClientRects().length || !box.placeholder) continue;
+          const cs = getComputedStyle(box); c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+          const room = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+          if (c.measureText(box.placeholder).width > room + 1) bad.push(`"${box.placeholder}" (${Math.round(c.measureText(box.placeholder).width)} > ${Math.round(room)})`);
+        }
+        return bad;
+      });
+      expect(over, `${path} at ${width}`).toEqual([]);
+    }
+  }
+});

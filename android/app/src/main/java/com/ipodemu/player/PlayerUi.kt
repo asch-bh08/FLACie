@@ -1989,7 +1989,7 @@ private fun CatalogSongScreen(d: Screen.CatalogSong, nav: PlayerNav, snap: Playe
                             owned != null -> GlossPill("Play", { app.player.play(listOf(owned), 0, null, from = "search") }, height = 40.dp)
                             busy -> KitTxt(com.ipodemu.library.DownloadTags.runningText(com.ipodemu.library.DownloadTags.stageText(status!!.stage, status.message)), KitStyle.SMALL, ipod = 14f, color = sc.onBgDim)
                             else -> GlossPill(if (status?.stage == DownloadStage.FAILED) "Retry download" else "Download", {
-                                app.library.requestDownload(s.artist, s.title, s.album, s.durationMs, artUrl = s.artUrl); app.ui.say("Getting “${s.title}”…")
+                                app.library.downloadAndStream(s.artist, s.title, s.album, s.durationMs, s.artUrl) { app.player.play(listOf(it), 0, null) }; app.ui.say("Getting “${s.title}”…")
                             }, icon = Glyph.DOWNLOADED, height = 40.dp)
                         }
                     }
@@ -2002,7 +2002,7 @@ private fun CatalogSongScreen(d: Screen.CatalogSong, nav: PlayerNav, snap: Playe
                     val vStatus = app.library.downloads[app.library.songKey(v.artist, v.title)]
                     WebRow(v.title, "${v.artist} · ${v.album}", v.artUrl, vOwned, vStatus,
                         onPlay = { vOwned?.let { app.player.play(listOf(it), 0, null, from = "search") } },
-                        onDownload = { app.library.requestDownload(v.artist, v.title, v.album, v.durationMs, artUrl = v.artUrl); app.ui.say("Getting “${v.title}”…") },
+                        onDownload = { app.library.downloadAndStream(v.artist, v.title, v.album, v.durationMs, v.artUrl) { app.player.play(listOf(it), 0, null) }; app.ui.say("Getting “${v.title}”…") },
                         onOpen = { nav.push(Screen.CatalogSong(v, listOf(s) + d.versions.filter { it != v })) })
                 }
             }
@@ -2642,12 +2642,12 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                 onOpen = { searchFocus.clearFocus(); nav.push(Screen.CatalogSong(s, more)) },
                 onPlay = { searchFocus.clearFocus(); owned?.let { if (snap.track?.path == it.path) { if (!snap.playing) app.player.toggle(); nav.coverFrom = null; nav.nowPlaying = true } else { app.player.play(listOf(it), 0, null, from = "search") } } },
                 // said at once: on a weak signal the row's status can take a while to change, and the tap looked like it did nothing (owner, 1 Nov)
-                onDownload = { searchFocus.clearFocus(); app.library.requestDownload(s.artist, s.title, s.album, s.durationMs, artUrl = s.artUrl); app.ui.say("Getting “${s.title}”…") },
+                onDownload = { searchFocus.clearFocus(); app.library.downloadAndStream(s.artist, s.title, s.album, s.durationMs, s.artUrl) { app.player.play(listOf(it), 0, null) }; app.ui.say("Getting “${s.title}”…") },
                 picked = picks?.contains(webId(s)), onPick = { picks = (picks ?: PickSet()).toggle(webId(s)) },
                 // the three-line menu: Download, Hi-Res (administrators, per song, after a confirmation: the files are several times the size), Find on YouTube
                 onHiRes = {
                     val items = ArrayList<SheetItem>()
-                    items += SheetItem("Download", Glyph.DOWNLOAD, detail = "Get this song for your library") { app.library.requestDownload(s.artist, s.title, s.album, s.durationMs, artUrl = s.artUrl); app.ui.say("Getting “${s.title}”…") }
+                    items += SheetItem("Download", Glyph.DOWNLOAD, detail = "Get this song for your library") { app.library.downloadAndStream(s.artist, s.title, s.album, s.durationMs, s.artUrl) { app.player.play(listOf(it), 0, null) }; app.ui.say("Getting “${s.title}”…") }
                     if (app.ui.isAdmin && app.prefs.slskdUrl.isNotBlank() && app.prefs.slskdApiKey.isNotBlank() && app.prefs.fileMoverUrl.isNotBlank()) items += SheetItem("✦ Hi-Res download…", Glyph.DOWN) {
                         nav.sheet = SheetSpec("Download in Hi-Res?", "Hi-Res files are 2 to 5 times bigger (roughly 40 to 200 MB). Only “${s.title}” is downloaded, as a separate [Hi-Res] copy. If no Hi-Res copy exists you get the normal quality instead.", listOf(
                             SheetItem("Download Hi-Res", Glyph.DOWNLOAD) { app.library.requestDownload(s.artist, s.title, s.album, s.durationMs, hiRes = true) },
@@ -2760,7 +2760,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                             onOpen = { searchFocus.clearFocus(); nav.push(Screen.CatalogSong(s, more)) },
                             onAct = { searchFocus.clearFocus()
                                 if (owned != null) app.player.play(listOf(owned), 0, null, from = "search")
-                                else if (st == null || st.stage == DownloadStage.FAILED) { app.library.requestDownload(s.artist, s.title, s.album, s.durationMs, artUrl = s.artUrl); app.ui.say("Getting “${s.title}”…") }
+                                else if (st == null || st.stage == DownloadStage.FAILED) { app.library.downloadAndStream(s.artist, s.title, s.album, s.durationMs, s.artUrl) { app.player.play(listOf(it), 0, null) }; app.ui.say("Getting “${s.title}”…") }
                                 else nav.push(Screen.CatalogSong(s, more)) },
                             onMore = { searchFocus.clearFocus(); nav.push(Screen.CatalogSong(s, more)) })
                     }

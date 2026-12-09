@@ -99,6 +99,14 @@ class FlacieWebClient(private val prefs: Prefs) {
      * IOException when it can't be reached or is broken, which tells the caller to download on the phone instead.
      */
     /** [artUrl]: the cover search showed it with, which stays its cover once it is downloaded. */
+    /** Tap-to-ear: true when FLACie Web has a stream link for the song (it answers within about 2 s, or no). */
+    fun hasStream(artist: String, title: String, durationMs: Long): Boolean {
+        if (!available) return false
+        val c = open("/api/stream/link?" + TapToEar.query(artist, title, durationMs), "GET")
+        c.connectTimeout = 2_000; c.readTimeout = 2_500
+        return try { c.responseCode == 200 } catch (_: Exception) { false } finally { c.disconnect() }
+    }
+
     fun startDownload(artist: String, title: String, album: String, durationMs: Long, mode: String, artUrl: String? = null): String {
         val c = open("/api/download", "POST")
         c.connectTimeout = 6_000; c.readTimeout = 20_000

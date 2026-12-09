@@ -162,6 +162,10 @@ builder.Services.AddHostedService<LibrarySyncService>();
 builder.Services.AddSingleton<LyricsSyncService>();
 // "What's this song?" against the library's own fingerprints (6 Dec)
 builder.Services.AddSingleton<RecogniseService>();
+builder.Services.AddSingleton<StreamLinks>(_ => new StreamLinks());
+builder.Services.AddSingleton<ITapToEar, WebTapToEar>();
+// tap-to-ear's proxied bytes: a whole song can take minutes to pass through, so no overall timeout (the caller hanging up ends it)
+builder.Services.AddHttpClient("tapstream", c => { c.Timeout = Timeout.InfiniteTimeSpan; c.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0"); });
 builder.Services.AddHostedService<RecogniseStarter>();   // fingerprinting starts without waiting for a song to play (7 Dec)
 builder.Services.AddSingleton<RemixSearch>();
 builder.Services.AddSingleton<IRemixSearch>(sp => sp.GetRequiredService<RemixSearch>());
@@ -319,6 +323,7 @@ app.UseAntiforgery();
 app.MapStaticAssets();
 app.MapAuth();
 app.MapMedia(dataDir);
+StreamLinks.Map(app);
 app.MapApi();
 app.MapWhere();
 app.MapRecommend();

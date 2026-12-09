@@ -117,6 +117,23 @@ else
     [Parameter] public bool Embedded { get; set; }
     [Inject] WebCatalog Catalog { get; set; } = default!;
     [Inject] IDownloads Downloads { get; set; } = default!;
+
+    /// <summary>
+    /// Download, as before; and when FLACie Web finds a stream link within about 2 s (tap-to-ear), the song plays from it at once while the download runs.
+    /// No link, or slow: only the download, exactly as before.
+    /// </summary>
+    async Task GetSong(CatalogSong s)
+    {
+        Downloads.Song(Session, s);
+        StateHasChanged();
+        if (Provider.GetService(typeof(ITapToEar)) is not ITapToEar tap) return;
+        try
+        {
+            if (await tap.StreamUrl(Session, s.Artist, s.Title, s.DurationMs) is not { } url) return;
+            await Player.Play([new Track(url, s.Title, s.Artist, s.Album, s.Artist, s.TrackNo, s.DiscNo, s.DurationMs, 0, null, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), TrackSource.Cloud)], 0, "Search");
+        }
+        catch (Exception) { /* the download carries on; nothing else changes */ }
+    }
     string MoreLabel(string title) => (Downloads.Allowed ? "More download options for " : "More options for ") + title;
     [Inject] IConfiguration Conf { get; set; } = default!;
     [Inject] IServiceProvider Provider { get; set; } = default!;
@@ -155,7 +172,7 @@ else
                 @if (jb is { Stage: DownloadStage.Failed }) { <span class="track-dl bad"><i aria-hidden="true"></i>@jb.Message</span> } else { <DownloadTag Session="Session" Artist="@s.Artist" Title="@s.Title" /> }
                 <span class="sr-hero-actions" @onclick:stopPropagation>
                     @if (inLib is not null) { <button class="btn sr-go sr-go-ic" aria-label="Play @s.Title" title="Play" @onclick='async () => await Player.Play([inLib], 0, "Search")'><Icon Name="play" Size="24" /></button> }
-                    else if (Downloads.Allowed) { <button class="btn sr-go" disabled="@(!Session.Services.Any || jb is { Finished: false })" @onclick="() => Downloads.Song(Session, s)"><Icon Name="download" Size="20" />@(jb is { Finished: false } ? "Downloading…" : jb is { Stage: DownloadStage.Failed } ? "Try again" : "Download")</button> }
+                    else if (Downloads.Allowed) { <button class="btn sr-go" disabled="@(!Session.Services.Any || jb is { Finished: false })" @onclick="() => GetSong(s)"><Icon Name="download" Size="20" />@(jb is { Finished: false } ? "Downloading…" : jb is { Stage: DownloadStage.Failed } ? "Try again" : "Download")</button> }
                     <button class="btn" @onclick="() => { preAlbum = null; preSong = s; }">Open</button>
                 </span>
             </div>
@@ -174,14 +191,14 @@ else
             </span>
             <span class="track-time">@Time(s.DurationMs / 1000.0)</span>
             <span class="track-actions">
-            @if (Downloads.Allowed) { <button class="k-btn-sm" disabled="@(!Session.Services.Any || jb is { Finished: false } || inLib)" @onclick="() => Downloads.Song(Session, s)"><Icon Name="download" Size="16" />@(jb is { Finished: false } ? "Downloading…" : inLib ? "In your library" : jb is { Stage: DownloadStage.Failed } ? "Try again" : "Download")</button> }
+            @if (Downloads.Allowed) { <button class="k-btn-sm" disabled="@(!Session.Services.Any || jb is { Finished: false } || inLib)" @onclick="() => GetSong(s)"><Icon Name="download" Size="16" />@(jb is { Finished: false } ? "Downloading…" : inLib ? "In your library" : jb is { Stage: DownloadStage.Failed } ? "Try again" : "Download")</button> }
             <span class="dl-more">
                 <button class="icon-btn" aria-haspopup="menu" aria-expanded="@((dlMenu == hiKey) ? "true" : "false")" aria-label="@MoreLabel(s.Title)" @onclick="() => dlMenu = dlMenu == hiKey ? null : hiKey" title="@MoreLabel(s.Title)"><Icon Name="lines" Size="20" /></button>
                 @if (dlMenu == hiKey)
                 {
                     <button class="scrim" aria-label="Close" @onclick="() => dlMenu = null"></button>
                     <div class="dl-menu" role="menu">
-                        @if (Downloads.Allowed) { <button role="menuitem" disabled="@(!Session.Services.Any || jb is { Finished: false } || inLib)" @onclick="() => { dlMenu = null; Downloads.Song(Session, s); }"><Icon Name="download" Size="16" />Download</button> }
+                        @if (Downloads.Allowed) { <button role="menuitem" disabled="@(!Session.Services.Any || jb is { Finished: false } || inLib)" @onclick="() => { dlMenu = null; _ = GetSong(s); }"><Icon Name="download" Size="16" />Download</button> }
                         @if (isAdmin && Downloads.Allowed && Session.Services.SoulseekReady) { <button role="menuitem" class="hi" disabled="@(jb is { Finished: false } || inLib)" @onclick="() => { dlMenu = null; hiAsk = hiKey; }"><span aria-hidden="true">✦</span> Hi-Res download…</button> }
                         <a role="menuitem" href="https://www.youtube.com/results?search_query=@Uri.EscapeDataString(s.Artist + " " + s.Title)" target="_blank" rel="noopener" @onclick="() => dlMenu = null">Find on YouTube</a>
                     </div>

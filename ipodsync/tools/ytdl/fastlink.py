@@ -146,15 +146,116 @@ def soundcloud_search(query):
     return (_sc_api("/search/tracks", {"q": query, "limit": 5}) or {}).get("collection", [])
 
 
+# ---------- song search + link cache ----------
+
+class LinkCache:
+    """title|artist -> link, kept forever in a small JSON file; an entry is dropped when its link stops working."""
+
+    def __init__(self, path):
+        self.path = path
+        self.lock = threading.Lock()
+        self.data = {}
+        try:
+            if path:
+                with open(path, encoding="utf-8") as f:
+                    self.data = json.load(f)
+        except (OSError, ValueError):
+            pass
+
+    @staticmethod
+    def key(artist, title):
+        norm = lambda s: re.sub(r"\s+", " ", str(s or "").casefold()).strip()
+        return f"{norm(title)}|{norm(artist)}"
+
+    def get(self, artist, title):
+        return self.data.get(self.key(artist, title))
+
+    def put(self, artist, title, link):
+        with self.lock:
+            self.data[self.key(artist, title)] = link
+            self._save()
+
+    def drop(self, artist, title):
+        with self.lock:
+            if self.data.pop(self.key(artist, title), None) is not None:
+                self._save()
+
+    def _save(self):
+        if not self.path:
+            return
+        try:
+            tmp = self.path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(self.data, f)
+            import os
+            os.replace(tmp, self.path)
+        except OSError:
+            pass  # a cache that can't be written still works for this run
+
+
+_ytm = {"api": None}
+
+
+def ytmusic_search(artist, title, dur=0):
+    """YouTube Music song search (0.36 s, against 1.9 s for two yt-dlp searches): the videoId of the best song match, or None."""
+    if not _ytm["api"]:
+        from ytmusicapi import YTMusic
+        _ytm["api"] = YTMusic()
+    res = _ytm["api"].search(f"{artist} {title}", filter="songs", limit=5) or []
+    return pick_song(res, artist, title, dur)
+
+
+def pick_song(results, artist, title, dur=0):
+    a = str(artist or "").casefold()
+    t = re.sub(r"\s*[\(\[].*?[\)\]]", "", str(title or "")).casefold().strip()
+    best, best_score = None, 0
+    for r in results:
+        vid = r.get("videoId")
+        if not vid:
+            continue
+        names = " ".join(x.get("name", "") for x in (r.get("artists") or [])).casefold()
+        rt = str(r.get("title") or "").casefold()
+        score = (2 if a and a in names else 0) + (2 if t and t in rt else 0)
+        rd = r.get("duration_seconds") or 0
+        if dur and rd and abs(rd - dur) > 15:
+            score -= 2
+        if score > best_score:
+            best, best_score = vid, score
+    return best if best_score >= 3 else None
+
+
 # ---------- one entry point ----------
 
 YT_ID = re.compile(r"(?:v=|youtu\.be/|/shorts/)([A-Za-z0-9_-]{11})")
 
 
-def resolve_link(body, find_video):
-    """body: {url} or {videoId} or {artist, title}; find_video(artist, title) -> videoId via the helper's own ranked search."""
+def resolve_link(body, find_video, cache=None, search=None):
+    """body: {url} or {videoId} or {artist, title}; find_video(artist, title) -> videoId via the helper's own ranked search.
+    With artist+title only: the cache first, then YouTube Music (search), then find_video. A cached link that fails is dropped and searched again."""
     t0 = time.monotonic()
     url = str(body.get("url") or "")
+    artist, title = str(body.get("artist") or ""), str(body.get("title") or "")
+    if not url and not body.get("videoId") and cache is not None and title:
+        hit = cache.get(artist, title)
+        if hit:
+            try:
+                out = resolve_link({**body, **hit}, find_video)
+                out["cached"] = True
+                out["ms"] = round((time.monotonic() - t0) * 1000)
+                return out
+            except Exception:  # noqa: BLE001 - gone or moved: forget it and look again
+                cache.drop(artist, title)
+        vid = None
+        if search:
+            try:
+                vid = search(artist, title, int(body.get("durationSec") or 0))
+            except Exception:  # noqa: BLE001 - YouTube Music down: the old search
+                vid = None
+        vid = vid or find_video(artist, title)
+        out = youtube(vid)
+        cache.put(artist, title, {"videoId": vid})
+        out["ms"] = round((time.monotonic() - t0) * 1000)
+        return out
     if "soundcloud.com" in url:
         try:
             out = soundcloud(url)

@@ -278,7 +278,7 @@ private fun ChartsPanel(nav: PlayerNav, snap: PlayerSnap) {
                     val minePath = mine?.let { com.ipodemu.library.DownloadTags.cloudAdded(it) }
                     val mineCloud = mine?.let { com.ipodemu.library.DownloadTags.isCloud(it) } == true
                     val tagged = isTagged(tagKey, minePath, mineCloud)
-                    IpodRow({ if (mine != null) { app.player.play(listOf(mine), 0, null) } else app.library.requestDownload(s.artist, s.title, "", 0) }, height = if (tagged) 74.dp else 58.dp,
+                    IpodRow({ if (mine != null) { app.player.play(listOf(mine), 0, null) } else app.library.downloadAndStream(s.artist, s.title, "", 0, null) { app.player.play(listOf(it), 0, null) } }, height = if (tagged) 74.dp else 58.dp,
                         leading = { Box(Modifier.width(34.dp), contentAlignment = Alignment.Center) { KitTxt("${s.rank}", KitStyle.BODY, ipod = 15f, color = sc.onBgDim, weight = FontWeight.Bold) } },
                         trailing = { KitTxt(if (mine != null) "Play" else status?.message?.take(16) ?: "Download", KitStyle.SMALL, ipod = 13f, color = sc.accent) }) { _ ->
                         Column {

@@ -61,6 +61,10 @@ async function main() {
   sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
   sh(`pm revoke ${PKG} android.permission.READ_MEDIA_AUDIO`, { quiet: true });
   airplane(false); lineNormal();
+  // a walk before this one may have left Wi-Fi off: wait until the phone reaches the mock before signing in
+  let reach = false;
+  for (let i = 0; i < 30 && !reach; i++) { reach = /1 received|1 packets received/.test(sh(`ping -c 1 -W 2 10.0.2.2`, { quiet: true }) ?? ''); if (!reach) await sleep(2000); }
+  check('the phone reaches the mock before sign-in', reach, reach ? '' : `wifi: ${sh('dumpsys wifi | grep -m1 "Wi-Fi is"', { quiet: true })?.trim()}; airplane: ${sh('settings get global airplane_mode_on', { quiet: true })?.trim()}`);
   launch();
 
   // sign in (as smoke-android.mjs)
@@ -115,7 +119,8 @@ async function main() {
   try {
     airplane(true);
     const n = await waitSignal(/^No signal/, 30000);
-    check('airplane mode says "No signal" under the song', !!n, n ?? 'no note in 30 s');
+    const why = n ? '' : ` (default network: ${(sh('dumpsys connectivity', { quiet: true }) ?? '').split('\n').filter((l) => /Active default network|^\s*NetworkAgentInfo\{/.test(l)).map((l) => l.trim().slice(0, 160)).join(' | ')}; app: ${(sh('logcat -d -s FLACieDiag', { quiet: true }) ?? '').split('\n').filter((l) => /signal/.test(l)).slice(-4).map((l) => l.trim().slice(-60)).join(' | ')})`;
+    check('airplane mode says "No signal" under the song', !!n, n ?? `no note in 30 s, "${signalText(dump())}"` + why);
     shot(S('03-no-signal'));
   } finally { airplane(false); }
 

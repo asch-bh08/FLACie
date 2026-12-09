@@ -271,9 +271,11 @@ private fun HeaderChip(snap: PlayerSnap, nav: PlayerNav?) {
 /** Three bars moving while the song plays, still when paused. */
 @Composable
 private fun PlayingBars(playing: Boolean, colour: Color, modifier: Modifier) {
+    val still = !playing || !Tweaks.motion
+    if (still) { StillBars(colour, modifier); return }
+    // the bars only tick while they move: a paused song asked for a new frame sixty times a second for nothing
     val tr = androidx.compose.animation.core.rememberInfiniteTransition(label = "bars")
     val k by tr.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(1000, easing = androidx.compose.animation.core.LinearEasing)), label = "k")
-    val still = !playing || !Tweaks.motion
     Canvas(modifier) {
         val w = size.width / 5f
         for (i in 0 until 3) {
@@ -282,6 +284,16 @@ private fun PlayingBars(playing: Boolean, colour: Color, modifier: Modifier) {
             drawRoundRect(colour, topLeft = androidx.compose.ui.geometry.Offset(i * 2 * w, size.height * (1 - hgt)), size = androidx.compose.ui.geometry.Size(w, size.height * hgt),
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(w / 2))
         }
+    }
+}
+
+/** The three bars at rest (paused, or animations off). */
+@Composable
+private fun StillBars(colour: Color, modifier: Modifier) {
+    Canvas(modifier) {
+        val w = size.width / 5f
+        for (i in 0 until 3) drawRoundRect(colour, topLeft = androidx.compose.ui.geometry.Offset(i * 2 * w, size.height * .6f), size = androidx.compose.ui.geometry.Size(w, size.height * .4f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(w / 2))
     }
 }
 

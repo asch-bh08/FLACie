@@ -182,7 +182,10 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         // the phone's "Remove animations" can be switched while FLACie is in the background: read it each time it comes back
         val scale = try { android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) } catch (_: Exception) { 1f }
-        if (scale != com.ipodemu.player.Tweaks.systemScale) { com.ipodemu.player.Tweaks.systemScale = scale; app.ui.refreshFromPrefs() }
+        val saver = try { getSystemService(android.os.PowerManager::class.java)?.isPowerSaveMode == true } catch (_: Exception) { false }
+        if (scale != com.ipodemu.player.Tweaks.systemScale || saver != com.ipodemu.player.Tweaks.powerSave) {
+            com.ipodemu.player.Tweaks.systemScale = scale; com.ipodemu.player.Tweaks.powerSave = saver; app.ui.refreshFromPrefs()
+        }
         idleHandler.removeCallbacks(idleCheck); idleHandler.postDelayed(idleCheck, 1000)
         applyBrightness()
         super.onResume()

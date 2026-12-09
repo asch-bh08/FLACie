@@ -29,6 +29,20 @@ class SignalTest {
         assertEquals(SignalState.WEAK, meter().state(hasNetwork = true, validated = true, bps = 600_000, measured = true))
     }
 
+    @Test fun oneBarOrNoneIsWeakBeforeAnythingFails() {
+        assertEquals(SignalState.WEAK, meter().state(true, true, 0, false, bars = 1))
+        assertEquals(SignalState.WEAK, meter().state(true, true, 0, false, bars = 0))
+        assertEquals(SignalState.ONLINE, meter().state(true, true, 0, false, bars = 2))
+        // Wi-Fi, or nothing known
+        assertEquals(SignalState.ONLINE, meter().state(true, true, 0, false, bars = -1))
+    }
+
+    @Test fun aSlowLinkIsWeak() {
+        assertEquals(SignalState.WEAK, meter().state(true, true, 0, false, linkKbps = 236))
+        assertEquals(SignalState.ONLINE, meter().state(true, true, 0, false, linkKbps = 30_000))
+        assertEquals(SignalState.ONLINE, meter().state(true, true, 0, false, linkKbps = 0))
+    }
+
     @Test fun aFailureMakesItWeakForAMinute() {
         val m = meter()
         m.failed()

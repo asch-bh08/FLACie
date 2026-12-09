@@ -34,7 +34,11 @@ process.on('exit', stopMock);
 const launch = () => sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
 const tapNav = (name) => { const ui = dump(); const n = ui && ui.find((x) => label(x).toLowerCase() === name.toLowerCase() && x.cy >= 2000); if (n) { tapNode(n); return true; } return false; };
 const openSongs = async () => { if (!tapNav('Library')) return false; await sleep(1500); const ui = dump(); const chip = ui && find(ui, /^Songs$/); if (chip) { tapNode(chip); await sleep(1500); } return true; };
-const lineNormal = () => { adb(['emu', 'network', 'speed', 'full'], { quiet: true }); adb(['emu', 'network', 'delay', 'none'], { quiet: true }); };
+// the line back: full speed, no delay, Wi-Fi on, full bars
+const lineNormal = () => {
+  adb(['emu', 'network', 'speed', 'full'], { quiet: true }); adb(['emu', 'network', 'delay', 'none'], { quiet: true });
+  adb(['emu', 'gsm', 'signal-profile', '4'], { quiet: true }); sh('svc wifi enable', { quiet: true });
+};
 const airplane = (on) => sh(`cmd connectivity airplane-mode ${on ? 'enable' : 'disable'}`, { quiet: true });
 /** The signal line's words anywhere on screen (the mini bar or Now Playing). */
 const signalText = (ui) => (ui ?? []).map(label).find((l) => /^(Weak signal|No signal)\b/.test(l.trim())) ?? null;
@@ -90,9 +94,10 @@ async function main() {
   check('a good line shows no signal note', !signalText(dump()), signalText(dump()) ?? 'none');
   shot(S('01-good-line'));
 
-  // a weak line: EDGE speed with GPRS's delay, and a slow server behind it
+  // a weak line, as in the car: mobile data only (Wi-Fi off) with one bar, EDGE speed with GPRS's delay, and a slow server behind it
   const weakSkips = [];
   try {
+    sh('svc wifi disable', { quiet: true }); adb(['emu', 'gsm', 'signal-profile', '1'], { quiet: true });
     adb(['emu', 'network', 'speed', 'edge'], { quiet: true }); adb(['emu', 'network', 'delay', 'gprs'], { quiet: true });
     await fetch(`${MOCK}/__profile?name=slow`);
     for (let i = 0; i < 3; i++) { await sleep(2000); weakSkips.push(await skipLands(40000)); }

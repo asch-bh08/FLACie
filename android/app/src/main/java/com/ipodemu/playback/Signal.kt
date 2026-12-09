@@ -21,8 +21,10 @@ class SignalMeter(private val clock: () -> Long) {
     private fun trim(now: Long) { while (failures.isNotEmpty() && now - failures.first() > WINDOW_MS) failures.removeFirst() }
     private fun recentFailures(now: Long): Int = synchronized(failures) { trim(now); failures.size }
 
-    /** [bps]: the measured line (bits per second), [measured]: enough has been downloaded for that to be a measurement, not the meter's guess. */
-    fun state(hasNetwork: Boolean, validated: Boolean, bps: Long, measured: Boolean): SignalState {
+    /** [bps]: the measured line (bits per second), [measured]: enough has been downloaded for that to be a measurement, not the meter's guess.
+     *  [bars]: the phone's mobile signal level 0-4 when it is on mobile data (-1: not known, or on Wi-Fi); [linkKbps]: the speed the network says its
+     *  link has (0: not known). One bar or none, or a 2G-speed link, is weak before anything has failed (the next songs may be cached already). */
+    fun state(hasNetwork: Boolean, validated: Boolean, bps: Long, measured: Boolean, bars: Int = -1, linkKbps: Int = 0): SignalState {
         val now = clock()
         val fails = recentFailures(now)
         return when {
@@ -30,6 +32,8 @@ class SignalMeter(private val clock: () -> Long) {
             fails >= DEAD_FAILURES && now - lastBytesAt > DEAD_MS -> SignalState.OFFLINE
             !validated || fails > 0 -> SignalState.WEAK
             measured && bps in 1 until StreamQuality.LOW_BPS -> SignalState.WEAK
+            bars in 0..WEAK_BARS -> SignalState.WEAK
+            linkKbps in 1 until WEAK_LINK_KBPS -> SignalState.WEAK
             else -> SignalState.ONLINE
         }
     }
@@ -40,6 +44,10 @@ class SignalMeter(private val clock: () -> Long) {
         /** With this many failures and no bytes for [DEAD_MS], the network is there but passes nothing: offline. */
         const val DEAD_FAILURES = 3
         const val DEAD_MS = 30_000L
+        /** Mobile signal at this level or under (Android's 0 none .. 4 great) is weak. */
+        const val WEAK_BARS = 1
+        /** A link slower than this (2G, EDGE) is weak. */
+        const val WEAK_LINK_KBPS = 1_000
     }
 }
 

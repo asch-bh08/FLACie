@@ -1759,7 +1759,11 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         val caps = try { val cm = ctx.getSystemService(android.net.ConnectivityManager::class.java); cm.getNetworkCapabilities(cm.activeNetwork) } catch (_: Exception) { null }
         val has = caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
         val valid = caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
-        return signalMeter.state(has, valid, bandwidth.bitrateEstimate, measuredBytes.get() - opusHeldAt >= StreamQuality.MIN_MEASURED_BYTES)
+        val cellular = caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) == true
+        // the phone's own bars (no permission needed for the level): what the person sees in the status bar, and the best early sign in the car
+        val bars = if (!cellular || android.os.Build.VERSION.SDK_INT < 28) -1 else try { ctx.getSystemService(android.telephony.TelephonyManager::class.java)?.signalStrength?.level ?: -1 } catch (_: Exception) { -1 }
+        val link = try { caps?.linkDownstreamBandwidthKbps ?: 0 } catch (_: Exception) { 0 }
+        return signalMeter.state(has, valid, bandwidth.bitrateEstimate, measuredBytes.get() - opusHeldAt >= StreamQuality.MIN_MEASURED_BYTES, bars, link)
     }
     /** The song playing comes from the phone (a downloaded file or the phone's own music), not the network. */
     fun currentPlaysLocal(): Boolean = exo.currentMediaItem?.localConfiguration?.uri?.scheme.let { it == "file" || it == "content" }

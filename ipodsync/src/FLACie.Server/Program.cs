@@ -128,8 +128,21 @@ builder.Services.AddHostedService(sp =>
             try { return clients.All.Where(c => c.Session.Id == s.Id).SelectMany(c => c.Player.Queue.ToList().Skip(Math.Max(0, c.Player.Index))).Select(t => Matching.MatchKey(t)).ToHashSet(); }
             catch (InvalidOperationException) { return new HashSet<string>(); }   // a queue changing under us: the next pass reads it again
         },
-        sp.GetRequiredService<ILogger<UpgradeWorker>>());
+        sp.GetRequiredService<ILogger<UpgradeWorker>>(), UpgradeQuiet(sp));
 });
+// the library pass: lossy songs of the library's own (old rips, copies from before the upgrade list) go on the list a few an hour, when all is quiet
+builder.Services.AddHostedService(sp =>
+{
+    var sessions = sp.GetRequiredService<SessionStore>(); var policy = sp.GetRequiredService<DownloadPolicy>(); var cleanup = sp.GetRequiredService<LibraryCleanupRun>();
+    return new LibraryUpgradePass(sp.GetRequiredService<UpgradeStore>(), () => sessions.Active, s => s.Library.Songs, cleanup.MoverPath, () => policy.Allowed,
+        UpgradeQuiet(sp), sp.GetRequiredService<ILogger<LibraryUpgradePass>>());
+});
+// nobody is playing and nothing is downloading: the library pass only looks for its songs then, so it never takes bandwidth from someone listening
+static Func<bool> UpgradeQuiet(IServiceProvider sp)
+{
+    var activity = sp.GetRequiredService<PlaybackActivity>(); var sessions = sp.GetRequiredService<SessionStore>(); var downloads = sp.GetRequiredService<DownloadManager>();
+    return () => !activity.Busy && sessions.Active.All(s => downloads.RunningSongs(s).Count == 0);
+}
 builder.Services.AddSingleton<AutoplayPlanner>();
 builder.Services.AddSingleton<ImportManager>();
 // "Paste a link" on the Import page: Spotify's embed page wants a browser's name, Deezer's API doesn't mind

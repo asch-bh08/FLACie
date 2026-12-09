@@ -113,8 +113,14 @@ async function main() {
     const djBtn = (dump() ?? []).find((n) => /^DJ (on|off) for this queue$/.test(label(n)));
     if (djBtn) {
       tapNode(djBtn); await sleep(1800); step('dj-sheet');
-      const rows = (dump() ?? []).filter((n) => /^DJ volume/.test(label(n)));
-      sheetCheck = [`the DJ sheet opens with its volume row in sight (${rows.length ? 'y ' + rows[0].cy : 'not found'})`, rows.length > 0 && rows[0].cy < 2300, ''];
+      // it opens tall (its first setting, the DJ switch, in the upper part of the screen); the panel has grown since 2 Dec ("What's this song?", how
+      // often, its voice), so the volume rows are a short scroll down (9 Dec)
+      const open = dump() ?? [];
+      const first = open.find((n) => /^On for what's playing now|^Off for what's playing now|^DJ$/.test(label(n)) && n.cy > 600);
+      let rows = open.filter((n) => /^DJ volume/.test(label(n)));
+      for (let i = 0; i < 4 && !rows.length; i++) { sh('input swipe 540 2100 540 1300 400', { quiet: true }); await sleep(900); rows = (dump() ?? []).filter((n) => /^DJ volume/.test(label(n))); }
+      sheetCheck = [`the DJ sheet opens tall and its volume row is there (top setting y ${first ? first.cy : 'not found'}, volume ${rows.length ? 'y ' + rows[0].cy : 'not found'})`,
+        !!first && first.cy < 1600 && rows.length > 0 && rows[0].cy < 2300, ''];
       sh('input keyevent KEYCODE_BACK', { quiet: true }); await sleep(800);
     } else sheetCheck = ['the DJ sheet opens with its volume row in sight', false, 'no DJ button on Now Playing'];
     sh('input keyevent KEYCODE_BACK', { quiet: true });

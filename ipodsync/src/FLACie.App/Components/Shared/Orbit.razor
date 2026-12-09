@@ -35,7 +35,8 @@
     /// <summary>One cover on the ring: what the centre shows for it, and what Play does. Warm: the song's stream, fetched ahead while the
     /// pointer rests on it so Play starts at once (flacie.js data-warm, as Home's other songs).</summary>
     public sealed record Item(string Key, string? ArtKey, string Title, string Sub, Func<Task> Play, string? Href = null, bool Now = false, string? Warm = null, string? Kind = null,
-        /* what is in it (its album's songs, the playlist's), for the infinity's list under the display (mockup 23) */ Func<IReadOnlyList<FLACie.Core.Track>>? Songs = null);
+        /* what is in it (its album's songs, the playlist's), for the infinity's list under the display (mockup 23) */ Func<IReadOnlyList<FLACie.Core.Track>>? Songs = null,
+        /* Shuffle play: the playlist, or for a Quick pick all the picks, in a random order (owner, 8 Dec: "add a shuffle button"); none: Play */ Func<Task>? Shuffle = null);
 
     [Parameter, EditorRequired] public IReadOnlyList<Item> Items { get; set; } = [];
     [Parameter] public string Label { get; set; } = "";

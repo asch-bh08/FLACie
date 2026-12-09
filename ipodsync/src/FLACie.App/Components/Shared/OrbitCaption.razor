@@ -11,19 +11,37 @@
         <div class="ocap-head">
             <span class="ocap-text"><span class="opair-kind">@(IsList ? "PLAYLIST" : cap.Now ? "PLAYING NOW" : "QUICK PICK")</span><b>@cap.Title</b>@if (cap.Sub.Length > 0) { <small>@cap.Sub</small> }</span>
             <button type="button" class="ocap-play" data-warm="@cap.Warm" @onclick="() => cap.Play()" aria-label="@("Play " + cap.Title)" title="Play"><Icon Name="play" Size="22" /></button>
+    @* Play, Shuffle and Spin under it (owner, 8 Dec, of the phone's dial: "it feels a little bland, add a shuffle button and a random button") *@
+            <div class="ocap-actions">
+                <button type="button" class="ocap-act primary" data-np data-warm="@cap.Warm" @onclick="() => cap.Play()"><Icon Name="play" Size="18" /><span>Play</span></button>
+                <button type="button" class="ocap-act" @onclick="() => (cap.Shuffle ?? cap.Play)()"><Icon Name="shuffle" Size="18" /><span>Shuffle</span></button>
+                @if (Spin is not null) { <button type="button" class="ocap-act" @onclick="Spin" disabled="@Spinning"><Icon Name="star" Size="18" /><span>@(Spinning ? "Spinning" : "Spin")</span></button> }
+            </div>
         </div>
         @if (cap.Songs?.Invoke() is { Count: > 0 } songs)
         {
+            var shown = Math.Min(Shown(cap.Key), songs.Count);
             <div class="opair-rows cur odial-rows">
                 <div class="opair-rows-head"><span><b>@(IsList ? "In" : "From the album")</b> · @(IsList ? cap.Title : (songs[0].Album.Length > 0 ? songs[0].Album : cap.Title))</span>
                     @if (cap.Href is { } href) { <a href="@href">See all</a> } else if (!IsList) { <a href="/album/@Uri.EscapeDataString(songs[0].AlbumKey)">See all</a> }</div>
-                @for (var ri = 0; ri < Math.Min(Rows, songs.Count); ri++)
+                @for (var ri = 0; ri < shown; ri++)
                 {
                     var at = ri; var t = songs[ri];
-                    <button type="button" class="opair-row" @onclick="() => PlayRow is null ? Task.CompletedTask : PlayRow(songs, at, cap.Title)">
-                        <Cover ArtKey="@t.ArtKey" Size="40" /><span class="opair-row-text"><b>@t.Title</b><small>@t.Artist</small></span>
-                        <span class="opair-row-time">@(t.DurationMs > 0 ? $"{t.DurationMs / 60000}:{t.DurationMs / 1000 % 60:00}" : "")</span>
-                    </button>
+                    @* each song has its menu (as the phone's dial, 8 Dec) *@
+                    <div class="opair-row-wrap">
+                        <button type="button" class="opair-row" @onclick="() => PlayRow is null ? Task.CompletedTask : PlayRow(songs, at, cap.Title)">
+                            <Cover ArtKey="@t.ArtKey" Size="40" /><span class="opair-row-text"><b>@t.Title</b><small>@t.Artist</small></span>
+                            <span class="opair-row-time">@(t.DurationMs > 0 ? $"{t.DurationMs / 60000}:{t.DurationMs / 1000 % 60:00}" : "")</span>
+                        </button>
+                        <button type="button" class="icon-btn opair-row-more" @onclick="() => menu = menu == at ? -1 : at" aria-label="@("More for " + t.Title)" title="@("More for " + t.Title)" aria-expanded="@(menu == at ? "true" : "false")"><Icon Name="more" /></button>
+                        @if (menu == at) { <SongMenu Song="t" OnClose="() => menu = -1" /> }
+                    </div>
+                }
+                @* more of it, doubling each time (3, 6, 12 ...; owner, 8 Dec: "exponential, show more, even more, all"); the last step is everything *@
+                @if (songs.Count > shown)
+                {
+                    var next = shown * 2 >= songs.Count ? songs.Count : shown * 2;
+                    <button type="button" class="ocap-more" @onclick="() => { shownFor = cap.Key; shownRows = next; }">@(next >= songs.Count ? $"Show all {songs.Count}" : shown <= Rows ? "Show more" : "Show even more")</button>
                 }
             </div>
         }
@@ -39,4 +57,18 @@
     [Parameter] public int Rows { get; set; } = 3;
     [Parameter] public string Class { get; set; } = "";
     [Parameter] public Func<IReadOnlyList<FLACie.Core.Track>, int, string, Task>? PlayRow { get; set; }
+    /// <summary>Spin (owner, 8 Dec: "a random button where it spins the wheel and picks a random song or playlist"): the dial whirls to a random cover.
+    /// None: no Spin button (a ring of one).</summary>
+    [Parameter] public Func<Task>? Spin { get; set; }
+    [Parameter] public bool Spinning { get; set; }
+
+    // how many songs show, per pick (back to the first few when another is picked); the open song menu
+    string? shownFor; int shownRows, menu = -1, menuFor;
+    int Shown(string key) => shownFor == key ? shownRows : Rows;
+
+    protected override void OnParametersSet()
+    {
+        var k = Item?.Key?.GetHashCode() ?? 0;
+        if (k != menuFor) { menuFor = k; menu = -1; }
+    }
 }

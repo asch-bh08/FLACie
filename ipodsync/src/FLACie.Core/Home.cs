@@ -2,8 +2,29 @@ namespace FLACie.Core;
 
 /// <summary>One row on the home screen: songs (a "Play" row) or albums. [Rotates] says it changes on a schedule.</summary>
 public sealed record Shelf(string Id, string Title, string Subtitle, IReadOnlyList<Track> Tracks, IReadOnlyList<Group> Albums, string? Rotates = null,
-    IReadOnlyList<CatalogSong>? NewSongs = null)
+    IReadOnlyList<CatalogSong>? NewSongs = null, IReadOnlySet<string>? Strong = null)
 {
+    /// <summary>What counts as one of the best Quick picks: a share of the top pick's score (as the phone's QuickPicks.STRONG).</summary>
+    public const double StrongShare = 0.6;
+
+    /// <summary>The picks for Home's dial (owner, 8 Dec: "22 quick picks is a bit much, just the best ones the algorithm thinks, still no hard
+    /// caps"): the strong ones in the shelf's order, never fewer than <paramref name="atLeast"/> while the shelf has them.</summary>
+    public IReadOnlyList<Track> ForDial(int atLeast = 5)
+    {
+        if (Strong is null) return Tracks;
+        var s = Tracks.Where(t => Strong.Contains(Matching.MatchKey(t))).ToList();
+        return s.Count >= atLeast || s.Count == Tracks.Count ? s : [.. s, .. Tracks.Where(t => !Strong.Contains(Matching.MatchKey(t))).Take(atLeast - s.Count)];
+    }
+
+    /// <summary>The match keys of the picks scoring at least <see cref="StrongShare"/> of the best.</summary>
+    public static HashSet<string> StrongOf(IEnumerable<(Track Track, double Score)> scored)
+    {
+        var l = scored.ToList();
+        if (l.Count == 0) return [];
+        var best = l.Max(x => x.Score);
+        return best <= 0 ? l.Select(x => Matching.MatchKey(x.Track)).ToHashSet() : l.Where(x => x.Score >= best * StrongShare).Select(x => Matching.MatchKey(x.Track)).ToHashSet();
+    }
+
     /// <summary>Songs on the row that are not in the library (Discover), shown after its library songs.</summary>
     public IReadOnlyList<CatalogSong> New => NewSongs ?? [];
 }
@@ -124,13 +145,17 @@ public static class HomeBuilder
         var taste = HomeBuilder.Taste(lib, history, favourites, playlists, hour, jellyfin, hits, events);
         var again = listen.Take(8).Select(Matching.MatchKey).ToHashSet();
         // one pass of the engine: the songs this person knows make Quick picks, the ones never played make Discover
-        var all = Engine.Next(lib, taste, vibe ?? (_ => null), [], [], hour, new EngineOptions(Take: 60, NewShare: 0.5, Seed: slot))
-            .Select(p => p.Track).OfType<Track>().Where(t => !again.Contains(Matching.MatchKey(t))).ToList();
+        var engine = Engine.Next(lib, taste, vibe ?? (_ => null), [], [], hour, new EngineOptions(Take: 60, NewShare: 0.5, Seed: slot))
+            .Where(p => p.Track is { } t && !again.Contains(Matching.MatchKey(t))).ToList();
+        var scoreOf = new Dictionary<Track, double>(ReferenceEqualityComparer.Instance);
+        foreach (var p in engine) scoreOf.TryAdd(p.Track!, p.Score);
+        var all = engine.Select(p => p.Track!).ToList();
         bool Fresh(Track t) => taste.Known(t) == 0 && !taste.Likes(t);
         var picks = all.Where(t => !Fresh(t)).Take(20).ToList();
         // an account with little to go on yet still gets a full row
         if (picks.Count < 10) picks = all.Take(20).ToList();
-        if (picks.Count > 0) shelves.Add(new("quick-picks", "Quick picks", "Chosen for you from what you play, love and add to playlists", picks, [], "Refreshes every hour"));
+        if (picks.Count > 0) shelves.Add(new("quick-picks", "Quick picks", "Chosen for you from what you play, love and add to playlists", picks, [], "Refreshes every hour",
+            Strong: Shelf.StrongOf(picks.Select(t => (t, scoreOf.GetValueOrDefault(t))))));
         // Discover: about half songs the library lacks, that go with what was played lately, and the rest library songs never played
         var newSongs = new List<CatalogSong>();
         if (related is not null)

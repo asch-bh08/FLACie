@@ -1090,3 +1090,37 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 .am-toggle small { opacity: .7; font-size: 12.5px; }
 .switch.on { background: var(--accent); }
 .switch.on::after { transform: translateX(18px); }
+
+/* Play, Shuffle and Spin under the dial's pick (owner, 8 Dec, of the phone's dial: "add a shuffle button and a random button"): pills, Play in the
+   accent; the head's round Play goes (Play is the first pill now). Each song row has its menu; Show more doubles the rows (3, 6, 12 ... all). */
+.ocap-head .ocap-play { display: none; }
+/* (the row sits in the head, under the name, so the side-by-side layout, a grid of the head and the songs, keeps two cells) */
+.ocap-head { flex-wrap: wrap; }
+.ocap-head > .ocap-text { flex: 1 1 100%; }
+.ocap-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 2px 0 0; }
+.odial.solo > .odial-text > .ocap-head .ocap-actions { justify-content: flex-end; }
+/* the one dial with its name at the side: the head is a column there, so no wrapping (it would start a second column) */
+@container (min-width: 700px) and (max-width: 899.98px) {
+  .odial.solo > .odial-text > .ocap-head { flex-wrap: nowrap; }
+  .odial.solo > .odial-text > .ocap-head > .ocap-text { flex: none; }
+  /* the songs go under the dial here: beside it they had about 150 px, too thin for a song's name next to its menu button (9 Dec) */
+  .odial.solo > .odial-text > .odial-rows { grid-column: 1 / -1; grid-row: 4; justify-self: center; width: min(100%, 560px); margin-top: 12px; }
+}
+.ocap-act { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: #ffffff33;
+  color: #f4efe6; font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; transition: transform .12s ease; white-space: nowrap; }
+.ocap-act.primary { background: var(--accent); color: #111; }
+.ocap-act:active { transform: scale(.92); }
+.ocap-act:disabled { opacity: .7; cursor: default; }
+.ocap-act:focus-visible { outline: 2px solid #f4efe6; outline-offset: 3px; }
+.opair-row-wrap { position: relative; display: flex; align-items: center; }
+.opair-row-wrap > .opair-row { flex: 1 1 auto; min-width: 0; }
+.opair-row-more { flex: none; width: 44px; height: 44px; }
+.ocap-more { display: block; margin: 6px auto 0; min-height: 44px; padding: 0 18px; border: 0; border-radius: 12px; background: none; color: var(--accent);
+  font: inherit; font-weight: 600; font-size: 13px; cursor: pointer; }
+.ocap-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* a song's menu opened from the dial's list sits over the dials' covers (they stack up to 30) */
+.ocap:has(.menu) { position: relative; z-index: 60; }
+.ocap .odial-rows:has(.menu), .opair-row-wrap:has(> .menu) { z-index: 61; }
+/* the dial lives in Home's hero, its own layer (isolation, and a clip while it animates): while a song menu from the dial is open the hero comes up
+   over the sections below it, else Browse by mood and Discover drew over the menu's sheet (9 Dec, 800 wide) */
+.home-hero:has(.ocap .menu) { z-index: 100; clip-path: none; }

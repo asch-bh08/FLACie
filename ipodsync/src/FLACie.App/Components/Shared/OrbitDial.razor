@@ -41,7 +41,7 @@
     </div>
     @if (Current is { } cap)
     {
-        @if (Text) { <OrbitCaption Item="@cap" IsList="@(cur >= Picks.Count)" PlayRow="@PlayRow" Class="odial-text" /> }
+        @if (Text) { <OrbitCaption Item="@cap" IsList="@(cur >= Picks.Count)" PlayRow="@PlayRow" Class="odial-text" Spin="@(All.Count > 1 ? Spin : null)" Spinning="@spinning" /> }
     }
 </section>
 
@@ -96,6 +96,20 @@
     [JSInvokable] public Task Hovered(int i) { if (i != cur) { Pick(i); StateHasChanged(); } return Task.CompletedTask; }
     /// <summary>Enter on the ring plays the one in the middle.</summary>
     [JSInvokable] public Task PlayCurrent() => Current?.Play() ?? Task.CompletedTask;
+
+    bool spinning;
+    /// <summary>Spin: the ring whirls round two or three times, slowing, ticking past each cover, and lands on one chosen at random (never the one
+    /// it started on); Settled then picks it (flacie.js orbitDialSpin). As the phone's dial (Infinity.kt spin).</summary>
+    public async Task Spin()
+    {
+        if (All.Count < 2 || spinning) return;
+        var to = Random.Shared.Next(All.Count - 1); if (to >= Math.Max(0, cur)) to++;
+        spinning = true; StateHasChanged();
+        try { await Js.InvokeVoidAsync("flacie.orbitDialSpin", stage, to, 2 + Random.Shared.Next(2)); } catch (Exception) { spinning = false; Pick(to); }
+    }
+    public bool Spinning => spinning;
+    /// <summary>The spin landed (flacie.js).</summary>
+    [JSInvokable] public Task SpinDone(int i) { spinning = false; Pick(i); StateHasChanged(); return Task.CompletedTask; }
 
     async Task Jump(int i) { Pick(i); try { await Js.InvokeVoidAsync("flacie.orbitDialTo", stage, i); } catch (Exception) { } }
 

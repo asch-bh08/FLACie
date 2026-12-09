@@ -2724,6 +2724,13 @@ document.addEventListener("click", (e) => {
     for (const d of [...dials]) {
       if (!d.stage.isConnected) { dials.delete(d); continue; }
       if (d.drag) { /* the pointer has it */ }
+      else if (d.spin) {
+        // Spin: an ease-out whirl to the cover chosen, a tick each time a cover passes the top (as the phone's dial)
+        const sp = d.spin, k = Math.min(1, (t - sp.t0) / sp.dur), e = 1 - Math.pow(1 - k, 3);
+        d.p = sp.from + (sp.to - sp.from) * e; d.dirty = true;
+        const at = idx(d); if (at !== sp.last) { sp.last = at; if (navigator.vibrate) { try { navigator.vibrate(3); } catch { } } }
+        if (k >= 1) { d.p = sp.to; d.spin = null; d.net.invokeMethodAsync("SpinDone", idx(d)).catch(() => { }); }
+      }
       else if (d.target != null) {
         d.p += (d.target - d.p) * (still() ? 1 : 1 - Math.exp(-dt * 11)); d.dirty = true;
         if (Math.abs(d.target - d.p) < .002) { d.p = d.target; d.target = null; if (d.tell) { d.tell = false; d.net.invokeMethodAsync("Settled", idx(d)).catch(() => { }); } }
@@ -2759,6 +2766,7 @@ document.addEventListener("click", (e) => {
       clearTimeout(d.hoverT); d.hovered = null;
       st = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now(), a: ang(e), acc: 0, p0: d.p, samples: [], touch: e.pointerType !== "mouse" };
       moved = false; d.target = null; d.v = 0; d.idle = Infinity;
+      if (d.spin) { d.spin = null; d.net.invokeMethodAsync("SpinDone", idx(d)).catch(() => { }); }
     });
     stage.addEventListener("pointermove", (e) => {
       if (!st || e.pointerId !== st.id) return;
@@ -2782,6 +2790,10 @@ document.addEventListener("click", (e) => {
       const s = st; st = null;
       if (!d.drag) { d.idle = performance.now(); return; }
       d.drag = null;
+      // only the moves of the last 100 ms count: dragged, held still, then let go, it settles where it is (the phone's review, 8 Dec: it coasted
+      // up to five covers on old speed)
+      const now = performance.now(); while (s.samples.length > 1 && now - s.samples[0][0] > 100) s.samples.shift();
+      if (s.samples.length && now - s.samples[s.samples.length - 1][0] > 100) s.samples.length = 0;
       let v = 0; const a = s.samples[0], b = s.samples[s.samples.length - 1];
       if (a && b && b[0] > a[0]) v = (b[1] - a[1]) / ((b[0] - a[0]) / 1000);
       d.v = still() ? 0 : Math.max(-9, Math.min(9, v));
@@ -2801,6 +2813,14 @@ document.addEventListener("click", (e) => {
   window.flacie.orbitDial = (stage, net, at) => { if (stage && !stage._odial) bind(stage, net, at); };
   window.flacie.orbitDialLayout = (stage) => { const d = stage && stage._odial; if (d) { lay(d); draw(d); } };
   window.flacie.orbitDialTo = (stage, k) => { const d = stage && stage._odial; if (d) goTo(d, k); };
+  // Spin (owner, 8 Dec): round `turns` whole times, then on to cover `k`; still (reduced motion): straight there
+  window.flacie.orbitDialSpin = (stage, k, turns) => {
+    const d = stage && stage._odial; if (!d || !d.n) return;
+    const from = d.p, to = Math.round(d.p) + (turns || 2) * d.n + wrap(k - Math.round(d.p), d.n);
+    d.v = 0; d.target = null;
+    if (still()) { d.p = Math.round(d.p + wrap(k - d.p, d.n)); d.dirty = true; d.net.invokeMethodAsync("SpinDone", idx(d)).catch(() => { }); start(); return; }
+    d.spin = { from, to, t0: performance.now(), dur: 1700 + 120 * Math.min(d.n, 10), last: idx(d) }; start();
+  };
   window.flacie.orbitDialGone = (stage) => { const d = stage && stage._odial; if (d) dials.delete(d); };
 })();
 

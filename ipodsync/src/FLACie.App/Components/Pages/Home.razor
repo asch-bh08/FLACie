@@ -96,9 +96,11 @@ var lastTrack = LastPlayed;
                 @if (qItems.Count > 0 && pItems.Count > 0)
                 {
                     <div class="odial-twin">
-                        <OrbitDial Picks="@qItems" Text="false" Class="twin-l" OnItem="i => TwinPick(i, false)" OnChosen="Chosen" />
-                        <OrbitCaption Item="@twinItem" IsList="@twinList" Art="true" Rows="4" Class="odial-centre" PlayRow="(l, i, c) => PlayFull(l, i, c)" />
-                        <OrbitDial Lists="@pItems" Text="false" Class="twin-r" OnItem="i => TwinPick(i, true)" OnChosen="Chosen" />
+                        <OrbitDial @ref="dialQ" Picks="@qItems" Text="false" Class="twin-l" OnItem="i => TwinPick(i, false)" OnChosen="Chosen" />
+                        @* Spin turns the dial the pick is on (two dials: Quick picks left, playlists right) *@
+                        <OrbitCaption Item="@twinItem" IsList="@twinList" Art="true" Rows="4" Class="odial-centre" PlayRow="(l, i, c) => PlayFull(l, i, c)"
+                                      Spin="@((twinList ? pItems.Count : qItems.Count) > 1 ? TwinSpin : null)" Spinning="@((twinList ? dialP : dialQ)?.Spinning == true)" />
+                        <OrbitDial @ref="dialP" Lists="@pItems" Text="false" Class="twin-r" OnItem="i => TwinPick(i, true)" OnChosen="Chosen" />
                     </div>
                 }
                 <OrbitDial Picks="@qItems" Lists="@pItems" Class="solo" PlayRow="(l, i, c) => PlayFull(l, i, c)" OnChosen="Chosen" />
@@ -367,6 +369,8 @@ else
     // the dial's picked cover: Home's colours follow it (owner, 4 Dec: "its colours follow the cover"); until then, what played last
     // the middle between the two dials: whichever dial was turned last (the Quick picks' at first)
     Orbit.Item? twinItem; bool twinList, qSeen, pSeen;
+    OrbitDial? dialQ, dialP;
+    Task TwinSpin() => (twinList ? dialP : dialQ)?.Spin() ?? Task.CompletedTask;
     void TwinPick(Orbit.Item? i, bool list)
     {
         if (i is null) return;
@@ -447,15 +451,18 @@ else
     Orbit.Item? PlayingItem() => Player.Current is { } t
         ? new Orbit.Item("now:" + t.Path, t.ArtKey, Lib.DisplayTitle(t), t.Artist, () => { Player.Toggle(); return Task.CompletedTask; }, Now: true, Kind: "PLAYING NOW")
         : null;
-    List<Orbit.Item> QuickItems(Shelf qp) => qp.Tracks.Take(10).Select((t, i) => new Orbit.Item(t.Path, t.ArtKey, Lib.DisplayTitle(t), t.Artist,
-        () => PlayFull(qp.Tracks, i, qp.Title), Now: Player.Current?.Path == t.Path, Warm: Warm(t),
-        Songs: () => Lib.Albums.FirstOrDefault(g => g.Tracks[0].AlbumKey == t.AlbumKey)?.Tracks is { Count: > 0 } al && t.Album.Length > 0 ? al : [t])).ToList();
-    List<Orbit.Item> PlaylistItems() => Session.Playlists.OrderByDescending(p => p.Modified).Take(10).Select(p =>
+    // the strong Quick picks, however many (owner, 8 Dec: "22 quick picks is a bit much, just the best ones the algorithm thinks, still no hard caps");
+    // a pick plays from itself on through the dial's picks; Shuffle shuffles every Quick pick
+    List<Orbit.Item> QuickItems(Shelf qp) { var dial = qp.ForDial(); return dial.Select((t, i) => new Orbit.Item(t.Path, t.ArtKey, Lib.DisplayTitle(t), t.Artist,
+        () => PlayFull(dial, i, qp.Title), Now: Player.Current?.Path == t.Path, Warm: Warm(t), Shuffle: () => ShuffleFull(qp.Tracks, qp.Title),
+        Songs: () => Lib.Albums.FirstOrDefault(g => g.Tracks[0].AlbumKey == t.AlbumKey)?.Tracks is { Count: > 0 } al && t.Album.Length > 0 ? al : [t])).ToList(); }
+    // every playlist (no fixed ten: the full ring takes them all, as the phone's, owner 7 Dec)
+    List<Orbit.Item> PlaylistItems() => Session.Playlists.OrderByDescending(p => p.Modified).Take(40).Select(p =>
     {
         var art = Session.Resolve(p.Entries.Take(8)).Select(t => t.ArtKey).FirstOrDefault(k => k is not null);
         return new Orbit.Item(p.Id, art, p.Name, $"{p.Entries.Count} {(p.Entries.Count == 1 ? "song" : "songs")}",
             () => PlayFull(Session.Resolve(p.Entries).ToList(), 0, p.Name), Href: $"/playlist/{p.Id}",
-            Songs: () => Session.Resolve(p.Entries.Take(12)).ToList());
+            Songs: () => Session.Resolve(p.Entries).ToList(), Shuffle: () => ShuffleFull(Session.Resolve(p.Entries).ToList(), p.Name));
     }).ToList();
 
     static string Lead(string title) { var t = title.TrimEnd(); var i = t.LastIndexOf(' '); return i < 0 ? "" : t[..(i + 1)]; }

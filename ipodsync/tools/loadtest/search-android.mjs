@@ -52,6 +52,10 @@ async function main() {
   const box = (sb ?? []).find((x) => /^Songs, albums/.test(label(x))) ?? (sb ?? []).find((x) => /EditText/.test(x.cls) && x.cy < 800);
   if (box) tapAt(box.cx, box.cy); await sleep(800);
   typeText('you got the love florence'); await sleep(800); key('KEYCODE_BACK');   // the keyboard down (adb's Enter is not the keyboard's Search key)
+  // typing shows quick suggestions first, with "All results for …" under them (9 Dec): the full results, where versions are grouped, are behind that line
+  const sugg = await waitUi((n) => n.some((x) => /^All results for/.test(label(x)) || /version/.test(label(x))), 20000, 1000);
+  const all = (sugg ?? []).find((x) => /^All results for/.test(label(x)));
+  if (all) { tapNode(all); await sleep(1500); }
   const res = await waitUi((n) => n.some((x) => /version/.test(label(x))), 30000, 1500);
   shot(path.join(here, 'search-shot-results.png'));
   const grouped = (res ?? []).filter((x) => /\+\d+ versions?/.test(label(x)));

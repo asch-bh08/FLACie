@@ -149,6 +149,21 @@ class FetchRangesTest(unittest.TestCase):
             fastlink.fetch_ranges("https://rr.test/v", 2_000_000, path, lambda u, s, e: b"x", chunk=1 << 20, workers=2)
 
 
+class ScTracksTest(unittest.TestCase):
+    def test_only_tracks_flacie_can_get_are_listed(self):
+        hls = {"format": {"protocol": "hls", "mime_type": "audio/mp4"}}
+        enc = {"format": {"protocol": "ctr-encrypted-hls", "mime_type": "audio/mp4"}}
+        def t(n, codes, policy="ALLOW"):
+            return {"title": n, "permalink_url": "https://soundcloud.com/a/" + n, "duration": 150000, "policy": policy,
+                    "media": {"transcodings": codes}, "user": {"username": "u"}, "artwork_url": "https://i1.sndcdn.com/a-large.jpg"}
+        found = {"collection": [t("ok", [hls]), t("drm", [enc]), t("preview", [hls], "SNIP"), t("mixed", [enc, hls])]}
+        with mock.patch.object(fastlink, "_sc_api", return_value=found):
+            got = fastlink.sc_tracks("q")
+        self.assertEqual([x["title"] for x in got], ["ok", "mixed"])
+        self.assertEqual(got[0]["art"], "https://i1.sndcdn.com/a-t500x500.jpg")
+        self.assertEqual(got[0]["duration"], 150.0)
+
+
 class KeepWarmTest(unittest.TestCase):
     def test_searches_each_round_and_refreshes_an_old_visitor(self):
         with mock.patch.object(fastlink, "ytmusic_search") as sr, mock.patch.object(fastlink, "visitor") as vi:

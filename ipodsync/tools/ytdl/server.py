@@ -231,6 +231,12 @@ def find_tracks(q):
     q = (q or "").strip()[:120]
     if len(q) < 2:
         raise ValueError("missing words")
+    try:
+        fast = fastlink.sc_tracks(q, 15)
+        if fast is not None:
+            return {"tracks": fast}
+    except Exception as e:  # noqa: BLE001 - yt-dlp's search below still answers
+        print(f"fast SoundCloud search failed ({e}); yt-dlp instead: {q}", flush=True)
     out = []
     for e in search(q, 15, "scsearch"):
         url = e.get("webpage_url") or e.get("url") or ""
@@ -621,6 +627,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
             except Exception as e:
                 return self._reply(400, {"error": str(e)})
+            if self.path == "/find-tracks":  # SoundCloud's own search, about 0.3 s: not queued behind playlist reads (9 Dec, remixes took 10 s)
+                try:
+                    fast = fastlink.sc_tracks(str(body.get("q") or "").strip()[:120], 15)
+                    if fast is not None:
+                        return self._reply(200, {"tracks": fast})
+                except Exception as e:  # noqa: BLE001 - yt-dlp's search below
+                    print(f"fast SoundCloud search failed ({e})", flush=True)
             with GATE:
                 try:
                     if self.path == "/find-sets":

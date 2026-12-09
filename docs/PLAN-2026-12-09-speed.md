@@ -113,6 +113,15 @@ the 1st), SoundCloud "no match" 3 s, a DRM SoundCloud track failed after 14 s.
 - Shuffle rules the DJ understands and keeps: "shuffle it", "no shuffle", "shuffle but favs first", "don't repeat artists back to
   back"; and shuffle itself made better: as leanings, never hard caps (owner: "no hard caps"): same artist/album back to back made unlikely,
   not banned; favourites spread out; recently played leaning later.
+- Dynamic shuffle and queues (owner: "big on this"): the queue keeps listening while it plays.
+  - A skip leans the rest of the shuffled queue away from songs like the skipped one (artist, sound, tempo); a song played to the end
+    or replayed leans it towards more like it. Only what is still to come moves; the next song shown stays put once it is close.
+  - DJ asks are layered into the queue, not replacing it: "play this next", "after this play my favs", "then shuffle late night songs"
+    each become a step in the queue the owner can see and reorder; "replace the queue" only when said.
+  - Time and context steer it softly: late at night leans calmer, in the car (Android Auto) leans to what is downloaded and loved.
+  - The queue shows why a song is there ("you loved this", "like the one you replayed", "from 80s 90s rally music"), small, admins and all.
+  - Tests: unit tests for the re-ranking (a skip moves similar songs later; nothing already playing or next moves) and a DJ walk with a
+    layered ask.
 - Tests: the DJ's ask parser for each phrase above (unit), and the DJ emulator walk with a favs-first playlist ask.
 
 ## Order and checks

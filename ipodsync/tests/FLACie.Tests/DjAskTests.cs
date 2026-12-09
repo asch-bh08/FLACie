@@ -608,6 +608,23 @@ public class DjAskTests
         Assert.Equal(new[] { u.Library[1].Path, u.Library[4].Path }.OrderBy(x => x), a.Paths.Take(2).OrderBy(x => x));
     }
 
+    // ---- layered asks (owner, 9 Dec): "play this, then later shuffle that" ----
+
+    [Theory]
+    [InlineData("play africa then shuffle my 80s 90s playlist")]
+    [InlineData("play africa and then later shuffle 80s 90s rally music")]
+    [InlineData("play africa then later shuffle my rally music")]
+    public async Task Play_one_song_then_shuffle_a_playlist_after_it(string said)
+    {
+        var u = Rally();
+        var a = await new DjAskEngine(null).AnswerAsync(u, said, null, []);
+        Assert.Equal(DjAskDo.Play, a.Do);
+        Assert.Equal([u.Library[3].Path], a.Steps![0].Paths!);                    // Africa now
+        var after = Assert.Single(a.Steps, x => x.Do == DjAskDo.UpNext);
+        // the whole playlist after it, every song once (no cap), shuffled
+        Assert.Equal(new[] { 0, 1, 2, 4 }.Select(i => u.Library[i].Path).OrderBy(x => x), after.Paths!.OrderBy(x => x));
+    }
+
     [Fact]
     public async Task With_no_playlist_by_that_name_it_is_the_decade()
     {

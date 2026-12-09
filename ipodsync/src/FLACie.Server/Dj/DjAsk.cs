@@ -91,7 +91,7 @@ public static partial class DjAskRules
     // "put maps on"
     [GeneratedRegex(@"^put (.+) on$")] private static partial Regex PutOnRx();
     // owner, 25 Nov: "play X then Y" plays X now and Y straight after
-    [GeneratedRegex(@"^((?:play|put on|i want to hear|i wanna hear|can i hear|lets hear)\s.+?)\s+(?:and then|then|followed by|and after that|after that|and next)\s+(?:play\s+|put on\s+)?(.+)$")] private static partial Regex ThenRx();
+    [GeneratedRegex(@"^((?:play|put on|i want to hear|i wanna hear|can i hear|lets hear)\s.+?)\s+(?:and then later|then later|and later on|and later|later on|and then|then|followed by|and after that|after that|and next)\s+(?:play\s+|put on\s+)?(.+)$")] private static partial Regex ThenRx();
     // "put this on my pop playlist", "save this to pop"
     [GeneratedRegex(@"^(?:put|save|stick|throw|pop) (?:this|it|that|this song|this one|this track) (?:on|in|to|into|onto) (?:my |the )?(.+?)(?: playlist)?$")] private static partial Regex SaveToRx();
     // "the original", "not the remix", "the live one", "the album version": which version of the song playing
@@ -184,7 +184,7 @@ public static partial class DjAskRules
         }
         // "play maps then heads will roll": the first now, the second straight after it (owner, 25 Nov)
         if (ThenRx().Match(s) is { Success: true } th && th.Groups[2].Value.Trim() is var second && second.Length > 1
-            && !Regex.IsMatch(second, @"^(?:the rest|the rest of (?:it|them|the playlist)|carry on|keep going|shuffle\b)")
+            && !Regex.IsMatch(second, @"^(?:the rest|the rest of (?:it|them|the playlist)|carry on|keep going|shuffle (?:it|them|that|this|on|off)$|shuffle$)")
             && Parse(th.Groups[1].Value) is { Intent: AskIntent.Play } first)
             return first with { ThenPlay = Regex.Replace(second, @"^(?:play|put on) ", "") };
         // two asks in one breath ("play some Prodigy and play Smack My Bitch Up"): the first is done
@@ -755,6 +755,17 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
             {
                 var first = await PlayAsync(u, p.What ?? "", cur, recent, ct);
                 if (p.ThenPlay is not { Length: > 0 } then || first.Do != DjAskDo.Play || first.Paths is not { Count: > 0 } now) return first;
+                // "play this, then later shuffle my rally playlist" (owner, 9 Dec): the second ask answered as if said on its own, and every song it
+                // plays goes after the first, shuffled when it was a shuffle (no cap: a whole playlist is a whole playlist)
+                if (then.StartsWith("shuffle ", StringComparison.Ordinal))
+                {
+                    var asked = await AnswerCoreAsync(u, then, cur?.Path, recent, ct);
+                    if (asked.Do != DjAskDo.Play || asked.Paths is not { Count: > 0 } all)
+                        return first with { Say = $"{first.Say} I couldn't find {then[8..]} to shuffle after it." };
+                    var mixed = all.Where(x => !now.Contains(x)).OrderBy(_ => Random.Shared.Next()).ToList();
+                    return new(DjAskDo.Play, $"{first.Title ?? T(p.What ?? "")}, then {asked.Title ?? T(then[8..])} shuffled.", now, first.Title, first.Shuffle)
+                        { Steps = [new(DjAskDo.Play, now, first.Title, first.Shuffle), new(DjAskDo.UpNext, mixed)] };
+                }
                 // "play maps then heads will roll": the first now, the second straight after it (owner, 25 Nov)
                 var second = await PlayAsync(u, then, cur, recent, ct);
                 if (second.Do != DjAskDo.Play || second.Paths is not { Count: > 0 } after)

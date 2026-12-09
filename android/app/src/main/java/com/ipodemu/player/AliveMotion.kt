@@ -78,13 +78,11 @@ fun Modifier.blob(color: Color, phase: Int): Modifier {
 @Composable
 fun Modifier.turningRing(color: Color, on: Boolean, width: Float = 3f): Modifier {
     if (!on) return this
-    val angle = if (Tweaks.motion) {
-        val t = rememberInfiniteTransition(label = "ring")
-        t.animateFloat(0f, 360f, infiniteRepeatable(tween(3200, easing = LinearEasing)), label = "ringA").value
-    } else 0f
+    // the angle is read while drawing, not while composing: read here it rebuilt the whole row it sits in every frame
+    val angle = if (Tweaks.motion) rememberInfiniteTransition(label = "ring").animateFloat(0f, 360f, infiniteRepeatable(tween(3200, easing = LinearEasing)), label = "ringA") else null
     return this.drawWithContent {
         drawContent()
-        rotate(angle) {
+        rotate(angle?.value ?: 0f) {
             drawCircle(Brush.sweepGradient(listOf(color, Color.Transparent, color, Color.Transparent, color)), size.minDimension / 2 - width * density / 2, style = Stroke(width * density))
         }
     }

@@ -679,6 +679,14 @@ fun RemoteArtImage(url: String?, modifier: Modifier = Modifier, corner: Dp = 8.d
 
 @Composable
 fun EqualizerBars(modifier: Modifier = Modifier, playing: Boolean, color: Color) {
+    // the bars only tick while the song plays: paused, they are drawn once and ask for no frames
+    if (!playing) {
+        Canvas(modifier) {
+            val bw = size.width / 5f
+            for (i in 0 until 3) { val bh = size.height * .3f; drawRoundRect(color, Offset(i * bw * 2f, size.height - bh), Size(bw, bh), androidx.compose.ui.geometry.CornerRadius(bw / 2)) }
+        }
+        return
+    }
     val t = rememberInfiniteTransition(label = "eq")
     val a by t.animateFloat(0.25f, 1f, infiniteRepeatable(tween(520, easing = LinearEasing), RepeatMode.Reverse), label = "a")
     val b by t.animateFloat(1f, 0.3f, infiniteRepeatable(tween(430, easing = LinearEasing), RepeatMode.Reverse), label = "b")

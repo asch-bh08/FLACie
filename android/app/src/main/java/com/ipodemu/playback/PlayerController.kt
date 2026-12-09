@@ -1024,11 +1024,18 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     private val persistSoon = Runnable { persistNow() }
     private val persistTick = object : Runnable {
         // and, while a song is still coming in, starts fetching the next songs' starts once it has enough in hand (no loading change says so)
-        override fun run() { persistNow(); if (exo.isLoading) schedulePrefetch(); refreshSignal(); if (exo.isPlaying) handler.postDelayed(this, 5_000L) }
+        override fun run() { persistNow(onlyIfChanged = true); if (exo.isLoading) schedulePrefetch(); refreshSignal(); if (exo.isPlaying) handler.postDelayed(this, 5_000L) }
     }
     /** Writes the queue, the current song and the position (in the background). Never writes an empty queue: a cleared player keeps the last state. */
-    fun persistNow() {
+    fun persistNow(onlyIfChanged: Boolean = false) {
         if (!hasQueue || burstTarget >= 0) return
+        // the five-second tick while playing: the whole queue was rebuilt and written each time only for the position to move (the smoke walk's
+        // main thread at 40 %, the memory cleaner busy; 9 Dec). Now the queue is written when it, the song or the order changed, and the position
+        // alone at most every [POSITION_EVERY_MS]; pausing, stopping and leaving still write at once
+        val mark = "$queueRev|${exo.currentMediaItemIndex}|${exo.shuffleModeEnabled}|$orderRev|${exo.mediaItemCount}"
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (onlyIfChanged && mark == savedMark && now - savedMarkAt < POSITION_EVERY_MS) return
+        savedMark = mark; savedMarkAt = now
         val tracks = queueTracks(); if (tracks.isEmpty()) return
         val idx = exo.currentMediaItemIndex.coerceIn(0, tracks.lastIndex); val pos = exo.currentPosition
         rememberPlace(tracks[idx], pos)
@@ -1042,6 +1049,10 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             } catch (_: Exception) {}
         }
     }
+    private var savedMark = ""; private var savedMarkAt = 0L
+    /** Bumped whenever the shuffle order is set (a reshuffle, a moved Up next song), so the queue file is written again. */
+    private var orderRev = 0
+
     /** The song in the player, kept on every change so the car's Home can read it off the main thread. */
     @Volatile private var nowSong: Track? = null
     @Volatile private var savedAt = 0L; @Volatile private var savedSong: Track? = null
@@ -1208,7 +1219,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     @OptIn(UnstableApi::class)
     private fun setShuffleOrderQuiet(order: IntArray) {
         if (!QueueEdit.isPermutation(order, exo.mediaItemCount)) return
-        exo.setShuffleOrder(androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder(order, System.nanoTime()))
+        exo.setShuffleOrder(androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder(order, System.nanoTime())); orderRev++
     }
 
     private val repeatAll: Boolean get() = exo.repeatMode == Player.REPEAT_MODE_ALL
@@ -1957,6 +1968,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     companion object {
         /** How soon a second shuffle press counts as "from the start". */
         const val SHUFFLE_TWICE_MS = 1500L
+        /** While playing, the position alone is saved this often (the queue itself whenever it changes). */
+        const val POSITION_EVERY_MS = 30_000L
         /** How often the line's state (network, bars, link speed) is asked of the system. */
         const val LINE_EVERY_MS = 3000L
         const val BURST_MS = 400L

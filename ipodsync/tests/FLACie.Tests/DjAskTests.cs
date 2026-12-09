@@ -560,4 +560,60 @@ public class DjAskTests
         Assert.Contains("loved", DjAskAi.System);
         Assert.Contains("\"ask\"", DjAskAi.System);
     }
+
+    // ---- the owner's playlist asks (9 Dec): name before style, matched loosely; favourites first ----
+
+    static AskUser Rally()
+    {
+        var u = new AskUser();
+        Track Y(string title, string artist, int year) => T(title, artist) with { Year = year };
+        u.Library.AddRange([Y("Take On Me", "a-ha", 1985), Y("Livin' On A Prayer", "Bon Jovi", 1986), Y("Wannabe", "Spice Girls", 1996),
+            Y("Africa", "Toto", 1982), Y("Levels", "Avicii", 2011), Y("Billie Jean", "Michael Jackson", 1982)]);
+        // the playlist: Take On Me, Livin' On A Prayer, Wannabe, Levels (2011!); Africa and Billie Jean are 80s songs NOT in it
+        u.Lists.Add(new("pl-rally", "80s 90s rally music", 1, null, [.. new[] { 0, 1, 2, 4 }.Select(i => new PlaylistEntry(u.Library[i].Path, u.Library[i].Title, u.Library[i].Artist))]));
+        u.Lists.Add(new("pl-pop", "Pop", 1, null, [new(u.Library[2].Path, "Wannabe", "Spice Girls")]));
+        u.Favs.AddRange([u.Library[1], u.Library[4], u.Library[3]]);   // Prayer and Levels are in the playlist; Africa isn't
+        return u;
+    }
+
+    [Theory]
+    [InlineData("play my 80s 90s playlist")]
+    [InlineData("play 80s 90s rally")]
+    [InlineData("play my 80s 90s rally music")]
+    public async Task A_playlist_is_found_by_most_of_its_name(string said)
+    {
+        var u = Rally();
+        var a = await new DjAskEngine(null).AnswerAsync(u, said, null, []);
+        Assert.Equal(DjAskDo.Play, a.Do);
+        Assert.Equal(4, a.Paths!.Count);
+        Assert.Contains(u.Library[4].Path, a.Paths);   // Levels (2011) is in the playlist: it's the playlist, not the decades
+    }
+
+    [Fact]
+    public async Task My_favs_from_a_playlist_are_the_favourites_in_it_not_the_decade()
+    {
+        var u = Rally();
+        var a = await new DjAskEngine(null).AnswerAsync(u, "play my favs from 80s 90s playlist", null, []);
+        Assert.Equal(DjAskDo.Play, a.Do);
+        Assert.Equal(new[] { u.Library[1].Path, u.Library[4].Path }.OrderBy(x => x), a.Paths!.OrderBy(x => x));
+    }
+
+    [Fact]
+    public async Task A_playlist_starting_with_my_favs_plays_them_first_then_the_rest()
+    {
+        var u = Rally();
+        var a = await new DjAskEngine(null).AnswerAsync(u, "play 80s 90s playlist starting with my favs", null, []);
+        Assert.Equal(DjAskDo.Play, a.Do);
+        Assert.Equal(4, a.Paths!.Count);
+        Assert.Equal(new[] { u.Library[1].Path, u.Library[4].Path }.OrderBy(x => x), a.Paths.Take(2).OrderBy(x => x));
+    }
+
+    [Fact]
+    public async Task With_no_playlist_by_that_name_it_is_the_decade()
+    {
+        var u = Rally();
+        var a = await new DjAskEngine(null).AnswerAsync(u, "play my favs from the 80s", null, []);
+        Assert.Equal(DjAskDo.Play, a.Do);
+        Assert.DoesNotContain(u.Library[4].Path, a.Paths!);   // Levels is 2011
+    }
 }

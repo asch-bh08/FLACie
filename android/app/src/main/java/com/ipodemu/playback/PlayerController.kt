@@ -653,12 +653,20 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         shuffleOnAt = if (prefs.shuffle) nowMs else 0
     }
 
+    /** Each queue index's shuffle weight from the phone's own plays and skips (ShuffleLean); every song kept, the skipped ones tending later. */
+    private fun lean(track: (Int) -> Track?): (Int) -> Double {
+        val plays = try { val l = App.of(ctx).userData.playLog; synchronized(l) { l.toList() } } catch (_: Exception) { emptyList() }
+        if (plays.isEmpty()) return { 1.0 }
+        val scores = ShuffleLean.scores(plays, System.currentTimeMillis())
+        return { i -> track(i)?.let { t -> ShuffleLean.weight(scores[com.ipodemu.library.matchKey(t.title, t.artist)]) } ?: 1.0 }
+    }
+
     fun reshuffle(fromStart: Boolean) {
         val n = exo.mediaItemCount
         if (n == 0 || !canEditQueue) return
         if (!prefs.shuffle) { prefs.shuffle = true; applyModes() }
         if (fromStart) {
-            val order = (0 until n).shuffled().toIntArray()
+            val order = ShuffleLean.order((0 until n).toList(), lean(::trackAt)).toIntArray()
             setShuffleOrderQuiet(order)
             exo.seekTo(order[0], 0)
             return
@@ -666,7 +674,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         val now = playOrderNow(); val cur = exo.currentMediaItemIndex
         val at = now.indexOf(cur)
         if (at < 0) return
-        setShuffleOrderQuiet(now.take(at + 1).toIntArray() + now.drop(at + 1).shuffled().toIntArray())
+        setShuffleOrderQuiet(now.take(at + 1).toIntArray() + ShuffleLean.order(now.drop(at + 1), lean(::trackAt)).toIntArray())
     }
     /** The question of an ask step in the answer being carried out; said only if the answer's own line was not it. */
     private var askedQuestion: String? = null
@@ -1084,7 +1092,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             lastStarted = s.tracks[s.index]   // a restore is not a new play (no history entry, no plays report)
             exo.setMediaItems(s.tracks.map(::item), s.index, s.positionMs)
             // no order saved (or it no longer fits): the songs after this one shuffled, never the player's own order that can put this one last
-            setShuffleOrderQuiet(s.shuffleOrder ?: QueueShuffle.on(s.tracks.size, s.index))
+            setShuffleOrderQuiet(s.shuffleOrder ?: QueueShuffle.on(s.tracks.size, s.index, weight = lean { s.tracks.getOrNull(it) }))
             exo.playWhenReady = false
             ensureService()   // a paused session, so the media buttons and the notification reach the restored queue
         } catch (_: Exception) {}
@@ -1093,7 +1101,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     fun applyModes() {
         // turning shuffle on mid-song: the songs up to this one stay in place and the rest are shuffled (QueueShuffle); turning it off goes back to the queue order
         // (the player's old shuffle order could have put the song near the end, leaving only a few songs before playback stopped)
-        if (prefs.shuffle && !exo.shuffleModeEnabled && exo.mediaItemCount > 1) setShuffleOrderQuiet(QueueShuffle.on(exo.mediaItemCount, exo.currentMediaItemIndex))
+        if (prefs.shuffle && !exo.shuffleModeEnabled && exo.mediaItemCount > 1) setShuffleOrderQuiet(QueueShuffle.on(exo.mediaItemCount, exo.currentMediaItemIndex, weight = lean(::trackAt)))
         exo.shuffleModeEnabled = prefs.shuffle
         exo.repeatMode = RepeatCycle.toPlayer(prefs.repeat)
         // the song after the last may be the first one now (or Autoplay's again): what is fetched ahead follows
@@ -1488,7 +1496,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         // wouldn't load); a song picked on purpose (not the list's first) still starts the queue
         val items = first.map(::item)
         val sig = signal()
-        val order = if (exo.shuffleModeEnabled) OfflineFirst.order(QueueShuffle.start(first.size, chosen), { i -> items[i].localConfiguration?.uri?.scheme.let { it == "file" || it == "content" } }, sig, keepFirst = chosen != 0) else null
+        val order = if (exo.shuffleModeEnabled) OfflineFirst.order(QueueShuffle.start(first.size, chosen, weight = lean { first.getOrNull(it) }), { i -> items[i].localConfiguration?.uri?.scheme.let { it == "file" || it == "content" } }, sig, keepFirst = chosen != 0) else null
         val firstIndex = order?.firstOrNull() ?: chosen
         if (firstIndex != chosen) Diag.add("queue", "${sig.name.lowercase()} signal: the downloaded songs play first")
         exo.setMediaItems(items, firstIndex, 0L)
@@ -1534,7 +1542,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 if (finished) {
                     fillingGen = -1
                     // on shuffle: the song playing now first, then every other (the order made for the window held only the window)
-                    if (exo.shuffleModeEnabled) setShuffleOrderQuiet(QueueShuffle.start(exo.mediaItemCount, exo.currentMediaItemIndex))
+                    if (exo.shuffleModeEnabled) setShuffleOrderQuiet(QueueShuffle.start(exo.mediaItemCount, exo.currentMediaItemIndex, weight = lean(::trackAt)))
                     queueChanged(); adaptUpcoming(); schedulePrefetch(); persistNow()
                     Diag.add("play", "${list.size} songs in the player")
                 } else { queue = queueTracks(); queueRev++; handler.post(::step) }
@@ -1567,7 +1575,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         dropBurst()
         contextId = null; dj.newQueue(); djVoice?.clear(); refreshDjSettingsSoon(); queueGen++
         exo.setMediaItems(list.map(::item), index.coerceIn(0, list.lastIndex), positionMs.coerceAtLeast(0))
-        if (exo.shuffleModeEnabled) setShuffleOrderQuiet(QueueShuffle.start(list.size, index.coerceIn(0, list.lastIndex)))
+        if (exo.shuffleModeEnabled) setShuffleOrderQuiet(QueueShuffle.start(list.size, index.coerceIn(0, list.lastIndex), weight = lean { list.getOrNull(it) }))
         exo.prepare(); if (paused) exo.pause() else exo.play()
         djAsk()
         ctx.startService(Intent(ctx, PlaybackService::class.java))

@@ -6,7 +6,9 @@ package com.ipodemu.playback
  */
 object QueueShuffle {
     /** The order with the first [current]+1 songs in place and the rest shuffled ([current] -1: nothing playing, all shuffled). */
-    fun on(count: Int, current: Int, random: kotlin.random.Random = kotlin.random.Random.Default): IntArray {
+    fun on(count: Int, current: Int, random: kotlin.random.Random = kotlin.random.Random.Default, weight: ((Int) -> Double)? = null): IntArray {
+        // leaning on plays and skips (ShuffleLean): the same songs, the rest in a weighted order
+        if (weight != null) { val from = (current + 1).coerceIn(0, count); return ((0 until from).toList() + ShuffleLean.order((from until count).toList(), weight, random)).toIntArray() }
         val order = IntArray(count) { it }
         var i = count - 1
         while (i > current + 1) {
@@ -19,9 +21,10 @@ object QueueShuffle {
 
     /** A new queue started on shuffle at [first]: that song, then every other one shuffled ([first] outside the queue: all shuffled). The player's own
      *  order put [first] anywhere, so the songs before it never played and Autoplay took over early. */
-    fun start(count: Int, first: Int, random: kotlin.random.Random = kotlin.random.Random.Default): IntArray {
-        if (first !in 0 until count) return IntArray(count) { it }.also { it.shuffle(random) }
-        val rest = (0 until count).filter { it != first }.shuffled(random)
+    fun start(count: Int, first: Int, random: kotlin.random.Random = kotlin.random.Random.Default, weight: ((Int) -> Double)? = null): IntArray {
+        fun mix(l: List<Int>) = if (weight != null) ShuffleLean.order(l, weight, random) else l.shuffled(random)
+        if (first !in 0 until count) return mix((0 until count).toList()).toIntArray()
+        val rest = mix((0 until count).filter { it != first })
         return (listOf(first) + rest).toIntArray()
     }
 

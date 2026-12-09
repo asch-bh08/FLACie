@@ -576,6 +576,27 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         else order = QueueShuffle.Off(order, pos).Order;
         DjAhead(); Changed?.Invoke();
     }
+    /// <summary>
+    /// "Shuffle again" (9 Dec): the same songs in a new order, nothing added or taken away. The song playing keeps playing and only what comes after it
+    /// moves; [fromStart] ("shuffle from the beginning") starts a new order from its first song instead.
+    /// </summary>
+    public void Reshuffle(bool fromStart)
+    {
+        if (Queue.Count == 0) return;
+        Shuffle = true;
+        if (fromStart)
+        {
+            order = Enumerable.Range(0, Queue.Count).OrderBy(_ => Random.Shared.Next()).ToList();
+            DjAhead(); Changed?.Invoke();
+            _ = SkipTo(order[0]);
+            return;
+        }
+        var pos = order.IndexOf(Index);
+        order = pos < 0 ? Enumerable.Range(0, Queue.Count).OrderBy(_ => Random.Shared.Next()).ToList()
+            : [.. order.Take(pos + 1), .. order.Skip(pos + 1).OrderBy(_ => Random.Shared.Next())];
+        DjAhead(); Changed?.Invoke();
+    }
+
     public void CycleRepeat() { Repeat = (Repeat + 1) % 3; DjAhead(); Changed?.Invoke(); }
 
     /// <summary>Play order: the queue as is, or shuffled with the current song first.</summary>
@@ -1269,6 +1290,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         // the question is the answer's own line (said by DjAnswerAsync); the mic's conversation loop opens again for the reply (DjConversation.AskedBack)
         public Task AskAsync(string question) => Task.CompletedTask;
         public Task ShuffleAsync(bool on) { if (p.Shuffle != on) p.ToggleShuffle(); return Task.CompletedTask; }
+        public Task ReshuffleAsync(bool fromStart) { p.Reshuffle(fromStart); return Task.CompletedTask; }
         public Task RenamePlaylistAsync(string playlist, string name)
         {
             if (s.Playlists.FirstOrDefault(x => x.Name.Equals(playlist, StringComparison.OrdinalIgnoreCase)) is { } pl) s.RenamePlaylist(pl.Id, name);

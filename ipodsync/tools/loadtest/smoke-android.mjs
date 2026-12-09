@@ -301,6 +301,12 @@ async function main() {
     check('memory under 450 MB', pssKb > 0 && pssKb < 450 * 1024, `${resources.pssMb} MB`);
     check('CPU while playing with Now Playing open under 60 % of a core (median)', cpuMed < 60, cpu.join(', ') + ' %');
     check('threads while playing with Now Playing open (for the record)', true, threads.join(' // '));
+    // the readings above start 2 s after Play, while a big queue is still going in; steady playing is what a battery feels: 20 s in, for the record
+    await sleep(15000);
+    const steady = [];
+    for (let i = 0; i < 5; i++) { const t = sh(`top -b -n 1 -o %CPU,ARGS`, { quiet: true }).split('\n').find((l) => l.includes(PKG) && !l.includes(':')); if (t) steady.push(Number(t.trim().split(/\s+/)[0]) || 0); await sleep(1000); }
+    const steadyMed = steady.length ? [...steady].sort((a, b) => a - b)[Math.floor(steady.length / 2)] : 0;
+    check('CPU 20 s into a song with Now Playing open (for the record)', true, steady.join(', ') + ` % (median ${steadyMed})`);
     key('KEYCODE_MEDIA_PAUSE');
   } catch (e) { console.error('[smoke] resources not read', e.message); }
 

@@ -252,7 +252,13 @@ public static class MediaEndpoints
         {
             if (await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } s) return Results.Unauthorized();
             if (WaveTrack(s, p) is not { } t) return Results.NotFound();
-            if (await lyrics.GetAsync(t, s.Jellyfin, ctx.RequestAborted) is not { Synced: true } l) return Results.Json(new { @checked = false, offset = 0L, lines = Array.Empty<object>() });
+            if (await lyrics.GetAsync(t, s.Jellyfin, ctx.RequestAborted) is not { Synced: true } l)
+            {
+                // no source has words for it: the ones made by ear, every line (the phone shows them as they are: made = true); asked for once
+                if (sync.Made(s, t) is { } made)
+                    return Results.Json(new { @checked = true, offset = 0L, made = true, lines = made.Lines.Select(x => new { t = x.TimeMs, text = x.Text }) });
+                return Results.Json(new { @checked = false, offset = 0L, lines = Array.Empty<object>() });
+            }
             var offset = sync.OffsetFor(s, t, l);
             return Results.Json(new
             {

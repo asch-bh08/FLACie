@@ -23,7 +23,7 @@ import fastlink
 
 API_KEY = open("/key").read().strip()
 ROOT = "/data"
-LINKS = fastlink.LinkCache(os.path.join(ROOT, ".flacie-links.json"))
+LINKS = fastlink.LinkCache("/tmp/flacie-links.json")  # never inside /data: Jellyfin watches it
 MAX_BYTES = 120 * 1024 * 1024
 GATE = threading.Semaphore(2)  # at most two searches (remixes, playlists, sets) at once
 # downloads have their own three, so a song someone is waiting for never queues behind a search (8 Dec: "cut the download time")

@@ -142,7 +142,34 @@ def youtube_ytdlp(video_id):
             "container": j.get("ext", ""), "bitrate": round(j.get("abr") or 0), "durationSec": int(j.get("duration") or 0), "bytes": int(j.get("filesize") or 0), "via": "yt-dlp"}
 
 
+# whole links by video id, until shortly before YouTube's own expiry (the link's expire=, about 6 h): a repeat ask skips the player call and the
+# end check (9 Dec: "can't this already be done?")
+_links = {}
+
+
+def _expiry(url):
+    m = re.search(r"[?&]expire=(\d+)", url or "")
+    return int(m.group(1)) - 600 if m else time.time() + 3000
+
+
 def youtube(video_id):
+    hit = _links.get(video_id)
+    if hit and hit[0] > time.time():
+        return dict(hit[1], kept=True)
+    out = _youtube(video_id)
+    if out.get("streamUrl"):
+        _links[video_id] = (_expiry(out["streamUrl"]), dict(out))
+        if len(_links) > 2000:
+            for k in sorted(_links, key=lambda k: _links[k][0])[:500]:
+                _links.pop(k, None)
+    return out
+
+
+def drop_link(video_id):
+    _links.pop(video_id, None)
+
+
+def _youtube(video_id):
     try:
         return youtube_direct(video_id)
     except Exception as e:  # noqa: BLE001 - any failure falls back to the slow, sure path
@@ -358,6 +385,7 @@ def _resolve(body, find_video, cache, search, t0):
                 return out
             except Exception:  # noqa: BLE001 - gone or moved: forget it and look again
                 cache.drop(artist, title)
+                drop_link(hit.get("videoId", ""))
         vid = None
         if search:
             try:

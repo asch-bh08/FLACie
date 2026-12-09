@@ -107,6 +107,23 @@ class DirectClientsTest(unittest.TestCase):
             self.assertEqual(fastlink.youtube("x")["via"], "yt-dlp")
 
 
+class KeptLinkTest(unittest.TestCase):
+    def test_a_repeat_ask_reuses_the_link_until_its_expiry(self):
+        fastlink._links.clear()
+        url = "https://rr1.googlevideo.com/videoplayback?expire=%d&id=x" % (time.time() + 7200)
+        with mock.patch.object(fastlink, "_youtube", return_value={"streamUrl": url, "via": "direct:x"}) as yt:
+            fastlink.youtube("v1"); again = fastlink.youtube("v1")
+        self.assertEqual(yt.call_count, 1)
+        self.assertTrue(again["kept"])
+
+    def test_an_expiring_link_is_fetched_again(self):
+        fastlink._links.clear()
+        url = "https://rr1.googlevideo.com/videoplayback?expire=%d&id=x" % (time.time() + 300)   # inside the 10 min margin
+        with mock.patch.object(fastlink, "_youtube", return_value={"streamUrl": url}) as yt:
+            fastlink.youtube("v2"); fastlink.youtube("v2")
+        self.assertEqual(yt.call_count, 2)
+
+
 class KeepWarmTest(unittest.TestCase):
     def test_searches_each_round_and_refreshes_an_old_visitor(self):
         with mock.patch.object(fastlink, "ytmusic_search") as sr, mock.patch.object(fastlink, "visitor") as vi:

@@ -26,7 +26,7 @@ object KitTokens {
     val glassFill = androidx.compose.ui.graphics.Color(0x0FFFFFFF); val glassRim = androidx.compose.ui.graphics.Color(0x24FFFFFF)
     /** The five text styles (sp): title and section serif, body and small sans, label mono caps. */
     /** The type hierarchy (phone sizes in sp): display, title, section, item, body, meta, label, lyrics. */
-    const val TYPE_DISPLAY = 34f; const val TYPE_TITLE = 30f; const val TYPE_SECTION = 24f; const val TYPE_ITEM = 16f; const val TYPE_BODY = 15f; const val TYPE_META = 13f; const val TYPE_LABEL = 11f; const val TYPE_LYRICS = 20f
+    const val TYPE_DISPLAY = 34f; const val TYPE_TITLE = 30f; const val TYPE_SECTION = 24f; const val TYPE_ITEM = 16f; const val TYPE_BODY = 15f; const val TYPE_META = 13f; const val TYPE_LABEL = 11f; const val TYPE_LYRICS = 26f
     /** Spacing (dp): the page's side margin, between sections, inside a card, and the gaps 1-5. */
     val spacePage = 16.dp; val spaceSection = 28.dp; val spaceCard = 16.dp
     val gaps = listOf(4.dp, 8.dp, 12.dp, 16.dp, 24.dp)

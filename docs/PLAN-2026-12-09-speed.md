@@ -40,6 +40,12 @@ the 1st), SoundCloud "no match" 3 s, a DRM SoundCloud track failed after 14 s.
 - Any search result (FLACie catalogue = Deezer/Spotify names, YouTube, SoundCloud) starts in about the library's time: the stream is
   found and its first audio fetched before the tap (top results when results show, the next songs in a queue/playlist/DJ ahead of time),
   and the download runs behind it.
+- Keep the stream (owner 9 Dec): the bytes frank streams are the same file yt-dlp would fetch, so frank writes them to disk as it serves
+  them, fills any parts the player skipped over itself, and files the finished copy into the library (tags, cover; HLS remuxed to .m4a).
+  One fetch, not two: no second yt-dlp download. That copy is the song for anything with no lossless version (SoundCloud remixes,
+  unpopular songs), and it still gets its chance to be upgraded later.
+- Play a Soulseek file while it arrives: where there is no quick stream, start on the lossless file itself once its first bytes are in
+  (about 4-5 s), with a few seconds of buffer so a slow peer doesn't stall; where there is a quick stream, hand over to the Soulseek file.
 - Swap to the lossless file mid-song when it lands (exists: LosslessAlign 0.85).
 - Every library song gets its chance to be lossless: a background "upgrade" pass finds lossy library songs (MP3/AAC/Opus) and quietly
   looks for a lossless copy of the same recording (same length, same match check), swapping the file in place, a few at a time when

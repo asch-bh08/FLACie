@@ -30,7 +30,8 @@ public interface IDownloads
     void Song(UserSession s, CatalogSong song, bool hiRes = false, bool fallbackToNormal = true, string kind = "Search");
     void Album(UserSession s, CatalogAlbum album);
     /// <summary>The song at a SoundCloud or YouTube link (<see cref="PlaylistLinks.SongLink"/>), fetched as it is.</summary>
-    void Link(UserSession s, string url);
+    /// <summary>[title]/[artist]/[art]: what the row showed, so the job is named as the song (9 Dec: no source line or address for anyone).</summary>
+    void Link(UserSession s, string url, string? title = null, string? artist = null, string? art = null);
     Task FetchSongAsync(UserSession s, string kind, string artist, string title, string album, string? artUrl, long durationMs, CancellationToken ct = default);
     /// <summary>This server downloads music at all (the Dashboard's "Allow downloads", see <see cref="DownloadPolicy"/>). When false the pages show no
     /// download buttons and no "set up downloads" hints: to the person using it, FLACie is simply a player of the music they have.</summary>

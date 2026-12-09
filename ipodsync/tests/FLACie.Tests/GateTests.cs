@@ -50,6 +50,42 @@ public class GateTests
         Assert.Equal(0, g.Metrics().InFlight);
     }
 
+    // 9 Dec: Jellyfin's library count/listing takes 6-12 s while it scans. It is background work and heavy by nature; it used to halve the limit
+    // (5 -> 2 -> 1), so pages, search and the playing song queued behind it ("everything is slow").
+    [Fact]
+    public async Task A_slow_background_listing_does_not_shrink_the_limit_or_hold_the_song()
+    {
+        long now = 0;
+        var g = new JellyfinGate(new GateOptions { InitialLimit = 5 }) { NowMs = () => now };
+        await g.RunAsync(GatePriority.Background, _ => { now += 12_000; return Task.FromResult(1); }, default);
+        await g.RunAsync(GatePriority.Background, _ => { now += 12_000; return Task.FromResult(1); }, default);
+        Assert.Equal(5, g.Limit);
+        // and what's on screen is not treated as a slow server afterwards
+        var ran = false;
+        await g.RunAsync(GatePriority.Background, _ => { ran = true; return Task.FromResult(1); }, default).WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.True(ran);
+    }
+
+    [Fact]
+    public async Task The_playing_song_has_a_slot_even_when_the_limit_is_full()
+    {
+        var g = new JellyfinGate(new GateOptions { InitialLimit = 1, MinLimit = 1 });
+        var hold = new TaskCompletionSource<int>();
+        var slow = g.RunAsync(GatePriority.Visible, _ => hold.Task, default);
+        var song = await g.RunAsync(GatePriority.Playing, _ => Task.FromResult(7), default).WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.Equal(7, song);
+        hold.SetResult(1); await slow;
+    }
+
+    [Fact]
+    public async Task A_slow_visible_request_still_shrinks_the_limit()
+    {
+        long now = 0;
+        var g = new JellyfinGate(new GateOptions { InitialLimit = 4 }) { NowMs = () => now };
+        await g.RunAsync(GatePriority.Visible, _ => { now += 5_000; return Task.FromResult(1); }, default);
+        Assert.Equal(2, g.Limit);
+    }
+
     [Fact]
     public async Task The_song_playing_goes_first_then_what_is_visible_then_background_work()
     {
@@ -62,7 +98,7 @@ public class GateTests
         var vis = Queue("visible", GatePriority.Visible);
         var play = Queue("playing", GatePriority.Playing);
         await Task.Delay(30);
-        Assert.Empty(order);
+        Assert.Equal(["playing"], order);   // the song has its own slot beyond the limit (9 Dec): it doesn't wait for the full queue
         h.Release();
         await Task.WhenAll(first, bg, vis, play).WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal(["playing", "visible", "background"], order);

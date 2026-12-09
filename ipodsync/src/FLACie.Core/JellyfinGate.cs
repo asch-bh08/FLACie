@@ -82,6 +82,9 @@ public sealed class JellyfinGate
     sealed class Waiter { public required GatePriority P; public bool Probe; public TaskCompletionSource<bool> Start = new(TaskCreationOptions.RunContinuationsAsynchronously); public LinkedListNode<Waiter>? Node; }
 
     public int Limit { get { lock (lk) return limit; } }
+
+    /// <summary>How long requests waited for their turn, by priority (the last 500 of each): what "everything is slow" feels like.</summary>
+    public GateWaits Waits { get; } = new();
     public BreakerState Breaker { get { lock (lk) { Tick(); return state; } } }
     public GateMetrics Metrics() { lock (lk) { Tick(); return new(queues.Sum(q => q.Count), inFlight, peak, limit, state, retries, coalescedCount, fastFails, ewma, queues[2].Count + queues[3].Count); } }
 
@@ -97,8 +100,10 @@ public sealed class JellyfinGate
         var allowed = maxRetries ?? Options.MaxRetries;
         for (var attempt = 0; ; attempt++)
         {
+            var asked = NowMs();
             var probe = await AcquireAsync(priority, ct);
             var t0 = NowMs();
+            Waits.Add(priority, t0 - asked);
             Exception? fail = null, thrown = null; T result = default!; var ok = false;
             try { result = await send(ct); fail = classify?.Invoke(result); ok = fail is null; }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { Release(priority, t0, Outcome.Neutral, slowMs, probe); throw; }
@@ -224,7 +229,7 @@ public sealed class JellyfinGate
             }
             else
             {
-                while (inFlight < limit)
+                while (inFlight < limit + 1)
                 {
                     if (state == BreakerState.HalfOpen && probeInFlight) break;
                     // the most important waiter that may run now; a held background waiter does not block a prefetch behind it
@@ -232,6 +237,7 @@ public sealed class JellyfinGate
                     foreach (var q in queues)
                     {
                         if (q.Count == 0) continue;
+                        if (inFlight >= Cap(q.First!.Value.P)) continue;
                         if (MayRun(q.First!.Value.P)) { from = q; break; }
                         hold = true;
                     }
@@ -250,6 +256,10 @@ public sealed class JellyfinGate
         if (failed is not null) foreach (var w in failed) w.Start.TrySetException(new JellyfinUnavailableException(failWait));
         if (grant is not null) foreach (var w in grant) w.Start.TrySetResult(w.Probe);
     }
+
+    /// <summary>How many may be in flight when this one starts (as the phone's gate): the song playing always has one slot beyond the limit,
+    /// so one slow call cannot hold the music (9 Dec). lk held.</summary>
+    int Cap(GatePriority p) => p == GatePriority.Playing ? limit + 1 : limit;
 
     bool MayRun(GatePriority p) => p switch   // lk held
     {
@@ -275,7 +285,15 @@ public sealed class JellyfinGate
             inFlight--; if (p == GatePriority.Background) bgInFlight--; if (p == GatePriority.Prefetch) preInFlight--;
             var ms = Math.Max(0, NowMs() - startedAt);
             if (slowMs is > 0 && slowMs.Value > Options.SlowMs) ms = ms * Options.SlowMs / slowMs.Value;   // a big answer is judged by its own yardstick
-            if (o != Outcome.Neutral)
+            // Background and prefetch work that answered is not a reading of Jellyfin's speed: the library count and listing take 6-12 s while
+            // Jellyfin scans, and used to halve the limit (5 -> 2 -> 1), so pages, search and the playing song queued behind them (9 Dec,
+            // "everything is slow"). It still closes the breaker and clears failures; only what people wait for moves the limit.
+            if (o == Outcome.Success && p is GatePriority.Background or GatePriority.Prefetch)
+            {
+                consecutiveFailures = 0;
+                if (state != BreakerState.Closed) { state = BreakerState.Closed; probeInFlight = false; }
+            }
+            else if (o != Outcome.Neutral)
             {
                 ewma = haveEwma ? ewma * 0.8 + ms * 0.2 : ms; haveEwma = true; lastSampleAt = NowMs();
                 if (o == Outcome.Success && ms <= Options.SlowMs)
@@ -331,5 +349,25 @@ public sealed class GatedHandler(JellyfinGate gate) : DelegatingHandler
         if (!request.Options.TryGetValue(JellyfinClient.GateKey, out var on) || !on) return await base.SendAsync(request, ct);
         return await gate.RunAsync(JellyfinGate.Current, c => base.SendAsync(request, c), ct, maxRetries: 0,
             classify: r => (int)r.StatusCode >= 500 || r.StatusCode == HttpStatusCode.TooManyRequests ? new JellyfinHttpException(r.StatusCode, $"{(int)r.StatusCode}") : null);
+    }
+}
+
+/// <summary>The last waits for a slot, per priority, for the speed log and the admin load page.</summary>
+public sealed class GateWaits
+{
+    readonly Queue<long>[] q = [new(), new(), new(), new()];
+    public void Add(GatePriority p, long ms) { var b = q[(int)p]; lock (b) { b.Enqueue(ms); if (b.Count > 500) b.Dequeue(); } }
+    /// <summary>"playing n=12 median 0 p90 3 max 40 ms; visible ..." (priorities with nothing yet are left out).</summary>
+    public string Report()
+    {
+        var parts = new List<string>();
+        for (var i = 0; i < q.Length; i++)
+        {
+            long[] v; lock (q[i]) v = [.. q[i]];
+            if (v.Length == 0) continue;
+            Array.Sort(v);
+            parts.Add($"{((GatePriority)i).ToString().ToLowerInvariant()} n={v.Length} median {v[v.Length / 2]} p90 {v[(int)(v.Length * 0.9)]} max {v[^1]} ms");
+        }
+        return string.Join("; ", parts);
     }
 }

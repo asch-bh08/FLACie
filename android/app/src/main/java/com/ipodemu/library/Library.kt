@@ -337,11 +337,18 @@ class Library(ctx: Context, val art: ArtCache) {
         if (title.isBlank()) return
         val asked = System.currentTimeMillis()
         scope.launch {
-            val ok = try { withContext(Dispatchers.IO) { web.hasStream(artist, title, durationMs) } } catch (_: Exception) { false }
-            if (!ok || !TapToEar.inTime(asked, System.currentTimeMillis())) return@launch
+            val info = try { withContext(Dispatchers.IO) { web.hasStream(artist, title, durationMs) } } catch (_: Exception) { null }
+            if (info == null || !TapToEar.inTime(asked, System.currentTimeMillis())) return@launch
             val t = TapToEar.track(prefs.flacieWebUrl, artist, title, album, durationMs)
+            TapToEar.remember(t, info)
             withContext(Dispatchers.Main) { play(t) }
         }
+    }
+
+    /** Tap-to-ear ahead: asks FLACie Web for the links of songs a tap may come for (artist, title, duration), so the tap's own ask is answered from its cache. */
+    fun streamAhead(songs: List<Triple<String, String, Long>>) {
+        if (songs.isEmpty() || !web.available) return
+        songs.forEach { (a, t, d) -> scope.launch(Dispatchers.IO) { try { web.hasStream(a, t, d) } catch (_: Exception) { } } }
     }
 
     /** Search's per-song Download. Several can run at once; each reports under its own key. */

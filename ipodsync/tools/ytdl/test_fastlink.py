@@ -68,5 +68,26 @@ class ResolveTest(unittest.TestCase):
         self.assertEqual(out["videoId"], "old")
 
 
+class SoundCloudPickTest(unittest.TestCase):
+    def track(self, *protos):
+        return {"policy": "ALLOW", "duration": 200000, "full_duration": 200000, "permalink_url": "https://soundcloud.com/a/b", "track_authorization": "x",
+                "media": {"transcodings": [{"url": f"https://api-v2.soundcloud.com/media/{p}", "format": {"protocol": p, "mime_type": "audio/mpeg"}} for p in protos]}}
+
+    def test_prefers_plain_mp3(self):
+        with mock.patch.object(fastlink, "_sc_api", side_effect=lambda path, q: {"url": "https://cdn/" + path.rsplit("/", 1)[1]}):
+            out = fastlink._sc_link(self.track("hls", "progressive"))
+        self.assertEqual(out["container"], "mp3")
+
+    def test_hls_only_refused_when_not_allowed(self):
+        with mock.patch.object(fastlink, "_sc_api", return_value={"url": "https://cdn/x"}):
+            with self.assertRaises(LookupError):
+                fastlink._sc_link(self.track("hls"), allow_hls=False)
+
+    def test_hls_only_falls_back_to_youtube(self):
+        with mock.patch.object(fastlink, "soundcloud", side_effect=LookupError("hls only")), mock.patch.object(fastlink, "youtube", side_effect=lambda v: {"videoId": v}):
+            out = fastlink.resolve_link({"url": "https://soundcloud.com/a/b", "artist": "a", "title": "b", "hls": False}, lambda a, t: "yt")
+        self.assertEqual((out["videoId"], out["fellBackFrom"]), ("yt", "soundcloud"))
+
+
 if __name__ == "__main__":
     unittest.main()

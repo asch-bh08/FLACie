@@ -571,4 +571,5 @@ class Server(socketserver.ThreadingMixIn, socketserver.TCPServer):
 
 
 with Server(("0.0.0.0", 8091), Handler) as httpd:
+    threading.Thread(target=fastlink.warm, daemon=True).start()
     httpd.serve_forever()

@@ -13,6 +13,24 @@ object TapToEar {
     fun query(artist: String, title: String, durationMs: Long): String =
         "artist=${URLEncoder.encode(artist, "UTF-8")}&title=${URLEncoder.encode(title, "UTF-8")}&dur=${durationMs / 1000}"
 
+    /** What FLACie Web said would play: the live badge names the real stream (owner: badges must name the real file). */
+    data class Info(val source: String, val format: String, val kbps: Int)
+
+    fun parseInfo(json: String): Info? = try {
+        val o = org.json.JSONObject(json)
+        Info(o.optString("source"), o.optString("format"), o.optInt("bitrate"))
+    } catch (_: Exception) { null }
+
+    private val infos = java.util.concurrent.ConcurrentHashMap<String, Info>()
+    fun remember(t: Track, i: Info) { infos[t.path] = i }
+
+    /** "Streaming · YouTube · AAC 131k", or plain "Streaming" for a stream we know nothing more about. */
+    fun label(t: Track): String = infos[t.path]?.let { i ->
+        listOfNotNull("Streaming", sourceName(i.source), listOf(i.format, if (i.kbps > 0) "${i.kbps}k" else "").filter { it.isNotBlank() }.joinToString(" ").ifBlank { null }).joinToString(" · ")
+    } ?: "Streaming"
+
+    private fun sourceName(s: String) = when (s.lowercase()) { "youtube" -> "YouTube"; "soundcloud" -> "SoundCloud"; "" -> null; else -> s }
+
     fun inTime(askedAtMs: Long, nowMs: Long): Boolean = nowMs - askedAtMs <= BUDGET_MS
 
     /** The temporary song that plays the stream; its path is the proxy address, so the player sends the account's token with it. */

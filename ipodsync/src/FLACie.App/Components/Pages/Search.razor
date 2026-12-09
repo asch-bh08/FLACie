@@ -122,6 +122,13 @@ else
     /// Download, as before; and when FLACie Web finds a stream link within about 2 s (tap-to-ear), the song plays from it at once while the download runs.
     /// No link, or slow: only the download, exactly as before.
     /// </summary>
+    /// <summary>Tap-to-ear: the top 3 songs you don't have get their links found now (nothing plays), so a tap on one starts in about 0.2 s.</summary>
+    void ResolveAhead(IReadOnlyList<CatalogSong> songs)
+    {
+        if (!Downloads.Allowed || !Session.Services.Any || Provider.GetService(typeof(ITapToEar)) is not ITapToEar tap) return;
+        foreach (var s in songs.Take(3)) _ = Task.Run(async () => { try { await tap.StreamUrl(Session, s.Artist, s.Title, s.DurationMs); } catch (Exception) { } });
+    }
+
     async Task GetSong(CatalogSong s)
     {
         Downloads.Song(Session, s);
@@ -337,6 +344,7 @@ else
             // (the library's own match index, not every song's key worked out again on each search)
             var haveAlbums = Lib.Albums.Select(a => a.Tracks[0].AlbumKey).ToHashSet();
             webSongs = songs.Where(s => Lib.Find(s.Title, s.Artist) is null).ToList();
+            ResolveAhead(webSongs);
             askedSong = SearchLayout.AskedSong(query, Lib.Search(query, Session.SearchBoost()).Songs.FirstOrDefault()?.Title);
             webAlbums = albums.Where(a => !haveAlbums.Contains(Matching.PrimaryArtist(a.Artist) + "|" + Matching.AlbumNorm(a.CleanTitle))).ToList();
             webBusy = false;

@@ -71,7 +71,7 @@ public sealed class SessionStore(JellyfinClient jf, ILogger<SessionStore> log, I
                 {
                     log.LogWarning(e, "Loading library failed");
                     // Jellyfin refused this sign-in (a token it has since dropped): do not keep the half-loaded session, or the next sign-in of the same user would reuse its dead token
-                    if (e is UnauthorizedAccessException) Drop(p, key, us);
+                    if (e is UnauthorizedAccessException) { us.MarkSignInRefused(); Drop(p, key, us); }
                 }
                 imports.Resume(us);
                 try { await imports.HealAsync(us); } catch (Exception e) { log.LogWarning(e, "Checking import playlists failed"); }

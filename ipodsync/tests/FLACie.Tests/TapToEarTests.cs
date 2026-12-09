@@ -97,3 +97,15 @@ public class TapToEarTests
         Assert.Equal(0, body.Length);
     }
 }
+
+public class StreamLabelTests
+{
+    static FLACie.Core.Track T(string path) => new(path, "Chandelier", "Sia", "", "Sia", 0, 0, 216000, 0, null, 0, FLACie.Core.TrackSource.Cloud);
+
+    [Fact]
+    public void Names_the_real_stream() =>
+        Assert.Equal("Streaming · YouTube · AAC 131k", FLACie.Core.StreamLabel.Of(T("/api/stream?artist=Sia&title=Chandelier&dur=216&src=youtube&fmt=AAC&kbps=131")));
+
+    [Fact]
+    public void A_download_is_plain_streaming() => Assert.Equal("Streaming", FLACie.Core.StreamLabel.Of(T("https://mover/file?path=x.flac")));
+}

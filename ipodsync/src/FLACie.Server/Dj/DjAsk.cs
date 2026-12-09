@@ -9,7 +9,7 @@ using FLACie.Server.Alexa;
 namespace FLACie.Server.Dj;
 
 /// <summary>What a request to the DJ is about. The names (snake case) are also what the text model may answer with.</summary>
-public enum AskIntent { Play, Playlist, Favourites, Loved, MostPlayed, Unheard, ShuffleLibrary, Mood, Next, Pause, Resume, VolumeUp, VolumeDown, WhatsThis, WhoSings, MoreLike, LessLike, ThumbsDown, DjOn, DjOff, Situation, PlayFrom, AddToPlaylist, OtherOne, RemoveFromPlaylist, CreatePlaylist, FavouritesOf }
+public enum AskIntent { Play, Playlist, Favourites, Loved, MostPlayed, Unheard, ShuffleLibrary, Mood, Next, Pause, Resume, VolumeUp, VolumeDown, WhatsThis, WhoSings, MoreLike, LessLike, ThumbsDown, DjOn, DjOff, Situation, PlayFrom, AddToPlaylist, OtherOne, RemoveFromPlaylist, CreatePlaylist, FavouritesOf, PlaylistFavsFirst }
 
 /// <summary>A request understood: the intent, and what it is about (the song, artist or album for Play, the playlist's name, the mood's words, the
 /// situation: car, night, morning, workout, chill or none). [Key]: a learned request's phrase; [Vibe]: "high" or "low" when the words say.</summary>
@@ -113,6 +113,8 @@ public static partial class DjAskRules
     [GeneratedRegex(@"\s+(?:and |then |and then )+(?=shuffle\b|play\b|put\b)")] private static partial Regex NextAsk();
     [GeneratedRegex(@"^shuffle\b")] private static partial Regex ShuffleAsk();
     // F12: "remove this from the playlist", "take toxic off my pop playlist"; "make a backroads playlist", "make me a playlist called backroads"
+    // "play 80s 90s playlist starting with my favs", "play my rally playlist with my favourites first", "... favs first"
+    [GeneratedRegex(@"^(?:play |put on |shuffle )?(.+?),? (?:starting with|start with|beginning with|with) (?:my |the )?(?:favourite|favorite|fave|fav)s?(?: songs| ones)?(?: first)?$|^(?:play |put on |shuffle )?(.+?),? (?:my )?(?:favourite|favorite|fave|fav)s? first$")] private static partial Regex FavsFirstRx();
     [GeneratedRegex(@"^(?:remove|take|delete|get rid of) (.+?) (?:from|off|out of) (?:my |the |this )?(.+?)(?: playlist)?$")] private static partial Regex RemoveRx();
     [GeneratedRegex(@"^(?:make|create|start|build)(?: me)? (?:a |an |my )?(?:new )?(?:playlist (?:called |named |for )?(.+)|(.+?) playlist)$")] private static partial Regex CreateRx();
     [GeneratedRegex(@"^add (.+?) to (?:my |the )?(.+?)(?: playlist)?( (?:and |then )+(?:play it|put it on|play|queue it)(?: next| after this)?)?$")] private static partial Regex AddRx();
@@ -188,6 +190,8 @@ public static partial class DjAskRules
         // two asks in one breath ("play some Prodigy and play Smack My Bitch Up"): the first is done
         if (TwoAsks().Match(s) is { Success: true } two) s = two.Groups[1].Value.Trim();
         foreach (var (rx, intent) in Fixed) if (rx.IsMatch(s)) return new(intent);
+        if (FavsFirstRx().Match(s) is { Success: true } ff && ff.Groups[1].Value.Trim() is { Length: > 0 } ffw)
+            return new(AskIntent.PlaylistFavsFirst, Regex.Replace(ffw, @"(?:^(?:my|the) | playlist$)", "").Trim());
         if (PlaylistRx().Match(s) is { Success: true } pm)
         {
             var name = (pm.Groups[1].Success ? pm.Groups[1].Value : pm.Groups[2].Value).Trim();
@@ -622,8 +626,13 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
 
     async Task<DjAskAnswer> RunAsync(IDjAskUser u, AskParse p, Track? cur, IReadOnlyList<string> recent, CancellationToken ct, string text = "")
     {
+        // the owner's own playlist names come before styles, eras and moods (9 Dec: "80s 90s rally" is their playlist "80s 90s rally music",
+        // not 80s and 90s songs); only when no playlist has most of the words is it the style
+        if (p.Intent is AskIntent.Play or AskIntent.Mood or AskIntent.Situation && p.What is { Length: > 0 } saidName && LoosePlaylist(u, saidName) is { } ownList)
+            return Playlist(u, ownList.Name);
         switch (p.Intent)
         {
+            case AskIntent.PlaylistFavsFirst: return FavsFirst(u, p.What ?? "", text);
             case AskIntent.Next: return new(DjAskDo.Next, "");
             case AskIntent.Pause: return new(DjAskDo.Pause, "");
             case AskIntent.Resume: return new(DjAskDo.Resume, "");
@@ -851,8 +860,57 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
         return paths.Count == 0 ? DjAskAnswer.Said($"Your {pl.Name} playlist has nothing I can play yet.") : new(DjAskDo.Play, $"Here's your {pl.Name} playlist.", paths, pl.Name);
     }
 
+    /// <summary>
+    /// The playlist whose name holds the words said, or most of them ("80s 90s rally" and "80s 90s playlist" both find "80s 90s rally music"):
+    /// every said word in the name, or at least two and two thirds of them; one word alone only for a name of one or two words ("the 80s" stays the
+    /// era beside "80s 90s rally music"). "playlist", "my", "the" and "songs" are not name words. Null when none does.
+    /// </summary>
+    public static Playlist? LoosePlaylist(IDjAskUser u, string said)
+    {
+        static string[] Words(string x) => Regex.Split(Matching.NormTitle(x), @"[^\p{L}\p{N}']+").Where(w => w.Length > 0 && w is not ("my" or "the" or "a" or "playlist" or "list" or "songs" or "song" or "please")).ToArray();
+        var asked = Words(said);
+        if (asked.Length == 0) return null;
+        Playlist? best = null; var bestScore = 0.0;
+        foreach (var pl in u.Playlists)
+        {
+            var name = Words(pl.Name).ToHashSet();
+            if (name.Count == 0) continue;
+            var hit = asked.Count(name.Contains);
+            if (!(hit == asked.Length || (hit >= 2 && hit * 3 >= asked.Length * 2))) continue;
+            if (asked.Length == 1 && name.Count > 2) continue;   // one word ("80s") is a playlist only when the name is about that word; else the era
+            var score = hit / (double)asked.Length + hit / (double)name.Count * 0.01;   // all said words first, then the closest name
+            if (score > bestScore) { bestScore = score; best = pl; }
+        }
+        return best;
+    }
+
+    /// <summary>"Play 80s 90s playlist starting with my favs": the playlist's favourites first in the recommender's order (shuffled when asked),
+    /// then the rest of it (shuffled when asked, else in its own order).</summary>
+    DjAskAnswer FavsFirst(IDjAskUser u, string name, string text)
+    {
+        if (PlaylistFor(u, name) is not { } pl) return DjAskAnswer.Said($"I can't find a playlist called {name}.");
+        var songs = PathsOf(u, pl).Select(u.Find).OfType<Track>().ToList();
+        if (songs.Count == 0) return DjAskAnswer.Said($"Your {pl.Name} playlist has nothing I can play yet.");
+        var shuffle = Regex.IsMatch(DjAskRules.Normalise(text), @"shuffle");
+        var favs = FavouritesIn(u, songs);
+        if (shuffle) favs = favs.OrderBy(_ => Random.Shared.Next()).ToList();
+        var rest = songs.Where(t => !favs.Contains(t)).ToList();
+        if (shuffle) rest = rest.OrderBy(_ => Random.Shared.Next()).ToList();
+        var say = favs.Count == 0 ? $"None of {pl.Name} is in your favourites yet, so here it is." : $"Your favourites from {pl.Name} first, then the rest.";
+        return new(DjAskDo.Play, say, [.. favs.Select(t => t.Path), .. rest.Select(t => t.Path)], pl.Name);
+    }
+
+    /// <summary>The songs of [scope] the person loves most: hearted ones first, in the recommender's order (DjFavourites.Rank).</summary>
+    List<Track> FavouritesIn(IDjAskUser u, IReadOnlyList<Track> scope)
+    {
+        var hearted = u.Favourites.Select(Matching.MatchKey).ToHashSet();
+        var inIt = scope.Where(t => hearted.Contains(Matching.MatchKey(t))).ToList();
+        return inIt.Count == 0 ? [] : DjFavourites.Rank(u, inIt, now()).Where(inIt.Contains).Concat(inIt).Distinct().ToList();
+    }
+
     Playlist? PlaylistFor(IDjAskUser u, string name)
     {
+        if (LoosePlaylist(u, name) is { } loose) return loose;
         var m = MatcherFor(u).Match(new VoiceQuery(null, null, null, name, null, null, null));
         return m.Decision == Decision.NotFound ? null : m.Ranked[0].Item as Playlist;
     }
@@ -983,7 +1041,15 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
         static string Key(string s) { var n = Matching.NormTitle(s); return n.StartsWith("the ") ? n[4..] : n; }
         var songs = u.Songs.Where(Playable).ToList();
         List<Track> scope; string name;
-        if (DjFavourites.Decade(what) is { } y) { scope = songs.Where(t => t.Year >= y && t.Year <= y + 9).ToList(); name = $"{y % 100:00}s"; }
+        what = Regex.Replace(what.Trim(), @"^(?:the|my) ", "");
+        // a playlist of theirs by (most of) that name comes first: its hearted songs (9 Dec, owner: "play my favs from 80s 90s playlist")
+        if (LoosePlaylist(u, what) is { } pl && PathsOf(u, pl).Select(u.Find).OfType<Track>().ToList() is { Count: > 0 } inList)
+        {
+            var favs = FavouritesIn(u, inList);
+            if (favs.Count > 0) return new(DjAskDo.Play, $"Your favourites from {pl.Name}.", favs.Select(t => t.Path).ToList(), $"Your favourites from {pl.Name}");
+            scope = inList; name = pl.Name;
+        }
+        else if (DjFavourites.Decade(what) is { } y) { scope = songs.Where(t => t.Year >= y && t.Year <= y + 9).ToList(); name = $"{y % 100:00}s"; }
         else if (songs.Where(t => Key(Matching.PrimaryArtist(t.Artist)) == Key(what) || Key(t.AlbumArtist) == Key(what)).ToList() is { Count: > 0 } byArtist)
         { scope = byArtist; name = byArtist.GroupBy(t => t.AlbumArtist.Length > 0 ? t.AlbumArtist : t.Artist).OrderByDescending(g => g.Count()).First().Key; }
         else if (songs.Where(t => Key(t.Album) == Key(what)).ToList() is { Count: > 0 } byAlbum) { scope = byAlbum; name = byAlbum[0].Album; }

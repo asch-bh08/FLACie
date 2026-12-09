@@ -1,0 +1,52 @@
+# Plan: FLACie fast everywhere (9 Dec)
+
+Owner: "everything is slow: pages, search, playing, skipping, loading" and "every song on SoundCloud, YouTube, Deezer/Spotify should play
+with a normal loading time, like a song already in the library; lossless/Hi-Res first; every library song should get its chance to be
+lossless". And: plan first, then do it right. Nothing below is built yet.
+
+## 0. The bar: measure first
+Before any change, record these, signed in, on the web and on the phone (emulator walk + frank logs), 10 runs each, median and worst:
+- open Home, Library, an album, a playlist (tap to page drawn)
+- search: typed to results shown
+- library song: tap to first sound; skip to next song's first sound
+- not-in-library song: tap Download to first sound (tap-to-ear)
+- a download: tap to "ready to play", per source (Soulseek, YouTube, SoundCloud) and per step
+Saved as docs/audit/speed-2026-12-09.md, so every step below shows before and after against the same numbers.
+The library song's tap-to-sound is the bar the outside songs must meet.
+
+## 1. "Everything is slow": Jellyfin queue (biggest, do first)
+Found: FLACie Web sends every Jellyfin call through one queue (JellyfinGate) that halves how many may run at once whenever a call takes
+over 1.5 s. The background library check (song count + id listing, GET /Users/{id}/Items) takes 6-12 s while Jellyfin scans
+(50 times in 2 h), so the queue drops 5 -> 2 -> 1 and pages, search and the playing song wait behind it.
+- Background and prefetch calls are judged as neutral: they never shrink the queue or mark Jellyfin "slow". Visible and playing calls
+  still do. (Test written, GateTests: a 12 s background call leaves the limit at 5; a slow visible call still halves it.)
+- One slot is always kept for playing/visible: background work never takes the last one.
+- The count check runs at most every few minutes, not on every sync, and is skipped while Jellyfin is scanning.
+- "Started playing" report (0.7-2.4 s): make sure play and skip never wait for it.
+- Jellyfin itself: IntroSkipper's automatic analysis keeps a full core busy; turning it off is the owner's call.
+- Phone: check its own Jellyfin queue (JellyfinSync) has the same shrink rule; fix it the same way.
+Done when: section 0's page/search/play/skip numbers are back under 0.5 s median while Jellyfin scans.
+
+## 2. Downloads: real speed, all sources
+Measured (before today's changes, 3 downloads): Soulseek Hi-Res 6.2 s (4 s search wait), YouTube 5.1 s, a 2nd YouTube 10.3 s (waited for
+the 1st), SoundCloud "no match" 3 s, a DRM SoundCloud track failed after 14 s.
+- Per-step timings for every source (search, pick, fetch, import), like tap-to-ear's, logged and in section 0's report.
+- YouTube: several at once, not one at a time; download from the link tap-to-ear already has (no second yt-dlp search).
+- Soulseek: take the first good lossless answer instead of always waiting out the search.
+- SoundCloud: skip encrypted tracks at once (the search says so); MP3 or HLS straight from the found link (HlsFile).
+- Order stays lossless/Hi-Res first; a lossy copy is only ever a stand-in until the lossless one lands (the tap-to-ear swap).
+
+## 3. Goal: every song plays like a library song
+- Any search result (FLACie catalogue = Deezer/Spotify names, YouTube, SoundCloud) starts in about the library's time: the stream is
+  found and its first audio fetched before the tap (top results when results show, the next songs in a queue/playlist/DJ ahead of time),
+  and the download runs behind it.
+- Swap to the lossless file mid-song when it lands (exists: LosslessAlign 0.85).
+- Every library song gets its chance to be lossless: a background "upgrade" pass finds lossy library songs (MP3/AAC/Opus) and quietly
+  looks for a lossless copy of the same recording (same length, same match check), swapping the file in place, a few at a time when
+  nobody is playing. Shown in Downloads as "Upgraded to FLAC".
+- Safety (owed): ask-ahead memory capped (64 songs), back off an hour if YouTube says too many requests or asks for a bot check, an hourly
+  count of YouTube requests in the log.
+
+## Order and checks
+1 then 2 then 3, each: test first, then build, unit tests, the emulator walks (smoke, playlists, search, dj, weak), the web smoke, then
+section 0's numbers again. Web deploys at a quiet moment; the phone in the next beta (b149.30, with the low-signal branch merged).

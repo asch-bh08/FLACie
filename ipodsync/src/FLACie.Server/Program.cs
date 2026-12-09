@@ -110,6 +110,7 @@ builder.Services.AddSingleton<PublicAddress>();   // the one address the phone u
 builder.Services.AddSingleton<DownloadPolicy>();   // the server-wide "Allow downloads" switch (off on a fresh install), checked by DownloadManager
 // smart downloads: songs that arrived below Hi-Res (data/upgrades.json), and the one worker that swaps them for verified Hi-Res copies in the background
 builder.Services.AddSingleton<UpgradeStore>();
+builder.Services.AddSingleton(sp => LibraryScans.For(sp.GetRequiredService<JellyfinClient>()));
 builder.Services.AddSingleton<DownloadManager>();
 builder.Services.AddHostedService(sp =>
 {
@@ -120,7 +121,7 @@ builder.Services.AddHostedService(sp =>
         s => new FileMoverClient(hf.CreateClient("downloads"), s.Services.FileMoverUrl, s.Services.FileMoverKey),
         (s, e, lossless, ct) => new DownloadCoordinator(hf.CreateClient("downloads"), catalog, s.Services, hf.CreateClient("downloads-long")).UpgradeAsync(e.Artist, e.Title, e.Album, e.DurationMs, e.File, lossless, ct),
         // Jellyfin looks again; the profile is saved, as the swap points the playlists at the new copy
-        async s => { if (s.Jellyfin is { } a) { await jf.PostAsync(a, "/Library/Refresh", null); try { await s.SaveAsync(jf); } catch (Exception) { } } },
+        async s => { if (s.Jellyfin is { } a) { sp.GetRequiredService<LibraryScans>().Ask(a); try { await s.SaveAsync(jf); } catch (Exception) { } } },
         // what is still to play in this person's open players (a song about to be heard is upgraded first)
         s =>
         {

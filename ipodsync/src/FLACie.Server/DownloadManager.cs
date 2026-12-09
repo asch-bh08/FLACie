@@ -8,7 +8,7 @@ namespace FLACie.Server;
 /// Every download on the server comes through here (Search, Download all, charts, imports, Autoplay, Alexa, the DJ), so this is also where the
 /// server-wide "Allow downloads" switch (<see cref="DownloadPolicy"/>) is checked: while it is off nothing is fetched, whoever or whatever asks.
 /// Without a policy (the tests) downloads are allowed.</summary>
-public sealed class DownloadManager(IHttpClientFactory hf, WebCatalog catalog, DownloadLog log, JellyfinClient jf, DownloadDigest digest, DownloadPolicy? policy = null, UpgradeStore? upgrades = null) : IDownloads
+public sealed class DownloadManager(IHttpClientFactory hf, WebCatalog catalog, DownloadLog log, JellyfinClient jf, DownloadDigest digest, DownloadPolicy? policy = null, UpgradeStore? upgrades = null, LibraryScans? libraryScans = null) : IDownloads
 {
     /// <summary>What a fetch answers while the server's downloads are switched off.</summary>
     public const string OffMessage = "Downloads are turned off on this server";
@@ -75,18 +75,11 @@ public sealed class DownloadManager(IHttpClientFactory hf, WebCatalog catalog, D
         });
     }
 
-    // ---- a finished download is only a file on the NAS until Jellyfin scans it; ask for a scan soon after (once per minute at most) so the song joins the library ----
-    static long lastScanAt;
+    // ---- a finished download is only a file on the NAS until Jellyfin scans it: ask for a scan (LibraryScans never cancels one that's running) ----
+    readonly LibraryScans scans = libraryScans ?? LibraryScans.For(jf);
     void ScanSoon(UserSession s)
     {
-        if (s.Jellyfin is not { } a) return;
-        var now = Environment.TickCount64;
-        if (now - Interlocked.Read(ref lastScanAt) < 60_000) return;
-        Interlocked.Exchange(ref lastScanAt, now);
-        _ = Task.Run(async () =>
-        {
-            try { await Task.Delay(TimeSpan.FromSeconds(15)); await jf.PostAsync(a, "/Library/Refresh", null); } catch (Exception) { /* only administrators may start a scan; the next scheduled one still finds it */ }
-        });
+        if (s.Jellyfin is { } a) scans.Ask(a);
     }
 
     /// <summary>A job is over: stamp it and write it to the log.</summary>

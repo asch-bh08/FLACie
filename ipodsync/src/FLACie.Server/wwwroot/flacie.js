@@ -20,7 +20,9 @@ window.flacie = (() => {
   try { const l = parseFloat(localStorage.getItem("flacie.volLimit")); if (l > 0 && l <= 1) volLimit = l; } catch { }
   let userVolAt = -1e9;
   try { const ol = localStorage.getItem("flacie.oldLooks"); if (ol) ol.split(" ").filter(Boolean).forEach(c => document.documentElement.classList.add(c)); } catch { }
-  const applyVol = () => { audio.volume = Math.min(1, Math.max(0, Math.min(baseVolume, volLimit) * fadeGain * loudGain * xfadeGain)) * duckGain; };
+  // tap-to-ear's swap: swapGain dips ~50 ms around the change, swapMatch keeps the lossless file as loud as the stream it took over from (1 again on the next song)
+  let swapGain = 1, swapMatch = 1;
+  const applyVol = () => { audio.volume = Math.min(1, Math.max(0, Math.min(baseVolume, volLimit) * fadeGain * loudGain * xfadeGain * swapGain * swapMatch)) * duckGain; };
   // fade between songs: the end fades out and the start fades in (not across the tracks of one album); the same arithmetic as the app: cosine, over at most a third of the song
   const cosFade = (rem, f) => rem >= f ? 1 : rem <= 0 ? 0 : 0.5 - 0.5 * Math.cos(Math.PI * rem / f);
   const xfadeStep = () => {
@@ -1046,8 +1048,32 @@ window.flacie = (() => {
     pipToggle() { return pip.toggle(); },
     // the current song's synced lyrics for the mini player ([{t: ms, text}]), sent by the player bar while the mini player is open
     pipLyrics(lines) { pip.lyrics(lines); },
+    // tap-to-ear: the playing song's source becomes the lossless file at the same moment (offset worked out on the server), an equal-power dip around it.
+    // setTimeout, not animation frames: those stop in a hidden tab, which would leave it silent
+    swapTo(url, offsetSec, gain) {
+      const wasPlaying = !audio.paused;
+      const ramp = (down, done) => {
+        let i = 0;
+        const tick = () => { i++; const x = Math.min(1, i / 5); swapGain = down ? Math.cos(x * Math.PI / 2) : Math.sin(x * Math.PI / 2); applyVol(); if (x < 1) setTimeout(tick, 10); else if (done) done(); };
+        tick();
+      };
+      const go = () => {
+        const at = Math.max(0, audio.currentTime + (Number(offsetSec) || 0));
+        swapMatch = Math.min(1.41, Math.max(0.71, Number(gain) || 1));
+        selfSeek = true;
+        audio.src = url;
+        audio.addEventListener("loadedmetadata", () => { selfSeek = true; audio.currentTime = at; }, { once: true });
+        if (wasPlaying) {
+          audio.addEventListener("playing", () => ramp(false), { once: true });
+          setTimeout(() => { if (swapGain < 1) { swapGain = 1; applyVol(); } }, 4000);   // never left quiet
+          audio.play().catch(() => { swapGain = 1; applyVol(); });
+        } else { swapGain = 1; applyVol(); }
+      };
+      if (wasPlaying) ramp(true, go); else go();
+    },
     load(ref, url, title, artist, album, art, autoplay, dur, startAt, nextUrl) {
       dotnet = ref;
+      swapMatch = 1; swapGain = 1;
       pip.meta(title, artist, art);
       if ("mediaSession" in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title, artist, album, artwork: art ? [{ src: art, sizes: "500x500", type: "image/jpeg" }] : [] });
       document.title = title ? `${title} · ${artist}` : "FLACie";

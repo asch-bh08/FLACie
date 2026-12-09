@@ -12,6 +12,8 @@ public sealed record DataPaths(string Root);
 public interface ITapToEar
 {
     Task<string?> StreamUrl(UserSession s, string artist, string title, long durationMs);
+    /// <summary>Mid-song swap: ms to add to the stream's position for the same moment in [file], and the loudness match; null for no swap (another version).</summary>
+    Task<(long OffsetMs, double Gain)?> Align(UserSession s, string artist, string title, long durationMs, Track file, double streamAtSec);
 }
 
 /// <summary>Fetching songs and albums the library lacks, and how far each fetch has got (DownloadManager on the server).</summary>

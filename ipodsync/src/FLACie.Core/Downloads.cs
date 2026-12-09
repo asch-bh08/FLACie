@@ -438,6 +438,7 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
     public async Task<UpgradeCopy?> UpgradeAsync(string artist, string title, string album, long durationMs, string oldFile, bool lossless, CancellationToken ct = default)
     {
         if (!cfg.SoulseekReady) return null;
+        SlskdClient.Patiently();   // nobody is waiting on an upgrade: its searches get their whole time to find a lossless copy
         durationMs = await LengthOf(artist, title, durationMs, ct);
         var sl = Slskd; var sec = (int)(durationMs / 1000);
         var found = await SearchSong(sl, artist, title, sec, !lossless, _ => { }, ct);
@@ -459,6 +460,7 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
     /// the normal download runs instead (the same sources and order as a plain Download), so the song still arrives, just not in Hi-Res.</summary>
     public async Task DownloadHiResAsync(string artist, string title, string album, string? artUrl, long durationMs, Action<DownloadStatus> on, CancellationToken ct = default, bool fallbackToNormal = true)
     {
+        SlskdClient.Patiently();   // a fetch for later (a queue further down, Autoplay's look-ahead, an import): searches get their whole time
         on(new(DownloadStage.Requested, $"Requested “{title}” in Hi-Res"));
         durationMs = await LengthOf(artist, title, durationMs, ct);
         if (cfg.SoulseekReady)

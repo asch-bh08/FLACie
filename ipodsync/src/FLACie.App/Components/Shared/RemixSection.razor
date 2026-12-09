@@ -55,7 +55,23 @@
         catch (OperationCanceledException) { }
     }
 
-    void Get(Remixes.Track t) { asked.Add(t.Url); Downloads.Link(Session, t.Url); }
+    [Inject] PlayerState Player { get; set; } = default!;
+
+    // Download plays the exact upload at once (9 Dec: "I want the exact SoundCloud remix"), from its own SoundCloud link (HLS too), while the
+    // download runs; nothing changes when no link comes in time
+    async Task Get(Remixes.Track t)
+    {
+        asked.Add(t.Url); Downloads.Link(Session, t.Url);
+        if (Services.GetService(typeof(ITapToEar)) is not ITapToEar tap) return;
+        try
+        {
+            if (await tap.StreamUrl(Session, t.Artist, t.Title, t.DurationMs, t.Url) is not { } url) return;
+            var stream = new Track(url, t.Title, t.Artist, "", t.Artist, 0, 0, t.DurationMs, 0, null, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), TrackSource.Cloud);
+            await Player.Play([stream], 0, "Search");
+            _ = FLACie.Server.Components.Pages.Search.SwapWhenHere(tap, t.Artist, t.Title, t.DurationMs, t.Url, stream, Player, Session, InvokeAsync);
+        }
+        catch (Exception) { /* the download carries on */ }
+    }
 
     public override void Dispose() { cts?.Cancel(); base.Dispose(); }
 }

@@ -133,7 +133,12 @@ else
     /// Tap-to-ear, step 2: once the lossless file is in the library (checked every 3 s, for up to 15 minutes), it takes over mid-song if the server lines the two
     /// up (LosslessAlign); another version, or the song no longer playing, changes nothing (the file plays next time). Static: it outlives this page.
     /// </summary>
-    static async Task SwapWhenHere(ITapToEar tap, CatalogSong s, Track stream, PlayerState player, UserSession session, Func<Func<Task>, Task> dispatch)
+    static Task SwapWhenHere(ITapToEar tap, CatalogSong s, Track stream, PlayerState player, UserSession session, Func<Func<Task>, Task> dispatch) =>
+        SwapWhenHere(tap, s.Artist, s.Title, s.DurationMs, "", stream, player, session, dispatch);
+
+    /// <summary>Once the downloaded file is in the library while its stream still plays: line them up and swap mid-song (or leave the stream
+    /// playing: another version, or it never came). url: the exact upload the stream came from (a SoundCloud remix), else "".</summary>
+    public static async Task SwapWhenHere(ITapToEar tap, string artist, string title, long durationMs, string url, Track stream, PlayerState player, UserSession session, Func<Func<Task>, Task> dispatch)
     {
         try
         {
@@ -141,8 +146,8 @@ else
             {
                 await Task.Delay(3_000);
                 if (player.Current?.Path != stream.Path) return;
-                if (session.Library.Find(s.Title, s.Artist) is not { } file) continue;
-                if (await tap.Align(session, s.Artist, s.Title, s.DurationMs, file, player.Position) is not { } m) return;
+                if (session.Library.Find(title, artist) is not { } file) continue;
+                if (await tap.Align(session, artist, title, durationMs, file, player.Position, url) is not { } m) return;
                 await dispatch(() => player.SwapAsync(stream, file, m.OffsetMs, m.Gain));
                 return;
             }

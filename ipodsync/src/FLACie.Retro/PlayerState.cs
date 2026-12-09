@@ -589,7 +589,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     {
         Shuffle = !Shuffle;
         var pos = order.IndexOf(Index);
-        if (Shuffle) order = order.Count == Queue.Count && pos >= 0 ? QueueShuffle.On(order.Count, pos, Random.Shared).Select(i => order[i]).ToList() : QueueShuffle.On(Queue.Count, Index, Random.Shared);
+        if (Shuffle) order = order.Count == Queue.Count && pos >= 0 ? [.. order.Take(pos + 1), .. Mix(order.Skip(pos + 1))] : [.. Enumerable.Range(0, Math.Max(0, Index + 1)), .. Mix(Enumerable.Range(Math.Max(0, Index + 1), Math.Max(0, Queue.Count - Index - 1)))];
         else order = QueueShuffle.Off(order, pos).Order;
         DjAhead(); Changed?.Invoke();
     }
@@ -603,25 +603,32 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         Shuffle = true;
         if (fromStart)
         {
-            order = Enumerable.Range(0, Queue.Count).OrderBy(_ => Random.Shared.Next()).ToList();
+            order = Mix(Enumerable.Range(0, Queue.Count));
             DjAhead(); Changed?.Invoke();
             _ = SkipTo(order[0]);
             return;
         }
         var pos = order.IndexOf(Index);
-        order = pos < 0 ? Enumerable.Range(0, Queue.Count).OrderBy(_ => Random.Shared.Next()).ToList()
-            : [.. order.Take(pos + 1), .. order.Skip(pos + 1).OrderBy(_ => Random.Shared.Next())];
+        order = pos < 0 ? Mix(Enumerable.Range(0, Queue.Count)) : [.. order.Take(pos + 1), .. Mix(order.Skip(pos + 1))];
         DjAhead(); Changed?.Invoke();
     }
 
     public void CycleRepeat() { Repeat = (Repeat + 1) % 3; DjAhead(); Changed?.Invoke(); }
+
+    /// <summary>Queue indexes shuffled, leaning on the person's plays and skips (every song kept; see <see cref="ShuffleLean"/>).</summary>
+    List<int> Mix(IEnumerable<int> idx)
+    {
+        var w = ShuffleLean.From(session is { } s ? RetroHost.ListenLog?.Invoke(s) : null, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        var q = Queue;
+        return ShuffleLean.Order(idx, i => i >= 0 && i < q.Count ? w(q[i]) : 1, Random.Shared);
+    }
 
     /// <summary>Play order: the queue as is, or shuffled with the current song first.</summary>
     void Reorder(bool keepCurrentFirst = true)
     {
         order = Enumerable.Range(0, Queue.Count).ToList();
         if (!Shuffle) return;
-        var rest = order.Where(i => i != Index).OrderBy(_ => Random.Shared.Next()).ToList();
+        var rest = Mix(order.Where(i => i != Index));
         order = keepCurrentFirst && Index >= 0 ? [Index, .. rest] : rest;
     }
 

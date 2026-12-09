@@ -262,6 +262,7 @@ var app = builder.Build();
     var listens = app.Services.GetRequiredService<ListenLogStore>();
     var vibes = app.Services.GetRequiredService<VibeIndex>();
     AppHost.ListenLog = s => listens.Exists(s) ? listens.Read(s) : null;
+    RetroHost.ListenLog = AppHost.ListenLog;
     AppHost.Vibe = vibes.Of;
     AppHost.Imports = new ServerImports(app.Services.GetRequiredService<UserStateStore>());
     // FLACIE_WEB_PLAYLISTS=off: only FLACie's own lists (the web-smoke tests set it, so they never reach Spotify or Deezer)

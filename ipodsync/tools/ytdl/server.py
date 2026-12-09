@@ -495,7 +495,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             try:
                 body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
                 dur = int(body.get("durationSec") or 0)
-                return self._reply(200, fastlink.resolve_link(body, lambda a, t: find_video(a, t, dur), LINKS, fastlink.ytmusic_search))
+                out = fastlink.resolve_link(body, lambda a, t: find_video(a, t, dur), LINKS, fastlink.ytmusic_search)
+                if out.get("ms", 0) > 1500:  # over 1.5 s (the web gives up at 2): say which step it was
+                    print(f"slow resolve {out.get('ms')} ms {out.get('t')} via {out.get('via')}", flush=True)
+                return self._reply(200, out)
             except LookupError as e:
                 return self._reply(404, {"error": str(e)})
             except Exception as e:
@@ -571,5 +574,5 @@ class Server(socketserver.ThreadingMixIn, socketserver.TCPServer):
 
 
 with Server(("0.0.0.0", 8091), Handler) as httpd:
-    threading.Thread(target=fastlink.warm, daemon=True).start()
+    threading.Thread(target=lambda: (fastlink.warm(), fastlink.keep_warm()), daemon=True).start()
     httpd.serve_forever()

@@ -39,6 +39,20 @@ class SignalMeter(private val clock: () -> Long) {
     }
 
     companion object {
+        /** Whether a failed request to a server (FLACie Web's DJ) says the line is bad: the connection couldn't be made (no lookup, no route, the connect
+         *  timed out). A refused connection, an HTTP error or a slow answer is the server, not the signal (the dj walk, 9 Dec: FLACie Web down on a good
+         *  line was called a weak signal). The player's own stream errors count whatever they are ([PatientLoadErrorPolicy]). */
+        fun lineFailure(e: Throwable?): Boolean {
+            var c: Throwable? = e
+            for (depth in 0 until 4) {
+                val now = c ?: return false
+                if (now is java.net.UnknownHostException || now is java.net.NoRouteToHostException) return true
+                if (now is java.net.SocketTimeoutException) return (now.message ?: "").contains("connect", ignoreCase = true)
+                c = now.cause
+            }
+            return false
+        }
+
         /** A failure counts against the line for this long. */
         const val WINDOW_MS = 60_000L
         /** With this many failures and no bytes for [DEAD_MS], the network is there but passes nothing: offline. */

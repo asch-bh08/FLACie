@@ -94,14 +94,18 @@ async function main() {
   check('a good line shows no signal note', !signalText(dump()), signalText(dump()) ?? 'none');
   shot(S('01-good-line'));
 
-  // a weak line, as in the car: mobile data only (Wi-Fi off) with one bar, EDGE speed with GPRS's delay, and a slow server behind it
+  // a weak line, as in the car: one bar, EDGE speed with GPRS's delay, and a slow server behind it.
+  // (Wi-Fi stays on: with it off this emulator has no data at all, which is "no signal", not weak.)
   const weakSkips = [];
   try {
-    sh('svc wifi disable', { quiet: true }); adb(['emu', 'gsm', 'signal-profile', '1'], { quiet: true });
+    adb(['emu', 'gsm', 'signal-profile', '1'], { quiet: true });
     adb(['emu', 'network', 'speed', 'edge'], { quiet: true }); adb(['emu', 'network', 'delay', 'gprs'], { quiet: true });
     await fetch(`${MOCK}/__profile?name=slow`);
     for (let i = 0; i < 3; i++) { await sleep(2000); weakSkips.push(await skipLands(40000)); }
     check('on a weak line skipped-to songs still play (each within 40 s)', weakSkips.every((ms) => ms >= 0), weakSkips.join(', ') + ' ms');
+    // then the line gets worse: answers come slower than the 12 s read timeout, so loads fail as they do in a dead spot
+    await fetch(`${MOCK}/__config?latency=13000`);
+    for (let i = 0; i < 2; i++) { await skipLands(15000); }
     const w = await waitSignal(/^Weak signal/, 90000);
     check('a weak line says "Weak signal" under the song', !!w, w ?? 'no note in 90 s');
     shot(S('02-weak-line'));

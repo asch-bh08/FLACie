@@ -102,10 +102,27 @@ class FlacieWebClient(private val prefs: Prefs) {
     /** Tap-to-ear: true when FLACie Web has a stream link for the song (it answers within about 2 s, or no). */
     fun hasStream(artist: String, title: String, durationMs: Long, url: String = ""): TapToEar.Info? {
         if (!available) return null
-        val c = open("/api/stream/link?" + TapToEar.query(artist, title, durationMs, url), "GET")
-        c.connectTimeout = 2_000; c.readTimeout = 2_500
-        return try { if (c.responseCode == 200) TapToEar.parseInfo(c.inputStream.bufferedReader().readText()) ?: TapToEar.Info("", "", 0) else null } catch (_: Exception) { null } finally { c.disconnect() }
+        return linkOn(streamLink(artist, title, durationMs, url))
     }
+
+    /**
+     * [hasStream] for search's ask-ahead (cold tap, 9 Dec): when its coroutine is cancelled (the row scrolled away, new results) the connection is
+     * closed at once, so FLACie Web drops the look-up too unless a tap is waiting on it. A blocking read would otherwise run on to its timeout.
+     */
+    suspend fun hasStreamOrStop(artist: String, title: String, durationMs: Long, url: String = ""): TapToEar.Info? {
+        if (!available) return null
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val c = streamLink(artist, title, durationMs, url)
+            val h = coroutineContext[kotlinx.coroutines.Job]?.invokeOnCompletion { c.disconnect() }
+            try { linkOn(c) } finally { h?.dispose() }
+        }
+    }
+
+    private fun streamLink(artist: String, title: String, durationMs: Long, url: String) =
+        open("/api/stream/link?" + TapToEar.query(artist, title, durationMs, url), "GET").apply { connectTimeout = 2_000; readTimeout = 2_500 }
+
+    private fun linkOn(c: HttpURLConnection): TapToEar.Info? =
+        try { if (c.responseCode == 200) TapToEar.parseInfo(c.inputStream.bufferedReader().readText()) ?: TapToEar.Info("", "", 0) else null } catch (_: Exception) { null } finally { c.disconnect() }
 
     fun startDownload(artist: String, title: String, album: String, durationMs: Long, mode: String, artUrl: String? = null): String {
         val c = open("/api/download", "POST")

@@ -1008,6 +1008,8 @@ window.flacie = (() => {
   }
   let outside = null, pendingLoad = 0, lastLoadAt = -1e9;
   let ipod = null, touchOs = null;
+  // Search's ask-ahead watchers (aheadWatch), one per group of rows
+  const aheads = {};
   // The next song's first bytes are fetched early (a second audio element, preload=auto), so a skip starts at once. One prefetch at a time, started only
   // once the current song can play (the song asked for gets the connection and the server first), and replaced, never added to, when the queue moves on.
   // A song the pointer rests on (150 ms, so a sweep across a shelf fetches nothing) or the keyboard reaches: its start is fetched as an early read, which the
@@ -1729,6 +1731,35 @@ window.flacie = (() => {
       removeEventListener("pointermove", ipod.move); removeEventListener("pointerup", ipod.up); removeEventListener("pointercancel", ipod.up);
       clearInterval(ipod.timer); clearTimeout(ipod.hold); if (ipod.coast) cancelAnimationFrame(ipod.coast); try { ipod.ctx && ipod.ctx.close(); } catch { } ipod = null;
     },
+    // the cold tap (9 Dec): tells the server which rows of a group ([data-ahead=group], each with data-ahead-key) are on screen, top to bottom, so it
+    // finds their stream links before the tap (StreamAhead.cs). A row has to stay on screen 150 ms to count: a fast scroll past asks nothing.
+    aheadWatch(group, ref) {
+      if (aheads[group]) aheads[group].stop();
+      const watched = new Set(), vis = new Set();
+      let t = 0, raf = 0, dead = false;
+      const send = () => {
+        t = 0; if (dead) return;
+        const keys = [...vis].filter(e => e.isConnected).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map(e => e.dataset.aheadKey);
+        ref.invokeMethodAsync("Seen", keys).catch(() => stop());
+      };
+      const soon = () => { if (!t && !dead) t = setTimeout(send, 150); };
+      const io = new IntersectionObserver(es => { for (const e of es) { if (e.isIntersecting) vis.add(e.target); else vis.delete(e.target); } soon(); });
+      // rows come and go as results land and versions open: new ones are watched, removed ones let go (a removed row on screen is news too)
+      const scan = () => {
+        raf = 0; if (dead) return;
+        let gone = false;
+        for (const el of watched) if (!el.isConnected) { watched.delete(el); io.unobserve(el); if (vis.delete(el)) gone = true; }
+        for (const el of document.querySelectorAll('[data-ahead="' + group + '"]')) if (!watched.has(el)) { watched.add(el); io.observe(el); }
+        if (gone) soon();
+      };
+      // a row Blazor kept but gave another song (the next search's results): no scroll happened, yet what is on screen changed
+      const mo = new MutationObserver(ms => { if (ms.some(m => m.type === "attributes")) soon(); if (!raf && !dead) raf = requestAnimationFrame(scan); });
+      const stop = () => { dead = true; io.disconnect(); mo.disconnect(); clearTimeout(t); if (raf) cancelAnimationFrame(raf); if (aheads[group] && aheads[group].stop === stop) delete aheads[group]; };
+      aheads[group] = { stop };
+      mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-ahead", "data-ahead-key"] });
+      scan();
+    },
+    aheadStop(group) { if (aheads[group]) aheads[group].stop(); },
     // a grid of tiles that draws only the rows on or near the screen (Albums, Artists: TileGridBase.cs). Tells the server the grid's columns (the page's
     // own layout decides them, as many as fit), the distance from one row's top to the next, and the rows to draw: the screen's rows and one screen more
     // above and below, in steps so a scroll asks again only every few rows. The rows not drawn are the grid's padding, the height they would have.

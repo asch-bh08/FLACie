@@ -119,6 +119,11 @@ import com.ipodemu.library.WebCatalog
 import com.ipodemu.library.DownloadStage
 import com.ipodemu.library.DownloadStatus
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import androidx.compose.ui.composed
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
@@ -2633,8 +2638,12 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         fun webId(s: WebCatalog.Song) = ownedSongs[com.ipodemu.library.matchKey(s.title, s.artist)]?.let { "L" + it.path } ?: ("W" + s.artist + "|" + s.title)
         val tracksById = remember(libSongs, w.songs, ownedSongs) { HashMap<String, Track>().also { m -> libSongs.forEach { m["L" + it.path] = it }; w.songs.forEach { s -> ownedSongs[com.ipodemu.library.matchKey(s.title, s.artist)]?.let { m["L" + it.path] = it } } } }
         val webById = remember(w.songs) { w.songs.associateBy { "W" + it.artist + "|" + it.title } }
-        // tap-to-ear: the top 3 songs you don't have get their links found now (nothing plays), so a tap starts in about 0.2 s
-        LaunchedEffect(w.songs) { app.library.streamAhead(w.songs.filter { ownedSongs[com.ipodemu.library.matchKey(it.title, it.artist)] == null }.take(3).map { Triple(it.artist, it.title, it.durationMs) }) }
+        // tap-to-ear ahead (cold tap, 9 Dec): every song you don't have gets its link found while its row is on screen (three at a time, the
+        // newest first) and on a finger going down on its Download; nothing plays until the tap. The web does the same (StreamAhead.cs).
+        LaunchedEffect(w.songs, ownedSongs) {
+            app.library.streamRows("catalog", w.songs.filter { ownedSongs[com.ipodemu.library.matchKey(it.title, it.artist)] == null }.map { com.ipodemu.library.Library.StreamRow(it.artist, it.title, it.durationMs) })
+        }
+        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { app.library.streamStop() } }
         val allIds = remember(libSongs, w.songs, ownedSongs) { (w.songs.map { webId(it) } + libSongs.map { "L" + it.path }).distinct() }
         // one catalog song under "More music to download": open its page, Download, or Play once it is in the library; its menu has Hi-Res and Find on YouTube
         val webSongRow: @Composable (WebCatalog.Song) -> Unit = { s ->
@@ -2647,6 +2656,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                 onPlay = { searchFocus.clearFocus(); owned?.let { if (snap.track?.path == it.path) { if (!snap.playing) app.player.toggle(); nav.coverFrom = null; nav.nowPlaying = true } else { app.player.play(listOf(it), 0, null, from = "search") } } },
                 // said at once: on a weak signal the row's status can take a while to change, and the tap looked like it did nothing (owner, 1 Nov)
                 onDownload = { searchFocus.clearFocus(); app.library.downloadAndStream(s.artist, s.title, s.album, s.durationMs, s.artUrl) { app.player.play(listOf(it), 0, null) }; app.ui.say("Getting “${s.title}”…") },
+                onPress = { app.library.streamDown(com.ipodemu.library.aheadKey(s.artist, s.title)) },
                 picked = picks?.contains(webId(s)), onPick = { picks = (picks ?: PickSet()).toggle(webId(s)) },
                 // the three-line menu: Download, Hi-Res (administrators, per song, after a confirmation: the files are several times the size), Find on YouTube
                 onHiRes = {
@@ -2703,11 +2713,13 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
             }
         }
         val rmx = remixes?.takeIf { it.list.isNotEmpty() && picks == null && (only == "" || only == "songs" || only == "downloadable") }
+        // the remixes' exact uploads are asked ahead the same way, as their own section (RemixSection on the web)
+        LaunchedEffect(rmx?.list) { app.library.streamRows("remix", rmx?.list.orEmpty().map { com.ipodemu.library.Library.StreamRow(it.artist, it.title, it.durationMs, it.url) }) }
         val remixSection: (androidx.compose.foundation.lazy.LazyListScope) -> Unit = { scope ->
             if (rmx != null) {
                 scope.item(key = "rmx-h") { SectionHeader(if (rmx.asked) "Remixes" else "Remixes and edits") }
                 scope.item(key = "rmx-l") { Label("From SoundCloud · Download puts it in your library", Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp), maxLines = 1) }
-                scope.itemsIndexed(rmx.list.take(if (rmx.asked) 10 else 5), key = { _, x -> "rmx" + x.url }) { _, x ->
+                scope.itemsIndexed(rmx.list.take(if (rmx.asked) 10 else 5), key = { _, x -> com.ipodemu.library.aheadItemKey("rmx", com.ipodemu.library.aheadKey(x.artist, x.title, x.url)) }) { _, x ->
                     val mins = x.durationMs / 60000; val secs = x.durationMs / 1000 % 60
                     WebRow(x.title, "Remix · ${x.artist}" + (if (x.durationMs > 0) " · $mins:${secs.toString().padStart(2, '0')}" else "") + (if (x.genre.isNotBlank()) " · ${x.genre}" else ""), x.artUrl, null, null,
                         onPlay = { }, onDownload = {
@@ -2715,11 +2727,19 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                             // the exact upload plays at once while it downloads (9 Dec)
                             app.library.linkAndStream(x.url, x.artist, x.title, x.durationMs, play = { t -> app.player.play(listOf(t), 0, null, x.title, from = "search") },
                                 started = { ok -> app.ui.say(if (ok) "Getting “${x.title}” from SoundCloud…" else "FLACie Web couldn't start that download", warn = !ok) })
-                        }, actionLabel = "Download ${x.title}")
+                        }, actionLabel = "Download ${x.title}", onPress = { app.library.streamDown(com.ipodemu.library.aheadKey(x.artist, x.title, x.url)) })
                 }
             }
         }
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = if (picks != null) 150.dp else 24.dp)) {
+        // which ask-ahead rows are on screen, top to bottom (their item keys carry the song: aheadItemKey); a row has to stay 150 ms to count, so
+        // a fast fling past asks nothing, as on the web
+        val resultsState = androidx.compose.foundation.lazy.rememberLazyListState()
+        LaunchedEffect(resultsState) {
+            androidx.compose.runtime.snapshotFlow { resultsState.layoutInfo.visibleItemsInfo.mapNotNull { com.ipodemu.library.aheadKeyOfItem(it.key) } }
+                .distinctUntilChanged()
+                .collectLatest { keys -> delay(150); app.library.streamSeen(keys) }
+        }
+        LazyColumn(Modifier.fillMaxSize(), state = resultsState, contentPadding = PaddingValues(bottom = if (picks != null) 150.dp else 24.dp)) {
             // a SoundCloud or YouTube song link pasted into search (owner, 8 Nov): FLACie Web gets just that song
             com.ipodemu.library.SongLinks.of(query)?.let { link -> item(key = "songlink") { SongLinkCard(link) } }
             // the filter chips in one row, as on the web: All, Songs, Artists, Albums, Playlists, Downloadable (one choice), then Select
@@ -2752,7 +2772,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                     }
                 } else if (catTop != null) {
                     // a song to download as the Top result: the same card's look, the catalog row inside it (Download, its page, its menu)
-                    item(key = "topweb${catTop.artist}|${catTop.title}") {
+                    item(key = com.ipodemu.library.aheadItemKey("topweb", com.ipodemu.library.aheadKey(catTop.artist, catTop.title))) {
                         val s = catTop
                         val owned = ownedSongs[com.ipodemu.library.matchKey(s.title, s.artist)]
                         val st = dl[app.library.songKey(s.artist, s.title)]
@@ -2765,7 +2785,8 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                                 if (owned != null) app.player.play(listOf(owned), 0, null, from = "search")
                                 else if (st == null || st.stage == DownloadStage.FAILED) { app.library.downloadAndStream(s.artist, s.title, s.album, s.durationMs, s.artUrl) { app.player.play(listOf(it), 0, null) }; app.ui.say("Getting “${s.title}”…") }
                                 else nav.push(Screen.CatalogSong(s, more)) },
-                            onMore = { searchFocus.clearFocus(); nav.push(Screen.CatalogSong(s, more)) })
+                            onMore = { searchFocus.clearFocus(); nav.push(Screen.CatalogSong(s, more)) },
+                            onPress = { if (owned == null) app.library.streamDown(com.ipodemu.library.aheadKey(s.artist, s.title)) })
                     }
                 } else if (topSong != null) {
                     item(key = "top${topSong.path}") {
@@ -2879,7 +2900,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                         }
                     }
                     if (only != "albums") {
-                        itemsIndexed(webRows, key = { i, s -> "ws$i${s.artist}${s.title}" }) { i, s -> Box(Modifier.riseFirstTime("ws$i${s.artist}${s.title}", i)) { webSongRow(s) } }
+                        itemsIndexed(webRows, key = { i, s -> com.ipodemu.library.aheadItemKey("ws$i", com.ipodemu.library.aheadKey(s.artist, s.title)) }) { i, s -> Box(Modifier.riseFirstTime("ws$i${s.artist}${s.title}", i)) { webSongRow(s) } }
                         if (!webSongsExpanded && only != "songs" && only != "downloadable" && picks == null && w.songs.size > 8) item { ShowMoreRow(w.songs.size - 8) { webSongsExpanded = true } }
                         if (webCopies.isNotEmpty()) {
                             item(key = "copies") {
@@ -2887,7 +2908,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                                     .clip(RoundedCornerShape(12.dp)).clickable { copiesOpen = !copiesOpen }.padding(horizontal = 12.dp, vertical = 16.dp)
                                     .semantics { role = androidx.compose.ui.semantics.Role.Button }, color = sc.onBgDim, weight = FontWeight.SemiBold)
                             }
-                            if (copiesOpen) items(webCopies, key = { s -> "wc${s.artist}${s.title}" }) { s -> webSongRow(s) }
+                            if (copiesOpen) items(webCopies, key = { s -> com.ipodemu.library.aheadItemKey("wc", com.ipodemu.library.aheadKey(s.artist, s.title)) }) { s -> webSongRow(s) }
                         }
                     }
                     if (webLoading) item { Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.Center) { KitTxt("Searching for more…", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim) } }
@@ -3085,11 +3106,20 @@ private fun ownedAlbumKey(artist: String, album: String) = com.ipodemu.library.p
  * A song or album from the web catalog: cover, title, a second line that turns into live progress while downloading, and
  * one action: Play (or Open) when it's already in the library, otherwise Download, a percentage while it runs, then Play.
  */
+/** Runs [action] the moment a finger touches, before the tap completes, leaving the touch to the button under it (cold tap, 9 Dec: the
+ *  stream link is asked for on finger-down, about 0.1 s before the tap's own ask). */
+private fun Modifier.onFingerDown(action: (() -> Unit)?): Modifier = if (action == null) this else composed {
+    val now by androidx.compose.runtime.rememberUpdatedState(action)
+    pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial); now() } }
+}
+
 @Composable
 private fun WebRow(title: String, subtitle: String, imageUrl: String?, owned: Track?, status: DownloadStatus?, onPlay: () -> Unit, onDownload: () -> Unit, actionLabel: String = "Download $title", onHiRes: (() -> Unit)? = null,
                    picked: Boolean? = null, onPick: (() -> Unit)? = null,
                    /** A tap on a song not in the library opens its page; it downloads only from the Download button (owner, 6 Nov). */
-                   onOpen: (() -> Unit)? = null) {
+                   onOpen: (() -> Unit)? = null,
+                   /** A finger went down on Download (before the tap completes): its stream link is asked for now (cold tap, 9 Dec). */
+                   onPress: (() -> Unit)? = null) {
     val sc = LocalScheme.current
     val busy = status != null && status.stage != DownloadStage.DONE && status.stage != DownloadStage.FAILED
     val failed = status?.stage == DownloadStage.FAILED
@@ -3110,7 +3140,7 @@ private fun WebRow(title: String, subtitle: String, imageUrl: String?, owned: Tr
             if (picked == null) when {
                 owned != null -> if (compact) IconAction(Glyph.PLAY, "Play $title", onPlay, tint = sc.accent) else GlossPill("Play", onPlay, height = 32.dp)
                 busy -> KitTxt(Regex("""\d+%""").find(status!!.message)?.value ?: "…", KitStyle.SMALL, ipod = 13f, color = sc.accent, weight = FontWeight.Medium)
-                else -> Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                else -> Row(Modifier.onFingerDown(onPress), horizontalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (onHiRes != null) IconAction(Glyph.LIST, "More download options for $title", onHiRes, size = 44.dp)
                     if (compact) IconAction(Glyph.DOWNLOAD, if (failed) "Retry $title" else actionLabel, onDownload, tint = if (failed) Color(0xFFFF9C9C) else sc.accent)
                     else GlossPill(if (failed) "Retry" else "Download", onDownload, Modifier.semantics { contentDescription = actionLabel }, height = 32.dp)
@@ -3209,7 +3239,7 @@ private fun BestResultCard(t: Track, onPlay: () -> Unit, onMore: () -> Unit) {
  * doing and a big Download (owner, 3 Dec: it was a plain row in a thin box).
  */
 @Composable
-private fun CatalogTopCard(title: String, artist: String, artUrl: String?, line: String, owned: Boolean, onOpen: () -> Unit, onAct: () -> Unit, onMore: () -> Unit) {
+private fun CatalogTopCard(title: String, artist: String, artUrl: String?, line: String, owned: Boolean, onOpen: () -> Unit, onAct: () -> Unit, onMore: () -> Unit, onPress: (() -> Unit)? = null) {
     val sc = LocalScheme.current
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
     val cover = if (cfg.fontScale >= 1.3f || cfg.screenWidthDp < 340) 96.dp else 124.dp
@@ -3232,7 +3262,7 @@ private fun CatalogTopCard(title: String, artist: String, artUrl: String?, line:
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             KitTxt(line, KitStyle.SMALL, ipod = 13f, color = sc.onBg.copy(alpha = .75f), maxLines = 2, modifier = Modifier.weight(1f))
             IconAction(Glyph.MORE, "More for $title", onMore, size = Kit.touch)
-            Box(Modifier.size(56.dp).clip(CircleShape).background(sc.accent).clickable(onClick = onAct)
+            Box(Modifier.size(56.dp).clip(CircleShape).background(sc.accent).onFingerDown(onPress).clickable(onClick = onAct)
                 .semantics { contentDescription = (if (owned) "Play " else "Download ") + title; role = androidx.compose.ui.semantics.Role.Button }, contentAlignment = Alignment.Center) {
                 GlyphIcon(if (owned) Glyph.PLAY else Glyph.DOWNLOAD, Modifier.size(24.dp), Color(DesignColour.readableOn(sc.accent.toArgb())))
             }

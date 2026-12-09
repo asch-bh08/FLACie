@@ -25,19 +25,64 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
     public static string Key(string user, string artist, string title, string url) =>
         $"{user}\n{artist.Trim().ToLowerInvariant()}\n{title.Trim().ToLowerInvariant()}\n{url.Trim()}";
 
-    /// <summary>A link for the song, from the last five minutes or freshly found; null when none came within <see cref="Budget"/>.</summary>
-    public async Task<Link?> Get(string user, string artist, string title, string url, Func<CancellationToken, Task<Link?>> resolve, CancellationToken ct)
+    /// <summary>How long one look-up may run, however many wait on it: longer than a tap's own <see cref="Budget"/>, so a slow one asked ahead
+    /// (or a tap that gave up on it) still lands in the cache for the next tap instead of being thrown away and asked again.</summary>
+    public static readonly TimeSpan ResolveCap = TimeSpan.FromSeconds(6);
+
+    /// <summary>One look-up on its way, shared by everyone asking for the same song meanwhile (cold tap, 9 Dec): the finger going down on
+    /// Download, the row asked ahead while on screen and the tap's own ask are one look-up at the helper, not three.</summary>
+    sealed class Flight
+    {
+        public readonly CancellationTokenSource Cts = new(ResolveCap);
+        public Task<Link?> T = Task.FromResult<Link?>(null);
+        public int Waiters;
+    }
+    readonly Dictionary<string, Flight> flights = [];
+
+    /// <summary>A link for the song, from the last five minutes, from a look-up already on its way, or freshly found; null when none came within
+    /// [wait] (default <see cref="Budget"/>). The look-up is cancelled only when everyone waiting on it was cancelled (rows scrolled away).</summary>
+    public async Task<Link?> Get(string user, string artist, string title, string url, Func<CancellationToken, Task<Link?>> resolve, CancellationToken ct, TimeSpan? wait = null)
     {
         var key = Key(user, artist, title, url);
         if (cache.TryGetValue(key, out var hit) && now() - hit.At < Keep) return hit.L;
-        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        cts.CancelAfter(Budget);
-        Link? link;
-        try { link = await resolve(cts.Token); }
-        catch (Exception e) when (e is OperationCanceledException or HttpRequestException or System.Text.Json.JsonException or InvalidOperationException) { return null; }
-        if (link is null || link.StreamUrl.Length == 0) return null;
-        cache[key] = (link, now());
-        return link;
+        Flight f;
+        lock (flights)
+        {
+            if (!flights.TryGetValue(key, out f!)) { f = new Flight(); flights[key] = f; f.T = Fly(key, f, resolve); }
+            f.Waiters++;
+        }
+        var left = false;
+        try { return await f.T.WaitAsync(wait ?? Budget, ct); }
+        catch (TimeoutException) { return null; }
+        catch (OperationCanceledException) { left = ct.IsCancellationRequested; return null; }
+        finally
+        {
+            lock (flights)
+            {
+                // the last one gone because it was cancelled, not because its time ran out: nobody wants this song now
+                if (--f.Waiters == 0 && left && !f.T.IsCompleted) { try { f.Cts.Cancel(); } catch (ObjectDisposedException) { } }
+            }
+        }
+    }
+
+    async Task<Link?> Fly(string key, Flight f, Func<CancellationToken, Task<Link?>> resolve)
+    {
+        await Task.Yield();   // out from under the lock the first asker holds
+        try
+        {
+            Link? link = null;
+            try { link = await resolve(f.Cts.Token); }
+            catch (Exception e) when (e is OperationCanceledException or HttpRequestException or System.Text.Json.JsonException or InvalidOperationException) { }
+            if (link is not { StreamUrl.Length: > 0 }) return null;
+            cache[key] = (link, now());
+            return link;
+        }
+        finally
+        {
+            // the cache first, then the flight gone: an ask in between finds one or the other
+            lock (flights) flights.Remove(key);
+            f.Cts.Dispose();
+        }
     }
 
     /// <summary>Forget a link that stopped working (403/404 from YouTube), so the next ask finds a new one.</summary>
@@ -289,7 +334,7 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
 }
 
 /// <summary>The web player's side: Search's Download asks this, and plays the address it gives (or nothing changes).</summary>
-public sealed class WebTapToEar(StreamLinks links, IHttpClientFactory hf, JellyfinClient jf) : ITapToEar
+public sealed class WebTapToEar(StreamLinks links, IHttpClientFactory hf, JellyfinClient jf, ILogger<WebTapToEar> log) : ITapToEar
 {
     public async Task<(long OffsetMs, double Gain)?> Align(UserSession s, string artist, string title, long durationMs, Track file, double streamAtSec, string source = "")
     {
@@ -314,10 +359,13 @@ public sealed class WebTapToEar(StreamLinks links, IHttpClientFactory hf, Jellyf
         return st.Result is { } sa && fl.Result is { } fa ? LosslessAlign.Offset(sa, sAt, fa, fAt) : null;
     }
 
-    public async Task<string?> StreamUrl(UserSession s, string artist, string title, long durationMs, string url = "")
+    public async Task<string?> StreamUrl(UserSession s, string artist, string title, long durationMs, string url = "", CancellationToken ct = default)
     {
         var dur = (int)(durationMs / 1000);
-        var l = await links.Get(s.Id, artist, title, url, ct => StreamLinks.ViaFileMover(hf.CreateClient("downloads"), s.Services.FileMoverUrl, s.Services.FileMoverKey, artist, title, url, dur, ct), default);
+        var sw = Stopwatch.StartNew();
+        var l = await links.Get(s.Id, artist, title, url, c => StreamLinks.ViaFileMover(hf.CreateClient("downloads"), s.Services.FileMoverUrl, s.Services.FileMoverKey, artist, title, url, dur, c), ct);
+        // the number the cold tap is judged by (9 Dec): near 0 when the row was asked ahead, the rest of the look-up when the finger went down first
+        if (!ct.IsCancellationRequested) log.LogInformation("Stream timing: web link {Ms} ms for {Artist} - {Title} ({Source})", sw.ElapsedMilliseconds, artist, title, l?.Source ?? "none");
         if (l is not null) StreamLinks.Warm(hf.CreateClient("tapstream"), l);
         return l is null ? null : $"{StreamLabel.Prefix}artist={Uri.EscapeDataString(artist)}&title={Uri.EscapeDataString(title)}&dur={dur}&src={Uri.EscapeDataString(l.Source)}&fmt={Uri.EscapeDataString(l.Format)}&kbps={l.Bitrate}"
             + (url.Length > 0 ? "&url=" + Uri.EscapeDataString(url) : "");

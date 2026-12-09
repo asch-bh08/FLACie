@@ -11,7 +11,7 @@
         <ul class="tracks">
             @foreach (var t in list.Take(Remixes.AskedFor(Query) ? 10 : 5))
             {
-                <li class="track">
+                <li class="track" data-ahead="@Ahead.Group" data-ahead-key="@StreamAhead.Key(t.Artist, t.Title, t.Url)">
                     <span class="track-main">
                         <Cover ArtKey="@(t.ArtUrl is null ? null : Art.ExternalKey(t.ArtUrl))" Size="44" />
                         <span class="track-text"><span class="track-title">@t.Title</span><span class="track-sub">Remix · @t.Artist@(t.Genre.Length > 0 ? " · " + t.Genre : "")</span></span>
@@ -21,7 +21,7 @@
                         @if (Downloads.Allowed)
                         {
                             @if (asked.Contains(t.Url)) { <span class="hint" role="status">Getting it</span> }
-                            else { <button type="button" class="k-btn-sm" disabled="@(!Session.Services.Any)" @onclick="() => Get(t)" aria-label="@("Download " + t.Title)"><Icon Name="download" Size="16" />Download</button> }
+                            else { <button type="button" class="k-btn-sm" disabled="@(!Session.Services.Any)" @onpointerdown="() => Ahead.Down(StreamAhead.Key(t.Artist, t.Title, t.Url))" @onclick="() => Get(t)" aria-label="@("Download " + t.Title)"><Icon Name="download" Size="16" />Download</button> }
                         }
                     </span>
                 </li>
@@ -50,7 +50,7 @@
         {
             await Task.Delay(500, me);
             var got = Remixes.Shown(await rs.Search(Session, q, me), q);
-            if (!me.IsCancellationRequested) { found = got; StateHasChanged(); Ahead(got); }
+            if (!me.IsCancellationRequested) { found = got; StateHasChanged(); ResolveAhead(got); }
         }
         catch (OperationCanceledException) { }
     }
@@ -60,12 +60,17 @@
     // Download plays the exact upload at once (9 Dec: "I want the exact SoundCloud remix"), from its own SoundCloud link (HLS too), while the
     // download runs; nothing changes when no link comes in time
     /// <summary>The rows shown already carry their own SoundCloud address: their links (and an HLS track's joined file, and its first audio) are
-    /// made ready now, so Download starts as fast as a library song (9 Dec, owner: "if the result has the SoundCloud link there, can't we use it").</summary>
-    void Ahead(List<Remixes.Track> rows)
+    /// made ready while each row is on screen, three at a time, and on mouse or finger down on its Download (StreamAhead, as Search's catalog
+    /// rows), so Download starts as fast as a library song (9 Dec, owner: "if the result has the SoundCloud link there, can't we use it").</summary>
+    void ResolveAhead(List<Remixes.Track> rows)
     {
-        if (!Downloads.Allowed || Services.GetService(typeof(ITapToEar)) is not ITapToEar tap) return;
-        foreach (var t in rows.Take(5)) _ = Task.Run(async () => { try { await tap.StreamUrl(Session, t.Artist, t.Title, t.DurationMs, t.Url); } catch (Exception) { } });
+        if (!Downloads.Allowed || Services.GetService(typeof(ITapToEar)) is not ITapToEar tap) { Ahead.Rows([]); return; }
+        Ahead.Rows(rows.Select(t => (StreamAhead.Key(t.Artist, t.Title, t.Url), (Func<CancellationToken, Task>)(ct => tap.StreamUrl(Session, t.Artist, t.Title, t.DurationMs, t.Url, ct)))));
     }
+    [Inject] IJSRuntime Js { get; set; } = default!;
+    StreamAhead? ahead;
+    StreamAhead Ahead => ahead ??= new StreamAhead(Js, "remix");
+    protected override async Task OnAfterRenderAsync(bool firstRender) { if (firstRender) await Ahead.Watch(); }
 
     async Task Get(Remixes.Track t)
     {
@@ -83,5 +88,5 @@
         catch (Exception) { /* the download carries on */ }
     }
 
-    public override void Dispose() { cts?.Cancel(); base.Dispose(); }
+    public override void Dispose() { cts?.Cancel(); _ = ahead?.DisposeAsync().AsTask(); base.Dispose(); }
 }

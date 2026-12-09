@@ -156,6 +156,28 @@ class OfflineModelTest {
         assertEquals(listOf(OfflineMath.keyOf(t(1).path)), p.removeKeys)
     }
 
+    // owner, 9 Dec: "Shouldn't all favs be auto downloaded offline?" With no limit, favourites stop only where the phone would run short of space
+    @Test fun noLimitStillLeavesSpaceFree() {
+        val favs = (1..10).map { t(it, size = 1_000_000_000) }
+        val p = AutoDownloadPlan.plan(favs, OfflineIndex(), 0, freeBytes = 5_500_000_000)
+        assertEquals((5_500_000_000 - AutoDownloadPlan.RESERVE_BYTES) / 1_000_000_000, p.add.size.toLong())
+        // a limit is kept to as well
+        assertEquals(2, AutoDownloadPlan.plan(favs, OfflineIndex(), 2_000_000_000, freeBytes = 50_000_000_000).add.size)
+    }
+
+    @Test fun howManyFavouritesAreReady() {
+        val ix = OfflineIndex()
+        ix.add(t(1), OfflineReason.FAVORITE, 1).state = OfflineState.DONE
+        ix.add(t(2), OfflineReason.FAVORITE, 1)
+        val favs = listOf(t(1), t(2), t(3), t(4, src = TrackSource.LOCAL))
+        val r = AutoDownloadPlan.ready(favs, ix)
+        // a song already on the phone (its own music) counts as ready
+        assertEquals(2, r.ready); assertEquals(4, r.total); assertEquals(1, r.waiting)
+        assertEquals("2 of 4 favourites ready offline, 1 downloading", AutoDownloadPlan.readyLine(r))
+        assertEquals("All 2 favourites ready offline", AutoDownloadPlan.readyLine(AutoDownloadPlan.Ready(2, 2, 0)))
+        assertEquals("No favourites yet", AutoDownloadPlan.readyLine(AutoDownloadPlan.Ready(0, 0, 0)))
+    }
+
     @Test fun onlyJellyfinSongsAreDownloaded() {
         val p = AutoDownloadPlan.plan(listOf(t(1, src = TrackSource.NAS), t(2), t(3, src = TrackSource.LOCAL)), OfflineIndex(), 0)
         assertEquals(listOf("Song 2"), p.add.map { it.title })

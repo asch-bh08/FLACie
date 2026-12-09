@@ -41,8 +41,9 @@ import kotlin.math.ln
  * and smb URIs -- file:/content:/asset: local tracks are handled by Android's own readers first. */
 @OptIn(UnstableApi::class)
 private class MultiServerDataSource(private val prefs: Prefs, private val priority: com.ipodemu.library.Priority) : DataSource {
-    // generous timeouts: a seek over Tailscale can take a few seconds to answer, and the default gave up mid-seek
-    private val http = DefaultHttpDataSource.Factory().setConnectTimeoutMs(15_000).setReadTimeoutMs(20_000)
+    // a seek over Tailscale can take a few seconds to answer (the default 8 s gave up mid-seek, so these were 15 and 20 s); on a weak line a dead
+    // connection then hung for 20 s before the loader tried again (owner, 9 Dec: "infinite load"). Shorter, and the loader retries (NetPatience).
+    private val http = DefaultHttpDataSource.Factory().setConnectTimeoutMs(StreamTimeouts.CONNECT_MS).setReadTimeoutMs(StreamTimeouts.READ_MS)
         .setAllowCrossProtocolRedirects(true).createDataSource()
     private var smbStream: jcifs.smb.SmbRandomAccessFile? = null
     private var smbUri: Uri? = null
@@ -114,7 +115,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         override fun onTransferInitializing(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean) = bandwidth.onTransferInitializing(source, dataSpec, isNetwork)
         override fun onTransferStart(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean) = bandwidth.onTransferStart(source, dataSpec, isNetwork)
         override fun onBytesTransferred(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean, bytesTransferred: Int) {
-            if (isNetwork) measuredBytes.addAndGet(bytesTransferred.toLong())
+            if (isNetwork) { measuredBytes.addAndGet(bytesTransferred.toLong()); signalMeter.bytes() }
             bandwidth.onBytesTransferred(source, dataSpec, isNetwork, bytesTransferred)
         }
         override fun onTransferEnd(source: androidx.media3.datasource.DataSource, dataSpec: androidx.media3.datasource.DataSpec, isNetwork: Boolean) = bandwidth.onTransferEnd(source, dataSpec, isNetwork)
@@ -150,7 +151,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             DefaultMediaSourceFactory(DataSource.Factory { RoutingDataSource(cacheSource.createDataSource(), upstream.createDataSource()) })
                 // a failed read is tried again and again (every 1-5 s, for over two minutes: NetPatience) while what is buffered plays on, so a dead zone
                 // in the car is a pause at worst and the song carries on from the same place; six tries (about 15 s) gave up inside an ordinary dead zone
-                .setLoadErrorHandlingPolicy(PatientLoadErrorPolicy()),
+                .setLoadErrorHandlingPolicy(PatientLoadErrorPolicy { signalMeter.failed(); handler.post { refreshSignal() } }),
         )
         .setLoadControl(StreamSupport.loadControl())
         .setAudioAttributes(
@@ -236,7 +237,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     }
     @OptIn(UnstableApi::class)
     private val prefetcher = Prefetcher(ctx) { prefetchSource.createDataSource() as CacheDataSource }
-    private val netWatch = NetworkWatch(ctx) { Handler(Looper.getMainLooper()).post { nudge() } }
+    private val netWatch = NetworkWatch(ctx, { Handler(Looper.getMainLooper()).post { nudge() } }, { Handler(Looper.getMainLooper()).post { refreshSignal() } })
 
     var onChange: (() -> Unit)? = null
     private val observers = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
@@ -529,18 +530,21 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             handler.post { if (askGate.age(ticket) != null) carryOut(out, "phone, ${why.name.lowercase()}") else Diag.add("heard", "\"${text.take(60)}\": the phone's answer dropped (something else was asked)") }
         }
         if (!online()) { if (askGate.timedOut(ticket)) onPhone(OfflineAsk.Why.NO_SIGNAL); return }
-        // the server has [DjAskGate.ASK_DEADLINE_MS]; after that the phone answers and the server's answer is dropped when it comes
+        // the server has [DjAskGate.deadlineMs] (longer on a weak line); after that the phone answers and the server's answer is dropped when it comes
+        val deadline = DjAskGate.deadlineMs(signal())
+        fun why() = when (signal()) { SignalState.OFFLINE -> OfflineAsk.Why.NO_SIGNAL; SignalState.WEAK -> OfflineAsk.Why.WEAK_SIGNAL; SignalState.ONLINE -> OfflineAsk.Why.NO_SERVER }
         handler.postDelayed({
             if (askGate.timedOut(ticket)) {
-                Diag.add("heard", "\"${text.take(60)}\": no answer from FLACie Web in ${DjAskGate.ASK_DEADLINE_MS / 1000} s, the phone answers")
-                onPhone(if (online()) OfflineAsk.Why.NO_SERVER else OfflineAsk.Why.NO_SIGNAL)
+                Diag.add("heard", "\"${text.take(60)}\": no answer from FLACie Web in ${deadline / 1000} s, the phone answers")
+                signalMeter.failed(); refreshSignal()
+                onPhone(why())
             }
-        }, DjAskGate.ASK_DEADLINE_MS)
+        }, deadline)
         askExec.execute {
-            val a = try { djWeb.djAsk(body) } catch (_: Exception) { null }
+            val a = try { djWeb.djAsk(body, deadline) } catch (_: Exception) { signalMeter.failed(); null }
             handler.post {
                 when {
-                    a == null -> if (askGate.timedOut(ticket)) onPhone(if (online()) OfflineAsk.Why.NO_SERVER else OfflineAsk.Why.NO_SIGNAL)
+                    a == null -> if (askGate.timedOut(ticket)) onPhone(why())
                     askGate.answer(ticket) -> { carryOut(a, "server"); waitForFetch(a, ticket, done) }
                     else -> Diag.add("heard", "\"${text.take(60)}\": FLACie Web's answer came after ${android.os.SystemClock.elapsedRealtime() - askedAt} ms, too late, dropped")
                 }
@@ -668,10 +672,26 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         val prevTitle = cur.title; val prevArtist = cur.artist
         djExec.execute {
             var why = ""
-            var cue = try { djWeb.djNext(body) } catch (e: Exception) { why = e.message ?: e.javaClass.simpleName; null }
-            if (cue != null) djLead.answered(askedAt)   // a slow server is asked earlier next time
-            // FLACie Web couldn't be reached (no signal, the server down): the phone's own short line in its own voice, every other song (owner, 3 Dec)
-            if (cue == null && why.isNotEmpty()) cue = OfflineDjLine.cue(prevTitle, prevArtist, next.title, next.artist, offlineDjCount++)?.also { why = "offline: the phone's own line" }
+            // waited for as long as the song leaves (it was 10 s: on a weak line the server's line came later, and the phone's offline voice took over
+            // "randomly" with no warning; owner, 9 Dec)
+            var cue = try { djWeb.djNext(body, DjNextWait.readMs(djLead.leadMs)) } catch (e: Exception) { why = e.message ?: e.javaClass.simpleName; signalMeter.failed(); null }
+            // a slow server is asked earlier next time; one that never answered counts as slow too
+            if (cue != null || why.isNotEmpty()) djLead.answered(askedAt)
+            if (cue != null && offlineVoiceSaid) { offlineVoiceSaid = false; Diag.add("dj", "FLACie Web answered again: the DJ's own voice is back") }
+            // FLACie Web couldn't be reached (no signal, the server down): the phone's own short line in its own voice, every other song (owner, 3 Dec),
+            // and the first time in a stretch it says why, on the screen and out loud (owner, 9 Dec: "the DJ randomly spoke in the weird offline voice
+            // with no warning")
+            if (cue == null && DjNextWait.useOfflineLine(why)) cue = OfflineDjLine.cue(prevTitle, prevArtist, next.title, next.artist, offlineDjCount++)?.let { c ->
+                why = "offline: the phone's own line"
+                if (offlineVoiceSaid) c else {
+                    offlineVoiceSaid = true
+                    val sig = signal()
+                    val note = SignalText.djOfflineVoice(sig)
+                    handler.post { Diag.add("dj", note); carNote(note); android.widget.Toast.makeText(ctx, note, android.widget.Toast.LENGTH_LONG).show() }
+                    val spoken = SignalText.djOfflineSpoken(sig) + " " + c.text
+                    c.copy(text = spoken, caption = spoken)
+                }
+            }
             // Data saver pinned: no voice clips over the network, the phone's voice says the line
             if (cue != null && cue.clip != null && cue.backup && dataSaver) cue = cue.copy(clip = null)
             handler.post {
@@ -685,6 +705,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     }
 
     private val djAskLater = Runnable { djAsk() }
+    /** The DJ said why it uses the phone's voice, in this stretch without FLACie Web (said again after the server has answered). */
+    @Volatile private var offlineVoiceSaid = false
     /** How many offline lines were considered ([OfflineDjLine]: every other song). */
     @Volatile private var offlineDjCount = 0
     private var djWaitNoted: String? = null
@@ -885,6 +907,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             override fun onAudioSessionIdChanged(audioSessionId: Int) { applyEq() }
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 android.util.Log.w("FLACie", "playback error at ${exo.currentPosition}ms: ${error.errorCodeName}", error)
+                // a network error (2000s: IO): the line is weak or gone, and what is shown and streamed next follows that
+                if (error.errorCode in 2000..2999) { signalMeter.failed(); refreshSignal() }
                 // a song on the Opus copy that fails is tried once more on the original stream, from the same spot; the next songs stay full quality until the line is measured again
                 // (prepare only, in the three retries below: play or pause stays as it was. They called play(), which started a song the DJ's mic had paused
                 // on a weak signal, and the mic heard it: owner, 25 Nov)
@@ -967,7 +991,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     private val persistSoon = Runnable { persistNow() }
     private val persistTick = object : Runnable {
         // and, while a song is still coming in, starts fetching the next songs' starts once it has enough in hand (no loading change says so)
-        override fun run() { persistNow(); if (exo.isLoading) schedulePrefetch(); if (exo.isPlaying) handler.postDelayed(this, 5_000L) }
+        override fun run() { persistNow(); if (exo.isLoading) schedulePrefetch(); refreshSignal(); if (exo.isPlaying) handler.postDelayed(this, 5_000L) }
     }
     /** Writes the queue, the current song and the position (in the background). Never writes an empty queue: a cleared player keeps the last state. */
     fun persistNow() {
@@ -1402,7 +1426,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         // (see [QueueSplit]; owner, 26 Nov: the whole list in first took 2-5 s before the song started)
         val split = QueueSplit.plan(list.size, index, BIG_QUEUE)
         val first = if (split == null) list else list.subList(split.from, split.to)
-        val firstIndex = if (split == null) index.coerceIn(0, list.lastIndex) else split.chosenInWindow
+        val chosen = if (split == null) index.coerceIn(0, list.lastIndex) else split.chosenInWindow
         queue = first
         // Next presses still settling belong to the old queue: they would land in the middle of this one (the car's Next then a playlist)
         dropBurst()
@@ -1410,11 +1434,18 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         this.contextId = contextId; dj.newQueue(); djVoice?.clear(); refreshDjSettingsSoon(); autoplayPaths.clear(); queueGen++
         if (shuffle != null) { prefs.shuffle = shuffle; applyModes() }
         val gen = queueGen
-        exo.setMediaItems(first.map(::item), firstIndex, 0L)
+        // on a weak line or none, what is on the phone plays first (owner, 9 Dec: "play my favs" played songs that weren't downloaded, which then
+        // wouldn't load); a song picked on purpose (not the list's first) still starts the queue
+        val items = first.map(::item)
+        val sig = signal()
+        val order = if (exo.shuffleModeEnabled) OfflineFirst.order(QueueShuffle.start(first.size, chosen), { i -> items[i].localConfiguration?.uri?.scheme.let { it == "file" || it == "content" } }, sig, keepFirst = chosen != 0) else null
+        val firstIndex = order?.firstOrNull() ?: chosen
+        if (firstIndex != chosen) Diag.add("queue", "${sig.name.lowercase()} signal: the downloaded songs play first")
+        exo.setMediaItems(items, firstIndex, 0L)
         // on shuffle: the chosen song first, then every other song (the player's own order for new items put the first song anywhere, skipping the
         // songs before it, and Autoplay's recommendations came after a few Nexts: owner, 6 Nov)
         // (what is fetched ahead was planned inside setMediaItems on the player's own order: planned again on this one)
-        if (exo.shuffleModeEnabled) { setShuffleOrderQuiet(QueueShuffle.start(first.size, firstIndex)); adaptUpcoming(); schedulePrefetch() }
+        if (order != null) { setShuffleOrderQuiet(order); adaptUpcoming(); schedulePrefetch() }
         exo.prepare()
         exo.play()
         djAsk()
@@ -1688,6 +1719,9 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 android.util.Log.w("FLACie", "\"${t.title}\" still loading at its start after ${loading}ms: fetching it fresh")
                 Diag.add("stuck", "\"${t.title}\" loading ${loading / 1000}s at its start: fetched fresh (${t.path.substringBefore("/Audio/")})")
                 startFreshTried = true; freshPaths.add(path)
+                // a start that won't come is the line's fault far more often than the song's: fetched fresh as the small copy when Automatic allows it
+                // (it was the full lossless file again, which a weak line couldn't start either: owner, 9 Dec)
+                signalMeter.failed(); refreshSignal()
                 // the saved start of it goes too, in case that is what it is stuck on
                 browseExec.execute { try { StreamSupport.cache(ctx).removeResource(path) } catch (_: Exception) { } }
                 val idx = exo.currentMediaItemIndex
@@ -1707,10 +1741,39 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     }
 
     /** The phone has a network that reaches the internet. */
-    internal fun online(): Boolean = try {
-        val cm = ctx.getSystemService(android.net.ConnectivityManager::class.java)
-        cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
-    } catch (_: Exception) { true }
+    /** Whether anything can be fetched: a weak line counts (it was Android's VALIDATED mark alone, which drops on a weak but working line, so the DJ and
+     *  voice requests went offline while data still came through: owner, 9 Dec). */
+    internal fun online(): Boolean = signal() != SignalState.OFFLINE
+
+    /** The line's failures and its last bytes ([SignalState]). */
+    private val signalMeter = SignalMeter { android.os.SystemClock.elapsedRealtime() }
+    @Volatile private var signalNow = SignalState.ONLINE
+    @Volatile private var signalAt = 0L
+    /** How good the line is now (looked at again at most every 2 s: every queue item asks). */
+    fun signal(): SignalState {
+        if (android.os.SystemClock.elapsedRealtime() - signalAt > 2_000L) signalNow = readSignal()
+        return signalNow
+    }
+    private fun readSignal(): SignalState {
+        signalAt = android.os.SystemClock.elapsedRealtime()
+        val caps = try { val cm = ctx.getSystemService(android.net.ConnectivityManager::class.java); cm.getNetworkCapabilities(cm.activeNetwork) } catch (_: Exception) { null }
+        val has = caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+        val valid = caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+        return signalMeter.state(has, valid, bandwidth.bitrateEstimate, measuredBytes.get() - opusHeldAt >= StreamQuality.MIN_MEASURED_BYTES)
+    }
+    /** The song playing comes from the phone (a downloaded file or the phone's own music), not the network. */
+    fun currentPlaysLocal(): Boolean = exo.currentMediaItem?.localConfiguration?.uri?.scheme.let { it == "file" || it == "content" }
+    /** The song playing streams as the small copy (Opus 128k, or Jellyfin's conversion) to keep going on a weak line. */
+    fun currentLowQuality(): Boolean = exo.currentMediaItem?.localConfiguration?.let { StreamQuality.isOpusUri(it.uri.toString()) || isHls(exo.currentMediaItem!!) } == true
+    /** Looks at the line now (main thread): a change is logged, shown (Now Playing, the mini bar, the car) and the next songs follow it (quality, source). */
+    internal fun refreshSignal() {
+        val was = signalNow
+        val now = readSignal(); signalNow = now
+        if (now == was) return
+        Diag.add("signal", "${was.name.lowercase()} -> ${now.name.lowercase()}")
+        if (hasQueue) adaptUpcoming()
+        fire()
+    }
     private val hasAlacDecoder: Boolean by lazy {
         try { android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS).codecInfos.any { !it.isEncoder && it.supportedTypes.any { m -> m.equals("audio/alac", true) } } } catch (_: Exception) { true }
     }
@@ -1819,7 +1882,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         // a song kept offline plays from its file (unless this phone needs the server to convert it): no network, no data used, no waiting
         val local = !own && !transcode && t.path !in freshPaths && App.of(ctx).offline.localFile(t) != null
         val opusPossible = prefs.accountUserId.isNotBlank() && com.ipodemu.library.JellyfinPaths.idOf(t.path) != null && t.path !in opusFailed
-        return PlaySource.choose(own, local, transcode, dataSaver, hlsUri(t) != null, StreamQuality.opusNow(prefs.streamQuality, autoPick), opusPossible)
+        return PlaySource.choose(own, local, transcode, dataSaver, hlsUri(t) != null, StreamQuality.opusNow(prefs.streamQuality, StreamQuality.withSignal(autoPick, signal())), opusPossible)
     }
 
     /** The queue item of [t]. Every queue is built through here (a list played on the phone, the car's lists and voice requests, Autoplay, a queue

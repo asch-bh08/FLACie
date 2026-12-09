@@ -1,0 +1,138 @@
+// Emulator walk of FLACie on a weak line and none (owner, 9 Dec, driving: "my music just keeps cutting out ... can we get some indication of why, when
+// and where we're in offline mode"). Started by run-android.ps1 -Driver weak-android.mjs (it boots the emulator and installs the APK); standalone with an
+// emulator up:  node weak-android.mjs --port 8296 [--out weak.json] [--shots <dir>] [--adb <adb.exe>]
+// Steps: sign in with Quick Connect, play a song, then the emulator's line slowed to EDGE with GPRS's delay and the mock made slow: the songs still play
+// (skips land), and the phone says "Weak signal" under the song; airplane mode: "No signal"; the line back: the note goes. Every check lands in the JSON.
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { requireEmulator, adb, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession } from './adbui.mjs';
+import { requireMock } from './require-mock.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
+const PORT = Number(arg('port', 8296)), ITEMS = Number(arg('items', 10000));
+const OUT = arg('out', path.join(here, 'weak-android.json'));
+const SHOTS = arg('shots', 'C:\\wt\\android-shots\\weak');
+setAdb(arg('adb', ''));
+const PKG = 'app.flacie';
+const MOCK = `http://127.0.0.1:${PORT}`, DEVICE_MOCK = `http://10.0.2.2:${PORT}`;
+const checks = [];
+const check = (name, pass, detail = '') => { checks.push({ name, pass: !!pass, detail: String(detail) }); console.error(`[weak] ${pass ? 'PASS' : 'FAIL'} ${name} ${detail}`); };
+const S = (n) => path.join(SHOTS, n + '.png');
+
+let mock = null;
+async function startMock() {
+  mock = spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', String(ITEMS), '--streamms', '1500'], { stdio: 'ignore', windowsHide: true });
+  for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
+  await fetch(`${MOCK}/__profile?name=fast`); await fetch(`${MOCK}/__reset`);
+}
+const stopMock = () => { if (mock) { try { mock.kill('SIGKILL'); } catch { } mock = null; } };
+process.on('exit', stopMock);
+
+const launch = () => sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
+const tapNav = (name) => { const ui = dump(); const n = ui && ui.find((x) => label(x).toLowerCase() === name.toLowerCase() && x.cy >= 2000); if (n) { tapNode(n); return true; } return false; };
+const openSongs = async () => { if (!tapNav('Library')) return false; await sleep(1500); const ui = dump(); const chip = ui && find(ui, /^Songs$/); if (chip) { tapNode(chip); await sleep(1500); } return true; };
+const lineNormal = () => { adb(['emu', 'network', 'speed', 'full'], { quiet: true }); adb(['emu', 'network', 'delay', 'none'], { quiet: true }); };
+const airplane = (on) => sh(`cmd connectivity airplane-mode ${on ? 'enable' : 'disable'}`, { quiet: true });
+/** The signal line's words anywhere on screen (the mini bar or Now Playing). */
+const signalText = (ui) => (ui ?? []).map(label).find((l) => /^(Weak signal|No signal)\b/.test(l.trim())) ?? null;
+async function waitSignal(re, ms) {
+  const until = Date.now() + ms;
+  while (Date.now() < until) { const t = signalText(dump()); if (re ? (t && re.test(t)) : !t) return t ?? 'gone'; await sleep(2000); }
+  return null;
+}
+async function skipLands(limitMs) {
+  const was = mediaSession().description, t0 = Date.now(); key('KEYCODE_MEDIA_NEXT');
+  for (let k = 0; k < limitMs / 100; k++) { const m = mediaSession(); if (m.state === 3 && m.description && m.description !== was) return Date.now() - t0; await sleep(100); }
+  return -1;
+}
+
+async function main() {
+  await startMock();
+  const ver = /versionName=(\S+)/.exec(sh(`dumpsys package ${PKG}`, { quiet: true }))?.[1];
+  check('installed build', !!ver, ver);
+  requireEmulator(); await requireMock(MOCK); sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`);
+  sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
+  sh(`pm revoke ${PKG} android.permission.READ_MEDIA_AUDIO`, { quiet: true });
+  airplane(false); lineNormal();
+  launch();
+
+  // sign in (as smoke-android.mjs)
+  let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000);
+  if (!ui) throw new Error('no login screen');
+  tapNode(find(ui, 'Sign in with Jellyfin'));
+  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 30000, 1000);
+  const field = ui?.find((n) => /EditText/.test(n.cls));
+  for (let i = 0; i < 4; i++) {
+    tapAt(field.cx, field.cy); await sleep(600); key('KEYCODE_MOVE_END'); key('--longpress KEYCODE_DEL'); await sleep(300);
+    for (let k = 0; k < 3; k++) key('KEYCODE_DEL ' + 'KEYCODE_DEL '.repeat(12));
+    typeText(DEVICE_MOCK); await sleep(1000);
+    if ((dump() || []).some((n) => /EditText/.test(n.cls) && n.text === DEVICE_MOCK)) break;
+  }
+  key('KEYCODE_BACK'); await sleep(800);
+  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000);
+  tapNode(find(ui, 'Sign in with Quick Connect'));
+  const gone = await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Jellyfin server') && !has(n, 'Signing in'), 60000, 1500);
+  check('Quick Connect sign-in completes', !!gone);
+
+  // a song plays from the list
+  for (let i = 0; i < 40; i++) { ui = dump(); if (ui && ui.some((n) => /^Song \d+$/.test(label(n)))) break; await openSongs(); await sleep(2000); }
+  let played = false;
+  for (let i = 0; i < 5 && !played; i++) {
+    const row = (dump() ?? []).filter((n) => /^Song \d+$/.test(label(n)) && n.cy > 700 && n.cy < 1800)[0];
+    if (row) { tapAt(500, row.cy); for (let k = 0; k < 100; k++) { if (mediaSession().state === 3) { played = true; break; } await sleep(150); } }
+    else await sleep(1500);
+  }
+  check('a song plays on a good line', played, mediaSession().description);
+  await sleep(4000);
+  check('a good line shows no signal note', !signalText(dump()), signalText(dump()) ?? 'none');
+  shot(S('01-good-line'));
+
+  // a weak line: EDGE speed with GPRS's delay, and a slow server behind it
+  const weakSkips = [];
+  try {
+    adb(['emu', 'network', 'speed', 'edge'], { quiet: true }); adb(['emu', 'network', 'delay', 'gprs'], { quiet: true });
+    await fetch(`${MOCK}/__profile?name=slow`);
+    for (let i = 0; i < 3; i++) { await sleep(2000); weakSkips.push(await skipLands(40000)); }
+    check('on a weak line skipped-to songs still play (each within 40 s)', weakSkips.every((ms) => ms >= 0), weakSkips.join(', ') + ' ms');
+    const w = await waitSignal(/^Weak signal/, 90000);
+    check('a weak line says "Weak signal" under the song', !!w, w ?? 'no note in 90 s');
+    shot(S('02-weak-line'));
+  } finally { lineNormal(); await fetch(`${MOCK}/__profile?name=fast`).catch(() => { }); }
+
+  // no line at all
+  try {
+    airplane(true);
+    const n = await waitSignal(/^No signal/, 30000);
+    check('airplane mode says "No signal" under the song', !!n, n ?? 'no note in 30 s');
+    shot(S('03-no-signal'));
+  } finally { airplane(false); }
+
+  // the line back: the note goes (a failure counts against the line for a minute)
+  const back = await waitSignal(null, 150000);
+  check('the note goes once the line is back', !!back, back ?? `still "${signalText(dump())}" after 150 s`);
+  await sleep(2000);
+  const ms = await skipLands(20000);
+  check('the line back: a skip plays within 20 s', ms >= 0, ms + ' ms');
+  shot(S('04-line-back'));
+
+  const crash = sh('logcat -b crash -d', { quiet: true }).split('\n').filter((l) => l.trim() && !/^-+ beginning/.test(l));
+  check('no crash of FLACie in the crash buffer', !crash.some((l) => /app\.flacie|com\.ipodemu/.test(l)), crash.slice(0, 3).join(' / '));
+  return { versionName: ver, weakSkips };
+}
+
+const result = { startedAt: new Date().toISOString(), checks };
+try { fs.mkdirSync(SHOTS, { recursive: true }); Object.assign(result, await main()); }
+catch (e) { result.error = String(e?.stack ?? e); console.error('WEAK FAILED', e); shot(S('99-failed')); }
+finally {
+  try { airplane(false); lineNormal(); } catch { }
+  result.finishedAt = new Date().toISOString();
+  result.passed = checks.filter((c) => c.pass).length; result.failed = checks.filter((c) => !c.pass).length;
+  fs.mkdirSync(path.dirname(OUT), { recursive: true });
+  fs.writeFileSync(OUT, JSON.stringify(result, null, 1));
+  console.error(`weak: ${result.passed} passed, ${result.failed} failed${result.error ? ', ERROR' : ''}; wrote ${OUT}`);
+  stopMock();
+  process.exit(result.error || result.failed ? 1 : 0);
+}

@@ -155,10 +155,13 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
         changed(); kick()
     }
 
+    /** How many of [favorites] play with no signal ("120 of 140 favourites ready offline"). */
+    fun favouritesReady(favorites: List<Track>): AutoDownloadPlan.Ready { rev; return synchronized(lock) { AutoDownloadPlan.ready(favorites, index) } }
+
     /** Applies the auto-download setting: favourites are added up to the limit; downloaded favourites that are no longer favourites go. */
     fun syncFavorites(favorites: List<Track>) {
         if (!prefs.offlineAutoFavorites) return
-        val plan = synchronized(lock) { AutoDownloadPlan.plan(favorites, index, prefs.offlineLimitGb * 1_000_000_000L) }
+        val plan = synchronized(lock) { AutoDownloadPlan.plan(favorites, index, prefs.offlineLimitGb * 1_000_000_000L, freeBytes) }
         for (k in plan.removeKeys) synchronized(lock) { index[k] }?.let { remove(it.path) }
         if (plan.add.isNotEmpty()) enqueue(plan.add, OfflineReason.FAVORITE)
     }

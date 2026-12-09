@@ -382,7 +382,7 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
             Column(Modifier.weight(.55f).fillMaxHeight().padding(end = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 SleeveTopBar(snap, nav, t, p, onOptions)
                 Spacer(Modifier.weight(1f))
-                if (card == null) SleeveTitle(nav, t, p, Modifier.padding(horizontal = 12.dp), fit, onMore.takeIf { fit.actions == NowPlayingFit.Actions.MORE_ONLY })
+                if (card == null) SleeveTitle(nav, t, p, Modifier.padding(horizontal = 12.dp), fit, snap, onMore.takeIf { fit.actions == NowPlayingFit.Actions.MORE_ONLY })
                 Spacer(Modifier.height(8.dp))
                 SleeveTimeRow(snap, p, Modifier.padding(horizontal = 12.dp), NowPlayingSlots.togglesBesideTime(fit.actions)) { if (card == null) SleeveTime(pos, dur, scrub) else SleeveSeekLine(pos, dur, p, Modifier) }
                 Spacer(Modifier.height(8.dp))
@@ -430,7 +430,7 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
             Spacer(Modifier.height(if (h < 700.dp) 8.dp else 14.dp))
             // the card's header names the song, so the big title steps aside for it
             if (card == null) {
-                SleeveTitle(nav, t, p, Modifier.padding(horizontal = 24.dp), fit, onMore.takeIf { !wide && fit.actions == NowPlayingFit.Actions.MORE_ONLY })
+                SleeveTitle(nav, t, p, Modifier.padding(horizontal = 24.dp), fit, snap, onMore.takeIf { !wide && fit.actions == NowPlayingFit.Actions.MORE_ONLY })
                 Spacer(Modifier.height(if (h < 700.dp) 10.dp else 16.dp))
             }
             val grow = if (cramped || wide) 1f else NowPlayingFit.heightGrow(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.toFloat())
@@ -564,7 +564,7 @@ private fun SleeveTopBar(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePa
 }
 
 @Composable
-private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Modifier, fit: NowPlayingFit.Plan, onMore: (() -> Unit)? = null) {
+private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Modifier, fit: NowPlayingFit.Plan, snap: PlayerSnap, onMore: (() -> Unit)? = null) {
     val app = LocalApp.current
     val fav by app.userData.favState(t)
     val ai = rememberAudioInfo(app, t)
@@ -598,6 +598,7 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
                 }
             }
             if (fit.chips) DownloadTagLine(t, size = 13f, showNew = false)
+            SignalLine(snap, size = 13f)
         }
         val heartShape = RoundedCornerShape(Kit.rButtonSmall)
         Box(

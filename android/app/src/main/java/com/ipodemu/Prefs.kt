@@ -132,17 +132,24 @@ class Prefs(ctx: Context) {
         if (bytes <= 0) return
         sp.edit().putString("offDataDay", day).putLong("offDataBytes", offlineDataToday(day) + bytes).apply()
     }
-    /** Keep favourites offline automatically (and let them go when they stop being favourites). */
+    /** Keep favourites offline automatically (and let them go when they stop being favourites). On unless switched off (owner, 9 Dec: "Shouldn't
+     *  all favs be auto downloaded offline?"; it was off by default, so in the car favourites streamed on a weak signal and stalled). */
     var offlineAutoFavorites: Boolean
-        get() = sp.getBoolean("offAuto", false)
-        set(v) = sp.edit().putBoolean("offAuto", v).apply()
+        get() = sp.getBoolean("offAuto", true)
+        set(v) = sp.edit().putBoolean("offAuto", v).putBoolean("offAutoOn9Dec", true).apply()
+    /** Once: favourites offline switched on for every phone, also where it had been left off before it was the default (9 Dec). */
+    fun favouritesOfflineOnce() {
+        if (sp.getBoolean("offAutoOn9Dec", false)) return
+        sp.edit().putBoolean("offAuto", true).putBoolean("offAutoOn9Dec", true).apply()
+    }
     /** The playlists kept offline (their ids as JSON): songs added to them later download too. */
     var offlineKeptLists: String
         get() = sp.getString("offKept", "") ?: ""
         set(v) = sp.edit().putString("offKept", v).apply()
-    /** The most automatic downloads may use, in GB (0 = no limit). */
+    /** The most automatic downloads may use, in GB (0 = no limit: every favourite, always leaving 2 GB free on the phone). It was 5 GB by default, about
+     *  150 lossless songs, and favourites past that silently never came down (9 Dec). */
     var offlineLimitGb: Int
-        get() = sp.getInt("offLimitGb", 5)
+        get() = sp.getInt("offLimitGb", 0)
         set(v) = sp.edit().putInt("offLimitGb", v).apply()
     /** Even out volume: songs are turned up or down by the gain Jellyfin measured for them (off by default). */
     var levelVolume: Boolean

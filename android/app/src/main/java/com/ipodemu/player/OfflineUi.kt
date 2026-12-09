@@ -81,6 +81,7 @@ fun OfflineScreen(nav: PlayerNav) {
                         OfflineRow("Pause downloads", toggle = prefs.offlinePaused) { prefs.offlinePaused = !prefs.offlinePaused; tick++; if (!prefs.offlinePaused) m.kick() }
                         OfflineRow("Wi-Fi only", toggle = prefs.offlineWifiOnly) { prefs.offlineWifiOnly = !prefs.offlineWifiOnly; tick++; m.kick() }
                         OfflineRow("Keep favourites offline", toggle = prefs.offlineAutoFavorites) { prefs.offlineAutoFavorites = !prefs.offlineAutoFavorites; tick++; app.offlineSyncSoon() }
+                        FavouritesReadyLine()
                         OfflineRow("Favourites limit", value = if (prefs.offlineLimitGb == 0) "No limit" else "${prefs.offlineLimitGb} GB") {
                             prefs.offlineLimitGb = LIMITS[(LIMITS.indexOf(prefs.offlineLimitGb).coerceAtLeast(0) + 1) % LIMITS.size]; tick++; app.offlineSyncSoon()
                         }
@@ -243,7 +244,10 @@ fun DownloadsScreen(nav: PlayerNav) {
                     item { Card { OfflineRow("Download now on mobile data") { m.downloadNow() } } }
                 // on the Downloads screen itself too: the owner looked for it here, not in the gear's settings
                 item { var on by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(app.prefs.offlineAutoFavorites) }
-                    Card { OfflineRow("Download favourites automatically", toggle = on) { app.prefs.offlineAutoFavorites = !on; on = !on; app.offlineSyncSoon() } } }
+                    Card {
+                        OfflineRow("Download favourites automatically", toggle = on) { app.prefs.offlineAutoFavorites = !on; on = !on; app.offlineSyncSoon() }
+                        FavouritesReadyLine()
+                    } }
                 if (entries.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(24.dp)) { Small("Open an album or a playlist and tap Download, or use a song's menu and choose Download.", color = sc.onBgDim, maxLines = 4) } }
                 else item {
                     Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -360,5 +364,21 @@ fun KeepNewSongsSwitch(tracks: List<Track>, listId: String) {
     }.semantics(mergeDescendants = true) { stateDescription = if (kept) "On" else "Off" }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SwitchPill(kept)
         Small("Download new songs added to this playlist", color = sc.onBgDim, maxLines = 2)
+    }
+}
+
+/** "120 of 140 favourites ready offline, 12 downloading": how many favourites play with no signal (owner, 9 Dec: "show how many are ready"). */
+@Composable
+fun FavouritesReadyLine() {
+    val app = LocalApp.current
+    val sc = LocalScheme.current
+    val m = app.offline
+    val favRev = app.userData.rev
+    val done = m.doneCount; val pending = m.pendingCount
+    val favs = androidx.compose.runtime.remember(favRev, app.userData.favorites.size, done, pending, app.library.loaded) { app.favouriteTracks() }
+    val r = m.favouritesReady(favs)
+    Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
+        Small(com.ipodemu.library.offline.AutoDownloadPlan.readyLine(r) + if (!app.prefs.offlineAutoFavorites && r.ready < r.total) ". Switch this on to keep them all." else "",
+            color = if (r.total > 0 && r.ready >= r.total) sc.accent else sc.onBgDim, maxLines = 3)
     }
 }

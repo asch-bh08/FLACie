@@ -248,9 +248,10 @@ class FlacieWebClient(private val prefs: Prefs) {
      * Asks whether the DJ speaks before the next song ([body] from DjCoordinator.request). Null = say nothing; also when the server is slow or
      * unreachable (the DJ stays quiet, playback never waits for it).
      */
-    fun djNext(body: String): com.ipodemu.playback.DjCue? {
+    /** [readMs]: how long the answer may take (the line is asked for well before its song: [com.ipodemu.playback.DjNextWait]). */
+    fun djNext(body: String, readMs: Long = 10_000L): com.ipodemu.playback.DjCue? {
         val c = open("/api/dj/next", "POST")
-        c.connectTimeout = 5_000; c.readTimeout = 10_000
+        c.connectTimeout = 8_000; c.readTimeout = readMs.toInt()
         try {
             val b = body.toByteArray()
             c.doOutput = true; c.setRequestProperty("Content-Type", "application/json"); c.setFixedLengthStreamingMode(b.size)
@@ -261,10 +262,10 @@ class FlacieWebClient(private val prefs: Prefs) {
     }
 
     /** "Talk to the DJ": the recognised words ([body] from DjAskAnswer.body) to the server's one request reader. Null when it can't be reached in time. */
-    fun djAsk(body: String): com.ipodemu.playback.DjAskAnswer? {
+    fun djAsk(body: String, deadlineMs: Long = com.ipodemu.playback.DjAskGate.ASK_DEADLINE_MS): com.ipodemu.playback.DjAskAnswer? {
         val c = open("/api/dj/ask", "POST")
         // inside the phone's own deadline (DjAskGate): a weak signal is not waited out here, the phone answers by itself
-        c.connectTimeout = com.ipodemu.playback.DjAskGate.CONNECT_MS.toInt(); c.readTimeout = com.ipodemu.playback.DjAskGate.ASK_DEADLINE_MS.toInt()
+        c.connectTimeout = com.ipodemu.playback.DjAskGate.CONNECT_MS.toInt(); c.readTimeout = deadlineMs.toInt()
         try {
             val b = body.toByteArray()
             c.doOutput = true; c.setRequestProperty("Content-Type", "application/json"); c.setFixedLengthStreamingMode(b.size)

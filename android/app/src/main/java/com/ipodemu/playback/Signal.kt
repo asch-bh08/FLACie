@@ -1,0 +1,111 @@
+package com.ipodemu.playback
+
+/**
+ * How good the line is now, as the player sees it (owner, 9 Dec, in the car: "Surely I didn't have NO signal, so shouldn't we use the tiny amount we
+ * have?"). OFFLINE only when there is no network at all, or a network that has passed nothing for a while and keeps failing; a network Android has
+ * not validated, a recent failure or a slow measured line is WEAK, and still used. Before, "online" meant Android's VALIDATED mark alone, which drops
+ * on a weak line, so the DJ and the voice requests went to their offline answers while a little data was still getting through.
+ */
+enum class SignalState { ONLINE, WEAK, OFFLINE }
+
+/** Counts the line's failures and its last bytes ([clock]: elapsed ms). Thread-safe; pure apart from the clock, unit-tested. */
+class SignalMeter(private val clock: () -> Long) {
+    private val failures = ArrayDeque<Long>()
+    @Volatile private var lastBytesAt = Long.MIN_VALUE / 2
+
+    /** A read, a connection or a request failed or timed out. */
+    fun failed() { val now = clock(); synchronized(failures) { failures.addLast(now); trim(now) } }
+    /** Bytes came in from the network. */
+    fun bytes() { lastBytesAt = clock() }
+
+    private fun trim(now: Long) { while (failures.isNotEmpty() && now - failures.first() > WINDOW_MS) failures.removeFirst() }
+    private fun recentFailures(now: Long): Int = synchronized(failures) { trim(now); failures.size }
+
+    /** [bps]: the measured line (bits per second), [measured]: enough has been downloaded for that to be a measurement, not the meter's guess. */
+    fun state(hasNetwork: Boolean, validated: Boolean, bps: Long, measured: Boolean): SignalState {
+        val now = clock()
+        val fails = recentFailures(now)
+        return when {
+            !hasNetwork -> SignalState.OFFLINE
+            fails >= DEAD_FAILURES && now - lastBytesAt > DEAD_MS -> SignalState.OFFLINE
+            !validated || fails > 0 -> SignalState.WEAK
+            measured && bps in 1 until StreamQuality.LOW_BPS -> SignalState.WEAK
+            else -> SignalState.ONLINE
+        }
+    }
+
+    companion object {
+        /** A failure counts against the line for this long. */
+        const val WINDOW_MS = 60_000L
+        /** With this many failures and no bytes for [DEAD_MS], the network is there but passes nothing: offline. */
+        const val DEAD_FAILURES = 3
+        const val DEAD_MS = 30_000L
+    }
+}
+
+/** What is said about the line: on Now Playing, the mini bar and the car, and when the DJ changes voice. A good line says nothing. Pure, unit-tested. */
+object SignalText {
+    /** The line under the song on the phone: why, and what the player does about it. */
+    fun line(state: SignalState, currentLocal: Boolean, lowQuality: Boolean): String? = when (state) {
+        SignalState.ONLINE -> null
+        SignalState.OFFLINE -> if (currentLocal) "No signal · playing your downloads" else "No signal · waiting to stream this song"
+        SignalState.WEAK -> when {
+            lowQuality && !currentLocal -> "Weak signal · lower quality to keep playing"
+            currentLocal -> "Weak signal · downloaded songs first"
+            else -> "Weak signal"
+        }
+    }
+
+    /** Said out loud before the DJ's first line in the phone's voice. */
+    fun djOfflineSpoken(state: SignalState): String = when (state) {
+        SignalState.OFFLINE -> "No signal right now, so you're getting my offline voice."
+        SignalState.WEAK -> "The signal's weak right now, so you're getting my offline voice."
+        SignalState.ONLINE -> "I can't reach FLACie Web right now, so you're getting my offline voice."
+    }
+
+    /** The car's few words, after the artist. */
+    fun short(state: SignalState): String? = when (state) {
+        SignalState.ONLINE -> null
+        SignalState.WEAK -> "Weak signal"
+        SignalState.OFFLINE -> "No signal"
+    }
+
+    /** Said once when the DJ starts using the phone's own voice, so it never changes voice "randomly" (owner, 9 Dec). */
+    fun djOfflineVoice(state: SignalState): String = when (state) {
+        SignalState.OFFLINE -> "No signal: the DJ is using the offline voice"
+        SignalState.WEAK -> "Weak signal: the DJ is using the offline voice"
+        SignalState.ONLINE -> "FLACie Web didn't answer: the DJ is using the offline voice"
+    }
+}
+
+/** On a weak line or none, the songs on the phone play first (in the order they had), then the rest; a good line keeps the order. Pure, unit-tested. */
+object OfflineFirst {
+    /** [order]: a play order (queue indexes); [keepFirst]: the first song was picked on purpose and stays first. */
+    fun order(order: IntArray, isLocal: (Int) -> Boolean, state: SignalState, keepFirst: Boolean): IntArray {
+        if (state == SignalState.ONLINE || order.size < 2) return order
+        val head = if (keepFirst) listOf(order[0]) else emptyList()
+        val rest = order.drop(head.size)
+        val (local, far) = rest.partition(isLocal)
+        if (local.isEmpty()) return order
+        return (head + local + far).toIntArray()
+    }
+
+    fun <T> list(list: List<T>, isLocal: (T) -> Boolean): List<T> { val (l, r) = list.partition(isLocal); return l + r }
+}
+
+/**
+ * The DJ's next line (`/api/dj/next`) is asked for [DjCoordinator.ASK_LEAD_MS] or more before the song ends; the server writes the line and makes its
+ * voice, which on a weak line took longer than the 10 s the phone used to wait, so the phone said its own offline line in the device voice although
+ * the server's was on its way. Now it waits as long as the song leaves (a little under the lead), within [MIN_READ_MS]..[MAX_READ_MS]. Pure, unit-tested.
+ */
+object DjNextWait {
+    const val MIN_READ_MS = 10_000L
+    const val MAX_READ_MS = 40_000L
+    /** Kept back from the lead, so the line is still in time for the song change. */
+    private const val SPARE_MS = 5_000L
+
+    fun readMs(leadMs: Long): Long = (leadMs - SPARE_MS).coerceIn(MIN_READ_MS, MAX_READ_MS)
+
+    /** The phone's own line is for an answer that never came ([why]: the error), not for a server that chose to say nothing. */
+    fun useOfflineLine(why: String): Boolean = why.isNotEmpty()
+}

@@ -40,7 +40,7 @@ public class UpgradeWorkerTests : IDisposable
 
     static Track Cloud(string file) => new($"http://fm/file?path={Uri.EscapeDataString(file)}", "Song", "Artist", "Album", "Artist", 0, 0, 200_000, 0, null, 0, TrackSource.Cloud);
 
-    Rig Make(bool inLog = true, string oldFile = Old, string source = "ytdl")
+    Rig Make(bool inLog = true, string oldFile = Old, string source = "ytdl", Func<bool>? quiet = null)
     {
         var d = Directory.CreateDirectory(Path.Combine(dir, Guid.NewGuid().ToString("N"))).FullName;
         var log = new DownloadLog(new DataPaths(d));
@@ -53,7 +53,7 @@ public class UpgradeWorkerTests : IDisposable
         Rig? rig = null;
         var worker = new UpgradeWorker(store, log, () => rig!.Allowed, id => id == "u1" ? s : null, _ => true, _ => mover,
             (_, _, lossless, _) => { rig!.Fetches.Add(lossless); return Task.FromResult(rig.Answer(lossless)); },
-            _ => { rig!.Rescans++; return Task.CompletedTask; });
+            _ => { rig!.Rescans++; return Task.CompletedTask; }, quiet: quiet);
         rig = new Rig { Dir = d, Store = store, Log = log, Mover = mover, Worker = worker, Session = s };
         store.Add(new UpgradeEntry { UserId = "u1", Artist = "Artist", Title = "Song", Album = "Album", DurationMs = 200_000, File = oldFile, Format = Path.GetExtension(oldFile).TrimStart('.'), Source = source });
         return rig;
@@ -233,5 +233,59 @@ public class UpgradeWorkerTests : IDisposable
         var again = new UpgradeStore(new DataPaths(r.Dir));
         Assert.Equal(2, again.All().Count);
         Assert.True(File.Exists(Path.Combine(r.Dir, UpgradeStore.FileName)));
+    }
+
+    // the library pass (owner, 9 Dec: "every song in the library should be able to have the chance to be lossless"): a lossy song of the library's own
+    // is looked for only while nobody is playing and nothing is downloading, and a song with no lossless copy anywhere is left alone for two weeks
+
+    static UpgradeEntry FromLibrary(Rig r)
+    {
+        var e = Assert.Single(r.Store.All()); e.OwnRip = true; e.FromLibrary = true; e.Format = "m4a"; r.Store.Save();
+        return e;
+    }
+
+    [Fact]
+    public async Task A_library_song_waits_while_someone_is_playing_or_downloading()
+    {
+        var busy = true;
+        var r = Make(inLog: false, source: "", quiet: () => !busy);
+        FromLibrary(r);
+        Assert.StartsWith("idle", await r.Worker.RunOnceAsync(default));
+        Assert.Empty(r.Fetches);
+        busy = false;
+        await r.Worker.RunOnceAsync(default);
+        Assert.Equal([true], r.Fetches);   // the lossless race, as for any old rip
+    }
+
+    [Fact]
+    public async Task A_song_FLACie_downloaded_does_not_wait_for_quiet()
+    {
+        // songs about to be heard and fresh downloads keep their old pace: only the slow library pass is polite
+        var r = Make(quiet: () => false);
+        await r.Worker.RunOnceAsync(default);
+        Assert.NotEmpty(r.Fetches);
+    }
+
+    [Fact]
+    public async Task A_library_song_with_no_lossless_copy_is_not_tried_again_for_two_weeks()
+    {
+        var r = Make(inLog: false, source: "", quiet: () => true);
+        FromLibrary(r);
+        await r.Worker.RunOnceAsync(default);
+        var e = Assert.Single(r.Store.All());   // kept on the list, so the pass remembers it was tried
+        Assert.Equal(1, e.Attempts);
+        Assert.InRange(e.NextTry, DateTime.UtcNow.AddDays(13.9), DateTime.UtcNow.AddDays(14.1));
+        Assert.Contains("lossless", e.LastNote);
+    }
+
+    [Fact]
+    public async Task A_library_song_is_swapped_for_lossless_and_leaves_the_list()
+    {
+        var r = Make(inLog: false, source: "", quiet: () => true);
+        FromLibrary(r);
+        r.Answer = lossless => lossless ? Filed(r.Mover, new ProbeFacts("flac", 44_100, 16, 30_000_000, 200_500), "Artist/Artist - Song.flac", 30_000_000) : null;
+        await r.Worker.RunOnceAsync(default);
+        Assert.Contains("retire " + Old, r.Mover.Calls);
+        Assert.Empty(r.Store.All());
     }
 }

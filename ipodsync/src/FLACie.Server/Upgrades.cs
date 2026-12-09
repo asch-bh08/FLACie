@@ -26,6 +26,9 @@ public sealed class UpgradeEntry
     /// <summary>An old file of the library's own (a WMA or low bit rate rip) that an administrator put on the list on purpose: not in the download log,
     /// upgraded all the same (owner, 12 Nov: "Music for the Jilted Generation is low quality, it should be changed"). Its old file is moved aside like any other.</summary>
     public bool OwnRip { get; set; }
+    /// <summary>Put on the list by the library pass (<see cref="LibraryUpgradePass"/>), not by a download: looked for only while nobody is playing and
+    /// nothing is downloading, and left alone for two weeks after a look that found nothing.</summary>
+    public bool FromLibrary { get; set; }
 
     public string Key => Matching.MatchKey(Title, Artist);
 }
@@ -102,7 +105,7 @@ public sealed class UpgradeStore
 public sealed class UpgradeWorker(
     UpgradeStore store, DownloadLog log, Func<bool> allowed, Func<string, UserSession?> sessionOf, Func<UserSession, bool> roomFor,
     Func<UserSession, IFileMover> fileMover, Func<UserSession, UpgradeEntry, bool, CancellationToken, Task<UpgradeCopy?>> fetch, Func<UserSession, Task> rescan,
-    Func<UserSession, IReadOnlySet<string>>? queuedOf = null, ILogger<UpgradeWorker>? logger = null) : BackgroundService
+    Func<UserSession, IReadOnlySet<string>>? queuedOf = null, ILogger<UpgradeWorker>? logger = null, Func<bool>? quiet = null) : BackgroundService
 {
     static readonly HashSet<string> Lossy = ["m4a", "mp3", "opus", "ogg", "aac", "webm", "wma", "mp4"];
 
@@ -117,6 +120,8 @@ public sealed class UpgradeWorker(
     {
         // the Windows app's copy leaves this to the always-on server, as it does the daily charts
         if (ChartsService.InDesktopShell) return;
+        // whatever an upgrade asks of Jellyfin waits behind anything someone is playing or looking at
+        using var _ = JellyfinGate.Use(GatePriority.Background);
         try { await Task.Delay(TimeSpan.FromMinutes(2), stop); } catch (OperationCanceledException) { return; }
         while (!stop.IsCancellationRequested)
         {
@@ -152,10 +157,13 @@ public sealed class UpgradeWorker(
             foreach (var h in s.History) played.TryAdd(Matching.MatchKey(h.Title, h.Artist), h.At);
             ordered.AddRange(UpgradeList.Order(mine, queued, played, now).Select(e => (e, s, queued.Contains(e.Key))));
         }
+        // the library pass is the slow, polite one: its songs wait while anyone is playing or downloading, asked once for the whole pass
+        var calm = quiet?.Invoke() ?? true;
         // a song in anyone's queue goes before everyone else's, keeping each person's own order
         foreach (var (e, s, _) in ordered.OrderByDescending(x => x.Queued).ToList())
         {
             ct.ThrowIfCancellationRequested();
+            if (e.FromLibrary && !calm) continue;
             if (!s.Services.SoulseekReady || !roomFor(s)) continue;
             var fm = fileMover(s);
             if (!await fm.CanRetireAsync(ct)) return "idle: the file mover has no /retire yet (it needs redeploying); the list is kept";
@@ -227,9 +235,106 @@ public sealed class UpgradeWorker(
     string Later(UpgradeEntry e, string why)
     {
         e.Attempts++;
-        e.NextTry = DateTime.UtcNow + SmartDownloads.RetryAfter(e.Attempts);
+        // a library song stays on the list after a miss, which is how the pass knows not to ask Soulseek about it again for a fortnight
+        e.NextTry = DateTime.UtcNow + (e.FromLibrary ? LibraryUpgrades.RetryAfterMiss : SmartDownloads.RetryAfter(e.Attempts));
         e.LastNote = why;
         store.Save();
         return $"{e.Title} · {e.Artist}: {why}";
+    }
+}
+
+/// <summary>
+/// The library pass's rules that don't need a server (owner, 9 Dec: "every song in the library should be able to have the chance to be lossless; keep
+/// hi-res / lossless files a priority"). Songs FLACie downloaded go on the upgrade list as they arrive; these are the rest: old rips and copies from
+/// before the list existed.
+/// </summary>
+public static class LibraryUpgrades
+{
+    /// <summary>Songs put on the list per person each pass. Only politeness to Soulseek and the file mover: over the weeks every song gets its turn.</summary>
+    public const int PerPass = 3;
+    public static readonly TimeSpan Every = TimeSpan.FromHours(1);
+    /// <summary>A song with no lossless copy anywhere is asked about again after this long (a rare record can turn up later).</summary>
+    public static readonly TimeSpan RetryAfterMiss = TimeSpan.FromDays(14);
+
+    /// <summary>
+    /// The next [count] lossy songs of this person's library to try, favourites first, then the most played, then the order of the library. Left out:
+    /// a song the file mover can't reach ([moverPath] null: it could not be swapped), a song already on the list (a miss waits out its two weeks there),
+    /// and a song that also has a lossless copy of the same length (that one already plays, and the clean-up moves the lossy one aside).
+    /// </summary>
+    public static List<UpgradeEntry> Pick(string userId, IEnumerable<Track> songs, Func<Track, string?> moverPath, IEnumerable<UpgradeEntry> listed,
+        IReadOnlySet<string> favourites, IReadOnlyDictionary<string, int> plays, int count)
+    {
+        var all = songs.ToList();
+        var onList = listed.Where(e => e.UserId == userId).Select(e => e.Key).ToHashSet();
+        var lossless = all.Where(t => Ext(t) is { Length: > 0 } x && !UpgradeWorker.WantsUpgrade(x, null)).ToLookup(t => Matching.MatchKey(t));
+        var seen = new HashSet<string>();
+        var picked = new List<(UpgradeEntry E, bool Fav, int Plays, int At)>();
+        for (var i = 0; i < all.Count; i++)
+        {
+            var t = all[i];
+            var ext = Ext(t);
+            if (ext.Length == 0 || !UpgradeWorker.WantsUpgrade(ext, null)) continue;
+            var key = Matching.MatchKey(t);
+            if (onList.Contains(key) || !seen.Add(key)) continue;
+            if (lossless[key].Any(b => Math.Abs(b.DurationMs - t.DurationMs) <= SmartDownloads.LengthToleranceMs)) continue;
+            if (moverPath(t) is not { Length: > 0 } file) continue;
+            var e = new UpgradeEntry
+            {
+                UserId = userId, Artist = t.Artist, Title = t.Title, Album = t.Album, DurationMs = t.DurationMs, File = file, Format = ext,
+                OwnRip = true, FromLibrary = true, LastNote = "found by the library pass",
+            };
+            picked.Add((e, favourites.Contains(key), plays.TryGetValue(key, out var n) ? n : 0, i));
+        }
+        return picked.OrderByDescending(p => p.Fav).ThenByDescending(p => p.Plays).ThenBy(p => p.At).Take(count).Select(p => p.E).ToList();
+    }
+
+    /// <summary>The file's extension, lower case; empty when only a stream address is known (it says nothing about the format).</summary>
+    static string Ext(Track t)
+    {
+        var p = t.FilePath is { Length: > 0 } f ? f : t.Path.Contains("/file?path=") ? Uri.UnescapeDataString(t.Path[(t.Path.IndexOf("/file?path=", StringComparison.Ordinal) + 11)..]) : "";
+        return Path.GetExtension(p).TrimStart('.').ToLowerInvariant();
+    }
+}
+
+/// <summary>
+/// The library pass: once an hour, while downloads are allowed, nobody is playing and nothing is downloading, a few lossy songs of each person's
+/// library go on the upgrade list (<see cref="LibraryUpgrades.Pick"/>). The <see cref="UpgradeWorker"/> then races Soulseek for a lossless copy and swaps
+/// the file exactly as it does for an old rip: verified first, the old file moved aside, never deleted.
+/// </summary>
+public sealed class LibraryUpgradePass(UpgradeStore store, Func<IEnumerable<UserSession>> everyone, Func<UserSession, IReadOnlyList<Track>> songsOf,
+    Func<Track, string?> moverPath, Func<bool> allowed, Func<bool> quiet, ILogger<LibraryUpgradePass>? logger = null) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stop)
+    {
+        // the Windows app's copy leaves this to the always-on server, as it does the upgrades themselves
+        if (ChartsService.InDesktopShell) return;
+        try { await Task.Delay(TimeSpan.FromMinutes(10), stop); } catch (OperationCanceledException) { return; }
+        while (!stop.IsCancellationRequested)
+        {
+            try { SeedOnce(); }
+            catch (Exception e) { logger?.LogWarning(e, "Library upgrade pass failed"); }
+            try { await Task.Delay(LibraryUpgrades.Every, stop); } catch (OperationCanceledException) { break; }
+        }
+    }
+
+    /// <summary>One pass: returns how many songs went on the list.</summary>
+    public int SeedOnce()
+    {
+        if (!allowed() || !quiet()) return 0;
+        var added = 0;
+        foreach (var s in everyone().ToList())
+        {
+            // without Soulseek and a file mover there is nobody to ask and nothing to swap with
+            if (!s.Services.SoulseekReady || s.Loading) continue;
+            var favs = s.Favorites.Select(f => Matching.MatchKey(f.Title, f.Artist)).ToHashSet();
+            var plays = s.History.GroupBy(h => Matching.MatchKey(h.Title, h.Artist)).ToDictionary(g => g.Key, g => g.Count());
+            foreach (var e in LibraryUpgrades.Pick(s.Id, songsOf(s), moverPath, store.All(), favs, plays, LibraryUpgrades.PerPass))
+                if (store.Add(e))
+                {
+                    added++;
+                    logger?.LogInformation("Library upgrade pass: {Title} · {Artist} ({Format}) will be looked for in lossless", e.Title, e.Artist, e.Format);
+                }
+        }
+        return added;
     }
 }

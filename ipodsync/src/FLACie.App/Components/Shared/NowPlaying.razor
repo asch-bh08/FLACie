@@ -8,8 +8,9 @@
     clear of the system's home gesture at the bottom.
 *@
 @{ var t = Player.Current; }
-<div @ref="npEl" class="np ls @(swapped ? "swapped" : "") @(panelOpen ? "panel-open" : "") @(opts ? "opts-open" : "") @(closing ? "closing" : "") @(Player.Playing ? "" : "still")" role="dialog" aria-modal="true" aria-label="Now Playing">
-    <div class="ls-fields" aria-hidden="true"><i class="np-field a"></i><i class="np-field b"></i></div>
+<div @ref="npEl" class="np ls @(swapped ? "swapped" : "") @(panelOpen ? "panel-open" : "") @(tab == "lyrics" ? "lyrics-tab" : "") @(opts ? "opts-open" : "") @(closing ? "closing" : "") @(Player.Playing ? "" : "still")" role="dialog" aria-modal="true" aria-label="Now Playing">
+    @* the background: a subtle visualiser in the cover's colours (owner, 9 Dec; flacie.aura); the two drifting fields stay underneath as before it starts *@
+    <div class="ls-fields" aria-hidden="true" @ref="fieldsEl"><i class="np-field a"></i><i class="np-field b"></i><canvas class="ls-aura"></canvas></div>
     @if (t is not null)
     {
         @* phone: the cover full-bleed across the top, fading into the ground colour (on a PC the same picture is a card, .ls-cover) *@
@@ -115,7 +116,8 @@
                     <button type="button" class="ls-peek ls-phone" @onclick='() => Open("queue")' aria-label="Up next: @nx.Title"><Cover ArtKey="@(Art.KeyFor(nx))" Size="36" /><span><small>Up next</small><b>@nx.Title · @nx.Artist</b></span><Icon Name="queue" Size="20" /></button>
                 }
             </section>
-            <section class="ls-side" aria-label="@TabTitle">
+            <section class="ls-side" aria-label="@TabTitle" @ref="sideEl">
+                <canvas class="ls-aura side" aria-hidden="true"></canvas>
                 <div class="ls-side-head">
                     <div class="ls-seg" role="tablist">
                         <button role="tab" aria-selected="@(tab == "queue" ? "true" : "false")" class="@(tab == "queue" ? "on" : "")" @onclick='() => Show("queue")'>Up next</button>
@@ -422,7 +424,7 @@
     RenderFragment Pending(CatalogSong f) => @<li class="q-item q-pending">
         <div class="q-row"><Cover ArtKey="@(f.ArtUrl is null ? null : Art.ExternalKey(f.ArtUrl))" Size="44" /><span><b>@f.Title</b><small>@f.Artist@(f.Album.Length > 0 ? " · " + f.Album : "")</small><DownloadTag Session="Session" Artist="@f.Artist" Title="@f.Title" /></span><span class="q-time">@Time(f.DurationMs / 1000.0)</span></div>
     </li>;
-    public override void Dispose() { if (timing is not null && timingHooked) timing.Done -= TimingDone; infoCts?.Cancel(); if (onDls is not null) Dls.Unsubscribe(Session, onDls); self?.Dispose(); _ = Js.InvokeVoidAsync("flacie.npWaveStop").AsTask().ContinueWith(_ => { }); _ = Js.InvokeVoidAsync("flacie.npReset").AsTask().ContinueWith(_ => { }); base.Dispose(); }
+    public override void Dispose() { if (aura is not null) { _ = StopAura(aura); aura = null; } if (auraSide is not null) { _ = StopAura(auraSide); auraSide = null; } if (timing is not null && timingHooked) timing.Done -= TimingDone; infoCts?.Cancel(); if (onDls is not null) Dls.Unsubscribe(Session, onDls); self?.Dispose(); _ = Js.InvokeVoidAsync("flacie.npWaveStop").AsTask().ContinueWith(_ => { }); _ = Js.InvokeVoidAsync("flacie.npReset").AsTask().ContinueWith(_ => { }); base.Dispose(); }
     /// <summary>The "..." menu: drawn beside the heart (PC) and in the phone's lower row; only one of the two is shown, and it opens where it was pressed.</summary>
     RenderFragment MoreMenu(string at, Track t) => @<div class="np-more @at">
         <button class="ls-icon ls-more-btn" @onclick="() => ToggleMore(at)" aria-label="More options" aria-haspopup="menu" aria-expanded="@(more && moreAt == at ? "true" : "false")" title="More"><Icon Name="more" Size="@(at == "p" ? 24 : 22)" /></button>
@@ -547,6 +549,8 @@
         if (firstRender)
         {
             self = DotNetObjectReference.Create(this); try { await Js.InvokeVoidAsync("flacie.npOpen", self); } catch (Exception) { }
+            try { aura = await Js.InvokeAsync<IJSObjectReference>("flacie.aura", fieldsEl); } catch (Exception) { }
+            try { auraSide = await Js.InvokeAsync<IJSObjectReference>("flacie.aura", sideEl); } catch (Exception) { }
             try { var saved = await Js.InvokeAsync<string?>("flacie.unstash", "flacie.npswap") == "1"; if (saved != swapped) { swapped = saved; StateHasChanged(); } } catch (Exception) { }
         }
         if (shownTab != tab) { shownTab = tab; try { await Js.InvokeVoidAsync("flacie.panelTop"); } catch (Exception) { } }
@@ -625,6 +629,7 @@
     long auto;
     /// <summary>Where every line is moved to: the song's own timing plus the person's nudge.</summary>
     long Shift => auto + nudge;
+    ElementReference fieldsEl, sideEl; IJSObjectReference? aura, auraSide;
     ILyricsTiming? timing; bool timingHooked;
     ILyricsTiming? Timing
     {
@@ -636,6 +641,7 @@
             return timing;
         }
     }
+    static async Task StopAura(IJSObjectReference a) { try { await a.InvokeVoidAsync("stop"); await a.DisposeAsync(); } catch (Exception) { } }
     void TimingDone(string _) => InvokeAsync(() =>
     {
         if (Player.Current is not { } t || lyricsFor != t.Path) return;

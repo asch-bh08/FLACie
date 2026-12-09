@@ -1424,6 +1424,66 @@ window.flacie = (() => {
         const f = (n) => { const k = (n + h * 12) % 12, a = s * Math.min(l, 1 - l); return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
         return [f(0), f(8), f(4)];
     },
+    /**
+     * The player's background (owner, 9 Dec: "a subtle visualizer with colours from the cover art"): a few big soft glows in the cover's colours
+     * (--np-accent, --np-accent-2, --tone of [el]'s player), drifting slowly and swelling a little with the music's lows and highs. Drawn tiny
+     * (about 1/10 of the screen) and stretched, so the glows are soft for free; 24 frames a second at most; still while paused, hidden, on
+     * battery saver (data-calm) or with reduced motion. Reads the music only when the EQ's graph is already running (never a second download).
+     * Returns { stop() }.
+     */
+    aura(el) {
+      if (!el) return { stop() { } };
+      const cv = el.querySelector(":scope > canvas.ls-aura"); if (!cv) return { stop() { } };
+      const g = cv.getContext("2d", { alpha: true }); if (!g) return { stop() { } };
+      const root = el.closest(".ls") || el;
+      const calm = matchMedia("(prefers-reduced-motion: reduce)");
+      let raf = 0, last = 0, t = 0, cols = [], colsAt = 0, lo = 0, hi = 0, buf = null, stopped = false;
+      const parse = (v) => { const m = /#([0-9a-f]{6})/i.exec(v) || null; if (m) { const n = parseInt(m[1], 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
+        const r = /rgba?\(([^)]+)\)/.exec(v); if (r) { const p = r[1].split(/[ ,/]+/).map(Number); return [p[0] | 0, p[1] | 0, p[2] | 0]; } return null; };
+      const colours = () => {
+        const cs = getComputedStyle(root);
+        const c = ["--np-accent", "--np-accent-2", "--tone"].map((k) => parse(cs.getPropertyValue(k).trim())).filter(Boolean);
+        return c.length ? c : [[232, 119, 79]];
+      };
+      const size = () => { const w = Math.max(16, Math.round(cv.clientWidth / 10)), h = Math.max(16, Math.round(cv.clientHeight / 10)); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } };
+      const level = () => {
+        if (!eqAn) { lo *= .9; hi *= .9; return; }
+        if (!buf || buf.length !== eqAn.frequencyBinCount) buf = new Uint8Array(eqAn.frequencyBinCount);
+        eqAn.getByteFrequencyData(buf);
+        const n = buf.length, avg = (a, b) => { let x = 0; for (let i = a; i < b; i++) x += buf[i]; return x / Math.max(1, b - a) / 255; };
+        lo += (avg(1, Math.max(2, n >> 6)) - lo) * .25; hi += (avg(n >> 4, n >> 2) - hi) * .25;
+      };
+      const playing = () => !document.hidden && !root.classList.contains("still") && !root.hasAttribute("data-calm") && !calm.matches;
+      const draw = () => {
+        size();
+        const w = cv.width, h = cv.height;
+        if (performance.now() - colsAt > 1000) { cols = colours(); colsAt = performance.now(); }
+        g.clearRect(0, 0, w, h);
+        g.globalCompositeOperation = "lighter";
+        const blobs = 5;
+        for (let i = 0; i < blobs; i++) {
+          const c = cols[i % cols.length], k = i * 1.7;
+          const x = w * (.5 + .38 * Math.sin(t * (.05 + i * .013) + k)), y = h * (.5 + .36 * Math.cos(t * (.04 + i * .011) + k * 1.3));
+          const r = Math.max(w, h) * (.32 + .05 * Math.sin(t * .07 + k) + (i % 2 ? hi : lo) * .22);
+          const gr = g.createRadialGradient(x, y, 0, x, y, r);
+          const a = .34 + (i % 2 ? hi : lo) * .3;
+          gr.addColorStop(0, `rgba(${c[0]},${c[1]},${c[2]},${a.toFixed(3)})`); gr.addColorStop(1, `rgba(${c[0]},${c[1]},${c[2]},0)`);
+          g.fillStyle = gr; g.fillRect(0, 0, w, h);
+        }
+        g.globalCompositeOperation = "source-over";
+      };
+      const frame = (now) => {
+        if (stopped) return;
+        raf = requestAnimationFrame(frame);
+        if (cv.clientWidth === 0) { last = 0; return; }   // hidden (the other layout's canvas): nothing drawn
+        if (!playing()) { if (last === 0) { draw(); last = now; } return; }   // still: one frame, then nothing
+        if (now - last < 1000 / 24) return;
+        t += Math.min(.1, (now - last) / 1000) * 6; last = now;
+        level(); draw();
+      };
+      raf = requestAnimationFrame(frame);
+      return { stop() { stopped = true; cancelAnimationFrame(raf); } };
+    },
     npOpen(ref) {
       npRef = ref; document.body.classList.add("np-open");
       // the "swipe for Lyrics" tip: the first three times the player opens in this browser, until OK

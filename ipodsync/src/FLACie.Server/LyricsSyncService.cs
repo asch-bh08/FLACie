@@ -95,6 +95,75 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
         Done?.Invoke(Key(t));
     }
 
+    // ---- lyrics made by ear (owner, 9 Dec: remixes and little-known songs had "No lyrics") ----
+
+    /// <summary>Longer than this is a mix or a set, not a song: not made (Whisper would take many minutes over it).</summary>
+    public static readonly TimeSpan MadeLongest = TimeSpan.FromMinutes(10);
+    /// <summary>A song Whisper heard no words in (an instrumental) is asked about again after this long.</summary>
+    public static readonly TimeSpan MadeRetry = TimeSpan.FromDays(30);
+    sealed record MadeFile(List<LyricLine> Lines, DateTime At);
+    string MadePath(Track t) => Path.Combine(dir, Key(t) + ".made");
+
+    /// <summary>The song's lyrics made by ear, or null; the first ask starts making them in the background, one song at a time, through the same
+    /// memory-capped Whisper container as the timing check (1.5 GB, two cores: it can never take the server's memory).</summary>
+    public Lyrics? Made(UserSession s, Track t)
+    {
+        try
+        {
+            if (System.IO.File.Exists(MadePath(t)) && JsonSerializer.Deserialize<MadeFile>(System.IO.File.ReadAllText(MadePath(t))) is { } m)
+            {
+                if (m.Lines.Count > 0) return new Lyrics(m.Lines, true, MadeLyrics.Source);
+                if (DateTime.UtcNow - m.At < MadeRetry) return null;
+            }
+        }
+        catch (Exception) { }
+        if (whisper is null || t.DurationMs <= 0 || t.DurationMs > MadeLongest.TotalMilliseconds) return null;
+        var key = "made:" + Key(t);
+        if (!queued.TryAdd(key, 0)) return null;
+        _ = Task.Run(async () =>
+        {
+            await one.WaitAsync();
+            try { await Make(s, t); }
+            catch (Exception e) { log.LogInformation("Lyrics by ear for {Title}: {Kind}", t.Title, e.GetType().Name); }
+            finally { one.Release(); queued.TryRemove(key, out _); }
+        });
+        return null;
+    }
+
+    async Task Make(UserSession s, Track t)
+    {
+        Directory.CreateDirectory(dir);
+        var sw = Stopwatch.StartNew();
+        void Save(List<LyricLine> lines) { try { System.IO.File.WriteAllText(MadePath(t), JsonSerializer.Serialize(new MadeFile(lines, DateTime.UtcNow))); } catch (IOException) { } }
+        if (await MediaEndpoints.ReadWhole(s, t, jf, hf, CancellationToken.None) is not { } bytes || await Mp3Clip(bytes, 0, MadeLongest.TotalSeconds) is not { } mp3) return;
+        if (await Segments(mp3) is not { } segs) return;   // Whisper down or slow: asked again on the next look
+        var lines = MadeLyrics.Lines(segs);
+        Save(lines);
+        log.LogInformation("Lyrics by ear for {Artist} - {Title}: {Lines} lines from {Segments} heard, {Ms} ms", t.Artist, t.Title, lines.Count, segs.Count, sw.ElapsedMilliseconds);
+        if (lines.Count > 0) Done?.Invoke(Key(t));
+    }
+
+    /// <summary>Whisper's timed segments of the whole song, or null (down, no answer in 10 minutes).</summary>
+    async Task<List<MadeLyrics.Segment>?> Segments(byte[] mp3)
+    {
+        try
+        {
+            using var form = new MultipartFormDataContent();
+            var file = new ByteArrayContent(mp3); file.Headers.ContentType = new("audio/mpeg");
+            form.Add(file, "audio_file", "song.mp3");
+            using var http = hf.CreateClient("whisper");
+            http.Timeout = TimeSpan.FromMinutes(10);
+            // the language is Whisper's own guess (a song can be in any), and voice activity detection skips the long stretches of music
+            using var res = await http.PostAsync(whisper + "/asr?task=transcribe&output=json&encode=true&vad_filter=true", form);
+            if (!res.IsSuccessStatusCode) { log.LogInformation("Lyrics by ear: Whisper answered {Status}", (int)res.StatusCode); return null; }
+            var o = System.Text.Json.Nodes.JsonNode.Parse(await res.Content.ReadAsStringAsync());
+            return [.. (o?["segments"] as System.Text.Json.Nodes.JsonArray ?? []).OfType<System.Text.Json.Nodes.JsonObject>()
+                .Where(g => g["start"] is not null && g["text"] is not null)
+                .Select(g => new MadeLyrics.Segment(g["start"]!.GetValue<double>(), g["text"]!.GetValue<string>(), g["no_speech_prob"]?.GetValue<double>() ?? 0))];
+        }
+        catch (Exception e) { log.LogInformation("Lyrics by ear: Whisper failed ({Kind})", e.GetType().Name); return null; }
+    }
+
     /// <summary>The words Whisper hears in [mp3] and when each starts (ms into the clip), or null (Whisper down, no answer in 5 minutes).</summary>
     async Task<List<LyricsSync.Heard>?> Hear(byte[] mp3)
     {

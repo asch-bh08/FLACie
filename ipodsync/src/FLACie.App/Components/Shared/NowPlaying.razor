@@ -615,6 +615,8 @@
         lyricsFor = t.Path; lyricsLoading = true; lyrics = null; lyricsPushed = null;
         await InvokeAsync(StateHasChanged);
         var got = await LyricsSvc.GetAsync(t, Session.Jellyfin);
+        // no source has words for it: the ones made by ear (asked for once; shown when Done says they are ready)
+        got ??= Timing?.Made(Session, t);
         if (lyricsFor == t.Path) { lyrics = got; nudge = LyricsSvc.Nudge(t); auto = got is null ? 0 : Timing?.OffsetFor(Session, t, got) ?? 0; lyricsLoading = false; }
         await InvokeAsync(StateHasChanged);
     }
@@ -636,7 +638,10 @@
     }
     void TimingDone(string _) => InvokeAsync(() =>
     {
-        if (lyrics is null || Player.Current is not { } t || lyricsFor != t.Path) return;
+        if (Player.Current is not { } t || lyricsFor != t.Path) return;
+        // lyrics made by ear just now for the song open with none
+        if (lyrics is null && !lyricsLoading && Timing?.Made(Session, t) is { } made) { lyrics = made; auto = 0; lyricsPushed = null; StateHasChanged(); return; }
+        if (lyrics is null) return;
         var a = Timing?.OffsetFor(Session, t, lyrics) ?? 0;
         if (a != auto) { auto = a; lyricsPushed = null; StateHasChanged(); }
     });

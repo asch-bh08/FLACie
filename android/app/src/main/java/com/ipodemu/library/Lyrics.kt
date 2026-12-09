@@ -45,6 +45,8 @@ class LyricsProvider(private val app: App) {
         val cached = if (f.exists()) f.readText() else null
         val result = when {
             cached == null -> fetch(t).also { save(f, it) }
+            // FLACie Web is making this song's lyrics by ear: looked at again after a few minutes, not a week
+            cached.startsWith(MISS_SOON) -> if (System.currentTimeMillis() - f.lastModified() > SOON) fetch(t).also { save(f, it) } else null
             cached.startsWith(MISS) -> if (System.currentTimeMillis() - f.lastModified() > WEEK) fetch(t).also { save(f, it) } else null
             // saved from Jellyfin before LRCLIB's exact match came first: asked again once
             stale(cached.substringBefore('\n')) -> fetch(t).also { save(f, it) }
@@ -61,18 +63,49 @@ class LyricsProvider(private val app: App) {
                 }
             }
         }
-        synchronized(mem) { mem[key] = result }
+        // a miss while lyrics are being made by ear isn't kept in memory either, so the song shows them once they are ready
+        if (result != null || !f.readTextOrNull().orEmpty().startsWith(MISS_SOON)) synchronized(mem) { mem[key] = result }
         result
     }
 
+    private fun File.readTextOrNull(): String? = try { if (exists()) readText() else null } catch (_: Exception) { null }
+
+    /** Set by [fetch] when FLACie Web said it is making the song's lyrics by ear: the miss is saved as "soon". */
+    @Volatile private var madePending = false
+
     private fun save(f: File, l: Lyrics?) {
         try {
-            f.writeText(if (l == null) MISS else header(l.source) + "\t" + LyricsTiming.write(l.alts) + "\n" + l.lines.joinToString("\n") { if (l.synced) "[${stamp(it.timeMs)}]${it.text}" else it.text })
+            f.writeText(if (l == null) (if (madePending) MISS_SOON else MISS) else header(l.source) + "\t" + LyricsTiming.write(l.alts) + "\n" + l.lines.joinToString("\n") { if (l.synced) "[${stamp(it.timeMs)}]${it.text}" else it.text })
         } catch (_: Exception) {}
     }
 
-    private suspend fun fetch(t: Track): Lyrics? =
-        (lrclibExact(t) ?: lrclibNear(t) ?: fromJellyfin(t) ?: fromSidecar(t) ?: lrclibSearch(t))?.let { if (it.synced) withAlts(t, it) else it }
+    private suspend fun fetch(t: Track): Lyrics? {
+        madePending = false
+        return (lrclibExact(t) ?: lrclibNear(t) ?: fromJellyfin(t) ?: fromSidecar(t) ?: lrclibSearch(t))?.let { if (it.synced) withAlts(t, it) else it }
+            ?: madeByEar(t)
+    }
+
+    /**
+     * No source has words for the song (owner, 9 Dec: remixes showed "No lyrics"): the ones FLACie Web made by ear with Whisper, timed. The first
+     * ask starts the making on the server; until they are ready the miss is kept only a few minutes ([MISS_SOON]).
+     */
+    private fun madeByEar(t: Track): Lyrics? {
+        val p = app.prefs
+        if (p.flacieWebUrl.isBlank() || !p.hasJellyfinAccount) return null
+        return try {
+            val c = URL(p.flacieWebUrl.trimEnd('/') + "/api/lyrics-sync?p=" + enc(t.path)).openConnection() as HttpURLConnection
+            c.connectTimeout = 5_000; c.readTimeout = 15_000
+            c.setRequestProperty("X-Emby-Token", p.accountToken)
+            c.setRequestProperty("X-Jellyfin-Server", p.accountServer.trimEnd('/'))
+            try {
+                if (c.responseCode != 200) return null
+                val o = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+                val arr = o.optJSONArray("lines")
+                if (!o.optBoolean("made") || arr == null || arr.length() == 0) { madePending = t.durationMs in 1..MADE_LONGEST_MS; return null }
+                Lyrics(List(arr.length()) { i -> arr.getJSONObject(i).let { LyricLine(it.optLong("t"), it.optString("text")) } }, true, MADE_SOURCE)
+            } finally { c.disconnect() }
+        } catch (_: Exception) { null }
+    }
 
     /**
      * The timing check (owner, 6 Dec: Gold Dust "slightly out of sync, can we add a check for this"): the other synced versions of this song on LRCLIB
@@ -220,6 +253,11 @@ class LyricsProvider(private val app: App) {
         private const val LRCLIB = "https://lrclib.net/api"
         private val UA = mapOf("User-Agent" to "ipodplayer/0.8 (Android music player)")
         private const val MISS = "#none"
+        private const val MISS_SOON = "#none-soon"
+        private const val SOON = 5L * 60 * 1000
+        /** Longer songs (mixes, sets) are never made by ear on the server (LyricsSyncService.MadeLongest). */
+        private const val MADE_LONGEST_MS = 10L * 60 * 1000
+        const val MADE_SOURCE = "Made by ear"
         /** Where lyrics are looked for, in order (see [fetch]). */
         val ORDER = listOf("lrclib-exact", "lrclib-near", "jellyfin", "sidecar", "lrclib-search")
         /** A saved copy's first line: its source, and "\t3" for the order above. */

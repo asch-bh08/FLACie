@@ -98,4 +98,7 @@ public interface ILyricsTiming
     long OffsetFor(UserSession s, Track t, Lyrics l);
     /// <summary>A song's timing was worked out (its path's key is not given: listeners look again at what they show).</summary>
     event Action<string>? Done;
+    /// <summary>Lyrics made by ear for a song no source has words for (<see cref="MadeLyrics"/>), or null; asking starts making them once (Done
+    /// is raised when they are ready).</summary>
+    Lyrics? Made(UserSession s, Track t) => null;
 }

@@ -1021,7 +1021,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     // ---- the queue survives the app being killed ----------------------------------------------------------------------------------
     private val queueFile = File(ctx.filesDir, "queue.json")
     private val writer = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "queue-save").also { it.isDaemon = true } }
-    private val persistSoon = Runnable { persistNow() }
+    // a changed timeline is often only a cover or a length filled in (the queue file holds neither): the queue is written when it really changed
+    private val persistSoon = Runnable { persistNow(onlyIfChanged = true) }
     private val persistTick = object : Runnable {
         // and, while a song is still coming in, starts fetching the next songs' starts once it has enough in hand (no loading change says so)
         override fun run() { persistNow(onlyIfChanged = true); if (exo.isLoading) schedulePrefetch(); refreshSignal(); if (exo.isPlaying) handler.postDelayed(this, 5_000L) }
@@ -1029,6 +1030,9 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     /** Writes the queue, the current song and the position (in the background). Never writes an empty queue: a cleared player keeps the last state. */
     fun persistNow(onlyIfChanged: Boolean = false) {
         if (!hasQueue || burstTarget >= 0) return
+        // a big queue still going into the player a few hundred at a time: each step changed the count, and each count was a whole queue written
+        // (smoke walk, 9 Dec); the fill writes once when it is done
+        if (onlyIfChanged && fillingGen == queueGen) return
         // the five-second tick while playing: the whole queue was rebuilt and written each time only for the position to move (the smoke walk's
         // main thread at 40 %, the memory cleaner busy; 9 Dec). Now the queue is written when it, the song or the order changed, and the position
         // alone at most every [POSITION_EVERY_MS]; pausing, stopping and leaving still write at once
@@ -1050,6 +1054,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         }
     }
     private var savedMark = ""; private var savedMarkAt = 0L
+    /** The queue (by its generation) still being put into the player in steps (see addTheRest); -1 when none. A newer queue is never held up by it. */
+    @Volatile private var fillingGen = -1
     /** Bumped whenever the shuffle order is set (a reshuffle, a moved Up next song), so the queue file is written again. */
     private var orderRev = 0
 
@@ -1506,6 +1512,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
      * them), the earlier songs in front of the window and the later ones behind it, so queue indices come out as the list's own. Dropped if another queue started.
      */
     private fun addTheRest(list: List<Track>, split: QueueSplit.Plan, gen: Int) {
+        fillingGen = gen
         itemExec.execute {
             val t0 = android.os.SystemClock.elapsedRealtime()
             val items = try { list.map(::item) } catch (e: Exception) { Diag.add("error", "queue items: ${e.message ?: e.javaClass.simpleName}"); null }
@@ -1525,6 +1532,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 }
                 val finished = behindDone >= split.from && split.to + aheadDone >= list.size
                 if (finished) {
+                    fillingGen = -1
                     // on shuffle: the song playing now first, then every other (the order made for the window held only the window)
                     if (exo.shuffleModeEnabled) setShuffleOrderQuiet(QueueShuffle.start(exo.mediaItemCount, exo.currentMediaItemIndex))
                     queueChanged(); adaptUpcoming(); schedulePrefetch(); persistNow()

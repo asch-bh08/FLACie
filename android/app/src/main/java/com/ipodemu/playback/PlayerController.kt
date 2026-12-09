@@ -536,12 +536,11 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         handler.postDelayed({
             if (askGate.timedOut(ticket)) {
                 Diag.add("heard", "\"${text.take(60)}\": no answer from FLACie Web in ${deadline / 1000} s, the phone answers")
-                signalMeter.failed(); refreshSignal()
                 onPhone(why())
             }
         }, deadline)
         askExec.execute {
-            val a = try { djWeb.djAsk(body, deadline) } catch (_: Exception) { signalMeter.failed(); null }
+            val a = try { djWeb.djAsk(body, deadline) } catch (e: Exception) { if (SignalMeter.lineFailure(e)) signalMeter.failed(); null }
             handler.post {
                 when {
                     a == null -> if (askGate.timedOut(ticket)) onPhone(why())
@@ -674,7 +673,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             var why = ""
             // waited for as long as the song leaves (it was 10 s: on a weak line the server's line came later, and the phone's offline voice took over
             // "randomly" with no warning; owner, 9 Dec)
-            var cue = try { djWeb.djNext(body, DjNextWait.readMs(djLead.leadMs)) } catch (e: Exception) { why = e.message ?: e.javaClass.simpleName; signalMeter.failed(); null }
+            var cue = try { djWeb.djNext(body, DjNextWait.readMs(djLead.leadMs)) } catch (e: Exception) { why = e.message ?: e.javaClass.simpleName; if (SignalMeter.lineFailure(e)) signalMeter.failed(); null }
             // a slow server is asked earlier next time; one that never answered counts as slow too
             if (cue != null || why.isNotEmpty()) djLead.answered(askedAt)
             if (cue != null && offlineVoiceSaid) { offlineVoiceSaid = false; Diag.add("dj", "FLACie Web answered again: the DJ's own voice is back") }

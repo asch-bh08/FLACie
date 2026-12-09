@@ -43,6 +43,19 @@ class SignalTest {
         assertEquals(SignalState.ONLINE, meter().state(true, true, 0, false, linkKbps = 0))
     }
 
+    // the dj walk: FLACie Web killed on a good line made the phone say "Weak signal"; a refused connection or a slow answer is the server, not the line
+    @Test fun onlyAConnectionThatCouldNotBeMadeIsTheLinesFault() {
+        assertTrue(SignalMeter.lineFailure(java.net.UnknownHostException("flacie.example")))
+        assertTrue(SignalMeter.lineFailure(java.net.NoRouteToHostException("no route")))
+        assertTrue(SignalMeter.lineFailure(java.net.SocketTimeoutException("failed to connect to /10.0.2.2 (port 8298) after 3000ms")))
+        assertTrue(SignalMeter.lineFailure(java.net.SocketTimeoutException("connect timed out")))
+        assertEquals(false, SignalMeter.lineFailure(java.net.ConnectException("failed to connect to /10.0.2.2 (port 8298): ECONNREFUSED (Connection refused)")))
+        assertEquals(false, SignalMeter.lineFailure(java.net.SocketTimeoutException("Read timed out")))
+        assertEquals(false, SignalMeter.lineFailure(java.io.IOException("HTTP 500")))
+        // wrapped, as some clients throw it
+        assertTrue(SignalMeter.lineFailure(java.io.IOException("call failed", java.net.UnknownHostException("x"))))
+    }
+
     @Test fun aFailureMakesItWeakForAMinute() {
         val m = meter()
         m.failed()

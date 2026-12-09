@@ -94,12 +94,14 @@ class RoutingDataSource(private val cached: DataSource, private val plain: DataS
  * allowed) and a broken file fail at once, as before.
  */
 @UnstableApi
-class PatientLoadErrorPolicy : androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy(NetPatience.LOADER_RETRIES) {
+class PatientLoadErrorPolicy(private val onNetFailure: () -> Unit = {}) : androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy(NetPatience.LOADER_RETRIES) {
     override fun getRetryDelayMsFor(info: androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo): Long {
         val code = (info.exception as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode ?: 0
         if (NetPatience.hopeless(code)) return C.TIME_UNSET
         // the default's own "never retry" cases: a file that can't be parsed, a file that is not there, plain http refused
         if (super.getRetryDelayMsFor(info) == C.TIME_UNSET) return C.TIME_UNSET
+        // the line failed (a timeout, a dropped connection, a busy server): the signal meter hears of it, so the next songs come smaller ([SignalState])
+        try { onNetFailure() } catch (_: Exception) { }
         return NetPatience.loaderDelayMs(info.errorCount)
     }
 }
@@ -142,11 +144,13 @@ class Prefetcher(private val ctx: Context, private val newSource: () -> CacheDat
 }
 
 /** Tells when the connection came back or changed, so a stalled stream can be nudged at once instead of waiting out a timeout. */
-class NetworkWatch(ctx: Context, private val onUp: () -> Unit) {
+class NetworkWatch(ctx: Context, private val onUp: () -> Unit, private val onChange: () -> Unit = {}) {
     private val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     private val cb = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) { onUp() }
-        override fun onCapabilitiesChanged(network: Network, caps: android.net.NetworkCapabilities) {}
+        override fun onAvailable(network: Network) { onUp(); onChange() }
+        // validated or not, mobile or Wi-Fi: the signal shown on Now Playing and in the car follows it ([SignalState])
+        override fun onCapabilitiesChanged(network: Network, caps: android.net.NetworkCapabilities) { onChange() }
+        override fun onLost(network: Network) { onChange() }
     }
     init { try { cm.registerDefaultNetworkCallback(cb) } catch (_: Exception) { } }
     val metered: Boolean get() = try { cm.isActiveNetworkMetered } catch (_: Exception) { true }

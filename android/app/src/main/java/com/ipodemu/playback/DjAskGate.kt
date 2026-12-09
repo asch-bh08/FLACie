@@ -51,6 +51,9 @@ class DjAskGate(private val clock: () -> Long = { android.os.SystemClock.elapsed
     companion object {
         /** How long the phone waits for the server's answer before it answers from the phone (a car on a weak signal must not sit in silence). */
         const val ASK_DEADLINE_MS = 6_000L
+        /** On a weak line the server gets longer: its answer is better than the phone's own, and a slow line still carries it (owner, 9 Dec). */
+        const val WEAK_DEADLINE_MS = 10_000L
+        fun deadlineMs(signal: SignalState): Long = if (signal == SignalState.ONLINE) ASK_DEADLINE_MS else WEAK_DEADLINE_MS
         /** The connection's own limit, inside the deadline. */
         const val CONNECT_MS = 3_000L
         /** An answer older than this is never carried out. */

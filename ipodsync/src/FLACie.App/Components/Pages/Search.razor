@@ -129,6 +129,27 @@ else
         foreach (var s in songs.Take(3)) _ = Task.Run(async () => { try { await tap.StreamUrl(Session, s.Artist, s.Title, s.DurationMs); } catch (Exception) { } });
     }
 
+    /// <summary>
+    /// Tap-to-ear, step 2: once the lossless file is in the library (checked every 3 s, for up to 15 minutes), it takes over mid-song if the server lines the two
+    /// up (LosslessAlign); another version, or the song no longer playing, changes nothing (the file plays next time). Static: it outlives this page.
+    /// </summary>
+    static async Task SwapWhenHere(ITapToEar tap, CatalogSong s, Track stream, PlayerState player, UserSession session, Func<Func<Task>, Task> dispatch)
+    {
+        try
+        {
+            for (var i = 0; i < 300; i++)
+            {
+                await Task.Delay(3_000);
+                if (player.Current?.Path != stream.Path) return;
+                if (session.Library.Find(s.Title, s.Artist) is not { } file) continue;
+                if (await tap.Align(session, s.Artist, s.Title, s.DurationMs, file, player.Position) is not { } m) return;
+                await dispatch(() => player.SwapAsync(stream, file, m.OffsetMs, m.Gain));
+                return;
+            }
+        }
+        catch (Exception) { /* nothing changes: the stream plays on */ }
+    }
+
     async Task GetSong(CatalogSong s)
     {
         Downloads.Song(Session, s);
@@ -137,7 +158,9 @@ else
         try
         {
             if (await tap.StreamUrl(Session, s.Artist, s.Title, s.DurationMs) is not { } url) return;
-            await Player.Play([new Track(url, s.Title, s.Artist, s.Album, s.Artist, s.TrackNo, s.DiscNo, s.DurationMs, 0, null, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), TrackSource.Cloud)], 0, "Search");
+            var stream = new Track(url, s.Title, s.Artist, s.Album, s.Artist, s.TrackNo, s.DiscNo, s.DurationMs, 0, null, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), TrackSource.Cloud);
+            await Player.Play([stream], 0, "Search");
+            _ = SwapWhenHere(tap, s, stream, Player, Session, InvokeAsync);
         }
         catch (Exception) { /* the download carries on; nothing else changes */ }
     }

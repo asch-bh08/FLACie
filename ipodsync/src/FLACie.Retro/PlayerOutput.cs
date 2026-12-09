@@ -10,6 +10,8 @@ namespace FLACie.Server;
 /// </summary>
 public interface IPlayerOutput
 {
+    /// <summary>Tap-to-ear: the playing song's source changes to [url] at the same moment ([offsetSec] added to where it is), [gain] matching its loudness, with a short dip.</summary>
+    Task SwapAsync(string url, double offsetSec, double gain) => Task.CompletedTask;
     /// <summary>Opens a song (<paramref name="url"/> is the page's /stream address for it) and plays it when <paramref name="autoplay"/> is set.</summary>
     Task LoadAsync(DotNetObjectReference<PlayerState> player, Track track, string url, string title, string artist, string album, string? art, bool autoplay, double durationSecs, double startAt, string? nextUrl);
     Task ToggleAsync();
@@ -65,6 +67,7 @@ public sealed class PageOutput(IJSRuntime js) : IPlayerOutput
     public async Task LoudAsync(double factor) => await js.InvokeVoidAsync("flacie.loud", factor);
     public async Task CrossfadeAsync(int seconds, bool fadeIn, bool fadeOut) => await js.InvokeVoidAsync("flacie.xfade", seconds, fadeIn, fadeOut);
     public async Task FadeAsync(double gain) => await js.InvokeVoidAsync("flacie.fade", gain);
+    public async Task SwapAsync(string url, double offsetSec, double gain) => await js.InvokeVoidAsync("flacie.swapTo", url, offsetSec, gain);
     public async Task StopAsync() => await js.InvokeVoidAsync("flacie.stop");
     public async Task DjPreloadAsync(string url) => await js.InvokeVoidAsync("flacie.djPreload", url);
     public async Task DjPlayAsync(string url, string text, bool backup, int clipAtMs, int songDelayMs) => await js.InvokeVoidAsync("flacie.djPlay", url, text, backup, clipAtMs, songDelayMs);

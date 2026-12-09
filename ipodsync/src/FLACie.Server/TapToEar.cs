@@ -66,29 +66,95 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
         return res.IsSuccessStatusCode ? Parse(await res.Content.ReadAsStringAsync(ct)) : null;
     }
 
-    static readonly string[] PassHeaders = ["Content-Range", "Accept-Ranges"];
+    /// <summary>YouTube answers 403 to a read with no Range or an open one ("bytes=0-", what browsers and ExoPlayer send): only closed ranges, so this many at a time.</summary>
+    public const int Chunk = 1 << 20;
+    /// <summary>The first chunk is smaller, so the first sound comes sooner.</summary>
+    public const int FirstChunk = 256 << 10;
+
+    /// <summary>The caller's "bytes=a-b" / "bytes=a-" (null end = to the end); null for no Range or one this doesn't take (several ranges, suffix).</summary>
+    public static (long Start, long? End)? ParseRange(string? range)
+    {
+        if (string.IsNullOrEmpty(range) || !range.StartsWith("bytes=", StringComparison.OrdinalIgnoreCase) || range.Contains(',')) return null;
+        var parts = range[6..].Split('-');
+        if (parts.Length != 2 || !long.TryParse(parts[0], out var a) || a < 0) return null;
+        return (a, long.TryParse(parts[1], out var b) && b >= a ? b : null);
+    }
+
+    /// <summary>The total size from an upstream answer's Content-Range ("bytes 0-1023/4639520").</summary>
+    static long TotalOf(HttpResponseMessage up) => up.Content.Headers.ContentRange?.Length ?? up.Content.Headers.ContentLength ?? 0;
 
     /// <summary>
-    /// Copies the link's bytes to the response, passing the caller's Range on (seeking) and the answer's 200/206 and ranges back.
-    /// Returns the upstream status, so a 403/404 (a link gone stale) can be retried with a fresh one before anything was written.
+    /// Copies the link's bytes to the response: the caller's Range answered with 206 (or the whole with 200), fetched from YouTube in closed chunks.
+    /// Returns the upstream status of the first chunk, so a 403/404 (a link gone stale) can be retried with a fresh one before anything was written.
     /// </summary>
     public static async Task<int> Proxy(HttpClient http, Link link, string? range, HttpResponse res, CancellationToken ct)
     {
-        using var req = new HttpRequestMessage(HttpMethod.Get, link.StreamUrl);
-        if (!string.IsNullOrEmpty(range)) req.Headers.TryAddWithoutValidation("Range", range);
-        using var up = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
-        var code = (int)up.StatusCode;
+        var want = ParseRange(range);
+        long start = want?.Start ?? 0;
+        // the first chunk also tells the total size when the helper didn't
+        var firstEnd = start + FirstChunk - 1;
+        if (want?.End is { } e0 && e0 < firstEnd) firstEnd = e0;
+        using var first = await Get(http, link.StreamUrl, start, firstEnd, ct);
+        var code = (int)first.StatusCode;
         if (code is not (200 or 206)) return code;
-        res.StatusCode = code;
-        res.ContentType = up.Content.Headers.ContentType?.MediaType is { Length: > 0 } mt && !mt.Contains("octet") ? mt : "audio/mp4";
-        if (up.Content.Headers.ContentLength is { } len) res.ContentLength = len;
-        foreach (var h in PassHeaders)
-            if (up.Headers.TryGetValues(h, out var v) || up.Content.Headers.TryGetValues(h, out v)) res.Headers[h] = string.Join(",", v);
-        if (!res.Headers.ContainsKey("Accept-Ranges")) res.Headers.AcceptRanges = "bytes";
+        var total = link.Bytes > 0 ? link.Bytes : TotalOf(first);
+        if (total <= 0) total = start + (first.Content.Headers.ContentLength ?? 0);
+        var end = Math.Min(want?.End ?? total - 1, total - 1);
+        if (start > end) { res.StatusCode = 416; res.Headers.ContentRange = $"bytes */{total}"; return 416; }
+        res.StatusCode = want is null ? 200 : 206;
+        if (want is not null) res.Headers.ContentRange = $"bytes {start}-{end}/{total}";
+        res.ContentLength = end - start + 1;
+        res.ContentType = first.Content.Headers.ContentType?.MediaType is { Length: > 0 } mt && !mt.Contains("octet") ? mt : link.Format.Equals("MP3", StringComparison.OrdinalIgnoreCase) ? "audio/mpeg" : "audio/mp4";
+        res.Headers.AcceptRanges = "bytes";
         res.Headers.CacheControl = "no-store";
-        await using var s = await up.Content.ReadAsStreamAsync(ct);
-        await s.CopyToAsync(res.Body, ct);
-        return code;
+        var at = start;
+        await using (var s = await first.Content.ReadAsStreamAsync(ct)) at += await CopyUpTo(s, res.Body, end - at + 1, ct);
+        while (at <= end)
+        {
+            using var up = await Get(http, link.StreamUrl, at, Math.Min(end, at + Chunk - 1), ct);
+            if ((int)up.StatusCode is not (200 or 206)) break;   // gone stale mid-song: the player asks again from here (a fresh link)
+            await using var s = await up.Content.ReadAsStreamAsync(ct);
+            var n = await CopyUpTo(s, res.Body, end - at + 1, ct);
+            if (n == 0) break;
+            at += n;
+        }
+        return res.StatusCode;
+    }
+
+    static async Task<HttpResponseMessage> Get(HttpClient http, string url, long a, long b, CancellationToken ct)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Get, url);
+        req.Headers.TryAddWithoutValidation("Range", $"bytes={a}-{b}");
+        return await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+    }
+
+    static async Task<long> CopyUpTo(Stream from, Stream to, long max, CancellationToken ct)
+    {
+        var buf = new byte[81920]; long done = 0;
+        while (done < max)
+        {
+            var n = await from.ReadAsync(buf.AsMemory(0, (int)Math.Min(buf.Length, max - done)), ct);
+            if (n == 0) break;
+            await to.WriteAsync(buf.AsMemory(0, n), ct); done += n;
+        }
+        return done;
+    }
+
+    /// <summary>The stream's first [bytes] into a file (closed chunks, as above), for ffmpeg to read: YouTube's m4a plays from its start, so a cut copy decodes.</summary>
+    public static async Task<bool> Fetch(HttpClient http, Link link, long bytes, string path, CancellationToken ct)
+    {
+        await using var f = File.Create(path);
+        long at = 0;
+        while (at < bytes)
+        {
+            using var up = await Get(http, link.StreamUrl, at, Math.Min(bytes, at + Chunk) - 1, ct);
+            if ((int)up.StatusCode is not (200 or 206)) return at > 0;
+            await using var s = await up.Content.ReadAsStreamAsync(ct);
+            var n = await CopyUpTo(s, f, bytes - at, ct);
+            if (n == 0) break;
+            at += n;
+        }
+        return at > 0;
     }
 
     static Func<CancellationToken, Task<Link?>> Finder(IHttpClientFactory hf, UserSession s, string artist, string title, string url, int dur) =>
@@ -134,8 +200,31 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
 }
 
 /// <summary>The web player's side: Search's Download asks this, and plays the address it gives (or nothing changes).</summary>
-public sealed class WebTapToEar(StreamLinks links, IHttpClientFactory hf) : ITapToEar
+public sealed class WebTapToEar(StreamLinks links, IHttpClientFactory hf, JellyfinClient jf) : ITapToEar
 {
+    public async Task<(long OffsetMs, double Gain)?> Align(UserSession s, string artist, string title, long durationMs, Track file, double streamAtSec)
+    {
+        var dur = (int)(durationMs / 1000);
+        var l = await links.Get(s.Id, artist, title, "", ct => StreamLinks.ViaFileMover(hf.CreateClient("downloads"), s.Services.FileMoverUrl, s.Services.FileMoverKey, artist, title, "", dur, ct), default);
+        if (l is null) return null;
+        string url; string header;
+        if (file.JellyfinId is { Length: > 0 } id && s.Jellyfin is { } a) { url = jf.StreamUrl(a, id); header = "X-Emby-Token: " + a.Token; }
+        else if (s.Services.FileMoverUrl.Length > 0 && file.Path.StartsWith(s.Services.FileMoverUrl.TrimEnd('/'), StringComparison.Ordinal)) { url = file.Path; header = "X-Api-Key: " + s.Services.FileMoverKey; }
+        else return null;
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var at = (long)(streamAtSec * 1000);
+        long sAt = at + 1_000, fAt = Math.Max(0, at - 2_000);
+        // the stream up to a little past the window, as a file (YouTube won't take ffmpeg's open reads)
+        var tmp = Path.Combine(Path.GetTempPath(), "flacie-align-" + Guid.NewGuid().ToString("N") + (l.Format.Equals("MP3", StringComparison.OrdinalIgnoreCase) ? ".mp3" : ".m4a"));
+        var need = l.Bytes > 0 && l.DurationSec > 0 ? Math.Min(l.Bytes, (long)(l.Bytes * ((sAt + 5_000) / 1000.0) / l.DurationSec) + 256 * 1024) : (sAt / 1000 + 5) * 40_000;
+        if (!await StreamLinks.Fetch(hf.CreateClient("tapstream"), l, need, tmp, cts.Token)) { File.Delete(tmp); return null; }
+        var st = LosslessAlign.Decode(tmp, null, sAt, 3_000, cts.Token);
+        var fl = LosslessAlign.Decode(url, header, fAt, 8_000, cts.Token);
+        try { await Task.WhenAll(st, fl); }
+        finally { try { File.Delete(tmp); } catch (IOException) { } }
+        return st.Result is { } sa && fl.Result is { } fa ? LosslessAlign.Offset(sa, sAt, fa, fAt) : null;
+    }
+
     public async Task<string?> StreamUrl(UserSession s, string artist, string title, long durationMs)
     {
         var dur = (int)(durationMs / 1000);

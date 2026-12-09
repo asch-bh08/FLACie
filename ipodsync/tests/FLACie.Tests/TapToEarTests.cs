@@ -61,40 +61,98 @@ public class TapToEarTests
         Assert.Equal("hls", StreamLinks.Parse("""{"streamUrl":"https://x","container":"hls","format":"AAC"}""")!.Format);
     }
 
-    sealed class Upstream(Func<HttpRequestMessage, HttpResponseMessage> answer) : HttpMessageHandler
+    /// <summary>Behaves as googlevideo does (9 Dec, measured): 403 for no Range or an open one, 206 for a closed range.</summary>
+    sealed class YouTube(byte[] data, bool stale = false) : HttpMessageHandler
     {
-        public HttpRequestMessage? Seen;
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct) { Seen = r; return Task.FromResult(answer(r)); }
+        public readonly List<string> Asked = [];
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
+        {
+            var range = r.Headers.TryGetValues("Range", out var v) ? v.Single() : "";
+            Asked.Add(range);
+            var m = System.Text.RegularExpressions.Regex.Match(range, @"^bytes=(\d+)-(\d+)$");
+            if (stale || !m.Success) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Forbidden));
+            long a = long.Parse(m.Groups[1].Value), b = Math.Min(long.Parse(m.Groups[2].Value), data.Length - 1);
+            var res = new HttpResponseMessage(HttpStatusCode.PartialContent) { Content = new ByteArrayContent(data[(int)a..(int)(b + 1)]) };
+            res.Content.Headers.ContentType = new("audio/mp4");
+            res.Content.Headers.ContentRange = new(a, b, data.Length);
+            return Task.FromResult(res);
+        }
+    }
+
+    static byte[] Song(int n) { var d = new byte[n]; new Random(5).NextBytes(d); return d; }
+
+    static async Task<(int Code, DefaultHttpContext Ctx, byte[] Body)> Run(YouTube yt, string? range, long knownBytes)
+    {
+        var ctx = new DefaultHttpContext(); var body = new MemoryStream(); ctx.Response.Body = body;
+        var code = await StreamLinks.Proxy(new HttpClient(yt), L() with { Bytes = knownBytes }, range, ctx.Response, default);
+        return (code, ctx, body.ToArray());
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2_500_000)]   // the helper said the size, or it's read from the first chunk's Content-Range
+    public async Task Open_range_from_a_browser_gets_the_whole_song_in_closed_chunks(long known)
+    {
+        var data = Song(2_500_000); var yt = new YouTube(data);
+        var (code, ctx, body) = await Run(yt, "bytes=0-", known);
+        Assert.Equal(206, code);
+        Assert.Equal($"bytes 0-{data.Length - 1}/{data.Length}", ctx.Response.Headers["Content-Range"].ToString());
+        Assert.Equal(data, body);
+        Assert.All(yt.Asked, r => Assert.Matches(@"^bytes=\d+-\d+$", r));
+        Assert.Equal($"bytes=0-{StreamLinks.FirstChunk - 1}", yt.Asked[0]);
     }
 
     [Fact]
-    public async Task Proxy_passes_range_on_and_206_back()
+    public async Task No_range_gets_200_and_everything()
     {
-        var up = new Upstream(_ =>
-        {
-            var m = new HttpResponseMessage(HttpStatusCode.PartialContent) { Content = new ByteArrayContent([1, 2, 3, 4]) };
-            m.Content.Headers.ContentType = new("audio/mp4");
-            m.Content.Headers.ContentRange = new(10, 13, 100);
-            return m;
-        });
-        var ctx = new DefaultHttpContext(); var body = new MemoryStream(); ctx.Response.Body = body;
-        var code = await StreamLinks.Proxy(new HttpClient(up), L(), "bytes=10-13", ctx.Response, default);
+        var data = Song(1_500_000);
+        var (code, ctx, body) = await Run(new YouTube(data), null, 0);
+        Assert.Equal(200, code);
+        Assert.Equal(data.Length, ctx.Response.ContentLength);
+        Assert.Equal(data, body);
+    }
+
+    [Fact]
+    public async Task A_seek_gets_exactly_its_range()
+    {
+        var data = Song(3_000_000);
+        var (code, ctx, body) = await Run(new YouTube(data), "bytes=2000000-2000099", data.Length);
         Assert.Equal(206, code);
-        Assert.Equal("bytes=10-13", up.Seen!.Headers.GetValues("Range").Single());
-        Assert.Equal(206, ctx.Response.StatusCode);
-        Assert.Equal("bytes 10-13/100", ctx.Response.Headers["Content-Range"].ToString());
-        Assert.Equal("audio/mp4", ctx.Response.ContentType);
-        Assert.Equal(new byte[] { 1, 2, 3, 4 }, body.ToArray());
+        Assert.Equal("bytes 2000000-2000099/3000000", ctx.Response.Headers["Content-Range"].ToString());
+        Assert.Equal(data[2_000_000..2_000_100], body);
     }
 
     [Fact]
     public async Task Proxy_writes_nothing_for_a_stale_link()
     {
-        var ctx = new DefaultHttpContext(); var body = new MemoryStream(); ctx.Response.Body = body;
-        var code = await StreamLinks.Proxy(new HttpClient(new Upstream(_ => new HttpResponseMessage(HttpStatusCode.Forbidden))), L(), null, ctx.Response, default);
+        var (code, ctx, body) = await Run(new YouTube(Song(1000), stale: true), "bytes=0-", 0);
         Assert.Equal(403, code);
         Assert.False(ctx.Response.HasStarted);
-        Assert.Equal(0, body.Length);
+        Assert.Empty(body);
+    }
+
+    [Theory]
+    [InlineData("bytes=0-", 0L, null)]
+    [InlineData("bytes=10-20", 10L, 20L)]
+    [InlineData(null, null, null)]
+    [InlineData("bytes=-500", null, null)]
+    public void Reads_the_callers_range(string? r, long? a, long? b)
+    {
+        var p = StreamLinks.ParseRange(r);
+        Assert.Equal(a, p?.Start);
+        Assert.Equal(b, p?.End);
+    }
+
+    [Fact]
+    public async Task Fetch_saves_the_start_of_the_stream()
+    {
+        var data = Song(2_200_000); var path = Path.GetTempFileName();
+        try
+        {
+            Assert.True(await StreamLinks.Fetch(new HttpClient(new YouTube(data)), L(), 1_500_000, path, default));
+            Assert.Equal(data[..1_500_000], await File.ReadAllBytesAsync(path));
+        }
+        finally { File.Delete(path); }
     }
 }
 

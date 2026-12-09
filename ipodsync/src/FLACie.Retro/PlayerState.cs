@@ -239,6 +239,16 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     }
 
     public Track? Current => Index >= 0 && Index < Queue.Count ? Queue[Index] : null;
+
+    /// <summary>Tap-to-ear: the lossless [file] takes over from the [stream] that plays, at the same moment (false when that song isn't playing any more).</summary>
+    public async Task<bool> SwapAsync(Track stream, Track file, long offsetMs, double gain)
+    {
+        if (Current?.Path != stream.Path) return false;
+        Queue[Index] = file;
+        await audio.SwapAsync("/stream?p=" + Uri.EscapeDataString(file.Path), offsetMs / 1000.0, gain);
+        Changed?.Invoke();
+        return true;
+    }
     public event Action? Changed;
     /// <summary>True while Changed is raised for a plain twice-a-second clock tick (only the time moved on): a page that shows no clock (a song list, Home,
     /// Search) need not be drawn again for it, so a long list is not rebuilt twice a second while music plays.</summary>

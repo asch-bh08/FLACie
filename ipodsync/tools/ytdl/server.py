@@ -23,6 +23,7 @@ import fastlink
 
 API_KEY = open("/key").read().strip()
 ROOT = "/data"
+LINKS = fastlink.LinkCache(os.path.join(ROOT, ".flacie-links.json"))
 MAX_BYTES = 120 * 1024 * 1024
 GATE = threading.Semaphore(2)  # at most two searches (remixes, playlists, sets) at once
 # downloads have their own three, so a song someone is waiting for never queues behind a search (8 Dec: "cut the download time")
@@ -494,7 +495,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             try:
                 body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
                 dur = int(body.get("durationSec") or 0)
-                return self._reply(200, fastlink.resolve_link(body, lambda a, t: find_video(a, t, dur)))
+                return self._reply(200, fastlink.resolve_link(body, lambda a, t: find_video(a, t, dur), LINKS, fastlink.ytmusic_search))
             except LookupError as e:
                 return self._reply(404, {"error": str(e)})
             except Exception as e:

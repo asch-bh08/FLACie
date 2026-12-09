@@ -8,6 +8,12 @@ namespace FLACie.Server;
 /// <summary>Where the app keeps its files (the server's data folder, or the phone's app data).</summary>
 public sealed record DataPaths(string Root);
 
+/// <summary>Tap-to-ear (FLACie Web /api/stream): a playable stream for a song the library lacks, or null within about 2 s (then only the download runs, as before).</summary>
+public interface ITapToEar
+{
+    Task<string?> StreamUrl(UserSession s, string artist, string title, long durationMs);
+}
+
 /// <summary>Fetching songs and albums the library lacks, and how far each fetch has got (DownloadManager on the server).</summary>
 public interface IDownloads
 {

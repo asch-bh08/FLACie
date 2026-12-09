@@ -328,6 +328,22 @@ class Library(ctx: Context, val art: ArtCache) {
     fun songKey(artist: String, title: String) = "s|" + matchKey(title, artist)
     fun albumKey(a: WebCatalog.Album) = "a|${a.id}"
 
+    /**
+     * Tap-to-ear: [requestDownload] as before, and when FLACie Web has a stream within [TapToEar.BUDGET_MS] the song plays from it at once ([play], on the main
+     * thread) while the download runs. No stream, or a slow one: only the download, as before.
+     */
+    fun downloadAndStream(artist: String, title: String, album: String, durationMs: Long, artUrl: String?, play: (Track) -> Unit) {
+        requestDownload(artist, title, album, durationMs, artUrl = artUrl)
+        if (title.isBlank()) return
+        val asked = System.currentTimeMillis()
+        scope.launch {
+            val ok = try { withContext(Dispatchers.IO) { web.hasStream(artist, title, durationMs) } } catch (_: Exception) { false }
+            if (!ok || !TapToEar.inTime(asked, System.currentTimeMillis())) return@launch
+            val t = TapToEar.track(prefs.flacieWebUrl, artist, title, album, durationMs)
+            withContext(Dispatchers.Main) { play(t) }
+        }
+    }
+
     /** Search's per-song Download. Several can run at once; each reports under its own key. */
     fun requestDownload(artist: String, title: String, album: String, durationMs: Long = 0, hiRes: Boolean = false, fallbackToNormal: Boolean = true,
                         /** How many places down the queue the song will play (fetch ahead): 3 or more asks FLACie Web for Hi-Res straight away, fewer for the quickest copy. */

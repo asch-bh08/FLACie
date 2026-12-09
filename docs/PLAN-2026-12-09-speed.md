@@ -111,8 +111,11 @@ the 1st), SoundCloud "no match" 3 s, a DRM SoundCloud track failed after 14 s.
   top only when asked ("shuffle again", "shuffle them from the start", "shuffle from the beginning") or when the shuffle button is pressed
   twice, the way repeat cycles (queue / one).
 - Shuffle rules the DJ understands and keeps: "shuffle it", "no shuffle", "shuffle but favs first", "don't repeat artists back to
-  back"; and shuffle itself made better: as leanings, never hard caps (owner: "no hard caps"): same artist/album back to back made unlikely,
-  not banned; favourites spread out; recently played leaning later.
+  back"; and shuffle itself made better: as leanings, never hard caps (owner: "no hard caps"): nothing fixed in advance; the
+  leanings come from the owner's own listening and from what is in the queue. A queue that is all one artist, or an artist the owner
+  plays back to back without skipping, is not spread out at all; spreading only happens where the owner's skips show it helps
+  (skipped the 2nd same-artist song in a row more than other songs). Same for albums, genres, tempo. Recently played leans later only
+  as much as the owner's skips of recent songs say. Measured with the owner's real skip history before/after.
 - Dynamic shuffle and queues (owner: "big on this"): the queue keeps listening while it plays.
   - A skip leans the rest of the shuffled queue away from songs like the skipped one (artist, sound, tempo); a song played to the end
     or replayed leans it towards more like it. Only what is still to come moves; the next song shown stays put once it is close.

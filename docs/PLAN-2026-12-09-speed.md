@@ -101,7 +101,8 @@ the 1st), SoundCloud "no match" 3 s, a DRM SoundCloud track failed after 14 s.
   - "play my favs from <playlist>": only the songs in it the owner loves most (hearted first, then most played/least skipped)
   - "play <playlist> starting with my favs": the favourites first, in the order the recommender ranks them (shuffled first when shuffle
     is on), then the rest of the playlist (shuffled when shuffle is on, else the recommender's order)
-- Name before style: "80s 90s playlist" means the playlist with that name when one exists; only when none does is it the era or genre
+- Name before style, matched loosely (owner's real playlist is "80s 90s rally music", asked for as "80s 90s playlist" or "80s 90s rally"): a
+  playlist whose name contains the asked words, or most of them, wins; "playlist" itself is not a name word. When none matches; only when none does is it the era or genre
   (songs from the 80s and 90s). Same rule for every genre, year and mood word ("my chill playlist" vs chill songs).
 - Shuffle as a DJ ask, on anything it can queue (owner 9 Dec, the real meaning): "play late night songs, shuffle them", "shuffle songs
   from <playlist/artist/genre/mood>", "shuffle songs I love", "play this, then later shuffle that" (a queued step: the second part is
@@ -110,7 +111,8 @@ the 1st), SoundCloud "no match" 3 s, a DRM SoundCloud track failed after 14 s.
   top only when asked ("shuffle again", "shuffle them from the start", "shuffle from the beginning") or when the shuffle button is pressed
   twice, the way repeat cycles (queue / one).
 - Shuffle rules the DJ understands and keeps: "shuffle it", "no shuffle", "shuffle but favs first", "don't repeat artists back to
-  back"; and shuffle itself made better (no same artist/album twice in a row, favourites spread out, not clumped, recently played later).
+  back"; and shuffle itself made better: as leanings, never hard caps (owner: "no hard caps"): same artist/album back to back made unlikely,
+  not banned; favourites spread out; recently played leaning later.
 - Tests: the DJ's ask parser for each phrase above (unit), and the DJ emulator walk with a favs-first playlist ask.
 
 ## Order and checks

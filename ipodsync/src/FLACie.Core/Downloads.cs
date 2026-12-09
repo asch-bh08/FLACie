@@ -240,7 +240,8 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
         if (cfg.FileMoverUrl.Length == 0) { on(new(DownloadStage.Failed, "Song links need FLACie's download services (the file mover) set up in Server admin")); return; }
         var tag = link.Service == "SoundCloud" ? SoundCloud.Id : "ytdl";
         on(new(DownloadStage.Searching, $"Waiting for {link.Service}'s turn…", tag));
-        await YtdlTurn.WaitAsync(ct);
+        var turn = TurnOf(link.Service == "SoundCloud");
+        await turn.WaitAsync(ct);
         try
         {
             on(new(DownloadStage.Downloading, $"Getting it from {link.Service}…", tag));
@@ -265,7 +266,7 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
             catch (OperationCanceledException) when (!ct.IsCancellationRequested) { on(new(DownloadStage.Failed, link.Service + " took too long")); }
             catch (HttpRequestException e) { on(new(DownloadStage.Failed, link.Service + " service unreachable: " + e.Message)); }
         }
-        finally { YtdlTurn.Release(); }
+        finally { turn.Release(); }
     }
 
     Track OpenTrack(string dest, string title, string artist, string album, string? artUrl, long durationMs) =>
@@ -276,7 +277,10 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
     /// first, length and title checked) and files the audio itself. Not offered on any screen: it only runs where the profile already had it on, or when the server is started with FLACIE_YOUTUBE=on.</summary>
     // yt-dlp does two searches and a download per song (30 s or more), and its service takes two songs at a time: the queue is kept here so a song
     // waiting its turn is not counted as a failure, and the time limit only starts when it is actually being fetched
-    static readonly SemaphoreSlim YtdlTurn = new(2);
+    // (9 Dec: one lane of two for both was the 5 s wait of a 2nd song: a song races YouTube and SoundCloud, so one song took both places.
+    // Each has its own three now; the yt-dlp service takes six downloads at once.)
+    static readonly SemaphoreSlim YtdlTurn = new(3), SoundCloudTurn = new(3);
+    static SemaphoreSlim TurnOf(bool soundCloud) => soundCloud ? SoundCloudTurn : YtdlTurn;
 
     async Task<bool> TryYtdl(string artist, string title, string album, string? artUrl, long durationMs, Action<DownloadStatus> on, CancellationToken ct)
     {
@@ -294,7 +298,7 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
         try
         {
             on(new(DownloadStage.Searching, $"Waiting for {name}'s turn…", tag));
-            await YtdlTurn.WaitAsync(before);
+            await TurnOf(sc).WaitAsync(before);
             try
             {
                 if (before.IsCancellationRequested) return null;
@@ -333,7 +337,7 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
                     await Task.Delay(3_000, ct);
                 }
             }
-            finally { YtdlTurn.Release(); }
+            finally { TurnOf(sc).Release(); }
         }
         catch (OperationCanceledException) { throw; }
         catch (Exception) { }

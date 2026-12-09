@@ -16,8 +16,10 @@ import socketserver
 import subprocess
 import tempfile
 import threading
+import time
 import unicodedata
 import urllib.parse
+import urllib.request
 
 import fastlink
 
@@ -27,7 +29,7 @@ LINKS = fastlink.LinkCache("/tmp/flacie-links.json")  # never inside /data: Jell
 MAX_BYTES = 120 * 1024 * 1024
 GATE = threading.Semaphore(2)  # at most two searches (remixes, playlists, sets) at once
 # downloads have their own three, so a song someone is waiting for never queues behind a search (8 Dec: "cut the download time")
-DL_GATE = threading.Semaphore(3)
+DL_GATE = threading.Semaphore(6)  # (9 Dec: FLACie Web sends three YouTube and three SoundCloud at once)
 
 # uploads that are a different recording of the song unless the wanted title says so itself
 BAD = ["live", "cover", "remix", "karaoke", "instrumental", "sped up", "speed up", "slowed", "reverb", "nightcore", "8d", "mashup", "tribute", "acoustic",
@@ -318,9 +320,54 @@ def find_video(artist, title, dur=0):
     return cands[0]["id"]
 
 
+def fetch_fast(artist, title, dur, dest_noext):
+    """YouTube's copy from the link tap-to-ear finds (YouTube Music search, about 0.4 s, or none when it was asked before), fetched in parallel
+    1 MB ranges, tagged with ffmpeg: no yt-dlp search or start-up (9 Dec, downloads timed step by step). None when there is no direct link."""
+    t0 = time.monotonic(); t = {}
+    def mark(step, since):
+        t[step] = round((time.monotonic() - since) * 1000)
+        return time.monotonic()
+    out = fastlink.resolve_link({"artist": artist, "title": title, "durationSec": dur}, lambda a, tt: find_video(a, tt, dur), LINKS, fastlink.ytmusic_search)
+    u, total = out.get("streamUrl"), int(out.get("bytes") or 0)
+    if not u or total <= 0 or out.get("container") != "m4a" or (dur and out.get("durationSec") and abs(int(out["durationSec"]) - dur) > max(8, dur // 20)):
+        return None
+    s = mark("link", t0)
+    tmp = tempfile.mkdtemp(prefix="fast-")
+    try:
+        src = os.path.join(tmp, "a.m4a")
+        fastlink.fetch_ranges(u, total, src)
+        s = mark("fetch", s)
+        tagged = os.path.join(tmp, "t.m4a")
+        r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-vn", "-c:a", "copy", "-metadata", f"title={title}", "-metadata", f"artist={artist}", tagged],
+                           capture_output=True, text=True, timeout=60)
+        final = tagged if r.returncode == 0 and os.path.getsize(tagged) > 10_000 else src
+        s = mark("tag", s)
+        real = real_seconds(final)
+        if real < 30 or (dur and abs(real - dur) > max(8, dur // 20)):
+            return None
+        dest = f"{dest_noext}.m4a"
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        shutil.copyfile(final, dest + ".part")
+        os.replace(dest + ".part", dest)
+        mark("file", s)
+        ms = round((time.monotonic() - t0) * 1000)
+        print(f"fast download {ms} ms {t} {out.get('t')} {total // 1024} KB {artist} - {title}", flush=True)
+        return {"ok": True, "ext": "m4a", "source": "youtube", "bytes": os.path.getsize(dest), "durationSec": int(real), "channel": "", "fast": True, "ms": ms}
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def fetch_best(artist, title, dur, dest_noext, source="youtube"):
     bt = base_title(title)
     sc = source == "soundcloud"
+    if not sc:
+        try:
+            got = fetch_fast(artist, title, dur, dest_noext)
+            if got:
+                return got
+        except Exception as e:  # noqa: BLE001 - the old path below still has its chance
+            print(f"fast download failed ({e}); yt-dlp instead: {artist} - {title}", flush=True)
+    t_slow = time.monotonic()
     # SoundCloud (F7): scsearch, and the producer's original file ("download") when the track offers one
     found = search(f"{artist} {bt}", 8, "scsearch") if sc else search(f"{artist} {bt} official audio") + search(f"{artist} - {bt} topic", 5)
     cands = rank(found, artist, title, dur) or rank(found, artist, title, dur, relaxed=True)
@@ -362,6 +409,7 @@ def fetch_best(artist, title, dur, dest_noext, source="youtube"):
                 if os.path.exists(dest + ".part"):
                     os.remove(dest + ".part")
                 raise
+            print(f"yt-dlp download {round((time.monotonic() - t_slow) * 1000)} ms ({source}) {artist} - {title}", flush=True)
             return {"ok": True, "ext": ext, "source": source, "bytes": size, "durationSec": int(real) or c.get("duration") or 0, "channel": c.get("channel") or c.get("uploader") or ""}
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
@@ -385,11 +433,68 @@ def split_title(title, uploader):
     return re.sub(r"\s*-\s*Topic$|VEVO$", "", uploader or "", flags=re.I).strip() or "Unknown", t or "Unknown"
 
 
+def fetch_sc_fast(url, to_dir):
+    """A SoundCloud link's own upload from the link tap-to-ear finds (MP3 fetched whole, or the AAC HLS playlist joined by ffmpeg): no yt-dlp
+    page read or start-up (9 Dec). None when the track has no direct link (encrypted, preview only), so yt-dlp can say why."""
+    t0 = time.monotonic(); t = {}
+    def mark(step, since):
+        t[step] = round((time.monotonic() - since) * 1000)
+        return time.monotonic()
+    out = fastlink.soundcloud(url, allow_hls=True)
+    if not out.get("streamUrl") or not out.get("title"):
+        return None
+    s = mark("link", t0)
+    artist, title = split_title(out["title"], out.get("uploader") or "")
+    a = clean_name(artist)
+    rel = "/".join(x for x in [to_dir.strip("/"), a, f"{a} - {clean_name(title)} (SoundCloud)"] if x)
+    dest_noext = resolve(rel)
+    hls = out.get("protocol") == "hls"
+    ext = "m4a" if hls else "mp3"
+    for e in ("m4a", "opus", "mp3"):
+        if os.path.exists(f"{dest_noext}.{e}"):
+            return {"ok": True, "ext": e, "existing": True, "artist": artist, "title": title, "path": f"{rel}.{e}", "durationSec": out.get("durationSec") or 0}
+    tmp = tempfile.mkdtemp(prefix="scfast-")
+    try:
+        tagged = os.path.join(tmp, "t." + ext)
+        src = out["streamUrl"]
+        if not hls:
+            src = os.path.join(tmp, "a.mp3")
+            with urllib.request.urlopen(urllib.request.Request(out["streamUrl"], headers={"User-Agent": fastlink.UA}), timeout=60) as r, open(src, "wb") as f:
+                shutil.copyfileobj(r, f)
+            s = mark("fetch", s)
+        r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-vn", "-c:a", "copy", "-metadata", f"title={title}", "-metadata", f"artist={artist}", tagged],
+                           capture_output=True, text=True, timeout=120)
+        if r.returncode != 0 or not os.path.exists(tagged) or os.path.getsize(tagged) < 10_000:
+            return None
+        s = mark("join+tag" if hls else "tag", s)
+        real = real_seconds(tagged)
+        if preview(real, out.get("durationSec") or 0):
+            return None
+        dest = f"{dest_noext}.{ext}"
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        shutil.copyfile(tagged, dest + ".part")
+        os.replace(dest + ".part", dest)
+        mark("file", s)
+        ms = round((time.monotonic() - t0) * 1000)
+        print(f"fast SoundCloud download {ms} ms {t} {os.path.getsize(dest) // 1024} KB {artist} - {title}", flush=True)
+        return {"ok": True, "ext": ext, "artist": artist, "title": title, "path": f"{rel}.{ext}", "durationSec": int(real), "fast": True, "ms": ms}
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def fetch_url(url, to_dir):
     """POST /ytdl {"url", "toDir"} (owner, 8 Nov): exactly the song at a SoundCloud or YouTube link, filed as Artist/Artist - Title (SoundCloud|YouTube).ext
     under [to_dir]. Answers the artist and title it was filed under and its path from the library root."""
     if not playlist_allowed(url):
         raise ValueError("only https SoundCloud and YouTube links")
+    if "soundcloud.com" in (urllib.parse.urlparse(url).hostname or ""):
+        try:
+            got = fetch_sc_fast(url, to_dir)
+            if got:
+                return got
+        except Exception as e:  # noqa: BLE001 - yt-dlp below still has its chance
+            print(f"fast SoundCloud download failed ({e}); yt-dlp instead: {url}", flush=True)
+    t_slow = time.monotonic()
     p = subprocess.run(["yt-dlp", "--no-warnings", "--no-playlist", "-J", url], capture_output=True, text=True, timeout=60)
     if p.returncode != 0:
         raise LookupError((p.stderr or "could not read that link").strip().splitlines()[-1][:200] if (p.stderr or "").strip() else "could not read that link")

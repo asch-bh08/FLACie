@@ -378,6 +378,7 @@ app.MapGet("/licenses", () => Results.Text(AppInfo.Licenses(), "text/plain; char
 app.MapGet("/licenses/{name}", (string name) => AppInfo.LicenseText(name) is { } t ? Results.Text(t, "text/plain; charset=utf-8") : Results.NotFound()).RateLimited("public");
 app.MapGet("/privacy", () => Results.Text(AppInfo.Privacy(), "text/plain; charset=utf-8")).RateLimited("public");
 app.Lifetime.ApplicationStarted.Register(() => { var a = app.Services.GetRequiredService<ActivityLog>(); a.Add("server", "", "FLACie started"); _ = app.Services.GetRequiredService<Notifier>().NotifyAsync("started", "Server started", "FLACie is up again.", 2, "rocket"); });
+{ var slog = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Speed"); FLACie.Core.SlskdClient.Timing = m => slog.LogInformation("Speed: {What}", m); }
 // what people waited for Jellyfin, every 5 minutes (9 Dec, "everything is slow"): the gate's limit and each priority's waits for a slot
 app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
 {

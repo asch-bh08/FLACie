@@ -153,6 +153,8 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<ChartsService>());
 // recommended songs fetched on their own, a few a day (owner, 1 Dec)
 builder.Services.AddSingleton<ForYouService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<ForYouService>());
+// the songs Home recommends, matched to a video overnight so their first tap skips the search (9 Dec)
+builder.Services.AddHostedService<PreMatchService>();
 builder.Services.AddSingleton(sp => InfoService.Current = new InfoService(sp.GetRequiredService<JellyfinClient>(), sp.GetRequiredService<IHttpClientFactory>(), sp.GetRequiredService<DownloadLog>()));
 builder.Services.AddSingleton<FormatIndex>();
 builder.Services.AddSingleton<PlaybackActivity>();

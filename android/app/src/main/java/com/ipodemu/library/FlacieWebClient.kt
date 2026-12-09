@@ -100,9 +100,9 @@ class FlacieWebClient(private val prefs: Prefs) {
      */
     /** [artUrl]: the cover search showed it with, which stays its cover once it is downloaded. */
     /** Tap-to-ear: true when FLACie Web has a stream link for the song (it answers within about 2 s, or no). */
-    fun hasStream(artist: String, title: String, durationMs: Long): TapToEar.Info? {
+    fun hasStream(artist: String, title: String, durationMs: Long, url: String = ""): TapToEar.Info? {
         if (!available) return null
-        val c = open("/api/stream/link?" + TapToEar.query(artist, title, durationMs), "GET")
+        val c = open("/api/stream/link?" + TapToEar.query(artist, title, durationMs, url), "GET")
         c.connectTimeout = 2_000; c.readTimeout = 2_500
         return try { if (c.responseCode == 200) TapToEar.parseInfo(c.inputStream.bufferedReader().readText()) ?: TapToEar.Info("", "", 0) else null } catch (_: Exception) { null } finally { c.disconnect() }
     }

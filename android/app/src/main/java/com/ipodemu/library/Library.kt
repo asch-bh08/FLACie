@@ -348,6 +348,23 @@ class Library(ctx: Context, val art: ArtCache) {
         }
     }
 
+    /**
+     * A SoundCloud remix's Download (9 Dec): FLACie Web gets that exact upload into the library, and it plays at once from its own SoundCloud
+     * link (MP3, or HLS joined into one file by FLACie Web) when one comes within the budget; else only the download, as before.
+     */
+    fun linkAndStream(url: String, artist: String, title: String, durationMs: Long, play: (Track) -> Unit, started: (Boolean) -> Unit) {
+        val asked = System.currentTimeMillis()
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) { try { web.startLink(url); true } catch (_: Exception) { false } }
+            withContext(Dispatchers.Main) { started(ok) }
+            val info = try { withContext(Dispatchers.IO) { web.hasStream(artist, title, durationMs, url) } } catch (_: Exception) { null }
+            if (info == null || !TapToEar.inTime(asked, System.currentTimeMillis())) return@launch
+            val t = TapToEar.track(prefs.flacieWebUrl, artist, title, "", durationMs, url)
+            TapToEar.remember(t, info)
+            withContext(Dispatchers.Main) { play(t) }
+        }
+    }
+
     /** Tap-to-ear ahead: asks FLACie Web for the links of songs a tap may come for (artist, title, duration), so the tap's own ask is answered from its cache. */
     fun streamAhead(songs: List<Triple<String, String, Long>>) {
         if (songs.isEmpty() || !web.available) return

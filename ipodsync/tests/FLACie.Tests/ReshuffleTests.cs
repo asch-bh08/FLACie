@@ -30,4 +30,32 @@ public class ReshuffleTests
         Assert.Equal(30, p.Queue.Count);
         Assert.True(p.Shuffle);
     }
+
+    [Fact]
+    public async Task Shuffle_pressed_twice_quickly_starts_a_new_order_from_the_first_song_and_stays_on()
+    {
+        var songs = Enumerable.Range(0, 30).Select(T).ToList();
+        var p = new PlayerState(new Js());
+        await p.Play(songs, 4);
+        var t0 = DateTime.UtcNow;
+        p.PressShuffle(t0);
+        Assert.True(p.Shuffle); Assert.Equal(4, p.Index);
+        p.PressShuffle(t0.AddMilliseconds(600));
+        Assert.True(p.Shuffle);
+        Assert.Equal(30, p.PlayOrder.Distinct().Count());
+        await Task.Delay(50);
+        Assert.Equal(p.PlayOrder[0], p.Index);   // playing the new first song
+    }
+
+    [Fact]
+    public async Task Shuffle_pressed_again_later_turns_it_off()
+    {
+        var p = new PlayerState(new Js());
+        await p.Play(Enumerable.Range(0, 10).Select(T).ToList(), 2);
+        var t0 = DateTime.UtcNow;
+        p.PressShuffle(t0);
+        p.PressShuffle(t0.AddSeconds(5));
+        Assert.False(p.Shuffle);
+        Assert.Equal(2, p.Index);
+    }
 }

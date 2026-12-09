@@ -40,7 +40,7 @@
         <button type="button" class="car-btn" @onclick="Player.Next" aria-label="Next" title="Next"><Icon Name="next" Size="40" /></button>
     </div>
     <div class="car-extras">
-        <button type="button" class="car-btn small @(Player.Shuffle ? "on" : "")" @onclick="() => { Player.ToggleShuffle(); }" aria-label="Shuffle @(Player.Shuffle ? "on" : "off")" aria-pressed="@(Player.Shuffle ? "true" : "false")" title="Shuffle @(Player.Shuffle ? "on" : "off")"><Icon Name="shuffle" Size="28" /></button>
+        <button type="button" class="car-btn small @(Player.Shuffle ? "on" : "")" @onclick="() => { Player.PressShuffle(); }" aria-label="Shuffle @(Player.Shuffle ? "on" : "off")" aria-pressed="@(Player.Shuffle ? "true" : "false")" title="Shuffle @(Player.Shuffle ? "on" : "off")"><Icon Name="shuffle" Size="28" /></button>
         @if (t is not null)
         {
             var fav = Session.IsFavorite(t);

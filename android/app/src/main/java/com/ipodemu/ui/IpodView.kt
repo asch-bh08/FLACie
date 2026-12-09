@@ -457,7 +457,7 @@ class IpodView(context: Context) : View(context) {
             Input.Prev -> { feedback.press(); player.prev() }
             is Input.Seek -> { player.seekBy(input.dir * 4000L); hudIfNowPlaying() }
             Input.NowPlaying -> if (player.hasQueue) { feedback.press(); nav.showNowPlaying() }
-            Input.ToggleShuffle -> { feedback.press(); prefs.shuffle = !prefs.shuffle; player.applyModes() }
+            Input.ToggleShuffle -> { feedback.press(); player.pressShuffle() }
         }
         invalidate()
     }

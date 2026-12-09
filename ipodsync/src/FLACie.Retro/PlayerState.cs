@@ -568,6 +568,23 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
 
     /// <summary>F13: on keeps everything up to the current song where it is and shuffles the rest; off puts the queue's own order back (QueueShuffle,
     /// as on the phone). "Shuffle all" stays as it is.</summary>
+    /// <summary>When shuffle was last turned on by a press; a second press soon after is "shuffle from the start" (owner, 9 Dec).</summary>
+    DateTime shuffleOnAt = DateTime.MinValue;
+    /// <summary>How soon a second press counts as "from the start".</summary>
+    public static readonly TimeSpan ShuffleTwice = TimeSpan.FromMilliseconds(1500);
+
+    /// <summary>
+    /// The shuffle button. Off to on: the song playing keeps playing and what comes after it is shuffled. Pressed again within [ShuffleTwice]:
+    /// a new order from the first song (shuffle stays on). Pressed later: shuffle off.
+    /// </summary>
+    public void PressShuffle(DateTime? nowUtc = null)
+    {
+        var now = nowUtc ?? DateTime.UtcNow;
+        if (Shuffle && now - shuffleOnAt <= ShuffleTwice) { shuffleOnAt = DateTime.MinValue; Reshuffle(fromStart: true); return; }
+        ToggleShuffle();
+        shuffleOnAt = Shuffle ? now : DateTime.MinValue;
+    }
+
     public void ToggleShuffle()
     {
         Shuffle = !Shuffle;

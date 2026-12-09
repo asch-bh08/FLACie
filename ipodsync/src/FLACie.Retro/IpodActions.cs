@@ -12,7 +12,7 @@ public static class IpodActions
     {
         switch (name)
         {
-            case "shuffle": player.ToggleShuffle(); return true;
+            case "shuffle": player.PressShuffle(); return true;
             case "repeat": player.CycleRepeat(); return true;
             case "dj": if (player.Dj is null) return false; await player.ToggleDjAsync(); return true;
             case "speed": { var i = (Array.FindIndex(SpeedSteps, s => Math.Abs(s - player.Speed) < 0.01) + 1) % SpeedSteps.Length; await player.SetSpeedAsync(SpeedSteps[i]); return true; }

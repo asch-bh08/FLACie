@@ -45,8 +45,14 @@ public static class RecommendApi
         var played = session.Select(i.Lib.ByPath).OfType<Track>().ToList();
         var related = played.Count > 0 ? i.Related.Peek(played[^1].Artist, played[^1].Title) : [];
         var taste = HomeBuilder.Taste(i.Lib, i.History, i.Favourites, i.Playlists, utcNow, i.Jellyfin, null, i.Events);
-        return Engine.Next(i.Lib, taste, i.Vibe, played, related.ToList(), utcNow, new EngineOptions(Take: Math.Clamp(n, 1, 50), Seed: seed));
+        return Engine.Next(i.Lib, taste, i.Vibe, played, related.ToList(), utcNow, new EngineOptions(Take: Math.Clamp(n, 1, 50), Seed: seed, NewShare: AutoplayNewShare));
     }
+
+    /// <summary>
+    /// What comes next in a queue leans on songs the person knows: replaying the owner's listening (tools/receval, 9 Dec), a fifth new songs found the
+    /// song really played next 80 times in 800, half new songs 67. Home keeps half, since finding new music is what it is for.
+    /// </summary>
+    public const double AutoplayNewShare = 0.2;
 
     public static IResult Home(Inputs? i, DateTime utcNow)
     {

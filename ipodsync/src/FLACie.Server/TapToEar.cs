@@ -71,6 +71,28 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
     /// <summary>The first chunk is smaller, so the first sound comes sooner.</summary>
     public const int FirstChunk = 256 << 10;
 
+    /// <summary>A link's first chunk, fetched as soon as the link is known (a search result asked ahead, or the phone's ask just before it plays),
+    /// so the tap's first read comes from memory (9 Dec: the first 256 KB was 0.12 s of every tap). Kept 10 minutes.</summary>
+    public sealed record Head(byte[] Bytes, long Total, string? Type);
+    static readonly ConcurrentDictionary<string, (Task<Head?> T, DateTime At)> heads = new();
+
+    /// <summary>Starts fetching the link's first chunk (HLS: joins its playlist), once per link.</summary>
+    public static void Warm(HttpClient http, Link link)
+    {
+        foreach (var (k, v) in heads) if (DateTime.UtcNow - v.At > TimeSpan.FromMinutes(10)) heads.TryRemove(k, out _);
+        if (link.Hls) { _ = Task.Run(async () => { try { await HlsFile.Load(http, link.StreamUrl, default); } catch (Exception) { } }); return; }
+        heads.GetOrAdd(link.StreamUrl, u => (Task.Run(async () =>
+        {
+            try
+            {
+                using var up = await Get(http, u, 0, FirstChunk - 1, default);
+                if ((int)up.StatusCode is not (200 or 206)) return null;
+                return new Head(await up.Content.ReadAsByteArrayAsync(), TotalOf(up), up.Content.Headers.ContentType?.MediaType);
+            }
+            catch (Exception) { return null; }
+        }), DateTime.UtcNow));
+    }
+
     /// <summary>The caller's "bytes=a-b" / "bytes=a-" (null end = to the end); null for no Range or one this doesn't take (several ranges, suffix).</summary>
     public static (long Start, long? End)? ParseRange(string? range)
     {
@@ -95,6 +117,22 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
         // the first chunk also tells the total size when the helper didn't
         var firstEnd = start + FirstChunk - 1;
         if (want?.End is { } e0 && e0 < firstEnd) firstEnd = e0;
+        // the start of the song, fetched ahead: from memory
+        if (start == 0 && heads.TryGetValue(link.StreamUrl, out var h) && await h.T is { Total: > 0 } head && head.Bytes.Length > 0)
+        {
+            var total0 = link.Bytes > 0 ? link.Bytes : head.Total;
+            var end0 = Math.Min(want?.End ?? total0 - 1, total0 - 1);
+            res.StatusCode = want is null ? 200 : 206;
+            if (want is not null) res.Headers.ContentRange = $"bytes 0-{end0}/{total0}";
+            res.ContentLength = end0 + 1;
+            res.ContentType = head.Type is { Length: > 0 } t0 && !t0.Contains("octet") ? t0 : link.Format.Equals("MP3", StringComparison.OrdinalIgnoreCase) ? "audio/mpeg" : "audio/mp4";
+            res.Headers.AcceptRanges = "bytes";
+            res.Headers.CacheControl = "no-store";
+            var n0 = (int)Math.Min(head.Bytes.Length, end0 + 1);
+            await res.Body.WriteAsync(head.Bytes.AsMemory(0, n0), ct);
+            await CopyRest(http, link, n0, end0, res, ct);
+            return res.StatusCode;
+        }
         using var first = await Get(http, link.StreamUrl, start, firstEnd, ct);
         var code = (int)first.StatusCode;
         if (code is not (200 or 206)) return code;
@@ -110,6 +148,12 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
         res.Headers.CacheControl = "no-store";
         var at = start;
         await using (var s = await first.Content.ReadAsStreamAsync(ct)) at += await CopyUpTo(s, res.Body, end - at + 1, ct);
+        await CopyRest(http, link, at, end, res, ct);
+        return res.StatusCode;
+    }
+
+    static async Task CopyRest(HttpClient http, Link link, long at, long end, HttpResponse res, CancellationToken ct)
+    {
         while (at <= end)
         {
             using var up = await Get(http, link.StreamUrl, at, Math.Min(end, at + Chunk - 1), ct);
@@ -119,7 +163,6 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
             if (n == 0) break;
             at += n;
         }
-        return res.StatusCode;
     }
 
     /// <summary>A SoundCloud HLS link: the same Range answers, from the playlist joined into one file (init, index, segments).</summary>
@@ -211,6 +254,7 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
             var sw = Stopwatch.StartNew();
             var l = await links.Get(s.Id, artist ?? "", title ?? "", url ?? "", Finder(hf, s, artist ?? "", title ?? "", url ?? "", dur ?? 0), ctx.RequestAborted);
             log.LogInformation("Stream timing: link {Ms} ms for {Artist} - {Title} ({Source})", sw.ElapsedMilliseconds, artist, title, l?.Source ?? "none");
+            if (l is not null) Warm(hf.CreateClient("tapstream"), l);
             ctx.Response.Headers.CacheControl = "no-store";
             return l is null ? Results.NotFound() : Results.Json(new { source = l.Source, format = l.Format, bitrate = l.Bitrate, durationSec = l.DurationSec });
         });
@@ -271,6 +315,7 @@ public sealed class WebTapToEar(StreamLinks links, IHttpClientFactory hf, Jellyf
     {
         var dur = (int)(durationMs / 1000);
         var l = await links.Get(s.Id, artist, title, url, ct => StreamLinks.ViaFileMover(hf.CreateClient("downloads"), s.Services.FileMoverUrl, s.Services.FileMoverKey, artist, title, url, dur, ct), default);
+        if (l is not null) StreamLinks.Warm(hf.CreateClient("tapstream"), l);
         return l is null ? null : $"{StreamLabel.Prefix}artist={Uri.EscapeDataString(artist)}&title={Uri.EscapeDataString(title)}&dur={dur}&src={Uri.EscapeDataString(l.Source)}&fmt={Uri.EscapeDataString(l.Format)}&kbps={l.Bitrate}"
             + (url.Length > 0 ? "&url=" + Uri.EscapeDataString(url) : "");
     }

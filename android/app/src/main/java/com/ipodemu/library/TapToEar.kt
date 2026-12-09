@@ -31,6 +31,9 @@ object TapToEar {
 
     private fun sourceName(s: String) = when (s.lowercase()) { "youtube" -> "YouTube"; "soundcloud" -> "SoundCloud"; "" -> null; else -> s }
 
+    /** Set by the player: called on the main thread when the lossless file of a streaming song lands (see PlayerController.swapToLossless). */
+    @Volatile var swapper: ((stream: Track, file: Track) -> Unit)? = null
+
     fun inTime(askedAtMs: Long, nowMs: Long): Boolean = nowMs - askedAtMs <= BUDGET_MS
 
     /** The temporary song that plays the stream; its path is the proxy address, so the player sends the account's token with it. */

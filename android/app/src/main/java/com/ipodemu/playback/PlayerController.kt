@@ -355,7 +355,11 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     private var fade = 1f
     /** The levelling factor of the song that plays (see [Loudness]); 1 when the setting is off or the server gave no gain. */
     private var loud = 1f
-    private fun applyOutputVolume() { exo.volume = Loudness.output(volume, fade * xfade * duck * micHold, loud) }
+    /** Tap-to-ear's swap: [swapFade] dips the sound for ~50 ms around the switch; [swapGain] keeps the lossless file as loud as the stream it took over from. */
+    private var swapFade = 1f
+    private var swapGain = 1f
+    private var swappedPath: String? = null
+    private fun applyOutputVolume() { exo.volume = Loudness.output(volume, fade * xfade * duck * micHold * swapFade * swapGain, loud) }
     /** 0 while the mic listens and the DJ works on a request (owner, 25 Nov: "the song starts playing again, then it hears the song"): the music is
      *  paused then too, and this keeps it silent even if something starts it (a car's play, a stream retry). Let go by itself after a minute. */
     private var micHold = 1f
@@ -765,6 +769,58 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     private val seekOrigin = SeekOrigin()
     /** A seek the player makes by itself (a long item's place, the data saver, a retry): a line being said carries on. The mark goes when this turn of
      * the main loop ends, so one the player never reported cannot swallow a later seek of the listener's. */
+    /**
+     * Tap-to-ear: the lossless [file] has landed while its [stream] plays. Lined up by [LosslessSwap] off the main thread; a strong match takes over at the same
+     * spot with a short equal-power dip, a weak one (another version) changes nothing and the file plays next time.
+     */
+    fun swapToLossless(stream: Track, file: Track) {
+        if (current?.path != stream.path) return
+        // the same keys the player's own reads send (see the data source above): FLACie Web's token, the file mover's key, or Jellyfin's
+        fun headersFor(u: String): Map<String, String> = when {
+            ServerUrl.under(u, prefs.flacieWebUrl.trimEnd('/') + "/api") -> mapOf("X-Emby-Token" to prefs.accountToken, "X-Jellyfin-Server" to prefs.accountServer.trimEnd('/'))
+            ServerUrl.under(u, prefs.jellyfinUrl.trimEnd('/')) -> mapOf("Authorization" to com.ipodemu.library.JellyfinAuth.header(prefs.jellyfinApiKey))
+            ServerUrl.under(u, prefs.fileMoverUrl.trimEnd('/')) -> mapOf("X-Api-Key" to prefs.fileMoverApiKey)
+            else -> emptyMap()
+        }
+        if (!file.path.startsWith("http")) return   // a local or NAS copy: no swap this time, it plays next time
+        val webHdr = headersFor(stream.path); val fileHdr = headersFor(file.path)
+        val pos = positionMs
+        Thread {
+            val st = LosslessSwap.decode(stream.path, webHdr, pos + 1_000, 3_000)
+            val fl = LosslessSwap.decode(file.path, fileHdr, (pos - 2_000).coerceAtLeast(0), 8_000)
+            val m = if (st != null && fl != null) LosslessSwap.offsetMs(st.first, st.second, fl.first, fl.second) else null
+            handler.post {
+                if (m == null) { Diag.add("tap", "\"${stream.title}\": no swap (the file is another version, or couldn't be read); it plays next time"); return@post }
+                if (current?.path == stream.path) doSwap(stream, file, m.first, m.second)
+            }
+        }.apply { isDaemon = true; name = "lossless-swap" }.start()
+    }
+
+    private fun doSwap(stream: Track, file: Track, offsetMs: Long, gain: Float) {
+        val steps = LosslessSwap.fadeSteps(5, out = true)
+        fun swapNow() {
+            if (current?.path != stream.path) { swapFade = 1f; applyOutputVolume(); return }
+            val idx = exo.currentMediaItemIndex; val at = (exo.currentPosition + offsetMs).coerceAtLeast(0)
+            queue = queue.map { if (it.path == stream.path) file else it }; queueRev++
+            swappedPath = file.path; swapGain = gain
+            exo.replaceMediaItem(idx, item(file)); selfSeekTo(idx, at); exo.prepare()
+            Diag.add("tap", "\"${stream.title}\": now lossless (offset ${offsetMs} ms, gain ${"%.2f".format(gain)})")
+            val fadeIn = LosslessSwap.fadeSteps(5, out = false); var tries = 0
+            fun rampIn(i: Int) {
+                if (i == 0 && exo.playbackState != Player.STATE_READY && tries++ < 300) { handler.postDelayed({ rampIn(0) }, 10); return }
+                swapFade = fadeIn[i]; applyOutputVolume()
+                if (i + 1 < fadeIn.size) handler.postDelayed({ rampIn(i + 1) }, 10) else { swapFade = 1f; applyOutputVolume() }
+            }
+            rampIn(0); fire()
+        }
+        if (!exo.isPlaying) { swapNow(); return }
+        fun rampOut(i: Int) {
+            swapFade = steps[i]; applyOutputVolume()
+            if (i + 1 < steps.size) handler.postDelayed({ rampOut(i + 1) }, 10) else swapNow()
+        }
+        rampOut(0)
+    }
+
     private fun selfSeekTo(index: Int, ms: Long) { seekOrigin.self(); exo.seekTo(index, ms); handler.post { seekOrigin.clear() } }
 
     /** The app was swiped away (PlaybackService): a line being said stops with the music. */
@@ -773,6 +829,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     fun djRelease() { djVoice?.release(); djVoice = null; duck = 1f; applyOutputVolume(); if (djCaption != null) { djCaption = null; fire() } }
 
     init {
+        com.ipodemu.library.TapToEar.swapper = { s, f -> swapToLossless(s, f) }
         applyOutputVolume()
         applyModes()
         exo.addListener(object : Player.Listener {
@@ -788,6 +845,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             }
             override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) { handler.removeCallbacks(persistSoon); handler.postDelayed(persistSoon, 1_500L) }
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                if ((mediaItem?.localConfiguration?.tag as? Track)?.path != swappedPath && swapGain != 1f) { swapGain = 1f; swappedPath = null; applyOutputVolume() }
                 // a metadata-only swap (refreshArtwork) also reports a transition; that's not a new play
                 (mediaItem?.localConfiguration?.tag as? Track)?.let { if (!quietTransition && (it !== lastStarted || reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)) { beginPlay(it); onTrackStarted?.invoke(it) }; lastStarted = it }
                 refreshArtwork()

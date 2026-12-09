@@ -145,6 +145,18 @@ class OfflineAskTest {
         assertEquals(2, b.songs.size)
     }
 
+    // owner, 9 Dec: on a weak signal the server's answer came too late, the phone answered and played favourites that were not downloaded
+    @Test fun aWeakSignalPlaysTheDownloadedFavouritesFirst() {
+        val favs = listOf(firestarter, heads, dancing, maps, breathe)
+        repeat(5) {
+            val a = OfflineAsk.answer("play my favs", OfflineAsk.Why.WEAK_SIGNAL, lib(heads, maps, favs = favs))
+            assertEquals(DjAskDo.PLAY, a.doThis)
+            assertEquals(5, a.songs.size)
+            assertEquals(setOf("Heads Will Roll", "Maps"), a.songs.take(2).map { it.title }.toSet())
+            assertEquals("Weak signal: shuffling your favourites, downloaded ones first.", a.say)
+        }
+    }
+
     @Test fun nothingDownloadedSaysSo() {
         val a = OfflineAsk.answer("shuffle my favourites", OfflineAsk.Why.NO_SIGNAL, lib(favs = listOf(heads)))
         assertEquals(DjAskDo.NONE, a.doThis)

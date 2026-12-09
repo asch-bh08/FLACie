@@ -87,7 +87,7 @@ fun MiniPlayer(snap: PlayerSnap, nav: PlayerNav) {
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Txt(t.title, size = 14f, weight = FontWeight.SemiBold)
                 DjCaptionOr(snap.djCaption) { Txt(t.artist.ifEmpty { t.album }, size = 12f, color = sc.onBgDim) }
-                if (fit.tag) DownloadTagLine(t, size = 10.5f)
+                if (fit.tag) { if (signalShown(snap)) SignalLine(snap, size = 10.5f) else DownloadTagLine(t, size = 10.5f) }
             }
             // the round buttons stay small in the slim bar, but each takes a 48 dp touch
             snap.dj?.let { on ->
@@ -245,6 +245,7 @@ private fun NpInfo(snap: PlayerSnap, center: Boolean, titleSp: Float = 24f, albu
         Txt(t.title, Modifier.fillMaxWidth(), size = titleSp, weight = FontWeight.Bold, align = a)
         Txt(t.artist.ifEmpty { "Unknown Artist" }, Modifier.fillMaxWidth().padding(top = 2.dp), size = 17f, color = sc.accentLight, align = a)
         if (tag) DownloadTagLine(t, Modifier.padding(top = 2.dp), size = 12.5f, align = a, showNew = false)
+        SignalLine(snap, Modifier.padding(top = 2.dp), size = 12.5f, align = a)
         if (album && t.album.isNotEmpty()) Txt(t.album, Modifier.fillMaxWidth(), size = 14f, color = sc.onBgDim, align = a)
     }
 }
@@ -444,7 +445,7 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
                     DjCaptionOr(snap.djCaption, Modifier.weight(1f, fill = false)) { Txt(t.artist.ifEmpty { t.album }, size = 12.5f, weight = FontWeight.SemiBold, color = sc.onBgDim) }
                     if (fit.chip) FormatChip(remember(t.path) { trackExt(t) })
                 }
-                if (fit.tag) DownloadTagLine(t, size = 11f)
+                if (fit.tag) { if (signalShown(snap)) SignalLine(snap, size = 11f) else DownloadTagLine(t, size = 11f) }
             }
             if (fit.devices) IconAction(Glyph.DEVICES, "Devices", { app.ui.devicesOpen = true }, tint = sc.accent)
             // talk to the DJ from anywhere, as the web's player bar (not there without FLACie Web)

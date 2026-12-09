@@ -65,6 +65,20 @@ class Autoplay(private val app: App) {
         app.userData.recents.take(40).forEach { p -> by[p]?.let { seen.add(it.songKey) } }
         synchronized(disliked) { seen.addAll(disliked) }
 
+        val signal = withContext(Dispatchers.Main) { app.player.signal() }
+        fun local(t: Track) = t.source == TrackSource.LOCAL || app.offline.isDownloaded(t.path)
+        // a queue of favourites goes on with favourites, never other songs (owner, 9 Dec: "I ask it to play my favs ... why is it playing songs not
+        // in my favs?"); with no signal the downloaded ones, on a weak line those first
+        val picked = queued.filter { !isAutoplay(it) }.associateBy { it.path }
+        if (FavouritesFill.applies(picked.keys.toList()) { p -> picked[p]?.let { app.userData.isFavorite(it) } == true }) {
+            val favs = app.userData.favorites.toList().mapNotNull { lib.resolve(it, app.userData.meta[it]) }.filter { it.isMusic }
+            val played = app.userData.recents.take(40).mapNotNull { by[it]?.songKey }.toSet()
+            val picks = FavouritesFill.pick(favs, { it.songKey }, seen, ::local, signal, 20, justPlayed = played + queued.takeLast(5).map { it.songKey })
+            android.util.Log.d("FLACie", "autoplay: favourites queue, ${picks.size} more favourites (${signal.name.lowercase()} signal)")
+            withContext(Dispatchers.Main) { if (picks.isNotEmpty() && gen == app.player.queueGen) { mark(picks); app.player.appendAutoplay(picks, gen) } }
+            return
+        }
+
         // the server's engine first (it knows this account's whole listening log); no signal or an error and the picks below are used, as before
         val web = FlacieWebClient(app.prefs)
         if (web.available) {
@@ -90,7 +104,10 @@ class Autoplay(private val app: App) {
             var n = 0
             for (t in src) {
                 if (n >= max || pick.size >= 6) return
-                if (!t.isMusic || (t.durationMs in 1..40_000) || t.songKey in seen || !taken.add(t.songKey)) continue
+                if (!t.isMusic || (t.durationMs in 1..40_000) || t.songKey in seen) continue
+                // with no signal only what is on the phone can play (it added songs that then wouldn't load)
+                if (signal == com.ipodemu.playback.SignalState.OFFLINE && !local(t)) continue
+                if (!taken.add(t.songKey)) continue
                 pick.add(t); n++
             }
         }

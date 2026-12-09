@@ -14,7 +14,8 @@ import java.text.Normalizer
  */
 object OfflineAsk {
     /** Why the phone answered: no network at all, or the network is there but FLACie Web did not answer in time. */
-    enum class Why { NO_SIGNAL, NO_SERVER }
+    /** WEAK_SIGNAL: a network is there but too slow for the server's answer in time; the whole library can play, the downloaded songs first. */
+    enum class Why { NO_SIGNAL, NO_SERVER, WEAK_SIGNAL }
 
     /** The server's "intent" of an answer made here: the conversation ends after it (a dead line is not listened on again). */
     const val INTENT = "Offline"
@@ -68,6 +69,9 @@ object OfflineAsk {
         }
 
         val offline = why == Why.NO_SIGNAL
+        val weak = why == Why.WEAK_SIGNAL
+        // on a weak line what is on the phone plays first (owner, 9 Dec: favourites that weren't downloaded, then silence and spinning)
+        fun localFirst(list: List<Track>) = if (weak) OfflineFirst.list(list) { lib.isDownloaded(it.path) } else list
         val all = lib.songs()
         val pool = if (offline) all.filter { lib.isDownloaded(it.path) } else all
         fun can(list: List<Track>) = if (offline) list.filter { lib.isDownloaded(it.path) } else list
@@ -76,13 +80,16 @@ object OfflineAsk {
         if (favourites.matches(s)) {
             val f = can(lib.favourites())
             return if (f.isEmpty()) said(DjAskDo.NONE, if (offline) "No signal, and none of your favourites are downloaded." else "I couldn't reach the server, and you have no favourites on this phone.")
-            else play(f.shuffled(), "Favourites", true, if (offline) "No signal: shuffling your favourites from your downloads." else "I couldn't reach the server: shuffling your favourites.")
+            else play(localFirst(f.shuffled()), "Favourites", true, when {
+                offline -> "No signal: shuffling your favourites from your downloads."
+                weak -> "Weak signal: shuffling your favourites, downloaded ones first."
+                else -> "I couldn't reach the server: shuffling your favourites." })
         }
         if (downloads.matches(s) || (shuffle && s.isEmpty()) || everything.matches(s)) {
             val list = if (downloads.matches(s)) all.filter { lib.isDownloaded(it.path) } else pool
             return if (list.isEmpty()) said(DjAskDo.NONE, if (offline) "No signal, and nothing is downloaded on this phone." else "I couldn't reach the server, and there's nothing on this phone to play.")
-            else play(list.shuffled(), if (offline || downloads.matches(s)) "Downloads" else "Your library", true,
-                if (offline) "No signal: shuffling your downloads." else "I couldn't reach the server: shuffling your library.")
+            else play(localFirst(list.shuffled()), if (offline || downloads.matches(s)) "Downloads" else "Your library", true,
+                if (offline) "No signal: shuffling your downloads." else if (weak) "Weak signal: shuffling your library, downloaded songs first." else "I couldn't reach the server: shuffling your library.")
         }
         if (s.isEmpty()) return generic(why)
 
@@ -107,7 +114,7 @@ object OfflineAsk {
         val playable = can(found.tracks)
         if (playable.isEmpty()) return said(DjAskDo.NONE, "No signal, and ${found.name} isn't downloaded.")
         val from = if (offline) " from your downloads." else "."
-        val opening = if (offline) "No signal: " else "I couldn't reach the server: "
+        val opening = if (offline) "No signal: " else if (weak) "Weak signal: " else "I couldn't reach the server: "
         return when (found.kind) {
             Kind.SONG -> {
                 // the song, then the rest of what is on the phone shuffled, so the music doesn't stop in a dead zone
@@ -115,7 +122,7 @@ object OfflineAsk {
                 val rest = all.filter { lib.isDownloaded(it.path) && it.path != first.path }.shuffled()
                 play(listOf(first) + rest, first.title, false, "${opening}playing ${first.title}$from")
             }
-            Kind.ARTIST -> play(playable.shuffled(), found.name, true, "${opening}shuffling ${found.name}$from")
+            Kind.ARTIST -> play(localFirst(playable.shuffled()), found.name, true, "${opening}shuffling ${found.name}$from")
             Kind.ALBUM, Kind.PLAYLIST -> play(playable, found.name, shuffle, "${opening}playing ${found.name}$from")
         }
     }

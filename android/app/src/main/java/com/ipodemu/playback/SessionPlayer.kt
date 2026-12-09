@@ -54,7 +54,8 @@ class SessionPlayer(
         if (lyrics != null && exoPlaying()) CarActions.untilNextLine(lyrics.lines, lyrics.synced, c.positionMs, c.speed)?.let { again = minOf(again ?: it, it) }
         again?.let { handler.postDelayed(askAgain, it) }
         // else the artist with what the file is and where it plays from (owner, 25 Nov: "no labels for FLAC or Jellyfin")
-        return CarActions.artistLine(caption, lyric, prefs.lyricsInCar) ?: t?.let { try { labelOf(it) } catch (_: Exception) { null } }
+        // and, when the line is weak or gone, says so (owner, 9 Dec: "some indication of why, when and where we're in offline mode")
+        return CarActions.artistLine(caption, lyric, prefs.lyricsInCar) ?: t?.let { try { CarLabel.line(labelOf(it) ?: "", SignalText.short(c.signal()), null).ifEmpty { null } } catch (_: Exception) { null } }
     }
     private fun exoPlaying() = c.exo.isPlaying
 

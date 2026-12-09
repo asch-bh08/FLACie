@@ -30,6 +30,11 @@ object StreamQuality {
     /** A song on the Opus copy that failed to load or play is tried once more on the original stream; the copy is only a saving, never a reason to go silent. */
     fun retryOnFlac(uri: String, alreadyRetried: Boolean) = isOpusUri(uri) && !alreadyRetried
 
+    /** A line known to be weak (failures, a network Android has not validated, a slow measurement: [SignalState]) streams the small copy at once,
+     *  rather than first trying a lossless file it can't keep up with (owner, 9 Dec: "songs just don't play or infinite load sometimes"). A good line
+     *  keeps what the measurement chose, so it goes back to full quality once the meter has seen a fast line. */
+    fun withSignal(measured: Pick, signal: SignalState): Pick = if (signal == SignalState.ONLINE) measured else Pick.OPUS
+
     /** Whether streamed songs are converted to Opus now: only when Settings says Automatic (0) and the line is weak. */
     fun opusNow(setting: Int, auto: Pick): Boolean = setting == 0 && auto == Pick.OPUS
 }

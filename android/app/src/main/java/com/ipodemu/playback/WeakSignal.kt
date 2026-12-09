@@ -129,3 +129,13 @@ object StartWatch {
         else -> Act.WAIT
     }
 }
+
+/**
+ * The stream's connection limits. A seek over Tailscale can take a few seconds to answer, so not the library's 8 s; but 15 s to connect and 20 s to
+ * read held a dead connection in the car that long before the loader tried again (owner, 9 Dec: "songs just don't play or infinite load"). A failed
+ * read costs a moment now: the loader retries it at once ([NetPatience.loaderDelayMs]) while what is buffered plays on.
+ */
+object StreamTimeouts {
+    const val CONNECT_MS = 8_000
+    const val READ_MS = 12_000
+}

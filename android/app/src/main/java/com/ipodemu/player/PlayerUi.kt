@@ -219,7 +219,9 @@ data class PlayerSnap(val track: Track?, val playing: Boolean, val shuffle: Bool
                       /** The DJ's words while it talks (Captions), or null. */
                       val djCaption: String? = null,
                       /** [PlayerController.plays]: a new pick brings a closed mini bar back. */
-                      val plays: Int = 0)
+                      val plays: Int = 0,
+                      /** The line now: weak or none is shown on Now Playing and the mini bar ([SignalLine]). */
+                      val signal: com.ipodemu.playback.SignalState = com.ipodemu.playback.SignalState.ONLINE)
 
 @Composable
 fun rememberSnap(player: PlayerController, prefs: Prefs): PlayerSnap {
@@ -227,7 +229,7 @@ fun rememberSnap(player: PlayerController, prefs: Prefs): PlayerSnap {
     DisposableEffect(player) { val d = player.observe { tick++ }; onDispose { d() } }
     @Suppress("UNUSED_EXPRESSION") tick
     return PlayerSnap(player.current, player.wantsToPlay, prefs.shuffle, prefs.repeat, player.queueIndex, player.queue.size, player.queueRev, player.speed, player.sleepMode,
-        if (player.djAvailable) player.djOn else null, player.djCaption, player.plays)
+        if (player.djAvailable) player.djOn else null, player.djCaption, player.plays, player.signal())
 }
 
 @Composable

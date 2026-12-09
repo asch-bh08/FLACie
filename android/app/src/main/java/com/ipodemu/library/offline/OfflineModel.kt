@@ -242,23 +242,54 @@ object OfflineMath {
 object AutoDownloadPlan {
     class Plan(val add: List<Track>, val removeKeys: List<String>)
 
+    /** Space always left free on the phone by automatic downloads, whatever the limit ("No limit" included). */
+    const val RESERVE_BYTES = 2_000_000_000L
+
     /**
      * [favorites]: the favourite songs now (Jellyfin songs only). [index]: what is offline. [limitBytes]: the most the person wants kept offline (0 = no limit).
      * Songs are added in the order given until the estimated total would pass the limit; a FAVORITE entry whose song is no longer a favourite is removed
-     * (a MANUAL one never is).
+     * (a MANUAL one never is). [freeBytes]: the space free on the phone now (null: not known); downloads stop [RESERVE_BYTES] short of filling it.
      */
-    fun plan(favorites: List<Track>, index: OfflineIndex, limitBytes: Long): Plan {
+    fun plan(favorites: List<Track>, index: OfflineIndex, limitBytes: Long, freeBytes: Long? = null): Plan {
         val favKeys = favorites.mapTo(HashSet()) { OfflineMath.keyOf(it.path) }
         val remove = index.entries.filter { it.reason == OfflineReason.FAVORITE && it.key !in favKeys }.map { it.key }
         var used = index.entries.filter { it.key !in remove }.sumOf { if (it.total > 0) it.total else if (it.bytes > 0) it.bytes else OfflineMath.estimateBytes(it.toTrack()) }
         val add = ArrayList<Track>()
+        // what is still to come down of entries already queued takes from the free space too
+        var room = freeBytes?.let { it - RESERVE_BYTES - index.entries.filter { e -> e.state != OfflineState.DONE }.sumOf { e -> (OfflineMath.estimateBytes(e.toTrack()) - e.bytes).coerceAtLeast(0L) } }
         for (t in favorites) {
             if (t.source != TrackSource.JELLYFIN) continue
             if (index.has(OfflineMath.keyOf(t.path))) continue
             val est = OfflineMath.estimateBytes(t)
             if (limitBytes > 0 && used + est > limitBytes) break
+            if (room != null && est > room) break
             used += est; add += t
+            if (room != null) room -= est
         }
         return Plan(add, remove)
+    }
+
+    /** How many favourites can play with no signal ([ready]: downloaded, or the phone's own music), of [total]; [waiting]: on their way. */
+    data class Ready(val ready: Int, val total: Int, val waiting: Int)
+
+    fun ready(favorites: List<Track>, index: OfflineIndex): Ready {
+        val list = favorites.distinctBy { it.path }
+        var ready = 0; var waiting = 0
+        for (t in list) {
+            if (t.source == TrackSource.LOCAL) { ready++; continue }
+            when (index[OfflineMath.keyOf(t.path)]?.state) {
+                OfflineState.DONE -> ready++
+                OfflineState.QUEUED, OfflineState.DOWNLOADING -> waiting++
+                else -> {}
+            }
+        }
+        return Ready(ready, list.size, waiting)
+    }
+
+    /** "120 of 140 favourites ready offline, 12 downloading"; no "..." and nothing cut (owner's rule). */
+    fun readyLine(r: Ready): String = when {
+        r.total == 0 -> "No favourites yet"
+        r.ready >= r.total -> "All ${r.total} favourites ready offline"
+        else -> "${r.ready} of ${r.total} favourites ready offline" + if (r.waiting > 0) ", ${r.waiting} downloading" else ""
     }
 }

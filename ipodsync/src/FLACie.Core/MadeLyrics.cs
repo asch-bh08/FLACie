@@ -13,8 +13,9 @@ public static partial class MadeLyrics
     public const string Source = "Made by ear";
     /// <summary>Fewer sung lines than this: an instrumental (or nothing Whisper could hear), so none.</summary>
     public const int MinLines = 4;
-    /// <summary>A segment Whisper thinks is more likely music than voice is dropped.</summary>
-    public const double MaxNoSpeech = .6;
+    /// <summary>A segment Whisper is nearly sure holds no voice is dropped. Its number is for a whole 30 s window and runs high over music: a real
+    /// sung window of Fancy read .62 (9 Dec), so only the clearest are dropped; voice detection (vad_filter) has already skipped the music.</summary>
+    public const double MaxNoSpeech = .85;
 
     /// <summary>One stretch Whisper heard: when it starts (s), its words, how sure Whisper is it was not voice at all.</summary>
     public sealed record Segment(double Start, string Text, double NoSpeech = 0);

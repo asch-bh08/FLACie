@@ -17,6 +17,14 @@ public class MadeLyricsTests
     }
 
     [Fact]
+    public void Sung_lines_Whisper_rates_as_maybe_music_are_kept()
+    {
+        // Fancy, heard on the server (9 Dec): every sung window read .62
+        Assert.Equal(4, MadeLyrics.Lines([S(8.3, "First things first, I'm the realest", .62), S(10.3, "Drop this and let the whole world feel it", .62),
+            S(13.3, "And I'm still in the murder business", .62), S(15.3, "I can hold you down", .62)]).Count);
+    }
+
+    [Fact]
     public void An_instrumental_gets_none_rather_than_made_up_words()
     {
         Assert.Empty(MadeLyrics.Lines([S(1, "♪"), S(30, "Thank you for watching!"), S(60, "Music", .9), S(90, "Please subscribe")]));

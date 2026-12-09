@@ -99,8 +99,23 @@ def serves_whole(url, length):
 _tl = threading.local()
 
 
+# YouTube requests this hour (search, player, visitor), and a pause after YouTube said "too many" or asked for a bot check (9 Dec, owner:
+# "won't we get rate limited or IP banned?"): keep-warm stops for an hour; real taps still ask.
+_yt = {"n": 0, "since": time.monotonic(), "paused_until": 0.0}
+
+
+def youtube_said(text):
+    """Called with an error from YouTube: a 429 or a bot check pauses keep-warm for an hour."""
+    t = str(text or "").lower()
+    if "429" in t or "too many requests" in t or "not a bot" in t or "confirm you" in t:
+        _yt["paused_until"] = time.monotonic() + 3600
+        print(f"YouTube pushed back ({t[:80]}): keep-warm paused for an hour", flush=True)
+
+
 def _mark(step, t0):
     """Adds a step's time (ms) to this call's timings (out["t"]), so a slow lookup says where the time went (9 Dec)."""
+    if step in ("search", "player", "visitor", "ytdlp-search", "ytdlp-link"):
+        _yt["n"] += 1
     t = getattr(_tl, "t", None)
     if t is not None:
         t[step] = t.get(step, 0) + round((time.monotonic() - t0) * 1000)
@@ -395,12 +410,17 @@ def keep_warm(sleep=time.sleep, rounds=None):
     while rounds is None or n < rounds:
         n += 1
         sleep(WARM_EVERY)
+        if time.monotonic() - _yt["since"] >= 3600:
+            print(f"YouTube requests in the last hour: {_yt['n']}", flush=True)
+            _yt["n"], _yt["since"] = 0, time.monotonic()
+        if time.monotonic() < _yt["paused_until"]:
+            continue
         try:
             ytmusic_search("Sia", "Chandelier")
             if time.monotonic() - _visitor.get("at", 0) > VISITOR_MAX_AGE:
                 visitor(fresh=True)
-        except Exception:  # noqa: BLE001 - the next round tries again
-            pass
+        except Exception as e:  # noqa: BLE001 - the next round tries again
+            youtube_said(e)
 
 
 # ---------- one entry point ----------

@@ -50,7 +50,7 @@
         {
             await Task.Delay(500, me);
             var got = Remixes.Shown(await rs.Search(Session, q, me), q);
-            if (!me.IsCancellationRequested) { found = got; StateHasChanged(); }
+            if (!me.IsCancellationRequested) { found = got; StateHasChanged(); Ahead(got); }
         }
         catch (OperationCanceledException) { }
     }
@@ -59,6 +59,14 @@
 
     // Download plays the exact upload at once (9 Dec: "I want the exact SoundCloud remix"), from its own SoundCloud link (HLS too), while the
     // download runs; nothing changes when no link comes in time
+    /// <summary>The rows shown already carry their own SoundCloud address: their links (and an HLS track's joined file, and its first audio) are
+    /// made ready now, so Download starts as fast as a library song (9 Dec, owner: "if the result has the SoundCloud link there, can't we use it").</summary>
+    void Ahead(List<Remixes.Track> rows)
+    {
+        if (!Downloads.Allowed || Services.GetService(typeof(ITapToEar)) is not ITapToEar tap) return;
+        foreach (var t in rows.Take(5)) _ = Task.Run(async () => { try { await tap.StreamUrl(Session, t.Artist, t.Title, t.DurationMs, t.Url); } catch (Exception) { } });
+    }
+
     async Task Get(Remixes.Track t)
     {
         asked.Add(t.Url); Downloads.Link(Session, t.Url, t.Title, t.Artist, t.ArtUrl);

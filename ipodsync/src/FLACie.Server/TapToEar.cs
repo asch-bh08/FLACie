@@ -75,11 +75,14 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
     /// so the tap's first read comes from memory (9 Dec: the first 256 KB was 0.12 s of every tap). Kept 10 minutes.</summary>
     public sealed record Head(byte[] Bytes, long Total, string? Type);
     static readonly ConcurrentDictionary<string, (Task<Head?> T, DateTime At)> heads = new();
+    public const int MaxHeads = 64;
 
     /// <summary>Starts fetching the link's first chunk (HLS: joins its playlist), once per link.</summary>
     public static void Warm(HttpClient http, Link link)
     {
         foreach (var (k, v) in heads) if (DateTime.UtcNow - v.At > TimeSpan.FromMinutes(10)) heads.TryRemove(k, out _);
+        // at most 64 starts held (16 MB): past that a new one is not fetched ahead (its tap fetches it as before)
+        if (heads.Count >= MaxHeads) return;
         if (link.Hls) { _ = Task.Run(async () => { try { await HlsFile.Load(http, link.StreamUrl, default); } catch (Exception) { } }); return; }
         heads.GetOrAdd(link.StreamUrl, u => (Task.Run(async () =>
         {

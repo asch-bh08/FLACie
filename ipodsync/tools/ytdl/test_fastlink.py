@@ -164,6 +164,22 @@ class ScTracksTest(unittest.TestCase):
         self.assertEqual(got[0]["duration"], 150.0)
 
 
+class PushBackTest(unittest.TestCase):
+    def test_a_429_pauses_keep_warm_for_an_hour(self):
+        fastlink._yt["paused_until"] = 0
+        fastlink.youtube_said("HTTP Error 429: Too Many Requests")
+        self.assertGreater(fastlink._yt["paused_until"], time.monotonic() + 3500)
+        with mock.patch.object(fastlink, "ytmusic_search") as s:
+            fastlink.keep_warm(sleep=lambda _: None, rounds=2)
+        s.assert_not_called()
+        fastlink._yt["paused_until"] = 0
+
+    def test_other_errors_do_not_pause(self):
+        fastlink._yt["paused_until"] = 0
+        fastlink.youtube_said("timed out")
+        self.assertEqual(fastlink._yt["paused_until"], 0)
+
+
 class KeepWarmTest(unittest.TestCase):
     def test_searches_each_round_and_refreshes_an_old_visitor(self):
         with mock.patch.object(fastlink, "ytmusic_search") as sr, mock.patch.object(fastlink, "visitor") as vi:

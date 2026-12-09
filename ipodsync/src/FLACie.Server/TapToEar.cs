@@ -13,7 +13,8 @@ namespace FLACie.Server;
 /// </summary>
 public sealed class StreamLinks(Func<DateTime>? clock = null)
 {
-    public sealed record Link(string StreamUrl, string Source, string Format, int Bitrate, int DurationSec, long Bytes);
+    /// <summary>Hls: StreamUrl is a SoundCloud HLS playlist, served as one file (HlsFile).</summary>
+    public sealed record Link(string StreamUrl, string Source, string Format, int Bitrate, int DurationSec, long Bytes, bool Hls = false);
 
     /// <summary>The whole budget for finding a link: past it the caller falls back to the old path.</summary>
     public static readonly TimeSpan Budget = TimeSpan.FromSeconds(2);
@@ -34,8 +35,7 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
         Link? link;
         try { link = await resolve(cts.Token); }
         catch (Exception e) when (e is OperationCanceledException or HttpRequestException or System.Text.Json.JsonException or InvalidOperationException) { return null; }
-        // HLS (SoundCloud) isn't proxied yet: no link, so the caller falls back
-        if (link is null || link.StreamUrl.Length == 0 || link.Format.Equals("hls", StringComparison.OrdinalIgnoreCase)) return null;
+        if (link is null || link.StreamUrl.Length == 0) return null;
         cache[key] = (link, now());
         return link;
     }
@@ -51,14 +51,14 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
         string S(string k) => o[k]?.ToString() ?? "";
         long N(string k) => long.TryParse(S(k), out var n) ? n : 0;
         var container = S("container");
-        return new(S("streamUrl"), S("source"), container == "hls" ? "hls" : S("format"), (int)N("bitrate"), (int)N("durationSec"), N("bytes"));
+        return new(S("streamUrl"), S("source"), S("format"), (int)N("bitrate"), (int)N("durationSec"), N("bytes"), Hls: container == "hls");
     }
 
     /// <summary>Asks filemove (which forwards to the helper) for a link.</summary>
     public static async Task<Link?> ViaFileMover(HttpClient http, string moverUrl, string moverKey, string artist, string title, string url, int durationSec, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(moverUrl)) return null;
-        var body = new JsonObject { ["artist"] = artist, ["title"] = title, ["durationSec"] = durationSec, ["hls"] = false };   // HLS is not proxied: plain MP3 or YouTube
+        var body = new JsonObject { ["artist"] = artist, ["title"] = title, ["durationSec"] = durationSec, ["hls"] = true };   // SoundCloud's HLS is served as one file (HlsFile, 9 Dec)
         if (url.Length > 0) body["url"] = url;
         using var req = new HttpRequestMessage(HttpMethod.Post, moverUrl.TrimEnd('/') + "/resolve") { Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json") };
         req.Headers.TryAddWithoutValidation("X-Api-Key", moverKey);
@@ -89,6 +89,7 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
     /// </summary>
     public static async Task<int> Proxy(HttpClient http, Link link, string? range, HttpResponse res, CancellationToken ct)
     {
+        if (link.Hls) return await ProxyHls(http, link, range, res, ct);
         var want = ParseRange(range);
         long start = want?.Start ?? 0;
         // the first chunk also tells the total size when the helper didn't
@@ -121,6 +122,39 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
         return res.StatusCode;
     }
 
+    /// <summary>A SoundCloud HLS link: the same Range answers, from the playlist joined into one file (init, index, segments).</summary>
+    static async Task<int> ProxyHls(HttpClient http, Link link, string? range, HttpResponse res, CancellationToken ct)
+    {
+        HlsFile? f;
+        try { f = await HlsFile.Load(http, link.StreamUrl, ct); }
+        catch (HttpRequestException e) { return (int?)e.StatusCode ?? 502; }
+        if (f is null) return 404;
+        var want = ParseRange(range);
+        long start = want?.Start ?? 0, total = f.Total;
+        var end = Math.Min(want?.End ?? total - 1, total - 1);
+        if (start > end) { res.StatusCode = 416; res.Headers.ContentRange = $"bytes */{total}"; return 416; }
+        byte[] first;
+        try { first = await f.Read(http, start, Math.Min(end, start + FirstChunk - 1), ct); }
+        catch (HttpRequestException e) { return (int?)e.StatusCode ?? 502; }   // nothing written yet: a fresh link is tried
+        res.StatusCode = want is null ? 200 : 206;
+        if (want is not null) res.Headers.ContentRange = $"bytes {start}-{end}/{total}";
+        res.ContentLength = end - start + 1;
+        res.ContentType = "audio/mp4";
+        res.Headers.AcceptRanges = "bytes";
+        res.Headers.CacheControl = "no-store";
+        await res.Body.WriteAsync(first, ct);
+        var at = start + first.Length;
+        while (at <= end)
+        {
+            byte[] next;
+            try { next = await f.Read(http, at, Math.Min(end, at + Chunk - 1), ct); }
+            catch (HttpRequestException) { break; }   // the player asks again from here
+            if (next.Length == 0) break;
+            await res.Body.WriteAsync(next, ct); at += next.Length;
+        }
+        return res.StatusCode;
+    }
+
     static async Task<HttpResponseMessage> Get(HttpClient http, string url, long a, long b, CancellationToken ct)
     {
         using var req = new HttpRequestMessage(HttpMethod.Get, url);
@@ -143,6 +177,14 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
     /// <summary>The stream's first [bytes] into a file (closed chunks, as above), for ffmpeg to read: YouTube's m4a plays from its start, so a cut copy decodes.</summary>
     public static async Task<bool> Fetch(HttpClient http, Link link, long bytes, string path, CancellationToken ct)
     {
+        if (link.Hls)
+        {
+            if (await HlsFile.Load(http, link.StreamUrl, ct) is not { } h) return false;
+            await using var o = File.Create(path);
+            long n0 = 0;
+            while (n0 < Math.Min(bytes, h.Total)) { var b = await h.Read(http, n0, Math.Min(bytes, n0 + Chunk) - 1, ct); if (b.Length == 0) break; await o.WriteAsync(b, ct); n0 += b.Length; }
+            return n0 > 0;
+        }
         await using var f = File.Create(path);
         long at = 0;
         while (at < bytes)
@@ -202,10 +244,10 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
 /// <summary>The web player's side: Search's Download asks this, and plays the address it gives (or nothing changes).</summary>
 public sealed class WebTapToEar(StreamLinks links, IHttpClientFactory hf, JellyfinClient jf) : ITapToEar
 {
-    public async Task<(long OffsetMs, double Gain)?> Align(UserSession s, string artist, string title, long durationMs, Track file, double streamAtSec)
+    public async Task<(long OffsetMs, double Gain)?> Align(UserSession s, string artist, string title, long durationMs, Track file, double streamAtSec, string source = "")
     {
         var dur = (int)(durationMs / 1000);
-        var l = await links.Get(s.Id, artist, title, "", ct => StreamLinks.ViaFileMover(hf.CreateClient("downloads"), s.Services.FileMoverUrl, s.Services.FileMoverKey, artist, title, "", dur, ct), default);
+        var l = await links.Get(s.Id, artist, title, source, ct => StreamLinks.ViaFileMover(hf.CreateClient("downloads"), s.Services.FileMoverUrl, s.Services.FileMoverKey, artist, title, source, dur, ct), default);
         if (l is null) return null;
         string url; string header;
         if (file.JellyfinId is { Length: > 0 } id && s.Jellyfin is { } a) { url = jf.StreamUrl(a, id); header = "X-Emby-Token: " + a.Token; }
@@ -225,10 +267,11 @@ public sealed class WebTapToEar(StreamLinks links, IHttpClientFactory hf, Jellyf
         return st.Result is { } sa && fl.Result is { } fa ? LosslessAlign.Offset(sa, sAt, fa, fAt) : null;
     }
 
-    public async Task<string?> StreamUrl(UserSession s, string artist, string title, long durationMs)
+    public async Task<string?> StreamUrl(UserSession s, string artist, string title, long durationMs, string url = "")
     {
         var dur = (int)(durationMs / 1000);
-        var l = await links.Get(s.Id, artist, title, "", ct => StreamLinks.ViaFileMover(hf.CreateClient("downloads"), s.Services.FileMoverUrl, s.Services.FileMoverKey, artist, title, "", dur, ct), default);
-        return l is null ? null : $"{StreamLabel.Prefix}artist={Uri.EscapeDataString(artist)}&title={Uri.EscapeDataString(title)}&dur={dur}&src={Uri.EscapeDataString(l.Source)}&fmt={Uri.EscapeDataString(l.Format)}&kbps={l.Bitrate}";
+        var l = await links.Get(s.Id, artist, title, url, ct => StreamLinks.ViaFileMover(hf.CreateClient("downloads"), s.Services.FileMoverUrl, s.Services.FileMoverKey, artist, title, url, dur, ct), default);
+        return l is null ? null : $"{StreamLabel.Prefix}artist={Uri.EscapeDataString(artist)}&title={Uri.EscapeDataString(title)}&dur={dur}&src={Uri.EscapeDataString(l.Source)}&fmt={Uri.EscapeDataString(l.Format)}&kbps={l.Bitrate}"
+            + (url.Length > 0 ? "&url=" + Uri.EscapeDataString(url) : "");
     }
 }

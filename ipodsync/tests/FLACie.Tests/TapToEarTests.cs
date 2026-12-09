@@ -38,7 +38,8 @@ public class TapToEarTests
     {
         var links = new StreamLinks();
         Assert.Null(await links.Get("u", "a", "b", "", _ => throw new HttpRequestException("down"), default));
-        Assert.Null(await links.Get("u", "a", "c", "", _ => Task.FromResult<StreamLinks.Link?>(L() with { Format = "hls" }), default));
+        // (HLS links are served since 9 Dec: HlsFile)
+        Assert.NotNull(await links.Get("u", "a", "c", "", _ => Task.FromResult<StreamLinks.Link?>(L() with { Hls = true }), default));
         Assert.Null(await links.Get("u", "a", "d", "", _ => Task.FromResult<StreamLinks.Link?>(null), default));
     }
 
@@ -58,7 +59,7 @@ public class TapToEarTests
     {
         var l = StreamLinks.Parse("""{"streamUrl":"https://x","source":"youtube","format":"AAC","container":"m4a","bitrate":130,"durationSec":216,"bytes":3456}""")!;
         Assert.Equal(("https://x", "AAC", 130, 216, 3456L), (l.StreamUrl, l.Format, l.Bitrate, l.DurationSec, l.Bytes));
-        Assert.Equal("hls", StreamLinks.Parse("""{"streamUrl":"https://x","container":"hls","format":"AAC"}""")!.Format);
+        Assert.True(StreamLinks.Parse("""{"streamUrl":"https://x","container":"hls","format":"AAC"}""")!.Hls);
     }
 
     /// <summary>Behaves as googlevideo does (9 Dec, measured): 403 for no Range or an open one, 206 for a closed range.</summary>

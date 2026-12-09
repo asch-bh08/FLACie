@@ -184,8 +184,14 @@ def _sc_link(track, allow_hls=True):
     if track.get("policy") == "SNIP" or (track.get("full_duration") or 0) > (track.get("duration") or 0) + 5000:
         raise LookupError("soundcloud: 30-second preview only")  # e.g. Drake's own God's Plan upload
     # plain MP3 first: it goes through FLACie Web's Range proxy as it is (HLS would need its playlist rewritten); HLS only when asked for
+    # then HLS (9 Dec: 70% of tracks are HLS only; FLACie Web joins a media playlist into one file): AAC 160k before 96k, never the adaptive
+    # master playlist (audio/mpegurl), which only lists the others
     order = {"progressive": 0, "hls": 1}
-    codes = sorted(((t, (t.get("format") or {}).get("protocol", "")) for t in (track.get("media") or {}).get("transcodings", [])), key=lambda x: order.get(x[1], 9))
+    def rank(t, proto):
+        mime = (t.get("format") or {}).get("mime_type", "")
+        return (order.get(proto, 9), 0 if "160" in str(t.get("preset", "")) else 1)
+    codes = sorted(((t, (t.get("format") or {}).get("protocol", "")) for t in (track.get("media") or {}).get("transcodings", [])
+                    if "mpegurl" not in (t.get("format") or {}).get("mime_type", "")), key=lambda x: rank(*x))
     for t, proto in codes:
         if "encrypted" in proto:
             continue  # DRM: skip, never decrypt
@@ -196,7 +202,7 @@ def _sc_link(track, allow_hls=True):
             mime = (t.get("format") or {}).get("mime_type", "")
             return {"streamUrl": u["url"], "source": "soundcloud", "url": track.get("permalink_url", ""), "protocol": proto,
                     "format": "AAC" if "mp4" in mime else ("Opus" if "opus" in mime else "MP3"), "container": "hls" if proto == "hls" else "mp3",
-                    "bitrate": 160 if "mp4" in mime else 128, "durationSec": round((track.get("duration") or 0) / 1000), "bytes": 0, "via": "direct"}
+                    "bitrate": (96 if "96" in str(t.get("preset", "")) else 160) if "mp4" in mime else 128, "durationSec": round((track.get("duration") or 0) / 1000), "bytes": 0, "via": "direct"}
     raise LookupError("soundcloud: only encrypted streams")
 
 

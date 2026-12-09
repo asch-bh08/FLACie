@@ -54,6 +54,8 @@ public sealed class SlskdClient(HttpClient http, string url, string apiKey)
     /// enough peers answered and a short grace period passed, or at the timeout.</summary>
     /// <summary>Each search's own times (spacing wait, first answer, stop, peers), for the speed log (9 Dec: downloads timed step by step).</summary>
     public static Action<string>? Timing;
+    /// <summary>A search with no answer at all by then is given up.</summary>
+    public static int NoAnswerMs = 5_000;
 
     public async Task<List<SlskdFile>> SearchAsync(string query, int timeoutMs = 15_000, int enough = 40, CancellationToken ct = default)
     {
@@ -88,6 +90,8 @@ public sealed class SlskdClient(HttpClient http, string url, string apiKey)
             var n = s?["responseCount"]?.GetValue<int>() ?? 0; peers = n;
             if (n > 0 && firstSeen == 0) firstSeen = Environment.TickCount64;
             var since = firstSeen == 0 ? 0 : Environment.TickCount64 - firstSeen;
+            // nobody at all by 5 s: nobody is coming (measured 9 Dec: first answers come at 0.5-1 s; a search nobody answered sat out all 15 s)
+            if (n == 0 && Environment.TickCount64 - start > NoAnswerMs) break;
             if (n >= enough || (n >= 5 && since > 1_000) || (n > 0 && since > 2_500))
             {
                 try { await Send(HttpMethod.Put, $"/api/v0/searches/{id}", null, ct); } catch { }

@@ -20,7 +20,7 @@
                     <span class="track-actions">
                         @if (Downloads.Allowed)
                         {
-                            @if (asked.Contains(t.Url)) { <span class="hint" role="status">Getting it…</span> }
+                            @if (asked.Contains(t.Url)) { <span class="hint" role="status">Getting it</span> }
                             else { <button type="button" class="k-btn-sm" disabled="@(!Session.Services.Any)" @onclick="() => Get(t)" aria-label="@("Download " + t.Title)"><Icon Name="download" Size="16" />Download</button> }
                         }
                     </span>
@@ -61,7 +61,7 @@
     // download runs; nothing changes when no link comes in time
     async Task Get(Remixes.Track t)
     {
-        asked.Add(t.Url); Downloads.Link(Session, t.Url);
+        asked.Add(t.Url); Downloads.Link(Session, t.Url, t.Title, t.Artist, t.ArtUrl);
         if (Services.GetService(typeof(ITapToEar)) is not ITapToEar tap) return;
         try
         {

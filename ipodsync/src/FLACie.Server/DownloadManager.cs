@@ -262,13 +262,15 @@ public sealed class DownloadManager(IHttpClientFactory hf, WebCatalog catalog, D
     }
 
     /// <summary>The song at a SoundCloud or YouTube link (owner, 8 Nov), as a Search download; its artist and title come from the page.</summary>
-    public void Link(UserSession s, string url) => StartLink(s, url);
+    public void Link(UserSession s, string url, string? title = null, string? artist = null, string? art = null) => StartLink(s, url, title, artist, art);
 
     /// <summary>As <see cref="Link"/>, answering the job (null when downloads are off or it isn't a song link): the phone follows it by id.</summary>
-    public DownloadJob? StartLink(UserSession s, string url)
+    public DownloadJob? StartLink(UserSession s, string url, string? title = null, string? artist = null, string? art = null)
     {
         if (!Allowed || PlaylistLinks.SongLink(url) is not { } link) return null;
-        var job = Add(s, $"Song from {link.Service} · {link.Url.Replace("https://", "")}", null, "Search", "", link.Url);
+        // named as the song when the row knew it, like every other download; never the address (9 Dec, owner: no source lines)
+        var name = title is { Length: > 0 } ? (artist is { Length: > 0 } ? $"{title} · {artist}" : title) : $"Song from {link.Service}";
+        var job = Add(s, name, art, "Search", artist ?? "", link.Url);
         Run(s, job, (c, on) => c.DownloadLinkAsync(link.Url, on));
         return job;
     }

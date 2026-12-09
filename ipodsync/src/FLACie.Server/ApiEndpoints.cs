@@ -273,7 +273,7 @@ public static class ApiEndpoints
             if (Str("url", 600) is { } songUrl)
             {
                 if (PlaylistLinks.SongLink(songUrl) is null) return Results.BadRequest(new { error = "That isn't a SoundCloud or YouTube song link." });
-                return downloads.StartLink(s, songUrl) is { } lj ? Results.Json(new { id = lj.Id }) : Results.Json(new { error = DownloadManager.OffMessage }, statusCode: 403);
+                return downloads.StartLink(s, songUrl, Str("title", 300), Str("artist", 300), Str("art", 600)) is { } lj ? Results.Json(new { id = lj.Id }) : Results.Json(new { error = DownloadManager.OffMessage }, statusCode: 403);
             }
             var artist = Str("artist", 200); var title = Str("title", 200);
             if (artist is null || title is null) return Results.BadRequest(new { error = "Say which song: artist and title." });
@@ -329,7 +329,7 @@ public static class ApiEndpoints
         // source is one of the usual ids (soulseek, ytdl, lidarr, archive, audius, jamendo); path is the file once done, relative to the file mover's root with
         // the NAS folder in front (as the phone files its own downloads and the download log keeps them; null for Lidarr, which files it itself); format is the
         // file's extension. Only the caller's own jobs: anyone else's id is 404, as an unknown one is.
-        app.MapGet("/api/download/{id}", async (HttpContext ctx, string id, SessionStore store, JellyfinClient jf, DownloadManager downloads) =>
+        app.MapGet("/api/download/{id}", async (HttpContext ctx, string id, SessionStore store, JellyfinClient jf, DownloadManager downloads, IConfiguration conf) =>
         {
             var s = await Who(ctx, store, jf);
             if (s is null) return Results.Unauthorized();
@@ -339,7 +339,7 @@ public static class ApiEndpoints
             var format = job.File is { } f && Path.GetExtension(f) is { Length: > 1 } ext ? ext[1..].ToLowerInvariant() : null;
             return Results.Json(new
             {
-                stage = job.Stage.ToString().ToLowerInvariant(), message = job.Message, source = job.Source ?? job.Current, done = job.Stage == DownloadStage.Done,
+                stage = job.Stage.ToString().ToLowerInvariant(), message = DownloadWords.For(job.Stage, job.Message, AdminAccess.Is(s, conf)), source = job.Source ?? job.Current, done = job.Stage == DownloadStage.Done,
                 failed = job.Stage == DownloadStage.Failed, path, format, hiRes = job.HiRes,
             });
         });
@@ -365,13 +365,14 @@ public static class ApiEndpoints
         });
 
         // the Downloads page on the phone: what is running now and the log of everything the server fetched for this account (newest first)
-        app.MapGet("/api/downloads", async (HttpContext ctx, SessionStore store, JellyfinClient jf, DownloadManager downloads, DownloadLog log, int? limit) =>
+        app.MapGet("/api/downloads", async (HttpContext ctx, SessionStore store, JellyfinClient jf, DownloadManager downloads, DownloadLog log, IConfiguration conf, int? limit) =>
         {
             if (await Who(ctx, store, jf) is not { } s) return Results.Unauthorized();
+            var admin = AdminAccess.Is(s, conf);
             object Step(TrailStep t) => new { at = DateTime.SpecifyKind(t.At, DateTimeKind.Utc), source = t.Source, text = t.Text, miss = t.Miss };
             var running = downloads.JobsOf(s).Where(j => !j.Finished).Select(j => new
             {
-                id = j.Id, label = j.Label, kind = j.Kind, startedAt = DateTime.SpecifyKind(j.At, DateTimeKind.Utc), message = j.Message, current = j.Current, artKey = j.ArtKey,
+                id = j.Id, label = j.Label, kind = j.Kind, startedAt = DateTime.SpecifyKind(j.At, DateTimeKind.Utc), message = DownloadWords.For(j.Stage, j.Message, admin), current = admin ? j.Current : null, artKey = j.ArtKey,
             });
             var done = log.For(s.Id).Take(Math.Clamp(limit ?? 300, 1, 1000)).Select(r => new
             {

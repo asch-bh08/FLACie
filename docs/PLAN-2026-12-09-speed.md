@@ -46,6 +46,16 @@ the 1st), SoundCloud "no match" 3 s, a DRM SoundCloud track failed after 14 s.
   unpopular songs), and it still gets its chance to be upgraded later.
 - Play a Soulseek file while it arrives: where there is no quick stream, start on the lossless file itself once its first bytes are in
   (about 4-5 s), with a few seconds of buffer so a slow peer doesn't stall; where there is a quick stream, hand over to the Soulseek file.
+- The cold tap (owner 9 Dec: "improve the cold speed, just tap Download or a trigger"): a song nothing guessed must start nearly as fast.
+  Now 0.5-0.7 s on frank (search 0.4 s is YouTube's own time). Ideas, each measured before it stays:
+  - start on finger-down, not finger-up (about 0.1-0.15 s gained on the phone; mousedown on the web)
+  - ask ahead for every result on screen, and the ones scrolled to, not only the top 3 (with the YouTube safety limits below)
+  - race YouTube Music search and SoundCloud/plain YouTube search, take the first good match
+  - start fetching the top candidate's first audio while the match is still being checked (thrown away if it was wrong)
+  - kept connections to YouTube for search, player and audio (player 0.1 s -> about 0.06 s measured)
+  - the artist+title -> video match kept on disk (survives restarts) and shared by every account on frank
+  - songs likely to be asked for (charts, Home's picks, the DJ's next ideas, artists in the library) matched ahead overnight
+  Target: a cold tap within 0.3 s of a library song's tap-to-sound.
 - Swap to the lossless file mid-song when it lands (exists: LosslessAlign 0.85).
 - Every library song gets its chance to be lossless: a background "upgrade" pass finds lossy library songs (MP3/AAC/Opus) and quietly
   looks for a lossless copy of the same recording (same length, same match check), swapping the file in place, a few at a time when

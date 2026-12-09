@@ -1,6 +1,7 @@
 """Unit tests for the tap-to-ear link cache and its fallbacks: python -m unittest test_fastlink"""
 import os
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -104,6 +105,25 @@ class DirectClientsTest(unittest.TestCase):
     def test_all_clients_cut_short_falls_back_to_ytdlp(self):
         with mock.patch.object(fastlink, "_clients", return_value=iter([("a", {}, 1)])), mock.patch.object(fastlink, "_direct_with", side_effect=LookupError("link cut short")),              mock.patch.object(fastlink, "youtube_ytdlp", return_value={"via": "yt-dlp"}):
             self.assertEqual(fastlink.youtube("x")["via"], "yt-dlp")
+
+
+class KeepWarmTest(unittest.TestCase):
+    def test_searches_each_round_and_refreshes_an_old_visitor(self):
+        with mock.patch.object(fastlink, "ytmusic_search") as sr, mock.patch.object(fastlink, "visitor") as vi:
+            fastlink._visitor["at"] = time.monotonic() - fastlink.VISITOR_MAX_AGE - 1
+            fastlink.keep_warm(sleep=lambda s: None, rounds=3)
+        self.assertEqual(sr.call_count, 3)
+        vi.assert_called_with(fresh=True)
+
+    def test_a_failure_never_stops_it(self):
+        with mock.patch.object(fastlink, "ytmusic_search", side_effect=OSError("down")) as sr:
+            fastlink.keep_warm(sleep=lambda s: None, rounds=2)
+        self.assertEqual(sr.call_count, 2)
+
+    def test_lookups_say_where_the_time_went(self):
+        with mock.patch.object(fastlink, "youtube", return_value={"via": "direct:x"}):
+            out = fastlink.resolve_link({"artist": "a", "title": "t"}, lambda a, t: "vid", fastlink.LinkCache(None), lambda a, t, d: "vid")
+        self.assertIn("t", out)
 
 
 if __name__ == "__main__":

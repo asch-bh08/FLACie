@@ -70,11 +70,24 @@ def serves_whole(url, length):
         return False
 
 
+_tl = threading.local()
+
+
+def _mark(step, t0):
+    """Adds a step's time (ms) to this call's timings (out["t"]), so a slow lookup says where the time went (9 Dec)."""
+    t = getattr(_tl, "t", None)
+    if t is not None:
+        t[step] = t.get(step, 0) + round((time.monotonic() - t0) * 1000)
+
+
 def visitor(fresh=False):
     with _lock:
         if fresh or not _visitor["id"]:
+            t0 = time.monotonic()
             m = re.search(r'"(Cg[A-Za-z0-9_\-%]{10,})"', _get("https://www.youtube.com/sw.js_data"))
             _visitor["id"] = urllib.parse.unquote(m.group(1)) if m else None
+            _visitor["at"] = time.monotonic()
+            _mark("visitor", t0)
         return _visitor["id"]
 
 
@@ -96,7 +109,9 @@ def _direct_with(video_id, ctx, name, cname):
         if name:
             headers["X-YouTube-Client-Name"] = str(name)
             headers["X-YouTube-Client-Version"] = ctx["client"].get("clientVersion", "")
+        t0 = time.monotonic()
         r = _post("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", {"context": ctx, "videoId": video_id, "contentCheckOk": True, "racyCheckOk": True}, headers)
+        _mark("player", t0)
         status = (r.get("playabilityStatus") or {}).get("status")
         if status == "LOGIN_REQUIRED" and attempt == 0:
             continue  # stale visitor id: fetch a new one once
@@ -107,7 +122,10 @@ def _direct_with(video_id, ctx, name, cname):
             raise LookupError("no plain m4a link")
         f = max(fmts, key=lambda f: f.get("bitrate", 0))
         size = int(f.get("contentLength") or 0)
-        if not serves_whole(f["url"], size):
+        t0 = time.monotonic()
+        whole = serves_whole(f["url"], size)
+        _mark("check", t0)
+        if not whole:
             raise LookupError("link cut short")
         return {"streamUrl": f["url"], "source": "youtube", "videoId": video_id, "format": "AAC", "container": "m4a",
                 "bitrate": round(f.get("bitrate", 0) / 1000), "durationSec": int((r.get("videoDetails") or {}).get("lengthSeconds") or 0),
@@ -128,7 +146,9 @@ def youtube(video_id):
     try:
         return youtube_direct(video_id)
     except Exception as e:  # noqa: BLE001 - any failure falls back to the slow, sure path
+        t0 = time.monotonic()
         r = youtube_ytdlp(video_id)
+        _mark("ytdlp-link", t0)
         r["directError"] = str(e)
         return r
 
@@ -243,7 +263,9 @@ def ytmusic_search(artist, title, dur=0):
     if not _ytm["api"]:
         from ytmusicapi import YTMusic
         _ytm["api"] = YTMusic()
+    t0 = time.monotonic()
     res = _ytm["api"].search(f"{artist} {title}", filter="songs", limit=5) or []
+    _mark("search", t0)
     return pick_song(res, artist, title, dur)
 
 
@@ -275,6 +297,26 @@ def warm():
             pass
 
 
+WARM_EVERY = 240        # s: a small search every 4 min keeps YouTube Music's connection open
+VISITOR_MAX_AGE = 3600  # s: the visitor id is fetched again each hour
+
+
+def keep_warm(sleep=time.sleep, rounds=None):
+    """After warm(), for ever (9 Dec: the first tap after ~2.5 h idle took 6 s, over the 2 s budget, so it fell back to download-only):
+    a one-song YouTube Music search every WARM_EVERY s and a fresh visitor id each hour. About 30 KB and well under a second of one thread
+    each time."""
+    n = 0
+    while rounds is None or n < rounds:
+        n += 1
+        sleep(WARM_EVERY)
+        try:
+            ytmusic_search("Sia", "Chandelier")
+            if time.monotonic() - _visitor.get("at", 0) > VISITOR_MAX_AGE:
+                visitor(fresh=True)
+        except Exception:  # noqa: BLE001 - the next round tries again
+            pass
+
+
 # ---------- one entry point ----------
 
 YT_ID = re.compile(r"(?:v=|youtu\.be/|/shorts/)([A-Za-z0-9_-]{11})")
@@ -284,13 +326,27 @@ def resolve_link(body, find_video, cache=None, search=None):
     """body: {url} or {videoId} or {artist, title}; find_video(artist, title) -> videoId via the helper's own ranked search.
     With artist+title only: the cache first, then YouTube Music (search), then find_video. A cached link that fails is dropped and searched again."""
     t0 = time.monotonic()
+    outer = getattr(_tl, "t", None) is None
+    if outer:
+        _tl.t = {}
+    try:
+        out = _resolve(body, find_video, cache, search, t0)
+        if outer:
+            out["t"] = _tl.t
+        return out
+    finally:
+        if outer:
+            _tl.t = None
+
+
+def _resolve(body, find_video, cache, search, t0):
     url = str(body.get("url") or "")
     artist, title = str(body.get("artist") or ""), str(body.get("title") or "")
     if not url and not body.get("videoId") and cache is not None and title:
         hit = cache.get(artist, title)
         if hit:
             try:
-                out = resolve_link({**body, **hit}, find_video)
+                out = _resolve({**body, **hit}, find_video, None, None, t0)
                 out["cached"] = True
                 out["ms"] = round((time.monotonic() - t0) * 1000)
                 return out
@@ -302,7 +358,8 @@ def resolve_link(body, find_video, cache=None, search=None):
                 vid = search(artist, title, int(body.get("durationSec") or 0))
             except Exception:  # noqa: BLE001 - YouTube Music down: the old search
                 vid = None
-        vid = vid or find_video(artist, title)
+        if not vid:
+            tf = time.monotonic(); vid = find_video(artist, title); _mark("ytdlp-search", tf)
         out = youtube(vid)
         cache.put(artist, title, {"videoId": vid})
         out["ms"] = round((time.monotonic() - t0) * 1000)

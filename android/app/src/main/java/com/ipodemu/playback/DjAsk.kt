@@ -9,7 +9,9 @@ import org.json.JSONObject
 /** SEARCH: the search box's mic heard words that are not a request (they fill the search). */
 enum class DjAskDo { NONE, SEARCH, PLAY, UPNEXT, NEXT, PAUSE, RESUME, VOLUMEUP, VOLUMEDOWN, DJON, DJOFF,
     /** The F9 steps: playlist edits (by the playlist's name), a question back, shuffle on or off. */
-    ADDTOPLAYLIST, REMOVEFROMPLAYLIST, CREATEPLAYLIST, ASK, SHUFFLE, RENAMEPLAYLIST }
+    ADDTOPLAYLIST, REMOVEFROMPLAYLIST, CREATEPLAYLIST, ASK, SHUFFLE, RENAMEPLAYLIST,
+    /** "Shuffle again" (9 Dec): the same songs in a new order after the one playing; [replace]: from the first song. */
+    RESHUFFLE }
 
 /** A song in an answer: the server's path, and its file, title, artist and album so this library can find its own copy (the album tells the live
  *  "Out of Space" from the album one, owner 9 Nov). */
@@ -95,6 +97,7 @@ interface DjAskPlayer<T> {
     /** Says [question] if the answer's own line did not (the mic then listens for the reply). */
     fun ask(question: String) {}
     fun setShuffle(on: Boolean) {}
+    fun reshuffle(fromStart: Boolean) { setShuffle(true) }
 }
 
 object DjAskRunner {
@@ -122,6 +125,7 @@ object DjAskRunner {
             DjAskDo.RENAMEPLAYLIST -> if (a.playlist.isBlank() || a.title.isBlank()) false else { p.renamePlaylist(a.playlist, a.title); true }
             DjAskDo.ASK -> if (a.say.isBlank()) false else { p.ask(a.say); true }
             DjAskDo.SHUFFLE -> { p.setShuffle(a.shuffle); true }
+            DjAskDo.RESHUFFLE -> { p.reshuffle(a.replace); true }
             DjAskDo.NEXT -> { p.next(); true }
             DjAskDo.PAUSE -> { p.pause(); true }
             DjAskDo.RESUME -> { p.resume(); true }

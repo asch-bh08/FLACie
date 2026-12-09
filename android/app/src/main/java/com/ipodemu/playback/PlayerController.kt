@@ -630,6 +630,27 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         override fun renamePlaylist(name: String, to: String) = edits().rename(name, to)
         override fun ask(question: String) { askedQuestion = question }
         override fun setShuffle(on: Boolean) { if (prefs.shuffle != on) { prefs.shuffle = on; applyModes() } }
+        override fun reshuffle(fromStart: Boolean) = this@PlayerController.reshuffle(fromStart)
+    }
+
+    /**
+     * "Shuffle again" (9 Dec, owner): the same songs in a new order, nothing added or taken away. The song playing keeps playing and only what comes
+     * after it moves; [fromStart] ("shuffle from the beginning") is a new order from the first song, which then plays.
+     */
+    fun reshuffle(fromStart: Boolean) {
+        val n = exo.mediaItemCount
+        if (n == 0 || !canEditQueue) return
+        if (!prefs.shuffle) { prefs.shuffle = true; applyModes() }
+        if (fromStart) {
+            val order = (0 until n).shuffled().toIntArray()
+            setShuffleOrderQuiet(order)
+            exo.seekTo(order[0], 0)
+            return
+        }
+        val now = playOrderNow(); val cur = exo.currentMediaItemIndex
+        val at = now.indexOf(cur)
+        if (at < 0) return
+        setShuffleOrderQuiet(now.take(at + 1).toIntArray() + now.drop(at + 1).shuffled().toIntArray())
     }
     /** The question of an ask step in the answer being carried out; said only if the answer's own line was not it. */
     private var askedQuestion: String? = null

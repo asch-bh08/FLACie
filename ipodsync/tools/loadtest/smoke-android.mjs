@@ -287,12 +287,20 @@ async function main() {
     key('KEYCODE_MEDIA_PLAY'); await sleep(2000);
     const cpu = [];
     for (let i = 0; i < 5; i++) { const t = sh(`top -b -n 1 -o %CPU,ARGS`, { quiet: true }).split('\n').find((l) => l.includes(PKG) && !l.includes(':')); if (t) cpu.push(Number(t.trim().split(/\s+/)[0]) || 0); await sleep(1000); }
+    // which threads spend it (9 Dec: Now Playing read 100 % in some samples): the busiest four, over a one-second window, three times
+    const pid = sh(`pidof ${PKG}`, { quiet: true }).trim().split(/\s+/)[0];
+    const threads = [];
+    for (let i = 0; pid && i < 3; i++) {
+      const rows = sh(`top -H -b -n 2 -d 1 -p ${pid} -o %CPU,TID,CMD`, { quiet: true }).split('\n').map((l) => l.trim()).filter((l) => /^[\d.]+\s+\d+\s+\S/.test(l));
+      threads.push(rows.slice(Math.floor(rows.length / 2)).sort((x, y) => Number(y.split(/\s+/)[0]) - Number(x.split(/\s+/)[0])).slice(0, 4).join(' | '));
+    }
     const gfx = sh(`dumpsys gfxinfo ${PKG}`, { quiet: true });
     const frames = Number(/Total frames rendered: (\d+)/.exec(gfx)?.[1] ?? 0), janky = /Janky frames: (\d+) \(([\d.]+)%\)/.exec(gfx);
     resources = { pssMb: Math.round(pssKb / 1024), cpuWhilePlaying: cpu, frames, jankyPercent: janky ? Number(janky[2]) : null };
     const cpuMed = cpu.length ? [...cpu].sort((a, b) => a - b)[Math.floor(cpu.length / 2)] : 0;
     check('memory under 450 MB', pssKb > 0 && pssKb < 450 * 1024, `${resources.pssMb} MB`);
     check('CPU while playing with Now Playing open under 60 % of a core (median)', cpuMed < 60, cpu.join(', ') + ' %');
+    check('threads while playing with Now Playing open (for the record)', true, threads.join(' // '));
     key('KEYCODE_MEDIA_PAUSE');
   } catch (e) { console.error('[smoke] resources not read', e.message); }
 

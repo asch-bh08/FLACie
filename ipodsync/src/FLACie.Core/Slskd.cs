@@ -54,8 +54,18 @@ public sealed class SlskdClient(HttpClient http, string url, string apiKey)
     /// enough peers answered and a short grace period passed, or at the timeout.</summary>
     /// <summary>Each search's own times (spacing wait, first answer, stop, peers), for the speed log (9 Dec: downloads timed step by step).</summary>
     public static Action<string>? Timing;
-    /// <summary>A search with no answer at all by then is given up.</summary>
+    /// <summary>A search with no answer at all by then is given up (a tap only: see <see cref="Patient"/>).</summary>
     public static int NoAnswerMs = 5_000;
+
+    /// <summary>
+    /// True while a search is for nobody waiting (an upgrade to lossless, a Hi-Res fetch for later): it is given its whole time, with no early stop,
+    /// so the library ends up lossless (owner, 9 Dec: "give up on a download short on tap downloads, not sweeps"). Taps keep the quick rules.
+    /// Set it around the work with <see cref="Patiently"/>; it flows into every search that work makes.
+    /// </summary>
+    public static bool Patient => patient.Value;
+    static readonly AsyncLocal<bool> patient = new();
+    /// <summary>Marks the rest of the calling async method (and what it calls) as a sweep.</summary>
+    public static void Patiently() => patient.Value = true;
 
     public async Task<List<SlskdFile>> SearchAsync(string query, int timeoutMs = 15_000, int enough = 40, CancellationToken ct = default)
     {
@@ -91,8 +101,9 @@ public sealed class SlskdClient(HttpClient http, string url, string apiKey)
             if (n > 0 && firstSeen == 0) firstSeen = Environment.TickCount64;
             var since = firstSeen == 0 ? 0 : Environment.TickCount64 - firstSeen;
             // nobody at all by 5 s: nobody is coming (measured 9 Dec: first answers come at 0.5-1 s; a search nobody answered sat out all 15 s)
-            if (n == 0 && Environment.TickCount64 - start > NoAnswerMs) break;
-            if (n >= enough || (n >= 5 && since > 1_000) || (n > 0 && since > 2_500))
+            var quick = !Patient;
+            if (quick && n == 0 && Environment.TickCount64 - start > NoAnswerMs) break;
+            if (n >= enough || (quick && ((n >= 5 && since > 1_000) || (n > 0 && since > 2_500))))
             {
                 try { await Send(HttpMethod.Put, $"/api/v0/searches/{id}", null, ct); } catch { }
                 await WaitComplete(id, ct);

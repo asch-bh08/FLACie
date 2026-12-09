@@ -9,7 +9,7 @@ namespace FLACie.Server;
 public static class LosslessAlign
 {
     public const int Rate = 4_000;
-    public const double MinScore = 0.6;
+    public const double MinScore = 0.85;   // measured 9 Dec: the same song 0.95-1.00 (YouTube AAC against the FLAC), its instrumental 0.74
 
     public sealed record Match(int LagSamples, double Score);
 

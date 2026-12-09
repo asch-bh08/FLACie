@@ -91,6 +91,22 @@ the 1st), SoundCloud "no match" 3 s, a DRM SoundCloud track failed after 14 s.
 - Lyrics at the same time: when a stream starts, fetch its lyrics (LRCLIB/ the usual finders) straight away, and for songs with none
   (remixes), make them with Whisper on frank from the streamed bytes, timed, cached for the song, so they are there when it is filed.
 
+- A shown SoundCloud result already carries its own address: start resolving it (link + first audio) the moment the row shows, no search
+  at all, so its Download starts at library speed. Same for any result whose source address is known (YouTube links, pasted links).
+
+## 5. DJ, autoplay and shuffle (owner 9 Dec)
+- Autoplay/recommendations are "so bad": collect 20 real autoplay runs (seed song, what came next, skipped or not), find why, fix, and
+  re-run the same seeds before/after. Owner's skips are the score.
+- New DJ asks, from any playlist, genre, year, decade, artist or mood:
+  - "play my favs from <playlist>": only the songs in it the owner loves most (hearted first, then most played/least skipped)
+  - "play <playlist> starting with my favs": the favourites first, in the order the recommender ranks them (shuffled first when shuffle
+    is on), then the rest of the playlist (shuffled when shuffle is on, else the recommender's order)
+- Name before style: "80s 90s playlist" means the playlist with that name when one exists; only when none does is it the era or genre
+  (songs from the 80s and 90s). Same rule for every genre, year and mood word ("my chill playlist" vs chill songs).
+- Shuffle rules the DJ understands and keeps: "shuffle it", "no shuffle", "shuffle but favs first", "don't repeat artists back to
+  back"; and shuffle itself made better (no same artist/album twice in a row, favourites spread out, not clumped, recently played later).
+- Tests: the DJ's ask parser for each phrase above (unit), and the DJ emulator walk with a favs-first playlist ask.
+
 ## Order and checks
 1 then 2 then 3, each: test first, then build, unit tests, the emulator walks (smoke, playlists, search, dj, weak), the web smoke, then
 section 0's numbers again. Web deploys at a quiet moment; the phone in the next beta (b149.30, with the low-signal branch merged).

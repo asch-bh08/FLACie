@@ -74,6 +74,7 @@ class App : Application() {
         // favourites kept offline follow the favourites list (a pause first, so a run of taps is one change)
         userData.onFavoritesChanged = { offlineSyncSoon() }
         userData.onRated = { t, stars -> rateOnJellyfin(t, stars) }
+        prefs.favouritesOfflineOnce()
         bg.launch { kotlinx.coroutines.delay(30_000); offlineSyncSoon() }
         // one-off: on-device playlists that never reached the account stay out of Playlists; new ones always show
         if (!prefs.playlistsMigrated) { prefs.hiddenPlaylists = userData.playlists.filter { it.jfId == null && it.paths.isNotEmpty() }.mapTo(HashSet()) { it.id }; prefs.playlistsMigrated = true }
@@ -182,6 +183,9 @@ class App : Application() {
         }
     }
 
+    /** The favourites as songs of this library (the newest hearted first, so with a limit those come down first). */
+    fun favouriteTracks(): List<com.ipodemu.library.Track> = userData.favorites.toList().asReversed().mapNotNull { library.resolve(it, userData.meta[it]) }
+
     private var offlineSyncJob: kotlinx.coroutines.Job? = null
     /** Brings the offline favourites and the playlists kept offline in line with the lists they follow (each only when it is switched on). */
     fun offlineSyncSoon() {
@@ -190,7 +194,7 @@ class App : Application() {
         offlineSyncJob?.cancel()
         offlineSyncJob = bg.launch {
             kotlinx.coroutines.delay(2_000)
-            val favs = userData.favorites.toList().mapNotNull { library.resolve(it, userData.meta[it]) }
+            val favs = favouriteTracks()
             offline.syncFavorites(favs)
             if (kept.isNotEmpty() && library.loaded) {   // before the library has loaded, no song resolves: that must not look like emptied playlists
                 val lists = kept.map { id ->

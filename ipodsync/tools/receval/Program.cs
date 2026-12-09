@@ -103,6 +103,27 @@ foreach (var (name, lib, events) in accounts)
     var neu = RecEval.HitRateAt10(s => Engine.Next(lib, at[s].Taste, t => vibes.GetValueOrDefault(t.Path), s, [], at[s].Now, new EngineOptions())
         .Select(p => p.Track).OfType<Track>().ToList(), pairs);
     int Hits(double r) => (int)Math.Round(r * cases.Count);
+    // RECEVAL_GRID=1: the score's weights tried around the defaults (new share 0), best first
+    if (Environment.GetEnvironmentVariable("RECEVAL_GRID") is not null)
+    {
+        var tried = new List<(double R, EngineWeights W)>();
+        foreach (var f in new[] { 0.15, 0.35 }) foreach (var l in new[] { 0.3, 0.6, 0.9 }) foreach (var tg in new[] { 0.25, 0.5, 0.9 }) foreach (var sc in new[] { 0.0, 0.1 })
+        {
+            var wt = new EngineWeights(f, l, tg, sc, 0.1);
+            tried.Add((RecEval.HitRateAt10(s => Engine.Next(lib, at[s].Taste, t => vibes.GetValueOrDefault(t.Path), s, [], at[s].Now, new EngineOptions(NewShare: 0, Weights: wt))
+                .Select(p => p.Track).OfType<Track>().ToList(), pairs), wt));
+        }
+        foreach (var (r, wt) in tried.OrderByDescending(x => x.R).Take(6)) Console.WriteLine($"  grid {r:0.000} ({Hits(r)}/{cases.Count}) {wt}");
+    }
+    // RECEVAL_SHARES=0,0.2: the engine with other parts of new songs, to see what the share costs on real listening
+    foreach (var sh in (Environment.GetEnvironmentVariable("RECEVAL_SHARES") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
+    {
+        var share = double.Parse(sh.Split(':')[0], CultureInfo.InvariantCulture);
+        var hours = sh.Contains(':') ? double.Parse(sh.Split(':')[1], CultureInfo.InvariantCulture) : 4;
+        var r = RecEval.HitRateAt10(s => Engine.Next(lib, at[s].Taste, t => vibes.GetValueOrDefault(t.Path), s, [], at[s].Now, new EngineOptions(NewShare: share, RecentHours: hours))
+            .Select(p => p.Track).OfType<Track>().ToList(), pairs);
+        Console.WriteLine($"  new share {share}, recent rail {hours} h: {r:0.000} ({Hits(r)}/{cases.Count})");
+    }
     Console.WriteLine($"{name}: {cases.Count} cases from {ordered.Count} events, old {old:0.000} ({Hits(old)}/{cases.Count}), new {neu:0.000} ({Hits(neu)}/{cases.Count}), ratio {(old > 0 ? (neu / old).ToString("0.00") : "n/a (old has no hits)")}");
 }
 return 0;

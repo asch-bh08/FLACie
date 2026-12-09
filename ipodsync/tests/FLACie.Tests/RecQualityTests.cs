@@ -65,7 +65,9 @@ public class RecQualityTests(ITestOutputHelper output)
         var s = Average("90s dance playlist", session, RecFixture.Nineties);
         Assert.Equal(10, s.Count);
         Assert.True(s.InScene >= 0.8, $"in scene {s.InScene:0.00}");
-        Assert.True(s.Artists >= 7, $"{s.Artists} artists");
+        // six or more: since 9 Dec what is played together counts most (it found the owner's real next song twice as often), and a few artists of the
+        // playlist come back more; still never more than two of one and never back to back (owner: an artist again is fine, never banned)
+        Assert.True(s.Artists >= 6, $"{s.Artists} artists");
         Assert.True(s.MaxPerArtist <= 2);
         Assert.Equal(0, s.InARow);
     }

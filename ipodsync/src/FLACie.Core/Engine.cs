@@ -6,13 +6,17 @@ namespace FLACie.Core;
 public sealed record Pick(Track? Track, CatalogSong? New, double Score, string Why);
 
 /// <summary>[NewShare] is the part of the picks that are new to the person (not in the library, or never played); [Explicit] false leaves explicit songs out.</summary>
-public sealed record EngineOptions(int Take = 10, bool Explicit = true, double NewShare = 0.5, long Seed = 0);
+public sealed record EngineOptions(int Take = 10, bool Explicit = true, double NewShare = 0.5, long Seed = 0, double RecentHours = 4, EngineWeights? Weights = null);
+
+/// <summary>How much each part of a song's score counts (see Engine). The defaults are the ones the real-listening replay (tools/receval) chose.</summary>
+public sealed record EngineWeights(double Fit = 0.35, double Love = 0.3, double Together = 0.9, double Scene = 0.1, double Era = 0.1);
 
 /// <summary>
 /// What plays next, and what fills Home. Each candidate gets
 ///   0.35 x fit (how close it feels to the last three songs, by vibe; its genre's scene and artist only stand in when there is no vibe to go on)
 /// + 0.30 x taste (how much this person loves the song or plays its artist; a best-known song of a played artist a little more)
-/// + 0.25 x together (fans of the song playing also play it, or this person plays it near those songs themselves)
+/// + 0.90 x together (fans of the song playing also play it, or this person plays it near those songs themselves; raised from 0.25 on 9 Dec: replaying
+///   the owner's own listening, the song really played next was in the top ten 41 times in 400 against 19, and 86 in 800 against 67 with no new-song share)
 /// + 0.10 x scene (the same genre tag, or a tag of the same scene: Indie Rock and Dance-Punk) + 0.10 x era (released near the songs playing)
 /// - 0.60 x penalty (skips, "less like this") - a little for a song heard in the last day.
 /// A song must feel close enough (fit 0.6 or more): a liked song may then cross genres (The Prodigy into David Guetta), but a song never heard also
@@ -28,6 +32,8 @@ public sealed record EngineOptions(int Take = 10, bool Explicit = true, double N
 public static class Engine
 {
     const double Gate = 0.6;
+    /// <summary>The score's weights when the ask gives none.</summary>
+    public static readonly EngineWeights Weights = new();
     /// <summary>The soft costs of an artist again (see Blend; no hard caps since 5 Dec): per song by them already picked, and for coming right after
     /// them; an earned song (one the person loves or plays a lot that fits) pays only <see cref="EarnedShare"/> of each. Scores run about 0 to 1.</summary>
     public const double Repeat = 0.08, BackToBack = 0.12, EarnedShare = 0.15, ShareLift = 0.04;
@@ -54,6 +60,7 @@ public static class Engine
         DateTime utcNow, EngineOptions o)
     {
         var seed = session.Count > 0 ? session[^1] : null;
+        var w = o.Weights ?? Weights;
         var last = session.TakeLast(3).ToList();
         var lastKeys = last.Select(Matching.MatchKey).ToList();
         var lastArtists = last.Select(t => Matching.PrimaryArtist(t.Artist)).Where(a => a.Length > 0).Distinct().ToList();
@@ -115,10 +122,10 @@ public static class Engine
             var onList = false; foreach (var s in last) if (taste.SharesPlayedPlaylist(s, t)) { onList = true; break; }
             var together = relatedSongs.Contains(key) || onList ? 1
                 : Math.Max(coSong, Math.Max(relatedArtists.Contains(artist) ? 0.5 : 0, 0.6 * coArtist));
-            var score = 0.35 * fit + 0.3 * love + 0.25 * together + 0.1 * scene + 0.1 * Era(t.Year) + (version ? 0.3 : 0)
+            var score = w.Fit * fit + w.Love * love + w.Together * together + w.Scene * scene + w.Era * Era(t.Year) + (version ? 0.3 : 0)
                 - 0.6 * taste.Penalty(key, artist) - (taste.PlayedWithin(key, nowMs, 24) ? 0.05 : 0) + rnd.NextDouble() * 0.01;
             cands.Add(new(t, null, artist, score, new(t.Artist, fit, love, liked, taste.ArtistFit(t) >= 0.5, together), !heard && !liked,
-                taste.PlayedWithin(key, nowMs, 4), artist == prevArtist && artist.Length > 0, seed is null || link || together > 0));
+                o.RecentHours > 0 && taste.PlayedWithin(key, nowMs, o.RecentHours), artist == prevArtist && artist.Length > 0, seed is null || link || together > 0));
         }
         // songs fans of this one play that are not in the library yet: tied to it by being on its list, so no vibe is needed to let them in
         foreach (var s in related)

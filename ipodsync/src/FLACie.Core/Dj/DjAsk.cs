@@ -1,7 +1,7 @@
 namespace FLACie.Core;
 
 /// <summary>What the player does about something said to the DJ (docs/dj-ask-report.md). The server works it out; the players only carry it out.</summary>
-public enum DjAskDo { None, Play, UpNext, Next, Pause, Resume, VolumeUp, VolumeDown, DjOn, DjOff, AddToPlaylist, RemoveFromPlaylist, CreatePlaylist, Ask, Shuffle, RenamePlaylist }
+public enum DjAskDo { None, Play, UpNext, Next, Pause, Resume, VolumeUp, VolumeDown, DjOn, DjOff, AddToPlaylist, RemoveFromPlaylist, CreatePlaylist, Ask, Shuffle, RenamePlaylist, Reshuffle }
 
 /// <summary>
 /// One step of an answer (F9). [Paths] are the songs it is about; [Playlist] the playlist's name for the playlist steps; [Say] the question for
@@ -55,6 +55,8 @@ public interface IDjAskPlayer
     /// <summary>Says [question] and opens the mic again for the answer.</summary>
     Task AskAsync(string question) => Task.CompletedTask;
     Task ShuffleAsync(bool on) => Task.CompletedTask;
+    /// <summary>"Shuffle again": a new order for what comes after the song playing (it keeps playing); [fromStart]: a new order from the first song.</summary>
+    Task ReshuffleAsync(bool fromStart) => ShuffleAsync(true);
     Task RenamePlaylistAsync(string playlist, string name) => Task.CompletedTask;
 }
 
@@ -82,6 +84,7 @@ public static class DjAskRunner
             case DjAskDo.CreatePlaylist when a.Playlist is { Length: > 0 } pl: await p.CreatePlaylistAsync(pl, a.Paths ?? []); return true;
             case DjAskDo.Ask when a.Say is { Length: > 0 } q: await p.AskAsync(q); return true;
             case DjAskDo.Shuffle: await p.ShuffleAsync(a.Shuffle); return true;
+            case DjAskDo.Reshuffle: await p.ReshuffleAsync(a.Replace); return true;
             case DjAskDo.RenamePlaylist when a.Playlist is { Length: > 0 } pl && a.Title is { Length: > 0 } name: await p.RenamePlaylistAsync(pl, name); return true;
             case DjAskDo.Next: await p.NextAsync(); return true;
             case DjAskDo.Pause: await p.PauseAsync(); return true;

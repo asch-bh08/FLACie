@@ -616,4 +616,30 @@ public class DjAskTests
         Assert.Equal(DjAskDo.Play, a.Do);
         Assert.DoesNotContain(u.Library[4].Path, a.Paths!);   // Levels is 2011
     }
+
+    // ---- shuffle as an ask (9 Dec) ----
+
+    [Theory]
+    [InlineData("play songs i love and shuffle them")]
+    [InlineData("shuffle songs i love")]
+    [InlineData("shuffle songs from my 80s 90s rally music")]
+    [InlineData("play 80s 90s rally and shuffle it")]
+    public async Task Shuffle_asks_come_back_shuffled(string said)
+    {
+        var u = Rally(); u.Top.AddRange(u.Library);
+        var a = await new DjAskEngine(null).AnswerAsync(u, said, null, []);
+        Assert.Equal(DjAskDo.Play, a.Do);
+        Assert.True(a.Shuffle, $"{said}: not shuffled");
+    }
+
+    [Theory]
+    [InlineData("shuffle again")]
+    [InlineData("shuffle them from the start")]
+    [InlineData("i don't like this queue, shuffle again")]
+    public async Task Shuffle_again_reshuffles_what_is_queued(string said)
+    {
+        var a = await new DjAskEngine(null).AnswerAsync(Rally(), said, null, []);
+        Assert.Equal(DjAskDo.Reshuffle, a.Do);
+        Assert.Equal(said.Contains("start"), a.Replace);   // only "from the start" begins again; "again" keeps the song playing
+    }
 }

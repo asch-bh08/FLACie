@@ -471,7 +471,36 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
     private static partial Regex MoreFromThem();
 
     /// <summary>The answer to [text]. [current]: the song playing (null when none); [recent]: the last few played, the last one playing now; [localHour]: the listener's hour.</summary>
+    /// <summary>
+    /// Shuffle as an ask (9 Dec, owner): "shuffle again" / "I don't like this queue, shuffle again" is the same songs in a new order after the one
+    /// playing ("... from the start" from the first song): nothing added or taken away. "Play late night songs, shuffle them", "shuffle songs I love",
+    /// "shuffle songs from my 80s 90s rally music": the ask without the shuffle words, played shuffled.
+    /// </summary>
     public async Task<DjAskAnswer> AnswerAsync(IDjAskUser u, string text, string? current, IReadOnlyList<string> recent, CancellationToken ct = default, int? localHour = null)
+    {
+        // lower case, no punctuation, every word kept (Normalise drops a trailing "again", the word that matters here)
+        var said = Regex.Replace(Regex.Replace(DjAskRules.Uncensor(text ?? "").ToLowerInvariant().Replace("’", "'").Replace("'", ""), @"[^\p{L}\p{N}&\- ]+", " "), @"\s+", " ").Trim();
+        said = Regex.Replace(said, @"^(?:hey |ok |okay )?(?:dj )?(?:please |can you |could you )*", "").Trim();
+        if (ReshuffleRx().Match(said) is { Success: true } rs)
+            return rs.Groups[1].Success ? new(DjAskDo.Reshuffle, "Shuffled from the start.", Replace: true) : new(DjAskDo.Reshuffle, "Shuffled what's coming up.");
+        if (ShuffleTailRx().Match(said) is { Success: true } tail && tail.Groups[1].Value.Trim() is { Length: > 0 } rest)
+            return await Shuffled(rest);
+        if (ShuffleHeadRx().Match(said) is { Success: true } head && head.Groups[1].Value.Trim() is { Length: > 0 } what && !Regex.IsMatch(what, @"^(?:my |the )?(?:library|everything|all|it|them|this)$"))
+            return await Shuffled("play " + Regex.Replace(what, @"^(?:(?:the )?(?:songs|tracks|tunes|music) )?(?:from |off |out of |in )(?=(?:my |the )?\S)", ""));
+        return await AnswerCoreAsync(u, text ?? "", current, recent, ct, localHour);
+
+        async Task<DjAskAnswer> Shuffled(string ask)
+        {
+            var a = await AnswerCoreAsync(u, ask, current, recent, ct, localHour);
+            return a.Do == DjAskDo.Play && a.Paths is { Count: > 0 } ps ? a with { Shuffle = true, Paths = ps.OrderBy(_ => Random.Shared.Next()).ToList() } : a;
+        }
+    }
+
+    [GeneratedRegex(@"^(?:i (?:dont|don't|do not) like (?:this|the) (?:queue|order|mix),? )?(?:re)?shuffle(?: it| them| this| the queue| everything| these| those)?(?= again| from the (?:start|beginning|top))(?: again)?( from the (?:start|beginning|top))?$")] private static partial Regex ReshuffleRx();
+    [GeneratedRegex(@"^(.+?),?\s+(?:and |then )?shuffle(?: (?:them|it|that|those|these|the lot))?(?: up)?$")] private static partial Regex ShuffleTailRx();
+    [GeneratedRegex(@"^shuffle (?:me )?(?:some )?(.+)$")] private static partial Regex ShuffleHeadRx();
+
+    async Task<DjAskAnswer> AnswerCoreAsync(IDjAskUser u, string text, string? current, IReadOnlyList<string> recent, CancellationToken ct = default, int? localHour = null)
     {
         if (string.IsNullOrWhiteSpace(text)) return DjAskAnswer.Said(DidntCatch);
         if (text.Length > 300) text = text[..300];

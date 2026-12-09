@@ -116,15 +116,11 @@ the 1st), SoundCloud "no match" 3 s, a DRM SoundCloud track failed after 14 s.
   plays back to back without skipping, is not spread out at all; spreading only happens where the owner's skips show it helps
   (skipped the 2nd same-artist song in a row more than other songs). Same for albums, genres, tempo. Recently played leans later only
   as much as the owner's skips of recent songs say. Measured with the owner's real skip history before/after.
-- Dynamic shuffle and queues (owner: "big on this"): the queue keeps listening while it plays.
-  - A skip leans the rest of the shuffled queue away from songs like the skipped one (artist, sound, tempo); a song played to the end
-    or replayed leans it towards more like it. Only what is still to come moves; the next song shown stays put once it is close.
-  - DJ asks are layered into the queue, not replacing it: "play this next", "after this play my favs", "then shuffle late night songs"
-    each become a step in the queue the owner can see and reorder; "replace the queue" only when said.
-  - Time and context steer it softly: late at night leans calmer, in the car (Android Auto) leans to what is downloaded and loved.
-  - The queue shows why a song is there ("you loved this", "like the one you replayed", "from 80s 90s rally music"), small, admins and all.
-  - Tests: unit tests for the re-ranking (a skip moves similar songs later; nothing already playing or next moves) and a DJ walk with a
-    layered ask.
+- Queues never change by themselves (owner 9 Dec, overrides any "learns as it plays" idea): no songs added, removed or moved unless the
+  owner asks. "Shuffle again" / "I don't like this queue, shuffle again" reshuffles the same songs, adds and removes nothing. Learning
+  from skips only shapes the NEXT queue the DJ or autoplay builds, never the one playing. DJ asks are layered into the queue as steps
+  ("play this next", "after this play my favs", "then shuffle late night songs"); the queue is replaced only when the owner says so.
+  Tests: a queue is identical after skips; "shuffle again" keeps the same set of songs; a layered ask adds exactly its step.
 - Tests: the DJ's ask parser for each phrase above (unit), and the DJ emulator walk with a favs-first playlist ask.
 
 ## Order and checks

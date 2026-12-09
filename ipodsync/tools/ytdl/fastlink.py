@@ -264,6 +264,32 @@ def soundcloud(url, allow_hls=True):
     return _sc_link(_sc_api("/resolve", {"url": url}), allow_hls)
 
 
+def sc_gettable(track):
+    """Whether FLACie can play and keep this track: whole (not a 30 s preview or blocked) with at least one transcoding that isn't encrypted."""
+    if track.get("policy") in ("SNIP", "BLOCK") or (track.get("full_duration") or 0) > (track.get("duration") or 0) + 5000:
+        return False
+    codes = (track.get("media") or {}).get("transcodings") or []
+    return any(not any(k in ((t.get("format") or {}).get("protocol") or "") for k in ("encrypted", "cbc", "ctr")) for t in codes)
+
+
+def sc_tracks(query, limit=15):
+    """SoundCloud's tracks for a search straight from its API (9 Dec: 0.2-0.5 s, was 2.4-3.5 s through yt-dlp's scsearch), only the ones FLACie
+    can get, in /find-tracks' shape. None when the API can't be asked (the caller falls back to yt-dlp)."""
+    j = _sc_api("/search/tracks", {"q": query, "limit": limit})
+    if j is None:
+        return None
+    out = []
+    for t in j.get("collection") or []:
+        url = t.get("permalink_url") or ""
+        if not url.startswith("https://soundcloud.com/") or not sc_gettable(t):
+            continue
+        art = (t.get("artwork_url") or (t.get("user") or {}).get("avatar_url") or "").replace("-large.", "-t500x500.")
+        out.append({"title": (t.get("title") or "")[:200], "uploader": ((t.get("user") or {}).get("username") or "")[:200], "url": url[:400],
+                    "duration": round((t.get("duration") or 0) / 1000, 1), "art": art[:400], "plays": int(t.get("playback_count") or 0),
+                    "genre": (t.get("genre") or "")[:60]})
+    return out
+
+
 def soundcloud_search(query):
     return (_sc_api("/search/tracks", {"q": query, "limit": 5}) or {}).get("collection", [])
 

@@ -1789,6 +1789,19 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     }
     private fun readSignal(): SignalState {
         signalAt = android.os.SystemClock.elapsedRealtime()
+        val now = android.os.SystemClock.elapsedRealtime()
+        // what the system says of the line is asked at most every few seconds: Now Playing asks for the signal each time it is drawn, and these are calls
+        // into other processes (the phone service's bars cost the most); asked every frame they took a whole core with Now Playing open (smoke walk, 9 Dec)
+        if (now - lineAt >= LINE_EVERY_MS || lineAt == 0L) { line = readLine(); lineAt = now }
+        val l = line
+        return signalMeter.state(l.has, l.valid, bandwidth.bitrateEstimate, measuredBytes.get() - opusHeldAt >= StreamQuality.MIN_MEASURED_BYTES, l.bars, l.link)
+    }
+
+    private data class Line(val has: Boolean, val valid: Boolean, val bars: Int, val link: Int)
+    private var line = Line(false, false, -1, 0)
+    private var lineAt = 0L
+
+    private fun readLine(): Line {
         val caps = try { val cm = ctx.getSystemService(android.net.ConnectivityManager::class.java); cm.getNetworkCapabilities(cm.activeNetwork) } catch (_: Exception) { null }
         val has = caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
         val valid = caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
@@ -1796,7 +1809,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         // the phone's own bars (no permission needed for the level): what the person sees in the status bar, and the best early sign in the car
         val bars = if (!cellular || android.os.Build.VERSION.SDK_INT < 28) -1 else try { ctx.getSystemService(android.telephony.TelephonyManager::class.java)?.signalStrength?.level ?: -1 } catch (_: Exception) { -1 }
         val link = try { caps?.linkDownstreamBandwidthKbps ?: 0 } catch (_: Exception) { 0 }
-        return signalMeter.state(has, valid, bandwidth.bitrateEstimate, measuredBytes.get() - opusHeldAt >= StreamQuality.MIN_MEASURED_BYTES, bars, link)
+        return Line(has, valid, bars, link)
     }
     /** The song playing comes from the phone (a downloaded file or the phone's own music), not the network. */
     fun currentPlaysLocal(): Boolean = exo.currentMediaItem?.localConfiguration?.uri?.scheme.let { it == "file" || it == "content" }
@@ -1944,6 +1957,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     companion object {
         /** How soon a second shuffle press counts as "from the start". */
         const val SHUFFLE_TWICE_MS = 1500L
+        /** How often the line's state (network, bars, link speed) is asked of the system. */
+        const val LINE_EVERY_MS = 3000L
         const val BURST_MS = 400L
         const val SETTLE_MS = 250L
         /** The DJ settings cached on the phone are fetched again when a queue starts after this long (they may have been changed on the web). */

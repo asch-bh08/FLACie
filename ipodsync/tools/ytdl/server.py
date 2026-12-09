@@ -25,7 +25,9 @@ import fastlink
 
 API_KEY = open("/key").read().strip()
 ROOT = "/data"
-LINKS = fastlink.LinkCache("/tmp/flacie-links.json")  # never inside /data: Jellyfin watches it
+# the song -> video matches, shared by every account; in /cache when the container has one (a folder of its own on the host, so a rebuild or
+# restart keeps them: 9 Dec, the cold tap's search is skipped for any song matched before), else /tmp. Never inside /data: Jellyfin watches it
+LINKS = fastlink.LinkCache("/cache/flacie-links.json" if os.path.isdir("/cache") else "/tmp/flacie-links.json")
 MAX_BYTES = 120 * 1024 * 1024
 GATE = threading.Semaphore(2)  # at most two searches (remixes, playlists, sets) at once
 # downloads have their own three, so a song someone is waiting for never queues behind a search (8 Dec: "cut the download time")

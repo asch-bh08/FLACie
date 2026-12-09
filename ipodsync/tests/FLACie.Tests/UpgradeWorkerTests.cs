@@ -288,4 +288,59 @@ public class UpgradeWorkerTests : IDisposable
         Assert.Contains("retire " + Old, r.Mover.Calls);
         Assert.Empty(r.Store.All());
     }
+
+    // ---- no lossless copy anywhere: the best quality found (owner, 9 Dec: "No lossless copy just use the best quality can find") ----
+
+    [Fact]
+    public async Task With_no_lossless_copy_a_YouTube_copy_is_swapped_for_a_320_kbps_one_and_stays_on_the_list()
+    {
+        var r = Make();
+        const string Mp3 = "Artist/Artist - Song.mp3";
+        r.Answer = lossless => lossless ? Filed(r.Mover, new ProbeFacts("mp3", 44_100, 0, 8_000_000, 200_500), Mp3, 8_000_000) with { BetterLossy = true } : null;
+        await r.Worker.RunOnceAsync(default);
+        Assert.Contains("retire " + Old, r.Mover.Calls);
+        // still looked for: lossless may turn up later, and the entry now points at the better copy
+        var e = Assert.Single(r.Store.All());
+        Assert.Equal(Mp3, e.File);
+        Assert.Equal("soulseek", e.Source);
+        Assert.Contains(r.Log.For("u1"), x => x.Done && x.File == Mp3 && x.Kind == "Upgrade");
+    }
+
+    [Fact]
+    public async Task A_lossless_copy_is_still_looked_for_after_the_first_miss()
+    {
+        var r = Make();
+        await r.Worker.RunOnceAsync(default);
+        Assert.Equal([false, true], r.Fetches);
+        var e = r.Store.All()[0]; e.NextTry = DateTime.UtcNow.AddMinutes(-1);
+        r.Fetches.Clear();
+        await r.Worker.RunOnceAsync(default);
+        Assert.Equal([false, true], r.Fetches);
+    }
+
+    [Fact]
+    public void Only_a_streamed_copy_may_be_swapped_for_a_better_lossy_one()
+    {
+        Assert.True(UpgradeWorker.MayTakeBetterLossy(new UpgradeEntry { Source = OpenSourceSettings.YtdlId, Format = "opus" }));
+        Assert.True(UpgradeWorker.MayTakeBetterLossy(new UpgradeEntry { Source = "soundcloud", Format = "mp3" }));
+        // Soulseek's own lossy copy was already the best its race had; an old rip of the library's own is lossless or nothing (13 Nov)
+        Assert.False(UpgradeWorker.MayTakeBetterLossy(new UpgradeEntry { Source = "soulseek", Format = "mp3" }));
+        Assert.False(UpgradeWorker.MayTakeBetterLossy(new UpgradeEntry { Source = OpenSourceSettings.YtdlId, Format = "opus", OwnRip = true }));
+    }
+
+    [Fact]
+    public void A_better_lossy_copy_verifies_without_being_lossless()
+    {
+        Assert.Null(SmartDownloads.Verify(8_000_000, 8_000_000, 200_000, 200_500, "mp3", 0, 44_100, wantHiRes: false, lossyOk: true));
+        Assert.NotNull(SmartDownloads.Verify(8_000_000, 8_000_000, 200_000, 200_500, "mp3", 0, 44_100, wantHiRes: false));
+    }
+
+    [Fact]
+    public void The_better_lossy_pick_takes_320_kbps_first_and_never_less_than_256()
+    {
+        SlskdFile F(string leaf, int? kbps, long size = 8_000_000, int len = 200) => new("peer", "Music\\" + leaf, size, true, kbps, LengthSec: len);
+        var picked = DownloadCoordinator.BetterLossy([F("a.mp3", 192), F("b.mp3", 256), F("c.mp3", 320), F("d.flac", null), F("e.ogg", null, 8_000_000, 200)]);
+        // e: 8 MB over 200 s is 320 kbps worked out from its size
+        Assert.Equal(["c.mp3", "e.ogg", "b.mp3"], picked.Select(f => f.Leaf));
+    }
 }

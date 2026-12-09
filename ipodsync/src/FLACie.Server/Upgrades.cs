@@ -118,6 +118,10 @@ public sealed class UpgradeWorker(
     static readonly HashSet<string> Lossy = ["m4a", "mp3", "opus", "ogg", "aac", "webm", "wma", "mp4"];
 
     /// <summary>A copy that can still be improved without Hi-Res: YouTube's, or any lossy file.</summary>
+    /// <summary>Whether the lossless step may settle for a 320 kbps copy when there is no lossless one: only for a streamed copy (YouTube, SoundCloud), which
+    /// is worse than that. Soulseek's own lossy copy was already the best its race had, and an old rip of the library's own is lossless or nothing (13 Nov).</summary>
+    public static bool MayTakeBetterLossy(UpgradeEntry e) => !e.OwnRip && e.Source is not null && e.Source != "soulseek" && LossyCopy(e);
+
     static bool LossyCopy(UpgradeEntry e) => e.Source == OpenSourceSettings.YtdlId || Lossy.Contains(e.Format.ToLowerInvariant());
 
     /// <summary>Whether a finished download goes on the upgrade list: only a copy that is not FLAC (or another lossless file) already. A CD-quality FLAC is
@@ -192,7 +196,8 @@ public sealed class UpgradeWorker(
         // an old rip of the library's own is swapped for a lossless (CD quality) copy only, never Hi-Res, to spare the disk (owner, 13 Nov)
         var copy = e.OwnRip ? await fetch(s, e, true, ct) : await fetch(s, e, false, ct);
         var lossless = e.OwnRip && copy is not null;
-        if (copy is null && !e.OwnRip && e.Attempts == 0 && !e.LosslessTaken && LossyCopy(e))
+        // the lossless step each time round, not only the first (a lossless copy can turn up later; owner, 9 Dec)
+        if (copy is null && !e.OwnRip && !e.LosslessTaken && LossyCopy(e))
         {
             copy = await fetch(s, e, true, ct);
             lossless = copy is not null;
@@ -201,7 +206,7 @@ public sealed class UpgradeWorker(
         var facts = await fm.ProbeAsync(copy.File, ct);
         var oldMs = old.DurationMs > 0 ? old.DurationMs : e.DurationMs;
         var why = facts is null || facts.Gone ? "the new copy could not be read back"
-            : SmartDownloads.Verify(copy.ExpectedBytes, facts.Size, oldMs, facts.DurationMs, facts.Codec, facts.BitDepth, facts.SampleRate, wantHiRes: !lossless);
+            : SmartDownloads.Verify(copy.ExpectedBytes, facts.Size, oldMs, facts.DurationMs, facts.Codec, facts.BitDepth, facts.SampleRate, wantHiRes: !lossless, lossyOk: copy.BetterLossy);
         if (why is not null)
         {
             // the old file stays where it is; the copy that failed must not sit next to it as a second song in the library
@@ -220,7 +225,7 @@ public sealed class UpgradeWorker(
             {
                 Id = Guid.NewGuid().ToString("N"), UserId = e.UserId, UserName = s.DisplayName, Label = name, Title = e.Title, Artist = e.Artist, Album = e.Album, DurationMs = e.DurationMs,
                 Kind = "Upgrade", StartedAt = at, FinishedAt = at, Outcome = "done", Source = "soulseek", File = copy.File,
-                Message = lossless ? $"“{e.Title}” was swapped for a lossless copy" : $"“{e.Title}” was upgraded to Hi-Res ({facts!.BitDepth}-bit / {facts.SampleRate / 1000.0:0.#} kHz)",
+                Message = copy.BetterLossy ? $"“{e.Title}” was swapped for a 320 kbps copy (no lossless one yet)" : lossless ? $"“{e.Title}” was swapped for a lossless copy" : $"“{e.Title}” was upgraded to Hi-Res ({facts!.BitDepth}-bit / {facts.SampleRate / 1000.0:0.#} kHz)",
             });
         }
         catch (Exception) { }
@@ -228,6 +233,13 @@ public sealed class UpgradeWorker(
         s.ReplaceDownloaded(e.File, copy.Track);
         s.RepointPlaylists(copy.Track, e.File);
         try { await rescan(s); } catch (Exception) { }
+        if (copy.BetterLossy)
+        {
+            // better than the stream, still not lossless: kept on the list, now pointing at the new copy, and Soulseek's own copy is never swapped sideways again
+            e.File = copy.File; e.Format = Path.GetExtension(copy.File).TrimStart('.').ToLowerInvariant(); e.Source = "soulseek";
+            Later(e, "kept a 320 kbps copy; still looking for a lossless one");
+            return $"swapped {name} for a 320 kbps copy";
+        }
         if (lossless && e.OwnRip) { store.Swapped(e); return $"swapped {name} for a lossless copy"; }
         if (lossless)
         {

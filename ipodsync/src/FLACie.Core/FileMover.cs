@@ -9,7 +9,8 @@ public sealed record ProbeFacts(string Codec, int SampleRate, int BitDepth, long
 
 /// <summary>What the Soulseek fetch of an upgrade filed: the playable track, its path under the file mover's root, and the size the peer said it is
 /// (the bytes on disk must match it before the old file is retired).</summary>
-public sealed record UpgradeCopy(Track Track, string File, long ExpectedBytes);
+/// <param name="BetterLossy">No lossless copy anywhere: a 320 kbps one, better than the streamed copy it replaces (owner, 9 Dec: "use the best quality can find").</param>
+public sealed record UpgradeCopy(Track Track, string File, long ExpectedBytes, bool BetterLossy = false);
 
 /// <summary>The parts of the file mover that smart downloads need beyond filing: whether it can retire a file (an older one can't), retiring one into
 /// <c>.flacie-replaced/</c>, and reading a file's real facts. The upgrade worker's tests use a fake.</summary>

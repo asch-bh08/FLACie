@@ -59,13 +59,13 @@ public static class SmartDownloads
     /// recording (its length within 3 s of the old file's), and it is really Hi-Res (or, for the lossless step, at least lossless). Null when it passes,
     /// otherwise the reason, which goes in the log. Nothing is swapped on a guess: an old file whose length can't be read fails too.
     /// </summary>
-    public static string? Verify(long expectedBytes, long gotBytes, long oldMs, long newMs, string codec, int bitDepth, int sampleRate, bool wantHiRes = true)
+    public static string? Verify(long expectedBytes, long gotBytes, long oldMs, long newMs, string codec, int bitDepth, int sampleRate, bool wantHiRes = true, bool lossyOk = false)
     {
         if (expectedBytes <= 0 || gotBytes != expectedBytes) return $"the transfer was incomplete ({gotBytes:N0} of {expectedBytes:N0} bytes)";
         if (oldMs <= 0 || newMs <= 0) return "the length of the old or the new file could not be read";
         if (Math.Abs(oldMs - newMs) > LengthToleranceMs) return $"the new copy is {Math.Abs(oldMs - newMs) / 1000.0:0.#} s longer or shorter than the old one, so it may be another recording";
         if (wantHiRes && !IsHiRes(codec, bitDepth, sampleRate)) return $"the new copy is not really Hi-Res ({codec} {bitDepth}-bit {sampleRate / 1000.0:0.#} kHz)";
-        if (!wantHiRes && !MediaInfo.LosslessCodecs.Contains(codec.ToLowerInvariant())) return $"the new copy is not lossless ({codec})";
+        if (!wantHiRes && !lossyOk && !MediaInfo.LosslessCodecs.Contains(codec.ToLowerInvariant())) return $"the new copy is not lossless ({codec})";
         return null;
     }
 }

@@ -435,7 +435,7 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
     /// (<see cref="PeerRace"/>). The copy is filed next to [oldFile] in the same folder ("Artist - Title [Hi-Res].flac", or "Artist - Title.flac" for
     /// the lossless step), never on top of it. Null when nobody had one or nobody delivered.
     /// </summary>
-    public async Task<UpgradeCopy?> UpgradeAsync(string artist, string title, string album, long durationMs, string oldFile, bool lossless, CancellationToken ct = default)
+    public async Task<UpgradeCopy?> UpgradeAsync(string artist, string title, string album, long durationMs, string oldFile, bool lossless, CancellationToken ct = default, bool betterLossy = false)
     {
         if (!cfg.SoulseekReady) return null;
         SlskdClient.Patiently();   // nobody is waiting on an upgrade: its searches get their whole time to find a lossless copy
@@ -443,16 +443,27 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
         var sl = Slskd; var sec = (int)(durationMs / 1000);
         var found = await SearchSong(sl, artist, title, sec, !lossless, _ => { }, ct);
         var cands = lossless ? SlskdClient.RankSong(found, artist, title, sec).Where(f => f.Lossless).ToList() : SlskdClient.RankSong(found, artist, title, sec, hiRes: true);
+        // no lossless copy anywhere: for a streamed copy, the best lossy one (320 kbps first) is still better (owner, 9 Dec)
+        var lossy = false;
+        if (cands.Count == 0 && lossless && betterLossy) { cands = BetterLossy(SlskdClient.RankSong(found, artist, title, sec)); lossy = cands.Count > 0; }
         if (cands.Count == 0) return null;
         var hit = await FetchFirst(sl, cands, _ => { }, ct, maxAtOnce: 2, patient: true);
         if (hit is null) return null;
         var ext = hit.Leaf.Contains('.') ? hit.Leaf[(hit.Leaf.LastIndexOf('.') + 1)..] : "flac";
         var folder = oldFile.Replace('\\', '/') is var o && o.Contains('/') ? o[..o.LastIndexOf('/')] : "";
         var dest = (folder.Length > 0 ? folder + "/" : "") + $"{Clean(artist)} - {Clean(WebCatalog.BaseTitle(title))}{(lossless ? "" : " [Hi-Res]")}.{ext}";
-        if (string.Equals(dest, oldFile, StringComparison.OrdinalIgnoreCase)) return null;   // never filed on top of the file it is meant to replace
+        // never filed on top of the file it is meant to replace (a streamed mp3 has the same name as a Soulseek one)
+        if (lossy && string.Equals(dest, oldFile, StringComparison.OrdinalIgnoreCase)) dest = dest[..dest.LastIndexOf('.')] + $" [320].{ext}";
+        if (string.Equals(dest, oldFile, StringComparison.OrdinalIgnoreCase)) return null;
         var track = await FileAsync(hit, artist, title, album, 0, 0, durationMs, "", null, artist, null, ct, dest);
-        return track is null ? null : new UpgradeCopy(track, dest, hit.Size);
+        return track is null ? null : new UpgradeCopy(track, dest, hit.Size, lossy);
     }
+
+    /// <summary>The lossy copies worth more than a stream: 256 kbps and up (the peer's own number, else worked out from the size and length), best first.</summary>
+    public static List<SlskdFile> BetterLossy(IEnumerable<SlskdFile> ranked) =>
+        ranked.Where(f => !f.Lossless && Kbps(f) >= 256).OrderByDescending(f => Math.Min(Kbps(f), 320)).ToList();
+
+    static int Kbps(SlskdFile f) => f.BitRate ?? (f.LengthSec > 30 ? (int)(f.Size * 8.0 / f.LengthSec / 1000) : 0);
 
     static string HiResLabel(SlskdFile f) => f.BitDepth is { } d && f.SampleRate is { } r ? $"{d}-bit / {r / 1000.0:0.#} kHz" : f.SampleRate is { } r2 ? $"{r2 / 1000.0:0.#} kHz" : f.BitDepth is { } d2 ? $"{d2}-bit" : "lossless";
 

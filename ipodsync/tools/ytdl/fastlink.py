@@ -57,6 +57,32 @@ def _clients():
         yield n, json.loads(json.dumps(c["INNERTUBE_CONTEXT"])), c.get("INNERTUBE_CONTEXT_CLIENT_NAME")
 
 
+def _range_get(url, start, end):
+    req = urllib.request.Request(url, headers={"Range": f"bytes={start}-{end}", "User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return r.read()
+
+
+def fetch_ranges(url, total, path, opener=_range_get, chunk=1 << 20, workers=4):
+    """The whole file at url (total bytes) into path: closed ranges of [chunk], [workers] at once (9 Dec: a download from the link tap-to-ear
+    already found, instead of yt-dlp's own two searches and start-up). Raises IOError on a short piece; returns the bytes written."""
+    from concurrent.futures import ThreadPoolExecutor
+    spans = [(s, min(total, s + chunk) - 1) for s in range(0, total, chunk)]
+
+    def get(span):
+        b = opener(url, span[0], span[1])
+        if len(b) != span[1] - span[0] + 1:
+            raise IOError(f"short piece at {span[0]}: {len(b)} bytes")
+        return span[0], b
+
+    with open(path, "wb") as f, ThreadPoolExecutor(workers) as pool:
+        f.truncate(total)
+        for at, b in pool.map(get, spans):
+            f.seek(at)
+            f.write(b)
+    return total
+
+
 def serves_whole(url, length):
     """A link YouTube really serves to the end: one byte near the end (a capped link answers 403 past its first stretch)."""
     if length <= 0:
@@ -229,7 +255,8 @@ def _sc_link(track, allow_hls=True):
             mime = (t.get("format") or {}).get("mime_type", "")
             return {"streamUrl": u["url"], "source": "soundcloud", "url": track.get("permalink_url", ""), "protocol": proto,
                     "format": "AAC" if "mp4" in mime else ("Opus" if "opus" in mime else "MP3"), "container": "hls" if proto == "hls" else "mp3",
-                    "bitrate": (96 if "96" in str(t.get("preset", "")) else 160) if "mp4" in mime else 128, "durationSec": round((track.get("duration") or 0) / 1000), "bytes": 0, "via": "direct"}
+                    "bitrate": (96 if "96" in str(t.get("preset", "")) else 160) if "mp4" in mime else 128, "durationSec": round((track.get("duration") or 0) / 1000), "bytes": 0, "via": "direct",
+                    "title": track.get("title") or "", "uploader": (track.get("user") or {}).get("username") or ""}
     raise LookupError("soundcloud: only encrypted streams")
 
 

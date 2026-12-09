@@ -124,6 +124,31 @@ class KeptLinkTest(unittest.TestCase):
         self.assertEqual(yt.call_count, 2)
 
 
+class FetchRangesTest(unittest.TestCase):
+    """A whole file fetched from a link in closed 1 MB ranges, several at once (googlevideo refuses open ranges), in order on disk."""
+
+    def test_the_file_comes_whole_and_in_order(self):
+        data = bytes(i % 251 for i in range(3_500_000))
+        asked = []
+
+        def opener(url, start, end):
+            asked.append((start, end))
+            return data[start:end + 1]
+
+        import tempfile, os
+        path = os.path.join(tempfile.mkdtemp(), "a.m4a")
+        n = fastlink.fetch_ranges("https://rr.test/v", len(data), path, opener, chunk=1 << 20, workers=4)
+        self.assertEqual(n, len(data))
+        self.assertEqual(open(path, "rb").read(), data)
+        self.assertTrue(all(e - s + 1 <= 1 << 20 for s, e in asked))
+
+    def test_a_short_piece_fails_the_fetch(self):
+        import tempfile, os
+        path = os.path.join(tempfile.mkdtemp(), "a.m4a")
+        with self.assertRaises(IOError):
+            fastlink.fetch_ranges("https://rr.test/v", 2_000_000, path, lambda u, s, e: b"x", chunk=1 << 20, workers=2)
+
+
 class KeepWarmTest(unittest.TestCase):
     def test_searches_each_round_and_refreshes_an_old_visitor(self):
         with mock.patch.object(fastlink, "ytmusic_search") as sr, mock.patch.object(fastlink, "visitor") as vi:

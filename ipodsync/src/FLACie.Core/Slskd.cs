@@ -52,8 +52,12 @@ public sealed class SlskdClient(HttpClient http, string url, string apiKey)
 
     /// <summary>Every decent-quality audio file peers offer for the query (lossless or at least 256 kbps). Stops the search once
     /// enough peers answered and a short grace period passed, or at the timeout.</summary>
+    /// <summary>Each search's own times (spacing wait, first answer, stop, peers), for the speed log (9 Dec: downloads timed step by step).</summary>
+    public static Action<string>? Timing;
+
     public async Task<List<SlskdFile>> SearchAsync(string query, int timeoutMs = 15_000, int enough = 40, CancellationToken ct = default)
     {
+        var asked = Environment.TickCount64; long spaced = 0;
         var id = Guid.NewGuid().ToString();
         var text = Regex.Replace(Regex.Replace(query, @"[^\p{L}\p{N}' ]", " "), @"\s+", " ").Trim();
         // milliseconds: slskd hands the number straight to Soulseek.NET (its docs say seconds, but 15 ended every search after 15ms)
@@ -63,7 +67,7 @@ public sealed class SlskdClient(HttpClient http, string url, string apiKey)
         try
         {
             var wait = Interlocked.Read(ref lastSearchAt) + 2_000 - Environment.TickCount64;
-            if (wait > 0) await Task.Delay((int)wait, ct);
+            if (wait > 0) { spaced = wait; await Task.Delay((int)wait, ct); }
             Interlocked.Exchange(ref lastSearchAt, Environment.TickCount64);
         }
         finally { SearchGate.Release(); }
@@ -73,7 +77,7 @@ public sealed class SlskdClient(HttpClient http, string url, string apiKey)
             try { await Send(HttpMethod.Post, "/api/v0/searches", body, ct); break; }
             catch (IOException e) { if (e.Message != "HTTP 429" || attempt == 7) throw; await Task.Delay(400 + attempt * 200, ct); }
         }
-        var start = Environment.TickCount64; long firstSeen = 0;
+        var start = Environment.TickCount64; long firstSeen = 0; var peers = 0;
         while (Environment.TickCount64 - start < timeoutMs + 2_000)
         {
             // looked at every quarter second, and the race starts soon after the first answers (owner, 8 Dec: "cut the download time"; it waited
@@ -81,7 +85,7 @@ public sealed class SlskdClient(HttpClient http, string url, string apiKey)
             await Task.Delay(250, ct);
             JsonNode? s; try { s = JsonNode.Parse(await Send(HttpMethod.Get, $"/api/v0/searches/{id}", null, ct)); } catch (IOException) { continue; } catch (HttpRequestException) { continue; }
             if (s?["isComplete"]?.GetValue<bool>() == true || (s?["state"]?.GetValue<string>() ?? "").Contains("Completed")) break;
-            var n = s?["responseCount"]?.GetValue<int>() ?? 0;
+            var n = s?["responseCount"]?.GetValue<int>() ?? 0; peers = n;
             if (n > 0 && firstSeen == 0) firstSeen = Environment.TickCount64;
             var since = firstSeen == 0 ? 0 : Environment.TickCount64 - firstSeen;
             if (n >= enough || (n >= 5 && since > 1_000) || (n > 0 && since > 2_500))
@@ -91,8 +95,11 @@ public sealed class SlskdClient(HttpClient http, string url, string apiKey)
                 break;
             }
         }
+        var stopped = Environment.TickCount64;
         JsonNode? json;
         try { json = JsonNode.Parse(await Send(HttpMethod.Get, $"/api/v0/searches/{id}?includeResponses=true", null, ct)); } catch (Exception) { return []; }
+        Timing?.Invoke($"Soulseek search \"{text}\": spacing wait {spaced} ms, sent after {start - asked} ms, first answer {(firstSeen == 0 ? -1 : firstSeen - start)} ms, " +
+                       $"stopped {stopped - start} ms, results read {Environment.TickCount64 - stopped} ms, {peers} peers");
         try { await Send(HttpMethod.Delete, $"/api/v0/searches/{id}", null, ct); } catch { }
         return Parse(json?["responses"] as JsonArray ?? []);
     }

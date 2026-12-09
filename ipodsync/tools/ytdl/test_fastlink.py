@@ -89,5 +89,22 @@ class SoundCloudPickTest(unittest.TestCase):
         self.assertEqual((out["videoId"], out["fellBackFrom"]), ("yt", "soundcloud"))
 
 
+class DirectClientsTest(unittest.TestCase):
+    def test_cut_short_link_tries_the_next_client(self):
+        tried = []
+        def fake(video_id, ctx, name, cname):
+            tried.append(cname)
+            if cname == "first":
+                raise LookupError("link cut short")
+            return {"via": "direct:" + cname}
+        with mock.patch.object(fastlink, "_clients", return_value=iter([("first", {}, 1), ("second", {}, 2)])), mock.patch.object(fastlink, "_direct_with", side_effect=fake):
+            self.assertEqual(fastlink.youtube_direct("x")["via"], "direct:second")
+        self.assertEqual(tried, ["first", "second"])
+
+    def test_all_clients_cut_short_falls_back_to_ytdlp(self):
+        with mock.patch.object(fastlink, "_clients", return_value=iter([("a", {}, 1)])), mock.patch.object(fastlink, "_direct_with", side_effect=LookupError("link cut short")),              mock.patch.object(fastlink, "youtube_ytdlp", return_value={"via": "yt-dlp"}):
+            self.assertEqual(fastlink.youtube("x")["via"], "yt-dlp")
+
+
 if __name__ == "__main__":
     unittest.main()

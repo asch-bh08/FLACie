@@ -34,14 +34,40 @@ def _post(url, body, headers, timeout=8):
 
 # ---------- YouTube ----------
 
-def _client():
+# 9 Dec: android_vr links stopped serving past about the first 1.5 MB (403 for every later range: YouTube's PO-token rule), so a stream died after
+# about a minute. The clients are now the ones yt-dlp itself uses by default (it updates on every container start), each link is checked near its end.
+FALLBACK_CLIENTS = ("visionos", "android_vr")
+
+
+def _clients():
     # the constants come from the installed yt-dlp, which updates on every container start, so they track YouTube's changes
     try:
         from yt_dlp.extractor.youtube._base import INNERTUBE_CLIENTS
     except ImportError:
         from yt_dlp.extractor.youtube import INNERTUBE_CLIENTS
-    c = INNERTUBE_CLIENTS["android_vr"]
-    return json.loads(json.dumps(c["INNERTUBE_CONTEXT"])), c.get("INNERTUBE_CONTEXT_CLIENT_NAME")
+    try:
+        from yt_dlp.extractor.youtube._video import YoutubeIE
+        names = [n for n in getattr(YoutubeIE, "_DEFAULT_CLIENTS", ()) if n in INNERTUBE_CLIENTS]
+    except Exception:  # noqa: BLE001 - an older or newer yt-dlp: the known-good list
+        names = []
+    for n in list(names) + [n for n in FALLBACK_CLIENTS if n not in names and n in INNERTUBE_CLIENTS]:
+        c = INNERTUBE_CLIENTS[n]
+        if c.get("REQUIRE_JS_PLAYER") or c.get("REQUIRE_AUTH"):
+            continue  # needs the web player's signature code or a sign-in: yt-dlp's slow path covers those
+        yield n, json.loads(json.dumps(c["INNERTUBE_CONTEXT"])), c.get("INNERTUBE_CONTEXT_CLIENT_NAME")
+
+
+def serves_whole(url, length):
+    """A link YouTube really serves to the end: one byte near the end (a capped link answers 403 past its first stretch)."""
+    if length <= 0:
+        return True
+    at = max(0, int(length * 0.9))
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Range": f"bytes={at}-{at}"})
+    try:
+        with urllib.request.urlopen(req, timeout=4) as r:
+            return r.status in (200, 206)
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def visitor(fresh=False):
@@ -53,7 +79,16 @@ def visitor(fresh=False):
 
 
 def youtube_direct(video_id):
-    ctx, name = _client()
+    errors = []
+    for cname, ctx, name in _clients():
+        try:
+            return _direct_with(video_id, ctx, name, cname)
+        except LookupError as e:
+            errors.append(f"{cname}: {e}")
+    raise LookupError("; ".join(errors) or "youtube: no client")
+
+
+def _direct_with(video_id, ctx, name, cname):
     for attempt in (0, 1):
         vid = visitor(fresh=attempt == 1)
         ctx["client"]["visitorData"] = vid
@@ -69,12 +104,15 @@ def youtube_direct(video_id):
             raise LookupError(f"youtube {status}")
         fmts = [f for f in (r.get("streamingData") or {}).get("adaptiveFormats", []) if f.get("mimeType", "").startswith("audio/mp4") and f.get("url")]
         if not fmts:
-            raise LookupError("youtube: no plain m4a link")
+            raise LookupError("no plain m4a link")
         f = max(fmts, key=lambda f: f.get("bitrate", 0))
+        size = int(f.get("contentLength") or 0)
+        if not serves_whole(f["url"], size):
+            raise LookupError("link cut short")
         return {"streamUrl": f["url"], "source": "youtube", "videoId": video_id, "format": "AAC", "container": "m4a",
                 "bitrate": round(f.get("bitrate", 0) / 1000), "durationSec": int((r.get("videoDetails") or {}).get("lengthSeconds") or 0),
-                "bytes": int(f.get("contentLength") or 0), "via": "direct"}
-    raise LookupError("youtube LOGIN_REQUIRED")
+                "bytes": size, "via": "direct:" + cname}
+    raise LookupError("LOGIN_REQUIRED")
 
 
 def youtube_ytdlp(video_id):

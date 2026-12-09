@@ -345,7 +345,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         self ??= DotNetObjectReference.Create(this);
         if (startAt <= 0) startAt = ResumeFor(t);   // a long item (audiobook, podcast, long mix) starts where it was left
         // a tap-to-ear song (not in the library yet) carries its stream address as its path
-        await audio.LoadAsync(self, t, t.Path.StartsWith("/api/stream?", StringComparison.Ordinal) ? t.Path : "/stream?p=" + Uri.EscapeDataString(t.Path), t.Title, t.Artist, t.Album,
+        await audio.LoadAsync(self, t, StreamLabel.IsStream(t) ? t.Path : "/stream?p=" + Uri.EscapeDataString(t.Path), t.Title, t.Artist, t.Album,
             t.ArtKey is null ? null : "/art/" + Uri.EscapeDataString(CoverOverrides.Map(t.ArtKey)!) + "?v=3", autoplay, t.DurationMs / 1000.0, startAt, PrefetchUrl());
         Position = startAt; Duration = t.DurationMs / 1000.0;
         heardTrack = t; heard = 0; heardFrom = startAt; heardContext = ListenContextOf(Index);

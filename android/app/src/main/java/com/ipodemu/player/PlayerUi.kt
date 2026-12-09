@@ -2631,6 +2631,8 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         fun webId(s: WebCatalog.Song) = ownedSongs[com.ipodemu.library.matchKey(s.title, s.artist)]?.let { "L" + it.path } ?: ("W" + s.artist + "|" + s.title)
         val tracksById = remember(libSongs, w.songs, ownedSongs) { HashMap<String, Track>().also { m -> libSongs.forEach { m["L" + it.path] = it }; w.songs.forEach { s -> ownedSongs[com.ipodemu.library.matchKey(s.title, s.artist)]?.let { m["L" + it.path] = it } } } }
         val webById = remember(w.songs) { w.songs.associateBy { "W" + it.artist + "|" + it.title } }
+        // tap-to-ear: the top 3 songs you don't have get their links found now (nothing plays), so a tap starts in about 0.2 s
+        LaunchedEffect(w.songs) { app.library.streamAhead(w.songs.filter { ownedSongs[com.ipodemu.library.matchKey(it.title, it.artist)] == null }.take(3).map { Triple(it.artist, it.title, it.durationMs) }) }
         val allIds = remember(libSongs, w.songs, ownedSongs) { (w.songs.map { webId(it) } + libSongs.map { "L" + it.path }).distinct() }
         // one catalog song under "More music to download": open its page, Download, or Play once it is in the library; its menu has Hi-Res and Find on YouTube
         val webSongRow: @Composable (WebCatalog.Song) -> Unit = { s ->

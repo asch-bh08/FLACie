@@ -19,4 +19,11 @@ class TapToEarTest {
         assertEquals("https://web.example/api/stream?artist=Sia&title=Chandelier&dur=216", t.path)
         assertEquals(TrackSource.CLOUD, t.source)
     }
+
+    @Test fun badgeNamesTheRealStream() {
+        val t = TapToEar.track("https://w", "Sia", "Chandelier", "", 216_000)
+        assertEquals("Streaming", TapToEar.label(t))
+        TapToEar.remember(t, TapToEar.parseInfo("""{"source":"youtube","format":"AAC","bitrate":131,"durationSec":216}""")!!)
+        assertEquals("Streaming · YouTube · AAC 131k", TapToEar.label(t))
+    }
 }

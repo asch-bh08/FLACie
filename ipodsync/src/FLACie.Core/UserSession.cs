@@ -22,6 +22,9 @@ public sealed class UserSession
     public Library Library { get; private set; } = Library.Empty;
     public string? Problem { get; private set; }
     public bool Loading { get; private set; }
+    /// <summary>Jellyfin refused this session's sign-in (its token was dropped, e.g. by a sign-in elsewhere): open pages say "sign in again" instead of loading forever.</summary>
+    public bool SignInRefused { get; private set; }
+    public void MarkSignInRefused() { SignInRefused = true; Changed?.Invoke(); }
     /// <summary>What Jellyfin counts this user has played (all apps), for the Quick picks. Empty for a NAS-only sign-in or until it has been read.</summary>
     public IReadOnlyList<JfPlay> PlayStats { get; private set; } = [];
     public DateTime PlayStatsAt { get; private set; }

@@ -1,0 +1,21 @@
+namespace FLACie.Core;
+
+/// <summary>
+/// Tap-to-ear's live badge on the web: a stream song's path is its /api/stream address, which also carries what FLACie Web found
+/// (src, fmt, kbps), so the badge names the real stream: "Streaming · YouTube · AAC 131k". Anything else: plain "Streaming".
+/// </summary>
+public static class StreamLabel
+{
+    public const string Prefix = "/api/stream?";
+
+    public static bool IsStream(Track t) => t.Path.StartsWith(Prefix, StringComparison.Ordinal);
+
+    public static string Of(Track t)
+    {
+        if (!IsStream(t)) return SourceLabel.NewDownload;
+        var q = System.Web.HttpUtility.ParseQueryString(t.Path[Prefix.Length..]);
+        var src = (q["src"] ?? "").ToLowerInvariant() switch { "youtube" => "YouTube", "soundcloud" => "SoundCloud", "" => null, var s => s };
+        var fmt = string.Join(" ", new[] { q["fmt"] ?? "", int.TryParse(q["kbps"], out var k) && k > 0 ? k + "k" : "" }.Where(x => x.Length > 0));
+        return string.Join(" · ", new[] { "Streaming", src, fmt.Length > 0 ? fmt : null }.Where(x => x is not null));
+    }
+}

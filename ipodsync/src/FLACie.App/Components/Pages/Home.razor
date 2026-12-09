@@ -122,7 +122,15 @@ var lastTrack = LastPlayed;
         <button class="btn primary" @onclick="() => { Session.MarkWelcomed(); SaveProfile(); }">Got it</button>
     </section>
 }
-@if (Waiting || (shelves.Count == 0 && building)) { <Skeleton Label="Loading your music…" Kind="cards" Count="6" /> }
+@if (Session.SignInRefused)
+{
+    @* Jellyfin dropped this sign-in (9 Dec: the page loaded forever): say so, with the way out *@
+    <section class="panel" role="alert">
+        <p>Jellyfin didn't accept your sign-in any more, so your music can't load.</p>
+        @if (AppHost.Server) { <form method="post" action="/auth/logout" data-enhance="false"><button class="k-btn primary" type="submit">Sign in again</button></form> }
+    </section>
+}
+else @if (Waiting || (shelves.Count == 0 && building)) { <Skeleton Label="Loading your music…" Kind="cards" Count="6" /> }
 else
 {
 @* the order (owner, 12 Nov: "push the important stuff to the top"): Quick picks (one press plays), then the moods, then what you play most, then your

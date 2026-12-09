@@ -120,15 +120,19 @@ def _sc_api(path, params):
             raise
 
 
-def _sc_link(track):
+def _sc_link(track, allow_hls=True):
     if track.get("policy") == "BLOCK":
         raise LookupError("soundcloud: blocked here")
     if track.get("policy") == "SNIP" or (track.get("full_duration") or 0) > (track.get("duration") or 0) + 5000:
         raise LookupError("soundcloud: 30-second preview only")  # e.g. Drake's own God's Plan upload
-    for t in (track.get("media") or {}).get("transcodings", []):
-        proto = (t.get("format") or {}).get("protocol", "")
+    # plain MP3 first: it goes through FLACie Web's Range proxy as it is (HLS would need its playlist rewritten); HLS only when asked for
+    order = {"progressive": 0, "hls": 1}
+    codes = sorted(((t, (t.get("format") or {}).get("protocol", "")) for t in (track.get("media") or {}).get("transcodings", [])), key=lambda x: order.get(x[1], 9))
+    for t, proto in codes:
         if "encrypted" in proto:
             continue  # DRM: skip, never decrypt
+        if proto == "hls" and not allow_hls:
+            continue
         if proto in ("hls", "progressive"):
             u = _sc_api(urllib.parse.urlparse(t["url"]).path, {"track_authorization": track.get("track_authorization", "")})
             mime = (t.get("format") or {}).get("mime_type", "")
@@ -138,8 +142,8 @@ def _sc_link(track):
     raise LookupError("soundcloud: only encrypted streams")
 
 
-def soundcloud(url):
-    return _sc_link(_sc_api("/resolve", {"url": url}))
+def soundcloud(url, allow_hls=True):
+    return _sc_link(_sc_api("/resolve", {"url": url}), allow_hls)
 
 
 def soundcloud_search(query):
@@ -224,6 +228,15 @@ def pick_song(results, artist, title, dur=0):
     return best if best_score >= 3 else None
 
 
+def warm():
+    """At start, in the background: YouTube Music's client, the visitor id and SoundCloud's key, so the first tap isn't 3 s (9 Dec)."""
+    for step in (lambda: ytmusic_search("Sia", "Chandelier"), lambda: visitor(), lambda: sc_client_id()):
+        try:
+            step()
+        except Exception:  # noqa: BLE001 - a cold first tap is slower, never broken
+            pass
+
+
 # ---------- one entry point ----------
 
 YT_ID = re.compile(r"(?:v=|youtu\.be/|/shorts/)([A-Za-z0-9_-]{11})")
@@ -258,7 +271,7 @@ def resolve_link(body, find_video, cache=None, search=None):
         return out
     if "soundcloud.com" in url:
         try:
-            out = soundcloud(url)
+            out = soundcloud(url, allow_hls=bool(body.get("hls", True)))
         except LookupError:
             # encrypted or blocked upload: the same song from YouTube instead
             out = youtube(find_video(str(body.get("artist") or ""), str(body.get("title") or "")))

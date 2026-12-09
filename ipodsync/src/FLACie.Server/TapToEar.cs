@@ -58,7 +58,7 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
     public static async Task<Link?> ViaFileMover(HttpClient http, string moverUrl, string moverKey, string artist, string title, string url, int durationSec, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(moverUrl)) return null;
-        var body = new JsonObject { ["artist"] = artist, ["title"] = title, ["durationSec"] = durationSec };
+        var body = new JsonObject { ["artist"] = artist, ["title"] = title, ["durationSec"] = durationSec, ["hls"] = false };   // HLS is not proxied: plain MP3 or YouTube
         if (url.Length > 0) body["url"] = url;
         using var req = new HttpRequestMessage(HttpMethod.Post, moverUrl.TrimEnd('/') + "/resolve") { Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json") };
         req.Headers.TryAddWithoutValidation("X-Api-Key", moverKey);
@@ -140,6 +140,6 @@ public sealed class WebTapToEar(StreamLinks links, IHttpClientFactory hf) : ITap
     {
         var dur = (int)(durationMs / 1000);
         var l = await links.Get(s.Id, artist, title, "", ct => StreamLinks.ViaFileMover(hf.CreateClient("downloads"), s.Services.FileMoverUrl, s.Services.FileMoverKey, artist, title, "", dur, ct), default);
-        return l is null ? null : $"/api/stream?artist={Uri.EscapeDataString(artist)}&title={Uri.EscapeDataString(title)}&dur={dur}";
+        return l is null ? null : $"{StreamLabel.Prefix}artist={Uri.EscapeDataString(artist)}&title={Uri.EscapeDataString(title)}&dur={dur}&src={Uri.EscapeDataString(l.Source)}&fmt={Uri.EscapeDataString(l.Format)}&kbps={l.Bitrate}";
     }
 }

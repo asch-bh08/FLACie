@@ -57,7 +57,7 @@
                             <p class="ls-artist"><a href="/artist/@Uri.EscapeDataString(t.AlbumArtist.Length > 0 ? t.AlbumArtist : t.Artist)" @onclick="() => GoArtist(t)" @onclick:preventDefault="true">@t.Artist</a>@if (AlbumOf(t).Length > 0) { <span class="ls-album"> · <a href="/album/@Uri.EscapeDataString(t.AlbumKey)" @onclick="() => GoAlbum(t)" @onclick:preventDefault="true">@AlbumOf(t)</a></span> }</p>
                             @* one chip for the file: what it is (or Hi-Res) and its sampling; nothing until this song's own facts are in *@
                             <span class="ls-chips">
-                                @if (t.Source == TrackSource.Cloud) { <span class="badge cloud ls-chip">Streaming</span> }
+                                @if (t.Source == TrackSource.Cloud) { <span class="badge cloud ls-chip">@StreamLabel.Of(t)</span> }
                                 @if (shownInfo is { Format.Length: > 0 } fi)
                                 {
                                     <span class="badge fmt ls-chip @(fi.HiRes ? "hires" : "")"><span class="ls-chip-main">@(fi.HiRes ? "Hi-Res" : fi.Format)</span>@if (shownInfo is { Sampling.Length: > 0 } si) { <span class="ls-chip-dim">@si.Sampling</span> }</span>

@@ -27,7 +27,25 @@ over 1.5 s. The background library check (song count + id listing, GET /Users/{i
 - Phone: check its own Jellyfin queue (JellyfinSync) has the same shrink rule; fix it the same way.
 Done when: section 0's page/search/play/skip numbers are back under 0.5 s median while Jellyfin scans.
 
-## 2. Downloads: real speed, all sources
+## 2. Downloads: real speed, step by step (owner 9 Dec: "look at each step of the actual download, not the trick that makes it seamless")
+This comes before any of section 3. Every step of a real download is timed, for each source, on 20+ real downloads, and each slow
+step is fixed on its own:
+ 1. tap -> request reaches frank (phone and web)
+ 2. waiting in line (per source: "Waiting for YouTube's turn")
+ 3. search, per source: Soulseek (fixed 4 s wait now), YouTube, SoundCloud
+ 4. picking the copy (lossless first; how long the checks take)
+ 5. Soulseek: waiting for the peer to start; the transfer itself (MB/s per peer)
+ 6. YouTube/SoundCloud: yt-dlp start-up, link, the transfer, the remux
+ 7. checks: the file is whole, the right song, the right length
+ 8. tags and cover written
+ 9. filed into the library folder
+10. Jellyfin noticing and indexing it (may be a big hidden wait: it scans on a timer)
+11. the phone/web seeing it in the library and able to play it ("ready to play")
+12. the phone downloading it for offline, when it is a favourite
+Report: a table, median and worst per step per source, before and after each fix. Target: Soulseek FLAC and YouTube both under 3 s to
+"ready to play" for a normal song on a good peer.
+
+### Known so far
 Measured (before today's changes, 3 downloads): Soulseek Hi-Res 6.2 s (4 s search wait), YouTube 5.1 s, a 2nd YouTube 10.3 s (waited for
 the 1st), SoundCloud "no match" 3 s, a DRM SoundCloud track failed after 14 s.
 - Per-step timings for every source (search, pick, fetch, import), like tap-to-ear's, logged and in section 0's report.

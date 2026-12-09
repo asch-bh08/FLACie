@@ -613,6 +613,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             except LookupError as e:
                 return self._reply(404, {"error": str(e)})
             except Exception as e:
+                fastlink.youtube_said(e)
                 return self._reply(502, {"error": str(e)})
         if self.path == "/probe":
             try:

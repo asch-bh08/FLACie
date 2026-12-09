@@ -78,6 +78,14 @@ public sealed class UpgradeStore
     }
 
     public void Remove(UpgradeEntry e) { lock (gate) { entries.Remove(e); SaveLocked(); } }
+
+    /// <summary>
+    /// Songs swapped for a lossless copy lately (match key, when). The library pass leaves them alone for a while: another account's view of the
+    /// same library still shows the old mp3 until Jellyfin has looked again, and it put a song just upgraded back on the list (9 Dec).
+    /// </summary>
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTime> swapped = new();
+    public void Swapped(UpgradeEntry e) { swapped[e.Key] = DateTime.UtcNow; Remove(e); }
+    public bool SwappedLately(string key, TimeSpan within) => swapped.TryGetValue(key, out var at) && DateTime.UtcNow - at < within;
     public void Save() { lock (gate) SaveLocked(); }
 
     void SaveLocked()
@@ -220,12 +228,12 @@ public sealed class UpgradeWorker(
         s.ReplaceDownloaded(e.File, copy.Track);
         s.RepointPlaylists(copy.Track, e.File);
         try { await rescan(s); } catch (Exception) { }
-        if (lossless && e.OwnRip) { store.Remove(e); return $"swapped {name} for a lossless copy"; }
+        if (lossless && e.OwnRip) { store.Swapped(e); return $"swapped {name} for a lossless copy"; }
         if (lossless)
         {
             e.File = copy.File; e.Format = Path.GetExtension(copy.File).TrimStart('.').ToLowerInvariant(); e.Source = "soulseek"; e.LosslessTaken = true;
             // lossless now: done (no Hi-Res on its own any more, owner 3 Dec)
-            store.Remove(e);
+            store.Swapped(e);
             return $"swapped {name} for a lossless copy";
         }
         store.Remove(e);
@@ -253,6 +261,8 @@ public static class LibraryUpgrades
     /// <summary>Songs put on the list per person each pass. Only politeness to Soulseek and the file mover: over the weeks every song gets its turn.</summary>
     public const int PerPass = 3;
     public static readonly TimeSpan Every = TimeSpan.FromHours(1);
+    /// <summary>How long a song just swapped for lossless is left alone (until every account's view of the library has the new file).</summary>
+    public static readonly TimeSpan SwappedRest = TimeSpan.FromDays(2);
     /// <summary>A song with no lossless copy anywhere is asked about again after this long (a rare record can turn up later).</summary>
     public static readonly TimeSpan RetryAfterMiss = TimeSpan.FromDays(14);
 
@@ -262,10 +272,14 @@ public static class LibraryUpgrades
     /// and a song that also has a lossless copy of the same length (that one already plays, and the clean-up moves the lossy one aside).
     /// </summary>
     public static List<UpgradeEntry> Pick(string userId, IEnumerable<Track> songs, Func<Track, string?> moverPath, IEnumerable<UpgradeEntry> listed,
-        IReadOnlySet<string> favourites, IReadOnlyDictionary<string, int> plays, int count)
+        IReadOnlySet<string> favourites, IReadOnlyDictionary<string, int> plays, int count, Func<string, bool>? swappedLately = null)
     {
         var all = songs.ToList();
-        var onList = listed.Where(e => e.UserId == userId).Select(e => e.Key).ToHashSet();
+        // this person's own entries by song; anyone's by file: two accounts on one library put each song on the list twice, and both would
+        // have swapped the same file (9 Dec). Another account's entry for its own copy elsewhere stays its own.
+        var listedNow = listed.ToList();
+        var onList = listedNow.Where(e => e.UserId == userId).Select(e => e.Key).ToHashSet();
+        var filesListed = listedNow.Select(e => e.File).ToHashSet(StringComparer.Ordinal);
         var lossless = all.Where(t => Ext(t) is { Length: > 0 } x && !UpgradeWorker.WantsUpgrade(x, null)).ToLookup(t => Matching.MatchKey(t));
         var seen = new HashSet<string>();
         var picked = new List<(UpgradeEntry E, bool Fav, int Plays, int At)>();
@@ -275,9 +289,9 @@ public static class LibraryUpgrades
             var ext = Ext(t);
             if (ext.Length == 0 || !UpgradeWorker.WantsUpgrade(ext, null)) continue;
             var key = Matching.MatchKey(t);
-            if (onList.Contains(key) || !seen.Add(key)) continue;
+            if (onList.Contains(key) || !seen.Add(key) || swappedLately?.Invoke(key) == true) continue;
             if (lossless[key].Any(b => Math.Abs(b.DurationMs - t.DurationMs) <= SmartDownloads.LengthToleranceMs)) continue;
-            if (moverPath(t) is not { Length: > 0 } file) continue;
+            if (moverPath(t) is not { Length: > 0 } file || filesListed.Contains(file)) continue;
             var e = new UpgradeEntry
             {
                 UserId = userId, Artist = t.Artist, Title = t.Title, Album = t.Album, DurationMs = t.DurationMs, File = file, Format = ext,
@@ -328,7 +342,7 @@ public sealed class LibraryUpgradePass(UpgradeStore store, Func<IEnumerable<User
             if (!s.Services.SoulseekReady || s.Loading) continue;
             var favs = s.Favorites.Select(f => Matching.MatchKey(f.Title, f.Artist)).ToHashSet();
             var plays = s.History.GroupBy(h => Matching.MatchKey(h.Title, h.Artist)).ToDictionary(g => g.Key, g => g.Count());
-            foreach (var e in LibraryUpgrades.Pick(s.Id, songsOf(s), moverPath, store.All(), favs, plays, LibraryUpgrades.PerPass))
+            foreach (var e in LibraryUpgrades.Pick(s.Id, songsOf(s), moverPath, store.All(), favs, plays, LibraryUpgrades.PerPass, k => store.SwappedLately(k, LibraryUpgrades.SwappedRest)))
                 if (store.Add(e))
                 {
                     added++;

@@ -143,4 +143,31 @@ public class LibraryUpgradePassTests : IDisposable
         r.Pass.SeedOnce();
         Assert.Contains(r.Store.All(), e => e.Title == "Song 6");
     }
+
+    // ---- two accounts on one library, and a song just upgraded (9 Dec, seen on the server) ----
+
+    [Fact]
+    public void A_song_another_account_has_on_the_list_is_not_added_again()
+    {
+        var song = Song("Straight Outta Compton", "mp3", "N.W.A");
+        var theirs = new UpgradeEntry { UserId = "u2", Artist = song.Artist, Title = song.Title, File = Mover(song)!, Format = "mp3", OwnRip = true, FromLibrary = true };
+        Assert.Empty(Pick([song], [theirs]));
+    }
+
+    [Fact]
+    public void The_same_file_listed_under_another_name_is_not_added_again()
+    {
+        var song = Song("9Pm (Till I Come)", "mp3", "ATB");
+        var other = new UpgradeEntry { UserId = "u2", Artist = "ATB", Title = "9 PM", File = Mover(song)!, Format = "mp3", OwnRip = true, FromLibrary = true };
+        Assert.Empty(Pick([song], [other]));
+    }
+
+    [Fact]
+    public void A_song_swapped_for_lossless_lately_is_left_alone()
+    {
+        var song = Song("Rhythm Is a Dancer", "mp3", "Snap!");
+        var key = Matching.MatchKey(song);
+        Assert.Empty(LibraryUpgrades.Pick("u1", [song], Mover, [], new HashSet<string>(), new Dictionary<string, int>(), 10, k => k == key));
+        Assert.Single(LibraryUpgrades.Pick("u1", [song], Mover, [], new HashSet<string>(), new Dictionary<string, int>(), 10, _ => false));
+    }
 }

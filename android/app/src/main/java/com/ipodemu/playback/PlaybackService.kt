@@ -154,7 +154,7 @@ class PlaybackService : MediaLibraryService() {
                 when (customCommand.customAction) {
                     CMD_FAVORITE -> app.player.current?.let { app.userData.toggleFavorite(it); app.player.carNote(CarActions.favouriteName(isFavorite(app))); true } ?: false.also { app.player.carNote("Nothing playing to favourite") }
                     CMD_SPEED -> { app.player.setSpeed(SpeedPolicy.cycle(app.player.speed)); true }
-                    CMD_SHUFFLE -> { app.prefs.shuffle = !app.prefs.shuffle; app.player.applyModes(); app.player.carNote(CarActions.shuffleName(app.prefs.shuffle)); true }
+                    CMD_SHUFFLE -> { app.player.pressShuffle(); app.player.carNote(CarActions.shuffleName(app.prefs.shuffle)); true }
                     CMD_REPEAT -> { app.prefs.repeat = RepeatCycle.next(app.prefs.repeat); app.player.applyModes(); app.player.carNote(CarActions.repeatName(app.prefs.repeat)); true }
                     CMD_DJ -> if (!app.player.djAvailable) false.also { app.player.carNote("The DJ needs FLACie Web: sign in on the phone") }
                         else { val on = app.player.flipDj(); app.player.carNote(CarActions.djName(on)); true }

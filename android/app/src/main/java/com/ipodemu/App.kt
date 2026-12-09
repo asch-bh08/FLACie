@@ -15,7 +15,7 @@ class App : Application() {
     lateinit var player: PlayerController; private set
     lateinit var ui: UiState; private set
     /** Every Shuffle button: flips it. No message: the lit icon says it, as in other players (owner, 26 Nov). */
-    fun shuffleTap() { prefs.shuffle = !prefs.shuffle; player.applyModes() }
+    fun shuffleTap() = player.pressShuffle()
     /** Home's shelves as the last run left them (see HomeSnapshot): what the first frame draws before the library has loaded. */
     @Volatile var homeSnapshot: com.ipodemu.library.HomeSnapshot.Data? = null; private set
     lateinit var userData: com.ipodemu.library.UserData; private set

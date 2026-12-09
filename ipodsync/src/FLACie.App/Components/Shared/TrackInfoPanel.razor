@@ -49,7 +49,7 @@ else
                 @* the song, previous / play / next and a seek bar, like the player bar along the bottom (owner, 12 Nov) *@
                 <span class="graph-transport">
                     @* the player bar's other buttons too (owner, 12 Nov: "keep this, or what you can of it"): shuffle and repeat round the transport *@
-                    <button type="button" class="icon-btn graph-plain @(Player.Shuffle ? "on" : "")" @onclick="() => { Player.ToggleShuffle(); }" aria-label="Shuffle @(Player.Shuffle ? "on" : "off")" aria-pressed="@(Player.Shuffle ? "true" : "false")" title="Shuffle @(Player.Shuffle ? "on" : "off")"><Icon Name="shuffle" Size="20" /></button>
+                    <button type="button" class="icon-btn graph-plain @(Player.Shuffle ? "on" : "")" @onclick="() => { Player.PressShuffle(); }" aria-label="Shuffle @(Player.Shuffle ? "on" : "off")" aria-pressed="@(Player.Shuffle ? "true" : "false")" title="Shuffle @(Player.Shuffle ? "on" : "off")"><Icon Name="shuffle" Size="20" /></button>
                     <button type="button" class="icon-btn" @onclick="Player.Prev" aria-label="Previous" title="Previous"><Icon Name="prev" Size="22" /></button>
                     <button type="button" class="graph-play" @onclick="Player.Toggle" aria-label="@(Player.Playing ? "Pause" : "Play")" title="@(Player.Playing ? "Pause" : "Play")"><Icon Name="@(Player.Playing ? "pause" : "play")" Size="26" /></button>
                     <button type="button" class="icon-btn" @onclick="Player.Next" aria-label="Next" title="Next"><Icon Name="next" Size="22" /></button>

@@ -637,6 +637,19 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
      * "Shuffle again" (9 Dec, owner): the same songs in a new order, nothing added or taken away. The song playing keeps playing and only what comes
      * after it moves; [fromStart] ("shuffle from the beginning") is a new order from the first song, which then plays.
      */
+    /** When a press last turned shuffle on; a second press within [SHUFFLE_TWICE_MS] is "shuffle from the start" (owner, 9 Dec). */
+    private var shuffleOnAt = 0L
+
+    /**
+     * The shuffle button. Off to on: the song playing keeps playing and what comes after it is shuffled. Pressed again within [SHUFFLE_TWICE_MS]:
+     * a new order from the first song (shuffle stays on). Pressed later: shuffle off.
+     */
+    fun pressShuffle(nowMs: Long = android.os.SystemClock.elapsedRealtime()) {
+        if (prefs.shuffle && shuffleOnAt > 0 && nowMs - shuffleOnAt <= SHUFFLE_TWICE_MS) { shuffleOnAt = 0; reshuffle(fromStart = true); return }
+        prefs.shuffle = !prefs.shuffle; applyModes()
+        shuffleOnAt = if (prefs.shuffle) nowMs else 0
+    }
+
     fun reshuffle(fromStart: Boolean) {
         val n = exo.mediaItemCount
         if (n == 0 || !canEditQueue) return
@@ -1863,6 +1876,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     }
 
     companion object {
+        /** How soon a second shuffle press counts as "from the start". */
+        const val SHUFFLE_TWICE_MS = 1500L
         const val BURST_MS = 400L
         const val SETTLE_MS = 250L
         /** The DJ settings cached on the phone are fetched again when a queue starts after this long (they may have been changed on the web). */

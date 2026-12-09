@@ -350,7 +350,7 @@
             var stars = Session.Rating(rt);
             <span class="ios-stars" aria-label="Rating">@for (var n = 1; n <= 5; n++) { var nn = n; <button type="button" class="@(nn <= stars ? "on" : "")" tabindex="-1" aria-label="@Ratings.Label(nn)" @onclick="() => Rate(rt, nn == stars ? 0 : nn)"><Icon Name="star-fill" Size="13" /></button> }</span>
         }
-        <button type="button" tabindex="-1" class="@(Player.Shuffle ? "on" : "")" aria-label="Shuffle" data-testid="ios-shuffle" @onclick="() => Player.ToggleShuffle()"><Icon Name="shuffle" Size="18" /></button>
+        <button type="button" tabindex="-1" class="@(Player.Shuffle ? "on" : "")" aria-label="Shuffle" data-testid="ios-shuffle" @onclick="() => Player.PressShuffle()"><Icon Name="shuffle" Size="18" /></button>
     </div>;
 
     // iOS 8-12: Now Playing as a card over the screen it came from: a grabber to close it, the big cover (smaller while paused, as on iOS 11 and 12), the
@@ -383,7 +383,7 @@
                         <span class="ios-stars" aria-label="Rating">@for (var n = 1; n <= 5; n++) { var nn = n; <button type="button" class="@(nn <= stars ? "on" : "")" tabindex="-1" aria-label="@Ratings.Label(nn)" @onclick="() => Rate(t, nn == stars ? 0 : nn)" @onclick:stopPropagation><Icon Name="star-fill" Size="22" /></button> }</span>
                         <div class="ios-modes">
                             <button type="button" tabindex="-1" class="@(Player.Repeat > 0 ? "on" : "")" aria-label="Repeat" data-testid="ios-repeat" @onclick="() => Player.CycleRepeat()" @onclick:stopPropagation><Icon Name="@(Player.Repeat == 2 ? "repeat-one" : "repeat")" Size="20" /><span>Repeat</span></button>
-                            <button type="button" tabindex="-1" class="@(Player.Shuffle ? "on" : "")" aria-label="Shuffle" data-testid="ios-shuffle" @onclick="() => Player.ToggleShuffle()" @onclick:stopPropagation><Icon Name="shuffle" Size="20" /><span>Shuffle</span></button>
+                            <button type="button" tabindex="-1" class="@(Player.Shuffle ? "on" : "")" aria-label="Shuffle" data-testid="ios-shuffle" @onclick="() => Player.PressShuffle()" @onclick:stopPropagation><Icon Name="shuffle" Size="20" /><span>Shuffle</span></button>
                         </div>
                     </div>
                 }

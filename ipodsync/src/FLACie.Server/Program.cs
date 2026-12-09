@@ -119,7 +119,7 @@ builder.Services.AddHostedService(sp =>
     return new UpgradeWorker(sp.GetRequiredService<UpgradeStore>(), sp.GetRequiredService<DownloadLog>(), () => policy.Allowed,
         id => sessions.Active.FirstOrDefault(s => s.Id == id), guard.Ok,
         s => new FileMoverClient(hf.CreateClient("downloads"), s.Services.FileMoverUrl, s.Services.FileMoverKey),
-        (s, e, lossless, ct) => new DownloadCoordinator(hf.CreateClient("downloads"), catalog, s.Services, hf.CreateClient("downloads-long")).UpgradeAsync(e.Artist, e.Title, e.Album, e.DurationMs, e.File, lossless, ct),
+        (s, e, lossless, ct) => new DownloadCoordinator(hf.CreateClient("downloads"), catalog, s.Services, hf.CreateClient("downloads-long")).UpgradeAsync(e.Artist, e.Title, e.Album, e.DurationMs, e.File, lossless, ct, betterLossy: lossless && UpgradeWorker.MayTakeBetterLossy(e)),
         // Jellyfin looks again; the profile is saved, as the swap points the playlists at the new copy
         async s => { if (s.Jellyfin is { } a) { sp.GetRequiredService<LibraryScans>().Ask(a); try { await s.SaveAsync(jf); } catch (Exception) { } } },
         // what is still to play in this person's open players (a song about to be heard is upgraded first)

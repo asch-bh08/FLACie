@@ -340,6 +340,8 @@ class Library(ctx: Context, val art: ArtCache) {
         val asked = System.currentTimeMillis()
         scope.launch {
             val info = try { withContext(Dispatchers.IO) { web.hasStream(artist, title, durationMs) } } catch (_: Exception) { null }
+            // the number the cold tap is judged by (9 Dec): near 0 when the row was asked ahead, the rest of the look-up when the finger went down first
+            android.util.Log.i("FLACie", "Stream timing: phone link ${System.currentTimeMillis() - asked} ms for $artist - $title (${info?.source ?: "none"})")
             if (info == null || !TapToEar.inTime(asked, System.currentTimeMillis())) return@launch
             val t = TapToEar.track(prefs.flacieWebUrl, artist, title, album, durationMs)
             TapToEar.remember(t, info)
@@ -355,9 +357,12 @@ class Library(ctx: Context, val art: ArtCache) {
     fun linkAndStream(url: String, artist: String, title: String, durationMs: Long, play: (Track) -> Unit, started: (Boolean) -> Unit) {
         val asked = System.currentTimeMillis()
         scope.launch {
+            // the link asked for alongside the download's start, not after it (cold tap, 9 Dec): the start's round trip no longer comes first
+            val link = async(Dispatchers.IO) { try { web.hasStream(artist, title, durationMs, url) } catch (_: Exception) { null } }
             val ok = withContext(Dispatchers.IO) { try { web.startLink(url); true } catch (_: Exception) { false } }
             withContext(Dispatchers.Main) { started(ok) }
-            val info = try { withContext(Dispatchers.IO) { web.hasStream(artist, title, durationMs, url) } } catch (_: Exception) { null }
+            val info = link.await()
+            android.util.Log.i("FLACie", "Stream timing: phone remix link ${System.currentTimeMillis() - asked} ms for $artist - $title (${info?.source ?: "none"})")
             if (info == null || !TapToEar.inTime(asked, System.currentTimeMillis())) return@launch
             val t = TapToEar.track(prefs.flacieWebUrl, artist, title, "", durationMs, url)
             TapToEar.remember(t, info)
@@ -365,11 +370,42 @@ class Library(ctx: Context, val art: ArtCache) {
         }
     }
 
-    /** Tap-to-ear ahead: asks FLACie Web for the links of songs a tap may come for (artist, title, duration), so the tap's own ask is answered from its cache. */
-    fun streamAhead(songs: List<Triple<String, String, Long>>) {
-        if (songs.isEmpty() || !web.available) return
-        songs.forEach { (a, t, d) -> scope.launch(Dispatchers.IO) { try { web.hasStream(a, t, d) } catch (_: Exception) { } } }
+    /** A search row a tap may come for: its song, and the exact upload for a SoundCloud remix. */
+    data class StreamRow(val artist: String, val title: String, val durationMs: Long, val url: String = "") { val key: String get() = aheadKey(artist, title, url) }
+
+    /** One section's ask-ahead (the catalog's songs, the remixes), each with its own three at a time, as each is its own list on the web. */
+    private inner class AheadGroup {
+        val rows = java.util.concurrent.ConcurrentHashMap<String, StreamRow>()
+        val queue = AheadQueue(scope, 3) { k -> rows[k]?.let { r -> web.hasStreamOrStop(r.artist, r.title, r.durationMs, r.url) } }
     }
+    private val aheadGroups = java.util.concurrent.ConcurrentHashMap<String, AheadGroup>()
+
+    /**
+     * Tap-to-ear ahead (cold tap, 9 Dec): these are the rows of a search section the library doesn't have. Their links are asked of FLACie Web while
+     * each row is on screen ([streamSeen], three at a time per section, newest first) and at once on a finger going down on Download ([streamDown]);
+     * the tap's own ask then joins the one on its way there, so it waits only for what is left of it, or nothing. Same as the web (StreamAhead.cs).
+     */
+    fun streamRows(section: String, rows: List<StreamRow>) {
+        if (!web.available) return
+        val g = aheadGroups.getOrPut(section) { AheadGroup() }
+        val keys = rows.map { it.key }.toHashSet()
+        g.rows.keys.retainAll(keys)
+        rows.forEach { g.rows[it.key] = it }
+        g.queue.retain(keys)
+        // rows that showed before they were registered here (the list draws, then this runs): the screen as last seen counts for them
+        g.queue.show(lastSeen.filter { g.rows.containsKey(it) })
+    }
+
+    @Volatile private var lastSeen: List<String> = emptyList()
+
+    /** The ask-ahead rows on screen now, top to bottom (keys from [aheadKey]). */
+    fun streamSeen(keys: List<String>) { lastSeen = keys; aheadGroups.values.forEach { g -> g.queue.show(keys.filter { g.rows.containsKey(it) }) } }
+
+    /** A finger went down on this row's Download. */
+    fun streamDown(key: String) = aheadGroups.values.forEach { g -> if (g.rows.containsKey(key)) g.queue.now(key) }
+
+    /** Leaving Search: every ask ahead stops. */
+    fun streamStop() { lastSeen = emptyList(); aheadGroups.values.forEach { g -> g.queue.reset(); g.rows.clear() } }
 
     /** Search's per-song Download. Several can run at once; each reports under its own key. */
     fun requestDownload(artist: String, title: String, album: String, durationMs: Long = 0, hiRes: Boolean = false, fallbackToNormal: Boolean = true,

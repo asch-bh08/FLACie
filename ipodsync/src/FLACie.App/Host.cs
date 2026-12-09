@@ -11,8 +11,9 @@ public sealed record DataPaths(string Root);
 /// <summary>Tap-to-ear (FLACie Web /api/stream): a playable stream for a song the library lacks, or null within about 2 s (then only the download runs, as before).</summary>
 public interface ITapToEar
 {
-    /// <summary>url: the exact upload (a SoundCloud remix), else the song is looked up by name.</summary>
-    Task<string?> StreamUrl(UserSession s, string artist, string title, long durationMs, string url = "");
+    /// <summary>url: the exact upload (a SoundCloud remix), else the song is looked up by name. ct: an ask ahead whose row scrolled away (the
+    /// look-up stops when nobody else waits on it).</summary>
+    Task<string?> StreamUrl(UserSession s, string artist, string title, long durationMs, string url = "", CancellationToken ct = default);
     /// <summary>Mid-song swap: ms to add to the stream's position for the same moment in [file], and the loudness match; null for no swap (another version).</summary>
     Task<(long OffsetMs, double Gain)?> Align(UserSession s, string artist, string title, long durationMs, Track file, double streamAtSec, string url = "");
 }

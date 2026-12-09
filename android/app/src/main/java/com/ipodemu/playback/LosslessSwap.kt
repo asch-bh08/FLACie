@@ -13,8 +13,8 @@ import kotlin.math.sqrt
 object LosslessSwap {
     /** Analysis rate: plenty for lining up music, small enough to correlate fast. */
     const val RATE = 4_000
-    /** Below this (Pearson, 0-1) the two are treated as different recordings. */
-    const val MIN_SCORE = 0.6
+    /** Below this (Pearson, 0-1) the two are treated as different recordings. Measured 9 Dec on frank: the same song 0.95-1.00 (YouTube AAC against the FLAC), its instrumental 0.74. */
+    const val MIN_SCORE = 0.85
 
     class Match(val lagSamples: Int, val score: Double)
 

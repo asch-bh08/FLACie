@@ -333,14 +333,17 @@ class Library(ctx: Context, val art: ArtCache) {
      * thread) while the download runs. No stream, or a slow one: only the download, as before.
      */
     fun downloadAndStream(artist: String, title: String, album: String, durationMs: Long, artUrl: String?, play: (Track) -> Unit) {
-        requestDownload(artist, title, album, durationMs, artUrl = artUrl)
-        if (title.isBlank()) return
+        if (title.isBlank()) { requestDownload(artist, title, album, durationMs, artUrl = artUrl); return }
+        var streaming: Track? = null
+        // the lossless file landed: if its stream is still playing, the player lines them up and swaps (or leaves it, for another version)
+        requestDownload(artist, title, album, durationMs, artUrl = artUrl) { file -> streaming?.let { s -> TapToEar.swapper?.invoke(s, file) } }
         val asked = System.currentTimeMillis()
         scope.launch {
             val info = try { withContext(Dispatchers.IO) { web.hasStream(artist, title, durationMs) } } catch (_: Exception) { null }
             if (info == null || !TapToEar.inTime(asked, System.currentTimeMillis())) return@launch
             val t = TapToEar.track(prefs.flacieWebUrl, artist, title, album, durationMs)
             TapToEar.remember(t, info)
+            streaming = t
             withContext(Dispatchers.Main) { play(t) }
         }
     }

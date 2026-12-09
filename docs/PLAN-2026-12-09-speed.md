@@ -81,6 +81,16 @@ the 1st), SoundCloud "no match" 3 s, a DRM SoundCloud track failed after 14 s.
 - Safety (owed): ask-ahead memory capped (64 songs), back off an hour if YouTube says too many requests or asks for a bot check, an hourly
   count of YouTube requests in the log.
 
+## 4. From the owner's remix test (9 Dec 13:39, web, FANCY Hoodtrap remix)
+- It took ages and didn't start by itself: the web on frank is still the image before the remix stream (0c4cc13e not deployed), so the
+  remix waited for the whole download. Deploy, then time it again.
+- SoundCloud results take about 10 s to show in search: time each step (search, art, durations) and show them in step with the rest.
+- "Getting it…" on the row: no "…" ever; say it whole ("Getting it", or a small progress ring) and keep the row's layout.
+- Downloads panel for non-admins: no source lines or addresses ("Song from SoundCloud · soundcloud.com/..."): just the song, artist and
+  its state, laid out whole without them (not a gap). Check every such label (source, URL, ids) on web and phone; admins keep them.
+- Lyrics at the same time: when a stream starts, fetch its lyrics (LRCLIB/ the usual finders) straight away, and for songs with none
+  (remixes), make them with Whisper on frank from the streamed bytes, timed, cached for the song, so they are there when it is filed.
+
 ## Order and checks
 1 then 2 then 3, each: test first, then build, unit tests, the emulator walks (smoke, playlists, search, dj, weak), the web smoke, then
 section 0's numbers again. Web deploys at a quiet moment; the phone in the next beta (b149.30, with the low-signal branch merged).

@@ -67,6 +67,8 @@
         {
             if (await tap.StreamUrl(Session, t.Artist, t.Title, t.DurationMs, t.Url) is not { } url) return;
             var stream = new Track(url, t.Title, t.Artist, "", t.Artist, 0, 0, t.DurationMs, 0, null, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), TrackSource.Cloud);
+            // its lyrics looked up now, with the stream, so they are there when Now Playing shows them (9 Dec)
+            if (Services.GetService(typeof(LyricsService)) is LyricsService lyr) _ = Task.Run(() => lyr.GetAsync(stream, Session.Jellyfin));
             await Player.Play([stream], 0, "Search");
             _ = FLACie.Server.Components.Pages.Search.SwapWhenHere(tap, t.Artist, t.Title, t.DurationMs, t.Url, stream, Player, Session, InvokeAsync);
         }

@@ -164,6 +164,8 @@ else
         {
             if (await tap.StreamUrl(Session, s.Artist, s.Title, s.DurationMs) is not { } url) return;
             var stream = new Track(url, s.Title, s.Artist, s.Album, s.Artist, s.TrackNo, s.DiscNo, s.DurationMs, 0, null, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), TrackSource.Cloud);
+            // its lyrics looked up now, with the stream, so they are there when Now Playing shows them (9 Dec)
+            if (Provider.GetService(typeof(LyricsService)) is LyricsService lyr) _ = Task.Run(() => lyr.GetAsync(stream, Session.Jellyfin));
             await Player.Play([stream], 0, "Search");
             _ = SwapWhenHere(tap, s, stream, Player, Session, InvokeAsync);
         }

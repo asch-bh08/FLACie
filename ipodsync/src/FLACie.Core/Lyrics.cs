@@ -72,10 +72,30 @@ public sealed partial class LyricsService(HttpClient http, JellyfinClient jf, st
         var l = await FromLrclibExact(t, ct, ask) is { Synced: true } exact ? exact : await FromLrclibNear(t, ct, ask) ?? await FromJellyfin(t, account, ct) ?? await FromLrclib(t, ct, ask);
         // F18.1: no synced lyrics yet: NetEase's, when it has them for the same recording
         if (l is not { Synced: true } && await FromNetease(t, ct, ask) is { } ne) l = ne;
+        // a remix or edit with none of its own (9 Dec, owner: the FANCY hoodtrap remix had "No lyrics"): the original song's words, as plain lyrics,
+        // since the remix's timing is its own
+        if (l is null && OriginalTitle(t.Title) is { } orig && await FromLrclib(t with { Title = orig, Album = "", DurationMs = 0 }, ct, ask) is { } o)
+            l = new Lyrics(o.Lines.Select(x => x with { TimeMs = 0 }).ToList(), false, o.Source + " (the original song)");
         if (l is null && ask.Unanswered) return null;
         if (l is { Synced: true }) l = await WithAlts(t, l, ask, ct);
         Save(file, l);
         return l;
+    }
+
+    /// <summary>The original song's title of a remix or edit ("FANCY (HOODTRAP/JERK/JUGG REMIX)" -> "FANCY", "Levels - Skrillex Remix" -> "Levels"),
+    /// or null when the title is not someone's version of a song.</summary>
+    public static string? OriginalTitle(string title)
+    {
+        var s = title.Trim(); var changed = false;
+        for (var i = 0; i < 3; i++)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(s, @"^(.+?)\s*(?:[(\[]([^()\[\]]+)[)\]]|\s-\s+([^-]+))\s*$");
+            if (!m.Success) break;
+            var note = m.Groups[2].Success ? m.Groups[2].Value : m.Groups[3].Value;
+            if (!Remixes.IsRemix(note)) break;
+            s = m.Groups[1].Value.Trim(); changed = true;
+        }
+        return changed && s.Length > 0 ? s : null;
     }
 
     /// <summary>The song's lyrics as cached: the source, "\t3", then the other timings ("1500,-200"; LyricsTiming), and the lines.</summary>

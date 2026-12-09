@@ -2710,10 +2710,9 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                     WebRow(x.title, "Remix · ${x.artist}" + (if (x.durationMs > 0) " · $mins:${secs.toString().padStart(2, '0')}" else "") + (if (x.genre.isNotBlank()) " · ${x.genre}" else ""), x.artUrl, null, null,
                         onPlay = { }, onDownload = {
                             searchFocus.clearFocus()
-                            scope2.launch {
-                                val ok = withContext(Dispatchers.IO) { try { com.ipodemu.library.FlacieWebClient(app.prefs).startLink(x.url); true } catch (_: Exception) { false } }
-                                app.ui.say(if (ok) "Getting “${x.title}” from SoundCloud…" else "FLACie Web couldn't start that download", warn = !ok)
-                            }
+                            // the exact upload plays at once while it downloads (9 Dec)
+                            app.library.linkAndStream(x.url, x.artist, x.title, x.durationMs, play = { t -> app.player.play(listOf(t), 0, null, x.title, from = "search") },
+                                started = { ok -> app.ui.say(if (ok) "Getting “${x.title}” from SoundCloud…" else "FLACie Web couldn't start that download", warn = !ok) })
                         }, actionLabel = "Download ${x.title}")
                 }
             }

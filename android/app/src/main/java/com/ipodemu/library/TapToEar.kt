@@ -10,8 +10,10 @@ object TapToEar {
     /** Past this from the tap, a link that comes is not played (the person has moved on): the old path only. */
     const val BUDGET_MS = 2_000L
 
-    fun query(artist: String, title: String, durationMs: Long): String =
-        "artist=${URLEncoder.encode(artist, "UTF-8")}&title=${URLEncoder.encode(title, "UTF-8")}&dur=${durationMs / 1000}"
+    /** [url]: the exact upload (a SoundCloud remix, 9 Dec: "I want the exact SoundCloud remix"), else the song is found by name. */
+    fun query(artist: String, title: String, durationMs: Long, url: String = ""): String =
+        "artist=${URLEncoder.encode(artist, "UTF-8")}&title=${URLEncoder.encode(title, "UTF-8")}&dur=${durationMs / 1000}" +
+            (if (url.isNotEmpty()) "&url=${URLEncoder.encode(url, "UTF-8")}" else "")
 
     /** What FLACie Web said would play: the live badge names the real stream (owner: badges must name the real file). */
     data class Info(val source: String, val format: String, val kbps: Int)
@@ -37,8 +39,8 @@ object TapToEar {
     fun inTime(askedAtMs: Long, nowMs: Long): Boolean = nowMs - askedAtMs <= BUDGET_MS
 
     /** The temporary song that plays the stream; its path is the proxy address, so the player sends the account's token with it. */
-    fun track(webUrl: String, artist: String, title: String, album: String, durationMs: Long): Track = Track(
-        path = "${webUrl.trimEnd('/')}/api/stream?${query(artist, title, durationMs)}", title = title, artist = artist, album = album, albumArtist = artist,
+    fun track(webUrl: String, artist: String, title: String, album: String, durationMs: Long, url: String = ""): Track = Track(
+        path = "${webUrl.trimEnd('/')}/api/stream?${query(artist, title, durationMs, url)}", title = title, artist = artist, album = album, albumArtist = artist,
         genre = "", trackNo = 0, discNo = 0, durationMs = durationMs, year = 0, isMusic = true, artKey = CoverLookup.key(artist, album, title),
         mtime = System.currentTimeMillis(), size = 0, source = TrackSource.CLOUD,
     )

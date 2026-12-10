@@ -39,6 +39,8 @@ export default defineConfig({
         FLACIE_DATA: '.data-smoke',
         // F23: no outside playlists (Spotify, Deezer) in the tests: only FLACie's own lists
         FLACIE_WEB_PLAYLISTS: 'off',
+        // lyrics made by ear and their timing ask Whisper here: a stand-in that only 1z-made-lyrics.spec.ts runs (elsewhere nothing answers: no lyrics made)
+        FLACIE_WHISPER_URL: 'http://127.0.0.1:8201',
         // a fresh install has downloads off; the specs that look at download buttons, tags and imports need them on. 1z-downloads-switch.spec.ts has a
         // block for a server started with FLACIE_DOWNLOADS=off (run it on its own ports, as that spec's header says)
         FLACIE_DOWNLOADS: process.env.FLACIE_DOWNLOADS || 'on',

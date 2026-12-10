@@ -61,7 +61,8 @@ async function main() {
   const grouped = (res ?? []).filter((x) => /\+\d+ versions?/.test(label(x)));
   check('versions of one song are grouped into one row ("+N versions")', grouped.length > 0, grouped.map(label).slice(0, 3).join(' | '));
   const titles = (res ?? []).map(label).filter((l) => /^you('ve)? got the love$/i.test(l));
-  check('the same song is not listed again and again', titles.length <= 3, `${titles.length} rows titled You Got the Love`);
+  // (one row each in the library, the catalogue's grouped row and On SoundCloud's own upload, since 10 Dec every SoundCloud match shows)
+  check('the same song is not listed again and again', titles.length <= 4, `${titles.length} rows titled You Got the Love`);
 
   // a tap on the row (its title, not its Download button) opens the song's page
   // a song row's title (not the search box, which holds the same words, nor an album card)
@@ -76,12 +77,11 @@ async function main() {
   // on the visible start of the title: a long title scrolls sideways (no "…", owner's rule), so its box runs past the screen and its middle
   // can land on the row's options button
   if (row) tapAt(Math.max(row.x1, 0) + 40, row.cy);
-  const page = await waitUi((n) => has(n, 'Other versions') || n.some((x) => label(x) === 'Download'), 15000, 1000);
+  // owner, 10 Dec: every result plays on a tap (streamed at once, saved as it plays); there is no song page in between and no Download button
+  const page = await waitUi((n) => n.some((x) => /^Pause/i.test(label(x))), 20000, 1000);
   shot(path.join(here, 'search-shot-page.png'));
-  check('a tap opens the song page with a Download button', !!page && page.some((x) => label(x) === 'Download'), (page ?? []).map(label).filter(Boolean).slice(0, 10).join(' | '));
-  check('the page names the song and its artist', !!page && page.some((x) => /got the love/i.test(label(x))) && page.some((x) => /florence/i.test(label(x))));
-  check('the page lists the other versions', !!page && has(page, 'Other versions'));
-  check('opening the page downloaded nothing', !!page && !page.some((x) => /Getting|Downloading|Searching|Queued/i.test(label(x))), (page ?? []).map(label).filter((l) => /Getting|Download/i.test(l)).join(' | '));
+  check('a tap plays the song at once', !!page, (page ?? []).map(label).filter(Boolean).slice(0, 10).join(' | '));
+  check('no Download button on the results', !(page ?? []).some((x) => label(x) === 'Download'));
 
   // an album the library lacks: a tap opens its page (its songs, Download album), it does not start downloading
   key('KEYCODE_BACK'); await sleep(1500);

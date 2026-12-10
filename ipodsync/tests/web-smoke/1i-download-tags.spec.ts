@@ -433,7 +433,7 @@ test.describe.serial('download tags', () => {
   test('Search "More music" offers a catalog song, and once it is in the library (the phone reported it) it is "In your library" and tagged', async () => {
     await live('/search?q=' + encodeURIComponent('Report Me'));
     // (the song is also the Top result now, being named exactly what was typed: the row under More music to download is the one to check)
-    const more = page.getByRole('region', { name: 'More music to download' }).locator('ul.tracks li.track', { has: page.locator('.track-title', { hasText: /^Report Me$/ }) });
+    const more = page.getByRole('region', { name: 'More music', exact: true }).locator('ul.tracks li.track', { has: page.locator('.track-title', { hasText: /^Report Me$/ }) });
     await expect(more).toBeVisible({ timeout: 20_000 });
     await expect(more.getByRole('button', { name: /^Download$/ }).first()).toBeEnabled();
     await expect(more.locator('.dl-tag')).toHaveCount(0);

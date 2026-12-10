@@ -383,9 +383,9 @@ test.describe('the full-screen player bar on a PC', () => {
     await expect.poll(() => bar.inputValue()).toBe(String(set + 3));
     await expect.poll(vol).toBe(set + 3);
     // mute and back
-    await page.locator('.ls-volpill-mute').click();
+    await page.locator('.ls-volpill .vol .icon-btn').first().click();
     await expect.poll(vol).toBe(0);
-    await page.locator('.ls-volpill-mute').click();
+    await page.locator('.ls-volpill .vol .icon-btn').first().click();
     await expect.poll(vol).toBeGreaterThan(0);
     // the sound options open on a click, everything inside the pop-up
     await page.getByRole('button', { name: 'Sound options' }).click();

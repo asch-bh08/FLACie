@@ -75,7 +75,7 @@ else
     @if ((webBusy || webSongs.Count > 0 || webAlbums.Count > 0) && kind is "" or "songs" or "albums" or "downloadable")
     {
         var (rows, copies) = SearchLayout.FoldCopies(ShownWebSongs(), s => s.Title, askedSong);
-        <section class="sr-dl" aria-label="More music to download">
+        <section class="sr-dl" aria-label="More music">
             <h2 class="section k-section">More <i>music</i>@(webBusy ? " (searching…)" : "")</h2>
             @* owner, 10 Dec: every song is just there, as on Spotify: a tap plays it at once (and saves it to the library as it plays) *@
             @* with downloads off on this server (the Dashboard's "Allow downloads") these are only what exists: no download buttons and no "set up downloads" hint *@

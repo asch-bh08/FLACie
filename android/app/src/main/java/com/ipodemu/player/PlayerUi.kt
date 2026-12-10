@@ -2049,9 +2049,11 @@ private fun CatalogAlbumScreen(d: Screen.CatalogAlbum, nav: PlayerNav, snap: Pla
                     Box(Modifier.padding(top = 8.dp)) {
                         if (busy) KitTxt(status!!.message, KitStyle.SMALL, ipod = 14f, color = sc.onBgDim)
                         else if (owned.isNotEmpty()) GlossPill("Play", { app.player.play(owned, 0, context = a.cleanTitle); nav.nowPlaying = true }, icon = Glyph.PLAY, height = 40.dp)
-                        else GlossPill(if (status?.stage == DownloadStage.FAILED) "Retry download" else "Download ${a.kind.lowercase()}", {
-                            app.library.requestAlbum(a); app.ui.say("Getting “${a.cleanTitle}”…")
-                        }, icon = Glyph.DOWNLOADED, height = 40.dp)
+                        // Play (owner, 10 Dec: no download buttons): its first song streams at once, the album is saved as it plays
+                        else GlossPill("Play", {
+                            app.library.requestAlbum(a)
+                            tracks?.firstOrNull()?.let { f -> app.library.downloadAndStream(f.artist, f.title, a.cleanTitle, f.durationMs, a.artUrl) { t -> app.player.play(listOf(t), 0, context = a.cleanTitle); nav.nowPlaying = true } }
+                        }, Modifier.semantics { contentDescription = "Play ${a.kind.lowercase()}" }, icon = Glyph.PLAY, height = 40.dp)
                     }
                 }
             }
@@ -2911,8 +2913,9 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                     item(key = "dlhead") {
                         Column(Modifier.fillMaxWidth().padding(top = 16.dp)) {
                             Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(1.dp).background(sc.onBg.copy(alpha = .12f)))
-                            SectionHeader("More music to download")
-                            Label(if (webLoading) "Searching…" else "Not in your library yet", Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp), maxLines = 2)
+                            // every song here plays on a tap (owner, 10 Dec), so it is just more music, as on the web
+                            SectionHeader("More music")
+                            if (webLoading) Label("Searching…", Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp), maxLines = 2)
                         }
                     }
                     if (w.albums.isNotEmpty() && only != "songs") {
@@ -3111,12 +3114,13 @@ private fun AlbumCard(a: WebCatalog.Album, owned: Boolean, status: DownloadStatu
             RemoteArtImage(a.artUrl, Modifier.size(132.dp), corner = 10.dp)
             // 40 dp (it was 32): the one place on the card that downloads, so easy to hit and hard to miss for the cover's own tap
             Box(Modifier.align(Alignment.BottomEnd).padding(4.dp).height(40.dp).widthIn(min = 40.dp).clip(RoundedCornerShape(50))
-                .background(if (owned || busy) Color(0xCC000000) else sc.accent).clickable(onClick = { if (owned) onOpen() else if (!busy) onDownload() })
+                .background(if (owned || busy) Color(0xCC000000) else sc.accent).clickable(onClick = { onOpen() })
                 .semantics { contentDescription = if (owned) "Open ${a.cleanTitle}" else "Download ${a.cleanTitle}" }.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
                 when {
                     owned -> KitTxt("Open", KitStyle.SMALL, ipod = 12f, color = Color.White, weight = FontWeight.Medium)
                     busy -> KitTxt(Regex("""\d+%""").find(status!!.message)?.value ?: "…", KitStyle.LABEL, ipod = 12f, color = Color.White, weight = FontWeight.Medium)
-                    else -> GlyphIcon(Glyph.DOWNLOAD, Modifier.size(16.dp), sc.accent.readableInk())
+                    // its page plays the album at once (10 Dec: no download buttons)
+                    else -> GlyphIcon(Glyph.PLAY, Modifier.size(16.dp), sc.accent.readableInk())
                 }
             }
         }

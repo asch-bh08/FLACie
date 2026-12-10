@@ -1795,6 +1795,13 @@ window.flacie = (() => {
       root.addEventListener("pointerdown", down); addEventListener("pointermove", move); addEventListener("pointerup", up); root.addEventListener("click", click, true);
       touchOs = { root, down, move, up, click, io: null };
     },
+    /** An endless list (search's SoundCloud results, 10 Dec): [ref].More() when [el] (the list's last line) comes within a screen of view, once per call. */
+    nearEnd(el, ref) {
+      if (!el) return;
+      if (el._ne) el._ne.disconnect();
+      el._ne = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { el._ne.disconnect(); el._ne = null; ref.invokeMethodAsync("More").catch(() => { }); } }, { rootMargin: "800px" });
+      el._ne.observe(el);
+    },
     iosMore(el, ref) {
       if (!touchOs || !el) return;
       if (touchOs.io) touchOs.io.disconnect();

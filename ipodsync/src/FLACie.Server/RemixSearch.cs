@@ -26,12 +26,25 @@ public sealed class RemixSearch(IHttpClientFactory hf, ILogger<RemixSearch> log)
         finally { if (task.IsCompleted) flights.TryRemove(key, out _); }
     }
 
-    async Task<List<Remixes.Track>> Ask(UserSession s, string q, string key)
+    /// <summary>SoundCloud's page from [offset] on (30 a page), kept like the first.</summary>
+    public async Task<List<Remixes.Track>> Page(UserSession s, string q, int offset, CancellationToken ct)
+    {
+        q = q.Trim();
+        if (offset <= 0) return await Search(s, q, ct);
+        if (q.Length < 2 || s.Services.FileMoverUrl.Length == 0 || offset > 2000) return [];
+        var key = q.ToLowerInvariant() + "" + offset;
+        if (cache.TryGetValue(key, out var hit) && DateTime.UtcNow - hit.At < TimeSpan.FromMinutes(30)) return hit.Found;
+        var task = flights.GetOrAdd(key, _ => Ask(s, q, key, offset));
+        try { return await task.WaitAsync(ct); }
+        finally { if (task.IsCompleted) flights.TryRemove(key, out _); }
+    }
+
+    async Task<List<Remixes.Track>> Ask(UserSession s, string q, string key, int offset = 0)
     {
         try
         {
             using var req = new HttpRequestMessage(HttpMethod.Post, s.Services.FileMoverUrl.TrimEnd('/') + "/find-tracks")
-            { Content = new StringContent(new JsonObject { ["q"] = q }.ToJsonString(), System.Text.Encoding.UTF8, "application/json") };
+            { Content = new StringContent(new JsonObject { ["q"] = q, ["offset"] = offset }.ToJsonString(), System.Text.Encoding.UTF8, "application/json") };
             req.Headers.TryAddWithoutValidation("X-Api-Key", s.Services.FileMoverKey);
             using var res = await hf.CreateClient("downloads").SendAsync(req);
             if (!res.IsSuccessStatusCode) { log.LogInformation("Remixes: find-tracks answered {Code}", (int)res.StatusCode); return []; }
@@ -45,13 +58,19 @@ public sealed class RemixSearch(IHttpClientFactory hf, ILogger<RemixSearch> log)
     }
 
     public static void Map(WebApplication app) =>
-        app.MapGet("/api/remixes", async (HttpContext ctx, string? q, SessionStore store, JellyfinClient jf, RemixSearch rs) =>
+        app.MapGet("/api/remixes", async (HttpContext ctx, string? q, int? offset, SessionStore store, JellyfinClient jf, RemixSearch rs) =>
         {
             if (await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } s) return Results.Unauthorized();
             var query = q ?? "";
+            // the next page as the phone's list is scrolled: SoundCloud's own order, nothing left out
+            if (offset is > 0 and var off)
+            {
+                var page = await rs.Page(s, query, off, ctx.RequestAborted);
+                return Results.Ok(new { asked = Remixes.AskedFor(query), more = page.Count > 0, remixes = page.Select(t => new { title = t.Title, artist = t.Artist, url = t.Url, artUrl = t.ArtUrl, durationMs = t.DurationMs, genre = t.Genre }) });
+            }
             // every SoundCloud match, remixes first (owner, 10 Dec: "I search fancy and get all of that"); only the remixes when one is asked for
             var all = await rs.Search(s, query, ctx.RequestAborted);
-            var shown = (Remixes.AskedFor(query) ? Remixes.Shown(all, query) : [.. all.OrderBy(t => Remixes.IsRemix(t.Title) ? 0 : 1)]).Take(20);
-            return Results.Ok(new { asked = Remixes.AskedFor(query), remixes = shown.Select(t => new { title = t.Title, artist = t.Artist, url = t.Url, artUrl = t.ArtUrl, durationMs = t.DurationMs, genre = t.Genre }) });
+            var shown = (Remixes.AskedFor(query) ? Remixes.Shown(all, query) : [.. all.OrderBy(t => Remixes.IsRemix(t.Title) ? 0 : 1)]).ToList();
+            return Results.Ok(new { asked = Remixes.AskedFor(query), more = all.Count > 0, remixes = shown.Select(t => new { title = t.Title, artist = t.Artist, url = t.Url, artUrl = t.ArtUrl, durationMs = t.DurationMs, genre = t.Genre }) });
         });
 }

@@ -84,3 +84,5 @@
   .sr-top-pair.both .sr-pair-lists > .sr-section:first-child > h2.section { margin-top: 10px; }
   .sr-top-pair.both .sr-side-songs > h2.section { margin-top: 10px; }
 }
+/* the end of search's endless SoundCloud list: a quiet line while the next page comes (10 Dec) */
+.sr-remix .sc-end { min-height: 24px; padding: 8px 16px; color: var(--ink-3, #ffffff80); font-size: 12px; }

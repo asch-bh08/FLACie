@@ -193,16 +193,17 @@ class FlacieWebClient(private val prefs: Prefs) {
         PlaylistRecs.parse(send("/api/recommend/playlist?n=$n&skip=$skip&id=" + java.net.URLEncoder.encode(id, "UTF-8"), "GET"))
     /** SoundCloud's remixes, flips and edits for a search (GET /api/remixes, owner 6 Dec): [Remixes.asked] when the search names a version, so they
      *  lead the results; otherwise they sit under the song. A pick downloads with [startLink]. */
-    fun remixes(q: String): Remixes {
-        val o = JSONObject(send("/api/remixes?q=" + java.net.URLEncoder.encode(q.trim(), "UTF-8"), "GET"))
+    fun remixes(q: String, offset: Int = 0): Remixes {
+        // offset: the next page as the list is scrolled (owner, 10 Dec: "don't cap it")
+        val o = JSONObject(send("/api/remixes?q=" + java.net.URLEncoder.encode(q.trim(), "UTF-8") + (if (offset > 0) "&offset=$offset" else ""), "GET"))
         val a = o.optJSONArray("remixes")
         val list = if (a == null) emptyList() else List(a.length()) { a.getJSONObject(it) }.map {
             Remix(it.optString("title"), it.optString("artist"), it.optString("url"), it.optString("artUrl").takeIf { u -> u.isNotEmpty() && u != "null" }, it.optLong("durationMs"), it.optString("genre"))
         }.filter { it.url.startsWith("https://soundcloud.com/") }
-        return Remixes(o.optBoolean("asked"), list)
+        return Remixes(o.optBoolean("asked"), list, o.optBoolean("more", false))
     }
     class Remix(val title: String, val artist: String, val url: String, val artUrl: String?, val durationMs: Long, val genre: String)
-    class Remixes(val asked: Boolean, val list: List<Remix>)
+    class Remixes(val asked: Boolean, val list: List<Remix>, val more: Boolean = false, val next: Int = 30)
     /** Home's shelves as the engine builds them. */
     fun recommendHome(): List<RecPick.Shelf> = RecPick.parseHome(send("/api/recommend/home", "GET"))
 

@@ -287,10 +287,11 @@ def sc_gettable(track):
     return any(not any(k in ((t.get("format") or {}).get("protocol") or "") for k in ("encrypted", "cbc", "ctr")) for t in codes)
 
 
-def sc_tracks(query, limit=15):
+def sc_tracks(query, limit=15, offset=0):
     """SoundCloud's tracks for a search straight from its API (9 Dec: 0.2-0.5 s, was 2.4-3.5 s through yt-dlp's scsearch), only the ones FLACie
     can get, in /find-tracks' shape. None when the API can't be asked (the caller falls back to yt-dlp)."""
-    j = _sc_api("/search/tracks", {"q": query, "limit": limit})
+    # offset: the next page as the list is scrolled (owner, 10 Dec: "don't cap it, make it how a real music service would")
+    j = _sc_api("/search/tracks", {"q": query, "limit": limit, "offset": max(0, int(offset))})
     if j is None:
         return None
     out = []

@@ -2528,6 +2528,24 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         val got = withContext(Dispatchers.IO) { try { web.remixes(q) } catch (e: Exception) { null } }
         if (got != null) { remixes = got; RemoteArt.prefetch(app, got.list.take(8).mapNotNull { it.artUrl }) }
     }
+    // the next page of SoundCloud's matches when the list nears its end (a real music service's endless results; owner, 10 Dec)
+    var remixLoading by remember { mutableStateOf(false) }
+    val moreRemixes: () -> Unit = more@{
+        val cur = remixes ?: return@more
+        if (remixLoading || !cur.more || cur.next > 2000) return@more
+        val q = query.trim()
+        remixLoading = true
+        scope2.launch {
+            val web = com.ipodemu.library.FlacieWebClient(app.prefs)
+            val page = withContext(Dispatchers.IO) { try { web.remixes(q, cur.next) } catch (e: Exception) { null } }
+            if (q == query.trim() && remixes === cur) {
+                val seen = cur.list.map { it.url }.toHashSet()
+                remixes = if (page == null) com.ipodemu.library.FlacieWebClient.Remixes(cur.asked, cur.list, false, cur.next)
+                    else com.ipodemu.library.FlacieWebClient.Remixes(cur.asked, cur.list + page.list.filter { seen.add(it.url) }, page.list.isNotEmpty(), cur.next + 30)
+            }
+            remixLoading = false
+        }
+    }
     Column(Modifier.fillMaxSize().imePadding()) {
         // the big title goes while typing, so more results fit above the keyboard
         val imeUp = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
@@ -2724,7 +2742,9 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
             if (rmx != null) {
                 // every SoundCloud match, each a song that plays on a tap: streamed at once, saved to the library as it plays (owner, 10 Dec)
                 scope.item(key = "rmx-h") { SectionHeader(if (rmx.asked) "Remixes" else "On SoundCloud") }
-                scope.itemsIndexed(rmx.list.take(if (rmx.asked) 20 else 12), key = { _, x -> com.ipodemu.library.aheadItemKey("rmx", com.ipodemu.library.aheadKey(x.artist, x.title, x.url)) }) { _, x ->
+                scope.itemsIndexed(rmx.list, key = { _, x -> com.ipodemu.library.aheadItemKey("rmx", com.ipodemu.library.aheadKey(x.artist, x.title, x.url)) }) { i, x ->
+                    // five rows from the end: the next page comes
+                    if (i >= rmx.list.size - 5 && rmx.more) LaunchedEffect(rmx.list.size) { moreRemixes() }
                     val mins = x.durationMs / 60000; val secs = x.durationMs / 1000 % 60
                     val playIt = {
                         searchFocus.clearFocus()

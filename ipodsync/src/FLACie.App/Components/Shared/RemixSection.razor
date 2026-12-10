@@ -10,7 +10,7 @@
     <section class="sr-dl sr-remix" aria-label="On SoundCloud">
         <h2 class="section k-section">@(Remixes.AskedFor(Query) ? "Remixes" : "On SoundCloud")</h2>
         <ul class="tracks">
-            @foreach (var t in list.Take(Remixes.AskedFor(Query) ? 20 : 12))
+            @foreach (var t in list)
             {
                 var tt = t;
                 <li class="track sc-row" data-ahead="@Ahead.Group" data-ahead-key="@StreamAhead.Key(t.Artist, t.Title, t.Url)">
@@ -25,6 +25,8 @@
                 </li>
             }
         </ul>
+        @* the list goes on as it is scrolled, a page of SoundCloud at a time (owner, 10 Dec: "don't cap it, make it how a real music service would") *@
+        @if (more) { <div class="sc-end" @ref="endEl" aria-hidden="true">@(loading ? "Loading more from SoundCloud" : "")</div> }
     </section>
 }
 
@@ -40,7 +42,7 @@
     {
         var q = Query.Trim();
         if (q == shownFor) return;
-        shownFor = q; found = null;
+        shownFor = q; found = null; more = false; next = 0; watched = -1;
         cts?.Cancel(); cts = new();
         var me = cts.Token;
         if (q.Length < 2 || Services.GetService(typeof(IRemixSearch)) is not IRemixSearch rs) return;
@@ -50,7 +52,7 @@
             // asked for a remix: the remixes; otherwise everything SoundCloud found for the words, remixes first
             var all = await rs.Search(Session, q, me);
             var got = Remixes.AskedFor(q) ? Remixes.Shown(all, q) : [.. all.OrderBy(t => Remixes.IsRemix(t.Title) ? 0 : 1)];
-            if (!me.IsCancellationRequested) { found = got; StateHasChanged(); ResolveAhead(got); }
+            if (!me.IsCancellationRequested) { found = got; more = all.Count > 0; next = 30; seen = [.. got.Select(t => t.Url)]; StateHasChanged(); ResolveAhead(got); }
         }
         catch (OperationCanceledException) { }
     }
@@ -70,7 +72,39 @@
     [Inject] IJSRuntime Js { get; set; } = default!;
     StreamAhead? ahead;
     StreamAhead Ahead => ahead ??= new StreamAhead(Js, "remix");
-    protected override async Task OnAfterRenderAsync(bool firstRender) { if (firstRender) await Ahead.Watch(); }
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await Ahead.Watch();
+        // the end of the list watched once per page
+        if (more && !loading && found is { } f && watched != f.Count && endEl.Context is not null)
+        {
+            watched = f.Count;
+            selfRef ??= DotNetObjectReference.Create(this);
+            try { await Js.InvokeVoidAsync("flacie.nearEnd", endEl, selfRef); } catch (Exception e) when (e is JSException or JSDisconnectedException or TaskCanceledException or InvalidOperationException) { }
+        }
+    }
+    ElementReference endEl;
+    DotNetObjectReference<RemixSection>? selfRef;
+    bool more, loading; int next, watched = -1;
+    HashSet<string> seen = [];
+    /// <summary>The next page of SoundCloud's matches (30), the ones not shown yet added at the end.</summary>
+    [JSInvokable] public Task More() => InvokeAsync(async () =>
+    {
+        if (loading || !more || found is null || Services.GetService(typeof(IRemixSearch)) is not IRemixSearch rs) return;
+        var q = shownFor; var me = cts?.Token ?? default;
+        loading = true; StateHasChanged();
+        try
+        {
+            var page = await rs.Page(Session, q, next, me);
+            if (me.IsCancellationRequested || q != shownFor) return;
+            next += 30;
+            var add = page.Where(t => seen.Add(t.Url)).ToList();
+            more = page.Count > 0 && next <= 2000;
+            if (add.Count > 0) { found = [.. found, .. add]; ResolveAhead(found); }
+        }
+        catch (OperationCanceledException) { }
+        finally { loading = false; StateHasChanged(); }
+    });
 
     async Task Get(Remixes.Track t)
     {
@@ -89,5 +123,5 @@
         catch (Exception) { /* the download carries on */ }
     }
 
-    public override void Dispose() { cts?.Cancel(); _ = ahead?.DisposeAsync().AsTask(); base.Dispose(); }
+    public override void Dispose() { selfRef?.Dispose(); cts?.Cancel(); _ = ahead?.DisposeAsync().AsTask(); base.Dispose(); }
 }

@@ -59,4 +59,7 @@ public static partial class Remixes
 public interface IRemixSearch
 {
     Task<List<Remixes.Track>> Search(UserSession s, string q, CancellationToken ct);
+    /// <summary>The next page of the same search, from SoundCloud's [offset]-th match on, as the list is scrolled (owner, 10 Dec: "don't cap it, make it
+    /// how a real music service would"); empty at the end.</summary>
+    Task<List<Remixes.Track>> Page(UserSession s, string q, int offset, CancellationToken ct) => Task.FromResult(new List<Remixes.Track>());
 }

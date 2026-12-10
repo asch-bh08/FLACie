@@ -1154,4 +1154,4 @@ body.np-open .dj-bar { display: none; }
 .info > .viz-sec { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 10px; padding-top: 6px; }
 .info > .viz-sec > h4 { margin: 0; font-family: var(--mono); font-size: var(--k-type-label, 11px); font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-2); }
 .ls-info .info:has(> .viz-sec) { padding-bottom: 80px; }   /* room to scroll the last graph clear of the panel's faded bottom edge */
-.info.stale { opacity: .55; transition: opacity .2s; }   /* the last song's details while the next one's file is read */
+.info > .hint.reading { grid-column: 1 / -1; min-height: 640px; margin: 0; }   /* about the details' height while the next song's file is read: the panel keeps its scroll (TrackInfoPanel) */

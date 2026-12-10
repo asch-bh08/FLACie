@@ -2,11 +2,16 @@
 @implements IAsyncDisposable
 @inject IJSRuntime Js
 @inject PlayerState Player
-@if (Loading) { <p class="hint">Reading the file…</p> }
-else if (Info is null) { <p class="hint">No details available for this song.</p> }
+@* While the next song's file is read nothing of the last song's details stays (its facts would be wrong), but the visualisers below them do:
+   the same element, so a graph watched full screen stays full screen at every new song, and the line keeps about the details' height, so
+   the panel's scroll stays where it was (10 Dec). *@
+@if (Info is null && !(Loading && vizEver)) { <p class="hint">@(Loading ? "Reading the file…" : "No details available for this song.")</p> }
 else
 {
-    <div class="info @(holding ? "stale" : "")">
+    <div class="info">
+    @if (Loading || Info is null) { <p class="hint reading">Reading the file…</p> }
+    else
+    {
         @* the file at a glance, in one card: what it is and how good, then its numbers *@
         <div class="info-file">
         <div class="info-head">
@@ -54,6 +59,7 @@ else
         </section>
         <MusicBrainzMatch Track="Track" />
 
+    }
         @* the visualisers, on their own below the details (owner, 9 Dec: "the whole song info and then visualizers separate and better") *@
         <section class="viz-sec" aria-label="Visualisers">
             <h4>Visualisers</h4>
@@ -91,7 +97,7 @@ else
             }
             else if (unavailable) { <p class="viz-off">The live graphs aren't available in this browser.</p> }
             else if (onData && !allowData) { <p class="viz-off">The live graphs are paused on mobile data: they stream a second copy of the song, about as much data again. <button type="button" class="btn ghost" @onclick="ShowAnyway">Show anyway</button></p> }
-            else { <canvas id="viz" class="viz @mode @(Info.HiRes ? "tall" : "")" role="img" aria-label="@Title" onclick="flacie.graphFull(this.closest('.graph-box'), true)"></canvas> }
+            else { <canvas id="viz" class="viz @mode @(Info?.HiRes == true ? "tall" : "")" role="img" aria-label="@Title" onclick="flacie.graphFull(this.closest('.graph-box'), true)"></canvas> }
             @* in full screen: the song and a seek bar under the graph (owner, 11 Nov: "add a seek bar and title in them") *@
             <div class="graph-now">
                 <span class="graph-song"><b>@Track.Title</b><small>@Track.Artist</small></span>
@@ -198,15 +204,17 @@ else
         yield return ("skyline", "Skyline");
         yield return ("bars", "Bars");
         yield return ("aura", "Aura");
-        yield return ("stereo", Info!.Channels == 1 ? "Mono" : "Stereo");
-        if (Info.BitrateKbps > 0) yield return ("rate", "Bit rate");
+        // (while the next song's file is read Info is null and the tabs keep the last song's: the visualisers stay, 10 Dec)
+        var i = Info ?? vizInfo;
+        yield return ("stereo", i?.Channels == 1 ? "Mono" : "Stereo");
+        if (i?.BitrateKbps > 0) yield return ("rate", "Bit rate");
     }
 
     string Title => mode switch { "rate" => "Bit rate", "curve" => "Spectrum", "leds" => "Visualizer", "wall" => "Spectrogram", "loud" => "Loudness", "ring" => "Circle", "scope" => "Waveform", "orbit" => "Orbit", "skyline" => "Skyline", "bars" => "Bars", "aura" => "Aura", _ => "Stereo" };
     string Hint => mode switch
     {
         "rate" => "How much data each second of the song uses, next to common formats.",
-        "curve" => $"How loud each pitch is right now: deep sounds on the left, high sounds on the right, up to half the rate your browser plays at (about 24 kHz on most devices: the browser plays every song at the rate of your speakers). {(Info!.SampleRateHz > 48000 ? "This file holds sound up to " + (Info.SampleRateHz / 2000.0).ToString("0.#") + " kHz: the spectrum of the whole file further down shows all of it. " : "")}A lossless file usually has sound out to the right edge; an MP3 is cut off by its encoder (about 16 kHz at 128 kbps, about 20 kHz at 320 kbps: the dashed line marks it).",
+        "curve" => $"How loud each pitch is right now: deep sounds on the left, high sounds on the right, up to half the rate your browser plays at (about 24 kHz on most devices: the browser plays every song at the rate of your speakers). {((Info ?? vizInfo)?.SampleRateHz > 48000 ? "This file holds sound up to " + (((Info ?? vizInfo)?.SampleRateHz ?? 0) / 2000.0).ToString("0.#") + " kHz: the spectrum of the whole file further down shows all of it. " : "")}A lossless file usually has sound out to the right edge; an MP3 is cut off by its encoder (about 16 kHz at 128 kbps, about 20 kHz at 320 kbps: the dashed line marks it).",
         "leds" => "The song as it plays, deep sounds on the left and high ones on the right.",
         "wall" => "Pitch runs up the side (deep at the bottom, high at the top) and brighter means louder. The newest sound is on the right and scrolls left.",
         "loud" => "How loud the song is right now, in dB (0 is the loudest a file can go), and the last ten seconds of it.",
@@ -268,15 +276,9 @@ else
     static async Task Safe(Func<Task> f) { try { await f(); } catch (Exception) { } }
     // the play button in full screen follows the player (only a change of playing / paused redraws the panel)
     bool wasPlaying;
-    // while the next song's file is read, the last song's details stay (dimmed) instead of "Reading the file…": the panel keeps its height and its
-    // scroll, so someone watching the visualisers under the details is not thrown back to the top at every new song (10 Dec)
-    MediaInfo? heldInfo; Track? heldTrack; bool holding;
-    protected override void OnParametersSet()
-    {
-        holding = false;
-        if (!Loading && Info is not null) { heldInfo = Info; heldTrack = Track; }
-        else if (Loading && heldInfo is not null && heldTrack is not null) { holding = true; Info = heldInfo; Track = heldTrack; Loading = false; }
-    }
+    bool vizEver;   // the visualisers were drawn once: they stay while the next song's file is read
+    MediaInfo? vizInfo;   // the last song read, for the visualisers' tabs while the next one is
+    protected override void OnParametersSet() { if (!Loading && Info is not null && Track is not null) { vizEver = true; vizInfo = Info; } }
     protected override void OnInitialized() { wasPlaying = Player.Playing; Player.Changed += OnPlayer; }
     // (the full-screen seek bar and its times are moved by the graph's own drawing loop in the page, flacie.js vizDraw: no redraw here every second)
     void OnPlayer() { if (Player.Playing == wasPlaying) return; wasPlaying = Player.Playing; _ = InvokeAsync(StateHasChanged); }
@@ -290,7 +292,7 @@ else
 
     IEnumerable<(string Name, int V, bool Me)> RateBars()
     {
-        var l = new List<(string, int, bool)> { ("MP3, low", 128, false), ("MP3, high", 320, false), ("CD, uncompressed", 1411, false), ("This file", Info!.BitrateKbps, true) };
+        var l = new List<(string, int, bool)> { ("MP3, low", 128, false), ("MP3, high", 320, false), ("CD, uncompressed", 1411, false), ("This file", Info?.BitrateKbps ?? 0, true) };
         return l.OrderBy(x => x.Item2);
     }
     // where an MP3 encoder at this bitrate usually stops the sound (LAME's lowpass): 128k ~16 kHz, 192k ~19 kHz, 256k ~20 kHz, 320k ~20.5 kHz. A 320k MP3 reaching 20 kHz is normal, not a sign of a better file.

@@ -23,7 +23,7 @@ test('the next song\'s graph copy is ready before the song changes', async ({ pa
   await page.getByRole('link', { name: /Lab Album/ }).first().click();
   await page.locator('.tracks .track-main').first().click();
   await page.getByRole('button', { name: 'Open Now Playing' }).click();
-  await page.locator('.ls-seg [role=tab]', { hasText: 'Info' }).click();
+  await page.locator('.ls-seg [role=tab]', { hasText: 'Visualisers' }).click();   // the graphs' own tab since 10 Dec (owner)
   await expect(page.locator('#viz')).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(1500);
   const before = await page.evaluate(() => (window as any).__flacieTwinSwaps || 0);

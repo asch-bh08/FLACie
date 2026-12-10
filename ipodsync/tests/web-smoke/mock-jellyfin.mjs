@@ -118,6 +118,7 @@ let streamDelay = 0, firstByte = 0;
 // GET /__stream?hang=next: the next song whose stream is asked for never gets an answer (no headers, nothing), on every request for it, like a Jellyfin
 // that takes the request and goes quiet (1z-jellyfin-no-reply). Any other /__stream call without hang= clears it.
 let hang = '', hungId = '';
+let itemHang = '';
 let outageUntil = 0;
 let droppedRevoked = false, droppedSignIns = 0;   // /__revoke
 let prefsDelay = 0;
@@ -197,6 +198,9 @@ http
         NowPlayingQueue: ['s6', 's7', 's8'].map((Id) => ({ Id })) }]);
     }
     if (p === '/__userdata') return json(res, 200, globalThis.__ratings ?? {});
+    // GET /__item-hang?id=s1: that song's own record (the Info read) never gets an answer, like a Jellyfin busy rescanning (1z-viz-no-info); no id clears it
+    if (p === '/__item-hang') { itemHang = u.searchParams.get('id') ?? ''; return json(res, 200, { itemHang }); }
+    if (itemHang && p === `/Users/u1/Items/${itemHang}`) return;
     if (p === '/Users/Me') counts.usersMe++;
     else if (/^\/Users\/u1\/Items\/[^/]+$/.test(p)) counts.item++;
     else if (p === '/Users/u1/Items') counts.items++;

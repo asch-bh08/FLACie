@@ -89,7 +89,8 @@ class SignalTest {
     }
 
     @Test fun theLineSaysWhatIsHappening() {
-        assertEquals("No signal · playing your downloads", SignalText.line(SignalState.OFFLINE, currentLocal = true, lowQuality = false))
+        assertEquals("No signal · playing songs on this phone", SignalText.line(SignalState.OFFLINE, currentLocal = true, lowQuality = false))
+        assertEquals("Weak signal · still loading, trying again", SignalText.line(SignalState.WEAK, currentLocal = false, lowQuality = false, starting = true))
         assertEquals("No signal · waiting to stream this song", SignalText.line(SignalState.OFFLINE, currentLocal = false, lowQuality = false))
         assertEquals("Weak signal · lower quality to keep playing", SignalText.line(SignalState.WEAK, currentLocal = false, lowQuality = true))
         assertEquals("Weak signal · downloaded songs first", SignalText.line(SignalState.WEAK, currentLocal = true, lowQuality = false))

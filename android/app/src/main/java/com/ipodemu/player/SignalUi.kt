@@ -31,7 +31,7 @@ fun signalShown(snap: PlayerSnap): Boolean = snap.track != null && snap.signal !
 fun SignalLine(snap: PlayerSnap, modifier: Modifier = Modifier, size: Float = 11.5f, align: TextAlign = TextAlign.Start) {
     if (!signalShown(snap)) return
     val app = LocalApp.current
-    val long = SignalText.line(snap.signal, app.player.currentPlaysLocal(), app.player.currentLowQuality()) ?: return
+    val long = SignalText.line(snap.signal, app.player.currentPlaysLocal(), app.player.currentLowQuality(), app.player.startingSlowly()) ?: return
     var short by remember(long) { mutableStateOf(false) }
     val text = if (short) SignalText.short(snap.signal) ?: long else long
     NoCutText(text, modifier.fillMaxWidth(),

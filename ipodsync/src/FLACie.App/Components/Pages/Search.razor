@@ -54,7 +54,7 @@ else
     {
         <section class="song-link-card" aria-label="Song link" data-testid="song-link">
             <Icon Name="download" Size="22" />
-            <span><b>A @songLink.Service song</b><small>@songLink.Url.Replace("https://", "")</small></span>
+            <span><b>A song from @songLink.Service</b><small>@songLink.Url.Replace("https://", "")</small></span>
             @if (linkAsked == songLink.Url) { <span class="hint" role="status">Getting it: it shows under Downloads above and joins your library when it's done.</span> }
             else { <button class="k-btn primary" disabled="@(!Session.Services.Any)" @onclick="() => { linkAsked = songLink.Url; Downloads.Link(Session, songLink.Url); }">Get this song</button> }
         </section>

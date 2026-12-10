@@ -76,7 +76,7 @@ test('a SoundCloud song link pasted into Search offers to get just that song', a
   await page.goto('/search?q=' + encodeURIComponent('https://soundcloud.com/someproducer/dreamer-remix?si=abc'));
   const card = page.getByTestId('song-link');
   await expect(card).toBeVisible({ timeout: 20_000 });
-  await expect(card).toContainText('A SoundCloud song');
+  await expect(card).toContainText('A song from SoundCloud');
   await expect(card).toContainText('soundcloud.com/someproducer/dreamer-remix');
   await expect(card.getByRole('button', { name: 'Get this song' })).toBeVisible();
   // a set is a playlist, not one song: no card

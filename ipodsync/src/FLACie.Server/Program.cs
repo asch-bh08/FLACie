@@ -176,6 +176,7 @@ builder.Services.AddHostedService<ProfileSyncService>();
 builder.Services.AddHostedService<LibrarySyncService>();
 // lyrics lined up with each song's own recording, once per song (6 Dec)
 builder.Services.AddSingleton<LyricsSyncService>();
+builder.Services.AddSingleton<LyricsAhead>();
 // "What's this song?" against the library's own fingerprints (6 Dec)
 builder.Services.AddSingleton<RecogniseService>();
 builder.Services.AddSingleton<StreamLinks>(_ => new StreamLinks());

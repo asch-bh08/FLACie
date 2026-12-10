@@ -230,7 +230,7 @@
                     {
                         <div class="ls-info">
                             @if (Player.WhyCurrent is { Length: > 0 } why) { <section class="ls-why" aria-label="Why this song?"><h4>Why this song?</h4><p>@why</p></section> }
-                            <TrackInfoPanel Track="t" Info="shownInfo" Loading="@(infoLoading || infoFor != t.Path)" Album="@(realAlbumFor == t.Path ? realAlbum : null)" />
+                            <TrackInfoPanel Track="t" Session="Session" LyricsSource="@(lyricsFor == t.Path ? lyrics?.Source : null)" Info="shownInfo" Loading="@(infoLoading || infoFor != t.Path)" Album="@(realAlbumFor == t.Path ? realAlbum : null)" />
                         </div>
                     }
                 </div>

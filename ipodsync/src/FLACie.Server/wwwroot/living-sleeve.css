@@ -1132,3 +1132,8 @@ body.np-open .dj-bar { display: none; }
   .ls .ls-lyrics { font-size: clamp(25px, 7.2vw, 34px); gap: 18px; }
 }
 .pref-noartbg .ls .ls-aura { display: none; }
+
+/* the Info page's visualisers: their own section under the song's details (owner, 9 Dec), the whole width, headed like the details */
+.info > .viz-sec { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 10px; padding-top: 6px; }
+.info > .viz-sec > h4 { margin: 0; font-family: var(--mono); font-size: var(--k-type-label, 11px); font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-2); }
+.ls-info .info:has(> .viz-sec) { padding-bottom: 80px; }   /* room to scroll the last graph clear of the panel's faded bottom edge */

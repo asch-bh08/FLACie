@@ -34,5 +34,15 @@ for (const [name, w, h] of [['PC', 1440, 900], ['phone', 390, 844]] as const) {
     const lit = await canvas.evaluate((c: HTMLCanvasElement) => { const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 20) n++; return n / (d.length / 4); });
     expect(lit).toBeGreaterThan(0.2);
     await page.screenshot({ path: `test-results-look/lyrics-${name}.png` });
+    // the Info page: the details first, the visualisers in their own section under them
+    await page.locator('.ls-side :is([role=tab], button):text-is("Info"):visible, .ls-seg [role=tab]:has-text("Info"):visible').first().click();
+    await expect(page.locator('.viz-sec .graph-box').first()).toBeAttached({ timeout: 10000 });
+    const order = await page.evaluate(() => { const k = document.querySelector('.info .kv-sec:not(.viz-sec)'), v = document.querySelector('.info .viz-sec'); return !!k && !!v && !!(k.compareDocumentPosition(v) & Node.DOCUMENT_POSITION_FOLLOWING); });
+    expect(order).toBe(true);
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: `test-results-look/info-look-${name}.png`, fullPage: false });
+    await page.locator('.info .viz-sec').evaluate((e) => (e.querySelector('canvas, .bars') ?? e).scrollIntoView({ block: 'center' }));
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: `test-results-look/info-viz-${name}.png` });
   });
 }

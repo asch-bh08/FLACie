@@ -1,4 +1,4 @@
-@* The file behind a song: format and quality at a glance, then a graph for whatever you pick. Every graph but the bit rate is live: it moves with the song as it plays. *@
+@* The song in full: format and quality at a glance, every detail of the song and its file, then the visualisers on their own. Every graph but the bit rate is live: it moves with the song as it plays. *@
 @implements IAsyncDisposable
 @inject IJSRuntime Js
 @inject PlayerState Player
@@ -7,7 +7,56 @@ else if (Info is null) { <p class="hint">No details available for this song.</p>
 else
 {
     <div class="info">
-        @* one graph at a time, picked from tabs; every one but the bit rate moves with the song *@
+        @* the file at a glance, in one card: what it is and how good, then its numbers *@
+        <div class="info-file">
+        <div class="info-head">
+            <span class="fmt-big @(Info.HiRes ? "hires" : Info.Lossless ? "lossless" : "")">@(Info.HiRes ? "HI-RES" : Info.Format.Length > 0 ? Info.Format : "AUDIO")</span>
+            <div><b>@(Info.Tier.Length > 0 ? Info.Tier : "Quality unknown")</b><small>@Info.Sampling@(Info.Sampling.Length > 0 && Info.ChannelsName.Length > 0 ? " · " : "")@Info.ChannelsName</small></div>
+        </div>
+        <div class="info-stats">
+            @if (Info.BitrateKbps > 0) { <div class="stat"><b>@Info.BitrateKbps</b><small>kbps</small></div> }
+            <div class="stat"><b>@(Info.SampleRateHz > 0 ? (Info.SampleRateHz / 1000.0).ToString("0.#") : "?")</b><small>kHz rate</small></div>
+            @if (Info.BitDepth > 0) { <div class="stat"><b>@Info.BitDepth</b><small>bit</small></div> }
+            <div class="stat"><b>@(Info.Channels == 1 ? "1" : Info.Channels > 0 ? Info.Channels.ToString() : "2")</b><small>@(Info.Channels == 1 ? "mono" : "channels")</small></div>
+        </div>
+        </div>
+
+        <section class="kv-sec">
+            <h4>Song</h4>
+            <dl class="kv">
+                <dt>Title</dt><dd>@Track.Title</dd>
+                <dt>Artist</dt><dd>@Track.Artist</dd>
+                @if ((Album ?? Track.Album).Length > 0) { <dt>Album</dt><dd>@(Album ?? Track.Album)</dd> }
+                @if (Album is not null && Track.Album.Length > 0 && Album != Track.Album) { <dt>Filed under</dt><dd class="dim">@Track.Album@(Track.AlbumArtist.Length > 0 && Track.AlbumArtist != Track.Artist ? " (" + Track.AlbumArtist + ")" : "")</dd> }
+                @if (Track.Year > 0) { <dt>Year</dt><dd>@Track.Year</dd> }
+                @if (Track.Genre.Length > 0) { <dt>Genre</dt><dd>@Track.Genre</dd> }
+                @if (Track.TrackNo > 0) { <dt>Track</dt><dd>@(Track.DiscNo > 1 ? Track.DiscNo + "-" : "")@Track.TrackNo</dd> }
+                @if (Info.DurationMs > 0) { <dt>Length</dt><dd>@Clock(Info.DurationMs)</dd> }
+                @if (Track.AlbumArtist.Length > 0 && Track.AlbumArtist != Track.Artist) { <dt>Album artist</dt><dd>@Track.AlbumArtist</dd> }
+                @if (Track.OrigTitle.Length > 0 && Track.OrigTitle != Track.Title) { <dt>Tagged as</dt><dd class="dim">@Track.OrigTitle</dd> }
+                @if (Track.AddedMs > 0) { <dt>Added</dt><dd>@DateTimeOffset.FromUnixTimeMilliseconds(Track.AddedMs).ToLocalTime().ToString("d MMM yyyy")</dd> }
+                @if (Listens is { } ls) { <dt>Played</dt><dd>@PlayedLine(ls)</dd> }
+                @if (Track.GainDb is { } g) { <dt>Loudness</dt><dd>@(g >= 0 ? "+" : "")@g.ToString("0.0") dB to match your other songs</dd> }
+                @if (LyricsSource is { Length: > 0 } lsrc) { <dt>Lyrics</dt><dd>@lsrc</dd> }
+            </dl>
+        </section>
+        <section class="kv-sec">
+            <h4>File</h4>
+            <dl class="kv">
+                <dt>Source</dt><dd><span class="badge @Track.Source.ToString().ToLowerInvariant()" title="@(Track.Source == TrackSource.Cloud ? SourceLabel.StreamingHint : "Where this song is played from")">@(Track.Source == TrackSource.Cloud ? SourceLabel.StreamingFromNewDownload : Info.Source)</span></dd>
+                <dt>Came from</dt><dd>@Origin</dd>
+                @if (Info.Codec.Length > 0) { <dt>Codec</dt><dd>@Info.Codec.ToUpperInvariant()@(Info.Container.Length > 0 && !string.Equals(Info.Container, Info.Codec, StringComparison.OrdinalIgnoreCase) ? " in " + Info.Container.ToUpperInvariant() : "")</dd> }
+                @if (Info.SizeBytes > 0) { <dt>Size</dt><dd>@Size(Info.SizeBytes)</dd> }
+                @if (Info.Path.Length > 0) { <dt>Location</dt><dd class="path">@Info.Path</dd> }
+                <dt>Playing</dt><dd>@(Converted ? "Converted to MP3 by your server, because browsers can't play " + Info.Format + " files" : Track.Source == TrackSource.Cloud ? "Streaming from new download: played straight from your server until your library picks it up. Original file, not converted." : "Original file, streamed without converting")</dd>
+                <dt>Playback</dt><dd>@Playback</dd>
+            </dl>
+        </section>
+        <MusicBrainzMatch Track="Track" />
+
+        @* the visualisers, on their own below the details (owner, 9 Dec: "the whole song info and then visualizers separate and better") *@
+        <section class="viz-sec" aria-label="Visualisers">
+            <h4>Visualisers</h4>
         <div class="graph-box">
             @* the tabs scroll sideways: arrows at both ends and the mouse wheel (owner, 12 Nov: "I can't reach the last graph") *@
             <div class="graph-tabs-row">
@@ -64,46 +113,7 @@ else
             <p class="graph-hint">@Hint</p>
         </div>
 
-        @* the file at a glance, in one card: what it is and how good, then its numbers *@
-        <div class="info-file">
-        <div class="info-head">
-            <span class="fmt-big @(Info.HiRes ? "hires" : Info.Lossless ? "lossless" : "")">@(Info.HiRes ? "HI-RES" : Info.Format.Length > 0 ? Info.Format : "AUDIO")</span>
-            <div><b>@(Info.Tier.Length > 0 ? Info.Tier : "Quality unknown")</b><small>@Info.Sampling@(Info.Sampling.Length > 0 && Info.ChannelsName.Length > 0 ? " · " : "")@Info.ChannelsName</small></div>
-        </div>
-        <div class="info-stats">
-            @if (Info.BitrateKbps > 0) { <div class="stat"><b>@Info.BitrateKbps</b><small>kbps</small></div> }
-            <div class="stat"><b>@(Info.SampleRateHz > 0 ? (Info.SampleRateHz / 1000.0).ToString("0.#") : "?")</b><small>kHz rate</small></div>
-            @if (Info.BitDepth > 0) { <div class="stat"><b>@Info.BitDepth</b><small>bit</small></div> }
-            <div class="stat"><b>@(Info.Channels == 1 ? "1" : Info.Channels > 0 ? Info.Channels.ToString() : "2")</b><small>@(Info.Channels == 1 ? "mono" : "channels")</small></div>
-        </div>
-        </div>
-
-        <section class="kv-sec">
-            <h4>Song</h4>
-            <dl class="kv">
-                <dt>Title</dt><dd>@Track.Title</dd>
-                <dt>Artist</dt><dd>@Track.Artist</dd>
-                @if ((Album ?? Track.Album).Length > 0) { <dt>Album</dt><dd>@(Album ?? Track.Album)</dd> }
-                @if (Album is not null && Track.Album.Length > 0 && Album != Track.Album) { <dt>Filed under</dt><dd class="dim">@Track.Album@(Track.AlbumArtist.Length > 0 && Track.AlbumArtist != Track.Artist ? " (" + Track.AlbumArtist + ")" : "")</dd> }
-                @if (Track.Year > 0) { <dt>Year</dt><dd>@Track.Year</dd> }
-                @if (Track.Genre.Length > 0) { <dt>Genre</dt><dd>@Track.Genre</dd> }
-                @if (Track.TrackNo > 0) { <dt>Track</dt><dd>@(Track.DiscNo > 1 ? Track.DiscNo + "-" : "")@Track.TrackNo</dd> }
-                @if (Info.DurationMs > 0) { <dt>Length</dt><dd>@Clock(Info.DurationMs)</dd> }
-            </dl>
         </section>
-        <section class="kv-sec">
-            <h4>File</h4>
-            <dl class="kv">
-                <dt>Source</dt><dd><span class="badge @Track.Source.ToString().ToLowerInvariant()" title="@(Track.Source == TrackSource.Cloud ? SourceLabel.StreamingHint : "Where this song is played from")">@(Track.Source == TrackSource.Cloud ? SourceLabel.StreamingFromNewDownload : Info.Source)</span></dd>
-                <dt>Came from</dt><dd>@Origin</dd>
-                @if (Info.Codec.Length > 0) { <dt>Codec</dt><dd>@Info.Codec.ToUpperInvariant()@(Info.Container.Length > 0 && !string.Equals(Info.Container, Info.Codec, StringComparison.OrdinalIgnoreCase) ? " in " + Info.Container.ToUpperInvariant() : "")</dd> }
-                @if (Info.SizeBytes > 0) { <dt>Size</dt><dd>@Size(Info.SizeBytes)</dd> }
-                @if (Info.Path.Length > 0) { <dt>Location</dt><dd class="path">@Info.Path</dd> }
-                <dt>Playing</dt><dd>@(Converted ? "Converted to MP3 by your server, because browsers can't play " + Info.Format + " files" : Track.Source == TrackSource.Cloud ? "Streaming from new download: played straight from your server until your library picks it up. Original file, not converted." : "Original file, streamed without converting")</dd>
-                <dt>Playback</dt><dd>@Playback</dd>
-            </dl>
-        </section>
-        <MusicBrainzMatch Track="Track" />
     </div>
 }
 @code {
@@ -111,6 +121,41 @@ else
     [Parameter] public Track Track { get; set; } = default!;
     [Parameter] public MediaInfo? Info { get; set; }
     [Parameter] public bool Loading { get; set; }
+    /// <summary>Where the lyrics shown came from ("LRCLIB", "Made by ear"), when there are any.</summary>
+    [Parameter] public string? LyricsSource { get; set; }
+    [Parameter] public UserSession? Session { get; set; }
+    sealed record ListenSum(int Plays, int Finished, int Skips, long Last);
+    ListenSum? Listens
+    {
+        get
+        {
+            if (Session is null || FLACie.Server.RetroHost.ListenLog?.Invoke(Session) is not { Count: > 0 } log) return null;
+            int plays = 0, done = 0, skips = 0; long last = 0;
+            foreach (var e in log)
+            {
+                if (e.Kind != ListenKind.Play || e.Path != Track.Path) continue;
+                if (ListenClass.IsSkip(e)) skips++; else plays++;
+                if (ListenClass.IsFinish(e)) done++;
+                if (e.At > last) last = e.At;
+            }
+            return plays + skips == 0 ? null : new(plays, done, skips, last);
+        }
+    }
+    static string PlayedLine(ListenSum l)
+    {
+        var parts = new List<string>();
+        if (l.Plays > 0) parts.Add(Times(l.Plays) + (l.Finished > 0 && l.Finished < l.Plays ? $" ({l.Finished} all the way through)" : ""));
+        if (l.Skips > 0) parts.Add((parts.Count == 0 ? "Skipped " : "skipped ") + Times(l.Skips));
+        var line = string.Join(", ", parts);
+        line = char.ToUpperInvariant(line[0]) + line[1..];
+        return l.Last > 0 ? line + " · last " + Ago(l.Last) : line;
+    }
+    static string Times(int n) => n == 1 ? "once" : n == 2 ? "twice" : n + " times";
+    static string Ago(long ms)
+    {
+        var d = DateTimeOffset.UtcNow - DateTimeOffset.FromUnixTimeMilliseconds(ms);
+        return d.TotalMinutes < 2 ? "just now" : d.TotalHours < 1 ? $"{(int)d.TotalMinutes} min ago" : d.TotalDays < 1 ? $"{(int)d.TotalHours} h ago" : d.TotalDays < 2 ? "yesterday" : $"{(int)d.TotalDays} days ago";
+    }
     /// <summary>The song's own album when the file is filed on a compilation or another release.</summary>
     [Parameter] public string? Album { get; set; }
 

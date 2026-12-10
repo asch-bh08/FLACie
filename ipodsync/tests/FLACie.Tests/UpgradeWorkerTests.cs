@@ -21,6 +21,7 @@ public class UpgradeWorkerTests : IDisposable
         public readonly List<string> Calls = [];
         public readonly Dictionary<string, ProbeFacts> Files = [];
         public bool HasCarry = true, CarryWorks = true;
+        public readonly Dictionary<string, int> NotYet = [];   // a file the mover can't read yet: null for this many more probes
         public Task<bool> CanRetireAsync(CancellationToken ct = default) => Task.FromResult(HasRetire);
         public Task<bool> CanCarryTagsAsync(CancellationToken ct = default) => Task.FromResult(HasCarry);
         public Task<bool> CarryTagsAsync(string from, string to, CancellationToken ct = default) { lock (Calls) Calls.Add($"carry {from} -> {to}"); return Task.FromResult(CarryWorks); }
@@ -28,6 +29,7 @@ public class UpgradeWorkerTests : IDisposable
         public Task<ProbeFacts?> ProbeAsync(string path, CancellationToken ct = default)
         {
             lock (Calls) Calls.Add("probe " + path);
+            if (NotYet.TryGetValue(path, out var n) && n > 0) { NotYet[path] = n - 1; return Task.FromResult<ProbeFacts?>(null); }
             return Task.FromResult<ProbeFacts?>(Files.TryGetValue(path, out var f) ? f : new ProbeFacts("", 0, 0, 0, 0, Gone: true));
         }
     }
@@ -56,7 +58,7 @@ public class UpgradeWorkerTests : IDisposable
         Rig? rig = null;
         var worker = new UpgradeWorker(store, log, () => rig!.Allowed, id => id == "u1" ? s : null, _ => true, _ => mover,
             (_, _, lossless, _) => { rig!.Fetches.Add(lossless); return Task.FromResult(rig.Answer(lossless)); },
-            _ => { rig!.Rescans++; return Task.CompletedTask; }, quiet: quiet);
+            _ => { rig!.Rescans++; return Task.CompletedTask; }, quiet: quiet) { ReadBackWait = TimeSpan.Zero };
         rig = new Rig { Dir = d, Store = store, Log = log, Mover = mover, Worker = worker, Session = s };
         store.Add(new UpgradeEntry { UserId = "u1", Artist = "Artist", Title = "Song", Album = "Album", DurationMs = 200_000, File = oldFile, Format = Path.GetExtension(oldFile).TrimStart('.'), Source = source });
         return rig;
@@ -334,6 +336,31 @@ public class UpgradeWorkerTests : IDisposable
         Assert.DoesNotContain("retire " + Old, r.Mover.Calls);
         Assert.Contains("retire " + Lossless, r.Mover.Calls);
         Assert.Equal(Old, Assert.Single(r.Store.All()).File);
+    }
+
+    // 10 Dec: five upgrades ended "the new copy could not be read back" just after the copy arrived; the mover reads it a moment later
+    [Fact]
+    public async Task A_new_copy_the_mover_cannot_read_at_once_is_read_again_before_giving_up()
+    {
+        var r = Make();
+        const string Lossless = "Artist/Artist - Song.flac";
+        r.Answer = lossless => lossless ? Filed(r.Mover, new ProbeFacts("flac", 44_100, 16, 30_000_000, 200_500), Lossless, 30_000_000) : null;
+        r.Mover.NotYet[Lossless] = 2;
+        await r.Worker.RunOnceAsync(default);
+        Assert.Contains("retire " + Old, r.Mover.Calls);
+        Assert.DoesNotContain("retire " + Lossless, r.Mover.Calls);
+    }
+
+    [Fact]
+    public async Task A_new_copy_that_never_reads_back_is_retired_and_the_old_file_stays()
+    {
+        var r = Make();
+        const string Lossless = "Artist/Artist - Song.flac";
+        r.Answer = lossless => lossless ? Filed(r.Mover, new ProbeFacts("flac", 44_100, 16, 30_000_000, 200_500), Lossless, 30_000_000) : null;
+        r.Mover.NotYet[Lossless] = 99;
+        await r.Worker.RunOnceAsync(default);
+        Assert.DoesNotContain("retire " + Old, r.Mover.Calls);
+        Assert.Contains("retire " + Lossless, r.Mover.Calls);
     }
 
     [Fact]

@@ -331,7 +331,8 @@ def _tags_and_pic(full):
     for alt in ("albumartist", "album artist", "tpe2", "aart"):
         if alt in tags and "album_artist" not in tags:
             tags["album_artist"] = tags[alt]
-    pic = any(st.get("codec_type") == "video" and (st.get("disposition") or {}).get("attached_pic") for st in j.get("streams", []))
+    # the cover's codec (mjpeg, png, bmp...) when there is one, else None
+    pic = next((st.get("codec_name") or "image" for st in j.get("streams", []) if st.get("codec_type") == "video" and (st.get("disposition") or {}).get("attached_pic")), None)
     return tags, pic
 
 
@@ -350,33 +351,49 @@ def carry_tags(old_rel, new_rel):
     _, npic = _tags_and_pic(new)
     base, ext = os.path.splitext(new)
     tmp = base + ".flacie-tags" + ext
-    cmd = ["ffmpeg", "-v", "error", "-y", "-i", new, "-i", old, "-map", "0:a"]
-    # the old file's cover when it has one (the fixer may have set it), else the new copy's own
-    cmd += ["-map", "1:v:0", "-disposition:v:0", "attached_pic"] if opic else (["-map", "0:v:0"] if npic else [])
-    cmd += ["-map_metadata", "0", "-c", "copy"]
-    carried = []
+    carried, meta = [], []
     for k in CARRY:
         v = otags.get(k)
         if v:
-            cmd += ["-metadata", f"{k}={v}"]
+            meta += ["-metadata", f"{k}={v}"]
             carried.append(k)
     if "album_artist" in carried:
         # the sharer's other spellings of it would contradict the one carried
         for alt in ("albumartist", "album artist"):
-            cmd += ["-metadata", f"{alt}="]
-    cmd.append(tmp)
+            meta += ["-metadata", f"{alt}="]
+
+    def attempt(pic, recode):
+        # pic: "old" (the old file's cover, which the fixer may have set), "new" (the new copy's own) or None
+        cmd = ["ffmpeg", "-v", "error", "-y", "-i", new, "-i", old, "-map", "0:a"]
+        if pic == "old":
+            cmd += ["-map", "1:v:0", "-disposition:v:0", "attached_pic"]
+        elif pic == "new":
+            cmd += ["-map", "0:v:0"]
+        cmd += ["-map_metadata", "0", "-c", "copy"]
+        if recode:
+            cmd += ["-c:v", "mjpeg"]   # a cover the new container can't hold as it is (a WMA's or an MP3's BMP / odd picture) becomes a JPEG
+        return subprocess.run(cmd + meta + [tmp], capture_output=True, text=True, timeout=120)
+
+    # the cover as it is; else turned into a JPEG; else the new copy's own cover; else none (the tags matter more than the picture)
+    # (a cover other than a JPEG or a PNG, a WMA's or an MP3's BMP say, is made a JPEG first: few players show the others in a FLAC)
+    tries = (([("old", False)] if opic in ("mjpeg", "png") else []) + [("old", True)] if opic else []) + ([("new", False)] if npic else []) + [(None, False)]
     before = _audio_md5(new)
-    p = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+    p, used = None, None
     try:
-        if p.returncode != 0 or not os.path.isfile(tmp):
-            raise RuntimeError("ffmpeg: " + (p.stderr or "")[-300:])
+        for pic, recode in tries:
+            p = attempt(pic, recode)
+            if p.returncode == 0 and os.path.isfile(tmp):
+                used = pic
+                break
+        if used is None and (p is None or p.returncode != 0 or not os.path.isfile(tmp)):
+            raise RuntimeError("ffmpeg: " + ((p.stderr if p else "") or "")[-300:])
         if not before or _audio_md5(tmp) != before:
             raise RuntimeError("the audio changed while writing the tags")
         os.replace(tmp, new)
     finally:
         if os.path.exists(tmp):
             os.remove(tmp)
-    return {"ok": True, "tags": carried, "cover": bool(opic)}
+    return {"ok": True, "tags": carried, "cover": used == "old"}
 
 
 def find_video(artist, title, dur=0):

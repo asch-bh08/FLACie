@@ -1,5 +1,17 @@
 import { test, expect, Page } from '@playwright/test';
 
+// the visualisers sit under the song's details since 9 Dec: scrolled to, as a person would, then wholly on screen. The test songs are 3 s long and
+// each new one rebuilds the panel (and its scroll), so this scrolls and looks again until it holds
+async function scrolledTo(page: Page, sel: string) {
+  await expect.poll(async () => {
+    try {
+      const l = page.locator(sel).first();
+      await l.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+      return await l.evaluate((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight; });
+    } catch { return false; }
+  }, { timeout: 15_000, message: sel + ' scrolled into view' }).toBe(true);
+}
+
 // The full-screen player in design "I" (docs/superpowers/specs/design-2026-10-19): the cover runs full-bleed across the top and fades into the cover's
 // ground colour, a serif title with its last word in italics, a RING seek bar (the song's loudness as bars round a rounded-square play button), tinted pill
 // previous / next, nothing important in the bottom 100px of a phone, and on a PC a cover card, a wide panel and a bar along the bottom.
@@ -169,13 +181,13 @@ for (const [w, h] of [[1280, 720], [1440, 900]]) {
       await expect(page.locator('.graph-play')).toHaveAttribute('aria-label', 'Play');
       await page.locator('.graph-play').click();
       await expect(page.locator('.graph-play')).toHaveAttribute('aria-label', 'Pause');
-      await expect(page.locator('.graph-play')).toBeInViewport();
+      await scrolledTo(page, '.graph-play');
       // the song and a seek bar in full screen (owner, 11 Nov), and the two new graphs
       await expect(page.locator('.graph-now .graph-song b')).toHaveText(/\S/);
-      await expect(page.locator('.graph-seek input')).toBeInViewport();
+      await scrolledTo(page, '.graph-seek input');
       // shuffle and repeat beside the transport, as in the player bar (owner, 12 Nov)
-      await expect(page.locator('.graph-transport button[aria-label^="Shuffle"]')).toBeInViewport();
-      await expect(page.locator('.graph-transport button[aria-label^="Repeat"]')).toBeInViewport();
+      await scrolledTo(page, '.graph-transport button[aria-label^="Shuffle"]');
+      await scrolledTo(page, '.graph-transport button[aria-label^="Repeat"]');
       for (const [tab, cls] of [['Circle', 'ring'], ['Waveform', 'scope'], ['Orbit', 'orbit'], ['Skyline', 'skyline'], ['Bars', 'bars'], ['Aura', 'aura']]) {
         await page.locator('.graph-tabs [role=tab]', { hasText: tab }).click();
         await expect(page.locator('#viz.' + cls)).toBeVisible();

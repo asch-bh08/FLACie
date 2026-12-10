@@ -32,7 +32,7 @@ test('on a slow line the sound follows the volume slider while it moves, and the
   await page.getByRole('button', { name: 'Open Now Playing' }).click();
   await expect(page.locator('.ls-names h2')).toBeVisible();
   lag = 300;
-  const bar = page.locator('.ls-volpill-bar');
+  const bar = page.locator('.ls-volpill .vol input');
   const tb = (await bar.boundingBox())!;
   const y = tb.y + tb.height / 2;
   const sound = () => page.evaluate(() => (window as any).flacie.volume() as number);

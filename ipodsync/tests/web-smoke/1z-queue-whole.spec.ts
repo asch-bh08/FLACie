@@ -13,7 +13,7 @@ async function signIn(page: Page) {
   await page.waitForTimeout(1200);
 }
 
-test('Up next shows the played songs above the one playing and the rest below', async ({ page }) => {
+test('Up next: the song playing first, what is next under it, the played songs at the end, the latest first', async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
@@ -25,7 +25,14 @@ test('Up next shows the played songs above the one playing and the rest below', 
   await page.getByRole('button', { name: 'Open Now Playing' }).click();
   await expect(page.locator('.upnext li.now')).toBeVisible();
   await expect(page.locator('.upnext .q-played')).toHaveCount(3);
-  await expect(page.locator('.upnext li.q-divider').first()).toContainText('Played');
+  // owner, 10 Dec: now playing and next first, the played songs kept at the end
+  await expect(page.locator('.upnext li.q-divider').first()).toContainText('Now playing');
+  const order = await page.locator('.upnext > li').evaluateAll((els) => els.map((e) => e.classList.contains('now') ? 'now' : e.classList.contains('q-played') ? 'played' : e.classList.contains('q-item') ? 'next' : ''));
+  const seq = order.filter(Boolean);
+  expect(seq[0]).toBe('now');
+  expect(seq.lastIndexOf('next')).toBeLessThan(seq.indexOf('played'));
+  // the latest played song (the third of the album) is the first of the played ones
+  await expect(page.locator('.upnext .q-played').first()).toContainText(/3/);
   expect(await page.locator('.upnext .q-item:not(.q-played)').count()).toBeGreaterThanOrEqual(4);
   await page.screenshot({ path: 'test-results/queue-whole.png' });
 });

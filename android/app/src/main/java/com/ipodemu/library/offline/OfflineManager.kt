@@ -120,6 +120,9 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
     /** Whether anything at all is kept or on its way: a list of rows skips its marks at once when not. */
     val hasAny: Boolean get() = synchronized(lock) { index.size > 0 }
 
+    /** Every song downloaded and ready on the phone, newest first (the player's offline mix, with no signal). */
+    fun downloadedTracks(): List<Track> = synchronized(lock) { index.entries.filter { it.state == OfflineState.DONE }.sortedByDescending { it.addedMs }.map { it.toTrack() } }
+
     fun isDownloaded(path: String): Boolean = synchronized(lock) { index[OfflineMath.keyOf(path)]?.state == OfflineState.DONE }
 
     private fun fileFor(e: OfflineEntry) = File(dir, OfflineMath.fileName(e.key, e.ext.ifEmpty { "bin" }))

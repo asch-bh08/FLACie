@@ -22,11 +22,14 @@ object PlaySource {
     }
 
     /** [weakOpus]: the line is weak and Streaming quality is Automatic ([StreamQuality.opusNow]); [opusPossible]: Jellyfin can make the Opus copy. A copy on the phone is never converted. */
-    fun choose(ownAlac: Boolean, local: Boolean, needsTranscode: Boolean, dataSaverPinned: Boolean, hlsPossible: Boolean, weakOpus: Boolean = false, opusPossible: Boolean = false): From = when {
+    /** [bankedOpus]: the line is weak or gone, the song's small copy was banked ahead whole ([AheadPlan]) and its original was not: it plays from the
+     *  bank whatever Streaming quality says (it is on the phone; the original would need the line). */
+    fun choose(ownAlac: Boolean, local: Boolean, needsTranscode: Boolean, dataSaverPinned: Boolean, hlsPossible: Boolean, weakOpus: Boolean = false, opusPossible: Boolean = false, bankedOpus: Boolean = false): From = when {
         ownAlac -> From.OWN_ALAC
         // a copy on the phone is no use when the phone can't decode it
         needsTranscode && hlsPossible -> From.HLS
         local -> From.LOCAL
+        bankedOpus && opusPossible -> From.OPUS
         dataSaverPinned && hlsPossible -> From.HLS
         weakOpus && opusPossible -> From.OPUS
         else -> From.STREAM

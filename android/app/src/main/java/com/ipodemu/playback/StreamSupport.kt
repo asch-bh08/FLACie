@@ -69,6 +69,8 @@ object StreamSupport {
         if (s == "smb") return true
         if (s != "http" && s != "https") return false
         val u = uri.toString()
+        // the Opus 128k copy is one plain file per song (not HLS pieces): it is banked ahead and kept like the original ([AheadPlan])
+        if (StreamQuality.isOpusUri(u)) return true
         return !u.contains("/universal") && !u.contains(".m3u8") && !u.contains(".ts") && !u.contains("/hls")
     }
 }

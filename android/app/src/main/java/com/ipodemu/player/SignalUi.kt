@@ -25,14 +25,14 @@ fun signalShown(snap: PlayerSnap): Boolean = snap.track != null && snap.signal !
 
 /**
  * Why the music may stall, said where the song is (owner, 9 Dec: "some indication of why, when and where we're in offline mode"): "Weak signal ·
- * lower quality to keep playing", "No signal · playing your downloads". Nothing on a good line. One line; too long for the room, the short form
+ * lower quality to keep playing", "No signal · playing songs on this phone". Nothing on a good line. One line; too long for the room, the short form
  * ("Weak signal"), never "…" (owner's rule).
  */
 @Composable
 fun SignalLine(snap: PlayerSnap, modifier: Modifier = Modifier, size: Float = 11.5f, align: TextAlign = TextAlign.Start) {
     if (!signalShown(snap)) return
     val app = LocalApp.current
-    val long = SignalText.line(snap.signal, app.player.currentPlaysLocal(), app.player.currentLowQuality()) ?: return
+    val long = SignalText.line(snap.signal, app.player.currentPlaysLocal(), app.player.currentLowQuality(), app.player.startingSlowly()) ?: return
     var short by remember(long) { mutableStateOf(false) }
     val text = if (short) SignalText.short(snap.signal) ?: long else long
     NoCutText(text, modifier.fillMaxWidth(),

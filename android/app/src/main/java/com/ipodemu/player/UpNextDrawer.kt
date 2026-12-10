@@ -154,7 +154,9 @@ fun QueuePanel(snap: PlayerSnap, modifier: Modifier = Modifier) {
         // keyed by the song, so a moved or removed song glides (QueueKeys)
         val keys = QueueKeys.of(next.map { it.second.path })
         itemsIndexed(next, key = { pos, _ -> keys[pos] }) { pos, p ->
-            Column(Modifier.fillMaxWidth().glide(this@itemsIndexed)) {
+            // no signal: songs that aren't on the phone are dimmed; the player plays the ones that are first and comes back to these
+            val dim = snap.signal == com.ipodemu.playback.SignalState.OFFLINE && !remember(p.second.path, snap.signal, snap.rev) { app.player.onPhone(p.second) }
+            Column(Modifier.fillMaxWidth().glide(this@itemsIndexed).then(if (dim) Modifier.alpha(.42f) else Modifier)) {
                 if (p.first == plan.dividerBefore) AutoplayDivider()
                 DrawerRow(p.second, current = false, onMore = nav?.let { n -> { n.sheet = upNextSheet(app, p.second, p.first, pos, next.size, more, false) } }) { app.player.skipTo(p.first) }
             }

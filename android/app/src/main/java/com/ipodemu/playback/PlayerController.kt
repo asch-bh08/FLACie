@@ -884,6 +884,63 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         rampOut(0)
     }
 
+    /** A [MidSwap] under way (the sound dipping out): no second one starts. */
+    private var midSwapping = false
+    /** When the line last turned good (0 while it isn't). */
+    private var goodSince = 0L
+
+    /** Looks whether the playing song should switch between its original and its banked small copy ([MidSwap]); [stalled]: it has just run dry. */
+    private fun checkMidSwap(stalled: Boolean = false) {
+        if (midSwapping) return
+        val t = current ?: return
+        val idx = exo.currentMediaItemIndex
+        if (idx < 0 || idx >= exo.mediaItemCount) return
+        val mi = exo.getMediaItemAt(idx)
+        if ((mi.localConfiguration?.tag as? Track)?.path != t.path) return
+        val u = mi.localConfiguration?.uri?.toString() ?: return
+        val copy = opusUri(t) ?: return
+        val original = streamUri(t)
+        val playingCopy = StreamQuality.isOpusUri(u)
+        val playingOriginal = !playingCopy && u == original
+        if (!playingCopy && !playingOriginal) return
+        val sig = signal()
+        val good = if (sig == SignalState.ONLINE && goodSince > 0) android.os.SystemClock.elapsedRealtime() - goodSince else 0L
+        when (MidSwap.act(playingOriginal, playingCopy, sig, good, exo.totalBufferedDuration, stalled, wholeCached(copy), wholeCached(original), prefs.streamQuality == 0 && !dataSaver)) {
+            MidSwap.Act.DOWN -> swapInPlace(t, copy, "weak signal: the small copy from the phone, same spot")
+            MidSwap.Act.UP -> swapInPlace(t, original, "signal back: lossless again, same spot")
+            MidSwap.Act.NONE -> { }
+        }
+    }
+
+    /** The playing song [t] goes on from [uri] at the same spot, with the short dip in the sound the lossless swap uses. Its tag (the same Track) stays,
+     *  so it isn't counted as a new play. */
+    private fun swapInPlace(t: Track, uri: String, note: String) {
+        midSwapping = true
+        fun now() {
+            midSwapping = false
+            val idx = exo.currentMediaItemIndex
+            if (current?.path != t.path || idx < 0) { swapFade = 1f; applyOutputVolume(); return }
+            val at = exo.currentPosition
+            val fresh = exo.getMediaItemAt(idx).buildUpon().setUri(Uri.parse(uri)).setMimeType(null).build()
+            exo.replaceMediaItem(idx, fresh); selfSeekTo(idx, at); exo.prepare()
+            Diag.add("swap", "\"${t.title}\" at ${at / 1000}s: $note")
+            val fadeIn = LosslessSwap.fadeSteps(5, out = false); var tries = 0
+            fun rampIn(i: Int) {
+                if (i == 0 && exo.playbackState != Player.STATE_READY && tries++ < 300) { handler.postDelayed({ rampIn(0) }, 10); return }
+                swapFade = fadeIn[i]; applyOutputVolume()
+                if (i + 1 < fadeIn.size) handler.postDelayed({ rampIn(i + 1) }, 10) else { swapFade = 1f; applyOutputVolume() }
+            }
+            rampIn(0); fire()
+        }
+        if (!exo.isPlaying) { now(); return }
+        val steps = LosslessSwap.fadeSteps(5, out = true)
+        fun rampOut(i: Int) {
+            swapFade = steps[i]; applyOutputVolume()
+            if (i + 1 < steps.size) handler.postDelayed({ rampOut(i + 1) }, 10) else now()
+        }
+        rampOut(0)
+    }
+
     private fun selfSeekTo(index: Int, ms: Long) { seekOrigin.self(); exo.seekTo(index, ms); handler.post { seekOrigin.clear() } }
 
     /** The app was swiped away (PlaybackService): a line being said stops with the music. */
@@ -918,6 +975,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 (mediaItem?.localConfiguration?.tag as? Track)?.let { startedItem(it) }
                 if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && (sleepMode == SleepMode.END_OF_TRACK || sleepMode == SleepMode.END_OF_ALBUM)) sleepFired()
                 reviewQuality(); adaptUpcoming(); schedulePrefetch(); freePlayed()
+                rememberPrevious(mediaItem)
+                handler.post { offlineSkipAhead() }
                 djChanged(mediaItem?.localConfiguration?.tag as? Track, reason)
                 // a song ending on its own: a Jam moves the whole group on instead (see Jam)
                 if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) onAutoAdvance?.invoke()
@@ -1033,7 +1092,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     private val persistSoon = Runnable { persistNow(onlyIfChanged = true) }
     private val persistTick = object : Runnable {
         // and, while a song is still coming in, starts fetching the next songs' starts once it has enough in hand (no loading change says so)
-        override fun run() { persistNow(onlyIfChanged = true); if (exo.isLoading) schedulePrefetch(); refreshSignal(); if (exo.isPlaying) handler.postDelayed(this, 5_000L) }
+        override fun run() { persistNow(onlyIfChanged = true); if (exo.isLoading) schedulePrefetch(); refreshSignal(); checkMidSwap(); if (exo.isPlaying) handler.postDelayed(this, 5_000L) }
     }
     /** Writes the queue, the current song and the position (in the background). Never writes an empty queue: a cleared player keeps the last state. */
     fun persistNow(onlyIfChanged: Boolean = false) {
@@ -1489,7 +1548,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         // Next presses still settling belong to the old queue: they would land in the middle of this one (the car's Next then a playlist)
         dropBurst()
         // a new queue: the DJ's "this queue" switch goes back to untouched, and nothing from the old queue is said
-        this.contextId = contextId; dj.newQueue(); djVoice?.clear(); refreshDjSettingsSoon(); autoplayPaths.clear(); queueGen++
+        this.contextId = contextId; dj.newQueue(); djVoice?.clear(); refreshDjSettingsSoon(); autoplayPaths.clear(); putBack.clear(); queueGen++
         if (shuffle != null) { prefs.shuffle = shuffle; applyModes() }
         val gen = queueGen
         // on a weak line or none, what is on the phone plays first (owner, 9 Dec: "play my favs" played songs that weren't downloaded, which then
@@ -1573,7 +1632,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         if (list.isEmpty()) return
         queue = list
         dropBurst()
-        contextId = null; dj.newQueue(); djVoice?.clear(); refreshDjSettingsSoon(); queueGen++
+        contextId = null; dj.newQueue(); djVoice?.clear(); refreshDjSettingsSoon(); putBack.clear(); queueGen++
         exo.setMediaItems(list.map(::item), index.coerceIn(0, list.lastIndex), positionMs.coerceAtLeast(0))
         if (exo.shuffleModeEnabled) setShuffleOrderQuiet(QueueShuffle.start(list.size, index.coerceIn(0, list.lastIndex), weight = lean { list.getOrNull(it) }))
         exo.prepare(); if (paused) exo.pause() else exo.play()
@@ -1676,12 +1735,22 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     val usingDataSaver: Boolean get() = exo.currentMediaItem?.let { isHls(it) } == true
 
     /** The stream ran dry while playing: only logged now (how often, where), for the next audit. */
+    /** While the song stays dry (not playing, so the 5 s tick is off): the signal and a switch to the banked copy are looked at every 2 s. */
+    private val dryCheck = object : Runnable {
+        override fun run() {
+            if (exo.playbackState != Player.STATE_BUFFERING || !exo.playWhenReady) return
+            refreshSignal(); checkMidSwap(stalled = true); handler.postDelayed(this, 2_000L)
+        }
+    }
+
     private fun registerStall() {
         val now = System.currentTimeMillis()
         stalls.addLast(now)
         while (stalls.isNotEmpty() && now - stalls.first() > 120_000) stalls.removeFirst()
         android.util.Log.w("FLACie", "stream stall #${stalls.size} in 2 min at ${exo.currentPosition}ms on ${current?.title}, ${exo.totalBufferedDuration}ms buffered")
         Diag.add("stall", "#${stalls.size} in 2 min at ${exo.currentPosition / 1000}s of \"${current?.title}\" (${exo.totalBufferedDuration}ms buffered)")
+        refreshSignal(); checkMidSwap(stalled = true)
+        handler.removeCallbacks(dryCheck); handler.postDelayed(dryCheck, 2_000L)
     }
 
     /** A streamed song (playing or next) is still coming in: the download queue (songs kept offline) holds back meanwhile, so the two don't share a
@@ -1745,12 +1814,117 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         } else if (state != Player.STATE_BUFFERING) { startLoad = null; handler.removeCallbacks(startCheck) }
     }
 
-    /** The next song in the queue that plays from the phone (downloaded: a file or content address), or -1. */
-    private fun nextLocalIndex(): Int {
-        val from = exo.currentMediaItemIndex + 1
-        for (i in from until exo.mediaItemCount) { val sch = exo.getMediaItemAt(i).localConfiguration?.uri?.scheme; if (sch == "file" || sch == "content") return i }
-        return -1
+    /** The next song in play order (shuffle too) that plays without signal: downloaded, or fetched whole into the cache. -1 when none. */
+    private fun nextLocalIndex(): Int = upNext(60).firstOrNull { (i, _) -> readyAt(i) }?.first ?: -1
+
+    /** [uri] is whole in the stream cache (fetched ahead, or played through). */
+    private fun wholeCached(uri: String): Boolean = try {
+        val c = StreamSupport.cache(ctx)
+        val len = androidx.media3.datasource.cache.ContentMetadata.getContentLength(c.getContentMetadata(uri))
+        len > 0 && c.isCached(uri, 0, len)
+    } catch (_: Exception) { false }
+
+    /** The queue item at [i] plays with no signal: a file on the phone, or a stream that is whole in the cache. */
+    private fun readyAt(i: Int): Boolean {
+        val u = (if (i in 0 until exo.mediaItemCount) exo.getMediaItemAt(i).localConfiguration?.uri else null) ?: return false
+        if (u.scheme == "file" || u.scheme == "content" || (StreamSupport.cacheable(u) && wholeCached(u.toString()))) return true
+        // its banked small copy counts too: the item is switched to it as it comes up ([playReadyNow], [adaptUpcoming])
+        return trackAt(i)?.let { opusUri(it)?.let(::wholeCached) } == true
     }
+
+    /** The original stream of [t] and its small Opus copy (null when Jellyfin can't make one). */
+    private fun streamUri(t: Track): String = com.ipodemu.library.JellyfinPaths.rebase(t.path, prefs.jellyfinUrl)
+    private fun opusUri(t: Track): String? = if (prefs.accountUserId.isBlank()) null else com.ipodemu.library.JellyfinPaths.opusUrl(streamUri(t), prefs.accountUserId, prefs.deviceId)
+    /** [t]'s small copy is banked whole and its original isn't. */
+    private fun bankedOnly(t: Track): Boolean = opusUri(t)?.let(::wholeCached) == true && !wholeCached(streamUri(t))
+
+    /** [t] plays with no signal: downloaded, the phone's own music, or whole in the cache in either of the versions it streams as. The lists dim the
+     *  rest when there is no signal (as Spotify greys them), and the offline mix picks from these. */
+    fun onPhone(t: Track): Boolean {
+        if (t.path.startsWith("content:") || t.path.startsWith("file:") || t.path.startsWith("/")) return true
+        if (App.of(ctx).offline.localFile(t) != null) return true
+        if (wholeCached(streamUri(t))) return true
+        return opusUri(t)?.let(::wholeCached) == true
+    }
+
+    /** Songs that would not start and were put back behind the next song ([KeepPlan.giveUp]), by path, for this queue. */
+    private val putBack = HashMap<String, Int>()
+
+    /** The song at [ready] plays now, and the stuck song at [stuck] plays right after it ([QueueEdit.bringForward]): nothing is lost. */
+    private fun playReadyNow(stuck: Int, ready: Int) {
+        val at = if (exo.shuffleModeEnabled) {
+            setShuffleOrderQuiet(QueueEdit.bringForward(playOrderNow(), stuck, ready)); ready
+        } else {
+            val to = if (ready > stuck) stuck else stuck - 1
+            exo.moveMediaItem(ready, to); to
+        }
+        // the song that's ready may be ready as its banked small copy: its item follows what it plays from now
+        trackAt(at)?.let { t -> val fresh = item(t); if (fresh.localConfiguration?.uri != exo.getMediaItemAt(at).localConfiguration?.uri) exo.replaceMediaItem(at, fresh) }
+        selfSeekTo(at, 0L); exo.prepare(); edited()
+    }
+
+    /** The stuck song at [stuck] goes behind the song after it, which plays now ([QueueEdit.putBack]). */
+    private fun putStuckBack(stuck: Int) {
+        val next = if (exo.shuffleModeEnabled) {
+            val o = QueueEdit.putBack(playOrderNow(), stuck); setShuffleOrderQuiet(o); o[o.indexOf(stuck) - 1]
+        } else {
+            exo.moveMediaItem(stuck, stuck + 1); stuck
+        }
+        selfSeekTo(next, 0L); exo.prepare(); edited()
+    }
+
+    /** No signal and nothing in the queue plays without it: songs on the phone (played lately first, then downloads) go in before the stuck song,
+     *  which plays when they are done or the signal is back. Returns the first one's title, or null when the phone has none. */
+    private fun offlineMix(stuck: Int): String? {
+        val queued = (0 until exo.mediaItemCount).mapNotNull { trackAt(it)?.path }.toSet()
+        val byPath = LinkedHashMap<String, Track>()
+        for (t in recentKept() + App.of(ctx).offline.downloadedTracks()) if (t.path !in byPath && t.path !in queued) byPath[t.path] = t
+        val picked = OfflineMix.pick(byPath.keys.toList(), queued).mapNotNull { byPath[it] }.filter(::onPhone)
+        if (picked.isEmpty()) return null
+        val before = if (exo.shuffleModeEnabled) playOrderNow() else null
+        exo.addMediaItems(stuck, picked.map(::item))
+        if (before != null) setShuffleOrderQuiet(QueueEdit.insertBefore(before, stuck, picked.size))
+        selfSeekTo(stuck, 0L); exo.prepare(); edited()
+        return picked.first().title
+    }
+
+    // ---- songs played lately that are whole on the phone ([RecentKept]) ----
+    private val recentFile by lazy { File(ctx.filesDir, "recent-kept.json") }
+    @Volatile private var recent: List<Track>? = null
+    private fun recentKept(): List<Track> = recent ?: (try { QueueStore.decode(recentFile.readText())?.tracks } catch (_: Exception) { null } ?: emptyList()).also { recent = it }
+    /** [t] just played and is whole on the phone: it heads the list (saved off the main thread). */
+    private fun keptRecently(t: Track) {
+        val now = recentKept()
+        val paths = RecentKept.add(now.map { it.path }, t.path)
+        val byPath = (listOf(t) + now).associateBy { it.path }
+        val list = paths.mapNotNull { byPath[it] }
+        recent = list
+        browseExec.execute { try { recentFile.writeText(QueueStore.encode(list, 0, 0L)) } catch (_: Exception) { } }
+    }
+
+    /** The song before the current one, when the change happened: kept in the recent list if it is whole on the phone. */
+    private var previousItem: MediaItem? = null
+    private fun rememberPrevious(now: MediaItem?) {
+        val prev = previousItem
+        previousItem = now
+        val t = prev?.localConfiguration?.tag as? Track ?: return
+        val u = prev.localConfiguration?.uri ?: return
+        if (StreamSupport.cacheable(u)) browseExec.execute { if (wholeCached(u.toString())) handler.post { keptRecently(t) } }
+    }
+
+    /** No signal and the song now starting isn't on the phone: the next one that is plays at once (it was a 6 s wait), this one right after it. */
+    private fun offlineSkipAhead() {
+        val i = exo.currentMediaItemIndex
+        if (i < 0 || signal() != SignalState.OFFLINE || readyAt(i)) return
+        val r = nextLocalIndex()
+        if (r < 0) return
+        Diag.add("skip", "no signal: \"${trackAt(r)?.title}\" from the phone before \"${trackAt(i)?.title}\"")
+        android.widget.Toast.makeText(ctx, "No signal: \"${trackAt(r)?.title ?: "a song"}\" from this phone first, then \"${trackAt(i)?.title ?: "this one"}\"", android.widget.Toast.LENGTH_SHORT).show()
+        playReadyNow(i, r)
+    }
+
+    /** The playing song is stuck loading at its start (shown under it while the signal is weak). */
+    fun startingSlowly(): Boolean = startLoad?.let { android.os.SystemClock.elapsedRealtime() - it.second > 3_000 } == true
     private var startSaid = false
 
     private fun checkStart() {
@@ -1764,14 +1938,22 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         when (StartWatch.act(loading, online(), startFreshTried, exo.hasNextMediaItem(), localAhead = local >= 0, said = startSaid)) {
             StartWatch.Act.LOCAL -> {
                 val lt = exo.getMediaItemAt(local).localConfiguration?.tag as? Track
-                Diag.add("skip", "\"${t.title}\" couldn't load in ${loading / 1000}s (${if (online()) "weak signal" else "no signal"}): playing \"${lt?.title}\" from the phone")
-                android.widget.Toast.makeText(ctx, "${if (online()) "Weak signal" else "No signal"}: playing \"${lt?.title ?: "a song"}\" from this phone", android.widget.Toast.LENGTH_LONG).show()
+                Diag.add("skip", "\"${t.title}\" couldn't load in ${loading / 1000}s (${if (online()) "weak signal" else "no signal"}): playing \"${lt?.title}\" from the phone, then it")
+                android.widget.Toast.makeText(ctx, "${if (online()) "Weak signal" else "No signal"}: \"${lt?.title ?: "a song"}\" from this phone first, then \"${t.title}\"", android.widget.Toast.LENGTH_LONG).show()
                 startLoad = null
-                selfSeekTo(local, 0L); exo.prepare()
+                val stuck = exo.currentMediaItemIndex
+                playReadyNow(stuck, local)
                 return
             }
             StartWatch.Act.SAY -> {
                 startSaid = true
+                val first = offlineMix(exo.currentMediaItemIndex)
+                if (first != null) {
+                    Diag.add("skip", "no signal, nothing queued on the phone: an offline mix from the phone before \"${t.title}\"")
+                    android.widget.Toast.makeText(ctx, "No signal: playing songs on this phone. \"${t.title}\" plays when the signal is back.", android.widget.Toast.LENGTH_LONG).show()
+                    startLoad = null
+                    return
+                }
                 Diag.add("stuck", "\"${t.title}\" waiting for signal (${loading / 1000}s), nothing in the queue on the phone")
                 android.widget.Toast.makeText(ctx, "No signal: \"${t.title}\" plays when the connection is back. Downloaded songs play without signal.", android.widget.Toast.LENGTH_LONG).show()
             }
@@ -1788,6 +1970,18 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 exo.replaceMediaItem(idx, item(t)); selfSeekTo(idx, 0L); exo.prepare()
             }
             StartWatch.Act.SKIP -> {
+                val times = putBack[path] ?: 0
+                val idx = exo.currentMediaItemIndex
+                // the last song has nothing to go behind: it is skipped as before
+                val last = if (exo.shuffleModeEnabled) playOrderNow().lastOrNull() == idx else idx >= exo.mediaItemCount - 1
+                if (!last && KeepPlan.giveUp(times) == KeepPlan.GiveUp.LATER) {
+                    putBack[path] = times + 1
+                    Diag.add("skip", "\"${t.title}\" never started in ${loading / 1000}s: put back behind the next song (${times + 1})")
+                    android.widget.Toast.makeText(ctx, "Weak signal: \"${t.title}\" plays after the next song", android.widget.Toast.LENGTH_LONG).show()
+                    startLoad = null
+                    putStuckBack(exo.currentMediaItemIndex)
+                    return
+                }
                 android.util.Log.w("FLACie", "\"${t.title}\" never started (${loading}ms): skipped")
                 Diag.add("skip", "\"${t.title}\" never started in ${loading / 1000}s: skipped")
                 android.widget.Toast.makeText(ctx, "Skipped \"${t.title}\": it wouldn't load", android.widget.Toast.LENGTH_LONG).show()
@@ -1847,8 +2041,10 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         val was = signalNow
         val now = readSignal(); signalNow = now
         if (now == was) return
+        goodSince = if (now == SignalState.ONLINE) android.os.SystemClock.elapsedRealtime() else 0L
         Diag.add("signal", "${was.name.lowercase()} -> ${now.name.lowercase()}")
-        if (hasQueue) adaptUpcoming()
+        // the bank and the next original follow the line (a good line fetches the playing song's original, so it can go back to lossless)
+        if (hasQueue) { adaptUpcoming(); schedulePrefetch() }
         fire()
     }
     private val hasAlacDecoder: Boolean by lazy {
@@ -1881,21 +2077,23 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         Diag.add("quality", "line ${bandwidth.bitrateEstimate / 1000} kbps: the next songs are ${if (p == StreamQuality.Pick.OPUS) "Opus 128k" else "full quality"}")
     }
 
-    /** The streamed songs whose start (or all) was fetched ahead or that have played, until they are freed ([freePlayed]): no song stays on the phone after it has played. */
+    /** The streamed songs whose start (or all) was fetched ahead or that have played, until [freePlayed] looks at them: starts and bits are freed, whole songs stay. */
     private val cachedAhead = LinkedHashSet<String>()
 
-    /** Frees what is behind us: songs played or skipped past leave the cache; the playing song and the next four stay. Songs to keep are Offline downloads. */
+    /** Frees what is behind us that isn't a whole song: starts fetched for a skip and bits of songs skipped past. Whole songs stay for replay and no signal. */
     private fun freePlayed() {
         val i = exo.currentMediaItemIndex
         if (i < 0 || i >= exo.mediaItemCount) return
         fun uriAt(k: Int) = exo.getMediaItemAt(k).localConfiguration?.uri
         val here = uriAt(i)
         if (here != null && StreamSupport.cacheable(here)) cachedAhead.add(here.toString())
-        val wanted = (listOf(i) + upNext(4).map { it.first }).mapNotNull { uriAt(it)?.toString() }
-        val stale = NextBuffer.stale(cachedAhead, wanted)
-        if (stale.isEmpty()) return
-        cachedAhead.removeAll(stale.toSet())
-        browseExec.execute { for (u in stale) try { StreamSupport.cache(ctx).removeResource(u) } catch (_: Exception) { } }
+        val wanted = (listOf(i) + upNext(AheadPlan.MAX_SONGS).map { it.first }).mapNotNull { uriAt(it)?.toString() }.toSet()
+        val gone = cachedAhead.filter { it !in wanted }
+        if (gone.isEmpty()) return
+        cachedAhead.removeAll(gone.toSet())
+        // a song whole on the phone stays (played, or fetched ahead and then skipped past): the cache's cap throws out the oldest. Only starts and
+        // broken bits are freed ([KeepPlan]); it used to free every song once it had played.
+        browseExec.execute { for (u in KeepPlan.stale(gone, wanted) { wholeCached(it) }) try { StreamSupport.cache(ctx).removeResource(u) } catch (_: Exception) { } }
     }
 
     /**
@@ -1923,14 +2121,32 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
      */
     private var lastPrefetchAsk = ""
     private fun schedulePrefetch() {
-        val n = PrefetchPlan.count(dataSaver, netWatch.metered, exo.isLoading)
-        val ups = upNext(4).mapNotNull { (i, _) -> exo.getMediaItemAt(i).localConfiguration?.uri?.toString() }
+        // the next song's original whole on a good line (lossless as usual), then 40 minutes banked as small Opus copies made by the server ([AheadPlan]):
+        // a dead zone plays from the bank. It was two or three FLACs ahead (150 MB+), and on a weak line nothing at all (the Opus copy wasn't cached)
+        val sig = signal()
+        val budget = AheadPlan.budgetMs(dataSaver, exo.isLoading)
+        val n = if (budget > 0) 1 else 0
+        val upTracks = upNext(AheadPlan.MAX_SONGS)
+        fun itemUri(i: Int) = exo.getMediaItemAt(i).localConfiguration?.uri?.toString()
+        val ups = upTracks.mapNotNull { (i, _) -> itemUri(i) }
+        val first = upTracks.firstOrNull()?.let { (i, _) -> itemUri(i) }
+            ?.takeIf { AheadPlan.originalNext(sig == SignalState.ONLINE, dataSaver, exo.isLoading) && StreamSupport.cacheable(Uri.parse(it)) && !StreamQuality.isOpusUri(it) && !wholeCached(it) }
+        // a downloaded song counts toward the minutes by its file (not fetched); every other song by its small copy (or its own address when there is none)
+        val bankList = upTracks.mapNotNull { (i, t) ->
+            val own = itemUri(i)
+            (if (own != null && Uri.parse(own).scheme.let { it == "file" || it == "content" }) own else opusUri(t) ?: own)?.let { it to t.durationMs }
+        }
         val heads = PrefetchPlan.heads(dataSaver, exo.isLoading, exo.totalBufferedDuration)
         // the same request again (the tick above asks every 5 s) would cancel the one under way and start it over
-        val ask = "$n|$heads|" + ups.joinToString("|")
+        val ask = "$budget|$heads|$first|${current?.path}|${exo.currentMediaItem?.localConfiguration?.uri}|$sig|" + bankList.joinToString("|") { it.first }
         if (ask == lastPrefetchAsk) return
         lastPrefetchAsk = ask
-        val ahead = PrefetchPlan.targets(ups, if (n == 0) heads else n) { StreamSupport.cacheable(Uri.parse(it)) }
+        val cur = current
+        val curItem = exo.currentMediaItem?.localConfiguration?.uri?.toString()
+        val upgrade = if (cur != null && curItem != null && StreamQuality.isOpusUri(curItem) && sig == SignalState.ONLINE && prefs.streamQuality == 0 && !dataSaver)
+            streamUri(cur).takeIf { !wholeCached(it) } else null
+        val ahead = if (budget > 0) listOfNotNull(upgrade, first) + AheadPlan.targets(bankList, budget) { StreamSupport.cacheable(Uri.parse(it)) && !wholeCached(it) }
+            else PrefetchPlan.targets(ups, heads) { StreamSupport.cacheable(Uri.parse(it)) }
         cachedAhead.addAll(ahead)
         // while the playing song still loads: just the starts of the next two (a skip then plays at once); once it has stopped: the whole songs
         if (n == 0 && heads > 0) prefetcher.fetch(ahead.map(Uri::parse), upNext(heads).maxOfOrNull { (_, t) -> NextBuffer.headBytes(t.size, t.durationMs) } ?: PrefetchPlan.HEAD_BYTES)
@@ -1959,7 +2175,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         // a song kept offline plays from its file (unless this phone needs the server to convert it): no network, no data used, no waiting
         val local = !own && !transcode && t.path !in freshPaths && App.of(ctx).offline.localFile(t) != null
         val opusPossible = prefs.accountUserId.isNotBlank() && com.ipodemu.library.JellyfinPaths.idOf(t.path) != null && t.path !in opusFailed
-        return PlaySource.choose(own, local, transcode, dataSaver, hlsUri(t) != null, StreamQuality.opusNow(prefs.streamQuality, StreamQuality.withSignal(autoPick, signal())), opusPossible)
+        val banked = opusPossible && !local && !transcode && signal() != SignalState.ONLINE && bankedOnly(t)
+        return PlaySource.choose(own, local, transcode, dataSaver, hlsUri(t) != null, StreamQuality.opusNow(prefs.streamQuality, StreamQuality.withSignal(autoPick, signal())), opusPossible, banked)
     }
 
     /** The queue item of [t]. Every queue is built through here (a list played on the phone, the car's lists and voice requests, Autoplay, a queue

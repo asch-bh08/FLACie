@@ -68,10 +68,12 @@ class SignalMeter(private val clock: () -> Long) {
 /** What is said about the line: on Now Playing, the mini bar and the car, and when the DJ changes voice. A good line says nothing. Pure, unit-tested. */
 object SignalText {
     /** The line under the song on the phone: why, and what the player does about it. */
-    fun line(state: SignalState, currentLocal: Boolean, lowQuality: Boolean): String? = when (state) {
+    fun line(state: SignalState, currentLocal: Boolean, lowQuality: Boolean, starting: Boolean = false): String? = when (state) {
         SignalState.ONLINE -> null
-        SignalState.OFFLINE -> if (currentLocal) "No signal · playing your downloads" else "No signal · waiting to stream this song"
+        SignalState.OFFLINE -> if (currentLocal) "No signal · playing songs on this phone" else "No signal · waiting to stream this song"
         SignalState.WEAK -> when {
+            // stuck at its start: say what happens next, so the spinner never looks endless (a song on the phone plays if it takes too long)
+            starting && !currentLocal -> "Weak signal · still loading, trying again"
             lowQuality && !currentLocal -> "Weak signal · lower quality to keep playing"
             currentLocal -> "Weak signal · downloaded songs first"
             else -> "Weak signal"

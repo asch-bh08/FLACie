@@ -2,6 +2,7 @@ package com.ipodemu.player
 
 import androidx.compose.ui.semantics.clearAndSetSemantics
 
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
 
 import androidx.compose.ui.semantics.contentDescription
@@ -545,6 +546,7 @@ fun TrackRow(
     val look = LocalPlaylistLook.current
     val cloud = t.source == com.ipodemu.library.TrackSource.CLOUD
     val tagged = isTagged(t, showNew = !badgeShown && look == null)
+    val offlineDim = snap.signal == com.ipodemu.playback.SignalState.OFFLINE && !remember(t.path, snap.signal) { app.player.onPhone(t) }
     val right = remember(t, fav, rCode, hw) { if (hw) null else swipeAction(rCode, app, t, fav, ctx) }
     val left = remember(t, fav, lCode, hw) { if (hw) null else swipeAction(lCode, app, t, fav, ctx) }
     SwipeRow(right = right, left = left, modifier = modifier) {
@@ -555,7 +557,9 @@ fun TrackRow(
     IpodRow(onClick = tap, onLong = { openTrackSheet(app, nav, t, sheetExtra + (sheetExtraFor?.invoke(t) ?: emptyList())) }, height = if (tagged) (if (look != null) 80.dp else 74.dp) else if (look != null) 60.dp else 56.dp,
         // the playing song lit in every list (item 23): a playlist with a look uses its cover's colour, every other list (album, Favourites,
         // search, Explore) the accent
-        modifier = Modifier.playlistNowRow(look, isCurrent).then(if (look == null && isCurrent) Modifier.clip(RoundedCornerShape(16.dp)).background(sc.accent.copy(alpha = .14f)) else Modifier),
+        modifier = Modifier.playlistNowRow(look, isCurrent).then(if (look == null && isCurrent) Modifier.clip(RoundedCornerShape(16.dp)).background(sc.accent.copy(alpha = .14f)) else Modifier)
+            // no signal: a song that isn't on the phone is dimmed (as Spotify greys it); a tap still queues it, it plays when the signal is back
+            .then(if (offlineDim) Modifier.alpha(.42f) else Modifier),
         leading = {
             // choosing several songs: the cover stays, with a tick on it (an album's numbered list gets the tick alone)
             if (picked != null && showArt) Box(Modifier.size(42.dp)) {

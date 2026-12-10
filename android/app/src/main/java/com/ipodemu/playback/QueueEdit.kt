@@ -80,6 +80,35 @@ object QueueEdit {
      *  (the player's own shuffle put Autoplay's songs at random places, some already passed, and the music stopped). */
     fun appendOrder(order: IntArray, added: Int): IntArray = IntArray(order.size + added) { if (it < order.size) order[it] else it }
 
+    /** A play order with the song [ready] (queue index) moved in front of the song [stuck], which then plays right after it (a song that won't load
+     *  gives way to one on the phone and isn't lost: [KeepPlan]). Unchanged when either is not in [order]. */
+    fun bringForward(order: IntArray, stuck: Int, ready: Int): IntArray {
+        val at = order.indexOf(stuck)
+        if (at < 0 || ready !in order || ready == stuck) return order
+        val rest = order.filter { it != ready }.toMutableList()
+        rest.add(rest.indexOf(stuck), ready)
+        return rest.toIntArray()
+    }
+
+    /** The play order after [k] songs were inserted into the queue at queue index [at] (before the song that was there, [OfflineMix]): the songs from
+     *  [at] on move up by [k], and the new ones play, in their order, just before that song. */
+    fun insertBefore(order: IntArray, at: Int, k: Int): IntArray {
+        if (k <= 0) return order
+        val shifted = order.map { if (it >= at) it + k else it }.toMutableList()
+        val pos = shifted.indexOf(at + k).let { if (it < 0) shifted.size else it }
+        shifted.addAll(pos, (at until at + k).toList())
+        return shifted.toIntArray()
+    }
+
+    /** A play order with the song [stuck] moved one place later, behind the song that followed it. Unchanged when it is last or not there. */
+    fun putBack(order: IntArray, stuck: Int): IntArray {
+        val at = order.indexOf(stuck)
+        if (at < 0 || at == order.size - 1) return order
+        val out = order.copyOf()
+        out[at] = out[at + 1]; out[at + 1] = stuck
+        return out
+    }
+
     fun upcoming(order: IntArray, current: Int, repeatAll: Boolean): List<Int> {
         val p = order.indexOf(current)
         if (p < 0) return emptyList()

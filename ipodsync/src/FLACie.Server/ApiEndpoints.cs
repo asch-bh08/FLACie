@@ -272,7 +272,7 @@ public static class ApiEndpoints
             // {"url"}: the song at a SoundCloud or YouTube link (owner, 8 Nov), named from its page
             if (Str("url", 600) is { } songUrl)
             {
-                if (PlaylistLinks.SongLink(songUrl) is null) return Results.BadRequest(new { error = "That isn't a SoundCloud or YouTube song link." });
+                if (PlaylistLinks.SongLink(songUrl) is null) return Results.BadRequest(new { error = "That isn't a song link FLACie can get (SoundCloud, YouTube, Bandcamp, Mixcloud, TikTok and more)." });
                 return downloads.StartLink(s, songUrl, Str("title", 300), Str("artist", 300), Str("art", 600)) is { } lj ? Results.Json(new { id = lj.Id }) : Results.Json(new { error = DownloadManager.OffMessage }, statusCode: 403);
             }
             var artist = Str("artist", 200); var title = Str("title", 200);

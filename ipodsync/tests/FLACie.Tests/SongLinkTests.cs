@@ -30,7 +30,30 @@ public class SongLinkTests
     [InlineData("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL1234567890ab")]   // a video in a playlist: the playlist import
     [InlineData("http://soundcloud.com/someproducer/dreamer-remix")]           // not https
     [InlineData("https://evil.example/soundcloud.com/a/b")]
+    [InlineData("https://bandcamp.com")]                                      // a site's home page
+    [InlineData("https://x.com.evil.example/a/status/1")]                     // not the site, only named like it
+    [InlineData("https://open.spotify.com/track/abc")]                         // copy-protected: yt-dlp can't get it
+    [InlineData("http://artist.bandcamp.com/track/song")]                      // not https
+    [InlineData("https://user:pw@vimeo.com/123")]
     [InlineData("dreamer remix")]
     [InlineData("")]
     public void Other_text_is_not(string url) => Assert.Null(PlaylistLinks.SongLink(url));
+
+    // owner, 10 Dec: "add a lot of sites" — more music sites and short-video sites, fetched as they are (yt-dlp's own extractor for each)
+    [Theory]
+    [InlineData("https://someartist.bandcamp.com/track/a-song", "Bandcamp")]
+    [InlineData("https://www.mixcloud.com/somedj/summer-mix/", "Mixcloud")]
+    [InlineData("https://vm.tiktok.com/ZN8CPXXhG/", "TikTok")]
+    [InlineData("https://www.tiktok.com/@someone/video/7400000000000000000", "TikTok")]
+    [InlineData("https://www.instagram.com/reel/Cabc123/", "Instagram")]
+    [InlineData("https://x.com/someone/status/1800000000000000000", "X")]
+    [InlineData("https://archive.org/details/some-concert", "Internet Archive")]
+    [InlineData("https://vimeo.com/123456", "Vimeo")]
+    public void More_sites_are_song_links(string url, string service)
+    {
+        var l = PlaylistLinks.SongLink(url);
+        Assert.NotNull(l);
+        Assert.Equal(url, l!.Url);
+        Assert.Equal(service, l.Service);
+    }
 }

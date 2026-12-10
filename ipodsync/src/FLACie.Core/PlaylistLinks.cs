@@ -59,7 +59,32 @@ public static partial class PlaylistLinks
     private static partial Regex YouTubeVideo();
     static readonly HashSet<string> NotTracks = new(StringComparer.OrdinalIgnoreCase) { "sets", "tracks", "albums", "reposts", "likes", "followers", "following", "popular-tracks", "comments" };
 
-    /// <summary>A SoundCloud track or a YouTube video (not a set, a playlist or a profile), else null.</summary>
+    /// <summary>More sites a song link may come from (owner, 10 Dec: "add a lot of sites that can easily be added as fallbacks"): music sites, and
+    /// short-video and video sites whose clips carry a song. flacie-ytdl fetches them with yt-dlp, its own extractor for each site only (never its
+    /// catch-all for any page), and keeps the sound. Its own copy of this list (LINK_SITES in tools/ytdl/server.py) must match. Copy-protected
+    /// services (Spotify, Apple Music, Tidal, Deezer, Qobuz) are not here: yt-dlp can't get them.</summary>
+    public static readonly (string Host, string Name)[] MoreSongSites =
+    [
+        ("bandcamp.com", "Bandcamp"), ("mixcloud.com", "Mixcloud"), ("audiomack.com", "Audiomack"), ("audius.co", "Audius"), ("hearthis.at", "hearthis.at"),
+        ("archive.org", "Internet Archive"), ("jamendo.com", "Jamendo"), ("newgrounds.com", "Newgrounds"),
+        ("tiktok.com", "TikTok"), ("instagram.com", "Instagram"), ("x.com", "X"), ("twitter.com", "X"), ("reddit.com", "Reddit"), ("redd.it", "Reddit"),
+        ("facebook.com", "Facebook"), ("fb.watch", "Facebook"), ("tumblr.com", "Tumblr"), ("pinterest.com", "Pinterest"), ("pin.it", "Pinterest"),
+        ("snapchat.com", "Snapchat"), ("9gag.com", "9GAG"), ("imgur.com", "Imgur"),
+        ("vimeo.com", "Vimeo"), ("dailymotion.com", "Dailymotion"), ("dai.ly", "Dailymotion"), ("twitch.tv", "Twitch"), ("kick.com", "Kick"),
+        ("bilibili.com", "Bilibili"), ("b23.tv", "Bilibili"), ("nicovideo.jp", "Niconico"), ("nico.ms", "Niconico"), ("streamable.com", "Streamable"),
+        ("odysee.com", "Odysee"), ("rumble.com", "Rumble"), ("vk.com", "VK"), ("ok.ru", "OK"),
+    ];
+
+    /// <summary>The name of the site a link is on, if it is one of <see cref="MoreSongSites"/> (the site or one of its subdomains, https, more than the home page).</summary>
+    public static string? MoreSongSite(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme != Uri.UriSchemeHttps || u.AbsolutePath.Trim('/').Length == 0 || u.UserInfo.Length > 0 || !u.IsDefaultPort) return null;
+        var h = u.Host.ToLowerInvariant();
+        foreach (var (host, name) in MoreSongSites) if (h == host || h.EndsWith("." + host, StringComparison.Ordinal)) return name;
+        return null;
+    }
+
+    /// <summary>A SoundCloud track or a YouTube video (not a set, a playlist or a profile), or a link on one of <see cref="MoreSongSites"/>, else null.</summary>
     public static Song? SongLink(string? text)
     {
         var u = (text ?? "").Trim();
@@ -69,7 +94,9 @@ public static partial class PlaylistLinks
             return new($"https://soundcloud.com/{sc.Groups[1].Value}/{sc.Groups[2].Value}", "SoundCloud");
         if (YouTubeVideo().Match(u) is { Success: true } y && !u.Contains("list=", StringComparison.OrdinalIgnoreCase))
             return new($"https://www.youtube.com/watch?v={y.Groups[1].Value}", "YouTube");
-        return null;
+        var host = Uri.TryCreate(u, UriKind.Absolute, out var parsed) ? parsed.Host.ToLowerInvariant() : "";
+        if (host.EndsWith("youtube.com") || host == "youtu.be" || host.EndsWith("soundcloud.com")) return null;   // those two only as above
+        return MoreSongSite(u) is { } site ? new(u, site) : null;
     }
 
     public static Link? Recognise(string? url)

@@ -551,11 +551,54 @@ def fetch_sc_fast(url, to_dir):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+# More sites a song link may come from (owner, 10 Dec: "add a lot of sites"): FLACie.Core PlaylistLinks.MoreSongSites is the same list, keep them
+# matched. Fetched with yt-dlp's own extractor for each site only (--use-extractors all,-generic: never its catch-all, which would fetch any page
+# a redirect points at), sound only (-x keeps the codec the site serves).
+LINK_SITES = {
+    "bandcamp.com": "Bandcamp", "mixcloud.com": "Mixcloud", "audiomack.com": "Audiomack", "audius.co": "Audius", "hearthis.at": "hearthis.at",
+    "archive.org": "Internet Archive", "jamendo.com": "Jamendo", "newgrounds.com": "Newgrounds",
+    "tiktok.com": "TikTok", "instagram.com": "Instagram", "x.com": "X", "twitter.com": "X", "reddit.com": "Reddit", "redd.it": "Reddit",
+    "facebook.com": "Facebook", "fb.watch": "Facebook", "tumblr.com": "Tumblr", "pinterest.com": "Pinterest", "pin.it": "Pinterest",
+    "snapchat.com": "Snapchat", "9gag.com": "9GAG", "imgur.com": "Imgur",
+    "vimeo.com": "Vimeo", "dailymotion.com": "Dailymotion", "dai.ly": "Dailymotion", "twitch.tv": "Twitch", "kick.com": "Kick",
+    "bilibili.com": "Bilibili", "b23.tv": "Bilibili", "nicovideo.jp": "Niconico", "nico.ms": "Niconico", "streamable.com": "Streamable",
+    "odysee.com": "Odysee", "rumble.com": "Rumble", "vk.com": "VK", "ok.ru": "OK",
+}
+SOCIAL_NOISE = re.compile(r"(?:#\w+|@\w+|\|\|+|[\U0001F000-\U0001FFFF\u2600-\u27BF\uFE0F])")
+
+
+def link_site(url):
+    """The site's name for a link on one of LINK_SITES (https, the site or a subdomain, more than its home page), else None."""
+    try:
+        u = urllib.parse.urlparse(url)
+    except ValueError:
+        return None
+    h = (u.hostname or "").lower()
+    if u.scheme != "https" or not u.path.strip("/") or u.username or u.port:
+        return None
+    for host, name in LINK_SITES.items():
+        if h == host or h.endswith("." + host):
+            return name
+    return None
+
+
+def name_from_info(info):
+    """Artist and title for a link from another site: the track and artist the site names (Bandcamp, and the sound under a TikTok), else the
+    title split as for SoundCloud, with hashtags, @names and emoji taken out."""
+    artist = info.get("artist") or ", ".join(info.get("artists") or []) or info.get("creator") or ""
+    # (TikTok names a home-made sound "original sound" or "original sound - <user>": that is no song name)
+    if info.get("track") and artist and not re.match(r"(?i)^(original sound|som original|sonido original|son original|suono originale)\b", info["track"].strip()):
+        return artist.strip(), info["track"].strip()
+    title = re.sub(r"\s{2,}", " ", SOCIAL_NOISE.sub(" ", info.get("title") or "")).strip(" -|")
+    return split_title(title, info.get("uploader") or info.get("channel") or "")
+
+
 def fetch_url(url, to_dir):
     """POST /ytdl {"url", "toDir"} (owner, 8 Nov): exactly the song at a SoundCloud or YouTube link, filed as Artist/Artist - Title (SoundCloud|YouTube).ext
     under [to_dir]. Answers the artist and title it was filed under and its path from the library root."""
-    if not playlist_allowed(url):
-        raise ValueError("only https SoundCloud and YouTube links")
+    site = None if playlist_allowed(url) else link_site(url)
+    if not playlist_allowed(url) and not site:
+        raise ValueError("not a song link from a site FLACie can get")
     if "soundcloud.com" in (urllib.parse.urlparse(url).hostname or ""):
         try:
             got = fetch_sc_fast(url, to_dir)
@@ -564,23 +607,28 @@ def fetch_url(url, to_dir):
         except Exception as e:  # noqa: BLE001 - yt-dlp below still has its chance
             print(f"fast SoundCloud download failed ({e}); yt-dlp instead: {url}", flush=True)
     t_slow = time.monotonic()
-    p = subprocess.run(["yt-dlp", "--no-warnings", "--no-playlist", "-J", url], capture_output=True, text=True, timeout=60)
+    only = ["--use-extractors", "all,-generic"] if site else []
+    p = subprocess.run(["yt-dlp", "--no-warnings", "--no-playlist", *only, "-J", url], capture_output=True, text=True, timeout=60)
     if p.returncode != 0:
         raise LookupError((p.stderr or "could not read that link").strip().splitlines()[-1][:200] if (p.stderr or "").strip() else "could not read that link")
     info = json.loads(p.stdout)
     sc = "soundcloud.com" in (urllib.parse.urlparse(url).hostname or "")
-    artist, title = split_title(info.get("title") or "", info.get("artist") or info.get("uploader") or info.get("channel") or "")
+    if site:
+        artist, title = name_from_info(info)
+    else:
+        artist, title = split_title(info.get("title") or "", info.get("artist") or info.get("uploader") or info.get("channel") or "")
     a = clean_name(artist)
-    rel = "/".join(x for x in [to_dir.strip("/"), a, f"{a} - {clean_name(title)} ({'SoundCloud' if sc else 'YouTube'})"] if x)
+    rel = "/".join(x for x in [to_dir.strip("/"), a, f"{a} - {clean_name(title)} ({site or ('SoundCloud' if sc else 'YouTube')})"] if x)
     dest_noext = resolve(rel)
-    for ext in ("m4a", "opus", "mp3", "webm", "wav", "flac", "aiff"):
+    for ext in ("m4a", "opus", "mp3", "webm", "wav", "flac", "aiff", "ogg", "aac"):
         if os.path.exists(f"{dest_noext}.{ext}"):
             return {"ok": True, "ext": ext, "existing": True, "artist": artist, "title": title, "path": f"{rel}.{ext}", "durationSec": int(info.get("duration") or 0)}
     tmp = tempfile.mkdtemp(prefix="ytdl-")
     try:
-        d = subprocess.run(["yt-dlp", "--no-warnings", "--no-playlist", "-f", "download/bestaudio" if sc else "bestaudio[ext=m4a]/bestaudio", "--max-filesize", "80M",
+        fmt = ["-f", "bestaudio[acodec=flac]/bestaudio/best", "-x"] if site else ["-f", "download/bestaudio" if sc else "bestaudio[ext=m4a]/bestaudio"]
+        d = subprocess.run(["yt-dlp", "--no-warnings", "--no-playlist", *only, *fmt, "--max-filesize", "80M",
                             "-o", os.path.join(tmp, "a.%(ext)s"), url], capture_output=True, text=True, timeout=170)
-        files = [f for f in os.listdir(tmp) if f.startswith("a.")]
+        files = [f for f in os.listdir(tmp) if f.startswith("a.") and not f.endswith((".part", ".ytdl"))]
         if d.returncode != 0 or not files:
             raise RuntimeError((d.stderr or "").strip().splitlines()[-1][:200] if (d.stderr or "").strip() else "download failed")
         src = os.path.join(tmp, files[0])

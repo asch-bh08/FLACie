@@ -165,7 +165,10 @@ for (const [name, w, h, dpr] of sizes) {
       await expect(rep).toHaveAttribute('aria-label', 'Repeat one');
       if (phone) await page.locator('.ls-actions').getByRole('button', { name: 'Info', exact: true }).click();   // Info is a button again (28 Nov)
       else await page.locator('.ls-seg [role=tab]', { hasText: 'Info' }).click();
-      await expect(page.locator('.info .graph-box')).toBeVisible({ timeout: 20_000 });
+      await expect(page.locator('.info .graph-box')).toBeAttached({ timeout: 20_000 });
+      // the visualisers sit under the details since 9 Dec (owner): scrolled to, as you would, then they must fit whole
+      await page.locator('.info .viz-sec').evaluate((e) => (e.querySelector('canvas, .bars') ?? e).scrollIntoView({ block: 'center' }));
+      await page.waitForTimeout(400);
       problems.push(...await graph(page, 'Info'));
       if (!phone) {
         // the controls stay where they are while Info is open beside the cover

@@ -146,7 +146,9 @@ for (const [w, h] of [[1280, 720], [1440, 900]]) {
       // where it plays from is a small chip beside the format, not a card in Info; the graph comes first
       await expect(page.locator('.info-from')).toHaveCount(0);
       await expect(page.locator('.ls-chips .ls-from')).not.toBeEmpty();
-      expect(await page.locator('.info > *').first().getAttribute('class')).toContain('graph-box');
+      // owner, 9 Dec: the song's details first, the visualisers in their own section after them
+      expect(await page.locator('.info > *').first().getAttribute('class')).toContain('info-file');
+      expect(await page.locator('.info > .viz-sec .graph-box').count()).toBe(1);
       await expect(page.locator('.info-stats .stat', { hasText: 'kHz rate' })).toBeVisible();
       const tabs = (await page.locator('.graph-tabs [role=tab]').allInnerTexts()).map((t) => t.trim());
       expect(tabs.slice(0, 3)).toEqual(['Spectrum', 'Visualizer', 'Spectrogram']);

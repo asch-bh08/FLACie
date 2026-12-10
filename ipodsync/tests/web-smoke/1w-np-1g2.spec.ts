@@ -39,7 +39,7 @@ test('phone: the row of quiet actions is Lyrics, Info, More (shuffle and repeat 
   await openPlayer(page, 390, 844);
   // icons only since 28 Nov (owner: "no labels on the obvious stuff"): their names are their labels
   const words = await page.locator('.ls-actions > .ls-slot, .ls-actions .ls-more-btn').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
-  expect(words).toEqual(['Lyrics', 'Info', 'More options']);
+  expect(words).toEqual(['Lyrics', 'Visualisers', 'Info', 'More options']);   // (Visualisers: their own button since 10 Dec, owner)
   expect((await page.locator('.ls-actions').innerText()).trim()).toBe('');
   // Info opens the Info pane (owner, 28 Nov: "where's Info")
   await page.locator('.ls-actions').getByRole('button', { name: 'Info', exact: true }).click();

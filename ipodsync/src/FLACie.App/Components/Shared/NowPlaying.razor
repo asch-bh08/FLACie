@@ -610,7 +610,18 @@
         {
             // a burst of skips must not ask Jellyfin about every song it passes: a song whose facts are not known yet waits a moment, and is dropped if the queue moved on
             if (!Infos.IsCached(t)) { await Task.Delay(300, ct); if (infoFor != t.Path) return; }
-            var got = await Infos.GetAsync(Session, t, ct: ct);
+            // a busy Jellyfin can hold the read at its gate for ever: after 20 s the panels stop saying "Reading the file…" (10 Dec)
+            MediaInfo got;
+            using (var limit = CancellationTokenSource.CreateLinkedTokenSource(ct))
+            {
+                limit.CancelAfter(TimeSpan.FromSeconds(20));
+                try { got = await Infos.GetAsync(Session, t, ct: limit.Token); }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                {
+                    if (infoFor == t.Path) { infoLoading = false; await InvokeAsync(StateHasChanged); }
+                    return;
+                }
+            }
             if (infoFor == t.Path) { info = got; infoLoading = false; }
             await InvokeAsync(StateHasChanged);
             // the source could not tell yet (nothing was cached): ask again a few times, for this song only, so a hiccup never leaves a guess on screen
@@ -623,6 +634,9 @@
             }
         }
         catch (OperationCanceledException) { }
+        // a read that fails (the server can't find the file yet, 10 Dec: the library fixer rewrote ~6,000 files before a rescan) ends the wait too:
+        // the panels then say there are no details instead of "Reading the file…" for ever
+        catch (Exception) { if (infoFor == t.Path) { infoLoading = false; await InvokeAsync(StateHasChanged); } }
     }
 
     async Task LoadLyrics()

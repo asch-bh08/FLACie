@@ -290,7 +290,7 @@ private fun SleevePane(id: String, snap: PlayerSnap, nav: PlayerNav, t: Track, p
         }
         Box(Modifier.weight(1f).fillMaxWidth().fadeEdges(top = 16.dp, bottom = 40.dp)) {
             when (id) {
-                "lyrics" -> SleeveLyrics(t, snap.playing, big = true)
+                "lyrics" -> { SleeveAura(p, snap.playing, Modifier.matchParentSize()); SleeveLyrics(t, snap.playing, big = true) }
                 "info" -> TrackInfoPanel(t, snap, Modifier.fillMaxSize(), tint = p.main.value, tone = p.tone.value, ground = p.ground.value, nav = nav)
                 else -> androidx.compose.runtime.CompositionLocalProvider(LocalPlayerNav provides nav) { QueuePanel(snap, Modifier.fillMaxSize()) }
             }
@@ -946,7 +946,7 @@ private fun SleeveCard(id: String, snap: PlayerSnap, t: Track, p: SleevePalette,
             IconAction(Glyph.CLOSE, "Back to the cover", onClose, tint = Ink, size = 48.dp, iconScale = .45f)
         }
         Box(Modifier.weight(1f).fillMaxWidth().padding(end = 12.dp).fadeEdges(top = 12.dp, bottom = 28.dp)) {
-            if (id == "lyrics") SleeveLyrics(t, snap.playing)
+            if (id == "lyrics") { SleeveAura(p, snap.playing, Modifier.matchParentSize()); SleeveLyrics(t, snap.playing) }
             else TrackInfoPanel(t, snap, Modifier.fillMaxSize(), tint = p.main.value, tone = p.tone.value, ground = p.ground.value, nav = nav)
         }
     }
@@ -1096,7 +1096,7 @@ private fun SleevePanel(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
         }
         Box(Modifier.weight(1f).fillMaxWidth().fadeEdges()) {
             when (tab) {
-                "lyrics" -> SleeveLyrics(t, snap.playing)
+                "lyrics" -> { SleeveAura(p, snap.playing, Modifier.matchParentSize()); SleeveLyrics(t, snap.playing) }
                 "info" -> TrackInfoPanel(t, snap, Modifier.fillMaxSize(), tint = p.main.value, tone = p.tone.value, ground = p.ground.value, nav = nav)
                 else -> {
                     androidx.compose.runtime.CompositionLocalProvider(LocalPlayerNav provides nav) { QueuePanel(snap, Modifier.fillMaxSize()) }
@@ -1158,24 +1158,21 @@ private fun SleeveLyrics(t: Track, playing: Boolean, big: Boolean = false) {
                 item { Spacer(Modifier.height(if (big) 80.dp else 24.dp)) }
                 itemsIndexed(l.lines) { i, line ->
                     val cur = l.synced && i == current
-                    val scale by animateFloatAsState(if (cur) 1.05f else 1f, androidx.compose.animation.core.spring(.8f, 260f), label = "lyricScale")
-                    // the sung line in full cream, the rest dimmed but still well readable on the dark ground (no line drops below ~4.5:1)
-                    val color by androidx.compose.animation.animateColorAsState(when {
-                        !l.synced -> Ink
-                        cur -> Ink
-                        else -> InkDim
-                    }, tween(if (Tweaks.motion) 300 else 0), label = "lyricColour")
+                    // owner, 9 Dec (Apple Music's look, as on the web): the sung line bright, the next two fading out under it, the rest dim,
+                    // the sung ones dimmer; no growing
+                    val color by androidx.compose.animation.animateColorAsState(LyricLook.colour(l.synced, i, current, Ink),
+                        tween(if (Tweaks.motion) 450 else 0), label = "lyricColour")
                     val text = line.text.ifEmpty { "♪" }
                     SText(
                         AnnotatedString(text),
                         // 5% short of the edge: the sung line grows 5% from its left side, and a full-width line lost its last word past the edge
-                        Modifier.fillMaxWidth(1f / 1.05f).heightIn(min = 48.dp).graphicsLayer { scaleX = scale; scaleY = scale; transformOrigin = TransformOrigin(0f, .5f) }
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
                             .then(if (l.synced) Modifier.clickable(onClickLabel = "Play from this line") { app.player.seekTo(line.timeMs) } else Modifier)
                             .semantics { if (cur) stateDescription = "Now singing" }
                             .padding(vertical = 8.dp),
                         // kept under 40 / 32 sp as drawn at big text, so a line is more than eight letters (LyricsFit)
-                        size = LyricsFit.sp(big, l.synced, LocalDensity.current.fontScale), weight = FontWeight.Bold,   // the lyrics role's one weight (item 26), synced or not
-                        color = color, maxLines = 8, lineHeight = 1.2f,
+                        size = LyricsFit.sp(big, l.synced, LocalDensity.current.fontScale), weight = FontWeight.ExtraBold,   // the lyrics role's one weight (item 26, tokens: 800)
+                        color = color, maxLines = 8, lineHeight = 1.16f,
                     )
                 }
                 // the timing check (owner, 6 Dec: Gold Dust "slightly out of sync, can we add a check for this"): nudge them half a second at a time,
@@ -1201,6 +1198,54 @@ private fun SleeveLyrics(t: Track, playing: Boolean, big: Boolean = false) {
             }
         }
     }
+}
+
+/** How bright each lyric line is (the web's .ls-lyrics.synced rules): the sung line full, the next two at 55% and 42%, the rest 30%, sung ones 20%. */
+internal object LyricLook {
+    fun alpha(synced: Boolean, i: Int, current: Int): Float = when {
+        !synced -> .78f
+        i == current -> 1f
+        current >= 0 && i == current + 1 -> .55f
+        current >= 0 && i == current + 2 -> .42f
+        i < current -> .20f
+        else -> .30f
+    }
+    fun colour(synced: Boolean, i: Int, current: Int, ink: Color): Color = ink.copy(alpha = ink.alpha * alpha(synced, i, current))
+}
+
+/**
+ * The background behind the lyrics (owner, 9 Dec: "a subtle visualizer with colours from the cover art"; the web's flacie.aura): five big soft
+ * glows in the cover's colours drifting slowly. Only the draw step runs per frame (no recomposition), 20 frames a second at most, and it holds
+ * still while paused or with animations off (battery saver, the phone's Remove animations, FLACie's own Motion switch).
+ */
+@Composable
+internal fun SleeveAura(p: SleevePalette, playing: Boolean, modifier: Modifier = Modifier) {
+    val time = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val moving = playing && Tweaks.motion
+    LaunchedEffect(moving) {
+        if (!moving) return@LaunchedEffect
+        var last = 0L
+        while (true) {
+            androidx.compose.runtime.withFrameNanos { now ->
+                if (last == 0L) last = now
+                val dt = (now - last) / 1e9f
+                if (dt >= 1f / 20f) { time.floatValue += minOf(dt, .1f) * 6f; last = now }
+            }
+        }
+    }
+    Box(modifier.drawBehind {
+        val t = time.floatValue
+        val cols = listOf(p.main.value, p.second.value, p.tone.value)
+        val w = size.width; val h = size.height; val big = maxOf(w, h)
+        for (i in 0 until 5) {
+            val c = cols[i % cols.size]; val k = i * 1.7f
+            val x = w * (.5f + .38f * kotlin.math.sin(t * (.05f + i * .013f) + k))
+            val y = h * (.5f + .36f * kotlin.math.cos(t * (.04f + i * .011f) + k * 1.3f))
+            val r = big * (.36f + .05f * kotlin.math.sin(t * .07f + k))
+            drawCircle(Brush.radialGradient(listOf(c.copy(alpha = .30f), c.copy(alpha = 0f)), center = androidx.compose.ui.geometry.Offset(x, y), radius = r),
+                radius = r, center = androidx.compose.ui.geometry.Offset(x, y), blendMode = androidx.compose.ui.graphics.BlendMode.Plus)
+        }
+    })
 }
 
 /** One of the lyrics' timing buttons: a 44 dp glass pill with its word (the web's .ls-sync-b). */

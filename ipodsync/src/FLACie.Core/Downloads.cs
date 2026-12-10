@@ -236,7 +236,7 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
     /// service reads the page, names the artist and title, and files it under the library folder.</summary>
     public async Task DownloadLinkAsync(string url, Action<DownloadStatus> on, CancellationToken ct = default)
     {
-        if (PlaylistLinks.SongLink(url) is not { } link) { on(new(DownloadStage.Failed, "That isn't a SoundCloud or YouTube song link")); return; }
+        if (PlaylistLinks.SongLink(url) is not { } link) { on(new(DownloadStage.Failed, "That isn't a song link FLACie can get (SoundCloud, YouTube, Bandcamp, Mixcloud, TikTok and more)")); return; }
         if (cfg.FileMoverUrl.Length == 0) { on(new(DownloadStage.Failed, "Song links need FLACie's download services (the file mover) set up in Server admin")); return; }
         var tag = link.Service == "SoundCloud" ? SoundCloud.Id : "ytdl";
         on(new(DownloadStage.Searching, $"Waiting for {link.Service}'s turn…", tag));

@@ -22,6 +22,11 @@ public interface IFileMover
     Task<ProbeFacts?> ProbeAsync(string path, CancellationToken ct = default);
     /// <summary>F23.4: empties the holding folder of files moved there over [days] ago; false when it could not.</summary>
     Task<bool> PurgeHeldAsync(int days, CancellationToken ct = default) => Task.FromResult(false);
+    /// <summary>Whether this file mover can carry an old file's tags onto its new copy (an older one can't: then no upgrade runs).</summary>
+    Task<bool> CanCarryTagsAsync(CancellationToken ct = default) => Task.FromResult(false);
+    /// <summary>The old file's artist, title, album, album artist, date, track, disc and cover onto [to], its audio untouched (10 Dec: the library
+    /// fixer's corrections to a lossy file must survive its upgrade). False when it could not.</summary>
+    Task<bool> CarryTagsAsync(string from, string to, CancellationToken ct = default) => Task.FromResult(false);
 }
 
 /// <summary>The real file mover (ipodsync/tools/filemove/server.py), at the address and key in the person's download services.</summary>
@@ -30,7 +35,7 @@ public sealed class FileMoverClient(HttpClient http, string url, string key) : I
     string Base => url.TrimEnd('/');
 
     // what each file mover answered to GET /health, kept ten minutes: asked before every quick download and every upgrade
-    static readonly ConcurrentDictionary<string, (long At, bool Retire)> Health = new();
+    static readonly ConcurrentDictionary<string, (long At, HashSet<string> Routes)> Health = new();
 
     HttpRequestMessage Req(HttpMethod m, string path, JsonObject? body = null)
     {
@@ -42,24 +47,41 @@ public sealed class FileMoverClient(HttpClient http, string url, string key) : I
 
     /// <summary>True when this file mover lists "retire" in GET /health. A file mover from before smart downloads has no /health at all (404), so it
     /// answers false and nothing that needs a file moved aside runs: no upgrades, and no racing of sources whose copies can't be stopped.</summary>
-    public async Task<bool> CanRetireAsync(CancellationToken ct = default)
+    public Task<bool> CanRetireAsync(CancellationToken ct = default) => HasRouteAsync("retire", ct);
+
+    public Task<bool> CanCarryTagsAsync(CancellationToken ct = default) => HasRouteAsync("carry-tags", ct);
+
+    async Task<bool> HasRouteAsync(string route, CancellationToken ct)
     {
         if (Base.Length == 0) return false;
         var now = Environment.TickCount64;
-        if (Health.TryGetValue(Base, out var h) && now - h.At < 600_000) return h.Retire;
-        var ok = false;
+        if (Health.TryGetValue(Base, out var h) && now - h.At < 600_000) return h.Routes.Contains(route);
+        var have = new HashSet<string>();
         try
         {
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct); limit.CancelAfter(TimeSpan.FromSeconds(10));
             using var req = Req(HttpMethod.Get, "/health");
             using var res = await http.SendAsync(req, limit.Token);
             if (res.IsSuccessStatusCode && JsonNode.Parse(await res.Content.ReadAsStringAsync(limit.Token))?["routes"] is JsonArray routes)
-                ok = routes.Any(r => r is JsonValue v && v.TryGetValue<string>(out var s) && s == "retire");
+                foreach (var r in routes) if (r is JsonValue v && v.TryGetValue<string>(out var s)) have.Add(s);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception) { return false; }   // unreachable just now: asked again next time, nothing remembered
-        Health[Base] = (now, ok);
-        return ok;
+        Health[Base] = (now, have);
+        return have.Contains(route);
+    }
+
+    public async Task<bool> CarryTagsAsync(string from, string to, CancellationToken ct = default)
+    {
+        try
+        {
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct); limit.CancelAfter(TimeSpan.FromMinutes(5));
+            using var req = Req(HttpMethod.Post, "/carry-tags", new JsonObject { ["from"] = from, ["to"] = to });
+            using var res = await http.SendAsync(req, limit.Token);
+            return res.IsSuccessStatusCode;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception) { return false; }
     }
 
     public async Task<bool> RetireAsync(string path, CancellationToken ct = default)

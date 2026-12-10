@@ -318,6 +318,67 @@ def probe(rel):
     }
 
 
+# the tags an upgrade carries from the old file to its new copy (10 Dec: the library fixer corrects tags and covers on the old lossy files, and the
+# upgrade must not undo that): the old file's value wins; the sharer's own tag stays only where the old file had none
+CARRY = ["artist", "title", "album", "album_artist", "date", "track", "disc"]
+
+
+def _tags_and_pic(full):
+    p = subprocess.run(["ffprobe", "-v", "error", "-print_format", "json", "-show_format", "-show_streams", full], capture_output=True, text=True, timeout=30)
+    j = json.loads(p.stdout or "{}")
+    tags = {k.lower(): v for k, v in (j.get("format", {}).get("tags") or {}).items()}
+    # an ID3 or MP4 album artist can come under other names
+    for alt in ("albumartist", "album artist", "tpe2", "aart"):
+        if alt in tags and "album_artist" not in tags:
+            tags["album_artist"] = tags[alt]
+    pic = any(st.get("codec_type") == "video" and (st.get("disposition") or {}).get("attached_pic") for st in j.get("streams", []))
+    return tags, pic
+
+
+def _audio_md5(full):
+    p = subprocess.run(["ffmpeg", "-v", "error", "-i", full, "-map", "0:a:0", "-f", "md5", "-"], capture_output=True, text=True, timeout=300)
+    return p.stdout.strip() if p.returncode == 0 else None
+
+
+def carry_tags(old_rel, new_rel):
+    """POST /carry-tags {"from": old, "to": new}: the old file's tags (CARRY) and its embedded cover onto the new copy, the audio untouched (checked: the
+    decoded audio is the same before and after). The new file is rewritten in place through a temporary file next to it."""
+    old, new = resolve(old_rel), resolve(new_rel)
+    if not os.path.isfile(old) or not os.path.isfile(new):
+        raise FileNotFoundError("no such file")
+    otags, opic = _tags_and_pic(old)
+    _, npic = _tags_and_pic(new)
+    base, ext = os.path.splitext(new)
+    tmp = base + ".flacie-tags" + ext
+    cmd = ["ffmpeg", "-v", "error", "-y", "-i", new, "-i", old, "-map", "0:a"]
+    # the old file's cover when it has one (the fixer may have set it), else the new copy's own
+    cmd += ["-map", "1:v:0", "-disposition:v:0", "attached_pic"] if opic else (["-map", "0:v:0"] if npic else [])
+    cmd += ["-map_metadata", "0", "-c", "copy"]
+    carried = []
+    for k in CARRY:
+        v = otags.get(k)
+        if v:
+            cmd += ["-metadata", f"{k}={v}"]
+            carried.append(k)
+    if "album_artist" in carried:
+        # the sharer's other spellings of it would contradict the one carried
+        for alt in ("albumartist", "album artist"):
+            cmd += ["-metadata", f"{alt}="]
+    cmd.append(tmp)
+    before = _audio_md5(new)
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+    try:
+        if p.returncode != 0 or not os.path.isfile(tmp):
+            raise RuntimeError("ffmpeg: " + (p.stderr or "")[-300:])
+        if not before or _audio_md5(tmp) != before:
+            raise RuntimeError("the audio changed while writing the tags")
+        os.replace(tmp, new)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+    return {"ok": True, "tags": carried, "cover": bool(opic)}
+
+
 def find_video(artist, title, dur=0):
     # the same ranked pick the download uses, so streaming and the later lossless file are the same recording
     bt = base_title(title)
@@ -617,6 +678,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
             except Exception as e:
                 fastlink.youtube_said(e)
                 return self._reply(502, {"error": str(e)})
+        if self.path == "/carry-tags":
+            try:
+                body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+                return self._reply(200, carry_tags(str(body["from"]), str(body["to"])))
+            except FileNotFoundError as e:
+                return self._reply(404, {"error": str(e)})
+            except Exception as e:
+                return self._reply(400, {"error": str(e)})
         if self.path == "/probe":
             try:
                 body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")

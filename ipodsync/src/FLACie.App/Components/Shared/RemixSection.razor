@@ -5,11 +5,29 @@
 @inject IServiceProvider Services
 @* owner, 10 Dec: "all songs should just be there, like SoundCloud or Spotify ... I search fancy and get all of that": every SoundCloud track the
    search finds (not only the ones named remixes), each one a song that plays on a tap: it streams at once and is saved to the library as it plays *@
-@if (found is { Count: > 0 } list)
+@* Bare (owner, 10 Dec: "the WHOLE search results should just be the whole list of every song on these platforms, not a list from them"): only the
+   rows, carrying on the song list above them with no heading of their own; songs already in the list (the library's, the catalog's) are not shown again *@
+@if (Bare && found is { Count: > 0 } all)
 {
-    <section class="sr-dl sr-remix" aria-label="On SoundCloud">
-        <h2 class="section k-section">@(Remixes.AskedFor(Query) ? "Remixes" : "On SoundCloud")</h2>
-        <ul class="tracks">
+    var list = Visible(all);
+    @if (list.Count > 0) { <ul class="tracks sc-more" aria-label="More to play">@Rows(list)</ul> }
+    @* kept when a whole page was songs shown already, so the next page still loads *@
+    @if (more) { <div class="sc-end" @ref="endEl" aria-hidden="true">@(loading ? "Loading more songs" : "")</div> }
+}
+else if (!Bare && found is { Count: > 0 } list)
+{
+    {
+    <section class="sr-dl sr-remix" aria-label="Remixes">
+        <h2 class="section k-section">Remixes</h2>
+        <ul class="tracks">@Rows(list)</ul>
+        @if (more) { <div class="sc-end" @ref="endEl" aria-hidden="true">@(loading ? "Loading more remixes" : "")</div> }
+    </section>
+    }
+}
+
+@code {
+    RenderFragment Rows(List<Remixes.Track> list) => __builder =>
+    {
             @foreach (var t in list)
             {
                 var tt = t;
@@ -24,14 +42,21 @@
                     </span>
                 </li>
             }
-        </ul>
-        @* the list goes on as it is scrolled, a page of SoundCloud at a time (owner, 10 Dec: "don't cap it, make it how a real music service would") *@
-        @if (more) { <div class="sc-end" @ref="endEl" aria-hidden="true">@(loading ? "Loading more from SoundCloud" : "")</div> }
-    </section>
-}
-
-@code {
+    };
     [Parameter] public string Query { get; set; } = "";
+    /// <summary>Only the rows, no section or heading: they carry on the song list above (a normal search). Off: the remixes asked for, under their heading.</summary>
+    [Parameter] public bool Bare { get; set; }
+    /// <summary>Songs already in the list above (Matching.MatchKey of title and artist): not shown again.</summary>
+    [Parameter] public IReadOnlySet<string>? Skip { get; set; }
+
+    /// <summary>The rows to show: in a bare list, none the library has or the list above shows already, and each song once (the list goes on as it
+    /// is scrolled, a page of SoundCloud at a time: owner, 10 Dec, "don't cap it, make it how a real music service would").</summary>
+    List<Remixes.Track> Visible(List<Remixes.Track> all)
+    {
+        if (!Bare) return all;
+        var once = new HashSet<string>();
+        return all.Where(t => { var k = Matching.MatchKey(t.Title, t.Artist); return once.Add(k) && Skip?.Contains(k) != true && Lib.Find(t.Title, t.Artist) is null; }).ToList();
+    }
     [Inject] IDownloads Downloads { get; set; } = default!;
     List<Remixes.Track>? found;
     string shownFor = "\u0000";

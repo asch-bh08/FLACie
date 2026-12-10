@@ -81,7 +81,7 @@ test.describe.serial('the song asked for is the Top result', () => {
     await page.goto('/search?q=' + encodeURIComponent('heads will roll'));
     const top = page.getByRole('region', { name: 'Top result' });
     await expect(top.locator('.sr-hero-title')).toHaveText('Heads Will Roll', { timeout: 20_000 });
-    const dl = page.getByRole('region', { name: 'More music', exact: true });
+    const dl = page.getByRole('region', { name: 'More to play', exact: true });
     await expect(dl).toBeVisible({ timeout: 20_000 });
     await page.waitForTimeout(800);
     if (SHOTS) await page.screenshot({ path: path.join(shotDir, `web-1440-${SHOTS}.png`), fullPage: true });
@@ -90,7 +90,7 @@ test.describe.serial('the song asked for is the Top result', () => {
     expect(order[0]).toBe('Top result');
     // (Playlists sit beside the Top result, so they come before the Songs row of more by the same artists)
     expect(order.indexOf('Playlists')).toBeGreaterThan(order.indexOf('Top result'));
-    expect(order[order.length - 1]).toBe('More music');
+    expect(order[order.length - 1]).toBe('More to play');
     const lists = page.getByRole('region', { name: 'Playlists' });
     await expect(lists.locator('.card', { hasText: list })).toBeVisible();
     // owner, 26 Nov: Top result and Playlists side by side, equal halves, level at the top
@@ -105,13 +105,14 @@ test.describe.serial('the song asked for is the Top result', () => {
     await expect(top).toContainText('In your library');
     await expect(top.getByRole('button', { name: /^(Play|Pause) Heads Will Roll$/ })).toBeVisible();
     await expect(top.getByRole('button', { name: 'More for Heads Will Roll' })).toBeVisible();
-    // the catalog: the other song is a row, the copies of the song we have are folded under one small line
+    // the catalog: the other song is a row; the song we have is not shown twice, and its other versions are folded under one small line
     await expect(dl.locator('.track-title', { hasText: 'Heads Will Roll Tonight' })).toBeVisible();
     await expect(dl.locator('.track-title', { hasText: /^Heads Will Roll( \(A-Trak Remix\))?$/ })).toHaveCount(0);
-    const fold = dl.getByRole('button', { name: /Other copies to download \(2\)/ });
+    // the catalog's other copies of the song are folded under one line (one the library has is not shown again: its own row is above)
+    const fold = dl.getByRole('button', { name: /Other copies to download \(\d+\)/ });
     await expect(fold).toBeVisible();
     await fold.click();
-    await expect(dl.locator('.track-title', { hasText: 'Heads Will Roll (A-Trak Remix)' })).toBeVisible();
+    await expect(dl.locator('.sr-copies-list .track').first()).toBeVisible();
     expect(await noSideScroll(page)).toBe(true);
   });
 
@@ -122,12 +123,12 @@ test.describe.serial('the song asked for is the Top result', () => {
     await page.goto('/search?q=' + encodeURIComponent('heads will roll'));
     const top = page.getByRole('region', { name: 'Top result' });
     await expect(top.locator('.sr-hero-title')).toHaveText('Heads Will Roll', { timeout: 20_000 });
-    await expect(page.getByRole('region', { name: 'More music', exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('region', { name: 'More to play', exact: true })).toBeVisible({ timeout: 20_000 });
     await page.waitForTimeout(800);
     if (SHOTS) await page.screenshot({ path: path.join(shotDir, `web-390-${SHOTS}.png`), fullPage: true });
     const order = await regions(page);
     expect(order[0]).toBe('Top result');
-    expect(order[order.length - 1]).toBe('More music');
+    expect(order[order.length - 1]).toBe('More to play');
     // owner, 26 Nov: narrow, the Top result is first and full width, the playlists stacked under it
     const tb = (await top.boundingBox())!, vw = page.viewportSize()!.width;
     expect(tb.width).toBeGreaterThan(vw - 60);
@@ -142,7 +143,7 @@ test.describe.serial('the song asked for is the Top result', () => {
     expect(await noSideScroll(page)).toBe(true);
     const kinds = page.getByRole('radiogroup', { name: 'Show only' });
     await kinds.getByRole('radio', { name: 'Downloadable' }).click();
-    await expect.poll(() => regions(page)).toEqual(['More music to download']);
+    await expect.poll(() => regions(page)).toEqual(['More to play']);
     await kinds.getByRole('radio', { name: 'All' }).click();
     await expect(top).toBeVisible();
   });

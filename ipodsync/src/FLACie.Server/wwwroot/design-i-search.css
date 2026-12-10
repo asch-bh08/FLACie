@@ -86,3 +86,7 @@
 }
 /* the end of search's endless SoundCloud list: a quiet line while the next page comes (10 Dec) */
 .sr-remix .sc-end { min-height: 24px; padding: 8px 16px; color: var(--ink-3, #ffffff80); font-size: 12px; }
+/* one song list (owner, 10 Dec): the catalog's and SoundCloud's songs carry on the library's, with no line, gap or dimmed covers between them */
+.sr-dl.sr-all { margin-top: 0; border-top: 0; }
+.sr-dl.sr-all .tracks .cover { opacity: 1; }
+.sr-dl.sr-all > .tracks + .tracks, .sr-dl.sr-all > .tracks + .sr-copies { margin-top: 0; }

@@ -430,19 +430,16 @@ test.describe.serial('download tags', () => {
 
   // ---- Search "More music": a song the phone reported is no longer offered ----
 
-  test('Search "More music" offers a catalog song, and once it is in the library (the phone reported it) it is "In your library" and tagged', async () => {
+  test('Search offers a catalog song to play, and once it is in the library (the phone reported it) it leaves the list: the library has it', async () => {
     await live('/search?q=' + encodeURIComponent('Report Me'));
-    // (the song is also the Top result now, being named exactly what was typed: the row under More music to download is the one to check)
-    const more = page.getByRole('region', { name: 'More music', exact: true }).locator('ul.tracks li.track', { has: page.locator('.track-title', { hasText: /^Report Me$/ }) });
+    // (the song is also the Top result now, being named exactly what was typed: the row in the list of more to play is the one to check)
+    const more = page.getByRole('region', { name: 'More to play', exact: true }).locator('ul.tracks li.track', { has: page.locator('.track-title', { hasText: /^Report Me$/ }) });
     await expect(more).toBeVisible({ timeout: 20_000 });
-    await expect(more.getByRole('button', { name: /^Download$/ }).first()).toBeEnabled();
-    await expect(more.locator('.dl-tag')).toHaveCount(0);
+    await expect(more.getByRole('button', { name: 'Play Report Me' }).last()).toBeEnabled();
     const r = await report({ artist: 'Aurora Vale', title: 'Report Me', album: 'Phantom Album', durationMs: 200000, path: fmPath('Aurora Vale/Aurora Vale - Report Me.flac'), source: 'soulseek' });
     expect(await r.json()).toEqual({ ok: true, known: true });
-    // the page was not reloaded: the same row now says it is in the library, is not offered again and carries the tag
-    await expect(more.getByRole('button', { name: 'In your library' })).toBeDisabled({ timeout: 15_000 });
-    await expect(more.locator('.dl-tag')).toHaveText(RECENT);
-    await expect(more.getByRole('button', { name: /^Download$/ })).toHaveCount(0);
+    // the page was not reloaded: the row goes (one list, each song once: owner, 10 Dec)
+    await expect(more).toHaveCount(0, { timeout: 15_000 });
     // and a fresh search finds it among the library's songs, not under More music
     await live('/search?q=' + encodeURIComponent('Report Me'));
     // (as the Top result since the 25 Nov redesign: the library's own song, with its Streaming badge)
@@ -452,7 +449,7 @@ test.describe.serial('download tags', () => {
 
   // ---- More music: a song or album opens full screen first, nothing fetched until Download (owner, 7 Nov) ----
 
-  test('More music: an album and a song open full screen first, with their songs or versions, and nothing downloads until Download', async () => {
+  test('an album opens full screen first, with its songs, and nothing downloads until Play', async () => {
     const fetchesBefore = state.queued.length;
     await live('/search?q=' + encodeURIComponent('Preview'));
     await page.getByRole('button', { name: 'Open Preview Album' }).click({ timeout: 20_000 });
@@ -461,21 +458,11 @@ test.describe.serial('download tags', () => {
     await expect(sheet.getByRole('heading', { name: 'Preview Album' })).toBeVisible();
     await expect(sheet.getByText('Aurora Vale').first()).toBeVisible();
     await expect(sheet.locator('.tracks .track-title')).toHaveText(['Preview One', 'Preview Two'], { timeout: 15_000 });
-    await expect(sheet.getByRole('button', { name: /^Download album$/ })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: /^Play$/ })).toBeVisible();   // (Play, which saves it as it plays, since 10 Dec)
     expect(state.queued.length).toBe(fetchesBefore);   // opening it fetched nothing
     await page.keyboard.press('Escape');
     await expect(sheet).toHaveCount(0);
-    // a song the library lacks (the same search's songs): its page, Download, and back
-    const first = page.locator('ul.tracks .open-song').first();
-    await expect(first).toBeVisible({ timeout: 20_000 });
-    const name = (await first.textContent())!.trim();
-    await first.click();
-    const song = page.getByRole('dialog', { name });
-    await expect(song.getByRole('heading', { name })).toBeVisible();
-    await expect(song.getByRole('button', { name: /^Download$/ })).toBeVisible();
-    await expect(song.getByRole('link', { name: 'Find on YouTube' })).toBeVisible();
-    await song.getByRole('button', { name: 'Close' }).click();
-    await expect(song).toHaveCount(0);
+    // (a song's title plays it since 10 Dec, saving it as it plays: owner, "every song is just there, as on Spotify")
   });
 
   // ---- Autoplay: suggestions being fetched have rows of their own, then they are ordinary tagged rows ----

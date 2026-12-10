@@ -235,10 +235,12 @@ window.flacie = (() => {
   let lyr = null;
   // glides the lyrics' own panel so [el] sits in its middle. The panel is the line's own (a page can hold more than one) and the distance is measured
   // on screen: offsetTop counts from whatever ancestor is positioned, which is not the panel, so the lines lit up but the panel stayed put (owner, 5 Nov)
+  // (on the lyrics page the line sits a little above the middle, 42 %, where the eye reads: more of what's coming shows below it; 10 Dec)
   const centreLyric = (el, behavior) => {
     const panel = el.closest(".ls-panel, .np-panel"); if (!panel) return;
     const p = panel.getBoundingClientRect(), r = el.getBoundingClientRect();
-    panel.scrollTo({ top: panel.scrollTop + (r.top + r.height / 2) - (p.top + p.height / 2), behavior });
+    const at = panel.closest(".ls.lyrics-tab") ? .42 : .5;
+    panel.scrollTo({ top: panel.scrollTop + (r.top + r.height / 2) - (p.top + p.height * at), behavior });
   };
   const lyricTick = () => {
     if (lyr) {
@@ -1486,6 +1488,8 @@ window.flacie = (() => {
       // analyser on the song itself, never a second download). Started only once the page has had a click (sticky activation): a sound graph
       // started before that would be suspended, and the song with it. Browsers that can't tell (no userActivation) keep the slow drift.
       const listen = () => {
+        // (the lyrics page only: elsewhere the song stays off Web Audio unless the EQ is on, and the Visualisers read their own copy read ahead;
+        // listening on every tab put every PC's playback through Web Audio for good, 10 Dec evening, 1z-graph-ahead / 1p-mobile-data)
         if (eqAn || !root.classList.contains("lyrics-tab") || audio.paused || !navigator.userActivation?.hasBeenActive) return;
         if (toneGraph()) { if (toneCtx.state === "suspended") toneCtx.resume().catch(() => { }); toneApply(); }
       };

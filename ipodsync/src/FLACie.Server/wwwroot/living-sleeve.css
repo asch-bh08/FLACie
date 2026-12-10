@@ -1241,3 +1241,109 @@ body.np-open .dj-bar { display: none; }
   .ls.lyrics-tab .ls-side-head { justify-content: center; }
 }
 @media (min-width: 761px) and (orientation: landscape) and (max-width: 1100px) { .ls-dock .ls-tiles .ls-volpill { padding: 0; } }
+
+/* ==== Now Playing, 10 Dec evening (owner: "make the graphs like the lyrics no box ... the lyrics ... left to right again like written, not centred,
+   on the right side ... do something good with the buttons ... make the background less bright and more of a visualiser"). Web and phone alike. ==== */
+
+/* 1. The background: the cover's wash and its colour glows on every tab, dimmer, darker toward the edges and the dock, and swelling more with the
+   music (GPU-only: scale and opacity, set 12 times a second at most; still when paused, hidden, on battery saver or with reduced motion) */
+.ls .ls-fields > .ls-wash { display: block; opacity: .3; }
+.ls.lyrics-tab .ls-fields > .ls-wash { opacity: .36; }
+.ls .ls-wash img { filter: blur(84px) saturate(1.3) brightness(.36); }
+.ls .ls-aura { --aura-mix: 26%; }
+.ls.lyrics-tab .ls-aura, .ls.viz-tab .ls-aura { --aura-mix: 32%; }
+.ls .ls-fields::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse 90% 80% at 50% 42%, transparent 30%, #0000009e 100%), linear-gradient(to bottom, #00000040, transparent 18%, transparent 70%, #000000a6); }
+.ls .ls-aura i { transition: scale .12s linear, opacity .12s linear; }
+.ls .ls-aura i:nth-child(1) { scale: calc(.95 + var(--aura-lo, 0) * .55 + var(--aura-kick, 0) * .45); opacity: calc(.7 + var(--aura-lo, 0) * .3); }
+.ls .ls-aura i:nth-child(2) { scale: calc(.85 + var(--aura-hi, 0) * .7); opacity: calc(.6 + var(--aura-hi, 0) * .4); }
+.ls .ls-aura i:nth-child(3) { scale: calc(.95 + var(--aura-mid, 0) * .6); }
+.ls .ls-aura i:nth-child(4) { scale: calc(.8 + var(--aura-hi, 0) * .6); }
+.ls .ls-aura i:nth-child(5) { scale: calc(.9 + var(--aura-lo, 0) * .45 + var(--aura-kick, 0) * .35); }
+.ls .ls-aura i:nth-child(6) { scale: calc(.85 + var(--aura-mid, 0) * .5); }
+.ls .ls-aura i:nth-child(1) { animation-duration: 21s; } .ls .ls-aura i:nth-child(2) { animation-duration: 26s; } .ls .ls-aura i:nth-child(3) { animation-duration: 30s; }
+.ls .ls-aura i:nth-child(4) { animation-duration: 24s; } .ls .ls-aura i:nth-child(5) { animation-duration: 34s; } .ls .ls-aura i:nth-child(6) { animation-duration: 28s; }
+.pref-noartbg .ls .ls-fields::after { display: none; }
+
+/* 2. The Visualisers: no box. The graph sits on the background like the lyrics; the graph names a light row of chips, the LIVE badge and the full-screen
+   button quiet, the explainer small and dim under it */
+.ls-viz .graph-box { background: none; border: 0; border-radius: 0; padding: 0; box-shadow: none; }
+.ls-viz .graph-tabs-row { gap: 4px; }
+.ls-viz .graph-tabs { gap: 6px; }
+.ls-viz .gtab { height: 32px; padding: 0 13px; border: 1px solid #f4efe624; border-radius: 999px; background: none; color: #f4efe6b3; font-size: 13px; font-weight: 600; }
+.ls-viz .gtab:hover { color: var(--ink); border-color: #f4efe64d; }
+.ls-viz .gtab.on { background: #f4efe61f; border-color: transparent; color: var(--ink); }
+.ls-viz .graph-tabs-arrow { width: 32px; height: 32px; border: 0; border-radius: 999px; background: none; color: #f4efe699; }
+.ls-viz .graph-tabs-arrow:hover { background: #f4efe614; color: var(--ink); }
+.ls-viz .graph-head { margin: 14px 0 4px; }
+.ls-viz .graph-head h4 { font: 500 11px/1 var(--k-mono, var(--mono)); letter-spacing: .16em; text-transform: uppercase; color: #f4efe68c; }
+.ls-viz .graph-head .tag.live { background: none; border: 0; box-shadow: none; color: #f4efe68c; font-size: 10.5px; padding: 0; }
+.ls-viz .graph-head .graph-full-btn { width: 34px; height: 34px; border: 0; border-radius: 999px; background: none; color: #f4efe6a6; }
+.ls-viz .graph-head .graph-full-btn:hover { background: #f4efe614; color: var(--ink); }
+.ls-viz .graph-hint { max-width: 62ch; margin: 10px 0 0; font-size: 12.5px; line-height: 1.5; color: #f4efe673; }
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
+  .ls.viz-tab .ls-side { background: none; border-radius: 0; box-shadow: none; padding: 22px 0 0; }
+  :root.pref-curve .ls.viz-tab .ls-side { box-shadow: none; transform: none; }
+}
+/* (taller on a tall window only: a short one, 1366x768 at 150 %, keeps 36 % so the whole graph is on screen, 1z-np-fits-all) */
+@media (min-width: 1101px) and (min-height: 860px) { .ls-viz .viz, .ls-viz .viz.curve, .ls-viz .viz.loud, .ls-viz .viz.stereo, .ls-viz .viz.wall { height: clamp(160px, 46vh, 620px); } }
+
+/* 3. The lyrics: written text again, left to right with a ragged right edge, in the right half of the page. A size a reader can follow (not a poster),
+   lines close enough to read as verses, the sung line a step brighter and a touch larger, the next two leading in, the past ones dimmer; a long fade
+   under the tabs and over the dock, and the sung line held a little above the middle (flacie.js centreLyric) */
+.ls .ls-lyrics.synced li { max-width: calc(100% / 1.04); }   /* room for the sung line's lift: its last word stays on screen (1z-lyrics-fit) */
+.ls .ls-lyrics.synced li.cur { transform: scale(1.04); transform-origin: left center; }
+.ls .ls-lyrics.synced li { transition: color .45s, transform .45s cubic-bezier(.2, .8, .2, 1), filter .45s; }
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
+  .ls.lyrics-tab .ls-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ls.lyrics-tab .ls-lyrics, .ls.lyrics-tab .ls .ls-lyrics { text-align: left; align-items: flex-start;
+    font-size: clamp(26px, 2.2vw, 42px); font-weight: 750; line-height: 1.2; letter-spacing: -.012em; gap: .62em;
+    padding: 26vh 9% 46vh 2%; text-wrap: pretty; }
+  .ls.lyrics-tab .ls-lyrics li { transform-origin: left center; margin: 0; max-width: min(22em, calc(100% / 1.04)); }
+  .ls.lyrics-tab .ls-side-head { justify-content: flex-start; }
+  .ls.lyrics-tab .ls-panel { margin-top: 6px;
+    -webkit-mask-image: linear-gradient(transparent, transparent 44px, #000 30%, #000 70%, transparent 96%); mask-image: linear-gradient(transparent, transparent 44px, #000 30%, #000 70%, transparent 96%); }
+}
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
+  .ls .ls-lyrics { text-align: left; align-items: flex-start; line-height: 1.2; gap: .6em; text-wrap: pretty; }
+}
+
+/* 4. The buttons: one set. Round glass tools (a faint fill and a hairline), the same size in each row; prev and next plain, the play button the one
+   solid shape; the tabs one glass track with the chosen one lit */
+.ls .ls-top .ls-icon, .ls .ls-top .ls-tools .ls-icon { width: 44px; height: 44px; border-radius: 999px; background: #ffffff0f; box-shadow: inset 0 0 0 1px #ffffff17;
+  color: #f4efe6d9; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); transition: background .2s, color .2s, transform .12s; }
+.ls .ls-top .ls-icon:hover { background: #ffffff1f; color: var(--ink); }
+.ls .ls-top .ls-icon:active { transform: scale(.94); }
+.ls .ls-seg { display: inline-flex; gap: 2px; padding: 4px; border-radius: 999px; background: #ffffff0d; box-shadow: inset 0 0 0 1px #ffffff14;
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.ls .ls-seg button { height: 36px; min-height: 0; padding: 0 16px; border: 0; border-radius: 999px; background: none; color: #f4efe6a6; font-weight: 600; letter-spacing: .005em; transition: background .2s, color .2s; }
+.ls .ls-seg button:hover { color: var(--ink); }
+.ls .ls-seg button.on { background: #f4efe6eb; color: #17110d; font-weight: 700; }
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
+  /* (!important: the dock's tiles and the transport are sized in several older layers by width band; the volume pill is its own, left as it is) */
+  .ls .ls-dock :is(.ls-dock-l, .ls-tiles) button:not(.ls-volpill button):not([role=menuitem]):not(.ls-volpill-more) {
+    width: 50px !important; min-width: 0 !important; height: 50px !important; padding: 0 !important; border-radius: 999px !important;
+    background: #ffffff0d !important; box-shadow: inset 0 0 0 1px #ffffff14 !important; color: #f4efe6d9 !important; transform: none; filter: none; }
+  .ls .ls-dock :is(.ls-dock-l, .ls-tiles) button:not(.ls-volpill button):not([role=menuitem]):not(.ls-volpill-more):hover { background: #ffffff1f !important; color: var(--ink) !important; }
+  .ls .ls-dock :is(.ls-dock-l, .ls-tiles) button.on:not(.ls-volpill button) { background: color-mix(in srgb, var(--np-accent, #f4efe6) 24%, transparent) !important; color: var(--ink) !important; }
+  .ls .ls-transport button.ls-plain { width: 44px !important; height: 44px !important; border-radius: 999px !important; background: none !important; box-shadow: none !important; color: #f4efe6a6 !important; }
+  .ls .ls-transport button.ls-plain:hover { color: var(--ink) !important; background: #ffffff12 !important; }
+  .ls .ls-transport button.ls-plain.on { color: var(--np-accent, var(--ink)) !important; }
+  .ls .ls-transport button.ls-pillbtn { width: 54px !important; height: 54px !important; border-radius: 999px !important; background: none !important; box-shadow: none !important; color: var(--ink) !important; }
+  .ls .ls-transport button.ls-pillbtn:hover { background: #ffffff14 !important; }
+  /* (the play button keeps the cover's colour: 1w-living-sleeve) */
+  .ls .ls-transport .ls-ring .ls-play { width: 68px !important; height: 68px !important; margin: -34px 0 0 -34px !important; border-radius: 999px !important;
+    box-shadow: 0 10px 30px -8px color-mix(in srgb, var(--pal-1, var(--np-accent, #000)) 70%, #000), 0 0 0 1px #ffffff26; }
+  .ls .ls-transport .ls-ring .ls-play:hover { transform: scale(1.04); }
+  .ls .ls-transport .ls-ring { border-radius: 999px; width: 68px !important; height: 68px !important; }
+}
+/* the even dock (owner, 27 Nov: "make it even"): every gap the same, and the volume pill two slots wide, so the left (four tools) and the right
+   (two tools and the pill) are the same width. The pill's outer box is set here; its insides are SoundTile's: the slider takes what its buttons leave */
+@media (min-width: 1101px) {
+  .ls .ls-dock { --wing-gap: 12px; }
+  .ls .ls-dock .ls-tiles, .ls .ls-dock .ls-dock-l { gap: var(--wing-gap) !important; }
+  .ls .ls-dock .ls-tiles .ls-volpill { width: calc(100px + var(--wing-gap)) !important; height: 50px !important; flex: none !important; box-sizing: border-box; padding: 0 8px 0 2px !important; }
+  .ls .ls-dock .ls-tiles .ls-volpill .vol { flex: 1 1 auto; min-width: 0; }
+  .ls .ls-dock .ls-tiles .ls-volpill .vol input { flex: 1 1 auto; width: auto !important; min-width: 0; }
+}
+}

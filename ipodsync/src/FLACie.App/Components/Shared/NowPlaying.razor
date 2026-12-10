@@ -8,7 +8,7 @@
     clear of the system's home gesture at the bottom.
 *@
 @{ var t = Player.Current; }
-<div @ref="npEl" class="np ls @(swapped ? "swapped" : "") @(panelOpen ? "panel-open" : "") @(tab == "lyrics" ? "lyrics-tab" : "") @(opts ? "opts-open" : "") @(closing ? "closing" : "") @(Player.Playing ? "" : "still")" role="dialog" aria-modal="true" aria-label="Now Playing">
+<div @ref="npEl" class="np ls @(swapped ? "swapped" : "") @(panelOpen ? "panel-open" : "") @(tab == "lyrics" ? "lyrics-tab" : "") @(tab == "viz" ? "viz-tab" : "") @(opts ? "opts-open" : "") @(closing ? "closing" : "") @(Player.Playing ? "" : "still")" role="dialog" aria-modal="true" aria-label="Now Playing">
     @* the background: a subtle visualiser in the cover's colours (owner, 9 Dec; flacie.aura); the two drifting fields stay underneath as before it starts *@
     <div class="ls-fields" aria-hidden="true" @ref="fieldsEl"><i class="np-field a"></i><i class="np-field b"></i>@if (t is not null) { <span class="ls-wash"><Cover ArtKey="@(Art.KeyFor(t))" Full="true" /></span> }<span class="ls-aura"><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
     @if (t is not null)

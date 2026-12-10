@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 namespace FLACie.Core;
 
 /// <summary>What the file behind a song really is: format, quality and where it lives. Any field the source can't tell is zero/empty.</summary>
-public sealed record MediaInfo(string Container, string Codec, int BitrateKbps, int SampleRateHz, int BitDepth, int Channels, long SizeBytes, long DurationMs, string Path, string Source, string Origin = "", string OriginSource = "", DateTime? OriginAt = null)
+public sealed record MediaInfo(string Container, string Codec, int BitrateKbps, int SampleRateHz, int BitDepth, int Channels, long SizeBytes, long DurationMs, string Path, string Source, string Origin = "", string OriginSource = "", DateTime? OriginAt = null, SongTags? Tags = null)
 {
     /// <summary>Containers and codecs a browser cannot decode; Jellyfin converts them for playback.</summary>
     public static readonly HashSet<string> NotPlayableInBrowsers = ["wma", "asf", "ape", "wv", "tta"];
@@ -40,13 +40,14 @@ public sealed partial class JellyfinClient
     /// <summary>The audio stream's real format from Jellyfin (codec, bit rate, sample rate, bit depth, channels, size, original path).</summary>
     public async Task<MediaInfo?> MediaInfoAsync(JellyfinAccount a, string id, CancellationToken ct = default)
     {
-        try { return await GetAsync(a, $"/Users/{a.UserId}/Items/{id}", ct) is JsonObject o ? ParseMediaInfo(o) : null; }
+        try { return await GetAsync(a, $"/Users/{a.UserId}/Items/{id}", ct) is JsonObject o ? ParseMediaInfo(o, withTags: true) : null; }
         catch (Exception) { return null; }
     }
 
     /// <summary>The facts one Jellyfin item record carries (null when it has no media source). Shared by the single-song read and the bulk read.</summary>
-    public static MediaInfo? ParseMediaInfo(JsonObject o)
+    public static MediaInfo? ParseMediaInfo(JsonObject o, bool withTags = false)
     {
+        if (withTags) return ParseMediaInfo(o) is { } m ? m with { Tags = ParseTags(o) } : null;
         if (o["MediaSources"] is not JsonArray { Count: > 0 } ms || ms[0] is not JsonObject src) return null;
         var s = (src["MediaStreams"] as JsonArray)?.OfType<JsonObject>().FirstOrDefault(x => x["Type"]?.GetValue<string>() == "Audio");
         int I(JsonNode? n) => n is JsonValue v && v.TryGetValue<int>(out var i) ? i : 0;
@@ -55,6 +56,22 @@ public sealed partial class JellyfinClient
         return new MediaInfo(src["Container"]?.GetValue<string>() ?? "", s?["Codec"]?.GetValue<string>() ?? "", (int)((s is null ? 0 : L(s["BitRate"])) is > 0 and var br ? br / 1000 : L(src["Bitrate"]) / 1000),
             s is null ? 0 : I(s["SampleRate"]), bits, s is null ? 0 : I(s["Channels"]), L(src["Size"]), L(src["RunTimeTicks"]) is > 0 and var rt ? rt / 10_000 : L(o["RunTimeTicks"]) / 10_000,
             src["Path"]?.GetValue<string>() ?? "", "Jellyfin");
+    }
+
+    /// <summary>The song's tags from its own record (the single-song read: a library page leaves these out): when it came out, who wrote, sang and
+    /// produced it, the label and the MusicBrainz ids. Null when the record has none of them.</summary>
+    public static SongTags? ParseTags(JsonObject o)
+    {
+        string[] People(string type) => (o["People"] as JsonArray)?.OfType<JsonObject>().Where(p => p["Type"]?.GetValue<string>() == type)
+            .Select(p => p["Name"]?.GetValue<string>() ?? "").Where(n => n.Length > 0).Distinct().ToArray() ?? [];
+        string[] Names(string key) => (o[key] as JsonArray)?.Select(n => n is JsonObject x ? x["Name"]?.GetValue<string>() : n?.GetValue<string>()).OfType<string>().Where(n => n.Length > 0).Distinct().ToArray() ?? [];
+        var released = "";
+        if (o["PremiereDate"]?.GetValue<string>() is { Length: > 0 } pd && DateTime.TryParse(pd, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var d))
+            released = d.Month == 1 && d.Day == 1 ? d.Year.ToString() : d.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture);   // 1 Jan: a tag with the year only
+        var ids = o["ProviderIds"] as JsonObject;
+        var t = new SongTags(released, People("Composer"), People("Lyricist"), People("Producer"), Names("Studios"), Names("Artists"),
+            ids?["MusicBrainzTrack"]?.GetValue<string>() ?? "", ids?["MusicBrainzAlbum"]?.GetValue<string>() ?? "");
+        return t.Released.Length == 0 && t.Composers.Length == 0 && t.Lyricists.Length == 0 && t.Producers.Length == 0 && t.Labels.Length == 0 && t.Artists.Length < 2 && t.MusicBrainzTrack.Length == 0 ? null : t;
     }
 
     /// <summary>One page of the library with each song's streams, for the format index: a page is hundreds of songs in one request (the
@@ -67,4 +84,12 @@ public sealed partial class JellyfinClient
 
     public static List<(string Id, MediaInfo? Info)> ParseMediaInfoPage(JsonNode? page) =>
         (page?["Items"] as JsonArray ?? []).OfType<JsonObject>().Where(o => o["Id"] is JsonValue).Select(o => (o["Id"]!.GetValue<string>(), ParseMediaInfo(o))).ToList();
+}
+
+/// <summary>What a song's own tags say beyond the file (Song info, 10 Dec). Arrays compare by their items, so two reads of one record are equal.</summary>
+public sealed record SongTags(string Released, string[] Composers, string[] Lyricists, string[] Producers, string[] Labels, string[] Artists, string MusicBrainzTrack, string MusicBrainzAlbum)
+{
+    public bool Equals(SongTags? o) => o is not null && Released == o.Released && Composers.SequenceEqual(o.Composers) && Lyricists.SequenceEqual(o.Lyricists)
+        && Producers.SequenceEqual(o.Producers) && Labels.SequenceEqual(o.Labels) && Artists.SequenceEqual(o.Artists) && MusicBrainzTrack == o.MusicBrainzTrack && MusicBrainzAlbum == o.MusicBrainzAlbum;
+    public override int GetHashCode() => HashCode.Combine(Released, MusicBrainzTrack, Composers.Length, Artists.Length);
 }

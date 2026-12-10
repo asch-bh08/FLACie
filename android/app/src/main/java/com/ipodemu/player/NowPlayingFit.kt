@@ -280,7 +280,7 @@ object NowPlayingFit {
  *  there, previous / next bigger, play the biggest ("oO0Oo"); Add to playlist is in More's sheet. Pure, unit-tested. */
 object NowPlayingSlots {
     fun of(actions: NowPlayingFit.Actions): List<String> =
-        if (actions == NowPlayingFit.Actions.MORE_ONLY) listOf("more") else listOf("lyrics", "info", "more")   // owner, 28 Nov: Info back as a button
+        if (actions == NowPlayingFit.Actions.MORE_ONLY) listOf("more") else listOf("lyrics", "viz", "info", "more")   // owner, 28 Nov: Info back as a button; 10 Dec: the visualisers their own
 
     /** Never since 28 Nov ("oO0Oo"): shuffle and repeat are at the ends of the play row. */
     fun togglesBesideTime(actions: NowPlayingFit.Actions): Boolean = false

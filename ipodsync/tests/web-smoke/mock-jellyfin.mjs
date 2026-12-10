@@ -109,6 +109,7 @@ const wav = (() => {
 })();
 let flakyFailed = false;
 let noLyrics = new Set();
+const streamLog = [];
 const counts = { usersMe: 0, items: 0, item: 0, stream: 0, image: 0, streamAborted: 0, streamCapped: 0, streamHung: 0, imageRepeats: 0, imageFull: 0, imageRow: 0 };
 // every picture asked for, by item + tag + size, so a test can see a cover fetched twice or at a size nobody should use
 const images = new Map();
@@ -154,7 +155,9 @@ http
     if (p === '/__counts') return json(res, 200, counts);
     // GET /__nolyrics?ids=a,b: those songs have no lyrics in Jellyfin (1z-made-lyrics.spec.ts: lyrics made by ear)
     if (p === '/__nolyrics') { noLyrics = new Set((u.searchParams.get('ids') ?? '').split(',').filter(Boolean)); return json(res, 200, [...noLyrics]); }
-    if (p === '/__reset') { for (const k of Object.keys(counts)) counts[k] = 0; images.clear(); return json(res, 200, counts); }
+    if (p === '/__reset') { for (const k of Object.keys(counts)) counts[k] = 0; images.clear(); streamLog.length = 0; return json(res, 200, counts); }
+    // each stream asked for since the last reset (the song, its range, its query): what a load test failing on the count can print
+    if (p === '/__streamlog') return json(res, 200, streamLog);
     if (p === '/__images') return json(res, 200, { total: counts.image, distinct: images.size, repeats: counts.imageRepeats, variants: [...new Set([...images.keys()].map((k) => k.split('|').slice(2).join('|')))], urls: Object.fromEntries(images) });
     // first=ms: a wait before a song's first byte, like a real Jellyfin opening a big FLAC file from disk (1z-song-start)
     // /__prefs?delay=ms: the profile (DisplayPreferences) answers this much later, like a busy Jellyfin just after sign-in (1z-skeleton)
@@ -197,7 +200,7 @@ http
     if (p === '/Users/Me') counts.usersMe++;
     else if (/^\/Users\/u1\/Items\/[^/]+$/.test(p)) counts.item++;
     else if (p === '/Users/u1/Items') counts.items++;
-    else if (/^\/Audio\/[^/]+\/stream/.test(p)) counts.stream++;
+    else if (/^\/Audio\/[^/]+\/stream/.test(p)) { counts.stream++; streamLog.push({ at: Date.now(), id: p.split('/')[2], range: req.headers.range ?? '', q: u.search ?? '' }); }
     else if (/^\/Items\/[^/]+\/Images\//.test(p)) counts.image++;
     if (p === '/System/Info/Public') return json(res, 200, { ServerName: 'Mock Jellyfin', Version: '10.10.0', Id: 'mock' });
     if (p === '/Users/AuthenticateByName' && m === 'POST') {
@@ -232,7 +235,12 @@ http
     }
     // any other song's own item, as Jellyfin answers it: with its streams (CD-quality FLAC, as in the library listing)
     const songM = /^\/Users\/u1\/Items\/(s\d+)$/.exec(p);
-    if (songM && songs.some((x) => x.Id === songM[1])) return json(res, 200, withSources(songs.find((x) => x.Id === songM[1])));
+    if (songM && songs.some((x) => x.Id === songM[1])) {
+      // its tags too (Song info, 10 Dec): the Brass Monkeys songs carry a release date, writers, a producer and a label
+      const x = withSources(songs.find((y) => y.Id === songM[1]));
+      const tags = /^Brass/.test(x.Album ?? '') ? { PremiereDate: '1997-03-14T00:00:00.0000000Z', People: [{ Name: 'Jo Brass', Type: 'Composer' }, { Name: 'Sam Monk', Type: 'Composer' }, { Name: 'Ray Tone', Type: 'Producer' }], Studios: [{ Name: 'Mock Records' }] } : {};
+      return json(res, 200, { ...x, ...tags });
+    }
     if (/^\/Audio\/(h[1-8]|s([2-9]|[1-9]\d)|p\d+)\/stream/.test(p)) {
       const mm = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
       const from = mm && mm[1] !== '' ? +mm[1] : 0, to = mm && mm[2] !== '' ? Math.min(+mm[2], wav.length - 1) : wav.length - 1;

@@ -11,7 +11,7 @@ window.flaciePip = (() => {
   };
   const ICON = {
     prev: I('prev', 22), next: I('next', 22), play: I('play', 26), pause: I('pause', 26),
-    shuffle: I('shuffle'), repeat: I('repeat'), heart: I('heart'), heartOn: I('heart-fill'), dj: I('dj'), mic: I('mic'), max: I('volume-2'),
+    shuffle: I('shuffle'), repeat: I('repeat'), repeatOne: I('repeat-one'), heart: I('heart'), heartOn: I('heart-fill'), dj: I('dj'), mic: I('mic'), max: I('volume-2'),
   };
   const fmt = (s) => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   const bar = () => document.querySelector('section.player');
@@ -136,7 +136,8 @@ window.flaciePip = (() => {
       mine.classList.toggle('on', on); mine.setAttribute('aria-pressed', on ? 'true' : 'false');
       if (name !== 'mic') mine.setAttribute('aria-label', src.getAttribute('aria-label') || name);
       if (name === 'heart') mine.innerHTML = on ? ICON.heartOn : ICON.heart;
-      if (name === 'repeat') mine.classList.toggle('one', /one/i.test(src.getAttribute('aria-label') || ''));
+      // repeat one: the icon with the 1 in the middle, as the bar's (owner, 10 Dec: a 1 added at the corner sat top right and was clipped)
+      if (name === 'repeat') { const one = /one/i.test(src.getAttribute('aria-label') || ''); if (mine.classList.contains('one') !== one || !mine.firstElementChild) { mine.classList.toggle('one', one); mine.innerHTML = one ? ICON.repeatOne : ICON.repeat; } }
     }
     // the line being sung (synced lyrics only)
     const ly = v.lyrics; let line = '';

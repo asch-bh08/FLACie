@@ -70,6 +70,7 @@ test.describe.serial('beta 52 load', () => {
     await expect.poll(async () => norm((await page.locator('.ls-chip-main').first().textContent()) ?? ''), { timeout: 20_000 }).toBe(want);
     for (let i = 0; i < 4; i++) { await page.waitForTimeout(300); expect(norm((await page.locator('.ls-chip-main').first().textContent()) ?? ''), `${title} badge is stable`).toBe(want); }
     const c = await counts(request);
+    if (c.stream > 12) console.log('streams opened', JSON.stringify((await (await request.get(`${MOCK}/__streamlog`)).json()).map((x: any) => [x.at % 100000, x.id, x.range, x.q.slice(0, 60)])));
     // 40 skips: the songs passed over never open a stream (the page drops them before they start), the last one and one early read do
     expect(c.stream, 'Jellyfin streams opened by 40 quick skips').toBeLessThanOrEqual(12);
     expect(c.item, 'single-song reads').toBeLessThanOrEqual(14);

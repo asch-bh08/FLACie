@@ -88,6 +88,12 @@ shot(path.join(SHOTS, '2-info.png'));
 for (let k = 0; k < 6; k++) { sh('input swipe 540 1350 540 550 400'); await sleep(700); }   // inside the panel (lower down is the seek bar)
 await sleep(1500);
 u = await dumpSure();
-check('the visualisers are further down, under the details', u.some((x) => /^visualisers$|^Spectrum$/i.test(label(x))) && !u.some((x) => /^Title$/i.test(label(x))), u.map(label).filter(Boolean).slice(0, 10).join(' | '));
+// owner, 10 Dec: the visualisers have their own button; Song info is the details alone
+check('Song info has no graphs', !u.some((x) => /^Spectrum$/i.test(label(x))), u.map(label).filter(Boolean).slice(0, 10).join(' | '));
+shot(path.join(SHOTS, '2b-info-end.png'));
+{ const n = (dump() || []).find((x) => /^Visualisers$|^Visuals$/i.test(label(x)) || /^Visualisers$/i.test(x.desc || '')); if (n) tapNode(n); }
+await sleep(3000);
+u = await dumpSure();
+check('the Visualisers button shows the graphs', u.some((x) => /^Spectrum$|^Curve$|^Wave/i.test(label(x))), u.map(label).filter(Boolean).slice(0, 10).join(' | '));
 shot(path.join(SHOTS, '3-visualisers.png'));
 done();

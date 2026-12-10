@@ -16,7 +16,7 @@ const PKG = 'app.flacie', MOCK = `http://127.0.0.1:${PORT}`, DEVICE_MOCK = `http
 const mock = spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200'], { stdio: 'ignore', windowsHide: true });
 process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
 for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
-await fetch(`${MOCK}/__profile?name=fast`); await fetch(`${MOCK}/__reset`);
+await fetch(`${MOCK}/__profile?name=fast`); await fetch(`${MOCK}/__reset`); await fetch(`${MOCK}/__lyrics?on=1`);
 
 const results = [];
 const check = (name, ok, info = '') => { results.push([name, ok]); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? '  (' + info + ')' : ''}`); };
@@ -71,17 +71,23 @@ tapAt(300, bar.cy); await sleep(2500);
 u = await dumpSure();
 check('Now Playing opens', isNp(u));
 const tab = (name) => (dump() || []).find((x) => label(x) === name);
-let l = tab('Lyrics'); if (l) { tapNode(l); await sleep(3500); }
-u = await dumpSure();
-check('lyrics show', u.some((x) => /mock lyric|No lyrics|Looking for lyrics/i.test(label(x))), u.map(label).filter(Boolean).slice(0, 8).join(' | '));
+let l = tab('Lyrics'); if (l) tapNode(l);
+// the test songs move on every few seconds: shoot as soon as the lines are there, then pause so Song info holds still
+const sung = (n) => n.some((x) => /city lights|heartbeat|almost home|night begin|good as this|never let it go/i.test(label(x)));
+u = await waitUi(sung, 20000, 300);
 shot(path.join(SHOTS, '1-lyrics.png'));
-let i = tab('Info'); if (i) { tapNode(i); await sleep(3500); }
+check('lyrics show', !!u && sung(u), (u ?? []).map(label).filter(Boolean).slice(0, 8).join(' | '));
+{ const p = (dump() || []).find((x) => label(x) === 'Pause'); if (p) tapNode(p); await sleep(800); }
+await sleep(1500); shot(path.join(SHOTS, '1b-lyrics-paused.png'));
+// Song info: the ⓘ slot in the row under the controls
+{ const n = (dump() || []).find((x) => /Song info|^Info$/i.test(label(x)) || /Song info|^Info$/i.test(x.desc || '')); if (n) tapNode(n); else tapAt(540, 2220); }
+await sleep(3500);
 u = await dumpSure();
-check('Song info shows the song first', u.some((x) => /^Title$/i.test(label(x))) || u.some((x) => /lossless|quality/i.test(label(x))), u.map(label).filter(Boolean).slice(0, 10).join(' | '));
+check('Song info shows the song first', u.some((x) => /^Title$/i.test(label(x))) || u.some((x) => /lossless|quality/i.test(label(x))), u.map(label).filter(Boolean).slice(0, 14).join(' | '));
 shot(path.join(SHOTS, '2-info.png'));
-for (let k = 0; k < 4; k++) { sh('input swipe 540 1700 540 700 400'); await sleep(700); }
+for (let k = 0; k < 6; k++) { sh('input swipe 540 1350 540 550 400'); await sleep(700); }   // inside the panel (lower down is the seek bar)
 await sleep(1500);
 u = await dumpSure();
-check('the visualisers are further down, under their heading', u.some((x) => /^visualisers$/i.test(label(x))), u.map(label).filter(Boolean).slice(0, 10).join(' | '));
+check('the visualisers are further down, under the details', u.some((x) => /^visualisers$|^Spectrum$/i.test(label(x))) && !u.some((x) => /^Title$/i.test(label(x))), u.map(label).filter(Boolean).slice(0, 10).join(' | '));
 shot(path.join(SHOTS, '3-visualisers.png'));
 done();

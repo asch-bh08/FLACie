@@ -89,8 +89,8 @@ public class UpgradeWorkerTests : IDisposable
     public async Task A_failed_verify_keeps_the_old_file_and_moves_the_new_one_aside()
     {
         var r = Make();
-        // a "Hi-Res" copy that is really 16-bit 44.1 kHz
-        r.Answer = _ => Filed(r.Mover, new ProbeFacts("flac", 44_100, 16, 90_000_000, 201_000));
+        // a "lossless" copy that is really an mp3 (the lossless step's file read back)
+        r.Answer = _ => Filed(r.Mover, new ProbeFacts("mp3", 44_100, 0, 90_000_000, 201_000));
         await r.Worker.RunOnceAsync(default);
         Assert.DoesNotContain("retire " + Old, r.Mover.Calls);
         Assert.Contains("retire " + New, r.Mover.Calls);
@@ -218,7 +218,8 @@ public class UpgradeWorkerTests : IDisposable
         const string Lossless = "Artist/Artist - Song.flac";
         r.Answer = lossless => lossless ? Filed(r.Mover, new ProbeFacts("flac", 44_100, 16, 30_000_000, 200_500), Lossless, 30_000_000) : null;
         await r.Worker.RunOnceAsync(default);
-        Assert.Equal([false, true], r.Fetches);
+        // one search, for any lossless copy (a Hi-Res one preferred by the search itself): lossless first, Hi-Res a bonus (owner, 10 Dec)
+        Assert.Equal([true], r.Fetches);
         Assert.Contains("retire " + Old, r.Mover.Calls);
         // lossless now: off the list, no Hi-Res on its own (owner, 3 Dec)
         Assert.Empty(r.Store.All());
@@ -311,11 +312,11 @@ public class UpgradeWorkerTests : IDisposable
     {
         var r = Make();
         await r.Worker.RunOnceAsync(default);
-        Assert.Equal([false, true], r.Fetches);
+        Assert.Equal([true], r.Fetches);
         var e = r.Store.All()[0]; e.NextTry = DateTime.UtcNow.AddMinutes(-1);
         r.Fetches.Clear();
         await r.Worker.RunOnceAsync(default);
-        Assert.Equal([false, true], r.Fetches);
+        Assert.Equal([true], r.Fetches);
     }
 
     [Fact]

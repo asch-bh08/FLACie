@@ -193,16 +193,11 @@ public sealed class UpgradeWorker(
     async Task<string> TryAsync(UserSession s, IFileMover fm, UpgradeEntry e, ProbeFacts old, CancellationToken ct)
     {
         var name = $"{e.Title} · {e.Artist}";
-        // an old rip of the library's own is swapped for a lossless (CD quality) copy only, never Hi-Res, to spare the disk (owner, 13 Nov)
-        var copy = e.OwnRip ? await fetch(s, e, true, ct) : await fetch(s, e, false, ct);
-        var lossless = e.OwnRip && copy is not null;
-        // the lossless step each time round, not only the first (a lossless copy can turn up later; owner, 9 Dec)
-        if (copy is null && !e.OwnRip && !e.LosslessTaken && LossyCopy(e))
-        {
-            copy = await fetch(s, e, true, ct);
-            lossless = copy is not null;
-        }
-        if (copy is null) return Later(e, e.OwnRip ? "no lossless copy on Soulseek yet" : "no Hi-Res copy on Soulseek yet");
+        // lossless first, Hi-Res only a bonus (owner, 10 Dec: "idc if it's not hi res, at least FLAC"; aim 80%+ of the library lossless): one search for
+        // any lossless copy, a Hi-Res one preferred when it is there. It was a Hi-Res-only search first, then a lossless one: twice the asking for fewer finds
+        var copy = await fetch(s, e, true, ct);
+        var lossless = copy is not null;
+        if (copy is null) return Later(e, "no lossless copy on Soulseek yet");
         var facts = await fm.ProbeAsync(copy.File, ct);
         var oldMs = old.DurationMs > 0 ? old.DurationMs : e.DurationMs;
         var why = facts is null || facts.Gone ? "the new copy could not be read back"
@@ -225,7 +220,7 @@ public sealed class UpgradeWorker(
             {
                 Id = Guid.NewGuid().ToString("N"), UserId = e.UserId, UserName = s.DisplayName, Label = name, Title = e.Title, Artist = e.Artist, Album = e.Album, DurationMs = e.DurationMs,
                 Kind = "Upgrade", StartedAt = at, FinishedAt = at, Outcome = "done", Source = "soulseek", File = copy.File,
-                Message = copy.BetterLossy ? $"“{e.Title}” was swapped for a 320 kbps copy (no lossless one yet)" : lossless ? $"“{e.Title}” was swapped for a lossless copy" : $"“{e.Title}” was upgraded to Hi-Res ({facts!.BitDepth}-bit / {facts.SampleRate / 1000.0:0.#} kHz)",
+                Message = copy.BetterLossy ? $"“{e.Title}” was swapped for a 320 kbps copy (no lossless one yet)" : HiRes(facts!) ? $"“{e.Title}” was upgraded to Hi-Res ({facts!.BitDepth}-bit / {facts.SampleRate / 1000.0:0.#} kHz)" : $"“{e.Title}” was swapped for a lossless copy",
             });
         }
         catch (Exception) { }
@@ -251,6 +246,8 @@ public sealed class UpgradeWorker(
         store.Remove(e);
         return $"upgraded {name} to Hi-Res";
     }
+
+    static bool HiRes(ProbeFacts f) => f.BitDepth > 16 || f.SampleRate > 48_000;
 
     string Later(UpgradeEntry e, string why)
     {

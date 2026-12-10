@@ -442,7 +442,9 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
         durationMs = await LengthOf(artist, title, durationMs, ct);
         var sl = Slskd; var sec = (int)(durationMs / 1000);
         var found = await SearchSong(sl, artist, title, sec, !lossless, _ => { }, ct);
-        var cands = lossless ? SlskdClient.RankSong(found, artist, title, sec).Where(f => f.Lossless).ToList() : SlskdClient.RankSong(found, artist, title, sec, hiRes: true);
+        // lossless first, Hi-Res a bonus (owner, 10 Dec: "idc if it's not hi res, at least FLAC"): any lossless copy will do, a Hi-Res one first when there is one
+        var hiResHere = lossless ? SlskdClient.RankSong(found, artist, title, sec, hiRes: true).ToHashSet() : [];
+        var cands = lossless ? SlskdClient.RankSong(found, artist, title, sec).Where(f => f.Lossless).OrderByDescending(hiResHere.Contains).ToList() : SlskdClient.RankSong(found, artist, title, sec, hiRes: true);
         // no lossless copy anywhere: for a streamed copy, the best lossy one (320 kbps first) is still better (owner, 9 Dec)
         var lossy = false;
         if (cands.Count == 0 && lossless && betterLossy) { cands = BetterLossy(SlskdClient.RankSong(found, artist, title, sec)); lossy = cands.Count > 0; }

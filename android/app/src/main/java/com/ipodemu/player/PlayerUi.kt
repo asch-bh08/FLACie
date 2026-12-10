@@ -2639,7 +2639,6 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         }
         var songsExpanded by remember(q) { mutableStateOf(false) }
         var albumsExpanded by remember(q) { mutableStateOf(false) }
-        var webSongsExpanded by remember(q) { mutableStateOf(false) }
         var only by remember(q) { mutableStateOf("") }
         // the Playlists chip's lists (null while asking) and its genre and decade
         var listGenre by remember { mutableStateOf("") }
@@ -2721,7 +2720,9 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
             topSong != null && com.ipodemu.library.SearchRank.words(topSong.title) == com.ipodemu.library.SearchRank.words(q))
         val showTop = (topSong != null || topList != null || catTop != null) && only == "" && picks == null && !artistMode
         val asked = remember(q, topSong) { com.ipodemu.library.SearchLayout.askedSong(q, topSong?.title) }
-        val shownWeb = if (webSongsExpanded || only == "songs" || only == "downloadable" || picks != null) w.songs else w.songs.take(8)
+        // one list (owner, 10 Dec: "the whole search results should just be the whole list of every song on these platforms"): every catalog song,
+        // none the library has (its own row is above), then SoundCloud's; it goes on as it is scrolled
+        val shownWeb = remember(w.songs, libRev) { w.songs.filter { app.library.findSong(it.title, it.artist) == null } }
         val (webRows, webCopies) = remember(shownWeb, asked) { com.ipodemu.library.SearchLayout.foldCopies(shownWeb, { it.title }, asked) }
         var copiesOpen by remember(q) { mutableStateOf(false) }
         val libArtists = remember(q, libRev) { if (q.length < 2) emptyList() else SearchArtists.matching(app.library.artists(), q) }
@@ -2742,15 +2743,24 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
             }
         }
         val rmx = remixes?.takeIf { it.list.isNotEmpty() && picks == null && (only == "" || only == "songs" || only == "downloadable") }
+        // a normal search: SoundCloud's rows carry on the list, each song once and none shown above (the library's, the catalog's)
+        val rmxRows = remember(rmx?.list, w.songs, libRev) {
+            val list = rmx?.list.orEmpty()
+            if (rmx == null || rmx.asked) list else {
+                val shown = w.songs.mapTo(HashSet()) { com.ipodemu.library.matchKey(it.title, it.artist) }
+                list.filter { x -> com.ipodemu.library.matchKey(x.title, x.artist).let { k -> shown.add(k) } && app.library.findSong(x.title, x.artist) == null }
+            }
+        }
         // the remixes' exact uploads are asked ahead the same way, as their own section (RemixSection on the web)
         LaunchedEffect(rmx?.list) { app.library.streamRows("remix", rmx?.list.orEmpty().map { com.ipodemu.library.Library.StreamRow(it.artist, it.title, it.durationMs, it.url) }) }
         val remixSection: (androidx.compose.foundation.lazy.LazyListScope) -> Unit = { scope ->
             if (rmx != null) {
                 // every SoundCloud match, each a song that plays on a tap: streamed at once, saved to the library as it plays (owner, 10 Dec)
-                scope.item(key = "rmx-h") { SectionHeader(if (rmx.asked) "Remixes" else "On SoundCloud") }
-                scope.itemsIndexed(rmx.list, key = { _, x -> com.ipodemu.library.aheadItemKey("rmx", com.ipodemu.library.aheadKey(x.artist, x.title, x.url)) }) { i, x ->
+                // asked for remixes: under their own heading, on top; otherwise no heading, they carry on the song list
+                if (rmx.asked) scope.item(key = "rmx-h") { SectionHeader("Remixes") }
+                scope.itemsIndexed(rmxRows, key = { _, x -> com.ipodemu.library.aheadItemKey("rmx", com.ipodemu.library.aheadKey(x.artist, x.title, x.url)) }) { i, x ->
                     // five rows from the end: the next page comes
-                    if (i >= rmx.list.size - 5 && rmx.more) LaunchedEffect(rmx.list.size) { moreRemixes() }
+                    if (i >= rmxRows.size - 5 && rmx.more) LaunchedEffect(rmx.list.size) { moreRemixes() }
                     val mins = x.durationMs / 60000; val secs = x.durationMs / 1000 % 60
                     val playIt = {
                         searchFocus.clearFocus()
@@ -2765,6 +2775,8 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                                 started = { ok -> app.ui.say(if (ok) "Getting “${x.title}” from SoundCloud…" else "FLACie Web couldn't start that download", warn = !ok) })
                         }, actionLabel = "Download ${x.title}", onPress = { app.library.streamDown(com.ipodemu.library.aheadKey(x.artist, x.title, x.url)) })
                 }
+                // a whole page of songs shown already leaves no row to reach: the end of the list asks for the next page itself
+                if (rmx.more && rmxRows.size < 5) scope.item(key = "rmx-more") { LaunchedEffect(rmx.list.size) { moreRemixes() } }
             }
         }
         // which ask-ahead rows are on screen, top to bottom (their item keys carry the song: aheadItemKey); a row has to stay 150 ms to count, so
@@ -2912,18 +2924,9 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                     item(key = "made") { ListRow(made, nav) { searchFocus.clearFocus() } }
                 }
                 com.ipodemu.library.SearchLayout.Section.DOWNLOAD -> {
-                    // a normal search: the song's remixes under the library's results, before the catalog
-                    if (rmx != null && !rmx.asked) remixSection(this)
-                    item(key = "dlhead") {
-                        Column(Modifier.fillMaxWidth().padding(top = 16.dp)) {
-                            Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(1.dp).background(sc.onBg.copy(alpha = .12f)))
-                            // every song here plays on a tap (owner, 10 Dec), so it is just more music, as on the web
-                            SectionHeader("More music")
-                            if (webLoading) Label("Searching…", Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp), maxLines = 2)
-                        }
-                    }
+                    // one list, as on the web: no heading or line between the library's songs and the rest; the catalog's albums are a row of cards
                     if (w.albums.isNotEmpty() && only != "songs") {
-                        item { Label("Albums and EPs", Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp)) }
+                        item { SectionHeader("Albums") }
                         item(key = "walbums") {
                             // the row keeps its scroll offset by item key; it snaps back to the start whenever the first album changes (so no card is clipped)
                             androidx.compose.foundation.lazy.LazyRow(state = albumRowState, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -2938,7 +2941,6 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                     }
                     if (only != "albums") {
                         itemsIndexed(webRows, key = { i, s -> com.ipodemu.library.aheadItemKey("ws$i", com.ipodemu.library.aheadKey(s.artist, s.title)) }) { i, s -> Box(Modifier.riseFirstTime("ws$i${s.artist}${s.title}", i)) { webSongRow(s) } }
-                        if (!webSongsExpanded && only != "songs" && only != "downloadable" && picks == null && w.songs.size > 8) item { ShowMoreRow(w.songs.size - 8) { webSongsExpanded = true } }
                         if (webCopies.isNotEmpty()) {
                             item(key = "copies") {
                                 KitTxt((if (copiesOpen) "Hide other copies" else "Other copies to download (${webCopies.size})"), KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(start = 12.dp, top = 2.dp).heightIn(min = 48.dp)
@@ -2947,6 +2949,8 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                             }
                             if (copiesOpen) items(webCopies, key = { s -> com.ipodemu.library.aheadItemKey("wc", com.ipodemu.library.aheadKey(s.artist, s.title)) }) { s -> webSongRow(s) }
                         }
+                        // then SoundCloud's songs, carrying on the same list
+                        if (rmx != null && !rmx.asked) remixSection(this)
                     }
                     if (webLoading) item { Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.Center) { KitTxt("Searching for more…", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim) } }
                     if (!webLoading && w.songs.isEmpty() && !app.ui.guest) item { DownloadRequestBar(app, q) }

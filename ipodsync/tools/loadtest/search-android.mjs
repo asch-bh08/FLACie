@@ -73,7 +73,9 @@ async function main() {
   // Florence's own row (the one with versions) first: the catalog's order of covers changes from day to day
   const withVersions = (x) => (res ?? []).some((d) => /florence.*\+\d+ versions?/i.test(label(d)) && Math.abs(d.cy - x.cy) < 70);
   const row = (res ?? []).find((x) => titled(x) && withVersions(x)) ?? (res ?? []).find(titled) ?? (res ?? []).find((x) => grouped.includes(x));
-  if (row) tapNode(row);
+  // on the visible start of the title: a long title scrolls sideways (no "…", owner's rule), so its box runs past the screen and its middle
+  // can land on the row's options button
+  if (row) tapAt(Math.max(row.x1, 0) + 40, row.cy);
   const page = await waitUi((n) => has(n, 'Other versions') || n.some((x) => label(x) === 'Download'), 15000, 1000);
   shot(path.join(here, 'search-shot-page.png'));
   check('a tap opens the song page with a Download button', !!page && page.some((x) => label(x) === 'Download'), (page ?? []).map(label).filter(Boolean).slice(0, 10).join(' | '));

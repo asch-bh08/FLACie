@@ -2422,7 +2422,7 @@ private fun SongLinkCard(link: com.ipodemu.library.SongLinks.Song) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clip(RoundedCornerShape(18.dp)).background(LocalScheme.current.onBg.copy(alpha = .07f)).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f)) {
-            KitTxt("A ${link.service} song", KitStyle.BODY, ipod = 16f, weight = FontWeight.Bold)
+            KitTxt("A song from ${link.service}", KitStyle.BODY, ipod = 16f, weight = FontWeight.Bold)
             KitTxt(said ?: link.url.removePrefix("https://"), KitStyle.SMALL, ipod = 13f, color = LocalScheme.current.onBg.copy(alpha = .65f), maxLines = 3)
         }
         if (said == null) Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).background(LocalScheme.current.accent)

@@ -11,6 +11,7 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -105,6 +106,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.SpanStyle
@@ -293,12 +295,16 @@ private fun SleevePane(id: String, snap: PlayerSnap, nav: PlayerNav, t: Track, p
             IconAction(Glyph.DOWN, "Back to the cover", onBack, tint = Ink, size = 48.dp, iconScale = .55f)
         }
         Box(Modifier.weight(1f).fillMaxWidth().fadeEdges(top = 16.dp, bottom = 40.dp)) {
-            when (id) {
+            TabSwap(id) { id -> when (id) {
                 "lyrics" -> { SleeveLyricsGround(t, p, snap.playing, Modifier.matchParentSize()); SleeveLyrics(t, snap.playing, big = true) }
-                "info", "viz" -> TrackInfoPanel(t, snap, Modifier.fillMaxSize(), tint = p.main.value, tone = p.tone.value, ground = p.ground.value, nav = nav, lyricsSource = rememberLyricsSource(t),
-                    part = if (id == "viz") "viz" else "details")
+                "info", "viz" -> {
+                    // the Visualisers sit on the same moving ground as the lyrics, no card round them (owner, 10 Dec evening, as on the web)
+                    if (id == "viz") SleeveLyricsGround(t, p, snap.playing, Modifier.matchParentSize(), calm = true)
+                    TrackInfoPanel(t, snap, Modifier.fillMaxSize(), tint = p.main.value, tone = p.tone.value, ground = p.ground.value, nav = nav, lyricsSource = rememberLyricsSource(t),
+                        part = if (id == "viz") "viz" else "details")
+                }
                 else -> androidx.compose.runtime.CompositionLocalProvider(LocalPlayerNav provides nav) { QueuePanel(snap, Modifier.fillMaxSize()) }
-            }
+            } }
         }
     }
 }
@@ -1112,16 +1118,34 @@ private fun SleevePanel(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
             if (onClose != null) IconAction(Glyph.DOWN, "Back to the cover", onClose, tint = Ink, size = 48.dp, iconScale = .55f)
         }
         Box(Modifier.weight(1f).fillMaxWidth().fadeEdges()) {
-            when (tab) {
+            TabSwap(tab) { tab -> when (tab) {
                 "lyrics" -> { SleeveLyricsGround(t, p, snap.playing, Modifier.matchParentSize()); SleeveLyrics(t, snap.playing, big = true) }
-                "info", "viz" -> TrackInfoPanel(t, snap, Modifier.fillMaxSize(), tint = p.main.value, tone = p.tone.value, ground = p.ground.value, nav = nav, lyricsSource = rememberLyricsSource(t),
-                    part = if (tab == "viz") "viz" else "details")
+                "info", "viz" -> {
+                    if (tab == "viz") SleeveLyricsGround(t, p, snap.playing, Modifier.matchParentSize(), calm = true)
+                    TrackInfoPanel(t, snap, Modifier.fillMaxSize(), tint = p.main.value, tone = p.tone.value, ground = p.ground.value, nav = nav, lyricsSource = rememberLyricsSource(t),
+                        part = if (tab == "viz") "viz" else "details")
+                }
                 else -> {
                     androidx.compose.runtime.CompositionLocalProvider(LocalPlayerNav provides nav) { QueuePanel(snap, Modifier.fillMaxSize()) }
                 }
-            }
+            } }
         }
     }
+}
+
+/**
+ * A panel's page changing (owner's finished look, 10 Dec night): the new page fades in rising 12 dp over 260 ms on the app's one easing,
+ * cubic-bezier(.2, .8, .2, 1); with motion off, a plain 150 ms fade.
+ */
+@Composable
+private fun TabSwap(page: String, content: @Composable androidx.compose.foundation.layout.BoxScope.(String) -> Unit) {
+    val rise = with(LocalDensity.current) { 12.dp.roundToPx() }
+    val ease = androidx.compose.animation.core.CubicBezierEasing(.2f, .8f, .2f, 1f)
+    androidx.compose.animation.AnimatedContent(page, Modifier.fillMaxSize(), transitionSpec = {
+        if (Tweaks.motion) (androidx.compose.animation.fadeIn(tween(260, easing = ease)) + androidx.compose.animation.slideInVertically(tween(260, easing = ease)) { rise })
+            .togetherWith(androidx.compose.animation.fadeOut(tween(150)))
+        else androidx.compose.animation.fadeIn(tween(150)).togetherWith(androidx.compose.animation.fadeOut(tween(150)))
+    }, label = "panelPage") { Box(Modifier.fillMaxSize()) { content(it) } }
 }
 
 private sealed interface LyricsState {
@@ -1164,11 +1188,16 @@ private fun SleeveLyrics(t: Track, playing: Boolean, big: Boolean = false) {
             var placed by remember(l) { androidx.compose.runtime.mutableStateOf(false) }
             LaunchedEffect(current) {
                 if (current >= 0) {
-                    // the line's middle on the middle of the panel
+                    // the line's middle a little above the panel's middle (42 %, where the eye reads: more of what's coming shows below; 10 Dec, as on the web)
                     val vh = list.layoutInfo.viewportSize.height
                     val h = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == current + 1 }?.size ?: 60
-                    val offset = -(vh / 2 - h / 2)
-                    if (Tweaks.motion && placed) list.animateScrollToItem(current + 1, offset) else list.scrollToItem(current + 1, offset)
+                    val offset = -((vh * .42f).toInt() - h / 2)
+                    if (Tweaks.motion && placed) {
+                        // the glide: 700 ms on the app's one easing, cubic-bezier(.2, .8, .2, 1) (owner's pick, 10 Dec night), when the line is on screen
+                        val target = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == current + 1 }
+                        if (target != null) list.animateScrollBy((target.offset + offset).toFloat(), tween(700, easing = androidx.compose.animation.core.CubicBezierEasing(.2f, .8f, .2f, 1f)))
+                        else list.animateScrollToItem(current + 1, offset)
+                    } else list.scrollToItem(current + 1, offset)
                     placed = true
                 }
             }
@@ -1178,13 +1207,16 @@ private fun SleeveLyrics(t: Track, playing: Boolean, big: Boolean = false) {
                     val cur = l.synced && i == current
                     // owner, 9 Dec (Apple Music's look, as on the web): the sung line bright, the next two fading out under it, the rest dim,
                     // the sung ones dimmer; no growing
-                    val color by androidx.compose.animation.animateColorAsState(LyricLook.colour(l.synced, i, current, Ink),
-                        tween(if (Tweaks.motion) 450 else 0), label = "lyricColour")
+                    // (700 ms, as the list glides: owner's pick, 10 Dec night)
+                    val color by androidx.compose.animation.animateColorAsState(if (cur) Color.White else LyricLook.colour(l.synced, i, current, Ink),
+                        tween(if (Tweaks.motion) 700 else 0), label = "lyricColour")
+                    val soft by androidx.compose.animation.core.animateFloatAsState(if (Tweaks.motion) LyricLook.blur(l.synced, i, current) else 0f,
+                        tween(if (Tweaks.motion) 700 else 0), label = "lyricSoft")
                     val text = line.text.ifEmpty { "♪" }
                     SText(
                         AnnotatedString(text),
-                        // 5% short of the edge: the sung line grows 5% from its left side, and a full-width line lost its last word past the edge
                         Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .then(if (soft > .05f && android.os.Build.VERSION.SDK_INT >= 31) Modifier.blur(soft.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded) else Modifier)
                             .then(if (l.synced) Modifier.clickable(onClickLabel = "Play from this line") { app.player.seekTo(line.timeMs) } else Modifier)
                             .semantics { if (cur) stateDescription = "Now singing" }
                             .padding(vertical = 8.dp),
@@ -1218,15 +1250,29 @@ private fun SleeveLyrics(t: Track, playing: Boolean, big: Boolean = false) {
     }
 }
 
-/** How bright each lyric line is (the web's .ls-lyrics.synced rules): the sung line full, the next two at 55% and 42%, the rest 30%, sung ones 20%. */
+/**
+ * How bright and how soft each lyric line is: "Flow" (owner's pick, 10 Dec night; the web's .ls-lyrics.synced:has(li.cur) rules): the sung line
+ * full and sharp, the next three .5 / .3 / .16 and softer each time, the one just sung .22, older ones .08. Before the first line all wait at .3.
+ */
 internal object LyricLook {
     fun alpha(synced: Boolean, i: Int, current: Int): Float = when {
         !synced -> .78f
+        current < 0 -> .30f
         i == current -> 1f
-        current >= 0 && i == current + 1 -> .55f
-        current >= 0 && i == current + 2 -> .42f
-        i < current -> .20f
-        else -> .30f
+        i == current + 1 -> .5f
+        i == current + 2 -> .3f
+        i > current -> .16f
+        i == current - 1 -> .22f
+        else -> .08f
+    }
+    /** The blur in dp (drawn on Android 12+). */
+    fun blur(synced: Boolean, i: Int, current: Int): Float = when {
+        !synced || current < 0 || i == current -> 0f
+        i == current + 1 -> .4f
+        i == current + 2 -> 1.2f
+        i > current -> 2.2f
+        i == current - 1 -> 1.6f
+        else -> 3f
     }
     fun colour(synced: Boolean, i: Int, current: Int, ink: Color): Color = ink.copy(alpha = ink.alpha * alpha(synced, i, current))
 }
@@ -1264,8 +1310,12 @@ internal fun SleeveAura(p: SleevePalette, playing: Boolean, modifier: Modifier =
             val band = when (i / 2) { 0 -> lo; 1 -> mid; else -> hi }
             val x = w * (.5f + .40f * kotlin.math.sin(t * (.05f + i * .013f) + k))
             val y = h * (.5f + .40f * kotlin.math.cos(t * (.04f + i * .011f) + k * 1.3f))
-            val r = big * (.34f + .05f * kotlin.math.sin(t * .07f + k) + .14f * band)
-            val a = (.30f + .16f * band + .10f * kick).coerceAtMost(.6f)
+            // (more of a visualiser since 10 Dec evening: the glows swell and brighten further with their part of the music, from a dimmer rest)
+            // (the finished look, owner 10 Dec 21:13: no bars, only the colours: the warm one swells up to 22 % with each bass hit, the cool one
+            // breathes slowly, the third flickers with the highs; the rest only drift)
+            val swell = when (i) { 0 -> 1f + .22f * kick + .08f * lo; 1 -> 1f + .08f * kotlin.math.sin(t * .3f); else -> 1f + .06f * band }
+            val r = big * (.34f + .05f * kotlin.math.sin(t * .07f + k)) * swell
+            val a = when (i) { 2 -> .16f + .36f * hi; else -> .24f + .10f * band }.coerceAtMost(.6f)
             drawCircle(Brush.radialGradient(listOf(c.copy(alpha = a), c.copy(alpha = 0f)), center = androidx.compose.ui.geometry.Offset(x, y), radius = r),
                 radius = r, center = androidx.compose.ui.geometry.Offset(x, y), blendMode = androidx.compose.ui.graphics.BlendMode.Plus)
         }
@@ -1278,11 +1328,12 @@ internal fun SleeveAura(p: SleevePalette, playing: Boolean, modifier: Modifier =
  * playing), and a dark fade at the foot so the controls stay easy to read.
  */
 @Composable
-internal fun SleeveLyricsGround(t: Track, p: SleevePalette, playing: Boolean, modifier: Modifier = Modifier) {
+internal fun SleeveLyricsGround(t: Track, p: SleevePalette, playing: Boolean, modifier: Modifier = Modifier, calm: Boolean = false) {
     val app = LocalApp.current
     val levels = remember { FloatArray(4) }
     val tick = remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    val live = playing && Tweaks.motion
+    // (the Visualisers' page is calm, owner 10 Dec 21:10: the cover's colours held still at about half strength, nothing moving with the music)
+    val live = playing && Tweaks.motion && !calm
     if (live) {
         val analysis = remember { com.ipodemu.playback.LiveAnalysis(app.player.live) }
         androidx.compose.runtime.DisposableEffect(analysis) { analysis.watch(true); onDispose { analysis.watch(false) } }
@@ -1302,12 +1353,18 @@ internal fun SleeveLyricsGround(t: Track, p: SleevePalette, playing: Boolean, mo
             }
         }
     }
-    Box(modifier) {
+    Box(modifier.then(if (calm) Modifier.graphicsLayer { alpha = .55f } else Modifier)) {
         val blur = android.os.Build.VERSION.SDK_INT >= 31
         // the cover washed across the page: blurred where Android can (12+), else only faint so it reads as colour, not a picture
-        ArtImage(t.artKey, Modifier.matchParentSize().graphicsLayer { alpha = if (blur) .55f else .18f }.then(if (blur) Modifier.blur(72.dp) else Modifier), thumb = true, corner = 0.dp)
-        Box(Modifier.matchParentSize().background(Color(0x66000000)))
-        SleeveAura(p, playing, Modifier.matchParentSize(), levels.takeIf { live }, tick)
+        // (dimmer since 10 Dec evening, owner: "make the background less bright")
+        ArtImage(t.artKey, Modifier.matchParentSize().graphicsLayer { alpha = if (blur) .36f else .12f }.then(if (blur) Modifier.blur(80.dp) else Modifier), thumb = true, corner = 0.dp)
+        Box(Modifier.matchParentSize().background(Color(0x8C000000)))
+        SleeveAura(p, playing && !calm, Modifier.matchParentSize(), levels.takeIf { live }, tick)
+        // darker toward the edges and the foot
+        Box(Modifier.matchParentSize().drawBehind {
+            drawRect(Brush.radialGradient(0f to Color.Transparent, .45f to Color.Transparent, 1f to Color(0x9E000000),
+                center = androidx.compose.ui.geometry.Offset(size.width / 2, size.height * .42f), radius = maxOf(size.width, size.height) * .75f))
+        })
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.Transparent, .55f to Color.Transparent, 1f to p.ground.value.copy(alpha = .85f))))
     }
 }

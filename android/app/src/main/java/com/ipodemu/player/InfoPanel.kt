@@ -5,6 +5,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
 import android.graphics.Bitmap
 import android.graphics.Paint
 import androidx.compose.foundation.Canvas
@@ -306,7 +308,8 @@ fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? 
             // 4. the visualisers: their own button (owner, 10 Dec), or under the details when both are shown; picked from outlined tabs (the chosen one filled)
             if (part != "details") {
             if (part != "viz") MonoLabel("Visualisers", size = 11f, color = InfoDim, modifier = Modifier.padding(start = 4.dp, top = 8.dp).semantics { heading() })
-            Column(Modifier.softCard(toneC).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // the Visualisers button's page: no card, the graph on the moving ground (owner, 10 Dec evening, as on the web); under the details a card
+            Column((if (part == "viz") Modifier.fillMaxWidth().padding(vertical = 8.dp) else Modifier.softCard(toneC).padding(16.dp)), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for ((id, label) in graphs) {
                         val on = mode == id
@@ -345,7 +348,9 @@ fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? 
                         if (dx < -60f && i < graphs.lastIndex) mode = graphs[i + 1].first else if (dx > 60f && i > 0) mode = graphs[i - 1].first
                     }) { c, d -> c.consume(); dx += d }
                 }) {
-                    if (mode == "rate") RateBars(info.kbps, accent) else LiveGraph(mode, analysis, snap.playing, graphH, accent, toneC, groundC)
+                    if (mode == "rate") RateBars(info.kbps, accent)
+                    else if (part == "viz") Box(Modifier.unboxed(accent)) { LiveGraph(mode, analysis, snap.playing, graphH, accent, toneC, groundC) }
+                    else LiveGraph(mode, analysis, snap.playing, graphH, accent, toneC, groundC)
                 }
                 KitTxt(hint(mode, info.sampleRate), KitStyle.SMALL, ipod = 12.5f, color = InfoDim, maxLines = 8)
             }
@@ -995,3 +1000,19 @@ internal object SongListens {
         return when { min < 2 -> "just now"; min < 60 -> "$min min ago"; min < 24 * 60 -> "${min / 60} h ago"; min < 48 * 60 -> "yesterday"; else -> "${min / (24 * 60)} days ago" }
     }
 }
+
+/**
+ * The Visualisers page's graph with no box (owner's finished look, 10 Dec night; the web's .ls-viz canvas): a soft glow in the cover's colour
+ * under it, its left and right edges fading out, and one thin line along the bottom in place of a frame. It holds still.
+ */
+private fun Modifier.unboxed(glow: Color): Modifier = this
+    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+    .drawBehind {
+        drawOval(Brush.radialGradient(listOf(glow.copy(alpha = .26f), glow.copy(alpha = 0f)), center = center, radius = size.maxDimension * .55f),
+            topLeft = androidx.compose.ui.geometry.Offset(-size.width * .05f, -size.height * .05f), size = androidx.compose.ui.geometry.Size(size.width * 1.1f, size.height * 1.1f))
+    }
+    .drawWithContent {
+        drawContent()
+        drawLine(InfoInk.copy(alpha = .12f), androidx.compose.ui.geometry.Offset(0f, size.height - .5f), androidx.compose.ui.geometry.Offset(size.width, size.height - .5f), strokeWidth = 1f)
+        drawRect(Brush.horizontalGradient(0f to Color.Transparent, .06f to Color.Black, .94f to Color.Black, 1f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+    }

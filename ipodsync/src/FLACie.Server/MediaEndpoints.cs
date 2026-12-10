@@ -298,6 +298,7 @@ public static class MediaEndpoints
         // small size (240 px WebP, quality 80, a request Jellyfin's own image cache can answer); only the Now Playing cover asks for the original (?s=full).
         var log = app.Logger;
         var covers = app.Services.GetRequiredService<CoverStore>();
+        CoverSources = new CoverFallback(app.Services.GetRequiredService<IHttpClientFactory>().CreateClient("catalog"), app.Services.GetService<MusicBrainzClient>(), app.Services.GetService<CoverArtArchiveClient>());
         var artistCatalog = app.Services.GetService<WebCatalog>();
         Task<(string? Url, bool Unasked)> ArtistPicture(string artist, CancellationToken c) => artistCatalog?.ArtistPictureAsync(artist, c) ?? Task.FromResult<(string?, bool)>((null, false));
         app.MapGet("/art/{key}", async (HttpContext ctx, string key, SessionStore store, JellyfinClient jf, IHttpClientFactory hf) =>
@@ -542,8 +543,17 @@ public static class MediaEndpoints
     static async Task<(byte[]? Bytes, bool Transient)> OnlineCover(HttpClient http, string artist, string album, string title, CancellationToken ct)
     {
         var got = await CatalogCover(http, artist, album, title, ct);
+        // the catalogs have nothing for the tags: the other sources, in one chain (CoverFallback), before a made-up cover (owner, 10 Dec: "MY" covers)
+        if (got.Answer == CatalogAnswer.Nothing && CoverSources is { } more)
+        {
+            var (b, _) = await more.FindAsync(artist, album, title, async (a, al, t, c) => (await CatalogCover(http, a, al, t, c)).Bytes, ct);
+            if (b is not null) return (b, false);
+        }
         return (got.Bytes, got.Answer == CatalogAnswer.Unasked);
     }
+
+    /// <summary>The sources asked after the catalogs (set when the endpoints are mapped).</summary>
+    static CoverFallback? CoverSources;
 
     /// <summary>A catalog cover by artist, album and title: the picture (Found), a real "the catalog has nothing" (Nothing), or Unasked when the catalog could not
     /// be asked or the lookup was cut short, including a found cover whose picture would not download (owner, 5 Nov: those were remembered as "no cover").</summary>

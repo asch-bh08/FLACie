@@ -117,6 +117,9 @@ public sealed class UpgradeWorker(
 {
     static readonly HashSet<string> Lossy = ["m4a", "mp3", "opus", "ogg", "aac", "webm", "wma", "mp4"];
 
+    /// <summary>How long to wait before reading a just-arrived copy again when the file mover could not read it yet (10 Dec: five upgrades gave up at once).</summary>
+    public TimeSpan ReadBackWait { get; init; } = TimeSpan.FromSeconds(5);
+
     /// <summary>A copy that can still be improved without Hi-Res: YouTube's, or any lossy file.</summary>
     /// <summary>Whether the lossless step may settle for a 320 kbps copy when there is no lossless one: only for a streamed copy (YouTube, SoundCloud), which
     /// is worse than that. Soulseek's own lossy copy was already the best its race had, and an old rip of the library's own is lossless or nothing (13 Nov).</summary>
@@ -201,6 +204,12 @@ public sealed class UpgradeWorker(
         var lossless = copy is not null;
         if (copy is null) return Later(e, "no lossless copy on Soulseek yet");
         var facts = await fm.ProbeAsync(copy.File, ct);
+        // a copy just moved into the library can't always be read at once: three more tries a few seconds apart before giving up on it
+        for (var i = 0; i < 3 && facts is null; i++)
+        {
+            await Task.Delay(ReadBackWait, ct);
+            facts = await fm.ProbeAsync(copy.File, ct);
+        }
         var oldMs = old.DurationMs > 0 ? old.DurationMs : e.DurationMs;
         var why = facts is null || facts.Gone ? "the new copy could not be read back"
             : SmartDownloads.Verify(copy.ExpectedBytes, facts.Size, oldMs, facts.DurationMs, facts.Codec, facts.BitDepth, facts.SampleRate, wantHiRes: !lossless, lossyOk: copy.BetterLossy);

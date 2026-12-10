@@ -1129,3 +1129,32 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 .opair-rows-head { flex-wrap: wrap; row-gap: 6px; }
 .opair-rows-head a { color: var(--ink, #f4efe6); padding: 2px 10px; border-radius: 999px; background: color-mix(in srgb, var(--ink, #f4efe6) 12%, transparent); font-size: 11px; white-space: nowrap; }
 .opair-rows-head a:hover { background: color-mix(in srgb, var(--ink, #f4efe6) 22%, transparent); }
+
+/* The Sound menu as tiles, like the dial page (owner, 10 Dec, option A): one head, then cards in the cover's tone. Later than the rules above
+   on purpose: these win. */
+.ls-volpill-pop:not(.on-dial) { gap: 10px; }
+.ls-volpill-pop .snd-head { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: -4px 56px 0 2px; color: var(--ink-2, var(--dim)); }
+.ls-volpill-pop .snd-head b { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.ls-volpill-pop .snd-card { box-sizing: border-box; width: 100%; margin: 0; padding: 12px 14px; border: 0; border-radius: 16px;
+  background: color-mix(in srgb, var(--ink, #fff) 9%, transparent); color: var(--ink); transition: background-color .15s, transform .12s; }
+.ls-volpill-pop button.snd-card { cursor: pointer; font: inherit; }
+.ls-volpill-pop button.snd-card:hover { background: color-mix(in srgb, var(--ink, #fff) 15%, transparent); }
+.ls-volpill-pop button.snd-card:active { transform: scale(.97); }
+.ls-volpill-pop .pop-dial.snd-vol { display: flex; align-items: center; gap: 14px; height: auto; padding: 12px 14px; }
+.ls-volpill-pop .snd-vol .pop-dial-mini { width: 44px; height: 44px;
+  -webkit-mask: radial-gradient(circle, transparent 15px, #000 15.5px); mask: radial-gradient(circle, transparent 15px, #000 15.5px); }
+.ls-volpill-pop .snd-vol-read { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; }
+.ls-volpill-pop .snd-vol-read small, .ls-volpill-pop .snd-cap { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2, var(--dim)); }
+.ls-volpill-pop .snd-vol-read b { font-size: 24px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.ls-volpill-pop .snd-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ls-volpill-pop .snd-tile, .ls-volpill-pop .snd-tile.vol-max.pop-max { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 48px; padding: 0 12px;
+  border: 0; border-radius: 16px; background: color-mix(in srgb, var(--ink, #fff) 9%, transparent); color: var(--ink); font: 700 14px/1 inherit; box-shadow: none; }
+.ls-volpill-pop .snd-tile.on, .ls-volpill-pop .snd-tile.vol-max.pop-max.on { background: var(--np-accent, var(--accent)); color: #1a120c; }
+.ls-volpill-pop .switch-row.snd-card { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+.ls-volpill-pop .switch-row.snd-card small { display: block; margin-top: 2px; color: var(--ink-2, var(--dim)); font-size: 12px; }
+.ls-volpill-pop .sound-fade.snd-card { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-top: 0; }
+/* the dock hides the words in its own buttons (.ls-dock button > span): not in this pop-up, which sits inside the dock */
+/* (the words are <em>: the dock hides a button's <span> words) */
+.ls-volpill-pop .snd-word { font-style: normal; }
+.ls-dock .ls-volpill-pop .snd-vol > .snd-vol-read { display: flex !important; flex-direction: column; align-items: flex-start; }
+.ls-dock .ls-volpill-pop .snd-vol-read > small, .ls-dock .ls-volpill-pop .snd-vol-read > b { display: block !important; }

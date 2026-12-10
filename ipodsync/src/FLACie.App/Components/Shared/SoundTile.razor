@@ -21,25 +21,32 @@
             }
             else
             {
+            <div class="snd-head" aria-hidden="true"><Icon Name="wave" Size="16" /><b>Sound</b></div>
             @* on a narrow window (a tablet, a zoomed laptop) the bar has no room for the slider: it is here instead *@
             <label class="ls-volpill-popbar"><button type="button" class="ls-volpill-mute @(Player.Volume == 0 ? "on" : "")" @onclick="Player.ToggleMuteAsync" @onclick:preventDefault="true" aria-label="@(Player.Volume == 0 ? "Unmute" : "Mute")" title="@(Player.Volume == 0 ? "Unmute" : "Mute")"><Icon Name="@(Player.Volume == 0 ? "volume-0" : "volume-2")" Size="20" /></button>
                 <input class="ls-volpill-bar" type="range" min="0" max="100" step="1" value="@Pct" aria-label="Volume" aria-valuetext="@Pct%" style="--fill:@Pct%"
                        oninput="flacie.userVolume(this.value / 100); this.style.setProperty('--fill', this.value + '%')" @onchange="OnVolume" />
             </label>
-            @* Max in one move and back (owner, 30 Nov: "a Max button in the volume pop-up"), made a proper button (3 Dec: "make this button better"),
-               beside the way into the volume dial *@
-            <div class="pop-vol-row">
-                <button type="button" class="vol-max pop-max @(FLACie.Core.VolumeMax.AtMax(Player.Volume) ? "on" : "")" @onclick="Player.ToggleMaxAsync" aria-pressed="@(FLACie.Core.VolumeMax.AtMax(Player.Volume) ? "true" : "false")"
-                        aria-label="@(FLACie.Core.VolumeMax.AtMax(Player.Volume) ? "Volume back down" : "Volume to max")" title="Max (Shift+M)"><Icon Name="volume-2" Size="18" /><span>@(FLACie.Core.VolumeMax.AtMax(Player.Volume) ? "Back down" : "Max")</span></button>
-                <button type="button" class="pop-dial" @onclick="() => dial = true" aria-label="Open the volume dial"><span class="pop-dial-mini" style="--lv:@Player.Volume.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)" aria-hidden="true"></span><span>Volume dial</span><Icon Name="chevron-right" Size="16" /></button>
+            @* Option A (owner, 10 Dec: "tiles like the dial page"): a head, then the volume as a card that opens the dial, Mute and Max side by side,
+               and each switch on its own card. Max in one move and back (30 Nov), the way into the dial (3 Dec) *@
+            <button type="button" class="pop-dial snd-card snd-vol" @onclick="() => dial = true" aria-label="Open the volume dial, @Pct%">
+                <span class="pop-dial-mini" style="--lv:@Player.Volume.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)" aria-hidden="true"></span>
+                <span class="snd-vol-read"><small>Volume</small><b>@Pct%</b></span>
+                <Icon Name="chevron-right" Size="18" />
+            </button>
+            <div class="snd-pair">
+                <button type="button" class="snd-card snd-tile snd-mute @(Player.Volume == 0 ? "on" : "")" @onclick="Player.ToggleMuteAsync" aria-pressed="@(Player.Volume == 0 ? "true" : "false")"
+                        aria-label="@(Player.Volume == 0 ? "Unmute" : "Mute")" title="Mute (M)"><Icon Name="@(Player.Volume == 0 ? "volume-0" : "volume-1")" Size="18" /><em class="snd-word">@(Player.Volume == 0 ? "Unmute" : "Mute")</em></button>
+                <button type="button" class="snd-card snd-tile vol-max pop-max @(FLACie.Core.VolumeMax.AtMax(Player.Volume) ? "on" : "")" @onclick="Player.ToggleMaxAsync" aria-pressed="@(FLACie.Core.VolumeMax.AtMax(Player.Volume) ? "true" : "false")"
+                        aria-label="@(FLACie.Core.VolumeMax.AtMax(Player.Volume) ? "Volume back down" : "Volume to max")" title="Max (Shift+M)"><Icon Name="volume-2" Size="18" /><em class="snd-word">@(FLACie.Core.VolumeMax.AtMax(Player.Volume) ? "Back down" : "Max")</em></button>
             </div>
-            <label class="switch-row sound-row">
+            <label class="switch-row sound-row snd-card">
                 <span><b>Even out volume</b><small>Loud songs down, quiet ones up</small></span>
                 <input type="checkbox" role="switch" aria-label="Even out volume" checked="@Player.LevelVolume" @onchange="e => Player.SetLevelVolumeAsync((bool)(e.Value ?? false))" />
                 <i class="switch" aria-hidden="true"></i>
             </label>
-            <div class="sound-fade">
-                <b>Fade between songs</b>
+            <div class="sound-fade snd-card">
+                <small class="snd-cap">Fade between songs</small>
                 <div class="seg" role="group" aria-label="Fade between songs">
                     @foreach (var n in FadeBetween.Choices)
                     {

@@ -85,7 +85,8 @@ async function main() {
   check('no Download button on the results', !(page ?? []).some((x) => label(x) === 'Download'));
 
   // an album the library lacks: a tap opens its page (its songs, Download album), it does not start downloading
-  key('KEYCODE_BACK'); await sleep(1500);
+  // back to the results: since 10 Dec the tap played in place (no song page to leave), so Back would go Home; the Search tab keeps the search
+  { const n = dump(); const tab = n && n.find((x) => /^search$/i.test(label(x)) && x.cy > 1900); if (tab) tapNode(tab); else key('KEYCODE_BACK'); await sleep(1500); }
   const res2 = await waitUi((n) => n.some((x) => /^albums and eps$/i.test(label(x))), 15000, 1000);   // a small mono label now (upper case on screen)
   const card = (res2 ?? []).find((x) => /, (Album|EP|Single) by /.test(label(x)) && !/In your library/.test(label(x)));
   if (card) tapAt(card.x1 + 60, card.y1 + 60);

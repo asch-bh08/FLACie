@@ -33,6 +33,10 @@ account in claude.ai/code on this GitHub repo; no frank, no phone, no emulator).
 - Tests must never reach the real Jellyfin server or frank. Never print or write a token or password.
 - Comments and messages in plain English, short; code reads like the code around it.
 - Cloud never deploys, never releases, never pushes to `main` or `ui/living-sleeve`: only its own branch.
+- No silent redesigns (owner, 10 Dec, after the Now Playing buttons were restyled unasked): never change how an existing button, tab, menu or
+  control looks or where it sits unless the owner asked for that exact change. A redesign is shown as a mockup first and built only after the owner
+  picks it. A vague ask ("make it look good") is a reason to show options, not to ship a new look. Say every visual change in the report.
+- One app (owner): every feature and every look change lands on web AND phone together, the same way, in the same round. Never ship one side only.
 - The phone needs FLACie Web; the DJ and SoundCloud live on frank. The phone keeps covers it has seen and looks them up itself only when frank is unreachable.
 
 ## Round 2 (from 5 Nov afternoon): everything fully built

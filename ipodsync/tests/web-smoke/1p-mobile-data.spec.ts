@@ -54,7 +54,8 @@ test('on Wi-Fi the Info tab\'s live graphs start at once', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => (window as any).twins)).toBeGreaterThanOrEqual(2);
   const at = await page.evaluate(() => (window as any).twins);
   await page.waitForTimeout(3000);
-  expect(await page.evaluate(() => (window as any).twins) - at).toBeLessThanOrEqual(2);
+  // (3 s of 3 s songs can take in two song changes, each with its next copy, and a third when a change falls on the edge: 3 at most)
+  expect(await page.evaluate(() => (window as any).twins) - at).toBeLessThanOrEqual(3);
 });
 
 test('on mobile data the iPod desk plays without a second copy of the song', async ({ page }) => {

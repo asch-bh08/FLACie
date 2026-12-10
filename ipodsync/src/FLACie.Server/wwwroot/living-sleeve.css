@@ -1122,9 +1122,26 @@ body.np-open .dj-bar { display: none; }
 .ls .ls-lyrics:not(.synced) li { font-weight: 700; font-size: .78em; color: color-mix(in srgb, var(--ink) 78%, transparent); }
 @media (prefers-reduced-motion: reduce) { .ls .ls-lyrics.synced li.past { filter: none; } }
 
-/* the background visualiser (flacie.aura): drawn tiny and stretched, so it is soft; it takes over from the two drifting fields */
-.ls-aura { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .9; }
-.ls-side > .ls-aura.side { display: none; z-index: -1; pointer-events: none; border-radius: inherit; }
+/* the background visualiser: five big soft glows in the cover's colours, drifting slowly (transforms only, on the GPU), swelling a little with the
+   music (--aura-lo / --aura-hi from flacie.aura, only when the EQ's graph runs); it takes over from the two drifting fields */
+.ls-aura { position: absolute; inset: 0; overflow: hidden; display: block; pointer-events: none; }
+.ls-aura i { position: absolute; width: 72vmax; height: 72vmax; left: calc(50% - 36vmax); top: calc(50% - 36vmax); border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--c, var(--np-accent)) 38%, transparent), transparent);
+  will-change: transform; animation: aura-1 34s ease-in-out infinite alternate; transition: scale .2s linear; }
+.ls-aura i:nth-child(1) { --c: var(--np-accent); scale: calc(1 + var(--aura-lo, 0) * .22); }
+.ls-aura i:nth-child(2) { --c: var(--np-accent-2, var(--np-accent)); animation-name: aura-2; animation-duration: 41s; scale: calc(.9 + var(--aura-hi, 0) * .25); }
+.ls-aura i:nth-child(3) { --c: var(--tone, var(--np-accent)); animation-name: aura-3; animation-duration: 47s; scale: calc(1.05 + var(--aura-lo, 0) * .18); }
+.ls-aura i:nth-child(4) { --c: var(--np-accent); animation-name: aura-4; animation-duration: 38s; scale: calc(.8 + var(--aura-hi, 0) * .22); opacity: .7; }
+.ls-aura i:nth-child(5) { --c: var(--np-accent-2, var(--np-accent)); animation-name: aura-5; animation-duration: 53s; scale: calc(.95 + var(--aura-lo, 0) * .2); opacity: .8; }
+@keyframes aura-1 { from { transform: translate(-28%, -24%); } to { transform: translate(18%, 10%); } }
+@keyframes aura-2 { from { transform: translate(30%, -20%); } to { transform: translate(-14%, 26%); } }
+@keyframes aura-3 { from { transform: translate(-6%, 34%); } to { transform: translate(22%, -18%); } }
+@keyframes aura-4 { from { transform: translate(26%, 30%); } to { transform: translate(-30%, -6%); } }
+@keyframes aura-5 { from { transform: translate(-32%, 8%); } to { transform: translate(8%, -30%); } }
+.ls.still .ls-aura i { animation-play-state: paused; }
+.ls[data-calm] .ls-aura i { animation: none; }
+@media (prefers-reduced-motion: reduce) { .ls-aura i { animation: none !important; transition: none; } }
+.ls-side > .ls-aura.side { display: none; z-index: -1; border-radius: inherit; }
 .ls-fields .np-field { display: none; }
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   /* phones: the lyrics sheet has its own visualiser behind the words (the page's is hidden on a phone, with the fields) */
@@ -1137,3 +1154,4 @@ body.np-open .dj-bar { display: none; }
 .info > .viz-sec { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 10px; padding-top: 6px; }
 .info > .viz-sec > h4 { margin: 0; font-family: var(--mono); font-size: var(--k-type-label, 11px); font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-2); }
 .ls-info .info:has(> .viz-sec) { padding-bottom: 80px; }   /* room to scroll the last graph clear of the panel's faded bottom edge */
+.info.stale { opacity: .55; transition: opacity .2s; }   /* the last song's details while the next one's file is read */

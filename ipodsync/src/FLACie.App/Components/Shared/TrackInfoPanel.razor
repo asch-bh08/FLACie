@@ -6,7 +6,7 @@
 else if (Info is null) { <p class="hint">No details available for this song.</p> }
 else
 {
-    <div class="info">
+    <div class="info @(holding ? "stale" : "")">
         @* the file at a glance, in one card: what it is and how good, then its numbers *@
         <div class="info-file">
         <div class="info-head">
@@ -268,6 +268,15 @@ else
     static async Task Safe(Func<Task> f) { try { await f(); } catch (Exception) { } }
     // the play button in full screen follows the player (only a change of playing / paused redraws the panel)
     bool wasPlaying;
+    // while the next song's file is read, the last song's details stay (dimmed) instead of "Reading the file…": the panel keeps its height and its
+    // scroll, so someone watching the visualisers under the details is not thrown back to the top at every new song (10 Dec)
+    MediaInfo? heldInfo; Track? heldTrack; bool holding;
+    protected override void OnParametersSet()
+    {
+        holding = false;
+        if (!Loading && Info is not null) { heldInfo = Info; heldTrack = Track; }
+        else if (Loading && heldInfo is not null && heldTrack is not null) { holding = true; Info = heldInfo; Track = heldTrack; Loading = false; }
+    }
     protected override void OnInitialized() { wasPlaying = Player.Playing; Player.Changed += OnPlayer; }
     // (the full-screen seek bar and its times are moved by the graph's own drawing loop in the page, flacie.js vizDraw: no redraw here every second)
     void OnPlayer() { if (Player.Playing == wasPlaying) return; wasPlaying = Player.Playing; _ = InvokeAsync(StateHasChanged); }

@@ -10,7 +10,7 @@
 @{ var t = Player.Current; }
 <div @ref="npEl" class="np ls @(swapped ? "swapped" : "") @(panelOpen ? "panel-open" : "") @(tab == "lyrics" ? "lyrics-tab" : "") @(opts ? "opts-open" : "") @(closing ? "closing" : "") @(Player.Playing ? "" : "still")" role="dialog" aria-modal="true" aria-label="Now Playing">
     @* the background: a subtle visualiser in the cover's colours (owner, 9 Dec; flacie.aura); the two drifting fields stay underneath as before it starts *@
-    <div class="ls-fields" aria-hidden="true" @ref="fieldsEl"><i class="np-field a"></i><i class="np-field b"></i><canvas class="ls-aura"></canvas></div>
+    <div class="ls-fields" aria-hidden="true" @ref="fieldsEl"><i class="np-field a"></i><i class="np-field b"></i><span class="ls-aura"><i></i><i></i><i></i><i></i><i></i></span></div>
     @if (t is not null)
     {
         @* phone: the cover full-bleed across the top, fading into the ground colour (on a PC the same picture is a card, .ls-cover) *@
@@ -117,7 +117,7 @@
                 }
             </section>
             <section class="ls-side" aria-label="@TabTitle" @ref="sideEl">
-                <canvas class="ls-aura side" aria-hidden="true"></canvas>
+                <span class="ls-aura side" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
                 <div class="ls-side-head">
                     <div class="ls-seg" role="tablist">
                         <button role="tab" aria-selected="@(tab == "queue" ? "true" : "false")" class="@(tab == "queue" ? "on" : "")" @onclick='() => Show("queue")'>Up next</button>

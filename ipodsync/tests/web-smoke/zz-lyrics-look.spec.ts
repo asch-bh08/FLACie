@@ -28,11 +28,12 @@ for (const [name, w, h] of [['PC', 1440, 900], ['phone', 390, 844]] as const) {
     const font = await page.locator('.ls-lyrics li.cur').first().evaluate((li) => getComputedStyle(li).fontFamily);
     expect(font).toContain('Archivo');
     expect(await page.locator('.ls-lyrics li.cur').first().evaluate((li) => getComputedStyle(li).fontWeight)).toBe('800');
-    const canvas = page.locator('canvas.ls-aura:visible').first();
-    expect(await canvas.evaluate((c: HTMLCanvasElement) => c.width > 0 && c.height > 0)).toBe(true);
-    // the visualiser really paints (not a blank canvas): some pixels with colour in them
-    const lit = await canvas.evaluate((c: HTMLCanvasElement) => { const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 20) n++; return n / (d.length / 4); });
-    expect(lit).toBeGreaterThan(0.2);
+    // the background: five soft glows in the cover's colours, drifting (CSS animations), coloured from the cover's variables
+    const aura = page.locator('.ls-aura:visible').first();
+    expect(await aura.locator('i').count()).toBe(5);
+    const glow = await aura.locator('i').first().evaluate((e) => { const s = getComputedStyle(e); return { anim: s.animationName, bg: s.backgroundImage }; });
+    expect(glow.anim).not.toBe('none');
+    expect(glow.bg).toContain('radial-gradient');
     await page.screenshot({ path: `test-results-look/lyrics-${name}.png` });
     // the Info page: the details first, the visualisers in their own section under them
     await page.locator('.ls-side :is([role=tab], button):text-is("Info"):visible, .ls-seg [role=tab]:has-text("Info"):visible').first().click();

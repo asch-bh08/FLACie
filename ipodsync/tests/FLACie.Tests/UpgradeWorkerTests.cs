@@ -20,7 +20,10 @@ public class UpgradeWorkerTests : IDisposable
         public bool HasRetire = true;
         public readonly List<string> Calls = [];
         public readonly Dictionary<string, ProbeFacts> Files = [];
+        public bool HasCarry = true, CarryWorks = true;
         public Task<bool> CanRetireAsync(CancellationToken ct = default) => Task.FromResult(HasRetire);
+        public Task<bool> CanCarryTagsAsync(CancellationToken ct = default) => Task.FromResult(HasCarry);
+        public Task<bool> CarryTagsAsync(string from, string to, CancellationToken ct = default) { lock (Calls) Calls.Add($"carry {from} -> {to}"); return Task.FromResult(CarryWorks); }
         public Task<bool> RetireAsync(string path, CancellationToken ct = default) { lock (Calls) Calls.Add("retire " + path); return Task.FromResult(Files.Remove(path)); }
         public Task<ProbeFacts?> ProbeAsync(string path, CancellationToken ct = default)
         {
@@ -305,6 +308,42 @@ public class UpgradeWorkerTests : IDisposable
         Assert.Equal(Mp3, e.File);
         Assert.Equal("soulseek", e.Source);
         Assert.Contains(r.Log.For("u1"), x => x.Done && x.File == Mp3 && x.Kind == "Upgrade");
+    }
+
+    [Fact]
+    public async Task The_old_files_tags_go_onto_the_new_copy_before_the_old_file_is_moved_aside()
+    {
+        // the library fixer corrects tags and covers on the old lossy files: an upgrade must keep them (10 Dec)
+        var r = Make();
+        const string Lossless = "Artist/Artist - Song.flac";
+        r.Answer = lossless => lossless ? Filed(r.Mover, new ProbeFacts("flac", 44_100, 16, 30_000_000, 200_500), Lossless, 30_000_000) : null;
+        await r.Worker.RunOnceAsync(default);
+        var carry = r.Mover.Calls.IndexOf($"carry {Old} -> {Lossless}");
+        Assert.True(carry >= 0);
+        Assert.True(carry < r.Mover.Calls.IndexOf("retire " + Old));
+    }
+
+    [Fact]
+    public async Task When_the_tags_cannot_be_carried_the_old_file_stays_and_the_new_copy_goes()
+    {
+        var r = Make();
+        const string Lossless = "Artist/Artist - Song.flac";
+        r.Mover.CarryWorks = false;
+        r.Answer = lossless => lossless ? Filed(r.Mover, new ProbeFacts("flac", 44_100, 16, 30_000_000, 200_500), Lossless, 30_000_000) : null;
+        await r.Worker.RunOnceAsync(default);
+        Assert.DoesNotContain("retire " + Old, r.Mover.Calls);
+        Assert.Contains("retire " + Lossless, r.Mover.Calls);
+        Assert.Equal(Old, Assert.Single(r.Store.All()).File);
+    }
+
+    [Fact]
+    public async Task A_file_mover_that_cannot_carry_tags_runs_no_upgrades()
+    {
+        var r = Make();
+        r.Mover.HasCarry = false;
+        await r.Worker.RunOnceAsync(default);
+        Assert.Empty(r.Fetches);
+        Assert.Single(r.Store.All());
     }
 
     [Fact]

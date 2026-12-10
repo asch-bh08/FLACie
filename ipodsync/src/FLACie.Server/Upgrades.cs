@@ -179,6 +179,8 @@ public sealed class UpgradeWorker(
             if (!s.Services.SoulseekReady || !roomFor(s)) continue;
             var fm = fileMover(s);
             if (!await fm.CanRetireAsync(ct)) return "idle: the file mover has no /retire yet (it needs redeploying); the list is kept";
+            // the old file's tags and cover go onto the new copy (10 Dec: the library fixer's corrections must survive): never an upgrade without that
+            if (!await fm.CanCarryTagsAsync(ct)) return "idle: the file mover has no /carry-tags yet (it and the helper need redeploying); the list is kept";
             if (!e.OwnRip && !log.For(e.UserId).Any(r => r.Done && r.File == e.File)) { store.Remove(e); continue; }
             // a FLAC already (put on the list before 3 Dec, or swapped for a lossless copy since): nothing more to do on its own
             if (!e.OwnRip && !LossyCopy(e)) { store.Remove(e); continue; }
@@ -207,6 +209,12 @@ public sealed class UpgradeWorker(
             // the old file stays where it is; the copy that failed must not sit next to it as a second song in the library
             await fm.RetireAsync(copy.File, ct);
             return Later(e, why);
+        }
+        // the old file's tags (as the library fixer left them) and cover onto the new copy; the sharer's own stay only where the old file had none
+        if (!await fm.CarryTagsAsync(e.File, copy.File, ct))
+        {
+            await fm.RetireAsync(copy.File, ct);
+            return Later(e, "the old file's tags could not be copied onto the new one");
         }
         if (!await fm.RetireAsync(e.File, ct))
         {

@@ -2,6 +2,7 @@ package com.ipodemu.player
 
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.draw.drawBehind
 import android.graphics.Bitmap
@@ -203,7 +204,7 @@ private fun Modifier.softCard(tone: Color): Modifier = this.fillMaxWidth().clip(
  */
 @OptIn(ExperimentalLayoutApi::class, UnstableApi::class)
 @Composable
-fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? = null, tone: Color? = null, ground: Color? = null, nav: PlayerNav? = null) {
+fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? = null, tone: Color? = null, ground: Color? = null, nav: PlayerNav? = null, lyricsSource: String? = null) {
     val app = LocalApp.current
     val sc = LocalScheme.current
     val accent = tint ?: sc.accent
@@ -226,7 +227,60 @@ fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? 
         // under 96 dp, so the tabs, its name and the whole graph are on screen together (NowPlayingFit). The graph draws the same detail at any height
         val graphH = NowPlayingFit.infoGraphHeight(maxHeight.value, androidx.compose.ui.platform.LocalDensity.current.fontScale, info.hiRes).dp
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            // 1. the graph, picked from outlined tabs (the chosen one filled)
+            // 1. the file at a glance, in one card: what it is and how good, then its numbers
+            Column(Modifier.softCard(toneC).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    val badgeBg = if (info.hiRes) Brush.linearGradient(listOf(Color(0xFFFFD36E), Color(0xFFF59E0B))) else Brush.linearGradient(listOf(InfoInk, InfoInk))
+                    Box(Modifier.clip(RoundedCornerShape(12.dp)).background(badgeBg).padding(horizontal = 16.dp, vertical = 12.dp)) {
+                        MonoLabel(if (info.hiRes) "Hi-Res" else info.codec.ifEmpty { "Audio" }, size = 15f, color = if (info.hiRes) Color(0xFF2A1A00) else InfoOnMain)
+                    }
+                    // the rest of the row, so a long tier ends in … instead of pushing past the card
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        SerifTitle(info.tier.ifEmpty { "Quality unknown" }, size = 28f, color = InfoInk)
+                        MonoLabel(listOf(info.sampling, if (info.channels == 1) "Mono" else if (info.channels == 2) "Stereo" else if (info.channels > 2) "${info.channels} channels" else "").filter { it.isNotEmpty() }.joinToString(" · "), size = 11f, color = InfoDim, maxLines = 2)
+                    }
+                }
+                val tiles = buildList {
+                    if (info.kbps > 0) add(info.kbps.toString() to "kbps")
+                    add((if (info.sampleRate > 0) "%.1f".format(info.sampleRate / 1000.0).removeSuffix(".0") else "?") to "kHz rate")
+                    if (info.bits > 0) add(info.bits.toString() to "bit")
+                    add((if (info.channels > 0) info.channels.toString() else "2") to if (info.channels == 1) "mono" else "channels")
+                }
+                // two to a row when four would cut the numbers ("1411" was "1…" on a small phone at big text; InfoFit)
+                val perRow = InfoFit.tileColumns(this@BoxWithConstraints.maxWidth.value - 28f, androidx.compose.ui.platform.LocalDensity.current.fontScale)
+                for (row in tiles.chunked(perRow)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for ((v, k) in row) Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).border(1.dp, InfoInk.copy(alpha = .22f), RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        MonoLabel(v, size = 20f, color = InfoInk, upper = false)
+                        MonoLabel(k, size = 9.5f, color = InfoDim)
+                    }
+                    // a short last row keeps its tiles the same width as the row above
+                    repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+            // 2-3. the whole song: its details, then the file
+            val played = remember(t.path) { SongListens.line(com.ipodemu.library.matchKey(t.title, t.artist), try { val l = app.userData.playLog; synchronized(l) { l.toList() } } catch (_: Exception) { emptyList() }, System.currentTimeMillis()) }
+            Detail(listOf(
+                "Title" to t.title, "Artist" to t.artist, "Album" to t.album, "Album artist" to t.albumArtist.takeIf { it != t.artist },
+                "Year" to t.year.takeIf { it > 0 }?.toString(), "Genre" to t.genre,
+                "Track" to t.trackNo.takeIf { it > 0 }?.let { (if (t.discNo > 1) "${t.discNo}-" else "") + it }, "Length" to t.durationMs.takeIf { it > 0 }?.let { fmtTime(it) },
+                "Tagged as" to t.origTitle.takeIf { it.isNotEmpty() && it != t.title },
+                "Played" to played,
+                "Lyrics" to lyricsSource,
+                // why Autoplay chose it, in the engine's words ("Because you played ..."); only for songs the engine picked
+                "Why" to app.autoplay.why(t),
+            ), "Song", toneC)
+            Detail(listOf(
+                "Source" to com.ipodemu.library.SourceLabel.line(t.source), "Codec" to info.codec.takeIf { it.isNotEmpty() },
+                "Size" to t.size.takeIf { it > 0 }?.let { if (it >= 1L shl 30) "%.2f GB".format(it / 1073741824.0) else "%.1f MB".format(it / 1048576.0) },
+                "Location" to t.filePath.takeIf { it.isNotEmpty() },
+                "Playback" to playbackLine(ctx, info),
+            ), "File", toneC)
+            // 4. the visualisers, on their own under the details (owner, 9 Dec: "the whole song info and then visualizers separate"), picked from
+            // outlined tabs (the chosen one filled)
+            MonoLabel("Visualisers", size = 11f, color = InfoDim, modifier = Modifier.padding(start = 4.dp, top = 8.dp).semantics { heading() })
             Column(Modifier.softCard(toneC).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for ((id, label) in graphs) {
@@ -270,52 +324,6 @@ fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? 
                 }
                 KitTxt(hint(mode, info.sampleRate), KitStyle.SMALL, ipod = 12.5f, color = InfoDim, maxLines = 8)
             }
-            // 2. the file at a glance, in one card: what it is and how good, then its numbers
-            Column(Modifier.softCard(toneC).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    val badgeBg = if (info.hiRes) Brush.linearGradient(listOf(Color(0xFFFFD36E), Color(0xFFF59E0B))) else Brush.linearGradient(listOf(InfoInk, InfoInk))
-                    Box(Modifier.clip(RoundedCornerShape(12.dp)).background(badgeBg).padding(horizontal = 16.dp, vertical = 12.dp)) {
-                        MonoLabel(if (info.hiRes) "Hi-Res" else info.codec.ifEmpty { "Audio" }, size = 15f, color = if (info.hiRes) Color(0xFF2A1A00) else InfoOnMain)
-                    }
-                    // the rest of the row, so a long tier ends in … instead of pushing past the card
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        SerifTitle(info.tier.ifEmpty { "Quality unknown" }, size = 28f, color = InfoInk)
-                        MonoLabel(listOf(info.sampling, if (info.channels == 1) "Mono" else if (info.channels == 2) "Stereo" else if (info.channels > 2) "${info.channels} channels" else "").filter { it.isNotEmpty() }.joinToString(" · "), size = 11f, color = InfoDim, maxLines = 2)
-                    }
-                }
-                val tiles = buildList {
-                    if (info.kbps > 0) add(info.kbps.toString() to "kbps")
-                    add((if (info.sampleRate > 0) "%.1f".format(info.sampleRate / 1000.0).removeSuffix(".0") else "?") to "kHz rate")
-                    if (info.bits > 0) add(info.bits.toString() to "bit")
-                    add((if (info.channels > 0) info.channels.toString() else "2") to if (info.channels == 1) "mono" else "channels")
-                }
-                // two to a row when four would cut the numbers ("1411" was "1…" on a small phone at big text; InfoFit)
-                val perRow = InfoFit.tileColumns(this@BoxWithConstraints.maxWidth.value - 28f, androidx.compose.ui.platform.LocalDensity.current.fontScale)
-                for (row in tiles.chunked(perRow)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for ((v, k) in row) Column(
-                        Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).border(1.dp, InfoInk.copy(alpha = .22f), RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        MonoLabel(v, size = 20f, color = InfoInk, upper = false)
-                        MonoLabel(k, size = 9.5f, color = InfoDim)
-                    }
-                    // a short last row keeps its tiles the same width as the row above
-                    repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
-            // 3. the details
-            Detail(listOf(
-                "Title" to t.title, "Artist" to t.artist, "Album" to t.album, "Year" to t.year.takeIf { it > 0 }?.toString(), "Genre" to t.genre,
-                "Track" to t.trackNo.takeIf { it > 0 }?.let { (if (t.discNo > 1) "${t.discNo}-" else "") + it }, "Length" to t.durationMs.takeIf { it > 0 }?.let { fmtTime(it) },
-                // why Autoplay chose it, in the engine's words ("Because you played ..."); only for songs the engine picked
-                "Why" to app.autoplay.why(t),
-            ), "Song", toneC)
-            Detail(listOf(
-                "Source" to com.ipodemu.library.SourceLabel.line(t.source), "Codec" to info.codec.takeIf { it.isNotEmpty() },
-                "Size" to t.size.takeIf { it > 0 }?.let { if (it >= 1L shl 30) "%.2f GB".format(it / 1073741824.0) else "%.1f MB".format(it / 1048576.0) },
-                "Location" to t.filePath.takeIf { it.isNotEmpty() },
-                "Playback" to playbackLine(ctx, info),
-            ), "File", toneC)
         }
     }
     if (full) FullGraph(graphs.filter { it.first != "rate" }, mode, { mode = it }, { full = false }, analysis, snap.playing, accent, toneC, groundC, info.sampleRate, t, nav)
@@ -939,4 +947,25 @@ private fun FgPlain(g: Glyph, label: String, on: Boolean, accent: Color, onClick
             .semantics { contentDescription = label; role = androidx.compose.ui.semantics.Role.Button; stateDescription = if (on) "On" else "Off" }.clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { GlyphIcon(g, Modifier.size(20.dp), if (on) accent else InfoInk) }
+}
+
+/** "Played" on Song info: real plays, skips and when last, from the phone's play log (PlayCounts' rules), or null when never played. */
+internal object SongListens {
+    fun line(key: String, log: List<com.ipodemu.library.PlayRecord>, now: Long): String? {
+        var plays = 0; var skips = 0; var last = 0L
+        for (p in log) {
+            if (p.key != key) continue
+            if (com.ipodemu.library.PlayCounts.isSkip(p.heard, p.length)) skips++ else plays++
+            if (p.at > last) last = p.at
+        }
+        if (plays + skips == 0) return null
+        fun times(n: Int) = when (n) { 1 -> "once"; 2 -> "twice"; else -> "$n times" }
+        val parts = buildList { if (plays > 0) add(times(plays)); if (skips > 0) add((if (plays == 0) "skipped " else "skipped ") + times(skips)) }
+        val line = parts.joinToString(", ").replaceFirstChar { it.uppercase() }
+        return if (last > 0) "$line · last ${ago(now - last)}" else line
+    }
+    fun ago(ms: Long): String {
+        val min = ms / 60_000
+        return when { min < 2 -> "just now"; min < 60 -> "$min min ago"; min < 24 * 60 -> "${min / 60} h ago"; min < 48 * 60 -> "yesterday"; else -> "${min / (24 * 60)} days ago" }
+    }
 }

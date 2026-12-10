@@ -291,7 +291,7 @@ private fun SleevePane(id: String, snap: PlayerSnap, nav: PlayerNav, t: Track, p
         Box(Modifier.weight(1f).fillMaxWidth().fadeEdges(top = 16.dp, bottom = 40.dp)) {
             when (id) {
                 "lyrics" -> { SleeveAura(p, snap.playing, Modifier.matchParentSize()); SleeveLyrics(t, snap.playing, big = true) }
-                "info" -> TrackInfoPanel(t, snap, Modifier.fillMaxSize(), tint = p.main.value, tone = p.tone.value, ground = p.ground.value, nav = nav)
+                "info" -> TrackInfoPanel(t, snap, Modifier.fillMaxSize(), tint = p.main.value, tone = p.tone.value, ground = p.ground.value, nav = nav, lyricsSource = rememberLyricsSource(t))
                 else -> androidx.compose.runtime.CompositionLocalProvider(LocalPlayerNav provides nav) { QueuePanel(snap, Modifier.fillMaxSize()) }
             }
         }
@@ -947,7 +947,7 @@ private fun SleeveCard(id: String, snap: PlayerSnap, t: Track, p: SleevePalette,
         }
         Box(Modifier.weight(1f).fillMaxWidth().padding(end = 12.dp).fadeEdges(top = 12.dp, bottom = 28.dp)) {
             if (id == "lyrics") { SleeveAura(p, snap.playing, Modifier.matchParentSize()); SleeveLyrics(t, snap.playing) }
-            else TrackInfoPanel(t, snap, Modifier.fillMaxSize(), tint = p.main.value, tone = p.tone.value, ground = p.ground.value, nav = nav)
+            else TrackInfoPanel(t, snap, Modifier.fillMaxSize(), tint = p.main.value, tone = p.tone.value, ground = p.ground.value, nav = nav, lyricsSource = rememberLyricsSource(t))
         }
     }
 }
@@ -1097,7 +1097,7 @@ private fun SleevePanel(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
         Box(Modifier.weight(1f).fillMaxWidth().fadeEdges()) {
             when (tab) {
                 "lyrics" -> { SleeveAura(p, snap.playing, Modifier.matchParentSize()); SleeveLyrics(t, snap.playing) }
-                "info" -> TrackInfoPanel(t, snap, Modifier.fillMaxSize(), tint = p.main.value, tone = p.tone.value, ground = p.ground.value, nav = nav)
+                "info" -> TrackInfoPanel(t, snap, Modifier.fillMaxSize(), tint = p.main.value, tone = p.tone.value, ground = p.ground.value, nav = nav, lyricsSource = rememberLyricsSource(t))
                 else -> {
                     androidx.compose.runtime.CompositionLocalProvider(LocalPlayerNav provides nav) { QueuePanel(snap, Modifier.fillMaxSize()) }
                 }
@@ -1475,6 +1475,10 @@ private fun MoonIcon(tint: Color) = Canvas(Modifier.size(22.dp)) {
     drawPath(path, tint, style = androidx.compose.ui.graphics.drawscope.Stroke(w))
 }
 
+
+/** Where this song's lyrics come from, for Song info (null when it has none or they are still being looked for). */
+@Composable
+private fun rememberLyricsSource(t: Track): String? = (rememberLyrics(t) as? LyricsState.Ready)?.lyrics?.source
 
 @Composable
 private fun rememberLyrics(t: Track): LyricsState {

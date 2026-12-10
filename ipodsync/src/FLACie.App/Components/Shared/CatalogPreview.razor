@@ -7,15 +7,26 @@
     @if (Album is { } a)
     {
         var ja = Downloads.JobFor(Session, a.Artist, a.CleanTitle);
+        // once its songs are in the library (owner, 10 Dec: "what is this page": it still said Not in your library and Download after the download)
+        // the page says so and plays them: Play, and a tap on a song
+        var owned = tracks?.Select(x => Lib.Find(x.Title, x.Artist)).OfType<Track>().ToList() ?? [];
+        var allIn = tracks is { Count: > 0 } && owned.Count == tracks.Count;
         <header class="detail-head">
             <Cover ArtKey="@(a.ArtUrl is null ? null : Art.ExternalKey(a.ArtUrl))" Class="detail-cover" />
             <div class="detail-text">
-                <p class="eyebrow">@a.Kind · not in your library</p>
+                <p class="eyebrow">@a.Kind · @(allIn ? "in your library" : owned.Count > 0 ? $"{owned.Count} of {tracks!.Count} in your library" : "not in your library")</p>
                 <h1>@a.CleanTitle</h1>
                 <p class="detail-artist">@a.Artist</p>
                 <p class="detail-facts">@Facts(a)</p>
                 @if (ja is not null) { <p class="track-dl @(ja.Stage == DownloadStage.Failed ? "bad" : ja.Stage == DownloadStage.Done ? "ok" : "")"><i aria-hidden="true"></i>@DownloadWords.For(ja.Stage, ja.Message, AdminAccess.Is(Session, Conf))</p> }
-                @if (Downloads.Allowed)
+                @if (owned.Count > 0)
+                {
+                    <div class="detail-actions">
+                        <button class="detail-play" @onclick="() => Player.Play(owned, 0, a.CleanTitle)"><Icon Name="play" Size="20" />Play</button>
+                        @if (!allIn && Downloads.Allowed) { <button class="detail-shuffle" disabled="@(!Session.Services.Any || ja is { Finished: false })" @onclick="() => Downloads.Album(Session, a)"><Icon Name="download" Size="20" />@(ja is { Finished: false } ? "Downloading…" : "Download the rest")</button> }
+                    </div>
+                }
+                else if (Downloads.Allowed)
                 {
                     <div class="detail-actions">
                         <button class="detail-play" disabled="@(!Session.Services.Any || ja is { Finished: false })" @onclick="() => Downloads.Album(Session, a)"><Icon Name="download" Size="20" />@(ja is { Finished: false } ? "Downloading…" : ja is { Stage: DownloadStage.Failed } ? "Try again" : "Download " + a.Kind.ToLowerInvariant())</button>
@@ -82,9 +93,9 @@
 
     RenderFragment Row(CatalogSong s) => __builder =>
     {
-        var jb = Downloads.JobFor(Session, s.Artist, s.Title); var have = Lib.Find(s.Title, s.Artist) is not null;
-        <li class="track">
-            <span class="track-main">
+        var jb = Downloads.JobFor(Session, s.Artist, s.Title); var mine = Lib.Find(s.Title, s.Artist); var have = mine is not null;
+        <li class="track @(have ? "playable" : "")">
+            <span class="track-main" role="@(have ? "button" : null)" tabindex="@(have ? "0" : null)" aria-label="@(have ? "Play " + s.Title : null)" @onclick="() => { if (mine is not null) Player.Play([mine], 0, Album?.CleanTitle ?? s.Title); }">
                 <span class="track-text"><span class="track-title">@s.Title</span><span class="track-sub">@s.Artist@(s.Album.Length > 0 && Album is null ? " · " + s.Album : "")</span><DownloadTag Session="Session" Artist="@s.Artist" Title="@s.Title" /></span>
             </span>
             <span class="track-time">@Time(s.DurationMs)</span>

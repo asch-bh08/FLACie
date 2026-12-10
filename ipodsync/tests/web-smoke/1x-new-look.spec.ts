@@ -93,7 +93,7 @@ test.describe('phone (390 x 844)', () => {
     const shuf = page.locator('.ls-transport .ls-shuf'), rep = page.locator('.ls-transport .ls-rep');
     await expect(shuf).toBeVisible(); await expect(rep).toBeVisible();
     const words = await page.locator('.ls-actions > .ls-slot, .ls-actions .ls-more-btn').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
-    expect(words).toEqual(['Lyrics', 'Info', 'More options']);   // (icons only since 28 Nov)
+    expect(words).toEqual(['Lyrics', 'Visualisers', 'Info', 'More options']);   // (icons only since 28 Nov; Visualisers since 10 Dec)
     const before = await shuf.evaluate((e) => getComputedStyle(e).backgroundColor);
     await shuf.click(); await page.waitForTimeout(400);
     expect(await shuf.evaluate((e) => getComputedStyle(e).backgroundColor)).not.toBe(before);
@@ -218,7 +218,7 @@ for (const [w, h] of [[1280, 720], [1440, 900]]) {
 
     test('Up next is the first tab; Lyrics and Info are there too; the options show inline', async ({ page }) => {
       const tabs = await page.locator('.ls-seg [role=tab]').allInnerTexts();
-      expect(tabs.map((t) => t.trim())).toEqual(['Up next', 'Lyrics', 'Info']);
+      expect(tabs.map((t) => t.trim())).toEqual(['Up next', 'Lyrics', 'Visualisers', 'Info']);
       await expect(page.locator('.ls-seg [role=tab]').first()).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator('.ls-tiles .eq-menu .chipbtn')).toBeVisible();   // Web A: the options are the bar's tiles (rating, speed and sleep in More)
       await expect(page.getByRole('button', { name: 'Options', exact: true })).toBeHidden();

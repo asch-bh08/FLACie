@@ -1440,3 +1440,4 @@ main.content { min-width: 0; }
 /* full-screen graph (owner, 29 Nov): Shuffle and Repeat as icons alone, the smallest of the row as on Now Playing; on = the cover-tinted fill, not white */
 :is(.graph-box:fullscreen, .graph-box.full) .graph-plain { width: 48px !important; height: 48px !important; padding: 0 !important; }
 :is(.graph-box:fullscreen, .graph-box.full) .graph-plain.on { background: color-mix(in srgb, var(--np-accent, var(--accent)) 22%, transparent); border-color: transparent; color: var(--np-accent, var(--accent)); }
+.cat-preview .track.playable .track-main { cursor: pointer; }

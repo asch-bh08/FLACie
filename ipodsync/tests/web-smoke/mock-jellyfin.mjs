@@ -108,6 +108,7 @@ const wav = (() => {
   return b;
 })();
 let flakyFailed = false;
+let noLyrics = new Set();
 const counts = { usersMe: 0, items: 0, item: 0, stream: 0, image: 0, streamAborted: 0, streamCapped: 0, streamHung: 0, imageRepeats: 0, imageFull: 0, imageRow: 0 };
 // every picture asked for, by item + tag + size, so a test can see a cover fetched twice or at a size nobody should use
 const images = new Map();
@@ -151,6 +152,8 @@ http
     // request counter for the load tests: GET /__counts (totals by kind since the last POST /__reset). Not part of Jellyfin; no auth.
     if (p === '/__mock') return json(res, 200, { mock: true });   // marker: every test harness checks this before it talks to a Jellyfin
     if (p === '/__counts') return json(res, 200, counts);
+    // GET /__nolyrics?ids=a,b: those songs have no lyrics in Jellyfin (1z-made-lyrics.spec.ts: lyrics made by ear)
+    if (p === '/__nolyrics') { noLyrics = new Set((u.searchParams.get('ids') ?? '').split(',').filter(Boolean)); return json(res, 200, [...noLyrics]); }
     if (p === '/__reset') { for (const k of Object.keys(counts)) counts[k] = 0; images.clear(); return json(res, 200, counts); }
     if (p === '/__images') return json(res, 200, { total: counts.image, distinct: images.size, repeats: counts.imageRepeats, variants: [...new Set([...images.keys()].map((k) => k.split('|').slice(2).join('|')))], urls: Object.fromEntries(images) });
     // first=ms: a wait before a song's first byte, like a real Jellyfin opening a big FLAC file from disk (1z-song-start)
@@ -219,6 +222,7 @@ http
     }
     // every song has synced lyrics, a line every 0.6 s (Jellyfin's shape: Start in 100 ns ticks); the iPod desk writes them into its journal
     const lyricsM = /^\/Audio\/([^/]+)\/Lyrics$/.exec(p);
+    if (lyricsM && noLyrics.has(lyricsM[1])) return json(res, 404, {});
     if (lyricsM) return json(res, 200, { Metadata: {}, Lyrics: Array.from({ length: 12 }, (_, i) => ({ Start: i * 6_000_000, Text: `mock lyric ${i + 1} for ${lyricsM[1]}` })) });
     // one lab song's own item (its streams): the 6th fails once with HTTP 500, like a Jellyfin that hiccups during a burst of skips
     const itemM = /^\/Users\/u1\/Items\/(h[1-8])$/.exec(p);

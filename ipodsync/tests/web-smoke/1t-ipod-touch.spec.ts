@@ -221,7 +221,8 @@ test.describe('touch iPod systems', () => {
       await expect(page.getByTestId('ios-repeat')).toBeVisible();
       for (const id of ['ios-repeat', 'ios-shuffle']) { expect(await onTop(page, id), id + ' on top').toBe(true); const b = await points(page, id); expect(Math.min(b.w, b.h), id).toBeGreaterThanOrEqual(40); }
       await page.getByTestId('ios-shuffle').click(); await expect(page.getByTestId('ios-shuffle')).toHaveClass(/on/);
-      await page.getByTestId('ios-shuffle').click(); await expect(page.getByTestId('ios-shuffle')).not.toHaveClass(/on/);
+      // pressed again within 1.5 s it reshuffles from the first song and stays on (9 Dec; later it turns shuffle off: ReshuffleTests)
+      await page.getByTestId('ios-shuffle').click(); await page.waitForTimeout(400); await expect(page.getByTestId('ios-shuffle')).toHaveClass(/on/);
       const stars = page.locator('.ios-np-panel .ios-stars button');
       await expect(stars).toHaveCount(5);
       await stars.nth(3).click(); await expect(page.locator('.ios-np-panel .ios-stars button.on')).toHaveCount(4);

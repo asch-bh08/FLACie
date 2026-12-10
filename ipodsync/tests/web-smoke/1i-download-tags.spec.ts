@@ -365,7 +365,8 @@ test.describe.serial('download tags', () => {
     await expect(page.locator('.upnext li.q-item:not(.q-played):not(.q-pending)')).toHaveCount(3, { timeout: 15_000 });
     await expect(qrow('Harbour 11').locator('.dl-tag')).toHaveText(/^Recently downloaded · \d+ min ago$/);
     await expect(qrow('Orbit 10').locator('.dl-tag')).toHaveCount(0);
-    await expect(qrow('Lantern 12').locator('.dl-tag')).toHaveCount(0);
+    // (the Hi-Res check above starts a real Hi-Res fetch of Lantern 12: when it has finished by now it is rightly a recent download; nothing else)
+    await expect(qrow('Lantern 12').locator('.dl-tag:not([data-dl="recent"])')).toHaveCount(0);
     await closeNowPlaying();
   });
 

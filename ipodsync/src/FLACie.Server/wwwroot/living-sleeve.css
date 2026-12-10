@@ -1209,7 +1209,7 @@ body.np-open .dj-bar { display: none; }
 /* the Visualisers tab: the graph takes the room the tab has (on a PC most of the panel's height) */
 .ls-viz .info.viz-only { display: block; }
 .ls-viz .viz-sec { padding-top: 0; }
-.ls-viz .viz, .ls-viz .viz.curve, .ls-viz .viz.loud, .ls-viz .viz.stereo, .ls-viz .viz.wall { height: clamp(220px, 46vh, 560px); }
+.ls-viz .viz, .ls-viz .viz.curve, .ls-viz .viz.loud, .ls-viz .viz.stereo, .ls-viz .viz.wall { height: clamp(120px, 40vh, 560px); }
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .ls-viz .viz, .ls-viz .viz.curve, .ls-viz .viz.loud, .ls-viz .viz.stereo, .ls-viz .viz.wall { height: clamp(200px, 38vh, 420px); } }
 
 /* Now Playing's volume is the bar's own control, the same size and look (owner, 10 Dec: "just make it a normal dial ... the same size as the bar"):

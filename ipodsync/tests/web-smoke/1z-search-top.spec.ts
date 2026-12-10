@@ -81,7 +81,7 @@ test.describe.serial('the song asked for is the Top result', () => {
     await page.goto('/search?q=' + encodeURIComponent('heads will roll'));
     const top = page.getByRole('region', { name: 'Top result' });
     await expect(top.locator('.sr-hero-title')).toHaveText('Heads Will Roll', { timeout: 20_000 });
-    const dl = page.getByRole('region', { name: 'More music to download' });
+    const dl = page.getByRole('region', { name: 'More music', exact: true });
     await expect(dl).toBeVisible({ timeout: 20_000 });
     await page.waitForTimeout(800);
     if (SHOTS) await page.screenshot({ path: path.join(shotDir, `web-1440-${SHOTS}.png`), fullPage: true });
@@ -90,7 +90,7 @@ test.describe.serial('the song asked for is the Top result', () => {
     expect(order[0]).toBe('Top result');
     // (Playlists sit beside the Top result, so they come before the Songs row of more by the same artists)
     expect(order.indexOf('Playlists')).toBeGreaterThan(order.indexOf('Top result'));
-    expect(order[order.length - 1]).toBe('More music to download');
+    expect(order[order.length - 1]).toBe('More music');
     const lists = page.getByRole('region', { name: 'Playlists' });
     await expect(lists.locator('.card', { hasText: list })).toBeVisible();
     // owner, 26 Nov: Top result and Playlists side by side, equal halves, level at the top
@@ -122,12 +122,12 @@ test.describe.serial('the song asked for is the Top result', () => {
     await page.goto('/search?q=' + encodeURIComponent('heads will roll'));
     const top = page.getByRole('region', { name: 'Top result' });
     await expect(top.locator('.sr-hero-title')).toHaveText('Heads Will Roll', { timeout: 20_000 });
-    await expect(page.getByRole('region', { name: 'More music to download' })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('region', { name: 'More music', exact: true })).toBeVisible({ timeout: 20_000 });
     await page.waitForTimeout(800);
     if (SHOTS) await page.screenshot({ path: path.join(shotDir, `web-390-${SHOTS}.png`), fullPage: true });
     const order = await regions(page);
     expect(order[0]).toBe('Top result');
-    expect(order[order.length - 1]).toBe('More music to download');
+    expect(order[order.length - 1]).toBe('More music');
     // owner, 26 Nov: narrow, the Top result is first and full width, the playlists stacked under it
     const tb = (await top.boundingBox())!, vw = page.viewportSize()!.width;
     expect(tb.width).toBeGreaterThan(vw - 60);

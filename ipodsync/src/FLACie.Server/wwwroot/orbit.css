@@ -1124,3 +1124,8 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 /* the dial lives in Home's hero, its own layer (isolation, and a clip while it animates): while a song menu from the dial is open the hero comes up
    over the sections below it, else Browse by mood and Discover drew over the menu's sheet (9 Dec, 800 wide) */
 .home-hero:has(.ocap .menu) { z-index: 100; clip-path: none; }
+/* "See all" (owner, 10 Dec: "just not right"): it was in the cover's accent (red on some covers) and cut off at the card's edge. Now a small ink pill
+   that never leaves the card: the heading wraps under the album's name when the line is full */
+.opair-rows-head { flex-wrap: wrap; row-gap: 6px; }
+.opair-rows-head a { color: var(--ink, #f4efe6); padding: 2px 10px; border-radius: 999px; background: color-mix(in srgb, var(--ink, #f4efe6) 12%, transparent); font-size: 11px; white-space: nowrap; }
+.opair-rows-head a:hover { background: color-mix(in srgb, var(--ink, #f4efe6) 22%, transparent); }

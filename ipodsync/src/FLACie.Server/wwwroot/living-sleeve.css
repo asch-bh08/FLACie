@@ -1268,18 +1268,9 @@ body.np-open .dj-bar { display: none; }
 /* 2. The Visualisers: no box. The graph sits on the background like the lyrics; the graph names a light row of chips, the LIVE badge and the full-screen
    button quiet, the explainer small and dim under it */
 .ls-viz .graph-box { background: none; border: 0; border-radius: 0; padding: 0; box-shadow: none; }
-.ls-viz .graph-tabs-row { gap: 4px; }
-.ls-viz .graph-tabs { gap: 6px; }
-.ls-viz .gtab { height: 32px; padding: 0 13px; border: 1px solid #f4efe624; border-radius: 999px; background: none; color: #f4efe6b3; font-size: 13px; font-weight: 600; }
-.ls-viz .gtab:hover { color: var(--ink); border-color: #f4efe64d; }
-.ls-viz .gtab.on { background: #f4efe61f; border-color: transparent; color: var(--ink); }
-.ls-viz .graph-tabs-arrow { width: 32px; height: 32px; border: 0; border-radius: 999px; background: none; color: #f4efe699; }
-.ls-viz .graph-tabs-arrow:hover { background: #f4efe614; color: var(--ink); }
 .ls-viz .graph-head { margin: 14px 0 4px; }
 .ls-viz .graph-head h4 { font: 500 11px/1 var(--k-mono, var(--mono)); letter-spacing: .16em; text-transform: uppercase; color: #f4efe68c; }
 .ls-viz .graph-head .tag.live { background: none; border: 0; box-shadow: none; color: #f4efe68c; font-size: 10.5px; padding: 0; }
-.ls-viz .graph-head .graph-full-btn { width: 34px; height: 34px; border: 0; border-radius: 999px; background: none; color: #f4efe6a6; }
-.ls-viz .graph-head .graph-full-btn:hover { background: #f4efe614; color: var(--ink); }
 .ls-viz .graph-hint { max-width: 62ch; margin: 10px 0 0; font-size: 12.5px; line-height: 1.5; color: #f4efe673; }
 @media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
   .ls.viz-tab .ls-side { background: none; border-radius: 0; box-shadow: none; padding: 22px 0 0; }
@@ -1308,42 +1299,58 @@ body.np-open .dj-bar { display: none; }
   .ls .ls-lyrics { text-align: left; align-items: flex-start; line-height: 1.2; gap: .6em; text-wrap: pretty; }
 }
 
-/* 4. The buttons: one set. Round glass tools (a faint fill and a hairline), the same size in each row; prev and next plain, the play button the one
-   solid shape; the tabs one glass track with the chosen one lit */
-.ls .ls-top .ls-icon, .ls .ls-top .ls-tools .ls-icon { width: 44px; height: 44px; border-radius: 999px; background: #ffffff0f; box-shadow: inset 0 0 0 1px #ffffff17;
-  color: #f4efe6d9; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); transition: background .2s, color .2s, transform .12s; }
-.ls .ls-top .ls-icon:hover { background: #ffffff1f; color: var(--ink); }
-.ls .ls-top .ls-icon:active { transform: scale(.94); }
-.ls .ls-seg { display: inline-flex; gap: 2px; padding: 4px; border-radius: 999px; background: #ffffff0d; box-shadow: inset 0 0 0 1px #ffffff14;
-  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
-.ls .ls-seg button { height: 36px; min-height: 0; padding: 0 16px; border: 0; border-radius: 999px; background: none; color: #f4efe6a6; font-weight: 600; letter-spacing: .005em; transition: background .2s, color .2s; }
-.ls .ls-seg button:hover { color: var(--ink); }
-.ls .ls-seg button.on { background: #f4efe6eb; color: #17110d; font-weight: 700; }
-@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
-  /* (!important: the dock's tiles and the transport are sized in several older layers by width band; the volume pill is its own, left as it is) */
-  .ls .ls-dock :is(.ls-dock-l, .ls-tiles) button:not(.ls-volpill button):not([role=menuitem]):not(.ls-volpill-more) {
-    width: 50px !important; min-width: 0 !important; height: 50px !important; padding: 0 !important; border-radius: 999px !important;
-    background: #ffffff0d !important; box-shadow: inset 0 0 0 1px #ffffff14 !important; color: #f4efe6d9 !important; transform: none; filter: none; }
-  .ls .ls-dock :is(.ls-dock-l, .ls-tiles) button:not(.ls-volpill button):not([role=menuitem]):not(.ls-volpill-more):hover { background: #ffffff1f !important; color: var(--ink) !important; }
-  .ls .ls-dock :is(.ls-dock-l, .ls-tiles) button.on:not(.ls-volpill button) { background: color-mix(in srgb, var(--np-accent, #f4efe6) 24%, transparent) !important; color: var(--ink) !important; }
-  .ls .ls-transport button.ls-plain { width: 44px !important; height: 44px !important; border-radius: 999px !important; background: none !important; box-shadow: none !important; color: #f4efe6a6 !important; }
-  .ls .ls-transport button.ls-plain:hover { color: var(--ink) !important; background: #ffffff12 !important; }
-  .ls .ls-transport button.ls-plain.on { color: var(--np-accent, var(--ink)) !important; }
-  .ls .ls-transport button.ls-pillbtn { width: 54px !important; height: 54px !important; border-radius: 999px !important; background: none !important; box-shadow: none !important; color: var(--ink) !important; }
-  .ls .ls-transport button.ls-pillbtn:hover { background: #ffffff14 !important; }
-  /* (the play button keeps the cover's colour: 1w-living-sleeve) */
-  .ls .ls-transport .ls-ring .ls-play { width: 68px !important; height: 68px !important; margin: -34px 0 0 -34px !important; border-radius: 999px !important;
-    box-shadow: 0 10px 30px -8px color-mix(in srgb, var(--pal-1, var(--np-accent, #000)) 70%, #000), 0 0 0 1px #ffffff26; }
-  .ls .ls-transport .ls-ring .ls-play:hover { transform: scale(1.04); }
-  .ls .ls-transport .ls-ring { border-radius: 999px; width: 68px !important; height: 68px !important; }
-}
-/* the even dock (owner, 27 Nov: "make it even"): every gap the same, and the volume pill two slots wide, so the left (four tools) and the right
-   (two tools and the pill) are the same width. The pill's outer box is set here; its insides are SoundTile's: the slider takes what its buttons leave */
+/* ============ Now Playing, the finished look (owner, 10 Dec night: Final.dc.html). The buttons and tabs stay as they were (owner 21:50).
+   Lyrics: the cover's colours moving with the music behind "Flow" lyrics (no bars: "why is there a graph on the lyrics page"); the warm glow swells
+   with each bass hit, the cool one breathes, a third flickers with the highs; the cover breathes with the kick; a dark scrim from the left.
+   Visualisers: a calm page, the colours held still at about half strength, the graph with no box. Up next and Info: no box either. */
+.ls { --np-ease: cubic-bezier(.2, .8, .2, 1); }
+.ls .ls-aura i:nth-child(1) { animation-duration: 22s; scale: calc(.95 + var(--aura-kick, 0) * .22 + var(--aura-lo, 0) * .1); }
+.ls .ls-aura i:nth-child(2) { animation-duration: 28s; }
+.ls .ls-aura i:nth-child(3) { animation-duration: 26s; opacity: calc(.45 + var(--aura-hi, 0) * .8); }
+.ls .ls-aura i:nth-child(4) { animation-duration: 21s; } .ls .ls-aura i:nth-child(5) { animation-duration: 25s; } .ls .ls-aura i:nth-child(6) { animation-duration: 24s; }
+@keyframes np-breathe { 50% { transform: scale(1.08); } }
+.ls.lyrics-tab .ls-aura i:nth-child(2) { animation: aura-2 28s ease-in-out infinite, np-breathe 9s ease-in-out infinite; }
+/* the Visualisers page is calm: the colours still, about half strength */
+.ls.viz-tab .ls-fields { opacity: .55; transition: opacity .9s ease; }
+.ls.viz-tab .ls-aura i { animation-play-state: paused; scale: 1; }
+.ls .ls-fields { transition: opacity .9s ease; }
+/* the cover breathes with the kick (up to 2 %) */
+.ls .ls-cover { scale: calc(1 + var(--np-kick, 0) * .02); transition: scale .12s linear; }
 @media (min-width: 1101px) {
-  .ls .ls-dock { --wing-gap: 12px; }
-  .ls .ls-dock .ls-tiles, .ls .ls-dock .ls-dock-l { gap: var(--wing-gap) !important; }
-  .ls .ls-dock .ls-tiles .ls-volpill { width: calc(100px + var(--wing-gap)) !important; height: 50px !important; flex: none !important; box-sizing: border-box; padding: 0 8px 0 2px !important; }
-  .ls .ls-dock .ls-tiles .ls-volpill .vol { flex: 1 1 auto; min-width: 0; }
-  .ls .ls-dock .ls-tiles .ls-volpill .vol input { flex: 1 1 auto; width: auto !important; min-width: 0; }
+  .ls .ls-fields::after { background: linear-gradient(90deg, #08090e80 0%, #08090e33 45%, #08090e73 100%), linear-gradient(180deg, transparent 62%, #08090ea6 100%); }
+  /* no box round any page */
+  .ls .ls-side { background: none; border-radius: 0; box-shadow: none; }
 }
+
+/* lyrics "Flow" (owner's reference): every line a little dimmer and softer the further it is from the one being sung */
+.ls .ls-lyrics.synced li, .ls .ls-lyrics.synced li.cur { transform: none; max-width: none; }
+.ls .ls-lyrics.synced:has(li.cur) li { color: #f4efe6; opacity: .08; filter: blur(3px);
+  transition: opacity .7s ease, filter .7s ease, color .7s ease, text-shadow .7s ease; }
+.ls .ls-lyrics.synced:has(li.cur) li.cur ~ li { opacity: .16; filter: blur(2.2px); }
+.ls .ls-lyrics.synced:has(li.cur) li.cur + li + li { opacity: .3; filter: blur(1.2px); }
+.ls .ls-lyrics.synced:has(li.cur) li.cur + li { opacity: .5; filter: blur(.4px); }
+.ls .ls-lyrics.synced:has(li.cur) li:has(+ li.cur) { opacity: .22; filter: blur(1.6px); }
+.ls .ls-lyrics.synced:has(li.cur) li.cur { color: #fff; opacity: 1; filter: none; text-shadow: 0 0 28px #96beff59; }
+.ls .ls-lyrics.synced li:hover { opacity: .9 !important; filter: none !important; }
+.ls .ls-lyrics.synced li button { color: inherit; }
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
+  .ls.lyrics-tab .ls-lyrics, .ls.lyrics-tab .ls .ls-lyrics { font-size: clamp(28px, 2.9vw, 42px); font-weight: 700; line-height: 1.15; letter-spacing: -.01em; gap: .9em; }
+  .ls.lyrics-tab .ls-lyrics li { max-width: 22em; }
+  .ls.lyrics-tab .ls-panel { -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 22%, #000 72%, transparent 100%);
+    mask-image: linear-gradient(180deg, transparent 0%, #000 22%, #000 72%, transparent 100%); }
+}
+
+/* the graph with no box: a soft glow in the cover's colour, its left and right edges fading out, one thin line under it in place of a frame */
+.ls-viz .graph-box:not(:fullscreen):not(.full) canvas.viz { filter: drop-shadow(0 0 16px color-mix(in srgb, var(--np-accent, #f0963c) 50%, transparent));
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  border-bottom: 1px solid #f4efe61f; }
+
+/* motion: a page fades in rising 12 px (260 ms); with reduced motion everything is a plain 150 ms fade */
+@keyframes np-rise { from { opacity: 0; translate: 0 12px; } }
+@keyframes np-fade { from { opacity: 0; } }
+.ls .ls-panel > * { animation: np-rise .26s var(--np-ease) both; }
+@media (prefers-reduced-motion: reduce) {
+  .ls .ls-panel > * { animation: np-fade .15s ease both; }
+  .ls .ls-lyrics.synced:has(li.cur) li { filter: none !important; transition: opacity .15s ease, color .15s ease; }
+  .ls .ls-cover { scale: 1; }
 }

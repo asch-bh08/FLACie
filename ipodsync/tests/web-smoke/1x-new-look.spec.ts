@@ -312,8 +312,7 @@ test.describe('the full-screen player bar on a PC', () => {
       return { n: e.getAttribute('aria-label'), w: Math.round(r.width), h: Math.round(r.height), r: getComputedStyle(e).borderTopLeftRadius, x: r.left, right: r.right, word: word ? word.getBoundingClientRect().top >= ic.bottom - 1 : false };
     }));
     expect(slots.length).toBe(6);
-    // (round since 10 Dec evening, owner: "do something good with the buttons": one set of round glass tools)
-    for (const s of slots) { expect(s.w, s.n!).toBe(slots[0].w); expect(s.h, s.n!).toBe(s.w); expect(s.r, s.n!).toBe('999px'); expect(s.word, `${s.n} shows no word`).toBe(false); }
+    for (const s of slots) { expect(s.w, s.n!).toBe(slots[0].w); expect(s.h, s.n!).toBe(s.w); expect(s.r, s.n!).toBe('18px'); expect(s.word, `${s.n} shows no word`).toBe(false); }
     const vol = (await page.locator('.ls-tiles .ls-volpill').boundingBox())!;
     expect(Math.round(vol.height)).toBe(slots[0].h);
     // the Volume slot's slider has the slot's width (owner, 28 Nov: it was squeezed between the mute and options buttons, under a word)

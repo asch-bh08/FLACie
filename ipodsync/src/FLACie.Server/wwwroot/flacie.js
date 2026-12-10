@@ -240,7 +240,24 @@ window.flacie = (() => {
     const panel = el.closest(".ls-panel, .np-panel"); if (!panel) return;
     const p = panel.getBoundingClientRect(), r = el.getBoundingClientRect();
     const at = panel.closest(".ls.lyrics-tab") ? .42 : .5;
-    panel.scrollTo({ top: panel.scrollTop + (r.top + r.height / 2) - (p.top + p.height * at), behavior });
+    const to = panel.scrollTop + (r.top + r.height / 2) - (p.top + p.height * at);
+    // the glide (owner's pick, 10 Dec night): 700 ms on the app's one easing, cubic-bezier(.2, .8, .2, 1), not the browser's own smooth scroll
+    if (behavior !== "smooth" || matchMedia("(prefers-reduced-motion: reduce)").matches) { panel.scrollTo({ top: to, behavior }); return; }
+    const from = panel.scrollTop, t0 = performance.now(), run = (panel._glide = {});
+    const step = (now) => {
+      if (panel._glide !== run || !el.isConnected) return;   // (the lyrics closed: another tab must not be scrolled to their line)
+      const k = Math.min(1, (now - t0) / 700);
+      panel.scrollTop = from + (to - from) * ease(k);
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  };
+  // cubic-bezier(.2, .8, .2, 1) at time x (Newton steps on the curve's x, then its y)
+  const ease = (x) => {
+    const bx = (t) => 3 * (1 - t) * (1 - t) * t * .2 + 3 * (1 - t) * t * t * .2 + t * t * t, by = (t) => 3 * (1 - t) * (1 - t) * t * .8 + 3 * (1 - t) * t * t + t * t * t;
+    let t = x;
+    for (let i = 0; i < 6; i++) { const d = (bx(t + 1e-4) - bx(t)) / 1e-4; if (!d) break; t = Math.min(1, Math.max(0, t - (bx(t) - x) / d)); }
+    return by(t);
   };
   const lyricTick = () => {
     if (lyr) {
@@ -1493,19 +1510,26 @@ window.flacie = (() => {
         if (eqAn || !root.classList.contains("lyrics-tab") || audio.paused || !navigator.userActivation?.hasBeenActive) return;
         if (toneGraph()) { if (toneCtx.state === "suspended") toneCtx.resume().catch(() => { }); toneApply(); }
       };
+      // the cover breathes with the kick (--np-kick on the player; the finished look, 10 Dec night): set by the page-wide glows only
+      const breath = el.matches(".ls-fields");
+      let kicked = false;
+      const quiet = () => { if (kicked) { root.style.setProperty("--np-kick", "0"); kicked = false; } };
       const tick = () => {
         if (!box.isConnected) { clearInterval(timer); return; }
-        if (document.hidden || root.classList.contains("still") || root.hasAttribute("data-calm") || calm.matches || box.clientWidth === 0) return;
+        if (document.hidden || root.classList.contains("still") || root.hasAttribute("data-calm") || calm.matches || box.clientWidth === 0) { quiet(); return; }
         listen();
-        if (!eqAn || (toneCtx && toneCtx.state !== "running")) return;
-        if (!buf || buf.length !== eqAn.frequencyBinCount) buf = new Uint8Array(eqAn.frequencyBinCount);
-        eqAn.getByteFrequencyData(buf);
+        // what is heard: the song's own analyser (the lyrics page, the EQ). The Visualisers' page is calm (owner, 10 Dec 21:10): nothing moves there
+        const src = eqAn && toneCtx && toneCtx.state === "running" && !root.classList.contains("viz-tab") ? eqAn : null;
+        if (!src) { quiet(); return; }
+        if (!buf || buf.length !== src.frequencyBinCount) buf = new Uint8Array(src.frequencyBinCount);
+        src.getByteFrequencyData(buf);
         const n = buf.length, avg = (a, b) => { let x = 0; for (let i = a; i < b; i++) x += buf[i]; return x / Math.max(1, b - a) / 255; };
         const l = avg(1, Math.max(2, n >> 6)), m = avg(n >> 6, n >> 4), h = avg(n >> 4, n >> 2);
         lo += (l - lo) * .45; mid += (m - mid) * .35; hi += (h - hi) * .35;
         peak = Math.max(peak * .86, l > lo * 1.12 ? l : 0);   // a kick: the lows jumping above their own average, fading out
         const st = box.style;
         st.setProperty("--aura-lo", lo.toFixed(2)); st.setProperty("--aura-mid", mid.toFixed(2)); st.setProperty("--aura-hi", hi.toFixed(2)); st.setProperty("--aura-kick", peak.toFixed(2));
+        if (breath) { root.style.setProperty("--np-kick", peak.toFixed(2)); kicked = true; }
       };
       timer = setInterval(tick, 84);
       return { stop() { clearInterval(timer); } };

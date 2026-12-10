@@ -6,7 +6,8 @@
    songs) are behind the small button beside it, which opens on a click (not on hover: a pop-up that came and went under the pointer was the complaint). *@
 <div class="ls-volpill @(open ? "open" : "")" @onkeydown="Key">
     @* the bar's own speaker and slider, the same size (owner, 10 Dec: "just make it a normal dial, the same size as in the now playing bar") *@
-    <VolumeControl />
+    <VolumeControl OnSpeaker="Toggle" SpeakerOpen="open" SpeakerClass="@(Player.LevelVolume || Player.FadeSecs > 0 ? "on" : "")" />
+    @* the wave button is the Sound tile only in a narrow window, where the speaker and slider are not drawn; elsewhere the speaker opens the menu *@
     <button type="button" class="ls-volpill-more @(Player.LevelVolume || Player.FadeSecs > 0 ? "on" : "")" @onclick="Toggle" aria-label="Sound options" aria-haspopup="dialog" aria-expanded="@(open ? "true" : "false")" title="Sound options">
         <Icon Name="wave" Size="18" /><span class="ls-volpill-label">Sound</span>
     </button>

@@ -1,7 +1,16 @@
 @inherits UserComponent
 <div class="vol">
     @* a double click on the speaker is Max as well (its two clicks mute and unmute first, so it lands at max either way) *@
+    @if (OnSpeaker.HasDelegate)
+    {
+        @* Now Playing's volume pill: the speaker opens the Sound menu (owner, 10 Dec: "yeah remove the wave button"); Mute and Max are in it, M and
+           Shift+M still work from the keyboard, and the slider gets the room the wave button took *@
+        <button class="icon-btn snd-speaker @SpeakerClass" @onclick="OnSpeaker" aria-haspopup="dialog" aria-expanded="@(SpeakerOpen ? "true" : "false")" aria-label="Sound options" title="Sound (M mutes)"><Icon Name="@(Player.Volume == 0 ? "volume-0" : Player.Volume < 0.5 ? "volume-1" : "volume-2")" /></button>
+    }
+    else
+    {
     <button class="icon-btn" @onclick="Player.ToggleMuteAsync" @ondblclick="Player.ToggleMaxAsync" aria-label="@(Player.Volume == 0 ? "Unmute" : "Mute")" title="@(Player.Volume == 0 ? "Unmute" : "Mute")"><Icon Name="@(Player.Volume == 0 ? "volume-0" : Player.Volume < 0.5 ? "volume-1" : "volume-2")" /></button>
+    }
     @* the sound and the bar follow the pointer in the page itself; the player is told once it is let go (owner, 12 Nov: "glitchy, jumps with the mouse": each
        move went to the server and back, and a redraw in between put the old level back under the pointer). The wheel moves it 5 a notch *@
     <input type="range" min="0" max="100" step="1" value="@((int)Math.Round(Player.Volume * 100))" aria-label="Volume" aria-valuetext="@((int)Math.Round(Player.Volume * 100))%" style="--fill:@((int)Math.Round(Player.Volume * 100))%"
@@ -14,5 +23,9 @@
             aria-label="@(FLACie.Core.VolumeMax.AtMax(Player.Volume) ? "Volume back down" : "Volume to max")" title="Max (Shift+M)">MAX</button>
 </div>
 @code {
+    /// <summary>Set: the speaker opens this (Now Playing's Sound menu) instead of muting.</summary>
+    [Parameter] public EventCallback OnSpeaker { get; set; }
+    [Parameter] public bool SpeakerOpen { get; set; }
+    [Parameter] public string SpeakerClass { get; set; } = "";
     Task OnVolume(ChangeEventArgs e) => int.TryParse(e.Value?.ToString(), out var v) ? Player.SetVolumeAsync(v / 100.0) : Task.CompletedTask;
 }

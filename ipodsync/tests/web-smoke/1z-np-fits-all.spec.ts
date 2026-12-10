@@ -111,7 +111,7 @@ for (const [name, w, h, dpr] of sizes) {
       await expect(page.locator('.ls-names h2')).toBeVisible();
       await page.waitForTimeout(1200);
       const main = ['.ls-top button[aria-label="Close Now Playing"]', '.ls-frame', '.ls-times', '.ls-transport > button', '.ls-transport .ls-play',
-        ...(phone ? ['.ls-opt', '.ls-actions > button', '.ls-actions .ls-more-btn'] : ['.ls-dock-l > button', '.ls-dock .ls-more-btn', '.ls-tiles .ls-tile', '.ls-tile-eq .chipbtn', '.ls-volpill-bar', '.ls-volpill-mute', '.ls-volpill-more'])];
+        ...(phone ? ['.ls-opt', '.ls-actions > button', '.ls-actions .ls-more-btn'] : ['.ls-dock-l > button', '.ls-dock .ls-more-btn', '.ls-tiles .ls-tile', '.ls-tile-eq .chipbtn', '.ls-volpill-bar', '.ls-volpill-mute', '.ls-volpill .snd-speaker', '.ls-volpill-more'])];
       const np = await check(page, main, upright ? 90 : 0, [['.ls-frame', '.ls-times']]);
       problems.push(...np.problems.map((p) => 'Now Playing: ' + p));
       for (const need of ['Previous', 'Next', 'Pause']) if (!np.names.includes(need)) problems.push(`Now Playing: no ${need} on screen`);

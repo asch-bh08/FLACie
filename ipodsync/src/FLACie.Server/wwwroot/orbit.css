@@ -1158,3 +1158,8 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 .ls-volpill-pop .snd-word { font-style: normal; }
 .ls-dock .ls-volpill-pop .snd-vol > .snd-vol-read { display: flex !important; flex-direction: column; align-items: flex-start; }
 .ls-dock .ls-volpill-pop .snd-vol-read > small, .ls-dock .ls-volpill-pop .snd-vol-read > b { display: block !important; }
+/* the wave button goes where the speaker shows (owner, 10 Dec: "remove the wave button"): the speaker opens the Sound menu, the slider takes its room.
+   In a narrow window (761-1100 landscape) the speaker and slider are hidden and the wave button stays as the one Sound tile */
+@media (min-width: 1101px) { .ls-volpill > .ls-volpill-more { display: none !important; } }
+@media not all and (min-width: 761px) and (orientation: landscape) { .ls-volpill > .ls-volpill-more { display: none !important; } }
+.ls-volpill .snd-speaker.on { color: var(--np-accent); }

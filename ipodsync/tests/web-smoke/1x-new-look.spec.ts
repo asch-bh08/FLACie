@@ -383,14 +383,13 @@ test.describe('the full-screen player bar on a PC', () => {
     // (2% a notch since the volume dial came in: flacie.js wheelStep)
     await expect.poll(() => bar.inputValue()).toBe(String(set + 3));
     await expect.poll(vol).toBe(set + 3);
-    // mute and back
-    await page.locator('.ls-volpill .vol .icon-btn').first().click();
-    await expect.poll(vol).toBe(0);
-    await page.locator('.ls-volpill .vol .icon-btn').first().click();
-    await expect.poll(vol).toBeGreaterThan(0);
-    // the sound options open on a click, everything inside the pop-up
+    // the sound options open on a click of the speaker (owner, 10 Dec: the wave button went), everything inside the pop-up; Mute is a tile in it
     await page.getByRole('button', { name: 'Sound options' }).click();
     const pop = page.locator('.ls-volpill-pop');
+    await pop.locator('.snd-mute').click();
+    await expect.poll(vol).toBe(0);
+    await pop.locator('.snd-mute').click();
+    await expect.poll(vol).toBeGreaterThan(0);
     await expect(pop.getByRole('switch', { name: 'Even out volume' })).toBeVisible();
     const pb = (await pop.boundingBox())!;
     expect(pb.y).toBeGreaterThanOrEqual(0);

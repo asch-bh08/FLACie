@@ -34,6 +34,6 @@ test('the account panel and the Sound pop-up close with the same X in their corn
   await page.locator('.tracks .track-main').first().click(); await page.waitForTimeout(1200);
   await page.getByRole('button', { name: 'Open Now Playing' }).click();
   await expect(page.locator('.ls-names h2')).toBeVisible(); await page.waitForTimeout(1000);
-  await page.locator('.ls-volpill-more').first().click();
+  await page.getByRole('button', { name: 'Sound options' }).click();
   await checkClose(page, '.ls-volpill-pop');
 });

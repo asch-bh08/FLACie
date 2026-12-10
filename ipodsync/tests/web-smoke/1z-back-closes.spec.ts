@@ -71,7 +71,7 @@ test('Max in the Sound pop-up puts the volume at full and the same press puts it
   await slider.fill('40'); await slider.dispatchEvent('change'); await page.waitForTimeout(500);
   await page.getByRole('button', { name: 'Open Now Playing' }).click();
   await expect(page.locator('.ls-names h2')).toBeVisible(); await page.waitForTimeout(1000);
-  await page.locator('.ls-volpill-more').first().click();
+  await page.getByRole('button', { name: 'Sound options' }).click();
   const max = page.locator('.ls-volpill-pop .pop-max');
   await max.click();
   await expect(max).toHaveAttribute('aria-pressed', 'true');

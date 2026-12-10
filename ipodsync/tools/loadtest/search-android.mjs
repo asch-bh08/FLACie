@@ -68,7 +68,8 @@ async function main() {
   // a song row's title (not the search box, which holds the same words, nor an album card)
   // (since 10 Dec one list: the catalog's songs carry on the library's with no heading; theirs are the rows with a Download button)
   // a song row has its Download button on the same line (the catalog's album cards sit in the same section now, above the rows)
-  const onRow = (x) => (res ?? []).some((d) => /^Download/.test(label(d)) && d !== x && Math.abs(d.cy - x.cy) < 70);
+  // (its button says Play since 10 Dec; Download on older builds; an album card's round play button has its own label)
+  const onRow = (x) => (res ?? []).some((d) => /^(Download|Play)$/.test(label(d)) && d !== x && Math.abs(d.cy - x.cy) < 70);
   const titled = (x) => /^you('ve)? got the love\b/i.test(label(x)) && !/EditText/.test(x.cls) && x.cy > 300 && onRow(x);
   // Florence's own row (the one with versions) first: the catalog's order of covers changes from day to day
   const withVersions = (x) => (res ?? []).some((d) => /florence.*\+\d+ versions?/i.test(label(d)) && Math.abs(d.cy - x.cy) < 70);

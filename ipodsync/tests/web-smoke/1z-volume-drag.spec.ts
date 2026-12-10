@@ -46,6 +46,6 @@ test('on a slow line the sound follows the volume slider while it moves, and the
   await page.mouse.up();
   const set = Number(await bar.inputValue());
   expect(set).toBeGreaterThan(80);
-  await expect(page.locator(".ls-volpill-bar")).toHaveAttribute("aria-valuetext", `${set}%`, { timeout: 10_000 });
+  await expect(page.locator(".ls-volpill .vol input")).toHaveAttribute("aria-valuetext", `${set}%`, { timeout: 10_000 });
   lag = 0;
 });

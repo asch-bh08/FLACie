@@ -234,7 +234,7 @@ def find_tracks(q):
     if len(q) < 2:
         raise ValueError("missing words")
     try:
-        fast = fastlink.sc_tracks(q, 15)
+        fast = fastlink.sc_tracks(q, 30)
         if fast is not None:
             return {"tracks": fast}
     except Exception as e:  # noqa: BLE001 - yt-dlp's search below still answers
@@ -632,7 +632,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self._reply(400, {"error": str(e)})
             if self.path == "/find-tracks":  # SoundCloud's own search, about 0.3 s: not queued behind playlist reads (9 Dec, remixes took 10 s)
                 try:
-                    fast = fastlink.sc_tracks(str(body.get("q") or "").strip()[:120], 15)
+                    off = min(max(0, int(body.get("offset") or 0)), 2000)
+                    fast = fastlink.sc_tracks(str(body.get("q") or "").strip()[:120], 30, off)
                     if fast is not None:
                         return self._reply(200, {"tracks": fast})
                 except Exception as e:  # noqa: BLE001 - yt-dlp's search below

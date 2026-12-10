@@ -1,5 +1,7 @@
 import { test, expect, Page } from '@playwright/test';
 import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
 
 // Lyrics made by ear (owner, 9 Dec: remixes and little-known songs had "No lyrics"): a song with no lyrics anywhere is sent to Whisper on the
 // server, and the lines it hears show in Now Playing as "Made by ear". Whisper here is a stand-in on 127.0.0.1:8201 (playwright.config.ts
@@ -18,6 +20,9 @@ const whisper = http.createServer((req, res) => {
 });
 
 test.beforeAll(async () => {
+  // lyrics made in an earlier run are kept by the server (data/lyrics/*.made): without clearing them it answers from them and never asks Whisper
+  const made = path.join('.pub-smoke', '.data-smoke', 'lyrics');
+  if (fs.existsSync(made)) for (const f of fs.readdirSync(made)) if (f.endsWith('.made')) fs.rmSync(path.join(made, f));
   await new Promise<void>((ok) => whisper.listen(8201, '127.0.0.1', ok));
   const ids = Array.from({ length: 400 }, (_, i) => 's' + (i + 1)).join(',');
   await fetch(`http://127.0.0.1:${MOCK}/__nolyrics?ids=${ids}`);

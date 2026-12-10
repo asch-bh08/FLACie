@@ -20,7 +20,7 @@ body { margin: 0; color: #f4efe6; font: 14px system-ui, -apple-system, "Segoe UI
 .mp-b { border: 0; background: none; color: #f4efe6; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
 .mp-b:hover { background: #ffffff1c; }
 .mp-b.on { color: var(--np-accent, #e8774f); }
-.mp-b.one::after { content: "1"; position: absolute; font-size: 9px; font-weight: 700; transform: translate(9px, -9px); }
+/* repeat one draws its own 1 (the repeat-one icon) */
 .mp-play { background: var(--np-accent, #f4efe6); color: var(--np-accent-fg, #12161a); width: 50px; height: 50px; }
 .mp-play:hover { background: var(--np-accent, #fff); filter: brightness(1.08); }
 .mp-next { margin: 0; text-align: center; font-size: 12px; color: #c9c2b6; white-space: normal; overflow-wrap: break-word; }

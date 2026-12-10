@@ -211,11 +211,16 @@ else
 var hasHero = only == "" && (heroArtist || heroAlbum || heroPlaylist || heroSong is not null || catHero is not null);
 // owner, 26 Nov: on a wide screen the Top result and the Playlists sit side by side, half each, equal weight; narrow screens and the phone stack them,
 // the Top result first and full width (the css decides by width)
-var pairPlaylists = hasHero && (plays.Count > 0 || Made.Count > 0) && Shows("playlists");
+// owner, 10 Dec ("look how empty and wasted space the search results are"): with songs found, the first five sit beside the Top result (as
+// Spotify's), and the playlists (yours and the ready-made ones) are one row just under them; with no songs the playlists keep that place
+var listSongs = only == "" && heroSong is not null && hasHero ? songs.Where(t => t.Path != heroSong.Path).ToList() : songs; var listShown = Math.Min(shown, listSongs.Count);
+var sideSongs = hasHero && only == "" && Shows("songs") && listSongs.Count > 0 ? Math.Min(5, listSongs.Count) : 0;
+var pairPlaylists = hasHero && sideSongs == 0 && (plays.Count > 0 || Made.Count > 0) && Shows("playlists");
+var listsUnder = sideSongs > 0 && (plays.Count > 0 || Made.Count > 0) && Shows("playlists");
 @if (Made.Count > 0 && only == "" && !hasHero) { @MadeRow }
 @if (hasHero)
 {
-    <div class="sr-top-pair @(pairPlaylists ? "both" : "")">
+    <div class="sr-top-pair @(pairPlaylists || sideSongs > 0 ? "both" : "")">
     <section aria-label="Top result" class="sr-section sr-best-section">
         <h2 class="section k-section">Top <i>result</i></h2>
         @if (heroArtist && topArtist is not null)
@@ -314,15 +319,35 @@ var pairPlaylists = hasHero && (plays.Count > 0 || Made.Count > 0) && Shows("pla
             @if (Made.Count > 0) { @MadeRow }
         </div>
     }
+    @if (sideSongs > 0)
+    {
+        <section aria-label="Top songs" class="sr-section sr-side-songs">
+            <h2 class="section k-section"><i>Songs</i></h2>
+            <TrackList Tracks="listSongs.Take(sideSongs).ToList()" PlayContext="@context" Single="true" ThumbSize="48" KindTag="@(ranked ? "Song" : null)" />
+        </section>
+    }
     </div>
+    @if (listsUnder)
+    {
+        <section aria-label="Playlists" class="sr-section sr-lists-under">
+            <h2 class="section k-section"><i>Playlists</i></h2>
+            <div class="row-scroll">
+                @foreach (var p in plays)
+                {
+                    var art = Session.Resolve(p.Entries.Take(8)).Select(t => t.ArtKey).FirstOrDefault(k => k is not null);
+                    <a class="card" href="/playlist/@p.Id"><Cover ArtKey="@(art)" Class="square" /><span class="card-title">@p.Name</span><span class="card-sub"><span class="kind-tag">Playlist</span>@PlaylistSub(p)</span></a>
+                }
+                @foreach (var m in Made) { <a class="card" href="/made/@Uri.EscapeDataString(m.Id)"><Cover ArtKey="@m.ArtKey" Class="square" /><span class="card-title">@m.Name</span><span class="card-sub"><span class="kind-tag">Playlist</span>@m.Subtitle</span></a> }
+            </div>
+        </section>
+    }
 }
 @* the songs under the Top result, without it again (owner, 25 Nov: "wasted space") *@
-var listSongs = only == "" && heroSong is not null && hasHero ? songs.Where(t => t.Path != heroSong.Path).ToList() : songs; var listShown = Math.Min(shown, listSongs.Count);
-@if ((listSongs.Count > 0 || moreSongs.Count > 0) && Shows("songs"))
+@if ((listSongs.Count > sideSongs || moreSongs.Count > 0) && Shows("songs"))
 {
     <section aria-label="Songs" class="sr-section">
-        <h2 class="section k-section">@((MarkupString)(ranked ? "<i>Songs</i>" : "Recently added <i>songs</i>"))</h2>
-        @if (listSongs.Count > 0) { <TrackList Tracks="listSongs.Take(listShown).ToList()" PlayContext="@context" Single="true" ThumbSize="48" KindTag="@(ranked ? "Song" : null)" /> }
+        <h2 class="section k-section">@((MarkupString)(sideSongs > 0 ? "More <i>songs</i>" : ranked ? "<i>Songs</i>" : "Recently added <i>songs</i>"))</h2>
+        @if (listSongs.Count > sideSongs) { <TrackList Tracks="listSongs.Skip(sideSongs).Take(Math.Max(0, listShown - sideSongs)).ToList()" PlayContext="@context" Single="true" ThumbSize="48" KindTag="@(ranked ? "Song" : null)" /> }
         @if (moreSongs.Count > 0)
         {
             @* more of the found songs' artists (and songs with one of the words typed): covers to tap, so a thin search still has plenty to play *@
@@ -368,7 +393,7 @@ var listSongs = only == "" && heroSong is not null && hasHero ? songs.Where(t =>
     </section>
 }
 @if (!ranked) { @ArtistsRow(artists) }
-@if (plays.Count > 0 && Shows("playlists") && !(only == "playlists" && listsKind) && !pairPlaylists)
+@if (plays.Count > 0 && Shows("playlists") && !(only == "playlists" && listsKind) && !pairPlaylists && !listsUnder)
 {
     <section aria-label="Playlists" class="sr-section">
         <h2 class="section k-section"><i>Playlists</i></h2>
@@ -381,7 +406,7 @@ var listSongs = only == "" && heroSong is not null && hasHero ? songs.Where(t =>
         </div>
     </section>
 }
-@if (Made.Count > 0 && hasHero && !pairPlaylists) { @MadeRow }
+@if (Made.Count > 0 && hasHero && !pairPlaylists && !listsUnder) { @MadeRow }
 @if (genres.Count > 0 && only == "")
 {
     <section aria-label="Genres" class="sr-section">

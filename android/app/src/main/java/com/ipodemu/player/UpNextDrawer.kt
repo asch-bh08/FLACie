@@ -85,9 +85,9 @@ fun upNextSheet(app: App, t: Track, index: Int, pos: Int, count: Int, more: Bool
     items += SheetItem("Remove from queue", Glyph.CLOSE) { removeFromQueueWithUndo(app, index) }
     return SheetSpec(t.title, t.artist.ifEmpty { null }, items)
 }
-val PANES = listOf("lyrics", "art", "info", "queue")
+val PANES = listOf("lyrics", "art", "viz", "info", "queue")
 /** The tabs of the wide layout, in the web's order. */
-val SIDE_PANES = listOf("queue", "lyrics", "info")
+val SIDE_PANES = listOf("queue", "lyrics", "viz", "info")
 
 /** The panes as pages of a pager: they follow the finger and settle with a spring, and the pills glide to a page. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -123,8 +123,9 @@ fun QueuePanel(snap: PlayerSnap, modifier: Modifier = Modifier) {
     val cur = snap.track
     val plan = rememberUpNextPlan(next, snap.count, snap.rev, snap.track?.path)
     // the queue sits on a slightly raised card, so the player beside it stands out
-    // it opens on the song playing, with the last played song just above it
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState(initialFirstVisibleItemIndex = if (before.isEmpty()) 0 else 2 + before.size)
+    // the song playing and what is next come first; the played songs are at the end, the latest first (owner, 10 Dec: "make the now playing and
+    // next more relevant, not what's been played; still keep what's been played")
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     LazyColumn(modifier.clip(RoundedCornerShape(18.dp)).background(Color(0x14FFFFFF)), state = listState, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp)) {
         item {
             Row(Modifier.padding(start = 8.dp, top = 2.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -148,8 +149,6 @@ fun QueuePanel(snap: PlayerSnap, modifier: Modifier = Modifier) {
                 SwitchPill(on)
             }
         }
-        if (before.isNotEmpty()) item(key = "played-divider") { Txt("Played · ${before.size} ${if (before.size == 1) "song" else "songs"}", Modifier.padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 8.dp), size = 12f, weight = FontWeight.Bold, color = sc.onBgDim) }
-        items(before, key = { "played-" + it.first }) { p -> Box(Modifier.alpha(.55f)) { DrawerRow(p.second, current = false) { app.player.skipTo(p.first) } } }
         if (cur != null) item { DrawerRow(cur, current = true, onClick = {}, onMore = nav?.let { n -> { n.sheet = upNextSheet(app, cur, snap.index, -1, next.size, more, true) } }) }
         if (next.isEmpty()) item { Txt("Nothing queued after this song.", Modifier.padding(horizontal = 4.dp, vertical = 8.dp), size = 14f, color = sc.onBgDim) }
         // keyed by the song, so a moved or removed song glides (QueueKeys)
@@ -163,6 +162,8 @@ fun QueuePanel(snap: PlayerSnap, modifier: Modifier = Modifier) {
         // Autoplay suggestions still being fetched: display only (not queue items, so the indices and actions above are untouched)
         if (plan.dividerAtEnd) item(key = "ap-divider") { AutoplayDivider() }
         items(plan.pending, key = { "ap-" + it.pending.key }) { PendingDrawerRow(it) }
+        if (before.isNotEmpty()) item(key = "played-divider") { Txt("Played · ${before.size} ${if (before.size == 1) "song" else "songs"}", Modifier.padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 8.dp), size = 12f, weight = FontWeight.Bold, color = sc.onBgDim) }
+        items(before.asReversed(), key = { "played-" + it.first }) { p -> Box(Modifier.alpha(.55f)) { DrawerRow(p.second, current = false) { app.player.skipTo(p.first) } } }
     }
 }
 

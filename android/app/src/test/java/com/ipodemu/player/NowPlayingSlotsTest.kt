@@ -8,11 +8,12 @@ import org.junit.Test
 class NowPlayingSlotsTest {
     // owner, 28 Nov: the row drops to Shuffle, Repeat, Lyrics, More; Info is in More
     // owner, 28 Nov: shuffle and repeat are at the ends of the play row ("oO0Oo"); this row is Lyrics, Info, More
-    @Test fun aFullRowIsLyricsInfoMore() =
-        assertEquals(listOf("lyrics", "info", "more"), NowPlayingSlots.of(NowPlayingFit.Actions.FULL))
+    // owner, 10 Dec: the visualisers have their own button, between Lyrics and Info
+    @Test fun aFullRowIsLyricsVisualsInfoMore() =
+        assertEquals(listOf("lyrics", "viz", "info", "more"), NowPlayingSlots.of(NowPlayingFit.Actions.FULL))
 
-    @Test fun aCompactRowKeepsTheSameThree() =
-        assertEquals(listOf("lyrics", "info", "more"), NowPlayingSlots.of(NowPlayingFit.Actions.COMPACT))
+    @Test fun aCompactRowKeepsTheSameFour() =
+        assertEquals(listOf("lyrics", "viz", "info", "more"), NowPlayingSlots.of(NowPlayingFit.Actions.COMPACT))
 
     @Test fun theRowsGrowWithTheScreensHeightNotBelowTheirSize() {
         assertEquals(1f, NowPlayingFit.heightGrow(640f), 0f)

@@ -72,6 +72,7 @@ test.describe.serial('server load', () => {
     const took = Date.now() - t0;
     expect(took, `20 skips and the last song playing (${title})`).toBeLessThan(10_000);
     const c = await counts(request);
+    if (c.stream > 10) console.log('streams opened', JSON.stringify((await (await request.get(`${MOCK}/__streamlog`)).json()).map((x: any) => [x.at - t0, x.id, x.range, x.q.slice(0, 120)])));
     // the songs passed over never opened a stream (the page drops them); the last one and a prefetch or two did (each prefetch is a 1 MiB read, and on a loaded
     // machine a skip takes longer, so a few more songs get their turn): far below the 20 skips
     expect(c.stream, 'Jellyfin streams opened during 20 quick skips').toBeLessThanOrEqual(10);

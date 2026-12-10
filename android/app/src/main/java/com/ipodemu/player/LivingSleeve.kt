@@ -158,7 +158,9 @@ private val Glass = Color(0x47000000)
 internal val Line = Color(0x40F4EFE6)
 
 /** The cover's colours, as States: read inside draw blocks they repaint without recomposing anything. */
-internal class SleevePalette(val main: State<Color>, val second: State<Color>, val ground: State<Color>, val tone: State<Color>, val toneFg: State<Color>)
+internal class SleevePalette(val main: State<Color>, val second: State<Color>, val ground: State<Color>, val tone: State<Color>, val toneFg: State<Color>,
+    /** Six of the cover's colours (SleeveColours.palette), for the lyrics background's glows. */
+    val pal: List<State<Color>> = emptyList())
 
 /** The three faces of design I, now shared with the rest of the app (DesignI.kt). */
 private val SleeveFonts = DesignFonts
@@ -231,6 +233,8 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
             }
         } else {
             BackHandler(enabled = pane != "art" && moreMode == null && nav.sheet == null) { pane = "art" }
+            // Lyrics: the cover washed across the whole screen, top bar to the buttons at the foot, its colours moving with the song (owner, 10 Dec)
+            if (pane == "lyrics") SleeveLyricsGround(t, palette, snap.playing, Modifier.matchParentSize())
             Column(Modifier.fillMaxSize()) {
                 // how much taller the row at the foot is while the cover's page has no Up next line (repeat one, the queue's end)
                 var footGrow by remember { mutableFloatStateOf(1f) }
@@ -239,7 +243,7 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
                         "art" -> SleeveStage(snap, nav, t, palette, wide = false, tab = null, onOpen = toggle, onMore = { moreMode = "all" }, onOptions = { moreMode = "playback" }, modifier = Modifier.fillMaxSize(), fit = fit,
                             onFootGrow = { if (it != footGrow) footGrow = it })
                         // Lyrics and Info take the cover's place as a card of its size: the title, the seek line and the controls stay where they are
-                        "lyrics", "info" -> SleeveStage(snap, nav, t, palette, wide = false, tab = null, onOpen = toggle, onMore = { moreMode = "all" }, onOptions = { moreMode = "playback" }, modifier = Modifier.fillMaxSize(), card = id, fit = fit)
+                        "lyrics", "info", "viz" -> SleeveStage(snap, nav, t, palette, wide = false, tab = null, onOpen = toggle, onMore = { moreMode = "all" }, onOptions = { moreMode = "playback" }, modifier = Modifier.fillMaxSize(), card = id, fit = fit)
                         else -> SleevePane(id, snap, nav, t, palette) { pane = "art" }
                     }
                 }
@@ -276,7 +280,7 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
 /** One of the side panes on a phone: a serif title with the way back to the cover, then Lyrics, Info or Up next filling the screen. */
 @Composable
 private fun SleevePane(id: String, snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePalette, onBack: () -> Unit) {
-    val title = when (id) { "lyrics" -> "Lyrics"; "info" -> "Song info"; else -> "Up next" }
+    val title = when (id) { "lyrics" -> "Lyrics"; "info" -> "Song info"; "viz" -> "Visualisers"; else -> "Up next" }
     Column(
         Modifier.fillMaxSize().drawBehind { drawRect(Brush.verticalGradient(listOf(p.tone.value, p.ground.value), endY = size.height * .6f)) }
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(horizontal = 16.dp),
@@ -290,8 +294,9 @@ private fun SleevePane(id: String, snap: PlayerSnap, nav: PlayerNav, t: Track, p
         }
         Box(Modifier.weight(1f).fillMaxWidth().fadeEdges(top = 16.dp, bottom = 40.dp)) {
             when (id) {
-                "lyrics" -> { SleeveAura(p, snap.playing, Modifier.matchParentSize()); SleeveLyrics(t, snap.playing, big = true) }
-                "info" -> TrackInfoPanel(t, snap, Modifier.fillMaxSize(), tint = p.main.value, tone = p.tone.value, ground = p.ground.value, nav = nav, lyricsSource = rememberLyricsSource(t))
+                "lyrics" -> { SleeveLyricsGround(t, p, snap.playing, Modifier.matchParentSize()); SleeveLyrics(t, snap.playing, big = true) }
+                "info", "viz" -> TrackInfoPanel(t, snap, Modifier.fillMaxSize(), tint = p.main.value, tone = p.tone.value, ground = p.ground.value, nav = nav, lyricsSource = rememberLyricsSource(t),
+                    part = if (id == "viz") "viz" else "details")
                 else -> androidx.compose.runtime.CompositionLocalProvider(LocalPlayerNav provides nav) { QueuePanel(snap, Modifier.fillMaxSize()) }
             }
         }
@@ -309,14 +314,15 @@ internal fun rememberSleevePalette(t: Track): SleevePalette = rememberSleevePale
 internal fun rememberSleevePalette(artKey: String?): SleevePalette {
     val bmp = rememberArt(artKey, thumb = false, full = true)
     var cols by remember { mutableStateOf(SleeveColours.DEFAULT) }
+    var six by remember { mutableStateOf(SleeveColours.palette(IntArray(0))) }
     LaunchedEffect(bmp, artKey) {
-        if (bmp != null) cols = withContext(Dispatchers.Default) {
+        if (bmp != null) withContext(Dispatchers.Default) {
             val small = android.graphics.Bitmap.createScaledBitmap(bmp, 24, 24, true)
             val px = IntArray(24 * 24)
             small.getPixels(px, 0, 24, 0, 0, 24, 24)
             if (small !== bmp) small.recycle()
-            SleeveColours.extract(px)
-        } else if (artKey == null) cols = SleeveColours.DEFAULT
+            SleeveColours.extract(px) to SleeveColours.palette(px)
+        }.let { cols = it.first; six = it.second } else if (artKey == null) { cols = SleeveColours.DEFAULT; six = SleeveColours.palette(IntArray(0)) }
     }
     val ms = if (Tweaks.motion) 1200 else 0
     return SleevePalette(
@@ -325,6 +331,7 @@ internal fun rememberSleevePalette(artKey: String?): SleevePalette {
         animateColorAsState(Color(cols.ground), tween(ms), label = "sleeveGround"),
         animateColorAsState(Color(cols.tone), tween(ms), label = "sleeveTone"),
         animateColorAsState(Color(cols.toneFg), tween(ms), label = "sleeveToneFg"),
+        List(6) { i -> animateColorAsState(Color(six[i]), tween(ms), label = "sleevePal$i") },
     )
 }
 
@@ -354,8 +361,11 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
     BoxWithConstraints(modifier.drawBehind {
         // the cover's tone at the top sinking into the ground, as on the web player; in the 50/50 view the whole screen has the one fade
         // (each half painting its own, starting under the top bar, made hard edges of colour: owner, 4 Dec)
-        if (topBar) drawRect(Brush.verticalGradient(listOf(p.tone.value, p.ground.value), endY = size.height * .7f))
+        // Lyrics: the whole screen is the lyrics' ground, drawn under the pages by LivingSleeveBody (owner, 10 Dec: "no box, just lyrics on the background")
+        if (topBar && card != "lyrics") drawRect(Brush.verticalGradient(listOf(p.tone.value, p.ground.value), endY = size.height * .7f))
     }) {
+        // the wide view's left half has no page under it: its own ground
+        if (card == "lyrics" && wide) SleeveLyricsGround(t, p, snap.playing, Modifier.matchParentSize())
         val h = maxHeight
         // nothing scrolls: a short phone shrinks the cover, then the frame's band, then puts the secondary things behind More (NowPlayingFit), and a phone
         // on its side puts the cover beside the controls. Only a split-screen sliver that no plan fits still scrolls, as a last resort
@@ -423,7 +433,11 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
             // shuffle and repeat either side of the time: the room beside it is used and previous / play / next get their row (owner, 26 Nov)
             // Lyrics / Info: the song as one small line above the seek line, since the card has taken the title's place
             if (card != null) Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                ArtImage(t.artKey, Modifier.size(40.dp), thumb = true, corner = 8.dp)
+                // on the lyrics page the cover is bigger and glows in its own colour (the web's lyrics cover)
+                val big = card == "lyrics"
+                ArtImage(t.artKey, Modifier.size(if (big) 56.dp else 40.dp).then(if (big) Modifier.drawBehind {
+                    drawCircle(Brush.radialGradient(listOf(p.main.value.copy(alpha = .55f), Color.Transparent)), radius = size.maxDimension * .95f)
+                } else Modifier), thumb = true, corner = if (big) 12.dp else 8.dp)
                 Column(Modifier.padding(start = 12.dp).weight(1f)) { Body(t.title, color = Ink, weight = FontWeight.SemiBold); Small(t.artist, color = InkDim) }
             }
             SleeveTimeRow(snap, p, Modifier.padding(horizontal = 24.dp), NowPlayingSlots.togglesBesideTime(fit.actions)) { if (card == null) SleeveTime(pos, dur, scrub) else SleeveSeekLine(pos, dur, p, Modifier) }
@@ -935,10 +949,11 @@ private fun SleeveTime(pos: State<Long>, dur: State<Long>, scrub: State<Float>) 
 @Composable
 private fun SleeveCard(id: String, snap: PlayerSnap, t: Track, p: SleevePalette, size: Modifier, nav: PlayerNav, onClose: () -> Unit) {
     val shape = RoundedCornerShape(28.dp)
-    Column(size.clip(shape).background(Color(0x38000000)).border(1.dp, Color(0x1FF4EFE6), shape).padding(start = 16.dp, end = 8.dp, top = 8.dp)) {
+    val open = id == "lyrics"   // the lyrics sit straight on the page's ground: no box round them
+    Column(if (open) size.padding(start = 8.dp, top = 4.dp) else size.clip(shape).background(Color(0x38000000)).border(1.dp, Color(0x1FF4EFE6), shape).padding(start = 16.dp, end = 8.dp, top = 8.dp)) {
         // at least 52 dp, taller at big text (the serif name and the song line were cut at font scale 1.5)
         Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).semantics(mergeDescendants = true) { heading() }, verticalAlignment = Alignment.CenterVertically) {
-            val title = if (id == "lyrics") "Lyrics" else "Song info"
+            val title = when (id) { "lyrics" -> "Lyrics"; "viz" -> "Visualisers"; else -> "Song info" }
             Column(Modifier.weight(1f)) {
                 SText(remember(title) { serifTitle(title) }, family = SleeveFonts.serif, size = 24f, weight = FontWeight.Normal)
                 SText(listOf(t.title, t.artist).filter { it.isNotEmpty() }.joinToString(" · "), size = 12f, color = InkDim, maxLines = 1)
@@ -946,8 +961,9 @@ private fun SleeveCard(id: String, snap: PlayerSnap, t: Track, p: SleevePalette,
             IconAction(Glyph.CLOSE, "Back to the cover", onClose, tint = Ink, size = 48.dp, iconScale = .45f)
         }
         Box(Modifier.weight(1f).fillMaxWidth().padding(end = 12.dp).fadeEdges(top = 12.dp, bottom = 28.dp)) {
-            if (id == "lyrics") { SleeveAura(p, snap.playing, Modifier.matchParentSize()); SleeveLyrics(t, snap.playing) }
-            else TrackInfoPanel(t, snap, Modifier.fillMaxSize(), tint = p.main.value, tone = p.tone.value, ground = p.ground.value, nav = nav, lyricsSource = rememberLyricsSource(t))
+            if (id == "lyrics") SleeveLyrics(t, snap.playing, big = true)
+            else TrackInfoPanel(t, snap, Modifier.fillMaxSize(), tint = p.main.value, tone = p.tone.value, ground = p.ground.value, nav = nav, lyricsSource = rememberLyricsSource(t),
+                part = if (id == "viz") "viz" else "details")
         }
     }
 }
@@ -1030,6 +1046,7 @@ private fun SleeveActions(snap: PlayerSnap, wide: Boolean, tab: String?, onOpen:
             "repeat" -> Slot(RepeatCycle.label(snap.repeat), if (snap.repeat == RepeatCycle.ONE) "Repeat 1" else "Repeat", snap.repeat != RepeatCycle.OFF,
                 if (snap.repeat == RepeatCycle.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, { repeatTap(app) }, tab = false)
             "lyrics" -> Slot("Lyrics", "Lyrics", tab == "lyrics", Glyph.LYRICS, { onOpen("lyrics") })
+            "viz" -> Slot("Visualisers", "Visuals", tab == "viz", Glyph.WAVE, { onOpen("viz") })
             "info" -> Slot("Song info", "Info", tab == "info", Glyph.INFO, { onOpen("info") })
             else -> Slot("More options", "More", false, Glyph.MORE, onMore, tab = false)
         }
@@ -1090,14 +1107,15 @@ private fun SleevePanel(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             // the web's three outlined tabs, in its order, the open one filled
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for ((id, label) in listOf("queue" to "Up next", "lyrics" to "Lyrics", "info" to "Info")) SleeveOutline(label, tab == id) { onTab(id) }
+                for ((id, label) in listOf("queue" to "Up next", "lyrics" to "Lyrics", "viz" to "Visualisers", "info" to "Info")) SleeveOutline(label, tab == id) { onTab(id) }
             }
             if (onClose != null) IconAction(Glyph.DOWN, "Back to the cover", onClose, tint = Ink, size = 48.dp, iconScale = .55f)
         }
         Box(Modifier.weight(1f).fillMaxWidth().fadeEdges()) {
             when (tab) {
-                "lyrics" -> { SleeveAura(p, snap.playing, Modifier.matchParentSize()); SleeveLyrics(t, snap.playing) }
-                "info" -> TrackInfoPanel(t, snap, Modifier.fillMaxSize(), tint = p.main.value, tone = p.tone.value, ground = p.ground.value, nav = nav, lyricsSource = rememberLyricsSource(t))
+                "lyrics" -> { SleeveLyricsGround(t, p, snap.playing, Modifier.matchParentSize()); SleeveLyrics(t, snap.playing, big = true) }
+                "info", "viz" -> TrackInfoPanel(t, snap, Modifier.fillMaxSize(), tint = p.main.value, tone = p.tone.value, ground = p.ground.value, nav = nav, lyricsSource = rememberLyricsSource(t),
+                    part = if (tab == "viz") "viz" else "details")
                 else -> {
                     androidx.compose.runtime.CompositionLocalProvider(LocalPlayerNav provides nav) { QueuePanel(snap, Modifier.fillMaxSize()) }
                 }
@@ -1219,7 +1237,7 @@ internal object LyricLook {
  * still while paused or with animations off (battery saver, the phone's Remove animations, FLACie's own Motion switch).
  */
 @Composable
-internal fun SleeveAura(p: SleevePalette, playing: Boolean, modifier: Modifier = Modifier) {
+internal fun SleeveAura(p: SleevePalette, playing: Boolean, modifier: Modifier = Modifier, levels: FloatArray? = null, tick: State<Int>? = null) {
     val time = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     val moving = playing && Tweaks.motion
     LaunchedEffect(moving) {
@@ -1235,17 +1253,63 @@ internal fun SleeveAura(p: SleevePalette, playing: Boolean, modifier: Modifier =
     }
     Box(modifier.drawBehind {
         val t = time.floatValue
-        val cols = listOf(p.main.value, p.second.value, p.tone.value)
+        tick?.value   // a new reading of the music repaints the glows (drawing only, nothing recomposes)
+        // the cover's six colours (owner, 10 Dec: "all the colours from the album art, not just one"); the old three before they are read
+        val cols = if (p.pal.size == 6) p.pal.map { it.value } else listOf(p.main.value, p.second.value, p.tone.value)
         val w = size.width; val h = size.height; val big = maxOf(w, h)
-        for (i in 0 until 5) {
+        // with the music: the low end swells the first two glows, the middle the next two, the top the last two, a beat brightens them all
+        val lo = levels?.get(0) ?: 0f; val mid = levels?.get(1) ?: 0f; val hi = levels?.get(2) ?: 0f; val kick = levels?.get(3) ?: 0f
+        for (i in 0 until 6) {
             val c = cols[i % cols.size]; val k = i * 1.7f
-            val x = w * (.5f + .38f * kotlin.math.sin(t * (.05f + i * .013f) + k))
-            val y = h * (.5f + .36f * kotlin.math.cos(t * (.04f + i * .011f) + k * 1.3f))
-            val r = big * (.36f + .05f * kotlin.math.sin(t * .07f + k))
-            drawCircle(Brush.radialGradient(listOf(c.copy(alpha = .30f), c.copy(alpha = 0f)), center = androidx.compose.ui.geometry.Offset(x, y), radius = r),
+            val band = when (i / 2) { 0 -> lo; 1 -> mid; else -> hi }
+            val x = w * (.5f + .40f * kotlin.math.sin(t * (.05f + i * .013f) + k))
+            val y = h * (.5f + .40f * kotlin.math.cos(t * (.04f + i * .011f) + k * 1.3f))
+            val r = big * (.34f + .05f * kotlin.math.sin(t * .07f + k) + .14f * band)
+            val a = (.30f + .16f * band + .10f * kick).coerceAtMost(.6f)
+            drawCircle(Brush.radialGradient(listOf(c.copy(alpha = a), c.copy(alpha = 0f)), center = androidx.compose.ui.geometry.Offset(x, y), radius = r),
                 radius = r, center = androidx.compose.ui.geometry.Offset(x, y), blendMode = androidx.compose.ui.graphics.BlendMode.Plus)
         }
     })
+}
+
+/**
+ * The lyrics page's ground (owner, 10 Dec: "the lyrics background is a visualiser with all the colours from the album art"): the cover blurred
+ * and dimmed across the whole page, the six-colour aura over it moving with the song (the live tap the graphs use, read while it is shown and
+ * playing), and a dark fade at the foot so the controls stay easy to read.
+ */
+@Composable
+internal fun SleeveLyricsGround(t: Track, p: SleevePalette, playing: Boolean, modifier: Modifier = Modifier) {
+    val app = LocalApp.current
+    val levels = remember { FloatArray(4) }
+    val tick = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val live = playing && Tweaks.motion
+    if (live) {
+        val analysis = remember { com.ipodemu.playback.LiveAnalysis(app.player.live) }
+        androidx.compose.runtime.DisposableEffect(analysis) { analysis.watch(true); onDispose { analysis.watch(false) } }
+        LaunchedEffect(analysis) {
+            val f = analysis.freq; val n = f.size
+            // the bands as slices of the spectrum (2048-point at 44.1 kHz: a bin is about 21.5 Hz): to 250 Hz, to 2 kHz, to 8 kHz
+            fun band(from: Int, to: Int): Float { var sum = 0; for (k in from until minOf(to, n)) sum += f[k]; return sum / (255f * maxOf(1, minOf(to, n) - from)) }
+            var lastLo = 0f
+            while (true) {
+                withContext(Dispatchers.Default) { analysis.update() }
+                val lo = band(1, 12); val mid = band(12, 93); val hi = band(93, 372)
+                levels[0] = levels[0] * .6f + lo * .4f; levels[1] = levels[1] * .6f + mid * .4f; levels[2] = levels[2] * .6f + hi * .4f
+                levels[3] = if (lo - lastLo > .08f) 1f else levels[3] * .8f
+                lastLo = lo
+                tick.intValue++
+                kotlinx.coroutines.delay(84)
+            }
+        }
+    }
+    Box(modifier) {
+        val blur = android.os.Build.VERSION.SDK_INT >= 31
+        // the cover washed across the page: blurred where Android can (12+), else only faint so it reads as colour, not a picture
+        ArtImage(t.artKey, Modifier.matchParentSize().graphicsLayer { alpha = if (blur) .55f else .18f }.then(if (blur) Modifier.blur(72.dp) else Modifier), thumb = true, corner = 0.dp)
+        Box(Modifier.matchParentSize().background(Color(0x66000000)))
+        SleeveAura(p, playing, Modifier.matchParentSize(), levels.takeIf { live }, tick)
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.Transparent, .55f to Color.Transparent, 1f to p.ground.value.copy(alpha = .85f))))
+    }
 }
 
 /** One of the lyrics' timing buttons: a 44 dp glass pill with its word (the web's .ls-sync-b). */
@@ -1292,6 +1356,7 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
                 if (panes) {
                     add(MoreRow("Lyrics", { GlyphIcon(Glyph.LYRICS, Modifier.size(24.dp), it) }, null, true, close { onOpen("lyrics") }))
                     add(MoreRow("Up next", { GlyphIcon(Glyph.QUEUE, Modifier.size(24.dp), it) }, null, true, close { onOpen("queue") }))
+                    add(MoreRow("Visualisers", { GlyphIcon(Glyph.WAVE, Modifier.size(24.dp), it) }, null, true, close { onOpen("viz") }))
                     add(MoreRow("Song info", { GlyphIcon(Glyph.INFO, Modifier.size(24.dp), it) }, null, true, close { onOpen("info") }))
                 } else {
                     // Up next has no slot of its own now (swiping, or the line under the controls on a tall phone): here too, so a tap always reaches it

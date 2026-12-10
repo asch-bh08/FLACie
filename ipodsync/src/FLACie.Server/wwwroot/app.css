@@ -854,6 +854,9 @@ body.np-open .player .bar, body.np-open .player .bar:hover { cursor: default; }
 .content > * { animation: page-in .32s cubic-bezier(.2, .8, .2, 1) backwards; }
 .np { animation: np-up .38s cubic-bezier(.2, .8, .2, 1) backwards; }
 .np.closing { animation: np-down .26s cubic-bezier(.5, 0, .9, .4) forwards; pointer-events: none; }
+/* opened from something on the page (Home's Playing now, a card): it grows out of that box instead of sliding up (motion.js npGrowFrom) */
+@keyframes np-grow { from { clip-path: inset(var(--np-t, 40%) var(--np-r, 40%) var(--np-b, 40%) var(--np-l, 40%) round 24px); opacity: .5; } to { clip-path: inset(0 0 0 0 round 0); opacity: 1; } }
+.np-from .np:not(.closing) { animation: np-grow .46s cubic-bezier(.2, .8, .2, 1) backwards; }
 .np .seek.big { animation: rise .45s cubic-bezier(.2, .8, .2, 1) .16s backwards; }
 .np-panel > * { animation: fade-in .22s ease-out backwards; }
 .player { animation: bar-up .34s cubic-bezier(.2, .8, .2, 1) backwards; }

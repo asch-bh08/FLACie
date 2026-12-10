@@ -120,7 +120,7 @@ for (const [name, w, h, dpr] of sizes) {
         // no Up next slot
         // owner, 28 Nov ("oO0Oo"): shuffle and repeat end the play row; the row of quiet actions is Lyrics, Info, More
         for (const c of ['.ls-shuf', '.ls-rep']) if (!(await page.locator('.ls-transport ' + c).isVisible())) problems.push(`Now Playing: no ${c} in the play row`);
-        for (const w of ['Lyrics', 'Info']) if (!(await page.locator('.ls-actions').getByRole('button', { name: w, exact: true }).isVisible())) problems.push(`Now Playing: no ${w} slot`);
+        for (const w of ['Lyrics', 'Visualisers', 'Info']) if (!(await page.locator('.ls-actions').getByRole('button', { name: w, exact: true }).isVisible())) problems.push(`Now Playing: no ${w} slot`);
         const play = (await page.locator('.ls-play').boundingBox())!, prev = (await page.locator('.ls-prev').boundingBox())!;
         if (play.height < 60 || prev.height < 56 || play.width <= prev.width) problems.push(`Now Playing: the transport is not big (play ${Math.round(play.width)}x${Math.round(play.height)}, previous ${Math.round(prev.width)}x${Math.round(prev.height)})`);
         if (await page.locator('.ls-actions').getByRole('button', { name: 'Up next', exact: true }).count()) problems.push('Now Playing: an Up next slot is back');
@@ -163,8 +163,9 @@ for (const [name, w, h, dpr] of sizes) {
       const rep = page.locator('.ls-transport button[aria-label^="Repeat"]');
       for (let i = 0; i < 3 && (await rep.getAttribute('aria-label')) !== 'Repeat one'; i++) { await rep.click(); await page.waitForTimeout(300); }
       await expect(rep).toHaveAttribute('aria-label', 'Repeat one');
-      if (phone) await page.locator('.ls-actions').getByRole('button', { name: 'Info', exact: true }).click();   // Info is a button again (28 Nov)
-      else await page.locator('.ls-seg [role=tab]', { hasText: 'Info' }).click();
+      // the graphs have their own button and tab (owner, 10 Dec)
+      if (phone) await page.locator('.ls-actions').getByRole('button', { name: 'Visualisers', exact: true }).click();
+      else await page.locator('.ls-seg [role=tab]', { hasText: 'Visualisers' }).click();
       await expect(page.locator('.info .graph-box')).toBeAttached({ timeout: 20_000 });
       // the visualisers sit under the details since 9 Dec (owner): scrolled to, as you would, then they must fit whole
       await page.locator('.info .viz-sec').evaluate((e) => (e.querySelector('canvas, .bars') ?? e).scrollIntoView({ block: 'center' }));

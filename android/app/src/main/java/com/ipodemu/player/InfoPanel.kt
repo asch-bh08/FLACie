@@ -146,6 +146,15 @@ internal fun audioInfo(app: com.ipodemu.App, t: Track): AudioInfo {
     return buildAudioInfo(AudioFacts.of(t), ext, dec, live.sampleRate, live.channels, t.size, t.durationMs)
 }
 
+/** The song's tags from Jellyfin (null until they are in, or when it has none): asked once per song while Song info shows it. */
+@Composable
+internal fun rememberSongTags(t: Track): com.ipodemu.library.SongTags? {
+    val app = LocalApp.current
+    var tags by remember(t.path) { mutableStateOf(com.ipodemu.library.SongTagsStore.cached(t)) }
+    androidx.compose.runtime.LaunchedEffect(t.path) { if (tags == null) tags = com.ipodemu.library.SongTagsStore.get(app, t) }
+    return tags
+}
+
 /** The song's [AudioInfo], refreshed while it is on screen: the facts can arrive after the song starts and the renderer's format only once it is playing, and a skip must never leave the previous song's value behind. */
 @androidx.compose.runtime.Composable
 internal fun rememberAudioInfo(app: com.ipodemu.App, t: Track): AudioInfo {
@@ -204,7 +213,10 @@ private fun Modifier.softCard(tone: Color): Modifier = this.fillMaxWidth().clip(
  */
 @OptIn(ExperimentalLayoutApi::class, UnstableApi::class)
 @Composable
-fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? = null, tone: Color? = null, ground: Color? = null, nav: PlayerNav? = null, lyricsSource: String? = null) {
+fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? = null, tone: Color? = null, ground: Color? = null, nav: PlayerNav? = null, lyricsSource: String? = null,
+                   part: String = "all") {
+    // part: "details" (Song info: the song and its file), "viz" (the Visualisers button, owner 10 Dec: "the visualiser graphs should have their own
+    // button"), or "all" (both, the details first)
     val app = LocalApp.current
     val sc = LocalScheme.current
     val accent = tint ?: sc.accent
@@ -225,8 +237,10 @@ fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? 
     androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
         // a third of the panel (150-230 dp, 280 for Hi-Res) when the graph's card fits; in a short panel (the Info card on a small phone) shorter, not
         // under 96 dp, so the tabs, its name and the whole graph are on screen together (NowPlayingFit). The graph draws the same detail at any height
-        val graphH = NowPlayingFit.infoGraphHeight(maxHeight.value, androidx.compose.ui.platform.LocalDensity.current.fontScale, info.hiRes).dp
+        val graphH = if (part == "viz") (maxHeight.value * .5f).coerceIn(160f, 420f).dp   // the Visualisers button: the graph is what the page is for
+            else NowPlayingFit.infoGraphHeight(maxHeight.value, androidx.compose.ui.platform.LocalDensity.current.fontScale, info.hiRes).dp
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (part != "viz") {
             // 1. the file at a glance, in one card: what it is and how good, then its numbers
             Column(Modifier.softCard(toneC).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -262,10 +276,20 @@ fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? 
             }
             // 2-3. the whole song: its details, then the file
             val played = remember(t.path) { SongListens.line(com.ipodemu.library.matchKey(t.title, t.artist), try { val l = app.userData.playLog; synchronized(l) { l.toList() } } catch (_: Exception) { emptyList() }, System.currentTimeMillis()) }
+            // the song's own tags (when it came out, who wrote and produced it, the label) and what its title says (the version, who is featured)
+            val tags = rememberSongTags(t)
+            val ver = remember(t.path) { SongVersion.of(t.origTitle.ifEmpty { t.title }, t.artist) }
             Detail(listOf(
-                "Title" to t.title, "Artist" to t.artist, "Album" to t.album, "Album artist" to t.albumArtist.takeIf { it != t.artist },
-                "Year" to t.year.takeIf { it > 0 }?.toString(), "Genre" to t.genre,
+                "Title" to t.title, "Artist" to (tags?.artists?.takeIf { it.size > 1 }?.joinToString(", ") ?: t.artist),
+                "Featuring" to ver.featuring.takeIf { it.isNotEmpty() }, "Version" to ver.version.takeIf { it.isNotEmpty() },
+                "Album" to t.album, "Album artist" to t.albumArtist.takeIf { it != t.artist },
+                (if ((tags?.released?.length ?: 0) > 4) "Released" else "Year") to ((tags?.released?.takeIf { it.length > 4 }) ?: t.year.takeIf { it > 0 }?.toString() ?: tags?.released?.takeIf { it.isNotEmpty() }),
+                "Genre" to t.genre,
                 "Track" to t.trackNo.takeIf { it > 0 }?.let { (if (t.discNo > 1) "${t.discNo}-" else "") + it }, "Length" to t.durationMs.takeIf { it > 0 }?.let { fmtTime(it) },
+                (if ((tags?.composers?.size ?: 0) > 1) "Written by" else "Writer") to tags?.composers?.takeIf { it.isNotEmpty() }?.joinToString(", "),
+                "Lyrics by" to tags?.lyricists?.takeIf { it.isNotEmpty() && it != tags.composers }?.joinToString(", "),
+                "Produced by" to tags?.producers?.takeIf { it.isNotEmpty() }?.joinToString(", "),
+                "Label" to tags?.labels?.takeIf { it.isNotEmpty() }?.joinToString(", "),
                 "Tagged as" to t.origTitle.takeIf { it.isNotEmpty() && it != t.title },
                 "Played" to played,
                 "Lyrics" to lyricsSource,
@@ -278,9 +302,10 @@ fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? 
                 "Location" to t.filePath.takeIf { it.isNotEmpty() },
                 "Playback" to playbackLine(ctx, info),
             ), "File", toneC)
-            // 4. the visualisers, on their own under the details (owner, 9 Dec: "the whole song info and then visualizers separate"), picked from
-            // outlined tabs (the chosen one filled)
-            MonoLabel("Visualisers", size = 11f, color = InfoDim, modifier = Modifier.padding(start = 4.dp, top = 8.dp).semantics { heading() })
+            }
+            // 4. the visualisers: their own button (owner, 10 Dec), or under the details when both are shown; picked from outlined tabs (the chosen one filled)
+            if (part != "details") {
+            if (part != "viz") MonoLabel("Visualisers", size = 11f, color = InfoDim, modifier = Modifier.padding(start = 4.dp, top = 8.dp).semantics { heading() })
             Column(Modifier.softCard(toneC).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for ((id, label) in graphs) {
@@ -324,9 +349,10 @@ fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? 
                 }
                 KitTxt(hint(mode, info.sampleRate), KitStyle.SMALL, ipod = 12.5f, color = InfoDim, maxLines = 8)
             }
+            }
         }
     }
-    if (full) FullGraph(graphs.filter { it.first != "rate" }, mode, { mode = it }, { full = false }, analysis, snap.playing, accent, toneC, groundC, info.sampleRate, t, nav)
+    if (full && part != "details") FullGraph(graphs.filter { it.first != "rate" }, mode, { mode = it }, { full = false }, analysis, snap.playing, accent, toneC, groundC, info.sampleRate, t, nav)
 }
 
 /** One live graph on the whole screen, any phone and either way round: its name and Live at the top, the other graphs as tabs (or swipe), ✕ or Back to close. */

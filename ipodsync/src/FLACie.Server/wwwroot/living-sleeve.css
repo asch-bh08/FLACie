@@ -662,7 +662,7 @@ body.np-open .dj-bar { display: none; }
 @media (min-width: 761px) and (orientation: landscape) and (max-width: 1100px) {
   /* a narrow window: one Sound tile like its neighbours (the slider, mute and switches are in its pop-up) */
   .ls-tiles .ls-volpill { gap: 0; padding: 0; background: none; }
-  .ls-volpill > .ls-volpill-bar, .ls-volpill > .ls-volpill-mute { display: none; }
+  .ls-volpill > .ls-volpill-bar, .ls-volpill > .ls-volpill-mute, .ls-volpill > .vol { display: none; }
   .ls-volpill-more { flex-direction: column; gap: 4px; width: 62px; height: 64px; border-radius: 18px; background: var(--tone); font: inherit; font-size: var(--k-type-meta); font-weight: 600; }
   .ls-volpill-popbar { display: flex; align-items: center; gap: 12px; }
   .ls-volpill-popbar .ls-volpill-bar { flex: 1; width: auto; }
@@ -1155,3 +1155,67 @@ body.np-open .dj-bar { display: none; }
 .info > .viz-sec > h4 { margin: 0; font-family: var(--mono); font-size: var(--k-type-label, 11px); font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-2); }
 .ls-info .info:has(> .viz-sec) { padding-bottom: 80px; }   /* room to scroll the last graph clear of the panel's faded bottom edge */
 .info > .hint.reading { grid-column: 1 / -1; min-height: 640px; margin: 0; }   /* about the details' height while the next song's file is read: the panel keeps its scroll (TrackInfoPanel) */
+
+/* ==== The lyrics page (owner, 10 Dec: "no box, just lyrics on the background and cover art", the background "a visualiser with all the colours from the
+   album art"). Six glows, one per colour of the cover (--pal-1..6 from flacie.coverPalette), swelling with the music's lows, mids, highs and kicks
+   (--aura-* from flacie.aura) and drifting on the GPU; on the lyrics page they are stronger and quicker, over a blurred wash of the cover itself. ==== */
+.ls-aura i { width: 56vmax; height: 56vmax; left: calc(50% - 28vmax); top: calc(50% - 28vmax); opacity: 1;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--c) var(--aura-mix, 40%), transparent), transparent);
+  transition: scale .12s linear; }
+.ls-aura i:nth-child(1) { --c: var(--pal-1, var(--np-accent)); scale: calc(1 + var(--aura-lo, 0) * .3 + var(--aura-kick, 0) * .25); }
+.ls-aura i:nth-child(2) { --c: var(--pal-2, var(--np-accent-2, var(--np-accent))); scale: calc(.9 + var(--aura-hi, 0) * .45); }
+.ls-aura i:nth-child(3) { --c: var(--pal-3, var(--tone, var(--np-accent))); scale: calc(1 + var(--aura-mid, 0) * .35); }
+.ls-aura i:nth-child(4) { --c: var(--pal-4, var(--np-accent)); scale: calc(.85 + var(--aura-hi, 0) * .35); }
+.ls-aura i:nth-child(5) { --c: var(--pal-5, var(--np-accent-2, var(--np-accent))); scale: calc(.95 + var(--aura-lo, 0) * .25 + var(--aura-kick, 0) * .2); }
+.ls-aura i:nth-child(6) { --c: var(--pal-6, var(--tone, var(--np-accent))); animation-name: aura-6; animation-duration: 44s; scale: calc(.9 + var(--aura-mid, 0) * .3); }
+@keyframes aura-6 { from { transform: translate(14%, -34%); } to { transform: translate(-24%, 22%); } }
+.ls.lyrics-tab .ls-aura { --aura-mix: 58%; }
+.ls.lyrics-tab .ls-aura i:nth-child(1) { animation-duration: 19s; } .ls.lyrics-tab .ls-aura i:nth-child(2) { animation-duration: 23s; }
+.ls.lyrics-tab .ls-aura i:nth-child(3) { animation-duration: 27s; } .ls.lyrics-tab .ls-aura i:nth-child(4) { animation-duration: 21s; }
+.ls.lyrics-tab .ls-aura i:nth-child(5) { animation-duration: 31s; } .ls.lyrics-tab .ls-aura i:nth-child(6) { animation-duration: 25s; }
+/* the cover itself, blurred into a wash behind the glows (static: drawn once) */
+.ls-wash { display: none; position: absolute; inset: -12%; pointer-events: none; }
+.ls-wash .cover { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; border-radius: 0; }
+.ls-wash img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 0; filter: blur(72px) saturate(1.5) brightness(.5); }
+.ls.lyrics-tab .ls-fields > .ls-wash { display: block; opacity: .6; }
+.ls-side > .ls-wash.side { display: none; z-index: -1; }
+.pref-noartbg .ls .ls-wash { display: none !important; }
+
+/* PC: no panel round the lyrics: they sit on the background, bigger, fading out at the top and bottom; the cover gets a little less room and a glow in
+   its own colours under it */
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
+  .ls.lyrics-tab .ls-body { grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr); }
+  .ls.lyrics-tab .ls-side { background: none; border-radius: 0; padding: 22px 0 0; box-shadow: none; }
+  .ls.lyrics-tab .ls-panel { -webkit-mask-image: linear-gradient(transparent, #000 10%, #000 78%, transparent); mask-image: linear-gradient(transparent, #000 10%, #000 78%, transparent); }
+  .ls.lyrics-tab .ls .ls-lyrics, .ls.lyrics-tab .ls-lyrics { font-size: clamp(30px, 3.1vw, 54px); line-height: 1.12; gap: 26px; padding: 20vh 6% 42vh 0; }
+  .ls.lyrics-tab .ls-cover { box-shadow: 0 44px 120px -24px color-mix(in srgb, var(--pal-1, var(--np-accent)) 60%, transparent), 0 14px 34px #00000066; }
+  :root.pref-curve .ls.lyrics-tab .ls-side { box-shadow: none; transform: none; }
+}
+/* phones: the lyrics sheet shows the same wash and glows behind the words, and the words fade at its edges */
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
+  .ls.lyrics-tab .ls-side > .ls-wash.side { display: block; opacity: .6; }
+  .ls.lyrics-tab .ls-panel { -webkit-mask-image: linear-gradient(transparent, #000 8%, #000 84%, transparent); mask-image: linear-gradient(transparent, #000 8%, #000 84%, transparent); }
+}
+/* four tabs since the Visualisers got their own (10 Dec): on a phone they keep their words on one line, a little tighter, and the row scrolls sideways
+   on the narrowest screens rather than cutting or wrapping a word */
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
+  .ls-side-head { min-width: 0; }
+  .ls-seg { min-width: 0; overflow-x: auto; scrollbar-width: none; gap: 6px; }
+  .ls-seg::-webkit-scrollbar { display: none; }
+  .ls-seg button { flex: none; white-space: nowrap; padding: 0 10px; font-size: 13.5px; }
+}
+@media (max-width: 380px) { .ls-seg button { padding: 0 8px; font-size: 13px; } .ls-seg { gap: 4px; } }
+
+/* the Visualisers tab: the graph takes the room the tab has (on a PC most of the panel's height) */
+.ls-viz .info.viz-only { display: block; }
+.ls-viz .viz-sec { padding-top: 0; }
+.ls-viz .viz, .ls-viz .viz.curve, .ls-viz .viz.loud, .ls-viz .viz.stereo, .ls-viz .viz.wall { height: clamp(220px, 46vh, 560px); }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) { .ls-viz .viz, .ls-viz .viz.curve, .ls-viz .viz.loud, .ls-viz .viz.stereo, .ls-viz .viz.wall { height: clamp(200px, 38vh, 420px); } }
+
+/* Now Playing's volume is the bar's own control, the same size and look (owner, 10 Dec: "just make it a normal dial ... the same size as the bar"):
+   no pill round it, the Sound options button beside it as a plain tile */
+.ls-tiles .ls-volpill { background: none; padding: 0; gap: 8px; color: var(--ink); }
+.ls-volpill .vol { gap: 2px; }
+.ls-volpill .vol input { width: 100px; accent-color: var(--a, #f4efe6); }
+.ls-volpill .vol input::-webkit-slider-runnable-track { background: linear-gradient(to right, #f4efe6 var(--fill, 0%), rgba(244, 239, 230, .25) var(--fill, 0%)); }
+.ls-volpill .ls-volpill-more { background: var(--tone); color: var(--tonefg); border-radius: var(--k-r-btn); }

@@ -26,7 +26,7 @@ async function playAndOpenInfo(page: Page) {
   await page.goto('/songs');
   await page.locator('.track', { has: page.locator('.track-title', { hasText: /^Velvet 1$|^Paper 2$|^Lantern \d+$/ }) }).first().locator('button.track-main').click();
   await page.getByRole('button', { name: 'Open Now Playing' }).click();
-  await page.getByRole('tab', { name: 'Info' }).click();
+  await page.getByRole('tab', { name: 'Visualisers' }).click();   // the graphs have their own tab since 10 Dec (owner)
   await expect(page.locator('.info .graph-box')).toBeVisible({ timeout: 20_000 });
 }
 

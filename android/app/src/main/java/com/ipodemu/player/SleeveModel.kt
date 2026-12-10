@@ -71,6 +71,55 @@ data class SleeveColours(
             return of(one.h, one.s, two.h, two.s)
         }
 
+        /**
+         * Up to six of the cover's colours for the lyrics background (owner, 10 Dec: "all the colours from the album art, not just one"): the
+         * strongest colour families at least 28 degrees apart, each at least 3% of the coloured pixels, at a glowing lightness; the rest of the six
+         * are lighter and darker turns of those. A grey cover gives six greys, no picture six of [DEFAULT]'s. The same rules as flacie.js coverPalette.
+         */
+        fun palette(pixels: IntArray): List<Int> {
+            val bins = 36
+            val w = DoubleArray(bins); val x = DoubleArray(bins); val y = DoubleArray(bins); val sat = DoubleArray(bins); val n = IntArray(bins)
+            var all = 0; var coloured = 0
+            for (p in pixels) {
+                if ((p ushr 24) < 128) continue
+                all++
+                val r = ((p shr 16) and 255) / 255.0; val g = ((p shr 8) and 255) / 255.0; val b = (p and 255) / 255.0
+                val mx = max(r, max(g, b)); val mn = min(r, min(g, b)); val l = (mx + mn) / 2; val d = mx - mn
+                val s = if (d == 0.0) 0.0 else d / (1 - abs(2 * l - 1))
+                if (l < .03 || l > .96 || s < .15 || d < .07) continue
+                coloured++
+                val h = 60 * when (mx) { r -> ((g - b) / d + 6) % 6; g -> (b - r) / d + 2; else -> (r - g) / d + 4 }
+                val k = (h / (360.0 / bins)).toInt() % bins
+                val wt = (.15 + s) * (.5 + .5 * min(1.0, l / .3)); val a = Math.toRadians(h)
+                w[k] += wt; x[k] += cos(a) * wt; y[k] += sin(a) * wt; sat[k] += s; n[k]++
+            }
+            fun col(h: Double, s0: Double, l: Double): Int {
+                val s = min(.9, s0); val a = s * min(l, 1 - l)
+                fun f(m: Int): Int { val kk = (m + h / 30) % 12; return (255 * (l - a * max(-1.0, min(min(kk - 3, 9 - kk), 1.0)))).roundToInt() }
+                return argb(f(0), f(8), f(4))
+            }
+            if (all == 0) return List(6) { i -> if (i % 2 == 0) DEFAULT.main else DEFAULT.second }
+            if (coloured < all * .04) return listOf(.62, .48, .36, .7, .42, .55).map { col(0.0, 0.0, it) }
+            class Fam(val h: Double, val s: Double, val w: Double, val n: Int)
+            val fams = (0 until bins).map { k ->
+                var fw = 0.0; var fx = 0.0; var fy = 0.0; var fs = 0.0; var fn = 0
+                for (j in k - 1..k + 1) { val i = (j + bins) % bins; fw += w[i]; fx += x[i]; fy += y[i]; fs += sat[i]; fn += n[i] }
+                Fam((Math.toDegrees(atan2(fy, fx)) + 360) % 360, (fs / max(1, fn)).coerceIn(.45, .9), fw, n[k])
+            }.sortedByDescending { it.w }
+            val picked = ArrayList<Fam>()
+            for (f in fams) {
+                if (picked.size == 6) break
+                if (f.n < coloured * .03 && picked.isNotEmpty()) continue
+                if (picked.any { p -> min(abs(f.h - p.h), 360 - abs(f.h - p.h)) < 28 }) continue
+                picked += f
+            }
+            val out = picked.map { col(it.h, it.s, .58) }.toMutableList()
+            val turns = listOf(.72, .42, .66, .48)
+            var i = 0
+            while (out.size < 6) { val f = picked[i % picked.size]; out += col(f.h, f.s, turns[(i / picked.size) % turns.size]); i++ }
+            return out
+        }
+
         // the two colours at the lightnesses the screen uses (s 0: a grey)
         private fun of(h1: Double, s1: Double, h2: Double, s2: Double): SleeveColours {
             fun col(h: Double, s0: Double, l: Double, smax: Double = .85): Int {

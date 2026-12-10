@@ -1087,11 +1087,13 @@ window.flacie = (() => {
         if (autoplay) audio.play().catch(() => send("OnState", false)); else { audio.pause(); send("OnState", false); }
       };
       // A burst of skips: songs the user passes over never open a stream. The first load of a burst starts at once (a single play is not
-      // delayed); a load that follows another within half a second drops whatever was loading and waits 150 ms for the next skip.
-      const now = performance.now(), burst = now - lastLoadAt < 500;
+      // delayed); a load that follows another within half a second drops whatever was loading and waits for the next skip: longer than the
+      // gap between the skips themselves (150-800 ms). Each skip goes through the server first, so quick taps can reach here 300 ms apart, and a
+      // fixed 150 ms wait let every song in such a burst open its stream (10 Dec: 20 skips opened 12 streams).
+      const now = performance.now(), gap = now - lastLoadAt, burst = gap < 500;
       lastLoadAt = now;
       if (pendingLoad) { clearTimeout(pendingLoad); pendingLoad = 0; }
-      if (burst) { audio.pause(); audio.removeAttribute("src"); audio.load(); pendingLoad = setTimeout(open, 150); } else open();
+      if (burst) { audio.pause(); audio.removeAttribute("src"); audio.load(); pendingLoad = setTimeout(open, Math.min(800, Math.max(150, gap * 1.6))); } else open();
       nextFor = nextUrl || "";   // the graphs load their copy of it once this song's copy is in place (syncTwin)
       prefetch(nextUrl);   // after the new source is set (or the old one cleared): "can play" then means this song
     },
@@ -1140,10 +1142,8 @@ window.flacie = (() => {
     // a tab in the full-screen player starts at its top, not wherever the last tab was scrolled to
     panelTop() {
       const p = document.querySelector(".ls-panel, .np-panel"); if (!p) return;
-      // Up next shows the whole playlist (the played songs above): it opens on the song playing now, with one played song showing above it
-      const now = p.querySelector(".upnext li.now");
-      if (now) { const prev = now.previousElementSibling; p.scrollTop = Math.max(0, (prev && prev.classList.contains("q-played") ? prev.offsetTop : now.offsetTop) - p.offsetTop - 140); }
-      else p.scrollTop = 0;
+      // Up next starts with the song playing now (the played songs are at the end since 10 Dec)
+      p.scrollTop = 0;
     },
     // is the player laid out as a phone (tabs open a sheet over the cover)?
     sheetMode() { return window.matchMedia("(max-width: 760px), (max-width: 1100px) and (orientation: portrait)").matches; },
@@ -1367,7 +1367,10 @@ window.flacie = (() => {
             // text on the accent: dark on a light accent, white on a dark one, so it always reads (WCAG AA)
             const fg = accentFg(a); st.setProperty('--np-accent-fg', fg);
             if (el === document.documentElement && from === 'cover') { st.setProperty('--accent', a); st.setProperty('--accent-2', a); st.setProperty('--accent-fg', fg); } };
-        const fallback = () => set('rgb(232, 119, 79)', 'rgb(47, 93, 98)', 'default', 'rgb(22, 58, 63)', 'rgb(36, 82, 90)', 'rgb(231, 243, 240)');
+        const fallback = () => {
+            set('rgb(232, 119, 79)', 'rgb(47, 93, 98)', 'default', 'rgb(22, 58, 63)', 'rgb(36, 82, 90)', 'rgb(231, 243, 240)');
+            if (el) for (let k = 1; k <= 6; k++) el.style.removeProperty(`--pal-${k}`);   // the glows fall back to the two colours above
+        };
         if (!url) { fallback(); return; }
         const img = new Image();
         img.onerror = fallback;
@@ -1379,6 +1382,8 @@ window.flacie = (() => {
                 const col = (b, l, smax = .85) => { const [r, gg, bb] = flacie.rgbOf(b.h / 360, b.s ? Math.min(smax, b.s) : 0, l); return `rgb(${r}, ${gg}, ${bb})`; };
                 const [one, two] = c2;
                 set(col(one, .66), col(two, .32), 'cover', col(two, .16, .5), col(two, .26, .45), col(two, .92, .4));
+                // every colour of the cover, for the background visualiser (owner, 10 Dec: "all the colours from the album art, not just one")
+                flacie.coverPalette(g.getImageData(0, 0, 24, 24).data).forEach((c, k) => el.style.setProperty(`--pal-${k + 1}`, c));
             } catch { fallback(); }
         };
         img.src = url;
@@ -1412,6 +1417,47 @@ window.flacie = (() => {
         const next = fams.find((p) => p.w > one.w * .15 && far(p));
         return [{ h: one.h, s: one.s }, next ? { h: next.h, s: next.s } : { h: one.h, s: one.s }];
     },
+    /**
+     * Every colour a cover has, for the player's background (10 Dec): up to six colour families, the biggest first, each at least 28° round the
+     * colour wheel from the others and at least 3% of the coloured part of the cover, each at its own lightness (kept between dim and bright
+     * so a glow reads on the dark page). A cover with fewer colours repeats them at other lightnesses, so six glows never all look the same;
+     * a cover with no colour at all gives soft greys. Returns six "rgb(...)" strings.
+     */
+    coverPalette(d) {
+        const BINS = 36, bins = Array.from({ length: BINS }, () => ({ w: 0, x: 0, y: 0, s: 0, l: 0, n: 0 }));
+        let coloured = 0, all = 0, grey = 0;
+        for (let i = 0; i < d.length; i += 4) {
+            if (d[i + 3] < 128) continue;
+            all++;
+            const [h, s, l] = flacie.hsl(d[i], d[i + 1], d[i + 2]);
+            const chroma = (Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2])) / 255;
+            if (chroma < .1 || l < .06 || l > .95) { grey += l; continue; }
+            coloured++;
+            const w = (.2 + s) * (.4 + Math.min(1, l / .35)), b = bins[Math.floor(h / (360 / BINS)) % BINS], a = h * Math.PI / 180;
+            b.w += w; b.x += Math.cos(a) * w; b.y += Math.sin(a) * w; b.s += s; b.l += l; b.n++;
+        }
+        const out = [];
+        const add = (h, s, l) => { const [r, g, b] = flacie.rgbOf(h / 360, s, l); out.push(`rgb(${r}, ${g}, ${b})`); };
+        if (!all || coloured / all < .04) {
+            const gl = all ? Math.min(.6, Math.max(.3, grey / Math.max(1, all - coloured))) : .4;
+            [gl, gl + .12, gl - .08, gl + .2, gl - .14, gl + .05].forEach((l) => add(0, 0, Math.max(.2, Math.min(.75, l))));
+            return out;
+        }
+        const fams = bins.map((_, k) => [k - 1, k, k + 1].map((j) => bins[(j + BINS) % BINS]).reduce((o, b) => ({ w: o.w + b.w, x: o.x + b.x, y: o.y + b.y, s: o.s + b.s, l: o.l + b.l, n: o.n + b.n }), { w: 0, x: 0, y: 0, s: 0, l: 0, n: 0 }))
+            .filter((f) => f.n > 0).map((f) => ({ h: (Math.atan2(f.y, f.x) * 180 / Math.PI + 360) % 360, s: f.s / f.n, l: f.l / f.n, w: f.w, n: f.n }))
+            .sort((p, q) => q.w - p.w);
+        const picked = [];
+        for (const f of fams) {
+            if (picked.length >= 6) break;
+            if (f.n < coloured * .03 && picked.length > 0) continue;
+            if (picked.some((p) => Math.min(Math.abs(p.h - f.h), 360 - Math.abs(p.h - f.h)) < 28)) continue;
+            picked.push(f);
+        }
+        const tone = (f, dl) => add(f.h, Math.max(.35, Math.min(.9, f.s)), Math.max(.32, Math.min(.68, f.l + dl)));
+        picked.forEach((f) => tone(f, 0));
+        for (let k = 0; out.length < 6; k++) tone(picked[k % picked.length], k % 2 ? -.14 : .14);
+        return out;
+    },
     hsl(r, g, b) {
         r /= 255; g /= 255; b /= 255;
         const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, dd = mx - mn;
@@ -1435,15 +1481,27 @@ window.flacie = (() => {
       const box = el && el.querySelector(":scope > .ls-aura"); if (!box) return { stop() { } };
       const root = el.closest(".ls") || el;
       const calm = matchMedia("(prefers-reduced-motion: reduce)");
-      let timer = 0, lo = 0, hi = 0, buf = null;
+      let timer = 0, lo = 0, mid = 0, hi = 0, peak = 0, buf = null;
+      // the lyrics page is a visualiser (owner, 10 Dec): with it open while the music plays, the music is read where it is heard (the EQ's own
+      // analyser on the song itself, never a second download). Started only once the page has had a click (sticky activation): a sound graph
+      // started before that would be suspended, and the song with it. Browsers that can't tell (no userActivation) keep the slow drift.
+      const listen = () => {
+        if (eqAn || !root.classList.contains("lyrics-tab") || audio.paused || !navigator.userActivation?.hasBeenActive) return;
+        if (toneGraph()) { if (toneCtx.state === "suspended") toneCtx.resume().catch(() => { }); toneApply(); }
+      };
       const tick = () => {
         if (!box.isConnected) { clearInterval(timer); return; }
-        if (!eqAn || document.hidden || root.classList.contains("still") || root.hasAttribute("data-calm") || calm.matches || box.clientWidth === 0) return;
+        if (document.hidden || root.classList.contains("still") || root.hasAttribute("data-calm") || calm.matches || box.clientWidth === 0) return;
+        listen();
+        if (!eqAn || (toneCtx && toneCtx.state !== "running")) return;
         if (!buf || buf.length !== eqAn.frequencyBinCount) buf = new Uint8Array(eqAn.frequencyBinCount);
         eqAn.getByteFrequencyData(buf);
         const n = buf.length, avg = (a, b) => { let x = 0; for (let i = a; i < b; i++) x += buf[i]; return x / Math.max(1, b - a) / 255; };
-        lo += (avg(1, Math.max(2, n >> 6)) - lo) * .35; hi += (avg(n >> 4, n >> 2) - hi) * .35;
-        box.style.setProperty("--aura-lo", lo.toFixed(2)); box.style.setProperty("--aura-hi", hi.toFixed(2));
+        const l = avg(1, Math.max(2, n >> 6)), m = avg(n >> 6, n >> 4), h = avg(n >> 4, n >> 2);
+        lo += (l - lo) * .45; mid += (m - mid) * .35; hi += (h - hi) * .35;
+        peak = Math.max(peak * .86, l > lo * 1.12 ? l : 0);   // a kick: the lows jumping above their own average, fading out
+        const st = box.style;
+        st.setProperty("--aura-lo", lo.toFixed(2)); st.setProperty("--aura-mid", mid.toFixed(2)); st.setProperty("--aura-hi", hi.toFixed(2)); st.setProperty("--aura-kick", peak.toFixed(2));
       };
       timer = setInterval(tick, 84);
       return { stop() { clearInterval(timer); } };

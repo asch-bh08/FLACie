@@ -91,8 +91,22 @@
   // ---- Now Playing: the pressed cover flies into the big one. [data-np] marks what opens the player (the player bar's song, the current row, Home's picks) ----
   const npCover = () => [...document.querySelectorAll(".np .ls-cover .cover, .np .ls-hero .cover")].find(visible) || null;
   const barCover = () => document.querySelector(".player .bar-song .cover");
+  // the player grows out of what was pressed (owner, 10 Dec: from Home's "Playing now" it came up from the bottom): its box is the start of the
+  // player's own opening (clip-path from that box to the whole screen, app.css np-grow); a cover there also flies into the big one below
+  const npGrowFrom = src => {
+    if (!on() || src.closest(".player")) return;
+    const r = src.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const st = root.style;
+    st.setProperty("--np-t", Math.max(0, r.top) + "px"); st.setProperty("--np-l", Math.max(0, r.left) + "px");
+    st.setProperty("--np-r", Math.max(0, innerWidth - r.right) + "px"); st.setProperty("--np-b", Math.max(0, innerHeight - r.bottom) + "px");
+    root.classList.add("np-from");
+    setTimeout(() => root.classList.remove("np-from"), 900);
+  };
   const npOpen = src => {
-    if (!vtOK() || document.querySelector(".np")) return;
+    if (document.querySelector(".np")) return;
+    npGrowFrom(src);
+    if (!vtOK()) return;
     let from = src.querySelector(".cover") || (src.closest(".player") ? barCover() : null);
     if (!visible(from)) from = null;
     name(from, "m-cover");

@@ -5,11 +5,15 @@
 @* While the next song's file is read nothing of the last song's details stays (its facts would be wrong), but the visualisers below them do:
    the same element, so a graph watched full screen stays full screen at every new song, and the line keeps about the details' height, so
    the panel's scroll stays where it was (10 Dec). *@
-@if (Info is null && !(Loading && vizEver)) { <p class="hint">@(Loading ? "Reading the file…" : "No details available for this song.")</p> }
+@* Part: "details" (the Info tab: the song and its file), "viz" (the Visualisers tab, owner 10 Dec: "the visualiser graphs should have their own
+   button"), or "all" (both, the details first). *@
+@{ var showDetails = Part != "viz"; var showViz = Part != "details" && Track is not null && (Info is not null || vizEver); }
+@if (!showViz && (!showDetails || Info is null)) { <p class="hint">@(Loading || !showDetails ? "Reading the file…" : "No details available for this song.")</p> }
 else
 {
-    <div class="info">
-    @if (Loading || Info is null) { <p class="hint reading">Reading the file…</p> }
+    <div class="info @(showDetails ? "" : "viz-only")">
+    @if (!showDetails) { }
+    else if (Loading || Info is null) { <p class="hint reading">Reading the file…</p> }
     else
     {
         @* the file at a glance, in one card: what it is and how good, then its numbers *@
@@ -30,13 +34,20 @@ else
             <h4>Song</h4>
             <dl class="kv">
                 <dt>Title</dt><dd>@Track.Title</dd>
-                <dt>Artist</dt><dd>@Track.Artist</dd>
+                <dt>Artist</dt><dd>@(Tags is { Artists.Length: > 1 } ta ? string.Join(", ", ta.Artists) : Track.Artist)</dd>
+                @if (Version.Featuring.Length > 0) { <dt>Featuring</dt><dd>@Version.Featuring</dd> }
+                @if (Version.Version.Length > 0) { <dt>Version</dt><dd>@Version.Version</dd> }
                 @if ((Album ?? Track.Album).Length > 0) { <dt>Album</dt><dd>@(Album ?? Track.Album)</dd> }
                 @if (Album is not null && Track.Album.Length > 0 && Album != Track.Album) { <dt>Filed under</dt><dd class="dim">@Track.Album@(Track.AlbumArtist.Length > 0 && Track.AlbumArtist != Track.Artist ? " (" + Track.AlbumArtist + ")" : "")</dd> }
-                @if (Track.Year > 0) { <dt>Year</dt><dd>@Track.Year</dd> }
+                @if (Tags is { Released.Length: > 4 } tr) { <dt>Released</dt><dd>@tr.Released</dd> }
+                else if (Track.Year > 0 || Tags is { Released.Length: > 0 }) { <dt>Year</dt><dd>@(Track.Year > 0 ? Track.Year.ToString() : Tags!.Released)</dd> }
                 @if (Track.Genre.Length > 0) { <dt>Genre</dt><dd>@Track.Genre</dd> }
                 @if (Track.TrackNo > 0) { <dt>Track</dt><dd>@(Track.DiscNo > 1 ? Track.DiscNo + "-" : "")@Track.TrackNo</dd> }
                 @if (Info.DurationMs > 0) { <dt>Length</dt><dd>@Clock(Info.DurationMs)</dd> }
+                @if (Tags is { Composers.Length: > 0 } tc) { <dt>@(tc.Composers.Length > 1 ? "Written by" : "Writer")</dt><dd>@string.Join(", ", tc.Composers)</dd> }
+                @if (Tags is { Lyricists.Length: > 0 } tl && !tl.Lyricists.SequenceEqual(tl.Composers)) { <dt>Lyrics by</dt><dd>@string.Join(", ", tl.Lyricists)</dd> }
+                @if (Tags is { Producers.Length: > 0 } tp) { <dt>Produced by</dt><dd>@string.Join(", ", tp.Producers)</dd> }
+                @if (Tags is { Labels.Length: > 0 } tb) { <dt>Label</dt><dd>@string.Join(", ", tb.Labels)</dd> }
                 @if (Track.AlbumArtist.Length > 0 && Track.AlbumArtist != Track.Artist) { <dt>Album artist</dt><dd>@Track.AlbumArtist</dd> }
                 @if (Track.OrigTitle.Length > 0 && Track.OrigTitle != Track.Title) { <dt>Tagged as</dt><dd class="dim">@Track.OrigTitle</dd> }
                 @if (Track.AddedMs > 0) { <dt>Added</dt><dd>@DateTimeOffset.FromUnixTimeMilliseconds(Track.AddedMs).ToLocalTime().ToString("d MMM yyyy")</dd> }
@@ -60,9 +71,11 @@ else
         <MusicBrainzMatch Track="Track" />
 
     }
-        @* the visualisers, on their own below the details (owner, 9 Dec: "the whole song info and then visualizers separate and better") *@
+    @if (showViz)
+    {
+        @* the visualisers: their own tab (owner, 10 Dec), or under the details when both are shown *@
         <section class="viz-sec" aria-label="Visualisers">
-            <h4>Visualisers</h4>
+            @if (Part != "viz") { <h4>Visualisers</h4> }
         <div class="graph-box">
             @* the tabs scroll sideways: arrows at both ends and the mouse wheel (owner, 12 Nov: "I can't reach the last graph") *@
             <div class="graph-tabs-row">
@@ -120,6 +133,7 @@ else
         </div>
 
         </section>
+    }
     </div>
 }
 @code {
@@ -127,6 +141,10 @@ else
     [Parameter] public Track Track { get; set; } = default!;
     [Parameter] public MediaInfo? Info { get; set; }
     [Parameter] public bool Loading { get; set; }
+    /// <summary>"details", "viz" or "all" (see the top of the file).</summary>
+    [Parameter] public string Part { get; set; } = "all";
+    SongTags? Tags => Info?.Tags;
+    SongVersion.Facts Version => Track is null ? new("", "") : SongVersion.Of(Track.OrigTitle.Length > 0 ? Track.OrigTitle : Track.Title, Track.Artist);
     /// <summary>Where the lyrics shown came from ("LRCLIB", "Made by ear"), when there are any.</summary>
     [Parameter] public string? LyricsSource { get; set; }
     [Parameter] public UserSession? Session { get; set; }
@@ -259,7 +277,7 @@ else
         try
         {
             var info = Info; var track = Track;
-            if (info is null || track is null || Loading) { shown = null; return; }
+            if (info is null || track is null || Loading || Part == "details") { shown = null; return; }   // (the Info tab has no graph)
             await Safe(() => Js.InvokeVoidAsync("flacie.times").AsTask());
             if (outRate < 0) { try { outRate = await Js.InvokeAsync<double>("flacie.outputRate"); } catch (Exception) { outRate = 0; } StateHasChanged(); }
             if (mode == "rate") { if (shown != "rate") { shown = "rate"; await Safe(() => Js.InvokeVoidAsync("flacie.vizStop").AsTask()); } return; }
@@ -287,7 +305,7 @@ else
     // held while dragged, as the player bar's: the clock's tick no longer snaps the thumb back under the finger (owner, 29 Nov: "flickery")
     readonly SeekHold hold = new();
     Task Seek(ChangeEventArgs e) { if (!SeekHold.Parse(e.Value, out var s)) return Task.CompletedTask; hold.Changed(s); return Player.Seek(s); }
-    public async ValueTask DisposeAsync() { Player.Changed -= OnPlayer; await DisposeViz(); }
+    public async ValueTask DisposeAsync() { Player.Changed -= OnPlayer; if (Part != "details") await DisposeViz(); }
     async ValueTask DisposeViz() => await Safe(() => Js.InvokeVoidAsync("flacie.vizStop").AsTask());
 
     IEnumerable<(string Name, int V, bool Me)> RateBars()

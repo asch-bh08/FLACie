@@ -10,7 +10,7 @@
 @{ var t = Player.Current; }
 <div @ref="npEl" class="np ls @(swapped ? "swapped" : "") @(panelOpen ? "panel-open" : "") @(tab == "lyrics" ? "lyrics-tab" : "") @(opts ? "opts-open" : "") @(closing ? "closing" : "") @(Player.Playing ? "" : "still")" role="dialog" aria-modal="true" aria-label="Now Playing">
     @* the background: a subtle visualiser in the cover's colours (owner, 9 Dec; flacie.aura); the two drifting fields stay underneath as before it starts *@
-    <div class="ls-fields" aria-hidden="true" @ref="fieldsEl"><i class="np-field a"></i><i class="np-field b"></i><span class="ls-aura"><i></i><i></i><i></i><i></i><i></i></span></div>
+    <div class="ls-fields" aria-hidden="true" @ref="fieldsEl"><i class="np-field a"></i><i class="np-field b"></i>@if (t is not null) { <span class="ls-wash"><Cover ArtKey="@(Art.KeyFor(t))" Full="true" /></span> }<span class="ls-aura"><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
     @if (t is not null)
     {
         @* phone: the cover full-bleed across the top, fading into the ground colour (on a PC the same picture is a card, .ls-cover) *@
@@ -107,6 +107,7 @@
                    biggest); this row is Lyrics, Info and More, as on the phone *@
                 <div class="ls-actions ls-phone">
                     <button class="ls-slot @(panelOpen && tab == "lyrics" ? "on" : "")" @onclick='() => Open("lyrics")' aria-label="Lyrics" title="Lyrics"><Icon Name="lyrics" Size="24" /></button>
+                    <button class="ls-slot ls-slot-viz @(panelOpen && tab == "viz" ? "on" : "")" @onclick='() => Open("viz")' aria-label="Visualisers" title="Visualisers"><Icon Name="wave" Size="24" /></button>
                     <button class="ls-slot ls-slot-info @(panelOpen && tab == "info" ? "on" : "")" @onclick='() => Open("info")' aria-label="Info" title="Info"><Icon Name="info" Size="24" /></button>
                     @MoreMenu("p", t)
                 </div>
@@ -117,11 +118,12 @@
                 }
             </section>
             <section class="ls-side" aria-label="@TabTitle" @ref="sideEl">
-                <span class="ls-aura side" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+                @if (t is not null) { <span class="ls-wash side" aria-hidden="true"><Cover ArtKey="@(Art.KeyFor(t))" Full="true" /></span> }<span class="ls-aura side" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
                 <div class="ls-side-head">
                     <div class="ls-seg" role="tablist">
                         <button role="tab" aria-selected="@(tab == "queue" ? "true" : "false")" class="@(tab == "queue" ? "on" : "")" @onclick='() => Show("queue")'>Up next</button>
                         <button role="tab" aria-selected="@(tab == "lyrics" ? "true" : "false")" class="@(tab == "lyrics" ? "on" : "")" @onclick='() => Show("lyrics")'>Lyrics</button>
+                        <button role="tab" aria-selected="@(tab == "viz" ? "true" : "false")" class="@(tab == "viz" ? "on" : "")" @onclick='() => Show("viz")'>Visualisers</button>
                         <button role="tab" aria-selected="@(tab == "info" ? "true" : "false")" class="@(tab == "info" ? "on" : "")" @onclick='() => Show("info")'>Info</button>
                     </div>
                     <button class="ls-icon ls-phone" @onclick="() => panelOpen = false" aria-label="Back to the cover" title="Back to the cover"><Icon Name="chevron-down" Size="24" /></button>
@@ -174,16 +176,10 @@
                             <i class="switch" aria-hidden="true"></i>
                         </label>
                         <ol class="upnext">
-                            @* the whole playlist (owner, 12 Nov): the songs before this one, dimmed, a tap plays from there *@
-                            @{ var before = Player.PlayedBefore().ToList(); }
-                            @if (before.Count > 0) { <li class="q-divider">Played · @before.Count @(before.Count == 1 ? "song" : "songs")</li> }
-                            @foreach (var (bi, b) in before)
-                            {
-                                var bIndex = bi;
-                                <li class="q-item q-played"><button class="q-row" @onclick="() => Player.SkipTo(bIndex)"><Cover ArtKey="@(Art.KeyFor(b))" Size="44" /><span><b>@b.Title</b><small>@b.Artist@(b.Album.Length > 0 ? " · " + b.Album : "")</small></span><span class="q-time">@Time(b.DurationMs / 1000.0)</span></button></li>
-                            }
+                            <li class="q-divider q-now-head">Now playing</li>
                             <li class="now"><div class="q-row"><Cover ArtKey="@(Art.KeyFor(t))" Size="44" /><span><b>@Lib.DisplayTitle(t)</b><small>@t.Artist</small><DownloadTag Session="Session" Artist="@t.Artist" Title="@t.Title" Track="t" /></span><em class="eq @(Player.Playing ? "on" : "")" role="img" aria-label="Now playing"><i></i><i></i><i></i></em></div></li>
                             @{ var shownAuto = false; var fetching = Player.AutoplayFetching; var upNext = Player.UpNext(queueAll ? int.MaxValue : 300).ToList(); var upTotal = Player.UpNextCount; var canEdit = Player.CanEdit; }
+                            @if (upTotal > 0 && !(Player.AutoplayFrom >= 0 && upNext.Count > 0 && upNext[0].Item1 >= Player.AutoplayFrom)) { <li class="q-divider q-next-head">Up next · @upTotal @(upTotal == 1 ? "song" : "songs")</li> }
                             @for (var k = 0; k < upNext.Count; k++)
                             {
                                 var (i, u) = upNext[k]; var place = k + 1; var first = k == 0; var last = k == upTotal - 1;
@@ -223,14 +219,30 @@
                                 }
                                 @foreach (var f in fetching) { @Pending(f) }
                             }
+                            @* the songs already played (owner, 12 Nov: the whole playlist; 10 Dec: "make the now playing and next more relevant, still keep
+                               what's been played"): after what is to come, the latest first, dimmed; a tap plays from there *@
+                            @{ var before = Player.PlayedBefore().Reverse().ToList(); }
+                            @if (before.Count > 0) { <li class="q-divider q-played-head">Played · @before.Count @(before.Count == 1 ? "song" : "songs")</li> }
+                            @foreach (var (bi, b) in before)
+                            {
+                                var bIndex = bi;
+                                <li class="q-item q-played"><button class="q-row" @onclick="() => Player.SkipTo(bIndex)"><Cover ArtKey="@(Art.KeyFor(b))" Size="44" /><span><b>@b.Title</b><small>@b.Artist@(b.Album.Length > 0 ? " · " + b.Album : "")</small></span><span class="q-time">@Time(b.DurationMs / 1000.0)</span></button></li>
+                            }
                         </ol>
                         @if (!Player.UpNext(1).Any() && (!Player.Autoplay || (Player.AutoplayNext.Count == 0 && fetching.Count == 0))) { <p class="hint">Nothing after this song. Turn Autoplay on to keep the music going.</p> }
+                    }
+                    else if (tab == "viz")
+                    {
+                        @* the visualisers on their own (owner, 10 Dec: "the visualiser graphs should have their own button") *@
+                        <div class="ls-info ls-viz">
+                            <TrackInfoPanel Track="t" Session="Session" Info="shownInfo" Loading="@(infoLoading || infoFor != t.Path)" Part="viz" />
+                        </div>
                     }
                     else
                     {
                         <div class="ls-info">
                             @if (Player.WhyCurrent is { Length: > 0 } why) { <section class="ls-why" aria-label="Why this song?"><h4>Why this song?</h4><p>@why</p></section> }
-                            <TrackInfoPanel Track="t" Session="Session" LyricsSource="@(lyricsFor == t.Path ? lyrics?.Source : null)" Info="shownInfo" Loading="@(infoLoading || infoFor != t.Path)" Album="@(realAlbumFor == t.Path ? realAlbum : null)" />
+                            <TrackInfoPanel Track="t" Session="Session" LyricsSource="@(lyricsFor == t.Path ? lyrics?.Source : null)" Info="shownInfo" Loading="@(infoLoading || infoFor != t.Path)" Album="@(realAlbumFor == t.Path ? realAlbum : null)" Part="details" />
                         </div>
                     }
                 </div>
@@ -300,10 +312,10 @@
     string tab = "queue"; string? shownTab;   // (null: the first draw places Up next on the song playing)
     // closing plays the slide-down (the cover pops down) before the player is taken out of the page
     bool closing;
-    /// <summary>A sideways swipe on the phone player moves between its panes, left to right: Lyrics, the cover, Info, Up next (a swipe no longer skips the song).</summary>
+    /// <summary>A sideways swipe on the phone player moves between its panes, left to right: Lyrics, the cover, Visualisers, Info, Up next (a swipe no longer skips the song).</summary>
     [JSInvokable] public void PaneSwipe(int dir) => InvokeAsync(() =>
     {
-        string[] order = ["lyrics", "cover", "info", "queue"];
+        string[] order = ["lyrics", "cover", "viz", "info", "queue"];
         var i = Array.IndexOf(order, panelOpen ? tab : "cover") + dir;
         if (i < 0 || i >= order.Length) return;
         if (order[i] == "cover") panelOpen = false; else { tab = order[i]; panelOpen = true; if (tab == "lyrics") _ = LoadLyrics(); }
@@ -407,7 +419,7 @@
         try { if (panelOpen && await Js.InvokeAsync<bool>("flacie.sheetMode")) { panelOpen = false; return; } } catch (Exception) { }
         try { await Js.InvokeVoidAsync("flacie.npBack"); } catch (Exception) { await OnClose.InvokeAsync(); }
     }
-    string TabTitle => tab switch { "lyrics" => "Lyrics", "info" => "Info", _ => "Up next" };
+    string TabTitle => tab switch { "lyrics" => "Lyrics", "viz" => "Visualisers", "info" => "Info", _ => "Up next" };
     // the "Downloading · ..." / "Recently downloaded · 1s ago" line under a song is the DownloadTag component: it follows the downloads by itself. What this player has to
     // watch is which Autoplay suggestions are being fetched (they get a row of their own until they land), so a download starting or ending redraws it only when that changes.
     [Inject] IDownloads Dls { get; set; } = default!;

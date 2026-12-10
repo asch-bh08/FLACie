@@ -61,16 +61,15 @@ async function main() {
   const grouped = (res ?? []).filter((x) => /\+\d+ versions?/.test(label(x)));
   check('versions of one song are grouped into one row ("+N versions")', grouped.length > 0, grouped.map(label).slice(0, 3).join(' | '));
   const titles = (res ?? []).map(label).filter((l) => /^you('ve)? got the love$/i.test(l));
-  // (one row each in the library, the catalogue's grouped row and On SoundCloud's own upload, since 10 Dec every SoundCloud match shows)
+  // (one row each in the library, the catalogue's grouped row and On SoundCloud's own upload, since 10 Dec one list, each song once)
   check('the same song is not listed again and again', titles.length <= 4, `${titles.length} rows titled You Got the Love`);
 
   // a tap on the row (its title, not its Download button) opens the song's page
   // a song row's title (not the search box, which holds the same words, nor an album card)
-  // (the catalog's songs are under "More music to download", the last section: owner, 25 Nov)
-  const songsAt = Math.max(0, ...(res ?? []).filter((x) => /^More music( to download)?$/.test(label(x)) && x.cy > 300).map((x) => x.cy));
+  // (since 10 Dec one list: the catalog's songs carry on the library's with no heading; theirs are the rows with a Download button)
   // a song row has its Download button on the same line (the catalog's album cards sit in the same section now, above the rows)
   const onRow = (x) => (res ?? []).some((d) => /^Download/.test(label(d)) && d !== x && Math.abs(d.cy - x.cy) < 70);
-  const titled = (x) => /^you('ve)? got the love/i.test(label(x)) && !/EditText/.test(x.cls) && x.cy > songsAt && songsAt > 0 && onRow(x);
+  const titled = (x) => /^you('ve)? got the love\b/i.test(label(x)) && !/EditText/.test(x.cls) && x.cy > 300 && onRow(x);
   // Florence's own row (the one with versions) first: the catalog's order of covers changes from day to day
   const withVersions = (x) => (res ?? []).some((d) => /florence.*\+\d+ versions?/i.test(label(d)) && Math.abs(d.cy - x.cy) < 70);
   const row = (res ?? []).find((x) => titled(x) && withVersions(x)) ?? (res ?? []).find(titled) ?? (res ?? []).find((x) => grouped.includes(x));
@@ -87,7 +86,7 @@ async function main() {
   // an album the library lacks: a tap opens its page (its songs, Download album), it does not start downloading
   // back to the results: since 10 Dec the tap played in place (no song page to leave), so Back would go Home; the Search tab keeps the search
   { const n = dump(); const tab = n && n.find((x) => /^search$/i.test(label(x)) && x.cy > 1900); if (tab) tapNode(tab); else key('KEYCODE_BACK'); await sleep(1500); }
-  const res2 = await waitUi((n) => n.some((x) => /^albums and eps$/i.test(label(x))), 15000, 1000);   // a small mono label now (upper case on screen)
+  const res2 = await waitUi((n) => n.some((x) => /, (Album|EP|Single) by /.test(label(x))), 15000, 1000);   // the catalog's album cards (under Albums)
   const card = (res2 ?? []).find((x) => /, (Album|EP|Single) by /.test(label(x)) && !/In your library/.test(label(x)));
   if (card) tapAt(card.x1 + 60, card.y1 + 60);
   const albumPage = await waitUi((n) => n.some((x) => /^Play (album|ep|single)$/i.test(label(x))), 15000, 1000);

@@ -3,26 +3,24 @@
    the track's page through the song-link download, so it joins the library. The phone's search has the same section. *@
 @inherits UserComponent
 @inject IServiceProvider Services
+@* owner, 10 Dec: "all songs should just be there, like SoundCloud or Spotify ... I search fancy and get all of that": every SoundCloud track the
+   search finds (not only the ones named remixes), each one a song that plays on a tap: it streams at once and is saved to the library as it plays *@
 @if (found is { Count: > 0 } list)
 {
-    <section class="sr-dl sr-remix" aria-label="Remixes">
-        <h2 class="section k-section">@(Remixes.AskedFor(Query) ? "Remixes" : "Remixes and edits")</h2>
-        <p class="sr-dl-note">From SoundCloud@(Downloads.Allowed ? ": Download puts it in your library" : "").</p>
+    <section class="sr-dl sr-remix" aria-label="On SoundCloud">
+        <h2 class="section k-section">@(Remixes.AskedFor(Query) ? "Remixes" : "On SoundCloud")</h2>
         <ul class="tracks">
-            @foreach (var t in list.Take(Remixes.AskedFor(Query) ? 10 : 5))
+            @foreach (var t in list.Take(Remixes.AskedFor(Query) ? 20 : 12))
             {
-                <li class="track" data-ahead="@Ahead.Group" data-ahead-key="@StreamAhead.Key(t.Artist, t.Title, t.Url)">
-                    <span class="track-main">
+                var tt = t;
+                <li class="track sc-row" data-ahead="@Ahead.Group" data-ahead-key="@StreamAhead.Key(t.Artist, t.Title, t.Url)">
+                    <button type="button" class="track-main sc-play" aria-label="@("Play " + t.Title + " by " + t.Artist)" @onpointerdown="() => Ahead.Down(StreamAhead.Key(tt.Artist, tt.Title, tt.Url))" @onclick="() => Get(tt)">
                         <Cover ArtKey="@(t.ArtUrl is null ? null : Art.ExternalKey(t.ArtUrl))" Size="44" />
-                        <span class="track-text"><span class="track-title">@t.Title</span><span class="track-sub">Remix · @t.Artist@(t.Genre.Length > 0 ? " · " + t.Genre : "")</span></span>
-                    </span>
+                        <span class="track-text"><span class="track-title">@t.Title</span><span class="track-sub">@(Remixes.IsRemix(t.Title) ? "Remix · " : "")@t.Artist@(t.Genre.Length > 0 ? " · " + t.Genre : "")</span></span>
+                    </button>
                     <span class="track-time">@(t.DurationMs > 0 ? $"{t.DurationMs / 60000}:{t.DurationMs / 1000 % 60:00}" : "")</span>
                     <span class="track-actions">
-                        @if (Downloads.Allowed)
-                        {
-                            @if (asked.Contains(t.Url)) { <span class="hint" role="status">Getting it</span> }
-                            else { <button type="button" class="k-btn-sm" disabled="@(!Session.Services.Any)" @onpointerdown="() => Ahead.Down(StreamAhead.Key(t.Artist, t.Title, t.Url))" @onclick="() => Get(t)" aria-label="@("Download " + t.Title)"><Icon Name="download" Size="16" />Download</button> }
-                        }
+                        <button type="button" class="icon-btn sc-go" aria-label="@("Play " + t.Title)" title="Play" @onpointerdown="() => Ahead.Down(StreamAhead.Key(tt.Artist, tt.Title, tt.Url))" @onclick="() => Get(tt)"><Icon Name="play" Size="18" /></button>
                     </span>
                 </li>
             }
@@ -48,8 +46,10 @@
         if (q.Length < 2 || Services.GetService(typeof(IRemixSearch)) is not IRemixSearch rs) return;
         try
         {
-            await Task.Delay(500, me);
-            var got = Remixes.Shown(await rs.Search(Session, q, me), q);
+            await Task.Delay(220, me);   // a short pause for typing, then at once
+            // asked for a remix: the remixes; otherwise everything SoundCloud found for the words, remixes first
+            var all = await rs.Search(Session, q, me);
+            var got = Remixes.AskedFor(q) ? Remixes.Shown(all, q) : [.. all.OrderBy(t => Remixes.IsRemix(t.Title) ? 0 : 1)];
             if (!me.IsCancellationRequested) { found = got; StateHasChanged(); ResolveAhead(got); }
         }
         catch (OperationCanceledException) { }
@@ -74,7 +74,8 @@
 
     async Task Get(Remixes.Track t)
     {
-        asked.Add(t.Url); Downloads.Link(Session, t.Url, t.Title, t.Artist, t.ArtUrl);
+        // saved to the library as it plays (once: a second tap only plays it again)
+        if (asked.Add(t.Url) && Downloads.Allowed && Session.Services.Any) Downloads.Link(Session, t.Url, t.Title, t.Artist, t.ArtUrl);
         if (Services.GetService(typeof(ITapToEar)) is not ITapToEar tap) return;
         try
         {

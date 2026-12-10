@@ -26,6 +26,13 @@
                         @if (!allIn && Downloads.Allowed) { <button class="detail-shuffle" disabled="@(!Session.Services.Any || ja is { Finished: false })" @onclick="() => Downloads.Album(Session, a)"><Icon Name="download" Size="20" />@(ja is { Finished: false } ? "Downloading…" : "Download the rest")</button> }
                     </div>
                 }
+                else if (tracks is { Count: > 0 })
+                {
+                    @* nothing to download first (owner, 10 Dec): Play streams its first song at once and saves the album as it plays *@
+                    <div class="detail-actions">
+                        <button class="detail-play" @onclick="() => PlayAlbum(a)"><Icon Name="play" Size="20" />Play</button>
+                    </div>
+                }
                 else if (Downloads.Allowed)
                 {
                     <div class="detail-actions">
@@ -44,16 +51,14 @@
         <header class="detail-head">
             <Cover ArtKey="@(so.ArtUrl is null ? null : Art.ExternalKey(so.ArtUrl))" Class="detail-cover" />
             <div class="detail-text">
-                <p class="eyebrow">Song · not in your library</p>
+                <p class="eyebrow">Song · @(Lib.Find(so.Title, so.Artist) is not null ? "in your library" : "plays straight away")</p>
                 <h1>@so.Title</h1>
                 <p class="detail-artist">@so.Artist</p>
                 <p class="detail-facts">@(so.Album.Length > 0 ? so.Album + " · " : "")@Time(so.DurationMs)</p>
                 <DownloadTag Session="Session" Artist="@so.Artist" Title="@so.Title" />
-                @if (Downloads.Allowed)
                 {
-                    var js = Downloads.JobFor(Session, so.Artist, so.Title); var have = Lib.Find(so.Title, so.Artist) is not null;
                     <div class="detail-actions">
-                        <button class="detail-play" disabled="@(!Session.Services.Any || js is { Finished: false } || have)" @onclick="() => Downloads.Song(Session, so)"><Icon Name="download" Size="20" />@(js is { Finished: false } ? "Downloading…" : have ? "In your library" : js is { Stage: DownloadStage.Failed } ? "Try again" : "Download")</button>
+                        <button class="detail-play" @onclick="() => PlaySong(so, Lib.Find(so.Title, so.Artist))"><Icon Name="play" Size="20" />Play</button>
                         <a class="detail-shuffle" href="https://www.youtube.com/results?search_query=@Uri.EscapeDataString(so.Artist + " " + so.Title)" target="_blank" rel="noopener">Find on YouTube</a>
                     </div>
                 }
@@ -88,14 +93,36 @@
 
     Task Key(KeyboardEventArgs e) => e.Key == "Escape" ? OnClose.InvokeAsync() : Task.CompletedTask;
 
+    [Inject] IServiceProvider Provider { get; set; } = default!;
+    /// <summary>A song of the page: from the library when it is there, else streamed at once (tap-to-ear) and saved as it plays.</summary>
+    async Task PlaySong(CatalogSong s, Track? mine)
+    {
+        if (mine is not null) { await Player.Play([mine], 0, Album?.CleanTitle ?? s.Title); return; }
+        if (Downloads.Allowed && Session.Services.Any && Downloads.JobFor(Session, s.Artist, s.Title) is null or { Stage: DownloadStage.Failed }) Downloads.Song(Session, s);
+        if (Provider.GetService(typeof(ITapToEar)) is not ITapToEar tap) return;
+        try
+        {
+            if (await tap.StreamUrl(Session, s.Artist, s.Title, s.DurationMs) is not { } url) return;
+            var stream = new Track(url, s.Title, s.Artist, s.Album, s.Artist, s.TrackNo, s.DiscNo, s.DurationMs, 0, null, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), TrackSource.Cloud);
+            await Player.Play([stream], 0, Album?.CleanTitle ?? "Search");
+        }
+        catch (Exception) { }
+    }
+    /// <summary>The album: saved as it plays, its first song streamed at once.</summary>
+    async Task PlayAlbum(CatalogAlbum a)
+    {
+        if (Downloads.Allowed && Session.Services.Any && Downloads.JobFor(Session, a.Artist, a.CleanTitle) is null or { Stage: DownloadStage.Failed }) Downloads.Album(Session, a);
+        if (tracks is { Count: > 0 }) await PlaySong(tracks[0], Lib.Find(tracks[0].Title, tracks[0].Artist));
+    }
+
     static string Facts(CatalogAlbum a) => string.Join(" · ", new[] { a.Kind, a.Year, a.TrackCount > 0 ? $"{a.TrackCount} {(a.TrackCount == 1 ? "song" : "songs")}" : "" }.Where(x => x.Length > 0));
     static string Time(long ms) => ms <= 0 ? "" : TimeSpan.FromMilliseconds(ms).ToString(ms >= 3_600_000 ? @"h\:mm\:ss" : @"m\:ss");
 
     RenderFragment Row(CatalogSong s) => __builder =>
     {
         var jb = Downloads.JobFor(Session, s.Artist, s.Title); var mine = Lib.Find(s.Title, s.Artist); var have = mine is not null;
-        <li class="track @(have ? "playable" : "")">
-            <span class="track-main" role="@(have ? "button" : null)" tabindex="@(have ? "0" : null)" aria-label="@(have ? "Play " + s.Title : null)" @onclick="() => { if (mine is not null) Player.Play([mine], 0, Album?.CleanTitle ?? s.Title); }">
+        <li class="track playable">
+            <span class="track-main" role="button" tabindex="0" aria-label="@("Play " + s.Title)" @onclick="() => PlaySong(s, mine)">
                 <span class="track-text"><span class="track-title">@s.Title</span><span class="track-sub">@s.Artist@(s.Album.Length > 0 && Album is null ? " · " + s.Album : "")</span><DownloadTag Session="Session" Artist="@s.Artist" Title="@s.Title" /></span>
             </span>
             <span class="track-time">@Time(s.DurationMs)</span>

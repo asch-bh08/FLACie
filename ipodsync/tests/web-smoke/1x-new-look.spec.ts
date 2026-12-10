@@ -316,7 +316,7 @@ test.describe('the full-screen player bar on a PC', () => {
     const vol = (await page.locator('.ls-tiles .ls-volpill').boundingBox())!;
     expect(Math.round(vol.height)).toBe(slots[0].h);
     // the Volume slot's slider has the slot's width (owner, 28 Nov: it was squeezed between the mute and options buttons, under a word)
-    expect((await page.locator('.ls-tiles .ls-volpill-bar').boundingBox())!.width).toBeGreaterThan(60);
+    expect((await page.locator('.ls-tiles .ls-volpill .vol input').boundingBox())!.width).toBeGreaterThan(60);
     // and no text in the slot (owner, 28 Nov: "just remove the text")
     expect(await page.locator('.ls-tiles .ls-volpill').evaluate((e) => [...e.querySelectorAll('*')].filter((x) => x.childNodes.length && [...x.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()) && getComputedStyle(x).display !== 'none' && (x as HTMLElement).offsetParent !== null).length)).toBe(0);
     // the gaps are all the same, on both sides
@@ -353,7 +353,7 @@ test.describe('the full-screen player bar on a PC', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await signIn(page); await openPlayer(page);
     await expect(page.locator('.ls-toolset')).toBeHidden();
-    await expect(page.locator('.ls-dock .vol')).toBeHidden();
+    // since 10 Dec the dock's volume is the bar's own control (.vol inside the Sound tile)
     const tr = (await page.locator('.ls-transport').boundingBox())!;
     const left = (await page.locator('.ls-dock-l').boundingBox())!, right = (await page.locator('.ls-tiles').boundingBox())!;
     expect(left.x + left.width).toBeLessThan(tr.x); expect(right.x).toBeGreaterThan(tr.x + tr.width);
@@ -363,12 +363,12 @@ test.describe('the full-screen player bar on a PC', () => {
     expect(Math.abs((1440 - (right.x + right.width)) - left.x)).toBeLessThanOrEqual(3);
     await page.screenshot({ path: 'test-results/web-a-bar.png' });
     // the volume is in the bar itself (owner, 11 Nov: "quick to reach"): no pop-up to open first. Set, clicked, dragged, nudged with the keys and the wheel
-    const bar = page.locator('.ls-volpill-bar');
+    const bar = page.locator('.ls-volpill .vol input');
     await expect(bar).toBeVisible();
     const vol = () => page.evaluate(() => Math.round((window as any).flacie.volume() * 100));
     await bar.fill('40');
     await expect.poll(vol).toBe(40);
-    await expect(page.locator('.ls-volpill-bar')).toHaveAttribute('aria-valuetext', '40%');
+    await expect(page.locator('.ls-volpill .vol input')).toHaveAttribute('aria-valuetext', '40%');
     const tb = (await bar.boundingBox())!;
     await page.mouse.click(tb.x + tb.width * .9, tb.y + tb.height / 2);
     await expect.poll(vol).toBeGreaterThan(80);

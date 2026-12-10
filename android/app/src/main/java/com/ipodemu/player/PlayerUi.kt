@@ -2043,8 +2043,12 @@ private fun CatalogAlbumScreen(d: Screen.CatalogAlbum, nav: PlayerNav, snap: Pla
                     val n = tracks?.size?.takeIf { it > 0 } ?: a.trackCount
                     KitTxt(listOfNotNull(a.kind, year.ifBlank { null }, if (n > 0) "$n song${if (n == 1) "" else "s"}" else null).joinToString(" · "), KitStyle.SMALL, ipod = 14f, color = sc.onBgDim)
                     val busy = status != null && status.stage != DownloadStage.DONE && status.stage != DownloadStage.FAILED
+                    // once its songs are in the library it says so and plays them (owner, 10 Dec: it still offered Download after the download)
+                    val owned = remember(tracks, libRev) { tracks.orEmpty().mapNotNull { app.library.findSong(it.title, it.artist) }.distinctBy { it.path } }
+                    if (owned.isNotEmpty()) KitTxt(if (owned.size == tracks?.size) "In your library" else "${owned.size} of ${tracks?.size} in your library", KitStyle.SMALL, ipod = 14f, color = sc.accent)
                     Box(Modifier.padding(top = 8.dp)) {
                         if (busy) KitTxt(status!!.message, KitStyle.SMALL, ipod = 14f, color = sc.onBgDim)
+                        else if (owned.isNotEmpty()) GlossPill("Play", { app.player.play(owned, 0, context = a.cleanTitle); nav.nowPlaying = true }, icon = Glyph.PLAY, height = 40.dp)
                         else GlossPill(if (status?.stage == DownloadStage.FAILED) "Retry download" else "Download ${a.kind.lowercase()}", {
                             app.library.requestAlbum(a); app.ui.say("Getting “${a.cleanTitle}”…")
                         }, icon = Glyph.DOWNLOADED, height = 40.dp)
@@ -2056,8 +2060,9 @@ private fun CatalogAlbumScreen(d: Screen.CatalogAlbum, nav: PlayerNav, snap: Pla
             else {
                 item { SectionHeader("Songs") }
                 items(list, key = { "t" + it.trackNo + it.discNo + it.title }) { s ->
-                    // each song opens its own page (with its own Download), never downloads from a tap
-                    IpodRow({ nav.push(Screen.CatalogSong(s, emptyList())) }) {
+                    // each song opens its own page (with its own Download), never downloads from a tap; one already in the library plays
+                    val mine = remember(libRev) { app.library.findSong(s.title, s.artist) }
+                    IpodRow({ if (mine != null) app.player.play(listOf(mine), 0, context = a.cleanTitle) else nav.push(Screen.CatalogSong(s, emptyList())) }) {
                         Column(Modifier.padding(horizontal = 16.dp)) {
                             KitTxt(s.title, KitStyle.BODY, ipod = 15f, color = sc.onBg, maxLines = 1)
                             if (s.durationMs > 0) KitTxt("%d:%02d".format(s.durationMs / 60000, s.durationMs / 1000 % 60), KitStyle.LABEL, ipod = 12f, color = sc.onBgDim)
@@ -2717,12 +2722,17 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         LaunchedEffect(rmx?.list) { app.library.streamRows("remix", rmx?.list.orEmpty().map { com.ipodemu.library.Library.StreamRow(it.artist, it.title, it.durationMs, it.url) }) }
         val remixSection: (androidx.compose.foundation.lazy.LazyListScope) -> Unit = { scope ->
             if (rmx != null) {
-                scope.item(key = "rmx-h") { SectionHeader(if (rmx.asked) "Remixes" else "Remixes and edits") }
-                scope.item(key = "rmx-l") { Label("From SoundCloud · Download puts it in your library", Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp), maxLines = 1) }
-                scope.itemsIndexed(rmx.list.take(if (rmx.asked) 10 else 5), key = { _, x -> com.ipodemu.library.aheadItemKey("rmx", com.ipodemu.library.aheadKey(x.artist, x.title, x.url)) }) { _, x ->
+                // every SoundCloud match, each a song that plays on a tap: streamed at once, saved to the library as it plays (owner, 10 Dec)
+                scope.item(key = "rmx-h") { SectionHeader(if (rmx.asked) "Remixes" else "On SoundCloud") }
+                scope.itemsIndexed(rmx.list.take(if (rmx.asked) 20 else 12), key = { _, x -> com.ipodemu.library.aheadItemKey("rmx", com.ipodemu.library.aheadKey(x.artist, x.title, x.url)) }) { _, x ->
                     val mins = x.durationMs / 60000; val secs = x.durationMs / 1000 % 60
-                    WebRow(x.title, "Remix · ${x.artist}" + (if (x.durationMs > 0) " · $mins:${secs.toString().padStart(2, '0')}" else "") + (if (x.genre.isNotBlank()) " · ${x.genre}" else ""), x.artUrl, null, null,
-                        onPlay = { }, onDownload = {
+                    val playIt = {
+                        searchFocus.clearFocus()
+                        app.library.linkAndStream(x.url, x.artist, x.title, x.durationMs, play = { t -> app.player.play(listOf(t), 0, null, x.title, from = "search") },
+                            started = { ok -> if (!ok) app.ui.say("FLACie Web couldn't reach SoundCloud", warn = true) })
+                    }
+                    WebRow(x.title, (if (REMIX_WORD.containsMatchIn(x.title)) "Remix · " else "") + x.artist + (if (x.durationMs > 0) " · $mins:${secs.toString().padStart(2, '0')}" else "") + (if (x.genre.isNotBlank()) " · ${x.genre}" else ""), x.artUrl, null, null,
+                        onPlay = playIt, onDownload = {
                             searchFocus.clearFocus()
                             // the exact upload plays at once while it downloads (9 Dec)
                             app.library.linkAndStream(x.url, x.artist, x.title, x.durationMs, play = { t -> app.player.play(listOf(t), 0, null, x.title, from = "search") },
@@ -3125,7 +3135,8 @@ private fun WebRow(title: String, subtitle: String, imageUrl: String?, owned: Tr
     val failed = status?.stage == DownloadStage.FAILED
     val tagged = owned != null && isTagged(owned)   // a song fetched just now: "Recently downloaded · 5s ago" under the line
     // choosing several songs: a tick in place of the cover, and a tap ticks the row; a long press starts choosing
-    IpodRow({ if (picked != null && onPick != null) onPick() else if (owned != null) onPlay() else if (onOpen != null) onOpen() else if (!busy) onDownload() }, onLong = if (picked == null) onPick else null, height = if (tagged) 76.dp else 60.dp,
+    // every song plays on a tap (owner, 10 Dec: "all songs should just be there"): one not in the library streams at once and is saved as it plays
+    IpodRow({ if (picked != null && onPick != null) onPick() else if (owned != null) onPlay() else if (!busy) onDownload() else if (onOpen != null) onOpen() }, onLong = if (picked == null) onPick else null, height = if (tagged) 76.dp else 60.dp,
         leading = {
             // choosing keeps the cover, with the tick on it (the bare ticks made a cramped list you couldn't tell apart; owner, 1 Nov)
             Box(Modifier.size(48.dp)) {
@@ -3142,8 +3153,8 @@ private fun WebRow(title: String, subtitle: String, imageUrl: String?, owned: Tr
                 busy -> KitTxt(Regex("""\d+%""").find(status!!.message)?.value ?: "…", KitStyle.SMALL, ipod = 13f, color = sc.accent, weight = FontWeight.Medium)
                 else -> Row(Modifier.onFingerDown(onPress), horizontalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (onHiRes != null) IconAction(Glyph.LIST, "More download options for $title", onHiRes, size = 44.dp)
-                    if (compact) IconAction(Glyph.DOWNLOAD, if (failed) "Retry $title" else actionLabel, onDownload, tint = if (failed) Color(0xFFFF9C9C) else sc.accent)
-                    else GlossPill(if (failed) "Retry" else "Download", onDownload, Modifier.semantics { contentDescription = actionLabel }, height = 32.dp)
+                    if (compact) IconAction(Glyph.PLAY, "Play $title", onDownload, tint = if (failed) Color(0xFFFF9C9C) else sc.accent)
+                    else GlossPill("Play", onDownload, Modifier.semantics { contentDescription = "Play $title" }, height = 32.dp)
                 }
             }
         },
@@ -3944,3 +3955,6 @@ object OneLibrary {
 internal fun searchBoost(app: com.ipodemu.App): (com.ipodemu.library.Track) -> Int = { t ->
     (if (app.userData.isFavorite(t)) 30 else 0) + (if (app.offline.isDownloaded(t.path)) 10 else 0) + (if (app.userData.rating(t) >= 4) 10 else 0)
 }
+
+/** A SoundCloud title that names a version (the web's Remixes.IsRemix, roughly): "Remix · " before its uploader. */
+private val REMIX_WORD = Regex("(?i)\b(remix|edit|bootleg|flip|vip|rework|refix|mashup|hardtekk|tekk|sped up|slowed|nightcore)\b")

@@ -76,8 +76,8 @@ else
     {
         var (rows, copies) = SearchLayout.FoldCopies(ShownWebSongs(), s => s.Title, askedSong);
         <section class="sr-dl" aria-label="More music to download">
-            <h2 class="section k-section">More music <i>to download</i>@(webBusy ? " (searching…)" : "")</h2>
-            <p class="sr-dl-note">Not in your library yet@(Downloads.Allowed ? ": download what you want to keep" : "").</p>
+            <h2 class="section k-section">More <i>music</i>@(webBusy ? " (searching…)" : "")</h2>
+            @* owner, 10 Dec: every song is just there, as on Spotify: a tap plays it at once (and saves it to the library as it plays) *@
             @* with downloads off on this server (the Dashboard's "Allow downloads") these are only what exists: no download buttons and no "set up downloads" hint *@
             @if (Downloads.Allowed && !Session.Services.Any && isAdmin) { <p class="hint">These aren't in your library. Download services you run yourself can be set up in the <a href="/dashboard#downloads">Server admin</a>; only download music you own or have permission to download.</p> }
             @if (webAlbums.Count > 0 && kind != "songs")
@@ -161,7 +161,10 @@ else
 
     async Task GetSong(CatalogSong s)
     {
-        Downloads.Song(Session, s);
+        // already in the library (a song saved by an earlier tap): it plays from there
+        if (Lib.Find(s.Title, s.Artist) is { } mine) { await Player.Play([mine], 0, "Search"); return; }
+        // saved to the library as it plays (once), where this server downloads
+        if (Downloads.Allowed && Session.Services.Any && Downloads.JobFor(Session, s.Artist, s.Title) is null or { Stage: DownloadStage.Failed }) Downloads.Song(Session, s);
         StateHasChanged();
         if (Provider.GetService(typeof(ITapToEar)) is not ITapToEar tap) return;
         try
@@ -213,7 +216,7 @@ else
                 @if (jb is { Stage: DownloadStage.Failed }) { <span class="track-dl bad"><i aria-hidden="true"></i>@DownloadWords.For(jb.Stage, jb.Message, isAdmin)</span> } else { <DownloadTag Session="Session" Artist="@s.Artist" Title="@s.Title" /> }
                 <span class="sr-hero-actions" @onclick:stopPropagation>
                     @if (inLib is not null) { <button class="btn sr-go sr-go-ic" aria-label="Play @s.Title" title="Play" @onclick='async () => await Player.Play([inLib], 0, "Search")'><Icon Name="play" Size="24" /></button> }
-                    else if (Downloads.Allowed) { <button class="btn sr-go" disabled="@(!Session.Services.Any || jb is { Finished: false })" @onpointerdown="() => Ahead.Down(AheadKey(s))" @onclick="() => GetSong(s)"><Icon Name="download" Size="20" />@(jb is { Finished: false } ? "Downloading…" : jb is { Stage: DownloadStage.Failed } ? "Try again" : "Download")</button> }
+                    else { <button class="btn sr-go sr-go-ic" aria-label="Play @s.Title" title="Play" @onpointerdown="() => Ahead.Down(AheadKey(s))" @onclick="() => GetSong(s)"><Icon Name="play" Size="24" /></button> }
                     <button class="btn" @onclick="() => { preAlbum = null; preSong = s; }">Open</button>
                 </span>
             </div>
@@ -227,12 +230,12 @@ else
         var inLib = Lib.Find(s.Title, s.Artist) is not null;
         return @<li class="track @(hiAsk == hiKey ? "asking" : "")" data-ahead="@Ahead.Group" data-ahead-key="@AheadKey(s)">
             <span class="track-main">
-                <button type="button" class="card-open" aria-label="Open @s.Title" @onclick="() => { preAlbum = null; preSong = s; }"><Cover ArtKey="@(s.ArtUrl is null ? null : Art.ExternalKey(s.ArtUrl))" Size="44" /></button>
-                <span class="track-text"><button type="button" class="track-title link-btn open-song" @onclick="() => { preAlbum = null; preSong = s; }">@s.Title</button><span class="track-sub">@s.Artist@(s.Album.Length > 0 ? " · " + s.Album : "")@if (MoreVersions(s) is > 0 and var more) { <text> · </text><button type="button" class="link-btn versions" aria-expanded="false" @onclick="() => openVersions.Add(VersionKey(s))">+@more version@(more == 1 ? "" : "s")</button> }</span>@if (jb is { Stage: DownloadStage.Failed }) { <span class="track-dl bad"><i aria-hidden="true"></i>@DownloadWords.For(jb.Stage, jb.Message, isAdmin)</span> } else { <DownloadTag Session="Session" Artist="@s.Artist" Title="@s.Title" /> }</span>
+                <button type="button" class="card-open" aria-label="Play @s.Title" @onpointerdown="() => Ahead.Down(AheadKey(s))" @onclick="() => GetSong(s)"><Cover ArtKey="@(s.ArtUrl is null ? null : Art.ExternalKey(s.ArtUrl))" Size="44" /></button>
+                <span class="track-text"><button type="button" class="track-title link-btn open-song" @onpointerdown="() => Ahead.Down(AheadKey(s))" @onclick="() => GetSong(s)">@s.Title</button><span class="track-sub">@s.Artist@(s.Album.Length > 0 ? " · " + s.Album : "")@if (MoreVersions(s) is > 0 and var more) { <text> · </text><button type="button" class="link-btn versions" aria-expanded="false" @onclick="() => openVersions.Add(VersionKey(s))">+@more version@(more == 1 ? "" : "s")</button> }</span>@if (jb is { Stage: DownloadStage.Failed }) { <span class="track-dl bad"><i aria-hidden="true"></i>@DownloadWords.For(jb.Stage, jb.Message, isAdmin)</span> } else { <DownloadTag Session="Session" Artist="@s.Artist" Title="@s.Title" /> }</span>
             </span>
             <span class="track-time">@Time(s.DurationMs / 1000.0)</span>
             <span class="track-actions">
-            @if (Downloads.Allowed) { <button class="k-btn-sm" disabled="@(!Session.Services.Any || jb is { Finished: false } || inLib)" @onpointerdown="() => Ahead.Down(AheadKey(s))" @onclick="() => GetSong(s)"><Icon Name="download" Size="16" />@(jb is { Finished: false } ? "Downloading…" : inLib ? "In your library" : jb is { Stage: DownloadStage.Failed } ? "Try again" : "Download")</button> }
+            <button class="icon-btn sc-go" aria-label="Play @s.Title" title="Play" @onpointerdown="() => Ahead.Down(AheadKey(s))" @onclick="() => GetSong(s)"><Icon Name="play" Size="18" /></button>
             <span class="dl-more">
                 <button class="icon-btn" aria-haspopup="menu" aria-expanded="@((dlMenu == hiKey) ? "true" : "false")" aria-label="@MoreLabel(s.Title)" @onclick="() => dlMenu = dlMenu == hiKey ? null : hiKey" title="@MoreLabel(s.Title)"><Icon Name="lines" Size="20" /></button>
                 @if (dlMenu == hiKey)

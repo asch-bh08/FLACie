@@ -1216,6 +1216,9 @@ body.np-open .dj-bar { display: none; }
    no pill round it, the Sound options button beside it as a plain tile */
 .ls-tiles .ls-volpill { background: none; padding: 0; gap: 8px; color: var(--ink); }
 .ls-volpill .vol { gap: 2px; }
-.ls-volpill .vol input { width: 100px; accent-color: var(--a, #f4efe6); }
+.ls-volpill .vol input { width: 72px; accent-color: var(--a, #f4efe6); }
+/* the bar's own widths where it shows its slider (design-i-bar.css: 80 px, 96 px from 1600) */
+@media (min-width: 1440px) { .ls-volpill .vol input { width: 80px; } }
+@media (min-width: 1600px) { .ls-volpill .vol input { width: 96px; } }
 .ls-volpill .vol input::-webkit-slider-runnable-track { background: linear-gradient(to right, #f4efe6 var(--fill, 0%), rgba(244, 239, 230, .25) var(--fill, 0%)); }
 .ls-volpill .ls-volpill-more { background: var(--tone); color: var(--tonefg); border-radius: var(--k-r-btn); }

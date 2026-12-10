@@ -49,7 +49,9 @@ public sealed class RemixSearch(IHttpClientFactory hf, ILogger<RemixSearch> log)
         {
             if (await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } s) return Results.Unauthorized();
             var query = q ?? "";
-            var shown = Remixes.Shown(await rs.Search(s, query, ctx.RequestAborted), query).Take(10);
+            // every SoundCloud match, remixes first (owner, 10 Dec: "I search fancy and get all of that"); only the remixes when one is asked for
+            var all = await rs.Search(s, query, ctx.RequestAborted);
+            var shown = (Remixes.AskedFor(query) ? Remixes.Shown(all, query) : [.. all.OrderBy(t => Remixes.IsRemix(t.Title) ? 0 : 1)]).Take(20);
             return Results.Ok(new { asked = Remixes.AskedFor(query), remixes = shown.Select(t => new { title = t.Title, artist = t.Artist, url = t.Url, artUrl = t.ArtUrl, durationMs = t.DurationMs, genre = t.Genre }) });
         });
 }

@@ -8,7 +8,7 @@ namespace FLACie.Server;
 /// Every download on the server comes through here (Search, Download all, charts, imports, Autoplay, Alexa, the DJ), so this is also where the
 /// server-wide "Allow downloads" switch (<see cref="DownloadPolicy"/>) is checked: while it is off nothing is fetched, whoever or whatever asks.
 /// Without a policy (the tests) downloads are allowed.</summary>
-public sealed class DownloadManager(IHttpClientFactory hf, WebCatalog catalog, DownloadLog log, JellyfinClient jf, DownloadDigest digest, DownloadPolicy? policy = null, UpgradeStore? upgrades = null, LibraryScans? libraryScans = null) : IDownloads
+public sealed class DownloadManager(IHttpClientFactory hf, WebCatalog catalog, DownloadLog log, JellyfinClient jf, DownloadDigest digest, DownloadPolicy? policy = null, UpgradeStore? upgrades = null, LibraryScans? libraryScans = null, LyricsAhead? lyricsAhead = null) : IDownloads
 {
     /// <summary>What a fetch answers while the server's downloads are switched off.</summary>
     public const string OffMessage = "Downloads are turned off on this server";
@@ -89,6 +89,8 @@ public sealed class DownloadManager(IHttpClientFactory hf, WebCatalog catalog, D
         try { log.Add(job.ToRecord(s)); } catch (Exception) { }
         NoteFinished(jobs, job);
         if (job.Stage == DownloadStage.Done && job.File is not null) ScanSoon(s);
+        // a single song's lyrics are made once Jellyfin has it, before its first play (LyricsAhead; owner, 10 Dec: remixes they download)
+        if (job is { Stage: DownloadStage.Done, IsAlbum: false } && job.File is not null && lyricsAhead is not null) lyricsAhead.Soon(s, job.Artist, job.Title, job.File);
         // smart downloads: a song that arrived below Hi-Res (YouTube, a 320, a CD-quality FLAC) goes on the upgrade list, once, and the background worker
         // swaps it for a verified Hi-Res copy when one turns up. An album's songs and Lidarr's (no file of ours) are not on it.
         // only a copy that is not FLAC already (YouTube's, an MP3, an M4A ...): a CD-quality FLAC is kept as it is (owner, 3 Dec: "it was already FLAC

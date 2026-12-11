@@ -704,13 +704,13 @@ window.flacie = (() => {
     // the canvas's size is measured when it changes (a ResizeObserver), not read off the page every frame; a graph that is not on screen is not drawn
     if (vizCv !== cv) {
       vizCv = cv; vizBox = null; vizSeen = true; vizCtx = null; if (vizRo) vizRo.disconnect(); if (vizIo) vizIo.disconnect();
-      vizRo = new ResizeObserver(([e]) => { vizBox = [e.contentRect.width, e.contentRect.height]; }); vizRo.observe(cv);
+      vizRo = new ResizeObserver(() => { vizBox = [cv.clientWidth, cv.clientHeight]; }); vizRo.observe(cv);
       vizIo = new IntersectionObserver(([e]) => { vizSeen = e.isIntersecting; }); vizIo.observe(cv);
     }
     // (and read off the page ten times a second as well: going full screen did not always report a resize, so the big graph was drawn at the small one's size
     // and looked blurry, 26 Nov)
     const nowMs = performance.now();
-    if (!vizBox || nowMs - (vizBoxAt || 0) > 100) { const r = cv.getBoundingClientRect(); vizBox = [r.width, r.height]; vizBoxAt = nowMs; }
+    if (!vizBox || nowMs - (vizBoxAt || 0) > 100) { vizBox = [cv.clientWidth, cv.clientHeight]; vizBoxAt = nowMs; }   // whole css pixels, as the box is laid out (a 119.7px box drawn for 120 was soft at 3x)
     if (!vizSeen || !vizBox[0] || !vizBox[1]) return;
     // sharp (one canvas pixel per screen pixel) up to about 4 million pixels; past that (a full-screen graph at 2x on a big screen was 8 million pixels a
     // frame and ran at 10-20 frames a second: owner, 25 Nov, "the waveform graph is very laggy") it is drawn at 4 million and scaled up by the browser
@@ -1117,8 +1117,14 @@ window.flacie = (() => {
       prefetch(nextUrl);   // after the new source is set (or the old one cleared): "can play" then means this song
     },
     loadsStarted() { return lastLoadAt; },
+    // the graphs page's strip of names: the one shown slides to the middle (10 Dec), without moving the page up or down
+    centreStrip() {
+      const on = document.querySelector(".gs-strip .gtab.on"), strip = on && on.parentElement;
+      if (strip) strip.scrollTo({ left: strip.scrollLeft + on.getBoundingClientRect().left - strip.getBoundingClientRect().left - (strip.clientWidth - on.offsetWidth) / 2, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    },
     // starts the Info tab's live view; false when this browser can't do it
     viz(id, style, rate, cutHz, cutLabel) {
+      window.flacie.centreStrip();
       vizCut = cutHz | 0; vizCutLabel = cutLabel || "";
       vizStyle = views[style] ? style : "curve"; vs = {}; vizRate = rate | 0;
       if (!buildGraph(vizRate) || !an) return false;

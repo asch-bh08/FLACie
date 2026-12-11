@@ -13,21 +13,7 @@
     <SearchBox Class="page-search" Big="true" />
 }
 else { <h1 class="sr-only">Search results</h1> }
-@{ var jobs = Downloads.JobsOf(Session).Where(j => j.Kind == "Search").ToList(); }
-@if (jobs.Count > 0)
-{
-    <section class="panel wide" aria-label="Downloads">
-        <h2>Downloads</h2>
-        @foreach (var j in jobs)
-        {
-            <div class="job @(j.Stage == DownloadStage.Failed ? "bad" : "")">
-                <Cover ArtKey="@(j.ArtKey)" Size="40" />
-                <span class="job-text"><b>@j.Label</b><small>@DownloadWords.For(j.Stage, j.Message, isAdmin)</small></span>
-            </div>
-        }
-        @if (jobs.Any(x => x.Finished)) { <button class="k-btn-sm" @onclick="() => Downloads.DismissFinished(Session)">Clear finished</button> }
-    </section>
-}
+@* (no Downloads panel here: search is just songs to play, owner 10 Dec night; downloads have their own page) *@
 @if (q.Trim().Length == 0)
 {
     @* nothing typed: Search is where you browse (what the Explore page was): its tabs, its filters and the overview *@
@@ -49,24 +35,39 @@ else { <h1 class="sr-only">Search results</h1> }
 }
 else
 {
-    @* a SoundCloud or YouTube song link pasted into search (owner, 8 Nov): get just that song *@
-    @if (PlaylistLinks.SongLink(q) is { } songLink && Downloads.Allowed)
+    @* any music link pasted into search (owner, 11 Dec): a song link is one normal row that plays on a tap; a playlist or album link lists its
+       songs, with Play and Import. Nothing else is searched for a link. *@
+    @if (linkMode)
     {
-        <section class="song-link-card" aria-label="Song link" data-testid="song-link">
-            <Icon Name="download" Size="22" />
-            <span><b>A song from @songLink.Service</b><small>@songLink.Url.Replace("https://", "")</small></span>
-            @if (linkAsked == songLink.Url) { <span class="hint" role="status">Getting it: it shows under Downloads above and joins your library when it's done.</span> }
-            else { <button class="k-btn primary" disabled="@(!Session.Services.Any)" @onclick="() => { linkAsked = songLink.Url; Downloads.Link(Session, songLink.Url); }">Get this song</button> }
+        <section class="sr-link" aria-label="Music link" data-testid="@(linkAsk is not null ? "song-link" : "list-link")">
+            @if (linkSong is { } ls)
+            {
+                <ul class="tracks">@SongRow(ls)</ul>
+            }
+            else if (linkList is { } pl)
+            {
+                <div class="sr-link-head">
+                    <span><b>@pl.Name</b><small>@pl.Tracks.Count @(pl.Tracks.Count == 1 ? "song" : "songs")</small></span>
+                    <button class="k-btn primary" @onclick="PlayLinkList"><Icon Name="play" Size="16" /> Play</button>
+                    <a class="k-btn" href="@("/import?link=" + Uri.EscapeDataString(q))">Import</a>
+                </div>
+                <ul class="tracks">@foreach (var t in linkRows) { @SongRow(t) }</ul>
+            }
+            else if (linkBusy) { <span class="sr-link-wait" role="status" aria-label="Reading the link"></span> }
+            else { <p class="hint" role="status">FLACie couldn't read that link. Try the song's name instead.</p> }
         </section>
     }
+    else
+    {
     <ExploreBar Compact="true" Changed="OnFilters" />
     @* F26.3: Playlists is one of the kind chips (one choice) and shows only playlists; genre and decade come from the Filters panel above.
        Downloadable (owner, 25 Nov) shows only the catalog's music below *@
     @* a search naming a version ("fancy hoodtrap"): SoundCloud's remixes lead (owner, 6 Dec) *@
     @if (Remixes.AskedFor(q) && kind is "" or "songs" or "downloadable") { <RemixSection Query="@q" /> }
     <ResultSections Query="@q" Rev="@X.Version" Context="Search" Made="@lists" ListsKind="true" AllLists="@filterLists" OnKind="KindPicked" ShowEmpty="@(!(webBusy || webSongs.Count > 0 || webAlbums.Count > 0))" OnQuery="Suggest" Downloadable="@(webSongs.Count + webAlbums.Count)"
-                   CatalogTitles="@(webSongs.Select(s => s.Title).ToList())" CatalogTop="CatalogHero" />
+                   CatalogTitles="@(webSongs.Select(s => s.Title).ToList())" CatalogTop="CatalogHero" SongsList="@(kind == "downloadable" ? null : MixedSongs)" />
     @if (webPaused) { <p class="hint" role="status">Online results are paused for a moment: that was a lot of searches in one minute. Your library's results are still here.</p> }
+    }
     @* music to download is songs and albums: not shown while Playlists or Artists is picked (F26.3). It comes last and quieter than the library's
        results (owner, 25 Nov: "heads will roll" showed downloads above the song the library has), and the catalog's copies of the song asked for,
        when the library has it, are folded under one line ("keep them irrelevant because we have the song") *@
@@ -88,14 +89,11 @@ else
                 <div class="row-scroll">
                     @foreach (var a in webAlbums)
                     {
-                        var ja = Downloads.JobFor(Session, a.Artist, a.CleanTitle);
                         <div class="card">
                             @* a tap on the cover or the names opens the album full screen first (its songs, Download album), as on the phone *@
                             <button type="button" class="card-open" aria-label="Open @a.CleanTitle" @onclick="() => { preSong = null; preAlbum = a; }"><Cover ArtKey="@(a.ArtUrl is null ? null : Art.ExternalKey(a.ArtUrl))" Class="square" /></button>
                             <span class="card-title">@a.CleanTitle</span>
                             <span class="card-sub">@a.Artist · @a.Kind</span>
-                            @if (ja is not null) { <span class="track-dl @(ja.Stage == DownloadStage.Failed ? "bad" : ja.Stage == DownloadStage.Done ? "ok" : "")"><i aria-hidden="true"></i>@DownloadWords.For(ja.Stage, ja.Message, isAdmin)@(ja.Current is { } ca && !ja.Finished ? " · " + OpenSourceSettings.Name(ca) : ja.Source is { } sa ? " · from " + OpenSourceSettings.Name(sa) : "")</span> }
-                            @if (Downloads.Allowed) { <button class="k-btn-sm" disabled="@(!Session.Services.Any || ja is { Finished: false })" @onclick="() => Downloads.Album(Session, a)"><Icon Name="download" Size="16" />@(ja is { Finished: false } ? "Downloading…" : ja is { Stage: DownloadStage.Failed } ? "Try again" : "Download")</button> }
                         </div>
                     }
                 </div>
@@ -104,10 +102,11 @@ else
             {
                 <CatalogPreview Album="preAlbum" Song="preSong" Versions="@(preSong is { } ps ? webSongs.Where(x => VersionKey(x) == VersionKey(ps)).ToList() : [])" OnClose="() => { preAlbum = null; preSong = null; }" />
             }
-            @if (rows.Count > 0 && kind != "albums") { <ul class="tracks">@foreach (var s in rows) { @SongRow(s) }</ul> }
+            @* the outside songs are in the Songs list above, mixed with the library's (owner, 10 Dec); only Downloadable lists them here *@
+            @if (rows.Count > 0 && kind == "downloadable") { <ul class="tracks">@foreach (var s in rows) { @SongRow(s) }</ul> }
             @if (copies.Count > 0 && kind != "albums")
             {
-                <button type="button" class="link-btn sr-copies" aria-expanded="@(copiesOpen ? "true" : "false")" @onclick="() => copiesOpen = !copiesOpen">Other copies to download (@copies.Count)</button>
+                <button type="button" class="link-btn sr-copies" aria-expanded="@(copiesOpen ? "true" : "false")" @onclick="() => copiesOpen = !copiesOpen">Other versions (@copies.Count)</button>
                 @if (copiesOpen) { <ul class="tracks sr-copies-list">@foreach (var s in copies) { @SongRow(s) }</ul> }
             }
             @if (!Remixes.AskedFor(q) && kind is "" or "songs" or "downloadable") { <RemixSection Query="@q" Bare="true" Skip="@ShownKeys()" /> }
@@ -116,10 +115,43 @@ else
 }
 @code {
     string? linkAsked;
+    bool linkMode, linkBusy; LinkSongs.Ask? linkAsk; CatalogSong? linkSong; ImportedPlaylist? linkList; List<CatalogSong> linkRows = [];
+
+    /// <summary>A pasted link (owner, 11 Dec): read once; the song or the list shows when it answers.</summary>
+    async Task ReadLink(string url, CancellationToken ct)
+    {
+        try
+        {
+            if (Provider.GetService(typeof(ILinkReader)) is not ILinkReader reader) return;
+            if (LinkSongs.Recognise(url) is { } ask)
+            {
+                linkAsk = ask;
+                var f = await reader.SongAsync(ask, ct) ?? LinkSongs.FromAddress(ask);
+                if (ct.IsCancellationRequested) return;
+                if (f is not null) linkSong = new CatalogSong(f.Artist, f.Title, "", f.ArtUrl, f.DurationMs, 0, 0);
+            }
+            else if (await reader.ListAsync(Session, url, ct) is { } list && !ct.IsCancellationRequested)
+            {
+                linkList = list;
+                linkRows = list.Tracks.Take(200).Select(t => new CatalogSong(t.Artist, t.Title, t.Album, null, 0, 0, 0)).ToList();
+            }
+        }
+        catch (Exception) { /* said as "couldn't read" */ }
+        finally { if (!ct.IsCancellationRequested) { linkBusy = false; await InvokeAsync(StateHasChanged); } }
+    }
+
+    /// <summary>Play on a list link: the songs the library has, in the list's order; when it has none, the first song streams.</summary>
+    async Task PlayLinkList()
+    {
+        var mine = linkRows.Select(r => Lib.Find(r.Title, r.Artist)).OfType<Track>().ToList();
+        if (mine.Count > 0) await Player.Play(mine, 0, "Search");
+        else if (linkRows.Count > 0) await GetSong(linkRows[0]);
+    }
     [Parameter, SupplyParameterFromQuery(Name = "q")] public string? Q { get; set; }
     /// <summary>Drawn inside Home while searching there (Home's own top-bar box types; no page frame, title or big box of its own).</summary>
     [Parameter] public bool Embedded { get; set; }
     [Inject] WebCatalog Catalog { get; set; } = default!;
+    [Inject] Microsoft.Extensions.Logging.ILogger<Search> Log { get; set; } = default!;
     [Inject] IDownloads Downloads { get; set; } = default!;
 
     /// <summary>
@@ -163,26 +195,37 @@ else
         catch (Exception) { /* nothing changes: the stream plays on */ }
     }
 
+    /// <summary>The songs tapped that are still being found: their play button shows a small spinner, nothing else on the row changes.</summary>
+    readonly HashSet<string> busy = [];
+    bool Busy(CatalogSong s) => busy.Contains(AheadKey(s));
     async Task GetSong(CatalogSong s)
+    {
+        busy.Add(AheadKey(s));
+        try { await GetSongNow(s); } finally { busy.Remove(AheadKey(s)); StateHasChanged(); }
+    }
+    async Task GetSongNow(CatalogSong s)
     {
         // already in the library (a song saved by an earlier tap): it plays from there
         if (Lib.Find(s.Title, s.Artist) is { } mine) { await Player.Play([mine], 0, "Search"); return; }
         // saved to the library as it plays (once), where this server downloads
-        if (Downloads.Allowed && Session.Services.Any && Downloads.JobFor(Session, s.Artist, s.Title) is null or { Stage: DownloadStage.Failed }) Downloads.Song(Session, s);
+        // a pasted SoundCloud, YouTube or other upload link plays and saves that very upload
+        var exact = ReferenceEquals(s, linkSong) && linkAsk is { } la && LinkSongs.ExactUpload(la) ? la.Url : "";
+        if (exact.Length > 0) { if (Downloads.Allowed && Session.Services.Any && linkAsked != exact) { linkAsked = exact; Downloads.Link(Session, exact); } }
+        else if (Downloads.Allowed && Session.Services.Any && Downloads.JobFor(Session, s.Artist, s.Title) is null or { Stage: DownloadStage.Failed }) Downloads.Song(Session, s);
         StateHasChanged();
         if (Provider.GetService(typeof(ITapToEar)) is not ITapToEar tap) return;
         try
         {
-            if (await tap.StreamUrl(Session, s.Artist, s.Title, s.DurationMs) is not { } url) return;
+            if (await tap.StreamUrl(Session, s.Artist, s.Title, s.DurationMs, exact) is not { } url) return;
             var stream = new Track(url, s.Title, s.Artist, s.Album, s.Artist, s.TrackNo, s.DiscNo, s.DurationMs, 0, null, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), TrackSource.Cloud);
             // its lyrics looked up now, with the stream, so they are there when Now Playing shows them (9 Dec)
             if (Provider.GetService(typeof(LyricsService)) is LyricsService lyr) _ = Task.Run(() => lyr.GetAsync(stream, Session.Jellyfin));
             await Player.Play([stream], 0, "Search");
-            _ = SwapWhenHere(tap, s, stream, Player, Session, InvokeAsync);
+            _ = SwapWhenHere(tap, s.Artist, s.Title, s.DurationMs, exact, stream, Player, Session, InvokeAsync);
         }
         catch (Exception) { /* the download carries on; nothing else changes */ }
     }
-    string MoreLabel(string title) => (Downloads.Allowed ? "More download options for " : "More options for ") + title;
+    string MoreLabel(string title) => "More options for " + title;
     [Inject] IConfiguration Conf { get; set; } = default!;
     [Inject] IServiceProvider Provider { get; set; } = default!;
     bool isAdmin => AdminAccess.Is(Session, Conf);
@@ -216,19 +259,42 @@ else
         return @<div class="sr-hero song sr-best sr-hero-dl" data-ahead="@Ahead.Group" data-ahead-key="@AheadKey(s)" @onclick="() => { preAlbum = null; preSong = s; }">
             <button class="sr-art sr-cover" aria-label="Open @s.Title" @onclick="() => { preAlbum = null; preSong = s; }" @onclick:stopPropagation><Cover ArtKey="@(s.ArtUrl is null ? null : Art.ExternalKey(s.ArtUrl))" Size="232" Class="square" Eager="true" /></button>
             <div class="sr-hero-text">
-                <span class="sr-eyebrow">Song<span aria-hidden="true"> · </span><span class="sr-have">@(inLib is not null ? "In your library" : "Not in your library yet")</span></span>
+                <span class="sr-eyebrow">Song @if (inLib is not null) { <span aria-hidden="true"> · </span><span class="sr-have own-line">In your library</span> }</span>
                 <span class="sr-hero-title">@(words.Length > 1 ? string.Join(' ', words[..^1]) + " " : "")<i>@(words.Length > 0 ? words[^1] : s.Title)</i></span>
                 <span class="sr-hero-sub">@s.Artist@(s.Album.Length > 0 ? " · " + s.Album : "")@(more > 0 ? $" · {more} other version{(more == 1 ? "" : "s")} below" : "")</span>
-                @if (jb is { Stage: DownloadStage.Failed }) { <span class="track-dl bad"><i aria-hidden="true"></i>@DownloadWords.For(jb.Stage, jb.Message, isAdmin)</span> } else { <DownloadTag Session="Session" Artist="@s.Artist" Title="@s.Title" /> }
                 <span class="sr-hero-actions" @onclick:stopPropagation>
                     @if (inLib is not null) { <button class="btn sr-go sr-go-ic" aria-label="Play @s.Title" title="Play" @onclick='async () => await Player.Play([inLib], 0, "Search")'><Icon Name="play" Size="24" /></button> }
-                    else { <button class="btn sr-go sr-go-ic" aria-label="Play @s.Title" title="Play" @onpointerdown="() => Ahead.Down(AheadKey(s))" @onclick="() => GetSong(s)"><Icon Name="play" Size="24" /></button> }
+                    else { <button class="btn sr-go sr-go-ic @(Busy(s) ? "busy" : "")" aria-label="Play @s.Title" title="Play" @onpointerdown="() => Ahead.Down(AheadKey(s))" @onclick="() => GetSong(s)"><Icon Name="play" Size="24" /></button> }
                     <button class="btn" @onclick="() => { preAlbum = null; preSong = s; }">Open</button>
                 </span>
             </div>
         </div>;
     }
 
+    /// <summary>Search's one list (owner, 10 Dec: "nah merge them but still make it obvious which is local"): the library's songs and the
+    /// catalog's in one list by how well each matches (<see cref="MixedResults"/>), the library's marked with a tick and "In your library"
+    /// (mark B). The library's rows come at once; the catalog's slot in when they come, under the first rows already on screen, so nothing jumps.</summary>
+    RenderFragment<IReadOnlyList<Track>> MixedSongs => mine =>
+    {
+        var outside = SearchLayout.FoldCopies(ShownWebSongs().Where(x => Lib.Find(x.Title, x.Artist) is null), x => x.Title, askedSong).Shown;
+        var merged = MixedResults.Merge<object>(q, mine, outside, o => o is Track t ? (t.Title, t.Artist, t.Album) : o is CatalogSong c ? (c.Title, c.Artist, c.Album) : ("", "", ""), pinned, o => o is Track t ? t.DurationMs : o is CatalogSong c ? c.DurationMs : 0);
+        if (webSongs.Count == 0 && pinned.Count == 0) pinned = merged.Take(3).Select(r => r.Key).ToList();
+        return @<div class="sr-mixed" data-testid="mixed-songs">
+            @foreach (var run in Runs(merged))
+            {
+                if (run[0].Local) { <TrackList Tracks="@(run.Select(r => (Track)r.Item).ToList())" PlayContext="Search" Single="true" ThumbSize="48" KindTag="Song" Owned="true" /> }
+                else { <ul class="tracks">@foreach (var r in run) { @SongRow((CatalogSong)r.Item) }</ul> }
+            }
+        </div>;
+    };
+    List<string> pinned = [];
+    /// <summary>The merged list cut into runs of the same side (each run one list, as the library's rows and the catalog's draw differently).</summary>
+    static List<List<MixedResults.Row<object>>> Runs(List<MixedResults.Row<object>> rows)
+    {
+        var runs = new List<List<MixedResults.Row<object>>>();
+        foreach (var r in rows) { if (runs.Count == 0 || runs[^1][0].Local != r.Local) runs.Add([]); runs[^1].Add(r); }
+        return runs;
+    }
     RenderFragment SongRow(CatalogSong s)
     {
         var jb = Downloads.JobFor(Session, s.Artist, s.Title); var hiKey = FLACie.Core.Matching.MatchKey(s.Title, s.Artist);
@@ -237,18 +303,18 @@ else
         return @<li class="track @(hiAsk == hiKey ? "asking" : "")" data-ahead="@Ahead.Group" data-ahead-key="@AheadKey(s)">
             <span class="track-main">
                 <button type="button" class="card-open" aria-label="Play @s.Title" @onpointerdown="() => Ahead.Down(AheadKey(s))" @onclick="() => GetSong(s)"><Cover ArtKey="@(s.ArtUrl is null ? null : Art.ExternalKey(s.ArtUrl))" Size="44" /></button>
-                <span class="track-text"><button type="button" class="track-title link-btn open-song" @onpointerdown="() => Ahead.Down(AheadKey(s))" @onclick="() => GetSong(s)">@s.Title</button><span class="track-sub">@s.Artist@(s.Album.Length > 0 ? " · " + s.Album : "")@if (MoreVersions(s) is > 0 and var more) { <text> · </text><button type="button" class="link-btn versions" aria-expanded="false" @onclick="() => openVersions.Add(VersionKey(s))">+@more version@(more == 1 ? "" : "s")</button> }</span>@if (jb is { Stage: DownloadStage.Failed }) { <span class="track-dl bad"><i aria-hidden="true"></i>@DownloadWords.For(jb.Stage, jb.Message, isAdmin)</span> } else { <DownloadTag Session="Session" Artist="@s.Artist" Title="@s.Title" /> }</span>
+                <span class="track-text"><button type="button" class="track-title link-btn open-song" @onpointerdown="() => Ahead.Down(AheadKey(s))" @onclick="() => GetSong(s)">@s.Title</button><span class="track-sub">@s.Artist@(s.Album.Length > 0 ? " · " + s.Album : "")@if (MoreVersions(s) is > 0 and var more) { <text> · </text><button type="button" class="link-btn versions" aria-expanded="false" @onclick="() => openVersions.Add(VersionKey(s))">+@more version@(more == 1 ? "" : "s")</button> }</span></span>
             </span>
             <span class="track-time">@Time(s.DurationMs / 1000.0)</span>
             <span class="track-actions">
-            <button class="icon-btn sc-go" aria-label="Play @s.Title" title="Play" @onpointerdown="() => Ahead.Down(AheadKey(s))" @onclick="() => GetSong(s)"><Icon Name="play" Size="18" /></button>
+            <button class="icon-btn sc-go @(Busy(s) ? "busy" : "")" aria-label="Play @s.Title" title="Play" @onpointerdown="() => Ahead.Down(AheadKey(s))" @onclick="() => GetSong(s)"><Icon Name="play" Size="18" /></button>
             <span class="dl-more">
                 <button class="icon-btn" aria-haspopup="menu" aria-expanded="@((dlMenu == hiKey) ? "true" : "false")" aria-label="@MoreLabel(s.Title)" @onclick="() => dlMenu = dlMenu == hiKey ? null : hiKey" title="@MoreLabel(s.Title)"><Icon Name="lines" Size="20" /></button>
                 @if (dlMenu == hiKey)
                 {
                     <button class="scrim" aria-label="Close" @onclick="() => dlMenu = null"></button>
                     <div class="dl-menu" role="menu">
-                        @if (Downloads.Allowed) { <button role="menuitem" disabled="@(!Session.Services.Any || jb is { Finished: false } || inLib)" @onpointerdown="() => Ahead.Down(AheadKey(s))" @onclick="() => { dlMenu = null; _ = GetSong(s); }"><Icon Name="download" Size="16" />Download</button> }
+                        @* (no Download here: a tap plays it and saves it to the library as it plays; owner, 10 Dec night: "not 'download'") *@
                         @if (isAdmin && Downloads.Allowed && Session.Services.SoulseekReady) { <button role="menuitem" class="hi" disabled="@(jb is { Finished: false } || inLib)" @onclick="() => { dlMenu = null; hiAsk = hiKey; }"><span aria-hidden="true">✦</span> Hi-Res download…</button> }
                         <a role="menuitem" href="https://www.youtube.com/results?search_query=@Uri.EscapeDataString(s.Artist + " " + s.Title)" target="_blank" rel="noopener" @onclick="() => dlMenu = null">Find on YouTube</a>
                     </div>
@@ -353,7 +419,16 @@ else
         if (next == q) return;
         q = next;
         pending?.Cancel();
-        webSongs = []; webAlbums = []; webPaused = false; openVersions.Clear(); preAlbum = null; preSong = null; copiesOpen = false;
+        linkMode = LooksLikeLink(next); linkSong = null; linkList = null; linkRows = []; linkAsk = null;
+        if (linkMode)
+        {
+            pending?.Cancel();
+            var lc = pending = new CancellationTokenSource();
+            linkBusy = true; webBusy = false; webSongs = []; webAlbums = []; lists = [];
+            _ = ReadLink(next, lc.Token);
+            return;
+        }
+        webSongs = []; webAlbums = []; webPaused = false; pinned = []; openVersions.Clear(); preAlbum = null; preSong = null; copiesOpen = false;
         askedSong = q.Length < 2 ? null : SearchLayout.AskedSong(q, Lib.Search(q, Session.SearchBoost()).Songs.FirstOrDefault()?.Title);
         if (q.Length < 2) { webBusy = false; lists = []; return; }
         // our own lists at once only when they are built already; otherwise LoadLists builds them in the background
@@ -377,18 +452,26 @@ else
         _ = LoadLists(q, cts.Token);
     }
 
+    static bool LooksLikeLink(string s) => s.StartsWith("https://", StringComparison.OrdinalIgnoreCase) && !s.Contains(' ')
+        && (LinkSongs.Recognise(s) is not null || PlaylistLinks.Recognise(s) is not null);
+
     async Task SearchWeb(string query, CancellationToken ct)
     {
         try
         {
+            // the songs show the moment they come (about 0.3 s), the albums after them: they were waited for together, about 0.6 s (10 Dec)
+            var t0 = System.Diagnostics.Stopwatch.StartNew();
             var songs = await Catalog.SongsAsync(query, 20, ct);
-            var albums = await Catalog.AlbumsWithTopAsync(query, songs.FirstOrDefault(), ct);
             // what the library already has isn't offered again
             // (the library's own match index, not every song's key worked out again on each search)
-            var haveAlbums = Lib.Albums.Select(a => a.Tracks[0].AlbumKey).ToHashSet();
             webSongs = songs.Where(s => Lib.Find(s.Title, s.Artist) is null).ToList();
             ResolveAhead(webSongs);
             askedSong = SearchLayout.AskedSong(query, Lib.Search(query, Session.SearchBoost()).Songs.FirstOrDefault()?.Title);
+            var songsMs = t0.ElapsedMilliseconds;
+            await InvokeAsync(StateHasChanged);
+            var albums = await Catalog.AlbumsWithTopAsync(query, songs.FirstOrDefault(), ct);
+            var haveAlbums = Lib.Albums.Select(a => a.Tracks[0].AlbumKey).ToHashSet();
+            Microsoft.Extensions.Logging.LoggerExtensions.LogInformation(Log, "Search: catalog songs in {Songs} ms, albums by {All} ms", songsMs, t0.ElapsedMilliseconds);
             webAlbums = albums.Where(a => !haveAlbums.Contains(Matching.PrimaryArtist(a.Artist) + "|" + Matching.AlbumNorm(a.CleanTitle))).ToList();
             webBusy = false;
             await InvokeAsync(StateHasChanged);

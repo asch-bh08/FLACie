@@ -38,7 +38,7 @@ else if (!Bare && found is { Count: > 0 } list)
                     </button>
                     <span class="track-time">@(t.DurationMs > 0 ? $"{t.DurationMs / 60000}:{t.DurationMs / 1000 % 60:00}" : "")</span>
                     <span class="track-actions">
-                        <button type="button" class="icon-btn sc-go" aria-label="@("Play " + t.Title)" title="Play" @onpointerdown="() => Ahead.Down(StreamAhead.Key(tt.Artist, tt.Title, tt.Url))" @onclick="() => Get(tt)"><Icon Name="play" Size="18" /></button>
+                        <button type="button" class="icon-btn sc-go @(busy.Contains(t.Url) ? "busy" : "")" aria-label="@("Play " + t.Title)" title="Play" @onpointerdown="() => Ahead.Down(StreamAhead.Key(tt.Artist, tt.Title, tt.Url))" @onclick="() => Get(tt)"><Icon Name="play" Size="18" /></button>
                     </span>
                 </li>
             }
@@ -131,7 +131,14 @@ else if (!Bare && found is { Count: > 0 } list)
         finally { loading = false; StateHasChanged(); }
     });
 
+    /// <summary>Songs tapped and still being found: a small spinner on their play button, nothing more (owner, 10 Dec night).</summary>
+    readonly HashSet<string> busy = [];
     async Task Get(Remixes.Track t)
+    {
+        busy.Add(t.Url);
+        try { await GetNow(t); } finally { busy.Remove(t.Url); StateHasChanged(); }
+    }
+    async Task GetNow(Remixes.Track t)
     {
         // saved to the library as it plays (once: a second tap only plays it again)
         if (asked.Add(t.Url) && Downloads.Allowed && Session.Services.Any) Downloads.Link(Session, t.Url, t.Title, t.Artist, t.ArtUrl);

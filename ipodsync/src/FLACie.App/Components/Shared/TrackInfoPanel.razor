@@ -79,21 +79,14 @@ else
         @* the visualisers: their own tab (owner, 10 Dec), or under the details when both are shown *@
         <section class="viz-sec" aria-label="Visualisers">
             @if (Part != "viz") { <h4>Visualisers</h4> }
-        <div class="graph-box">
-            @* the tabs scroll sideways: arrows at both ends and the mouse wheel (owner, 12 Nov: "I can't reach the last graph") *@
-            <div class="graph-tabs-row">
-                <button type="button" class="graph-tabs-arrow prev" aria-label="Earlier graphs" onclick="this.parentElement.querySelector('.graph-tabs').scrollBy({ left: -240, behavior: 'smooth' })" title="Earlier graphs"><Icon Name="chevron-left" Size="18" /></button>
-                <div class="graph-tabs" role="tablist" aria-label="Graph to show" onwheel="if (Math.abs(event.deltaY) > Math.abs(event.deltaX) && this.scrollWidth > this.clientWidth) { event.preventDefault(); this.scrollLeft += event.deltaY; }">
-                    @foreach (var (id, name) in Picks())
-                    {
-                        var m = id;
-                        <button role="tab" class="gtab @(mode == m ? "on" : "")" aria-selected="@((mode == m) ? "true" : "false")" @onclick="() => Pick(m)">@name</button>
-                    }
-                </div>
-                <button type="button" class="graph-tabs-arrow next" aria-label="More graphs" onclick="this.parentElement.querySelector('.graph-tabs').scrollBy({ left: 240, behavior: 'smooth' })" title="More graphs"><Icon Name="chevron-right" Size="18" /></button>
-            </div>
+        @* the graphs page, a whole new design (owner, 10 Dec: "have it like a whole new thing fitting the space, doesn't look blocky, make it easy
+           to switch graphs"): the graph fills the panel; its name big with ‹ › to step through them, a quiet strip of every graph's name under it
+           (scrolled or swiped, the one shown in the middle), ←/→ while the graphs have focus and a swipe across the graph also step *@
+        <div class="graph-box gs" tabindex="-1" onkeydown="if ((event.key === 'ArrowRight' || event.key === 'ArrowLeft') && !event.target.closest('input')) { event.preventDefault(); this.querySelector('.gs-step.' + (event.key === 'ArrowRight' ? 'next' : 'prev'))?.click(); }">
             <div class="graph-head">
-                <h4>@Title</h4>
+                <button type="button" class="gs-step prev" aria-label="Previous graph" title="Previous graph" @onclick="() => Step(-1)"><Icon Name="chevron-left" Size="22" /></button>
+                <span class="gs-name"><h4>@Title</h4><small class="gs-count">@(PickIndex() + 1) of @Picks().Count()</small></span>
+                <button type="button" class="gs-step next" aria-label="Next graph" title="Next graph" @onclick="() => Step(1)"><Icon Name="chevron-right" Size="22" /></button>
                 @if (mode == "rate") { <span class="tag">From the file</span> }
                 else
                 {
@@ -113,7 +106,7 @@ else
             }
             else if (unavailable) { <p class="viz-off">The live graphs aren't available in this browser.</p> }
             else if (onData && !allowData) { <p class="viz-off">The live graphs are paused on mobile data: they stream a second copy of the song, about as much data again. <button type="button" class="btn ghost" @onclick="ShowAnyway">Show anyway</button></p> }
-            else { <canvas id="viz" class="viz @mode @(Info?.HiRes == true ? "tall" : "")" role="img" aria-label="@Title" onclick="flacie.graphFull(this.closest('.graph-box'), true)"></canvas> }
+            else { <div class="gs-graph"><canvas id="viz" class="viz @mode @(Info?.HiRes == true ? "tall" : "")" role="img" aria-label="@Title" onpointerdown="this.dataset.x = event.clientX" onpointerup="const dx = event.clientX - (+this.dataset.x || event.clientX); if (Math.abs(dx) > 48 && event.pointerType !== 'mouse') { this.dataset.sw = 1; this.closest('.graph-box').querySelector('.gs-step.' + (dx < 0 ? 'next' : 'prev'))?.click(); }" onclick="if (this.dataset.sw) { delete this.dataset.sw; return; } flacie.graphFull(this.closest('.graph-box'), true)"></canvas></div> }
             @* in full screen: the song and a seek bar under the graph (owner, 11 Nov: "add a seek bar and title in them") *@
             <div class="graph-now">
                 <span class="graph-song"><b>@Track.Title</b><small>@Track.Artist</small></span>
@@ -131,6 +124,13 @@ else
                     <input type="range" min="0" max="@Math.Max(1, Player.Duration)" step="1" value="@hold.Value(Player.Position)" aria-label="Seek" style="--fill:@Fill()%" @onpointerdown="hold.Press" @onpointerup="hold.Release" @onpointercancel="hold.Release" @oninput="hold.Input" @onchange="Seek" />
                     <span>@Clock(Player.Duration)</span>
                 </span>
+            </div>
+            <div class="graph-tabs gs-strip" role="tablist" aria-label="Graph to show" onwheel="if (Math.abs(event.deltaY) > Math.abs(event.deltaX) && this.scrollWidth > this.clientWidth) { event.preventDefault(); this.scrollLeft += event.deltaY; }">
+                @foreach (var (id, name) in Picks())
+                {
+                    var m = id;
+                    <button role="tab" class="gtab @(mode == m ? "on" : "")" aria-selected="@((mode == m) ? "true" : "false")" @onclick="() => Pick(m)">@name</button>
+                }
             </div>
             <p class="graph-hint">@Hint</p>
         </div>
@@ -272,6 +272,9 @@ else
         return d.TotalSeconds < 60 ? "just now" : d.TotalMinutes < 60 ? $"{(int)d.TotalMinutes} min ago" : d.TotalHours < 24 ? $"{(int)d.TotalHours} h ago" : d.TotalDays < 2 ? "yesterday" : $"{(int)d.TotalDays} days ago";
     }
     void Pick(string m) { mode = m; shown = null; }
+    int PickIndex() { var i = 0; foreach (var (id, _) in Picks()) { if (id == mode) return i; i++; } return 0; }
+    /// <summary>‹ and › on the graphs page, and ←/→ or a swipe: the next or previous graph, round from the last to the first.</summary>
+    void Step(int by) { var all = Picks().Select(p => p.Id).ToList(); if (all.Count == 0) return; Pick(all[((PickIndex() + by) % all.Count + all.Count) % all.Count]); }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -287,7 +290,7 @@ else
             if (Part == "viz" && (Loading || info is null)) info = Loading ? vizInfo : null;
             await Safe(() => Js.InvokeVoidAsync("flacie.times").AsTask());
             if (outRate < 0) { try { outRate = await Js.InvokeAsync<double>("flacie.outputRate"); } catch (Exception) { outRate = 0; } StateHasChanged(); }
-            if (mode == "rate") { if (shown != "rate") { shown = "rate"; await Safe(() => Js.InvokeVoidAsync("flacie.vizStop").AsTask()); } return; }
+            if (mode == "rate") { if (shown != "rate") { shown = "rate"; await Safe(() => Js.InvokeVoidAsync("flacie.centreStrip").AsTask()); await Safe(() => Js.InvokeVoidAsync("flacie.vizStop").AsTask()); } return; }
             var key = mode + "|" + track.Path + "|" + (info?.SampleRateHz ?? 0);   // a new song can run at another rate, which needs a new graph
             if (shown == key || unavailable) return;
             if (metered is null) { try { metered = await Js.InvokeAsync<bool>("flacie.metered"); } catch (Exception) { metered = false; } if (onData) { StateHasChanged(); return; } }

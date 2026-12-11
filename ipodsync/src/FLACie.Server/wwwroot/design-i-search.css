@@ -90,3 +90,33 @@
 .sr-dl.sr-all { margin-top: 0; border-top: 0; }
 .sr-dl.sr-all .tracks .cover { opacity: 1; }
 .sr-dl.sr-all > .tracks + .tracks, .sr-dl.sr-all > .tracks + .sr-copies { margin-top: 0; }
+
+/* Search's one list (owner, 10 Dec: "merge them but still make it obvious which is local"; mark B, picked overnight as the least noisy):
+   the library's songs carry a small green tick on the cover's corner and "In your library" first in the line under the title.
+   The runs of library rows and catalog rows sit as one list, with no gap between them. */
+.sr-mixed > .tracks { margin: 0; }
+.sr-mixed > .tracks + .tracks { margin-top: 0; padding-top: 0; border-top: 0; }
+.own-cover { position: relative; display: inline-flex; flex: none; }
+.own-tick { position: absolute; right: -4px; bottom: -4px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center;
+  background: #4ee0a1; color: #0f1014; box-shadow: 0 0 0 2px var(--bg, #0f1014); }
+.own-tick svg { width: 11px; height: 11px; stroke-width: 3; }
+.own-line { color: #4ee0a1; font-weight: 600; }
+
+/* every row alike, whatever its source (owner, 10 Dec night: "it's just a song, not 'download' or loading this one"): the one sign that a tapped
+   song is still being found is a small ring turning on its play button */
+.sc-go.busy, .sr-go.busy { position: relative; }
+.sc-go.busy svg, .sr-go.busy svg { opacity: 0; }
+.sc-go.busy::after, .sr-go.busy::after { content: ""; position: absolute; inset: 0; margin: auto; width: 16px; height: 16px; border-radius: 50%;
+  border: 2px solid currentColor; border-right-color: transparent; animation: sr-turn .8s linear infinite; }
+@keyframes sr-turn { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .sc-go.busy::after, .sr-go.busy::after { animation-duration: 2.4s; } }
+.sc-end { font-size: 0; }
+
+/* a music link pasted into search (owner, 11 Dec): the song as one normal row, or a list with Play and Import */
+.sr-link{margin:8px 0 16px}
+.sr-link-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 10px}
+.sr-link-head>span{flex:1 1 200px;display:flex;flex-direction:column;min-width:0}
+.sr-link-head b{font-size:20px;overflow-wrap:anywhere}
+.sr-link-head small{color:var(--text-dim,#9aa)}
+.sr-link-wait{display:block;width:22px;height:22px;margin:24px auto;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;opacity:.6;animation:sr-turn .8s linear infinite}
+@media (prefers-reduced-motion:reduce){.sr-link-wait{animation-duration:2.4s}}

@@ -29,6 +29,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** A playlist or album link sent from Search's Import (owner, 11 Dec): put in the link box when the page opens. */
+internal var pendingImportLink: String? = null
+
 /**
  * Import music (owner, 30 Nov: "import playlists ... is this admin only, don't make it that", the web's /import): a page of its own for everyone,
  * one tap from the account menu. A playlist link or file goes to FLACie Web; songs you have are added at once and the rest are fetched where the
@@ -69,7 +72,7 @@ fun ImportScreen() {
                 KitTxt("Paste a playlist link", KitStyle.SECTION, ipod = 20f, weight = FontWeight.Bold)
                 KitTxt("From Spotify, Apple Music, YouTube, SoundCloud or Deezer (Share, then Copy link). Songs you have are added at once; the rest are found and downloaded on the server where your account is allowed.",
                     KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 6)
-                LinkImportBox(showProgress = true, onStarted = { scope.launch { refresh() } })
+                LinkImportBox(startWith = remember { pendingImportLink.also { pendingImportLink = null } }, showProgress = true, onStarted = { scope.launch { refresh() } })
                 KitTxt("Or a playlist file", KitStyle.SECTION, ipod = 20f, weight = FontWeight.Bold)
                 SmallButton("Choose a file", { pick.launch(arrayOf("*/*")) }, icon = Glyph.IMPORT)
                 msg?.let { KitTxt(it, KitStyle.SMALL, ipod = 13f, color = sc.accent, maxLines = 4) }

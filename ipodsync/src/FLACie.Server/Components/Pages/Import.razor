@@ -90,8 +90,11 @@
         </span>
     </li>;
 
+    /// <summary>A playlist or album link sent from Search's "Import" (owner, 11 Dec): put in the box, ready.</summary>
+    [SupplyParameterFromQuery(Name = "link")] public string? Link { get; set; }
     protected override async Task OnInitializedAsync()
     {
+        if (!string.IsNullOrWhiteSpace(Link) && PlaylistLinks.Recognise(Link) is not null) link = Link.Trim();
         await base.OnInitializedAsync();
         onChange = s => { if (ReferenceEquals(s, Session)) InvokeAsync(StateHasChanged); };
         Imports.Changed += onChange;

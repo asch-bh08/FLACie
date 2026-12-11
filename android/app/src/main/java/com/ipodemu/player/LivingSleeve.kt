@@ -53,6 +53,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -1105,15 +1106,33 @@ private fun SleeveOutline(label: String, on: Boolean, glyph: Glyph? = null, onCl
     }
 }
 
+/** A panel tab (Up next, Lyrics, Visualisers, Info): its word, dim until chosen; the chosen one bright with a short bar in the cover's colour
+ *  that grows in under it (260 ms; a plain fade with motion off). The web's .ls-seg, 10 Dec night. */
+@Composable
+private fun SleeveTab(label: String, on: Boolean, p: SleevePalette, onClick: () -> Unit) {
+    val still = !Tweaks.motion
+    val grow by animateFloatAsState(if (on) 1f else 0f, if (still) tween(150) else tween(260, easing = androidx.compose.animation.core.CubicBezierEasing(.2f, .8f, .2f, 1f)), label = "tab")
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        Modifier.height(48.dp).clip(shape).focusRing(shape)
+            .semantics { contentDescription = label; role = Role.Tab; selected = on }.clickable(onClick = onClick).padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        SText(label, size = 15f, weight = if (on) FontWeight.Bold else FontWeight.SemiBold, color = if (on) Ink else Ink.copy(alpha = .5f))
+        Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp).fillMaxWidth().height(3.dp)
+            .graphicsLayer { scaleX = if (still) 1f else grow; alpha = grow }.clip(RoundedCornerShape(2.dp)).background(p.main.value))
+    }
+}
+
 // ---- the panel: Lyrics | Up next | Info -----------------------------------------------------------------------------------
 
 @Composable
 private fun SleevePanel(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePalette, tab: String, onTab: (String) -> Unit, onClose: (() -> Unit)?, modifier: Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            // the web's three outlined tabs, in its order, the open one filled
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for ((id, label) in listOf("queue" to "Up next", "lyrics" to "Lyrics", "viz" to "Visualisers", "info" to "Info")) SleeveOutline(label, tab == id) { onTab(id) }
+            // the panel tabs, one new style as on the web (owner, 10 Dec night: "maybe just a different style"): words, the open one bright with a bar
+            Row(Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                for ((id, label) in listOf("queue" to "Up next", "lyrics" to "Lyrics", "viz" to "Visualisers", "info" to "Info")) SleeveTab(label, tab == id, p) { onTab(id) }
             }
             if (onClose != null) IconAction(Glyph.DOWN, "Back to the cover", onClose, tint = Ink, size = 48.dp, iconScale = .55f)
         }

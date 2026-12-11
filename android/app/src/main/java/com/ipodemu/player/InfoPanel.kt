@@ -45,6 +45,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -239,7 +245,9 @@ fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? 
     androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
         // a third of the panel (150-230 dp, 280 for Hi-Res) when the graph's card fits; in a short panel (the Info card on a small phone) shorter, not
         // under 96 dp, so the tabs, its name and the whole graph are on screen together (NowPlayingFit). The graph draws the same detail at any height
-        val graphH = if (part == "viz") (maxHeight.value * .5f).coerceIn(160f, 420f).dp   // the Visualisers button: the graph is what the page is for
+        // the Visualisers button's page: the graph takes the room left over by its name, the strip of names and the words (owner, 10 Dec night:
+        // "have it like a whole new thing fitting the space")
+        val graphH = if (part == "viz") (maxHeight.value - 230f).coerceIn(180f, 640f).dp
             else NowPlayingFit.infoGraphHeight(maxHeight.value, androidx.compose.ui.platform.LocalDensity.current.fontScale, info.hiRes).dp
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (part != "viz") {
@@ -309,7 +317,8 @@ fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? 
             if (part != "details") {
             if (part != "viz") MonoLabel("Visualisers", size = 11f, color = InfoDim, modifier = Modifier.padding(start = 4.dp, top = 8.dp).semantics { heading() })
             // the Visualisers button's page: no card, the graph on the moving ground (owner, 10 Dec evening, as on the web); under the details a card
-            Column((if (part == "viz") Modifier.fillMaxWidth().padding(vertical = 8.dp) else Modifier.softCard(toneC).padding(16.dp)), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (part == "viz") GraphsPage(graphs, mode, { mode = it }, { full = true }, graphH, info, analysis, snap.playing, accent, toneC, groundC)
+            else Column(Modifier.softCard(toneC).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for ((id, label) in graphs) {
                         val on = mode == id
@@ -358,6 +367,63 @@ fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? 
         }
     }
     if (full && part != "details") FullGraph(graphs.filter { it.first != "rate" }, mode, { mode = it }, { full = false }, analysis, snap.playing, accent, toneC, groundC, info.sampleRate, t, nav)
+}
+
+/**
+ * The graphs page, a whole new design (owner, 10 Dec night: "don't just remove the border, have it like a whole new thing fitting the space,
+ * doesn't look blocky, make it easy to switch graphs"), as the web's: the graph's name big with ‹ › either side and "3 of 14", the graph filling
+ * the room, a quiet strip of every graph's name under it (the one shown in the middle with the panel tabs' bar), a swipe across the graph steps.
+ */
+@Composable
+private fun GraphsPage(graphs: List<Pair<String, String>>, mode: String, onMode: (String) -> Unit, onFull: () -> Unit, graphH: androidx.compose.ui.unit.Dp,
+    info: AudioInfo, analysis: LiveAnalysis, playing: Boolean, accent: Color, toneC: Color, groundC: Color) {
+    val i = graphs.indexOfFirst { it.first == mode }.coerceAtLeast(0)
+    fun step(by: Int) { if (graphs.isNotEmpty()) onMode(graphs[((i + by) % graphs.size + graphs.size) % graphs.size].first) }
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            GraphStep(false) { step(-1) }
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                SerifTitle(graphTitle(mode), size = 30f, color = InfoInk)
+                MonoLabel("${i + 1} of ${graphs.size}" + if (mode == "rate") " · from the file" else " · live", size = 10.5f, color = InfoDim)
+            }
+            GraphStep(true) { step(1) }
+            if (mode != "rate") Box(Modifier.size(44.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = "Full screen"; role = androidx.compose.ui.semantics.Role.Button }
+                .clickable(onClick = onFull), contentAlignment = Alignment.Center) { ExpandIcon(InfoInk) }
+        }
+        Box(Modifier.fillMaxWidth().clickable(enabled = mode != "rate", onClickLabel = "Full screen", onClick = onFull).pointerInput(mode) {
+            var dx = 0f
+            detectHorizontalDragGestures(onDragStart = { dx = 0f }, onDragEnd = { if (dx < -60f) step(1) else if (dx > 60f) step(-1) }) { c, d -> c.consume(); dx += d }
+        }) {
+            if (mode == "rate") RateBars(info.kbps, accent)
+            else Box(Modifier.unboxed(accent)) { LiveGraph(mode, analysis, playing, graphH, accent, toneC, groundC) }
+        }
+        // the strip of names: scrolled sideways, the one shown slides to the middle
+        val strip = rememberScrollState()
+        val pos = remember { mutableMapOf<String, Pair<Int, Int>>() }
+        var width by remember { mutableIntStateOf(0) }
+        LaunchedEffect(mode, width) { pos[mode]?.let { (x, w) -> strip.animateScrollTo((x - (width - w) / 2).coerceAtLeast(0)) } }
+        Row(Modifier.fillMaxWidth().onSizeChanged { width = it.width }.horizontalScroll(strip).padding(horizontal = 120.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            for ((id, label) in graphs) {
+                val on = mode == id
+                Box(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp))
+                    .onGloballyPositioned { c -> pos[id] = c.positionInParent().x.toInt() to c.size.width }
+                    .semantics { contentDescription = label; role = androidx.compose.ui.semantics.Role.Tab; selected = on }
+                    .clickable { onMode(id) }.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                    KitTxt(label, KitStyle.SMALL, ipod = 14f, color = if (on) InfoInk else InfoInk.copy(alpha = .45f), weight = if (on) FontWeight.Bold else FontWeight.Medium)
+                    if (on) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp).fillMaxWidth().height(2.dp).clip(RoundedCornerShape(1.dp)).background(accent))
+                }
+            }
+        }
+        KitTxt(hint(mode, info.sampleRate), KitStyle.SMALL, ipod = 12.5f, color = InfoDim, maxLines = 8, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp), align = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun GraphStep(next: Boolean, onClick: () -> Unit) {
+    Box(Modifier.size(44.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = if (next) "Next graph" else "Previous graph"; role = androidx.compose.ui.semantics.Role.Button }
+        .clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        GlyphIcon(Glyph.CHEVRON, Modifier.size(20.dp).graphicsLayer { rotationZ = if (next) 0f else 180f }, InfoInk)
+    }
 }
 
 /** One live graph on the whole screen, any phone and either way round: its name and Live at the top, the other graphs as tabs (or swipe), ✕ or Back to close. */

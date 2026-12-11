@@ -84,6 +84,19 @@ fun songKey(title: String, artist: String): String {
 }
 val Track.songKey: String get() = songKey(title, artist)
 
+private val bracketedPart = Regex("""[(\[]([^)\]]*)[)\]]""")
+private val otherRecording = Regex("""\b(?:mix|remix|vocal|dub|live|acoustic|instrumental|club|extended|rework|bootleg|vip|unplugged|demo|karaoke|a ?cappella|acapella|reprise|re-?original|re-?recorded|version)\b""", RegexOption.IGNORE_CASE)
+private val plainNote = Regex("""^\s*(?:\d{4}\s+)?(?:(?:digital(?:ly)?\s+)?remaster(?:ed)?(?:\s+version)?|(?:radio|single|album|original|short|video)\s+(?:edit|mix|version)|7\s*(?:''|"|”|-?\s*inch)\s*(?:single\s+)?(?:mix|edit|version)?|mono|stereo|explicit|clean|edit)(?:\s+\d{4})?\s*$""", RegexOption.IGNORE_CASE)
+/** Which recording a title names, from its bracketed and " - " parts: "" for the song itself (a radio edit, a 7" mix, a remaster count as that), else
+ *  those parts ("janice robinson vocal"). The web's Matching.Recording, line for line. */
+fun recording(title: String): String {
+    val parts = ArrayList<String>()
+    for (m in bracketedPart.findAll(title)) parts += m.groupValues[1]
+    val dash = title.indexOf(" - ")
+    if (dash > 0) parts += title.substring(dash + 3).replace(bracketedPart, " ").split(" - ")
+    return parts.filter { otherRecording.containsMatchIn(it) && !plainNote.matches(it) }.map(::normTitle).filter { it.isNotEmpty() }.distinct().sorted().joinToString("/")
+}
+
 private val compilationName = Regex("""\b(?:greatest\s+hits|best\s+of|the\s+singles|singles\s+\d|collection|anthology|essential|ultimate|hits\s+hits|anthems|now\s+that'?s\s+what|the\s+very\s+best|gold(?:\s+collection)?$|\d+\s+(?:golden\s+)?(?:greats|hits)|classics|story|produced\s+by|presents\s+the\s+best)\b|[(\[]\s*(?:cd|disc)\s*\d+\s*[)\]]""", RegexOption.IGNORE_CASE)
 /** A best-of or various-artists compilation: where one copy of a song is meant, the copy on its own album wins over it (owner, 13 Nov: Voodoo People
  *  showed the singles collection's cover). The web's Matching.IsCompilation. */

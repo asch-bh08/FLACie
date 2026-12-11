@@ -70,16 +70,18 @@ test('a file import shows as one compact row: name, source, how many added, date
   expect(await noSideScroll(page)).toBe(true);
 });
 
-test('a SoundCloud song link pasted into Search offers to get just that song', async ({ page }) => {
+// owner, 11 Dec: a song link in search is one normal row that plays on a tap (no "Get this song" card); offline, it is named from its address
+test('a SoundCloud song link pasted into Search shows as one playable row', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await signIn(page);
   await page.goto('/search?q=' + encodeURIComponent('https://soundcloud.com/someproducer/dreamer-remix?si=abc'));
   const card = page.getByTestId('song-link');
   await expect(card).toBeVisible({ timeout: 20_000 });
-  await expect(card).toContainText('A song from SoundCloud');
-  await expect(card).toContainText('soundcloud.com/someproducer/dreamer-remix');
-  await expect(card.getByRole('button', { name: 'Get this song' })).toBeVisible();
-  // a set is a playlist, not one song: no card
+  await expect(card).toContainText('Dreamer Remix');
+  // one catalog (owner, 11 Dec): no word of where it comes from
+  await expect(card).not.toContainText('SoundCloud');
+  await expect(card).not.toContainText('Get this song');
+  // a set is a playlist, not one song: no song row
   await page.goto('/search?q=' + encodeURIComponent('https://soundcloud.com/someproducer/sets/summer'));
   await page.waitForTimeout(1500);
   await expect(page.getByTestId('song-link')).toHaveCount(0);

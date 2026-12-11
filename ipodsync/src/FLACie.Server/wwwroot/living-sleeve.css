@@ -1336,8 +1336,9 @@ body.np-open .dj-bar { display: none; }
 @media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
   .ls.lyrics-tab .ls-lyrics, .ls.lyrics-tab .ls .ls-lyrics { font-size: clamp(28px, 2.9vw, 42px); font-weight: 700; line-height: 1.15; letter-spacing: -.01em; gap: .9em; }
   .ls.lyrics-tab .ls-lyrics li { max-width: 22em; }
-  .ls.lyrics-tab .ls-panel { -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 22%, #000 72%, transparent 100%);
-    mask-image: linear-gradient(180deg, transparent 0%, #000 22%, #000 72%, transparent 100%); }
+  /* (a clear band at the top first, under the tabs: 1z-np-tidy) */
+  .ls.lyrics-tab .ls-panel { -webkit-mask-image: linear-gradient(180deg, transparent, transparent 44px, #000 22%, #000 72%, transparent 100%);
+    mask-image: linear-gradient(180deg, transparent, transparent 44px, #000 22%, #000 72%, transparent 100%); }
 }
 
 /* the graph with no box: a soft glow in the cover's colour, its left and right edges fading out, one thin line under it in place of a frame */
@@ -1354,3 +1355,64 @@ body.np-open .dj-bar { display: none; }
   .ls .ls-lyrics.synced:has(li.cur) li { filter: none !important; transition: opacity .15s ease, color .15s ease; }
   .ls .ls-cover { scale: 1; }
 }
+
+/* ---- The graphs page, a whole new design (owner, 10 Dec night: "don't just remove the border, have it like a whole new thing fitting the
+   space, doesn't look blocky, make it easy to switch graphs"). The graph fills the panel; its name is big with ‹ › either side; a quiet
+   strip of every graph's name under it, the one shown in the middle and bright; ←/→ and a swipe across the graph step too. ---- */
+.graph-box.gs .graph-head { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; row-gap: 6px; }
+.graph-box.gs .gs-name { display: flex; flex-direction: column; align-items: center; min-width: 7.5em; padding: 0 4px; }
+.graph-box.gs .gs-name h4 { margin: 0; font-family: var(--ls-display, "Instrument Serif", Georgia, serif); font-weight: 400; font-size: clamp(24px, 2.3vw, 34px);
+  letter-spacing: 0; text-transform: none; color: #fff; line-height: 1.05; white-space: nowrap; }
+.graph-box.gs .gs-count { font: 500 10.5px/1.4 var(--ls-mono, "DM Mono", ui-monospace, monospace); letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.5); }
+.graph-box.gs .gs-step { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 0; background: none; color: rgba(255,255,255,.72);
+  display: grid; place-items: center; cursor: pointer; transition: background .2s, color .2s; }
+.graph-box.gs .gs-step:hover, .graph-box.gs .gs-step:focus-visible { background: rgba(255,255,255,.08); color: #fff; }
+.graph-box.gs .graph-head .tag { margin-left: auto; }
+.graph-box.gs .gs-strip { position: relative; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 0;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
+.graph-box.gs .gs-strip::-webkit-scrollbar { display: none; }
+.graph-box.gs .gs-strip::before, .graph-box.gs .gs-strip::after { content: ""; flex: 0 0 40%; }
+.graph-box.gs .gs-strip .gtab { flex: none; min-height: 44px; padding: 0 12px; border: 0; border-radius: 22px; background: none; white-space: nowrap;
+  font: 500 14px/1 inherit; font-family: inherit; color: rgba(255,255,255,.45); cursor: pointer; transition: color .25s, background .25s; }
+.graph-box.gs .gs-strip .gtab:hover { color: rgba(255,255,255,.8); }
+.graph-box.gs .gs-strip .gtab { position: relative; }
+.graph-box.gs .gs-strip .gtab.on { color: #fff; font-weight: 600; background: none; }
+/* the panel tabs' bar (below), so the page's two pickers read as one family */
+.graph-box.gs .gs-strip .gtab::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 6px; height: 2px; border-radius: 2px; background: var(--np-accent, #fff);
+  transform: scaleX(0); opacity: 0; transition: transform .26s cubic-bezier(.2,.8,.2,1), opacity .26s; }
+.graph-box.gs .gs-strip .gtab.on::after { transform: scaleX(1); opacity: 1; }
+.graph-box.gs .graph-hint { color: rgba(255,255,255,.55); font-size: 13px; line-height: 1.5; max-width: 62ch; margin: 0 auto; text-align: center; }
+/* on its own tab the graph takes the whole panel: no fixed strip height in a big empty page */
+.ls.viz-tab .ls-panel { display: flex; flex-direction: column; padding-bottom: 28px; }
+.ls.viz-tab .ls-viz, .ls.viz-tab .ls-viz > .info, .ls.viz-tab .ls-viz .viz-sec { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.ls.viz-tab .graph-box.gs { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 16px; padding: 0; background: none; border: 0; }
+/* the canvas sits in a box that takes the room, so its own pixel size never feeds back into the layout (a sharp graph, 1z-np-fits-all) */
+.graph-box .gs-graph { display: contents; }
+.ls.viz-tab .graph-box.gs .gs-graph { display: block; position: relative; flex: 1 1 0; min-height: 120px; }
+.ls.viz-tab .graph-box.gs .gs-graph .viz { position: absolute; inset: 0; width: 100%; height: 100% !important; }
+/* full screen: the graph's box takes the full-screen grid's graph row, so the names and the controls stay on screen */
+.ls.viz-tab .graph-box.gs:fullscreen .gs-graph, .ls.viz-tab .graph-box.gs.full .gs-graph, .graph-box.gs:fullscreen .gs-graph, .graph-box.gs.full .gs-graph { display: block; position: relative; grid-row: 3; min-height: 0; flex: none; }
+.graph-box.gs:fullscreen .gs-graph .viz, .graph-box.gs.full .gs-graph .viz { position: absolute; inset: 0; width: 100%; height: 100% !important; }
+/* (".ls" too: the Visualisers tab's own rules for the box are more specific than ":fullscreen" alone) */
+.ls.viz-tab .graph-box.gs:fullscreen, .ls.viz-tab .graph-box.gs.full, .ls .graph-box.gs:fullscreen, .ls .graph-box.gs.full, .graph-box.gs:fullscreen, .graph-box.gs.full { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; flex: none; }
+.ls .graph-box.gs:fullscreen .graph-head, .ls .graph-box.gs.full .graph-head, .graph-box.gs:fullscreen .graph-head, .graph-box.gs.full .graph-head { grid-row: 1; }
+.ls .graph-box.gs:fullscreen .gs-strip, .ls .graph-box.gs.full .gs-strip, .graph-box.gs:fullscreen .gs-strip, .graph-box.gs.full .gs-strip { grid-row: 2; min-width: 0; margin: 0; }
+.ls .graph-box.gs:fullscreen .graph-now, .ls .graph-box.gs.full .graph-now, .graph-box.gs:fullscreen .graph-now, .graph-box.gs.full .graph-now { grid-row: 4; }
+.ls .graph-box.gs:fullscreen .graph-hint, .ls .graph-box.gs.full .graph-hint, .graph-box.gs:fullscreen .graph-hint, .graph-box.gs.full .graph-hint { display: none; }
+.ls.viz-tab .graph-box.gs .bars { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; }
+@media (prefers-reduced-motion: reduce) { .graph-box.gs .gs-step, .graph-box.gs .gs-strip .gtab { transition: none; } }
+
+/* ---- Now Playing's panel tabs, one new style (owner, 10 Dec night: "maybe just a different style because it would be weird them changing
+   all the time"): words, not boxes; the chosen one bright with a short bar under it that grows in. The same on every size. ---- */
+.ls .ls-seg { display: flex; gap: 2px; padding: 0; background: none; border-radius: 0; }
+.ls .ls-seg button { position: relative; height: 44px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: none;
+  color: rgba(255,255,255,.5); font: inherit; font-size: 15px; font-weight: 600; letter-spacing: .01em; cursor: pointer; transition: color .25s ease, background .25s ease; }
+.ls .ls-seg button:hover { color: rgba(255,255,255,.85); background: rgba(255,255,255,.05); }
+.ls .ls-seg button.on { color: #fff; background: none; border-color: transparent; font-weight: 700; }
+.ls .ls-seg button::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 4px; height: 3px; border-radius: 2px; background: var(--np-accent, #fff);
+  transform: scaleX(0); opacity: 0; transition: transform .26s cubic-bezier(.2,.8,.2,1), opacity .26s; }
+.ls .ls-seg button.on::after { transform: scaleX(1); opacity: 1; }
+.ls .ls-seg button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+@media (max-width: 760px) { .ls .ls-seg button { padding: 0 10px; font-size: 14px; } .ls .ls-seg button::after { left: 10px; right: 10px; } }
+@media (max-width: 380px) { .ls .ls-seg button { padding: 0 8px; font-size: 13.5px; } .ls .ls-seg button::after { left: 8px; right: 8px; } }
+@media (prefers-reduced-motion: reduce) { .ls .ls-seg button, .ls .ls-seg button::after { transition: opacity .15s; } }

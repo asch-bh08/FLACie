@@ -343,11 +343,12 @@ var listsUnder = sideSongs > 0 && (plays.Count > 0 || Made.Count > 0) && Shows("
     }
 }
 @* the songs under the Top result, without it again (owner, 25 Nov: "wasted space") *@
-@if ((listSongs.Count > sideSongs || moreSongs.Count > 0) && Shows("songs"))
+@if ((listSongs.Count > sideSongs || moreSongs.Count > 0 || (SongsList is not null && ranked)) && Shows("songs"))
 {
     <section aria-label="Songs" class="sr-section">
         <h2 class="section k-section">@((MarkupString)(sideSongs > 0 ? "More <i>songs</i>" : ranked ? "<i>Songs</i>" : "Recently added <i>songs</i>"))</h2>
-        @if (listSongs.Count > sideSongs) { <TrackList Tracks="listSongs.Skip(sideSongs).Take(Math.Max(0, listShown - sideSongs)).ToList()" PlayContext="@context" Single="true" ThumbSize="48" KindTag="@(ranked ? "Song" : null)" /> }
+        @if (SongsList is not null && ranked) { @SongsList(listSongs.Skip(sideSongs).Take(Math.Max(0, listShown - sideSongs)).ToList()) }
+        else if (listSongs.Count > sideSongs) { <TrackList Tracks="listSongs.Skip(sideSongs).Take(Math.Max(0, listShown - sideSongs)).ToList()" PlayContext="@context" Single="true" ThumbSize="48" KindTag="@(ranked ? "Song" : null)" /> }
         @if (moreSongs.Count > 0)
         {
             @* more of the found songs' artists (and songs with one of the words typed): covers to tap, so a thin search still has plenty to play *@
@@ -455,6 +456,8 @@ var listsUnder = sideSongs > 0 && (plays.Count > 0 || Made.Count > 0) && Shows("
     /// <summary>The catalog's song titles (Search's "More music to download"), and how to draw one of them as the Top result.</summary>
     [Parameter] public IReadOnlyList<string> CatalogTitles { get; set; } = [];
     [Parameter] public RenderFragment<int>? CatalogTop { get; set; }
+    /// <summary>Search's one list (owner, 10 Dec): given the library's songs for the Songs section, it draws them mixed with the outside ones.</summary>
+    [Parameter] public RenderFragment<IReadOnlyList<Track>>? SongsList { get; set; }
     /// <summary>Shown right under that row (the Playlists filter's genres and its lists, when it is on).</summary>
     [Parameter] public RenderFragment? UnderKinds { get; set; }
     [Parameter] public bool ShowEmpty { get; set; } = true;

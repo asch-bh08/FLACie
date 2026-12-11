@@ -1,0 +1,81 @@
+namespace FLACie.Core;
+
+/// <summary>
+/// Radio stations for any search (owner, 10 Dec night: "GTA 6 Radio, a film, a genre, an artist"; mockup Radio.dc.html): endless mixes built from
+/// every playlist found for it on Spotify, Deezer and SoundCloud. Not live internet radio.
+///   Stations: the search's own ("GTA Radio", every list), then one for each theme two or more lists share ("GTA 6", "GTA San Andreas": the
+///   query's words in a list's name and the word after them), most lists first.
+///   Songs: pooled with no repeats (one version of a song), the ones most lists share first (a theme's core), each list's own order breaking ties
+///   round-robin so no one list takes over; the library's songs a step ahead, as they play at once.
+/// Ported to Kotlin (library/RadioStations.kt) so the phone builds the same stations.
+/// </summary>
+public static class RadioStations
+{
+    public sealed record Station(string Id, string Name, int Lists, IReadOnlyList<WebTrack> Songs);
+
+    /// <summary>The stations for a search, the search's own first; none when fewer than [minLists] lists with songs were found.</summary>
+    public static List<Station> For(string query, IEnumerable<WebPlaylist> lists, Func<string, string, bool> inLibrary, int max = 5, int minLists = 2)
+    {
+        var q = SearchRank.Words(query);
+        var withSongs = lists.Where(l => l.Tracks.Count > 0).GroupBy(l => l.Source + ":" + l.Id).Select(g => g.First()).ToList();
+        if (q.Length == 0 || withSongs.Count < minLists) return [];
+        var caps = Caps(withSongs);
+        var title = Title(query, caps);
+        var res = new List<Station> { new("radio:" + string.Join('-', q), title + " Radio", withSongs.Count, Pool(withSongs, inLibrary)) };
+        // themes: the query's words in the list's name and the one word after them ("gta 6 radio stations" -> "gta 6")
+        var themes = withSongs.Select(l => (Theme: Theme(q, l.Name), List: l)).Where(x => x.Theme is not null)
+            .GroupBy(x => string.Join(' ', x.Theme!)).Where(g => g.Count() >= 2).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal);
+        foreach (var g in themes)
+        {
+            if (res.Count >= max) break;
+            var name = Title(string.Join(' ', g.First().Theme!), caps);
+            res.Add(new("radio:" + g.Key.Replace(' ', '-'), name + " Radio", g.Count(), Pool(g.Select(x => x.List).ToList(), inLibrary)));
+        }
+        return res;
+    }
+
+    /// <summary>The words of [name] from the query's words through one more, when the name has the query's words in a row; else null.</summary>
+    static string[]? Theme(string[] q, string name)
+    {
+        var w = SearchRank.Words(name);
+        for (var i = 0; i + q.Length < w.Length; i++)
+        {
+            var hit = true;
+            for (var j = 0; j < q.Length && hit; j++) hit = w[i + j] == q[j];
+            if (!hit) continue;
+            var next = w[i + q.Length];
+            // "gta radio", "gta playlist", "gta songs": the list is the search's own station, not a theme
+            if (Filler.Contains(next)) return null;
+            return [.. w[i..(i + q.Length + 1)]];
+        }
+        return null;
+    }
+    static readonly HashSet<string> Filler = ["radio", "playlist", "playlists", "songs", "music", "mix", "soundtrack", "ost", "all", "best", "the", "and", "of", "hits", "station", "stations", "full", "complete", "official", "vibes", "tracks", "in", "for", "by"];
+
+    /// <summary>Every song of the lists once: the most shared first, the library's a step ahead, then round-robin through the lists' own orders.</summary>
+    public static List<WebTrack> Pool(IReadOnlyList<WebPlaylist> lists, Func<string, string, bool> inLibrary)
+    {
+        var seen = new Dictionary<string, (WebTrack T, int Count, int Turn, bool Mine)>();
+        var longest = lists.Count == 0 ? 0 : lists.Max(l => l.Tracks.Count);
+        var turn = 0;
+        for (var i = 0; i < longest; i++)
+            foreach (var l in lists)
+            {
+                if (i >= l.Tracks.Count) continue;
+                var t = l.Tracks[i];
+                if (t.Title.Length == 0) continue;
+                var k = Matching.SongKey(t.Title, t.Artist);
+                if (seen.TryGetValue(k, out var had)) { seen[k] = had with { Count = had.Count + 1 }; continue; }
+                seen[k] = (t, 1, turn++, inLibrary(t.Title, t.Artist));
+            }
+        // shared by more lists counts most; a song the library has counts as one list more (it plays at once)
+        return seen.Values.OrderByDescending(v => v.Count + (v.Mine ? 1 : 0)).ThenBy(v => v.Turn).Select(v => v.T).ToList();
+    }
+
+    /// <summary>Short words the list names spell in capitals ("GTA", "UK"): a station name keeps them so; any other word just gets a capital first letter ("San").</summary>
+    static HashSet<string> Caps(IEnumerable<WebPlaylist> lists) => lists.SelectMany(l => l.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        .Where(w => w.Length is >= 2 and <= 4 && w.All(char.IsLetter) && w.All(char.IsUpper)).ToHashSet();
+    static string Title(string words, HashSet<string> caps) => string.Join(' ', words.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries)
+        .Select(w => caps.Contains(w.ToUpperInvariant()) ? w.ToUpperInvariant() : Cap(w)));
+    static string Cap(string w) => w.Length == 0 ? w : w.All(c => !char.IsLetter(c) || char.IsUpper(c)) ? w : char.ToUpperInvariant(w[0]) + w[1..];
+}

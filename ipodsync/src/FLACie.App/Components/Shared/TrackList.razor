@@ -9,18 +9,19 @@
         var now = Player.Current?.Path == t.Path;
         var fmt = QuickFormats.Of(t);
         var picked = selected.Contains(idx);
-        <li class="track @(now ? "now" : "") @(picked ? "picked" : "")">
+        <li class="track @(now ? "now" : "") @(picked ? "picked" : "") @(Owned ? "owned" : "")">
             @if (selecting)
             {
                 <button class="track-pick" aria-pressed="@(picked ? "true" : "false")" aria-label="Select @t.Title" @onclick="() => Pick(idx)" title="Select @t.Title"><Icon Name="@(picked ? "check" : "plus")" Size="18" /></button>
             }
             <button class="track-main" data-np="@(now && Player.Playing)" @onclick="e => Main(e, idx)" aria-label="@(selecting ? "Tick " + t.Title : "Play " + t.Title + " by " + t.Artist)">
                 @if (Numbered) { <span class="track-no">@(t.TrackNo > 0 ? t.TrackNo : idx + 1)</span> }
+                else if (Owned) { <span class="own-cover"><Cover ArtKey="@(Art.KeyFor(t))" Size="@ThumbSize" /><span class="own-tick" aria-hidden="true"><Icon Name="check" Size="11" /></span></span> }
                 else { <Cover ArtKey="@(Art.KeyFor(t))" Size="@ThumbSize" /> }
                 <span class="track-text">
                     <span class="track-title">@Lib.DisplayTitle(t)</span>
                     @* the meaningful tags again, before the artist: a playlist on a phone shows them here instead of beside the time (design-i-playlists.css), as the phone app does *@
-                    <span class="track-sub">@if (KindTag is { Length: > 0 }) { <span class="kind-tag">@KindTag</span> }@if (fmt == "HI-RES") { <span class="track-tag hires">✦ Hi-Res</span> }@if (t.Source == TrackSource.Cloud) { <span class="track-tag cloud">@SourceLabel.Short(t.Source)</span> }@if (t.Source != TrackSource.Cloud) { <span class="track-src" aria-hidden="true">@SourceLabel.Short(t.Source)</span> }@t.Artist@(ShowAlbum && t.Album.Length > 0 ? " · " + t.Album : "")@(t.Year > 0 ? " · " + t.Year : "")</span>
+                    <span class="track-sub">@if (Owned) { <span class="own-line">In your library<span aria-hidden="true"> · </span></span> }@if (KindTag is { Length: > 0 }) { <span class="kind-tag">@KindTag</span> }@if (fmt == "HI-RES") { <span class="track-tag hires">✦ Hi-Res</span> }@if (t.Source == TrackSource.Cloud) { <span class="track-tag cloud">@SourceLabel.Short(t.Source)</span> }@if (t.Source != TrackSource.Cloud) { <span class="track-src" aria-hidden="true">@SourceLabel.Short(t.Source)</span> }@t.Artist@(ShowAlbum && t.Album.Length > 0 ? " · " + t.Album : "")@(t.Year > 0 ? " · " + t.Year : "")</span>
                     <DownloadTag Session="Session" Artist="@t.Artist" Title="@t.Title" Track="t" />
                 </span>
             </button>
@@ -96,6 +97,9 @@
     [Parameter] public int ThumbSize { get; set; } = 44;
     /// <summary>Play only the clicked song and let Autoplay carry on (search results hold several releases of one song, which must not queue up behind it).</summary>
     [Parameter] public bool Single { get; set; }
+    /// <summary>Search's one list (owner, 10 Dec: "make it obvious which is local"; mark B): a small tick on the cover and "In your library"
+    /// first in the line under the title, so the library's songs stand out among the outside ones around them.</summary>
+    [Parameter] public bool Owned { get; set; }
     [Parameter] public string? PlayContext { get; set; }
     /// <summary>The playlist the list is (its DJ key), so the playlist's DJ switch counts for what plays from it.</summary>
     [Parameter] public string? PlayContextId { get; set; }

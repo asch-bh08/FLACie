@@ -18,6 +18,13 @@ public interface ITapToEar
     Task<(long OffsetMs, double Gain)?> Align(UserSession s, string artist, string title, long durationMs, Track file, double streamAtSec, string url = "");
 }
 
+/// <summary>A music link pasted into search (owner, 11 Dec): the song a song link names, or the songs of a playlist or album link. Null when it can't be read.</summary>
+public interface ILinkReader
+{
+    Task<LinkSongs.Found?> SongAsync(LinkSongs.Ask ask, CancellationToken ct = default);
+    Task<ImportedPlaylist?> ListAsync(UserSession s, string url, CancellationToken ct = default);
+}
+
 /// <summary>Fetching songs and albums the library lacks, and how far each fetch has got (DownloadManager on the server).</summary>
 public interface IDownloads
 {

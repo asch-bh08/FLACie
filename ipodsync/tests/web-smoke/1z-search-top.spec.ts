@@ -105,11 +105,12 @@ test.describe.serial('the song asked for is the Top result', () => {
     await expect(top).toContainText('In your library');
     await expect(top.getByRole('button', { name: /^(Play|Pause) Heads Will Roll$/ })).toBeVisible();
     await expect(top.getByRole('button', { name: 'More for Heads Will Roll' })).toBeVisible();
-    // the catalog: the other song is a row; the song we have is not shown twice, and its other versions are folded under one small line
-    await expect(dl.locator('.track-title', { hasText: 'Heads Will Roll Tonight' })).toBeVisible();
+    // the catalog's other song is a row in the one Songs list, mixed with the library's (owner, 10 Dec); the song we have is not shown twice,
+    // and its other versions are folded under one small line
+    await expect(page.getByRole('region', { name: 'Songs', exact: true }).locator('.track-title', { hasText: 'Heads Will Roll Tonight' })).toBeVisible();
     await expect(dl.locator('.track-title', { hasText: /^Heads Will Roll( \(A-Trak Remix\))?$/ })).toHaveCount(0);
     // the catalog's other copies of the song are folded under one line (one the library has is not shown again: its own row is above)
-    const fold = dl.getByRole('button', { name: /Other copies to download \(\d+\)/ });
+    const fold = dl.getByRole('button', { name: /Other versions \(\d+\)/ });
     await expect(fold).toBeVisible();
     await fold.click();
     await expect(dl.locator('.sr-copies-list .track').first()).toBeVisible();
@@ -216,7 +217,8 @@ test('a song to download named exactly what was typed is the Top result over a p
   const top = page.getByRole('region', { name: 'Top result' });
   await expect(top.locator('.sr-hero-dl')).toBeVisible({ timeout: 45_000 });
   await expect(top).toContainText('Blitz');
-  await expect(top).toContainText('Not in your library yet');
+  // every row alike (owner, 11 Dec): only the songs you have are marked, so no "not in your library" words
+  await expect(top).not.toContainText('In your library');
   await expect(top).not.toContainText('Blitzkrieg');
-  await expect(page.getByRole('region', { name: 'Songs' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Songs', exact: true })).toBeVisible();
 });

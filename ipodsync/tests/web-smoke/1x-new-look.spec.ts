@@ -197,15 +197,25 @@ for (const [w, h] of [[1280, 720], [1440, 900]]) {
         await page.screenshot({ path: `test-results/graph-${cls}-${page.viewportSize()!.width}.png` });
       }
       await page.locator('.graph-full-btn').click();
-      await expect.poll(() => page.locator('#viz').evaluate((c) => c.getBoundingClientRect().height)).toBeLessThan(page.viewportSize()!.height * .5);
-      // the arrow reaches the graphs off the end of the row (owner, 12 Nov: "I can't reach the last graph")
-      const row = page.locator('.graph-tabs').first();
-      if (await row.evaluate((e) => e.scrollWidth > e.clientWidth + 2)) {
-        await page.locator('.graph-tabs-arrow.next').first().click();
-        await expect.poll(() => row.evaluate((e) => e.scrollLeft)).toBeGreaterThan(0);
-        await page.locator('.graph-tabs-arrow.prev').first().click();
-        await expect.poll(() => row.evaluate((e) => e.scrollLeft)).toBe(0);
-      }
+      await expect(page.locator('.graph-box.full')).toHaveCount(0);
+      // the graphs page (owner, 10 Dec night: "make it easy to switch graphs"): ‹ › step through every graph, round from the last to the first,
+      // and the strip of names under the graph keeps the one shown in view
+      const name = page.locator('.graph-box .gs-name h4'), count = page.locator('.graph-box .gs-count');
+      await page.locator('.graph-tabs [role=tab]', { hasText: 'Spectrum' }).click();
+      await expect(count).toHaveText(/^1 of \d+$/);
+      await page.locator('.gs-step.next').click();
+      await expect(name).toHaveText('Visualizer');
+      await expect(count).toHaveText(/^2 of /);
+      await page.locator('.gs-step.prev').click();
+      await page.locator('.gs-step.prev').click();
+      await expect(count).toHaveText(/^(\d+) of \1$/);
+      await expect.poll(() => page.locator('.gs-strip .gtab.on').evaluate((t) => {
+        const r = t.getBoundingClientRect(), s = t.parentElement!.getBoundingClientRect(); return r.left >= s.left - 1 && r.right <= s.right + 1;
+      })).toBe(true);
+      // ←/→ step too while the graphs have focus
+      await page.locator('.gs-step.next').focus();
+      await page.keyboard.press('ArrowRight');
+      await expect(count).toHaveText(/^1 of /);
     });
 
     test('a press on the frame seeks: the middle of its right side is a quarter of the song', async ({ page }) => {

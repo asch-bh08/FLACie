@@ -18,6 +18,8 @@ async function signIn(page: Page) {
 const sizes: [string, number, number][] = [
   ['small phone', 320, 568], ['phone', 360, 740], ['S22', 384, 854], ['big phone', 430, 932],
   ['phone on its side', 844, 390], ['tablet', 768, 1024], ['short laptop', 1280, 640],
+  // the landscape sweep (team log: never done): a big phone and a tablet on their sides too
+  ['big phone on its side', 915, 412], ['tablet on its side', 1180, 820],
 ];
 const pages = ['/', '/search', '/songs', '/albums', '/playlists', '/favorites', '/settings', '/import', '/account', '/devices'];
 

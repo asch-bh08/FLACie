@@ -46,7 +46,8 @@ async function cutText(page: Page, where: string): Promise<string[]> {
 const PAGES = ['/', '/explore', '/songs', '/albums', '/artists', '/genres', '/charts', '/favorites', '/library', '/playlists', '/search',
   '/search?q=prodigy', '/devices', '/settings', '/account', '/downloads', '/import', '/jam', '/headphones', '/artist/The%20Prodigy', '/genre/Electronic'];
 
-for (const [name, w, h] of [['S22', 360, 780], ['small phone', 320, 640], ['PC', 1440, 900]] as const) {
+// and on their sides (the landscape sweep): phones and a tablet turned
+for (const [name, w, h] of [['S22', 360, 780], ['small phone', 320, 640], ['PC', 1440, 900], ['phone on its side', 844, 390], ['big phone on its side', 915, 412], ['tablet on its side', 1180, 820]] as const) {
   test(`no text cut with "…" (${name}, ${w} wide)`, async ({ page }) => {
     test.setTimeout(300_000);
     await page.setViewportSize({ width: w, height: h });

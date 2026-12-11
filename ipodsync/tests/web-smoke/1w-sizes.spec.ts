@@ -36,7 +36,8 @@ test('1920x1080: an album is two columns, its header as tall as the window, the 
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
 
-for (const [w, h] of [[412, 1000], [1920, 1080]]) {
+// (and turned on their sides: phones and a tablet in landscape)
+for (const [w, h] of [[412, 1000], [1920, 1080], [844, 390], [915, 412], [1180, 820]]) {
   test(`${w}x${h}: the Library page reaches the bottom of the window`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await open(page, '/library');

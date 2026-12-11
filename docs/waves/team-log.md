@@ -1,5 +1,11 @@
 # Team log (newest at the top; see TEAM.md)
 
+## 11 Dec 22:55 Local (unattended): b149.41 + b149.42 out, web de7b326d live
+- 1b one accent per song (b113dcb0), 1d fold lyrics ground (201035a6), 2 search hierarchy (c1f9e099), 1e fold half (063b4494: cover takes the empty 92 dp band; panel tabs "Visuals" so Info fits; a resizing-tabs attempt crashed Compose lookahead on fold open, so fixed sizes only), 3 link search (15de574f), 1f/1g Top result + tap message (de7b326d).
+- Releases: v1.0.0-b149.41 (target 0ceed0a2), v1.0.0-b149.42 (target 149c5c31). Web deploys from git archive: 0ceed0a2 21:29, 15de574f 22:05, de7b326d 22:48; rollbacks rollback-20261211-pre-<sha>.
+- Tests: emulator smoke 29/29 on both betas; fold lyrics walk 7/7 (new --fold); new link-search-android.mjs 5/5; search-android.mjs 7/7 (was failing on b149.41: catalog tap said nothing); web search/link/cover specs 17 pass; xUnit SearchLayoutTests 21.
+- Left: 1e normal phone + web wait for the owner's pick (docs/mockups/np-spacing-2026-12-11.html). The phone emulator has no FLACie Web, so its search shows no playlists (owner asked 22:10); the real phone gets them from the server. C: filled up during the MSI build (59 MB free); freed this session's shots, 14 GB free after.
+
 ## 27 Nov Cloud: 1a Home + Library + Favourites (branch cloud/1a-home)
 - Web: new /library page (LibraryHome.razor) = the phone's Library tab on the kit: k-title, Favourites/Playlists tiles, Your playlists + "All N" k-btn-sm, Browse tiles (Artists/Albums/Songs/Genres); Home's "Play all" chips -> k-btn-sm. Parity tool's library screen now shoots /library (was /explore).
 - Phone: Library tab onto the kit (Title/Section, SmallButton for "All N" and the source chips, LibTiles = kit card glass/rim r22, row height, Body/Small); Home's four shortcuts = kit Slot; "Offline" -> "Downloads" (the screen it opens).

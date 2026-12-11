@@ -75,11 +75,11 @@ Read this first in every session, on either account. It is the one list. The det
 - Never invent owner quotes.
 
 ## Queue (owner's order; ✔ = done, with where)
-**Now: web live = dda3175b (11 Dec 15:17; 0ceed0a2 deploying 21:25). Phone beta = b149.41 (11 Dec 21:22).**
+**Now: web live = de7b326d (11 Dec 22:48). Phone beta = b149.42 (11 Dec 22:55).**
 - [ ] **1e** (owner, 11 Dec 20:39, after the fold Now Playing shot): "Why are the buttons spaced like that make use of the space better same for normal phone view". Phone Now Playing, fold and normal phone; web too (one app).
   - Fold part ✔ 063b4494 (b149.41): the cover takes the 92 dp that was left empty under the buttons; the panel tabs fit ("Visuals"). Normal phone + web: **waits for the owner's pick** of A/B/C in docs/mockups/np-spacing-2026-12-11.html (B = five play buttons one height; C = B and no loose gaps, bigger cover). Not built, to avoid a silent redesign.
-- [ ] **1f** (found by me, 11 Dec 22:00, not an owner ask): the phone search walk's "a tap plays the song at once" fails on b149.41 too: a tap on a catalog row shows nothing within 20 s on the test server. Look before the next beta.
-- [ ] **1g** (owner, 11 Dec 22:10, on the phone search shot for "you got the love florence"): "where's the top result card ? And playlist / other results ?" Phone search shows Albums then rows: no Top result card, no playlists or other kinds.
+- [x] ✔ de7b326d (b149.42) **1f** (found by me, 11 Dec 22:00, not an owner ask): the phone search walk's "a tap plays the song at once" fails on b149.41 too: a tap on a catalog row shows nothing within 20 s on the test server. Look before the next beta.
+- [x] ✔ de7b326d (b149.42; web live 22:48) **1g** (owner, 11 Dec 22:10, on the phone search shot for "you got the love florence"): "where's the top result card ? And playlist / other results ?" Phone search shows Albums then rows: no Top result card, no playlists or other kinds.
 **NEXT STEPS (11 Dec 20:45, unattended session):** version already bumped to b149.41/205 in the working tree (build.gradle.kts, FLACie.Server.csproj, IpodSync.Maui.csproj, G2Tests.cs; uncommitted). To do: rebuild the APK (assembleRelease), emulator smoke (an emulator may still be held by run-android.ps1 -HoldOnly: touch %TEMP%\flacie-android-stop to end it), check phone Now Playing lyrics at fold size (wm size 1840x2208), MSI, release b149.41 (notes in docs/private/release-bodies), web deploy from HEAD with a rollback tag, then item 3.
 
 1. ✔ DONE (b149.40 released 15:40, smoke 29/29). **Phone beta b149.40** from HEAD (motion, download-log privacy, tap warm-up, CPU fix, no "Various Artists", shelf spread, link kinds, one-catalog search, NP graphs and tabs). Emulator smoke first. Owner asked "where's mobile at?" on 11 Dec 13:20.
@@ -92,7 +92,7 @@ Read this first in every session, on either account. It is the one list. The det
    - make "In your library" the same in every section;
    - **hierarchy**: the Top result, then the most relevant other kinds (album, playlists, artist, radio, versions), then ONE songs list. Never Songs + More songs, no 50/50 for its own sake;
    - adapt to the query: artist / song / mood / game or film / album.
-3. ✔ 15de574f (web + phone; web deploying 11 Dec ~22:10) **Link search**:
+3. ✔ 15de574f (web + phone; web live 22:05, phone b149.42) **Link search**:
    - a recognised link shows only its target, with a cover, laid out like a normal search;
    - no text search of the URL (it showed junk SoundCloud rows);
    - any link from any service: song, album, playlist, artist, profile, share.

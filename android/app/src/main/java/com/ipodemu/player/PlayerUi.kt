@@ -1269,7 +1269,7 @@ private fun HomeSearchDrop(nav: PlayerNav) {
                     if (webOwned != null) DropRow({ app.ui.homeSearching = false; app.player.play(listOf(webOwned), 0, null, from = "search") }, "Play ${webOwned.title} by ${webOwned.artist}",
                         { ArtImage(webOwned.artKey, Modifier.size(40.dp), thumb = true, corner = 8.dp) }, webOwned.title, "Song · ${webOwned.artist}")
                     else DropRow({ app.ui.homeSearching = false; nav.push(Screen.CatalogSong(w, webMore)) }, "${w.title} by ${w.artist}, not in your library yet",
-                        { RemoteArtImage(w.artUrl, Modifier.size(40.dp), corner = 8.dp) }, w.title, "Song · ${w.artist} · Not in your library yet")
+                        { RemoteArtImage(w.artUrl, Modifier.size(40.dp), corner = 8.dp) }, w.title, "Song · ${w.artist}")
                 }
                 artists.forEach { a -> DropRow({ app.ui.homeSearching = false; nav.push(Screen.Detail(DetailKind.ARTIST, a.name)) }, "Artist ${a.name}", { ArtImage(a.artKey, Modifier.size(40.dp), thumb = true, corner = 20.dp) }, a.name, "Artist") }
                 songs.forEach { t -> DropRow({ app.ui.homeSearching = false; app.player.play(listOf(t), 0, null, from = "search") }, "Play ${t.title} by ${t.artist}", { ArtImage(t.artKey, Modifier.size(40.dp), thumb = true, corner = 8.dp) }, t.title, "Song · ${t.artist}") }
@@ -2443,6 +2443,12 @@ private fun PlaylistDjChip(key: String, slot: Modifier? = null, accent: Color = 
 
 private class Results(val songs: List<Track>, val albums: List<Group>)
 
+/** A tapped song with no stream to play now: what is happening instead, said at once (the download's failure, or that it is being got). */
+internal fun sayNoStream(app: App, title: String, st: DownloadStatus?) {
+    if (st?.stage == DownloadStage.FAILED) app.ui.say(st.message.ifBlank { "“$title” wouldn't play. Try another." }, warn = true)
+    else app.ui.say("Getting “$title”: it plays as soon as it's found")
+}
+
 @Composable
 private fun LinkResult(url: String, nav: PlayerNav, snap: PlayerSnap) {
     val app = LocalApp.current
@@ -2467,7 +2473,7 @@ private fun LinkResult(url: String, nav: PlayerNav, snap: PlayerSnap) {
                 SectionHeader("Top result")
                 val owned = app.library.findSong(a.title, a.artist)
                 val play = { playSong(a.artist, a.title, "", a.durationMs, a.artUrl, a.url.takeIf { a.exact }) }
-                CatalogTopCard(a.title, a.artist, a.artUrl, if (owned != null) "In your library" else "Not in your library yet", owned != null,
+                CatalogTopCard(a.title, a.artist, a.artUrl, if (owned != null) "In your library" else "", owned != null,
                     onOpen = play, onAct = play, onMore = { if (owned != null) openTrackSheet(app, nav, owned) else play() })
             }
             is com.ipodemu.library.LinkAnswers.ListOf -> {
@@ -2710,7 +2716,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         val boost = remember(libRev) { searchBoost(app) }
         val catTopIdx = remember(q, w.songs, libBest, ownedSongs) {
             val own = libBest != null && (boost(libBest) > 0 || (app.userData.plays[libBest.path] ?: 0) > 0)
-            com.ipodemu.library.SearchLayout.catalogTop(q, libBest?.title, w.songs.map { it.title }, libraryBestIsOwn = own)
+            com.ipodemu.library.SearchLayout.catalogTop(q, libBest?.title, w.songs.map { it.title }, libraryBestIsOwn = own, catalogArtists = w.songs.map { it.artist })
                 ?.takeIf { ownedSongs[com.ipodemu.library.matchKey(w.songs[it].title, w.songs[it].artist)] == null }
         }
         val catTop = catTopIdx?.let { w.songs[it] }
@@ -2778,7 +2784,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                 onOpen = { searchFocus.clearFocus(); nav.push(Screen.CatalogSong(s, more)) },
                 onPlay = { searchFocus.clearFocus(); owned?.let { if (snap.track?.path == it.path) { if (!snap.playing) app.player.toggle(); nav.coverFrom = null; nav.nowPlaying = true } else { app.player.play(listOf(it), 0, null, from = "search") } } },
                 // said at once: on a weak signal the row's status can take a while to change, and the tap looked like it did nothing (owner, 1 Nov)
-                onDownload = { searchFocus.clearFocus(); app.library.downloadAndStream(s.artist, s.title, s.album, s.durationMs, s.artUrl) { app.player.play(listOf(it), 0, null) } },
+                onDownload = { searchFocus.clearFocus(); app.library.downloadAndStream(s.artist, s.title, s.album, s.durationMs, s.artUrl, noStream = { st -> sayNoStream(app, s.title, st) }) { app.player.play(listOf(it), 0, null) } },
                 onPress = { app.library.streamDown(com.ipodemu.library.aheadKey(s.artist, s.title)) },
                 picked = picks?.contains(webId(s)), onPick = { picks = (picks ?: PickSet()).toggle(webId(s)) },
                 // the three-line menu: Download, Hi-Res (administrators, per song, after a confirmation: the files are several times the size), Find on YouTube
@@ -2931,12 +2937,12 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                         val st = dl[app.library.songKey(s.artist, s.title)]
                         val more = w.versions[versionKey(s)].orEmpty()
                         val line = st?.takeIf { it.stage != DownloadStage.DONE }?.let { x -> if (x.stage == DownloadStage.FAILED) x.message else com.ipodemu.library.DownloadTags.runningText(com.ipodemu.library.DownloadTags.stageText(x.stage, x.message)) }
-                            ?: (if (owned != null) "In your library" else "Not in your library yet") + (if (s.album.isNotBlank()) " · ${s.album}" else "")
+                            ?: listOfNotNull("In your library".takeIf { owned != null }, s.album.takeIf { it.isNotBlank() }).joinToString(" · ")
                         CatalogTopCard(s.title, s.artist, s.artUrl, line, owned != null,
                             onOpen = { searchFocus.clearFocus(); nav.push(Screen.CatalogSong(s, more)) },
                             onAct = { searchFocus.clearFocus()
                                 if (owned != null) app.player.play(listOf(owned), 0, null, from = "search")
-                                else if (st == null || st.stage == DownloadStage.FAILED) { app.library.downloadAndStream(s.artist, s.title, s.album, s.durationMs, s.artUrl) { app.player.play(listOf(it), 0, null) } }
+                                else if (st == null || st.stage == DownloadStage.FAILED) { app.library.downloadAndStream(s.artist, s.title, s.album, s.durationMs, s.artUrl, noStream = { x -> sayNoStream(app, s.title, x) }) { app.player.play(listOf(it), 0, null) } }
                                 else nav.push(Screen.CatalogSong(s, more)) },
                             onMore = { searchFocus.clearFocus(); nav.push(Screen.CatalogSong(s, more)) },
                             onPress = { if (owned == null) app.library.streamDown(com.ipodemu.library.aheadKey(s.artist, s.title)) })
@@ -3399,12 +3405,13 @@ private fun CatalogTopCard(title: String, artist: String, artUrl: String?, line:
             .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(sc.accent.copy(alpha = .28f), Kit.surface2)))
             .border(1.dp, sc.onBg.copy(alpha = .12f), shape)
             .clickable(onClick = onOpen).padding(16.dp)
-            .semantics { contentDescription = "Top result: $title by $artist, ${if (owned) "in your library" else "not in your library yet"}" },
+            .semantics { contentDescription = "Top result: $title by $artist" + (if (owned) ", in your library" else "") },
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             RemoteArtImage(artUrl, Modifier.size(cover).coverShadow(18.dp), corner = 16.dp)
             Column(Modifier.weight(1f).padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                MonoLabel(if (owned) "Top result" else "Top result · to download", color = sc.onBg.copy(alpha = .8f))
+                // one catalog (owner, 10 Dec night: "not 'download'"): a tap plays it whether or not it is in the library, as the web's card
+                MonoLabel("Top result", color = sc.onBg.copy(alpha = .8f))
                 SerifTitle(title, size = if (title.length > 22) 24f else 30f, maxLines = 2, italicWords = 0)
                 KitTxt(artist, KitStyle.SMALL, ipod = 14f, color = sc.onBg.copy(alpha = .8f), maxLines = 1)
             }
@@ -3413,8 +3420,8 @@ private fun CatalogTopCard(title: String, artist: String, artUrl: String?, line:
             KitTxt(line, KitStyle.SMALL, ipod = 13f, color = sc.onBg.copy(alpha = .75f), maxLines = 2, modifier = Modifier.weight(1f))
             IconAction(Glyph.MORE, "More for $title", onMore, size = Kit.touch)
             Box(Modifier.size(56.dp).clip(CircleShape).background(sc.accent).onFingerDown(onPress).clickable(onClick = onAct)
-                .semantics { contentDescription = (if (owned) "Play " else "Download ") + title; role = androidx.compose.ui.semantics.Role.Button }, contentAlignment = Alignment.Center) {
-                GlyphIcon(if (owned) Glyph.PLAY else Glyph.DOWNLOAD, Modifier.size(24.dp), Color(DesignColour.readableOn(sc.accent.toArgb())))
+                .semantics { contentDescription = "Play $title"; role = androidx.compose.ui.semantics.Role.Button }, contentAlignment = Alignment.Center) {
+                GlyphIcon(Glyph.PLAY, Modifier.size(24.dp), Color(DesignColour.readableOn(sc.accent.toArgb())))
             }
         }
     }

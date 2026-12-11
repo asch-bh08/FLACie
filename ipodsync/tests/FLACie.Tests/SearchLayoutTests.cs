@@ -62,6 +62,13 @@ public class SearchLayoutTests
 
     [Fact] public void The_librarys_exact_song_stays_on_top() => Assert.Null(SearchLayout.CatalogTop("luxury", "Luxury", ["Luxury"]));
 
+    // owner, 11 Dec 22:10 ("where's the top result card ?"): with nothing in the library, the catalog's best song is the Top result
+    [Fact] public void Nothing_in_the_library_makes_the_catalogs_best_the_top_result() =>
+        Assert.Equal(0, SearchLayout.CatalogTop("you got the love florence", null, ["You've Got the Love", "Dog Days Are Over"]));
+    [Fact] public void The_song_by_the_artist_named_in_the_search_is_the_top_result() =>
+        Assert.Equal(1, SearchLayout.CatalogTop("you got the love florence", null, ["You've Got the Love", "You've Got the Love"], catalogArtists: ["Midnite String Quartet", "Florence + The Machine"]));
+    [Fact] public void No_catalog_songs_no_top_result() => Assert.Null(SearchLayout.CatalogTop("you got the love florence", null, []));
+
     // owner, 4 Dec: "bubble gum" put Clairo's "Bubble Gum" (to download) above their own offline "Bubblegum Bitch"
     [Fact] public void Your_own_song_named_like_the_search_beats_a_download() => Assert.Null(SearchLayout.CatalogTop("bubble gum", "Bubblegum Bitch", ["Bubble Gum"], true));
     [Fact] public void A_library_song_never_touched_still_loses_to_the_exact_name() => Assert.Equal(0, SearchLayout.CatalogTop("bubble gum", "Bubblegum Bitch", ["Bubble Gum"], false));

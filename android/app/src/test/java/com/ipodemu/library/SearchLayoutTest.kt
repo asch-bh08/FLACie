@@ -99,6 +99,14 @@ class SearchLayoutTest {
     @Test fun noExactCatalogNameLeavesTheLibrarysBest() =
         assertEquals(null, SearchLayout.catalogTop("luxury", "HeadBand", listOf("Luxurious", "Luxury Life")))
 
+    // owner, 11 Dec 22:10 ("where's the top result card ?"): with nothing in the library, the catalog's best song is the Top result
+    @Test fun nothingInTheLibraryMakesTheCatalogsBestTheTopResult() =
+        assertEquals(0, SearchLayout.catalogTop("you got the love florence", null, listOf("You've Got the Love", "Dog Days Are Over")))
+    @Test fun theSongByTheArtistNamedInTheSearchIsTheTopResult() =
+        assertEquals(1, SearchLayout.catalogTop("you got the love florence", null, listOf("You've Got the Love", "You've Got the Love"),
+            catalogArtists = listOf("Midnite String Quartet", "Florence + The Machine")))
+    @Test fun noCatalogSongsNoTopResult() = assertEquals(null, SearchLayout.catalogTop("you got the love florence", null, emptyList()))
+
     // owner, 4 Dec: "bubble gum" put Clairo's "Bubble Gum" (to download) above their own offline "Bubblegum Bitch"
     @Test fun yourOwnSongNamedLikeTheSearchBeatsADownload() =
         assertEquals(null, SearchLayout.catalogTop("bubble gum", "Bubblegum Bitch", listOf("Bubble Gum"), libraryBestIsOwn = true))

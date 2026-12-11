@@ -70,7 +70,7 @@ object SearchLayout {
      * exactly what was typed, when the library's best song is not. The order: the library's exact name, then the catalog's exact name, then the
      * library's best partial match ("luxury" finds "HeadBand" on the album Underground Luxury; the song "Luxury" beats it).
      */
-    fun catalogTop(query: String, libraryBest: String?, catalogTitles: List<String>, libraryBestIsOwn: Boolean = false): Int? {
+    fun catalogTop(query: String, libraryBest: String?, catalogTitles: List<String>, libraryBestIsOwn: Boolean = false, catalogArtists: List<String>? = null): Int? {
         val typed = SearchRank.words(query)
         if (typed.isEmpty()) return null
         if (libraryBest != null && SearchRank.words(titleCore(libraryBest)) == typed) return null
@@ -78,6 +78,10 @@ object SearchLayout {
         // one kept offline, rated or played) whose name starts with what was typed, its words joined or not, stays the Top result
         if (libraryBest != null && libraryBestIsOwn && namedLike(query, libraryBest)) return null
         return catalogTitles.indexOfFirst { SearchRank.words(titleCore(it)) == typed }.takeIf { it >= 0 }
+            // nothing in the library: the catalog's best song is the Top result (owner, 11 Dec 22:10: "where's the top result card ?")
+            // first the song whose artist the search names ("you got the love florence": Florence's, not a string quartet's cover)
+            ?: catalogArtists?.takeIf { libraryBest == null }?.take(catalogTitles.size)?.indexOfFirst { a -> SearchRank.words(a).any { it.length > 2 && it in typed } }?.takeIf { it >= 0 }
+            ?: (if (libraryBest == null && catalogTitles.isNotEmpty()) 0 else null)
     }
 
     /** The name starts with what was typed, spaces ignored: "bubble gum" names "Bubblegum Bitch", "golddust" names "Gold Dust". */

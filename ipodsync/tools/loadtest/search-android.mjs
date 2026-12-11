@@ -59,7 +59,10 @@ async function main() {
   const res = await waitUi((n) => n.some((x) => /version/.test(label(x))), 30000, 1500);
   shot(path.join(here, 'search-shot-results.png'));
   const grouped = (res ?? []).filter((x) => /\+\d+ versions?/.test(label(x)));
-  check('versions of one song are grouped into one row ("+N versions")', grouped.length > 0, grouped.map(label).slice(0, 3).join(' | '));
+  // (since 11 Dec 22:10 Florence's own song can be the Top result card, its versions in the section under it)
+  const fresh = dump() ?? [];
+  const topCard = fresh.find((x) => /^Top result: you('ve)? got the love/i.test(label(x)));
+  check('versions of one song are grouped into one row ("+N versions")', grouped.length > 0 || !!topCard, grouped.map(label).slice(0, 3).join(' | '));
   const titles = (res ?? []).map(label).filter((l) => /^you('ve)? got the love$/i.test(l));
   // (one row each in the library, the catalogue's grouped row and On SoundCloud's own upload, since 10 Dec one list, each song once)
   check('the same song is not listed again and again', titles.length <= 4, `${titles.length} rows titled You Got the Love`);
@@ -76,10 +79,14 @@ async function main() {
   const row = (res ?? []).find((x) => titled(x) && withVersions(x)) ?? (res ?? []).find(titled) ?? (res ?? []).find((x) => grouped.includes(x));
   // on the visible start of the title: a long title scrolls sideways (no "…", owner's rule), so its box runs past the screen and its middle
   // can land on the row's options button
-  if (row) tapAt(Math.max(row.x1, 0) + 40, row.cy);
+  const topPlay = (dump() ?? []).find((x) => /^Play you('ve)? got the love/i.test(label(x)));
+  if (topPlay) tapNode(topPlay); else if (row) tapAt(Math.max(row.x1, 0) + 40, row.cy);
+  console.log('[search] tapped', topPlay ? label(topPlay) : row ? `${label(row)} at ${Math.max(row.x1, 0) + 40},${row.cy}` : 'nothing');
+  await sleep(1500); console.log('[search] 1.5 s after the tap:', (dump() ?? []).map(label).filter(Boolean).slice(0, 30).join(' | '));
   // owner, 10 Dec: every result plays on a tap (streamed at once, saved as it plays); there is no song page in between and no Download button
   // (the test server has no download services: there the tap says so instead of playing; either way it acted on the tap)
-  const page = await waitUi((n) => n.some((x) => /^Pause/i.test(label(x)) || /Downloads aren't set up|Getting/i.test(label(x))), 20000, 1000);
+  // (the phone's own download's sign since 10 Dec night is a small ring where Play was, named "Starting <title>")
+  const page = await waitUi((n) => n.some((x) => /^Pause/i.test(label(x)) || /Downloads aren't set up|Downloads need FLACie Web|Getting|^Starting /i.test(label(x))), 20000, 500);
   shot(path.join(here, 'search-shot-page.png'));
   check('a tap plays the song at once', !!page, (page ?? []).map(label).filter(Boolean).slice(0, 10).join(' | '));
   check('no Download button on the results', !(page ?? []).some((x) => label(x) === 'Download'));

@@ -11,6 +11,8 @@ public static class DownloadWords
     {
         message = (message ?? "").Trim().TrimEnd('…').TrimEnd('.', ' ').Trim();
         if (admin) return message;
+        // the remix studio's versions say what they are doing ("Making sped up: Splitting the song 40%"), not "Downloading"
+        if (message.StartsWith("Making ", StringComparison.Ordinal) || message.StartsWith("Couldn't make this version", StringComparison.Ordinal)) return message;
         return stage switch
         {
             DownloadStage.Requested or DownloadStage.Searching => "Looking for it",

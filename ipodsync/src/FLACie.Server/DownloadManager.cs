@@ -54,6 +54,19 @@ public sealed class DownloadManager(IHttpClientFactory hf, WebCatalog catalog, D
         return job;
     }
 
+    /// <summary>A version the remix studio is making (RemixService): shown in Downloads like a download, as "Remix", with the song's own cover. Its
+    /// work reports through the same statuses; when it is done the made file is scanned in like a download (no lyrics, upgrade or retry).</summary>
+    public DownloadJob StartRemix(UserSession s, string label, string? artKey, Func<Action<DownloadStatus>, Task> work)
+    {
+        var j = For(s); var job = new DownloadJob(Guid.NewGuid().ToString("N"), label, artKey, RemixKind);
+        lock (j.List) j.List.Insert(0, job);
+        j.Raise();
+        Run(s, job, (_, on) => work(on));
+        return job;
+    }
+
+    public const string RemixKind = "Remix";
+
     void Run(UserSession s, DownloadJob job, Func<DownloadCoordinator, Action<DownloadStatus>, Task> work)
     {
         var jobs = For(s);
@@ -90,7 +103,7 @@ public sealed class DownloadManager(IHttpClientFactory hf, WebCatalog catalog, D
         NoteFinished(jobs, job);
         if (job.Stage == DownloadStage.Done && job.File is not null) ScanSoon(s);
         // a single song's lyrics are made once Jellyfin has it, before its first play (LyricsAhead; owner, 10 Dec: remixes they download)
-        if (job is { Stage: DownloadStage.Done, IsAlbum: false } && job.File is not null && lyricsAhead is not null) lyricsAhead.Soon(s, job.Artist, job.Title, job.File);
+        if (job is { Stage: DownloadStage.Done, IsAlbum: false } && job.Kind != RemixKind && job.File is not null && lyricsAhead is not null) lyricsAhead.Soon(s, job.Artist, job.Title, job.File);
         // smart downloads: a song that arrived below Hi-Res (YouTube, a 320, a CD-quality FLAC) goes on the upgrade list, once, and the background worker
         // swaps it for a verified Hi-Res copy when one turns up. An album's songs and Lidarr's (no file of ours) are not on it.
         // only a copy that is not FLAC already (YouTube's, an MP3, an M4A ...): a CD-quality FLAC is kept as it is (owner, 3 Dec: "it was already FLAC
@@ -288,7 +301,7 @@ public sealed class DownloadManager(IHttpClientFactory hf, WebCatalog catalog, D
     static readonly SemaphoreSlim RetryTurn = new(3);
 
     /// <summary>True when this failed record can be asked for again (a song: a whole album can't be rebuilt from the log).</summary>
-    public static bool CanRetry(DownloadRecord r) => !r.Done && !r.IsAlbum && r.Title.Length > 0 && r.Artist.Length > 0;
+    public static bool CanRetry(DownloadRecord r) => !r.Done && !r.IsAlbum && r.Kind != RemixKind && r.Title.Length > 0 && r.Artist.Length > 0;
 
     /// <summary>Asks for a failed song again, as a new download that starts now. Nothing happens when that song is already being fetched.</summary>
     public bool Retry(UserSession s, DownloadRecord r)

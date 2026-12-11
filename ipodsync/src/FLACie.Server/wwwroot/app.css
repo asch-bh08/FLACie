@@ -789,6 +789,10 @@ body.np-open .player .bar, body.np-open .player .bar:hover { cursor: default; }
 .menu .menu-subtle:hover { color: #ffc857; opacity: 1; }
 .menu .menu-ask { display: flex; flex-direction: column; gap: 6px; padding: 10px; margin-top: 4px; border-top: 1px solid var(--line); }
 .menu .menu-ask small { color: var(--dim); line-height: 1.4; white-space: normal; }
+/* the remix studio's styles in a song's menu ("Make a version…"): the same asks, a status line and the preview's player */
+.menu .remix-style .remix-note { color: var(--text, inherit); }
+.menu .remix-style .remix-note.bad { color: #ff8a80; }
+.menu .remix-style audio { width: 100%; height: 32px; }
 
 /* Hi-Res files get their own amber badge instead of the plain FLAC one */
 .badge.fmt.hires { background: linear-gradient(135deg, #ffd57d, #ffb12e); color: #2a1d00; font-weight: 800; letter-spacing: .03em; box-shadow: 0 0 0 1px #ffc85766, 0 0 14px #ffc85740; }

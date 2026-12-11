@@ -30,6 +30,12 @@
     <button role="menuitem" @onclick='async () => { Close(); await Sharing.ShareAsync(Session, "song", Song.Title, [Song]); }'><Icon Name="share" Size="20" />Share</button>
     @* "Save the file", not "Download": Download means getting a song for the library (item 37, owner: two names for two jobs) *@
     <a role="menuitem" href="/stream?p=@Uri.EscapeDataString(Song.Path)" download="@FileName(Song)" title="Save this song's file to this computer" @onclick="Close"><Icon Name="download" Size="20" />Save the file</a>
+    @* the remix studio: FLACie's own versions of the song (bass boosted, slowed, sped up), each heard as a preview first *@
+    @if (Remixer is { } rx && rx.CanMake(Session, Song))
+    {
+        <button role="menuitem" class="has-sub" aria-expanded="@(sub == "remix" ? "true" : "false")" @onclick='() => Sub("remix")'><Icon Name="sliders" Size="20" />Make a version… <span aria-hidden="true" class="chev">›</span></button>
+        @if (sub == "remix") { <RemixMenu Remix="rx" Session="Session" Player="Player" Song="Song" OnDone="Close" /> }
+    }
     @if (OnMove is not null)
     {
         <button role="menuitem" disabled="@(!CanMoveUp)" @onclick="() => { OnMove(-1); Close(); }"><Icon Name="chevron-up" Size="20" />Move up</button>
@@ -92,6 +98,9 @@
     [Inject] Sharing Sharing { get; set; } = default!;
     [Inject] IJSRuntime Js { get; set; } = default!;
     [Inject] IConfiguration Conf { get; set; } = default!;
+    [Inject] IServiceProvider Services { get; set; } = default!;
+    // the remix studio, where the host has one (FLACie Web); none on hosts without it
+    IRemix? Remixer => Services.GetService(typeof(IRemix)) as IRemix;
     // the open sub-menu ("pl", "nope", "more") and, inside More…, the open one of Rate…, The DJ and this song…, Fix the match…: one at a time, so the menu never grows past the screen
     string sub = "", newName = "";
     void NewPlaylist()

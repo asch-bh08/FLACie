@@ -18,10 +18,17 @@ object LinkAnswers {
     private val hosts = listOf("open.spotify.com", "deezer.com", "music.apple.com", "tidal.com", "music.amazon.", "youtube.com", "youtu.be", "soundcloud.com",
         "bandcamp.com", "spotify.link", "spotify.app.link", "deezer.page.link", "link.deezer.com", "on.soundcloud.com", "apple.co", "tidal.link", "amzn.to")
 
-    /** Worth asking FLACie Web about: one https address on a music service, or a site FLACie's helper plays. */
+    /** A web address pasted into search: always a link, never words to search for (queue item 3: a URL searched as text showed junk rows).
+     *  FLACie Web reads it; one it does not know is answered "couldn't read". */
     fun looksLikeLink(text: String): Boolean {
         val t = text.trim()
-        if (!t.startsWith("https://", ignoreCase = true) || t.contains(' ')) return false
+        if (!(t.startsWith("https://", ignoreCase = true) || t.startsWith("http://", ignoreCase = true)) || t.contains(' ')) return false
+        return try { !java.net.URI(t).host.isNullOrBlank() } catch (_: Exception) { false }
+    }
+
+    /** A music service's own address (or a site FLACie's helper plays): what the server can answer. */
+    fun knownService(text: String): Boolean {
+        val t = text.trim()
         val host = try { java.net.URI(t).host?.lowercase() ?: return false } catch (_: Exception) { return false }
         return hosts.any { h -> if (h.endsWith(".")) host.startsWith(h) else host == h || host.endsWith(".$h") } || SongLinks.moreSite(t) != null
     }

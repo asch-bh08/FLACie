@@ -42,7 +42,8 @@ else
         <section class="sr-link" aria-label="Music link" data-testid="@(linkAsk is not null ? "song-link" : profileLists.Count > 0 ? "profile-link" : "list-link")">
             @if (linkSong is { } ls)
             {
-                <ul class="tracks">@SongRow(ls)</ul>
+                @* laid out like a search (queue item 3): the song as the Top result, with its cover; nothing else is searched *@
+                <section aria-label="Top result" class="sr-section sr-top"><div class="sr-top-main"><h2 class="section k-section">Top <i>result</i></h2>@CatalogCard(ls)</div></section>
             }
             else if (linkList is { } pl)
             {
@@ -51,7 +52,12 @@ else
                     <button class="k-btn primary" @onclick="PlayLinkList"><Icon Name="play" Size="16" /> Play</button>
                     <a class="k-btn" href="@("/import?link=" + Uri.EscapeDataString(q))">Import</a>
                 </div>
-                <ul class="tracks">@foreach (var t in linkRows) { @SongRow(t) }</ul>
+                @* the songs the library has show as its own rows, with their covers; the rest as catalog rows *@
+                @foreach (var run in LinkRuns())
+                {
+                    if (run.Mine is { } mine) { <TrackList Tracks="@mine" PlayContext="Search" Single="true" ThumbSize="48" KindTag="Song" Owned="true" /> }
+                    else { <ul class="tracks">@foreach (var t in run.Rows) { @SongRow(t) }</ul> }
+                }
             }
             else if (profileLists.Count > 0)
             {
@@ -173,7 +179,8 @@ else
                 if (ct.IsCancellationRequested) return;
                 if (f is not null) linkSong = new CatalogSong(f.Artist, f.Title, "", f.ArtUrl, f.DurationMs, 0, 0);
             }
-            else if (await reader.ListAsync(Session, url, ct) is { } list && !ct.IsCancellationRequested)
+            // only a recognised playlist or album address is ever read: any other address is answered "couldn't read", never fetched
+            else if (PlaylistLinks.Recognise(url) is not null && await reader.ListAsync(Session, url, ct) is { } list && !ct.IsCancellationRequested)
             {
                 linkList = list;
                 linkRows = list.Tracks.Take(200).Select(t => new CatalogSong(t.Artist, t.Title, t.Album, null, 0, 0, 0)).ToList();
@@ -495,8 +502,23 @@ else
         _ = LoadLists(q, cts.Token);
     }
 
-    static bool LooksLikeLink(string s) => s.StartsWith("https://", StringComparison.OrdinalIgnoreCase) && !s.Contains(' ')
-        && (LinkSongs.Recognise(s) is not null || PlaylistLinks.Recognise(s) is not null || LinkSongs.RecogniseOther(s) is not null);
+    /// <summary>Any web address is a link, never words to search for (queue item 3: a URL searched as text showed junk rows); one FLACie does
+    /// not know says it couldn't be read.</summary>
+    static bool LooksLikeLink(string s) => (s.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || s.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+        && !s.Contains(' ') && Uri.TryCreate(s, UriKind.Absolute, out _);
+
+    /// <summary>A list link's songs in their order, cut into runs: the library's (drawn as its rows, covers and all) and the rest.</summary>
+    List<(List<Track>? Mine, List<CatalogSong> Rows)> LinkRuns()
+    {
+        var runs = new List<(List<Track>? Mine, List<CatalogSong> Rows)>();
+        foreach (var r in linkRows)
+        {
+            var t = Lib.Find(r.Title, r.Artist);
+            if (t is not null) { if (runs.Count == 0 || runs[^1].Mine is null) runs.Add(([], [])); runs[^1].Mine!.Add(t); }
+            else { if (runs.Count == 0 || runs[^1].Mine is not null) runs.Add((null, [])); runs[^1].Rows.Add(r); }
+        }
+        return runs;
+    }
 
     async Task SearchWeb(string query, CancellationToken ct)
     {

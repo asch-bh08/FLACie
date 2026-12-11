@@ -1218,8 +1218,10 @@ private fun HomeSearchDrop(nav: PlayerNav) {
     var webMore by remember { mutableStateOf<List<WebCatalog.Song>>(emptyList()) }
     val libData = rememberLibData(app.library, LocalLibRev.current)
     // keyed on the library too: a download that lands while the words are there shows up without retyping
+    // a web address is a link, never words: no suggestions are searched for it (queue item 3)
+    val isLink = com.ipodemu.library.LinkAnswers.looksLikeLink(q)
     LaunchedEffect(q, libData) {
-        if (q.isEmpty()) { songs = emptyList(); artists = emptyList(); albums = emptyList(); return@LaunchedEffect }
+        if (q.isEmpty() || isLink) { songs = emptyList(); artists = emptyList(); albums = emptyList(); return@LaunchedEffect }
         delay(120)
         val lib = app.library
         val r = withContext(Dispatchers.Default) {
@@ -1232,7 +1234,7 @@ private fun HomeSearchDrop(nav: PlayerNav) {
     }
     LaunchedEffect(q) {
         web = null; webMore = emptyList()
-        if (q.length < 2 || app.ui.guest) return@LaunchedEffect
+        if (q.length < 2 || app.ui.guest || isLink) return@LaunchedEffect
         delay(450)
         val g = withContext(Dispatchers.IO) { try { WebCatalog.songGroups(q) } catch (_: Exception) { emptyList() } }.firstOrNull() ?: return@LaunchedEffect
         g.first.artUrl?.let { RemoteArt.prefetch(app, listOf(it)) }
@@ -1247,6 +1249,8 @@ private fun HomeSearchDrop(nav: PlayerNav) {
             .filter { !it.equals(q, true) }.distinctBy { it.lowercase() }.take(3)
     }
     fun all() { app.ui.homeSearching = false; if (q.isNotEmpty()) { app.prefs.recentSearches = RecentSearches.add(app.prefs.recentSearches, q); app.account.schedulePush() }; nav.push(Screen.Search) }
+    // a pasted link goes straight to its answer (the song or the list), once the typing has paused
+    if (isLink) LaunchedEffect(q) { delay(600); all() }
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { app.ui.homeSearching = false })
         Column(Modifier.fillMaxWidth()) {
@@ -2446,6 +2450,8 @@ private fun LinkResult(url: String, nav: PlayerNav, snap: PlayerSnap) {
     var answer by remember(url) { mutableStateOf<com.ipodemu.library.LinkAnswers.Answer?>(null) }
     var reading by remember(url) { mutableStateOf(true) }
     LaunchedEffect(url) {
+        // an address no music service owns is not sent anywhere: it is answered "couldn't read" at once
+        if (!com.ipodemu.library.LinkAnswers.knownService(url)) { reading = false; return@LaunchedEffect }
         answer = try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.ipodemu.library.FlacieWebClient(app.prefs).readLink(url) } } catch (_: Exception) { null }
         reading = false
     }
@@ -2456,10 +2462,13 @@ private fun LinkResult(url: String, nav: PlayerNav, snap: PlayerSnap) {
     }
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         when (val a = answer) {
+            // laid out like a search (queue item 3): the song as the Top result, with its cover, as the web does
             is com.ipodemu.library.LinkAnswers.Song -> {
-                WebRow(a.title, "Song · ${a.artist}", a.artUrl, app.library.findSong(a.title, a.artist), null,
-                    onPlay = { playSong(a.artist, a.title, "", a.durationMs, a.artUrl, null) },
-                    onDownload = { playSong(a.artist, a.title, "", a.durationMs, a.artUrl, a.url.takeIf { a.exact }) })
+                SectionHeader("Top result")
+                val owned = app.library.findSong(a.title, a.artist)
+                val play = { playSong(a.artist, a.title, "", a.durationMs, a.artUrl, a.url.takeIf { a.exact }) }
+                CatalogTopCard(a.title, a.artist, a.artUrl, if (owned != null) "In your library" else "Not in your library yet", owned != null,
+                    onOpen = play, onAct = play, onMore = { if (owned != null) openTrackSheet(app, nav, owned) else play() })
             }
             is com.ipodemu.library.LinkAnswers.ListOf -> {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -2473,8 +2482,12 @@ private fun LinkResult(url: String, nav: PlayerNav, snap: PlayerSnap) {
                     }, height = 36.dp)
                     GlossPill("Import", { pendingImportLink = url; nav.push(Screen.Import) }, height = 36.dp)
                 }
-                for ((ar, ti, al) in a.tracks.take(100)) WebRow(ti, "Song · $ar", null, app.library.findSong(ti, ar), null,
-                    onPlay = { playSong(ar, ti, al, 0, null, null) }, onDownload = { playSong(ar, ti, al, 0, null, null) })
+                // the songs the library has as its own rows, with their covers (queue item 3, as the web); the rest as catalog rows
+                for ((ar, ti, al) in a.tracks.take(100)) {
+                    val own = app.library.findSong(ti, ar)
+                    if (own != null) TrackRow(own, nav, snap, onPlay = { app.player.play(listOf(own), 0, null, from = "search") }, kind = "Song", owned = true)
+                    else WebRow(ti, "Song · $ar", null, null, null, onPlay = { playSong(ar, ti, al, 0, null, null) }, onDownload = { playSong(ar, ti, al, 0, null, null) })
+                }
             }
             // an artist page: search for that artist (their songs and albums, from the library and the catalog), as the web opens their page
             is com.ipodemu.library.LinkAnswers.Artist -> LaunchedEffect(a.name) { app.ui.searchQuery = a.name }
@@ -2542,9 +2555,11 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
     // no auto-focus: it popped the keyboard, whose first Back press hid it instead of leaving the screen (and trapped controller focus in the field)
     // Keyed on the library too, so a download landing updates the results without retyping (its progress ticks don't: rememberLibData)
     val libData = rememberLibData(app.library, libRev)
+    // a web address is a link, never words: nothing is searched for it (queue item 3: the URL searched as text showed junk rows)
+    val isLink = com.ipodemu.library.LinkAnswers.looksLikeLink(query)
     LaunchedEffect(query, libData) {
         val q = query.trim()
-        if (q.isEmpty()) { results = Results(emptyList(), emptyList()); return@LaunchedEffect }
+        if (q.isEmpty() || isLink) { results = Results(emptyList(), emptyList()); return@LaunchedEffect }
         delay(140)
         results = withContext(Dispatchers.Default) {
             val lib = app.library
@@ -2568,7 +2583,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
     LaunchedEffect(query) {
         val q = query.trim()
         // guests have no servers or downloads, so the online catalog has nothing to offer them
-        if (q.isEmpty() || app.ui.guest) { web = WebResults(emptyList(), emptyList()); webLoading = false; return@LaunchedEffect }
+        if (q.isEmpty() || app.ui.guest || isLink) { web = WebResults(emptyList(), emptyList()); webLoading = false; return@LaunchedEffect }
         // 250 ms of no typing before asking (was 450: owner, 10 Dec, "make sure it's instant"); the web asks on every keystroke
         delay(250)
         webLoading = true
@@ -2590,7 +2605,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
     }
     LaunchedEffect(query) {
         val q = query.trim()
-        if (app.ui.guest || !com.ipodemu.library.MadeLists.worthAsking(q)) { made = emptyList(); return@LaunchedEffect }
+        if (app.ui.guest || isLink || !com.ipodemu.library.MadeLists.worthAsking(q)) { made = emptyList(); return@LaunchedEffect }
         val web = com.ipodemu.library.FlacieWebClient(app.prefs)
         if (!web.available) { made = emptyList(); return@LaunchedEffect }
         // the lists saved on FLACie Web first, at once (owner, 9 Nov: not after the online look-up), then the full answer once typing settles
@@ -2608,7 +2623,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
     LaunchedEffect(query) {
         val q = query.trim()
         remixes = null
-        if (q.length < 2 || app.ui.guest) return@LaunchedEffect
+        if (q.length < 2 || app.ui.guest || isLink) return@LaunchedEffect
         val web = com.ipodemu.library.FlacieWebClient(app.prefs)
         if (!web.available) return@LaunchedEffect
         delay(550)
@@ -2783,7 +2798,8 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                 })
         }
         if (query.isBlank()) SearchIdle(nav)
-        else if (nothingAtAll) {
+        // a link has its own answer below, never the "nothing matches" words or a Download of the address (queue item 3)
+        else if (nothingAtAll && !isLink) {
             Column(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f)) { EmptyState("Nothing in your library or the catalog matches “$q”") }
                 if (!app.ui.guest) DownloadRequestBar(app, q)
@@ -2877,7 +2893,8 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         LazyColumn(Modifier.fillMaxSize(), state = resultsState, contentPadding = PaddingValues(bottom = if (picks != null) 150.dp else 24.dp)) {
             // a SoundCloud or YouTube song link pasted into search (owner, 8 Nov): FLACie Web gets just that song
             // any music link (owner, 11 Dec): FLACie Web reads it; the song is one normal row, a list shows with Play and Import
-            if (com.ipodemu.library.LinkAnswers.looksLikeLink(query)) item(key = "musiclink") { LinkResult(query.trim(), nav, snap) }
+            // only the link's answer: no chips, no other results (queue item 3)
+            if (isLink) { item(key = "musiclink") { LinkResult(query.trim(), nav, snap) }; return@LazyColumn }
             // the filter chips in one row, as on the web: All, Songs, Artists, Albums, Playlists, Downloadable (one choice), then Select
             if (picks == null) item(key = "kinds") {
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

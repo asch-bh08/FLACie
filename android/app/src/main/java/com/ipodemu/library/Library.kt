@@ -599,7 +599,12 @@ class Library(ctx: Context, val art: ArtCache) {
         // the server's fixes over the tags (version names, songs' own albums), and one copy of a recording in the song lists (LibraryFixes)
         val m = LibraryFixes.apply(src.filter { it.isMusic })
         val songs = m.filterNot { LibraryFixes.isHidden(it) }.sortedBy { sortKey(it.title) }
-        val artists = m.groupBy { it.albumArtist.ifEmpty { it.artist }.ifBlank { "Unknown Artist" } }.map { (k, v) ->
+        // "Various Artists", "VA", "Unknown Artist" and blank are never an artist (owner, 11 Dec): a compilation's songs go under their own track
+        // artist, a song with no real artist under none. Asked once per distinct name.
+        val noName = HashMap<String, Boolean>()
+        fun none(n: String) = noName.getOrPut(n) { noNameArtist(n) }
+        val artists = m.mapNotNull { t -> (if (!none(t.albumArtist)) t.albumArtist else t.artist).takeUnless { none(it) }?.let { it to t } }
+            .groupBy({ it.first }, { it.second }).map { (k, v) ->
             Group(k, v.sortedWith(albumOrder), v.firstNotNullOfOrNull { it.artKey })
         }.sortedBy { sortKey(it.name) }
         val albums = m.groupBy { it.albumKey }.map { (_, v) ->

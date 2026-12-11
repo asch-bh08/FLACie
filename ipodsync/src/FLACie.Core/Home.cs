@@ -59,15 +59,26 @@ public static class HomeBuilder
     static List<T> Shuffled<T>(IEnumerable<T> items, long seed) { var r = new Random((int)(seed % int.MaxValue)); return items.OrderBy(_ => r.Next()).ToList(); }
 
     /// <summary>At most [per] songs from any one artist, keeping order.</summary>
-    static List<Track> Spread(IEnumerable<Track> tracks, int per, int take)
+    static List<Track> Spread(IEnumerable<Track> tracks, int per, int take) => Spread(tracks, t => t.Artist, t => t.Album, take, per);
+
+    /// <summary>A recommendation shelf spread out (owner, 11 Dec: 7 of Discover's first 10 were from one album): at most one song per album and
+    /// [perArtist] per artist, in the order given (best first), and never the same artist twice in a row while another is waiting.</summary>
+    public static List<T> Spread<T>(IEnumerable<T> items, Func<T, string> artist, Func<T, string> album, int take, int perArtist = 2)
     {
-        var seen = new Dictionary<string, int>(); var res = new List<Track>();
-        foreach (var t in tracks)
+        var byArtist = new Dictionary<string, int>(); var albums = new HashSet<string>(); var kept = new List<(T Item, string Artist)>();
+        foreach (var x in items)
         {
-            var a = Matching.PrimaryArtist(t.Artist);
-            seen[a] = seen.GetValueOrDefault(a) + 1;
-            if (seen[a] <= per) res.Add(t);
-            if (res.Count >= take) break;
+            var a = Matching.PrimaryArtist(artist(x)); var al = album(x).Trim();
+            if (byArtist.GetValueOrDefault(a) >= perArtist) continue;
+            if (al.Length > 0 && !albums.Add(a + "|" + Matching.AlbumNorm(al))) continue;
+            byArtist[a] = byArtist.GetValueOrDefault(a) + 1; kept.Add((x, a));
+            if (kept.Count >= take * 2) break;
+        }
+        var res = new List<T>(); var last = "";
+        while (kept.Count > 0 && res.Count < take)
+        {
+            var i = kept.FindIndex(k => k.Artist != last); if (i < 0) i = 0;
+            res.Add(kept[i].Item); last = kept[i].Artist; kept.RemoveAt(i);
         }
         return res;
     }
@@ -151,9 +162,9 @@ public static class HomeBuilder
         foreach (var p in engine) scoreOf.TryAdd(p.Track!, p.Score);
         var all = engine.Select(p => p.Track!).ToList();
         bool Fresh(Track t) => taste.Known(t) == 0 && !taste.Likes(t);
-        var picks = all.Where(t => !Fresh(t)).Take(20).ToList();
+        var picks = Spread(all.Where(t => !Fresh(t)), t => t.Artist, t => t.Album, 20);
         // an account with little to go on yet still gets a full row
-        if (picks.Count < 10) picks = all.Take(20).ToList();
+        if (picks.Count < 10) picks = Spread(all, t => t.Artist, t => t.Album, 20);
         if (picks.Count > 0) shelves.Add(new("quick-picks", "Quick picks", "Chosen for you from what you play, love and add to playlists", picks, [], "Refreshes every hour",
             Strong: Shelf.StrongOf(picks.Select(t => (t, scoreOf.GetValueOrDefault(t))))));
         // Discover: about half songs the library lacks, that go with what was played lately, and the rest library songs never played
@@ -165,9 +176,9 @@ public static class HomeBuilder
                 foreach (var s in related(from))
                     if (lib.Find(s.Title, s.Artist) is null && !taste.Disliked(new Track("", s.Title, s.Artist, s.Album, s.Artist, 0, 0, 0, 0, null, 0, TrackSource.Cloud))
                         && seen.Add(Matching.MatchKey(s.Title, s.Artist))) newSongs.Add(s);
-            newSongs = Shuffled(newSongs, slot).Take(8).ToList();
+            newSongs = Spread(Shuffled(newSongs, slot), s => s.Artist, s => s.Album, 8);
         }
-        var discover = all.Where(t => Fresh(t) && !picks.Contains(t)).Take(16 - newSongs.Count).ToList();
+        var discover = Spread(all.Where(t => Fresh(t) && !picks.Contains(t)), t => t.Artist, t => t.Album, 16 - newSongs.Count);
         if (discover.Count + newSongs.Count >= 6)
             shelves.Add(new("discover", "Discover", newSongs.Count > 0 ? "New to you" : "In your library, not played yet", discover, [], "Refreshes every hour", newSongs));
 
@@ -179,7 +190,7 @@ public static class HomeBuilder
         if (mixes.Count > 0)
         {
             var now = mixes[(int)(slot % mixes.Count)];
-            var mix = Spread(Shuffled(now.Tracks, slot).OrderByDescending(t => Taste(t) > 0 ? 1 : 0), 3, 30);
+            var mix = Spread(Shuffled(now.Tracks, slot).OrderByDescending(t => Taste(t) > 0 ? 1 : 0), 2, 30);
             shelves.Add(new("daily-mix", "Daily Mix: " + now.Name, now.Sub, mix, [], "A new mix every hour, cycling through moods and genres"));
         }
 

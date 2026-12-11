@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.ipodemu.library.DownloadLogView
 import com.ipodemu.library.DownloadRecord
 import com.ipodemu.library.FlacieWebClient
 import com.ipodemu.library.OpenSourceNames
@@ -45,14 +46,6 @@ import java.util.Locale
 /** One line of what is running right now (this phone's own downloads and the server's). */
 private class RunningLine(val label: String, val kind: String, val startedAt: Long, val message: String, val current: String?, val artKey: String?, val origin: String)
 
-private val SECTIONS = listOf("running" to "Running", "failed" to "Failed", "soulseek" to "Soulseek", "lidarr" to "Lidarr", "open" to "Open sources")
-
-private fun sectionOf(r: DownloadRecord): String = when {
-    !r.done -> "failed"
-    r.source == "soulseek" -> "soulseek"
-    r.source == "lidarr" -> "lidarr"
-    else -> "open"
-}
 
 private fun sourceColor(id: String?): Color = when (id) {
     "soulseek" -> Color(0xFF6FE0A0); "lidarr" -> Color(0xFFE6C46A); "ytdl" -> Color(0xFFFF8A8A)
@@ -80,6 +73,9 @@ fun DownloadsScreen() {
     val lib = app.library
     val sc = LocalScheme.current
     BackHandler { ui.downloadsOpen = false }
+    // sources, their stories and file paths are for admins only (owner, 9 Dec), as on the web
+    val admin = ui.isAdmin && !ui.guest
+    val sections = DownloadLogView.sections(admin)
 
     val web = remember { FlacieWebClient(app.prefs) }
     var server by remember { mutableStateOf<FlacieWebClient.ServerDownloads?>(null) }
@@ -101,7 +97,7 @@ fun DownloadsScreen() {
     val running = (lib.runningDownloads.values.map { RunningLine(it.label, it.kind, it.startedAt, it.message, it.current, it.artKey, "phone") } +
         (server?.running ?: emptyList()).map { RunningLine(it.label, it.kind, it.startedAt, it.message, it.current, it.artKey, "server") }).sortedByDescending { it.startedAt }
     val log = (lib.downloadLog.all() + (server?.log ?: emptyList())).sortedByDescending { it.finishedAt }
-    val by = log.groupBy { sectionOf(it) }
+    val by = log.groupBy { DownloadLogView.sectionOf(it, admin) }
 
     // ONE APP 1k: a Standard page of the frame (the shared top bar, the tab bar, the mini player); its own header only in the iPod theme's overlay
     val frameNav = LocalPlayerNav.current
@@ -115,19 +111,18 @@ fun DownloadsScreen() {
                 }
             }
             item {
-                KitTxt("Everything fetched for you, newest first, kept across restarts. Each download tries Soulseek first, then the free sources, then Lidarr; tap one to see what each source said." +
-                    if (web.available) "" else " Set up FLACie Web to also see the server's downloads here.", KitStyle.SMALL, ipod = 13f, color = Color(0xB3FFFFFF), maxLines = 6)
+                KitTxt(DownloadLogView.intro(admin, web.available), KitStyle.SMALL, ipod = 13f, color = Color(0xB3FFFFFF), maxLines = 6)
             }
             item {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     GlossPill("All", { pick = "all" }, primary = pick == "all", height = 36.dp)
-                    for ((id, name) in SECTIONS) {
+                    for ((id, name) in sections) {
                         val n = if (id == "running") running.size else by[id]?.size ?: 0
                         GlossPill("$name $n", { pick = id }, primary = pick == id, height = 36.dp)
                     }
                 }
             }
-            for ((id, name) in SECTIONS) {
+            for ((id, name) in sections) {
                 if (pick != "all" && pick != id) continue
                 item(key = "h-$id") {
                     val n = if (id == "running") running.size else by[id]?.size ?: 0
@@ -145,17 +140,17 @@ fun DownloadsScreen() {
                 }
                 if (id == "running") {
                     if (running.isEmpty()) item(key = "e-running") { Small("Nothing is downloading.", color = Color(0x99FFFFFF)) }
-                    items(running) { r -> RunningCard(r) }
+                    items(running) { r -> RunningCard(r, admin) }
                 } else {
                     val rows = by[id] ?: emptyList()
                     if (rows.isEmpty()) item(key = "e-$id") {
-                        Small(when (id) { "failed" -> "Nothing failed."; "soulseek" -> "Nothing came from Soulseek yet."; "lidarr" -> "Nothing came from Lidarr yet."; else -> "Nothing came from the Internet Archive, Audius or Jamendo yet." }, color = Color(0x99FFFFFF))
+                        Small(when (id) { "failed" -> "Nothing failed."; "done" -> "Nothing downloaded yet."; "soulseek" -> "Nothing came from Soulseek yet."; "lidarr" -> "Nothing came from Lidarr yet."; else -> "Nothing came from the Internet Archive, Audius or Jamendo yet." }, color = Color(0x99FFFFFF))
                     }
                     val limit = shown[id] ?: 15
                     items(rows.take(limit), key = { "${it.origin}-${it.id}" }) { r ->
                         // a download that finishes or fails glides into its section (the overhaul, 10 Dec: lists that change animate)
                         Box(Modifier.fillMaxWidth().glide(this)) {
-                            RecordCard(r, open["${r.origin}-${r.id}"] == true) { open["${r.origin}-${r.id}"] = open["${r.origin}-${r.id}"] != true }
+                            RecordCard(r, admin, open["${r.origin}-${r.id}"] == true) { open["${r.origin}-${r.id}"] = open["${r.origin}-${r.id}"] != true }
                         }
                     }
                     if (rows.size > limit) item(key = "m-$id") { GlossPill("Show more (${rows.size - limit} older)", { shown[id] = limit + 25 }, height = 36.dp) }
@@ -176,31 +171,31 @@ private fun SourceTag(id: String?, failed: Boolean = false) {
 }
 
 @Composable
-private fun RunningCard(r: RunningLine) {
+private fun RunningCard(r: RunningLine, admin: Boolean) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Palette.surface).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         ArtImage(r.artKey, Modifier.size(44.dp), thumb = true, corner = 8.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Body(r.label, weight = FontWeight.SemiBold, maxLines = 1)
-            Small(r.message, color = Color(0xCCFFFFFF), maxLines = 2)
-            KitTxt((r.current?.let { "Working on ${OpenSourceNames.of(it)} · " } ?: "") + "${kindText(r.kind)} · ${took(System.currentTimeMillis() - r.startedAt)} so far" + if (r.origin == "server") " · on the server" else "", KitStyle.SMALL, ipod = 11.5f, color = Color(0x99FFFFFF), maxLines = 2)
+            Small(DownloadLogView.runningMessage(r.message, admin), color = Color(0xCCFFFFFF), maxLines = 2)
+            KitTxt((r.current?.takeIf { admin }?.let { "Working on ${OpenSourceNames.of(it)} · " } ?: "") + "${kindText(r.kind)} · ${took(System.currentTimeMillis() - r.startedAt)} so far" + if (r.origin == "server") " · on the server" else "", KitStyle.SMALL, ipod = 11.5f, color = Color(0x99FFFFFF), maxLines = 2)
         }
-        if (r.current != null) SourceTag(r.current)
+        if (r.current != null && admin) SourceTag(r.current)
     }
 }
 
 @Composable
-private fun RecordCard(r: DownloadRecord, open: Boolean, toggle: () -> Unit) {
+private fun RecordCard(r: DownloadRecord, admin: Boolean, open: Boolean, toggle: () -> Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Palette.surface).clickable { toggle() }.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ArtImage(r.artKey, Modifier.size(44.dp), thumb = true, corner = 8.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Body(r.label, weight = FontWeight.SemiBold, maxLines = 1)
-                Small(r.message, color = if (r.done) Color(0xCCFFFFFF) else Color(0xFFFF7A8A), maxLines = 2)
+                Small(DownloadLogView.message(r, admin), color = if (r.done) Color(0xCCFFFFFF) else Color(0xFFFF7A8A), maxLines = 2)
                 KitTxt("${kindText(r.kind)} · ${clock(r.finishedAt)} (${ago(r.finishedAt)}) · took ${took(r.finishedAt - r.startedAt)}" + if (r.origin == "server") " · on the server" else "", KitStyle.SMALL, ipod = 11.5f, color = Color(0x99FFFFFF), maxLines = 3)
             }
-            SourceTag(r.source, failed = !r.done)
+            if (admin || !r.done) SourceTag(r.source, failed = !r.done)
         }
-        if (open) {
+        if (open && DownloadLogView.showsSources(admin)) {
             Column(Modifier.padding(start = 56.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 for (t in r.trail) {
                     KitTxt("${clockSec(t.at)}  " + (t.source?.takeIf { !t.text.startsWith(OpenSourceNames.of(it), ignoreCase = true) }?.let { OpenSourceNames.of(it) + ": " } ?: "") + t.text, KitStyle.SMALL, ipod = 12.5f, color = if (t.miss) Color(0x80FFFFFF) else Color(0xB3FFFFFF), maxLines = 3)

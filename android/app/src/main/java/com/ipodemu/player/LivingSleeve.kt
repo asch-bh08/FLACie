@@ -320,16 +320,15 @@ internal fun rememberSleevePalette(t: Track): SleevePalette = rememberSleevePale
 @Composable
 internal fun rememberSleevePalette(artKey: String?): SleevePalette {
     val bmp = rememberArt(artKey, thumb = false, full = true)
-    var cols by remember { mutableStateOf(SleeveColours.DEFAULT) }
-    var six by remember { mutableStateOf(SleeveColours.palette(IntArray(0))) }
+    // one song = one accent everywhere: the colours kept for this cover (CoverColourMemo), else the last ones read until it loads, never the orange default
+    val start = remember(artKey) { CoverColourMemo.shared.startFor(artKey) }
+    var cols by remember { mutableStateOf(start?.first ?: SleeveColours.DEFAULT) }
+    var six by remember { mutableStateOf(start?.second ?: SleeveColours.palette(IntArray(0))) }
     LaunchedEffect(bmp, artKey) {
-        if (bmp != null) withContext(Dispatchers.Default) {
-            val small = android.graphics.Bitmap.createScaledBitmap(bmp, 24, 24, true)
-            val px = IntArray(24 * 24)
-            small.getPixels(px, 0, 24, 0, 0, 24, 24)
-            if (small !== bmp) small.recycle()
-            SleeveColours.extract(px) to SleeveColours.palette(px)
-        }.let { cols = it.first; six = it.second } else if (artKey == null) { cols = SleeveColours.DEFAULT; six = SleeveColours.palette(IntArray(0)) }
+        val kept = artKey?.let { CoverColourMemo.shared[it] }
+        if (kept != null) { cols = kept.first; six = kept.second }
+        else if (bmp != null && artKey != null) withContext(Dispatchers.Default) { coverReading(artKey, bmp) }.let { cols = it.first; six = it.second }
+        else if (artKey == null) { cols = SleeveColours.DEFAULT; six = SleeveColours.palette(IntArray(0)) }
     }
     val ms = if (Tweaks.motion) 1200 else 0
     return SleevePalette(
@@ -340,6 +339,15 @@ internal fun rememberSleevePalette(artKey: String?): SleevePalette {
         animateColorAsState(Color(cols.toneFg), tween(ms), label = "sleeveToneFg"),
         List(6) { i -> animateColorAsState(Color(six[i]), tween(ms), label = "sleevePal$i") },
     )
+}
+
+/** Reads a cover's colours from a 24 px copy and keeps them for every place showing that cover (off the main thread). */
+internal fun coverReading(artKey: String, bmp: android.graphics.Bitmap): Pair<SleeveColours, List<Int>> {
+    val small = android.graphics.Bitmap.createScaledBitmap(bmp, 24, 24, true)
+    val px = IntArray(24 * 24)
+    small.getPixels(px, 0, 24, 0, 0, 24, 24)
+    if (small !== bmp) small.recycle()
+    return CoverColourMemo.shared.remember(artKey, SleeveColours.extract(px), SleeveColours.palette(px))
 }
 
 /** Fades the top and bottom edges of a scrolling panel into the background instead of cutting the text off. */

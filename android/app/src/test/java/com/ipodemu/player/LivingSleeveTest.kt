@@ -214,4 +214,32 @@ class LivingSleeveTest {
         assertFalse(RingSeek.isPlayed(0, 80, 0f))
         assertTrue(RingSeek.isPlayed(79, 80, 1f))
     }
+
+    // ---- one song, one accent (owner, 11 Dec: the bar orange, Now Playing blue for the same song) ---------------------------------
+
+    @Test fun everyPlaceShowingACoverGetsTheColoursReadFirst() {
+        val memo = CoverColourMemo(4)
+        val blue = SleeveColours.extract(IntArray(24 * 24) { argb(40, 90, 200) })
+        val red = SleeveColours.extract(IntArray(24 * 24) { argb(200, 20, 20) })
+        assertEquals(blue, memo.remember("song-a", blue, emptyList()).first)
+        // a second reading of the same cover (the bar's small copy) never replaces the first: both places show one colour
+        assertEquals(blue, memo.remember("song-a", red, emptyList()).first)
+        assertEquals(blue, memo["song-a"]?.first)
+    }
+
+    @Test fun aCoverStillLoadingStartsFromTheLastColoursNotTheOrangeDefault() {
+        val memo = CoverColourMemo(4)
+        assertNull(memo.startFor("new"))
+        val blue = SleeveColours.extract(IntArray(24 * 24) { argb(40, 90, 200) })
+        memo.remember("song-a", blue, emptyList())
+        assertEquals(blue, memo.startFor("song-b")?.first)
+        assertNotEquals(SleeveColours.DEFAULT, memo.startFor("song-b")?.first)
+    }
+
+    @Test fun theMemoKeepsOnlyTheNewestCovers() {
+        val memo = CoverColourMemo(2)
+        val c = SleeveColours.DEFAULT
+        memo.remember("a", c, emptyList()); memo.remember("b", c, emptyList()); memo.remember("c", c, emptyList())
+        assertNull(memo["a"]); assertEquals(c, memo["c"]?.first)
+    }
 }

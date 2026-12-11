@@ -109,6 +109,21 @@ public static class ApiEndpoints
             catch (Exception e) when (e is not OperationCanceledException) { var (status, msg) = LinkImport.Describe(e); return Results.Json(new { error = msg }, statusCode: status); }
         }).DisableAntiforgery();
 
+        // GET ?url=<any music link pasted into the phone's search> (owner, 11 Dec): { kind:"song", artist, title, durationMs, artUrl, service, exact, url }
+        // or { kind:"list", name, tracks:[{artist,title,album}] } (first 200), else 404. Only the address LinkSongs names for the link is fetched.
+        app.MapGet("/api/link", async (HttpContext ctx, string? url, SessionStore store, JellyfinClient jf, ILinkReader links) =>
+        {
+            if (await Who(ctx, store, jf) is not { } s) return Results.Unauthorized();
+            if (string.IsNullOrWhiteSpace(url) || url.Length > 2000) return Results.NotFound();
+            if (LinkSongs.Recognise(url) is { } ask)
+                return (await links.SongAsync(ask, ctx.RequestAborted) ?? LinkSongs.FromAddress(ask)) is { } f
+                    ? Results.Ok(new { kind = "song", artist = f.Artist, title = f.Title, durationMs = f.DurationMs, artUrl = f.ArtUrl, service = ask.Service, exact = LinkSongs.ExactUpload(ask), url = ask.Url })
+                    : Results.NotFound();
+            if (PlaylistLinks.Recognise(url) is not null && await links.ListAsync(s, url, ctx.RequestAborted) is { } list)
+                return Results.Ok(new { kind = "list", name = list.Name, count = list.Tracks.Count, tracks = list.Tracks.Take(200).Select(t => new { artist = t.Artist, title = t.Title, album = t.Album }) });
+            return Results.NotFound();
+        });
+
         // a device's playback problems (stalls, errors, songs that never started, downloads that failed, what the DJ mic heard), so a bad drive can be read
         // afterwards on the server (owner, 2 Nov)
         app.MapPost("/api/diag", async (HttpContext ctx, DiagBody body, SessionStore store, JellyfinClient jf, DiagLogStore diag) =>

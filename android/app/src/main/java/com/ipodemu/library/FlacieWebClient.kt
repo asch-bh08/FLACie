@@ -139,6 +139,12 @@ class FlacieWebClient(private val prefs: Prefs) {
         } finally { c.disconnect() }
     }
 
+    /** What a pasted music link names (`GET /api/link`, owner 11 Dec), or null when FLACie Web can't read it. */
+    fun readLink(url: String): LinkAnswers.Answer? {
+        val c = open("/api/link?url=" + java.net.URLEncoder.encode(url, "UTF-8"), "GET").apply { connectTimeout = 4_000; readTimeout = 10_000 }
+        return try { if (c.responseCode == 200) LinkAnswers.parse(c.inputStream.bufferedReader().readText()) else null } finally { c.disconnect() }
+    }
+
     /** Asks FLACie Web for the song at a SoundCloud or YouTube link (`POST /api/download {url}`, owner 8 Nov); returns the job id. Throws [Refused] on a no. */
     fun startLink(url: String): String {
         val c = open("/api/download", "POST")

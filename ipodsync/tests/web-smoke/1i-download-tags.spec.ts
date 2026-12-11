@@ -432,8 +432,9 @@ test.describe.serial('download tags', () => {
 
   test('Search offers a catalog song to play, and once it is in the library (the phone reported it) it leaves the list: the library has it', async () => {
     await live('/search?q=' + encodeURIComponent('Report Me'));
-    // (the song is also the Top result now, being named exactly what was typed: the row in the list of more to play is the one to check)
-    const more = page.getByRole('region', { name: 'More to play', exact: true }).locator('ul.tracks li.track', { has: page.locator('.track-title', { hasText: /^Report Me$/ }) });
+    // (the song is also the Top result now, being named exactly what was typed: its row in the one Songs list, mixed with the library's since
+    // 11 Dec, is the one to check)
+    const more = page.getByRole('region', { name: 'Songs', exact: true }).locator('ul.tracks li.track', { has: page.locator('.track-title', { hasText: /^Report Me$/ }) });
     await expect(more).toBeVisible({ timeout: 20_000 });
     await expect(more.getByRole('button', { name: 'Play Report Me' }).last()).toBeEnabled();
     const r = await report({ artist: 'Aurora Vale', title: 'Report Me', album: 'Phantom Album', durationMs: 200000, path: fmPath('Aurora Vale/Aurora Vale - Report Me.flac'), source: 'soulseek' });

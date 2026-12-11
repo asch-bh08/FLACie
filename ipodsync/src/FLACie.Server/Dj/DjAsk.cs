@@ -483,17 +483,51 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
         said = Regex.Replace(said, @"^(?:hey |ok |okay )?(?:dj )?(?:please |can you |could you )*", "").Trim();
         if (ReshuffleRx().Match(said) is { Success: true } rs)
             return rs.Groups[1].Success ? new(DjAskDo.Reshuffle, "Shuffled from the start.", Replace: true) : new(DjAskDo.Reshuffle, "Shuffled what's coming up.");
+        // a shuffle rule the DJ keeps: "no shuffle", "don't repeat artists back to back", "shuffle but favourites first" (PLAN-2026-12-09 section 5)
+        var rules = ShuffleBook.For(u.Account);
+        if (rules.Change(said) is { } changed)
+        {
+            ShuffleBook.Set(u.Account, changed.Rules);
+            return changed.ShuffleOn is { } on ? new(DjAskDo.Shuffle, changed.Say, Shuffle: on, Intent: "ShuffleRule") : DjAskAnswer.Said(changed.Say, "ShuffleRule");
+        }
         if (ShuffleTailRx().Match(said) is { Success: true } tail && tail.Groups[1].Value.Trim() is { Length: > 0 } rest)
             return await Shuffled(rest);
         if (ShuffleHeadRx().Match(said) is { Success: true } head && head.Groups[1].Value.Trim() is { Length: > 0 } what && !Regex.IsMatch(what, @"^(?:my |the )?(?:library|everything|all|it|them|this)$"))
             return await Shuffled("play " + Regex.Replace(what, @"^(?:(?:the )?(?:songs|tracks|tunes|music) )?(?:from |off |out of |in )(?=(?:my |the )?\S)", ""));
-        return await AnswerCoreAsync(u, text ?? "", current, recent, ct, localHour);
+        var answer = await AnswerCoreAsync(u, text ?? "", current, recent, ct, localHour);
+        return Ruled(u, rules, answer, answer.Intent == nameof(AskIntent.ShuffleLibrary));
 
         async Task<DjAskAnswer> Shuffled(string ask)
         {
             var a = await AnswerCoreAsync(u, ask, current, recent, ct, localHour);
-            return a.Do == DjAskDo.Play && a.Paths is { Count: > 0 } ps ? a with { Shuffle = true, Paths = ps.OrderBy(_ => Random.Shared.Next()).ToList() } : a;
+            a = a.Do == DjAskDo.Play && a.Paths is { Count: > 0 } ps ? a with { Shuffle = true, Paths = ps.OrderBy(_ => Random.Shared.Next()).ToList() } : a;
+            return Ruled(u, rules, a, true);
         }
+    }
+
+    /// <summary>Each account's shuffle rules, kept until changed (<see cref="ShuffleRules"/>).</summary>
+    public ShuffleRuleBook ShuffleBook { get; init; } = new();
+
+    /// <summary>
+    /// The person's shuffle rules on an answer's queues. "No shuffle": a queue the DJ would have shuffled of its own accord (favourites, most played, a
+    /// genre) is played in order; an ask that says shuffle ([asked]) still shuffles. Favourites first / no artist back to back: the DJ puts the shuffled
+    /// queue in that order itself and hands it over as it is (the players' own shuffle doesn't know the rules).
+    /// </summary>
+    static DjAskAnswer Ruled(IDjAskUser u, ShuffleRules rules, DjAskAnswer a, bool asked)
+    {
+        if (rules == new ShuffleRules()) return a;
+        var favs = u.Favourites.Select(t => t.Path).ToHashSet(StringComparer.Ordinal);
+        (IReadOnlyList<string>? Paths, bool Shuffle) Apply(IReadOnlyList<string>? paths, bool shuffle)
+        {
+            if (paths is not { Count: > 1 }) return (paths, shuffle);
+            if (rules.NoShuffle) return asked ? (paths, shuffle) : (paths, false);
+            if (!rules.Orders || !(shuffle || asked)) return (paths, shuffle);
+            return (rules.Order(paths, p => u.Find(p)?.Artist ?? "", favs.Contains, Random.Shared), false);
+        }
+        if (a.Do == DjAskDo.Play) { var (ps, sh) = Apply(a.Paths, a.Shuffle); a = a with { Paths = ps, Shuffle = sh }; }
+        if (a.Steps is { } steps)
+            a = a with { Steps = steps.Select(st => st.Do == DjAskDo.Play ? Apply(st.Paths, st.Shuffle) is var (ps, sh) ? st with { Paths = ps, Shuffle = sh } : st : st).ToList() };
+        return a;
     }
 
     [GeneratedRegex(@"^(?:i (?:dont|don't|do not) like (?:this|the) (?:queue|order|mix),? )?(?:re)?shuffle(?: it| them| this| the queue| everything| these| those)?(?= again| from the (?:start|beginning|top))(?: again)?( from the (?:start|beginning|top))?$")] private static partial Regex ReshuffleRx();

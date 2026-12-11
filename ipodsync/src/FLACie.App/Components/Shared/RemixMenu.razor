@@ -1,0 +1,69 @@
+@implements IDisposable
+@* "Make a version…" in a song's menu (the remix studio, docs/PLAN-2026-12-10-remix-studio.md): each style with Preview (10 s of the loudest part,
+   made first so it can be heard before anything is kept) and Make (the whole song, beside the original in the library; it shows in Downloads).
+   Laid out as the menu's own asks (menu-ask, as "Get a Hi-Res copy?"), so it looks like the rest of the menu. *@
+@foreach (var st in RemixStyles.All)
+{
+    var p = previews.GetValueOrDefault(st.Id);
+    <div class="menu-ask sub remix-style" role="group" aria-label="@st.Name" data-style="@st.Id">
+        <b>@st.Name</b><small>@st.About</small>
+        @if (p is { Error: { } err }) { <small class="remix-note bad" role="status">@err</small> }
+        else if (p is { Words: { } w }) { <small class="remix-note" role="status">@w</small> }
+        <span class="hires-actions">
+            <button class="btn ghost" disabled="@(p is { Busy: true })" @onclick="() => Preview(st)" aria-label="@("Preview " + st.Name)">@(p is { Busy: true } ? "Preview…" : "Preview")</button>
+            <button class="btn hires solid" @onclick="() => Make(st)" aria-label="@("Make " + st.Name)">Make</button>
+        </span>
+        @if (p is { AudioId: { } aid })
+        {
+            <audio class="remix-preview" src="@($"/api/remix/{aid}/preview")" autoplay controls aria-label="@(st.Name + " preview")"></audio>
+        }
+    </div>
+}
+@code {
+    [Parameter, EditorRequired] public IRemix Remix { get; set; } = default!;
+    [Parameter, EditorRequired] public UserSession Session { get; set; } = default!;
+    [Parameter, EditorRequired] public PlayerState Player { get; set; } = default!;
+    [Parameter, EditorRequired] public Track Song { get; set; } = default!;
+    /// <summary>After Make: the menu closes (the version is followed in Downloads).</summary>
+    [Parameter] public EventCallback OnDone { get; set; }
+    [Inject] Toasts Toast { get; set; } = default!;
+
+    sealed class Pv { public bool Busy; public string? Words; public string? Error; public string? AudioId; }
+    readonly Dictionary<string, Pv> previews = [];
+    readonly CancellationTokenSource gone = new();
+
+    async Task Preview(RemixStyle st)
+    {
+        var p = previews[st.Id] = new Pv { Busy = true, Words = "Starting…" };
+        var r = await Remix.StartAsync(Session, Song, st.Id, true, gone.Token);
+        if (r.Id is not { } id) { p.Busy = false; p.Error = r.Error ?? "Couldn't make a preview"; p.Words = null; return; }
+        StateHasChanged();
+        // made in about half a minute (a minute when the song was never split before): asked how it is going every second
+        while (!gone.IsCancellationRequested)
+        {
+            try { await Task.Delay(1000, gone.Token); } catch (TaskCanceledException) { return; }
+            var s = await Remix.StatusAsync(Session, id, gone.Token);
+            if (s is null) { p.Busy = false; p.Error = "The remix studio stopped answering"; p.Words = null; break; }
+            if (s.Failed) { p.Busy = false; p.Error = "Couldn't make a preview"; p.Words = null; break; }
+            if (s.Done)
+            {
+                p.Busy = false; p.Words = null; p.AudioId = id;
+                if (Player.Playing) await Player.PauseAsync();   // the preview is heard on its own
+                break;
+            }
+            p.Words = s.Words;
+            await InvokeAsync(StateHasChanged);
+        }
+        await InvokeAsync(StateHasChanged);
+    }
+
+    async Task Make(RemixStyle st)
+    {
+        var r = await Remix.StartAsync(Session, Song, st.Id, false);
+        if (r.Id is null) { previews[st.Id] = new Pv { Error = r.Error ?? "Couldn't start it" }; return; }
+        Toast.Show($"Making “{Song.Title}” {st.Name.ToLowerInvariant()}: it's in Downloads");
+        await OnDone.InvokeAsync();
+    }
+
+    public void Dispose() { gone.Cancel(); gone.Dispose(); }
+}

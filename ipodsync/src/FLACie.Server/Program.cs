@@ -214,6 +214,9 @@ RetroHost.Version = AppInfo.Version;
 RetroHost.Heartbeat = () => PlaybackActivity.Current?.Heartbeat();
 RetroHost.KnownCodec = t => FormatIndex.Current?.Get(t)?.Codec;
 builder.Services.AddSingleton<IDownloads>(sp => sp.GetRequiredService<DownloadManager>());
+// the remix studio (docs/PLAN-2026-12-10-remix-studio.md): versions of a song made by the flacie-remix helper on frank
+builder.Services.AddSingleton<RemixService>();
+builder.Services.AddSingleton<IRemix>(sp => sp.GetRequiredService<RemixService>());
 builder.Services.AddSingleton<IPlayerClients>(sp => sp.GetRequiredService<ClientRegistry>());
 // each page's connection, so the dashboard lists only the pages open now
 builder.Services.AddScoped<CircuitPresence>();
@@ -343,6 +346,7 @@ app.MapAuth();
 app.MapMedia(dataDir);
 StreamLinks.Map(app);
 app.MapApi();
+app.MapRemix();
 app.MapWhere();
 app.MapRecommend();
 RemixSearch.Map(app);

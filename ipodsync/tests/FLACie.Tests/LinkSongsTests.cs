@@ -69,4 +69,48 @@ public class LinkSongsTests
         Assert.Null(LinkSongs.FromAddress(LinkSongs.Recognise("https://youtu.be/dQw4w9WgXcQ")!));
         Assert.Null(LinkSongs.FromAddress(LinkSongs.Recognise("https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC")!));
     }
+
+    [Theory]
+    [InlineData("https://open.spotify.com/artist/0OdUWJ0sBjDrqHygGUXeCF", "Spotify", LinkSongs.What.Artist)]
+    [InlineData("https://open.spotify.com/user/spotify", "Spotify", LinkSongs.What.Profile)]
+    [InlineData("https://www.deezer.com/en/artist/27", "Deezer", LinkSongs.What.Artist)]
+    [InlineData("https://www.deezer.com/en/profile/12345", "Deezer", LinkSongs.What.Profile)]
+    [InlineData("https://music.apple.com/gb/artist/rick-astley/669771", "Apple Music", LinkSongs.What.Artist)]
+    [InlineData("https://tidal.com/browse/artist/3528326", "Tidal", LinkSongs.What.Artist)]
+    [InlineData("https://music.amazon.co.uk/artists/B000QJPXCE/rick-astley", "Amazon Music", LinkSongs.What.Artist)]
+    [InlineData("https://www.youtube.com/@RickAstleyYT", "YouTube", LinkSongs.What.Artist)]
+    [InlineData("https://music.youtube.com/channel/UCuAXFkgsw1L7xaCfnd5JJOw", "YouTube Music", LinkSongs.What.Artist)]
+    [InlineData("https://soundcloud.com/rick-astley-official", "SoundCloud", LinkSongs.What.Artist)]
+    [InlineData("https://rickastley.bandcamp.com/", "Bandcamp", LinkSongs.What.Artist)]
+    [InlineData("https://spotify.link/AbCdEf123", "Spotify", LinkSongs.What.Short)]
+    [InlineData("https://deezer.page.link/xYz123", "Deezer", LinkSongs.What.Short)]
+    [InlineData("https://on.soundcloud.com/AbC12", "SoundCloud", LinkSongs.What.Short)]
+    public void artist_profile_and_short_links_are_recognised(string url, string service, LinkSongs.What what)
+    {
+        var o = LinkSongs.RecogniseOther(url);
+        Assert.NotNull(o);
+        Assert.Equal(service, o!.Service);
+        Assert.Equal(what, o.Is);
+    }
+
+    [Theory]
+    [InlineData("https://soundcloud.com/discover")]
+    [InlineData("https://soundcloud.com/artist/a-song")]
+    [InlineData("https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC")]
+    [InlineData("https://evil.example/@RickAstleyYT")]
+    public void songs_and_site_pages_are_not_artists(string url) => Assert.Null(LinkSongs.RecogniseOther(url));
+
+    [Fact]
+    public void names_are_read_from_each_answer_and_a_short_link_only_leads_to_music_hosts()
+    {
+        Assert.Equal("Daft Punk", LinkSongs.NameOf(LinkSongs.RecogniseOther("https://www.deezer.com/artist/27")!, """{"id":27,"name":"Daft Punk"}"""));
+        Assert.Equal("Rick Astley", LinkSongs.NameOf(LinkSongs.RecogniseOther("https://music.apple.com/gb/artist/rick-astley/669771")!, """{"results":[{"wrapperType":"artist","artistName":"Rick Astley"}]}"""));
+        Assert.Equal("Rick Astley", LinkSongs.NameOf(LinkSongs.RecogniseOther("https://tidal.com/browse/artist/1")!, """<meta property="og:title" content="Rick Astley on TIDAL">"""));
+        Assert.Equal("Rick Astley", LinkSongs.NameOf(LinkSongs.RecogniseOther("https://www.youtube.com/@RickAstleyYT")!, """<meta property="og:title" content="Rick Astley - YouTube">"""));
+        Assert.True(LinkSongs.MusicHost("https://open.spotify.com/artist/x"));
+        Assert.False(LinkSongs.MusicHost("https://evil.example/artist/x"));
+        Assert.False(LinkSongs.MusicHost("http://open.spotify.com/artist/x"));
+        var lists = LinkSongs.ProfileLists("""{"data":[{"id":1,"title":"Gym","nb_tracks":40},{"id":2,"title":"","nb_tracks":3}]}""");
+        Assert.Equal([new LinkSongs.ProfileList("Gym", "https://www.deezer.com/playlist/1", 40)], lists);
+    }
 }

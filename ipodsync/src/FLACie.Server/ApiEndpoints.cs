@@ -115,6 +115,20 @@ public static class ApiEndpoints
         {
             if (await Who(ctx, store, jf) is not { } s) return Results.Unauthorized();
             if (string.IsNullOrWhiteSpace(url) || url.Length > 2000) return Results.NotFound();
+            // an artist page, a profile or a short share link (owner, 11 Dec): {kind:"artist", name}, {kind:"profile", lists}, a short link read where it leads
+            if (LinkSongs.RecogniseOther(url) is { } other)
+            {
+                var (name, found, leadsTo) = await links.OtherAsync(other, ctx.RequestAborted);
+                if (leadsTo is not null && LinkSongs.RecogniseOther(leadsTo) is not { Is: LinkSongs.What.Short }) url = leadsTo;
+                else if (found.Count > 0) return Results.Ok(new { kind = "profile", lists = found.Select(p => new { name = p.Name, url = p.Url, count = p.Count }) });
+                else return name is not null ? Results.Ok(new { kind = "artist", name }) : Results.NotFound();
+                if (LinkSongs.RecogniseOther(url) is { } then && then.Is != LinkSongs.What.Short)
+                {
+                    var (n2, f2, _) = await links.OtherAsync(then, ctx.RequestAborted);
+                    return f2.Count > 0 ? Results.Ok(new { kind = "profile", lists = f2.Select(p => new { name = p.Name, url = p.Url, count = p.Count }) })
+                        : n2 is not null ? Results.Ok(new { kind = "artist", name = n2 }) : Results.NotFound();
+                }
+            }
             if (LinkSongs.Recognise(url) is { } ask)
                 return (await links.SongAsync(ask, ctx.RequestAborted) ?? LinkSongs.FromAddress(ask)) is { } f
                     ? Results.Ok(new { kind = "song", artist = f.Artist, title = f.Title, durationMs = f.DurationMs, artUrl = f.ArtUrl, service = ask.Service, exact = LinkSongs.ExactUpload(ask), url = ask.Url })

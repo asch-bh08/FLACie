@@ -23,6 +23,8 @@ public interface ILinkReader
 {
     Task<LinkSongs.Found?> SongAsync(LinkSongs.Ask ask, CancellationToken ct = default);
     Task<ImportedPlaylist?> ListAsync(UserSession s, string url, CancellationToken ct = default);
+    /// <summary>An artist page or profile: its name and (a profile) its public playlists. A short link: where it leads (a music service's own link), else null.</summary>
+    Task<(string? Name, IReadOnlyList<LinkSongs.ProfileList> Lists, string? LeadsTo)> OtherAsync(LinkSongs.Other o, CancellationToken ct = default);
 }
 
 /// <summary>Fetching songs and albums the library lacks, and how far each fetch has got (DownloadManager on the server).</summary>

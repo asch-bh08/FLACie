@@ -62,6 +62,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -120,8 +121,45 @@ enum class Glyph {
 }
 
 @Composable
-fun GlyphIcon(g: Glyph, modifier: Modifier = Modifier, tint: Color = LocalScheme.current.onBg) =
-    Canvas(modifier) { drawGlyph(g, tint) }
+fun GlyphIcon(g: Glyph, modifier: Modifier = Modifier, tint: Color = LocalScheme.current.onBg) {
+    // a heart has its own moment: liked, it pops and throws a small burst (HeartGlyph); every other icon is just drawn
+    if (g == Glyph.HEART || g == Glyph.HEART_FILLED) HeartGlyph(g == Glyph.HEART_FILLED, modifier, tint)
+    else Canvas(modifier) { drawGlyph(g, tint) }
+}
+
+/**
+ * The heart, wherever it is drawn: turning solid in front of you it pops (squashed small, springing back past its size) and eight dots fly out
+ * from it and fade (the overhaul, 10 Dec: "a pop plus a small burst on like"). A heart that is solid when it first shows does nothing; un-liking
+ * just changes. Drawing only (the burst and the pop are read in the draw, so nothing recomposes); off with Animations off.
+ */
+@Composable
+private fun HeartGlyph(filled: Boolean, modifier: Modifier, tint: Color) {
+    val g = if (filled) Glyph.HEART_FILLED else Glyph.HEART
+    val pop = remember { androidx.compose.animation.core.Animatable(1f) }
+    val burst = remember { androidx.compose.animation.core.Animatable(1f) }
+    val was = remember { booleanArrayOf(filled) }
+    LaunchedEffect(filled) {
+        val liked = filled && !was[0]
+        was[0] = filled
+        if (!liked || !Tweaks.motion) return@LaunchedEffect
+        kotlinx.coroutines.coroutineScope {
+            launch { burst.snapTo(0f); burst.animateTo(1f, tween(520, easing = MoveEase)) }
+            pop.snapTo(.55f); pop.animateTo(1f, androidx.compose.animation.core.spring(.4f, 520f))
+        }
+    }
+    Canvas(modifier) {
+        val b = burst.value
+        if (b < 1f) {
+            val s = minOf(size.width, size.height)
+            val c = center
+            val r = s * LikeBurst.radius(b); val d = s * LikeBurst.dot(b)
+            for (a in LikeBurst.angles()) drawCircle(tint.copy(alpha = tint.alpha * (1f - b)), d, Offset(c.x + (kotlin.math.cos(a) * r).toFloat(), c.y + (kotlin.math.sin(a) * r).toFloat()))
+        }
+        val k = pop.value
+        if (k == 1f) drawGlyph(g, tint)
+        else scale(k, k) { drawGlyph(g, tint) }
+    }
+}
 
 fun DrawScope.drawGlyph(g: Glyph, c: Color) {
     // the one icon set first (design/icons.json): the same drawing as the web's; the drawings below are only for the glyphs the web has none of
@@ -813,7 +851,7 @@ fun ActionSheet(title: String, subtitle: String?, items: List<SheetItem>, spec: 
             shown, Modifier.align(Alignment.BottomCenter),
             // springs up from the bottom; with Animations off it is simply there
             enter = if (Tweaks.motion) androidx.compose.animation.slideInVertically(androidx.compose.animation.core.spring(0.82f, 420f)) { it } + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(160)) else androidx.compose.animation.EnterTransition.None,
-            exit = if (Tweaks.motion) androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(220)) { it } + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(200)) else androidx.compose.animation.ExitTransition.None,
+            exit = if (Tweaks.motion) androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(Moves.EXIT_MS)) { it } + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(Moves.EXIT_MS)) else androidx.compose.animation.ExitTransition.None,
         ) {
         // capped to the screen and scrollable, so long lists (EQ presets, landscape phones) never run off the bottom
         Column(
@@ -832,8 +870,11 @@ fun ActionSheet(title: String, subtitle: String?, items: List<SheetItem>, spec: 
                     if (subtitle != null) KitTxt(subtitle, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 8)
                 }
                 items.forEachIndexed { i, item ->
+                    // the rows cascade in after the sheet (the overhaul, 10 Dec)
+                    Box(Modifier.fillMaxWidth().cascadeIn(i + 1, items)) {
                     IpodRow(onClick = { onDismiss(); item.onClick() }, height = 54.dp, focusRequester = if (i == 0) first else null,
                         leading = { GlyphIcon(if (item.selected) Glyph.CHECK else item.glyph, Modifier.size(24.dp), if (LocalRowHi.current) Color.White else sc.onBg) }) { hi -> KitTxt(item.label, KitStyle.BODY, ipod = 16f, color = if (hi) Color.White else sc.onBg, maxLines = 3) }
+                    }
                 }
             }
         }

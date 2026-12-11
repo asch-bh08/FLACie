@@ -153,7 +153,10 @@ fun DownloadsScreen() {
                     }
                     val limit = shown[id] ?: 15
                     items(rows.take(limit), key = { "${it.origin}-${it.id}" }) { r ->
-                        RecordCard(r, open["${r.origin}-${r.id}"] == true) { open["${r.origin}-${r.id}"] = open["${r.origin}-${r.id}"] != true }
+                        // a download that finishes or fails glides into its section (the overhaul, 10 Dec: lists that change animate)
+                        Box(Modifier.fillMaxWidth().glide(this)) {
+                            RecordCard(r, open["${r.origin}-${r.id}"] == true) { open["${r.origin}-${r.id}"] = open["${r.origin}-${r.id}"] != true }
+                        }
                     }
                     if (rows.size > limit) item(key = "m-$id") { GlossPill("Show more (${rows.size - limit} older)", { shown[id] = limit + 25 }, height = 36.dp) }
                 }

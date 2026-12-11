@@ -9,6 +9,8 @@ import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -471,8 +473,10 @@ fun EmptyState(
 @Composable
 fun Switch(on: Boolean, modifier: Modifier = Modifier, accent: Color? = null) {
     val sc = LocalScheme.current
-    val x by animateDpAsState(if (on) 20.dp else 2.dp, tween(160), label = "knob")
-    Box(modifier.size(width = 44.dp, height = 26.dp).clip(RoundedCornerShape(13.dp)).background(if (on) accent ?: sc.accent else Kit.surface3)) {
+    // the knob springs across with the one spring (a touch over, then rest) and the track eases to its colour (the overhaul, 10 Dec)
+    val x by animateDpAsState(if (on) 20.dp else 2.dp, if (Tweaks.motion) moveSpring(androidx.compose.ui.unit.Dp.VisibilityThreshold) else snap(), label = "knob")
+    val track by androidx.compose.animation.animateColorAsState(if (on) accent ?: sc.accent else Kit.surface3, tween(Moves.ms(Moves.EASE_MS, Tweaks.motion), easing = MoveEase), label = "track")
+    Box(modifier.size(width = 44.dp, height = 26.dp).clip(RoundedCornerShape(13.dp)).background(track)) {
         Box(Modifier.padding(start = x, top = 2.dp).size(22.dp).clip(CircleShape).background(Color.White))
     }
 }
@@ -601,7 +605,7 @@ fun Sheet(
     val open = spec != null
     // starts closed, so a sheet composed already open still slides and fades in
     val scrim = remember { Animatable(0f) }
-    LaunchedEffect(open) { scrim.animateTo(if (open) 1f else 0f, tween(if (Tweaks.motion) 220 else 0)) }
+    LaunchedEffect(open) { scrim.animateTo(if (open) 1f else 0f, tween(Moves.ms(if (open) 260 else Moves.EXIT_MS, Tweaks.motion), easing = MoveEase)) }
     val shown = remember { MutableTransitionState(false) }
     shown.targetState = open
     if (open) BackHandler { onDismiss() }
@@ -612,8 +616,11 @@ fun Sheet(
     LaunchedEffect(spec) { if (spec != null) drag.snapTo(0f) }
     AnimatedVisibility(
         shown, Modifier.fillMaxSize(),
-        enter = if (Tweaks.motion) slideInVertically(spring(.86f, 420f)) { it } else EnterTransition.None,
-        exit = if (Tweaks.motion) slideOutVertically(tween(220)) { it } else ExitTransition.None,
+        // springs open from where it lives (the bottom edge): up, growing from a touch smaller and fading in; its rows then cascade in (cascadeIn).
+        // Away quickly. (The overhaul, 10 Dec: menus "spring open from their anchor".)
+        enter = if (Tweaks.motion) slideInVertically(spring(.8f, 420f)) { it / 2 } + androidx.compose.animation.scaleIn(spring(.8f, 420f), initialScale = .94f,
+            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 1f)) + androidx.compose.animation.fadeIn(tween(180)) else EnterTransition.None,
+        exit = if (Tweaks.motion) slideOutVertically(tween(Moves.EXIT_MS)) { it / 2 } + androidx.compose.animation.fadeOut(tween(Moves.EXIT_MS)) else ExitTransition.None,
     ) {
         val s = last ?: return@AnimatedVisibility
         if (focusFirst) LaunchedEffect(s) { try { first.requestFocus() } catch (_: Exception) {} }
@@ -651,7 +658,7 @@ fun Sheet(
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 12.dp)) {
                     if (s.art != null) {
                         // a song's sheet: its cover beside the title, then the four done most as tiles (owner, 28 Nov: one More on both apps)
-                        Row(rise.row(-1).padding(start = 20.dp, end = 64.dp, bottom = 12.dp).semantics(mergeDescendants = true) { heading() },
+                        Row(rise.row(-1).cascadeIn(0, s).padding(start = 20.dp, end = 64.dp, bottom = 12.dp).semantics(mergeDescendants = true) { heading() },
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                             ArtImage(s.art.ifEmpty { null }, Modifier.size(56.dp), thumb = true, corner = 10.dp)
                             Column(Modifier.weight(1f)) {
@@ -659,14 +666,14 @@ fun Sheet(
                                 if (!s.subtitle.isNullOrEmpty()) Small(s.subtitle, color = colours.dim, maxLines = 1)
                             }
                         }
-                        if (s.tiles.isNotEmpty()) Row(rise.row(-2).fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (s.tiles.isNotEmpty()) Row(rise.row(-2).cascadeIn(1, s).fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             s.tiles.forEachIndexed { i, item -> SheetTile(item, colours, accent, Modifier.weight(1f).then(if (i == 0 && focusFirst) Modifier.focusRequester(first) else Modifier)) { onPick(item) } }
                         }
-                    } else if (djLook) Column(rise.row(-3).padding(start = 24.dp, end = 64.dp, bottom = 6.dp)) {
+                    } else if (djLook) Column(rise.row(-3).cascadeIn(0, s).padding(start = 24.dp, end = 64.dp, bottom = 6.dp)) {
                         // the web's DJ pop-up: the icon and the name in the bold sans
                         PopTitle(s.title, s.icon, colours.ink)
                         if (!s.subtitle.isNullOrEmpty()) Small(s.subtitle, color = colours.dim, maxLines = 8)
-                    } else Column(rise.row(-3).padding(start = 24.dp, end = 64.dp, bottom = 6.dp).semantics(mergeDescendants = true) { heading() }) {
+                    } else Column(rise.row(-3).cascadeIn(0, s).padding(start = 24.dp, end = 64.dp, bottom = 6.dp).semantics(mergeDescendants = true) { heading() }) {
                         Title(s.title, color = colours.ink, maxLines = 3)
                         if (!s.subtitle.isNullOrEmpty()) Small(s.subtitle, color = colours.dim, maxLines = 8)
                     }
@@ -676,7 +683,7 @@ fun Sheet(
                     if (chips) {
                         // the web's .seg: one bar, the picked one filled in the accent
                         PopSegmented(s.items.map { it.label }, s.items.indexOfFirst { it.selected }, accent, colours.ink,
-                            rise.row(0).padding(horizontal = 24.dp, vertical = 10.dp).then(if (focusFirst) Modifier.focusRequester(first) else Modifier)) { i -> onPick(s.items[i]) }
+                            rise.row(0).cascadeIn(1, s).padding(horizontal = 24.dp, vertical = 10.dp).then(if (focusFirst) Modifier.focusRequester(first) else Modifier)) { i -> onPick(s.items[i]) }
                     } else s.items.forEachIndexed { i, item ->
                         if (item.group != null && item.group != group) {
                             group = item.group
@@ -684,9 +691,9 @@ fun Sheet(
                             else Label(item.group, Modifier.padding(start = 24.dp, top = 14.dp, bottom = 4.dp).semantics { heading() }, color = colours.dim)
                         }
                         val on = item.selected
-                        if (item.tile) SheetTileRow(item, colours, rise.row(i).then(if (i == 0 && focusFirst) Modifier.focusRequester(first) else Modifier)) { onPick(item) }
+                        if (item.tile) SheetTileRow(item, colours, rise.row(i).cascadeIn(i + 2, s).then(if (i == 0 && focusFirst) Modifier.focusRequester(first) else Modifier)) { onPick(item) }
                         else Row(
-                            rise.row(i).fillMaxWidth()
+                            rise.row(i).cascadeIn(i + 2, s).fillMaxWidth()
                                 .heightIn(min = 56.dp)
                                 .then(if (i == 0 && focusFirst) Modifier.focusRequester(first) else Modifier)
                                 .semantics(mergeDescendants = true) { role = Role.Button; if (on) stateDescription = "Selected" }

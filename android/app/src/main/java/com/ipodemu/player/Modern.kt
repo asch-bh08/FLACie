@@ -118,7 +118,8 @@ fun IconAction(g: Glyph, label: String, onClick: () -> Unit, tint: Color = Local
             .then(if (onLongClick != null) Modifier.combinedClickable(interactionSource = src, indication = null, onLongClick = onLongClick, onClick = tick(onClick)) else Modifier.clickable(src, null, onClick = tick(onClick))),
         contentAlignment = Alignment.Center,
     ) {
-        GlyphIcon(g, Modifier.size(size * iconScale).bumpOnChange(g), tint)   // a heart turning solid bounces
+        // a glyph that changes bounces; a heart has its own pop and burst (GlyphIcon), so it is not bounced twice
+        GlyphIcon(g, Modifier.size(size * iconScale).bumpOnChange(if (g == Glyph.HEART_FILLED) Glyph.HEART else g), tint)
         // a toggle that is on says so with more than colour: a dot under the glyph
         if (dot) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = size * 0.12f).size(4.dp).clip(CircleShape).background(tint))
     }
@@ -236,11 +237,12 @@ fun LibraryHome(nav: PlayerNav) {
     val lib = app.library
     val ud = app.userData
     ud.rev
+    val since = rememberEntrance()
     Column(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = 16.dp)) {
             // design I: the serif heading, as on the web; a tab's root has no back button
             item {
-                Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(end = 8.dp).entranceRise(since, 0), verticalAlignment = Alignment.CenterVertically) {
                     HeaderWithChip(Modifier.weight(1f).padding(start = 20.dp, top = 16.dp, bottom = 12.dp), title = true) { Title("Your library") }   // (20 dp: where every page title starts; it was 16, item 35 frame check)
                     AccountAction()
                 }
@@ -249,7 +251,7 @@ fun LibraryHome(nav: PlayerNav) {
             // pink rows). Your things as four tiles, your playlists as covers, then the library itself as four tiles; the sources as chips
             item(key = "mine") {
                 val narrowLib = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 400
-                LibTiles(listOf(
+                LibTiles(since, 1, listOf(
                     LibTile("Favourites", Glyph.HEART_FILLED, "${ud.favorites.size} songs") { nav.push(Screen.Detail(DetailKind.FAVORITES)) },
                     LibTile("Recent", Glyph.CLOCK, "${ud.recents.size} played") { nav.push(Screen.Detail(DetailKind.RECENT)) },
                     // the songs kept for listening without signal, apart from the new music fetched into the library ("Downloads", as the screen it opens)
@@ -262,7 +264,7 @@ fun LibraryHome(nav: PlayerNav) {
             val lists = shownPlaylists(app)
             val nLists = lists.size + shownFolderPlaylists(app).size
             item(key = "pl-head") {
-                Row(Modifier.fillMaxWidth().clickable { nav.push(Screen.Lib(LibKind.PLAYLISTS)) }.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().entranceRise(since, 5).clickable { nav.push(Screen.Lib(LibKind.PLAYLISTS)) }.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Section("Your playlists", Modifier.weight(1f))
                     SmallButton(if (nLists > 0) "All $nLists" else "New playlist", { nav.push(Screen.Lib(LibKind.PLAYLISTS)) })
                 }
@@ -277,13 +279,13 @@ fun LibraryHome(nav: PlayerNav) {
                     items(lists.take(12).size) { i ->
                         val pl = lists[i]
                         val ts = remember(pl.id, pl.paths.size) { pl.paths.asSequence().take(6).mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }.toList() }
-                        AlbumCard(com.ipodemu.library.Group("${pl.name} (${pl.paths.size})", ts, ts.firstNotNullOfOrNull { it.artKey }), Modifier.width(140.dp)) { nav.push(Screen.Detail(DetailKind.USER, pl.id)) }
+                        AlbumCard(com.ipodemu.library.Group("${pl.name} (${pl.paths.size})", ts, ts.firstNotNullOfOrNull { it.artKey }), Modifier.width(140.dp).entranceRise(since, 6 + i)) { nav.push(Screen.Detail(DetailKind.USER, pl.id)) }
                     }
                 }
             }
-            item(key = "browse-head") { Section("Browse", Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp)) }
+            item(key = "browse-head") { Section("Browse", Modifier.entranceRise(since, 9).padding(start = 16.dp, top = 16.dp, bottom = 8.dp)) }
             item(key = "browse") {
-                LibTiles(listOf(
+                LibTiles(since, 10, listOf(
                     LibTile("Artists", Glyph.ARTIST, "${lib.artists().size}") { nav.push(Screen.Lib(LibKind.ARTISTS)) },
                     LibTile("Albums", Glyph.ALBUM, "${lib.albums().size}") { nav.push(Screen.Lib(LibKind.ALBUMS)) },
                     LibTile("Songs", Glyph.NOTE, "${lib.songs().size}") { nav.push(Screen.Lib(LibKind.SONGS)) },
@@ -300,8 +302,8 @@ fun LibraryHome(nav: PlayerNav) {
                 if (lib.memos.isNotEmpty()) add(LibTile("Voice memos", Glyph.MIC, "${lib.memos.size}") { nav.push(Screen.Lib(LibKind.MEMOS)) })
             }
             if (sources.isNotEmpty()) {
-                item(key = "sources-head") { Section("Where your music is", Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp)) }
-                item(key = "sources") { Box(Modifier.padding(bottom = 16.dp)) { LibTiles(sources) } }
+                item(key = "sources-head") { Section("Where your music is", Modifier.entranceRise(since, 14).padding(start = 16.dp, top = 16.dp, bottom = 8.dp)) }
+                item(key = "sources") { Box(Modifier.padding(bottom = 16.dp)) { LibTiles(since, 15, sources) } }
             }
         }
     }
@@ -309,18 +311,19 @@ fun LibraryHome(nav: PlayerNav) {
 
 private class LibTile(val title: String, val glyph: Glyph, val sub: String, val onClick: () -> Unit)
 
-/** Tiles two to a row (the Library tab, and the web's /library): a kit card with a glyph in the accent, the name in Body, a Small line under it; one tap opens it. */
+/** Tiles two to a row (the Library tab, and the web's /library): a kit card with a glyph in the accent, the name in Body, a Small line under it; one tap opens it.
+ *  They fly into their grid one after another as the tab opens ([since], from the [first]th place of its stagger). */
 @Composable
-private fun LibTiles(tiles: List<LibTile>) {
+private fun LibTiles(since: Long, first: Int, tiles: List<LibTile>) {
     val sc = LocalScheme.current
     val shape = RoundedCornerShape(Kit.rCard)
     val rowH = kitSizes().row
     val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 400
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        for (row in tiles.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            for (t in row) Row(
+        for ((r, row) in tiles.chunked(2).withIndex()) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            for ((c, t) in row.withIndex()) Row(
                 // at least a row tall, taller rather than cut ("Favou…", "120 pla…" on a 360 dp S22, owner 29 Nov); a narrow phone a smaller icon square
-                Modifier.weight(1f).heightIn(min = rowH).clip(shape).background(Kit.glassFill).border(1.dp, Kit.glassRim, shape)
+                Modifier.weight(1f).entranceRise(since, first + r * 2 + c).heightIn(min = rowH).clip(shape).background(Kit.glassFill).border(1.dp, Kit.glassRim, shape)
                     .semantics { contentDescription = t.title; stateDescription = t.sub; role = androidx.compose.ui.semantics.Role.Button }.clickable(onClick = t.onClick)
                     .padding(horizontal = if (narrow) 10.dp else 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -371,8 +374,10 @@ object PageTypes {
 @Composable
 fun FramePage(nav: PlayerNav?, title: String, content: @Composable () -> Unit) {
     if (nav == null) { content(); return }
+    // the header comes in first, then the page under it (the overhaul, 10 Dec: a page's content staggers in)
+    val since = rememberEntrance()
     Column(Modifier.fillMaxSize()) {
-        TopBar(title, nav, showBack = !PageTypes.isTabRoot(nav.top))
-        Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+        Box(Modifier.fillMaxWidth().entranceRise(since, 0)) { TopBar(title, nav, showBack = !PageTypes.isTabRoot(nav.top)) }
+        Box(Modifier.weight(1f).fillMaxWidth().entranceRise(since, 3)) { content() }
     }
 }

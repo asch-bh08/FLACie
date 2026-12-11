@@ -1,6 +1,7 @@
 package com.ipodemu.player
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -109,7 +110,7 @@ fun OfflineScreen(nav: PlayerNav) {
                 item { SectionHeader("Offline music") }
                 if (entries.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(24.dp)) { Small("Nothing yet. Open a song's menu and choose Save offline, or switch on Keep favourites offline.", color = sc.onBgDim) } }
                 items(entries.sortedWith(compareBy({ it.state != OfflineState.DONE }, { -it.addedMs })), key = { it.key }) { e ->
-                    OfflineEntryRow(e, onPlay = { play(app, entries, e) }, onRemove = { m.remove(e.path) }, onRetry = { m.enqueue(listOf(e.toTrack()), e.reason) })
+                    Box(Modifier.fillMaxWidth().glide(this)) { OfflineEntryRow(e, onPlay = { play(app, entries, e) }, onRemove = { m.remove(e.path) }, onRetry = { m.enqueue(listOf(e.toTrack()), e.reason) }) }
                 }
                 if (entries.isNotEmpty()) item { Card { OfflineRow("Remove all downloads") { nav.sheet = SheetSpec("Remove all downloads?", "${OfflineMath.songs(m.doneCount)}, ${OfflineMath.formatBytes(used)}", listOf(
                     SheetItem("Remove all", Glyph.CLOSE) { m.removeAll() }, SheetItem("Keep them", Glyph.CHECK) { })) } } }
@@ -145,11 +146,18 @@ private fun MarkIcon(mark: DownloadMark, size: Dp) {
     if (mark == DownloadMark.NONE) return
     val sc = LocalScheme.current
     val done = mark == DownloadMark.DOWNLOADED
+    // as a song lands on the phone (the overhaul, 10 Dec) its arrow eases to the accent and pops, and the word slides in beside it
+    val tint by androidx.compose.animation.animateColorAsState(if (done) sc.accent else sc.onBgDim.copy(alpha = .7f),
+        androidx.compose.animation.core.tween(Moves.ms(Moves.EASE_MS, Tweaks.motion), easing = MoveEase), label = "mark")
     // a finished song is the full accent with the word "Offline" (an arrow alone meant nothing to the owner's dad; 1 Nov); one on its way is the same shape, quieter, so a list does not flicker
     Row(Modifier.semantics(mergeDescendants = true) { contentDescription = if (done) "Offline" else "Saving offline" }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        GlyphIcon(Glyph.DOWNLOADED, Modifier.size(size), if (done) sc.accent else sc.onBgDim.copy(alpha = .7f))
+        GlyphIcon(Glyph.DOWNLOADED, Modifier.size(size).bumpOnChange(done), tint)
         // on a playlist's page the arrow alone: its Download button already says the list is on the phone, and the word on every row cut the titles short (owner, 26 Nov)
-        if (done && LocalPlaylistLook.current == null) KitTxt("Offline", KitStyle.SMALL, ipod = 11f, color = sc.accent, weight = FontWeight.SemiBold, maxLines = 1)
+        androidx.compose.animation.AnimatedVisibility(done && LocalPlaylistLook.current == null,
+            enter = if (Tweaks.motion) androidx.compose.animation.expandHorizontally(androidx.compose.animation.core.tween(Moves.EASE_MS, easing = MoveEase)) + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(Moves.EASE_MS)) else androidx.compose.animation.EnterTransition.None,
+            exit = if (Tweaks.motion) androidx.compose.animation.shrinkHorizontally(androidx.compose.animation.core.tween(Moves.EXIT_MS)) + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(Moves.EXIT_MS)) else androidx.compose.animation.ExitTransition.None) {
+            KitTxt("Offline", KitStyle.SMALL, ipod = 11f, color = sc.accent, weight = FontWeight.SemiBold, maxLines = 1)
+        }
     }
 }
 
@@ -263,11 +271,11 @@ fun DownloadsScreen(nav: PlayerNav) {
                 // songs still to come or that failed, at most a screenful (the top card says how many there are in all)
                 if (trouble.isNotEmpty()) {
                     item { SectionHeader(if (trouble.any { it.state == OfflineState.FAILED }) "Not finished" else "On their way") }
-                    items(trouble.take(20), key = { "t" + it.key }) { e -> OfflineEntryRow(e, onPlay = { }, onRemove = { m.remove(e.path) }, onRetry = { m.enqueue(listOf(e.toTrack()), e.reason) }) }
+                    items(trouble.take(20), key = { "t" + it.key }) { e -> Box(Modifier.fillMaxWidth().glide(this)) { OfflineEntryRow(e, onPlay = { }, onRemove = { m.remove(e.path) }, onRetry = { m.enqueue(listOf(e.toTrack()), e.reason) }) } }
                     if (trouble.size > 20) item { Box(Modifier.fillMaxWidth().padding(16.dp)) { Small("and ${trouble.size - 20} more", color = sc.onBgDim) } }
                 }
                 if (songs.isNotEmpty()) item { SectionHeader("Songs") }
-                items(songs, key = { "s" + it.key }) { e -> OfflineEntryRow(e, onPlay = { play(app, songs, e, "Offline music") }, onRemove = { m.remove(e.path) }) }
+                items(songs, key = { "s" + it.key }) { e -> Box(Modifier.fillMaxWidth().glide(this)) { OfflineEntryRow(e, onPlay = { play(app, songs, e, "Offline music") }, onRemove = { m.remove(e.path) }) } }
                 if (entries.isNotEmpty()) item { Card { OfflineRow("Remove all downloads") { nav.sheet = SheetSpec("Remove all downloads?", DownloadsOverview.storageLine(doneCount, m.usedBytes), listOf(
                     SheetItem("Remove all", Glyph.CLOSE) { m.removeAll() }, SheetItem("Keep them", Glyph.CHECK) { })) } } }
             }
@@ -342,10 +350,20 @@ fun KeepOfflineChip(tracks: List<Track>, nav: PlayerNav, listId: String?, title:
         }
     }
     val icon = if (st.kind == KeepStatus.Kind.DONE) Glyph.CHECK else Glyph.DOWNLOADED
+    // one button that morphs (the overhaul, 10 Dec, the upload button): it fills as the songs come, sweeps to the end and pops as it finishes,
+    // its width easing to each new word; at rest it is the button it always was
+    val phase = DownloadMorph.of(st.kind, st.done)
     // [slot]: one of a playlist hero's equal slots (PlaylistLookUi.kt); the hero puts KeepNewSongsSwitch under its row itself
-    if (slot != null) { ToolSlot(st.label, icon, { tap() }, slot, on = st.kind == KeepStatus.Kind.DONE); return }
+    if (slot != null) {
+        val z = kitSizes()
+        ToolSlot(st.label, icon, { tap() }, slot.downloadMorph(phase, st.done, st.total, if (Looks.on("playlist")) z.main else z.icon, Kit.rButton, LocalScheme.current.accent),
+            on = st.kind == KeepStatus.Kind.DONE)
+        return
+    }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        DesignChip(st.label, st.kind == KeepStatus.Kind.DONE, { tap() }, icon = icon)
+        DesignChip(st.label, st.kind == KeepStatus.Kind.DONE, { tap() },
+            Modifier.downloadMorph(phase, st.done, st.total, kitSizes().small, Kit.rButtonSmall, LocalScheme.current.accent)
+                .then(if (Tweaks.motion) Modifier.animateContentSize(androidx.compose.animation.core.tween(Moves.EASE_MS, easing = MoveEase)) else Modifier), icon = icon)
         if (listId != null) KeepNewSongsSwitch(tracks, listId)
     }
 }

@@ -13,6 +13,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.clipPath
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 
 /** Small shared motion: things pop, rise and spring instead of just appearing. */
@@ -40,17 +43,42 @@ fun Modifier.riseIn(delayMs: Int = 0, key: Any? = Unit, riseDp: Float = 28f): Mo
 fun rememberEntrance(): Long = remember { android.os.SystemClock.uptimeMillis() }
 
 /**
- * A row or a card coming in with the screen: a short rise and fade, one after another down the first few (as the web's lists come in). Rows laid out
- * later, by scrolling, just appear. Only alpha and translation move, so nothing is laid out again and nothing can overlap its neighbour; off with
- * the app's Animations switch (Tweaks.motion), like all motion here.
+ * A row or a card coming in with the screen: it rises a little, grows from a touch smaller and comes into focus, landing with the one spring
+ * (the overhaul of 10 Dec: the unlock where the icons fly into their grid one after another). One after another down the first 16 (all within
+ * 350 ms, Moves.staggerDelay); rows laid out later, by scrolling, just appear. Only graphics-layer values move, so nothing is laid out again and
+ * nothing can overlap its neighbour; off with Animations off (Tweaks.motion: the app's switch, the phone's Remove animations, battery saver).
  */
 @Composable
 fun Modifier.entranceRise(since: Long, index: Int): Modifier {
     if (!Tweaks.motion) return this
     val fresh = remember { android.os.SystemClock.uptimeMillis() - since < 500L }
     if (!fresh) return this
-    return this.riseIn(delayMs = index.coerceIn(0, 10) * 30, riseDp = 12f)
+    return this.springIn(Moves.staggerDelay(index), riseDp = 14f, from = 0.94f)
 }
+
+/** The spring every entrance lands with: a touch over, then rest (the web's --m-spring). */
+fun <T> moveSpring(visibility: T? = null) = spring(dampingRatio = Moves.SPRING_DAMPING, stiffness = Moves.SPRING_STIFFNESS, visibilityThreshold = visibility)
+
+/** The ease for things that fill or grow (the web's --m-ease, cubic-bezier(.2,.8,.2,1)). */
+val MoveEase = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
+
+/** Comes in after [delayMs]: rises [riseDp], grows from [from] and fades up, springing; again whenever [key] changes (a new menu). */
+@Composable
+fun Modifier.springIn(delayMs: Int, key: Any? = Unit, riseDp: Float = 14f, from: Float = 0.94f): Modifier {
+    if (!Tweaks.motion) return this
+    val a = remember(key) { Animatable(0f) }
+    LaunchedEffect(key) { if (delayMs > 0) kotlinx.coroutines.delay(delayMs.toLong()); a.animateTo(1f, moveSpring()) }
+    return this.graphicsLayer {
+        val v = a.value
+        val s = from + (1f - from) * v; scaleX = s; scaleY = s
+        translationY = (1f - v) * riseDp * density
+        alpha = (v * 1.6f).coerceIn(0f, 1f)
+    }
+}
+
+/** A menu's rows cascading in as it opens: [index] down the menu, fresh for each [menu]. */
+@Composable
+fun Modifier.cascadeIn(index: Int, menu: Any?): Modifier = springIn(Moves.staggerDelay(index) / 2 + 40, menu, riseDp = 10f, from = 0.97f)
 
 
 /** A press makes the thing dip and spring back. */
@@ -78,11 +106,13 @@ fun Modifier.bumpOnChange(key: Any?): Modifier {
 data class PageStart(val slide0: Float, val rise0: Float, val alpha0: Float)
 
 /**
- * How a page change moves, matching the web's pages (owner, 9 Nov: "peak 2026" motion everywhere): deeper slides in from the right and fades up,
- * a tab change cross-fades with a small rise, Back only fades in (the swipe-back drag already moved the page). All off with Animations off.
+ * How a page change moves, matching the web's pages (the overhaul of 10 Dec: "smooth animations ... opening pages"): going deeper, the page rises
+ * a little, from a touch to the right, and fades up, landing with a spring; Back comes the other way (from a touch left and above) out of a part
+ * fade, the swipe-back drag having moved the old one; a tab change rises and fades. The page's own header and rows then come in one after another
+ * (entranceRise). All off with Animations off.
  */
 enum class PageMove(val start: PageStart) {
-    PUSH(PageStart(0.28f, 0f, 0.4f)), BACK(PageStart(-0.06f, 0f, 0.5f)), TAB(PageStart(0f, 10f, 0f)), NONE(PageStart(0f, 0f, 1f));
+    PUSH(PageStart(0.08f, 18f, 0.1f)), BACK(PageStart(-0.05f, -10f, 0.35f)), TAB(PageStart(0f, 14f, 0f)), NONE(PageStart(0f, 0f, 1f));
     companion object {
         fun of(motion: Boolean, fromDepth: Int, toDepth: Int, sameTop: Boolean): PageMove = when {
             !motion || sameTop -> NONE
@@ -93,8 +123,8 @@ enum class PageMove(val start: PageStart) {
     }
 }
 
-/** The spring every page change uses: settles quickly with no wobble, so a page never looks like it bounces. */
-fun <T> pageSpring() = spring<T>(dampingRatio = 0.92f, stiffness = 520f)
+/** The spring every page change uses: the one spring, a little firmer so a whole page lands with only a hint of overshoot. */
+fun <T> pageSpring() = spring<T>(dampingRatio = 0.78f, stiffness = 420f)
 
 /** A row in a keyed list glides to its new place when the list changes (Up next reordered, a song removed) and fades in/out; off with Animations off. */
 @Composable
@@ -145,4 +175,68 @@ fun Modifier.riseFirstTime(key: String, index: Int): Modifier {
     val first = remember(key) { synchronized(seenRows) { seenRows.add(key) } }
     if (!first || index > 12) return this
     return riseIn(delayMs = index * 30, key = key, riseDp = 12f)
+}
+
+/**
+ * The morphing download button (the overhaul, 10 Dec: the upload button that goes drop, fill, tick, "Uploaded" as one thing): while it works
+ * a fill in [colour] grows across it (a sliver while it looks, then the share done, easing), and as it finishes the fill sweeps to the end, fades
+ * and the button pops with the one spring. At rest (idle, done, failed) nothing is drawn, so the button looks as it always has. [barHeight] and
+ * [corner] are the visible button's (a kit button sits in a taller touch box). Drawing and graphics layer only; off with Animations off.
+ */
+@Composable
+fun Modifier.downloadMorph(phase: MorphPhase, done: Int, total: Int, barHeight: androidx.compose.ui.unit.Dp, corner: androidx.compose.ui.unit.Dp,
+                           colour: androidx.compose.ui.graphics.Color): Modifier {
+    if (!Tweaks.motion) return this
+    val look = DownloadMorph.look(phase, done, total)
+    val fill = remember { Animatable(if (look.fillAlpha > 0f) look.fill else 0f) }
+    val shown = remember { Animatable(look.fillAlpha) }
+    val pop = remember { Animatable(1f) }
+    val last = remember { arrayOfNulls<MorphPhase>(1) }
+    LaunchedEffect(phase, look.fill) {
+        val from = last[0]; last[0] = phase
+        kotlinx.coroutines.coroutineScope {
+            if (DownloadMorph.finishes(from, phase)) {
+                launch { pop.snapTo(0.92f); pop.animateTo(1f, moveSpring()) }
+                fill.animateTo(1f, tween(Moves.EASE_MS, easing = MoveEase))
+                shown.animateTo(0f, tween(Moves.EASE_MS))
+                fill.snapTo(0f)
+            } else {
+                launch { shown.animateTo(look.fillAlpha, tween(if (look.fillAlpha > 0f) 200 else Moves.EXIT_MS)) }
+                fill.animateTo(look.fill, tween(Moves.EASE_MS, easing = MoveEase))
+            }
+        }
+    }
+    return this
+        .graphicsLayer { val k = pop.value; scaleX = k; scaleY = k }
+        .drawBehind {
+            val a = shown.value; val w = size.width * fill.value
+            if (a <= 0.01f || w <= 0f) return@drawBehind
+            val h = barHeight.toPx().coerceAtMost(size.height); val top = (size.height - h) / 2f
+            val r = corner.toPx().coerceAtMost(h / 2f)
+            val clip = androidx.compose.ui.graphics.Path().apply {
+                addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, top, size.width, top + h, androidx.compose.ui.geometry.CornerRadius(r)))
+            }
+            clipPath(clip) { drawRect(colour.copy(alpha = colour.alpha * a), androidx.compose.ui.geometry.Offset(0f, top), androidx.compose.ui.geometry.Size(w, h)) }
+        }
+}
+
+/** A screen's entrance, shared down to its panels: each panel that shows takes the next place in the stagger ([next]), in the order they are
+ *  first laid out (a lazy list lays them out top down). Provided by a screen with [LocalEntrance]; none means no entrance. */
+class Entrance(val since: Long) {
+    private var n = 0
+    fun next(): Int = n++
+}
+
+val LocalEntrance = androidx.compose.runtime.staticCompositionLocalOf<Entrance?> { null }
+
+/** A fresh [Entrance] for a screen that has just opened. */
+@Composable
+fun rememberScreenEntrance(): Entrance { val since = rememberEntrance(); return remember(since) { Entrance(since) } }
+
+/** A panel taking its place in its screen's [LocalEntrance] (nothing without one). */
+@Composable
+fun Modifier.panelEntrance(): Modifier {
+    val e = LocalEntrance.current ?: return this
+    val i = remember(e) { e.next() }
+    return entranceRise(e.since, i)
 }

@@ -71,6 +71,17 @@ public static class SearchLayout
         return song ? TopKind.Song : TopKind.None;
     }
 
+    /// <summary>The rows between the Top result and the one Songs list, the most relevant kind first (owner, 11 Dec: "hierarchy", adapted to the
+    /// query): an artist's albums, a song's other versions, an album's sister albums and its artist, a mood's or a playlist's playlists.
+    /// Ids: "albums", "playlists", "artists", "versions".</summary>
+    public static string[] KindOrder(TopKind top, bool mood) => mood ? ["playlists", "artists", "albums", "versions"] : top switch
+    {
+        TopKind.Artist => ["albums", "playlists", "artists", "versions"],
+        TopKind.Song => ["versions", "albums", "artists", "playlists"],
+        TopKind.Album => ["albums", "artists", "playlists", "versions"],
+        _ => ["playlists", "artists", "albums", "versions"],
+    };
+
     /// <summary>The width from which the Top result and the Playlists sit side by side, half each, with equal weight (owner, 26 Nov: "…"). Narrower than this, and on the phone, the Top result comes first, full width, then the rest.</summary>
     public const int SideBySideMinWidth = 900;
     public static bool SideBySide(int width) => width >= SideBySideMinWidth;

@@ -1,0 +1,146 @@
+# FLACie handover: the owner's rules and everything queued (11 Dec 2026, 13:30)
+
+Read this first in every session, on either account. It is the one list. The detailed notes are in docs/HANDOFF-2026-12-11.md and docs/waves/TEAM.md.
+
+## Rule 0: never forget an ask
+- Every ask the owner makes goes into the "Queue" below **the moment it is said**, in the owner's own words, with the date and time. That includes asks made while you were busy with something else.
+- Nothing leaves the queue unless it is done (with its commit and whether it's live) or the owner drops it.
+- When a list is triaged, every item NOT being done is named to the owner with the reason. Never skip one quietly. Never say something "was never on the list" without checking this file and the handoffs first.
+- At the end of every turn of work, update this file. Before stopping (usage, handoff), update it, commit and push.
+
+## The owner's rules
+**Working**
+- Plain, short replies; the owner types fast, so read intent generously. Give ETAs.
+- Ship finished pieces as they land; don't batch.
+- No questions while the owner is AFK: start the next thing yourself.
+- Usage:
+  - watch the 5-hour and weekly limits;
+  - hand off before running out (the weekly cap is what the owner last said, 95% this week);
+  - keep-awake on before unattended waits.
+- Agents:
+  - at most 2-3 at once;
+  - Sonnet for clear jobs, Opus for design;
+  - **never Haiku**.
+- TDD: a failing test first, then the fix.
+- Check visual work by screenshot before calling it done. Screenshots come from the flacie-shots preview server, not queued Playwright runs.
+- Kill only processes you started. Don't use `pkill -f` patterns that match your own shell.
+
+**Look and design**
+- **No silent redesigns:**
+  - never change how an existing control looks or where it sits unless the owner asked for that exact change;
+  - a mockup first, then build the pick;
+  - when undoing, revert to the real old code;
+  - name every visual change in the report.
+- **One app:** every feature and look change lands on web AND phone together, the same way.
+- **No "…" truncation, ever:** scroll it, shrink it a little, wrap it, or drop the text whole. Check 320 and 360 px widths.
+- **Motion: much more:** big, obvious, smooth transitions. Subtle is rejected.
+  - Things open from what was tapped.
+  - Covers fly between pages.
+  - 400-700 ms springs at 60 fps (transform and opacity only).
+  - Show a moving mockup first.
+- The web DJ panel is the model for menus and settings pages.
+- Design tokens live in design/tokens.json and design/icons.json (`node design/gen.mjs`); change a look there, never in one app.
+- Performance:
+  - no blur or drop-shadow on moving things;
+  - no endless CSS animations;
+  - pause anything hidden.
+
+**Search and music**
+- One catalog: every song is just a song. No "Jellyfin", "SoundCloud" or "Download" labels splitting results, and nothing loading-looking. "Like Spotify" means how Spotify *treats* results (one list), not its layout.
+- Results never change after they appear (accent, cover, order).
+- Lossless goal: 80%+ FLAC.
+  - Hi-Res is a bonus.
+  - Search by whole album.
+  - Spectral check against fakes.
+  - Move old files aside, never delete them.
+- "Radio stations" = Spotify-style themed endless playlists (GTA 6, films, genres, artists), NOT live radio.
+- Recommended songs: fetch them on their own (with a setting, a cap and disk-room checks).
+
+**Releases and the server**
+- Phone pre-release betas are pre-approved once tests and the emulator smoke pass.
+  - Use the full SHA for --target.
+  - **Never offer or release b150.** It is the finished full release, and only the owner calls it.
+- Web deploys are approved ("as many times as you want"):
+  - only from a commit (git archive), with a rollback tag;
+  - tell the owner to reload afterwards.
+- Persistent server config changes on frank need an OK. Don't download things without permission.
+- Free space on C: and frank when needed: the owner said yes on 11 Dec.
+
+**Safety**
+- Never enter or print passwords or tokens.
+- Tests and tool files never name the owner's servers or reach the real Jellyfin or frank.
+- No personal data in external requests.
+- Don't commit secrets or `docs/private` screenshots.
+- `git add` named files only.
+- Never invent owner quotes.
+
+## Queue (owner's order; ✔ = done, with where)
+**Now: web live = 422744a6 (11 Dec 13:12). Phone beta = b149.39 (10 Dec 23:02).**
+
+1. **Phone beta b149.40** from HEAD (motion, download-log privacy, tap warm-up, CPU fix, no "Various Artists", shelf spread, link kinds, one-catalog search, NP graphs and tabs). Emulator smoke first. Owner asked "where's mobile at?" on 11 Dec 13:20.
+2. **Search page** (11 Dec 10:40-10:47):
+   - nothing changes after a result shows: the accent arrives late, and "Hello Lover" swapped cover;
+   - remove the "Jellyfin" chip from rows;
+   - make "In your library" the same in every section;
+   - **hierarchy**: the Top result, then the most relevant other kinds (album, playlists, artist, radio, versions), then ONE songs list. Never Songs + More songs, no 50/50 for its own sake;
+   - adapt to the query: artist / song / mood / game or film / album.
+3. **Link search**:
+   - a recognised link shows only its target, with a cover, laid out like a normal search;
+   - no text search of the URL (it showed junk SoundCloud rows);
+   - any link from any service: song, album, playlist, artist, profile, share.
+4. **The ⋯ song menu on every song row everywhere**, web and phone. Rows look "dead": cover art on every row, hover and press life, a play button that reacts, rows cascading in, the playing row animated.
+5. **The big motion redo**, web and phone:
+   - NP opens from the chip or bar (today it slides up from the bottom with a see-through fade);
+   - covers fly between pages;
+   - menus unfold from their button;
+   - obvious cascades and scroll reveals.
+   - Moving mockup first.
+6. **NP graphs and tabs**:
+   - the graphs page gets the lyrics' vibe, no box;
+   - a fixed graph area, so the buttons never move between graphs;
+   - the Up next / Lyrics / Visualisers / Info tabs move to the top row;
+   - "ALBUM · TRACK n" goes left, centred with the art.
+   - Picture first.
+7. **The album art consistency fix**: a song shows its own album's cover, not a compilation's embedded picture ("Where is the Love" shows a CD-compilation cover). It was skipped silently on 10-11 Dec; the owner is annoyed.
+8. **Discover / algorithm**:
+   - ✔ the spread is live (1 per album, 2 per artist);
+   - left: lean shelves towards what the owner actually plays (a month of listens barely shows).
+9. **Rerun the Whisper by-ear lyric timing** (~500 songs lost to the cache janitor on 11 Dec; the janitor keeps them now, 39cf6aa4).
+10. **Remix studio**:
+    - "Make a version…" on the phone (openTrackSheet in PlayerUi.kt);
+    - Best bits needs a listen;
+    - the preview loudness is off.
+11. **Radio stations** UI and stations, web and phone (mockup Radio.dc.html).
+12. **Albums and Playlists rows** in search results.
+13. `/api/downloads` still sends source and file to non-admins (ApiEndpoints.cs).
+14. The player's shuffle button doesn't use the DJ shuffle rules.
+15. Leftovers dug out on 10-11 Dec, not done:
+    - "What's this song?" from the phone's own audio;
+    - hum to find a song;
+    - design tokens off the scale;
+    - the emulator walk scripts;
+    - the phone Jam card and admin guide never seen on the emulator;
+    - HomeSpeedTests ~256-300 ms against 250 (fails at HEAD);
+    - 1i-download-tags:471.
+16. **Recheck on a quiet machine:** 1z-home-speed, 1z-fast-load.
+17. **The logo** (F + dial, neon): waits for the owner's pick.
+
+✔ Done 10-11 Dec and live (422744a6):
+- web motion pass 1;
+- the remix menu (web);
+- lossless album searches;
+- the cold-tap race;
+- the sync throttle;
+- DJ shuffle rules;
+- search as one catalog;
+- music links in search;
+- the graphs page and text tabs;
+- lyrics fade;
+- the cache keeps lyric timing;
+- Shazam downloads straight away;
+- no "Various Artists" artist;
+- the mini player cover holds still;
+- Home shelves spread out;
+- artist, profile and short links.
+
+The mic worked again by itself (11 Dec); if it goes dead again, look at the browser speech recogniser start.

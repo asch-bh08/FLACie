@@ -29,6 +29,7 @@ account in claude.ai/code on this GitHub repo; no frank, no phone, no emulator).
 - Local merges `cloud/dj-server` after reading its log entry and diff, then runs every test.
 
 ## Owner's rules (both)
+- NEVER FORGET AN ASK (owner, 11 Dec): every ask goes into docs/HANDOVER-RULES-AND-QUEUE.md the moment it is said, and stays there until done or dropped by the owner. Read that file first. Name every item not being done; never drop one quietly.
 - Never Haiku. Test first (TDD). `git add` named files only, never a directory; check `git show --stat HEAD` before pushing.
 - Tests must never reach the real Jellyfin server or frank. Never print or write a token or password.
 - Comments and messages in plain English, short; code reads like the code around it.

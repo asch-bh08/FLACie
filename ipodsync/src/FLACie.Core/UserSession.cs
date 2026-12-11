@@ -237,11 +237,12 @@ public sealed class UserSession
     /// listed even when the count matches: a song removed while another arrived unseen kept the count equal and the removed one listed (owner, 2 Nov).
     /// Songs Jellyfin no longer has are dropped (their number is returned). -1 when Jellyfin has songs this library never saw (the caller lists again).
     /// Nothing is dropped when the id listing is shorter than the count or empty (a glitch, a partial page): one stale song is better than a lost library.</summary>
-    public async Task<int> ReconcileAsync(JellyfinClient jf, CancellationToken ct = default)
+    public async Task<int> ReconcileAsync(JellyfinClient jf, CancellationToken ct = default, int? count = null)
     {
         if (Jellyfin is not { } a || knownIds is not { } known || Loading) return 0;
         using var prio = JellyfinGate.Use(GatePriority.Background);
-        var total = await JellyfinSongCountAsync(jf, ct);
+        // [count]: the song count the caller has just asked for (the library sync), so it isn't asked twice
+        var total = count ?? await JellyfinSongCountAsync(jf, ct);
         if (total < 0) return 0;
         var now = (await jf.ListAudioIdsAsync(a, ct)).Select(Norm).ToHashSet();
         if (!ListingTrusted(now.Count, total, known.Count)) return 0;

@@ -1,0 +1,181 @@
+import { test, expect, Page } from '@playwright/test';
+
+// Motion, part two (owner, 10 Dec night: "I DON'T WANT JUST TRANSITION I want smooth animations ... opening pages and menus etc ... do everything"):
+// every page's parts arrive one after another as it opens and settle with nothing left moved; a menu's items cascade in after it; the Download button
+// morphs through its states as one button (its width eases, its fill grows, a tick draws in); liking a song bursts; and with Animations off none of it.
+
+async function signIn(page: Page, calm = false) {
+  await page.addInitScript((c) => { try { localStorage.setItem('flacie.ui', JSON.stringify({ motion: !c })); } catch { } }, calm);
+  await page.goto('/login');
+  await page.locator('#jf-form summary').click();
+  await page.locator('#user').fill('tester');
+  await page.locator('#password').fill('pw');
+  await page.locator('#jf-form button[type="submit"]').click();
+  await page.waitForURL((u) => !u.pathname.startsWith('/login'));
+  await page.waitForLoadState('load');
+  await page.waitForTimeout(1500);
+}
+
+const arrivals = (page: Page) => page.evaluate(() => (window as any).flacieMotion.arrivals as number);
+// the elements the last opening moved: how many, how many are still moving, and any left with a transform or not fully shown once it is over
+const units = (page: Page) => page.evaluate(() => {
+  const u = ((window as any).flacieMotion.units as Element[]).filter((e) => e.isConnected);
+  return {
+    n: u.length,
+    moving: u.filter((e) => e.getAnimations().some((a) => a.id === 'm-in' && a.playState === 'running')).length,
+    items: u.filter((e) => e.getAnimations().some((a) => a.id === 'm-in' && ((a.effect as KeyframeEffect).getKeyframes()[0].transform as string || '').includes('scale(0.86)'))).length,
+    // (a section partly in at the foot of the window is still in its scroll reveal: that is the reveal, not a leftover)
+    left: u.filter((e) => !e.getAnimations().some((a) => a.timeline && a.timeline !== document.timeline && a.playState === 'running')).filter((e) => getComputedStyle(e).transform !== 'none' || getComputedStyle(e).opacity !== '1').map((e) => e.tagName + '.' + (e as HTMLElement).className),
+  };
+});
+
+// waits for the next opening, looking every frame (expect.poll looks less and less often, and the opening is over within a second)
+const arrived = (page: Page, before: number) => page.evaluate(async (b) => { for (let i = 0; i < 300; i++) { if ((window as any).flacieMotion.arrivals > b) return true; await new Promise((r) => requestAnimationFrame(r)); } return false; }, before);
+const go = async (page: Page, href: string) => { await page.evaluate((h) => (window as any).Blazor.navigateTo(h), href); await page.waitForURL((u) => u.pathname + u.search === href || decodeURIComponent(u.pathname) === decodeURIComponent(href)); };
+
+for (const href of ['/albums', '/artist/Hires%20Lab', '/settings', '/library']) {
+  test(`opening ${href}: its parts arrive one after another and settle with nothing left moved`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signIn(page);
+    const before = await arrivals(page);
+    await page.mouse.move(2, 2);   // (a card under the pointer lifts: that is its hover, not a leftover)
+    await go(page, href);
+    expect(await arrived(page, before)).toBe(true);
+    const mid = await units(page);
+    expect(mid.n).toBeGreaterThan(2);
+    expect(mid.moving).toBeGreaterThan(0);
+    // the waits are staggered: later parts start later, and none waits much over 350 ms
+    const delays = await page.evaluate(() => ((window as any).flacieMotion.units as Element[]).map((e) => e.getAnimations().find((a) => a.id === 'm-in')).filter(Boolean).map((a) => Number((a!.effect as KeyframeEffect).getTiming().delay)));
+    expect(delays.length).toBeGreaterThan(2);
+    for (let i = 1; i < delays.length; i++) expect(delays[i]).toBeGreaterThanOrEqual(delays[i - 1]);
+    expect(Math.max(...delays)).toBeGreaterThan(0);
+    expect(Math.max(...delays)).toBeLessThanOrEqual(350);
+    await page.waitForTimeout(1200);
+    const after = await units(page);
+    expect(after.moving).toBe(0);
+    expect(after.left).toEqual([]);
+  });
+}
+
+test('a grid of covers lands like app icons: the cards grow in from small, one after another', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  const before = await arrivals(page);
+  await go(page, '/albums');
+  expect(await arrived(page, before)).toBe(true);
+  expect((await units(page)).items).toBeGreaterThan(3);
+});
+
+test('a long list opens without making the page wait: only what is on screen moves', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  const before = await arrivals(page);
+  await go(page, '/songs');
+  expect(await arrived(page, before)).toBe(true);
+  const n = await page.evaluate(() => ((window as any).flacieMotion.units as Element[]).length);
+  expect(n).toBeLessThan(60);
+  // and every frame of the opening comes in time (none longer than 100 ms)
+  const worst = await page.evaluate(async () => { let last = performance.now(), worst = 0; for (let i = 0; i < 40; i++) { await new Promise((r) => requestAnimationFrame(r)); const t = performance.now(); worst = Math.max(worst, t - last); last = t; } return worst; });
+  expect(worst).toBeLessThan(100);
+});
+
+test("a menu's items cascade in after it, each a little after the last, and settle", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.goto('/artist/Hires%20Lab');
+  await page.getByRole('link', { name: /Lab Album/ }).first().click();
+  await page.locator('.tracks .track-main').first().click();
+  await page.getByRole('button', { name: 'More player options' }).click();
+  const menu = page.locator('.player .bar-menu');
+  await expect(menu).toBeVisible();
+  const delays = await menu.evaluate((m) => [...m.children].filter((c) => getComputedStyle(c).display !== 'none').slice(0, 4).map((c) => { const a = c.getAnimations().find((x) => (x as CSSAnimation).animationName === 'm-item'); return a ? Number((a.effect as KeyframeEffect).getTiming().delay) : -1; }));
+  expect(delays.every((d) => d >= 0)).toBe(true);
+  for (let i = 1; i < delays.length; i++) expect(delays[i]).toBeGreaterThan(delays[i - 1]);
+  await page.waitForTimeout(800);
+  expect(await menu.evaluate((m) => [...m.children].filter((c) => getComputedStyle(c).transform !== 'none' || getComputedStyle(c).opacity !== '1').length)).toBe(0);
+});
+
+// the Download button (a search result's preview): one button through idle → busy → done; the page's own markup is CatalogPreview.razor's
+test('the Download button morphs: its width eases between the words, its fill grows, a tick draws in', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.goto('/albums');
+  await page.waitForTimeout(800);
+  const r = await page.evaluate(async () => {
+    const host = document.querySelector('main.content')!;
+    const b = document.createElement('button');
+    b.className = 'btn dl-morph'; b.dataset.dl = 'idle'; b.style.setProperty('--dl-p', '0');
+    b.innerHTML = '<span class="dl-fill" aria-hidden="true"></span><span class="w">Download</span>';
+    host.prepend(b);
+    await new Promise((res) => setTimeout(res, 50));
+    const frame = () => new Promise((res) => requestAnimationFrame(() => res(null)));
+    b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    b.dataset.dl = 'busy'; b.style.setProperty('--dl-p', '.6'); b.querySelector('.w')!.textContent = 'Downloading… almost there';
+    await frame();
+    const widthMoves = b.getAnimations().some((a) => a.id === 'm-morph');
+    await new Promise((res) => setTimeout(res, 900));
+    const fillShown = getComputedStyle(b.querySelector('.dl-fill')!).opacity;
+    const fillScale = getComputedStyle(b.querySelector('.dl-fill')!).transform;
+    b.dataset.dl = 'done'; b.querySelector('.w')!.textContent = 'In your library';
+    b.insertAdjacentHTML('afterbegin', '<svg class="dl-tick" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength="1"/></svg>');
+    await frame();
+    const tick = b.querySelector('.dl-tick path')!.getAnimations().map((a) => (a as CSSAnimation).animationName);
+    const shrinks = b.getAnimations().some((a) => a.id === 'm-morph');
+    await new Promise((res) => setTimeout(res, 900));
+    const settled = { anims: b.getAnimations().filter((a) => a.playState === 'running').length, cls: b.className, dash: getComputedStyle(b.querySelector('.dl-tick path')!).strokeDashoffset };
+    b.remove();
+    return { widthMoves, fillShown, fillScale, tick, shrinks, settled };
+  });
+  expect(r.widthMoves).toBe(true);
+  expect(r.fillShown).toBe('1');
+  expect(r.fillScale).toMatch(/^matrix\(0\.6,/);
+  expect(r.tick).toContain('dl-draw');
+  expect(r.shrinks).toBe(true);
+  expect(r.settled.anims).toBe(0);
+  expect(r.settled.cls).not.toContain('m-morphing');
+  expect(r.settled.dash).toMatch(/^0(px)?$/);
+});
+
+test('liking a song bursts out of its heart', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.goto('/artist/Hires%20Lab');
+  await page.getByRole('link', { name: /Lab Album/ }).first().click();
+  const heart = page.locator('.tracks [aria-label="Add to favourites"]').first();
+  await expect(heart).toBeVisible();
+  const seen = page.evaluate(() => new Promise<boolean>((res) => { const mo = new MutationObserver(() => { if (document.querySelector('.m-burst')) { mo.disconnect(); res(true); } }); mo.observe(document.body, { childList: true }); setTimeout(() => res(false), 4000); }));
+  await heart.click();
+  expect(await seen).toBe(true);
+  await page.waitForTimeout(800);
+  await expect(page.locator('.m-burst')).toHaveCount(0);
+  // (un-liked again, so the account is as it was)
+  await page.locator('.tracks [aria-label="Remove from favourites"]').first().click();
+});
+
+test('with Animations off: no page arrives moving, menu items are instant, the Download button just changes', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page, true);
+  const before = await arrivals(page);
+  await go(page, '/albums');
+  await page.waitForTimeout(300);
+  expect(await arrivals(page)).toBe(before);
+  expect(await page.evaluate(() => document.getAnimations().filter((a) => a.id === 'm-in' || a.id === 'm-morph').length)).toBe(0);
+  await page.goto('/artist/Hires%20Lab');
+  await page.getByRole('link', { name: /Lab Album/ }).first().click();
+  await page.locator('.tracks .track-main').first().click();
+  await page.getByRole('button', { name: 'More player options' }).click();
+  const menu = page.locator('.player .bar-menu');
+  await expect(menu).toBeVisible();
+  expect(await menu.evaluate((m) => [...m.querySelectorAll('*')].reduce((n, c) => n + c.getAnimations().length, m.getAnimations().length))).toBe(0);
+  const moved = await page.evaluate(async () => {
+    const b = document.createElement('button');
+    b.className = 'btn dl-morph'; b.dataset.dl = 'idle'; b.textContent = 'Download';
+    document.querySelector('main.content')!.prepend(b);
+    await new Promise((res) => setTimeout(res, 50));
+    b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    b.dataset.dl = 'busy'; b.textContent = 'Downloading… almost there';
+    await new Promise((res) => requestAnimationFrame(() => res(null)));
+    const n = b.getAnimations().length; b.remove(); return n;
+  });
+  expect(moved).toBe(0);
+});

@@ -23,7 +23,7 @@
                 {
                     <div class="detail-actions">
                         <button class="detail-play" @onclick="() => Player.Play(owned, 0, a.CleanTitle)"><Icon Name="play" Size="20" />Play</button>
-                        @if (!allIn && Downloads.Allowed) { <button class="detail-shuffle" disabled="@(!Session.Services.Any || ja is { Finished: false })" @onclick="() => Downloads.Album(Session, a)"><Icon Name="download" Size="20" />@(ja is { Finished: false } ? "Downloading…" : "Download the rest")</button> }
+                        @if (!allIn && Downloads.Allowed) { <button class="detail-shuffle dl-morph" data-dl="@MorphState(ja, false)" style="--dl-p:@Progress(ja)" disabled="@(!Session.Services.Any || ja is { Finished: false })" @onclick="() => Downloads.Album(Session, a)"><span class="dl-fill" aria-hidden="true"></span><Icon Name="download" Size="20" />@(ja is { Finished: false } ? "Downloading…" : "Download the rest")</button> }
                     </div>
                 }
                 else if (tracks is { Count: > 0 })
@@ -36,7 +36,7 @@
                 else if (Downloads.Allowed)
                 {
                     <div class="detail-actions">
-                        <button class="detail-play" disabled="@(!Session.Services.Any || ja is { Finished: false })" @onclick="() => Downloads.Album(Session, a)"><Icon Name="download" Size="20" />@(ja is { Finished: false } ? "Downloading…" : ja is { Stage: DownloadStage.Failed } ? "Try again" : "Download " + a.Kind.ToLowerInvariant())</button>
+                        <button class="detail-play dl-morph" data-dl="@MorphState(ja, false)" style="--dl-p:@Progress(ja)" disabled="@(!Session.Services.Any || ja is { Finished: false })" @onclick="() => Downloads.Album(Session, a)"><span class="dl-fill" aria-hidden="true"></span><Icon Name="download" Size="20" />@(ja is { Finished: false } ? "Downloading…" : ja is { Stage: DownloadStage.Failed } ? "Try again" : "Download " + a.Kind.ToLowerInvariant())</button>
                     </div>
                 }
             </div>
@@ -115,6 +115,14 @@
         if (tracks is { Count: > 0 }) await PlaySong(tracks[0], Lib.Find(tracks[0].Title, tracks[0].Artist));
     }
 
+    // the Download button morphs through its states as one button (owner, 10 Dec night: the upload button that "changes"): idle, busy (its fill grows with
+    // the stage), done (a tick draws in, "In your library"), failed. motion.js eases its width between the words; design-k-motion.css does the rest
+    static string MorphState(DownloadJob? j, bool have) => have ? "done" : j is { Finished: false } ? "busy" : j is { Stage: DownloadStage.Failed } ? "failed" : "idle";
+    static string Progress(DownloadJob? j) => (j?.Stage switch
+    {
+        DownloadStage.Requested => 0.1, DownloadStage.Searching => 0.3, DownloadStage.Downloading => 0.6, DownloadStage.Importing => 0.8,
+        DownloadStage.Scanning => 0.92, DownloadStage.Done => 1.0, _ => 0.0,
+    }).ToString(System.Globalization.CultureInfo.InvariantCulture);
     static string Facts(CatalogAlbum a) => string.Join(" · ", new[] { a.Kind, a.Year, a.TrackCount > 0 ? $"{a.TrackCount} {(a.TrackCount == 1 ? "song" : "songs")}" : "" }.Where(x => x.Length > 0));
     static string Time(long ms) => ms <= 0 ? "" : TimeSpan.FromMilliseconds(ms).ToString(ms >= 3_600_000 ? @"h\:mm\:ss" : @"m\:ss");
 
@@ -127,7 +135,7 @@
             </span>
             <span class="track-time">@Time(s.DurationMs)</span>
             <span class="track-actions">
-                @if (Downloads.Allowed) { <button class="btn" aria-label="Download @s.Title" disabled="@(!Session.Services.Any || jb is { Finished: false } || have)" @onclick="() => Downloads.Song(Session, s)"><Icon Name="download" Size="16" />@(jb is { Finished: false } ? "Downloading…" : have ? "In your library" : "Download")</button> }
+                @if (Downloads.Allowed) { <button class="btn dl-morph" data-dl="@MorphState(jb, have)" style="--dl-p:@Progress(jb)" aria-label="Download @s.Title" disabled="@(!Session.Services.Any || jb is { Finished: false } || have)" @onclick="() => Downloads.Song(Session, s)"><span class="dl-fill" aria-hidden="true"></span>@if (have) { <svg class="dl-tick" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength="1" /></svg> } else { <Icon Name="download" Size="16" /> }@(jb is { Finished: false } ? "Downloading…" : have ? "In your library" : "Download")</button> }
             </span>
         </li>
     };

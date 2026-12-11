@@ -1,0 +1,120 @@
+/* ==== Motion, part two (owner, 10 Dec night: "I DON'T WANT JUST TRANSITION I want smooth animations ... opening pages and menus etc ... do everything
+   page menu etc on every device platform screen size"). Loaded last of all, so it wins over the older entrances. motion.js does the page openings (each
+   page's parts and then its cards and rows arrive one after another, like app icons flying into their grid) and the Download button's width; this sheet
+   does the rest: menu items cascading in after their menu, sheets and dialogs springing in from their edge, the Download button's fill and tick, the
+   heart's burst, switches' knobs, long pages' sections rising in as they scroll into view, rows that arrive in lists.
+   Same rules as design-j-motion.css: only transform and opacity move (the Download button's width is the one exception, on one small button, for 0.4 s);
+   nothing is left with a transform afterwards (entrances fill 'backwards' only, scroll reveals end at transform: none); nothing runs for ever; all of it
+   is instant under Settings → Animations off (app.css stills every animation there) and for a computer asking for less motion (the rules at the end). ==== */
+
+:root { --m-soft: cubic-bezier(.16, 1, .3, 1); }
+
+/* ---- menus and pop-ups: the menu springs from its button (design-j-motion.css), and its items follow it in, one after another, each a little after the
+   last. The copy left behind as one closes (.m-ghost) does not play them again ---- */
+@keyframes m-item { from { opacity: 0; transform: translateY(6px); } }
+:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid):not(.np *) > * { animation: m-item .26s var(--m-ease) backwards; animation-delay: calc(var(--mi, 12) * 28ms + 50ms); }
+:is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid) > :nth-child(1) { --mi: 0; }
+:is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid) > :nth-child(2) { --mi: 1; }
+:is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid) > :nth-child(3) { --mi: 2; }
+:is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid) > :nth-child(4) { --mi: 3; }
+:is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid) > :nth-child(5) { --mi: 4; }
+:is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid) > :nth-child(6) { --mi: 5; }
+:is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid) > :nth-child(7) { --mi: 6; }
+:is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid) > :nth-child(8) { --mi: 7; }
+:is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid) > :nth-child(9) { --mi: 8; }
+:is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid) > :nth-child(10) { --mi: 9; }
+:is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid) > :nth-child(11) { --mi: 10; }
+/* (the grid inside More comes in after More's first lines) */
+.am-grid > * { animation-delay: calc(var(--mi, 12) * 22ms + 120ms) !important; }
+:root body .m-ghost * { animation: none !important; }
+
+/* ---- sheets, panels and dialogs come in from their edge; the dim behind them fades ---- */
+/* the DJ panel: a card by the player bar on a PC springs up from its corner; on a phone it rises from the bottom edge (no overshoot there: it would lift
+   off the edge and show a gap under it) */
+@keyframes m-card-in { 0% { opacity: 0; transform: translateY(26px) scale(.92); } 60% { opacity: 1; transform: translateY(-3px) scale(1.006); } 100% { opacity: 1; transform: none; } }
+@keyframes m-edge-up { from { opacity: 0; transform: translateY(48px); } }
+:root body .dj-pop { animation: m-card-in .46s var(--m-ease) backwards; }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
+  :root body .dj-pop { animation: m-edge-up .38s var(--m-soft) backwards; }
+}
+/* the panel's own parts follow it in */
+.dj-pop > *, .dj-pop .dj-pop-body > * { animation: m-item .3s var(--m-ease) backwards; }
+.dj-pop > :nth-child(2), .dj-pop .dj-pop-body > :nth-child(1) { animation-delay: .06s; }
+.dj-pop .dj-pop-body > :nth-child(2) { animation-delay: .09s; }
+.dj-pop .dj-pop-body > :nth-child(3) { animation-delay: .12s; }
+.dj-pop .dj-pop-body > :nth-child(4) { animation-delay: .15s; }
+.dj-pop .dj-pop-body > :nth-child(5) { animation-delay: .18s; }
+.dj-pop .dj-pop-body > :nth-child(n+6) { animation-delay: .21s; }
+/* a search result's full-screen preview rises from the bottom, its header and songs after it */
+@keyframes m-page-up { from { opacity: 0; transform: translateY(56px); } }
+.cat-preview { animation: m-page-up .42s var(--m-soft) backwards; }
+.cat-preview > .detail-head { animation: m-item .42s var(--m-ease) .08s backwards; }
+.cat-preview > :is(.section, .tracks) { animation: m-item .42s var(--m-ease) .14s backwards; }
+/* "What's this song?" grows out of the middle */
+@keyframes m-grow-in { from { opacity: 0; transform: scale(1.04); } }
+.rec-full { animation: m-grow-in .34s var(--m-soft) backwards; }
+/* a dialog (Admin's explanations) springs up from the middle over a dim that fades in */
+@keyframes m-modal-in { 0% { opacity: 0; transform: translate(-50%, -46%) scale(.94); } 60% { opacity: 1; transform: translate(-50%, -50.6%) scale(1.005); } 100% { opacity: 1; transform: translate(-50%, -50%); } }
+.modal { animation: m-modal-in .42s var(--m-ease) backwards; }
+@keyframes m-dim-in { from { opacity: 0; } }
+.modal-scrim, .scrim { animation: m-dim-in .22s ease-out backwards; }
+/* a toast springs up from the bottom (its place is translateX(-50%), kept in every frame) */
+@keyframes m-toast-in { 0% { opacity: 0; transform: translate(-50%, 22px) scale(.9); } 60% { opacity: 1; transform: translate(-50%, -3px) scale(1.01); } 100% { opacity: 1; transform: translateX(-50%); } }
+.toast, .k-toast { animation: m-toast-in .44s var(--m-ease) backwards; }
+/* the side menu sliding out from the burger: an ease that slows long into place (a spring would lift it off the window's edge) */
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
+  .app.full .rail { transition-timing-function: var(--m-soft), ease, linear; transition-duration: .42s, .3s, 0s; }
+}
+
+/* ---- the Download button morphs through its states as one button: idle, busy (a fill grows across it with the download's stage), done (the fill
+   finishes and fades, a tick draws itself in, "In your library"), failed. Its width eases between the words (motion.js) ---- */
+.dl-morph { position: relative; isolation: isolate; transition: background-color .3s, color .3s, border-color .3s, opacity .3s; }
+.dl-morph .dl-fill { position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; background: color-mix(in srgb, var(--accent) 30%, transparent);
+  transform-origin: left center; transform: scaleX(var(--dl-p, 0)); opacity: 0; transition: transform .7s var(--m-soft), opacity .4s; }
+.dl-morph[data-dl="busy"] .dl-fill { opacity: 1; }
+.dl-morph[data-dl="done"] .dl-fill { transform: scaleX(1); opacity: 0; transition: transform .3s var(--m-soft), opacity .5s .3s; }
+.dl-tick { flex: none; }
+.dl-tick path { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 0; }
+@keyframes dl-draw { from { stroke-dashoffset: 1; } }
+.dl-morph[data-dl="done"] .dl-tick path { animation: dl-draw .5s var(--m-ease) .12s backwards; }
+@keyframes dl-pop { 0% { transform: scale(.4); opacity: 0; } 60% { transform: scale(1.18); opacity: 1; } 100% { transform: none; } }
+.dl-morph[data-dl="done"] .dl-tick { animation: dl-pop .42s var(--m-ease) backwards; }
+/* while its width moves, its words stay on one line inside it */
+.dl-morph.m-morphing { box-sizing: border-box; white-space: nowrap; overflow: hidden; }
+
+/* ---- the heart: the particles of its burst (motion.js puts them in for half a second when a song is liked) ---- */
+.m-burst { position: fixed; z-index: 400; width: 0; height: 0; pointer-events: none; }
+.m-burst i { position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.m-burst i:nth-child(2n) { background: color-mix(in srgb, var(--accent) 60%, #fff); width: 4px; height: 4px; left: -2px; top: -2px; }
+
+/* ---- switches: the knob springs across, a little past and back ---- */
+:root :is(.switch, .k-switch, .imp-switch .switch)::after { transition: transform .34s var(--m-spring), background-color .2s; }
+:root :is(.switch, .k-switch) { transition: background-color .22s; }
+
+/* ---- long pages: sections rise in as they scroll into view (run by the browser off the main thread; a browser without scroll-driven animations shows
+   them as they are). Rows only on the album page and in shorter lists; a long list of hundreds is left alone ---- */
+@supports (animation-timeline: view()) {
+  /* (only a 'from': once a section is in, it is left with no transform of its own, and 'backwards' only: a section scrolled past has no animation in
+     effect, so it is not a layer of its own over the menus of the section above it) */
+  @keyframes m-reveal { from { opacity: 0; transform: translateY(24px); } }
+  main.content :is(.detail-head ~ .section, .detail-head ~ .grid:not(.virtual), .sp .panel.set, .sp .panel.wide, .lib-section, .dv-sec, .pl-grid > .card:nth-child(n+7), .pl-recs),
+  main.content .detail-head ~ .tracks:not(.virtual) > li:nth-child(n+6):nth-child(-n+150) {
+    animation: m-reveal linear backwards; animation-timeline: view(); animation-range: entry 0% entry 30%; }
+}
+
+/* ---- lists that change: a row put in (a download starting, a song added to a playlist being edited, an import's next song) slides in and opens ---- */
+@keyframes m-row-in { from { opacity: 0; transform: translateX(-10px) scale(.98); } }
+.dl-sec > :is(.dl-row, .dl-item), .imp-dl-list > li, .pe-list > li { animation: m-row-in .34s var(--m-ease) backwards; }
+
+/* ---- Animations off, or a computer asking for less motion: none of it ---- */
+:root.pref-calm :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid, .dj-pop, .dj-pop .dj-pop-body) > *,
+:root.pref-calm :is(.dj-pop, .cat-preview, .cat-preview > *, .rec-full, .modal, .modal-scrim, .scrim, .toast, .k-toast, .dl-tick, .dl-tick path, .dl-sec > *, .imp-dl-list > li, .pe-list > li) { animation: none !important; }
+:root.pref-calm :is(.dl-morph, .dl-morph .dl-fill, .switch, .k-switch), :root.pref-calm :is(.switch, .k-switch)::after { transition: none !important; }
+:root.pref-calm .m-burst { display: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid, .dj-pop, .dj-pop .dj-pop-body) > *,
+  :is(.dj-pop, .cat-preview, .cat-preview > *, .rec-full, .modal, .modal-scrim, .scrim, .toast, .k-toast, .dl-tick, .dl-tick path, .dl-sec > *, .imp-dl-list > li, .pe-list > li),
+  main.content :is(.detail-head ~ .section, .detail-head ~ .grid, .sp .panel, .lib-section, .dv-sec, .pl-grid > .card, .pl-recs, .tracks > li) { animation: none !important; }
+  :is(.dl-morph, .dl-morph .dl-fill, .switch, .k-switch), :is(.switch, .k-switch)::after { transition: none !important; }
+  .m-burst { display: none !important; }
+}

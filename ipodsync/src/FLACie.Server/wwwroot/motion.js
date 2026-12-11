@@ -59,6 +59,54 @@
     return vt;
   };
 
+  // ---- a page opening (owner, 10 Dec night: "smooth animations ... opening pages ... everything"): its parts arrive one after another, the header first,
+  // then its sections, then the cards of a grid and the rows of a list each a moment after the last, rising and growing from a little small into place
+  // with a soft spring (as app icons fly into their grid). Only what is on screen moves; the 24th item on is in with the last, and the whole flow is
+  // over within ~350 ms of waiting. Each is one Web Animation filling 'backwards' only, so nothing keeps a transform afterwards. The older CSS
+  // entrances of the same things (page-in, j-in, rise, flow-in, m-rise...) are stopped on those elements so the two do not play on top of each other.
+  // Home has its own (design-j-motion.css); Retro moves its own parts.
+  const COLL = ".grid, .tracks, .row-scroll, .lib-tiles, .dv-grid, .pl-grid, .mood-chips, .subnav, .home-plgrid, .imp-dl-list, .pe-list";
+  const ENTER = /^(page-in|j-in|j-row|rise|flow-in|m-rise|m-fade|a-rise|a-slide|fade-in|home-pick-in|m-row-in)$/;
+  const quiet = el => { for (const a of el.getAnimations()) if (a.animationName && ENTER.test(a.animationName)) a.cancel(); };
+  // the parts: a spring that rises a touch past its place (never grows past its size: a full-width part a touch wider would widen a phone's page)
+  const PART = [{ opacity: 0, transform: "translateY(18px) scale(.97)" }, { opacity: 1, transform: "translateY(-2px) scale(1)", offset: .6 }, { opacity: 1, transform: "none" }];
+  // the cards and rows: from small into focus, landing a touch big and settling
+  const ITEM = [{ opacity: 0, transform: "translateY(10px) scale(.86)" }, { opacity: 1, transform: "scale(1.018)", offset: .6 }, { opacity: 1, transform: "none" }];
+  let arriveAt = 0;
+  M.arrivals = 0; M.units = [];
+  const choreo = () => {
+    arriveAt = 0;
+    if (!on()) return;
+    const main = document.querySelector("main.content");
+    if (!main || retro(location.pathname) || main.querySelector(":scope > .home-hero, :scope > .home")) return;
+    const units = [], walked = [];
+    const walk = (el, depth) => {
+      const kids = [...el.children].filter(c => !c.matches("script, style, template, link, .m-ghost, .m-pill"));
+      for (const c of kids) {
+        if (c.matches(COLL)) { walked.push(c); for (const k of [...c.children].slice(0, 60)) units.push([k, 1]); continue; }
+        // into a wrapper that holds a grid or a list, or a page that is one wrapper round all its parts (Settings, Library, Devices)
+        if (depth < 3 && c.childElementCount > 1 && !c.matches("header, form, .detail-head, .pl-hero, .panel, .x-bar, nav") && (kids.length === 1 || c.querySelector(COLL))) { walked.push(c); walk(c, depth + 1); continue; }
+        units.push([c, 0]);
+      }
+    };
+    walk(main, 0);
+    // reads first: what is on screen
+    // (a part holding the cover that flies in from the card pressed is left still: the flight lands on it)
+    const H = innerHeight, shown = units.filter(([el]) => { if (named.size && [...named].some(n => el.contains(n))) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < H; });
+    if (!shown.length) return;
+    // then writes
+    for (const el of [...main.children, ...walked]) quiet(el);
+    let t = 0;
+    for (const [el, item] of shown) {
+      quiet(el);
+      el.animate(item ? ITEM : PART, { duration: item ? 560 : 520, delay: Math.min(t, 350), easing: ease, fill: "backwards" }).id = "m-in";
+      t += item ? 18 : 60;
+    }
+    M.arrivals++; M.units = shown.map(([el]) => el);
+  };
+  // the first page of a visit: Blazor puts the page in afresh as it starts (over the copy drawn by the server), and that is when it arrives
+  let firstUntil = performance.now() + 15000;
+
   // ---- page changes: around every change of address (a link, NavigationManager, Back / Forward), not the #now-playing that only opens the player ----
   let path = location.pathname, heroFrom = null, heroAt = 0;
   // Retro (the iPod and its scenes) has its own moving parts, drawn every frame: going into it or out of it is left instant, so its scene is never
@@ -67,14 +115,17 @@
   const pageMove = from => {
     if (retro(from) || retro(location.pathname)) { heroFrom = null; return; }
     const hero = heroFrom && performance.now() - heroAt < 1500 && visible(heroFrom) ? heroFrom : null;
-    heroFrom = null;
-    if (!vtOK() || document.querySelector(".np")) return;
+    heroFrom = null; firstUntil = 0;
+    if (document.querySelector(".np")) return;
+    // no view transitions in this browser: the page's parts arrive as soon as the new page is put in (before it is drawn)
+    if (!vtOK()) { if (on()) arriveAt = performance.now(); return; }
     name(hero, "m-hero");
     run("page", async () => {
       unname(hero);   // the old page is in the snapshot; the same name must not be on two things in the new one
       const main = document.querySelector("main.content") || document.body;
       await settle(main, 70, 450, 700);
       if (hero) { const to = [...document.querySelectorAll(".detail-head .cover")].find(visible); if (to) name(to, "m-hero"); }
+      choreo();   // the new page's parts start arriving as its picture is taken: the new view is live, so they play in it
     });
   };
   for (const k of ["pushState", "replaceState"]) {
@@ -128,7 +179,7 @@
 
   // ---- what was pressed: for the pop-up's spring point, the flying covers, and the rows' places before a change ----
   const POP = ".menu, .account-menu, .devpop, .dd-menu, .dl-menu";
-  const LIST = ".upnext, .tracks:not(.virtual), .grid, .row-scroll, .pl-list";
+  const LIST = ".upnext, .tracks:not(.virtual), .grid, .row-scroll, .pl-list, .pe-list, .imp-dl-list, .dl-sec";
   let pressed = null, pressedAt = 0, snap = null;
   const keyOf = el => (el.dataset.key || el.textContent || "").replace(/\s+/g, " ").trim().slice(0, 240);
   const snapList = list => {
@@ -140,6 +191,8 @@
     const t = e.target instanceof Element ? e.target : null;
     if (!t) return;
     pressed = t.closest("button, a, [role=button], [tabindex]") || t; pressedAt = performance.now();
+    const dm = t.closest(".dl-morph");
+    if (dm) dm.__mw = dm.getBoundingClientRect().width;
     const list = t.closest(LIST);
     if (list) snapList(list);
   };
@@ -228,15 +281,57 @@
   const ICON = ".play, .ls-play, .fav, .ls-heart, .ls-dock-heart";
   const pop = svg => svg.animate([{ transform: "scale(.55) rotate(-14deg)", opacity: .2 }, { transform: "scale(1.12)", opacity: 1, offset: .6 }, { transform: "none", opacity: 1 }], { duration: 340, easing: ease });
 
+  // ---- the Download button morphs (owner, 10 Dec night: like the upload button that changes through its states): one button whose words, colour and
+  // width change; its width eases from the old to the new (its fill and tick are design-k-motion.css). The width it had is read as it is pressed and
+  // after each change ----
+  const morph = el => {
+    if (el.classList.contains("m-morphing")) return;
+    const was = el.__mw, now = el.getBoundingClientRect().width;
+    el.__mw = now;
+    if (!was || !now || Math.abs(was - now) < 1) return;
+    el.classList.add("m-morphing");
+    const an = el.animate([{ width: was + "px" }, { width: now + "px" }], { duration: 420, easing: spring });
+    an.id = "m-morph";
+    const done = () => { el.classList.remove("m-morphing"); el.__mw = el.getBoundingClientRect().width; };
+    an.finished.then(done, done);
+  };
+
+  // ---- the heart: liking a song (outside Now Playing, which moves its own) pops a few sparks out of it ----
+  const burst = el => {
+    const r = el.getBoundingClientRect();
+    if (!r.width) return;
+    const b = document.createElement("span");
+    b.className = "m-burst"; b.setAttribute("aria-hidden", "true");
+    b.style.left = (r.left + r.width / 2) + "px"; b.style.top = (r.top + r.height / 2) + "px";
+    const n = 8, dots = [];
+    for (let i = 0; i < n; i++) dots.push(b.appendChild(document.createElement("i")));
+    document.body.appendChild(b);
+    const far = Math.max(18, r.width * .7);
+    dots.forEach((d, i) => {
+      const a = (i / n) * Math.PI * 2 - Math.PI / 2, x = Math.cos(a) * far, y = Math.sin(a) * far;
+      d.animate([{ transform: "translate(0, 0) scale(.4)", opacity: 1 }, { transform: `translate(${x * .8}px, ${y * .8}px) scale(1)`, opacity: 1, offset: .55 }, { transform: `translate(${x}px, ${y}px) scale(.2)`, opacity: 0 }],
+        { duration: 520, easing: "cubic-bezier(.2, .7, .3, 1)", fill: "forwards" });
+    });
+    setTimeout(() => b.remove(), 600);
+  };
+  const morphLive = document.getElementsByClassName("dl-morph");
+  const LIKED = /^Remove from favourites/, UNLIKED = /^Add to favourites/;
+
   // one watcher for all of it; each change list is gone through once, reads before writes
   new MutationObserver(muts => {
     if (root.classList.contains("np-morph") && !M.active && !document.querySelector(".np")) root.classList.remove("np-morph", "np-hide");
-    if (!on()) { snap = null; return; }
-    const pops = [], svgs = new Set(), segs = new Map();
-    let listTouched = false;
+    if (!on()) { snap = null; arriveAt = 0; firstUntil = 0; return; }
+    const pops = [], svgs = new Set(), segs = new Map(), morphs = new Set(), hearts = [];
+    let listTouched = false, arrive = false;
+    const anyMorph = morphLive.length > 0;
+    const main = (firstUntil || arriveAt) ? document.querySelector("main.content") : null;
     for (const m of muts) {
       const t = m.target;
       if (snap && !listTouched && snap.list.contains(t)) listTouched = true;
+      // a page being put in: the first of a visit, or (no view transitions) after a change of address
+      if (main && !arrive && m.type === "childList" && m.addedNodes.length && (t === main || main.contains(t) || [...m.addedNodes].some(n => n === main || (n.nodeType === 1 && n.contains(main))))) arrive = true;
+      if (anyMorph) { const e = t.nodeType === 1 ? t : t.parentElement, dm = e && e.isConnected ? e.closest(".dl-morph") : null; if (dm) morphs.add(dm); }
+      if (m.type === "attributes" && m.attributeName === "aria-label" && t.nodeType === 1 && LIKED.test(t.getAttribute("aria-label") || "") && UNLIKED.test(m.oldValue || "") && !t.closest(".np")) hearts.push(t);
       if (m.type === "childList") {
         for (const n of m.addedNodes) if (n.nodeType === 1 && !n.classList.contains("m-ghost") && !n.classList.contains("m-pill") && n.matches(POP)) pops.push(n);
         for (const n of m.removedNodes) if (n.nodeType === 1 && !n.classList.contains("m-ghost") && n.matches(POP) && ![...m.addedNodes].some(a => a.nodeType === 1 && a.matches(POP))) popOut(n, t, m.nextSibling);
@@ -249,10 +344,18 @@
         segs.set(g, e);
       }
     }
+    if (arrive) {
+      const now = performance.now();
+      if (firstUntil && now < firstUntil) { firstUntil = 0; choreo(); }
+      else if (arriveAt && now - arriveAt < 1500) choreo();
+    }
+    if (firstUntil && performance.now() > firstUntil) firstUntil = 0;
     if (listTouched && snap && performance.now() - snap.at < 2500) flip();
+    for (const el of morphs) morph(el);
+    for (const h of hearts) burst(h);
     if (pops.length) popIn(pops);
     for (const [g, e] of segs) if (e.to && e.from && e.to !== e.from) slide(g, e.from, e.to);
     // (an icon's first drawing is not a change: only later ones pop)
     for (const s of svgs) { if (s.__mSeen) pop(s); s.__mSeen = true; }
-  }).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeOldValue: true, attributeFilter: ["class", "aria-selected", "aria-pressed", "aria-checked"] });
+  }).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeOldValue: true, attributeFilter: ["class", "aria-selected", "aria-pressed", "aria-checked", "data-dl", "aria-label"] });
 })();

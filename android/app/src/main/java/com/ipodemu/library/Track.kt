@@ -100,6 +100,9 @@ fun recording(title: String): String {
 private val compilationName = Regex("""\b(?:greatest\s+hits|best\s+of|the\s+singles|singles\s+\d|collection|anthology|essential|ultimate|hits\s+hits|anthems|now\s+that'?s\s+what|the\s+very\s+best|gold(?:\s+collection)?$|\d+\s+(?:golden\s+)?(?:greats|hits)|classics|story|produced\s+by|presents\s+the\s+best)\b|[(\[]\s*(?:cd|disc)\s*\d+\s*[)\]]""", RegexOption.IGNORE_CASE)
 /** A best-of or various-artists compilation: where one copy of a song is meant, the copy on its own album wins over it (owner, 13 Nov: Voodoo People
  *  showed the singles collection's cover). The web's Matching.IsCompilation. */
+private val noArtist = Regex("""^(various( artists)?|va|unknown( artist)?|<unknown>)$""", RegexOption.IGNORE_CASE)
+/** Blank, "Various Artists", "VA", "Unknown Artist": never listed as an artist (owner, 11 Dec). The web's DjText.NoName. */
+fun noNameArtist(s: String): Boolean = s.trim().let { it.isEmpty() || noArtist.matches(it) }
 fun isCompilation(t: Track): Boolean = primaryArtist(t.albumArtist) in setOf("various artists", "various", "va") || compilationName.containsMatchIn(t.album)
 /** The copy to keep of two files of one song: the album copy over a compilation's, else the one kept already. */
 fun preferCopy(candidate: Track, current: Track): Boolean = isCompilation(current) && !isCompilation(candidate)

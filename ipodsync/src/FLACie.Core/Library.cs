@@ -33,7 +33,13 @@ public sealed class Library
         Albums = tracks.GroupBy(t => t.AlbumKey)
             .Select(g => { var l = g.OrderBy(t => t.DiscNo).ThenBy(t => t.TrackNo).ThenBy(t => Matching.SortKey(t.Title)).ToList(); return new Group(l[0].Album.Length > 0 ? l[0].Album : "Unknown Album", l, l.Select(t => t.ArtKey).FirstOrDefault(k => k is not null)); })
             .OrderBy(g => Matching.SortKey(g.Name)).ToList();
-        Artists = tracks.GroupBy(t => (t.AlbumArtist.Length > 0 ? t.AlbumArtist : t.Artist) is { Length: > 0 } a ? a : "Unknown Artist")
+        // "Various Artists", "VA", "Unknown Artist" and blank are never an artist (owner, 11 Dec: "LOL" at a Various Artists card with a
+        // Terry Wogan cover): a compilation's songs are under their own track artist, and a song with no real artist is under none
+        // (asked once per distinct name, not per song: a library has a few thousand names and tens of thousands of songs)
+        var noName = new Dictionary<string, bool>();
+        bool None(string n) { if (!noName.TryGetValue(n, out var b)) noName[n] = b = DjText.NoName(n); return b; }
+        string Of(Track t) => !None(t.AlbumArtist) ? t.AlbumArtist : t.Artist;
+        Artists = tracks.Select(t => (t, a: Of(t))).Where(x => !None(x.a)).GroupBy(x => x.a, x => x.t)
             .Select(g => new Group(g.Key, g.OrderBy(t => t.Album).ThenBy(t => t.DiscNo).ThenBy(t => t.TrackNo).ToList(), g.Select(t => t.ArtKey).FirstOrDefault(k => k is not null)))
             .OrderBy(g => Matching.SortKey(g.Name)).ToList();
     }

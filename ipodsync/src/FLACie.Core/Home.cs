@@ -186,7 +186,7 @@ public static class HomeBuilder
         if (listenAgain is not null) shelves.Add(listenAgain);
 
         // "Similar to": the artist you favour most, then songs of the same genre by other artists
-        var top = lib.Songs.Where(t => Taste(t) > 0).GroupBy(t => Matching.PrimaryArtist(t.Artist)).Where(g => g.Key.Length > 0).OrderByDescending(g => g.Sum(Taste)).FirstOrDefault();
+        var top = lib.Songs.Where(t => Taste(t) > 0).GroupBy(t => Matching.PrimaryArtist(t.Artist)).Where(g => g.Key.Length > 0 && !DjText.NoName(g.Key)).OrderByDescending(g => g.Sum(Taste)).FirstOrDefault();
         if (top is not null && top.FirstOrDefault(t => t.Genre.Length > 0) is { } seed)
         {
             var sim = Spread(Shuffled(lib.Songs.Where(t => t.Genre.Equals(seed.Genre, StringComparison.OrdinalIgnoreCase) && Matching.PrimaryArtist(t.Artist) != top.Key), day * 7 + 3), 2, 14);

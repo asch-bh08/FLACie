@@ -212,7 +212,8 @@ public sealed class TasteProfile
     /// <summary>The lead artists played most, with their names as they appear in the library (to look their best-known songs up).</summary>
     public List<string> TopArtists(Library lib, int n)
     {
-        var names = lib.Songs.GroupBy(t => Matching.PrimaryArtist(t.Artist)).Where(g => g.Key.Length > 0 && artist.GetValueOrDefault(g.Key) > 0)
+        // (no "Various Artists" or "Unknown Artist" circle: owner, 11 Dec)
+        var names = lib.Songs.GroupBy(t => Matching.PrimaryArtist(t.Artist)).Where(g => g.Key.Length > 0 && !DjText.NoName(g.Key) && artist.GetValueOrDefault(g.Key) > 0)
             .OrderByDescending(g => artist[g.Key]).Take(n).Select(g => g.First().Artist).ToList();
         return names;
     }

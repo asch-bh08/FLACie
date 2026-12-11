@@ -376,7 +376,24 @@ class Library(ctx: Context, val art: ArtCache) {
     /** One section's ask-ahead (the catalog's songs, the remixes), each with its own three at a time, as each is its own list on the web. */
     private inner class AheadGroup {
         val rows = java.util.concurrent.ConcurrentHashMap<String, StreamRow>()
-        val queue = AheadQueue(scope, 3) { k -> rows[k]?.let { r -> web.hasStreamOrStop(r.artist, r.title, r.durationMs, r.url) } }
+        val queue = AheadQueue(scope, 3) { k ->
+            rows[k]?.let { r ->
+                if (web.hasStreamOrStop(r.artist, r.title, r.durationMs, r.url) == null) return@let
+                linked += k
+                // the player made ready too: the stream's first bytes into its cache (cancelled with the ask when the row scrolls away)
+                if (TapWarm.wanted(k, lastSeen, k in pressed)) warmHead(r)
+            }
+        }
+    }
+    /** Rows whose link is known, and rows a finger went down on (their stream is warmed wherever they are). */
+    private val linked = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
+    private val pressed = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
+    private var pressWarm: kotlinx.coroutines.Job? = null
+
+    private suspend fun warmHead(r: StreamRow) {
+        val w = TapToEar.warm ?: return
+        try { w(TapToEar.track(prefs.flacieWebUrl, r.artist, r.title, "", r.durationMs, r.url).path) }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { /* the tap fetches it as before */ }
     }
     private val aheadGroups = java.util.concurrent.ConcurrentHashMap<String, AheadGroup>()
 
@@ -402,10 +419,19 @@ class Library(ctx: Context, val art: ArtCache) {
     fun streamSeen(keys: List<String>) { lastSeen = keys; aheadGroups.values.forEach { g -> g.queue.show(keys.filter { g.rows.containsKey(it) }) } }
 
     /** A finger went down on this row's Download. */
-    fun streamDown(key: String) = aheadGroups.values.forEach { g -> if (g.rows.containsKey(key)) g.queue.now(key) }
+    fun streamDown(key: String) {
+        pressed += key
+        aheadGroups.values.forEach { g ->
+            if (!g.rows.containsKey(key)) return@forEach
+            // its link came already (the ask is over): only the warm-up is left to do, one press at a time
+            val r = g.rows[key]
+            if (key in linked && r != null) { pressWarm?.cancel(); pressWarm = scope.launch { warmHead(r) } }
+            else g.queue.now(key)
+        }
+    }
 
     /** Leaving Search: every ask ahead stops. */
-    fun streamStop() { lastSeen = emptyList(); aheadGroups.values.forEach { g -> g.queue.reset(); g.rows.clear() } }
+    fun streamStop() { lastSeen = emptyList(); pressWarm?.cancel(); linked.clear(); pressed.clear(); aheadGroups.values.forEach { g -> g.queue.reset(); g.rows.clear() } }
 
     /** Search's per-song Download. Several can run at once; each reports under its own key. */
     fun requestDownload(artist: String, title: String, album: String, durationMs: Long = 0, hiRes: Boolean = false, fallbackToNormal: Boolean = true,

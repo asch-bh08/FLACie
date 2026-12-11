@@ -137,6 +137,13 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         .setUpstreamDataSourceFactory(DefaultDataSource.Factory(ctx, MultiServerDataSourceFactory(prefs, com.ipodemu.library.Priority.BACKGROUND)))
         .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR or CacheDataSource.FLAG_BLOCK_ON_CACHE)
 
+    /** Search's warm-up of a tapped song's first bytes ([HeadWarm]): the same cache, its own plain source (not counted by the signal meter). */
+    @OptIn(UnstableApi::class)
+    private val warmSource = CacheDataSource.Factory().setCache(StreamSupport.cache(ctx))
+        .setCacheWriteDataSinkFactory(androidx.media3.datasource.cache.CacheDataSink.Factory().setCache(StreamSupport.cache(ctx)).setFragmentSize(512L * 1024))
+        .setUpstreamDataSourceFactory(DefaultDataSource.Factory(ctx, MultiServerDataSourceFactory(prefs)))
+        .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR or CacheDataSource.FLAG_BLOCK_ON_CACHE)
+
     @OptIn(UnstableApi::class)
     val live = LiveAudio()
     @OptIn(UnstableApi::class)
@@ -950,6 +957,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
 
     init {
         com.ipodemu.library.TapToEar.swapper = { s, f -> swapToLossless(s, f) }
+        com.ipodemu.library.TapToEar.warm = { url -> HeadWarm.cache(warmSource.createDataSource(), url, com.ipodemu.library.TapWarm.HEAD_BYTES) }
         applyOutputVolume()
         applyModes()
         exo.addListener(object : Player.Listener {

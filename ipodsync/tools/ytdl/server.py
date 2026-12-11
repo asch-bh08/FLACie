@@ -30,6 +30,8 @@ ROOT = "/data"
 # restart keeps them: 9 Dec, the cold tap's search is skipped for any song matched before), else /tmp. Never inside /data: Jellyfin watches it
 LINKS = fastlink.LinkCache("/cache/flacie-links.json" if os.path.isdir("/cache") else "/tmp/flacie-links.json")
 MAX_BYTES = 120 * 1024 * 1024
+# FLACIE_RACE=0 turns the cold tap race off (back to YouTube Music, then yt-dlp's search, one after the other)
+RACE = os.environ.get("FLACIE_RACE", "1") != "0"
 GATE = threading.Semaphore(2)  # at most two searches (remixes, playlists, sets) at once
 # downloads have their own three, so a song someone is waiting for never queues behind a search (8 Dec: "cut the download time")
 DL_GATE = threading.Semaphore(6)  # (9 Dec: FLACie Web sends three YouTube and three SoundCloud at once)
@@ -742,7 +744,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             try:
                 body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
                 dur = int(body.get("durationSec") or 0)
-                out = fastlink.resolve_link(body, lambda a, t: find_video(a, t, dur), LINKS, fastlink.ytmusic_search)
+                find = lambda a, t: find_video(a, t, dur)  # noqa: E731
+                # the cold tap races YouTube Music, SoundCloud and YouTube (11 Dec); the one-by-one search stays as the fallback
+                out = fastlink.resolve_link(body, find, LINKS, fastlink.ytmusic_search, fastlink.racers(find) if RACE else None)
                 if out.get("ms", 0) > 1500:  # over 1.5 s (the web gives up at 2): say which step it was
                     print(f"slow resolve {out.get('ms')} ms {out.get('t')} via {out.get('via')}", flush=True)
                 return self._reply(200, out)

@@ -424,12 +424,172 @@ def keep_warm(sleep=time.sleep, rounds=None):
             youtube_said(e)
 
 
+# ---------- the cold tap race ----------
+
+_race_pool = None
+
+
+def _pool():
+    global _race_pool
+    if _race_pool is None:
+        from concurrent.futures import ThreadPoolExecutor
+        _race_pool = ThreadPoolExecutor(max_workers=12, thread_name_prefix="race")
+    return _race_pool
+
+
+def race(finders, start, timeout=6.0, grace=0.25):
+    """The cold tap (PLAN-2026-12-09-speed.md section 3): every finder searches at once, and the first good match wins.
+    finders: [(name, fn(early))], best source first; fn returns its checked match ({"videoId"} or {"url"}) or None, and may call early(guess) with
+    its unchecked top result first, so that guess's link and first audio are fetched while the check runs (cancelled if the check says otherwise).
+    start(candidate, cancel_event) -> the resolved output (link + first audio), raising when the link is dead.
+    A lower finder that finishes first waits [grace] s for a better one. Returns (name, candidate, output), or None when nobody found a working one."""
+    import queue as _q
+    pool = _pool()
+    done = _q.Queue()
+    lock = threading.Lock()
+    started = {}  # key -> (future, cancel event)
+
+    def key(c):
+        return c.get("videoId") or c.get("url") or ""
+
+    def begin(c):
+        k = key(c)
+        with lock:
+            if k not in started:
+                ev = threading.Event()
+                started[k] = (pool.submit(start, c, ev), ev)
+            return started[k][0]
+
+    def run(i, name, fn):
+        guesses = []
+        def early(g):
+            if g and key(g):
+                guesses.append(key(g)); begin(g)
+        try:
+            c = fn(early)
+        except Exception:  # noqa: BLE001 - one source down never stops the others
+            c = None
+        for g in guesses:  # a guess its own check turned down
+            if not c or key(c) != g:
+                with lock:
+                    started[g][1].set()
+        if c and key(c):
+            begin(c)
+        done.put((i, name, c))
+
+    for i, (name, fn) in enumerate(finders):
+        pool.submit(run, i, name, fn)
+    deadline = time.monotonic() + timeout
+    found, left = [], len(finders)
+    while left and time.monotonic() < deadline:
+        try:
+            i, name, c = done.get(timeout=max(0.01, deadline - time.monotonic()))
+        except _q.Empty:
+            break
+        left -= 1
+        if c:
+            found.append((i, name, c))
+        if not found:
+            continue
+        # a match from the best finder still running may be on its way: wait a moment for it, never longer than [grace]
+        best = min(found)
+        wait_until = time.monotonic() + grace
+        while left and any(j < best[0] for j in range(len(finders))) and time.monotonic() < min(wait_until, deadline):
+            try:
+                i, name, c = done.get(timeout=max(0.01, min(wait_until, deadline) - time.monotonic()))
+            except _q.Empty:
+                break
+            left -= 1
+            if c:
+                found.append((i, name, c))
+                best = min(found)
+        for j, name, c in sorted(found):
+            try:
+                out = begin(c).result(timeout=max(0.1, deadline - time.monotonic()))
+                for k, (f, ev) in started.items():
+                    if k != key(c):
+                        ev.set()
+                return name, c, out
+            except Exception:  # noqa: BLE001 - a dead link: the next match
+                continue
+        found.clear()
+    for f, ev in started.values():
+        ev.set()
+    return None
+
+
+def pick_sc(tracks, artist, title, dur=0):
+    """The SoundCloud upload that is this song: the title in its name, the artist in its name or its uploader's, no unasked version, the length
+    within 15 s, and gettable. {"url"} or None."""
+    a = str(artist or "").casefold()
+    t = re.sub(r"\s*[\(\[].*?[\)\]]", "", str(title or "")).casefold().strip()
+    bad = [w for w in ("cover", "remix", "live", "karaoke", "instrumental", "sped up", "slowed", "nightcore") if w not in str(title).casefold()]
+    for tr in tracks:
+        name = str(tr.get("title") or "").casefold()
+        who = str((tr.get("user") or {}).get("username") or "").casefold()
+        sec = (tr.get("duration") or 0) / 1000
+        if not t or t not in name or (a and a not in name and a.replace(" ", "") not in who.replace(" ", "")):
+            continue
+        if any(w in name for w in bad) or (dur and sec and abs(sec - dur) > 15) or not sc_gettable(tr):
+            continue
+        if tr.get("permalink_url"):
+            return {"url": tr["permalink_url"]}
+    return None
+
+
+def head(url, n=65536, opener=None):
+    """The first audio: [n] bytes of a progressive link, proof it plays (a dead or refused link raises). HLS links are checked by their playlist."""
+    return len((opener or _range_get)(url, 0, n - 1))
+
+
+def racers(find_video, search=None):
+    """The real finders for race(): YouTube Music (its top song fetched while the match is checked), SoundCloud's own search, plain YouTube
+    (yt-dlp). Returns fn(artist, title, dur) -> race()'s answer."""
+    def run(artist, title, dur):
+        def ytm(early):
+            if not _ytm["api"]:
+                from ytmusicapi import YTMusic
+                _ytm["api"] = YTMusic()
+            t0 = time.monotonic()
+            res = _ytm["api"].search(f"{artist} {title}", filter="songs", limit=5) or []
+            _mark("search", t0)
+            if res and res[0].get("videoId"):
+                early({"videoId": res[0]["videoId"]})
+            vid = pick_song(res, artist, title, dur)
+            return {"videoId": vid} if vid else None
+
+        def sc(early):
+            return pick_sc(soundcloud_search(f"{artist} {title}"), artist, title, dur)
+
+        def yt(early):
+            # two yt-dlp searches (about 2 s, and counted by YouTube): only when the quick ones have not answered within 0.8 s
+            if decided.wait(0.8):
+                return None
+            vid = find_video(artist, title)
+            return {"videoId": vid} if vid else None
+
+        def start(c, cancel):
+            out = youtube(c["videoId"]) if c.get("videoId") else soundcloud(c["url"])
+            if cancel.is_set():
+                raise RuntimeError("cancelled")
+            if out.get("streamUrl") and out.get("protocol") != "hls" and "m3u8" not in out["streamUrl"]:
+                out["head"] = head(out["streamUrl"])
+            return out
+
+        decided = threading.Event()
+        try:
+            return race([("ytmusic", ytm), ("soundcloud", sc), ("youtube", yt)], start)
+        finally:
+            decided.set()
+    return run
+
+
 # ---------- one entry point ----------
 
 YT_ID = re.compile(r"(?:v=|youtu\.be/|/shorts/)([A-Za-z0-9_-]{11})")
 
 
-def resolve_link(body, find_video, cache=None, search=None):
+def resolve_link(body, find_video, cache=None, search=None, racers=None):
     """body: {url} or {videoId} or {artist, title}; find_video(artist, title) -> videoId via the helper's own ranked search.
     With artist+title only: the cache first, then YouTube Music (search), then find_video. A cached link that fails is dropped and searched again."""
     t0 = time.monotonic()
@@ -437,7 +597,7 @@ def resolve_link(body, find_video, cache=None, search=None):
     if outer:
         _tl.t = {}
     try:
-        out = _resolve(body, find_video, cache, search, t0)
+        out = _resolve(body, find_video, cache, search, t0, racers)
         if outer:
             out["t"] = _tl.t
         return out
@@ -446,7 +606,7 @@ def resolve_link(body, find_video, cache=None, search=None):
             _tl.t = None
 
 
-def _resolve(body, find_video, cache, search, t0):
+def _resolve(body, find_video, cache, search, t0, racers=None):
     url = str(body.get("url") or "")
     artist, title = str(body.get("artist") or ""), str(body.get("title") or "")
     if not url and not body.get("videoId") and cache is not None and title:
@@ -460,6 +620,18 @@ def _resolve(body, find_video, cache, search, t0):
             except Exception:  # noqa: BLE001 - gone or moved: forget it and look again
                 cache.drop(artist, title)
                 drop_link(hit.get("videoId", ""))
+        # the race first (YouTube Music, SoundCloud and YouTube at once); the one-after-another way below when it finds nothing
+        if racers:
+            try:
+                won = racers(artist, title, int(body.get("durationSec") or 0))
+            except Exception:  # noqa: BLE001 - the old way
+                won = None
+            if won:
+                name, cand, out = won
+                cache.put(artist, title, cand)
+                out = dict(out, raced=name)
+                out["ms"] = round((time.monotonic() - t0) * 1000)
+                return out
         vid = None
         if search:
             try:

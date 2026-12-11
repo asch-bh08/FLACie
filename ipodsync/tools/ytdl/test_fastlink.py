@@ -199,5 +199,97 @@ class KeepWarmTest(unittest.TestCase):
         self.assertIn("t", out)
 
 
+class ColdTapRaceTest(unittest.TestCase):
+    """The cold tap (PLAN-2026-12-09-speed.md section 3): YouTube Music, SoundCloud and plain YouTube searched at once, the first good match taken,
+    and the first audio of the likeliest match fetched while its check is still running."""
+
+    def started(self, log, fail=()):
+        def start(cand, cancel):
+            key = cand.get("videoId") or cand.get("url")
+            log.append(key)
+            time.sleep(0.05)
+            if cancel.is_set():
+                raise RuntimeError("cancelled")
+            if key in fail:
+                raise IOError("dead link")
+            return {"streamUrl": "https://x/" + key, "head": 65536}
+        return start
+
+    def test_the_first_good_match_wins(self):
+        log = []
+        slow = lambda early: (time.sleep(0.6), {"videoId": "slow"})[1]
+        quick = lambda early: (time.sleep(0.05), {"videoId": "quick"})[1]
+        t0 = time.monotonic()
+        name, cand, out = fastlink.race([("slow", slow), ("quick", quick)], self.started(log), grace=0)
+        self.assertEqual((name, cand["videoId"]), ("quick", "quick"))
+        self.assertEqual(out["streamUrl"], "https://x/quick")
+        self.assertLess(time.monotonic() - t0, 0.5)
+
+    def test_a_finder_with_nothing_or_an_error_loses_to_one_with_a_match(self):
+        none = lambda early: None
+        boom = lambda early: (_ for _ in ()).throw(OSError("down"))
+        late = lambda early: (time.sleep(0.1), {"url": "https://soundcloud.com/a/b"})[1]
+        name, cand, _ = fastlink.race([("ytmusic", none), ("youtube", boom), ("soundcloud", late)], self.started([]), grace=0)
+        self.assertEqual(name, "soundcloud")
+
+    def test_nobody_found_it(self):
+        self.assertIsNone(fastlink.race([("a", lambda early: None), ("b", lambda early: None)], self.started([]), grace=0))
+
+    def test_a_dead_link_passes_the_turn_to_the_next_match(self):
+        dead = lambda early: {"videoId": "dead"}
+        good = lambda early: (time.sleep(0.15), {"videoId": "good"})[1]
+        name, cand, _ = fastlink.race([("a", dead), ("b", good)], self.started([], fail=("dead",)), grace=0)
+        self.assertEqual(cand["videoId"], "good")
+
+    def test_the_first_audio_starts_before_the_check_ends_and_is_used_when_the_check_agrees(self):
+        log = []
+        def ytm(early):
+            early({"videoId": "top"})      # the top result, unchecked
+            time.sleep(0.2)                # the check
+            return {"videoId": "top"}
+        name, cand, out = fastlink.race([("ytmusic", ytm)], self.started(log), grace=0)
+        self.assertEqual(log, ["top"])     # fetched once, during the check
+        self.assertEqual(out["head"], 65536)
+
+    def test_a_guess_the_check_turns_down_is_cancelled(self):
+        log, seen = [], {}
+        def start(cand, cancel):
+            key = cand["videoId"]; log.append(key); seen[key] = cancel
+            time.sleep(0.1)
+            return {"streamUrl": key}
+        def ytm(early):
+            early({"videoId": "cover"})
+            time.sleep(0.02)
+            return {"videoId": "real"}
+        name, cand, out = fastlink.race([("ytmusic", ytm)], start, grace=0)
+        self.assertEqual(out["streamUrl"], "real")
+        self.assertTrue(seen["cover"].is_set())
+
+    def test_a_better_source_finishing_just_after_still_wins(self):
+        sc = lambda early: {"url": "https://soundcloud.com/x/reupload"}
+        ytm = lambda early: (time.sleep(0.1), {"videoId": "official"})[1]
+        name, cand, _ = fastlink.race([("ytmusic", ytm), ("soundcloud", sc)], self.started([]), grace=0.4)
+        self.assertEqual(name, "ytmusic")
+
+    def test_resolve_uses_the_race_and_keeps_the_old_way_as_fallback(self):
+        cache = fastlink.LinkCache(None)
+        out = fastlink.resolve_link({"artist": "a", "title": "t"}, lambda a, t: "old", cache, lambda a, t, d: None,
+                                    racers=lambda a, t, d: (("ytmusic", {"videoId": "raced"}, {"streamUrl": "s", "via": "direct"})))
+        self.assertEqual(out["raced"], "ytmusic")
+        self.assertEqual(cache.get("a", "t"), {"videoId": "raced"})
+        with mock.patch.object(fastlink, "youtube", return_value={"via": "direct:x"}) as yt:
+            fastlink.resolve_link({"artist": "b", "title": "t"}, lambda a, t: "old", fastlink.LinkCache(None), lambda a, t, d: None, racers=lambda a, t, d: None)
+        yt.assert_called_with("old")
+
+    def test_soundcloud_match_needs_the_title_the_artist_and_the_length(self):
+        def tr(title, user, sec, url):
+            return {"title": title, "user": {"username": user}, "duration": sec * 1000, "permalink_url": url, "policy": "ALLOW",
+                    "media": {"transcodings": [{"format": {"protocol": "progressive", "mime_type": "audio/mpeg"}}]}}
+        found = [tr("Chandelier (Cover)", "Sia", 216, "https://soundcloud.com/c"), tr("Chandelier", "Someone", 216, "https://soundcloud.com/d"),
+                 tr("Chandelier", "Sia", 400, "https://soundcloud.com/long"), tr("Sia - Chandelier", "siaofficial", 217, "https://soundcloud.com/ok")]
+        self.assertEqual(fastlink.pick_sc(found, "Sia", "Chandelier", 216), {"url": "https://soundcloud.com/ok"})
+        self.assertIsNone(fastlink.pick_sc(found[:3], "Sia", "Chandelier", 216))
+
+
 if __name__ == "__main__":
     unittest.main()

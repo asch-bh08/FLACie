@@ -7,6 +7,8 @@ import com.ipodemu.library.SearchLayout.Section.MADE
 import com.ipodemu.library.SearchLayout.Section.PLAYLISTS
 import com.ipodemu.library.SearchLayout.Section.SONGS
 import com.ipodemu.library.SearchLayout.Section.TOP
+import com.ipodemu.library.SearchLayout.Section.VERSIONS
+import com.ipodemu.library.SearchLayout.Section.WEB_ALBUMS
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -14,9 +16,23 @@ import org.junit.Test
 
 /** The phone's Search order, the same as the web's (owner, 25 Nov: "heads will roll" showed playlists and downloads before the song the library has). */
 class SearchLayoutTest {
-    @Test fun theTopResultComesFirstAndTheCatalogLast() {
-        val order = SearchLayout.order(top = true, songs = true, artists = true, albums = true, playlists = true, made = true, download = true)
-        assertEquals(listOf(TOP, SONGS, ARTISTS, ALBUMS, PLAYLISTS, MADE, DOWNLOAD), order)
+    // owner, 11 Dec 10:40, "hierarchy": the Top result, then the most relevant other kinds for what was typed, then ONE songs list (the web's KindOrder)
+    @Test fun theTopResultComesFirstThenTheKindsThenOneSongsList() {
+        val order = SearchLayout.order(top = true, songs = true, artists = true, albums = true, playlists = true, made = true, download = true,
+            topKind = SearchLayout.TopKind.SONG, versions = true, webAlbums = true)
+        assertEquals(listOf(TOP, VERSIONS, ALBUMS, WEB_ALBUMS, ARTISTS, PLAYLISTS, MADE, SONGS, DOWNLOAD), order)
+    }
+
+    @Test fun anAlbumSearchShowsMoreAlbumsThenTheArtist() {
+        val order = SearchLayout.order(top = true, songs = true, artists = true, albums = true, playlists = true, made = false, download = false, topKind = SearchLayout.TopKind.ALBUM)
+        assertEquals(listOf(TOP, ALBUMS, ARTISTS, PLAYLISTS, SONGS), order)
+    }
+
+    @Test fun theKindOrderMatchesTheWeb() {
+        assertEquals(listOf("albums", "playlists", "artists", "versions"), SearchLayout.kindOrder(SearchLayout.TopKind.ARTIST, mood = false))
+        assertEquals(listOf("versions", "albums", "artists", "playlists"), SearchLayout.kindOrder(SearchLayout.TopKind.SONG, mood = false))
+        assertEquals(listOf("albums", "artists", "playlists", "versions"), SearchLayout.kindOrder(SearchLayout.TopKind.ALBUM, mood = false))
+        assertEquals(listOf("playlists", "artists", "albums", "versions"), SearchLayout.kindOrder(SearchLayout.TopKind.NONE, mood = true))
     }
 
     @Test fun headsWillRollIsAboveThePlaylistsAndTheDownloads() {
@@ -28,16 +44,16 @@ class SearchLayoutTest {
     }
 
     @Test fun withNoTopResultTheReadyMadePlaylistsAreTheAnswer() {
-        assertEquals(listOf(MADE, SONGS, DOWNLOAD), SearchLayout.order(top = false, songs = true, artists = false, albums = false, playlists = false, made = true, download = true))
+        assertEquals(listOf(MADE, SONGS, DOWNLOAD), SearchLayout.order(top = false, songs = true, artists = false, albums = false, playlists = false, made = true, download = true, mood = true))
     }
 
     @Test fun eachChipShowsOnlyItsKind() {
-        fun o(only: String) = SearchLayout.order(top = true, songs = true, artists = true, albums = true, playlists = true, made = true, download = true, only = only)
-        assertEquals(listOf(SONGS, DOWNLOAD), o("songs"))
+        fun o(only: String) = SearchLayout.order(top = true, songs = true, artists = true, albums = true, playlists = true, made = true, download = true, only = only, versions = true, webAlbums = true)
+        assertEquals(listOf(SONGS, VERSIONS, DOWNLOAD), o("songs"))
         assertEquals(listOf(ARTISTS), o("artists"))
-        assertEquals(listOf(ALBUMS, DOWNLOAD), o("albums"))
+        assertEquals(listOf(ALBUMS, WEB_ALBUMS), o("albums"))
         assertEquals(listOf(PLAYLISTS, MADE), o("playlists"))
-        assertEquals(listOf(DOWNLOAD), o("downloadable"))
+        assertEquals(listOf(WEB_ALBUMS, DOWNLOAD), o("downloadable"))
         assertEquals(listOf("All", "Songs", "Artists", "Albums", "Playlists", "Downloadable"), SearchLayout.KINDS.map { it.second })
     }
 

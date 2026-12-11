@@ -606,10 +606,11 @@ fun TrackRow(
                 if (fav && !LocalNoHearts.current) GlyphIcon(Glyph.HEART_FILLED, Modifier.size(18.dp), sc.accent)
                 if (look != null) {
                     // only what says something: Hi-Res, and Streaming (a song not filed into the library yet); a phone puts them before the artist
-                    if (!narrow && Tweaks.badges) { if (hiRes) PlTag("✦ Hi-Res", TagKind.HIRES); if (cloud) PlTag(com.ipodemu.library.SourceLabel.badge(t.source), TagKind.CLOUD) else SourceBadge(t.source) }
+                    // search is one catalog (owner, 11 Dec): a row marked "In your library" has no "Jellyfin" chip
+                    if (!narrow && Tweaks.badges) { if (hiRes) PlTag("✦ Hi-Res", TagKind.HIRES); if (!owned) { if (cloud) PlTag(com.ipodemu.library.SourceLabel.badge(t.source), TagKind.CLOUD) else SourceBadge(t.source) } }
                 } else {
                     if (hiRes && !narrow) HiResBadge()
-                    if (!narrow) SourceBadge(t.source)
+                    if (!narrow && !owned) SourceBadge(t.source)
                 }
                 // times are DM Mono in design I, so the columns of digits line up
                 if (t.durationMs > 0 && showTime && showMenu) { val d = remember(t.durationMs) { fmtTime(t.durationMs) }; if (LocalStyle.current.modern) MonoLabel(d, size = 12.5f, color = rowDim(), upper = false) else KitTxt(d, KitStyle.SMALL, ipod = 13f, color = rowDim()) }
@@ -2806,17 +2807,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         var copiesOpen by remember(q) { mutableStateOf(false) }
         val libArtists = remember(q, libRev) { if (q.length < 2) emptyList() else SearchArtists.matching(app.library.artists(), q) }
         val hasWeb = w.songs.isNotEmpty() || w.albums.isNotEmpty() || webLoading
-        val order = com.ipodemu.library.SearchLayout.order(
-            top = showTop, songs = libSongs.isNotEmpty() && !artistMode, artists = libArtists.isNotEmpty() && !artistMode, albums = r.albums.isNotEmpty() && !artistMode,
-            playlists = ownLists.isNotEmpty() && picks == null, made = picks == null && !artistMode && (made.isNotEmpty() || only == "playlists"),
-            download = hasWeb || (!app.ui.guest && only != "playlists"), only = only)
         val shownSongs = if (songsExpanded || only == "songs" || picks != null) libSongs else libSongs.take(4)
-        // the catalog's songs join the library's in one Songs list on a normal search (not while ticking songs, nor under a kind chip)
-        val mixing = only == "" && picks == null && com.ipodemu.library.SearchLayout.Section.SONGS in order
-        var pinned by remember(q) { mutableStateOf<List<String>>(emptyList()) }
-        // the library's first rows, on screen before the catalog answers, stay where they are when it does (MixedResults' keep)
-        if (mixing && w.songs.isEmpty() && pinned.isEmpty() && shownSongs.isNotEmpty())
-            androidx.compose.runtime.SideEffect { pinned = shownSongs.take(3).map { "l|" + com.ipodemu.library.MixedResults.recordingKey(it.title, it.artist) + "|" + it.durationMs / 1000 } }
         val versionRows = remember(topSong, shownSongs, versionsOf, only, picks == null, artistMode) {
             if (picks != null || artistMode || (only != "" && only != "songs")) emptyList()
             else com.ipodemu.library.SearchLayout.versions(listOfNotNull(topSong.takeIf { showTop }) + shownSongs, { it.path }, { versionsOf[it.songKey].orEmpty() })
@@ -2824,9 +2815,20 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         val versionSection: (androidx.compose.foundation.lazy.LazyListScope, List<Track>) -> Unit = { scope, vers ->
             if (vers.isNotEmpty()) {
                 scope.item(key = "versions-h") { SectionHeader("Versions") }
-                scope.itemsIndexed(vers, key = { _, v -> "v${v.path}" }) { _, v -> TrackRow(v, nav, snap, onPlay = { app.player.play(listOf(v), 0, null, from = "search") }, kind = "Version") }
+                scope.itemsIndexed(vers, key = { _, v -> "v${v.path}" }) { _, v -> TrackRow(v, nav, snap, onPlay = { app.player.play(listOf(v), 0, null, from = "search") }, kind = "Version", owned = true) }
             }
         }
+        val order = com.ipodemu.library.SearchLayout.order(
+            top = showTop, songs = libSongs.isNotEmpty() && !artistMode, artists = libArtists.isNotEmpty() && !artistMode, albums = r.albums.isNotEmpty() && !artistMode,
+            playlists = ownLists.isNotEmpty() && picks == null, made = picks == null && !artistMode && (made.isNotEmpty() || only == "playlists"),
+            download = hasWeb || (!app.ui.guest && only != "playlists"), only = only,
+            topKind = topKind, mood = !showTop, versions = versionRows.isNotEmpty(), webAlbums = w.albums.isNotEmpty() && only != "songs")
+        // the catalog's songs join the library's in one Songs list on a normal search (not while ticking songs, nor under a kind chip)
+        val mixing = only == "" && picks == null && com.ipodemu.library.SearchLayout.Section.SONGS in order
+        var pinned by remember(q) { mutableStateOf<List<String>>(emptyList()) }
+        // the library's first rows, on screen before the catalog answers, stay where they are when it does (MixedResults' keep)
+        if (mixing && w.songs.isEmpty() && pinned.isEmpty() && shownSongs.isNotEmpty())
+            androidx.compose.runtime.SideEffect { pinned = shownSongs.take(3).map { "l|" + com.ipodemu.library.MixedResults.recordingKey(it.title, it.artist) + "|" + it.durationMs / 1000 } }
         val rmx = remixes?.takeIf { it.list.isNotEmpty() && picks == null && (only == "" || only == "songs" || only == "downloadable") }
         // a normal search: SoundCloud's rows carry on the list, each song once and none shown above (the library's, the catalog's)
         val rmxRows = remember(rmx?.list, w.songs, libRev) {
@@ -2928,8 +2930,6 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                             onPlay = { searchFocus.clearFocus(); if (snap.track?.path == topSong.path) { if (!snap.playing) app.player.toggle(); nav.coverFrom = null; nav.nowPlaying = true } else { app.player.play(listOf(topSong), 0, null, from = "search") } },
                             onMore = { searchFocus.clearFocus(); openTrackSheet(app, nav, topSong) })
                     }
-                    // no Songs section under it: the card's own versions come right after it, under their heading (owner, 3 Dec)
-                    if (com.ipodemu.library.SearchLayout.Section.SONGS !in order) versionSection(this, versionRows)
                 }
                 com.ipodemu.library.SearchLayout.Section.SONGS -> {
                     item { SectionHeader("Songs") }
@@ -2948,12 +2948,9 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                     } else itemsIndexed(shown, key = { i, t -> "s$i${t.path}" }) { i, t ->
                         val id = "L" + t.path
                         Box(Modifier.riseFirstTime("s$i${t.path}", i)) { TrackRow(t, nav, snap, onPlay = { app.player.play(listOf(t), 0, null, from = "search") }, sheetExtra = listOf(SheetItem("Select", Glyph.CHECK, group = SongMenuGroups.MORE) { picks = PickSet().toggle(id) }),
-                            picked = picks?.contains(id), onPick = { picks = (picks ?: PickSet()).toggle(id) }, kind = "Song") }
+                            picked = picks?.contains(id), onPick = { picks = (picks ?: PickSet()).toggle(id) }, kind = "Song", owned = true) }
                     }
                     if (!songsExpanded && only != "songs" && picks == null && libSongs.size > 4) item { ShowMoreRow(libSongs.size - 4) { songsExpanded = true } }
-                    // the songs' other mixes and versions in the list under their own heading, not folded away (owner, 3 Dec: "show them in the
-                    // list but under a heading Versions, not hidden, to help fill out the space")
-                    versionSection(this, versionRows)
                 }
                 com.ipodemu.library.SearchLayout.Section.ARTISTS -> {
                     item { SectionHeader("Artists") }
@@ -3020,22 +3017,24 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                     item { SectionHeader("Playlists for you") }
                     item(key = "made") { ListRow(made, nav) { searchFocus.clearFocus() } }
                 }
-                com.ipodemu.library.SearchLayout.Section.DOWNLOAD -> {
-                    // one list, as on the web: no heading or line between the library's songs and the rest; the catalog's albums are a row of cards
-                    if (w.albums.isNotEmpty() && only != "songs") {
-                        item { SectionHeader("Albums") }
-                        item(key = "walbums") {
-                            // the row keeps its scroll offset by item key; it snaps back to the start whenever the first album changes (so no card is clipped)
-                            androidx.compose.foundation.lazy.LazyRow(state = albumRowState, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                items(w.albums, key = { it.id }) { a ->
-                                    val owned = ownedAlbums[ownedAlbumKey(a.artist, a.cleanTitle)]
-                                    AlbumCard(a, owned != null, dl[app.library.albumKey(a)],
-                                        onOpen = { searchFocus.clearFocus(); owned?.let { nav.push(Screen.Detail(DetailKind.ALBUM, it.tracks.first().albumKey)) } ?: nav.push(Screen.CatalogAlbum(a)) },
-                                        onDownload = { app.library.requestAlbum(a) })
-                                }
+                com.ipodemu.library.SearchLayout.Section.WEB_ALBUMS -> {
+                    // the catalog's albums right after the library's (owner, 11 Dec: every other kind above the one songs list); one Albums heading
+                    if (com.ipodemu.library.SearchLayout.Section.ALBUMS !in order) item { SectionHeader("Albums") }
+                    item(key = "walbums") {
+                        // the row keeps its scroll offset by item key; it snaps back to the start whenever the first album changes (so no card is clipped)
+                        androidx.compose.foundation.lazy.LazyRow(state = albumRowState, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            items(w.albums, key = { it.id }) { a ->
+                                val owned = ownedAlbums[ownedAlbumKey(a.artist, a.cleanTitle)]
+                                AlbumCard(a, owned != null, dl[app.library.albumKey(a)],
+                                    onOpen = { searchFocus.clearFocus(); owned?.let { nav.push(Screen.Detail(DetailKind.ALBUM, it.tracks.first().albumKey)) } ?: nav.push(Screen.CatalogAlbum(a)) },
+                                    onDownload = { app.library.requestAlbum(a) })
                             }
                         }
                     }
+                }
+                com.ipodemu.library.SearchLayout.Section.VERSIONS -> versionSection(this, versionRows)
+                com.ipodemu.library.SearchLayout.Section.DOWNLOAD -> {
+                    // one list, as on the web: no heading or line between the library's songs and the rest (the catalog's albums are WEB_ALBUMS, above)
                     if (only != "albums") {
                         // mixed into the Songs list above when there is one (owner, 10 Dec)
                         if (!mixing) itemsIndexed(webRows, key = { i, s -> com.ipodemu.library.aheadItemKey("ws$i", com.ipodemu.library.aheadKey(s.artist, s.title)) }) { i, s -> Box(Modifier.riseFirstTime("ws$i${s.artist}${s.title}", i)) { webSongRow(s) } }
@@ -3087,7 +3086,7 @@ object SearchArtists {
     }
 }
 
-/** The artist search layout: Top result card over the artist's top 5 songs, then Popular, Albums, Singles & EPs, Playlists and similar names. */
+/** The artist search layout: the Top result card, then Albums, Singles & EPs, Playlists and similar names, then one Songs list (owner, 11 Dec). */
 private fun androidx.compose.foundation.lazy.LazyListScope.ArtistResults(
     artist: com.ipodemu.library.Group, page: com.ipodemu.library.ArtistPage, made: List<com.ipodemu.library.MadeLists.Summary>,
     similar: List<com.ipodemu.library.Group>, nav: PlayerNav, snap: PlayerSnap, featuring: List<com.ipodemu.library.MadeLists.Summary> = emptyList(), unfocus: () -> Unit,
@@ -3107,22 +3106,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.ArtistResults(
             IconAction(Glyph.PLAY, "Play ${artist.name}", { unfocus(); app.player.play(artist.tracks, 0, null, from = "search") }, tint = sc.accent, size = 48.dp)
         }
     }
-    // the top 5 songs sit right under the card, so there is no big empty card
-    itemsIndexed(page.top, key = { i, t -> "at$i${t.path}" }) { i, t ->
-        val app = LocalApp.current
-        TrackRow(t, nav, snap, onPlay = { unfocus(); app.player.play(page.top, i, null, from = "search") })
-    }
-    if (page.popular.isNotEmpty()) {
-        item { SectionHeader("Popular") }
-        item(key = "apopular") {
-            val app = LocalApp.current
-            androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                itemsIndexed(page.popular, key = { i, t -> "ap$i${t.path}" }) { i, t ->
-                    SearchCover(t.artKey, t.title, t.album.ifEmpty { "Song" }, "Play ${t.title}") { unfocus(); app.player.play(page.popular, i, null, from = "search") }
-                }
-            }
-        }
-    }
+    // owner, 11 Dec 10:40, "hierarchy" (as the web): the Top result on its own, then the albums, singles, playlists and similar artists, then ONE
+    // songs list (their top songs, then the popular ones)
     for ((label, rows) in listOf("Albums" to page.albums, "Singles & EPs" to page.singles)) {
         if (rows.isEmpty()) continue
         item { SectionHeader(label) }
@@ -3150,6 +3135,14 @@ private fun androidx.compose.foundation.lazy.LazyListScope.ArtistResults(
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (a in similar) DesignChip(a.name, false, { unfocus(); nav.push(Screen.Detail(DetailKind.ARTIST, a.name)) })
             }
+        }
+    }
+    val songs = (page.top + page.popular).distinctBy { it.path }
+    if (songs.isNotEmpty()) {
+        item { SectionHeader("Songs") }
+        itemsIndexed(songs, key = { i, t -> "at$i${t.path}" }) { i, t ->
+            val app = LocalApp.current
+            TrackRow(t, nav, snap, onPlay = { unfocus(); app.player.play(songs, i, null, from = "search") }, kind = "Song", owned = true)
         }
     }
 }

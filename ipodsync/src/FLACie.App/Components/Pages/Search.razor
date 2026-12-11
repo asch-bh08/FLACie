@@ -76,7 +76,7 @@ else
     @* a search naming a version ("fancy hoodtrap"): SoundCloud's remixes lead (owner, 6 Dec) *@
     @if (Remixes.AskedFor(q) && kind is "" or "songs" or "downloadable") { <RemixSection Query="@q" /> }
     <ResultSections Query="@q" Rev="@X.Version" Context="Search" Made="@lists" ListsKind="true" AllLists="@filterLists" OnKind="KindPicked" ShowEmpty="@(!(webBusy || webSongs.Count > 0 || webAlbums.Count > 0))" OnQuery="Suggest" Downloadable="@(webSongs.Count + webAlbums.Count)"
-                   CatalogTitles="@(webSongs.Select(s => s.Title).ToList())" CatalogTop="CatalogHero" SongsList="@(kind == "downloadable" ? null : MixedSongs)" />
+                   CatalogTitles="@(webSongs.Select(s => s.Title).ToList())" CatalogTop="CatalogHero" SongsList="@(kind == "downloadable" ? null : MixedSongs)" KindsExtra="CatalogAlbums" />
     @if (webPaused) { <p class="hint" role="status">Online results are paused for a moment: that was a lot of searches in one minute. Your library's results are still here.</p> }
     }
     @* music to download is songs and albums: not shown while Playlists or Artists is picked (F26.3). It comes last and quieter than the library's
@@ -94,21 +94,6 @@ else
             @* owner, 10 Dec: every song is just there, as on Spotify: a tap plays it at once (and saves it to the library as it plays) *@
             @* with downloads off on this server (the Dashboard's "Allow downloads") these are only what exists: no download buttons and no "set up downloads" hint *@
             @if (Downloads.Allowed && !Session.Services.Any && isAdmin) { <p class="hint">These aren't in your library. Download services you run yourself can be set up in the <a href="/dashboard#downloads">Server admin</a>; only download music you own or have permission to download.</p> }
-            @if (webAlbums.Count > 0 && kind != "songs")
-            {
-                <h2 class="section k-section">Albums</h2>
-                <div class="row-scroll">
-                    @foreach (var a in webAlbums)
-                    {
-                        <div class="card">
-                            @* a tap on the cover or the names opens the album full screen first (its songs, Download album), as on the phone *@
-                            <button type="button" class="card-open" aria-label="Open @a.CleanTitle" @onclick="() => { preSong = null; preAlbum = a; }"><Cover ArtKey="@(a.ArtUrl is null ? null : Art.ExternalKey(a.ArtUrl))" Class="square" /></button>
-                            <span class="card-title">@a.CleanTitle</span>
-                            <span class="card-sub">@a.Artist · @a.Kind</span>
-                        </div>
-                    }
-                </div>
-            }
             @if (preAlbum is not null || preSong is not null)
             {
                 <CatalogPreview Album="preAlbum" Song="preSong" Versions="@(preSong is { } ps ? webSongs.Where(x => VersionKey(x) == VersionKey(ps)).ToList() : [])" OnClose="() => { preAlbum = null; preSong = null; }" />
@@ -125,6 +110,37 @@ else
     }
 }
 @code {
+    // the first cover each song showed in this search, kept while the search is open: a song never swaps its cover after it appears (owner,
+    // 11 Dec: "Hello Lover" changed cover when the library's copy arrived)
+    readonly Dictionary<string, string?> keptArt = [];
+    string? KeptArt(string title, string artist, string? now)
+    {
+        var key = FLACie.Core.Matching.MatchKey(title, artist);
+        if (keptArt.TryGetValue(key, out var k) && k is not null) return k;
+        keptArt[key] = now;
+        return now;
+    }
+
+    /// <summary>The catalog's albums, right after the library's (owner, 11 Dec: every other kind sits above the one songs list).</summary>
+    RenderFragment CatalogAlbums => __b =>
+    {
+        if (webAlbums.Count == 0 || kind == "songs") return;
+        __b.AddContent(0, (RenderFragment)(@<section class="sr-section sr-cat-albums" aria-label="More albums">
+                <h2 class="section k-section"><i>Albums</i></h2>
+                <div class="row-scroll">
+                    @foreach (var a in webAlbums)
+                    {
+                        <div class="card">
+                            @* a tap on the cover or the names opens the album full screen first (its songs, Download album), as on the phone *@
+                            <button type="button" class="card-open" aria-label="Open @a.CleanTitle" @onclick="() => { preSong = null; preAlbum = a; }"><Cover ArtKey="@(a.ArtUrl is null ? null : Art.ExternalKey(a.ArtUrl))" Class="square" /></button>
+                            <span class="card-title">@a.CleanTitle</span>
+                            <span class="card-sub">@a.Artist · @a.Kind</span>
+                        </div>
+                    }
+                </div>
+        </section>));
+    };
+
     string? linkAsked;
     List<LinkSongs.ProfileList> profileLists = [];
     bool linkMode, linkBusy; LinkSongs.Ask? linkAsk; CatalogSong? linkSong; ImportedPlaylist? linkList; List<CatalogSong> linkRows = [];
@@ -284,7 +300,7 @@ else
         var more = webSongs.Count(x => VersionKey(x) == VersionKey(s)) - 1;
         var words = s.Title.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         return @<div class="sr-hero song sr-best sr-hero-dl" data-ahead="@Ahead.Group" data-ahead-key="@AheadKey(s)" @onclick="() => { preAlbum = null; preSong = s; }">
-            <button class="sr-art sr-cover" aria-label="Open @s.Title" @onclick="() => { preAlbum = null; preSong = s; }" @onclick:stopPropagation><Cover ArtKey="@(s.ArtUrl is null ? null : Art.ExternalKey(s.ArtUrl))" Size="232" Class="square" Eager="true" /></button>
+            <button class="sr-art sr-cover" aria-label="Open @s.Title" @onclick="() => { preAlbum = null; preSong = s; }" @onclick:stopPropagation><Cover ArtKey="@(KeptArt(s.Title, s.Artist, s.ArtUrl is null ? null : Art.ExternalKey(s.ArtUrl)))" Size="232" Class="square" Eager="true" /></button>
             <div class="sr-hero-text">
                 <span class="sr-eyebrow">Song @if (inLib is not null) { <span aria-hidden="true"> · </span><span class="sr-have own-line">In your library</span> }</span>
                 <span class="sr-hero-title">@(words.Length > 1 ? string.Join(' ', words[..^1]) + " " : "")<i>@(words.Length > 0 ? words[^1] : s.Title)</i></span>
@@ -309,7 +325,7 @@ else
         return @<div class="sr-mixed" data-testid="mixed-songs">
             @foreach (var run in Runs(merged))
             {
-                if (run[0].Local) { <TrackList Tracks="@(run.Select(r => (Track)r.Item).ToList())" PlayContext="Search" Single="true" ThumbSize="48" KindTag="Song" Owned="true" /> }
+                if (run[0].Local) { <TrackList Tracks="@(run.Select(r => (Track)r.Item).ToList())" PlayContext="Search" Single="true" ThumbSize="48" KindTag="Song" Owned="true" ArtFor="t => KeptArt(t.Title, t.Artist, Art.KeyFor(t))" /> }
                 else { <ul class="tracks">@foreach (var r in run) { @SongRow((CatalogSong)r.Item) }</ul> }
             }
         </div>;
@@ -329,7 +345,7 @@ else
         var inLib = Lib.Find(s.Title, s.Artist) is not null;
         return @<li class="track @(hiAsk == hiKey ? "asking" : "")" data-ahead="@Ahead.Group" data-ahead-key="@AheadKey(s)">
             <span class="track-main">
-                <button type="button" class="card-open" aria-label="Play @s.Title" @onpointerdown="() => Ahead.Down(AheadKey(s))" @onclick="() => GetSong(s)"><Cover ArtKey="@(s.ArtUrl is null ? null : Art.ExternalKey(s.ArtUrl))" Size="44" /></button>
+                <button type="button" class="card-open" aria-label="Play @s.Title" @onpointerdown="() => Ahead.Down(AheadKey(s))" @onclick="() => GetSong(s)"><Cover ArtKey="@(KeptArt(s.Title, s.Artist, s.ArtUrl is null ? null : Art.ExternalKey(s.ArtUrl)))" Size="44" /></button>
                 <span class="track-text"><button type="button" class="track-title link-btn open-song" @onpointerdown="() => Ahead.Down(AheadKey(s))" @onclick="() => GetSong(s)">@s.Title</button><span class="track-sub">@s.Artist@(s.Album.Length > 0 ? " · " + s.Album : "")@if (MoreVersions(s) is > 0 and var more) { <text> · </text><button type="button" class="link-btn versions" aria-expanded="false" @onclick="() => openVersions.Add(VersionKey(s))">+@more version@(more == 1 ? "" : "s")</button> }</span></span>
             </span>
             <span class="track-time">@Time(s.DurationMs / 1000.0)</span>
@@ -444,7 +460,7 @@ else
     {
         var next = (Q ?? "").Trim();
         if (next == q) return;
-        q = next;
+        q = next; keptArt.Clear();
         pending?.Cancel();
         linkMode = LooksLikeLink(next); linkSong = null; linkList = null; linkRows = []; linkAsk = null; profileLists = [];
         if (linkMode)

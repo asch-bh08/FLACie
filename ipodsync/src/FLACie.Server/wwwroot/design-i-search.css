@@ -24,9 +24,8 @@
 .sr-best .sr-hero-sub a { font-weight: 600; }
 
 /* what the song is to you: in your library (a green dot, as the phone's Owned tag) */
-.sr-have { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); white-space: nowrap; }
-.sr-have::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #7ce0a0; flex: none; }
-.sr-hero .pills .sr-have { font-family: var(--mono); font-size: var(--k-type-label); letter-spacing: .06em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); }
+/* "In your library": one look everywhere in search (owner, 11 Dec: "make In your library the same in every section"), the song rows' green line */
+.sr-have { display: inline-flex; align-items: center; color: #4ee0a1; font-weight: 600; white-space: nowrap; }
 
 /* Play, versions and the menu: a row of round buttons, always visible (no hover-only button) */
 .sr-hero-actions { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; cursor: default; }
@@ -126,3 +125,13 @@
 .sr-profile-lists li>a:first-child{flex:1;min-width:0;display:flex;flex-direction:column;color:inherit;text-decoration:none}
 .sr-profile-lists b{overflow-wrap:anywhere}
 .sr-profile-lists small{color:var(--text-dim,#9aa)}
+/* the catalog's albums carry on the library's Albums row: one heading, never "Albums" twice (owner, 11 Dec: one hierarchy, no repeats) */
+.sr-section[aria-label="Albums"] + .sr-cat-albums { margin-top: 0; }
+.sr-section[aria-label="Albums"] + .sr-cat-albums > h2 { display: none; }
+/* the Top result song shows once its cover's colours are read, springing in with them, so its colour never changes after it appears (owner, 11 Dec:
+   "the accent arrives late"); a cover that can't be read shows it anyway after .9 s */
+.sr-best.sr-tint:not([data-accent]) { opacity: 0; animation: sr-tint-show 0s .9s forwards; }
+.sr-best.sr-tint[data-accent] { animation: sr-tint-in .55s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes sr-tint-show { to { opacity: 1; } }
+@keyframes sr-tint-in { from { opacity: 0; transform: translateY(18px) scale(.94); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .sr-best.sr-tint[data-accent] { animation: none; } }

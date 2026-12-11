@@ -75,4 +75,20 @@ public class SearchLayoutTests
     [Fact] public void No_exact_catalog_name_leaves_the_librarys_best() => Assert.Null(SearchLayout.CatalogTop("luxury", "HeadBand", ["Luxurious", "Luxury Life"]));
 
     [Fact] public void A_version_of_the_name_still_counts() => Assert.Equal(0, SearchLayout.CatalogTop("luxury", null, ["Luxury (Remastered)"]));
+
+    // owner, 11 Dec 10:40: a hierarchy: the Top result, then the most relevant other kinds, then ONE songs list, adapted to what was searched
+    [Fact] public void An_artist_search_shows_their_albums_first() =>
+        Assert.Equal(["albums", "playlists", "artists", "versions"], SearchLayout.KindOrder(SearchLayout.TopKind.Artist, mood: false));
+
+    [Fact] public void A_song_search_shows_its_versions_first() =>
+        Assert.Equal(["versions", "albums", "artists", "playlists"], SearchLayout.KindOrder(SearchLayout.TopKind.Song, mood: false));
+
+    [Fact] public void An_album_search_shows_more_albums_then_the_artist() =>
+        Assert.Equal(["albums", "artists", "playlists", "versions"], SearchLayout.KindOrder(SearchLayout.TopKind.Album, mood: false));
+
+    [Fact] public void A_mood_or_genre_search_shows_playlists_first() =>
+        Assert.Equal(["playlists", "artists", "albums", "versions"], SearchLayout.KindOrder(SearchLayout.TopKind.None, mood: true));
+
+    [Fact] public void A_playlist_search_shows_more_playlists_first() =>
+        Assert.Equal(["playlists", "artists", "albums", "versions"], SearchLayout.KindOrder(SearchLayout.TopKind.Playlist, mood: false));
 }

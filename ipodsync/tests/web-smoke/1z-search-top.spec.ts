@@ -88,16 +88,13 @@ test.describe.serial('the song asked for is the Top result', () => {
     // the Top result is the first thing on the page, above the playlists and the catalog
     const order = await regions(page);
     expect(order[0]).toBe('Top result');
-    // (Playlists sit beside the Top result, so they come before the Songs row of more by the same artists)
+    // owner, 11 Dec "hierarchy": the other kinds (this song's versions, playlists) under the Top result, then the one Songs list, the catalog's
+    // leftovers last
     expect(order.indexOf('Playlists')).toBeGreaterThan(order.indexOf('Top result'));
+    expect(order.indexOf('Songs')).toBeGreaterThan(order.indexOf('Playlists'));
     expect(order[order.length - 1]).toBe('More to play');
     const lists = page.getByRole('region', { name: 'Playlists' });
     await expect(lists.locator('.card', { hasText: list })).toBeVisible();
-    // owner, 26 Nov: Top result and Playlists side by side, equal halves, level at the top
-    const tb = (await top.boundingBox())!, lb = (await lists.boundingBox())!;
-    expect(Math.abs(tb.width - lb.width)).toBeLessThanOrEqual(4);
-    expect(lb.x).toBeGreaterThan(tb.x + tb.width - 2);
-    expect(Math.abs(tb.y - lb.y)).toBeLessThan(40);
     // big: the cover is at least 160 px and the title is the serif heading
     const cover = (await top.locator('.sr-art').first().boundingBox())!;
     expect(cover.width).toBeGreaterThanOrEqual(160);
@@ -190,10 +187,9 @@ test.describe.serial('the song asked for is the Top result', () => {
     await expect(top.getByRole('button', { name: /^(Play|Pause) 2026$/ })).toBeVisible();
     const lists = page.getByRole('region', { name: 'Playlists' });
     await expect(lists.locator('.card', { hasText: '2026' })).toBeVisible();
-    // side by side: the Playlists column (its first card; the region itself is a layout wrapper with no box) starts right of the Top result, level with it
+    // owner, 11 Dec "hierarchy": the playlists come under the Top result (no halves), the first kind for a playlist's name
     const tb = (await top.boundingBox())!, cb = (await lists.locator('.card').first().boundingBox())!;
-    expect(cb.x).toBeGreaterThanOrEqual(tb.x + tb.width - 2);
-    expect(Math.abs(cb.y - tb.y)).toBeLessThanOrEqual(60);   // (the card sits under its column's heading)
+    expect(cb.y).toBeGreaterThanOrEqual(tb.y + tb.height - 2);
     // narrow: the same Top result, first
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(400);

@@ -9,28 +9,40 @@ package com.ipodemu.library
  * small "Other copies to download" line. A search with no Top result (a genre, "2010s") puts the ready-made playlists first: they are the answer.
  */
 object SearchLayout {
-    enum class Section { TOP, SONGS, ARTISTS, ALBUMS, PLAYLISTS, MADE, DOWNLOAD }
+    enum class Section { TOP, VERSIONS, ALBUMS, WEB_ALBUMS, ARTISTS, PLAYLISTS, MADE, SONGS, DOWNLOAD }
 
     /** The filter chips, in the order the page shows them: "" is All. */
     val KINDS = listOf("" to "All", "songs" to "Songs", "artists" to "Artists", "albums" to "Albums", "playlists" to "Playlists", "downloadable" to "Downloadable")
 
-    /** The sections shown, in order, for what was found and the chip picked ([only]: "", "songs", "artists", "albums", "playlists" or "downloadable"). */
-    fun order(top: Boolean, songs: Boolean, artists: Boolean, albums: Boolean, playlists: Boolean, made: Boolean, download: Boolean, only: String = ""): List<Section> {
+    /** The kinds between the Top result and the one Songs list, the most relevant first (owner, 11 Dec: "hierarchy", adapted to the query; the web's
+     *  SearchLayout.KindOrder): an artist's albums, a song's versions, an album's sister albums and its artist, a mood's or a playlist's playlists. */
+    fun kindOrder(top: TopKind, mood: Boolean): List<String> = if (mood) listOf("playlists", "artists", "albums", "versions") else when (top) {
+        TopKind.ARTIST -> listOf("albums", "playlists", "artists", "versions")
+        TopKind.SONG -> listOf("versions", "albums", "artists", "playlists")
+        TopKind.ALBUM -> listOf("albums", "artists", "playlists", "versions")
+        else -> listOf("playlists", "artists", "albums", "versions")
+    }
+
+    /** The sections shown, in order, for what was found and the chip picked ([only]: "", "songs", "artists", "albums", "playlists" or "downloadable"):
+     *  the Top result, then the other kinds by [kindOrder], then ONE Songs list (the catalog's songs mixed in), then the catalog's leftovers. */
+    fun order(top: Boolean, songs: Boolean, artists: Boolean, albums: Boolean, playlists: Boolean, made: Boolean, download: Boolean, only: String = "",
+              topKind: TopKind = TopKind.NONE, mood: Boolean = false, versions: Boolean = false, webAlbums: Boolean = false): List<Section> {
         val out = ArrayList<Section>()
         when (only) {
-            "songs" -> { if (songs || top) out += Section.SONGS; if (download) out += Section.DOWNLOAD }
+            "songs" -> { if (songs || top) out += Section.SONGS; if (versions) out += Section.VERSIONS; if (download) out += Section.DOWNLOAD }
             "artists" -> if (artists) out += Section.ARTISTS
-            "albums" -> { if (albums) out += Section.ALBUMS; if (download) out += Section.DOWNLOAD }
+            "albums" -> { if (albums) out += Section.ALBUMS; if (webAlbums) out += Section.WEB_ALBUMS }
             "playlists" -> { if (playlists) out += Section.PLAYLISTS; if (made) out += Section.MADE }
-            "downloadable" -> if (download) out += Section.DOWNLOAD
+            "downloadable" -> { if (webAlbums) out += Section.WEB_ALBUMS; if (download) out += Section.DOWNLOAD }
             else -> {
-                if (made && !top) out += Section.MADE
                 if (top) out += Section.TOP
+                for (k in kindOrder(topKind, mood || !top)) when (k) {
+                    "albums" -> { if (albums) out += Section.ALBUMS; if (webAlbums) out += Section.WEB_ALBUMS }
+                    "playlists" -> { if (playlists) out += Section.PLAYLISTS; if (made) out += Section.MADE }
+                    "artists" -> if (artists) out += Section.ARTISTS
+                    "versions" -> if (versions) out += Section.VERSIONS
+                }
                 if (songs) out += Section.SONGS
-                if (artists) out += Section.ARTISTS
-                if (albums) out += Section.ALBUMS
-                if (playlists) out += Section.PLAYLISTS
-                if (made && top) out += Section.MADE
                 if (download) out += Section.DOWNLOAD
             }
         }

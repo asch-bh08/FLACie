@@ -16,17 +16,18 @@
             }
             <button class="track-main" data-np="@(now && Player.Playing)" @onclick="e => Main(e, idx)" aria-label="@(selecting ? "Tick " + t.Title : "Play " + t.Title + " by " + t.Artist)">
                 @if (Numbered) { <span class="track-no">@(t.TrackNo > 0 ? t.TrackNo : idx + 1)</span> }
-                else if (Owned) { <span class="own-cover"><Cover ArtKey="@(Art.KeyFor(t))" Size="@ThumbSize" /><span class="own-tick" aria-hidden="true"><Icon Name="check" Size="11" /></span></span> }
-                else { <Cover ArtKey="@(Art.KeyFor(t))" Size="@ThumbSize" /> }
+                else if (Owned) { <span class="own-cover"><Cover ArtKey="@(ArtFor?.Invoke(t) ?? Art.KeyFor(t))" Size="@ThumbSize" /><span class="own-tick" aria-hidden="true"><Icon Name="check" Size="11" /></span></span> }
+                else { <Cover ArtKey="@(ArtFor?.Invoke(t) ?? Art.KeyFor(t))" Size="@ThumbSize" /> }
                 <span class="track-text">
                     <span class="track-title">@Lib.DisplayTitle(t)</span>
                     @* the meaningful tags again, before the artist: a playlist on a phone shows them here instead of beside the time (design-i-playlists.css), as the phone app does *@
-                    <span class="track-sub">@if (Owned) { <span class="own-line">In your library<span aria-hidden="true"> · </span></span> }@if (KindTag is { Length: > 0 }) { <span class="kind-tag">@KindTag</span> }@if (fmt == "HI-RES") { <span class="track-tag hires">✦ Hi-Res</span> }@if (t.Source == TrackSource.Cloud) { <span class="track-tag cloud">@SourceLabel.Short(t.Source)</span> }@if (t.Source != TrackSource.Cloud) { <span class="track-src" aria-hidden="true">@SourceLabel.Short(t.Source)</span> }@t.Artist@(ShowAlbum && t.Album.Length > 0 ? " · " + t.Album : "")@(t.Year > 0 ? " · " + t.Year : "")</span>
+                    <span class="track-sub">@if (Owned) { <span class="own-line">In your library<span aria-hidden="true"> · </span></span> }@if (KindTag is { Length: > 0 }) { <span class="kind-tag">@KindTag</span> }@if (fmt == "HI-RES") { <span class="track-tag hires">✦ Hi-Res</span> }@if (t.Source == TrackSource.Cloud) { <span class="track-tag cloud">@SourceLabel.Short(t.Source)</span> }@if (t.Source != TrackSource.Cloud && !Owned) { <span class="track-src" aria-hidden="true">@SourceLabel.Short(t.Source)</span> }@t.Artist@(ShowAlbum && t.Album.Length > 0 ? " · " + t.Album : "")@(t.Year > 0 ? " · " + t.Year : "")</span>
                     <DownloadTag Session="Session" Artist="@t.Artist" Title="@t.Title" Track="t" />
                 </span>
             </button>
             <span class="pills">
-                <span class="badge @t.Source.ToString().ToLowerInvariant()" title="@(t.Source == TrackSource.Cloud ? SourceLabel.StreamingHint : "Where this song is played from")">@SourceLabel.Short(t.Source)</span>
+                @* search is one catalog (owner, 11 Dec): no "Jellyfin" chip on its rows, only "In your library" *@
+                @if (!Owned) { <span class="badge @t.Source.ToString().ToLowerInvariant()" title="@(t.Source == TrackSource.Cloud ? SourceLabel.StreamingHint : "Where this song is played from")">@SourceLabel.Short(t.Source)</span> }
                 @if (fmt.Length > 0) { <span class="badge fmt @(fmt == "HI-RES" ? "hires" : MediaInfo.LosslessCodecs.Contains(fmt.ToLowerInvariant()) ? "lossless" : "")" title="@(fmt == "HI-RES" ? "Hi-Res: lossless at more than CD quality" : "File format")">@(fmt == "HI-RES" ? "✦ Hi-Res" : fmt)</span> }
             </span>
             @if (ShowVersions && Lib.OtherVersions(t) is { Count: > 0 } vers && Lib.Find(t.Title, t.Artist)?.Path == t.Path)
@@ -100,6 +101,8 @@
     /// <summary>Search's one list (owner, 10 Dec: "make it obvious which is local"; mark B): a small tick on the cover and "In your library"
     /// first in the line under the title, so the library's songs stand out among the outside ones around them.</summary>
     [Parameter] public bool Owned { get; set; }
+    /// <summary>The cover a row keeps (Search pins each song's first cover, so nothing changes after it shows: owner, 11 Dec); null: the song's own.</summary>
+    [Parameter] public Func<Track, string?>? ArtFor { get; set; }
     [Parameter] public string? PlayContext { get; set; }
     /// <summary>The playlist the list is (its DJ key), so the playlist's DJ switch counts for what plays from it.</summary>
     [Parameter] public string? PlayContextId { get; set; }

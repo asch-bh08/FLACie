@@ -111,6 +111,8 @@
 @if (artistPage is not null && topArtist is not null)
 {
     var ta = topArtist;
+    @* owner, 11 Dec 10:40, "hierarchy": the Top result on its own, then the artist's albums, singles, playlists and similar artists, then ONE songs
+       list (their top songs, then the popular ones), no 50/50 halves for their own sake *@
     <section aria-label="Top result" class="sr-section sr-top">
         <div class="sr-top-main">
             <h2 class="section k-section">Top <i>result</i></h2>
@@ -124,68 +126,27 @@
                 <button class="sr-play" aria-label="@(On(ta.Tracks) ? "Pause" : "Play") @ta.Name" @onclick="() => PlayOnly(ta.Tracks.Where(X.Allows).ToList(), ta.Name)" @onclick:stopPropagation title="@(On(ta.Tracks) ? "Pause" : "Play") @ta.Name"><Icon Name="@(On(ta.Tracks) ? "pause" : "play")" Size="22" /></button>
             </div>
         </div>
-        <div class="sr-top-songs" aria-label="Top songs">
-            <h2 class="section k-section"><i>Songs</i></h2>
-            <TrackList Tracks="artistPage.Top.ToList()" PlayContext="@ta.Name" Single="true" ThumbSize="40" KindTag="Song" />
-        </div>
     </section>
-    @* the albums and the playlists straight under the Top result, side by side, half each on a wide screen (owner, 7 Nov: "fit albums here 50/50 with
-       playlists"; 5 Nov: the playlists were too far down); one above the other on a phone *@
-    var pairLists = Made.Count + plays.Count;
-    @if (artistPage.Albums.Count + pairLists > 0)
+    @if (artistPage.Albums.Count > 0)
     {
-        <div class="sr-pair @(artistPage.Albums.Count > 0 && pairLists > 0 ? "both" : "")">
-            @if (artistPage.Albums.Count > 0)
-            {
-                <section aria-label="Albums" class="sr-section">
-                    <h2 class="section k-section"><i>Albums</i></h2>
-                    <div class="row-scroll sr-albums @(artistPage.Albums.Count > 4 ? "two-rows" : "")">
-                        @foreach (var g in artistPage.Albums)
-                        {
-                            var gy = g.Tracks.Max(t => t.Year);
-                            <a class="card" href="@AlbumLink(g)"><Cover ArtKey="@(g.ArtKey)" Class="square" /><span class="card-title">@g.Name</span><span class="card-sub"><span class="kind-tag">Album</span>@(gy > 0 ? gy.ToString() : "")</span></a>
-                        }
-                    </div>
-                </section>
-            }
-            @if (pairLists > 0)
-            {
-                <section aria-label="Playlists" class="sr-section">
-                    <h2 class="section k-section"><i>Playlists</i></h2>
-                    @* F26.1: up to 15 real lists: two rows of cards on a wide screen, one row to scroll on a phone *@
-                    <div class="row-scroll sr-lists @(pairLists > 4 ? "two-rows" : "")">
-                        @foreach (var m in Made) { <a class="card" href="/made/@Uri.EscapeDataString(m.Id)"><Cover ArtKey="@m.ArtKey" Class="square" /><span class="card-title">@m.Name</span><span class="card-sub"><span class="kind-tag">Playlist</span>@m.Subtitle</span></a> }
-                        @foreach (var p in plays)
-                        {
-                            var art = Session.Resolve(p.Entries.Take(8)).Select(t => t.ArtKey).FirstOrDefault(k => k is not null);
-                            <a class="card" href="/playlist/@p.Id"><Cover ArtKey="@(art)" Class="square" /><span class="card-title">@p.Name</span><span class="card-sub"><span class="kind-tag">Playlist</span>@PlaylistSub(p)</span></a>
-                        }
-                    </div>
-                </section>
-            }
-        </div>
-    }
-    <ListsWithArtist Artist="@ta.Name" />
-    @if (artistPage.Popular.Count > 0)
-    {
-        <section aria-label="Popular" class="sr-section">
-            <h2 class="section k-section"><i>Popular</i></h2>
+        <section aria-label="Albums" class="sr-section">
+            <h2 class="section k-section"><i>Albums</i></h2>
             <div class="row-scroll sr-albums">
-                @foreach (var t in artistPage.Popular)
+                @foreach (var g in artistPage.Albums)
                 {
-                    var song = t;
-                    <button type="button" class="card" data-np aria-label="Play @song.Title" @onclick="() => PlayFull([song], ta.Name)"><Cover ArtKey="@(Art.KeyFor(song))" Class="square" /><span class="card-title">@song.Title</span><span class="card-sub">@(song.Album.Length > 0 ? song.Album : "Song")</span></button>
+                    var gy = g.Tracks.Max(t => t.Year);
+                    <a class="card" href="@AlbumLink(g)"><Cover ArtKey="@(g.ArtKey)" Class="square" /><span class="card-title">@g.Name</span><span class="card-sub"><span class="kind-tag">Album</span>@(gy > 0 ? gy.ToString() : "")</span></a>
                 }
             </div>
         </section>
     }
-    @foreach (var (label, rows) in new[] { ("Singles & EPs", artistPage.Singles) })
+    @KindsExtra
+    @if (artistPage.Singles.Count > 0)
     {
-        if (rows.Count == 0) continue;
-        <section aria-label="@label" class="sr-section">
-            <h2 class="section k-section"><i>@label</i></h2>
+        <section aria-label="Singles & EPs" class="sr-section">
+            <h2 class="section k-section"><i>Singles &amp; EPs</i></h2>
             <div class="row-scroll sr-albums">
-                @foreach (var g in rows)
+                @foreach (var g in artistPage.Singles)
                 {
                     var gy = g.Tracks.Max(t => t.Year);
                     <a class="card" href="@AlbumLink(g)"><Cover ArtKey="@(g.ArtKey)" Class="square" /><span class="card-title">@g.Name</span><span class="card-sub">@(gy > 0 ? gy.ToString() : "")@(gy > 0 ? " · " : "")@(FLACie.Core.ArtistPage.IsSingle(g) ? (g.Tracks.Count == 1 ? "Single" : "EP") : "Album")</span></a>
@@ -193,6 +154,8 @@
             </div>
         </section>
     }
+    @PlaylistsRow(plays, true)
+    <ListsWithArtist Artist="@ta.Name" />
     @if (artists.Where(a => a != ta).ToList() is { Count: > 0 } similar)
     {
         <section aria-label="Other artists" class="sr-section sr-similar">
@@ -202,6 +165,14 @@
             </div>
         </section>
     }
+    var artistSongs = artistPage.Top.Concat(artistPage.Popular).DistinctBy(t => t.Path).ToList();
+    @if (artistSongs.Count > 0)
+    {
+        <section aria-label="Songs" class="sr-section">
+            <h2 class="section k-section"><i>Songs</i></h2>
+            <TrackList Tracks="artistSongs" PlayContext="@ta.Name" Single="true" ThumbSize="48" KindTag="Song" Owned="true" />
+        </section>
+    }
 }
 else
 {
@@ -209,18 +180,11 @@ else
    Artists, Albums and Playlists (yours, then the ready-made ones); the page puts the catalog last. With no Top result (a genre, "2010s") the
    ready-made playlists are the answer and stay first, like Spotify's (owner, 2 Nov). *@
 var hasHero = only == "" && (heroArtist || heroAlbum || heroPlaylist || heroSong is not null || catHero is not null);
-// owner, 26 Nov: on a wide screen the Top result and the Playlists sit side by side, half each, equal weight; narrow screens and the phone stack them,
-// the Top result first and full width (the css decides by width)
-// owner, 10 Dec ("look how empty and wasted space the search results are"): with songs found, the first five sit beside the Top result (as
-// Spotify's), and the playlists (yours and the ready-made ones) are one row just under them; with no songs the playlists keep that place
 var listSongs = only == "" && heroSong is not null && hasHero ? songs.Where(t => t.Path != heroSong.Path).ToList() : songs; var listShown = Math.Min(shown, listSongs.Count);
-var sideSongs = hasHero && only == "" && Shows("songs") && listSongs.Count > 0 ? Math.Min(5, listSongs.Count) : 0;
-var pairPlaylists = hasHero && sideSongs == 0 && (plays.Count > 0 || Made.Count > 0) && Shows("playlists");
-var listsUnder = sideSongs > 0 && (plays.Count > 0 || Made.Count > 0) && Shows("playlists");
 @if (Made.Count > 0 && only == "" && !hasHero) { @MadeRow }
 @if (hasHero)
 {
-    <div class="sr-top-pair @(pairPlaylists || sideSongs > 0 ? "both" : "")">
+    <div class="sr-top-pair">
     <section aria-label="Top result" class="sr-section sr-best-section">
         <h2 class="section k-section">Top <i>result</i></h2>
         @if (heroArtist && topArtist is not null)
@@ -257,7 +221,7 @@ var listsUnder = sideSongs > 0 && (plays.Count > 0 || Made.Count > 0) && Shows("
                 <div class="sr-hero-text">
                     <a class="sr-hero-title" href="@AlbumLink(topAlbum)" @onclick="Noop" @onclick:stopPropagation>@topAlbum.Name</a>
                     <span class="sr-hero-sub">Album · @(ht.AlbumArtist.Length > 0 ? ht.AlbumArtist : ht.Artist)@(hy > 0 ? " · " + hy : "")</span>
-                    <span class="pills"><span class="badge @ht.Source.ToString().ToLowerInvariant()">@SourceLabel.Short(ht.Source)</span><span class="badge plain">@Count(topAlbum) @(Count(topAlbum) == 1 ? "song" : "songs")</span><span class="sr-have">In your library</span></span>
+                    <span class="pills"><span class="badge plain">@Count(topAlbum) @(Count(topAlbum) == 1 ? "song" : "songs")</span><span class="sr-have">In your library</span></span>
                 </div>
                 <button class="sr-play" aria-label="@(On(topAlbum.Tracks) ? "Pause" : "Play") @topAlbum.Name" @onclick="() => PlayOnly(topAlbum.Tracks.Where(X.Allows).ToList(), topAlbum.Name)" @onclick:stopPropagation title="@(On(topAlbum.Tracks) ? "Pause" : "Play") @topAlbum.Name"><Icon Name="@(On(topAlbum.Tracks) ? "pause" : "play")" Size="22" /></button>
             </div>
@@ -272,7 +236,7 @@ var listsUnder = sideSongs > 0 && (plays.Count > 0 || Made.Count > 0) && Shows("
                to you ("In your library"), Play and the song's menu (owner, 25 Nov) *@
             var hs = heroSong; var fmt = QuickFormats.Of(hs); var facts = FormatIndex.Current?.Get(hs);
             var hsArtist = hs.AlbumArtist.Length > 0 ? hs.AlbumArtist : hs.Artist;
-            <div class="sr-hero song sr-best" @ref="heroEl" @onclick="() => PlayFull([hs], context)">
+            <div class="sr-hero song sr-best sr-tint" @ref="heroEl" @onclick="() => PlayFull([hs], context)">
                 <button class="sr-art sr-cover" aria-label="Play @hs.Title and open the player" @onclick='() => PlayFull([hs], context)' @onclick:stopPropagation><Cover ArtKey="@(Art.KeyFor(hs))" Size="232" Class="square" Eager="true" /></button>
                 <div class="sr-hero-text">
                     <span class="sr-eyebrow">Song<span aria-hidden="true"> · </span><span class="sr-have">In your library</span></span>
@@ -281,7 +245,6 @@ var listsUnder = sideSongs > 0 && (plays.Count > 0 || Made.Count > 0) && Shows("
                     <span class="pills">
                         @if (fmt.Length > 0) { <span class="badge fmt @(fmt == "HI-RES" ? "hires" : FLACie.Core.MediaInfo.LosslessCodecs.Contains(fmt.ToLowerInvariant()) ? "lossless" : "")">@(fmt == "HI-RES" ? "✦ Hi-Res" : fmt)</span> }
                         @if (facts is { Depth: > 0, Rate: > 0 }) { <span class="badge plain">@facts.Depth-bit / @((facts.Rate / 1000.0).ToString("0.#")) kHz</span> }
-                        <span class="badge @hs.Source.ToString().ToLowerInvariant()">@SourceLabel.Short(hs.Source)</span>
                     </span>
                     @* how it came in ("Downloaded 5 min ago"), as on its song row: the Top result is the only place it shows now *@
                     <DownloadTag Session="Session" Artist="@hs.Artist" Title="@hs.Title" Track="hs" />
@@ -300,114 +263,28 @@ var listsUnder = sideSongs > 0 && (plays.Count > 0 || Made.Count > 0) && Shows("
             </div>
         }
     </section>
-    @if (pairPlaylists)
-    {
-        <div class="sr-pair-lists">
-            @if (plays.Count > 0)
-            {
-                <section aria-label="Playlists" class="sr-section">
-                    <h2 class="section k-section"><i>Playlists</i></h2>
-                    <div class="row-scroll">
-                        @foreach (var p in plays)
-                        {
-                            var art = Session.Resolve(p.Entries.Take(8)).Select(t => t.ArtKey).FirstOrDefault(k => k is not null);
-                            <a class="card" href="/playlist/@p.Id"><Cover ArtKey="@(art)" Class="square" /><span class="card-title">@p.Name</span><span class="card-sub"><span class="kind-tag">Playlist</span>@PlaylistSub(p)</span></a>
-                        }
-                    </div>
-                </section>
-            }
-            @if (Made.Count > 0) { @MadeRow }
-        </div>
-    }
-    @if (sideSongs > 0)
-    {
-        <section aria-label="Top songs" class="sr-section sr-side-songs">
-            <h2 class="section k-section"><i>Songs</i></h2>
-            <TrackList Tracks="listSongs.Take(sideSongs).ToList()" PlayContext="@context" Single="true" ThumbSize="48" KindTag="@(ranked ? "Song" : null)" />
-        </section>
-    }
     </div>
-    @if (listsUnder)
+}
+@* owner, 11 Dec 10:40, "hierarchy": a search is the Top result, then the most relevant other kinds for what was typed (an artist's albums, a song's
+   versions, a mood's playlists: SearchLayout.KindOrder), then ONE songs list (never Songs + More songs). Browsing (nothing typed) keeps its order. *@
+@if (ranked)
+{
+    foreach (var kind in FLACie.Core.SearchLayout.KindOrder(topKind, mood: !hasHero && (genres.Count > 0 || plays.Count > 0 || Made.Count > 0)))
     {
-        <section aria-label="Playlists" class="sr-section sr-lists-under">
-            <h2 class="section k-section"><i>Playlists</i></h2>
-            <div class="row-scroll">
-                @foreach (var p in plays)
-                {
-                    var art = Session.Resolve(p.Entries.Take(8)).Select(t => t.ArtKey).FirstOrDefault(k => k is not null);
-                    <a class="card" href="/playlist/@p.Id"><Cover ArtKey="@(art)" Class="square" /><span class="card-title">@p.Name</span><span class="card-sub"><span class="kind-tag">Playlist</span>@PlaylistSub(p)</span></a>
-                }
-                @foreach (var m in Made) { <a class="card" href="/made/@Uri.EscapeDataString(m.Id)"><Cover ArtKey="@m.ArtKey" Class="square" /><span class="card-title">@m.Name</span><span class="card-sub"><span class="kind-tag">Playlist</span>@m.Subtitle</span></a> }
-            </div>
-        </section>
+        if (kind == "versions") { @VersionsRow(heroSong is not null && hasHero && only == "" ? heroSong : null, listSongs.Take(listShown), context) }
+        else if (kind == "artists") { @ArtistsRow(artists) }
+        else if (kind == "albums") { @AlbumsRow(albums, ranked) @KindsExtra }
+        else if (kind == "playlists") { @PlaylistsRow(plays, hasHero || Made.Count == 0) }
     }
+    @SongsSection(listSongs, listShown, moreSongs, context, ranked)
 }
-@* the songs under the Top result, without it again (owner, 25 Nov: "wasted space") *@
-@if ((listSongs.Count > sideSongs || moreSongs.Count > 0 || (SongsList is not null && ranked)) && Shows("songs"))
+else
 {
-    <section aria-label="Songs" class="sr-section">
-        <h2 class="section k-section">@((MarkupString)(sideSongs > 0 ? "More <i>songs</i>" : ranked ? "<i>Songs</i>" : "Recently added <i>songs</i>"))</h2>
-        @if (SongsList is not null && ranked) { @SongsList(listSongs.Skip(sideSongs).Take(Math.Max(0, listShown - sideSongs)).ToList()) }
-        else if (listSongs.Count > sideSongs) { <TrackList Tracks="listSongs.Skip(sideSongs).Take(Math.Max(0, listShown - sideSongs)).ToList()" PlayContext="@context" Single="true" ThumbSize="48" KindTag="@(ranked ? "Song" : null)" /> }
-        @if (moreSongs.Count > 0)
-        {
-            @* more of the found songs' artists (and songs with one of the words typed): covers to tap, so a thin search still has plenty to play *@
-            <h3 class="sr-more-head">More <i>songs</i></h3>
-            <div class="row-scroll sr-albums sr-more-songs" data-testid="more-songs">
-                @foreach (var t in moreSongs)
-                {
-                    var song = t;
-                    <button type="button" class="card" data-np aria-label="Play @song.Title by @song.Artist" @onclick="() => PlayFull([song], context)"><Cover ArtKey="@(Art.KeyFor(song))" Class="square" /><span class="card-title">@song.Title</span><span class="card-sub"><span class="kind-tag">Song</span>@song.Artist</span></button>
-                }
-            </div>
-        }
-        @if (listSongs.Count > listShown)
-        {
-            @if (!string.IsNullOrEmpty(SeeAllHref)) { <a class="k-btn-sm sr-more" href="@SeeAllHref">See all @listSongs.Count @(listSongs.Count == 1 ? "song" : "songs")</a> }
-            else { <button class="k-btn-sm sr-more" @onclick="() => showAll = true">Show all @listSongs.Count songs</button> }
-        }
-        else if (showAll && listSongs.Count > SongRows) { <button class="k-btn-sm sr-more" @onclick="() => showAll = false">Show fewer songs</button> }
-    </section>
+    @SongsSection(listSongs, listShown, moreSongs, context, ranked)
+    @AlbumsRow(albums, ranked)
+    @ArtistsRow(artists)
+    @PlaylistsRow(plays, true)
 }
-@* the found songs' other mixes and versions, in the list under their own heading (owner, 3 Dec: "show them in the list but have them under a
-   heading Versions, not hidden, to help fill out the space"): the Top result's and the shown songs', each once, none already a row *@
-@if (ranked && Shows("songs") && VersionRows(heroSong is not null && hasHero && only == "" ? heroSong : null, listSongs.Take(listShown)) is { Count: > 0 } versionRows)
-{
-    <section aria-label="Versions" class="sr-section sr-versions">
-        <h2 class="section k-section"><i>Versions</i></h2>
-        <TrackList Tracks="versionRows" PlayContext="@context" Single="true" ThumbSize="48" KindTag="Version" />
-    </section>
-}
-@* a search: Artists before Albums (as the chips read); the browse view keeps the newest albums first *@
-@if (ranked) { @ArtistsRow(artists) }
-@if (albums.Count > 0 && Shows("albums"))
-{
-    <section aria-label="Albums" class="sr-section">
-        <h2 class="section k-section">@((MarkupString)(ranked ? "<i>Albums</i>" : "Recently added <i>albums</i>"))</h2>
-        <div class="row-scroll sr-albums">
-            @foreach (var g in albums)
-            {
-                var gy = g.Tracks.Max(t => t.Year); var ga = g.Tracks[0].AlbumArtist.Length > 0 ? g.Tracks[0].AlbumArtist : g.Tracks[0].Artist;
-                <a class="card" href="@AlbumLink(g)"><Cover ArtKey="@(g.ArtKey)" Class="square" /><span class="card-title">@g.Name</span><span class="card-sub"><span class="kind-tag">Album</span>@ga@(gy > 0 ? " · " + gy : "")</span></a>
-            }
-        </div>
-    </section>
-}
-@if (!ranked) { @ArtistsRow(artists) }
-@if (plays.Count > 0 && Shows("playlists") && !(only == "playlists" && listsKind) && !pairPlaylists && !listsUnder)
-{
-    <section aria-label="Playlists" class="sr-section">
-        <h2 class="section k-section"><i>Playlists</i></h2>
-        <div class="row-scroll">
-            @foreach (var p in plays)
-            {
-                var art = Session.Resolve(p.Entries.Take(8)).Select(t => t.ArtKey).FirstOrDefault(k => k is not null);
-                <a class="card" href="/playlist/@p.Id"><Cover ArtKey="@(art)" Class="square" /><span class="card-title">@p.Name</span><span class="card-sub"><span class="kind-tag">Playlist</span>@PlaylistSub(p)</span></a>
-            }
-        </div>
-    </section>
-}
-@if (Made.Count > 0 && hasHero && !pairPlaylists && !listsUnder) { @MadeRow }
 @if (genres.Count > 0 && only == "")
 {
     <section aria-label="Genres" class="sr-section">
@@ -423,6 +300,71 @@ var listsUnder = sideSongs > 0 && (plays.Count > 0 || Made.Count > 0) && Shows("
     <p class="status">@(!ranked ? "Nothing in your library yet." : X.AnyFilter ? "Nothing in your library matches “" + q + "” with these filters." : "Nothing in your library matches “" + q + "”.")</p>
 }
 @code {
+    /// <summary>The one Songs list (owner, 11 Dec: never Songs + More songs): the found songs (the catalog's mixed in by the page), then more of
+    /// their artists' songs as plain rows of the same list.</summary>
+    RenderFragment SongsSection(IReadOnlyList<Track> listSongs, int listShown, IReadOnlyList<Track> moreSongs, string context, bool ranked) => __b =>
+    {
+        if (!((listSongs.Count > 0 || moreSongs.Count > 0 || (SongsList is not null && ranked)) && Shows("songs"))) return;
+        __b.AddContent(0, (RenderFragment)(@<section aria-label="Songs" class="sr-section">
+            <h2 class="section k-section">@((MarkupString)(ranked ? "<i>Songs</i>" : "Recently added <i>songs</i>"))</h2>
+            @if (SongsList is not null && ranked) { @SongsList(listSongs.Take(listShown).ToList()) }
+            else if (listSongs.Count > 0) { <TrackList Tracks="listSongs.Take(listShown).ToList()" PlayContext="@context" Single="true" ThumbSize="48" KindTag="@(ranked ? "Song" : null)" Owned="@ranked" /> }
+            @if (moreSongs.Count > 0) { <div data-testid="more-songs"><TrackList Tracks="moreSongs.ToList()" PlayContext="@context" Single="true" ThumbSize="48" KindTag="Song" Owned="true" /></div> }
+            @if (listSongs.Count > listShown)
+            {
+                @if (!string.IsNullOrEmpty(SeeAllHref)) { <a class="k-btn-sm sr-more" href="@SeeAllHref">See all @listSongs.Count @(listSongs.Count == 1 ? "song" : "songs")</a> }
+                else { <button class="k-btn-sm sr-more" @onclick="() => showAll = true">Show all @listSongs.Count songs</button> }
+            }
+            else if (showAll && listSongs.Count > SongRows) { <button class="k-btn-sm sr-more" @onclick="() => showAll = false">Show fewer songs</button> }
+        </section>));
+    };
+
+    /// <summary>The found songs' other mixes and versions under their own heading (owner, 3 Dec), each once, none already a row.</summary>
+    RenderFragment VersionsRow(Track? hero, IEnumerable<Track> shownSongs, string context) => __b =>
+    {
+        if (!Shows("songs") || VersionRows(hero, shownSongs) is not { Count: > 0 } versionRows) return;
+        __b.AddContent(0, (RenderFragment)(@<section aria-label="Versions" class="sr-section sr-versions">
+            <h2 class="section k-section"><i>Versions</i></h2>
+            <TrackList Tracks="versionRows" PlayContext="@context" Single="true" ThumbSize="48" KindTag="Version" Owned="true" />
+        </section>));
+    };
+
+    RenderFragment AlbumsRow(IReadOnlyList<Group> albums, bool ranked) => __b =>
+    {
+        if (albums.Count == 0 || !Shows("albums")) return;
+        __b.AddContent(0, (RenderFragment)(@<section aria-label="Albums" class="sr-section">
+            <h2 class="section k-section">@((MarkupString)(ranked ? "<i>Albums</i>" : "Recently added <i>albums</i>"))</h2>
+            <div class="row-scroll sr-albums">
+                @foreach (var g in albums)
+                {
+                    var gy = g.Tracks.Max(t => t.Year); var ga = g.Tracks[0].AlbumArtist.Length > 0 ? g.Tracks[0].AlbumArtist : g.Tracks[0].Artist;
+                    <a class="card" href="@AlbumLink(g)"><Cover ArtKey="@(g.ArtKey)" Class="square" /><span class="card-title">@g.Name</span><span class="card-sub"><span class="kind-tag">Album</span>@ga@(gy > 0 ? " · " + gy : "")</span></a>
+                }
+            </div>
+        </section>));
+    };
+
+    /// <summary>Your playlists and the ready-made ones in one row ([withMade]: the ready-made ones here too, unless they already lead the page).</summary>
+    RenderFragment PlaylistsRow(IReadOnlyList<FLACie.Core.Playlist> plays, bool withMade) => __b =>
+    {
+        var made = withMade ? Made : [];
+        if (plays.Count + made.Count == 0 || !Shows("playlists") || (only == "playlists" && ListsKind && Query.Trim().Length > 0)) return;
+        __b.AddContent(0, (RenderFragment)(@<section aria-label="Playlists" class="sr-section">
+            <h2 class="section k-section"><i>Playlists</i></h2>
+            <div class="row-scroll">
+                @foreach (var p in plays)
+                {
+                    var art = Session.Resolve(p.Entries.Take(8)).Select(t => t.ArtKey).FirstOrDefault(k => k is not null);
+                    <a class="card" href="/playlist/@p.Id"><Cover ArtKey="@(art)" Class="square" /><span class="card-title">@p.Name</span><span class="card-sub"><span class="kind-tag">Playlist</span>@PlaylistSub(p)</span></a>
+                }
+                @foreach (var m in made) { <a class="card" href="/made/@Uri.EscapeDataString(m.Id)"><Cover ArtKey="@m.ArtKey" Class="square" /><span class="card-title">@m.Name</span><span class="card-sub"><span class="kind-tag">Playlist</span>@m.Subtitle</span></a> }
+            </div>
+        </section>));
+    };
+
+    /// <summary>The page's own rows after the library's albums (Search: the catalog's albums), so every album sits above the songs.</summary>
+    [Parameter] public RenderFragment? KindsExtra { get; set; }
+
     /// <summary>The one kind of result shown (the "Show only" chips): "" for all of them.</summary>
     string only = "";
     bool Shows(string kind) => only == "" || only == kind;

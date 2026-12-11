@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Now Playing spacing: pick one (11 Dec)</title>
+<style>
+  body{margin:0;background:#101415;font-family:system-ui,sans-serif;color:#f3ece0;padding:24px}
+  h1{font-size:20px;margin:0 0 4px} p.lead{margin:0 0 20px;color:#b8b0a4;max-width:900px}
+  .row{display:flex;gap:28px;flex-wrap:wrap}
+  .opt{width:300px} .opt h2{font-size:16px;margin:0 0 4px} .opt p{font-size:13px;color:#b8b0a4;margin:0 0 10px;min-height:52px}
+  .ph{width:300px;height:650px;border-radius:28px;background:linear-gradient(#24525a,#173238 75%);position:relative;overflow:hidden;display:flex;flex-direction:column;padding:14px 14px 10px;box-sizing:border-box}
+  .top{display:flex;align-items:center;gap:8px;height:40px} .gb{width:40px;height:40px;border-radius:12px;background:#ffffff14}
+  .top .t{flex:1;text-align:center;font:12px monospace;letter-spacing:2px}
+  .cov{margin:0 auto;background:#8d2228;border-radius:18px;outline:2px dotted #ffffff40;outline-offset:6px}
+  .time{text-align:center;font:600 15px monospace}
+  .title{font:italic 34px Georgia,serif;line-height:1} .artist{font-weight:700;font-size:14px}
+  .chips{display:flex;gap:6px;margin-top:6px}.chip{font:11px monospace;background:#ffffff18;padding:4px 7px;border-radius:5px}
+  .heart{width:48px;height:48px;border-radius:14px;background:#2b6068;flex:none}
+  .tr{display:flex;align-items:center;justify-content:space-between}
+  .b{border-radius:14px;background:#2b6068}.tog{background:#ffffff14}.play{background:#e8784f;border-radius:18px}
+  .slots{display:flex;gap:7px}.slot{flex:1;height:50px;border-radius:14px;background:#ffffff14}
+  .gap{flex:1}
+  .note{font-size:12px;color:#e8784f;margin-top:8px}
+</style></head><body>
+<h1>Now Playing on a phone: how the room is shared (owner, 11 Dec 20:39)</h1>
+<p class="lead">Already done for the open fold in b149.41: the empty band under the buttons is gone, the cover is bigger, and all four tabs fit.
+For a normal phone, pick one below (or say what's off). The web gets the same pick.</p>
+<div class="row">
+
+<div class="opt"><h2>A · today</h2><p>Shuffle and repeat are smaller than the others (the design's rule). Spare height turns into gaps above and below the time.</p>
+<div class="ph">
+ <div class="top"><div class="gb"></div><div class="t">JELLYFIN</div><div class="gb"></div><div class="gb"></div></div>
+ <div class="gap"></div><div class="cov" style="width:252px;height:252px"></div><div class="gap"></div>
+ <div class="time">0:00 / 2:20</div><div class="gap"></div>
+ <div style="display:flex;align-items:flex-end;gap:8px"><div style="flex:1"><div class="title">Song 1</div><div class="artist">Artist 001</div><div class="chips"><span class="chip">FLAC 16-BIT</span></div></div><div class="heart"></div></div>
+ <div style="height:14px"></div>
+ <div class="tr"><div class="b tog" style="width:40px;height:40px"></div><div class="b" style="width:54px;height:48px"></div><div class="b play" style="width:76px;height:58px"></div><div class="b" style="width:54px;height:48px"></div><div class="b tog" style="width:40px;height:40px"></div></div>
+ <div style="height:14px"></div><div class="slots"><div class="slot"></div><div class="slot"></div><div class="slot"></div><div class="slot"></div></div>
+</div></div>
+
+<div class="opt"><h2>B · one even row</h2><p>All five play buttons the same height, with even gaps, so the row reads as one bar. Nothing else moves.</p>
+<div class="ph">
+ <div class="top"><div class="gb"></div><div class="t">JELLYFIN</div><div class="gb"></div><div class="gb"></div></div>
+ <div class="gap"></div><div class="cov" style="width:252px;height:252px"></div><div class="gap"></div>
+ <div class="time">0:00 / 2:20</div><div class="gap"></div>
+ <div style="display:flex;align-items:flex-end;gap:8px"><div style="flex:1"><div class="title">Song 1</div><div class="artist">Artist 001</div><div class="chips"><span class="chip">FLAC 16-BIT</span></div></div><div class="heart"></div></div>
+ <div style="height:14px"></div>
+ <div class="tr" style="gap:8px"><div class="b tog" style="flex:1;height:58px"></div><div class="b" style="flex:1.2;height:58px"></div><div class="b play" style="flex:1.7;height:58px"></div><div class="b" style="flex:1.2;height:58px"></div><div class="b tog" style="flex:1;height:58px"></div></div>
+ <div style="height:14px"></div><div class="slots"><div class="slot"></div><div class="slot"></div><div class="slot"></div><div class="slot"></div></div>
+</div></div>
+
+<div class="opt"><h2>C · B, and no loose gaps</h2><p>B's even row, plus the time sits right under the cover and the title right under the time; the room saved makes the cover bigger.</p>
+<div class="ph">
+ <div class="top"><div class="gb"></div><div class="t">JELLYFIN</div><div class="gb"></div><div class="gb"></div></div>
+ <div style="height:14px"></div><div class="cov" style="width:268px;height:268px"></div><div style="height:16px"></div>
+ <div class="time">0:00 / 2:20</div><div style="height:14px"></div>
+ <div style="display:flex;align-items:flex-end;gap:8px"><div style="flex:1"><div class="title">Song 1</div><div class="artist">Artist 001</div><div class="chips"><span class="chip">FLAC 16-BIT</span></div></div><div class="heart"></div></div>
+ <div class="gap"></div>
+ <div class="tr" style="gap:8px"><div class="b tog" style="flex:1;height:62px"></div><div class="b" style="flex:1.2;height:62px"></div><div class="b play" style="flex:1.7;height:62px"></div><div class="b" style="flex:1.2;height:62px"></div><div class="b tog" style="flex:1;height:62px"></div></div>
+ <div style="height:12px"></div><div class="slots"><div class="slot"></div><div class="slot"></div><div class="slot"></div><div class="slot"></div></div>
+</div></div>
+
+</div>
+<p class="note">Until you pick, the phone stays as A (no silent redesign).</p>
+</body></html>

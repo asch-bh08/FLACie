@@ -115,6 +115,25 @@ public class CacheTests
     }
 
     [Fact]
+    public async Task Lyrics_timing_worked_out_by_ear_survives_low_disk_space_and_Clear_cache()
+    {
+        // owner, 11 Dec: frank ran low, the janitor deleted ~500 timings Whisper had spent hours on ("what was the point of running it for hours")
+        var root = Dir();
+        long free = 1 * GB;
+        var covers = new CoverStore(Path.Combine(root, "art")) { Space = () => (free, 1000 * GB) };
+        var lyr = Path.Combine(root, "lyrics"); Directory.CreateDirectory(lyr);
+        foreach (var f in new[] { "a.lrc", "a.sync", "a.made", "a.nudge" }) File.WriteAllBytes(Path.Combine(lyr, f), new byte[100]);
+        var cache = new CacheService(new DataPaths(root), covers);
+        cache.EvictIfLow();
+        Assert.Equal(new[] { "a.made", "a.nudge", "a.sync" }, Directory.GetFiles(lyr).Select(Path.GetFileName).Order().ToArray());
+        File.WriteAllBytes(Path.Combine(lyr, "b.lrc"), new byte[100]);
+        free = 500 * GB;
+        cache.Clear();
+        Assert.Equal(new[] { "a.made", "a.nudge", "a.sync" }, Directory.GetFiles(lyr).Select(Path.GetFileName).Order().ToArray());
+        await Task.CompletedTask;
+    }
+
+    [Fact]
     public async Task One_lookup_is_cancelled_only_when_every_caller_has_given_up()
     {
         var f = new SingleFlight<string>();

@@ -76,6 +76,7 @@ Read this first in every session, on either account. It is the one list. The det
 
 ## Queue (owner's order; ✔ = done, with where)
 **Now: web live = dda3175b (11 Dec 15:17). Phone beta = b149.40 (11 Dec 15:40).**
+- [ ] **1e** (owner, 11 Dec 20:39, after the fold Now Playing shot): "Why are the buttons spaced like that make use of the space better same for normal phone view". Phone Now Playing, fold and normal phone; web too (one app).
 **NEXT STEPS (11 Dec 20:45, unattended session):** version already bumped to b149.41/205 in the working tree (build.gradle.kts, FLACie.Server.csproj, IpodSync.Maui.csproj, G2Tests.cs; uncommitted). To do: rebuild the APK (assembleRelease), emulator smoke (an emulator may still be held by run-android.ps1 -HoldOnly: touch %TEMP%\flacie-android-stop to end it), check phone Now Playing lyrics at fold size (wm size 1840x2208), MSI, release b149.41 (notes in docs/private/release-bodies), web deploy from HEAD with a rollback tag, then item 3.
 
 1. ✔ DONE (b149.40 released 15:40, smoke 29/29). **Phone beta b149.40** from HEAD (motion, download-log privacy, tap warm-up, CPU fix, no "Various Artists", shelf spread, link kinds, one-catalog search, NP graphs and tabs). Emulator smoke first. Owner asked "where's mobile at?" on 11 Dec 13:20.

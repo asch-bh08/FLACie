@@ -252,7 +252,8 @@ public class DjAskTests
     [Fact] public async Task ASlowModelIsSorryInTime()
     {
         var model = new FakeModel(async (_, ct) => { await Task.Delay(TimeSpan.FromSeconds(30), ct); return "{\"action\":\"next\"}"; });
-        var e = new DjAskEngine(model) { AiTimeout = TimeSpan.FromMilliseconds(100) };
+        // "do the thing ..." reads as a question ("do ..."), so both limits are short: the question one is 4 s, which left this 5 s check no room
+        var e = new DjAskEngine(model) { AiTimeout = TimeSpan.FromMilliseconds(100), QuestionTimeout = TimeSpan.FromMilliseconds(100) };
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var a = await e.AnswerAsync(Standard(), "do the thing with the music", null, []);
         Assert.True(sw.Elapsed < TimeSpan.FromSeconds(5));

@@ -176,7 +176,12 @@ public static class DjAskEndpoints
     {
         services.AddSingleton<IDjAskModel, CloudflareAskModel>();
         // one context per person, shared by the ask prompt and the lines between songs
-        services.AddSingleton(sp => new DjAskEngine(sp.GetRequiredService<IDjAskModel>(), sp.GetRequiredService<DjContexts>()) { Limits = sp.GetService<RateLimits>() });
+        services.AddSingleton(sp => new DjAskEngine(sp.GetRequiredService<IDjAskModel>(), sp.GetRequiredService<DjContexts>())
+        {
+            Limits = sp.GetService<RateLimits>(),
+            // the shuffle rules each person told the DJ, kept across restarts
+            ShuffleBook = new ShuffleRuleBook(Path.Combine(sp.GetRequiredService<DataPaths>().Root, "dj", "shuffle-rules.json")),
+        });
         services.AddSingleton(sp => new DjPickPopularity(sp.GetRequiredService<WebCatalog>(), Path.Combine(sp.GetRequiredService<DataPaths>().Root, "dj", "popularity.json")));
         services.AddSingleton<DjAskService>();
     }

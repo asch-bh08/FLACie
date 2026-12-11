@@ -77,6 +77,7 @@ Read this first in every session, on either account. It is the one list. The det
 ## Queue (owner's order; ✔ = done, with where)
 **Now: web live = de7b326d (11 Dec 22:48). Phone beta = b149.42 (11 Dec 22:55).**
 - [ ] **1e** (owner, 11 Dec 20:39, after the fold Now Playing shot): "Why are the buttons spaced like that make use of the space better same for normal phone view". Phone Now Playing, fold and normal phone; web too (one app).
+  - Owner, 11 Dec ~23:05: "Keep as is (A) but I meant like on some ss there was gaps at the bottom and badly used space". So: keep the buttons (A); find and fill empty bands at the bottom of screens (phone and web).
   - Fold part ✔ 063b4494 (b149.41): the cover takes the 92 dp that was left empty under the buttons; the panel tabs fit ("Visuals"). Normal phone + web: **waits for the owner's pick** of A/B/C in docs/mockups/np-spacing-2026-12-11.html (B = five play buttons one height; C = B and no loose gaps, bigger cover). Not built, to avoid a silent redesign.
 - [x] ✔ de7b326d (b149.42) **1f** (found by me, 11 Dec 22:00, not an owner ask): the phone search walk's "a tap plays the song at once" fails on b149.41 too: a tap on a catalog row shows nothing within 20 s on the test server. Look before the next beta.
 - [x] ✔ de7b326d (b149.42; web live 22:48) **1g** (owner, 11 Dec 22:10, on the phone search shot for "you got the love florence"): "where's the top result card ? And playlist / other results ?" Phone search shows Albums then rows: no Top result card, no playlists or other kinds.

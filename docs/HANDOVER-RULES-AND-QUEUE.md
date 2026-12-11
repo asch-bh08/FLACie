@@ -78,6 +78,7 @@ Read this first in every session, on either account. It is the one list. The det
 **Now: web live = 422744a6 (11 Dec 13:12). Phone beta = b149.39 (10 Dec 23:02).**
 
 1. **Phone beta b149.40** from HEAD (motion, download-log privacy, tap warm-up, CPU fix, no "Various Artists", shelf spread, link kinds, one-catalog search, NP graphs and tabs). Emulator smoke first. Owner asked "where's mobile at?" on 11 Dec 13:20.
+1b. **Colours don't match** (owner, 11 Dec 13:35, screenshots: "why is the seek bar and buttons orange and then a different colour in Now Playing"): on Home the player bar's play button, seek bar and heart are orange, while Now Playing for the same song (Fancy) is blue-teal with a pinky-beige play button. One song = one accent everywhere: the bar, the chip, NP, Home. Web and phone.
 2. **Search page** (11 Dec 10:40-10:47):
    - nothing changes after a result shows: the accent arrives late, and "Hello Lover" swapped cover;
    - remove the "Jellyfin" chip from rows;

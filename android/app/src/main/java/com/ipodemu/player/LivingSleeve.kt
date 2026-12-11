@@ -223,14 +223,17 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
             // the 50/50 view (owner, 4 Dec: "like web, one side cover and title, one side Up next, Lyrics or Info"): the top bar across the whole
             // width above both halves (inside the left half it squeezed the song's place to "IB" and crowded the switch), the stage on the left
             // and the panel on the right
-            // one fade for the whole screen, top bar and both halves (no bands or edges of colour)
-            Column(Modifier.fillMaxSize().drawBehind { drawRect(Brush.verticalGradient(listOf(palette.tone.value, palette.ground.value), endY = size.height * .75f)) }) {
+            // one fade for the whole screen, top bar and both halves (no bands or edges of colour). Lyrics and Visualisers: their moving ground
+            // across the whole screen, as on a phone held upright, not a box inside the right half (owner, 11 Dec 19:50: "Bug", a fold's screenshot)
+            val wholeGround = tab == "lyrics" || tab == "viz"
+            if (wholeGround) SleeveLyricsGround(t, palette, snap.playing, Modifier.matchParentSize(), calm = tab == "viz")
+            Column(Modifier.fillMaxSize().then(if (wholeGround) Modifier else Modifier.drawBehind { drawRect(Brush.verticalGradient(listOf(palette.tone.value, palette.ground.value), endY = size.height * .75f)) })) {
                 Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
                     SleeveTopBar(snap, nav, t, palette) { moreMode = "playback" }
                 }
                 Row(Modifier.weight(1f).fillMaxWidth()) {
                     SleeveStage(snap, nav, t, palette, wide = true, tab = tab, onOpen = { tab = it }, onMore = { moreMode = "all" }, onOptions = { moreMode = "playback" }, modifier = Modifier.weight(1.25f).fillMaxHeight(), fit = fit, topBar = false)
-                    SleevePanel(snap, nav, t, palette, tab, { tab = it }, onClose = null,
+                    SleevePanel(snap, nav, t, palette, tab, { tab = it }, onClose = null, ownGround = !wholeGround, modifier =
                         Modifier.weight(1f).fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).padding(start = 16.dp, end = 24.dp, top = 8.dp, bottom = 12.dp))
                 }
             }
@@ -1135,7 +1138,7 @@ private fun SleeveTab(label: String, on: Boolean, p: SleevePalette, onClick: () 
 // ---- the panel: Lyrics | Up next | Info -----------------------------------------------------------------------------------
 
 @Composable
-private fun SleevePanel(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePalette, tab: String, onTab: (String) -> Unit, onClose: (() -> Unit)?, modifier: Modifier) {
+private fun SleevePanel(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePalette, tab: String, onTab: (String) -> Unit, onClose: (() -> Unit)?, modifier: Modifier, ownGround: Boolean = true) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             // the panel tabs, one new style as on the web (owner, 10 Dec night: "maybe just a different style"): words, the open one bright with a bar
@@ -1146,9 +1149,9 @@ private fun SleevePanel(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
         }
         Box(Modifier.weight(1f).fillMaxWidth().fadeEdges()) {
             TabSwap(tab) { tab -> when (tab) {
-                "lyrics" -> { SleeveLyricsGround(t, p, snap.playing, Modifier.matchParentSize()); SleeveLyrics(t, snap.playing, big = true) }
+                "lyrics" -> { if (ownGround) SleeveLyricsGround(t, p, snap.playing, Modifier.matchParentSize()); SleeveLyrics(t, snap.playing, big = true) }
                 "info", "viz" -> {
-                    if (tab == "viz") SleeveLyricsGround(t, p, snap.playing, Modifier.matchParentSize(), calm = true)
+                    if (tab == "viz" && ownGround) SleeveLyricsGround(t, p, snap.playing, Modifier.matchParentSize(), calm = true)
                     TrackInfoPanel(t, snap, Modifier.fillMaxSize(), tint = p.main.value, tone = p.tone.value, ground = p.ground.value, nav = nav, lyricsSource = rememberLyricsSource(t),
                         part = if (tab == "viz") "viz" else "details")
                 }

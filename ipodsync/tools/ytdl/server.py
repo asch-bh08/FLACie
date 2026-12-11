@@ -22,6 +22,7 @@ import urllib.parse
 import urllib.request
 
 import fastlink
+import spectrum
 
 API_KEY = open("/key").read().strip()
 ROOT = "/data"
@@ -297,8 +298,9 @@ def find_sets(q):
     return {"sets": sets}
 
 
-def probe(rel):
-    """ffprobe of a file under /data: what the Info panel shows for songs that were just downloaded."""
+def probe(rel, spectral=False):
+    """ffprobe of a file under /data: what the Info panel shows for songs that were just downloaded. [spectral]: also the fake-lossless check
+    (spectrum.py) under "spectrum", for an upgrade's new lossless copy (10 Dec)."""
     full = resolve(rel)
     if not os.path.isfile(full):
         raise FileNotFoundError("no such file")
@@ -307,7 +309,7 @@ def probe(rel):
     a = next((s for s in j.get("streams", []) if s.get("codec_type") == "audio"), {})
     f = j.get("format", {})
     dur = float(f.get("duration") or a.get("duration") or 0)
-    return {
+    out = {
         "codec": a.get("codec_name", ""),
         "bitrateKbps": int(a.get("bit_rate") or f.get("bit_rate") or 0) // 1000,
         "sampleRate": int(a.get("sample_rate") or 0),
@@ -316,6 +318,12 @@ def probe(rel):
         "size": int(f.get("size") or os.path.getsize(full)),
         "durationMs": int(dur * 1000),
     }
+    if spectral:
+        try:
+            out["spectrum"] = spectrum.check(full)
+        except Exception as e:  # noqa: BLE001 - no verdict is not a fake
+            out["spectrum"] = {"fake": False, "error": str(e)}
+    return out
 
 
 # the tags an upgrade carries from the old file to its new copy (10 Dec: the library fixer corrects tags and covers on the old lossy files, and the
@@ -754,7 +762,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if self.path == "/probe":
             try:
                 body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
-                return self._reply(200, probe(str(body["path"])))
+                return self._reply(200, probe(str(body["path"]), bool(body.get("spectrum"))))
             except FileNotFoundError as e:
                 return self._reply(404, {"error": str(e)})
             except Exception as e:

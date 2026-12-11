@@ -18,6 +18,10 @@ public sealed class CacheService(DataPaths paths, CoverStore covers)
     string Lib => Path.Combine(paths.Root, "library");
     string Lyr => Path.Combine(paths.Root, "lyrics");
 
+    /// <summary>A file that can be fetched again. Not the lyrics' timing beside them (.sync and .made, worked out by ear on Whisper; .nudge, set by
+    /// hand): tiny, and hours of work to make again (owner, 11 Dec, after frank ran low and the janitor deleted ~500 of them).</summary>
+    static bool Cached(FileInfo f) => f.Extension is not (".sync" or ".made" or ".nudge");
+
     static long DirBytes(string dir)
     {
         try { return Directory.Exists(dir) ? new DirectoryInfo(dir).EnumerateFiles().Sum(f => f.Length) : 0; } catch (Exception) { return 0; }
@@ -38,7 +42,7 @@ public sealed class CacheService(DataPaths paths, CoverStore covers)
         var before = Report().Total;
         covers.Clear();
         foreach (var dir in new[] { Lib, Lyr })
-            try { if (Directory.Exists(dir)) foreach (var f in new DirectoryInfo(dir).EnumerateFiles().ToList()) try { f.Delete(); } catch (Exception) { } } catch (Exception) { }
+            try { if (Directory.Exists(dir)) foreach (var f in new DirectoryInfo(dir).EnumerateFiles().Where(Cached).ToList()) try { f.Delete(); } catch (Exception) { } } catch (Exception) { }
         return Math.Max(0, before - Report().Total);
     }
 
@@ -54,7 +58,7 @@ public sealed class CacheService(DataPaths paths, CoverStore covers)
         try
         {
             if (!Directory.Exists(Lyr)) return n;
-            foreach (var f in new DirectoryInfo(Lyr).EnumerateFiles().OrderBy(f => f.LastAccessTimeUtc).ThenBy(f => f.LastWriteTimeUtc).ToList())
+            foreach (var f in new DirectoryInfo(Lyr).EnumerateFiles().Where(Cached).OrderBy(f => f.LastAccessTimeUtc).ThenBy(f => f.LastWriteTimeUtc).ToList())
             {
                 if (freed >= want) break;
                 try { var len = f.Length; f.Delete(); freed += len; n++; } catch (Exception) { }

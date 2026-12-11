@@ -17,7 +17,7 @@ public static class SearchLayout
     /// exactly what was typed, when the library's best song is not. The order: the library's exact name, the catalog's exact name, then the
     /// library's partial match. The phone's SearchLayout.catalogTop is the same.
     /// </summary>
-    public static int? CatalogTop(string query, string? libraryBest, IReadOnlyList<string> catalogTitles, bool libraryBestIsOwn = false)
+    public static int? CatalogTop(string query, string? libraryBest, IReadOnlyList<string> catalogTitles, bool libraryBestIsOwn = false, IReadOnlyList<string>? catalogArtists = null)
     {
         var typed = Matching.SearchWords(query);
         if (typed.Count == 0) return null;
@@ -26,7 +26,12 @@ public static class SearchLayout
         // rated or played) whose name starts with what was typed, its words joined or not, stays the Top result
         if (libraryBest is not null && libraryBestIsOwn && NamedLike(query, libraryBest)) return null;
         for (var i = 0; i < catalogTitles.Count; i++) if (Matching.SearchWords(TitleCore(catalogTitles[i])).SequenceEqual(typed)) return i;
-        return null;
+        // nothing in the library: the catalog's best song is the Top result (owner, 11 Dec 22:10: "…")
+        // first the song whose artist the search names ("…": Florence's, not a string quartet's cover)
+        if (libraryBest is null && catalogArtists is not null)
+            for (var i = 0; i < Math.Min(catalogTitles.Count, catalogArtists.Count); i++)
+                if (Matching.SearchWords(catalogArtists[i]).Any(w => w.Length > 2 && typed.Contains(w))) return i;
+        return libraryBest is null && catalogTitles.Count > 0 ? 0 : null;
     }
 
     /// <summary>The name starts with what was typed, spaces ignored: "bubble gum" names "Bubblegum Bitch", "golddust" names "Gold Dust".</summary>

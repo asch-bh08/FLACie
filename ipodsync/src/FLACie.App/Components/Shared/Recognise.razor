@@ -47,7 +47,14 @@
             @if (o.Cover.Length > 0) { <img class="rec-cover" src="@o.Cover" alt="" referrerpolicy="no-referrer" /> }
             <h2 class="rec-title">@o.Title</h2><p class="rec-sub">@o.Artist</p>
             <p class="rec-chip">Not in your library · named by Shazam</p>
-            <div class="rec-actions"><a class="k-btn primary" href="@("/search?q=" + Uri.EscapeDataString(o.Title + " " + o.Artist))" @onclick="Close">Find it</a><button type="button" class="k-btn" @onclick="() => Open(tab)">Listen again</button></div>
+            @* downloaded straight away, as the phone has since 8 Dec (owner: "auto download it in the background the millisecond the result comes
+               through"); once it is in the library, Play. Without download services, or when it couldn't be got: Find it, as before *@
+            <div class="rec-actions">
+                @if (Lib.Find(o.Title, o.Artist) is { } got) { <button type="button" class="k-btn primary" @onclick="() => PlayAt(got, 0)"><Icon Name="play" Size="20" /> Play</button> }
+                else if (OutsideJob(o) is { Stage: not DownloadStage.Failed } j) { <button type="button" class="k-btn primary" disabled aria-live="polite"><Icon Name="download" Size="20" /> @DownloadWords.For(j.Stage == DownloadStage.Done ? DownloadStage.Scanning : j.Stage, j.Message, false)</button> }
+                else { <a class="k-btn primary" href="@("/search?q=" + Uri.EscapeDataString(o.Title + " " + o.Artist))" @onclick="Close">Find it</a> }
+                <button type="button" class="k-btn" @onclick="() => Open(tab)">Listen again</button>
+            </div>
         }
         else
         {
@@ -66,7 +73,7 @@
     string? error;
     readonly List<double> levels = [];
     Track? Found; double at; int done, total;
-    record OutsideSong(string Title, string Artist, string Cover);
+    record OutsideSong(string Title, string Artist, string Album, string Cover);
     OutsideSong? outside;
     readonly List<(Track, int, double)> guesses = [];
     DotNetObjectReference<Recognise>? me;
@@ -110,11 +117,29 @@
             ? new(path, h["sure"]?.GetValue<int>() ?? 0, h["at"]?.GetValue<double>() ?? 0) : null;
         goes.Add(new(Hit(o?["found"]), (o?["guesses"] as System.Text.Json.Nodes.JsonArray ?? []).Select(Hit).OfType<RecogniseRounds.Hit>().ToList(), o?["ready"]?.GetValue<bool>() ?? true));
         if (o?["outside"] is System.Text.Json.Nodes.JsonObject x && x["title"]?.ToString() is { Length: > 0 } ot)
-            outside = new(ot, x["artist"]?.ToString() ?? "", x["cover"]?.ToString() is { } c && c.StartsWith("https://") ? c : "");
+        {
+            outside = new(ot, x["artist"]?.ToString() ?? "", x["album"]?.ToString() ?? "", x["cover"]?.ToString() is { } c && c.StartsWith("https://") ? c : "");
+            Fetch(outside);
+        }
         var sure = RecogniseRounds.Settle(goes).Found is not null || outside is not null;
         if (!sure) { round = goes.Count + 1; InvokeAsync(StateHasChanged); }
         return Task.FromResult(sure);
     }
+
+    [Inject] IServiceProvider Provider { get; set; } = default!;
+    IDownloads? Dls => Provider.GetService(typeof(IDownloads)) as IDownloads;
+    Action? onDls;
+
+    /// <summary>A song Shazam named that the library lacks: downloaded at once, the quickest copy first (the phone's RecogniseListen.fetch).</summary>
+    void Fetch(OutsideSong o)
+    {
+        if (Dls is not { } d || !d.Ready(Session) || Lib.Find(o.Title, o.Artist) is not null) return;
+        if (onDls is null) { onDls = () => InvokeAsync(StateHasChanged); d.Subscribe(Session, onDls); }
+        if (d.JobFor(Session, o.Artist, o.Title) is null or { Stage: DownloadStage.Failed })
+            d.Song(Session, new CatalogSong(o.Artist, o.Title, o.Album, o.Cover.Length > 0 ? o.Cover : null, 0, 0, 0));
+    }
+
+    DownloadJob? OutsideJob(OutsideSong o) => Dls?.JobFor(Session, o.Artist, o.Title);
 
     /// <summary>Whether the listening was closed (the browser stops recording).</summary>
     [JSInvokable] public bool Stopped() => !open;
@@ -139,5 +164,5 @@
 
     void Close() { open = false; StateHasChanged(); }
     static string Clock(double s) => $"{(int)s / 60}:{(int)s % 60:00}";
-    public override void Dispose() { me?.Dispose(); base.Dispose(); }
+    public override void Dispose() { me?.Dispose(); if (onDls is not null) Dls?.Unsubscribe(Session, onDls); base.Dispose(); }
 }

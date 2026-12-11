@@ -145,6 +145,19 @@ class Prefetcher(private val ctx: Context, private val newSource: () -> CacheDat
     fun stop() { cancelled = true; writer?.cancel(); job?.cancel(true) }
 }
 
+/**
+ * The first bytes of a song tapped by hand in Search, into the cache before the tap ([com.ipodemu.library.TapWarm]): the player then starts from the
+ * phone. Runs on IO; cancelling the coroutine stops the read at once (CacheWriter.cancel, as [Prefetcher]). A failure is left to the tap.
+ */
+@UnstableApi
+object HeadWarm {
+    suspend fun cache(source: CacheDataSource, url: String, bytes: Long) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val w = CacheWriter(source, DataSpec(Uri.parse(url), 0, bytes), null, null)
+        val h = coroutineContext[kotlinx.coroutines.Job]?.invokeOnCompletion { w.cancel() }
+        try { w.cache() } catch (_: java.io.IOException) { } finally { h?.dispose() }
+    }
+}
+
 /** Tells when the connection came back or changed, so a stalled stream can be nudged at once instead of waiting out a timeout. */
 class NetworkWatch(ctx: Context, private val onUp: () -> Unit, private val onChange: () -> Unit = {}) {
     private val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager

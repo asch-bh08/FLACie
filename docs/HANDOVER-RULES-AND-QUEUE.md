@@ -75,10 +75,11 @@ Read this first in every session, on either account. It is the one list. The det
 - Never invent owner quotes.
 
 ## Queue (owner's order; ✔ = done, with where)
-**Now: web live = 422744a6 (11 Dec 13:12). Phone beta = b149.39 (10 Dec 23:02).**
+**Now: web live = dda3175b (11 Dec 15:17). Phone beta = b149.40 (11 Dec 15:40).**
 
-1. **Phone beta b149.40** from HEAD (motion, download-log privacy, tap warm-up, CPU fix, no "Various Artists", shelf spread, link kinds, one-catalog search, NP graphs and tabs). Emulator smoke first. Owner asked "where's mobile at?" on 11 Dec 13:20.
+1. ✔ DONE (b149.40 released 15:40, smoke 29/29). **Phone beta b149.40** from HEAD (motion, download-log privacy, tap warm-up, CPU fix, no "Various Artists", shelf spread, link kinds, one-catalog search, NP graphs and tabs). Emulator smoke first. Owner asked "where's mobile at?" on 11 Dec 13:20.
 1b. **Colours don't match** (owner, 11 Dec 13:35, screenshots: "why is the seek bar and buttons orange and then a different colour in Now Playing"): on Home the player bar's play button, seek bar and heart are orange, while Now Playing for the same song (Fancy) is blue-teal with a pinky-beige play button. One song = one accent everywhere: the bar, the chip, NP, Home. Web and phone.
+1c. ✔ DONE (dda3175b, live 15:17: 3 lanes, unreadable files put back with a note, library 60 idle / 12 an hour while playing). Check frank's log tomorrow for real swap rates. **FLAC upgrade must be much quicker** (owner, 11 Dec 13:50: "needs to be quicker idc how, just don't stop JF and FLACie from working"). The pass was 12 songs per 15 min when idle and 3 an hour otherwise, searches one at a time.
 2. **Search page** (11 Dec 10:40-10:47):
    - nothing changes after a result shows: the accent arrives late, and "Hello Lover" swapped cover;
    - remove the "Jellyfin" chip from rows;

@@ -392,7 +392,9 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
         // the bottom ~100 dp is the home gesture's: nothing that matters goes there (the navigation bar is inside this, not added to it)
         val nav0 = 0.dp   // AppRoot's safeArea already keeps clear of Android's navigation: adding it again left a big gap on three-button phones (S22)
         // on a phone the next card's peek already keeps the home-gesture strip clear; a wide screen keeps its own margin
-        val bottomClear = if (!wide) 8.dp else if (cramped) nav0 + 16.dp else maxDp(92.dp, nav0 + 24.dp)
+        // wide: the row at the foot ends just above the gesture bar, as the panel beside it does; a fixed 92 dp left an empty band under the buttons
+        // and a smaller cover (owner, 11 Dec 20:39: "Why are the buttons spaced like that make use of the space better")
+        val bottomClear = if (!wide) 8.dp else maxDp(nav0 + 16.dp, 16.dp)
         val pos = rememberPosition(app.player, snap.playing)
         val dur = remember { mutableLongStateOf(app.player.durationMs) }
         LaunchedEffect(t.path) { while (true) { dur.longValue = app.player.durationMs; delay(500) } }
@@ -1126,7 +1128,7 @@ private fun SleeveTab(label: String, on: Boolean, p: SleevePalette, onClick: () 
     val shape = RoundedCornerShape(12.dp)
     Box(
         Modifier.height(48.dp).clip(shape).focusRing(shape)
-            .semantics { contentDescription = label; role = Role.Tab; selected = on }.clickable(onClick = onClick).padding(horizontal = 12.dp),
+            .semantics { contentDescription = label; role = Role.Tab; selected = on }.clickable(onClick = onClick).padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         SText(label, size = 15f, weight = if (on) FontWeight.Bold else FontWeight.SemiBold, color = if (on) Ink else Ink.copy(alpha = .5f))
@@ -1143,7 +1145,9 @@ private fun SleevePanel(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             // the panel tabs, one new style as on the web (owner, 10 Dec night: "maybe just a different style"): words, the open one bright with a bar
             Row(Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                for ((id, label) in listOf("queue" to "Up next", "lyrics" to "Lyrics", "viz" to "Visualisers", "info" to "Info")) SleeveTab(label, tab == id, p) { onTab(id) }
+                // "Visuals", the slot's word: with "Visualisers" an open fold's panel cut "Info" at its edge (11 Dec). One fixed size: tabs that
+                // resized with the panel crashed Compose's lookahead on a fold opening ("Placement happened before lookahead")
+                for ((id, label) in listOf("queue" to "Up next", "lyrics" to "Lyrics", "viz" to "Visuals", "info" to "Info")) SleeveTab(label, tab == id, p) { onTab(id) }
             }
             if (onClose != null) IconAction(Glyph.DOWN, "Back to the cover", onClose, tint = Ink, size = 48.dp, iconScale = .55f)
         }

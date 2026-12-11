@@ -70,6 +70,8 @@ if (!bar) done();
 tapAt(300, bar.cy); await sleep(2500);
 u = await dumpSure();
 check('Now Playing opens', isNp(u));
+// --fold: turn the screen into an open fold once Now Playing is up (signing in at fold size needs other taps)
+if (process.argv.includes('--fold')) { sh('wm size 1840x2208'); process.on('exit', () => { try { sh('wm size reset'); } catch { } }); await sleep(3000); }
 const tab = (name) => (dump() || []).find((x) => label(x) === name);
 let l = tab('Lyrics'); if (l) tapNode(l);
 // the test songs move on every few seconds: shoot as soon as the lines are there, then pause so Song info holds still

@@ -39,7 +39,7 @@ else
        songs, with Play and Import. Nothing else is searched for a link. *@
     @if (linkMode)
     {
-        <section class="sr-link" aria-label="Music link" data-testid="@(linkAsk is not null ? "song-link" : "list-link")">
+        <section class="sr-link" aria-label="Music link" data-testid="@(linkAsk is not null ? "song-link" : profileLists.Count > 0 ? "profile-link" : "list-link")">
             @if (linkSong is { } ls)
             {
                 <ul class="tracks">@SongRow(ls)</ul>
@@ -52,6 +52,17 @@ else
                     <a class="k-btn" href="@("/import?link=" + Uri.EscapeDataString(q))">Import</a>
                 </div>
                 <ul class="tracks">@foreach (var t in linkRows) { @SongRow(t) }</ul>
+            }
+            else if (profileLists.Count > 0)
+            {
+                @* a profile (owner, 11 Dec): its public playlists, each opened or imported like any playlist link *@
+                <ul class="sr-profile-lists">
+                    @foreach (var prof in profileLists)
+                    {
+                        <li><a href="@("/search?q=" + Uri.EscapeDataString(prof.Url))"><b>@prof.Name</b><small>@prof.Count @(prof.Count == 1 ? "song" : "songs")</small></a>
+                            <a class="k-btn" href="@("/import?link=" + Uri.EscapeDataString(prof.Url))">Import</a></li>
+                    }
+                </ul>
             }
             else if (linkBusy) { <span class="sr-link-wait" role="status" aria-label="Reading the link"></span> }
             else { <p class="hint" role="status">FLACie couldn't read that link. Try the song's name instead.</p> }
@@ -115,6 +126,7 @@ else
 }
 @code {
     string? linkAsked;
+    List<LinkSongs.ProfileList> profileLists = [];
     bool linkMode, linkBusy; LinkSongs.Ask? linkAsk; CatalogSong? linkSong; ImportedPlaylist? linkList; List<CatalogSong> linkRows = [];
 
     /// <summary>A pasted link (owner, 11 Dec): read once; the song or the list shows when it answers.</summary>
@@ -123,6 +135,21 @@ else
         try
         {
             if (Provider.GetService(typeof(ILinkReader)) is not ILinkReader reader) return;
+            if (LinkSongs.RecogniseOther(url) is { } other)
+            {
+                var (name, found, leadsTo) = await reader.OtherAsync(other, ct);
+                if (ct.IsCancellationRequested) return;
+                // a short link: read where it leads, as if that had been pasted
+                if (leadsTo is not null) { await InvokeAsync(() => Nav.NavigateTo("/search?q=" + Uri.EscapeDataString(leadsTo), replace: true)); return; }
+                if (found.Count > 0) { profileLists = found.ToList(); return; }
+                // an artist (or a profile with no public lists): that artist in FLACie, else a search for the name (the catalog's artist results)
+                if (name is not null)
+                {
+                    var mine = Lib.Artists.FirstOrDefault(a => string.Equals(Matching.PrimaryArtist(a.Name), Matching.PrimaryArtist(name), StringComparison.Ordinal));
+                    await InvokeAsync(() => Nav.NavigateTo(mine is not null ? "/artist/" + Uri.EscapeDataString(mine.Name) : "/search?q=" + Uri.EscapeDataString(name), replace: true));
+                }
+                return;
+            }
             if (LinkSongs.Recognise(url) is { } ask)
             {
                 linkAsk = ask;
@@ -419,7 +446,7 @@ else
         if (next == q) return;
         q = next;
         pending?.Cancel();
-        linkMode = LooksLikeLink(next); linkSong = null; linkList = null; linkRows = []; linkAsk = null;
+        linkMode = LooksLikeLink(next); linkSong = null; linkList = null; linkRows = []; linkAsk = null; profileLists = [];
         if (linkMode)
         {
             pending?.Cancel();
@@ -453,7 +480,7 @@ else
     }
 
     static bool LooksLikeLink(string s) => s.StartsWith("https://", StringComparison.OrdinalIgnoreCase) && !s.Contains(' ')
-        && (LinkSongs.Recognise(s) is not null || PlaylistLinks.Recognise(s) is not null);
+        && (LinkSongs.Recognise(s) is not null || PlaylistLinks.Recognise(s) is not null || LinkSongs.RecogniseOther(s) is not null);
 
     async Task SearchWeb(string query, CancellationToken ct)
     {

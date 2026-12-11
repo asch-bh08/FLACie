@@ -10,8 +10,13 @@ object LinkAnswers {
     sealed class Answer
     data class Song(val artist: String, val title: String, val durationMs: Long, val artUrl: String?, val service: String, val exact: Boolean, val url: String) : Answer()
     data class ListOf(val name: String, val count: Int, val tracks: List<Triple<String, String, String>>) : Answer()
+    /** An artist page (owner, 11 Dec): search shows that artist, from the library and the catalog. */
+    data class Artist(val name: String) : Answer()
+    /** A person's profile: their public playlists, each read like a playlist link. */
+    data class Profile(val lists: List<Triple<String, String, Int>>) : Answer()
 
-    private val hosts = listOf("open.spotify.com", "deezer.com", "music.apple.com", "tidal.com", "music.amazon.", "youtube.com", "youtu.be", "soundcloud.com")
+    private val hosts = listOf("open.spotify.com", "deezer.com", "music.apple.com", "tidal.com", "music.amazon.", "youtube.com", "youtu.be", "soundcloud.com",
+        "bandcamp.com", "spotify.link", "spotify.app.link", "deezer.page.link", "link.deezer.com", "on.soundcloud.com", "apple.co", "tidal.link", "amzn.to")
 
     /** Worth asking FLACie Web about: one https address on a music service, or a site FLACie's helper plays. */
     fun looksLikeLink(text: String): Boolean {
@@ -30,6 +35,11 @@ object LinkAnswers {
                 val a = j.optJSONArray("tracks")
                 val rows = (0 until (a?.length() ?: 0)).map { i -> a!!.getJSONObject(i).let { Triple(it.optString("artist"), it.optString("title"), it.optString("album")) } }
                 ListOf(j.optString("name"), j.optInt("count", rows.size), rows)
+            }
+            "artist" -> Artist(j.optString("name")).takeIf { it.name.isNotBlank() }
+            "profile" -> {
+                val a = j.optJSONArray("lists")
+                Profile((0 until (a?.length() ?: 0)).map { i -> a!!.getJSONObject(i).let { Triple(it.optString("name"), it.optString("url"), it.optInt("count")) } }.filter { it.first.isNotBlank() })
             }
             else -> null
         }

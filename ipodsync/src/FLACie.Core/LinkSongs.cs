@@ -14,7 +14,90 @@ namespace FLACie.Core;
 public static partial class LinkSongs
 {
     public sealed record Ask(string Service, string FetchUrl, Kind How, string Url);
-    public enum Kind { DeezerApi, ItunesLookup, SpotifyEmbed, OEmbed, PageMeta }
+    public enum Kind { DeezerApi, ItunesLookup, SpotifyEmbed, OEmbed, PageMeta, DeezerArtist, ItunesArtist, DeezerProfile, Redirect }
+
+    /// <summary>What a link other than a song or a list is (owner, 11 Dec 09:45: "any link from any service: song, artist, profile, album, playlist"):
+    /// an artist's page (opens that artist in FLACie), a person's profile (their public playlists), or a short share link (followed once, then read again).</summary>
+    public enum What { Artist, Profile, Short }
+    public sealed record Other(string Service, What Is, string FetchUrl, Kind How, string Url);
+    /// <summary>A profile's public playlist: its name, its link (read like any playlist link) and how many songs.</summary>
+    public sealed record ProfileList(string Name, string Url, int Count);
+
+    [GeneratedRegex(@"^https://(?:spotify\.link|spotify\.app\.link|deezer\.page\.link|link\.deezer\.com|on\.soundcloud\.com|apple\.co|tidal\.link|amzn\.to)/[A-Za-z0-9_/-]{3,80}(?:[?#].*)?$", RegexOptions.IgnoreCase)] private static partial Regex ShortLink();
+    [GeneratedRegex(@"^https://open\.spotify\.com/(?:intl-[a-z]{2}(?:-[a-z]{2})?/)?(artist|user)/([A-Za-z0-9._-]{2,64})(?:[/?#].*)?$", RegexOptions.IgnoreCase)] private static partial Regex SpotifyOther();
+    [GeneratedRegex(@"^https://(?:www\.)?deezer\.com/(?:[a-z]{2}/)?(artist|profile)/(\d{1,20})(?:[/?#].*)?$", RegexOptions.IgnoreCase)] private static partial Regex DeezerOther();
+    [GeneratedRegex(@"^https://(?:geo\.)?music\.apple\.com/[a-z]{2}/artist/(?:[^/?#]*/)?(\d{1,20})(?:[/?#].*)?$", RegexOptions.IgnoreCase)] private static partial Regex AppleArtist();
+    [GeneratedRegex(@"^https://(?:listen\.|www\.)?tidal\.com/(?:browse/)?artist/(\d{1,20})(?:[/?#].*)?$", RegexOptions.IgnoreCase)] private static partial Regex TidalArtist();
+    [GeneratedRegex(@"^https://music\.amazon\.[a-z.]{2,6}/artists/(B[0-9A-Z]{9})(?:[/?#].*)?$", RegexOptions.IgnoreCase)] private static partial Regex AmazonArtist();
+    [GeneratedRegex(@"^https://(?:www\.|m\.|music\.)?youtube\.com/(?:@[A-Za-z0-9._-]{2,64}|channel/[A-Za-z0-9_-]{10,40}|c/[A-Za-z0-9._-]{2,64}|user/[A-Za-z0-9._-]{2,64})(?:/(?:featured|videos|playlists|releases|music)?)?/?(?:[?#].*)?$", RegexOptions.IgnoreCase)] private static partial Regex YouTubeChannel();
+    [GeneratedRegex(@"^https://(?:www\.|m\.)?soundcloud\.com/([A-Za-z0-9_-]{2,64})(?:/(?:tracks|sets|albums|popular-tracks|reposts)?)?/?(?:[?#].*)?$", RegexOptions.IgnoreCase)] private static partial Regex SoundCloudUser();
+    [GeneratedRegex(@"^https://([a-z0-9-]{2,63})\.bandcamp\.com/?(?:music/?)?(?:[?#].*)?$", RegexOptions.IgnoreCase)] private static partial Regex BandcampArtist();
+    static readonly HashSet<string> SoundCloudNotUsers = new(StringComparer.OrdinalIgnoreCase) { "discover", "search", "you", "stream", "charts", "upload", "settings", "messages", "notifications", "people", "pages", "terms-of-use", "pro", "mobile", "oembed" };
+
+    /// <summary>An artist page, a profile or a short share link, else null.</summary>
+    public static Other? RecogniseOther(string? text)
+    {
+        var u = (text ?? "").Trim();
+        if (u.Length == 0 || u.Contains(' ')) return null;
+        if (ShortLink().IsMatch(u)) return new(ShortName(new Uri(u).Host), What.Short, u, Kind.Redirect, u);
+        if (SpotifyOther().Match(u) is { Success: true } sp)
+            return sp.Groups[1].Value.Equals("artist", StringComparison.OrdinalIgnoreCase)
+                ? new("Spotify", What.Artist, $"https://open.spotify.com/embed/artist/{sp.Groups[2].Value}", Kind.PageMeta, u)
+                : new("Spotify", What.Profile, $"https://open.spotify.com/user/{sp.Groups[2].Value}", Kind.PageMeta, u);
+        if (DeezerOther().Match(u) is { Success: true } dz)
+            return dz.Groups[1].Value.Equals("artist", StringComparison.OrdinalIgnoreCase)
+                ? new("Deezer", What.Artist, $"https://api.deezer.com/artist/{dz.Groups[2].Value}", Kind.DeezerArtist, u)
+                : new("Deezer", What.Profile, $"https://api.deezer.com/user/{dz.Groups[2].Value}/playlists?limit=100", Kind.DeezerProfile, u);
+        if (AppleArtist().Match(u) is { Success: true } ap) return new("Apple Music", What.Artist, $"https://itunes.apple.com/lookup?id={ap.Groups[1].Value}", Kind.ItunesArtist, u);
+        if (TidalArtist().Match(u) is { Success: true } td) return new("Tidal", What.Artist, $"https://tidal.com/browse/artist/{td.Groups[1].Value}", Kind.PageMeta, u);
+        if (AmazonArtist().IsMatch(u)) return new("Amazon Music", What.Artist, u.Split('?', '#')[0], Kind.PageMeta, u);
+        if (YouTubeChannel().IsMatch(u)) return new(u.Contains("music.youtube", StringComparison.OrdinalIgnoreCase) ? "YouTube Music" : "YouTube", What.Artist, u.Split('?', '#')[0], Kind.PageMeta, u);
+        if (SoundCloudUser().Match(u) is { Success: true } sc && !SoundCloudNotUsers.Contains(sc.Groups[1].Value))
+            return new("SoundCloud", What.Artist, $"https://soundcloud.com/oembed?format=json&url={Uri.EscapeDataString("https://soundcloud.com/" + sc.Groups[1].Value)}", Kind.OEmbed, u);
+        if (BandcampArtist().Match(u) is { Success: true } bc && bc.Groups[1].Value is not ("www" or "daily")) return new("Bandcamp", What.Artist, $"https://{bc.Groups[1].Value}.bandcamp.com/", Kind.PageMeta, u);
+        return null;
+    }
+    static string ShortName(string host) => host.ToLowerInvariant() switch
+    {
+        var h when h.Contains("spotify") => "Spotify", var h when h.Contains("deezer") => "Deezer", var h when h.Contains("soundcloud") => "SoundCloud",
+        "apple.co" => "Apple Music", "tidal.link" => "Tidal", _ => "Amazon Music",
+    };
+
+    /// <summary>Where a short link may lead: only these hosts are read after it (a short link to anywhere else is not followed).</summary>
+    public static bool MusicHost(string url) => Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps && u.IsDefaultPort && u.UserInfo.Length == 0
+        && (u.Host.ToLowerInvariant() is var h) && (h is "open.spotify.com" or "www.deezer.com" or "deezer.com" or "music.apple.com" or "geo.music.apple.com" or "tidal.com" or "listen.tidal.com"
+            or "soundcloud.com" or "www.soundcloud.com" or "m.soundcloud.com" or "www.youtube.com" or "youtube.com" or "music.youtube.com" or "youtu.be" || h.StartsWith("music.amazon.", StringComparison.Ordinal));
+
+    /// <summary>An artist's or profile's name from the answer to <see cref="Other.FetchUrl"/>, or null.</summary>
+    public static string? NameOf(Other o, string body)
+    {
+        try
+        {
+            switch (o.How)
+            {
+                case Kind.DeezerArtist: return Clean((string?)JsonNode.Parse(body)?["name"]);
+                case Kind.ItunesArtist: return Clean((string?)(JsonNode.Parse(body)?["results"] as JsonArray)?.FirstOrDefault(x => (string?)x?["wrapperType"] == "artist")?["artistName"]);
+                case Kind.OEmbed: return Clean((string?)JsonNode.Parse(body)?["author_name"] ?? (string?)JsonNode.Parse(body)?["title"]);
+                default:
+                    var m = Regex.Match(body, @"<meta[^>]+property=""og:title""[^>]+content=""([^""]*)""", RegexOptions.IgnoreCase);
+                    var t = m.Success ? WebUtility.HtmlDecode(m.Groups[1].Value) : Regex.Match(body, @"<title>([^<]*)</title>", RegexOptions.IgnoreCase) is { Success: true } tt ? WebUtility.HtmlDecode(tt.Groups[1].Value) : null;
+                    return Clean(t is null ? null : Regex.Replace(t, @"\s*(?:[|·•-]\s*(?:Spotify|YouTube Music|YouTube|Apple Music|TIDAL|Tidal|Amazon Music|Bandcamp|Deezer)|on (?:Spotify|Apple Music|TIDAL|Amazon Music))\s*$", "", RegexOptions.IgnoreCase));
+            }
+        }
+        catch (Exception) { return null; }
+    }
+    static string? Clean(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+
+    /// <summary>A Deezer profile's public playlists (api.deezer.com/user/ID/playlists), each readable as a playlist link.</summary>
+    public static List<ProfileList> ProfileLists(string body)
+    {
+        try
+        {
+            return ((JsonNode.Parse(body)?["data"] as JsonArray) ?? []).Select(p => (Id: (long?)p?["id"], Name: (string?)p?["title"], N: (int?)p?["nb_tracks"] ?? 0))
+                .Where(p => p.Id is not null && !string.IsNullOrWhiteSpace(p.Name)).Select(p => new ProfileList(p.Name!, $"https://www.deezer.com/playlist/{p.Id}", p.N)).ToList();
+        }
+        catch (Exception) { return []; }
+    }
     public sealed record Found(string Artist, string Title, long DurationMs, string? ArtUrl);
 
     /// <summary>Services whose link is the very upload to play (flacie-ytdl reads it); the rest are looked up by name.</summary>

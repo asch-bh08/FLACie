@@ -2475,6 +2475,18 @@ private fun LinkResult(url: String, nav: PlayerNav, snap: PlayerSnap) {
                 for ((ar, ti, al) in a.tracks.take(100)) WebRow(ti, "Song · $ar", null, app.library.findSong(ti, ar), null,
                     onPlay = { playSong(ar, ti, al, 0, null, null) }, onDownload = { playSong(ar, ti, al, 0, null, null) })
             }
+            // an artist page: search for that artist (their songs and albums, from the library and the catalog), as the web opens their page
+            is com.ipodemu.library.LinkAnswers.Artist -> LaunchedEffect(a.name) { app.ui.searchQuery = a.name }
+            is com.ipodemu.library.LinkAnswers.Profile -> for ((name, link, n) in a.lists) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { app.ui.searchQuery = link }.padding(horizontal = 16.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        KitTxt(name, KitStyle.BODY, ipod = 17f, weight = FontWeight.Bold, maxLines = 3)
+                        KitTxt("$n ${if (n == 1) "song" else "songs"}", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim)
+                    }
+                    GlossPill("Import", { pendingImportLink = link; nav.push(Screen.Import) }, height = 36.dp)
+                }
+            }
             null -> if (reading) Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { TinySpin(Modifier.size(22.dp).semantics { contentDescription = "Reading the link" }, sc.accent) }
                 else KitTxt("FLACie couldn't read that link. Try the song's name instead.", KitStyle.SMALL, ipod = 14f, color = sc.onBgDim, modifier = Modifier.padding(16.dp))
         }

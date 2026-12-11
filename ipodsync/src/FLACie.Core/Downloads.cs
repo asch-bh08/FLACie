@@ -435,7 +435,7 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
     /// (<see cref="PeerRace"/>). The copy is filed next to [oldFile] in the same folder ("Artist - Title [Hi-Res].flac", or "Artist - Title.flac" for
     /// the lossless step), never on top of it. Null when nobody had one or nobody delivered.
     /// </summary>
-    public async Task<UpgradeCopy?> UpgradeAsync(string artist, string title, string album, long durationMs, string oldFile, bool lossless, CancellationToken ct = default, bool betterLossy = false)
+    public async Task<UpgradeCopy?> UpgradeAsync(string artist, string title, string album, long durationMs, string oldFile, bool lossless, CancellationToken ct = default, bool betterLossy = false, Func<SlskdFile, bool>? bad = null)
     {
         if (!cfg.SoulseekReady) return null;
         SlskdClient.Patiently();   // nobody is waiting on an upgrade: its searches get their whole time to find a lossless copy
@@ -448,6 +448,8 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
         // no lossless copy anywhere: for a streamed copy, the best lossy one (320 kbps first) is still better (owner, 9 Dec)
         var lossy = false;
         if (cands.Count == 0 && lossless && betterLossy) { cands = BetterLossy(SlskdClient.RankSong(found, artist, title, sec)); lossy = cands.Count > 0; }
+        // a file (or a peer) that sent a fake before is never asked again
+        if (bad is not null) cands = cands.Where(f => !bad(f)).ToList();
         if (cands.Count == 0) return null;
         var hit = await FetchFirst(sl, cands, _ => { }, ct, maxAtOnce: 2, patient: true);
         if (hit is null) return null;
@@ -458,7 +460,47 @@ public sealed class DownloadCoordinator(HttpClient http, WebCatalog catalog, Dow
         if (lossy && string.Equals(dest, oldFile, StringComparison.OrdinalIgnoreCase)) dest = dest[..dest.LastIndexOf('.')] + $" [320].{ext}";
         if (string.Equals(dest, oldFile, StringComparison.OrdinalIgnoreCase)) return null;
         var track = await FileAsync(hit, artist, title, album, 0, 0, durationMs, "", null, artist, null, ct, dest);
-        return track is null ? null : new UpgradeCopy(track, dest, hit.Size, lossy);
+        return track is null ? null : new UpgradeCopy(track, dest, hit.Size, lossy, hit.Username, hit.Filename);
+    }
+
+    /// <summary>
+    /// One look for lossless copies of several songs of one album (owner, 10 Dec: "search by album"): one Soulseek search for "artist album" instead
+    /// of one per song, each song matched to a lossless file by title and length (<see cref="SlskdClient.LosslessForSongs"/>), each peer's files
+    /// fetched in one batch, and each copy filed next to the song's old file. The answer lines up with [songs]: null for a song nobody had.
+    /// </summary>
+    public async Task<IReadOnlyList<UpgradeCopy?>> UpgradeAlbumAsync(string artist, string album, IReadOnlyList<(string Title, long DurationMs, string OldFile)> songs,
+        CancellationToken ct = default, Func<SlskdFile, bool>? bad = null)
+    {
+        var copies = new UpgradeCopy?[songs.Count];
+        if (!cfg.SoulseekReady || songs.Count == 0) return copies;
+        SlskdClient.Patiently();
+        var sl = Slskd;
+        var albumName = Regex.Replace(album, @"\s*[(\[][^)\]]*[)\]]", "").Trim();
+        var a = Matching.PrimaryArtist(artist);
+        var wanted = songs.Select(x => (x.Title, (int)(x.DurationMs / 1000))).ToList();
+        var picks = new SlskdFile?[songs.Count];
+        foreach (var query in new[] { $"{a} {albumName}".Trim(), albumName }.Distinct())
+        {
+            if (query.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length < 2) continue;
+            picks = SlskdClient.LosslessForSongs(await sl.SearchAsync(query, 20_000, enough: 80, ct: ct), artist, wanted, bad);
+            if (picks.Any(p => p is not null)) break;
+        }
+        foreach (var peer in Enumerable.Range(0, songs.Count).Where(i => picks[i] is not null).GroupBy(i => picks[i]!.Username))
+        {
+            var want = peer.ToList();
+            var arrived = await FetchBatch(sl, want.Select(i => picks[i]!).ToList(), _ => { }, ct);
+            foreach (var i in want.Where(i => arrived.Contains(picks[i]!)))
+            {
+                var hit = picks[i]!; var (title, ms, oldFile) = songs[i];
+                var ext = hit.Leaf.Contains('.') ? hit.Leaf[(hit.Leaf.LastIndexOf('.') + 1)..] : "flac";
+                var folder = oldFile.Replace('\\', '/') is var o && o.Contains('/') ? o[..o.LastIndexOf('/')] : "";
+                var dest = (folder.Length > 0 ? folder + "/" : "") + $"{Clean(artist)} - {Clean(WebCatalog.BaseTitle(title))}.{ext}";
+                if (string.Equals(dest, oldFile, StringComparison.OrdinalIgnoreCase)) continue;
+                var track = await FileAsync(hit, artist, title, album, 0, 0, ms, "", null, artist, null, ct, dest);
+                if (track is not null) copies[i] = new UpgradeCopy(track, dest, hit.Size, false, hit.Username, hit.Filename);
+            }
+        }
+        return copies;
     }
 
     /// <summary>The lossy copies worth more than a stream: 256 kbps and up (the peer's own number, else worked out from the size and length), best first.</summary>

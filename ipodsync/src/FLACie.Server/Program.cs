@@ -116,10 +116,11 @@ builder.Services.AddHostedService(sp =>
 {
     var sessions = sp.GetRequiredService<SessionStore>(); var hf = sp.GetRequiredService<IHttpClientFactory>(); var policy = sp.GetRequiredService<DownloadPolicy>();
     var guard = sp.GetRequiredService<StorageGuard>(); var jf = sp.GetRequiredService<JellyfinClient>(); var clients = sp.GetRequiredService<ClientRegistry>(); var catalog = sp.GetRequiredService<WebCatalog>();
-    return new UpgradeWorker(sp.GetRequiredService<UpgradeStore>(), sp.GetRequiredService<DownloadLog>(), () => policy.Allowed,
+    var store = sp.GetRequiredService<UpgradeStore>();
+    return new UpgradeWorker(store, sp.GetRequiredService<DownloadLog>(), () => policy.Allowed,
         id => sessions.Active.FirstOrDefault(s => s.Id == id), guard.Ok,
         s => new FileMoverClient(hf.CreateClient("downloads"), s.Services.FileMoverUrl, s.Services.FileMoverKey),
-        (s, e, lossless, ct) => new DownloadCoordinator(hf.CreateClient("downloads"), catalog, s.Services, hf.CreateClient("downloads-long")).UpgradeAsync(e.Artist, e.Title, e.Album, e.DurationMs, e.File, lossless, ct, betterLossy: lossless && UpgradeWorker.MayTakeBetterLossy(e)),
+        (s, e, lossless, ct) => new DownloadCoordinator(hf.CreateClient("downloads"), catalog, s.Services, hf.CreateClient("downloads-long")).UpgradeAsync(e.Artist, e.Title, e.Album, e.DurationMs, e.File, lossless, ct, betterLossy: lossless && UpgradeWorker.MayTakeBetterLossy(e), bad: f => store.IsFake(f.Username, f.Filename)),
         // Jellyfin looks again; the profile is saved, as the swap points the playlists at the new copy
         async s => { if (s.Jellyfin is { } a) { sp.GetRequiredService<LibraryScans>().Ask(a); try { await s.SaveAsync(jf); } catch (Exception) { } } },
         // what is still to play in this person's open players (a song about to be heard is upgraded first)
@@ -128,14 +129,19 @@ builder.Services.AddHostedService(sp =>
             try { return clients.All.Where(c => c.Session.Id == s.Id).SelectMany(c => c.Player.Queue.ToList().Skip(Math.Max(0, c.Player.Index))).Select(t => Matching.MatchKey(t)).ToHashSet(); }
             catch (InvalidOperationException) { return new HashSet<string>(); }   // a queue changing under us: the next pass reads it again
         },
-        sp.GetRequiredService<ILogger<UpgradeWorker>>(), UpgradeQuiet(sp));
+        sp.GetRequiredService<ILogger<UpgradeWorker>>(), UpgradeQuiet(sp),
+        // songs of one album on the list: one album search (owner, 10 Dec)
+        (s, group, ct) => new DownloadCoordinator(hf.CreateClient("downloads"), catalog, s.Services, hf.CreateClient("downloads-long"))
+            .UpgradeAlbumAsync(group[0].Artist, group[0].Album, group.Select(e => (e.Title, e.DurationMs, e.File)).ToList(), ct, f => store.IsFake(f.Username, f.Filename)));
 });
 // the library pass: lossy songs of the library's own (old rips, copies from before the upgrade list) go on the list a few an hour, when all is quiet
 builder.Services.AddHostedService(sp =>
 {
     var sessions = sp.GetRequiredService<SessionStore>(); var policy = sp.GetRequiredService<DownloadPolicy>(); var cleanup = sp.GetRequiredService<LibraryCleanupRun>();
     return new LibraryUpgradePass(sp.GetRequiredService<UpgradeStore>(), () => sessions.Active, s => s.Library.Songs, cleanup.MoverPath, () => policy.Allowed,
-        UpgradeQuiet(sp), sp.GetRequiredService<ILogger<LibraryUpgradePass>>());
+        UpgradeQuiet(sp), sp.GetRequiredService<ILogger<LibraryUpgradePass>>(),
+        // someone searched Soulseek for a song they wanted in the last ten minutes: the pass keeps to its few
+        () => SlskdClient.TappedWithin(TimeSpan.FromMinutes(10)));
 });
 // nobody is playing and nothing is downloading: the library pass only looks for its songs then, so it never takes bandwidth from someone listening
 static Func<bool> UpgradeQuiet(IServiceProvider sp)

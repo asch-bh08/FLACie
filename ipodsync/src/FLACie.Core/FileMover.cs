@@ -10,7 +10,12 @@ public sealed record ProbeFacts(string Codec, int SampleRate, int BitDepth, long
 /// <summary>What the Soulseek fetch of an upgrade filed: the playable track, its path under the file mover's root, and the size the peer said it is
 /// (the bytes on disk must match it before the old file is retired).</summary>
 /// <param name="BetterLossy">No lossless copy anywhere: a 320 kbps one, better than the streamed copy it replaces (owner, 9 Dec: "use the best quality can find").</param>
-public sealed record UpgradeCopy(Track Track, string File, long ExpectedBytes, bool BetterLossy = false);
+/// <param name="Peer">The Soulseek peer it came from, and <paramref name="RemoteFile"/> its file there: remembered when the copy turns out a fake.</param>
+public sealed record UpgradeCopy(Track Track, string File, long ExpectedBytes, bool BetterLossy = false, string? Peer = null, string? RemoteFile = null);
+
+/// <summary>The fake-lossless check of a file (the helper's spectrum.py, through the file mover's /probe): an MP3 written out as FLAC keeps the MP3's
+/// low-pass, a cliff in the spectrum at about 16 kHz (128 kbps) or 19-20 kHz (320 kbps). <see cref="CutoffHz"/> is where the cliff is.</summary>
+public sealed record SpectrumVerdict(bool Fake, int CutoffHz, double CliffDb);
 
 /// <summary>The parts of the file mover that smart downloads need beyond filing: whether it can retire a file (an older one can't), retiring one into
 /// <c>.flacie-replaced/</c>, and reading a file's real facts. The upgrade worker's tests use a fake.</summary>
@@ -27,6 +32,8 @@ public interface IFileMover
     /// <summary>The old file's artist, title, album, album artist, date, track, disc and cover onto [to], its audio untouched (10 Dec: the library
     /// fixer's corrections to a lossy file must survive its upgrade). False when it could not.</summary>
     Task<bool> CarryTagsAsync(string from, string to, CancellationToken ct = default) => Task.FromResult(false);
+    /// <summary>The fake-lossless check of a file; null when it could not be done (an older helper, an unreadable file): no verdict is not a fake.</summary>
+    Task<SpectrumVerdict?> SpectrumAsync(string path, CancellationToken ct = default) => Task.FromResult<SpectrumVerdict?>(null);
 }
 
 /// <summary>The real file mover (ipodsync/tools/filemove/server.py), at the address and key in the person's download services.</summary>
@@ -119,6 +126,21 @@ public sealed class FileMoverClient(HttpClient http, string url, string key) : I
             int I(string k) => j[k] is JsonValue v && v.TryGetValue<int>(out var i) ? i : 0;
             long L(string k) => j[k] is JsonValue v && v.TryGetValue<long>(out var i) ? i : 0;
             return new ProbeFacts(j["codec"]?.GetValue<string>() ?? "", I("sampleRate"), I("bitDepth"), L("size"), L("durationMs"));
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception) { return null; }
+    }
+
+    public async Task<SpectrumVerdict?> SpectrumAsync(string path, CancellationToken ct = default)
+    {
+        try
+        {
+            // the helper's /probe does it when asked ("spectrum": true); the file mover passes the body on as it is
+            using var req = Req(HttpMethod.Post, "/probe", new JsonObject { ["path"] = path, ["spectrum"] = true });
+            using var res = await http.SendAsync(req, ct);
+            if (!res.IsSuccessStatusCode || JsonNode.Parse(await res.Content.ReadAsStringAsync(ct)) is not JsonObject j || j["spectrum"] is not JsonObject sp) return null;
+            if (sp["cutoffHz"] is null) return null;   // too short to tell, or the check failed
+            return new SpectrumVerdict(sp["fake"]?.GetValue<bool>() == true, sp["cutoffHz"]!.GetValue<int>(), sp["cliffDb"]?.GetValue<double>() ?? 0);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception) { return null; }

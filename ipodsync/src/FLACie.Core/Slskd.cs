@@ -67,9 +67,15 @@ public sealed class SlskdClient(HttpClient http, string url, string apiKey)
     /// <summary>Marks the rest of the calling async method (and what it calls) as a sweep.</summary>
     public static void Patiently() => patient.Value = true;
 
+    /// <summary>When someone last searched Soulseek for a song they are waiting for (a tap, not a sweep), as Environment.TickCount64; 0 never.</summary>
+    static long lastTapAt;
+    /// <summary>Whether someone searched for a song they are waiting for in the last [within]: Soulseek is busy, so the library pass keeps to its few.</summary>
+    public static bool TappedWithin(TimeSpan within) => Interlocked.Read(ref lastTapAt) is var at && at > 0 && Environment.TickCount64 - at < within.TotalMilliseconds;
+
     public async Task<List<SlskdFile>> SearchAsync(string query, int timeoutMs = 15_000, int enough = 40, CancellationToken ct = default)
     {
         var asked = Environment.TickCount64; long spaced = 0;
+        if (!Patient) Interlocked.Exchange(ref lastTapAt, asked);
         var id = Guid.NewGuid().ToString();
         var text = Regex.Replace(Regex.Replace(query, @"[^\p{L}\p{N}' ]", " "), @"\s+", " ").Trim();
         // milliseconds: slskd hands the number straight to Soulseek.NET (its docs say seconds, but 15 ended every search after 15ms)
@@ -185,6 +191,22 @@ public sealed class SlskdClient(HttpClient http, string url, string apiKey)
         return matched.Where(f => (f.Lossless && !f.HiRes) || (!f.Lossless && (f.BitRate ?? 0) >= 320))
             .OrderByDescending(f => f.HasFreeUploadSlot && f.QueueLength == 0).ThenByDescending(f => f.Lossless).ThenByDescending(PeerScore)
             .DistinctBy(f => f.Username).ToList();
+    }
+
+    /// <summary>
+    /// The upgrade's album search (owner, 10 Dec: "search by album"): for each song, a lossless file from the album folders found, by the song rules
+    /// (<see cref="RankSong"/>: the title's words, no unasked version, the length within 12 s). The folder that covers the most songs goes first, so
+    /// most come from one peer in one batch; a song it lacks comes from the next folder. Null for a song no folder has. [bad]: files known to be fakes.
+    /// </summary>
+    public static SlskdFile?[] LosslessForSongs(IEnumerable<SlskdFile> files, string artist, IReadOnlyList<(string Title, int Sec)> songs, Func<SlskdFile, bool>? bad = null)
+    {
+        var picks = new SlskdFile?[songs.Count];
+        var folders = files.Where(f => f.Lossless && bad?.Invoke(f) != true).GroupBy(f => f.Username + "\0" + f.Folder)
+            .Select(g => songs.Select(s => RankSong(g, artist, s.Title, s.Sec).FirstOrDefault(f => f.Lossless)).ToArray())
+            .OrderByDescending(p => p.Count(f => f is not null)).ThenByDescending(p => p.FirstOrDefault(f => f is not null) is { } f ? PeerScore(f) : 0).ToList();
+        foreach (var folder in folders)
+            for (var i = 0; i < picks.Length; i++) picks[i] ??= folder[i];
+        return picks;
     }
 
     /// <summary>An album as whole folders from single peers: each candidate folder with, per tracklist entry, its best file.</summary>

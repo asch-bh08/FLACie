@@ -48,6 +48,32 @@ public static class UpgradeList
             .ToList();
 }
 
+/// <summary>
+/// Songs of one album on the list are looked for together (owner, 10 Dec: "search by album"): one Soulseek search for "artist album" and a lossless
+/// folder that covers them, instead of one search per song. Same person, same lead artist, same album once "(Remastered)" and the like are dropped.
+/// </summary>
+public static class UpgradeAlbums
+{
+    /// <summary>The most songs one album search looks for (a big box set is taken a part at a time).</summary>
+    public const int MaxGroup = 20;
+    /// <summary>Album names that are not one release: the songs in them are looked for one by one.</summary>
+    static readonly HashSet<string> NotAnAlbum = ["", "singles", "single", "unknown", "unknown album", "various", "misc", "music", "downloads"];
+
+    /// <summary>The album's key, or null for a song with no real album.</summary>
+    public static string? Key(UpgradeEntry e)
+    {
+        var album = System.Text.RegularExpressions.Regex.Replace(e.Album ?? "", @"\s*[(\[][^)\]]*[)\]]", "").Trim().ToLowerInvariant();
+        return NotAnAlbum.Contains(album) ? null : e.UserId + "\n" + Matching.MatchKey(album, e.Artist);
+    }
+
+    /// <summary>[e] and the songs among [due] from the same album (in [due]'s order), at most <see cref="MaxGroup"/>; just [e] when it has no album.</summary>
+    public static List<UpgradeEntry> Group(UpgradeEntry e, IEnumerable<UpgradeEntry> due)
+    {
+        if (Key(e) is not { } k) return [e];
+        return [e, .. due.Where(x => !ReferenceEquals(x, e) && Key(x) == k).Take(MaxGroup - 1)];
+    }
+}
+
 /// <summary>The upgrade list as saved in the data folder (<c>upgrades.json</c>). The entries handed out are the live ones: change one, then <see cref="Save"/>.</summary>
 public sealed class UpgradeStore
 {
@@ -88,6 +114,44 @@ public sealed class UpgradeStore
     public bool SwappedLately(string key, TimeSpan within) => swapped.TryGetValue(key, out var at) && DateTime.UtcNow - at < within;
     public void Save() { lock (gate) SaveLocked(); }
 
+    /// <summary>Soulseek files that turned out to be fakes (an MP3 written out as FLAC), as "peer\nfile", kept in <c>upgrade-fakes.json</c>: never
+    /// fetched again, and a peer with two of them is not asked for anything more.</summary>
+    public const string FakesName = "upgrade-fakes.json";
+    HashSet<string>? fakes;
+    HashSet<string> Fakes() => fakes ??= ReadFakes();
+    HashSet<string> ReadFakes()
+    {
+        try { var f = Path.Combine(Path.GetDirectoryName(file)!, FakesName); if (System.IO.File.Exists(f)) return System.Text.Json.JsonSerializer.Deserialize<HashSet<string>>(System.IO.File.ReadAllText(f)) ?? []; }
+        catch (Exception) { }
+        return [];
+    }
+
+    public void MarkFake(string peer, string remoteFile)
+    {
+        lock (gate)
+        {
+            if (!Fakes().Add(peer + "\n" + remoteFile)) return;
+            try
+            {
+                var f = Path.Combine(Path.GetDirectoryName(file)!, FakesName);
+                Directory.CreateDirectory(Path.GetDirectoryName(f)!);
+                System.IO.File.WriteAllText(f + ".tmp", System.Text.Json.JsonSerializer.Serialize(fakes));
+                System.IO.File.Move(f + ".tmp", f, true);
+            }
+            catch (Exception) { }
+        }
+    }
+
+    /// <summary>Whether this file is a known fake, or its peer has sent two.</summary>
+    public bool IsFake(string peer, string remoteFile)
+    {
+        lock (gate)
+        {
+            var all = Fakes();
+            return all.Contains(peer + "\n" + remoteFile) || all.Count(x => x.StartsWith(peer + "\n", StringComparison.Ordinal)) >= 2;
+        }
+    }
+
     void SaveLocked()
     {
         try
@@ -113,8 +177,15 @@ public sealed class UpgradeStore
 public sealed class UpgradeWorker(
     UpgradeStore store, DownloadLog log, Func<bool> allowed, Func<string, UserSession?> sessionOf, Func<UserSession, bool> roomFor,
     Func<UserSession, IFileMover> fileMover, Func<UserSession, UpgradeEntry, bool, CancellationToken, Task<UpgradeCopy?>> fetch, Func<UserSession, Task> rescan,
-    Func<UserSession, IReadOnlySet<string>>? queuedOf = null, ILogger<UpgradeWorker>? logger = null, Func<bool>? quiet = null) : BackgroundService
+    Func<UserSession, IReadOnlySet<string>>? queuedOf = null, ILogger<UpgradeWorker>? logger = null, Func<bool>? quiet = null,
+    Func<UserSession, IReadOnlyList<UpgradeEntry>, CancellationToken, Task<IReadOnlyList<UpgradeCopy?>>>? fetchAlbum = null) : BackgroundService
 {
+    /// <summary>Albums already searched for as a whole lately (their key, when): the songs that search did not find are then looked for one by one.</summary>
+    readonly Dictionary<string, DateTime> albumsTried = [];
+    static readonly TimeSpan AlbumRest = TimeSpan.FromDays(1);
+    /// <summary>A fake is turned away and the song looked for again this soon: another peer may well have the real thing.</summary>
+    public static readonly TimeSpan AfterFake = TimeSpan.FromMinutes(15);
+
     static readonly HashSet<string> Lossy = ["m4a", "mp3", "opus", "ogg", "aac", "webm", "wma", "mp4"];
 
     /// <summary>How long to wait before reading a just-arrived copy again when the file mover could not read it yet (10 Dec: five upgrades gave up at once).</summary>
@@ -190,19 +261,61 @@ public sealed class UpgradeWorker(
             var old = await fm.ProbeAsync(e.File, ct);
             if (old is { Gone: true }) { store.Remove(e); continue; }   // gone from the library: nothing left to upgrade
             if (old is null) continue;                                   // the file mover could not read it just now: another time
+            // its album mates on the list go with it: one album search instead of one per song
+            if (fetchAlbum is not null && UpgradeAlbums.Key(e) is { } album && !AlbumTried(album))
+            {
+                var mates = ordered.Where(x => x.S == s && (!x.E.FromLibrary || calm) && (x.E.OwnRip || LossyCopy(x.E))).Select(x => x.E);
+                var group = UpgradeAlbums.Group(e, mates);
+                if (group.Count > 1)
+                {
+                    albumsTried[album] = DateTime.UtcNow;
+                    if (await TryAlbumAsync(s, fm, group, old, ct) is { } said) return said;
+                }
+            }
             return await TryAsync(s, fm, e, old, ct);
         }
         return "idle: nothing due";
     }
 
+    bool AlbumTried(string album)
+    {
+        foreach (var k in albumsTried.Where(x => DateTime.UtcNow - x.Value > AlbumRest).Select(x => x.Key).ToList()) albumsTried.Remove(k);
+        return albumsTried.ContainsKey(album);
+    }
+
+    /// <summary>One album search for [group] ([group][0]'s old file already read as [first]). Null when it found none of them (the first song's own
+    /// search runs instead); otherwise what came of it. The songs it did not find stay due for their own searches.</summary>
+    async Task<string?> TryAlbumAsync(UserSession s, IFileMover fm, List<UpgradeEntry> group, ProbeFacts first, CancellationToken ct)
+    {
+        var copies = await fetchAlbum!(s, group, ct);
+        if (copies.All(c => c is null)) return null;
+        var swapped = 0;
+        for (var i = 0; i < group.Count && i < copies.Count; i++)
+        {
+            if (copies[i] is not { } copy) continue;
+            var e = group[i];
+            var old = i == 0 ? first : await fm.ProbeAsync(e.File, ct);
+            if (old is null || old.Gone) { await fm.RetireAsync(copy.File, ct); continue; }
+            var said = await ApplyAsync(s, fm, e, old, copy, true, ct);
+            if (said.StartsWith("swapped", StringComparison.Ordinal)) swapped++;
+            logger?.LogInformation("Upgrade (album): {Note}", said);
+        }
+        return $"album “{group[0].Album}” by {group[0].Artist}: {swapped} of {group.Count} swapped for lossless from one album search";
+    }
+
     async Task<string> TryAsync(UserSession s, IFileMover fm, UpgradeEntry e, ProbeFacts old, CancellationToken ct)
     {
-        var name = $"{e.Title} · {e.Artist}";
         // lossless first, Hi-Res only a bonus (owner, 10 Dec: "idc if it's not hi res, at least FLAC"; aim 80%+ of the library lossless): one search for
         // any lossless copy, a Hi-Res one preferred when it is there. It was a Hi-Res-only search first, then a lossless one: twice the asking for fewer finds
         var copy = await fetch(s, e, true, ct);
-        var lossless = copy is not null;
         if (copy is null) return Later(e, "no lossless copy on Soulseek yet");
+        return await ApplyAsync(s, fm, e, old, copy, true, ct);
+    }
+
+    /// <summary>A copy that arrived for [e]: read back and checked, then swapped in (or moved aside with the reason).</summary>
+    async Task<string> ApplyAsync(UserSession s, IFileMover fm, UpgradeEntry e, ProbeFacts old, UpgradeCopy copy, bool lossless, CancellationToken ct)
+    {
+        var name = $"{e.Title} · {e.Artist}";
         var facts = await fm.ProbeAsync(copy.File, ct);
         // a copy just moved into the library can't always be read at once: three more tries a few seconds apart before giving up on it
         for (var i = 0; i < 3 && facts is null; i++)
@@ -218,6 +331,19 @@ public sealed class UpgradeWorker(
             // the old file stays where it is; the copy that failed must not sit next to it as a second song in the library
             await fm.RetireAsync(copy.File, ct);
             return Later(e, why);
+        }
+        // a "lossless" file that is an MP3 written out as FLAC (owner, 10 Dec: "spectral fake check"): moved aside, its file never asked for again,
+        // and the song back on the list soon for a real copy from someone else
+        if (!copy.BetterLossy && await fm.SpectrumAsync(copy.File, ct) is { Fake: true } sp)
+        {
+            await fm.RetireAsync(copy.File, ct);
+            if (copy.Peer is { Length: > 0 } peer && copy.RemoteFile is { Length: > 0 } remote) store.MarkFake(peer, remote);
+            logger?.LogInformation("Upgrade: a fake lossless copy of {Name} from {Peer} (cut off at {Hz} Hz, {Db} dB cliff) was turned away", name, copy.Peer, sp.CutoffHz, sp.CliffDb);
+            e.Attempts++;
+            e.NextTry = DateTime.UtcNow + AfterFake;
+            e.LastNote = $"a fake lossless copy (an MP3 cut off at {sp.CutoffHz / 1000.0:0.#} kHz) was turned away; looking for a real one";
+            store.Save();
+            return $"{name}: {e.LastNote}";
         }
         // the old file's tags (as the library fixer left them) and cover onto the new copy; the sharer's own stay only where the old file had none
         if (!await fm.CarryTagsAsync(e.File, copy.File, ct))
@@ -287,6 +413,18 @@ public static class LibraryUpgrades
     /// <summary>Songs put on the list per person each pass. Only politeness to Soulseek and the file mover: over the weeks every song gets its turn.</summary>
     public const int PerPass = 3;
     public static readonly TimeSpan Every = TimeSpan.FromHours(1);
+    /// <summary>While frank is idle (nobody playing, nothing downloading, nobody searching Soulseek lately) a pass tops the list up to this many
+    /// waiting songs, every <see cref="IdleEvery"/>: 4,845 lossy songs took 67 days at three an hour. Soulseek is still asked politely: one search
+    /// at a time, two seconds apart (<see cref="SlskdClient"/>), and the worker's own pause between songs.</summary>
+    public const int IdlePerPass = 12;
+    public static readonly TimeSpan IdleEvery = TimeSpan.FromMinutes(15);
+
+    /// <summary>How many songs a pass puts on the list: none while someone plays, today's few while Soulseek is busy, and while idle enough to bring
+    /// the songs already waiting their turn ([waiting]) up to <see cref="IdlePerPass"/>.</summary>
+    public static int PassSize(bool quiet, bool slskdBusy, int waiting) => !quiet ? 0 : slskdBusy ? PerPass : Math.Max(0, IdlePerPass - waiting);
+
+    /// <summary>When the next pass runs.</summary>
+    public static TimeSpan NextPassIn(bool idle) => idle ? IdleEvery : Every;
     /// <summary>How long a song just swapped for lossless is left alone (until every account's view of the library has the new file).</summary>
     public static readonly TimeSpan SwappedRest = TimeSpan.FromDays(2);
     /// <summary>A song with no lossless copy anywhere is asked about again after this long (a rare record can turn up later).</summary>
@@ -342,8 +480,11 @@ public static class LibraryUpgrades
 /// the file exactly as it does for an old rip: verified first, the old file moved aside, never deleted.
 /// </summary>
 public sealed class LibraryUpgradePass(UpgradeStore store, Func<IEnumerable<UserSession>> everyone, Func<UserSession, IReadOnlyList<Track>> songsOf,
-    Func<Track, string?> moverPath, Func<bool> allowed, Func<bool> quiet, ILogger<LibraryUpgradePass>? logger = null) : BackgroundService
+    Func<Track, string?> moverPath, Func<bool> allowed, Func<bool> quiet, ILogger<LibraryUpgradePass>? logger = null, Func<bool>? slskdBusy = null) : BackgroundService
 {
+    /// <summary>Busy unless told otherwise: today's three an hour.</summary>
+    bool Busy() => slskdBusy?.Invoke() ?? true;
+
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
         // the Windows app's copy leaves this to the always-on server, as it does the upgrades themselves
@@ -353,7 +494,7 @@ public sealed class LibraryUpgradePass(UpgradeStore store, Func<IEnumerable<User
         {
             try { SeedOnce(); }
             catch (Exception e) { logger?.LogWarning(e, "Library upgrade pass failed"); }
-            try { await Task.Delay(LibraryUpgrades.Every, stop); } catch (OperationCanceledException) { break; }
+            try { await Task.Delay(LibraryUpgrades.NextPassIn(quiet() && !Busy()), stop); } catch (OperationCanceledException) { break; }
         }
     }
 
@@ -361,6 +502,7 @@ public sealed class LibraryUpgradePass(UpgradeStore store, Func<IEnumerable<User
     public int SeedOnce()
     {
         if (!allowed() || !quiet()) return 0;
+        var busy = Busy();
         var added = 0;
         foreach (var s in everyone().ToList())
         {
@@ -368,7 +510,11 @@ public sealed class LibraryUpgradePass(UpgradeStore store, Func<IEnumerable<User
             if (!s.Services.SoulseekReady || s.Loading) continue;
             var favs = s.Favorites.Select(f => Matching.MatchKey(f.Title, f.Artist)).ToHashSet();
             var plays = s.History.GroupBy(h => Matching.MatchKey(h.Title, h.Artist)).ToDictionary(g => g.Key, g => g.Count());
-            foreach (var e in LibraryUpgrades.Pick(s.Id, songsOf(s), moverPath, store.All(), favs, plays, LibraryUpgrades.PerPass, k => store.SwappedLately(k, LibraryUpgrades.SwappedRest)))
+            var now = DateTime.UtcNow;
+            var waiting = store.All().Count(e => e.UserId == s.Id && e.FromLibrary && e.NextTry <= now);
+            var size = LibraryUpgrades.PassSize(true, busy, waiting);
+            if (size == 0) continue;
+            foreach (var e in LibraryUpgrades.Pick(s.Id, songsOf(s), moverPath, store.All(), favs, plays, size, k => store.SwappedLately(k, LibraryUpgrades.SwappedRest)))
                 if (store.Add(e))
                 {
                     added++;

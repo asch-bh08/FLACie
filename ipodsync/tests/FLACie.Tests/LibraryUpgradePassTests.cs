@@ -106,7 +106,7 @@ public class LibraryUpgradePassTests : IDisposable
     public void A_pass_puts_a_few_songs_on_the_list_and_the_next_pass_the_next_few()
     {
         var r = Make();
-        r.Songs = Enumerable.Range(1, 10).Select(i => Song($"Song {i}", "mp3")).ToList();
+        r.Songs = Enumerable.Range(1, 40).Select(i => Song($"Song {i}", "mp3")).ToList();
         Assert.Equal(LibraryUpgrades.PerPass, r.Pass.SeedOnce());
         Assert.Equal(LibraryUpgrades.PerPass, r.Store.All().Count);
         Assert.Equal(LibraryUpgrades.PerPass, r.Pass.SeedOnce());
@@ -114,15 +114,15 @@ public class LibraryUpgradePassTests : IDisposable
     }
 
     [Fact]
-    public void Nothing_is_added_while_someone_is_playing_or_downloads_are_off()
+    public void Nothing_is_added_when_downloads_are_off_but_a_few_while_someone_is_playing()
     {
         var r = Make();
         r.Songs = [Song("A", "mp3")];
         r.Quiet = false;
+        Assert.Equal(1, r.Pass.SeedOnce());
+        r.Allowed = false; r.Songs = [Song("B", "mp3")];
         Assert.Equal(0, r.Pass.SeedOnce());
-        r.Quiet = true; r.Allowed = false;
-        Assert.Equal(0, r.Pass.SeedOnce());
-        Assert.Empty(r.Store.All());
+        Assert.Single(r.Store.All());
     }
 
     [Fact]

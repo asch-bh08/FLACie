@@ -242,7 +242,7 @@ public class UpgradeWorkerTests : IDisposable
     }
 
     // the library pass (owner, 9 Dec: "every song in the library should be able to have the chance to be lossless"): a lossy song of the library's own
-    // is looked for only while nobody is playing and nothing is downloading, and a song with no lossless copy anywhere is left alone for two weeks
+    // is looked for on all three lanes while nobody is playing and on one lane while someone is, and a song with no lossless copy anywhere is left alone for two weeks
 
     static UpgradeEntry FromLibrary(Rig r)
     {
@@ -251,14 +251,11 @@ public class UpgradeWorkerTests : IDisposable
     }
 
     [Fact]
-    public async Task A_library_song_waits_while_someone_is_playing_or_downloading()
+    public async Task A_library_song_is_looked_for_while_someone_is_playing_on_one_lane()
     {
-        var busy = true;
-        var r = Make(inLog: false, source: "", quiet: () => !busy);
+        // 11 Dec: it used to wait for quiet, which on a house where music plays all day meant a few songs a week; now one lane takes it anyway
+        var r = Make(inLog: false, source: "", quiet: () => false);
         FromLibrary(r);
-        Assert.StartsWith("idle", await r.Worker.RunOnceAsync(default));
-        Assert.Empty(r.Fetches);
-        busy = false;
         await r.Worker.RunOnceAsync(default);
         Assert.Equal([true], r.Fetches);   // the lossless race, as for any old rip
     }

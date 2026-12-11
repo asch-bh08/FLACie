@@ -26,8 +26,8 @@ public sealed class UpgradeEntry
     /// <summary>An old file of the library's own (a WMA or low bit rate rip) that an administrator put on the list on purpose: not in the download log,
     /// upgraded all the same (owner, 12 Nov: "Music for the Jilted Generation is low quality, it should be changed"). Its old file is moved aside like any other.</summary>
     public bool OwnRip { get; set; }
-    /// <summary>Put on the list by the library pass (<see cref="LibraryUpgradePass"/>), not by a download: looked for only while nobody is playing and
-    /// nothing is downloading, and left alone for two weeks after a look that found nothing.</summary>
+    /// <summary>Put on the list by the library pass (<see cref="LibraryUpgradePass"/>), not by a download: looked for with all three lanes while nobody is
+    /// playing or downloading, with one lane while someone is, and left alone for two weeks after a look that found nothing.</summary>
     public bool FromLibrary { get; set; }
 
     public string Key => Matching.MatchKey(Title, Artist);
@@ -165,8 +165,8 @@ public sealed class UpgradeStore
 }
 
 /// <summary>
-/// The one background worker that upgrades songs on the list (spec section 2), one song at a time, while downloads are allowed and the music storage
-/// has room. Each look asks Soulseek for Hi-Res copies only, with no time limit on a peer that is sending. A copy is filed next to the old file and read
+/// The one background worker that upgrades songs on the list (spec section 2), three songs (or albums) at a time since 11 Dec, while downloads are
+/// allowed and the music storage has room. Each look asks Soulseek for Hi-Res copies only, with no time limit on a peer that is sending. A copy is filed next to the old file and read
 /// back (ffprobe through the file mover): only when it is complete, the same length within 3 s and really Hi-Res is the old file retired (moved into
 /// <c>.flacie-replaced/</c> by the file mover, nothing deleted) and Jellyfin asked to look again. A copy that fails is moved aside instead and the old
 /// file stays. Nothing found: tried again after an hour, six hours, a day, then weekly. A YouTube or lossy copy with no Hi-Res anywhere on its first
@@ -191,6 +191,35 @@ public sealed class UpgradeWorker(
     /// <summary>How long to wait before reading a just-arrived copy again when the file mover could not read it yet (10 Dec: five upgrades gave up at once).</summary>
     public TimeSpan ReadBackWait { get; init; } = TimeSpan.FromSeconds(5);
 
+    /// <summary>Songs (or albums) worked on at once (owner, 11 Dec: "the FLAC upgrade needs to be quicker"; it was one at a time). Soulseek is still asked
+    /// politely whatever this is: <see cref="SlskdClient"/> lets one search start at a time, two seconds apart, whoever asks.</summary>
+    public const int Lanes = 3;
+    /// <summary>A lane's rest after it worked on something, before it takes the next (it was five seconds).</summary>
+    public static readonly TimeSpan BetweenSongs = TimeSpan.FromSeconds(1);
+    /// <summary>How often a lane with nothing to do looks again for anything that became due (it was five minutes).</summary>
+    public static readonly TimeSpan LookEvery = TimeSpan.FromMinutes(1);
+    /// <summary>A song whose old file the file mover could not read is left alone this long, with a note saying so, and the worker carries on with the
+    /// next song (11 Dec: 578 old rips were probed and skipped on every pass, which left nothing done).</summary>
+    public static readonly TimeSpan UnreadableRest = TimeSpan.FromHours(1);
+
+    /// <summary>Songs a lane is working on now, so two lanes never take the same one; and how many of them came from the library pass.</summary>
+    readonly HashSet<UpgradeEntry> inFlight = new(ReferenceEqualityComparer.Instance);
+    readonly object lanes = new();
+
+    /// <summary>Takes [e] for this lane: false when another lane has it, or (while someone plays) when another lane is already on a library song.</summary>
+    bool TryClaim(UpgradeEntry e, bool calm)
+    {
+        lock (lanes)
+        {
+            if (inFlight.Contains(e)) return false;
+            if (e.FromLibrary && !calm && inFlight.Any(x => x.FromLibrary)) return false;
+            inFlight.Add(e);
+            return true;
+        }
+    }
+
+    void Release(IEnumerable<UpgradeEntry> claimed) { lock (lanes) foreach (var e in claimed) inFlight.Remove(e); }
+
     /// <summary>A copy that can still be improved without Hi-Res: YouTube's, or any lossy file.</summary>
     /// <summary>Whether the lossless step may settle for a 320 kbps copy when there is no lossless one: only for a streamed copy (YouTube, SoundCloud), which
     /// is worse than that. Soulseek's own lossy copy was already the best its race had, and an old rip of the library's own is lossless or nothing (13 Nov).</summary>
@@ -209,6 +238,13 @@ public sealed class UpgradeWorker(
         // whatever an upgrade asks of Jellyfin waits behind anything someone is playing or looking at
         using var _ = JellyfinGate.Use(GatePriority.Background);
         try { await Task.Delay(TimeSpan.FromMinutes(2), stop); } catch (OperationCanceledException) { return; }
+        // lanes start a few seconds apart, so they do not all read the same list in the same breath
+        await Task.WhenAll(Enumerable.Range(0, Lanes).Select(i => Lane(i, stop)));
+    }
+
+    async Task Lane(int number, CancellationToken stop)
+    {
+        try { await Task.Delay(TimeSpan.FromSeconds(number * 3), stop); } catch (OperationCanceledException) { return; }
         while (!stop.IsCancellationRequested)
         {
             var did = false;
@@ -220,8 +256,8 @@ public sealed class UpgradeWorker(
             }
             catch (OperationCanceledException) { break; }
             catch (Exception e) { logger?.LogWarning(e, "Upgrade pass failed"); }
-            // straight on to the next song after one was worked on; otherwise a look every few minutes for anything that became due
-            try { await Task.Delay(did ? TimeSpan.FromSeconds(5) : TimeSpan.FromMinutes(5), stop); } catch (OperationCanceledException) { break; }
+            // straight on to the next song after one was worked on; otherwise a look every minute for anything that became due
+            try { await Task.Delay(did ? BetweenSongs : LookEvery, stop); } catch (OperationCanceledException) { break; }
         }
     }
 
@@ -245,43 +281,69 @@ public sealed class UpgradeWorker(
         }
         // the library pass is the slow, polite one: its songs wait while anyone is playing or downloading, asked once for the whole pass
         var calm = quiet?.Invoke() ?? true;
+        int unreadable = 0, busyLanes = 0;
         // a song in anyone's queue goes before everyone else's, keeping each person's own order
         foreach (var (e, s, _) in ordered.OrderByDescending(x => x.Queued).ToList())
         {
             ct.ThrowIfCancellationRequested();
-            if (e.FromLibrary && !calm) continue;
             if (!s.Services.SoulseekReady || !roomFor(s)) continue;
-            var fm = fileMover(s);
-            if (!await fm.CanRetireAsync(ct)) return "idle: the file mover has no /retire yet (it needs redeploying); the list is kept";
-            // the old file's tags and cover go onto the new copy (10 Dec: the library fixer's corrections must survive): never an upgrade without that
-            if (!await fm.CanCarryTagsAsync(ct)) return "idle: the file mover has no /carry-tags yet (it and the helper need redeploying); the list is kept";
-            if (!e.OwnRip && !log.For(e.UserId).Any(r => r.Done && r.File == e.File)) { store.Remove(e); continue; }
-            // a FLAC already (put on the list before 3 Dec, or swapped for a lossless copy since): nothing more to do on its own
-            if (!e.OwnRip && !LossyCopy(e)) { store.Remove(e); continue; }
-            var old = await fm.ProbeAsync(e.File, ct);
-            if (old is { Gone: true }) { store.Remove(e); continue; }   // gone from the library: nothing left to upgrade
-            if (old is null) continue;                                   // the file mover could not read it just now: another time
-            // its album mates on the list go with it: one album search instead of one per song
-            if (fetchAlbum is not null && UpgradeAlbums.Key(e) is { } album && !AlbumTried(album))
+            // a song another lane has; and while someone plays, library songs (the slow, polite ones) get one lane
+            if (!TryClaim(e, calm)) { busyLanes++; continue; }
+            var claimed = new List<UpgradeEntry> { e };
+            try
             {
-                var mates = ordered.Where(x => x.S == s && (!x.E.FromLibrary || calm) && (x.E.OwnRip || LossyCopy(x.E))).Select(x => x.E);
-                var group = UpgradeAlbums.Group(e, mates);
-                if (group.Count > 1)
+                var fm = fileMover(s);
+                if (!await fm.CanRetireAsync(ct)) return "idle: the file mover has no /retire yet (it needs redeploying); the list is kept";
+                // the old file's tags and cover go onto the new copy (10 Dec: the library fixer's corrections must survive): never an upgrade without that
+                if (!await fm.CanCarryTagsAsync(ct)) return "idle: the file mover has no /carry-tags yet (it and the helper need redeploying); the list is kept";
+                if (!e.OwnRip && !log.For(e.UserId).Any(r => r.Done && r.File == e.File)) { store.Remove(e); continue; }
+                // a FLAC already (put on the list before 3 Dec, or swapped for a lossless copy since): nothing more to do on its own
+                if (!e.OwnRip && !LossyCopy(e)) { store.Remove(e); continue; }
+                var old = await fm.ProbeAsync(e.File, ct);
+                if (old is { Gone: true }) { store.Remove(e); continue; }   // gone from the library: nothing left to upgrade
+                if (old is null)
                 {
-                    albumsTried[album] = DateTime.UtcNow;
-                    if (await TryAlbumAsync(s, fm, group, old, ct) is { } said) return said;
+                    // the file mover could not read it (a WMA it has no tags for, a drive asleep): put it back for an hour with the reason, and on to the next song
+                    e.NextTry = DateTime.UtcNow + UnreadableRest;
+                    e.LastNote = "the file mover could not read the old file just now; trying again in an hour";
+                    store.Save();
+                    unreadable++;
+                    continue;
                 }
+                // its album mates on the list go with it: one album search instead of one per song
+                if (fetchAlbum is not null && UpgradeAlbums.Key(e) is { } album && !AlbumTried(album))
+                {
+                    var mates = ordered.Where(x => x.S == s && (!x.E.FromLibrary || calm) && (x.E.OwnRip || LossyCopy(x.E))).Select(x => x.E);
+                    var group = UpgradeAlbums.Group(e, mates.Where(x => ReferenceEquals(x, e) || !InFlight(x)));
+                    // only the mates no other lane has go with it
+                    group = [.. group.Where(x => ReferenceEquals(x, e) || TryClaim(x, calm))];
+                    claimed.AddRange(group.Skip(1));
+                    if (group.Count > 1)
+                    {
+                        MarkAlbumTried(album);
+                        if (await TryAlbumAsync(s, fm, group, old, ct) is { } said) return said;
+                    }
+                }
+                return await TryAsync(s, fm, e, old, ct);
             }
-            return await TryAsync(s, fm, e, old, ct);
+            finally { Release(claimed); }
         }
-        return "idle: nothing due";
+        var why = unreadable > 0 ? $" ({unreadable} could not be read just now and wait an hour)" : busyLanes > 0 ? $" (the rest are with the other lanes)" : "";
+        return "idle: nothing due" + why;
     }
+
+    bool InFlight(UpgradeEntry e) { lock (lanes) return inFlight.Contains(e); }
 
     bool AlbumTried(string album)
     {
-        foreach (var k in albumsTried.Where(x => DateTime.UtcNow - x.Value > AlbumRest).Select(x => x.Key).ToList()) albumsTried.Remove(k);
-        return albumsTried.ContainsKey(album);
+        lock (albumsTried)
+        {
+            foreach (var k in albumsTried.Where(x => DateTime.UtcNow - x.Value > AlbumRest).Select(x => x.Key).ToList()) albumsTried.Remove(k);
+            return albumsTried.ContainsKey(album);
+        }
     }
+
+    void MarkAlbumTried(string album) { lock (albumsTried) albumsTried[album] = DateTime.UtcNow; }
 
     /// <summary>One album search for [group] ([group][0]'s old file already read as [first]). Null when it found none of them (the first song's own
     /// search runs instead); otherwise what came of it. The songs it did not find stay due for their own searches.</summary>
@@ -410,18 +472,20 @@ public sealed class UpgradeWorker(
 /// </summary>
 public static class LibraryUpgrades
 {
-    /// <summary>Songs put on the list per person each pass. Only politeness to Soulseek and the file mover: over the weeks every song gets its turn.</summary>
-    public const int PerPass = 3;
+    /// <summary>Songs put on the list per person each pass while someone is playing or searching Soulseek (a dozen an hour, which used to be none while
+    /// someone played and three while Soulseek was busy). Only politeness to Soulseek and the file mover: over the weeks every song gets its turn.</summary>
+    public const int PerPass = 12;
     public static readonly TimeSpan Every = TimeSpan.FromHours(1);
     /// <summary>While frank is idle (nobody playing, nothing downloading, nobody searching Soulseek lately) a pass tops the list up to this many
     /// waiting songs, every <see cref="IdleEvery"/>: 4,845 lossy songs took 67 days at three an hour. Soulseek is still asked politely: one search
     /// at a time, two seconds apart (<see cref="SlskdClient"/>), and the worker's own pause between songs.</summary>
-    public const int IdlePerPass = 12;
-    public static readonly TimeSpan IdleEvery = TimeSpan.FromMinutes(15);
+    public const int IdlePerPass = 60;
+    public static readonly TimeSpan IdleEvery = TimeSpan.FromMinutes(5);
 
-    /// <summary>How many songs a pass puts on the list: none while someone plays, today's few while Soulseek is busy, and while idle enough to bring
-    /// the songs already waiting their turn ([waiting]) up to <see cref="IdlePerPass"/>.</summary>
-    public static int PassSize(bool quiet, bool slskdBusy, int waiting) => !quiet ? 0 : slskdBusy ? PerPass : Math.Max(0, IdlePerPass - waiting);
+    /// <summary>How many songs a pass puts on the list: while idle enough to bring the songs already waiting their turn ([waiting]) up to
+    /// <see cref="IdlePerPass"/>; while someone plays or Soulseek is busy a dozen an hour (<see cref="PerPass"/>), never past that same top.</summary>
+    public static int PassSize(bool quiet, bool slskdBusy, int waiting) =>
+        Math.Max(0, !quiet || slskdBusy ? Math.Min(PerPass, IdlePerPass - waiting) : IdlePerPass - waiting);
 
     /// <summary>When the next pass runs.</summary>
     public static TimeSpan NextPassIn(bool idle) => idle ? IdleEvery : Every;
@@ -475,8 +539,8 @@ public static class LibraryUpgrades
 }
 
 /// <summary>
-/// The library pass: once an hour, while downloads are allowed, nobody is playing and nothing is downloading, a few lossy songs of each person's
-/// library go on the upgrade list (<see cref="LibraryUpgrades.Pick"/>). The <see cref="UpgradeWorker"/> then races Soulseek for a lossless copy and swaps
+/// The library pass: while downloads are allowed, up to sixty lossy songs of each person's library are put on the upgrade list every five minutes when
+/// nobody is playing or downloading (a dozen an hour when someone is; <see cref="LibraryUpgrades.Pick"/>). The <see cref="UpgradeWorker"/> then races Soulseek for a lossless copy and swaps
 /// the file exactly as it does for an old rip: verified first, the old file moved aside, never deleted.
 /// </summary>
 public sealed class LibraryUpgradePass(UpgradeStore store, Func<IEnumerable<UserSession>> everyone, Func<UserSession, IReadOnlyList<Track>> songsOf,
@@ -501,7 +565,8 @@ public sealed class LibraryUpgradePass(UpgradeStore store, Func<IEnumerable<User
     /// <summary>One pass: returns how many songs went on the list.</summary>
     public int SeedOnce()
     {
-        if (!allowed() || !quiet()) return 0;
+        if (!allowed()) return 0;
+        var calm = quiet();
         var busy = Busy();
         var added = 0;
         foreach (var s in everyone().ToList())
@@ -512,7 +577,7 @@ public sealed class LibraryUpgradePass(UpgradeStore store, Func<IEnumerable<User
             var plays = s.History.GroupBy(h => Matching.MatchKey(h.Title, h.Artist)).ToDictionary(g => g.Key, g => g.Count());
             var now = DateTime.UtcNow;
             var waiting = store.All().Count(e => e.UserId == s.Id && e.FromLibrary && e.NextTry <= now);
-            var size = LibraryUpgrades.PassSize(true, busy, waiting);
+            var size = LibraryUpgrades.PassSize(calm, busy, waiting);
             if (size == 0) continue;
             foreach (var e in LibraryUpgrades.Pick(s.Id, songsOf(s), moverPath, store.All(), favs, plays, size, k => store.SwappedLately(k, LibraryUpgrades.SwappedRest)))
                 if (store.Add(e))

@@ -50,6 +50,9 @@ public sealed class LibraryScans(Func<JellyfinAccount, Task<bool>> running, Func
         catch (Exception) { Volatile.Write(ref s.Waiting, 0); /* only administrators may start a scan; the next scheduled one still finds it */ }
     }
 
+    /// <summary>Whether Jellyfin is scanning now (the library sync waits for it to finish).</summary>
+    public Task<bool> RunningAsync(JellyfinAccount a) => running(a);
+
     /// <summary>Jellyfin's own "Scan Media Library" task is running.</summary>
     public static bool ScanRunning(JsonNode? tasks) =>
         tasks is JsonArray arr && arr.Any(t => t?["Key"]?.ToString() == "RefreshLibrary" && t["State"]?.ToString() == "Running");

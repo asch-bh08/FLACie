@@ -45,7 +45,7 @@ object Recommender {
             // Suggested: same artists/genres as what you play, but not played lately
             val favArtists = artistScore.entries.filter { it.key.lowercase() !in NOT_AN_ARTIST }.sortedByDescending { it.value }.take(8).map { it.key }.toSet()
             val favGenres = genreScore.entries.sortedByDescending { it.value }.take(4).map { it.key }.toSet()
-            val suggested = music.filter { it.path !in recentSet && (artistOf(it) in favArtists || it.genre.lowercase() in favGenres) }.pick(30)
+            val suggested = music.filter { it.path !in recentSet && (artistOf(it) in favArtists || it.genre.lowercase() in favGenres) }.pick(Int.MAX_VALUE).let { HomeShelves.spread(it, 2, 30) }
             if (suggested.size >= 5) out += Mix("suggested", "Suggested for You", "Based on what you play", suggested)
             // On Repeat / Rediscover
             val repeat = ud.plays.entries.filter { it.value >= 2 }.sortedByDescending { it.value }.mapNotNull { by[it.key] }.take(25)
@@ -54,7 +54,7 @@ object Recommender {
             if (old.size >= 3) out += Mix("rediscover", "Rediscover", "Favourites you haven't heard lately", old)
         }
         // Discover: never played
-        val unplayed = music.filter { (ud.plays[it.path] ?: 0) == 0 && it.path !in ud.favorites }.pick(30)
+        val unplayed = music.filter { (ud.plays[it.path] ?: 0) == 0 && it.path !in ud.favorites }.pick(Int.MAX_VALUE).let { HomeShelves.spread(it, 2, 30) }
         if (unplayed.size >= 5) out += Mix("discover", "Discover", "Songs you haven't played yet", unplayed)
         // Genre and decade shelves
         music.filter { it.genre.isNotEmpty() }.groupBy { it.genre.lowercase() }.entries.sortedByDescending { it.value.size }.take(4).forEach { (g, list) ->
@@ -90,9 +90,20 @@ object HomeShelves {
     private fun inMood(t: Track, m: Mood) = t.genre.isNotEmpty() && m.genres.any { t.genre.contains(it, true) }
     fun slot(nowMs: Long, hours: Int = 1) = nowMs / (3_600_000L * hours)
     private fun <T> Iterable<T>.seeded(seed: Long) = shuffled(java.util.Random(seed))
-    private fun spread(tracks: Iterable<Track>, per: Int, take: Int): List<Track> {
-        val seen = HashMap<String, Int>(); val out = ArrayList<Track>()
-        for (t in tracks) { val a = primaryArtist(t.artist); val n = (seen[a] ?: 0) + 1; seen[a] = n; if (n <= per) out.add(t); if (out.size >= take) break }
+    /** A shelf spread out (owner, 11 Dec: 7 of Discover's first 10 from one album): one song per album, [per] per artist, in the order given,
+     *  and never the same artist twice in a row while another is waiting. The web's HomeBuilder.Spread. */
+    internal fun spread(tracks: Iterable<Track>, per: Int, take: Int): List<Track> {
+        val seen = HashMap<String, Int>(); val albums = HashSet<String>(); val kept = ArrayList<Pair<Track, String>>()
+        for (t in tracks) {
+            val a = primaryArtist(t.artist); if ((seen[a] ?: 0) >= per) continue
+            if (t.album.isNotBlank() && !albums.add(a + "|" + t.album.trim().lowercase())) continue
+            seen[a] = (seen[a] ?: 0) + 1; kept.add(t to a); if (kept.size >= take * 2) break
+        }
+        val out = ArrayList<Track>(); var last = ""
+        while (kept.isNotEmpty() && out.size < take) {
+            var i = kept.indexOfFirst { it.second != last }; if (i < 0) i = 0
+            out.add(kept[i].first); last = kept[i].second; kept.removeAt(i)
+        }
         return out
     }
 

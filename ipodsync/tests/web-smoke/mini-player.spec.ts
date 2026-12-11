@@ -72,3 +72,25 @@ test('a window wider than it is tall shows one bar with the cover on the left', 
   for (const what of ['shuffle', 'repeat', 'heart', 'mic', 'play']) await expect(mp.locator(`[data-do="${what}"]`)).toBeVisible();
   await page.locator('#mp-frame').screenshot({ path: 'test-results/shots/mini-player-wide.png' });
 });
+
+test('the cover keeps its size whether the lyric line is one line, two lines or none (owner, 11 Dec)', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await signIn(page);
+  await page.goto('/artist/Aurora%20Vale');
+  await page.waitForTimeout(1500);
+  await page.getByRole('button', { name: 'Play', exact: true }).first().click();
+  await expect(page.locator('section.player')).toBeVisible({ timeout: 20_000 });
+  const mp = await startMini(page, 480, 720);
+  const boxes: string[] = [];
+  for (const line of ['I wanna roll with him', 'Po-po-po-poker face, fu-fu-fuck her face (mum-mum-mum-mah), po-po-po-poker face, mum-mum-mum-mah', '']) {
+    await page.evaluate((l) => {
+      const w = window as any;
+      w.flaciePip.setLyrics(w.__mp, l ? [{ t: 0, text: l }] : null);
+      w.flaciePip.paint(w.__mp, new Audio(), { title: 'Poker Face', artist: 'Lady Gaga', art: '' });
+    }, line);
+    await page.waitForTimeout(300);
+    boxes.push(JSON.stringify(await mp.locator('.mp-art').boundingBox()));
+  }
+  expect(new Set(boxes).size).toBe(1);
+});

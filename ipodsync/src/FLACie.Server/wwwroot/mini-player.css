@@ -11,8 +11,12 @@ body { margin: 0; color: #f4efe6; font: 14px system-ui, -apple-system, "Segoe UI
 .mp-title { display: block; font-size: 15px; white-space: normal; overflow-wrap: break-word; }
 .mp-artist { display: block; color: #c9c2b6; font-size: 12.5px; margin-top: 2px; white-space: normal; overflow-wrap: break-word; }
 /* the line being sung, whole: it wraps (up to three lines) instead of being cut off with "…" (owner, 30 Nov) */
-.mp-lyric { margin-top: 6px; font-size: 13px; line-height: 1.35; color: var(--np-accent, #e8774f); white-space: normal; overflow-wrap: anywhere; }
-.mp-lyric[hidden] { display: none; }
+.mp-lyric { display: block; margin-top: 6px; font-size: 13px; line-height: 1.35; color: var(--np-accent, #e8774f); white-space: normal; overflow-wrap: anywhere; }
+/* always two lines tall, sung or not, so the cover never grows or shrinks with the line (owner, 11 Dec, Poker Face); a longer line fades
+   at the bottom instead of a "…" */
+.mp-lyric { height: calc(2 * 1.35em); overflow: hidden; flex: none;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - .5em), transparent); mask-image: linear-gradient(#000 calc(100% - .5em), transparent); }
+.mp-lyric[hidden] { display: block; visibility: hidden; }
 .mp-seek { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; font-size: 11px; color: #c9c2b6; font-variant-numeric: tabular-nums; position: relative; }
 .mp-wave { grid-column: 2; grid-row: 1; width: 100%; height: 28px; }
 .mp-seek input { grid-column: 2; grid-row: 1; width: 100%; height: 28px; margin: 0; opacity: 0; cursor: pointer; }

@@ -434,3 +434,30 @@ object SleeveMotion {
     /** The background fields drift only while a song plays, with the app's animations on and the phone's animation scale above zero. */
     fun drifts(playing: Boolean, motionPref: Boolean, animatorScale: Float): Boolean = playing && motionPref && animatorScale > 0f
 }
+
+/**
+ * One song = one accent everywhere (owner, 11 Dec: "why is the seek bar and buttons orange and then a different colour in Now Playing"). The
+ * mini player read the small cover, Now Playing the big one, each starting from the orange default, so they could show different colours, and
+ * the bar stayed orange while its copy was still loading. Now the first reading of a cover is kept here and every place showing that cover takes
+ * it; a cover still loading starts from the last colours read instead of the orange default. Thread-safe; keeps the newest [size] covers.
+ */
+class CoverColourMemo(private val size: Int = 64) {
+    private val map = object : LinkedHashMap<String, Pair<SleeveColours, List<Int>>>(16, .75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<SleeveColours, List<Int>>>?) = this.size > this@CoverColourMemo.size
+    }
+    private var last: Pair<SleeveColours, List<Int>>? = null
+
+    @Synchronized operator fun get(key: String): Pair<SleeveColours, List<Int>>? = map[key]
+
+    /** Keeps [cols] for [key] unless a reading is already kept, and returns the one kept. */
+    @Synchronized fun remember(key: String, cols: SleeveColours, six: List<Int>): Pair<SleeveColours, List<Int>> {
+        val kept = map[key] ?: (cols to six).also { map[key] = it }
+        last = kept
+        return kept
+    }
+
+    /** What a place showing [key] starts from: its own colours if read, else the last ones read (null: nothing read yet). */
+    @Synchronized fun startFor(key: String?): Pair<SleeveColours, List<Int>>? = key?.let { map[it] } ?: last
+
+    companion object { val shared = CoverColourMemo() }
+}

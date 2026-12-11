@@ -162,15 +162,13 @@ fun Modifier.coverShadow(corner: Dp = 14.dp, elevation: Dp = 10.dp): Modifier =
 @Composable
 fun rememberCoverColours(artKey: String?): SleeveColours {
     val bmp = rememberArt(artKey, thumb = true)
-    var cols by remember { mutableStateOf(SleeveColours.DEFAULT) }
+    // the same colours Now Playing shows for this cover (CoverColourMemo); while it loads, the last ones read, never the orange default
+    var cols by remember(artKey) { mutableStateOf(CoverColourMemo.shared.startFor(artKey)?.first ?: SleeveColours.DEFAULT) }
     LaunchedEffect(bmp, artKey) {
-        if (bmp != null) cols = withContext(Dispatchers.Default) {
-            val small = android.graphics.Bitmap.createScaledBitmap(bmp, 24, 24, true)
-            val px = IntArray(24 * 24)
-            small.getPixels(px, 0, 24, 0, 0, 24, 24)
-            if (small !== bmp) small.recycle()
-            SleeveColours.extract(px)
-        } else if (artKey == null) cols = SleeveColours.DEFAULT
+        val kept = artKey?.let { CoverColourMemo.shared[it] }
+        if (kept != null) cols = kept.first
+        else if (bmp != null && artKey != null) cols = withContext(Dispatchers.Default) { coverReading(artKey, bmp) }.first
+        else if (artKey == null) cols = SleeveColours.DEFAULT
     }
     return cols
 }

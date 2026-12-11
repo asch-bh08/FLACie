@@ -12,6 +12,52 @@ window.flacie = (() => {
     return L > 0.18 ? "#1a120c" : "#ffffff";
   };
   window.flacieAccentFg = accentFg;
+  // the colours read from each cover (flacie.npAccent), shared by every element that shows it; the elements still waiting for theirs
+  const accentKnown = new Map(), accentWaiting = new Set(), accentBusy = new Set();
+  const ACCENT_DEFAULT = { a: 'rgb(232, 119, 79)', b: 'rgb(47, 93, 98)', from: 'default', ground: 'rgb(22, 58, 63)', tone: 'rgb(36, 82, 90)', tonefg: 'rgb(231, 243, 240)', pal: null };
+  // paints one element (null: no cover at all, the default). Design I adds the ground (the dark colour the cover fades into), the tone (tinted
+  // buttons and chips) and the text on the tone, all from the second colour
+  const accentPaint = (el, v) => {
+    v = v || ACCENT_DEFAULT;
+    const st = el.style;
+    st.setProperty('--np-accent', v.a); st.setProperty('--np-accent-2', v.b); st.setProperty('--ground', v.ground); st.setProperty('--tone', v.tone); st.setProperty('--tonefg', v.tonefg); el.dataset.accent = v.from;
+    // text on the accent: dark on a light accent, white on a dark one, so it always reads (WCAG AA)
+    const fg = accentFg(v.a); st.setProperty('--np-accent-fg', fg);
+    if (el === document.documentElement && v.from === 'cover') { st.setProperty('--accent', v.a); st.setProperty('--accent-2', v.a); st.setProperty('--accent-fg', fg); }
+    // every colour of the cover, for the background visualiser (owner, 10 Dec: "all the colours from the album art, not just one"); with no cover the glows use the two above
+    for (let k = 1; k <= 6; k++) if (v.pal) st.setProperty(`--pal-${k}`, v.pal[k - 1]); else st.removeProperty(`--pal-${k}`);
+  };
+  // reads a cover once (however many elements ask), then paints every element still showing it; an error tries again later, up to 6 times
+  const accentRead = (url, tries) => {
+    if (accentBusy.has(url)) return;
+    accentBusy.add(url);
+    const img = new Image();
+    const done = (v) => {
+      accentBusy.delete(url);
+      if (v) { accentKnown.set(url, v); if (accentKnown.size > 80) accentKnown.delete(accentKnown.keys().next().value); }
+      let still = false;
+      for (const el of [...accentWaiting]) {
+        if (!el.isConnected && el !== document.documentElement) { accentWaiting.delete(el); continue; }
+        if (el._accUrl !== url) continue;
+        if (v) { accentPaint(el, v); accentWaiting.delete(el); }
+        else if (tries < 6) still = true;
+        else { accentWaiting.delete(el); if (!el.dataset.accent) accentPaint(el, null); }   // never read: the default, if nothing is showing
+      }
+      if (!v && still) setTimeout(() => accentRead(url, tries + 1), Math.min(20000, 600 * 2 ** tries));
+    };
+    img.onerror = () => done(null);
+    img.onload = () => {
+      try {
+        const c = document.createElement('canvas'); c.width = c.height = 24;
+        const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, 24, 24);
+        const px = g.getImageData(0, 0, 24, 24).data;
+        const [one, two] = window.flacie.coverColours(px);
+        const col = (b, l, smax = .85) => { const [r, gg, bb] = window.flacie.rgbOf(b.h / 360, b.s ? Math.min(smax, b.s) : 0, l); return `rgb(${r}, ${gg}, ${bb})`; };
+        done({ a: col(one, .66), b: col(two, .32), from: 'cover', ground: col(two, .16, .5), tone: col(two, .26, .45), tonefg: col(two, .92, .4), pal: window.flacie.coverPalette(px) });
+      } catch { done(null); }
+    };
+    img.src = url;
+  };
   let baseVolume = 1, fadeGain = 1, loudGain = 1, xfadeGain = 1, xfadeSecs = 0, xfadeIn = false, xfadeOut = false, xfadeRaf = 0;
   // duckGain: the music under the DJ's clip (djPlay, djSay), applied after the rest is capped so the music always goes down by the same share
   let duckGain = 1;
@@ -1386,32 +1432,19 @@ window.flacie = (() => {
       };
       bar._ring = new ResizeObserver(draw); bar._ring.observe(bar); draw();
     },
+    // One song = one accent everywhere (owner, 11 Dec: the bar was orange while Now Playing was blue for the same song). Each cover is read once
+    // and the result shared by every element showing it (the page, the bar, Now Playing, the mini player). A read that fails (the cover still
+    // being fetched) keeps the colours already showing and tries again, instead of painting the orange default for good; a slow read of an
+    // earlier cover never paints over the one showing now.
     npAccent(el, url) {
-        // design I adds the ground (the dark colour the cover fades into), the tone (tinted buttons and chips) and the text on the tone, all from the second colour
-        const set = (a, b, from, ground, tone, tonefg) => { if (!el) return; if (flacie.metered()) el.dataset.calm = ''; const st = el.style; st.setProperty('--np-accent', a); st.setProperty('--np-accent-2', b); st.setProperty('--ground', ground); st.setProperty('--tone', tone); st.setProperty('--tonefg', tonefg); el.dataset.accent = from;
-            // text on the accent: dark on a light accent, white on a dark one, so it always reads (WCAG AA)
-            const fg = accentFg(a); st.setProperty('--np-accent-fg', fg);
-            if (el === document.documentElement && from === 'cover') { st.setProperty('--accent', a); st.setProperty('--accent-2', a); st.setProperty('--accent-fg', fg); } };
-        const fallback = () => {
-            set('rgb(232, 119, 79)', 'rgb(47, 93, 98)', 'default', 'rgb(22, 58, 63)', 'rgb(36, 82, 90)', 'rgb(231, 243, 240)');
-            if (el) for (let k = 1; k <= 6; k++) el.style.removeProperty(`--pal-${k}`);   // the glows fall back to the two colours above
-        };
-        if (!url) { fallback(); return; }
-        const img = new Image();
-        img.onerror = fallback;
-        img.onload = () => {
-            try {
-                const c = document.createElement('canvas'); c.width = c.height = 24;
-                const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, 24, 24);
-                const c2 = flacie.coverColours(g.getImageData(0, 0, 24, 24).data);
-                const col = (b, l, smax = .85) => { const [r, gg, bb] = flacie.rgbOf(b.h / 360, b.s ? Math.min(smax, b.s) : 0, l); return `rgb(${r}, ${gg}, ${bb})`; };
-                const [one, two] = c2;
-                set(col(one, .66), col(two, .32), 'cover', col(two, .16, .5), col(two, .26, .45), col(two, .92, .4));
-                // every colour of the cover, for the background visualiser (owner, 10 Dec: "all the colours from the album art, not just one")
-                flacie.coverPalette(g.getImageData(0, 0, 24, 24).data).forEach((c, k) => el.style.setProperty(`--pal-${k + 1}`, c));
-            } catch { fallback(); }
-        };
-        img.src = url;
+        if (!el) return;
+        if (flacie.metered()) el.dataset.calm = '';
+        el._accUrl = url || null;
+        if (!url) { accentPaint(el, null); return; }
+        const known = accentKnown.get(url);
+        if (known) { accentPaint(el, known); return; }
+        accentWaiting.add(el);
+        accentRead(url, 0);
     },
     // The cover's main colour and a second one, as [{ h, s }, { h, s }] (s 0: a plain neutral). The colour most of the cover is wins, helped
     // by how strong it is, so a small bright speck doesn't beat it (a black and green cover once got orange buttons). Hues are averaged round

@@ -92,16 +92,20 @@ public class UpgradeLosslessTests : IDisposable
     // ---- how many songs a library pass takes ----
 
     [Fact]
-    public void A_pass_takes_more_songs_while_frank_is_idle()
+    public void A_pass_takes_more_songs_while_frank_is_idle_and_some_even_while_someone_plays()
     {
-        Assert.Equal(0, LibraryUpgrades.PassSize(quiet: false, slskdBusy: false, waiting: 0));                // someone is playing: none
-        Assert.Equal(LibraryUpgrades.PerPass, LibraryUpgrades.PassSize(quiet: true, slskdBusy: true, waiting: 0));   // Soulseek busy: today's few
+        // someone is playing: a dozen an hour (it was none)
+        Assert.Equal(12, LibraryUpgrades.PassSize(quiet: false, slskdBusy: false, waiting: 0));
+        Assert.Equal(LibraryUpgrades.PerPass, LibraryUpgrades.PassSize(quiet: true, slskdBusy: true, waiting: 0));   // Soulseek busy
+        Assert.Equal(12, LibraryUpgrades.PerPass);
+        Assert.Equal(60, LibraryUpgrades.IdlePerPass);
         Assert.Equal(LibraryUpgrades.IdlePerPass, LibraryUpgrades.PassSize(quiet: true, slskdBusy: false, waiting: 0));
         // never piles up: songs still waiting their turn count against the pass
         Assert.Equal(LibraryUpgrades.IdlePerPass - 5, LibraryUpgrades.PassSize(quiet: true, slskdBusy: false, waiting: 5));
         Assert.Equal(0, LibraryUpgrades.PassSize(quiet: true, slskdBusy: false, waiting: 99));
-        Assert.True(LibraryUpgrades.IdlePerPass > LibraryUpgrades.PerPass);
-        Assert.True(LibraryUpgrades.NextPassIn(idle: true) < LibraryUpgrades.NextPassIn(idle: false));
+        Assert.Equal(0, LibraryUpgrades.PassSize(quiet: false, slskdBusy: false, waiting: 99));
+        Assert.Equal(TimeSpan.FromMinutes(5), LibraryUpgrades.NextPassIn(idle: true));
+        Assert.Equal(TimeSpan.FromHours(1), LibraryUpgrades.NextPassIn(idle: false));
     }
 
     [Fact]
@@ -110,11 +114,22 @@ public class UpgradeLosslessTests : IDisposable
         var store = new UpgradeStore(new DataPaths(Path.Combine(dir, "idle")));
         var s = new UserSession("jellyfin", new JellyfinAccount("http://jf.test", "u1", "Dad", "tok"), null) { Id = "u1" };
         new DownloadServices("http://slskd.test", "k", "downloads", "http://fm.test", "k", "", "", "").WriteTo(s.Profile);
-        var songs = Enumerable.Range(1, 40).Select(i => new Track($"http://jf.test/{i}", $"Song {i}", "Artist", "Album", "Artist", i, 1, 200_000, 0, null, 0, TrackSource.Jellyfin, $"/music/Artist/Song {i}.mp3")).ToList();
+        var songs = Enumerable.Range(1, 100).Select(i => new Track($"http://jf.test/{i}", $"Song {i}", "Artist", "Album", "Artist", i, 1, 200_000, 0, null, 0, TrackSource.Jellyfin, $"/music/Artist/Song {i}.mp3")).ToList();
         var pass = new LibraryUpgradePass(store, () => [s], _ => songs, t => t.FilePath![7..], () => true, () => true, slskdBusy: () => false);
         Assert.Equal(LibraryUpgrades.IdlePerPass, pass.SeedOnce());
         // the next pass tops the list up only to the idle size
         Assert.Equal(0, pass.SeedOnce());
+    }
+
+    [Fact]
+    public void A_library_pass_still_adds_a_few_while_someone_is_playing()
+    {
+        var store = new UpgradeStore(new DataPaths(Path.Combine(dir, "playing")));
+        var s = new UserSession("jellyfin", new JellyfinAccount("http://jf.test", "u1", "Dad", "tok"), null) { Id = "u1" };
+        new DownloadServices("http://slskd.test", "k", "downloads", "http://fm.test", "k", "", "", "").WriteTo(s.Profile);
+        var songs = Enumerable.Range(1, 100).Select(i => new Track($"http://jf.test/{i}", $"Song {i}", "Artist", "Album", "Artist", i, 1, 200_000, 0, null, 0, TrackSource.Jellyfin, $"/music/Artist/Song {i}.mp3")).ToList();
+        var pass = new LibraryUpgradePass(store, () => [s], _ => songs, t => t.FilePath![7..], () => true, () => false, slskdBusy: () => false);
+        Assert.Equal(LibraryUpgrades.PerPass, pass.SeedOnce());
     }
 
     // ---- the fake list ----
@@ -139,12 +154,18 @@ public class UpgradeLosslessTests : IDisposable
         public readonly List<string> Calls = [];
         public readonly Dictionary<string, ProbeFacts> Files = [];
         public readonly Dictionary<string, SpectrumVerdict> Spectra = [];
+        public readonly HashSet<string> Unreadable = [];
+        public int Probes;
         public Task<bool> CanRetireAsync(CancellationToken ct = default) => Task.FromResult(true);
         public Task<bool> CanCarryTagsAsync(CancellationToken ct = default) => Task.FromResult(true);
         public Task<bool> CarryTagsAsync(string from, string to, CancellationToken ct = default) { Calls.Add($"carry {from} -> {to}"); return Task.FromResult(true); }
         public Task<bool> RetireAsync(string path, CancellationToken ct = default) { Calls.Add("retire " + path); return Task.FromResult(Files.Remove(path)); }
-        public Task<ProbeFacts?> ProbeAsync(string path, CancellationToken ct = default) =>
-            Task.FromResult<ProbeFacts?>(Files.TryGetValue(path, out var f) ? f : new ProbeFacts("", 0, 0, 0, 0, Gone: true));
+        public Task<ProbeFacts?> ProbeAsync(string path, CancellationToken ct = default)
+        {
+            Interlocked.Increment(ref Probes);
+            if (Unreadable.Contains(path)) return Task.FromResult<ProbeFacts?>(null);
+            return Task.FromResult<ProbeFacts?>(Files.TryGetValue(path, out var f) ? f : new ProbeFacts("", 0, 0, 0, 0, Gone: true));
+        }
         public Task<SpectrumVerdict?> SpectrumAsync(string path, CancellationToken ct = default) { Calls.Add("spectrum " + path); return Task.FromResult(Spectra.TryGetValue(path, out var v) ? v : null); }
     }
 
@@ -155,6 +176,9 @@ public class UpgradeLosslessTests : IDisposable
         public readonly List<List<string>> Albums = [];
         public Func<UpgradeEntry, UpgradeCopy?> Single = _ => null;
         public Func<UpgradeEntry, UpgradeCopy?> FromAlbum = _ => null;
+        /// <summary>Held up inside a song's search, to see several songs being worked on at once.</summary>
+        public Func<UpgradeEntry, Task>? Hold;
+        public bool Quiet = true;
     }
 
     static readonly ProbeFacts Flac = new("flac", 44_100, 16, 30_000_000, 200_500);
@@ -176,8 +200,9 @@ public class UpgradeLosslessTests : IDisposable
         foreach (var e in entries) { store.Add(e); mover.Files[e.File] = new ProbeFacts("mp3", 44_100, 0, 8_000_000, 200_400); }
         Rig? rig = null;
         var worker = new UpgradeWorker(store, new DownloadLog(new DataPaths(d)), () => true, id => id == "u1" ? s : null, _ => true, _ => mover,
-            (_, e, _, _) => { rig!.Singles.Add(e.Title); return Task.FromResult(rig.Single(e)); },
+            async (_, e, _, _) => { lock (rig!.Singles) rig.Singles.Add(e.Title); if (rig.Hold is { } h) await h(e); return rig.Single(e); },
             _ => Task.CompletedTask,
+            quiet: () => rig!.Quiet,
             fetchAlbum: (_, group, _) => { rig!.Albums.Add(group.Select(g => g.Title).ToList()); return Task.FromResult<IReadOnlyList<UpgradeCopy?>>(group.Select(g => rig.FromAlbum(g)).ToList()); })
         { ReadBackWait = TimeSpan.Zero };
         rig = new Rig { Store = store, Mover = mover, Worker = worker };
@@ -261,5 +286,82 @@ public class UpgradeLosslessTests : IDisposable
         r.Mover.Files[a.File[..^4] + ".flac"] = new ProbeFacts("mp3", 44_100, 0, 30_000_000, 200_500);
         await r.Worker.RunOnceAsync(default);
         Assert.DoesNotContain(r.Mover.Calls, c => c.StartsWith("spectrum"));
+    }
+
+    // ---- why 578 due old rips were never worked on (11 Dec): a file the mover could not read was skipped, silently, on every pass ----
+
+    [Fact]
+    public async Task A_song_that_cannot_be_read_is_put_back_with_a_note_and_the_next_song_is_worked_on()
+    {
+        var a = E("Unreadable", album: "A1"); a.FromLibrary = false; a.AddedAt = DateTime.UtcNow.AddDays(-9);
+        var b = E("Fine", album: "B1"); b.FromLibrary = false;
+        var r = Make(a, b);
+        r.Mover.Unreadable.Add(a.File);
+        var note = await r.Worker.RunOnceAsync(default);
+        Assert.Equal(["Fine"], r.Singles);                                  // it carried on to the next song in the same pass
+        Assert.DoesNotContain("idle", note);
+        Assert.True(a.NextTry > DateTime.UtcNow.AddMinutes(30));            // not looked at again every pass
+        Assert.Contains("read", a.LastNote);
+        // and the next pass does not probe it again
+        var probes = r.Mover.Probes;
+        await r.Worker.RunOnceAsync(default);
+        Assert.Equal(probes, r.Mover.Probes);
+    }
+
+    // ---- several songs at once ----
+
+    [Fact]
+    public void The_worker_runs_three_lanes_a_second_apart_and_looks_every_minute()
+    {
+        Assert.Equal(3, UpgradeWorker.Lanes);
+        Assert.Equal(TimeSpan.FromSeconds(1), UpgradeWorker.BetweenSongs);
+        Assert.Equal(TimeSpan.FromMinutes(1), UpgradeWorker.LookEvery);
+    }
+
+    static async Task Within(Task t) { if (await Task.WhenAny(t, Task.Delay(10_000)) != t) throw new TimeoutException("the lanes did not work at once"); await t; }
+
+    [Fact]
+    public async Task Three_lanes_work_on_three_different_songs_at_once()
+    {
+        var r = Make(E("One", album: "A1"), E("Two", album: "A2"), E("Three", album: "A3"), E("Four", album: "A4"));
+        var started = 0; var all = new TaskCompletionSource();
+        r.Hold = _ => { if (Interlocked.Increment(ref started) == 3) all.TrySetResult(); return all.Task; };   // nobody finishes until three are in
+        var lanes = Enumerable.Range(0, 3).Select(_ => r.Worker.RunOnceAsync(default)).ToArray();
+        await Within(Task.WhenAll(lanes));
+        Assert.Equal(3, r.Singles.Distinct().Count());                      // never the same song twice
+        Assert.Equal(3, r.Store.All().Count(e => e.Attempts == 1));
+    }
+
+    [Fact]
+    public async Task While_someone_is_playing_only_one_lane_works_on_library_songs()
+    {
+        var r = Make(E("One", album: "A1"), E("Two", album: "A2"), E("Three", album: "A3"));
+        r.Quiet = false;
+        var release = new TaskCompletionSource();
+        r.Hold = _ => release.Task;
+        var first = r.Worker.RunOnceAsync(default);
+        while (r.Singles.Count == 0) await Task.Delay(10);
+        var second = await r.Worker.RunOnceAsync(default);                  // a second lane finds nothing it may take
+        Assert.StartsWith("idle", second);
+        Assert.Single(r.Singles);
+        release.SetResult();
+        await Within(first);
+    }
+
+    [Fact]
+    public async Task A_song_someone_asked_for_is_worked_on_while_someone_plays_alongside_a_library_song()
+    {
+        var own = E("Mine", album: "A9"); own.FromLibrary = false;
+        var r = Make(E("One", album: "A1"), own);
+        r.Quiet = false;
+        var release = new TaskCompletionSource();
+        r.Hold = _ => release.Task;
+        var first = r.Worker.RunOnceAsync(default);
+        while (r.Singles.Count == 0) await Task.Delay(10);
+        var second = r.Worker.RunOnceAsync(default);
+        while (r.Singles.Count < 2) await Task.Delay(10);
+        release.SetResult();
+        await Within(Task.WhenAll(first, second));
+        Assert.Equal(2, r.Singles.Distinct().Count());
     }
 }

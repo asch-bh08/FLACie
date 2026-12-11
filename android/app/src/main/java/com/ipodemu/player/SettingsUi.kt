@@ -51,7 +51,8 @@ private val VIEW_NAMES = listOf("Modern Player", "Device", "Wheel Fullscreen", "
 @Composable
 fun SettingsScreen(nav: PlayerNav, dashboard: Boolean = false) {
     // Settings is drawn on the flat dark palette in every mode, so its text must come from that palette too (the light iPod Player skin has dark ink: unreadable on these cards)
-    androidx.compose.runtime.CompositionLocalProvider(LocalScheme provides remember { buildModernScheme(null) }) { SettingsBody(nav, dashboard) }
+    // its panels come in one after another as it opens (the overhaul, 10 Dec; SetPanel takes its place from LocalEntrance)
+    androidx.compose.runtime.CompositionLocalProvider(LocalScheme provides remember { buildModernScheme(null) }, LocalEntrance provides rememberScreenEntrance()) { SettingsBody(nav, dashboard) }
 }
 
 @Composable
@@ -519,7 +520,7 @@ internal fun SetPanel(title: String, hint: String?, content: @Composable () -> U
     if (LocalSetQuery.current.isNotBlank()) { Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) { content() }; return }
     // the "popups" look: each panel a DJ panel card (the playing song's dark ground, 22 dp corners, an accent rim); off: the plain surface
     val dj = if (Looks.on("popups")) popupColours() else null
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth()
+    Column(Modifier.panelEntrance().padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth()
         .then(if (dj != null) Modifier.clip(RoundedCornerShape(22.dp)).drawBehind { drawRect(Brush.verticalGradient(listOf(dj.top(), dj.bottom()), endY = 420.dp.toPx())) }.border(1.dp, dj.accent().copy(alpha = .24f), RoundedCornerShape(22.dp))
             else Modifier.clip(RoundedCornerShape(20.dp)).background(Palette.surface).border(1.dp, Palette.line, RoundedCornerShape(20.dp)))
         .padding(vertical = 16.dp)) {

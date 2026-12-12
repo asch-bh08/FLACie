@@ -1,5 +1,9 @@
 # Team log (newest at the top; see TEAM.md)
 
+## 12 Dec 12:20 Local
+- b149.52 released (target 6c83e23f; smoke 29/29, search 7/7, link 5/5): More to play chip, Keep N offline, Theme, Select songs.
+- Owner 12:10: "Jellyfin down fix it?" Jellyfin is healthy on frank (local /health 200); the Proxmox host's Tailscale node hms-jellyfin has been offline ~13 h, so https://hms-jellyfin.tailb05910.ts.net (and :10000 via its Caddy) fail. Needs `systemctl restart tailscaled` / `tailscale up` on the host (no keys there). Offered a stopgap: serve Jellyfin from frank's Tailscale (needs OK).
+
 ## 12 Dec 11:40 Local (unattended)
 - Web 37836181 live (10:36 server clock, 0 errors): search chip "More to play" (was Downloadable, web + phone), lyric lines say "Play from this line". Phone since b149.51 (next beta): Keep N offline, Theme, Select songs, More to play. Parity list: 94 boxes open, several only notes.
 

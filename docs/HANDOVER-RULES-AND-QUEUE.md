@@ -75,7 +75,7 @@ Read this first in every session, on either account. It is the one list. The det
 - Never invent owner quotes.
 
 ## Queue (owner's order; ✔ = done, with where)
-- [ ] **0j** (owner, 12 Dec ~12:10): "Jellyfin down fix it?" Jellyfin is fine on frank; the Proxmox host's Tailscale (hms-jellyfin) is offline since ~22:00 11 Dec. Owner to run `systemctl restart tailscaled` (then `tailscale up` if logged out) on the host; stopgap via frank's Tailscale offered, waiting for OK.
+- [ ] **0j** (owner, 12 Dec ~12:10): "Jellyfin down fix it?" Jellyfin is fine on frank; the Proxmox host's Tailscale (hms-jellyfin) is offline since ~22:00 11 Dec. Owner to run `systemctl restart tailscaled` (then `tailscale up` if logged out) on the host; stopgap via frank's Tailscale offered, waiting for OK. 12 Dec ~13:30: owner: "Please just fix it", "it's in edge use control pc". Proxmox UI is https://192.168.1.182:8006 (this PC is on the LAN); Edge control needs the one-time computer-use setup sent from the app on this PC (not Remote Control); the pane needs an approval there too. Blocked until the owner is at the PC or someone restarts the box.
 **Now: web live = de7b326d (11 Dec 22:48). Phone beta = b149.42 (11 Dec 22:55).**
 - [ ] **1e** (owner, 11 Dec 20:39, after the fold Now Playing shot): "Why are the buttons spaced like that make use of the space better same for normal phone view". Phone Now Playing, fold and normal phone; web too (one app).
   - Owner, 11 Dec ~23:05: "Keep as is (A) but I meant like on some ss there was gaps at the bottom and badly used space". So: keep the buttons (A); find and fill empty bands at the bottom of screens (phone and web).

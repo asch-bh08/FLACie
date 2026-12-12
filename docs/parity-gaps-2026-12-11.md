@@ -61,10 +61,10 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 
 ## Search
 
-- [ ] Search: **Did you mean "<spelling>"?** button (corrected text goes into the box) (web: ResultSections.razor:75, ExploreBar.razor:28; phone: ExploreUi.kt:176 only the closest note) → port `Matching.Suggest` (C# FLACie.Core) to a Kotlin twin and show the button on Search and Explore lists.
+- [x] Search: **Did you mean "<spelling>"?** button (corrected text goes into the box) (web: ResultSections.razor:75, ExploreBar.razor:28; phone: ExploreUi.kt:176 only the closest note) → port `Matching.Suggest` (C# FLACie.Core) to a Kotlin twin and show the button on Search and Explore lists. — done b149.43
 - [ ] Search: web shows "Nothing matches" / "Nothing in your library matches “q”" and keeps the catalog rows; phone says "Nothing in your library or the catalog matches “q”" (web: ResultSections.razor:36,300; phone: PlayerUi.kt:2811) → one wording; the web's two-line version (library-only vs everywhere) is clearer.
 - [ ] Search: "Online results are paused for a moment: that was a lot of searches in one minute. Your library's results are still here." notice when the catalog rate limit hits; phone shows nothing (web: Search.razor:77; phone: not found) → show the same line when the catalog call is refused/slow instead of silently dropping the online rows.
-- [ ] Search: **Show fewer songs** after expanding the library songs; phone has "Show N more" but never collapses (web: ResultSections.razor:318; phone: PlayerUi.kt:3432 `ShowMoreRow`, 2830 `songsExpanded`) → add "Show fewer songs" once expanded.
+- [x] Search: **Show fewer songs** after expanding the library songs; phone has "Show N more" but never collapses (web: ResultSections.razor:318; phone: PlayerUi.kt:3432 `ShowMoreRow`, 2830 `songsExpanded`) → add "Show fewer songs" once expanded. — done b149.44
 - [ ] Search copies: web label "Other versions (N)" under the song list; phone "Other copies to download (N)" / "Hide other copies" (web: Search.razor:105; phone: PlayerUi.kt:3067) → "Other versions (N)" / hide on tap; no "download".
 - [ ] Search idle line: web "…Type to search; anything you don't have shows up under More music, ready to download." phone same sentence (web: Search.razor:22; phone: PlayerUi.kt:3787) → both sides should drop "ready to download" and say e.g. "Type to search; anything you don't have yet shows up too." (web-side fix as well).
 - [ ] Search Hi-Res: web "Get a Hi-Res copy?" (song menu) but "Download “x” in Hi-Res?" in search; phone "✦ Hi-Res download…" / "Download in Hi-Res?" / "Download Hi-Res" (web: Search.razor:363-369, SongMenu "Get a Hi-Res copy?"; phone: PlayerUi.kt:2795-2797 vs 748) → use the song menu's "Get a Hi-Res copy?" and "Get Hi-Res" in search on both sides.
@@ -87,22 +87,22 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 
 - [ ] Explore tabs: web has Overview, Songs, Albums, Artists, Genres, Charts as links (Charts on the server only); phone has the same as chips inside one screen (web: MusicTabs.razor:10; phone: ExploreUi.kt:141) → no gap; web **Overview** shows "Recently added songs / albums" shelves and genres with See all; phone's idle Search page only has chips and genre buttons (web: ResultSections.razor:309-340; phone: PlayerUi.kt:3782-3830) → add Recently added songs and Recently added albums shelves to the phone's Search idle page.
 - [ ] Explore filters: web has Quality chips, Decade, Genre (top genres + "More genres"), and the "Audio specs" drawer; phone has the same chips and "Custom audio specs" (web: ExploreBar.razor:60-90; phone: ExploreUi.kt:161-173) → web calls the drawer "Audio specs", phone "Custom audio specs"; pick one (web's "Custom audio specs" is also the aria label, so keep the phone's).
-- [ ] Explore sort: web has "Best match" when a query is typed; phone has no "Best match" (web: ExploreBar.razor sort options; phone: ExploreUi.kt:56-59) → add "Best match" as the default sort while text is typed.
-- [ ] Explore: web has **Clear filters** on the empty state of Albums/Songs/Artists ("Nothing matches these filters. Try fewer, or start again with everything.") (web: Albums.razor:11; phone: ExploreUi.kt:213,221-223 only the first half) → add the second sentence and a "Clear filters" button.
+- [x] Explore sort: web has "Best match" when a query is typed; phone has no "Best match" (web: ExploreBar.razor sort options; phone: ExploreUi.kt:56-59) → add "Best match" as the default sort while text is typed. — Overview-only on the web; the phone Overview has no sort menu and already ranks by match: fine
+- [x] Explore: web has **Clear filters** on the empty state of Albums/Songs/Artists ("Nothing matches these filters. Try fewer, or start again with everything.") (web: Albums.razor:11; phone: ExploreUi.kt:213,221-223 only the first half) → add the second sentence and a "Clear filters" button. — done 12 Dec
 - [ ] Genre page: web "No songs with this genre." and "None of your songs have a genre tag yet. Songs show up here once their files say what genre they are."; phone has no matching text (web: Genre.razor, Genres.razor; phone: PlayerUi.kt:1462 "Nothing here yet") → use the web's lines.
 - [ ] Library tab: web "Your library" tiles Favourites, Playlists, then "Your playlists" covers (12), Browse (Artists, Albums, Songs, Genres), "Where your music is" (web: LibraryHome.razor:12-59; phone: Modern.kt:225-335) → phone adds Recent, New songs, Offline, Voice memos (phone-only, good). Web "All N" / "New playlist" button on the playlists header: confirm the phone has the same two-state button.
 - [ ] Library tiles: web has the playlists count line "None yet. Make one here, tick songs in any list, or save what is playing from Up next." and so does the phone (matches).
 
 ## Artist page
 
-- [ ] Artist: web shows **Albums** (grid) and **Lists with <artist> in**; phone shows only a song list (web: Artist.razor:35-37; phone: PlayerUi.kt:1908 + `SongList`) → add an Albums row and the "Lists with <artist> in" row (the phone already has `featuring()` in FlacieWebClient.kt:225 and the row in search PlayerUi.kt:3151).
+- [x] Artist: web shows **Albums** (grid) and **Lists with <artist> in**; phone shows only a song list (web: Artist.razor:35-37; phone: PlayerUi.kt:1908 + `SongList`) → add an Albums row and the "Lists with <artist> in" row (the phone already has `featuring()` in FlacieWebClient.kt:225 and the row in search PlayerUi.kt:3151). — done b149.43
 - [ ] Artist: web artist hero is a round picture with Play, Shuffle, Share and the facts line "N albums · N songs · length" (web: Artist.razor:19-31; phone: PlayerUi.kt:2169-2200) → the phone's facts line has the formats instead of albums count; add "N albums" and drop the formats here (web also lists formats only on albums).
 - [ ] Artist: web has an empty-state "This artist isn't in your library." with an "All artists" button; phone pops back or shows nothing (web: Artist.razor:7; phone: PlayerUi.kt:1908) → add the same state.
 
 ## Album page
 
 - [x] Album: web has **Fetch all N** (slot) for the missing songs, greyed rows with live state, per-row Fetch; phone has "Download all" and greyed missing rows (web: Album.razor:33-37; phone: PlayerUi.kt:1932-1990, `albumMissing`) → rename phone's "Download all" / "Download" to "Fetch all N" / "Fetch" (same word as web), and keep the auto-fetch note. — done 12 Dec (Fetch all N / Fetch)
-- [ ] Album: web artist name is a link to the artist page under the title; phone shows it as plain text (web: Album.razor:25; phone: PlayerUi.kt `DetailHeader` line1) → make the artist name tappable.
+- [x] Album: web artist name is a link to the artist page under the title; phone shows it as plain text (web: Album.razor:25; phone: PlayerUi.kt `DetailHeader` line1) → make the artist name tappable. — done b149.44
 - [ ] Album: web facts line "year · N songs · length"; phone adds formats (FLAC / MP3) (web: Album.razor Facts; phone: PlayerUi.kt:1925) → web should add formats (phone is richer). Web-side fix.
 - [ ] Album: phone has "Keep offline" chip on albums; web has none (listed under phone-only).
 - [ ] Album: web empty state "This album isn't in your library." with an "All albums" button (web: Album.razor:7; phone: not found) → add.
@@ -113,8 +113,8 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 - [ ] Playlist: web empty state "Nothing in this playlist yet. Use the ⋯ menu on any song and pick “Add to playlist”." plus a **Find songs to add** button; phone "Nothing in this playlist yet. Use a song's menu and pick Add to playlist" (web: Playlist.razor:107; phone: PlayerUi.kt:1971) → same sentence and add the button (opens Songs).
 - [ ] Favourites: web empty state "No favourites yet. Tap the heart beside any song and it waits for you here." plus a **Browse songs** button; phone "Tap the heart on a song to add it here" (web: Favorites.razor:51; phone: PlayerUi.kt:1968) → same lines and button.
 - [ ] Recent / Recently added: phone empty lines ("Songs you play show up here", "New music you get shows up here. Search for…") have no web twin (web has no page); see "phone has, web lacks".
-- [ ] Playlist: web asks "Delete “name”?" with **Delete / Keep it**; phone asks "Delete this playlist?" with Delete / Cancel (web: Playlist.razor:84-87; phone: PlayerUi.kt:2275) → use the web's question and "Keep it".
-- [ ] Favourites clear: web "Clear all favourites?" with **Clear all / Keep them**; phone same text but the quiet button reads "Clear all…" with a dots mark (web: Favorites.razor:44-47; phone: PlayerUi.kt:2396 `KitTxt("Clear all…")`) → drop the "…" (owner: no "…") and use "Clear all".
+- [x] Playlist: web asks "Delete “name”?" with **Delete / Keep it**; phone asks "Delete this playlist?" with Delete / Cancel (web: Playlist.razor:84-87; phone: PlayerUi.kt:2275) → use the web's question and "Keep it". — already on the phone
+- [x] Favourites clear: web "Clear all favourites?" with **Clear all / Keep them**; phone same text but the quiet button reads "Clear all…" with a dots mark (web: Favorites.razor:44-47; phone: PlayerUi.kt:2396 `KitTxt("Clear all…")`) → drop the "…" (owner: no "…") and use "Clear all". — already on the phone (Keep them)
 - [ ] Playlist hero: web shows a stats row with Songs / Length / Artists / Hi-Res and "(N not in this library)" in the facts line; phone has the four numbers but not the "not in this library" count (web: Playlist.razor:66-68; phone: PlayerUi.kt:2284-2400) → add "(N not in this library)" next to the facts.
 - [ ] Playlist "Not in your library": web section with "N songs from this playlist", Download all (only where allowed), per-row Download / Requested; phone lists missing songs inside the list with a Download all pill (web: Playlist.razor:111-128; phone: PlayerUi.kt `missing`) → web row button says "Requested" after a tap; show the same on the phone and rename "Download" → "Fetch" on both (web-side too).
 - [ ] Playlist More: web has Rename, Remove duplicates, Delete playlist in More (and the Edit page); phone same (matches). Web also shows "Set up downloads in Server admin first" when no services (web: Playlist.razor:116; phone: none) → show a short hint for admins.
@@ -146,10 +146,10 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 
 ## Settings
 
-- [ ] Settings: web has **Reset look and feel**; phone has no reset (web: Settings.razor:171; phone: SettingsUi.kt Appearance 287-300) → add a Reset button to Appearance (accent, compact, badges, animations, cover colours back to defaults).
+- [x] Settings: web has **Reset look and feel**; phone has no reset (web: Settings.razor:171; phone: SettingsUi.kt Appearance 287-300) → add a Reset button to Appearance (accent, compact, badges, animations, cover colours back to defaults). — done b149.44
 - [ ] Settings: web **Curved player** switch (PC only) has no phone twin; fine (PC only).
 - [ ] Settings: web "Theme" is System / Light / Dark segmented; phone has "Light or dark" with System (matches, wording "Theme" vs "Light or dark") (web: Settings.razor:128-139; phone: SettingsUi.kt:310) → call it "Theme" on the phone.
-- [ ] Settings: web's DJ section is titled "DJ"; phone "DJ (experimental)" (web: DjSettingsSection.razor; phone: SettingsUi.kt:187) → one title (owner decides if it is still experimental; web-side fix if the phone keeps it).
+- [x] Settings: web's DJ section is titled "DJ"; phone "DJ (experimental)" (web: DjSettingsSection.razor; phone: SettingsUi.kt:187) → one title (owner decides if it is still experimental; web-side fix if the phone keeps it). — done b149.46
 - [ ] Settings DJ wording: web "When a playlist or album starts" / "Where the DJ talks" / "This device's own voice instead of the DJ's"; phone "When a playlist or queue starts" / "Where and when" / "This phone's own voice…" (web: DjPanel.razor:46,52,77; phone: DjPanelUi.kt:125,129,135) → use the same sentences (device word can stay "phone").
 - [ ] Settings: web "Fetch songs for you" (daily recommended downloads) sits in Playback for everyone allowed; phone puts it in the admin block (web: Settings.razor:30-34; phone: SettingsUi.kt:417) → move it to Playback so it is found in the same place.
 - [ ] Settings: web **Alexa** card (Enable Alexa, Alexa can download songs, skill id, endpoint, "Link your Alexa" one-time code); phone only a row "Set up on FLACie Web" (web: AlexaSettings.razor:12-49; phone: SettingsUi.kt:271) → add the link-code step on the phone (it needs only `/api/alexa/*` calls) or leave the row but say what it opens.
@@ -161,12 +161,12 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 ## Account
 
 - [x] Account: web shows a **Shortcuts** card (Import playlists, Playlists, Jam, each with Open) and a **Connected** card with dots for Jellyfin / NAS / Downloads / Devices (web: Account.razor:35-57; phone: AccountUi.kt) → add the Shortcuts card (Import, Playlists, Jam) to the phone's Account screen; the phone's Connected rows exist but have no Devices row. — done 12 Dec (Shortcuts + Devices row)
-- [ ] Account: web's stat tiles (Songs, Albums, Artists, Playlists, Favourites) are links; phone's are plain (web: Account.razor:25-31; phone: AccountUi.kt) → make them open the matching page.
+- [x] Account: web's stat tiles (Songs, Albums, Artists, Playlists, Favourites) are links; phone's are plain (web: Account.razor:25-31; phone: AccountUi.kt) → make them open the matching page. — done b149.44
 - [ ] Account: web Sign out and Settings sit in the hero; phone has Sign out lower (matches enough).
 
 ## Now Playing
 
-- [ ] Now Playing More: web has **Make a version…** row; phone none (see Biggest wins 1).
+- [x] Now Playing More: web has **Make a version…** row; phone none (see Biggest wins 1). — done b149.44
 - [x] Now Playing More: web "Sleep timer" has **Add N minutes** when it is running; phone's sheet has End of song / album / minutes / Turn off (web: NowPlaying.razor:507; phone: NowPlayingUi.kt:334, SleepTimerUi.kt) → check "Add N minutes" exists on the phone (`SleepPlan.ExtendMinutes`). — already on the phone (NowPlayingUi.kt:333)
 - [ ] Now Playing top: web has **Swap sides** (PC only) and a Retro link; phone has Retro in More (web: NowPlaying.razor:29-31; phone: LivingSleeve.kt) → PC only; no phone work.
 - [ ] Now Playing queue: web "Nothing after this song. Turn Autoplay on to keep the music going."; phone "Nothing queued after this song." (web: NowPlaying.razor:218; phone: UpNextDrawer.kt:153) → same sentence.

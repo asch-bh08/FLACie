@@ -1233,7 +1233,14 @@ private fun SleeveLyrics(t: Track, playing: Boolean, big: Boolean = false) {
                     placed = true
                 }
             }
-            LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(top = 0.dp, bottom = 120.dp), verticalArrangement = Arrangement.spacedBy(if (big) 14.dp else 8.dp)) {
+            // owner, 12 Dec: "…": the lines fade into both edges instead of being sliced
+            LazyColumn(Modifier.fillMaxSize()
+                .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Transparent, .1f to Color.Black, .82f to Color.Black, 1f to Color.Transparent),
+                        blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                }, state = list, contentPadding = PaddingValues(top = 0.dp, bottom = 120.dp), verticalArrangement = Arrangement.spacedBy(if (big) 14.dp else 8.dp)) {
                 item { Spacer(Modifier.height(if (big) 80.dp else 24.dp)) }
                 itemsIndexed(l.lines) { i, line ->
                     val cur = l.synced && i == current

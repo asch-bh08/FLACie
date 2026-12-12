@@ -356,3 +356,12 @@ test.describe('the phone\'s search playlists', () => {
     } finally { await phone.dispose(); }
   });
 });
+
+test('GET /api/dj/shuffle-rules: the rules told to the DJ, none by default; 401 for a bad token', async ({ baseURL }) => {
+  const r = await web.get('/api/dj/shuffle-rules', { headers: TOKEN });
+  expect(r.status()).toBe(200);
+  expect(await r.json()).toEqual({ noShuffle: false, spreadArtists: false, favouritesFirst: false });
+  const anon = await pwRequest.newContext({ baseURL });
+  expect((await anon.get('/api/dj/shuffle-rules', { headers: { 'X-Emby-Token': 'bogus' } })).status()).toBe(401);
+  await anon.dispose();
+});

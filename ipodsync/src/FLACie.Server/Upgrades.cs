@@ -286,6 +286,7 @@ public sealed class UpgradeWorker(
     {
         if (!allowed()) return "idle: downloads are off";
         var now = DateTime.UtcNow;
+        if (SlskdClient.Pace.RestingUntil(now) is { } rest) return $"idle: Soulseek is resting until {rest:HH:mm} UTC";
         var all = store.All();
         if (all.Count == 0) return "idle: nothing on the list";
         var ordered = new List<(UpgradeEntry E, UserSession S, bool Queued)>();

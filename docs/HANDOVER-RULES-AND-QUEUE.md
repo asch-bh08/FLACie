@@ -136,7 +136,7 @@ Read this first in every session, on either account. It is the one list. The det
     - the emulator walk scripts;
     - the phone Jam card and admin guide never seen on the emulator;
     - HomeSpeedTests ~256-300 ms against 250 (fails at HEAD);
-    - 1i-download-tags:471.
+    - 1i-download-tags:471 — understood 12 Dec 09:40: passes on a fresh run; a second run in the same test data fails because its three suggestions were downloaded by the first run (they show as library songs, screenshot). Test-data reuse, not an app bug. HomeSpeedTests passes in the full xUnit run (2832) tonight.
 16. **Recheck on a quiet machine:** 1z-home-speed, 1z-fast-load.
 17. **The logo** (F + dial, neon): waits for the owner's pick.
 

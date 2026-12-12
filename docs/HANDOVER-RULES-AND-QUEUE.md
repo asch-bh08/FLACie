@@ -103,7 +103,7 @@ Read this first in every session, on either account. It is the one list. The det
    - a recognised link shows only its target, with a cover, laid out like a normal search;
    - no text search of the URL (it showed junk SoundCloud rows);
    - any link from any service: song, album, playlist, artist, profile, share.
-4. **The ⋯ song menu on every song row everywhere**, web and phone. Rows look "dead": cover art on every row, hover and press life, a play button that reacts, rows cascading in, the playing row animated.
+4. (12 Dec 06:00: needs a mockup first, it restyles every row; not started unattended) **The ⋯ song menu on every song row everywhere**, web and phone. Rows look "dead": cover art on every row, hover and press life, a play button that reacts, rows cascading in, the playing row animated.
 5. **The big motion redo**, web and phone:
    - NP opens from the chip or bar (today it slides up from the bottom with a see-through fade);
    - covers fly between pages;
@@ -127,7 +127,7 @@ Read this first in every session, on either account. It is the one list. The det
     - the preview loudness is off.
 11. **Radio stations** UI and stations, web and phone (mockup Radio.dc.html).
 12. **Albums and Playlists rows** in search results.
-13. `/api/downloads` still sends source and file to non-admins (ApiEndpoints.cs).
+13. ✔ 1bc7628c (web live 06:05 12 Dec) `/api/downloads` no longer sends source, file or trail to non-admins (DownloadsApi.LogRow, xUnit).
 14. The player's shuffle button doesn't use the DJ shuffle rules.
 15. Leftovers dug out on 10-11 Dec, not done:
     - "What's this song?" from the phone's own audio;

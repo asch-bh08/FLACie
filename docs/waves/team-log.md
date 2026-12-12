@@ -1,5 +1,9 @@
 # Team log (newest at the top; see TEAM.md)
 
+## 12 Dec 06:10 Local (unattended)
+- Queue 13 done: /api/downloads hides source/file/trail from non-admins (1bc7628c, web live 06:05, 0 errors; xUnit 2826 pass, 1c-api 56 pass).
+- Queue 4 left for a mockup (restyles every row). Next: 14 (shuffle button uses DJ shuffle rules).
+
 ## 12 Dec 06:20 Local (unattended)
 - b149.48 released (target 3c3241e8; smoke 29/29 on rerun after one CPU 61.5% miss, search 7/7, link 5/5): Why this song? card, Genres empty line, DJ wording.
 - Parity left for the owner: player bar More (changes the bar: mockup first); Info "Came from" needs a server endpoint. Web unchanged since 348566bd.

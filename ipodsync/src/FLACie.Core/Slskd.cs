@@ -25,6 +25,8 @@ public sealed class SlskdClient(HttpClient http, string url, string apiKey)
 {
     static readonly SemaphoreSlim SearchGate = new(1, 1);
     static long lastSearchAt;
+    /// <summary>Background searching's pace and rest (see <see cref="SearchPace"/>), shared by every caller.</summary>
+    public static readonly SearchPace Pace = new();
     static readonly string[] AudioExt = ["mp3", "flac", "m4a", "aac", "ogg", "opus", "wav", "aiff", "aif", "alac", "wma", "ape", "wv"];
     string Base => url.TrimEnd('/');
 
@@ -80,11 +82,14 @@ public sealed class SlskdClient(HttpClient http, string url, string apiKey)
         var text = Regex.Replace(Regex.Replace(query, @"[^\p{L}\p{N}' ]", " "), @"\s+", " ").Trim();
         // milliseconds: slskd hands the number straight to Soulseek.NET (its docs say seconds, but 15 ended every search after 15ms)
         var body = new JsonObject { ["id"] = id, ["searchText"] = text, ["searchTimeout"] = Math.Max(5_000, timeoutMs), ["responseLimit"] = 200, ["fileLimit"] = 20_000 };
-        // searches are spaced at least 2s apart, whoever starts them, so a big album can't fire a burst at the Soulseek server
+        // background work waits out a rest after Soulseek refused (see SearchPace); a tap never does
+        var bg = Patient;
+        if (bg && Pace.RestingUntil(DateTime.UtcNow) is { } rest) throw new IOException($"Soulseek is resting until {rest:HH:mm} UTC after refusing searches");
+        // searches are spaced apart, whoever starts them (2 s after a tap, 6 s for background work), so nothing fires a burst at the Soulseek server
         await SearchGate.WaitAsync(ct);
         try
         {
-            var wait = Interlocked.Read(ref lastSearchAt) + 2_000 - Environment.TickCount64;
+            var wait = Interlocked.Read(ref lastSearchAt) + SearchPace.GapMs(bg) - Environment.TickCount64;
             if (wait > 0) { spaced = wait; await Task.Delay((int)wait, ct); }
             Interlocked.Exchange(ref lastSearchAt, Environment.TickCount64);
         }
@@ -92,8 +97,13 @@ public sealed class SlskdClient(HttpClient http, string url, string apiKey)
         // slskd takes one search request at a time (429 for another)
         for (var attempt = 0; attempt < 8; attempt++)
         {
-            try { await Send(HttpMethod.Post, "/api/v0/searches", body, ct); break; }
-            catch (IOException e) { if (e.Message != "HTTP 429" || attempt == 7) throw; await Task.Delay(400 + attempt * 200, ct); }
+            try { await Send(HttpMethod.Post, "/api/v0/searches", body, ct); Pace.Worked(); break; }
+            catch (IOException e)
+            {
+                if (SearchPace.IsRefusal(e.Message)) Pace.Refused(DateTime.UtcNow);
+                if (e.Message != "HTTP 429" || attempt == 7) throw;
+                await Task.Delay(400 + attempt * 200, ct);
+            }
         }
         var start = Environment.TickCount64; long firstSeen = 0; var peers = 0;
         while (Environment.TickCount64 - start < timeoutMs + 2_000)

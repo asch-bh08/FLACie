@@ -12,7 +12,7 @@ object SearchLayout {
     enum class Section { TOP, VERSIONS, ALBUMS, WEB_ALBUMS, ARTISTS, PLAYLISTS, MADE, SONGS, DOWNLOAD }
 
     /** The filter chips, in the order the page shows them: "" is All. */
-    val KINDS = listOf("" to "All", "songs" to "Songs", "artists" to "Artists", "albums" to "Albums", "playlists" to "Playlists", "downloadable" to "Downloadable")
+    val KINDS = listOf("" to "All", "songs" to "Songs", "artists" to "Artists", "albums" to "Albums", "playlists" to "Playlists", "downloadable" to "More to play")
 
     /** The kinds between the Top result and the one Songs list, the most relevant first (owner, 11 Dec: "hierarchy", adapted to the query; the web's
      *  SearchLayout.KindOrder): an artist's albums, a song's versions, an album's sister albums and its artist, a mood's or a playlist's playlists. */

@@ -54,7 +54,7 @@ class SearchLayoutTest {
         assertEquals(listOf(ALBUMS, WEB_ALBUMS), o("albums"))
         assertEquals(listOf(PLAYLISTS, MADE), o("playlists"))
         assertEquals(listOf(WEB_ALBUMS, DOWNLOAD), o("downloadable"))
-        assertEquals(listOf("All", "Songs", "Artists", "Albums", "Playlists", "Downloadable"), SearchLayout.KINDS.map { it.second })
+        assertEquals(listOf("All", "Songs", "Artists", "Albums", "Playlists", "More to play"), SearchLayout.KINDS.map { it.second })
     }
 
     @Test fun theCatalogsCopiesOfTheSongWeHaveAreFolded() {

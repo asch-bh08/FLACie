@@ -82,7 +82,7 @@
     @* narrow the results to one kind: one choice (F26.3: Playlists shows only playlists, Albums only albums); genre and decade are in Filters.
        In the order the page shows them, with Downloadable (the catalog) last (owner, 25 Nov) *@
     <div class="sr-kinds" role="radiogroup" aria-label="Show only" data-testid="kinds">
-        @foreach (var (k, label, n) in new[] { ("", "All", 1), ("songs", "Songs", songs.Count), ("artists", "Artists", artists.Count), ("albums", "Albums", albums.Count), ("playlists", "Playlists", listsKind ? 1 : plays.Count), ("downloadable", "Downloadable", ranked ? Downloadable : 0) })
+        @foreach (var (k, label, n) in new[] { ("", "All", 1), ("songs", "Songs", songs.Count), ("artists", "Artists", artists.Count), ("albums", "Albums", albums.Count), ("playlists", "Playlists", listsKind ? 1 : plays.Count), ("downloadable", "More to play", ranked ? Downloadable : 0) })
         {
             if (n == 0 && only != k) continue;
             var kind = k;

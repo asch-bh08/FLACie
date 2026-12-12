@@ -89,15 +89,15 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 - [ ] Explore filters: web has Quality chips, Decade, Genre (top genres + "More genres"), and the "Audio specs" drawer; phone has the same chips and "Custom audio specs" (web: ExploreBar.razor:60-90; phone: ExploreUi.kt:161-173) → web calls the drawer "Audio specs", phone "Custom audio specs"; pick one (web's "Custom audio specs" is also the aria label, so keep the phone's).
 - [x] Explore sort: web has "Best match" when a query is typed; phone has no "Best match" (web: ExploreBar.razor sort options; phone: ExploreUi.kt:56-59) → add "Best match" as the default sort while text is typed. — Overview-only on the web; the phone Overview has no sort menu and already ranks by match: fine
 - [x] Explore: web has **Clear filters** on the empty state of Albums/Songs/Artists ("Nothing matches these filters. Try fewer, or start again with everything.") (web: Albums.razor:11; phone: ExploreUi.kt:213,221-223 only the first half) → add the second sentence and a "Clear filters" button. — done 12 Dec
-- [ ] Genre page: web "No songs with this genre." and "None of your songs have a genre tag yet. Songs show up here once their files say what genre they are."; phone has no matching text (web: Genre.razor, Genres.razor; phone: PlayerUi.kt:1462 "Nothing here yet") → use the web's lines.
+- [x] Genre page: web "No songs with this genre." and "None of your songs have a genre tag yet. Songs show up here once their files say what genre they are."; phone has no matching text (web: Genre.razor, Genres.razor; phone: PlayerUi.kt:1462 "Nothing here yet") → use the web's lines. — done (cc6cc124 + 12 Dec genres tab)
 - [ ] Library tab: web "Your library" tiles Favourites, Playlists, then "Your playlists" covers (12), Browse (Artists, Albums, Songs, Genres), "Where your music is" (web: LibraryHome.razor:12-59; phone: Modern.kt:225-335) → phone adds Recent, New songs, Offline, Voice memos (phone-only, good). Web "All N" / "New playlist" button on the playlists header: confirm the phone has the same two-state button.
-- [ ] Library tiles: web has the playlists count line "None yet. Make one here, tick songs in any list, or save what is playing from Up next." and so does the phone (matches).
+- [x] Library tiles: web has the playlists count line "None yet. Make one here, tick songs in any list, or save what is playing from Up next." and so does the phone (matches). — matches
 
 ## Artist page
 
 - [x] Artist: web shows **Albums** (grid) and **Lists with <artist> in**; phone shows only a song list (web: Artist.razor:35-37; phone: PlayerUi.kt:1908 + `SongList`) → add an Albums row and the "Lists with <artist> in" row (the phone already has `featuring()` in FlacieWebClient.kt:225 and the row in search PlayerUi.kt:3151). — done b149.43
 - [ ] Artist: web artist hero is a round picture with Play, Shuffle, Share and the facts line "N albums · N songs · length" (web: Artist.razor:19-31; phone: PlayerUi.kt:2169-2200) → the phone's facts line has the formats instead of albums count; add "N albums" and drop the formats here (web also lists formats only on albums).
-- [ ] Artist: web has an empty-state "This artist isn't in your library." with an "All artists" button; phone pops back or shows nothing (web: Artist.razor:7; phone: PlayerUi.kt:1908) → add the same state.
+- [x] Artist: web has an empty-state "This artist isn't in your library." with an "All artists" button; phone pops back or shows nothing (web: Artist.razor:7; phone: PlayerUi.kt:1908) → add the same state. — done cc6cc124
 
 ## Album page
 
@@ -105,14 +105,14 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 - [x] Album: web artist name is a link to the artist page under the title; phone shows it as plain text (web: Album.razor:25; phone: PlayerUi.kt `DetailHeader` line1) → make the artist name tappable. — done b149.44
 - [ ] Album: web facts line "year · N songs · length"; phone adds formats (FLAC / MP3) (web: Album.razor Facts; phone: PlayerUi.kt:1925) → web should add formats (phone is richer). Web-side fix.
 - [ ] Album: phone has "Keep offline" chip on albums; web has none (listed under phone-only).
-- [ ] Album: web empty state "This album isn't in your library." with an "All albums" button (web: Album.razor:7; phone: not found) → add.
+- [x] Album: web empty state "This album isn't in your library." with an "All albums" button (web: Album.razor:7; phone: not found) → add. — done cc6cc124
 
 ## Playlist page and editing
 
 - [ ] Playlist: web has a **"This playlist's downloads"** button on an imported playlist, opening `/imports/{id}/downloads` ("what came in, what is still to come"; "Open the playlist") (web: Playlist.razor:72, ImportDownloads.razor:16; phone: none) → add a Downloads tool on imported playlists (phone's `Screen.Downloads` filtered by import).
 - [ ] Playlist: web empty state "Nothing in this playlist yet. Use the ⋯ menu on any song and pick “Add to playlist”." plus a **Find songs to add** button; phone "Nothing in this playlist yet. Use a song's menu and pick Add to playlist" (web: Playlist.razor:107; phone: PlayerUi.kt:1971) → same sentence and add the button (opens Songs).
 - [ ] Favourites: web empty state "No favourites yet. Tap the heart beside any song and it waits for you here." plus a **Browse songs** button; phone "Tap the heart on a song to add it here" (web: Favorites.razor:51; phone: PlayerUi.kt:1968) → same lines and button.
-- [ ] Recent / Recently added: phone empty lines ("Songs you play show up here", "New music you get shows up here. Search for…") have no web twin (web has no page); see "phone has, web lacks".
+- [x] Recent / Recently added: phone empty lines ("Songs you play show up here", "New music you get shows up here. Search for…") have no web twin (web has no page); see "phone has, web lacks". — phone-only, fine
 - [x] Playlist: web asks "Delete “name”?" with **Delete / Keep it**; phone asks "Delete this playlist?" with Delete / Cancel (web: Playlist.razor:84-87; phone: PlayerUi.kt:2275) → use the web's question and "Keep it". — already on the phone
 - [x] Favourites clear: web "Clear all favourites?" with **Clear all / Keep them**; phone same text but the quiet button reads "Clear all…" with a dots mark (web: Favorites.razor:44-47; phone: PlayerUi.kt:2396 `KitTxt("Clear all…")`) → drop the "…" (owner: no "…") and use "Clear all". — already on the phone (Keep them)
 - [ ] Playlist hero: web shows a stats row with Songs / Length / Artists / Hi-Res and "(N not in this library)" in the facts line; phone has the four numbers but not the "not in this library" count (web: Playlist.razor:66-68; phone: PlayerUi.kt:2284-2400) → add "(N not in this library)" next to the facts.

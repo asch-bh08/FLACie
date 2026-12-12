@@ -377,6 +377,7 @@ public class DownloadTagTests : IDisposable
     [InlineData("http://fm.test/file?path=JME%2FJME%20-%20P.flac", true)]
     [InlineData("http://fm.test/file?path=Artist/Album/01%20-%20Song.mp3", true)]
     [InlineData("http://fm.test/file?path=", false)]                                             // nothing after path=
+    [InlineData("http://fm.test/file?path=Music%2FJME%2FJME%20-%20P.flac", true)]                // as the browser encodes it (spaces as %20): 1l
     [InlineData("http://evil.test/file?path=JME%2FJME.flac", false)]                             // another host
     [InlineData("http://fm.test.evil.test/file?path=JME%2FJME.flac", false)]                     // looks like it, is not
     [InlineData("http://fm.test/move?path=JME%2FJME.flac", false)]                                // another endpoint of the same service

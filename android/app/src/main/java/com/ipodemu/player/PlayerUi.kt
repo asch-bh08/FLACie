@@ -2600,33 +2600,6 @@ private fun LinkResult(url: String, nav: PlayerNav, snap: PlayerSnap) {
 }
 
 @Composable
-private fun SongLinkCard(link: com.ipodemu.library.SongLinks.Song) {
-    val app = LocalApp.current
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    var said by remember(link.url) { mutableStateOf<String?>(null) }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clip(RoundedCornerShape(18.dp)).background(LocalScheme.current.onBg.copy(alpha = .07f)).padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(Modifier.weight(1f)) {
-            KitTxt("A song from ${link.service}", KitStyle.BODY, ipod = 16f, weight = FontWeight.Bold)
-            KitTxt(said ?: link.url.removePrefix("https://"), KitStyle.SMALL, ipod = 13f, color = LocalScheme.current.onBg.copy(alpha = .65f), maxLines = 3)
-        }
-        if (said == null) Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).background(LocalScheme.current.accent)
-            .semantics { role = androidx.compose.ui.semantics.Role.Button }.clickable {
-            said = "Asking FLACie Web…"
-            scope.launch {
-                said = try {
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.ipodemu.library.FlacieWebClient(app.prefs).startLink(link.url) }
-                    "Getting it on FLACie Web: it joins your library when it's done."
-                } catch (e: com.ipodemu.library.FlacieWebClient.Refused) { e.message ?: "FLACie Web said no" }
-                catch (e: Exception) { "Couldn't reach FLACie Web. Try again in a moment." }
-            }
-        }.padding(horizontal = 16.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
-            KitTxt("Get this song", KitStyle.SMALL, ipod = 14f, color = Color(DesignColour.readableOn(LocalScheme.current.accent.toArgb())), weight = FontWeight.Bold)
-        }
-    }
-}
-
-@Composable
 private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = false) {
     val appR = LocalApp.current
     // remembered once the person stops typing for a moment

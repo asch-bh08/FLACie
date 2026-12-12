@@ -19,7 +19,7 @@ else { <h1 class="sr-only">Search results</h1> }
     @* nothing typed: Search is where you browse (what the Explore page was): its tabs, its filters and the overview *@
     @* the big box above is this page's title; with nothing typed, one line says what is here *@
     <div class="page-lede search-intro">
-        <p class="sub">@Lib.Songs.Count.ToString("N0") songs · @Lib.Albums.Count.ToString("N0") albums · @Lib.Artists.Count.ToString("N0") artists. Type to search; anything you don't have shows up under More music, ready to download.</p>
+        <p class="sub">@Lib.Songs.Count.ToString("N0") songs · @Lib.Albums.Count.ToString("N0") albums · @Lib.Artists.Count.ToString("N0") artists. Type to search; anything you don't have shows up under More music, ready to play.</p>
     </div>
     @if (Session.RecentSearches is { Count: > 0 } recent)
     {

@@ -14,6 +14,15 @@ import java.net.URLEncoder
 
 enum class DownloadStage { REQUESTED, SEARCHING, DOWNLOADING, IMPORTING, SCANNING, DONE, FAILED }
 
+/** One short whole word for a row's trailing spot (never the long message cut short: owner, no "…"). */
+fun DownloadStatus.shortWord(): String = when (stage) {
+    DownloadStage.REQUESTED, DownloadStage.SEARCHING -> "Finding"
+    DownloadStage.DOWNLOADING -> "Getting"
+    DownloadStage.IMPORTING, DownloadStage.SCANNING -> "Adding"
+    DownloadStage.DONE -> "Added"
+    DownloadStage.FAILED -> "Retry"
+}
+
 /** [newTracks] are set on a Soulseek win's DONE status: Tracks the caller can add straight to the library, playable at
  * once over the file mover's own HTTP endpoint (no Jellyfin scan wait). Lidarr wins arrive through the Jellyfin scan. */
 data class DownloadStatus(val stage: DownloadStage, val message: String, val source: String? = null, val newTrack: Track? = null,

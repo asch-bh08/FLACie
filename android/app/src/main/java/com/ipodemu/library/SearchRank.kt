@@ -42,6 +42,29 @@ object SearchRank {
         }
     }
 
+    /** "Did you mean ...?": for a search that only matched with typos, the words of the results closest to what was typed (the most common spelling
+     *  wins); "" when no word needed correcting. The web's Matching.Suggest. [results]: each result's texts (title, artist, album). */
+    fun suggest(queryWords: List<String>, results: List<Array<String>>): String {
+        val sample = results.take(300).map { f -> words(f.joinToString(" ")).map { w -> w.filter { it.isLetterOrDigit() } }.filter { it.isNotEmpty() }.distinct() }
+        val out = ArrayList<String>(queryWords.size); var changed = false
+        for (w in queryWords) {
+            val tol = if (w.length <= 3) 0 else if (w.length <= 7) 1 else 2
+            if (tol == 0 || sample.any { w in it }) { out += w; continue }
+            var best = ""; var bestCount = 0; var bestDist = Int.MAX_VALUE
+            val counts = HashMap<String, Int>()
+            for (toks in sample) for (t in toks) {
+                if (Math.abs(t.length - w.length) > tol + 2) continue
+                var d = typos(w, t, tol)
+                if (d > tol && t.length > w.length) d = typos(w, t.substring(0, w.length), tol)
+                if (d > tol) continue
+                val c = (counts[t] ?: 0) + 1; counts[t] = c
+                if (c > bestCount || (c == bestCount && d < bestDist)) { best = t; bestCount = c; bestDist = d }
+            }
+            if (best.isNotEmpty()) { out += best; changed = true } else out += w
+        }
+        return if (changed) out.joinToString(" ") else ""
+    }
+
     /** Edit distance counting a swap of two neighbouring letters as one change; gives up (returns more than [max]) early. */
     private fun typos(a: String, b: String, max: Int): Int {
         if (Math.abs(a.length - b.length) > max) return max + 1

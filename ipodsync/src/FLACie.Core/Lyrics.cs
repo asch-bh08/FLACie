@@ -134,6 +134,15 @@ public sealed partial class LyricsService(HttpClient http, JellyfinClient jf, st
     }
 
     static string Key(Track t) => Convert.ToHexString(System.Security.Cryptography.MD5.HashData(System.Text.Encoding.UTF8.GetBytes(Matching.MatchKey(t))));
+    /// <summary>The name a song's lyrics are saved under (without ".lrc").</summary>
+    public static string CacheKey(Track t) => Key(t);
+
+    /// <summary>Whether lyrics for [t] are saved here already (a saved miss does not count); reads only the folder (queue item 9's rerun).</summary>
+    public bool HasSaved(Track t)
+    {
+        var file = Path.Combine(cacheDir, Key(t) + ".lrc");
+        try { return File.Exists(file) && !File.ReadAllText(file).StartsWith("#none"); } catch (IOException) { return false; }
+    }
 
     /// <summary>How much later this song's lyrics are shown (negative: earlier), in ms, set with "Lyrics early" / "Lyrics late"; kept per song on the
     /// server, for every account (the timing belongs to the song).</summary>

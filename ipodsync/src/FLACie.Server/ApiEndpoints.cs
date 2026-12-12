@@ -394,6 +394,21 @@ public static class ApiEndpoints
         });
 
         // the Downloads page on the phone: what is running now and the log of everything the server fetched for this account (newest first)
+        // queue item 9: the by-ear lyric timings lost to the cache janitor (11 Dec) are worked out again, for the songs whose lyrics are saved here; the
+        // timing service takes them one at a time and checks only those whose sources disagree, as a play would. Admin only; answers how many were looked at
+        app.MapPost("/api/admin/lyrics/retime", async (HttpContext ctx, SessionStore store, JellyfinClient jf, IConfiguration conf, LyricsService lyrics, LyricsSyncService sync) =>
+        {
+            if (await Who(ctx, store, jf) is not { } s) return Results.Unauthorized();
+            if (!AdminAccess.Is(s, conf)) return Results.StatusCode(403);
+            var songs = s.Library.Songs.Where(lyrics.HasSaved).ToList();
+            _ = Task.Run(async () =>
+            {
+                foreach (var t in songs)
+                    try { if (await lyrics.GetAsync(t, s.Jellyfin) is { } l) sync.OffsetFor(s, t, l); } catch (Exception) { }
+            });
+            return Results.Json(new { songs = songs.Count });
+        });
+
         app.MapGet("/api/downloads", async (HttpContext ctx, SessionStore store, JellyfinClient jf, DownloadManager downloads, DownloadLog log, IConfiguration conf, int? limit) =>
         {
             if (await Who(ctx, store, jf) is not { } s) return Results.Unauthorized();

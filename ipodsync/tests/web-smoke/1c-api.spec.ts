@@ -26,7 +26,7 @@ test.describe('anonymous callers', () => {
   const calls: [string, string][] = [
     ['GET', '/api/account'], ['GET', '/api/import'], ['POST', '/api/import'], ['GET', '/api/settings'], ['POST', '/api/settings'], ['POST', '/api/charts/run'],
     ['GET', '/api/charts/0'], ['POST', '/api/played'], ['GET', '/api/alac?id=00000000000000000000000000000000'], ['GET', '/api/audiofacts'], ['GET', '/api/downloads'], ['POST', '/api/downloaded'],
-    ['POST', '/api/import/abc/cancel'], ['POST', '/api/import/link'],
+    ['POST', '/api/import/abc/cancel'], ['POST', '/api/import/link'], ['POST', '/api/admin/lyrics/retime'],
     // covers: the phone asks with its token, so a signed-out caller is told 401, not sent to the sign-in page (b108 drew that page as every cover)
     ['GET', '/art/jfs1'],
     // the AI DJ (docs/spec/ai-dj.md): settings are per person, and asking about the next song needs a caller too

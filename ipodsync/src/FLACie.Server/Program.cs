@@ -75,6 +75,7 @@ builder.Services.AddSingleton(sp => new CoverFill(sp.GetRequiredService<CoverSto
     (a, al, t, ct) => MediaEndpoints.CatalogCover(sp.GetRequiredService<IHttpClientFactory>().CreateClient("media"), a, al, t, ct),
     TimeSpan.FromMilliseconds(builder.Configuration.GetValue("FLACIE_COVER_FILL_PACE_MS", 1500))));
 builder.Services.AddHostedService<CoverFillService>();
+builder.Services.AddHostedService<LyricsRetimeService>();   // queue item 9: the by-ear lyric timings come back for saved lyrics, once a day
 // the real names of a song's other versions ("Voodoo People (05 Edit)"), from the catalog, by album (owner, 13 Nov)
 builder.Services.AddHostedService<VersionNameService>();
 // songs filed under a playlist's name get their own album and cover (owner, 13 Nov: "Grenade" on "Pop Megahits")

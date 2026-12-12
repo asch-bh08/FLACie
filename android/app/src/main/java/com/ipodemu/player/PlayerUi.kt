@@ -1975,12 +1975,17 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
         if (tracks.isEmpty() && missing.isEmpty() && missingBefore.isEmpty()) {
             // an emptied playlist keeps its Play / Rename / Delete buttons (the only way to rename or delete it from its own page)
             if (userId != null) Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) { DetailHeader(art, title, subtitle, info, tracks, nav, userId, kindLabel, djKey, since = entrance) }
-            Box(Modifier.weight(1f).fillMaxWidth()) { EmptyState(when (d.kind) {
-                DetailKind.FAVORITES -> "Tap the heart on a song to add it here"
-                DetailKind.RECENT -> "Songs you play show up here"
-                DetailKind.DOWNLOADS -> "New music you get shows up here. Search for something you don't have yet to get it"
-                else -> "Nothing in this playlist yet. Use a song's menu and pick Add to playlist"
-            }) }
+            // the web's words and buttons (parity list 1j: the phone's were one flat line)
+            val songsPage = { nav.push(Screen.Lib(LibKind.SONGS)) }
+            Box(Modifier.weight(1f).fillMaxWidth()) { when (d.kind) {
+                DetailKind.FAVORITES -> EmptyState("No favourites yet.", glyph = Glyph.HEART, detail = "Tap the heart beside any song and it waits for you here.", action = "Browse songs", onAction = songsPage)
+                DetailKind.RECENT -> EmptyState("Nothing played yet.", detail = "Songs you play show up here.", action = "Browse songs", onAction = songsPage)
+                DetailKind.DOWNLOADS -> EmptyState("Nothing new yet.", detail = "Search for something you don't have and it shows up here once it's in your library.", action = "Search", onAction = { nav.push(Screen.Search) })
+                DetailKind.ARTIST -> EmptyState("This artist isn't in your library.", action = "All artists", onAction = { nav.push(Screen.Lib(LibKind.ARTISTS)) })
+                DetailKind.ALBUM -> EmptyState("This album isn't in your library.", action = "All albums", onAction = { nav.push(Screen.Lib(LibKind.ALBUMS)) })
+                DetailKind.GENRE -> EmptyState("No songs with this genre.", action = "All genres", onAction = { nav.push(Screen.Lib(LibKind.GENRES)) })
+                else -> EmptyState("Nothing in this playlist yet.", glyph = Glyph.LIST, detail = "Use the ⋯ menu on any song and pick “Add to playlist”.", action = "Find songs to add", onAction = songsPage)
+            } }
             return@Column
         }
         // "Recommended songs" below the songs, only on the person's own playlists (PlaylistRecsUi.kt)
@@ -1992,6 +1997,7 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
                 Row(Modifier.fillMaxSize()) {
                     Column(Modifier.width(DetailFit.sideWidth(this@BoxWithConstraints.maxWidth.value).dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         DetailHeader(art, title, subtitle, info, tracks, nav, userId, kindLabel, djKey, since = entrance)
+                        if (d.kind == DetailKind.ARTIST) ArtistAlbums(title, tracks, nav)
                     }
                     SongList(tracks, nav, snap, showArt = listLook, numbered = !listLook, sheetExtraFor = userId?.let { id -> { t: Track -> playlistSongItems(app, id, t) } }, missing = missing, missingBefore = missingBefore, footer = recs)
                 }
@@ -2000,6 +2006,7 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
                     // the card sits right under the top bar (owner, 26 Nov: wasted space above it)
                     Column(Modifier.padding(start = 16.dp, end = 16.dp, top = if (look != null) 0.dp else 16.dp, bottom = if (look != null) 0.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {   // (no gap under a playlist's card: the songs continue it, one card, owner 2 Dec)
                         DetailHeader(art, title, subtitle, info, tracks, nav, userId, kindLabel, djKey, since = entrance)
+                        if (d.kind == DetailKind.ARTIST) ArtistAlbums(title, tracks, nav)
                     }
                 })
             }
@@ -2009,6 +2016,32 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
     }
 }
 
+
+/** The artist's albums as a sideways row of covers, as the web artist page's Albums grid (parity list 1j: the phone's page was only songs). */
+@Composable
+private fun ArtistAlbums(artist: String, tracks: List<Track>, nav: PlayerNav) {
+    val app = LocalApp.current
+    val albums = remember(tracks) { val keys = tracks.map { it.albumKey }.toHashSet(); app.library.albums().filter { it.tracks.first().albumKey in keys } }
+    // "Lists with <artist> in", as the web artist page and phone search (lists the server has already read)
+    var featuring by remember(artist) { mutableStateOf<List<com.ipodemu.library.MadeLists.Summary>>(emptyList()) }
+    LaunchedEffect(artist) {
+        if (app.ui.guest || artist.isBlank()) return@LaunchedEffect
+        val c = com.ipodemu.library.FlacieWebClient(app.prefs)
+        if (c.available) featuring = withContext(Dispatchers.IO) { try { c.featuring(artist) } catch (e: Exception) { emptyList() } }
+    }
+    Column {
+        if (albums.isNotEmpty()) {
+            Section("Albums", Modifier.padding(top = 4.dp, bottom = 8.dp))
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                items(albums, key = { it.tracks.first().albumKey }) { g -> AlbumCard(g, Modifier.width(132.dp)) { nav.push(Screen.Detail(DetailKind.ALBUM, g.tracks.first().albumKey)) } }
+            }
+        }
+        if (featuring.isNotEmpty()) {
+            Section("Lists with $artist in", Modifier.padding(top = 16.dp, bottom = 8.dp), maxLines = 2)
+            ListRow(featuring, nav) {}
+        }
+    }
+}
 
 /** A song from the online catalog before it is downloaded (owner, 6 Nov): the big cover, its whole title, artist, album, year and length, Download (or Play
  *  once it is here), and its other versions, each opening its own page. Nothing downloads until Download is pressed. */

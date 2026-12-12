@@ -1,5 +1,10 @@
 # Team log (newest at the top; see TEAM.md)
 
+## 12 Dec 04:15 Local (unattended)
+- Phone parity batch (b149.46, e9dc0589): Import (Apple Music/YouTube/SoundCloud links, service chip, Replace switch, Older fold, Nothing imported yet), Account Shortcuts + Devices row, album Fetch all N / Fetch, DJ panel title.
+- Already on the phone (ticked): Played · N, Add N minutes, Jam in NP More.
+- Emulator lesson: after ~3 h of holds the emulator got slow (library load 24 s -> 100 s); b149.45 failed there too, so smoke fails were the emulator. Restart it rather than chase them.
+
 ## 12 Dec 03:25 Local (unattended)
 - b149.45 released (target 32b843d2; smoke 29/29, search 7/7, link 5/5; Jam page screenshot checked). Web unchanged since 348566bd.
 - Jam page parity + Jam in More + share links on the phone. Emulator hold stopped; C: 14 GB free.

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Now Playing pages on the phone: pick one (12 Dec)</title>
+<style>
+  body{margin:0;background:#141210;font-family:system-ui,sans-serif;color:#f3ece0;padding:20px}
+  h1{font-size:20px;margin:0 0 6px} p.lead{margin:0 0 18px;color:#c8bfb2;max-width:980px;line-height:1.45}
+  h2{font-size:17px;margin:26px 0 4px} .why{font-size:13px;color:#c8bfb2;margin:0 0 12px;max-width:980px;line-height:1.45}
+  .row{display:flex;gap:22px;flex-wrap:wrap}
+  .cap{font-size:13px;color:#e8c27a;margin:8px 0 0;width:300px;line-height:1.4}
+  .ph{width:300px;height:640px;border-radius:28px;background:linear-gradient(#6b5a22,#4a4022 70%,#2e2a1e);position:relative;overflow:hidden;display:flex;flex-direction:column;padding:12px;box-sizing:border-box}
+  .top{display:flex;align-items:center;gap:6px;height:38px;flex:none}.gb{width:38px;height:38px;border-radius:12px;background:#0003}.top .t{flex:1;font:11px monospace;letter-spacing:2px;text-align:center}
+  /* option A: the web's tab row, plus Cover first */
+  .seg{display:flex;gap:4px;background:#0003;border-radius:14px;padding:4px;margin:10px 0 8px;flex:none}
+  .seg b{flex:1;text-align:center;font-size:11.5px;font-weight:600;padding:8px 0;border-radius:10px;color:#f3ece0cc}
+  .seg b.on{background:#f3ece0;color:#2a2418}
+  .panel{flex:1;min-height:0;position:relative;overflow:hidden}
+  /* lyrics: the lines fade into the edges instead of being sliced */
+  .lyr{position:absolute;inset:0;padding:30px 4px;-webkit-mask-image:linear-gradient(transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(transparent,#000 22%,#000 78%,transparent)}
+  .lyr p{font:800 22px system-ui;margin:0 0 14px;color:#f3ece066}.lyr p.now{color:#fff;font-size:24px}
+  .mini{display:flex;gap:10px;align-items:center;margin:8px 0;flex:none}.mini i{width:44px;height:44px;border-radius:10px;background:#1b2a6b;flex:none}.mini span{font-size:13px;line-height:1.25}.mini b{display:block;font-size:14px}
+  .bar{height:5px;border-radius:3px;background:#ffffff40;margin:6px 0 10px;flex:none}.bar i{display:block;width:30%;height:100%;background:#6874f0;border-radius:3px}
+  .tr{display:flex;gap:6px;flex:none}.tr i{flex:1;height:48px;border-radius:14px;background:#ffffff1c}.tr i.p{flex:1.6;background:#6874f0}
+  /* graphs: a picker you can see whole */
+  .gname{text-align:center;font:italic 26px Georgia,serif;margin:2px 0}.gsub{text-align:center;font:10px monospace;letter-spacing:1px;color:#f3ece0aa}
+  .graph{height:120px;margin:8px 0;border-radius:12px;background:linear-gradient(170deg,#6874f066,#6874f010);flex:none}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.grid b{font-size:11px;font-weight:600;text-align:center;padding:8px 2px;border-radius:9px;background:#0003}.grid b.on{background:#f3ece0;color:#2a2418}
+  .more{font-size:12px;color:#e8c27a;margin-top:8px}
+  /* up next like the web */
+  .qhead{display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-bottom:6px}.qhead b{font-size:15px;display:block}.pill{border:1px solid #f3ece088;border-radius:18px;padding:6px 10px;font-size:12px}
+  .q{display:flex;gap:9px;align-items:center;padding:7px 4px;border-radius:10px}.q i{width:40px;height:40px;border-radius:8px;background:#ffffff26;flex:none}.q span{flex:1;font-size:13px;line-height:1.25}.q span small{display:block;color:#f3ece0aa;font-size:11.5px}.q em{font-style:normal;font-size:11px;color:#f3ece0aa}
+  .q.now{background:#ffffff1f}.q.now span{color:#ffb19a}
+  .sec{font:10px monospace;letter-spacing:1.5px;color:#f3ece0aa;margin:8px 0 2px}
+  /* option B: labelled bottom buttons */
+  .slots{display:flex;gap:5px;flex:none;margin-top:8px}.slots b{flex:1;height:52px;border-radius:14px;background:#0003;font-size:10.5px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}.slots b.on{background:#f3ece0;color:#2a2418}
+  .slots b u{text-decoration:none;font-size:16px}
+  .crumb{display:flex;align-items:center;gap:8px;margin:10px 0 6px;flex:none}.crumb .back{border-radius:12px;background:#0003;padding:8px 10px;font-size:12px;font-weight:600}.crumb .h{font:italic 24px Georgia,serif}
+</style></head><body>
+<h1>Now Playing on the phone: its pages (owner, 12 Dec 19:05)</h1>
+<p class="lead">What you said: lyrics are sliced at the top and bottom, the graphs are hard to get around, it isn't clear which page you're on or how to reach the queue, and the only way back to the cover is a swipe.
+<b>Both options fix the same four things</b> (lyrics fade out at the edges, a graph picker you can see whole, Up next laid out like the web's, a button back to the cover). They differ only in <b>how you see and change the page</b>. Pick A or B (or say what's off). The swipe stays too.</p>
+
+<h2>A · a tab row at the top, as the web has (Cover · Up next · Lyrics · Visualisers · Info)</h2>
+<p class="why">The web already has this row (its Now Playing side panel). The phone gets the same words, plus <b>Cover</b> first, so going back to the album art is one tap. The page you're on is the light tab. The four buttons at the bottom go, which gives the page more room.</p>
+<div class="row">
+ <div><div class="ph">
+  <div class="top"><div class="gb"></div><div class="t">JELLYFIN</div><div class="gb"></div><div class="gb"></div></div>
+  <div class="seg"><b>Cover</b><b>Up next</b><b class="on">Lyrics</b><b>Graphs</b><b>Info</b></div>
+  <div class="panel"><div class="lyr"><p>For this unit you are mine</p><p>I'm your lover, lover on the line</p><p class="now">Lover, lover on the line</p><p>Call me, call me anytime</p><p>Tell me what I like to hear</p><p>Make me feel like you are near</p></div></div>
+  <div class="mini"><i></i><span><b>Lover On The Line</b>90's Eurodance</span></div>
+  <div class="bar"><i></i></div><div class="tr"><i></i><i></i><i class="p"></i><i></i><i></i></div>
+ </div><p class="cap">Lyrics: lines fade into the top and bottom instead of being cut through. "Graphs" is the short name so all five tabs fit a narrow phone without "…".</p></div>
+
+ <div><div class="ph">
+  <div class="top"><div class="gb"></div><div class="t">JELLYFIN</div><div class="gb"></div><div class="gb"></div></div>
+  <div class="seg"><b>Cover</b><b>Up next</b><b>Lyrics</b><b class="on">Graphs</b><b>Info</b></div>
+  <div class="panel">
+   <div class="gname">Spectrum</div><div class="gsub">LIVE</div>
+   <div class="graph"></div>
+   <div class="grid"><b class="on">Spectrum</b><b>Visualizer</b><b>Spectrogram</b><b>Loudness</b><b>Circle</b><b>Waveform</b><b>Orbit</b><b>Skyline</b><b>Bars</b><b>Aura</b><b>Stereo</b><b>Bit rate</b></div>
+   <div class="more">What is this graph? (opens the explanation)</div>
+  </div>
+  <div class="mini"><i></i><span><b>Lover On The Line</b>90's Eurodance</span></div>
+  <div class="bar"><i></i></div><div class="tr"><i></i><i></i><i class="p"></i><i></i><i></i></div>
+ </div><p class="cap">Graphs: every graph as a tap target in a grid (no sliding row cut at the edge, no arrows to step through 12). The long explanation folds away behind one line.</p></div>
+
+ <div><div class="ph">
+  <div class="top"><div class="gb"></div><div class="t">JELLYFIN</div><div class="gb"></div><div class="gb"></div></div>
+  <div class="seg"><b>Cover</b><b class="on">Up next</b><b>Lyrics</b><b>Graphs</b><b>Info</b></div>
+  <div class="panel">
+   <div class="qhead"><span>Playing from<b>Your queue</b></span><span class="pill">+ Save the queue</span></div>
+   <div class="q now"><i></i><span>Lover On The Line<small>90's Eurodance</small></span><em>3:52</em></div>
+   <div class="sec">NEXT</div>
+   <div class="q"><i></i><span>Meet Me Halfway<small>The Black Eyed Peas</small></span><em>4:44</em></div>
+   <div class="q"><i></i><span>All That She Wants<small>Ace Of Base</small></span><em>3:33</em></div>
+   <div class="q"><i></i><span>Rhythm Is A Dancer<small>Snap!</small></span><em>3:43</em></div>
+   <div class="sec">AUTOPLAY · SIMILAR TO WHAT YOU'RE PLAYING</div>
+   <div class="q"><i></i><span>The Rhythm of the Night<small>Corona</small></span><em>4:24</em></div>
+  </div>
+  <div class="mini"><i></i><span><b>Lover On The Line</b>90's Eurodance</span></div>
+  <div class="bar"><i></i></div><div class="tr"><i></i><i></i><i class="p"></i><i></i><i></i></div>
+ </div><p class="cap">Up next as the web's: one line per song (title over artist, no album squeezed in), the big red "Offline" on every row becomes a small mark only where a song is NOT on the phone, and Autoplay's songs sit under their own heading.</p></div>
+</div>
+
+<h2>B · keep the four buttons at the bottom, but with words, and a Cover button on every page</h2>
+<p class="why">Closer to today: the bottom buttons stay, each with its name under the icon, the page you're on is the light one, and every page has a title with a "Cover" button beside it.</p>
+<div class="row">
+ <div><div class="ph">
+  <div class="top"><div class="gb"></div><div class="t">JELLYFIN</div><div class="gb"></div><div class="gb"></div></div>
+  <div class="crumb"><span class="back">‹ Cover</span><span class="h">Lyrics</span></div>
+  <div class="panel"><div class="lyr"><p>For this unit you are mine</p><p>I'm your lover, lover on the line</p><p class="now">Lover, lover on the line</p><p>Call me, call me anytime</p><p>Tell me what I like to hear</p></div></div>
+  <div class="mini"><i></i><span><b>Lover On The Line</b>90's Eurodance</span></div>
+  <div class="bar"><i></i></div><div class="tr"><i></i><i></i><i class="p"></i><i></i><i></i></div>
+  <div class="slots"><b class="on"><u>☰</u>Lyrics</b><b><u>≋</u>Graphs</b><b><u>ⓘ</u>Info</b><b><u>≡</u>Up next</b></div>
+ </div><p class="cap">The same lyrics fade, graph grid and Up next as A. "More" (⋯) moves to the top bar so Up next gets a bottom button of its own.</p></div>
+</div>
+<p class="why" style="margin-top:22px">The web: its tab row already matches A; with B the web stays as it is. Either way the web gets the lyrics fade and the graph grid too, so both stay one app.</p>
+</body></html>

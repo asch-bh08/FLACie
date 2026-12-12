@@ -4085,7 +4085,7 @@ private fun EditPlaylistScreen(id: String, nav: PlayerNav, snap: PlayerSnap) {
     }
     Column(Modifier.fillMaxSize().background(Palette.bg)) {
         TopBar("Edit playlist", nav, showBack = true) { TopAction(Glyph.CHECK, "Done") { nav.pop() } }
-        if (pl == null) { EmptyState("This playlist isn't here any more"); return@Column }
+        if (pl == null) { EmptyState("This playlist isn't there any more.", glyph = Glyph.LIST, detail = "It may have been deleted on another device."); return@Column }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 4.dp, bottom = 24.dp)) {
             item(key = "name") {
                 Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, bottom = 8.dp).clip(RoundedCornerShape(14.dp)).clickable {

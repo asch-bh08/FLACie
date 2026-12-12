@@ -224,11 +224,11 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 ## Onboarding, tips, setup
 
 - [ ] First-run: web **Setup** page (`/setup`) and AdminGuide on Home; phone has `AdminGuideCard` (matches, wording "FOR THE SERVER'S ADMIN"); web AdminGuide text lives in AdminGuide.razor → diff the five step lines (web: AdminGuide.razor:1-47; phone: PlayerUi.kt:3898-3925) and match.
-- [ ] Tips: web "Swipe sideways for Lyrics, Info and Up next…" (matches); web shows it only the first few times (flacie.playerTipDone); phone `LivingSleeve.kt:262` check it is also dismissed with OK and remembered.
+- [x] Tips: web "Swipe sideways for Lyrics, Info and Up next…" (matches); web shows it only the first few times (flacie.playerTipDone); phone `LivingSleeve.kt:262` check it is also dismissed with OK and remembered. **12 Dec: matches: OK dismisses it and it is remembered (prefs.playerTips)**
 - [x] Keyboard shortcuts help ("Press ? any time", Home.razor:123): web-only; skip on the phone. **12 Dec: web only, skipped**
 - [ ] Network messages: web "Reconnecting…", "Can't reach FLACie. Still trying…", "The connection was reset." (web: App.razor:50-52; phone: OfflineChip "Offline: searching only…") → phone shows an Offline chip; add the same "Can't reach FLACie. Still trying…" line when FLACie Web (not the internet) is down.
 - [ ] Error page: web "FLACie hit an error." with "Go back home"; phone has no equivalent error screen (web: Error.razor:4; phone: none) → add a plain error state with Go home on crashes the app can catch.
-- [ ] Not found: web "There is nothing at this address. It may have moved, or the link is mistyped." (web: NotFoundPanel.razor:2; phone: none) → add for a dead share link or deleted playlist (phone says "This playlist isn't here any more" at PlayerUi.kt:4015; web says "isn't there any more", pick one).
+- [x] Not found: web "There is nothing at this address. It may have moved, or the link is mistyped." (web: NotFoundPanel.razor:2; phone: none) → add for a dead share link or deleted playlist (phone says "This playlist isn't here any more" at PlayerUi.kt:4015; web says "isn't there any more", pick one). **12 Dec: one wording: the phone's Edit page says the web's "This playlist isn't there any more." + "It may have been deleted on another device." The general dead-address page stays web only (the phone has no addresses)**
 
 ## Toasts and messages
 

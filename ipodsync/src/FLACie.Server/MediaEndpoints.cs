@@ -281,6 +281,16 @@ public static class MediaEndpoints
             return Results.Json(new { id, url = $"{ctx.Request.Scheme}://{ctx.Request.Host}/s/{id}" });
         }).DisableAntiforgery().RateLimited("share");
 
+        // a share link opened on the phone (parity list, 12 Dec): the shared songs, in the link answer's "list" shape; misses count against guessing as on the web page
+        app.MapGet("/api/share/{id}", async (HttpContext ctx, string id, ShareStore shares, SessionStore store, JellyfinClient jf, RateLimits limits) =>
+        {
+            if (await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } s) return Results.Unauthorized();
+            var me = RateKey.Of(s.Id);
+            if (limits.Over("share-miss", me)) return Results.NotFound();
+            if (shares.Get(id) is not { } sh) { limits.TryTake("share-miss", me, out _); return Results.NotFound(); }
+            return Results.Json(new { kind = "list", name = sh.Name, by = sh.By, count = sh.Entries.Count, tracks = sh.Entries.Select(e => new { artist = e.Artist, title = e.Title, album = "" }) });
+        }).RateLimited("share");
+
         // the iPod desk's disc pictures: a release's own "Medium" picture from the Cover Art Archive, fetched here (the browser only ever asks FLACie) and kept for
         // everyone; only for a release someone matched on MusicBrainz. No picture: 404, and the desk prints a disc from the cover.
         app.MapGet("/desk/disc/{release}", async (HttpContext ctx, string release, MbOverlay choices, DeskDiscPictures discs) =>

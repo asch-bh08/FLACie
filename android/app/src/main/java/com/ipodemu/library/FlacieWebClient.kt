@@ -163,6 +163,11 @@ class FlacieWebClient(private val prefs: Prefs) {
 
     /** What a pasted music link names (`GET /api/link`, owner 11 Dec), or null when FLACie Web can't read it. */
     fun readLink(url: String): LinkAnswers.Answer? {
+        // a FLACie share link of this server (/s/{id}): the shared songs as a list
+        LinkAnswers.shareId(url, prefs.flacieWebUrl)?.let { id ->
+            val c = open("/api/share/$id", "GET").apply { connectTimeout = 4_000; readTimeout = 10_000 }
+            return try { if (c.responseCode == 200) LinkAnswers.parse(c.inputStream.bufferedReader().readText()) else null } finally { c.disconnect() }
+        }
         val c = open("/api/link?url=" + java.net.URLEncoder.encode(url, "UTF-8"), "GET").apply { connectTimeout = 4_000; readTimeout = 10_000 }
         return try { if (c.responseCode == 200) LinkAnswers.parse(c.inputStream.bufferedReader().readText()) else null } finally { c.disconnect() }
     }

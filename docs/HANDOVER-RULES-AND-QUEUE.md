@@ -120,13 +120,13 @@ Read this first in every session, on either account. It is the one list. The det
 8. **Discover / algorithm**:
    - ✔ the spread is live (1 per album, 2 per artist);
    - left: lean shelves towards what the owner actually plays (a month of listens barely shows).
-9. **Rerun the Whisper by-ear lyric timing** (~500 songs lost to the cache janitor on 11 Dec; the janitor keeps them now, 39cf6aa4).
+9. ✔ 04d935cc (live 09:06 12 Dec): LyricsRetimeService offers every song with saved lyrics to the timing service once a day (starts 15 min after a deploy); admin POST /api/admin/lyrics/retime. **Rerun the Whisper by-ear lyric timing** (~500 songs lost to the cache janitor on 11 Dec; the janitor keeps them now, 39cf6aa4).
 10. **Remix studio**:
     - "Make a version…" on the phone (openTrackSheet in PlayerUi.kt);
     - Best bits needs a listen;
     - the preview loudness is off.
 11. **Radio stations** UI and stations, web and phone (mockup Radio.dc.html).
-12. **Albums and Playlists rows** in search results.
+12. ✔ already on both (checked 12 Dec 09:20): web ResultSections/CatalogAlbums (Albums, Playlists), phone search sections ALBUMS, WEB_ALBUMS, PLAYLISTS, MADE. **Albums and Playlists rows** in search results.
 13. ✔ 1bc7628c (web live 06:05 12 Dec) `/api/downloads` no longer sends source, file or trail to non-admins (DownloadsApi.LogRow, xUnit).
 14. ✔ web 9748d6e2 (live 06:36) + server e05556ad (GET /api/dj/shuffle-rules, live 07:02) + phone in b149.49 (07:55 12 Dec): the shuffle button follows the DJ shuffle rules (favourites first, no artist twice in a row) on web and phone; tests both sides.
 15. Leftovers dug out on 10-11 Dec, not done:

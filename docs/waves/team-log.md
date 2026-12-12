@@ -1,5 +1,8 @@
 # Team log (newest at the top; see TEAM.md)
 
+## 12 Dec 09:20 Local (unattended)
+- Queue 9: daily LyricsRetimeService (04d935cc, live 09:06): songs with saved lyrics go back through the Whisper timing check, one at a time. Queue 12 already on both (search Albums + Playlists rows).
+
 ## 12 Dec 09:00 Local (unattended)
 - b149.50 released (target fd4d44db; smoke 29/29, search 7/7, link 5/5): covers from the song's own album (queue 7). Hashes confirmed in the server's library cache (6665 with, 6810 without).
 

@@ -30,6 +30,9 @@ data class Track(
     /** For a Jellyfin song whose file had no tags: the file-name-style title Jellyfin gave it before [TrackTitles] cleaned it
      * (older playlist and favourite entries were saved under that title). Empty otherwise. */
     val origTitle: String = "",
+    /** For a Jellyfin song with a picture of its own: the blur hash Jellyfin works out from it, the same for the same picture in two files (CoverVetting,
+     * queue item 7). Empty otherwise. */
+    val pictureHash: String = "",
 ) {
     val albumKey: String get() = "$albumArtist|$album"
     // computed once per track: the library merge asks for these several times per track, and each is a handful of regex passes

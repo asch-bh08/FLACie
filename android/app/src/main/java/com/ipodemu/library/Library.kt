@@ -1203,14 +1203,14 @@ class Library(ctx: Context, val art: ArtCache) {
     private fun toJson(t: Track) = JSONObject().put("p", t.path).put("ti", t.title).put("ar", t.artist)
         .put("al", t.album).put("aa", t.albumArtist).put("g", t.genre).put("tn", t.trackNo).put("dn", t.discNo)
         .put("d", t.durationMs).put("y", t.year).put("m", t.isMusic).put("k", t.artKey ?: "")
-        .put("mt", t.mtime).put("s", t.size).put("src", t.source.name).put("fp", t.filePath).put("ot", t.origTitle)
+        .put("mt", t.mtime).put("s", t.size).put("src", t.source.name).put("fp", t.filePath).put("ot", t.origTitle).put("ph", t.pictureHash)
 
     private fun fromJson(o: JSONObject) = Track(
         o.getString("p"), fixMojibake(o.getString("ti")), fixMojibake(o.getString("ar")), fixMojibake(o.getString("al")), fixMojibake(o.getString("aa")),
         o.getString("g"), o.getInt("tn"), o.getInt("dn"), o.getLong("d"), o.getInt("y"), o.getBoolean("m"),
         o.getString("k").ifEmpty { null }, o.getLong("mt"), o.getLong("s"),
         source = o.optString("src").let { s -> TrackSource.entries.firstOrNull { it.name == s } } ?: TrackSource.LOCAL,
-        filePath = o.optString("fp"), origTitle = o.optString("ot"),
+        filePath = o.optString("fp"), origTitle = o.optString("ot"), pictureHash = o.optString("ph"),
     )
 
     private val mergedFile = File(cacheFile.parentFile, "merged.json")

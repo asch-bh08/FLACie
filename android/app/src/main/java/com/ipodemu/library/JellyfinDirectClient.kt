@@ -158,6 +158,7 @@ class JellyfinDirectClient {
                     size = parsed.size,
                     source = TrackSource.JELLYFIN,
                     filePath = str(o, "Path"),
+                    pictureHash = pictureHashOf(o),
                 )
                 Item(id, t, parsed.fact, normIso(o.optString("DateLastSaved")), t.artKey, coverTagOf(o))
             }
@@ -205,6 +206,12 @@ internal fun coverOf(o: JSONObject): CoverRef? {
 }
 
 internal fun artKeyOf(o: JSONObject): String? = coverOf(o)?.key
+
+/** The blur hash of the item's own picture (ImageBlurHashes.Primary[its tag]), as the web reads it; empty when there is none (queue item 7). */
+internal fun pictureHashOf(o: JSONObject): String {
+    val tag = o.optJSONObject("ImageTags")?.optString("Primary")?.takeIf { it.isNotEmpty() } ?: return ""
+    return o.optJSONObject("ImageBlurHashes")?.optJSONObject("Primary")?.optString(tag).orEmpty()
+}
 
 /** The tag of the picture [artKeyOf] points to (null when the item says nothing). */
 internal fun coverTagOf(o: JSONObject): String? = coverOf(o)?.tag

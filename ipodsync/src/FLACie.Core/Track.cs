@@ -10,7 +10,9 @@ public enum TrackSource { Jellyfin, Nas, Local, Cloud }
 /// favourites (a Jellyfin stream URL, an smb:// URL or a local path), so the shared profile matches across devices.</summary>
 public sealed record Track(
     string Path, string Title, string Artist, string Album, string AlbumArtist, int TrackNo, int DiscNo,
-    long DurationMs, int Year, string? ArtKey, long AddedMs, TrackSource Source, string? FilePath = null, string? JellyfinId = null, string Genre = "", long Size = 0, string OrigTitle = "", double? GainDb = null)
+    long DurationMs, int Year, string? ArtKey, long AddedMs, TrackSource Source, string? FilePath = null, string? JellyfinId = null, string Genre = "", long Size = 0, string OrigTitle = "", double? GainDb = null,
+    // the blur hash Jellyfin works out from the song's own picture: the same picture in two files has the same one (CoverVetting, queue item 7)
+    string? PictureHash = null)
 {
     /// <summary>Worked out once per song (Quick picks asks for it of every song in the library, several times).</summary>
     public string AlbumKey => albumKeys.GetValue(this, t => Matching.PrimaryArtist(t.AlbumArtist.Length > 0 ? t.AlbumArtist : t.Artist) + "|" + Matching.AlbumNorm(t.Album));

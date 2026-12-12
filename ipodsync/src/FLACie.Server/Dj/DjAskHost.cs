@@ -223,6 +223,13 @@ public static class DjAskEndpoints
             return text is null ? Results.Json(new { error = "The DJ couldn't hear that just now." }, statusCode: 503) : Results.Json(new { text });
         }).DisableAntiforgery();
 
+        // the shuffle rules this person told the DJ, for the phone's shuffle button (queue item 14; the web's reads them in PlayerState)
+        app.MapGet("/api/dj/shuffle-rules", async (HttpContext ctx, SessionStore store, JellyfinClient jf, DjAskEngine engine) =>
+        {
+            if (await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } s) return Results.Unauthorized();
+            var r = engine.ShuffleBook.For(s.Id);
+            return Results.Json(new { noShuffle = r.NoShuffle, spreadArtists = r.SpreadArtists, favouritesFirst = r.FavouritesFirst });
+        });
         app.MapGet("/api/dj/ask/landed",async (HttpContext ctx, string? artist, string? title, SessionStore store, JellyfinClient jf, DjAskService ask) =>
         {
             if (await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } s) return Results.Unauthorized();

@@ -3572,7 +3572,7 @@ private fun queueRowSheet(app: App, t: Track, i: Int, current: Int, count: Int):
         if (i > 0) items += SheetItem("Move up", Glyph.CHEVRON) { app.player.moveInQueue(i, i - 1) }
         if (i < count - 1) items += SheetItem("Move down", Glyph.CHEVRON) { app.player.moveInQueue(i, i + 1) }
     }
-    items += SheetItem("Remove from queue", Glyph.CLOSE) { removeFromQueueWithUndo(app, i) }
+    items += SheetItem("Remove from the queue", Glyph.CLOSE) { removeFromQueueWithUndo(app, i) }
     return SheetSpec(t.title, t.artist.ifEmpty { null }, items)
 }
 

@@ -82,7 +82,7 @@ fun upNextSheet(app: App, t: Track, index: Int, pos: Int, count: Int, more: Bool
         if (a.up) items += SheetItem("Move up", Glyph.CHEVRON) { app.player.moveUpNext(index, QueueEdit.Step.UP) }
         if (a.down) items += SheetItem("Move down", Glyph.CHEVRON) { app.player.moveUpNext(index, QueueEdit.Step.DOWN) }
     }
-    items += SheetItem("Remove from queue", Glyph.CLOSE) { removeFromQueueWithUndo(app, index) }
+    items += SheetItem("Remove from the queue", Glyph.CLOSE) { removeFromQueueWithUndo(app, index) }
     return SheetSpec(t.title, t.artist.ifEmpty { null }, items)
 }
 val PANES = listOf("lyrics", "art", "viz", "info", "queue")
@@ -150,7 +150,7 @@ fun QueuePanel(snap: PlayerSnap, modifier: Modifier = Modifier) {
             }
         }
         if (cur != null) item { DrawerRow(cur, current = true, onClick = {}, onMore = nav?.let { n -> { n.sheet = upNextSheet(app, cur, snap.index, -1, next.size, more, true) } }) }
-        if (next.isEmpty()) item { Txt("Nothing queued after this song.", Modifier.padding(horizontal = 4.dp, vertical = 8.dp), size = 14f, color = sc.onBgDim) }
+        if (next.isEmpty()) item { Txt(if (app.prefs.autoplay) "Nothing after this song." else "Nothing after this song. Turn Autoplay on to keep the music going.", Modifier.padding(horizontal = 4.dp, vertical = 8.dp), size = 14f, color = sc.onBgDim) }
         // keyed by the song, so a moved or removed song glides (QueueKeys)
         val keys = QueueKeys.of(next.map { it.second.path })
         itemsIndexed(next, key = { pos, _ -> keys[pos] }) { pos, p ->

@@ -50,7 +50,7 @@ fun JamScreen() {
                 Title("Jam", Modifier.padding(start = 4.dp), color = Color.White)   // design I: the serif heading, as on the web
             }
             if (!app.connect.available) {
-                Body("Sign in with Jellyfin to listen together with other people on your server.", color = Color(0xCCFFFFFF), maxLines = 3)
+                Body("Jams need a Jellyfin sign-in. Sign out and sign in with Jellyfin to listen together.", color = Color(0xCCFFFFFF), maxLines = 3)
                 return@Column
             }
             // what plays, big on its own cover (owner, 30 Nov: "the Jam page needs a revamp so bad"; the web's jam-now)

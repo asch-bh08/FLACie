@@ -296,6 +296,12 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                         SettingRow("Format and source badges", if (prefs.showBadges) "On" else "Off", toggle = true, desc = "The small FLAC / MP3 and NAS / Streaming labels next to songs.") { prefs.showBadges = !prefs.showBadges; ui.refreshFromPrefs() }
                         SettingRow("Player at the top", if (ui.miniCoverOnly) "On" else "Off", toggle = true, desc = if (ui.miniCoverOnly) "What is playing is a small chip beside your account at the top of every page, never the bar along the bottom." else "The bar along the bottom; its ✕ makes it a small chip at the top until you pick another song. On: always the chip.") { ui.changeMiniCoverOnly(!ui.miniCoverOnly); if (!ui.miniCoverOnly) ui.tuckMini(false) }
                         SettingRow("Animations", if (prefs.motion) "On" else "Off", toggle = true, desc = "Fades, the pulsing download dot and moving highlights. Turn off for a calmer, lighter app. Always off while the phone's Remove animations is on.") { prefs.motion = !prefs.motion; ui.refreshFromPrefs() }
+                        // as the web's "Reset look and feel" (parity list 1j): the accent, cover colours, compact lists, badges and animations as they came
+                        SettingRow("Reset look and feel", "", chevron = false) {
+                            prefs.accentColor = 0; prefs.compactLists = false; prefs.showBadges = true; prefs.motion = true
+                            if (!ui.dynamicColor) ui.changeDynamic(true)
+                            ui.refreshFromPrefs(); app.ui.say("Look and feel are back as they came")
+                        }
                         // the phone's own looks: the mode (an explicit chooser, never a one-tap toggle: a stray tap used to flip the whole app into the iPod theme) and Retro
                         SettingRow("Mode", if (ui.ipodTheme) "Classic" else "Modern", chevron = true) {
                             nav.sheet = SheetSpec("Mode", null, listOf(

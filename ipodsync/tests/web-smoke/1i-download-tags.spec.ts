@@ -275,7 +275,8 @@ test.describe.serial('download tags', () => {
     await expect(page.locator('.bar-text .dl-tag')).toHaveText(RECENT);
     expect(await page.locator('.bar-text small').first().innerText()).toBe('JME');
     await openNowPlaying();
-    await expect(page.locator('.ls-where')).toHaveText('Streaming');
+    // the top line is the album (or what is playing), never the source: its chip says Streaming (owner, 12 Dec)
+    await expect(page.locator('.ls-where')).not.toHaveText(/streaming|playing from/i);
     await expect(page.locator('.ls-chips .badge.cloud')).toHaveText('Streaming');
     await expect(page.locator('.ls-chips .badge.cloud')).toHaveCSS('color', 'rgb(109, 179, 255)');
     await expect(page.locator('.ls-names .dl-tag')).toHaveText(RECENT);

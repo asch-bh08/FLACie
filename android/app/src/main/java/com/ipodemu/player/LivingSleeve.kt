@@ -542,7 +542,7 @@ private fun SleeveTopBar(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePa
     Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = if (narrow) 10.dp else 14.dp), verticalAlignment = Alignment.CenterVertically) {
         GlassButton("Close Now Playing", { nav.nowPlaying = false }, big) { GlyphIcon(Glyph.DOWN, Modifier.size(24.dp), Color.White) }
         Spacer(Modifier.width(gap + 2.dp))
-        val fallback = app.player.contextName ?: com.ipodemu.library.SourceLabel.line(t.source)
+        val fallback = app.player.contextName ?: ""
         // the pill takes what it needs from the space left (up to all of it), and the buttons stay against the right edge
         // soft ends, so a name scrolling through the narrow gap between the buttons reads as moving, not cut off (owner, 2 Dec: "QUICK P")
         Box(Modifier.weight(1f).padding(end = 8.dp)
@@ -571,9 +571,7 @@ private fun SleeveTopBar(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePa
             DjMicButton(big, tint = Color.White, glass = Glass, lit = p.main.value)
             Spacer(Modifier.width(gap))
         }
-        GlassButton("Options", onOptions, big) { SlidersIcon(Color.White) }
-        // Options opens the design I sheet with just its playback group (rating, speed, sleep timer, sound)
-        Spacer(Modifier.width(gap + 2.dp))
+        // (no Options button: it only opened the playback part of the ⋯ menu; owner, 12 Dec: "…")
         // Settings always up here, as on the web's player (owner, 25 Nov: "…": it was only in More);
         // on a phone it takes Retro's place (Retro is in More), with room (a tablet, an open Fold) both are here
         // on a wide screen: the 50/50 switch, as the web's swap button (owner, 3 Dec: "…")

@@ -190,8 +190,10 @@ class LivingSleeveTest {
 
     @Test fun thePillNamesTheAlbumAndTrackElseWhereItPlaysFrom() {
         assertEquals("ABBEY ROAD · TRACK 7", SleeveText.where("Abbey Road", 7, "Jellyfin"))
-        assertEquals("JELLYFIN", SleeveText.where("Abbey Road", 0, "Jellyfin"))
-        assertEquals("JELLYFIN", SleeveText.where(" ", 3, "Jellyfin"))
+        // owner, 12 Dec: "…": the album alone when there is no number, never the source
+        assertEquals("ABBEY ROAD", SleeveText.where("Abbey Road", 0, "Road trip"))
+        assertEquals("ROAD TRIP", SleeveText.where(" ", 3, "Road trip"))
+        assertEquals("", SleeveText.where("", 0, ""))
     }
 
     @Test fun theRingStartsAtTwelveAndGoesClockwise() {

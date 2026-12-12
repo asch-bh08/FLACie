@@ -1,5 +1,10 @@
 # Team log (newest at the top; see TEAM.md)
 
+## 12 Dec 01:15 Local (unattended)
+- b149.43 released (target cc6cc124; smoke 29/29 on the rerun, the first run's CPU miss was the MSI build on the same PC; search 7/7, link 5/5). Web 6462a59a live 01:12.
+- Parity: artist Albums + Lists with, empty states, Make a version on phone (server takes the Jellyfin item), wording batch. Phone remix + wording go in b149.44.
+- C: is at 6 GB free.
+
 ## 12 Dec 00:20 Local (unattended, overnight go-ahead)
 - 1h one row per recording (CopyKey/copyKey), 1i late tap links play + tap-timing.log, 1k night FLAC upgrades (6 lanes, 200 waiting, midnight-7): deployed (rollback tags 20261212-pre-c2020a6d, -pre-6fed168b).
 - 1j parity list docs/parity-gaps-2026-12-11.md (164 items). First phone batch e75cff34 (Did you mean, shelf Play all, Stop playing, short download words) — committed, not deployed/beta'd yet.

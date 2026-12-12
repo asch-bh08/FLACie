@@ -12,6 +12,8 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 
 - Did you mean on phone Explore (#2), Play all + subtitle on every phone Home shelf (#5), Stop playing in phone Now Playing More (#7), 'Other versions' + 'ready to play' + whole short words instead of cut-off download messages (part of #6 and the .take(16/18) cut-offs).
 
+- 12 Dec 01:15: artist page Albums + Lists with (#4), empty states with buttons (#10 part), Make a version on phone (#1, 547be522), Delete/Keep it, Clear all, Play not Download on catalog rows, not-found bar reworded, album artist tappable, web search box + catalog spelling (6462a59a).
+
 ## Biggest wins first
 
 1. **Make a version… (remix studio)**: the web song menu and Now Playing More can make a Remix/Slowed/etc. version (Preview, then Make, followed in Downloads). The phone has nothing; the server already answers (`/api/remix/styles`, `/api/remix`, `/api/remix/{id}`, `/api/remix/{id}/preview`).

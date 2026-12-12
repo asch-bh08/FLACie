@@ -181,7 +181,11 @@ fun JellyfinSignInForm() {
                         KitTxt(code.chunked(3).joinToString(" "), KitStyle.TITLE, ipod = 40f, modifier = Modifier.padding(top = 8.dp), color = Color.White, weight = FontWeight.Bold)
                     }
                     GlossPill("Cancel", { acct.cancelQuickConnect() })
-                } else GlossPill(if (acct.busy) "Signing in…" else "Sign in with Quick Connect", { if (server.isNotBlank()) acct.startQuickConnect(server) }, primary = true)
+                } else {
+                    GlossPill(if (acct.busy) "Signing in…" else "Sign in with Quick Connect", { if (server.isNotBlank()) acct.startQuickConnect(server) }, primary = true)
+                    // the web's line under its Quick Connect button (Login.razor)
+                    Small("Quick Connect: you get a code to approve in any Jellyfin app you're signed in to. No password typed here.", color = Color(0x99FFFFFF), align = TextAlign.Center)
+                }
                 GlossPill("Use username and password instead", { acct.cancelQuickConnect(); usePassword = true })
             } else {
                 Field("Username", user, { user = it }, "", KeyboardType.Text)

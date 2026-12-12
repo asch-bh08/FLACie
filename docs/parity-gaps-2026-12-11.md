@@ -135,7 +135,7 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 
 ## Devices
 
-- [ ] Devices: all strings match (carry on here, moments, Show all/fewer, Jam together). Web has "This browser" label where the phone says "This phone" (web: Devices.razor; phone: DevicesUi.kt:105) → fine (device-specific).
+- [x] Devices: all strings match (carry on here, moments, Show all/fewer, Jam together). Web has "This browser" label where the phone says "This phone" (web: Devices.razor; phone: DevicesUi.kt:105) → fine (device-specific). **12 Dec: matches (This browser / This phone is per device)**
 - [ ] Devices: web card has a "Show the moments of <device>" aria expander; phone has Show all N (matches).
 
 ## Jam
@@ -147,7 +147,7 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 ## Settings
 
 - [x] Settings: web has **Reset look and feel**; phone has no reset (web: Settings.razor:171; phone: SettingsUi.kt Appearance 287-300) → add a Reset button to Appearance (accent, compact, badges, animations, cover colours back to defaults). — done b149.44
-- [ ] Settings: web **Curved player** switch (PC only) has no phone twin; fine (PC only).
+- [x] Settings: web **Curved player** switch (PC only) has no phone twin; fine (PC only). **12 Dec: PC only, no phone work**
 - [x] Settings: web "Theme" is System / Light / Dark segmented; phone has "Light or dark" with System (matches, wording "Theme" vs "Light or dark") (web: Settings.razor:128-139; phone: SettingsUi.kt:310) → call it "Theme" on the phone. **12 Dec: phone row is called "Theme"**
 - [x] Settings: web's DJ section is titled "DJ"; phone "DJ (experimental)" (web: DjSettingsSection.razor; phone: SettingsUi.kt:187) → one title (owner decides if it is still experimental; web-side fix if the phone keeps it). — done b149.46
 - [x] Settings DJ wording: web "When a playlist or album starts" / "Where the DJ talks" / "This device's own voice instead of the DJ's"; phone "When a playlist or queue starts" / "Where and when" / "This phone's own voice…" (web: DjPanel.razor:46,52,77; phone: DjPanelUi.kt:125,129,135) → use the same sentences (device word can stay "phone"). — done 12 Dec
@@ -180,8 +180,8 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 - [x] Lyrics: web "Looking for lyrics…", "No lyrics for this song.", timing nudges and "Lined up with this recording / Use it" (matches). Web has **tap a line to jump**; phone's lines say "Play from this line" (web: NowPlaying.razor:150-165; phone: LivingSleeve.kt:1254) → use one phrase. **12 Dec: one phrase: the web's line buttons say "Play from this line" too (title)**
 - [x] Now Playing: web **Why this song?** card at the top of Info; phone shows "Why" as a row in Info (web: NowPlaying.razor:244; phone: InfoPanel.kt:307) → make it the same card, same title. — done 12 Dec
 - [ ] Now Playing: web "WhereLine" pill ("ALBUM · TRACK n" or where it plays from) vs phone's "Playing from" in the drawer only (web: NowPlaying.razor:30,520; phone: LivingSleeve.kt:616) → show the same top pill on the phone.
-- [ ] Sound menu: web "Sound options" tile with Max (Shift+M) and "Back to sound options" in the volume dial; phone has Volume dial and "Volume to max" (web: SoundTile.razor:8-41, VolumeDial.razor:6; phone: VolumeDialUi.kt, LivingSleeve.kt:1497) → matches (keyboard hint is web-only).
-- [ ] Now Playing seek: web "Back to the start" time button; phone has it (matches).
+- [x] Sound menu: web "Sound options" tile with Max (Shift+M) and "Back to sound options" in the volume dial; phone has Volume dial and "Volume to max" (web: SoundTile.razor:8-41, VolumeDial.razor:6; phone: VolumeDialUi.kt, LivingSleeve.kt:1497) → matches (keyboard hint is web-only). **12 Dec: matches: both say "Volume to max" / "Volume back down"; the Shift+M hint is keyboard only**
+- [x] Now Playing seek: web "Back to the start" time button; phone has it (matches). **12 Dec: matches**
 
 ## Bar / mini player
 

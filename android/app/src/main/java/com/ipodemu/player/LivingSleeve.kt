@@ -1500,6 +1500,8 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
                 MoreRow("Speed", { GaugeIcon(it) }, com.ipodemu.playback.SpeedPolicy.label(app.player.speed), true, close { nav.sheet = speedSheet(app) }),
                 MoreRow("Sleep timer", { MoonIcon(it) }, sleepStatus(app), true, close { nav.sheet = sleepSheet(app) }),
                 MoreRow("Equaliser", { GlyphIcon(Glyph.EQ, Modifier.size(24.dp), it) }, app.prefs.eq, true, close { nav.sheet = eqSheet(app) }),
+                // as the web bar's More (parity list 1j: the phone could only tuck the bar away, nothing closed the player)
+                MoreRow("Stop playing", { GlyphIcon(Glyph.CLOSE, Modifier.size(24.dp), it) }, "Close the player", false, close { nav.nowPlaying = false; app.player.clearQueue() }),
             )
             // the song's More rows lead the sheet's own More group, so the sheet has one MORE label, not two
             val more = buildList {

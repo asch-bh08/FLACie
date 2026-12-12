@@ -104,6 +104,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ipodemu.App
 import com.ipodemu.Prefs
+import com.ipodemu.library.shortWord
 import com.ipodemu.library.Group
 import com.ipodemu.library.RatingStore
 import com.ipodemu.library.Track
@@ -1079,7 +1080,17 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
                         }
                         QuickPicks(sh.tracks, nav) { i -> sh.tracks.getOrNull(i)?.let { playShelf(app, sh.tracks, it, sh.title) } }
                     } else {
-                    SectionHeader(sh.title)
+                    // as the web's shelf head (parity list 1j): the title, its subtitle under it, and Play all on every song shelf
+                    Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            SectionHeader(sh.title)
+                            if (sh.subtitle.isNotBlank()) KitTxt(sh.subtitle, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 2, modifier = Modifier.padding(start = 16.dp, top = 0.dp, bottom = 8.dp).offset(y = (-6).dp))
+                        }
+                        if (sh.tracks.isNotEmpty()) {
+                            if (modern) AccentPlay("Play all") { app.player.play(sh.tracks.filterNot { com.ipodemu.library.HomeShelves.isNew(it) }, 0, null, sh.title, from = "home") }
+                            else GlossPill("Play all", { app.player.play(sh.tracks.filterNot { com.ipodemu.library.HomeShelves.isNew(it) }, 0, null, sh.title, from = "home") }, icon = Glyph.PLAY, height = 28.dp)
+                        }
+                    }
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         // keyed by the song, so when the shelf is rebuilt a card stays with its own song and a press lands on the one drawn under the finger
                         if (sh.tracks.isNotEmpty()) items(sh.tracks.distinctBy { it.path }, key = { it.path }) { t -> TrackCard(t, Modifier.width(130.dp)) { playShelf(app, sh.tracks, t, sh.title) } }
@@ -1465,7 +1476,7 @@ fun SongList(
     val look = LocalPlaylistLook.current
     val missingRow: @Composable (String, String) -> Unit = { t, a ->
         val st = app.library.downloads[app.library.songKey(a, t)]
-        IpodRow({ app.library.requestDownload(a, t, "", 0) }, height = 56.dp, trailing = { KitTxt(st?.message?.take(18) ?: "Download", KitStyle.SMALL, ipod = 13f, color = sc.accent) }) { _ ->
+        IpodRow({ app.library.requestDownload(a, t, "", 0) }, height = 56.dp, trailing = { KitTxt(st?.let { it.shortWord() } ?: "Download", KitStyle.SMALL, ipod = 13f, color = sc.accent) }) { _ ->
             Column { KitTxt(t, KitStyle.BODY, ipod = 16f, color = sc.onBgDim, maxLines = 1); KitTxt(a, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 1) }
         }
     }
@@ -3064,7 +3075,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                         if (!mixing) itemsIndexed(webRows, key = { i, s -> com.ipodemu.library.aheadItemKey("ws$i", com.ipodemu.library.aheadKey(s.artist, s.title)) }) { i, s -> Box(Modifier.riseFirstTime("ws$i${s.artist}${s.title}", i)) { webSongRow(s) } }
                         if (webCopies.isNotEmpty()) {
                             item(key = "copies") {
-                                KitTxt((if (copiesOpen) "Hide other copies" else "Other copies to download (${webCopies.size})"), KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(start = 12.dp, top = 2.dp).heightIn(min = 48.dp)
+                                KitTxt((if (copiesOpen) "Hide other copies" else "Other versions (${webCopies.size})"), KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(start = 12.dp, top = 2.dp).heightIn(min = 48.dp)
                                     .clip(RoundedCornerShape(12.dp)).clickable { copiesOpen = !copiesOpen }.padding(horizontal = 12.dp, vertical = 16.dp)
                                     .semantics { role = androidx.compose.ui.semantics.Role.Button }, color = sc.onBgDim, weight = FontWeight.SemiBold)
                             }
@@ -3785,7 +3796,7 @@ private fun SearchIdle(nav: PlayerNav) {
     val genres = remember(LocalLibRev.current) { app.library.genres().filter { it.name.lowercase() !in setOf("genre", "other", "unknown", "") }.sortedByDescending { it.tracks.size }.take(16) }
     Column(Modifier.fillMaxSize().then(Modifier.verticalScroll(rememberScrollState())).padding(bottom = 24.dp)) {
         val lib = app.library
-        MonoLabel("${lib.songs().size} songs · ${lib.albums().size} albums · ${lib.artists().size} artists. Type above to search; anything you don't have shows up under more music, ready to download.",
+        MonoLabel("${lib.songs().size} songs · ${lib.albums().size} albums · ${lib.artists().size} artists. Type above to search; anything you don't have shows up under More music, ready to play.",
             Modifier.padding(horizontal = 16.dp, vertical = 4.dp), size = 11f, maxLines = 4)
         var recent by remember { mutableStateOf(app.prefs.recentSearches) }
         if (recent.isNotEmpty()) {
@@ -3935,7 +3946,7 @@ private fun WelcomeCard(onDone: () -> Unit) {
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0x14FFFFFF)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SerifTitle("Welcome to FLACie", size = 28f, italicWords = 1)
         KitTxt("Home has what you played last and new picks every day.", KitStyle.SMALL, ipod = 14.5f, color = sc.onBg, maxLines = 3)
-        KitTxt("Search finds anything in your library, and anything you don't have yet, ready to download.", KitStyle.SMALL, ipod = 14.5f, color = sc.onBg, maxLines = 3)
+        KitTxt("Search finds anything in your library, and anything you don't have yet, ready to play.", KitStyle.SMALL, ipod = 14.5f, color = sc.onBg, maxLines = 3)
         KitTxt("Library holds your favourites, playlists and Jam. Retro (the cassette in the player) plays your music on a classic-style music player.", KitStyle.SMALL, ipod = 14.5f, color = sc.onBg, maxLines = 4)
         DesignChip("Got it", true, onDone)
     }

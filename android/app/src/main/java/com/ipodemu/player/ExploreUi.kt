@@ -40,6 +40,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ipodemu.library.shortWord
 import com.ipodemu.library.hiRes
 import com.ipodemu.library.AudioFacts
 import com.ipodemu.library.FlacieWebClient
@@ -173,7 +174,19 @@ fun ExploreScreen(nav: PlayerNav, snap: PlayerSnap) {
                 DesignChip(if (specs > 0) "Custom audio specs ($specs)" else "Custom audio specs", specs > 0, { openSpecs() }, icon = Glyph.DOWN)
             }
         }
-        if (r?.fuzzy == true && query.isNotBlank()) KitTxt("No exact match for “${query.trim()}”, showing the closest matches", KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp), color = sc.accent)
+        // "Did you mean ...?" as the web's (parity list 1j): the corrected spelling is a button that searches it
+        val didYouMean = remember(r) {
+            if (r?.fuzzy != true) "" else com.ipodemu.library.SearchRank.suggest(com.ipodemu.library.SearchRank.words(query),
+                r.songs.ifEmpty { r.groups.flatMap { it.tracks } }.take(300).map { arrayOf(it.title, it.artist, it.album) })
+        }
+        if (r?.fuzzy == true && query.isNotBlank()) {
+            if (didYouMean.isEmpty()) KitTxt("No exact match for “${query.trim()}”, so these are the closest.", KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp), color = sc.accent)
+            else Column(Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
+                KitTxt("No exact match for “${query.trim()}”.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim)
+                KitTxt("Did you mean “$didYouMean”?", KitStyle.SMALL, ipod = 14f, color = sc.accent, weight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 2.dp).clip(RoundedCornerShape(8.dp)).clickable { query = didYouMean }.padding(vertical = 6.dp))
+            }
+        }
         // what is on, each one tappable to turn off (only shown when something is)
         // (16 dp above: the row sat 4 dp under Custom audio specs and their touch areas overlapped, 2 Dec walk; 12 still touched)
         if (activeFilters > 0 || letter.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -280,7 +293,7 @@ private fun ChartsPanel(nav: PlayerNav, snap: PlayerSnap) {
                     val tagged = isTagged(tagKey, minePath, mineCloud)
                     IpodRow({ if (mine != null) { app.player.play(listOf(mine), 0, null) } else app.library.downloadAndStream(s.artist, s.title, "", 0, null) { app.player.play(listOf(it), 0, null) } }, height = if (tagged) 74.dp else 58.dp,
                         leading = { Box(Modifier.width(34.dp), contentAlignment = Alignment.Center) { KitTxt("${s.rank}", KitStyle.BODY, ipod = 15f, color = sc.onBgDim, weight = FontWeight.Bold) } },
-                        trailing = { KitTxt(if (mine != null) "Play" else status?.message?.take(16) ?: "Download", KitStyle.SMALL, ipod = 13f, color = sc.accent) }) { _ ->
+                        trailing = { KitTxt(if (mine != null) "Play" else status?.let { it.shortWord() } ?: "Get", KitStyle.SMALL, ipod = 13f, color = sc.accent) }) { _ ->
                         Column {
                             KitTxt(s.title, KitStyle.BODY, ipod = 16f, weight = FontWeight.Medium); KitTxt(s.artist, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim)
                             if (tagged) DownloadTagLine(tagKey, minePath, cloud = mineCloud)

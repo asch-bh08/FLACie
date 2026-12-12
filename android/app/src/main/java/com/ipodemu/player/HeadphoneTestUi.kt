@@ -170,7 +170,7 @@ fun HeadphoneTestScreen() {
                         KitTxt("Ear and shape", KitStyle.SMALL, ipod = 12f, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp), color = Color(0x99FFFFFF))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             for ((label, c) in listOf("Left" to Chan.L, "Both" to Chan.LR, "Right" to Chan.R)) GlossPill(label, { chan = c; if (active == "tone" && engine.playing) play("tone", Mode.Tone(hz, wave, chan)) }, primary = chan == c, height = 36.dp)
-                            for ((label, w) in listOf("Sine" to Wave.SINE, "Triangle" to Wave.TRIANGLE, "Square" to Wave.SQUARE, "Saw" to Wave.SAW)) GlossPill(label, { wave = w; if (active == "tone" && engine.playing) play("tone", Mode.Tone(hz, wave, chan)) }, primary = wave == w, height = 36.dp)
+                            for ((label, w) in listOf("Sine (pure)" to Wave.SINE, "Triangle" to Wave.TRIANGLE, "Square (harsh)" to Wave.SQUARE, "Saw (buzzy)" to Wave.SAW)) GlossPill(label, { wave = w; if (active == "tone" && engine.playing) play("tone", Mode.Tone(hz, wave, chan)) }, primary = wave == w, height = 36.dp)
                         }
                         Test("tone", "Play this tone", "Plays the frequency above until you stop it.", Mode.Tone(hz, wave, chan))
                         Test("sweep", "Full sweep, 20 Hz → 20 kHz (30 s)", "Glides up through everything you can hear. Note where it appears, where it gets quiet, and where it vanishes. Listen for buzzing or dips.", Mode.Sweep(20.0, 20000.0, 30.0, chan))

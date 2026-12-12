@@ -41,4 +41,8 @@ test('removing from a playlist can be undone', async ({ page }) => {
   await expect(page.locator('.toast')).toContainText('Removed “Lab 2”');
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
   await expect.poll(titles).toEqual(['Lab 1', 'Lab 2', 'Lab 3']);
+  // Move to top, as the phone has it (parity list 1j)
+  await page.getByRole('button', { name: 'More for Lab 3' }).click();
+  await page.getByRole('menuitem', { name: 'Move to top' }).click();
+  await expect.poll(titles).toEqual(['Lab 3', 'Lab 1', 'Lab 2']);
 });

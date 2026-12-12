@@ -130,7 +130,7 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 
 ## Downloads page
 
-- [ ] Downloads: web is admin-only and says so ("Downloads are for the server's administrators, in the Server admin"); phone shows the page to everyone it can reach (web: Downloads.razor:16; phone: DownloadsUi.kt) → show the same line to non-admins instead of an empty list.
+- [ ] Downloads: web is admin-only and says so ("Downloads are for the server's administrators, in the Server admin"); phone shows the page to everyone it can reach (web: Downloads.razor:16; phone: DownloadsUi.kt) → show the same line to non-admins instead of an empty list. **12 Dec: asked the owner which way (the phone shows non-admins their own downloads on purpose, owner 9 Dec).**
 - [x] Downloads: web has section tabs "Soulseek / Lidarr / YouTube and open sources", "Running now", "Failed", "Retry all"; phone has the same sections (matches). Web's per-row "Saved as" matches the phone's. **12 Dec: matches**
 
 ## Devices
@@ -269,7 +269,7 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 - [x] Sleep timer row and Playback speed in Settings; Lyrics in the car (Android Auto) (phone: SettingsUi.kt:168,180) → phone-only (Android Auto). **12 Dec: phone only**
 - [x] Tuck the bar by swiping it to the top chip, TalkBack action "Tuck the bar away" (phone: NowPlayingUi.kt:393-437) → the web's bar has the swipe too; fine. **12 Dec: fine**
 - [x] "Add to my playlists" on a ready-made list page (phone: PlayerUi.kt:2112) → web has Save on the Made page; confirm both say the same. **12 Dec: both say "Add to my playlists"**
-- [ ] Select none in the select bar, "Already on this phone, or not downloadable" message (phone: PlayerUi.kt:1539-1544) → web TrackList select bar has no "none".
+- [x] (12 Dec: web TrackList gets one Select all / Select none button, 1z-select spec) Select none in the select bar, "Already on this phone, or not downloadable" message (phone: PlayerUi.kt:1539-1544) → web TrackList select bar has no "none".
 - [x] Face buttons / game controller settings, Permissions, Notifications rows (phone: SettingsUi.kt:455-469) → phone hardware only. **12 Dec: phone hardware only**
 - [x] Widgets and Android Auto browse tree (phone: nav/MenuBuilder.kt) → phone only. **12 Dec: phone only**
 - [ ] Download log screen and "Fetched ahead for Autoplay" source labels (phone: DownloadsUi.kt:56) → web Downloads page has similar sections; add the source label column on the web (web-side).

@@ -56,6 +56,8 @@
     @* what to do with the chosen songs, in the order they are in this list *@
     <section class="select-bar" aria-label="Selected songs">
         <b>@selected.Count selected</b>
+        @* one button ticks every song, then clears them, as on the phone (12 Dec) *@
+        <button class="btn" @onclick="AllOrNone">@(Tracks.Count > 0 && selected.Count == Tracks.Count ? "Select none" : "Select all")</button>
         <button class="btn" disabled="@(selected.Count == 0)" @onclick="PlayNextAll">Play next</button>
         <button class="btn" disabled="@(selected.Count == 0)" @onclick="QueueAll">Add to queue</button>
         @if (Session.Playlists.Count > 0)
@@ -119,6 +121,11 @@
     // ---- choosing several songs: Select in a menu (or a Shift-click) starts it; a tap then ticks or unticks a row ----
     bool selecting, plMenu;
     readonly SortedSet<int> selected = [];
+    void AllOrNone()
+    {
+        if (Tracks.Count > 0 && selected.Count == Tracks.Count) selected.Clear();
+        else for (var i = 0; i < Tracks.Count; i++) selected.Add(i);
+    }
     List<Track> Chosen() => selected.Where(i => i < Tracks.Count).Select(i => Tracks[i]).ToList();
     static string Songs(int n) => n == 1 ? "1 song" : n + " songs";
     void StartSelecting(int idx) { selecting = true; selected.Clear(); selected.Add(idx); }

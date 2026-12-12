@@ -250,6 +250,10 @@ public sealed partial class JellyfinClient(HttpClient http, string deviceId, str
         return [.. res.Values];
     }
 
+    /// <summary>The blur hash of the item's own picture (ImageBlurHashes.Primary[its tag]); null when it has no picture of its own or no hash.</summary>
+    public static string? PictureHashOf(JsonNode o) =>
+        o["ImageTags"]?["Primary"] is JsonValue pt && o["ImageBlurHashes"]?["Primary"]?[pt.ToString()] is JsonValue h && h.ToString() is { Length: > 0 } s ? s : null;
+
     public static Track ToTrack(string server, JsonNode o)
     {
         var id = o["Id"]!.GetValue<string>();
@@ -273,7 +277,7 @@ public sealed partial class JellyfinClient(HttpClient http, string deviceId, str
             o["IndexNumber"]?.GetValue<int>() ?? 0, o["ParentIndexNumber"]?.GetValue<int>() ?? 0, (o["RunTimeTicks"]?.GetValue<long>() ?? 0) / 10_000,
             o["ProductionYear"]?.GetValue<int>() ?? 0, art, created == default ? 0 : new DateTimeOffset(created).ToUnixTimeMilliseconds(),
             TrackSource.Jellyfin, Str("Path"), id, (o["Genres"] as JsonArray)?.FirstOrDefault()?.GetValue<string>() ?? "",
-            GainDb: o["NormalizationGain"] is JsonValue g && g.TryGetValue<double>(out var gd) ? gd : null);   // (a server that sends one genre as a plain string must not fail the whole listing; NormalizationGain is the loudness gain Jellyfin measured)
+            GainDb: o["NormalizationGain"] is JsonValue g && g.TryGetValue<double>(out var gd) ? gd : null, PictureHash: PictureHashOf(o));   // (a server that sends one genre as a plain string must not fail the whole listing; NormalizationGain is the loudness gain Jellyfin measured)
     }
 
     /// <summary>The cover key of a Jellyfin item record (what another device is playing, a session's NowPlayingItem): the album's picture with its image tag (the same key

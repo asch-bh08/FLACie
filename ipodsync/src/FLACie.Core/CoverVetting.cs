@@ -29,7 +29,7 @@ public static class CoverVetting
             (groups ??= []).TryAdd(id, []);
             groups[id].Add(Matching.AlbumNorm(t.Album));
         }
-        if (groups is null) return tracks;
+        if (groups is null) return OwnAlbum(tracks);
         // the album every fallback picture is of: the one non-blank name its songs share, or none when they disagree
         var owner = new Dictionary<string, string>();
         foreach (var (id, names) in groups) { var real = names.Where(n => !Blank(n)).ToList(); if (real.Count == 1) owner[id] = real[0]; }
@@ -49,6 +49,43 @@ public static class CoverVetting
             // its folder's picture instead of none; owner, 5 Nov)
             { result.Add(t with { ArtKey = Mixed(t) || groups[id].Count(n => !Blank(n)) > 1 ? Art.LookupKey(t.Artist, "", t.Title, t.ArtKey) : Art.LookupKey(t.Artist, t.Album, t.Title, t.ArtKey) }); changed = true; }
             else result.Add(t);
+        }
+        return OwnAlbum(changed ? result : tracks);
+    }
+
+    /// <summary>
+    /// Queue item 7 (owner, 10 Dec: "Where is the Love" showed a compilation's art, "it should be the album"). A song's own picture is kept unless
+    /// (1) the rest of its album (3 or more songs with pictures) mostly share one picture and this one differs: it takes the album's; or
+    /// (2) the same picture belongs to another album (more of the songs carrying it are on that album): it is looked up for the song's own album, its own
+    /// picture still the last resort. Pictures are told apart by the blur hash Jellyfin works out from the pixels.
+    /// </summary>
+    public static IReadOnlyList<Track> OwnAlbum(IReadOnlyList<Track> tracks)
+    {
+        static bool Own(Track t) => t.Source == TrackSource.Jellyfin && t.PictureHash is { Length: > 0 } && JellyfinKeyId(t.ArtKey) is { } id && IsOwn(t, id);
+        var own = tracks.Where(Own).ToList();
+        if (own.Count == 0) return tracks;
+        // (1) each album's picture: the one most of its songs carry, when that is more than half of them and there are 3 or more
+        var albumPick = new Dictionary<string, Track>();
+        foreach (var g in own.Where(t => !Blank(Matching.AlbumNorm(t.Album))).GroupBy(t => t.AlbumKey))
+        {
+            var songs = g.ToList();
+            if (songs.Count < 3) continue;
+            var top = songs.GroupBy(t => t.PictureHash).OrderByDescending(h => h.Count()).First();
+            if (top.Count() * 2 > songs.Count) albumPick[g.Key] = top.First();
+        }
+        // (2) each picture's album: the album most of the songs carrying it are on
+        var hashAlbums = own.GroupBy(t => t.PictureHash!).ToDictionary(g => g.Key, g => g.GroupBy(t => Matching.AlbumNorm(t.Album)).ToDictionary(a => a.Key, a => a.Count()));
+        var changed = false;
+        var result = new List<Track>(tracks.Count);
+        foreach (var t in tracks)
+        {
+            if (!Own(t)) { result.Add(t); continue; }
+            if (albumPick.TryGetValue(t.AlbumKey, out var pick) && pick.PictureHash != t.PictureHash) { result.Add(t with { ArtKey = pick.ArtKey }); changed = true; continue; }
+            var counts = hashAlbums[t.PictureHash!];
+            var mine = counts.GetValueOrDefault(Matching.AlbumNorm(t.Album));
+            if (counts.Any(c => c.Key != Matching.AlbumNorm(t.Album) && !Blank(c.Key) && c.Value > mine))
+            { result.Add(t with { ArtKey = Art.LookupKey(t.Artist, t.Album, t.Title, t.ArtKey) }); changed = true; continue; }
+            result.Add(t);
         }
         return changed ? result : tracks;
     }

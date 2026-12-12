@@ -24,7 +24,7 @@ object CoverVetting {
             if (t.source != TrackSource.JELLYFIN || !k.startsWith("jf") || isOwn(t, k)) continue
             (groups ?: HashMap<String, HashSet<String>>().also { groups = it }).getOrPut(k) { HashSet() }.add(albumName(t))
         }
-        val g = groups ?: return tracks
+        val g = groups ?: return ownAlbum(tracks)
         // the album every fallback picture is of: the one non-blank name its songs share, or none when they disagree
         val owner = HashMap<String, String>()
         for ((k, names) in g) { val real = names.filterNot { blank(it) }; if (real.size == 1) owner[k] = real[0] }
@@ -43,6 +43,37 @@ object CoverVetting {
                 && primaryArtist(t.artist).lowercase() != primaryArtist(t.albumArtist).lowercase() && k == CoverLookup.key(t.albumArtist, t.album, "")) { out += t.copy(artKey = songKey(t)); changed = true; continue }
             if (k != null && t.source == TrackSource.JELLYFIN && k.startsWith("jf") && !isOwn(t, k) && (owner[k] != albumName(t) || mixed(t))) { out += t.copy(artKey = if (mixed(t) || (g[k]?.count { !blank(it) } ?: 0) > 1) songKey(t) else catalogKey(t)); changed = true }
             else out += t
+        }
+        return ownAlbum(if (changed) out else tracks)
+    }
+
+    /**
+     * Queue item 7 (owner, 10 Dec: "Where is the Love" showed a compilation's art, "it should be the album"), as the web's CoverVetting.OwnAlbum. A song's own
+     * picture is kept unless (1) the rest of its album (3 or more songs with pictures) mostly share one picture and this one differs: it takes the album's; or
+     * (2) the same picture belongs to another album (more of the songs carrying it are on that album): the catalog cover of its own album instead.
+     */
+    fun ownAlbum(tracks: List<Track>): List<Track> {
+        fun own(t: Track) = t.source == TrackSource.JELLYFIN && t.pictureHash.isNotEmpty() && t.artKey?.startsWith("jf") == true && isOwn(t, t.artKey)
+        val mine = tracks.filter(::own)
+        if (mine.isEmpty()) return tracks
+        val albumPick = HashMap<String, Track>()
+        for ((key, songs) in mine.filter { !blank(albumName(it)) }.groupBy { primaryArtist(it.albumArtist.ifBlank { it.artist }).lowercase() + "|" + albumName(it) }) {
+            if (songs.size < 3) continue
+            val top = songs.groupBy { it.pictureHash }.maxByOrNull { it.value.size }!!.value
+            if (top.size * 2 > songs.size) albumPick[key] = top.first()
+        }
+        val hashAlbums = mine.groupBy { it.pictureHash }.mapValues { (_, l) -> l.groupingBy { albumName(it) }.eachCount() }
+        var changed = false
+        val out = ArrayList<Track>(tracks.size)
+        for (t in tracks) {
+            if (!own(t)) { out += t; continue }
+            val pick = albumPick[primaryArtist(t.albumArtist.ifBlank { t.artist }).lowercase() + "|" + albumName(t)]
+            if (pick != null && pick.pictureHash != t.pictureHash) { out += t.copy(artKey = pick.artKey); changed = true; continue }
+            val counts = hashAlbums.getValue(t.pictureHash)
+            val n = counts[albumName(t)] ?: 0
+            val lookup = CoverLookup.key(t.artist.ifBlank { t.albumArtist }, t.album, t.title)
+            if (lookup != null && counts.any { (a, c) -> a != albumName(t) && !blank(a) && c > n }) { out += t.copy(artKey = lookup); changed = true; continue }
+            out += t
         }
         return if (changed) out else tracks
     }

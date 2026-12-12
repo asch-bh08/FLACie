@@ -29,7 +29,9 @@ async function main() {
   requireEmulator(); sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`);
   sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
   sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
-  let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000);
+  // wait until the button is laid out (has a size), not just named: the first dump can name it before it is drawn
+  let ui = await waitUi((n) => !!find(n, 'Sign in with Jellyfin'), 120000, 2000);
+  if (!ui) throw new Error('the Sign in with Jellyfin button never showed');
   tapNode(find(ui, 'Sign in with Jellyfin'));
   // the Back that puts the keyboard away sometimes lands before the keyboard is up and leaves the form: then the form is opened again
   for (let tries = 0; tries < 3; tries++) {

@@ -245,7 +245,7 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 ## Wording-only differences (quick pass)
 
 - [x] "Favourites" spelling: both British (matches). "Equaliser" (phone, LivingSleeve MoreRow) vs "Equaliser" web EqMenu (matches). **12 Dec: matches**
-- [ ] Wave shape names in Audio test: web "Sine (pure) / Square (harsh) / Saw (buzzy)"; phone "Sine / Square / Triangle" (web: Headphones.razor:62; phone: HeadphoneTestUi.kt) → use Saw (buzzy) with the hint words on the phone, or the same list on both.
+- [x] Wave shape names in Audio test: web "Sine (pure) / Square (harsh) / Saw (buzzy)"; phone "Sine / Square / Triangle" (web: Headphones.razor:62; phone: HeadphoneTestUi.kt) → use Saw (buzzy) with the hint words on the phone, or the same list on both. **12 Dec: the same four on both: Sine (pure), Triangle, Square (harsh), Saw (buzzy) (the phone's pills wrap)**
 - [ ] Audio test titles: web "Bass steps / Play the kick drum / Play the bass sweep", phone "Bass steps, 5 → 125 Hz / Kick drum loop / Bass sweep, 1 → 200 Hz (30 s)" (web: Headphones.razor:72-75; phone: HeadphoneTestUi.kt) → the phone's include the numbers; web-side fix, or hide the numbers on the phone.
 - [ ] Recent searches: web "Recent searches" with a **Clear** button; phone "Recent searches" with an icon whose description is "Clear recent searches" (web: Search.razor:25; phone: PlayerUi.kt:3794) → show the word Clear.
 - [ ] Sign in: web Login "Quick Connect: you get a code to approve in any Jellyfin app… No password typed here." and "Use your Jellyfin username and password"; phone "Use Quick Connect instead / Use username and password instead" (web: Login.razor:36-51; phone: LoginUi.kt, AccountUi.kt) → add the one-line explanation under Quick Connect.

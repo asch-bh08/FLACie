@@ -1,5 +1,8 @@
 # Team log (newest at the top; see TEAM.md)
 
+## 12 Dec 18:45 Local
+- b149.54 released (target fb9c9e6f; smoke 29/29, search 7/7 on rerun, link 5/5): not-in-library count, Quick Connect line, import kinds, gone-playlist words, admin guide + wave names. search-android's first tap sometimes runs before the screen is ready (TypeError at adbui tapNode); a rerun passes. Parity list: 40 open.
+
 ## 12 Dec 15:20 Local
 - b149.53 released (target b81965eb; smoke 29/29, search 7/7 on rerun, link 5/5): heart Undo, Playlists empty state, TalkBack Move up/down, Recognise line, unused SongLinkCard gone. Parity list: 69 open.
 

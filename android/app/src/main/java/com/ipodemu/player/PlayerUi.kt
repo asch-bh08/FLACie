@@ -1820,6 +1820,11 @@ private fun PlaylistsGrid(nav: PlayerNav) {
             item(key = "favs") {
                 PlaylistCard("Favourites", songCount(ud.favorites.size), null, Modifier.entranceRise(entrance, 1), heart = true) { nav.push(Screen.Detail(DetailKind.FAVORITES)) }
             }
+            // none of the person's own yet: the web's words (Playlists.razor's EmptyState)
+            if (shownPlaylists(app).isEmpty() && shownFolderPlaylists(app).isEmpty()) item(key = "empty", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                EmptyState("No playlists yet.", glyph = Glyph.LIST, fill = false,
+                    detail = "Name one in the first tile, choose several songs and add them to a new one, or save what is playing from Up next.")
+            }
             gridItemsIndexed(shownPlaylists(app), key = { _, p -> p.id }) { i, p ->
                 val by = lib.byPath()
                 val keys = p.paths.asSequence().take(20).mapNotNull { (by[it] ?: lib.resolve(it, ud.meta[it]))?.artKey }.toList()

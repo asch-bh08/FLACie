@@ -12,7 +12,7 @@ import java.net.URL
  * account profile (FLACie Web writes it there when you open it in a browser).
  */
 class FlacieWebClient(private val prefs: Prefs) {
-    class Job(val id: String, val file: String, val state: String, val total: Int, val done: Int, val failed: Int, val note: String?)
+    class Job(val id: String, val file: String, val state: String, val total: Int, val done: Int, val failed: Int, val note: String?, val createdMs: Long = 0L)
 
     val available: Boolean get() = prefs.flacieWebUrl.isNotBlank() && prefs.hasJellyfinAccount
 
@@ -24,11 +24,11 @@ class FlacieWebClient(private val prefs: Prefs) {
         return c
     }
 
-    private fun parse(o: JSONObject) = Job(o.optString("id"), o.optString("file"), o.optString("state"), o.optInt("total"), o.optInt("done"), o.optInt("failed"), o.optString("note").takeIf { it.isNotBlank() && it != "null" })
+    private fun parse(o: JSONObject) = Job(o.optString("id"), o.optString("file"), o.optString("state"), o.optInt("total"), o.optInt("done"), o.optInt("failed"), o.optString("note").takeIf { it.isNotBlank() && it != "null" }, LinkImport.createdMs(o.optString("created")))
 
     /** Sends the file; returns the new job, or throws with the server's message. */
-    fun submit(name: String, bytes: ByteArray): Job {
-        val c = open("/api/import?name=" + java.net.URLEncoder.encode(name, "UTF-8"), "POST")
+    fun submit(name: String, bytes: ByteArray, replace: Boolean = false): Job {
+        val c = open("/api/import?name=" + java.net.URLEncoder.encode(name, "UTF-8") + (if (replace) "&replace=true" else ""), "POST")
         c.doOutput = true; c.setRequestProperty("Content-Type", "application/octet-stream"); c.setFixedLengthStreamingMode(bytes.size)
         try {
             c.outputStream.use { it.write(bytes) }

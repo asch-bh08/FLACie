@@ -251,6 +251,13 @@ fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? 
             else NowPlayingFit.infoGraphHeight(maxHeight.value, androidx.compose.ui.platform.LocalDensity.current.fontScale, info.hiRes).dp
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (part != "viz") {
+            // why Autoplay chose this song, on its own card at the top (the web's "Why this song?", NowPlaying.razor)
+            app.autoplay.why(t)?.takeIf { it.isNotBlank() }?.let { why ->
+                Column(Modifier.softCard(toneC).padding(16.dp).semantics(mergeDescendants = true) { }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MonoLabel("Why this song?", size = 11f, color = InfoDim, modifier = Modifier.semantics { heading() })
+                    KitTxt(why, KitStyle.BODY, ipod = 15f, color = InfoInk, maxLines = 6)
+                }
+            }
             // 1. the file at a glance, in one card: what it is and how good, then its numbers
             Column(Modifier.softCard(toneC).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -303,8 +310,6 @@ fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? 
                 "Tagged as" to t.origTitle.takeIf { it.isNotEmpty() && it != t.title },
                 "Played" to played,
                 "Lyrics" to lyricsSource,
-                // why Autoplay chose it, in the engine's words ("Because you played ..."); only for songs the engine picked
-                "Why" to app.autoplay.why(t),
             ), "Song", toneC)
             Detail(listOf(
                 "Source" to com.ipodemu.library.SourceLabel.line(t.source), "Codec" to info.codec.takeIf { it.isNotEmpty() },

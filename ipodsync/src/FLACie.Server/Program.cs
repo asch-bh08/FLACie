@@ -14,6 +14,7 @@ builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = MaxBody.Byte
 
 // Everything the server keeps (sign-in key ring, cover cache) lives in one folder: mount it as a volume in Docker.
 var dataDir = Directory.CreateDirectory(builder.Configuration["FLACIE_DATA"] ?? Path.Combine(AppContext.BaseDirectory, "data")).FullName;
+FLACie.Server.TapTimingLog.File = Path.Combine(dataDir, "tap-timing.log");
 
 builder.Services.AddDataProtection().PersistKeysToFileSystem(Directory.CreateDirectory(Path.Combine(dataDir, "keys"))).SetApplicationName("FLACie");
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(o =>

@@ -335,16 +335,19 @@ class Library(ctx: Context, val art: ArtCache) {
     fun downloadAndStream(artist: String, title: String, album: String, durationMs: Long, artUrl: String?, noStream: ((DownloadStatus?) -> Unit)? = null, play: (Track) -> Unit) {
         if (title.isBlank()) { requestDownload(artist, title, album, durationMs, artUrl = artUrl); return }
         var streaming: Track? = null
+        val landed = java.util.concurrent.atomic.AtomicBoolean(false)
         // the lossless file landed: if its stream is still playing, the player lines them up and swaps (or leaves it, for another version)
-        requestDownload(artist, title, album, durationMs, artUrl = artUrl) { file -> streaming?.let { s -> TapToEar.swapper?.invoke(s, file) } }
+        requestDownload(artist, title, album, durationMs, artUrl = artUrl) { file -> landed.set(true); streaming?.let { s -> TapToEar.swapper?.invoke(s, file) } }
         val asked = System.currentTimeMillis()
+        TapToEar.latestTapAtMs = asked
         scope.launch {
             val info = try { withContext(Dispatchers.IO) { web.hasStream(artist, title, durationMs) } } catch (_: Exception) { null }
             // the number the cold tap is judged by (9 Dec): near 0 when the row was asked ahead, the rest of the look-up when the finger went down first
             android.util.Log.i("FLACie", "Stream timing: phone link ${System.currentTimeMillis() - asked} ms for $artist - $title (${info?.source ?: "none"})")
             // no stream to play now: the caller says so (with the download's own news, e.g. "Downloads need FLACie Web"), so a tap never looks like
             // it did nothing (owner, 1 Nov; found again 11 Dec: the phone search walk's tap showed nothing at all)
-            if (info == null || !TapToEar.inTime(asked, System.currentTimeMillis())) { noStream?.let { cb -> withContext(Dispatchers.Main) { cb(downloads[songKey(artist, title)]) } }; return@launch }
+            val now = System.currentTimeMillis()
+            if (info == null || !(TapToEar.inTime(asked, now) || TapToEar.playLate(asked, now, TapToEar.latestTapAtMs, landed.get()))) { noStream?.let { cb -> withContext(Dispatchers.Main) { cb(downloads[songKey(artist, title)]) } }; return@launch }
             val t = TapToEar.track(prefs.flacieWebUrl, artist, title, album, durationMs)
             TapToEar.remember(t, info)
             streaming = t

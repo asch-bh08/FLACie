@@ -197,7 +197,7 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 - [x] Song menu: web "Move up / Move down / Remove from playlist" inside a playlist; phone adds **Move to top** (web: SongMenu.razor:41-44; phone: PlayerUi.kt:735) → web could add Move to top. **12 Dec: web has Move to top (SongMenu OnMoveTop; spec)**
 - [ ] Song menu: web "Not for me…" has "Less like this" and "Never pick this song" (matches).
 - [x] Song menu: web **Select songs** row starts multi-select; phone has Select via swipe/long-press and a Select chip (web: SongMenu.razor:76; phone: PlayerUi.kt:1530) → add a "Select songs" row to the phone's song sheet (not only long-press). **12 Dec: the phone's song sheet row reads "Select songs" (lists and search)**
-- [ ] Row tags: web DownloadTag lines "Downloading · Searching Soulseek…", "Recently downloaded · 4 min ago"; phone has `DownloadTagLine` (matches) → compare "Downloaded · 4m ago" vs "Recently downloaded · 4 min ago" (web: DownloadTag.razor:62; phone: DownloadTagUi.kt) → same abbreviations.
+- [x] Row tags: web DownloadTag lines "Downloading · Searching Soulseek…", "Recently downloaded · 4 min ago"; phone has `DownloadTagLine` (matches) → compare "Downloaded · 4m ago" vs "Recently downloaded · 4 min ago" (web: DownloadTag.razor:62; phone: DownloadTagUi.kt) → same abbreviations. **12 Dec: already the same rule both sides (DownloadTags.ageLabel / flacie.js: "4 min ago" full, "4m ago" compact)**
 
 ## DJ, Radio, Recognise (Shazam)
 

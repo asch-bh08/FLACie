@@ -42,9 +42,10 @@ object WebCatalog {
      * in brackets or after " - ".
      */
     fun groups(found: List<Song>): List<Pair<Song, List<Song>>> {
-        fun core(t: String) = norm(t.replace(Regex("""[(\[][^)\]]*[)\]]"""), " ").split(" - ")[0])
+        // one recording is one row however many places have it; a live take, a remix or an edit is a row of its own, as Spotify lists them
+        // (owner, 11 Dec ~23:10: "if it's identical ... just list it as one song")
         val order = LinkedHashMap<String, MutableList<Song>>()
-        for (s in found) order.getOrPut(norm(primaryArtist(s.artist)) + "|" + core(s.title)) { ArrayList() }.add(s)
+        for (s in found) order.getOrPut(SearchLayout.copyKey(s.title, s.artist)) { ArrayList() }.add(s)
         return order.values.map { it.first() to it.drop(1) }
     }
 

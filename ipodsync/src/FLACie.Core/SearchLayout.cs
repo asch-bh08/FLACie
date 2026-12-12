@@ -63,6 +63,19 @@ public static class SearchLayout
         return (shown, folded);
     }
 
+    /// <summary>One key for one recording (owner, 11 Dec ~23:10: "if it's identical ... just list it as one song"): the lead artist and the title with
+    /// the labels that don't change the sound dropped (a remaster, "Album Version", "Explicit", a featured credit). A live take, a remix, an edit or a
+    /// session keeps its label, so it is a song of its own in the results, as Spotify lists them.</summary>
+    public static string CopyKey(string title, string artist)
+    {
+        var t = System.Text.RegularExpressions.Regex.Replace(title, @"\s*(\([^)]*\)|\[[^\]]*\]|\s-\s[^()\[\]]*$)",
+            m => SameSound.IsMatch(m.Value.Trim().Trim('(', ')', '[', ']', '-', ' ')) ? "" : m.Value);
+        return Matching.PrimaryArtist(artist) + "|" + Matching.NormTitle(t);
+    }
+    static readonly System.Text.RegularExpressions.Regex SameSound = new(
+        @"^((\d{4}\s*)?(digital(ly)?\s*)?remaster(ed)?(\s*(version|\d{4}))?(\s*\d{4})?|(album|single|lp|original)\s*version|explicit|clean|mono|stereo|deluxe(\s*edition)?|bonus\s*track|(feat\.?|ft\.?|featuring|with)\s.*|from\s.*)$",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
     /// <summary>What the Top result is: the best match of any kind (owner, 26 Nov: "that could be a playlist if I search for 2026").</summary>
     public enum TopKind { None, Artist, Album, Playlist, Song }
 

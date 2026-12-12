@@ -2780,7 +2780,8 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
             val owned = ownedSongs[com.ipodemu.library.matchKey(s.title, s.artist)]
             val status = dl[app.library.songKey(s.artist, s.title)]
             val more = w.versions[versionKey(s)].orEmpty()
-            WebRow(s.title, ("Song · ${s.artist} · ${s.album}" + if (more.isNotEmpty()) " · +${more.size} version${if (more.size == 1) "" else "s"}" else ""), s.artUrl, owned, status,
+            // identical copies are folded silently (no "+N versions": owner, 11 Dec ~23:10)
+            WebRow(s.title, "Song · ${s.artist}" + (if (s.album.isNotBlank()) " · ${s.album}" else ""), s.artUrl, owned, status,
                 onOpen = { searchFocus.clearFocus(); nav.push(Screen.CatalogSong(s, more)) },
                 onPlay = { searchFocus.clearFocus(); owned?.let { if (snap.track?.path == it.path) { if (!snap.playing) app.player.toggle(); nav.coverFrom = null; nav.nowPlaying = true } else { app.player.play(listOf(it), 0, null, from = "search") } } },
                 // said at once: on a weak signal the row's status can take a while to change, and the tap looked like it did nothing (owner, 1 Nov)

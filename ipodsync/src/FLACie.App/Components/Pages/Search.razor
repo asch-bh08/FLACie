@@ -281,19 +281,15 @@ else
     bool isAdmin => AdminAccess.Is(Session, Conf);
     string q = ""; string? hiAsk, dlMenu;
     CatalogAlbum? preAlbum; CatalogSong? preSong;
-    // the catalogue's many versions of one song are one row, "+N versions" shows the rest (as on the phone, and Spotify: owner, 6 Nov)
+    // one recording is one row however many places have it; a different version (live, remix, edit) is a row of its own, as Spotify lists them
+    // (owner, 11 Dec ~23:10: "if it's identical ... just list it as one song"; the old "+N versions" fold is gone)
     readonly HashSet<string> openVersions = [];
-    static string VersionKey(CatalogSong s) => Matching.PrimaryArtist(s.Artist) + "|" + Matching.NormTitle(WebCatalog.BaseTitle(s.Title));
+    static string VersionKey(CatalogSong s) => SearchLayout.CopyKey(s.Title, s.Artist);
     /// <summary>The songs the list shows already from the catalog (all their copies): SoundCloud's rows after them leave these out.</summary>
     IReadOnlySet<string> ShownKeys() => webSongs.Select(x => Matching.MatchKey(x.Title, x.Artist)).ToHashSet();
     IEnumerable<CatalogSong> ShownWebSongs() => webSongs.GroupBy(VersionKey).SelectMany(g => openVersions.Contains(g.Key) ? g : g.Take(1));
-    int MoreVersions(CatalogSong s)
-    {
-        var k = VersionKey(s);
-        if (openVersions.Contains(k)) return 0;
-        var g = webSongs.Where(x => VersionKey(x) == k).ToList();
-        return g.Count > 0 && ReferenceEquals(g[0], s) ? g.Count - 1 : 0;
-    }
+    // identical copies are folded silently: nothing to count or open
+    static int MoreVersions(CatalogSong s) => 0;
     // the library's song when it is the one asked for ("heads will roll"): the catalog's copies of it are folded (owner, 25 Nov), shown when opened
     string? askedSong; bool copiesOpen;
     /// <summary>One catalog song: open its page, Download (or "In your library" once it is there), and its menu (Hi-Res, Find on YouTube).</summary>
@@ -304,14 +300,13 @@ else
     RenderFragment CatalogCard(CatalogSong s)
     {
         var jb = Downloads.JobFor(Session, s.Artist, s.Title); var inLib = Lib.Find(s.Title, s.Artist);
-        var more = webSongs.Count(x => VersionKey(x) == VersionKey(s)) - 1;
         var words = s.Title.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         return @<div class="sr-hero song sr-best sr-hero-dl" data-ahead="@Ahead.Group" data-ahead-key="@AheadKey(s)" @onclick="() => { preAlbum = null; preSong = s; }">
             <button class="sr-art sr-cover" aria-label="Open @s.Title" @onclick="() => { preAlbum = null; preSong = s; }" @onclick:stopPropagation><Cover ArtKey="@(KeptArt(s.Title, s.Artist, s.ArtUrl is null ? null : Art.ExternalKey(s.ArtUrl)))" Size="232" Class="square" Eager="true" /></button>
             <div class="sr-hero-text">
                 <span class="sr-eyebrow">Song @if (inLib is not null) { <span aria-hidden="true"> · </span><span class="sr-have own-line">In your library</span> }</span>
                 <span class="sr-hero-title">@(words.Length > 1 ? string.Join(' ', words[..^1]) + " " : "")<i>@(words.Length > 0 ? words[^1] : s.Title)</i></span>
-                <span class="sr-hero-sub">@s.Artist@(s.Album.Length > 0 ? " · " + s.Album : "")@(more > 0 ? $" · {more} other version{(more == 1 ? "" : "s")} below" : "")</span>
+                <span class="sr-hero-sub">@s.Artist@(s.Album.Length > 0 ? " · " + s.Album : "")</span>
                 <span class="sr-hero-actions" @onclick:stopPropagation>
                     @if (inLib is not null) { <button class="btn sr-go sr-go-ic" aria-label="Play @s.Title" title="Play" @onclick='async () => await Player.Play([inLib], 0, "Search")'><Icon Name="play" Size="24" /></button> }
                     else { <button class="btn sr-go sr-go-ic @(Busy(s) ? "busy" : "")" aria-label="Play @s.Title" title="Play" @onpointerdown="() => Ahead.Down(AheadKey(s))" @onclick="() => GetSong(s)"><Icon Name="play" Size="24" /></button> }

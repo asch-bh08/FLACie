@@ -135,4 +135,17 @@ class SearchLayoutTest {
         val v = SearchLayout.versions(listOf("a"), { it }, { (1..30).map { n -> "a$n" } }, max = 5)
         org.junit.Assert.assertEquals(5, v.size)
     }
+
+    // owner, 11 Dec ~23:10: the same recording from several places is one row; a different version (live, remix, edit) is its own row
+    @Test fun theSameRecordingIsOneSong() {
+        for ((a, b) in listOf("Dog Days Are Over" to "Dog Days Are Over (2011 Remaster)", "Dog Days Are Over" to "Dog Days Are Over - Remastered 2011",
+                "You've Got the Love" to "You've Got the Love (feat. Someone)", "You've Got the Love" to "You've Got the Love (Album Version)",
+                "Heads Will Roll" to "Heads Will Roll [Explicit]"))
+            assertEquals("$a / $b", SearchLayout.copyKey(a, "Florence + The Machine"), SearchLayout.copyKey(b, "Florence + the Machine, Dizzee Rascal"))
+    }
+    @Test fun aDifferentVersionIsItsOwnSong() {
+        for ((a, b) in listOf("Dog Days Are Over" to "Dog Days Are Over (Live at the Brits)", "You've Got the Love" to "You've Got the Love (Little Noise Sessions)",
+                "Heads Will Roll" to "Heads Will Roll (A-Trak Remix)", "Heads Will Roll" to "Heads Will Roll - Radio Edit"))
+            org.junit.Assert.assertNotEquals("$a / $b", SearchLayout.copyKey(a, "Florence + The Machine"), SearchLayout.copyKey(b, "Florence + The Machine"))
+    }
 }

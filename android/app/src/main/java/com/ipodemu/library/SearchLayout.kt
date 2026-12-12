@@ -70,6 +70,16 @@ object SearchLayout {
      * exactly what was typed, when the library's best song is not. The order: the library's exact name, then the catalog's exact name, then the
      * library's best partial match ("luxury" finds "HeadBand" on the album Underground Luxury; the song "Luxury" beats it).
      */
+    /** One key for one recording (owner, 11 Dec ~23:10: "if it's identical ... just list it as one song"): the lead artist and the title with the
+     *  labels that don't change the sound dropped (a remaster, "Album Version", "Explicit", a featured credit). A live take, a remix, an edit or a
+     *  session keeps its label, so it is a song of its own in the results, as Spotify lists them. The web's SearchLayout.CopyKey. */
+    fun copyKey(title: String, artist: String): String {
+        val t = Regex("""\s*(\([^)]*\)|\[[^\]]*\]|\s-\s[^()\[\]]*$)""").replace(title) { m ->
+            if (sameSound.matches(m.value.trim().trim('(', ')', '[', ']', '-', ' '))) "" else m.value }
+        return primaryArtist(artist) + "|" + t.lowercase().replace(Regex("""[^\p{L}\p{N}]+"""), " ").trim()
+    }
+    private val sameSound = Regex("""^((\d{4}\s*)?(digital(ly)?\s*)?remaster(ed)?(\s*(version|\d{4}))?(\s*\d{4})?|(album|single|lp|original)\s*version|explicit|clean|mono|stereo|deluxe(\s*edition)?|bonus\s*track|(feat\.?|ft\.?|featuring|with)\s.*|from\s.*)$""", RegexOption.IGNORE_CASE)
+
     fun catalogTop(query: String, libraryBest: String?, catalogTitles: List<String>, libraryBestIsOwn: Boolean = false, catalogArtists: List<String>? = null): Int? {
         val typed = SearchRank.words(query)
         if (typed.isEmpty()) return null

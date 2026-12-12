@@ -140,7 +140,7 @@
                                 {
                                     var line = lyrics.Lines[i];
                                     <li>
-                                        @if (lyrics.Synced) { <button @onclick="() => Player.Seek((line.TimeMs + Shift) / 1000.0)">@(line.Text.Length == 0 ? "♪" : line.Text)</button> }
+                                        @if (lyrics.Synced) { <button title="Play from this line" @onclick="() => Player.Seek((line.TimeMs + Shift) / 1000.0)">@(line.Text.Length == 0 ? "♪" : line.Text)</button> }
                                         else { <span>@(line.Text.Length == 0 ? " " : line.Text)</span> }
                                     </li>
                                 }

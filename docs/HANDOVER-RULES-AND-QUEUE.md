@@ -119,13 +119,13 @@ Read this first in every session, on either account. It is the one list. The det
 7. ✔ 8572015e (web live 08:09 12 Dec; phone b149.50; real Jellyfin sends hashes: 6665 songs) — rule: own picture kept unless the album's other songs (3+) mostly share one picture (takes that one) or the same picture (Jellyfin blur hash) mostly belongs to another album (looked up for its own album; own picture last resort on the web). Check the hashes arrive from the real Jellyfin. **The album art consistency fix**: a song shows its own album's cover, not a compilation's embedded picture ("Where is the Love" shows a CD-compilation cover). It was skipped silently on 10-11 Dec; the owner is annoyed.
 8. **Discover / algorithm**:
    - ✔ the spread is live (1 per album, 2 per artist);
-   - left: lean shelves towards what the owner actually plays (a month of listens barely shows).
+   - left: lean shelves towards what the owner actually plays (a month of listens barely shows). 12 Dec: not changed unattended: no measurement of how little the listens show (Recommender weights: plays 2-3 fading by half each 30 days); needs a look at the owner's real listens with them.
 9. ✔ 04d935cc (live 09:06 12 Dec): LyricsRetimeService offers every song with saved lyrics to the timing service once a day (starts 15 min after a deploy); admin POST /api/admin/lyrics/retime. **Rerun the Whisper by-ear lyric timing** (~500 songs lost to the cache janitor on 11 Dec; the janitor keeps them now, 39cf6aa4).
 10. **Remix studio**:
-    - "Make a version…" on the phone (openTrackSheet in PlayerUi.kt);
+    - ✔ "Make a version…" on the phone (547be522, b149.44);
     - Best bits needs a listen;
     - the preview loudness is off.
-11. **Radio stations** UI and stations, web and phone (mockup Radio.dc.html).
+11. (12 Dec: waits for the owner's OK of the mockup) **Radio stations** UI and stations, web and phone (mockup Radio.dc.html).
 12. ✔ already on both (checked 12 Dec 09:20): web ResultSections/CatalogAlbums (Albums, Playlists), phone search sections ALBUMS, WEB_ALBUMS, PLAYLISTS, MADE. **Albums and Playlists rows** in search results.
 13. ✔ 1bc7628c (web live 06:05 12 Dec) `/api/downloads` no longer sends source, file or trail to non-admins (DownloadsApi.LogRow, xUnit).
 14. ✔ web 9748d6e2 (live 06:36) + server e05556ad (GET /api/dj/shuffle-rules, live 07:02) + phone in b149.49 (07:55 12 Dec): the shuffle button follows the DJ shuffle rules (favourites first, no artist twice in a row) on web and phone; tests both sides.
@@ -137,7 +137,7 @@ Read this first in every session, on either account. It is the one list. The det
     - the phone Jam card and admin guide never seen on the emulator;
     - HomeSpeedTests ~256-300 ms against 250 (fails at HEAD);
     - 1i-download-tags:471 — understood 12 Dec 09:40: passes on a fresh run; a second run in the same test data fails because its three suggestions were downloaded by the first run (they show as library songs, screenshot). Test-data reuse, not an app bug. HomeSpeedTests passes in the full xUnit run (2832) tonight.
-16. **Recheck on a quiet machine:** 1z-home-speed, 1z-fast-load.
+16. ✔ 12 Dec 09:50, quiet PC (no emulator): 1z-home-speed + 1z-fast-load 4/4 pass. **Recheck on a quiet machine:** 1z-home-speed, 1z-fast-load.
 17. **The logo** (F + dial, neon): waits for the owner's pick.
 
 ✔ Done 10-11 Dec and live (422744a6):

@@ -138,6 +138,19 @@ public sealed class RemixTests : IDisposable
 
     // ---- set-up ----
 
+    // the phone knows a song by its Jellyfin item (it has no file path on the server): parity list 1j, the remix studio on the phone
+    [Fact]
+    public void A_song_is_found_by_its_Jellyfin_item_too()
+    {
+        var (svc, _, s, _) = Make();
+        var song = new Track("http://jf.test/Audio/0123456789abcdef0123456789abcdef/stream?static=true", "Song", "A", "Album", "A", 1, 1, 200_000, 2020, null, 0, TrackSource.Jellyfin, "/music-root/A/A - Song.flac");
+        s.AddDownloaded([song]);
+        Assert.Same(song, svc.SongByItem(s, "0123456789abcdef0123456789abcdef"));
+        Assert.Same(song, svc.SongByItem(s, "0123456789ABCDEF0123456789ABCDEF"));
+        Assert.Null(svc.SongByItem(s, "ffffffffffffffffffffffffffffffff"));
+        Assert.Null(svc.SongByItem(s, "../etc"));
+    }
+
     static Track Song(string title, string file) => new("jf:" + title, title, "A", "Album", "A", 1, 1, 200_000, 2020, null, 0, TrackSource.Jellyfin, file, "id-" + title);
 
     (RemixService Svc, DownloadManager M, UserSession S, Helper H) Make()

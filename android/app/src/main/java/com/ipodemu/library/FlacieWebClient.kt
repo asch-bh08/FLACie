@@ -69,6 +69,28 @@ class FlacieWebClient(private val prefs: Prefs) {
     class AccountStats(val songs: Int, val albums: Int, val artists: Int, val playlists: Int, val favourites: Int, val admin: Boolean = false)
     class ChartSong(val rank: Int, val title: String, val artist: String, val art: String?)
 
+    // ---- the remix studio (parity list 1j: "Make a version…", as the web's song menu) ----
+    class RemixStyle(val id: String, val name: String, val about: String)
+    class RemixStatus(val words: String, val done: Boolean, val failed: Boolean)
+    /** The styles, or an empty list when this server cannot make versions. */
+    fun remixStyles(): List<RemixStyle> {
+        if (!available) return emptyList()
+        val o = JSONObject(send("/api/remix/styles", "GET"))
+        if (!o.optBoolean("ready")) return emptyList()
+        val a = o.optJSONArray("styles") ?: return emptyList()
+        return (0 until a.length()).map { a.getJSONObject(it) }.map { RemixStyle(it.optString("id"), it.optString("name"), it.optString("about")) }
+    }
+    /** Starts a version of the song (its Jellyfin [item]); [preview]: just the 10 s. Returns the job id. */
+    fun remixStart(item: String, style: String, preview: Boolean): String =
+        JSONObject(send("/api/remix", "POST", JSONObject().put("item", item).put("style", style).put("preview", preview).toString())).optString("id").ifEmpty { throw java.io.IOException("no id") }
+    fun remixStatus(id: String): RemixStatus = JSONObject(send("/api/remix/" + java.net.URLEncoder.encode(id, "UTF-8"), "GET")).let {
+        RemixStatus(if (it.isNull("words")) "" else it.optString("words"), it.optBoolean("done"), it.optBoolean("failed"))
+    }
+    /** The preview's address and the headers that let it be fetched. */
+    fun remixPreview(id: String): Pair<String, Map<String, String>> =
+        (prefs.flacieWebUrl.trimEnd('/') + "/api/remix/" + java.net.URLEncoder.encode(id, "UTF-8") + "/preview") to
+            mapOf("X-Emby-Token" to prefs.accountToken, "X-Jellyfin-Server" to prefs.accountServer.trimEnd('/'))
+
     /** One call; a read (GET) that fails on the way is tried again at most twice ([WebRetry]: the server restarting, a weak signal, a busy server). */
     private fun send(path: String, method: String, body: String? = null): String =
         if (method == "GET" && body == null) WebRetry.run { once(path, method, null) } else once(path, method, body)

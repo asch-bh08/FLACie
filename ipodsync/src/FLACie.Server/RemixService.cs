@@ -87,6 +87,11 @@ public sealed class RemixService(IHttpClientFactory hf, IConfiguration conf, Dow
     public Track? SongAt(UserSession s, string path) =>
         RemixStyles.PathRefusal(path) is null ? s.Library.Songs.FirstOrDefault(t => PathOf(t) == path) : null;
 
+    /// <summary>The caller's song by its Jellyfin item id (32 hex letters), as the phone knows it; null for anything else.</summary>
+    public Track? SongByItem(UserSession s, string? item) =>
+        item is { Length: 32 } && item.All(char.IsAsciiHexDigit)
+            ? s.Library.Songs.FirstOrDefault(t => string.Equals(Matching.JellyfinIdIn(t.Path), item, StringComparison.OrdinalIgnoreCase)) : null;
+
     public async Task<RemixStart> StartAsync(UserSession s, Track song, string style, bool preview, CancellationToken ct = default)
     {
         if (RemixStyles.Find(style) is not { } st) return new(null, "There's no such style.", 400);
@@ -184,6 +189,9 @@ public static class RemixEndpoints
             catch (System.Text.Json.JsonException) { body = null; }
             if (body is null) return Results.BadRequest(new { error = "Send a JSON object." });
             var path = body["path"] is JsonValue pv && pv.TryGetValue<string>(out var p) ? p : null;
+            // the phone names the song by its Jellyfin item instead (it has no file path on the server)
+            var item = body["item"] is JsonValue iv && iv.TryGetValue<string>(out var it) ? it : null;
+            if (path is null && remix.SongByItem(s, item) is { } byItem) path = remix.PathOf(byItem);
             var style = body["style"] is JsonValue sv && sv.TryGetValue<string>(out var st) ? st : null;
             var preview = body["preview"] is JsonValue bv && bv.TryGetValue<bool>(out var b) && b;
             if (RemixStyles.PathRefusal(path) is { } why) return Results.BadRequest(new { error = why });

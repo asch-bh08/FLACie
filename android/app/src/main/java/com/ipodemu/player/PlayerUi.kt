@@ -3969,9 +3969,9 @@ private fun AdminGuideCard(nav: PlayerNav) {
         KitTxt("FOR THE SERVER'S ADMIN", KitStyle.LABEL, ipod = 12f, color = sc.accent)
         SerifTitle("Setting up FLACie", size = 28f, italicWords = 1)
         val steps = listOf(
-            Triple("Your music", "Where songs come from: Jellyfin, a NAS.", "Library settings" to { nav.push(Screen.Settings) }),
-            Triple("Getting new songs", "Where songs are fetched from and saved.", "Downloads" to { nav.push(Screen.Settings) }),
-            Triple("Who can do what", "Everyone can import and play everything; fetching new songs is for the accounts you allow, in FLACie Web's Server admin.", null),
+            Triple("Your music", "Add a NAS or check where songs come from.", "Library settings" to { nav.push(Screen.Settings) }),
+            Triple("Getting new songs", "Where songs are fetched from and where they are saved.", "Downloads" to { nav.push(Screen.Settings) }),
+            Triple("Who can do what", "Everyone can import playlists and play everything. Fetching songs they don't have is for the accounts you allow.", null),
             Triple("The DJ and Alexa", "An AI DJ that talks between songs, and asking Alexa to play.", "DJ settings" to { nav.push(Screen.Settings) }),
             Triple("Devices and Jams", "Move the music between phones, PCs and speakers, or listen together.", "Devices" to { app.ui.devicesOpen = true }),
         )

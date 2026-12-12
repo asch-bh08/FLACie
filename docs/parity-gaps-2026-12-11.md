@@ -53,7 +53,7 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 
 ## Top bar, account menu, navigation
 
-- [ ] More menu: web has **Jam** as a tile on phone widths and **Downloads** (admin); phone's More has Devices only when the cover is in the tabs and no Jam tile (web: TopBar.razor:60-72; phone: PlayerUi.kt `accountPicks` ~3715) → add a Jam tile (opens the Jam screen) to the phone's More.
+- [x] More menu: web has **Jam** as a tile on phone widths and **Downloads** (admin); phone's More has Devices only when the cover is in the tabs and no Jam tile (web: TopBar.razor:60-72; phone: PlayerUi.kt `accountPicks` ~3715) → add a Jam tile (opens the Jam screen) to the phone's More. — done 12 Dec b149.45 (Jam tile)
 - [ ] More menu: web hides **Account** unless the host is the server and shows "Server admin" only to admins; phone same, but phone also shows Account to guests (web: TopBar.razor:55; phone: accountPicks) → check guests: web guests have no menu; match.
 - [ ] Back button: the web's top bar has one Back (chevron) on every page except the five tab roots, with the page title in serif; phone has per-screen `TopBar` calls, some with a text title and some with none on hero pages (web: TopBar.razor:9-30; phone: PlayerUi.kt:505) → audit every phone screen for the same back + serif title rule (the 1w-frame walk does this for the web only).
 - [ ] Top bar: web search box is in every page's top bar with a dropdown ("All results for “x”"); phone only on Home (web: SearchBox.razor:5-49; phone: PlayerUi.kt:1165) → on the other phone tabs the search lives in the Search tab; fine, but offer the same dropdown suggestions inside the Search tab box while typing (web shows "searches to finish the words" first).
@@ -101,7 +101,7 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 
 ## Album page
 
-- [ ] Album: web has **Fetch all N** (slot) for the missing songs, greyed rows with live state, per-row Fetch; phone has "Download all" and greyed missing rows (web: Album.razor:33-37; phone: PlayerUi.kt:1932-1990, `albumMissing`) → rename phone's "Download all" / "Download" to "Fetch all N" / "Fetch" (same word as web), and keep the auto-fetch note.
+- [x] Album: web has **Fetch all N** (slot) for the missing songs, greyed rows with live state, per-row Fetch; phone has "Download all" and greyed missing rows (web: Album.razor:33-37; phone: PlayerUi.kt:1932-1990, `albumMissing`) → rename phone's "Download all" / "Download" to "Fetch all N" / "Fetch" (same word as web), and keep the auto-fetch note. — done 12 Dec (Fetch all N / Fetch)
 - [ ] Album: web artist name is a link to the artist page under the title; phone shows it as plain text (web: Album.razor:25; phone: PlayerUi.kt `DetailHeader` line1) → make the artist name tappable.
 - [ ] Album: web facts line "year · N songs · length"; phone adds formats (FLAC / MP3) (web: Album.razor Facts; phone: PlayerUi.kt:1925) → web should add formats (phone is richer). Web-side fix.
 - [ ] Album: phone has "Keep offline" chip on albums; web has none (listed under phone-only).
@@ -140,9 +140,9 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 
 ## Jam
 
-- [ ] Jam: web page has **Invite**, **Look again** (refresh), "Playing in the Jam", "Up next for everyone", "Nothing playing yet. Play a song and it plays for the whole Jam.", "Play, pause, skip or add songs as usual: they happen for everyone."; phone (JamUi.kt) has Start a Jam / Join / Leave / "PLAYING FOR EVERYONE" (web: JamPage.razor:11-56; phone: JamUi.kt) → add Invite (share the Jam link), a refresh button, the up-next list for everyone, and the same empty lines.
-- [ ] Jam: web sign-in message "Jams need a Jellyfin sign-in. Sign out and sign in with Jellyfin to listen together."; phone "Sign in with Jellyfin to listen together with other people on your server." (web: JamPage.razor:11; phone: JamUi.kt) → one sentence (phone's is friendlier; web-side fix).
-- [ ] Jam: Now Playing More on the web has a **Jam** row; phone's NP More shows only "In a Jam" when one is on (web: NowPlaying.razor:520; phone: LivingSleeve.kt ~1440-1560) → add a Jam row (Start / open).
+- [x] Jam: web page has **Invite**, **Look again** (refresh), "Playing in the Jam", "Up next for everyone", "Nothing playing yet. Play a song and it plays for the whole Jam.", "Play, pause, skip or add songs as usual: they happen for everyone."; phone (JamUi.kt) has Start a Jam / Join / Leave / "PLAYING FOR EVERYONE" (web: JamPage.razor:11-56; phone: JamUi.kt) → add Invite (share the Jam link), a refresh button, the up-next list for everyone, and the same empty lines. — done 12 Dec b149.45
+- [x] Jam: web sign-in message "Jams need a Jellyfin sign-in. Sign out and sign in with Jellyfin to listen together."; phone "Sign in with Jellyfin to listen together with other people on your server." (web: JamPage.razor:11; phone: JamUi.kt) → one sentence (phone's is friendlier; web-side fix). — done b149.44
+- [x] Jam: Now Playing More on the web has a **Jam** row; phone's NP More shows only "In a Jam" when one is on (web: NowPlaying.razor:520; phone: LivingSleeve.kt ~1440-1560) → add a Jam row (Start / open). — already on the phone (LivingSleeve.kt:1510)
 
 ## Settings
 
@@ -160,18 +160,18 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 
 ## Account
 
-- [ ] Account: web shows a **Shortcuts** card (Import playlists, Playlists, Jam, each with Open) and a **Connected** card with dots for Jellyfin / NAS / Downloads / Devices (web: Account.razor:35-57; phone: AccountUi.kt) → add the Shortcuts card (Import, Playlists, Jam) to the phone's Account screen; the phone's Connected rows exist but have no Devices row.
+- [x] Account: web shows a **Shortcuts** card (Import playlists, Playlists, Jam, each with Open) and a **Connected** card with dots for Jellyfin / NAS / Downloads / Devices (web: Account.razor:35-57; phone: AccountUi.kt) → add the Shortcuts card (Import, Playlists, Jam) to the phone's Account screen; the phone's Connected rows exist but have no Devices row. — done 12 Dec (Shortcuts + Devices row)
 - [ ] Account: web's stat tiles (Songs, Albums, Artists, Playlists, Favourites) are links; phone's are plain (web: Account.razor:25-31; phone: AccountUi.kt) → make them open the matching page.
 - [ ] Account: web Sign out and Settings sit in the hero; phone has Sign out lower (matches enough).
 
 ## Now Playing
 
 - [ ] Now Playing More: web has **Make a version…** row; phone none (see Biggest wins 1).
-- [ ] Now Playing More: web "Sleep timer" has **Add N minutes** when it is running; phone's sheet has End of song / album / minutes / Turn off (web: NowPlaying.razor:507; phone: NowPlayingUi.kt:334, SleepTimerUi.kt) → check "Add N minutes" exists on the phone (`SleepPlan.ExtendMinutes`).
+- [x] Now Playing More: web "Sleep timer" has **Add N minutes** when it is running; phone's sheet has End of song / album / minutes / Turn off (web: NowPlaying.razor:507; phone: NowPlayingUi.kt:334, SleepTimerUi.kt) → check "Add N minutes" exists on the phone (`SleepPlan.ExtendMinutes`). — already on the phone (NowPlayingUi.kt:333)
 - [ ] Now Playing top: web has **Swap sides** (PC only) and a Retro link; phone has Retro in More (web: NowPlaying.razor:29-31; phone: LivingSleeve.kt) → PC only; no phone work.
 - [ ] Now Playing queue: web "Nothing after this song. Turn Autoplay on to keep the music going."; phone "Nothing queued after this song." (web: NowPlaying.razor:218; phone: UpNextDrawer.kt:153) → same sentence.
 - [ ] Now Playing queue: web row buttons titled Move up, Move down, Play next, **Remove from the queue**; phone "Remove from queue" (web: NowPlaying.razor:186; phone: UpNextDrawer.kt:85) → same words.
-- [ ] Now Playing queue: web has **Played · N songs** header with the songs already played (tap to jump back); phone's drawer lists only what is next (web: NowPlaying.razor:225-230; phone: UpNextDrawer.kt) → add the played songs fold above the current song.
+- [x] Now Playing queue: web has **Played · N songs** header with the songs already played (tap to jump back); phone's drawer lists only what is next (web: NowPlaying.razor:225-230; phone: UpNextDrawer.kt) → add the played songs fold above the current song. — already on the phone (UpNextDrawer.kt:167)
 - [ ] Now Playing queue: web **Save the queue as a playlist** and "Autoplay · similar to what you were playing"; phone has both (matches), word "Save the queue as a playlist" the same.
 - [ ] Now Playing Info: web labels "Filed under", "Came from", "Resampled by device", "Reading the file…", "No details for this song's file yet: the server hasn't read it. They show once your library is scanned again."; phone lacks these (web: TrackInfoPanel.razor:14-15,44,66,204; phone: InfoPanel.kt:290-340) → add Filed under, Came from, Resampled by device and the two status lines.
 - [ ] Now Playing Info: web **MusicBrainz match** panel (Find on MusicBrainz, Your match, View on MusicBrainz link, "Choose a cover…", "Use this cover", "How well it fits this song", "Use this match", the privacy line "FLACie asks MusicBrainz only when you press the button, and never changes your files or your library.") (web: MusicBrainzMatch.razor:11-55; phone: PlayerUi.kt:3834-3880 sheets) → add View on MusicBrainz, the cover chooser (several covers), and the privacy line.
@@ -209,9 +209,9 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 
 ## Import and Remix
 
-- [ ] Import: **Replace playlists with the same name** switch ("a tag like (FLAC) is ignored") (web: Import.razor:32; phone: ImportUi.kt none) → add the switch (the server already takes `replace`).
-- [ ] Import: web shows an **Older (N)** fold for finished imports and "Nothing imported yet."; phone lists all imports flat (web: Import.razor:45-59; phone: ImportUi.kt "Imports") → add the Older fold and the empty line.
-- [ ] Import: web shows a service chip (Spotify, Apple Music, YouTube, SoundCloud, Deezer) as soon as the pasted link is recognised, and a one-song note; phone does not (web: Import.razor:25; phone: LinkImportUi.kt) → show the recognised service next to the field.
+- [x] Import: **Replace playlists with the same name** switch ("a tag like (FLAC) is ignored") (web: Import.razor:32; phone: ImportUi.kt none) → add the switch (the server already takes `replace`). — done 12 Dec
+- [x] Import: web shows an **Older (N)** fold for finished imports and "Nothing imported yet."; phone lists all imports flat (web: Import.razor:45-59; phone: ImportUi.kt "Imports") → add the Older fold and the empty line. — done 12 Dec
+- [x] Import: web shows a service chip (Spotify, Apple Music, YouTube, SoundCloud, Deezer) as soon as the pasted link is recognised, and a one-song note; phone does not (web: Import.razor:25; phone: LinkImportUi.kt) → show the recognised service next to the field. — done 12 Dec (+ Apple Music, YouTube, SoundCloud links accepted)
 - [ ] Import: web "Or drop a file · iTunes Library.xml, M3U, a Spotify CSV, or text with one “Artist - Title” a line (## starts a playlist)" and accepted types; phone "Or a playlist file / Choose a file" without the list of formats (web: Import.razor:36-38; phone: ImportUi.kt) → add the formats line.
 - [ ] Import: web says "Downloads aren't set up yet, so only songs you already have are added." and when bulk is off "Songs you already have are added… turned off for your account"; phone has one "Downloads are turned off on this server…" line (web: Import.razor:6-9,40; phone: SettingsUi.kt:395, ImportUi.kt) → show both web lines.
 - [ ] Remix studio: see Biggest wins 1; also the "Remixes" search section (SoundCloud) already matches on both.

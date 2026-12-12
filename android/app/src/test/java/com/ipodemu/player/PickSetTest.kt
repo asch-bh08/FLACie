@@ -24,7 +24,7 @@ class PickSetTest {
         assertEquals(0, p.selectAllOrNone(all).count)
     }
     @Test fun downloadLabelCountsThePick() {
-        assertEquals("Download 1", PickSet.downloadLabel(1)); assertEquals("Download 12", PickSet.downloadLabel(12)); assertEquals("Download", PickSet.downloadLabel(0))
+        assertEquals("Keep 1 offline", PickSet.downloadLabel(1)); assertEquals("Keep 12 offline", PickSet.downloadLabel(12)); assertEquals("Keep offline", PickSet.downloadLabel(0))
     }
     @Test fun mixedPickSplitsIntoOfflineAndFetch() {
         val owned = mapOf("x" to t(1), "y" to t(2))

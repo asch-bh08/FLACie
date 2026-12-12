@@ -1523,7 +1523,7 @@ fun SongList(
     val row: @Composable (Int, Track) -> Unit = { i, t ->
         val c = chosen
         Box(Modifier.entranceRise(entrance, i)) {
-        TrackRow(t, nav, snap, showArt = showArt, index = if (numbered) i + 1 else null, sheetExtra = sheetExtra + SheetItem("Select", Glyph.CHECK, group = SongMenuGroups.MORE) { chosen = setOf(i) }, sheetExtraFor = sheetExtraFor, onPlay = {
+        TrackRow(t, nav, snap, showArt = showArt, index = if (numbered) i + 1 else null, sheetExtra = sheetExtra + SheetItem("Select songs", Glyph.CHECK, group = SongMenuGroups.MORE) { chosen = setOf(i) }, sheetExtraFor = sheetExtraFor, onPlay = {
             app.player.play(tracks, i, null, nav.playContext, nav.playContextId?.takeIf { it.first == nav.playContext }?.second)
         }, picked = c?.contains(i), onPick = c?.let { cur -> { chosen = if (i in cur) cur - i else cur + i } })
         }
@@ -3057,7 +3057,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                         }
                     } else itemsIndexed(shown, key = { i, t -> "s$i${t.path}" }) { i, t ->
                         val id = "L" + t.path
-                        Box(Modifier.riseFirstTime("s$i${t.path}", i)) { TrackRow(t, nav, snap, onPlay = { app.player.play(listOf(t), 0, null, from = "search") }, sheetExtra = listOf(SheetItem("Select", Glyph.CHECK, group = SongMenuGroups.MORE) { picks = PickSet().toggle(id) }),
+                        Box(Modifier.riseFirstTime("s$i${t.path}", i)) { TrackRow(t, nav, snap, onPlay = { app.player.play(listOf(t), 0, null, from = "search") }, sheetExtra = listOf(SheetItem("Select songs", Glyph.CHECK, group = SongMenuGroups.MORE) { picks = PickSet().toggle(id) }),
                             picked = picks?.contains(id), onPick = { picks = (picks ?: PickSet()).toggle(id) }, kind = "Song", owned = true) }
                     }
                     if (!songsExpanded && only != "songs" && picks == null && libSongs.size > 4) item { ShowMoreRow(libSongs.size - 4) { songsExpanded = true } }

@@ -196,7 +196,7 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 - [ ] Song menu: web **Save the file** (download the file to the computer); phone has "Download" in NP More and Save offline (different: web saves a file, phone keeps offline copy) (web: SongMenu.razor:31; phone: PlayerUi.kt:699) → fine; make the phone's wording "Save offline" everywhere (NP More still says "Download").
 - [x] Song menu: web "Move up / Move down / Remove from playlist" inside a playlist; phone adds **Move to top** (web: SongMenu.razor:41-44; phone: PlayerUi.kt:735) → web could add Move to top. **12 Dec: web has Move to top (SongMenu OnMoveTop; spec)**
 - [ ] Song menu: web "Not for me…" has "Less like this" and "Never pick this song" (matches).
-- [ ] Song menu: web **Select songs** row starts multi-select; phone has Select via swipe/long-press and a Select chip (web: SongMenu.razor:76; phone: PlayerUi.kt:1530) → add a "Select songs" row to the phone's song sheet (not only long-press).
+- [x] Song menu: web **Select songs** row starts multi-select; phone has Select via swipe/long-press and a Select chip (web: SongMenu.razor:76; phone: PlayerUi.kt:1530) → add a "Select songs" row to the phone's song sheet (not only long-press). **12 Dec: the phone's song sheet row reads "Select songs" (lists and search)**
 - [ ] Row tags: web DownloadTag lines "Downloading · Searching Soulseek…", "Recently downloaded · 4 min ago"; phone has `DownloadTagLine` (matches) → compare "Downloaded · 4m ago" vs "Recently downloaded · 4 min ago" (web: DownloadTag.razor:62; phone: DownloadTagUi.kt) → same abbreviations.
 
 ## DJ, Radio, Recognise (Shazam)

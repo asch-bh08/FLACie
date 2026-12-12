@@ -1,5 +1,6 @@
 package com.ipodemu.player
 
+import androidx.compose.foundation.clickable
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -81,8 +82,16 @@ fun AccountScreen() {
                 }
                 val st = stats?.takeIf { it.songs > 0 } ?:com.ipodemu.library.FlacieWebClient.AccountStats(app.library.songs().size, app.library.albums().size, app.library.artists().size, app.userData.playlists.size, app.userData.favorites.size)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // each number opens its page, as the web's tiles are links (parity list 1j)
+                    val goTo: (String) -> Unit = { label ->
+                        frameNav?.let { nav ->
+                            close(); nav.nowPlaying = false
+                            nav.push(when (label) { "Songs" -> Screen.Lib(LibKind.SONGS); "Albums" -> Screen.Lib(LibKind.ALBUMS); "Artists" -> Screen.Lib(LibKind.ARTISTS)
+                                "Playlists" -> Screen.Lib(LibKind.PLAYLISTS); else -> Screen.Detail(DetailKind.FAVORITES) })
+                        }
+                    }
                     listOf("Songs" to st.songs, "Albums" to st.albums, "Artists" to st.artists, "Playlists" to st.playlists, "Favourites" to st.favourites).forEach { (label, n) ->
-                        Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color(0x14FFFFFF)).padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color(0x14FFFFFF)).clickable { goTo(label) }.padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Body("$n", weight = FontWeight.Bold, color = Color.White, maxLines = 1)
                             KitTxt(label, KitStyle.SMALL, ipod = 10f, color = Color(0x99FFFFFF), maxLines = 1)
                         }

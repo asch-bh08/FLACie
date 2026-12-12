@@ -249,7 +249,7 @@ async function main() {
     tapNode(target1); await sleep(1500);
     shot(S('12-up-next-sheet'));
     let sheet = dump();
-    const items0 = (sheet ?? []).map(label).filter((s) => /Play next|Move up|Move down|Remove from queue/.test(s));
+    const items0 = (sheet ?? []).map(label).filter((s) => /Play next|Move up|Move down|Remove from (the )?queue/.test(s));
     check('row sheet offers Play next / Move up / Move down / Remove', items0.length >= 3, items0.join(', '));
     const mv = sheet && find(sheet, 'Move down');
     if (mv) { tapNode(mv); await sleep(1500); }
@@ -270,7 +270,7 @@ async function main() {
     if (more3.length >= 3) {
       const victim = /Song \d+/.exec(more3[2].desc)[0];
       tapNode(more3[2]); await sleep(1500);
-      sheet = dump(); const rm = sheet && find(sheet, 'Remove from queue');
+      sheet = dump(); const rm = sheet && find(sheet, 'Remove from the queue');
       if (rm) { tapNode(rm); await sleep(1500); }
       ui = dump(); const list3 = ui ? names(ui) : [];
       check('Remove takes the song out of Up next', !list3.includes(victim), `removed ${victim}`);

@@ -277,6 +277,9 @@ var app = builder.Build();
     var vibes = app.Services.GetRequiredService<VibeIndex>();
     AppHost.ListenLog = s => listens.Exists(s) ? listens.Read(s) : null;
     RetroHost.ListenLog = AppHost.ListenLog;
+    // the shuffle button follows the shuffle rules told to the DJ (queue item 14)
+    var djEngine = app.Services.GetService<FLACie.Server.Dj.DjAskEngine>();
+    RetroHost.ShuffleRules = s => djEngine?.ShuffleBook.For(s.Id) ?? new();
     AppHost.Vibe = vibes.Of;
     AppHost.Imports = new ServerImports(app.Services.GetRequiredService<UserStateStore>());
     // FLACIE_WEB_PLAYLISTS=off: only FLACie's own lists (the web-smoke tests set it, so they never reach Spotify or Deezer)

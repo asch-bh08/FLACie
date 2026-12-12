@@ -616,11 +616,18 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     public void CycleRepeat() { Repeat = (Repeat + 1) % 3; DjAhead(); Changed?.Invoke(); }
 
     /// <summary>Queue indexes shuffled, leaning on the person's plays and skips (every song kept; see <see cref="ShuffleLean"/>).</summary>
+    /// <summary>The shuffle rules this person told the DJ (favourites first, no artist twice in a row; queue item 14), or null for none.</summary>
+    public Func<ShuffleRules>? ShuffleRulesOf { get; set; }
+
     List<int> Mix(IEnumerable<int> idx)
     {
         var w = ShuffleLean.From(session is { } s ? RetroHost.ListenLog?.Invoke(s) : null, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         var q = Queue;
-        return ShuffleLean.Order(idx, i => i >= 0 && i < q.Count ? w(q[i]) : 1, Random.Shared);
+        var mixed = ShuffleLean.Order(idx, i => i >= 0 && i < q.Count ? w(q[i]) : 1, Random.Shared);
+        // the DJ's rules order the shuffle itself when there are any ("no shuffle" is the DJ's own queues only: the button still shuffles)
+        if (ShuffleRulesOf?.Invoke() is { } rules && (rules.SpreadArtists || rules.FavouritesFirst))
+            mixed = (rules with { NoShuffle = false }).Order(mixed, i => i >= 0 && i < q.Count ? q[i].Artist : "", i => i >= 0 && i < q.Count && session?.IsFavorite(q[i]) == true, Random.Shared);
+        return mixed;
     }
 
     /// <summary>Play order: the queue as is, or shuffled with the current song first.</summary>

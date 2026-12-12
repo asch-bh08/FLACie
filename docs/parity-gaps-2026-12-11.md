@@ -130,7 +130,7 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 
 ## Downloads page
 
-- [ ] Downloads: web is admin-only and says so ("Downloads are for the server's administrators, in the Server admin"); phone shows the page to everyone it can reach (web: Downloads.razor:16; phone: DownloadsUi.kt) → show the same line to non-admins instead of an empty list. **12 Dec: asked the owner which way (the phone shows non-admins their own downloads on purpose, owner 9 Dec).**
+- [ ] Downloads: web is admin-only and says so ("Downloads are for the server's administrators, in the Server admin"); phone shows the page to everyone it can reach (web: Downloads.razor:16; phone: DownloadsUi.kt) → show the same line to non-admins instead of an empty list. **12 Dec: owner decided 12 Dec ~23:00: hide it for non-admins on both, labels only (queue 0v) (the phone shows non-admins their own downloads on purpose, owner 9 Dec).**
 - [x] Downloads: web has section tabs "Soulseek / Lidarr / YouTube and open sources", "Running now", "Failed", "Retry all"; phone has the same sections (matches). Web's per-row "Saved as" matches the phone's. **12 Dec: matches**
 
 ## Devices

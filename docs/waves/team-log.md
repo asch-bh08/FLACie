@@ -1,5 +1,8 @@
 # Team log (newest at the top; see TEAM.md)
 
+## 12 Dec 20:10 Local
+- FLAC upgrades were stuck 11:05-20:05 (after slskd's watchdog restart at 11:00); restarted flacie-web, upgrades flowing again. Queue 0l: add a per-song time cap. Queue 0k: mockup np-pages-2026-12-12.html waits for A/B; lyrics fade built on the phone.
+
 ## 12 Dec 18:45 Local
 - b149.54 released (target fb9c9e6f; smoke 29/29, search 7/7 on rerun, link 5/5): not-in-library count, Quick Connect line, import kinds, gone-playlist words, admin guide + wave names. search-android's first tap sometimes runs before the screen is ready (TypeError at adbui tapNode); a rerun passes. Parity list: 40 open.
 

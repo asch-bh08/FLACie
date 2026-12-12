@@ -1052,7 +1052,19 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
             // YT Music style shelves (see library/Recommend.kt); the Daily Mix moves on every hour
             mood?.let { mname ->
                 val ts = com.ipodemu.library.HomeShelves.moodTracks(lib, mname)
-                item { SectionHeader(mname) }
+                // as the web's picked mood (parity list 1j): its name, "New picks each day" under it and Play all, the same head as the other shelves
+                item {
+                    Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            SectionHeader(mname)
+                            KitTxt("New picks each day", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 2, modifier = Modifier.padding(start = 16.dp, top = 0.dp, bottom = 8.dp).offset(y = (-6).dp))
+                        }
+                        if (ts.isNotEmpty()) {
+                            if (modern) AccentPlay("Play all") { app.player.play(ts, 0, null, mname, from = "home") }
+                            else GlossPill("Play all", { app.player.play(ts, 0, null, mname, from = "home") }, icon = Glyph.PLAY, height = 28.dp)
+                        }
+                    }
+                }
                 item {
                     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         itemsIndexed(ts) { i, t -> TrackCard(t, Modifier.width(130.dp)) { app.player.play(ts, i, null, mname, from = "home") } }
@@ -4008,7 +4020,8 @@ private fun WelcomeCard(onDone: () -> Unit) {
         SerifTitle("Welcome to FLACie", size = 28f, italicWords = 1)
         KitTxt("Home has what you played last and new picks every day.", KitStyle.SMALL, ipod = 14.5f, color = sc.onBg, maxLines = 3)
         KitTxt("Search finds anything in your library, and anything you don't have yet, ready to play.", KitStyle.SMALL, ipod = 14.5f, color = sc.onBg, maxLines = 3)
-        KitTxt("Library holds your favourites, playlists and Jam. Retro (the cassette in the player) plays your music on a classic-style music player.", KitStyle.SMALL, ipod = 14.5f, color = sc.onBg, maxLines = 4)
+        // the web's three lines word for word (parity list 1j); its "Press ? for the keyboard shortcuts" is for a keyboard, so not here
+        KitTxt("Retro (the cassette button in the player) plays your music on a classic-style music player.", KitStyle.SMALL, ipod = 14.5f, color = sc.onBg, maxLines = 3)
         DesignChip("Got it", true, onDone)
     }
 }

@@ -1,5 +1,8 @@
 # Team log (newest at the top; see TEAM.md)
 
+## 12 Dec 08:15 Local (unattended)
+- Queue 7 (album art: "Where is the Love" showed a compilation cover): Jellyfin's ImageBlurHashes tell pictures apart; CoverVetting.OwnAlbum (web) + CoverVetting.ownAlbum (phone). 8572015e, web live 08:09, 0 errors; xUnit + phone unit tests. Waiting to see the hashes in the server's library cache.
+
 ## 12 Dec 07:55 Local (unattended)
 - Queue 14 done both sides: phone ShuffleRules.kt (twin of ShuffleRules.Order), rules fetched on account sync, applied in PlayerController's shuffle paths. b149.49 released (target e7baa699; smoke 29/29, search 7/7, link 5/5).
 

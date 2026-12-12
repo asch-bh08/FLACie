@@ -1477,7 +1477,7 @@ fun SongList(
     val look = LocalPlaylistLook.current
     val missingRow: @Composable (String, String) -> Unit = { t, a ->
         val st = app.library.downloads[app.library.songKey(a, t)]
-        IpodRow({ app.library.requestDownload(a, t, "", 0) }, height = 56.dp, trailing = { KitTxt(st?.let { it.shortWord() } ?: "Download", KitStyle.SMALL, ipod = 13f, color = sc.accent) }) { _ ->
+        IpodRow({ app.library.requestDownload(a, t, "", 0) }, height = 56.dp, trailing = { KitTxt(st?.let { it.shortWord() } ?: (if (missingBefore.isNotEmpty()) "Fetch" else "Download"), KitStyle.SMALL, ipod = 13f, color = sc.accent) }) { _ ->
             Column { KitTxt(t, KitStyle.BODY, ipod = 16f, color = sc.onBgDim, maxLines = 1); KitTxt(a, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 1) }
         }
     }
@@ -1512,7 +1512,7 @@ fun SongList(
         } else {
             val inPlace = missingBefore.values.sumOf { it.size }
             if (inPlace > 0) item {
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { GlossPill("Download all $inPlace", { missingBefore.values.flatten().forEach { (t, a) -> app.library.requestDownload(a, t, "", 0) } }, icon = Glyph.DOWNLOADED, height = 34.dp) }
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { GlossPill("Fetch all $inPlace", { missingBefore.values.flatten().forEach { (t, a) -> app.library.requestDownload(a, t, "", 0) } }, icon = Glyph.DOWNLOADED, height = 34.dp) }
             }
             // a playlist's songs sit on one card, as on the web (PlaylistLookUi.kt)
             itemsIndexed(tracks, key = { i, t -> "$i${t.path}" }, contentType = { _, _ -> "song" }) { i, t ->

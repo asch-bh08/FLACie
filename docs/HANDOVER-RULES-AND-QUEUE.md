@@ -75,7 +75,7 @@ Read this first in every session, on either account. It is the one list. The det
 - Never invent owner quotes.
 
 ## Queue (owner's order; ✔ = done, with where)
-- [ ] **0x** (owner, 12 Dec ~23:15, shots: the bar chip "PCM_S16LE 16-BIT / 44.1 KHZ"; web search "you got the love" with Top result = Rockin Moroccin's "You Got the Love" (WAV, in your library), then Albums, songs far below; web song rows; YouTube Music's phone search with typed suggestions): "also wtrf is thast labe and what happend to50 50 rteuslts on web ? and is that really the top resutl? adn why have to scrol lso fgar down jsut to see songs and add  this auto fill sereach thing". So:
+- [ ] **0x** (owner, 12 Dec ~23:15, shots: the bar chip "PCM_S16LE 16-BIT / 44.1 KHZ"; web search "you got the love" with Top result = Rockin Moroccin's "You Got the Love" (WAV, in your library), then Albums, songs far below; web song rows; Spotify's phone search with typed suggestions (owner, 23:20: "that wqas psotify")): "also wtrf is thast labe and what happend to50 50 rteuslts on web ? and is that really the top resutl? adn why have to scrol lso fgar down jsut to see songs and add  this auto fill sereach thing". So:
   a) the bar chip shows the raw codec "PCM_S16LE": show the plain format ("WAV 16-bit / 44.1 kHz"), web + phone, everywhere a format shows;
   b) bring back the web's 50/50 (Top result beside the songs), so songs are on the first screen without scrolling;
   c) the Top result must be the song people mean (the best-known version, e.g. Florence's or The Source's), never an obscure cover just because it is in the library or named exactly (ties in with 0r: the library never decides);

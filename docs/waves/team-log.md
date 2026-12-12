@@ -1,5 +1,8 @@
 # Team log (newest at the top; see TEAM.md)
 
+## 12 Dec 07:55 Local (unattended)
+- Queue 14 done both sides: phone ShuffleRules.kt (twin of ShuffleRules.Order), rules fetched on account sync, applied in PlayerController's shuffle paths. b149.49 released (target e7baa699; smoke 29/29, search 7/7, link 5/5).
+
 ## 12 Dec 06:40 Local (unattended)
 - Queue 14 web: shuffle button follows the DJ shuffle rules (9748d6e2, live 06:36, 0 errors; xUnit 2827 pass). Phone half logged in the queue (needs a rules endpoint).
 

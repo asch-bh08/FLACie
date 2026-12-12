@@ -128,7 +128,7 @@ Read this first in every session, on either account. It is the one list. The det
 11. **Radio stations** UI and stations, web and phone (mockup Radio.dc.html).
 12. **Albums and Playlists rows** in search results.
 13. ✔ 1bc7628c (web live 06:05 12 Dec) `/api/downloads` no longer sends source, file or trail to non-admins (DownloadsApi.LogRow, xUnit).
-14. WEB ✔ 9748d6e2 (live 06:36 12 Dec): the web shuffle button follows the DJ shuffle rules (PlayerState.ShuffleRulesOf, RetroHost.ShuffleRules from DjAskEngine.ShuffleBook; xUnit). PHONE left: the server side is live (GET /api/dj/shuffle-rules -> {noShuffle, spreadArtists, favouritesFirst}). Phone steps: (1) a Kotlin twin of ShuffleRules.Order (favourites first, then Spread by primary artist) with a unit test; (2) fetch the rules in FlacieWebClient, keep them in PlayerController; (3) apply after ShuffleLean.order in QueueShuffle.on/start and PlayerController lines ~676/684/1162/1171/1566 (each has the tracks to read artist and favourite from).
+14. ✔ web 9748d6e2 (live 06:36) + server e05556ad (GET /api/dj/shuffle-rules, live 07:02) + phone in b149.49 (07:55 12 Dec): the shuffle button follows the DJ shuffle rules (favourites first, no artist twice in a row) on web and phone; tests both sides.
 15. Leftovers dug out on 10-11 Dec, not done:
     - "What's this song?" from the phone's own audio;
     - hum to find a song;

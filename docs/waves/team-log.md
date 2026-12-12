@@ -1,5 +1,9 @@
 # Team log (newest at the top; see TEAM.md)
 
+## 12 Dec 03:25 Local (unattended)
+- b149.45 released (target 32b843d2; smoke 29/29, search 7/7, link 5/5; Jam page screenshot checked). Web unchanged since 348566bd.
+- Jam page parity + Jam in More + share links on the phone. Emulator hold stopped; C: 14 GB free.
+
 ## 12 Dec 02:40 Local (unattended)
 - 1l closed: stale spec (expected the removed Streaming badge), not a server bug.
 - Share links on the phone: GET /api/share/{id} + LinkAnswers.shareId; web deployed 348566bd (0 errors). Phone part ships in b149.45.

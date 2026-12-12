@@ -19,6 +19,8 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 
 - 12 Dec 02:40 (348566bd, web live; phone in next beta): FLACie share links (/s/…) pasted in phone search show the shared songs.
 
+- 12 Dec 03:25 (b149.45): Jam page as on the web (Nothing playing yet, Up next for everyone, Invite, Look again, words) + Jam in More; share links on the phone. NP More already had Jam.
+
 ## Biggest wins first
 
 1. **Make a version… (remix studio)**: the web song menu and Now Playing More can make a Remix/Slowed/etc. version (Preview, then Make, followed in Downloads). The phone has nothing; the server already answers (`/api/remix/styles`, `/api/remix`, `/api/remix/{id}`, `/api/remix/{id}/preview`).

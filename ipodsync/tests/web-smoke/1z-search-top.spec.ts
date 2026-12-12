@@ -114,7 +114,7 @@ test.describe.serial('the song asked for is the Top result', () => {
     expect(await noSideScroll(page)).toBe(true);
   });
 
-  test('"heads will roll" at 390 px: the same order, no side scroll, and the Downloadable chip shows only the catalog', async ({ page }) => {
+  test('"heads will roll" at 390 px: the same order, no side scroll, and the More to play chip shows only the catalog', async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 390, height: 844 });
     await signIn(page);
@@ -140,7 +140,7 @@ test.describe.serial('the song asked for is the Top result', () => {
     expect(t.width).toBeGreaterThan(t.height);
     expect(await noSideScroll(page)).toBe(true);
     const kinds = page.getByRole('radiogroup', { name: 'Show only' });
-    await kinds.getByRole('radio', { name: 'Downloadable' }).click();
+    await kinds.getByRole('radio', { name: 'More to play' }).click();
     await expect.poll(() => regions(page)).toEqual(['More to play']);
     await kinds.getByRole('radio', { name: 'All' }).click();
     await expect(top).toBeVisible();

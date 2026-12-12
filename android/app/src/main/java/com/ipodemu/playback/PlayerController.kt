@@ -661,6 +661,17 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     }
 
     /** Each queue index's shuffle weight from the phone's own plays and skips (ShuffleLean); every song kept, the skipped ones tending later. */
+    /** The shuffle rules told to the DJ (queue item 14), fetched on each account sync; none until then. */
+    @Volatile var shuffleRules = ShuffleRules()
+
+    /** [order] with everything after its first [keep] songs put in the shuffle rules' order (as is when there are none). */
+    private fun ruled(order: IntArray, keep: Int, track: (Int) -> Track?): IntArray {
+        val r = shuffleRules
+        if (!r.orders || order.size <= keep + 1) return order
+        val fav = { i: Int -> track(i)?.let { t -> try { App.of(ctx).userData.isFavorite(t) } catch (_: Exception) { false } } == true }
+        return order.take(keep).toIntArray() + r.order(order.drop(keep), { i -> track(i)?.artist.orEmpty() }, fav).toIntArray()
+    }
+
     private fun lean(track: (Int) -> Track?): (Int) -> Double {
         val plays = try { val l = App.of(ctx).userData.playLog; synchronized(l) { l.toList() } } catch (_: Exception) { emptyList() }
         if (plays.isEmpty()) return { 1.0 }
@@ -673,7 +684,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         if (n == 0 || !canEditQueue) return
         if (!prefs.shuffle) { prefs.shuffle = true; applyModes() }
         if (fromStart) {
-            val order = ShuffleLean.order((0 until n).toList(), lean(::trackAt)).toIntArray()
+            val order = ruled(ShuffleLean.order((0 until n).toList(), lean(::trackAt)).toIntArray(), 0, ::trackAt)
             setShuffleOrderQuiet(order)
             exo.seekTo(order[0], 0)
             return
@@ -681,7 +692,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         val now = playOrderNow(); val cur = exo.currentMediaItemIndex
         val at = now.indexOf(cur)
         if (at < 0) return
-        setShuffleOrderQuiet(now.take(at + 1).toIntArray() + ShuffleLean.order(now.drop(at + 1), lean(::trackAt)).toIntArray())
+        setShuffleOrderQuiet(ruled(now.take(at + 1).toIntArray() + ShuffleLean.order(now.drop(at + 1), lean(::trackAt)).toIntArray(), at + 1, ::trackAt))
     }
     /** The question of an ask step in the answer being carried out; said only if the answer's own line was not it. */
     private var askedQuestion: String? = null
@@ -1168,7 +1179,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     fun applyModes() {
         // turning shuffle on mid-song: the songs up to this one stay in place and the rest are shuffled (QueueShuffle); turning it off goes back to the queue order
         // (the player's old shuffle order could have put the song near the end, leaving only a few songs before playback stopped)
-        if (prefs.shuffle && !exo.shuffleModeEnabled && exo.mediaItemCount > 1) setShuffleOrderQuiet(QueueShuffle.on(exo.mediaItemCount, exo.currentMediaItemIndex, weight = lean(::trackAt)))
+        if (prefs.shuffle && !exo.shuffleModeEnabled && exo.mediaItemCount > 1) setShuffleOrderQuiet(ruled(QueueShuffle.on(exo.mediaItemCount, exo.currentMediaItemIndex, weight = lean(::trackAt)), exo.currentMediaItemIndex + 1, ::trackAt))
         exo.shuffleModeEnabled = prefs.shuffle
         exo.repeatMode = RepeatCycle.toPlayer(prefs.repeat)
         // the song after the last may be the first one now (or Autoplay's again): what is fetched ahead follows
@@ -1563,7 +1574,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         // wouldn't load); a song picked on purpose (not the list's first) still starts the queue
         val items = first.map(::item)
         val sig = signal()
-        val order = if (exo.shuffleModeEnabled) OfflineFirst.order(QueueShuffle.start(first.size, chosen, weight = lean { first.getOrNull(it) }), { i -> items[i].localConfiguration?.uri?.scheme.let { it == "file" || it == "content" } }, sig, keepFirst = chosen != 0) else null
+        val order = if (exo.shuffleModeEnabled) OfflineFirst.order(ruled(QueueShuffle.start(first.size, chosen, weight = lean { first.getOrNull(it) }), 1) { first.getOrNull(it) }, { i -> items[i].localConfiguration?.uri?.scheme.let { it == "file" || it == "content" } }, sig, keepFirst = chosen != 0) else null
         val firstIndex = order?.firstOrNull() ?: chosen
         if (firstIndex != chosen) Diag.add("queue", "${sig.name.lowercase()} signal: the downloaded songs play first")
         exo.setMediaItems(items, firstIndex, 0L)

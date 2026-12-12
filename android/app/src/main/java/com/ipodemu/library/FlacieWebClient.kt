@@ -290,6 +290,8 @@ class FlacieWebClient(private val prefs: Prefs) {
 
     // ---- the AI DJ (docs/spec/ai-dj.md): settings are the account's own, kept on the server, so the web and Windows follow them ------------------------
     fun djSettings(): com.ipodemu.playback.DjSettings = com.ipodemu.playback.DjSettings.parse(send("/api/dj/settings", "GET"))
+    /** The shuffle rules told to the DJ, for the shuffle button (queue item 14). */
+    fun shuffleRules(): com.ipodemu.playback.ShuffleRules = com.ipodemu.playback.ShuffleRules.parse(send("/api/dj/shuffle-rules", "GET"))
     /** Sends only the fields in [patch] (the GET shape's names); returns the settings as the server now has them. */
     fun saveDjSettings(patch: JSONObject): com.ipodemu.playback.DjSettings = com.ipodemu.playback.DjSettings.parse(send("/api/dj/settings", "POST", patch.toString()))
     /** A playlist's own switch: on, off, or null = no entry (it follows the rest). [id] is the Jellyfin playlist id when it has one, else the app's own. */

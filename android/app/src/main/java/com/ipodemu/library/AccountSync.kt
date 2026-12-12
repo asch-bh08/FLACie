@@ -229,6 +229,8 @@ class AccountSync(private val app: App) {
         kotlinx.coroutines.withContext(Dispatchers.Main) { app.connect.refresh() }
         // FLACie Web just became known (a new sign-in): the DJ's settings are fetched now, not when a queue starts, so the first song played is not
         // already past when they say the DJ is on
+        // the shuffle rules told to the DJ (favourites first, no artist twice in a row): the shuffle button follows them too (queue item 14)
+        if (FlacieWebClient(prefs).available) try { app.player.shuffleRules = FlacieWebClient(prefs).shuffleRules() } catch (_: Exception) { }
         if (prefs.djSettings.isBlank() && FlacieWebClient(prefs).available) try {
             val s = FlacieWebClient(prefs).djSettings()
             kotlinx.coroutines.withContext(Dispatchers.Main) { app.player.djSettingsFetched(s) }

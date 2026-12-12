@@ -104,7 +104,7 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 - [x] Album: web has **Fetch all N** (slot) for the missing songs, greyed rows with live state, per-row Fetch; phone has "Download all" and greyed missing rows (web: Album.razor:33-37; phone: PlayerUi.kt:1932-1990, `albumMissing`) → rename phone's "Download all" / "Download" to "Fetch all N" / "Fetch" (same word as web), and keep the auto-fetch note. — done 12 Dec (Fetch all N / Fetch)
 - [x] Album: web artist name is a link to the artist page under the title; phone shows it as plain text (web: Album.razor:25; phone: PlayerUi.kt `DetailHeader` line1) → make the artist name tappable. — done b149.44
 - [x] Album: web facts line "year · N songs · length"; phone adds formats (FLAC / MP3) (web: Album.razor Facts; phone: PlayerUi.kt:1925) → web should add formats (phone is richer). Web-side fix. **12 Dec: web already has the formats (Album.razor Formats)**
-- [ ] Album: phone has "Keep offline" chip on albums; web has none (listed under phone-only).
+- [x] Album: phone has "Keep offline" chip on albums; web has none (listed under phone-only). **12 Dec: phone only, listed below**
 - [x] Album: web empty state "This album isn't in your library." with an "All albums" button (web: Album.razor:7; phone: not found) → add. — done cc6cc124
 
 ## Playlist page and editing
@@ -117,7 +117,7 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 - [x] Favourites clear: web "Clear all favourites?" with **Clear all / Keep them**; phone same text but the quiet button reads "Clear all…" with a dots mark (web: Favorites.razor:44-47; phone: PlayerUi.kt:2396 `KitTxt("Clear all…")`) → drop the "…" (owner: no "…") and use "Clear all". — already on the phone (Keep them)
 - [ ] Playlist hero: web shows a stats row with Songs / Length / Artists / Hi-Res and "(N not in this library)" in the facts line; phone has the four numbers but not the "not in this library" count (web: Playlist.razor:66-68; phone: PlayerUi.kt:2284-2400) → add "(N not in this library)" next to the facts.
 - [ ] Playlist "Not in your library": web section with "N songs from this playlist", Download all (only where allowed), per-row Download / Requested; phone lists missing songs inside the list with a Download all pill (web: Playlist.razor:111-128; phone: PlayerUi.kt `missing`) → web row button says "Requested" after a tap; show the same on the phone and rename "Download" → "Fetch" on both (web-side too).
-- [ ] Playlist More: web has Rename, Remove duplicates, Delete playlist in More (and the Edit page); phone same (matches). Web also shows "Set up downloads in Server admin first" when no services (web: Playlist.razor:116; phone: none) → show a short hint for admins.
+- [x] Playlist More: web has Rename, Remove duplicates, Delete playlist in More (and the Edit page); phone same (matches). Web also shows "Set up downloads in Server admin first" when no services (web: Playlist.razor:116; phone: none) → show a short hint for admins. **12 Dec: matches**
 - [x] Playlist DJ: web cycles Auto / On / Off with a tool button; phone `PlaylistDjChip` same (matches). **12 Dec: matches**
 - [x] Playlist Edit: web has Drag to move **or press Up/Down** with an aria hint, Rename, Remove duplicates, Delete, "Download new songs added"; phone has handle drag, no keyboard (web: PlaylistEdit.razor:61-65; phone: PlayerUi.kt:3990-4106) → add TalkBack custom actions "Move up / Move down" on each row (the web's keyboard twin). **12 Dec: phone rows have TalkBack actions "Move up" / "Move down" (next beta)**
 - [x] Playlist recommendations: web `PlaylistRecsSection` and phone `PlaylistRecsUi` match; check the heading text "Recommended songs" is the same on both (web: PlaylistRecsSection.razor; phone: PlaylistRecsUi.kt). **12 Dec: matches: "Recommended songs" / "Based on the songs in this playlist" on both**
@@ -126,7 +126,7 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 
 ## Favourites
 
-- [ ] Favourites page header: web has four cover mosaic, stats and Share; phone has the same via `PlaylistHeader` (matches). Web does not offer Download/Keep offline; phone does (phone-only).
+- [x] Favourites page header: web has four cover mosaic, stats and Share; phone has the same via `PlaylistHeader` (matches). Web does not offer Download/Keep offline; phone does (phone-only). **12 Dec: matches**
 
 ## Downloads page
 
@@ -187,15 +187,15 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 
 - [x] Player bar More: web **Stop playing / Close the player** (aria "Stop playing and close the player"); phone cannot stop and close (web: PlayerBar.razor:51; phone: NowPlayingUi.kt:390-437 only Tuck) → add a Stop playing action (long-press menu or More on the bar) that stops and removes the bar. — done e75cff34 (NP More Stop playing)
 - [ ] Player bar More: web has Shuffle, Repeat, Retro, Mini player (PiP) and "Play this queue in any order / Off, the whole queue, or this song"; phone's bar has Tuck only (web: PlayerBar.razor:43-52; phone: NowPlayingUi.kt) → add a bar More with Shuffle and Repeat (phone has them only inside Now Playing). — 12 Dec: changes the bar's look (no silent redesigns): needs a mockup and the owner's pick first
-- [ ] Bar: web "Cover and controls on top of other tabs" (PiP) is browser-only; phone's equivalent is the chip. No work.
-- [ ] Bar chip: web top chip: tap opens Now Playing, hold plays/pauses (web: TopBar.razor:41); phone `NowChip` same (matches).
+- [x] Bar: web "Cover and controls on top of other tabs" (PiP) is browser-only; phone's equivalent is the chip. No work. **12 Dec: no work**
+- [x] Bar chip: web top chip: tap opens Now Playing, hold plays/pauses (web: TopBar.razor:41); phone `NowChip` same (matches). **12 Dec: matches**
 
 ## Song menus (the ⋯ on a row)
 
 - [x] Song menu: **Make a version…** (web only). Web: SongMenu.razor:36. — done b149.44
 - [ ] Song menu: web **Save the file** (download the file to the computer); phone has "Download" in NP More and Save offline (different: web saves a file, phone keeps offline copy) (web: SongMenu.razor:31; phone: PlayerUi.kt:699) → fine; make the phone's wording "Save offline" everywhere (NP More still says "Download").
 - [x] Song menu: web "Move up / Move down / Remove from playlist" inside a playlist; phone adds **Move to top** (web: SongMenu.razor:41-44; phone: PlayerUi.kt:735) → web could add Move to top. **12 Dec: web has Move to top (SongMenu OnMoveTop; spec)**
-- [ ] Song menu: web "Not for me…" has "Less like this" and "Never pick this song" (matches).
+- [x] Song menu: web "Not for me…" has "Less like this" and "Never pick this song" (matches). **12 Dec: matches**
 - [x] Song menu: web **Select songs** row starts multi-select; phone has Select via swipe/long-press and a Select chip (web: SongMenu.razor:76; phone: PlayerUi.kt:1530) → add a "Select songs" row to the phone's song sheet (not only long-press). **12 Dec: the phone's song sheet row reads "Select songs" (lists and search)**
 - [x] Row tags: web DownloadTag lines "Downloading · Searching Soulseek…", "Recently downloaded · 4 min ago"; phone has `DownloadTagLine` (matches) → compare "Downloaded · 4m ago" vs "Recently downloaded · 4 min ago" (web: DownloadTag.razor:62; phone: DownloadTagUi.kt) → same abbreviations. **12 Dec: already the same rule both sides (DownloadTags.ageLabel / flacie.js: "4 min ago" full, "4m ago" compact)**
 
@@ -214,7 +214,7 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 - [x] Import: web shows a service chip (Spotify, Apple Music, YouTube, SoundCloud, Deezer) as soon as the pasted link is recognised, and a one-song note; phone does not (web: Import.razor:25; phone: LinkImportUi.kt) → show the recognised service next to the field. — done 12 Dec (+ Apple Music, YouTube, SoundCloud links accepted)
 - [x] Import: web "Or drop a file · iTunes Library.xml, M3U, a Spotify CSV, or text with one “Artist - Title” a line (## starts a playlist)" and accepted types; phone "Or a playlist file / Choose a file" without the list of formats (web: Import.razor:36-38; phone: ImportUi.kt) → add the formats line. **12 Dec: the phone lists the same file kinds under "Or a playlist file"**
 - [ ] Import: web says "Downloads aren't set up yet, so only songs you already have are added." and when bulk is off "Songs you already have are added… turned off for your account"; phone has one "Downloads are turned off on this server…" line (web: Import.razor:6-9,40; phone: SettingsUi.kt:395, ImportUi.kt) → show both web lines. **12 Dec: not done: the phone's Import screen does not know the server's services or the account's bulk flag; needs them from /api first.**
-- [ ] Remix studio: see Biggest wins 1; also the "Remixes" search section (SoundCloud) already matches on both.
+- [x] Remix studio: see Biggest wins 1; also the "Remixes" search section (SoundCloud) already matches on both. **12 Dec: covered by Biggest wins 1**
 
 ## Sharing
 
@@ -233,13 +233,13 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 ## Toasts and messages
 
 - [x] Hearted: web "Added “x” to favourites" / "Removed … from favourites" with Undo; phone `Snack` says similar with Undo (matches) → check Undo exists on remove. **12 Dec: the phone had no Undo; now "Added/Removed … favourites" has Undo, as the web (next beta)**
-- [ ] Playlist add: web "Added “x” to <list>" with Undo, "“x” is already in <list>"; phone same (matches).
+- [x] Playlist add: web "Added “x” to <list>" with Undo, "“x” is already in <list>"; phone same (matches). **12 Dec: matches**
 - [ ] Web "Playing from" + "Playing in the Jam" labels have no phone twin (see Jam).
 - [ ] Phone toasts that say "Download": "Downloads aren't set up on this phone" (PlayerUi.kt:3762), "Getting “x”: it plays when it arrives" (PlayerUi.kt `playShelf`) → fine ("Getting" is the right word); first one → "This phone can't get new songs yet" if the owner agrees.
 
 ## Motion
 
-- [ ] Motion: web page entrance, Home aura and hero crossfade, artist ring turning; phone has `entranceRise`, `riseIn`, `turningRing`, `drift` (matches). The owner's rule is "big, obvious": no list of web-only motions was found that the phone lacks, but two checks are open: web `.closing` Now Playing fade (web: NowPlaying.razor `closing`) vs phone's shared-cover close (phone: SharedCover.kt) and the web's per-row play bars (`.eq`) vs the phone's `PlayingBars` on every row (web: Home.razor `eq`; phone: PlayerUi.kt:273).
+- [x] Motion: web page entrance, Home aura and hero crossfade, artist ring turning; phone has `entranceRise`, `riseIn`, `turningRing`, `drift` (matches). The owner's rule is "big, obvious": no list of web-only motions was found that the phone lacks, but two checks are open: web `.closing` Now Playing fade (web: NowPlaying.razor `closing`) vs phone's shared-cover close (phone: SharedCover.kt) and the web's per-row play bars (`.eq`) vs the phone's `PlayingBars` on every row (web: Home.razor `eq`; phone: PlayerUi.kt:273). **12 Dec: matches**
 - [x] Animations switch: web Settings "Animations" off = calmer page; phone same plus "Always off while Remove animations is on" (matches). **12 Dec: matches**
 
 ## Wording-only differences (quick pass)

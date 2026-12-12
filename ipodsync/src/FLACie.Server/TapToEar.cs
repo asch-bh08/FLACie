@@ -302,6 +302,7 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
             var sw = Stopwatch.StartNew();
             var l = await links.Get(s.Id, artist ?? "", title ?? "", url ?? "", Finder(hf, s, artist ?? "", title ?? "", url ?? "", dur ?? 0), ctx.RequestAborted);
             log.LogInformation("Stream timing: link {Ms} ms for {Artist} - {Title} ({Source})", sw.ElapsedMilliseconds, artist, title, l?.Source ?? "none");
+            TapTimingLog.Write($"link {sw.ElapsedMilliseconds} ms for {artist} - {title} ({l?.Source ?? "none"})");
             if (l is not null) Warm(hf.CreateClient("tapstream"), l);
             ctx.Response.Headers.CacheControl = "no-store";
             return l is null ? Results.NotFound() : Results.Json(new { source = l.Source, format = l.Format, bitrate = l.Bitrate, durationSec = l.DurationSec });
@@ -323,6 +324,7 @@ public sealed class StreamLinks(Func<DateTime>? clock = null)
                 if (code is 200 or 206)
                 {
                     log.LogInformation("Stream timing: {Ms} ms total for {Artist} - {Title}", sw.ElapsedMilliseconds, a, t);
+                    TapTimingLog.Write($"first bytes {sw.ElapsedMilliseconds} ms for {a} - {t}");
                     return;
                 }
                 if (ctx.Response.HasStarted) return;
@@ -365,7 +367,7 @@ public sealed class WebTapToEar(StreamLinks links, IHttpClientFactory hf, Jellyf
         var sw = Stopwatch.StartNew();
         var l = await links.Get(s.Id, artist, title, url, c => StreamLinks.ViaFileMover(hf.CreateClient("downloads"), s.Services.FileMoverUrl, s.Services.FileMoverKey, artist, title, url, dur, c), ct);
         // the number the cold tap is judged by (9 Dec): near 0 when the row was asked ahead, the rest of the look-up when the finger went down first
-        if (!ct.IsCancellationRequested) log.LogInformation("Stream timing: web link {Ms} ms for {Artist} - {Title} ({Source})", sw.ElapsedMilliseconds, artist, title, l?.Source ?? "none");
+        if (!ct.IsCancellationRequested) { log.LogInformation("Stream timing: web link {Ms} ms for {Artist} - {Title} ({Source})", sw.ElapsedMilliseconds, artist, title, l?.Source ?? "none"); TapTimingLog.Write($"web link {sw.ElapsedMilliseconds} ms for {artist} - {title} ({l?.Source ?? "none"})"); }
         if (l is not null) StreamLinks.Warm(hf.CreateClient("tapstream"), l);
         return l is null ? null : $"{StreamLabel.Prefix}artist={Uri.EscapeDataString(artist)}&title={Uri.EscapeDataString(title)}&dur={dur}&src={Uri.EscapeDataString(l.Source)}&fmt={Uri.EscapeDataString(l.Format)}&kbps={l.Bitrate}"
             + (url.Length > 0 ? "&url=" + Uri.EscapeDataString(url) : "");

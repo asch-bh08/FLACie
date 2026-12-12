@@ -2577,8 +2577,12 @@ private fun LinkResult(url: String, nav: PlayerNav, snap: PlayerSnap) {
                     else WebRow(ti, "Song · $ar", null, null, null, onPlay = { playSong(ar, ti, al, 0, null, null) }, onDownload = { playSong(ar, ti, al, 0, null, null) })
                 }
             }
-            // an artist page: search for that artist (their songs and albums, from the library and the catalog), as the web opens their page
-            is com.ipodemu.library.LinkAnswers.Artist -> LaunchedEffect(a.name) { app.ui.searchQuery = a.name }
+            // an artist page, as the web's (parity list 1j): their page when they are in the library, else a search for the name (the catalog's artist results)
+            is com.ipodemu.library.LinkAnswers.Artist -> LaunchedEffect(a.name) {
+                val key = com.ipodemu.library.primaryArtist(a.name).lowercase()
+                val mine = app.library.artists().firstOrNull { com.ipodemu.library.primaryArtist(it.name).lowercase() == key }
+                if (mine != null) { app.ui.searchQuery = ""; nav.push(Screen.Detail(DetailKind.ARTIST, mine.name)) } else app.ui.searchQuery = a.name
+            }
             is com.ipodemu.library.LinkAnswers.Profile -> for ((name, link, n) in a.lists) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { app.ui.searchQuery = link }.padding(horizontal = 16.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

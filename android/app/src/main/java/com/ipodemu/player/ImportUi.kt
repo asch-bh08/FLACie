@@ -1,6 +1,11 @@
 package com.ipodemu.player
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ipodemu.library.FlacieWebClient
@@ -46,14 +52,17 @@ fun ImportScreen() {
     val web = remember { FlacieWebClient(app.prefs) }
     var jobs by remember { mutableStateOf<List<FlacieWebClient.Job>>(emptyList()) }
     var msg by remember { mutableStateOf<String?>(null) }
-    suspend fun refresh() { jobs = try { withContext(Dispatchers.IO) { web.jobs() } } catch (_: Exception) { jobs } }
+    var replace by remember { mutableStateOf(false) }
+    var showOld by remember { mutableStateOf(false) }
+    var loaded by remember { mutableStateOf(false) }
+    suspend fun refresh() { jobs = try { withContext(Dispatchers.IO) { web.jobs() } } catch (_: Exception) { jobs }; loaded = true }
     LaunchedEffect(web.available) { if (web.available) refresh() }
     val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch(Dispatchers.IO) {
             try {
                 val name = ctx.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "playlist.txt"
                 val bytes = ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
-                val j = web.submit(name, bytes)
+                val j = web.submit(name, bytes, replace)
                 msg = "Sent ${j.file}: ${j.total} songs."
                 refresh()
             } catch (e: Exception) { msg = e.message ?: "Couldn't send the file" }
@@ -70,20 +79,42 @@ fun ImportScreen() {
                     return@Column
                 }
                 KitTxt("Paste a playlist link", KitStyle.SECTION, ipod = 20f, weight = FontWeight.Bold)
-                KitTxt("From Spotify, Apple Music, YouTube, SoundCloud or Deezer (Share, then Copy link). Songs you have are added at once; the rest are found and downloaded on the server where your account is allowed.",
+                KitTxt("Songs you have are added at once; the rest are found and downloaded on the server where your account is allowed.",
                     KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 6)
-                LinkImportBox(startWith = remember { pendingImportLink.also { pendingImportLink = null } }, showProgress = true, onStarted = { scope.launch { refresh() } })
+                LinkImportBox(startWith = remember { pendingImportLink.also { pendingImportLink = null } }, showProgress = true, replace = replace, onStarted = { scope.launch { refresh() } })
+                // the web's "Replace playlists with the same name" (the server already takes replace)
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(sc.card).clickable { replace = !replace }
+                    .semantics { contentDescription = "Replace playlists with the same name" }.padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        KitTxt("Replace playlists with the same name", KitStyle.BODY, ipod = 15f, weight = FontWeight.SemiBold, maxLines = 2)
+                        KitTxt("An existing playlist of that name (a tag like “(FLAC)” is ignored) is made to hold exactly the imported songs", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 4)
+                    }
+                    Switch(replace)
+                }
                 KitTxt("Or a playlist file", KitStyle.SECTION, ipod = 20f, weight = FontWeight.Bold)
                 SmallButton("Choose a file", { pick.launch(arrayOf("*/*")) }, icon = Glyph.IMPORT)
                 msg?.let { KitTxt(it, KitStyle.SMALL, ipod = 13f, color = sc.accent, maxLines = 4) }
-                if (jobs.isNotEmpty()) {
+                // as the web: recent imports, then the finished ones from over a week ago folded under Older (N)
+                val now = System.currentTimeMillis()
+                val (old, recent) = jobs.partition { com.ipodemu.library.LinkImport.isOld(it.state, it.createdMs, now) }
+                @Composable fun JobRow(j: FlacieWebClient.Job) = Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(sc.card).padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    KitTxt(j.file, KitStyle.BODY, ipod = 15f, weight = FontWeight.SemiBold, maxLines = 3)
+                    KitTxt(importJobLabel(j.state, j.total, j.done, j.failed), KitStyle.SMALL, ipod = 13f, color = sc.onBgDim)
+                }
+                if (loaded && jobs.isEmpty()) KitTxt("Nothing imported yet.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim)
+                if (recent.isNotEmpty()) {
                     KitTxt("Imports", KitStyle.SECTION, ipod = 20f, weight = FontWeight.Bold)
-                    jobs.take(10).forEach { j ->
-                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(sc.card).padding(horizontal = 16.dp, vertical = 12.dp)) {
-                            KitTxt(j.file, KitStyle.BODY, ipod = 15f, weight = FontWeight.SemiBold)
-                            KitTxt(importJobLabel(j.state, j.total, j.done, j.failed), KitStyle.SMALL, ipod = 13f, color = sc.onBgDim)
-                        }
+                    recent.forEach { JobRow(it) }
+                }
+                if (old.isNotEmpty()) {
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { showOld = !showOld }.semantics { contentDescription = if (showOld) "Hide older imports" else "Show older imports" }.padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        KitTxt("Older", KitStyle.SECTION, ipod = 20f, weight = FontWeight.Bold)
+                        KitTxt("(${old.size})", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim)
+                        GlyphIcon(Glyph.DOWN, Modifier.size(20.dp).graphicsLayer { rotationZ = if (showOld) 180f else 0f }, sc.onBgDim)
                     }
+                    if (showOld) old.forEach { JobRow(it) }
                 }
             }
         }

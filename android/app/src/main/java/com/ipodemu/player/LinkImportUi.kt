@@ -51,7 +51,7 @@ internal fun importProgress(j: FlacieWebClient.Job) = when (j.state) { "done" ->
  * (Settings already lists its imports); [onStarted] runs after the server has taken the link.
  */
 @Composable
-fun LinkImportBox(startWith: String? = null, showProgress: Boolean = true, onStarted: (FlacieWebClient.Job) -> Unit = {}) {
+fun LinkImportBox(startWith: String? = null, showProgress: Boolean = true, replace: Boolean = false, onStarted: (FlacieWebClient.Job) -> Unit = {}) {
     val app = LocalApp.current
     val sc = LocalScheme.current
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -70,7 +70,7 @@ fun LinkImportBox(startWith: String? = null, showProgress: Boolean = true, onSta
         if (url == null) { error = LinkImport.NOT_A_LINK; return }
         busy = true; error = null
         scope.launch(Dispatchers.IO) {
-            val r = try { Result.success(LinkImport.start(app.prefs, url)) } catch (e: Exception) { Result.failure(e) }
+            val r = try { Result.success(LinkImport.start(app.prefs, url, replace)) } catch (e: Exception) { Result.failure(e) }
             withContext(Dispatchers.Main) {
                 busy = false
                 r.onSuccess { j -> text = ""; job = j; app.ui.say("Sent ${j.file}: ${j.total} songs. The server is fetching them."); onStarted(j) }
@@ -91,7 +91,15 @@ fun LinkImportBox(startWith: String? = null, showProgress: Boolean = true, onSta
     }
 
     Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        KitTxt("Paste a Spotify or Deezer link", KitStyle.BODY, ipod = 15f, weight = FontWeight.SemiBold)
+        // the service named as soon as the link is recognised, as the web's import does
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            KitTxt("Paste a playlist link", KitStyle.BODY, ipod = 15f, weight = FontWeight.SemiBold)
+            LinkImport.service(text)?.let { svc ->
+                Box(Modifier.clip(RoundedCornerShape(50)).background(sc.accent.copy(alpha = .18f)).padding(horizontal = 10.dp, vertical = 4.dp)) {
+                    KitTxt(svc, KitStyle.SMALL, ipod = 12f, color = sc.accent, weight = FontWeight.Bold)
+                }
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             BasicTextField(
                 text, { text = it; error = null }, singleLine = true,
@@ -102,7 +110,7 @@ fun LinkImportBox(startWith: String? = null, showProgress: Boolean = true, onSta
                 modifier = Modifier.weight(1f).height(52.dp).semantics { contentDescription = "Playlist link" },
                 decorationBox = { inner ->
                     Box(Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp)).background(Palette.surface).border(1.dp, Palette.line, RoundedCornerShape(14.dp)).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
-                        if (text.isEmpty()) KitTxt("https://open.spotify.com/playlist/…", KitStyle.BODY, ipod = 16f, color = sc.onBgDim)
+                        if (text.isEmpty()) KitTxt("Paste a playlist link", KitStyle.BODY, ipod = 16f, color = sc.onBgDim)
                         inner()
                     }
                 },
@@ -120,6 +128,6 @@ fun LinkImportBox(startWith: String? = null, showProgress: Boolean = true, onSta
         ) { KitTxt(if (busy) "Reading…" else "Import", KitStyle.BODY, ipod = 15f, color = if (ready) sc.accent.readableInk() else sc.onBg.copy(alpha = .5f), weight = FontWeight.Bold) }
         error?.let { KitTxt(it, KitStyle.SMALL, ipod = 13f, color = Palette.pink, maxLines = 4) }
         job?.takeIf { showProgress }?.let { j -> KitTxt("${j.file}: ${importProgress(j)}", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 2) }
-        KitTxt("A Spotify or Deezer playlist or album that anyone can open (Share, then Copy link). Spotify gives its first 100 songs.", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 3)
+        KitTxt("A playlist or album from Spotify, Apple Music, YouTube, SoundCloud or Deezer that anyone can open (Share, then Copy link).", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 3)
     }
 }

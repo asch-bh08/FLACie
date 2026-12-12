@@ -1,5 +1,8 @@
 # Team log (newest at the top; see TEAM.md)
 
+## 12 Dec 11:10 Local (unattended)
+- Parity list: web Move to top in a playlist's song menu (083d3a64, live 10:06 web clock, 0 errors; spec); phone "Keep N offline" on search's selection bar, "Theme" in Settings (in the next beta). Notes left on find's empty line and Fetch songs for you (needs a per-user endpoint).
+
 ## 12 Dec 10:40 Local (unattended)
 - b149.51 released (target 704588fb; smoke 29/29, search 7/7 on a rerun alone, link 5/5): parity batch (Artists on repeat ranking, mood head, artist facts, artist links open the page, wording). Lyrics retime ran on frank: 319 songs offered.
 - Queue now: 4, 5, 11 wait for mockups/picks; 8 needs the owner's listens; 10's loudness needs a listen. Parity list continues.

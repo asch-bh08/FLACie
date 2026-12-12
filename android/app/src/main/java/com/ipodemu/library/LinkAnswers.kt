@@ -26,6 +26,15 @@ object LinkAnswers {
         return try { !java.net.URI(t).host.isNullOrBlank() } catch (_: Exception) { false }
     }
 
+    /** The id of a FLACie share link on [server] ("https://host/s/AbCd1234"), else null. */
+    fun shareId(text: String, server: String): String? {
+        val u = try { java.net.URI(text.trim()) } catch (_: Exception) { return null }
+        val home = try { java.net.URI(server.trim()) } catch (_: Exception) { return null }
+        if (u.host.isNullOrBlank() || !u.host.equals(home.host, ignoreCase = true)) return null
+        val m = Regex("^/s/([A-Za-z0-9]{8,16})/?$").find(u.path ?: "") ?: return null
+        return m.groupValues[1]
+    }
+
     /** A music service's own address (or a site FLACie's helper plays): what the server can answer. */
     fun knownService(text: String): Boolean {
         val t = text.trim()

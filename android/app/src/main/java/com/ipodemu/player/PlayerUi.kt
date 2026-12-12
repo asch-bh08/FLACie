@@ -2505,7 +2505,7 @@ private fun LinkResult(url: String, nav: PlayerNav, snap: PlayerSnap) {
     var reading by remember(url) { mutableStateOf(true) }
     LaunchedEffect(url) {
         // an address no music service owns is not sent anywhere: it is answered "couldn't read" at once
-        if (!com.ipodemu.library.LinkAnswers.knownService(url)) { reading = false; return@LaunchedEffect }
+        if (!com.ipodemu.library.LinkAnswers.knownService(url) && com.ipodemu.library.LinkAnswers.shareId(url, app.prefs.flacieWebUrl) == null) { reading = false; return@LaunchedEffect }
         answer = try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.ipodemu.library.FlacieWebClient(app.prefs).readLink(url) } } catch (_: Exception) { null }
         reading = false
     }

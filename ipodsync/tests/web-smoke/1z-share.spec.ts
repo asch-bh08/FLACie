@@ -82,3 +82,17 @@ test('the phone app makes a share through /api/share and gets the link back', as
   const empty = await page.request.post('/api/share', { data: { kind: 'song', entries: [] } });
   expect(empty.status()).toBe(400);
 });
+
+test('the phone opens a share link through /api/share/{id}: the shared songs as a list; a made-up id is 404', async ({ page }) => {
+  await signIn(page);
+  const r = await page.request.post('/api/share', { data: { kind: 'playlist', name: 'Read back', entries: [{ p: 'x', t: 'Lab 2', a: 'Hires Lab' }] } });
+  const { id } = await r.json();
+  const got = await page.request.get(`/api/share/${id}`);
+  expect(got.status()).toBe(200);
+  const j = await got.json();
+  expect(j.kind).toBe('list');
+  expect(j.name).toBe('Read back');
+  expect(j.count).toBe(1);
+  expect(j.tracks[0]).toEqual({ artist: 'Hires Lab', title: 'Lab 2', album: '' });
+  expect((await page.request.get('/api/share/Zz9Zz9Zz9Z')).status()).toBe(404);
+});

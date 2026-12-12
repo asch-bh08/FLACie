@@ -403,9 +403,10 @@ public static class ApiEndpoints
             {
                 id = j.Id, label = j.Label, kind = j.Kind, startedAt = DateTime.SpecifyKind(j.At, DateTimeKind.Utc), message = DownloadWords.For(j.Stage, j.Message, admin), current = admin ? j.Current : null, artKey = j.ArtKey,
             });
-            var done = log.For(s.Id).Take(Math.Clamp(limit ?? 300, 1, 1000)).Select(r => new
+            // where a song came from and where its file is are the server's business: only an admin gets them (queue item 13)
+            var done = log.For(s.Id).Take(Math.Clamp(limit ?? 300, 1, 1000)).Select(r => DownloadsApi.LogRow(r, admin)).Select(r => new
             {
-                id = r.Id, label = r.Label, kind = r.Kind, startedAt = DateTime.SpecifyKind(r.StartedAt, DateTimeKind.Utc), finishedAt = DateTime.SpecifyKind(r.FinishedAt, DateTimeKind.Utc),
+                id = r.Id, label = r.Label, kind = r.Kind, startedAt = r.StartedAt, finishedAt = r.FinishedAt,
                 outcome = r.Outcome, source = r.Source, message = r.Message, file = r.File, artKey = r.ArtKey, trail = r.Trail.Select(Step),
             });
             return Results.Json(new { running, log = done });
@@ -428,6 +429,17 @@ public static class ApiEndpoints
 }
 
 /// <summary>Rules for what the phone says in POST /api/downloaded.</summary>
+/// <summary>One row of GET /api/downloads, as this caller may see it.</summary>
+public sealed record DownloadLogRow(string Id, string Label, string Kind, DateTime StartedAt, DateTime FinishedAt, string Outcome, string? Source, string Message, string? File, string? ArtKey, IReadOnlyList<TrailStep> Trail);
+
+public static class DownloadsApi
+{
+    /// <summary>A log entry for the API: an admin gets the source, the file and the trail; anyone else the song, how it went and when (queue item 13).</summary>
+    public static DownloadLogRow LogRow(DownloadRecord r, bool admin) => new(
+        r.Id, r.Label, r.Kind, DateTime.SpecifyKind(r.StartedAt, DateTimeKind.Utc), DateTime.SpecifyKind(r.FinishedAt, DateTimeKind.Utc), r.Outcome,
+        admin ? r.Source : null, r.Message, admin ? r.File : null, r.ArtKey, admin ? r.Trail : []);
+}
+
 public static class DownloadReports
 {
     public static readonly HashSet<string> Sources = ["soulseek", "lidarr", "ytdl", "archive", "audius", "jamendo"];

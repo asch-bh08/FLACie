@@ -940,7 +940,10 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
     // Artists on repeat and the mood covers: worked out once per library or history change, not on every redraw of the list (it froze the app, 12 Nov)
     val homeRev = LocalLibRev.current
     val historyRev = app.userData.rev
-    val reps = remember(homeRev, historyRev) { repeatArtists(app, lib) }
+    // (off the main thread: the ranking reads the whole library, as the web's HomeBuilder.TopArtists does)
+    val reps by androidx.compose.runtime.produceState(emptyList<Pair<String, String?>>(), homeRev, historyRev) {
+        value = kotlinx.coroutines.withContext(Dispatchers.Default) { repeatArtists(app, lib) }
+    }
     // a few covers from each mood's own songs, for its card
     // (off the main thread: a mood's songs come from the whole library, and doing that on the main thread froze Home once already)
     val moodCovers by androidx.compose.runtime.produceState(emptyMap<String, List<String>>(), homeRev, moodList) {
@@ -4056,11 +4059,13 @@ private fun MoodTile(name: String, hue: Int, on: Boolean, covers: List<String>, 
 
 /** The artists played most (from the play history), each with a cover of theirs: Home's "Artists on repeat". */
 private fun repeatArtists(app: com.ipodemu.App, lib: com.ipodemu.library.Library): List<Pair<String, String?>> {
-    val counts = app.userData.history().take(300).map { com.ipodemu.library.primaryArtist(it.a) }.filter { it.isNotBlank() }.groupingBy { it }.eachCount()
-    if (counts.isEmpty()) return emptyList()
+    // ranked as the web's "Artists on repeat" (HomeBuilder.TopArtists, parity list 1j): plays here and in Jellyfin, favourites and playlists, not only
+    // the last 300 plays on this phone
+    val top = try { com.ipodemu.library.QuickPicks.topArtists(lib, app.userData, com.ipodemu.library.TasteData.jf, 24) } catch (_: Exception) { emptyList() }
+    if (top.isEmpty()) return emptyList()
     val byArtist = HashMap<String, Track>()
     for (t in lib.songs()) if (t.artKey != null) byArtist.putIfAbsent(com.ipodemu.library.primaryArtist(t.artist), t)
-    return counts.entries.sortedByDescending { it.value }.mapNotNull { e -> byArtist[e.key]?.let { it.artist to it.artKey } }.take(12)
+    return top.mapNotNull { name -> byArtist[com.ipodemu.library.primaryArtist(name)]?.let { it.artist to it.artKey } }.take(12)
 }
 
 

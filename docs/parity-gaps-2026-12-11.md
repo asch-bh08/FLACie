@@ -17,6 +17,8 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 - 12 Dec 01:45 (b149.44): Show fewer songs, Hi-Res words, Remove from the queue, Autoplay hint, Jam sign-in words, Account tiles open pages, Reset look and feel.
 - Not checked by screenshot: the emulator account has no songs, so shelves/artist page were checked by build + walks only.
 
+- 12 Dec 02:40 (348566bd, web live; phone in next beta): FLACie share links (/s/…) pasted in phone search show the shared songs.
+
 ## Biggest wins first
 
 1. **Make a version… (remix studio)**: the web song menu and Now Playing More can make a Remix/Slowed/etc. version (Preview, then Make, followed in Downloads). The phone has nothing; the server already answers (`/api/remix/styles`, `/api/remix`, `/api/remix/{id}`, `/api/remix/{id}/preview`).

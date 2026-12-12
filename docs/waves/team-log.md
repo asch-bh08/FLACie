@@ -1,5 +1,9 @@
 # Team log (newest at the top; see TEAM.md)
 
+## 12 Dec 02:40 Local (unattended)
+- 1l closed: stale spec (expected the removed Streaming badge), not a server bug.
+- Share links on the phone: GET /api/share/{id} + LinkAnswers.shareId; web deployed 348566bd (0 errors). Phone part ships in b149.45.
+
 ## 12 Dec 01:45 Local (unattended)
 - b149.44 released (target 5efbea97; smoke 29/29, search 7/7, link 5/5). Web 5efbea97 live 01:33.
 - Parity batch: Make a version on phone, Account tiles, Reset look, Show fewer, Hi-Res + queue + Jam wording.

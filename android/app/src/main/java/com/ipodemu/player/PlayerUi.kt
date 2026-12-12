@@ -7,6 +7,7 @@ import androidx.compose.ui.draw.clipToBounds
 
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -4108,15 +4109,26 @@ private fun EditPlaylistScreen(id: String, nav: PlayerNav, snap: PlayerSnap) {
                     }
                 }
             }
-            itemsIndexed(order, key = { _, kt -> kt.first }) { _, kt ->
+            itemsIndexed(order, key = { _, kt -> kt.first }) { i, kt ->
                 val (k, t) = kt
                 val dragging = k == dragKey
+                // TalkBack's twin of the web's "press Up/Down" on the Edit page: a song moves one place without a drag
+                fun step(by: Int): Boolean {
+                    val to = i + by; if (to !in order.indices) return false
+                    val a = playlistIndexOf(app, id, order[i].second); val b = playlistIndexOf(app, id, order[to].second)
+                    if (a < 0 || b < 0) return false
+                    order = order.toMutableList().apply { add(to, removeAt(i)) }; ud.move(id, a, b); return true
+                }
                 val done = app.offline.peek(t.path)?.state == com.ipodemu.library.offline.OfflineState.DONE
                 // the kit's song row: a 52 cover, the title over artist · album (as the web's Edit page); dragging lifts it (bigger, a shadow)
                 Row(Modifier.fillMaxWidth().zIndex(if (dragging) 1f else 0f)
                     .graphicsLayer { translationY = if (dragging) dragDy else 0f; shadowElevation = if (dragging) 24f else 0f; val s = if (dragging) 1.02f else 1f; scaleX = s; scaleY = s }
                     .background(if (dragging) sc.onBg.copy(alpha = .1f) else Color.Transparent, RoundedCornerShape(Kit.rButtonSmall))
-                    .onSizeChanged { rowH = it.height.toFloat() }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    .onSizeChanged { rowH = it.height.toFloat() }
+                    .semantics { customActions = listOfNotNull(
+                        if (i > 0) androidx.compose.ui.semantics.CustomAccessibilityAction("Move up") { step(-1) } else null,
+                        if (i < order.lastIndex) androidx.compose.ui.semantics.CustomAccessibilityAction("Move down") { step(1) } else null) }
+                    .padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     ArtImage(t.artKey, Modifier.size(52.dp), corner = 10.dp)
                     Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                         KitTxt(t.title, KitStyle.BODY, ipod = 16f, weight = FontWeight.SemiBold, maxLines = 1)

@@ -126,13 +126,13 @@ private fun DjPanelBody(app: App, nav: PlayerNav, c: SheetColours) {
         ed.save(JSONObject().put("deviceVoice", !dj.deviceVoice), dj.copy(deviceVoice = !dj.deviceVoice))
     }
     DjGroup("Between songs", c)
-    DjSwitchRow("Announce the first song", "When a playlist or queue starts", dj.firstSong, c) {
+    DjSwitchRow("Announce the first song", "When a playlist or album starts", dj.firstSong, c) {
         ed.save(JSONObject().put("firstSong", !dj.firstSong), dj.copy(firstSong = !dj.firstSong))
     }
     DjSwitchRow("Talk before the song", "Off: it talks over the song's intro", dj.before, c) { ed.save(JSONObject().put("before", !dj.before), dj.copy(before = !dj.before)) }
     DjSwitchRow("Captions", "Show its words on screen", dj.captions, c) { ed.save(JSONObject().put("captions", !dj.captions), dj.copy(captions = !dj.captions)) }
     DjSwitchRow("Cue sound", "A soft swoosh before it speaks", dj.cue, c) { ed.save(JSONObject().put("cue", !dj.cue), dj.copy(cue = !dj.cue)) }
-    DjGroup("Where and when", c)
+    DjGroup("Where the DJ talks", c)
     DjSwitchRow("On for new queues", "What a new queue starts with", dj.enabled, c) { ed.save(JSONObject().put("enabled", !dj.enabled), dj.copy(enabled = !dj.enabled)) }
     DjSwitchRow("Phone", null, dj.phone, c) { ed.save(JSONObject().put("phone", !dj.phone), dj.copy(phone = !dj.phone)) }
     DjSwitchRow("Android Auto", null, dj.auto, c) { ed.save(JSONObject().put("auto", !dj.auto), dj.copy(auto = !dj.auto)) }

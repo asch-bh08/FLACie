@@ -19,7 +19,8 @@ class PickSet(private val ids: Set<String> = emptySet()) {
     class Split(val keep: List<Track>, val fetch: List<String>)
 
     companion object {
-        fun downloadLabel(n: Int) = if (n > 0) "Download $n" else "Download"
+        // what the bar does, in the album page's words (parity list 1j: search says no "Download"): keeps them on this phone, getting the ones it lacks
+        fun downloadLabel(n: Int) = if (n > 0) "Keep $n offline" else "Keep offline"
 
         fun split(picked: List<String>, owned: (String) -> Track?): Split {
             val keep = ArrayList<Track>(); val fetch = ArrayList<String>(); val seen = HashSet<String>()

@@ -1394,7 +1394,7 @@ private fun TrackCard(t: Track, modifier: Modifier = Modifier, onClick: () -> Un
         ArtImage(t.artKey, Modifier.fillMaxWidth().aspectRatio(1f).pressLift(src).coverShadow(12.dp, 8.dp).border(if (focused) 3.dp else 0.dp, if (focused) sc.accent else Color.Transparent, RoundedCornerShape(12.dp)), thumb = true, corner = 12.dp)
         KitTxt(t.title, KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(top = 8.dp), weight = FontWeight.SemiBold)
         KitTxt(t.artist, KitStyle.SMALL, ipod = 12f, color = sc.onBgDim)
-        if (com.ipodemu.library.HomeShelves.isNew(t)) KitTxt("New · tap to get it", KitStyle.SMALL, ipod = 11f, color = sc.accent)
+        if (com.ipodemu.library.HomeShelves.isNew(t)) KitTxt("New", KitStyle.SMALL, ipod = 11f, color = sc.accent)
         DownloadTagLine(t, size = 11f, compact = true, showNew = !(Tweaks.badges && LocalApp.current.library.mixedSources))
         if (LocalApp.current.library.mixedSources) Box(Modifier.padding(top = 4.dp)) { SourceBadge(t.source) }
     }
@@ -1952,8 +1952,9 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
     }
     val total = tracks.sumOf { it.durationMs }
     // the web's facts line: the year (an album's), how many songs, how long, and the file formats in it ("2020 · 8 songs · 16 min · FLAC / MP3")
-    val info = DetailFacts.line(if (d.kind == DetailKind.ALBUM) tracks.firstOrNull()?.year ?: 0 else 0, tracks.size, total,
-        if (d.kind == DetailKind.ALBUM || d.kind == DetailKind.ARTIST) tracks.map { it.filePath.ifEmpty { it.path } } else emptyList())
+    val info = if (d.kind == DetailKind.ARTIST) DetailFacts.artist(tracks.map { it.albumKey }.distinct().size, tracks.size, total)
+        else DetailFacts.line(if (d.kind == DetailKind.ALBUM) tracks.firstOrNull()?.year ?: 0 else 0, tracks.size, total,
+            if (d.kind == DetailKind.ALBUM) tracks.map { it.filePath.ifEmpty { it.path } } else emptyList())
     // a hand-made playlist's key for the DJ's per-playlist switch: its Jellyfin id when it is mirrored there (the web and Windows know it by that), else the app's own
     val djKey = userId?.let { id -> ud.playlists.firstOrNull { it.id == id }?.let { it.jfId ?: it.id } }
     androidx.compose.runtime.DisposableEffect(title, djKey) {
@@ -2874,7 +2875,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         // a link has its own answer below, never the "nothing matches" words or a Download of the address (queue item 3)
         else if (nothingAtAll && !isLink) {
             Column(Modifier.fillMaxSize()) {
-                Box(Modifier.weight(1f)) { EmptyState("Nothing in your library or the catalog matches “$q”") }
+                Box(Modifier.weight(1f)) { EmptyState("Nothing in your library matches “$q”.") }
                 if (!app.ui.guest) DownloadRequestBar(app, q)
             }
         }

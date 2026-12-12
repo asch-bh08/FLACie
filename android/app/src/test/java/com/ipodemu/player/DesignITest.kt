@@ -26,6 +26,9 @@ class DesignITest {
     @Test fun albumFactsLineAsTheWebWritesIt() {
         assertEquals("2020 · 8 songs · 16 min · FLAC / MP3", DetailFacts.line(2020, 8, 16 * 60_000L + 5_000, listOf("/a/1.flac", "/a/2.FLAC", "/a/3.mp3", "/a/4")))
         assertEquals("1 song", DetailFacts.line(0, 1, 0, emptyList()))
+        // an artist's, as the web's Artist page: albums, songs, length (parity list 1j)
+        assertEquals("3 albums · 24 songs · 1 h 35 min", DetailFacts.artist(3, 24, 95 * 60_000L))
+        assertEquals("1 album · 1 song", DetailFacts.artist(1, 1, 0))
         assertEquals("3 songs · 9 min · AAC", DetailFacts.line(0, 3, 9 * 60_000L, listOf("x.m4a?static=true")))
     }
 

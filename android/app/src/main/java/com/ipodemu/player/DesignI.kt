@@ -200,6 +200,13 @@ object DetailFacts {
     private val FORMATS = mapOf("flac" to "FLAC", "mp3" to "MP3", "m4a" to "AAC", "aac" to "AAC", "alac" to "ALAC", "ogg" to "Vorbis", "opus" to "Opus", "wav" to "WAV", "aiff" to "AIFF", "aif" to "AIFF")
 
     /** [year] 0 leaves the year out; [files] gives the formats (by extension, each named once in order of first use; unknown ones are left out). */
+    /** An artist's facts, as the web's Artist page has them: "3 albums · 24 songs · 95 min" (parity list 1j). */
+    fun artist(albums: Int, songs: Int, totalMs: Long): String = listOfNotNull(
+        if (albums == 1) "1 album" else "$albums albums",
+        if (songs == 1) "1 song" else "$songs songs",
+        Math.round(totalMs / 60000.0).toInt().takeIf { it > 0 }?.let { m -> if (m >= 60) "${m / 60} h ${"%02d".format(m % 60)} min" else "$m min" },
+    ).joinToString(" · ")
+
     fun line(year: Int, songs: Int, totalMs: Long, files: List<String>): String {
         val formats = files.mapNotNull { f -> FORMATS[f.substringBefore('?').substringAfterLast('.', "").lowercase()] }.distinct()
         return listOfNotNull(

@@ -42,6 +42,8 @@ class AccountSync(private val app: App) {
     /** Quick Connect code to approve in another Jellyfin client (Settings > Quick Connect), while waiting. */
     var quickCode by mutableStateOf<String?>(null); private set
     var signedIn by mutableStateOf(prefs.signedIn); private set
+    /** Jellyfin turned this sign-in down (a 401 on the profile): Home says so with Sign in again, as the web's Home does. Cleared by a new sign-in. */
+    var refused by mutableStateOf(false); private set
     private var qcJob: Job? = null
     /** The newest profile copy pulled; whatever other apps keep in it (FLACie Web's play history) is written back untouched. */
     @Volatile private var lastRemote: JSONObject? = null
@@ -124,7 +126,7 @@ class AccountSync(private val app: App) {
         if (prefs.dataOwner.isNotBlank() && prefs.dataOwner != prefs.accountUserId) { app.userData.clearPersonal(); app.forgetListens(); lastRemote = null }
         prefs.dataOwner = prefs.accountUserId
         if (!prefs.hasNasAccount || prefs.accountKind != "nas") prefs.accountKind = "jellyfin"
-        signedIn = true
+        signedIn = true; refused = false
         syncNow()
     }
 
@@ -268,7 +270,7 @@ class AccountSync(private val app: App) {
         if (code == 401) {
             // signed in with the NAS: a Jellyfin token from an old profile copy has expired; drop it, keep the NAS session
             if (prefs.accountKind == "nas") { prefs.accountServer = ""; prefs.accountToken = ""; prefs.accountUserId = ""; prefs.accountUserName = ""; return null }
-            signedIn = false; throw IOException("Session expired. Sign in again.")
+            signedIn = false; refused = true; throw IOException("Session expired. Sign in again.")
         }
         if (code !in 200..299) throw IOException("HTTP $code")
         val raw = JSONObject(text).optJSONObject("CustomPrefs")?.optString(PREFS_KEY)?.takeIf { it.isNotBlank() && it != "null" } ?: return null

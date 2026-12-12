@@ -966,6 +966,14 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
                 HomeHero(last, nav, onShuffleAll = { val s = lib.songs(); if (s.isNotEmpty()) app.player.shuffleAll(s) }, arts = heroArts) { AccountAction() }
             }
             if (!online) item { OfflineChip(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
+            // Jellyfin dropped this sign-in: say so, with the way out (the web's Home panel)
+            if (app.account.refused) item(key = "refused") {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(sc.card).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Body("Jellyfin didn't accept your sign-in any more, so your music can't load.", maxLines = 4)
+                    GlossPill("Sign in again", { app.account.signOut(); app.ui.setLogin("") }, primary = true, height = 40.dp)
+                }
+            }
             // the first visit: where things are, once (as on the web); Got it puts it away for good
             if (modern && !welcomed(app).value) item(key = "welcome") { WelcomeCard { welcomed(app).value = true; app.prefs.welcomed = true } }
             // the first run for a server's admin (item 39, the web's AdminGuide): the setup, step by step, until Done

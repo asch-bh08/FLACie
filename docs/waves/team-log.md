@@ -1,5 +1,8 @@
 # Team log (newest at the top; see TEAM.md)
 
+## 12 Dec 15:20 Local
+- b149.53 released (target b81965eb; smoke 29/29, search 7/7 on rerun, link 5/5): heart Undo, Playlists empty state, TalkBack Move up/down, Recognise line, unused SongLinkCard gone. Parity list: 69 open.
+
 ## 12 Dec 14:25 Local
 - Jellyfin address back (hms-jellyfin.tailb05910.ts.net/health 200, :10000 302). Cause: the Proxmox host's Tailscale logged out by control 20:13 11 Dec; /etc/hosts named .182 "frank" (broke the PVE Shell). Owner fixed hosts, re-signed in; this PC's key is now on the host (root@192.168.1.182, owner's say-so).
 

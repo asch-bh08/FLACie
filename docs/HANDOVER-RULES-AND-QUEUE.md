@@ -75,6 +75,7 @@ Read this first in every session, on either account. It is the one list. The det
 - Never invent owner quotes.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **0y URGENT** (owner, 12 Dec ~23:25, on learning web and phone build Quick picks apart): "wtf WHY it should sunc to account ?????!!!!!!!!!!!!!!!!!!!!!!!!!!!" and "i mena like jsut the algorthim code like is it working ?". So: recommendations (Quick picks, mixes, Autoplay taste) come from ONE place per account, the same on web and phone; the phone's history must reach the account. Do this before Home. Report whether the algorithm code works (tests + live check).
 - [ ] **0x** (owner, 12 Dec ~23:15, shots: the bar chip "PCM_S16LE 16-BIT / 44.1 KHZ"; web search "you got the love" with Top result = Rockin Moroccin's "You Got the Love" (WAV, in your library), then Albums, songs far below; web song rows; Spotify's phone search with typed suggestions (owner, 23:20: "that wqas psotify")): "also wtrf is thast labe and what happend to50 50 rteuslts on web ? and is that really the top resutl? adn why have to scrol lso fgar down jsut to see songs and add  this auto fill sereach thing". So:
   a) the bar chip shows the raw codec "PCM_S16LE": show the plain format ("WAV 16-bit / 44.1 kHz"), web + phone, everywhere a format shows;
   b) bring back the web's 50/50 (Top result beside the songs), so songs are on the first screen without scrolling;

@@ -70,7 +70,7 @@ class App : Application() {
         mb = com.ipodemu.library.mb.MbService(this, prefs, art)
         Boot.span("restoreQueue") { player.restoreQueue(); player.restoreSleepTimer() }
         userData = com.ipodemu.library.UserData(this)
-        userData.say = { ui.say(it) }
+        userData.say = { text, undo -> ui.say(text, "Undo") { undo() } }
         // favourites kept offline follow the favourites list (a pause first, so a run of taps is one change)
         userData.onFavoritesChanged = { offlineSyncSoon() }
         userData.onRated = { t, stars -> rateOnJellyfin(t, stars) }

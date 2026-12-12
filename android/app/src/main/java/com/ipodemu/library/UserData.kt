@@ -75,10 +75,11 @@ class UserData(dir: File) {
     private fun storedFavorite(t: Track) = FavoriteMatch.storedFor(t.path, t.matchKey, favorites, meta)
     /** A song's heart: takes away the favourite it stands for (whichever device's path it is kept under), else adds this one. */
     /** Says what a heart did (set by the app: the same words as FLACie Web, owner, 26 Nov). */
-    var say: ((String) -> Unit)? = null
+    var say: ((String, () -> Unit) -> Unit)? = null
     fun toggleFavorite(t: Track) {
         toggleFavorite(storedFavorite(t) ?: t.path)
-        say?.invoke(if (isFavorite(t)) "Added “${t.title}” to favourites" else "Removed “${t.title}” from favourites")
+        // with Undo, as the web's toast: the same heart again puts it back
+        say?.invoke(if (isFavorite(t)) "Added “${t.title}” to favourites" else "Removed “${t.title}” from favourites") { toggleFavorite(storedFavorite(t) ?: t.path) }
     }
     /** Every heart on screen follows a change, including songs matched to another device's favourite by title and artist. */
     private fun refreshFavStates() {

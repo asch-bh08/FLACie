@@ -8,6 +8,10 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 
 `web:` = file:line on the web. `phone:` = file:line on the phone. "Web-side fix" marks places where the phone is the newer rule and the web needs to catch up (kept for completeness, not part of the phone work).
 
+## Done so far (12 Dec, e75cff34)
+
+- Did you mean on phone Explore (#2), Play all + subtitle on every phone Home shelf (#5), Stop playing in phone Now Playing More (#7), 'Other versions' + 'ready to play' + whole short words instead of cut-off download messages (part of #6 and the .take(16/18) cut-offs).
+
 ## Biggest wins first
 
 1. **Make a version… (remix studio)**: the web song menu and Now Playing More can make a Remix/Slowed/etc. version (Preview, then Make, followed in Downloads). The phone has nothing; the server already answers (`/api/remix/styles`, `/api/remix`, `/api/remix/{id}`, `/api/remix/{id}/preview`).
@@ -25,7 +29,7 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 
 ## Home
 
-- [ ] Home: web puts a **Play all** button on every shelf header (and a subtitle under the title); phone only on Quick picks (web: Home.razor:225-229; phone: PlayerUi.kt ~1080-1095, `SectionHeader` at 1327 has no subtitle) → add Play all and the shelf's subtitle (the data already has `HomeShelf.subtitle`, Recommend.kt:203) to every shelf.
+- [x] (e75cff34) Home: web puts a **Play all** button on every shelf header (and a subtitle under the title); phone only on Quick picks (web: Home.razor:225-229; phone: PlayerUi.kt ~1080-1095, `SectionHeader` at 1327 has no subtitle) → add Play all and the shelf's subtitle (the data already has `HomeShelf.subtitle`, Recommend.kt:203) to every shelf.
 - [ ] Home: picking a mood on the web shows the mood title, "New picks each day" and a Play all button over a grid of picks; phone shows a header and one sideways row (web: Home.razor:162-173; phone: PlayerUi.kt ~1040-1050) → add the subtitle and Play all, and show the mood as the same grid as Quick picks.
 - [ ] Home: the web's mood cards are a button each with aria-pressed; the phone's tile is 190 dp wide and fixed; web wraps in one scrolling row, same idea (no change) but web has scroll arrows on desktop only → nothing to do (listed so it is not rechecked).
 - [ ] Home: web hero swaps to the playing song's own title ("PLAYING NOW", song title in serif, artist · album) when something plays; phone keeps the greeting/headline and shows the song only in the Carry on card (web: Home.razor:42-48; phone: PlayerUi.kt:1115-1160, 1299-1326) → when a song plays, replace the greeting line with "PLAYING NOW" and the headline with the song title (cover is already the backdrop).

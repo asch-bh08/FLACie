@@ -1,5 +1,10 @@
 # Team log (newest at the top; see TEAM.md)
 
+## 12 Dec 00:20 Local (unattended, overnight go-ahead)
+- 1h one row per recording (CopyKey/copyKey), 1i late tap links play + tap-timing.log, 1k night FLAC upgrades (6 lanes, 200 waiting, midnight-7): deployed (rollback tags 20261212-pre-c2020a6d, -pre-6fed168b).
+- 1j parity list docs/parity-gaps-2026-12-11.md (164 items). First phone batch e75cff34 (Did you mean, shelf Play all, Stop playing, short download words) — committed, not deployed/beta'd yet.
+- Next: more parity items (artist page albums, empty states, shared link page, remix studio), then b149.43 with smoke.
+
 ## 11 Dec 22:55 Local (unattended): b149.41 + b149.42 out, web de7b326d live
 - 1b one accent per song (b113dcb0), 1d fold lyrics ground (201035a6), 2 search hierarchy (c1f9e099), 1e fold half (063b4494: cover takes the empty 92 dp band; panel tabs "Visuals" so Info fits; a resizing-tabs attempt crashed Compose lookahead on fold open, so fixed sizes only), 3 link search (15de574f), 1f/1g Top result + tap message (de7b326d).
 - Releases: v1.0.0-b149.41 (target 0ceed0a2), v1.0.0-b149.42 (target 149c5c31). Web deploys from git archive: 0ceed0a2 21:29, 15de574f 22:05, de7b326d 22:48; rollbacks rollback-20261211-pre-<sha>.

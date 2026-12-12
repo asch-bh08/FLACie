@@ -1,5 +1,8 @@
 # Team log (newest at the top; see TEAM.md)
 
+## 12 Dec 11:40 Local (unattended)
+- Web 37836181 live (10:36 server clock, 0 errors): search chip "More to play" (was Downloadable, web + phone), lyric lines say "Play from this line". Phone since b149.51 (next beta): Keep N offline, Theme, Select songs, More to play. Parity list: 94 boxes open, several only notes.
+
 ## 12 Dec 11:10 Local (unattended)
 - Parity list: web Move to top in a playlist's song menu (083d3a64, live 10:06 web clock, 0 errors; spec); phone "Keep N offline" on search's selection bar, "Theme" in Settings (in the next beta). Notes left on find's empty line and Fetch songs for you (needs a per-user endpoint).
 

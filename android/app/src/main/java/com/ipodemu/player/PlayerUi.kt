@@ -1160,8 +1160,18 @@ private fun HomeHero(last: Track?, nav: PlayerNav, onShuffleAll: () -> Unit, art
             // reworking, we need more space"): the greeting, a one-line headline, and Shuffle all / Resume beside it, over the cover
             Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
                 val who = remember { app.prefs.accountUserName.ifBlank { if (app.prefs.accountKind == "nas") app.prefs.nasUsername else "" } }
+                // what's playing gets the hero's words, as on the web (Home.razor: PLAYING NOW, the title, artist · album; a tap opens Now Playing)
+                val snap = rememberSnap(app.player, app.prefs)
+                val now = snap.track?.takeIf { snap.playing }
+                if (now != null) {
+                    MonoLabel("PLAYING NOW", color = sc.accent)
+                    SerifTitle(now.title, Modifier.padding(top = 8.dp).clickable { nav.nowPlaying = true }.semantics { contentDescription = "Open Now Playing: ${now.title}" },
+                        size = minOf(hero.headlineSp, 30f), maxLines = 2, italicWords = 1)
+                    Small(now.artist + if (now.album.isNotBlank()) " · ${now.album}" else "", Modifier.padding(top = 2.dp, bottom = 12.dp), color = sc.onBg.copy(alpha = .8f), maxLines = 2)
+                } else {
                 MonoLabel(HomeWords.greeting(hour) + if (who.isNotBlank()) ", $who" else "", color = sc.onBg.copy(alpha = .75f))
                 SerifTitle(HomeWords.headline(last != null), Modifier.padding(top = 8.dp, bottom = 12.dp), size = minOf(hero.headlineSp, 30f), maxLines = 1, italicWords = if (last != null) 3 else 1)
+                }
                 HeroButtons(cols, last, onShuffleAll, nav)
             }
         }

@@ -103,6 +103,7 @@ fun ExploreScreen(nav: PlayerNav, snap: PlayerSnap) {
     var filtersOpen by rememberSaveable { mutableStateOf(false) }
     val q = ExploreQuery(tab, query, letter, genre, decade, quality, depth, rate, codec, kbps, sort)
     val filtering = q.filtering
+    val clearFilters = { letter = ""; genre = ""; decade = ""; quality = ""; depth = ""; rate = ""; codec = ""; kbps = "" }
     // the filtered and sorted list is worked out on a background thread (10 000 songs on the main thread froze the screen on every keystroke
     // or filter change); the previous list stays up until the new one is ready, and typing waits for a short pause
     val result by androidx.compose.runtime.produceState<ExploreResult?>(
@@ -199,7 +200,7 @@ fun ExploreScreen(nav: PlayerNav, snap: PlayerSnap) {
             if (codec.isNotEmpty()) GlossPill(CODECS.firstOrNull { it.first == codec }?.second ?: codec, { codec = "" }, icon = Glyph.CLOSE, height = 32.dp)
             if (kbps.isNotEmpty()) GlossPill(KBPS.firstOrNull { it.first == kbps }?.second ?: kbps, { kbps = "" }, icon = Glyph.CLOSE, height = 32.dp)
             // one tap drops the lot, at the end of the row (the web's Clear all)
-            GlossPill("Clear all", { letter = ""; genre = ""; decade = ""; quality = ""; depth = ""; rate = ""; codec = ""; kbps = "" }, height = 32.dp)
+            GlossPill("Clear all", { clearFilters() }, height = 32.dp)
         }
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         // the first-letter index: a slim rail down the right edge, over the list. Only where each letter gets 14 dp: on a short screen, or with the
@@ -223,7 +224,7 @@ fun ExploreScreen(nav: PlayerNav, snap: PlayerSnap) {
                 // "Playing from Songs" in the queue, as on the web
                 androidx.compose.runtime.DisposableEffect(Unit) { nav.playContext = "Songs"; onDispose { if (nav.playContext == "Songs") nav.playContext = null } }
                 if (ListLoad.of(list.isEmpty(), filtering, app.library.loaded) == ListLoad.PLACEHOLDERS) LoadingRows()
-                else if (list.isEmpty()) EmptyState(if (filtering) "Nothing matches these filters" else "No songs yet")
+                else if (list.isEmpty()) (if (filtering) EmptyState("Nothing matches these filters.", detail = "Try fewer, or start again with everything.", glyph = Glyph.SEARCH, action = "Clear filters", onAction = clearFilters) else EmptyState("No songs yet"))
                 else SongList(list, nav, snap, showArt = true, header = {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         GlossPill("Shuffle", { app.player.play(list, list.indices.random(), true) }, icon = Glyph.SHUFFLE, primary = true, height = 34.dp)
@@ -231,9 +232,9 @@ fun ExploreScreen(nav: PlayerNav, snap: PlayerSnap) {
                     }
                 })
             }
-            "Albums" -> if (ListLoad.of(r.groups.isEmpty(), filtering, app.library.loaded) == ListLoad.PLACEHOLDERS) LoadingRows() else if (r.groups.isEmpty()) EmptyState(if (filtering) "Nothing matches these filters" else "No albums yet") else AlbumGrid(r.groups, nav)
-            "Artists" -> if (ListLoad.of(r.groups.isEmpty(), filtering, app.library.loaded) == ListLoad.PLACEHOLDERS) LoadingRows() else if (r.groups.isEmpty()) EmptyState(if (filtering) "Nothing matches these filters" else "No artists yet") else GroupList(r.groups, nav, circle = true) { Screen.Detail(DetailKind.ARTIST, it.name) }
-            else -> if (ListLoad.of(r.groups.isEmpty(), filtering, app.library.loaded) == ListLoad.PLACEHOLDERS) LoadingRows() else if (r.groups.isEmpty()) EmptyState(if (filtering) "Nothing matches these filters" else "No genres yet") else GroupList(r.groups, nav, circle = false) { Screen.Detail(DetailKind.GENRE, it.name) }
+            "Albums" -> if (ListLoad.of(r.groups.isEmpty(), filtering, app.library.loaded) == ListLoad.PLACEHOLDERS) LoadingRows() else if (r.groups.isEmpty()) (if (filtering) EmptyState("Nothing matches these filters.", detail = "Try fewer, or start again with everything.", glyph = Glyph.SEARCH, action = "Clear filters", onAction = clearFilters) else EmptyState("No albums yet")) else AlbumGrid(r.groups, nav)
+            "Artists" -> if (ListLoad.of(r.groups.isEmpty(), filtering, app.library.loaded) == ListLoad.PLACEHOLDERS) LoadingRows() else if (r.groups.isEmpty()) (if (filtering) EmptyState("Nothing matches these filters.", detail = "Try fewer, or start again with everything.", glyph = Glyph.SEARCH, action = "Clear filters", onAction = clearFilters) else EmptyState("No artists yet")) else GroupList(r.groups, nav, circle = true) { Screen.Detail(DetailKind.ARTIST, it.name) }
+            else -> if (ListLoad.of(r.groups.isEmpty(), filtering, app.library.loaded) == ListLoad.PLACEHOLDERS) LoadingRows() else if (r.groups.isEmpty()) (if (filtering) EmptyState("Nothing matches these filters.", detail = "Try fewer, or start again with everything.", glyph = Glyph.SEARCH, action = "Clear filters", onAction = clearFilters) else EmptyState("No genres yet")) else GroupList(r.groups, nav, circle = false) { Screen.Detail(DetailKind.GENRE, it.name) }
         }
         }
     }

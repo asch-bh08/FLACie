@@ -14,6 +14,9 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 
 - 12 Dec 01:15: artist page Albums + Lists with (#4), empty states with buttons (#10 part), Make a version on phone (#1, 547be522), Delete/Keep it, Clear all, Play not Download on catalog rows, not-found bar reworded, album artist tappable, web search box + catalog spelling (6462a59a).
 
+- 12 Dec 01:45 (b149.44): Show fewer songs, Hi-Res words, Remove from the queue, Autoplay hint, Jam sign-in words, Account tiles open pages, Reset look and feel.
+- Not checked by screenshot: the emulator account has no songs, so shelves/artist page were checked by build + walks only.
+
 ## Biggest wins first
 
 1. **Make a version… (remix studio)**: the web song menu and Now Playing More can make a Remix/Slowed/etc. version (Preview, then Make, followed in Downloads). The phone has nothing; the server already answers (`/api/remix/styles`, `/api/remix`, `/api/remix/{id}`, `/api/remix/{id}/preview`).

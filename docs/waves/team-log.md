@@ -1,5 +1,11 @@
 # Team log (newest at the top; see TEAM.md)
 
+## 12 Dec 01:45 Local (unattended)
+- b149.44 released (target 5efbea97; smoke 29/29, search 7/7, link 5/5). Web 5efbea97 live 01:33.
+- Parity batch: Make a version on phone, Account tiles, Reset look, Show fewer, Hi-Res + queue + Jam wording.
+- Open: web spec 1i-download-tags "a download the phone reported..." fails (known=false from /api/downloads/report); the report code is untouched tonight, look next.
+- Night FLAC upgrades confirmed running (lossless swaps in the log).
+
 ## 12 Dec 01:15 Local (unattended)
 - b149.43 released (target cc6cc124; smoke 29/29 on the rerun, the first run's CPU miss was the MSI build on the same PC; search 7/7, link 5/5). Web 6462a59a live 01:12.
 - Parity: artist Albums + Lists with, empty states, Make a version on phone (server takes the Jellyfin item), wording batch. Phone remix + wording go in b149.44.

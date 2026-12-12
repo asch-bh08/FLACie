@@ -313,7 +313,7 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                         }
                         SettingRow("Retro", "Players, desk, scenes", chevron = true) { openRetro(ctx) }
                         if (ui.ipodTheme) SettingRow("Player appearance", modeName, chevron = true) { ui.pickerOpen = true }
-                        if (ui.ipodTheme) SettingRow("Light or dark", choices = listOf("Dark", "Light", "System"), picked = prefs.appearance.coerceIn(0, 2), onPick = { prefs.appearance = it; ui.refreshFromPrefs() })
+                        if (ui.ipodTheme) SettingRow("Theme", choices = listOf("Dark", "Light", "System"), picked = prefs.appearance.coerceIn(0, 2), onPick = { prefs.appearance = it; ui.refreshFromPrefs() })
                     }
                 }
             }

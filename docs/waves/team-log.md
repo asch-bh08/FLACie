@@ -1,5 +1,8 @@
 # Team log (newest at the top; see TEAM.md)
 
+## 12 Dec 14:25 Local
+- Jellyfin address back (hms-jellyfin.tailb05910.ts.net/health 200, :10000 302). Cause: the Proxmox host's Tailscale logged out by control 20:13 11 Dec; /etc/hosts named .182 "frank" (broke the PVE Shell). Owner fixed hosts, re-signed in; this PC's key is now on the host (root@192.168.1.182, owner's say-so).
+
 ## 12 Dec 12:20 Local
 - b149.52 released (target 6c83e23f; smoke 29/29, search 7/7, link 5/5): More to play chip, Keep N offline, Theme, Select songs.
 - Owner 12:10: "Jellyfin down fix it?" Jellyfin is healthy on frank (local /health 200); the Proxmox host's Tailscale node hms-jellyfin has been offline ~13 h, so https://hms-jellyfin.tailb05910.ts.net (and :10000 via its Caddy) fail. Needs `systemctl restart tailscaled` / `tailscale up` on the host (no keys there). Offered a stopgap: serve Jellyfin from frank's Tailscale (needs OK).

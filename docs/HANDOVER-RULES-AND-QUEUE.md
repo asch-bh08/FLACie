@@ -128,7 +128,7 @@ Read this first in every session, on either account. It is the one list. The det
 11. **Radio stations** UI and stations, web and phone (mockup Radio.dc.html).
 12. **Albums and Playlists rows** in search results.
 13. ✔ 1bc7628c (web live 06:05 12 Dec) `/api/downloads` no longer sends source, file or trail to non-admins (DownloadsApi.LogRow, xUnit).
-14. The player's shuffle button doesn't use the DJ shuffle rules.
+14. WEB ✔ 9748d6e2 (live 06:36 12 Dec): the web shuffle button follows the DJ shuffle rules (PlayerState.ShuffleRulesOf, RetroHost.ShuffleRules from DjAskEngine.ShuffleBook; xUnit). PHONE left: needs a GET of the account's rules from the server (e.g. /api/dj/shuffle-rules) and the same ordering in QueueShuffle.kt / PlayerController.applyModes.
 15. Leftovers dug out on 10-11 Dec, not done:
     - "What's this song?" from the phone's own audio;
     - hum to find a song;

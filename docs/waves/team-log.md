@@ -1,5 +1,8 @@
 # Team log (newest at the top; see TEAM.md)
 
+## 12 Dec 06:40 Local (unattended)
+- Queue 14 web: shuffle button follows the DJ shuffle rules (9748d6e2, live 06:36, 0 errors; xUnit 2827 pass). Phone half logged in the queue (needs a rules endpoint).
+
 ## 12 Dec 06:10 Local (unattended)
 - Queue 13 done: /api/downloads hides source/file/trail from non-admins (1bc7628c, web live 06:05, 0 errors; xUnit 2826 pass, 1c-api 56 pass).
 - Queue 4 left for a mockup (restyles every row). Next: 14 (shuffle button uses DJ shuffle rules).

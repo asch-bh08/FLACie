@@ -3664,6 +3664,7 @@ internal fun AccountAction() {
                 AccountPick.AUDIO_TEST -> app.ui.headphonesOpen = true
                 AccountPick.SETTINGS -> { nav.nowPlaying = false; nav.push(Screen.Settings) }
                 AccountPick.DEVICES -> { nav.nowPlaying = false; nav.selectTab(Tab.DEVICES) }
+                AccountPick.JAM -> { nav.nowPlaying = false; app.ui.jamOpen = true }
                 AccountPick.SIGN_OUT -> { app.account.signOut(); app.ui.setLogin("") }
             }
         }
@@ -3672,13 +3673,13 @@ internal fun AccountAction() {
 
 /** What More (the account menu) offers, in the web's order (TopBar.razor): Account, Settings, Import music, Car mode, Audio test, Retro, then
  * Server admin and Downloads (administrators), and Sign out apart at the end. */
-enum class AccountPick { ACCOUNT, SETTINGS, DEVICES, IMPORT, CAR, AUDIO_TEST, RETRO, DASHBOARD, DOWNLOADS, SIGN_OUT }
+enum class AccountPick { ACCOUNT, SETTINGS, DEVICES, JAM, IMPORT, CAR, AUDIO_TEST, RETRO, DASHBOARD, DOWNLOADS, SIGN_OUT }
 
 /** The menu's items for this person: the administrators' two only for administrators; Sign out only when signed in. Pure, unit-tested. */
 fun accountPicks(admin: Boolean, signedIn: Boolean, devices: Boolean = false): List<AccountPick> = buildList {
     // Import is for everyone (owner, 30 Nov): the server decides per song what it may fetch
     // Devices here while the song's cover has its place in the tabs ([tabsFor])
-    add(AccountPick.ACCOUNT); add(AccountPick.SETTINGS); if (devices) add(AccountPick.DEVICES); if (signedIn) add(AccountPick.IMPORT); add(AccountPick.CAR); add(AccountPick.AUDIO_TEST); add(AccountPick.RETRO)
+    add(AccountPick.ACCOUNT); add(AccountPick.SETTINGS); if (devices) add(AccountPick.DEVICES); if (signedIn) { add(AccountPick.JAM); add(AccountPick.IMPORT) }; add(AccountPick.CAR); add(AccountPick.AUDIO_TEST); add(AccountPick.RETRO)
     if (admin) { add(AccountPick.DASHBOARD); add(AccountPick.DOWNLOADS) }
     if (signedIn) add(AccountPick.SIGN_OUT)
 }
@@ -3722,6 +3723,7 @@ private fun AccountMenu(name: String, onClose: () -> Unit, onPick: (AccountPick)
                             AccountPick.ACCOUNT -> "Account" to Glyph.ARTIST
                             AccountPick.SETTINGS -> "Settings" to Glyph.GEAR
                             AccountPick.DEVICES -> "Devices" to Glyph.DEVICES
+                            AccountPick.JAM -> (if (app.jam.inJam) "In a Jam" else "Jam") to Glyph.JAM
                             AccountPick.IMPORT -> "Import music" to Glyph.IMPORT
                             AccountPick.CAR -> "Car mode" to Glyph.CAR
                             AccountPick.AUDIO_TEST -> "Audio test" to Glyph.HEADPHONES

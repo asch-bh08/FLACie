@@ -240,18 +240,18 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 ## Motion
 
 - [ ] Motion: web page entrance, Home aura and hero crossfade, artist ring turning; phone has `entranceRise`, `riseIn`, `turningRing`, `drift` (matches). The owner's rule is "big, obvious": no list of web-only motions was found that the phone lacks, but two checks are open: web `.closing` Now Playing fade (web: NowPlaying.razor `closing`) vs phone's shared-cover close (phone: SharedCover.kt) and the web's per-row play bars (`.eq`) vs the phone's `PlayingBars` on every row (web: Home.razor `eq`; phone: PlayerUi.kt:273).
-- [ ] Animations switch: web Settings "Animations" off = calmer page; phone same plus "Always off while Remove animations is on" (matches).
+- [x] Animations switch: web Settings "Animations" off = calmer page; phone same plus "Always off while Remove animations is on" (matches). **12 Dec: matches**
 
 ## Wording-only differences (quick pass)
 
-- [ ] "Favourites" spelling: both British (matches). "Equaliser" (phone, LivingSleeve MoreRow) vs "Equaliser" web EqMenu (matches).
+- [x] "Favourites" spelling: both British (matches). "Equaliser" (phone, LivingSleeve MoreRow) vs "Equaliser" web EqMenu (matches). **12 Dec: matches**
 - [ ] Wave shape names in Audio test: web "Sine (pure) / Square (harsh) / Saw (buzzy)"; phone "Sine / Square / Triangle" (web: Headphones.razor:62; phone: HeadphoneTestUi.kt) → use Saw (buzzy) with the hint words on the phone, or the same list on both.
 - [ ] Audio test titles: web "Bass steps / Play the kick drum / Play the bass sweep", phone "Bass steps, 5 → 125 Hz / Kick drum loop / Bass sweep, 1 → 200 Hz (30 s)" (web: Headphones.razor:72-75; phone: HeadphoneTestUi.kt) → the phone's include the numbers; web-side fix, or hide the numbers on the phone.
 - [ ] Recent searches: web "Recent searches" with a **Clear** button; phone "Recent searches" with an icon whose description is "Clear recent searches" (web: Search.razor:25; phone: PlayerUi.kt:3794) → show the word Clear.
 - [ ] Sign in: web Login "Quick Connect: you get a code to approve in any Jellyfin app… No password typed here." and "Use your Jellyfin username and password"; phone "Use Quick Connect instead / Use username and password instead" (web: Login.razor:36-51; phone: LoginUi.kt, AccountUi.kt) → add the one-line explanation under Quick Connect.
-- [ ] Guest: web has no guest mode; phone has "Guest mode plays this device's music only…" (phone-only).
-- [ ] "…" in chart rows and statuses: `status?.message?.take(16)` / `take(18)` cuts a download message in half (phone: ExploreUi.kt:283, PlayerUi.kt:1468) → wrap or show the whole message (owner: no cut-off text).
-- [ ] "Clear all…" has a real "…" mark (phone: PlayerUi.kt:2396) → "Clear all".
+- [x] Guest: web has no guest mode; phone has "Guest mode plays this device's music only…" (phone-only). **12 Dec: phone only**
+- [x] "…" in chart rows and statuses: `status?.message?.take(16)` / `take(18)` cuts a download message in half (phone: ExploreUi.kt:283, PlayerUi.kt:1468) → wrap or show the whole message (owner: no cut-off text). **12 Dec: already gone: no take(16)/take(18) cut in the code**
+- [x] "Clear all…" has a real "…" mark (phone: PlayerUi.kt:2396) → "Clear all". **12 Dec: already gone**
 
 ---
 
@@ -262,16 +262,16 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 - [ ] Home shortcut row Favourites / Recent / Offline music / Car (phone: PlayerUi.kt ~1019) → ask the owner whether the web Home should have it (web has Car mode only in More).
 - [ ] Recently Played and Recently Added screens (phone: PlayerUi.kt:1914, Library tiles Recent / New songs) → web has no such page; add `/recent` and `/new` pages (the web already tracks history for Home).
 - [ ] Share a playlist **with** another user ("Share with…", "They can play it; only you can change it") (phone: PlayerUi.kt:1740-1744) → web has only the all-or-nothing switch; add per-user sharing later.
-- [ ] Move to top in a playlist (phone: PlayerUi.kt:735) → web song menu could add it.
+- [x] Move to top in a playlist (phone: PlayerUi.kt:735) → web song menu could add it. **12 Dec: web song menu has Move to top (083d3a64, live)**
 - [ ] Voice memos, Plex, NAS-only tiles in Library (phone: Modern.kt) → web "Where your music is" shows Jellyfin / Cloud / folder only; add Plex if the web ever reads Plex.
-- [ ] Classic iPod skins, Sync mode (edit a connected iPod), Retro on phone (phone: SettingsUi.kt:300-309) → phone only by design.
+- [x] Classic iPod skins, Sync mode (edit a connected iPod), Retro on phone (phone: SettingsUi.kt:300-309) → phone only by design. **12 Dec: phone only by design**
 - [ ] "Hum or sing it" (marked Coming soon) in What's this song? (phone: RecogniseUi.kt:253-257) → web has no such option; remove the dead option until it works.
-- [ ] Sleep timer row and Playback speed in Settings; Lyrics in the car (Android Auto) (phone: SettingsUi.kt:168,180) → phone-only (Android Auto).
-- [ ] Tuck the bar by swiping it to the top chip, TalkBack action "Tuck the bar away" (phone: NowPlayingUi.kt:393-437) → the web's bar has the swipe too; fine.
-- [ ] "Add to my playlists" on a ready-made list page (phone: PlayerUi.kt:2112) → web has Save on the Made page; confirm both say the same.
+- [x] Sleep timer row and Playback speed in Settings; Lyrics in the car (Android Auto) (phone: SettingsUi.kt:168,180) → phone-only (Android Auto). **12 Dec: phone only**
+- [x] Tuck the bar by swiping it to the top chip, TalkBack action "Tuck the bar away" (phone: NowPlayingUi.kt:393-437) → the web's bar has the swipe too; fine. **12 Dec: fine**
+- [x] "Add to my playlists" on a ready-made list page (phone: PlayerUi.kt:2112) → web has Save on the Made page; confirm both say the same. **12 Dec: both say "Add to my playlists"**
 - [ ] Select none in the select bar, "Already on this phone, or not downloadable" message (phone: PlayerUi.kt:1539-1544) → web TrackList select bar has no "none".
-- [ ] Face buttons / game controller settings, Permissions, Notifications rows (phone: SettingsUi.kt:455-469) → phone hardware only.
-- [ ] Widgets and Android Auto browse tree (phone: nav/MenuBuilder.kt) → phone only.
+- [x] Face buttons / game controller settings, Permissions, Notifications rows (phone: SettingsUi.kt:455-469) → phone hardware only. **12 Dec: phone hardware only**
+- [x] Widgets and Android Auto browse tree (phone: nav/MenuBuilder.kt) → phone only. **12 Dec: phone only**
 - [ ] Download log screen and "Fetched ahead for Autoplay" source labels (phone: DownloadsUi.kt:56) → web Downloads page has similar sections; add the source label column on the web (web-side).
 
 ---

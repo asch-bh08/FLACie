@@ -115,7 +115,7 @@ public class UpgradeLosslessTests : IDisposable
         var s = new UserSession("jellyfin", new JellyfinAccount("http://jf.test", "u1", "Dad", "tok"), null) { Id = "u1" };
         new DownloadServices("http://slskd.test", "k", "downloads", "http://fm.test", "k", "", "", "").WriteTo(s.Profile);
         var songs = Enumerable.Range(1, 100).Select(i => new Track($"http://jf.test/{i}", $"Song {i}", "Artist", "Album", "Artist", i, 1, 200_000, 0, null, 0, TrackSource.Jellyfin, $"/music/Artist/Song {i}.mp3")).ToList();
-        var pass = new LibraryUpgradePass(store, () => [s], _ => songs, t => t.FilePath![7..], () => true, () => true, slskdBusy: () => false);
+        var pass = new LibraryUpgradePass(store, () => [s], _ => songs, t => t.FilePath![7..], () => true, () => true, slskdBusy: () => false, clock: () => new DateTime(2026, 12, 12, 14, 0, 0));
         Assert.Equal(LibraryUpgrades.IdlePerPass, pass.SeedOnce());
         // the next pass tops the list up only to the idle size
         Assert.Equal(0, pass.SeedOnce());
@@ -364,4 +364,24 @@ public class UpgradeLosslessTests : IDisposable
         await Within(Task.WhenAll(first, second));
         Assert.Equal(2, r.Singles.Distinct().Count());
     }
+
+    // owner, 11 Dec ~23:20: "get the flac upgrades going quick when it's night also it doesn't matter about using franks resources"
+    [Fact]
+    public void At_night_a_quiet_frank_keeps_a_far_longer_list_and_more_lanes()
+    {
+        Assert.Equal(LibraryUpgrades.NightPerPass, LibraryUpgrades.PassSize(quiet: true, slskdBusy: false, waiting: 0, night: true));
+        Assert.Equal(LibraryUpgrades.NightPerPass - 10, LibraryUpgrades.PassSize(quiet: true, slskdBusy: false, waiting: 10, night: true));
+        Assert.True(LibraryUpgrades.NightPerPass > LibraryUpgrades.IdlePerPass);
+        // someone playing at night: the daytime manners still hold
+        Assert.Equal(12, LibraryUpgrades.PassSize(quiet: false, slskdBusy: false, waiting: 0, night: true));
+        Assert.True(UpgradeWorker.NightLanes > UpgradeWorker.Lanes);
+        Assert.True(UpgradeWorker.LaneWorks(UpgradeWorker.Lanes, night: true, quiet: true));
+        Assert.False(UpgradeWorker.LaneWorks(UpgradeWorker.Lanes, night: false, quiet: true));
+        Assert.False(UpgradeWorker.LaneWorks(UpgradeWorker.Lanes, night: true, quiet: false));
+        Assert.True(UpgradeWorker.LaneWorks(0, night: false, quiet: false));
+    }
+
+    [Theory]
+    [InlineData(0, true)] [InlineData(3, true)] [InlineData(6, true)] [InlineData(7, false)] [InlineData(13, false)] [InlineData(23, false)]
+    public void Night_is_midnight_to_seven(int hour, bool night) => Assert.Equal(night, LibraryUpgrades.IsNight(new DateTime(2026, 12, 12, hour, 30, 0)));
 }

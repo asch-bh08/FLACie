@@ -194,6 +194,11 @@ public sealed class UpgradeWorker(
     /// <summary>Songs (or albums) worked on at once (owner, 11 Dec: "the FLAC upgrade needs to be quicker"; it was one at a time). Soulseek is still asked
     /// politely whatever this is: <see cref="SlskdClient"/> lets one search start at a time, two seconds apart, whoever asks.</summary>
     public const int Lanes = 3;
+    /// <summary>At night, while nobody plays, this many lanes work (owner, 11 Dec ~23:20: "get the flac upgrades going quick when it's night also it
+    /// doesn't matter about using franks resources"); the lanes past <see cref="Lanes"/> rest by day.</summary>
+    public const int NightLanes = 6;
+    /// <summary>Whether lane [number] works now.</summary>
+    public static bool LaneWorks(int number, bool night, bool quiet) => number < Lanes || (night && quiet);
     /// <summary>A lane's rest after it worked on something, before it takes the next (it was five seconds).</summary>
     public static readonly TimeSpan BetweenSongs = TimeSpan.FromSeconds(1);
     /// <summary>How often a lane with nothing to do looks again for anything that became due (it was five minutes).</summary>
@@ -239,7 +244,7 @@ public sealed class UpgradeWorker(
         using var _ = JellyfinGate.Use(GatePriority.Background);
         try { await Task.Delay(TimeSpan.FromMinutes(2), stop); } catch (OperationCanceledException) { return; }
         // lanes start a few seconds apart, so they do not all read the same list in the same breath
-        await Task.WhenAll(Enumerable.Range(0, Lanes).Select(i => Lane(i, stop)));
+        await Task.WhenAll(Enumerable.Range(0, NightLanes).Select(i => Lane(i, stop)));
     }
 
     async Task Lane(int number, CancellationToken stop)
@@ -248,6 +253,12 @@ public sealed class UpgradeWorker(
         while (!stop.IsCancellationRequested)
         {
             var did = false;
+            // a night lane rests by day, and while someone plays
+            if (!LaneWorks(number, LibraryUpgrades.IsNight(DateTime.Now), quiet?.Invoke() ?? true))
+            {
+                try { await Task.Delay(LookEvery, stop); } catch (OperationCanceledException) { break; }
+                continue;
+            }
             try
             {
                 var note = await RunOnceAsync(stop);
@@ -484,8 +495,13 @@ public static class LibraryUpgrades
 
     /// <summary>How many songs a pass puts on the list: while idle enough to bring the songs already waiting their turn ([waiting]) up to
     /// <see cref="IdlePerPass"/>; while someone plays or Soulseek is busy a dozen an hour (<see cref="PerPass"/>), never past that same top.</summary>
-    public static int PassSize(bool quiet, bool slskdBusy, int waiting) =>
-        Math.Max(0, !quiet || slskdBusy ? Math.Min(PerPass, IdlePerPass - waiting) : IdlePerPass - waiting);
+    public static int PassSize(bool quiet, bool slskdBusy, int waiting, bool night = false) =>
+        Math.Max(0, !quiet || slskdBusy ? Math.Min(PerPass, IdlePerPass - waiting) : (night ? NightPerPass : IdlePerPass) - waiting);
+
+    /// <summary>At night a quiet frank keeps this many songs waiting (owner, 11 Dec ~23:20: quick at night, frank's resources don't matter).</summary>
+    public const int NightPerPass = 200;
+    /// <summary>Night: midnight to seven, frank's own clock.</summary>
+    public static bool IsNight(DateTime local) => local.Hour < 7;
 
     /// <summary>When the next pass runs.</summary>
     public static TimeSpan NextPassIn(bool idle) => idle ? IdleEvery : Every;
@@ -544,7 +560,7 @@ public static class LibraryUpgrades
 /// the file exactly as it does for an old rip: verified first, the old file moved aside, never deleted.
 /// </summary>
 public sealed class LibraryUpgradePass(UpgradeStore store, Func<IEnumerable<UserSession>> everyone, Func<UserSession, IReadOnlyList<Track>> songsOf,
-    Func<Track, string?> moverPath, Func<bool> allowed, Func<bool> quiet, ILogger<LibraryUpgradePass>? logger = null, Func<bool>? slskdBusy = null) : BackgroundService
+    Func<Track, string?> moverPath, Func<bool> allowed, Func<bool> quiet, ILogger<LibraryUpgradePass>? logger = null, Func<bool>? slskdBusy = null, Func<DateTime>? clock = null) : BackgroundService
 {
     /// <summary>Busy unless told otherwise: today's three an hour.</summary>
     bool Busy() => slskdBusy?.Invoke() ?? true;
@@ -577,7 +593,7 @@ public sealed class LibraryUpgradePass(UpgradeStore store, Func<IEnumerable<User
             var plays = s.History.GroupBy(h => Matching.MatchKey(h.Title, h.Artist)).ToDictionary(g => g.Key, g => g.Count());
             var now = DateTime.UtcNow;
             var waiting = store.All().Count(e => e.UserId == s.Id && e.FromLibrary && e.NextTry <= now);
-            var size = LibraryUpgrades.PassSize(calm, busy, waiting);
+            var size = LibraryUpgrades.PassSize(calm, busy, waiting, LibraryUpgrades.IsNight((clock ?? (() => DateTime.Now))()));
             if (size == 0) continue;
             foreach (var e in LibraryUpgrades.Pick(s.Id, songsOf(s), moverPath, store.All(), favs, plays, size, k => store.SwappedLately(k, LibraryUpgrades.SwappedRest)))
                 if (store.Add(e))

@@ -27,6 +27,7 @@ public abstract class UserComponent : ComponentBase, IDisposable
         Player.Changed += PlayerChanged;
         Player.SetLibrary(() => Session.Library);
         Player.SetPlanner(Session, Planner);
+        Player.ShuffleRulesOf = () => RetroHost.ShuffleRules?.Invoke(Session) ?? new();
         Player.SetPlays(Plays);
         // the AI DJ, when the host has one (the server does; the phone app has none, so every DJ control stays hidden there)
         if (Services.GetService(typeof(IDjService)) is IDjService dj) Player.SetDj(dj, RetroHost.DjSurface);

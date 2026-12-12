@@ -49,6 +49,8 @@ public static class RetroHost
     public static Action<UserSession, ListenEvent>? Listen { get; set; }
     /// <summary>The person's listening log, so shuffle can lean on what they play through and skip (<see cref="ShuffleLean"/>); null for none.</summary>
     public static Func<UserSession, IReadOnlyList<ListenEvent>?>? ListenLog { get; set; }
+    /// <summary>The shuffle rules each person told the DJ (the DJ engine keeps them); the shuffle button follows them (queue item 14).</summary>
+    public static Func<UserSession, ShuffleRules>? ShuffleRules { get; set; }
     /// <summary>The player's ask to the DJ failed (the server logs it; the listener just hears no line).</summary>
     public static Action<Exception>? DjFailed { get; set; }
     /// <summary>What the recommendation engine would play next for this person, given the paths played lately (the last is playing now); null when the host has no engine or it failed.</summary>

@@ -33,4 +33,22 @@ public class QueueShuffleWebTests
         Assert.Equal("Song 3", p.Current!.Title);
         Assert.Equal(Enumerable.Range(4, 26), p.UpNext(100).Select(x => x.Index));
     }
+
+    // queue item 14: the shuffle button keeps the rules told to the DJ ("never the same artist twice in a row")
+    [Fact]
+    public async Task Shuffle_keeps_the_DJ_rule_of_no_artist_twice_in_a_row()
+    {
+        var p = new PlayerState(new Js()) { ShuffleRulesOf = () => new ShuffleRules(SpreadArtists: true) };
+        // two artists, ten songs each, in runs: a plain shuffle puts the same artist side by side almost every time
+        var songs = Enumerable.Range(0, 20).Select(n => T(n) with { Artist = n < 10 ? "Alpha" : "Beta", AlbumArtist = n < 10 ? "Alpha" : "Beta" }).ToList();
+        await p.Play(songs, 0, "Pop");
+        for (var round = 0; round < 5; round++)
+        {
+            p.ToggleShuffle();
+            var next = p.UpNext(100).Select(x => x.Track.Artist).ToList();
+            Assert.Equal(19, next.Count);
+            for (var k = 1; k < next.Count; k++) if (next[k] == next[k - 1]) Assert.True(next.Skip(k).All(a => a == next[k]), "same artist twice while another was left");
+            p.ToggleShuffle();
+        }
+    }
 }

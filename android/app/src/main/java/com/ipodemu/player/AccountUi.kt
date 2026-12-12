@@ -25,6 +25,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -103,13 +105,29 @@ fun AccountScreen() {
                     Triple("NAS", prefs.hasNasAccount, if (prefs.hasNasAccount) "${prefs.nasHost}/${prefs.nasShare}" else "Not connected"),
                     Triple("Download services", app.library.lidarrConnected, if (app.library.lidarrConnected) "Set up" else "Not set up"),
                     Triple("FLACie Web", web.available, if (web.available) prefs.flacieWebUrl.removePrefix("https://").removePrefix("http://") else "Not found yet"),
-                ).forEach { (name, on, detail) ->
+                ).plus(listOfNotNull(Triple("Devices", app.connect.connected, if (app.connect.connected) "Connected for remote control and Jams" else "Connecting…").takeIf { app.connect.available })).forEach { (name, on, detail) ->
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x14FFFFFF)).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Box(Modifier.size(10.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (on) Color(0xFF7CE0A0) else Color(0x55FFFFFF)))
                         Column(Modifier.weight(1f)) {
                             Body(name, weight = FontWeight.SemiBold, color = Color.White, maxLines = 1)
                             Small(detail, color = Color(0x99FFFFFF), maxLines = 1)
                         }
+                    }
+                }
+                // the web's Shortcuts card: Import, Playlists, Jam, each one tap away
+                Body("Shortcuts", weight = FontWeight.SemiBold, color = Color.White)
+                listOfNotNull(
+                    Triple("Import playlists", "Send a playlist link or file and let the server fetch it", { close(); ui.importOpen = true }).takeIf { prefs.accountKind.isNotEmpty() },
+                    Triple("Playlists", "${st.playlists} playlists, kept in sync with FLACie Web", { frameNav?.let { nav -> close(); nav.nowPlaying = false; nav.push(Screen.Lib(LibKind.PLAYLISTS)) }; Unit }),
+                    Triple("Jam", "Listen together, in sync", { close(); ui.jamOpen = true }),
+                ).forEach { (name, detail, go) ->
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x14FFFFFF)).clickable { go() }.semantics { contentDescription = "Open $name" }.padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Body(name, weight = FontWeight.SemiBold, color = Color.White, maxLines = 1)
+                            Small(detail, color = Color(0x99FFFFFF), maxLines = 2)
+                        }
+                        Small("Open", color = Color.White, weight = FontWeight.SemiBold)
                     }
                 }
                 val kept = listOfNotNull("this NAS".takeIf { prefs.hasNasAccount }, "Jellyfin (${prefs.accountUserName})".takeIf { prefs.hasJellyfinAccount }).joinToString(" and ")

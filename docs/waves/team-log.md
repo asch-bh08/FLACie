@@ -1,5 +1,8 @@
 # Team log (newest at the top; see TEAM.md)
 
+## 12 Dec 09:00 Local (unattended)
+- b149.50 released (target fd4d44db; smoke 29/29, search 7/7, link 5/5): covers from the song's own album (queue 7). Hashes confirmed in the server's library cache (6665 with, 6810 without).
+
 ## 12 Dec 08:15 Local (unattended)
 - Queue 7 (album art: "Where is the Love" showed a compilation cover): Jellyfin's ImageBlurHashes tell pictures apart; CoverVetting.OwnAlbum (web) + CoverVetting.ownAlbum (phone). 8572015e, web live 08:09, 0 errors; xUnit + phone unit tests. Waiting to see the hashes in the server's library cache.
 

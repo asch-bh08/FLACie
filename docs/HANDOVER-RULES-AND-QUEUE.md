@@ -116,7 +116,7 @@ Read this first in every session, on either account. It is the one list. The det
    - the Up next / Lyrics / Visualisers / Info tabs move to the top row;
    - "ALBUM · TRACK n" goes left, centred with the art.
    - Picture first.
-7. ✔ 8572015e (web live 08:09 12 Dec; phone in the next beta) — rule: own picture kept unless the album's other songs (3+) mostly share one picture (takes that one) or the same picture (Jellyfin blur hash) mostly belongs to another album (looked up for its own album; own picture last resort on the web). Check the hashes arrive from the real Jellyfin. **The album art consistency fix**: a song shows its own album's cover, not a compilation's embedded picture ("Where is the Love" shows a CD-compilation cover). It was skipped silently on 10-11 Dec; the owner is annoyed.
+7. ✔ 8572015e (web live 08:09 12 Dec; phone b149.50; real Jellyfin sends hashes: 6665 songs) — rule: own picture kept unless the album's other songs (3+) mostly share one picture (takes that one) or the same picture (Jellyfin blur hash) mostly belongs to another album (looked up for its own album; own picture last resort on the web). Check the hashes arrive from the real Jellyfin. **The album art consistency fix**: a song shows its own album's cover, not a compilation's embedded picture ("Where is the Love" shows a CD-compilation cover). It was skipped silently on 10-11 Dec; the owner is annoyed.
 8. **Discover / algorithm**:
    - ✔ the spread is live (1 per album, 2 per artist);
    - left: lean shelves towards what the owner actually plays (a month of listens barely shows).

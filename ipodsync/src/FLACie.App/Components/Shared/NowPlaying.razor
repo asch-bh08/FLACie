@@ -111,8 +111,21 @@
                     <button class="ls-slot ls-slot-info @(panelOpen && tab == "info" ? "on" : "")" @onclick='() => Open("info")' aria-label="Info" title="Info"><Icon Name="info" Size="24" /></button>
                     @MoreMenu("p", t)
                 </div>
+                @* repeat one: the times round, as on the phone (owner, 12 Dec: "for repeat on web where's the counter like mobile") *@
+                @if (Player.Repeat == 2 && t is not null)
+                {
+                    var hist = Session.History;
+                    if (repeatFor != t.Path) { repeatFor = t.Path; repeatSince = hist.FirstOrDefault(h => h.Path == t.Path) is { } cur0 && cur0.At > 0 ? cur0.At : DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); }
+                    var round = RepeatRounds.Round(hist, t.Path, repeatSince); var total = RepeatRounds.Total(hist, t.Path);
+                    <div class="ls-onrepeat" role="status" aria-label="On repeat, time @round round. Played @total times in all">
+                        <Icon Name="repeat-one" Size="22" />
+                        <span><small>On repeat</small><b>@(total > 1 ? $"Played {total} times in all" : "Repeating this song")</b></span>
+                        <span class="beads" aria-hidden="true">@foreach (var k in RepeatRounds.Beads(round)) { <i class="@(k == round ? "now" : "")" @key="k">@k</i> }</span>
+                    </div>
+                }
+                else { repeatFor = null; }
                 @* the next song in play order, in the band at the foot that no main control may use (the home gesture's); a tap opens Up next *@
-                @if (Player.UpNext(1).Select(x => x.Track).FirstOrDefault() is { } nx)
+                @if (Player.Repeat != 2 && Player.UpNext(1).Select(x => x.Track).FirstOrDefault() is { } nx)
                 {
                     <button type="button" class="ls-peek ls-phone" @onclick='() => Open("queue")' aria-label="Up next: @nx.Title"><Cover ArtKey="@(Art.KeyFor(nx))" Size="36" /><span><small>Up next</small><b>@nx.Title · @nx.Artist</b></span><Icon Name="queue" Size="20" /></button>
                 }
@@ -532,6 +545,7 @@
     // the top line: "ALBUM · TRACK n", the album alone without a number, else what is playing; never the source, whose chip is by the title
     // (owner, 12 Dec: "back to the album / track ... because jellyfin is already here")
     string WhereLine(Track t) => AlbumOf(t) is { Length: > 0 } a ? (t.TrackNo > 0 ? $"{a.ToUpperInvariant()} · TRACK {t.TrackNo}" : a.ToUpperInvariant()) : (Player.Context ?? "").ToUpperInvariant();
+    string? repeatFor; long repeatSince;
     Lyrics? lyrics; bool lyricsLoading; string? lyricsFor;
     MediaInfo? info; bool infoLoading; string? infoFor;
     MediaInfo? shownInfo => Player.Current is { } cur && infoFor == cur.Path ? info : null;

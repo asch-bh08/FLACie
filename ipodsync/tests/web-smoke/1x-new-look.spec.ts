@@ -42,6 +42,20 @@ async function openPlayer(page: Page) {
 test.describe('phone (390 x 844)', () => {
   test.beforeEach(async ({ page }) => { await page.setViewportSize({ width: 390, height: 844 }); await signIn(page); await openPlayer(page); });
 
+  // owner, 12 Dec: "for repeat on web where's the counter like mobile": repeat-one shows its line with the times round, in place of Up next
+  test('repeat one shows the On repeat line with the round, and the Up next peek goes', async ({ page }) => {
+    const rep = page.locator('.ls-transport .ls-rep');
+    await rep.click(); await rep.click();   // off → all → one
+    await expect(rep).toHaveAttribute('aria-label', /Repeat one/);
+    const line = page.locator('.ls-onrepeat');
+    await expect(line).toBeVisible();
+    await expect(line).toContainText('On repeat');
+    await expect(line.locator('.beads i.now')).toHaveText('1');
+    await expect(page.locator('.ls-peek')).toHaveCount(0);
+    // the 3 s test song goes round: the round counts up
+    await expect(line.locator('.beads i.now')).toHaveText('2', { timeout: 15_000 });
+  });
+
   test('the cover is full-bleed across the top and fades into the ground', async ({ page }) => {
     const cover = (await page.locator('.ls-hero').boundingBox())!;
     expect(cover.x).toBe(0); expect(cover.y).toBe(0); expect(cover.width).toBe(390);

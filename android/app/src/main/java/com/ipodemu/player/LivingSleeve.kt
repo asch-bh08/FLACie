@@ -250,7 +250,7 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
                             onFootGrow = { if (it != footGrow) footGrow = it })
                         // Lyrics and Info take the cover's place as a card of its size: the title, the seek line and the controls stay where they are
                         "lyrics", "info", "viz" -> SleeveStage(snap, nav, t, palette, wide = false, tab = null, onOpen = toggle, onMore = { moreMode = "all" }, onOptions = { moreMode = "playback" }, modifier = Modifier.fillMaxSize(), card = id, fit = fit)
-                        else -> SleevePane(id, snap, nav, t, palette) { pane = "art" }
+                        else -> SleevePane(id, snap, nav, t, palette, onTab = { pane = it }) { pane = "art" }
                     }
                 }
                 // the first few times: say that the pages and the buttons below are there (owner, 1 Nov: his dad never knew about lyrics or swiping)
@@ -285,19 +285,13 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
 
 /** One of the side panes on a phone: a serif title with the way back to the cover, then Lyrics, Info or Up next filling the screen. */
 @Composable
-private fun SleevePane(id: String, snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePalette, onBack: () -> Unit) {
+private fun SleevePane(id: String, snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePalette, onTab: (String) -> Unit = {}, onBack: () -> Unit) {
     val title = when (id) { "lyrics" -> "Lyrics"; "info" -> "Song info"; "viz" -> "Visualisers"; else -> "Up next" }
     Column(
         Modifier.fillMaxSize().drawBehind { drawRect(Brush.verticalGradient(listOf(p.tone.value, p.ground.value), endY = size.height * .6f)) }
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(horizontal = 16.dp),
     ) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }) {
-                SText(remember(title) { serifTitle(title) }, family = SleeveFonts.serif, size = 30f, weight = FontWeight.Normal)
-                SText(listOf(t.title, t.artist).filter { it.isNotEmpty() }.joinToString(" · "), size = 13f, color = InkDim)
-            }
-            IconAction(Glyph.DOWN, "Back to the cover", onBack, tint = Ink, size = 48.dp, iconScale = .55f)
-        }
+        Box(Modifier.fillMaxWidth().heightIn(min = 64.dp), contentAlignment = Alignment.CenterStart) { PageTabs(id, p) { to -> if (to == "art") onBack() else onTab(to) } }
         Box(Modifier.weight(1f).fillMaxWidth().fadeEdges(top = 16.dp, bottom = 40.dp)) {
             TabSwap(id) { id -> when (id) {
                 "lyrics" -> { SleeveLyricsGround(t, p, snap.playing, Modifier.matchParentSize()); SleeveLyrics(t, snap.playing, big = true) }
@@ -407,7 +401,7 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
             BoxWithConstraints(Modifier.weight(.45f).fillMaxHeight().padding(bottom = 8.dp), contentAlignment = Alignment.Center) {
                 val side = minOf(maxWidth - 16.dp, maxHeight, NowPlayingFit.COVER_MAX.dp)
                 if (card == null) SleeveFrame(snap, t, p, side, pos, dur, scrub, fit.compactBand)
-                else SleeveCard(card, snap, t, p, Modifier.width(maxWidth - 16.dp).fillMaxHeight(), nav) { onOpen(card) }
+                else SleeveCard(card, snap, t, p, Modifier.width(maxWidth - 16.dp).fillMaxHeight(), nav, onTab = { onOpen(it) }) { onOpen(card) }
             }
             Column(Modifier.weight(.55f).fillMaxHeight().padding(end = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 SleeveTopBar(snap, nav, t, p, onOptions)
@@ -448,7 +442,7 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
                 if (!cramped) SideEffect { spare = maxHeight - side }
                 if (card == null) SleeveFrame(snap, t, p, side, pos, dur, scrub, fit.compactBand)
                 // Lyrics and Info take all the room above the controls, not just the cover's square: on an S22 the graph and the lyrics were below the fold (owner, 1 Nov)
-                else SleeveCard(card, snap, t, p, Modifier.width(minOf(maxWidth - 16.dp, NowPlayingFit.COVER_MAX.dp)).fillMaxHeight(), nav) { onOpen(card) }
+                else SleeveCard(card, snap, t, p, Modifier.width(minOf(maxWidth - 16.dp, NowPlayingFit.COVER_MAX.dp)).fillMaxHeight(), nav, onTab = { onOpen(it) }) { onOpen(card) }
             }
             // shuffle and repeat either side of the time: the room beside it is used and previous / play / next get their row (owner, 26 Nov)
             // Lyrics / Info: the song as one small line above the seek line, since the card has taken the title's place
@@ -965,19 +959,12 @@ private fun SleeveTime(pos: State<Long>, dur: State<Long>, scrub: State<Float>) 
 
 /** Lyrics or Info in a card over the cover's place, with its name, the song and a way back to the cover at the top; the content scrolls inside it. */
 @Composable
-private fun SleeveCard(id: String, snap: PlayerSnap, t: Track, p: SleevePalette, size: Modifier, nav: PlayerNav, onClose: () -> Unit) {
+private fun SleeveCard(id: String, snap: PlayerSnap, t: Track, p: SleevePalette, size: Modifier, nav: PlayerNav, onTab: (String) -> Unit = {}, onClose: () -> Unit) {
     val shape = RoundedCornerShape(28.dp)
     val open = id == "lyrics"   // the lyrics sit straight on the page's ground: no box round them
     Column(if (open) size.padding(start = 8.dp, top = 4.dp) else size.clip(shape).background(Color(0x38000000)).border(1.dp, Color(0x1FF4EFE6), shape).padding(start = 16.dp, end = 8.dp, top = 8.dp)) {
         // at least 52 dp, taller at big text (the serif name and the song line were cut at font scale 1.5)
-        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).semantics(mergeDescendants = true) { heading() }, verticalAlignment = Alignment.CenterVertically) {
-            val title = when (id) { "lyrics" -> "Lyrics"; "viz" -> "Visualisers"; else -> "Song info" }
-            Column(Modifier.weight(1f)) {
-                SText(remember(title) { serifTitle(title) }, family = SleeveFonts.serif, size = 24f, weight = FontWeight.Normal)
-                SText(listOf(t.title, t.artist).filter { it.isNotEmpty() }.joinToString(" · "), size = 12f, color = InkDim, maxLines = 1)
-            }
-            IconAction(Glyph.CLOSE, "Back to the cover", onClose, tint = Ink, size = 48.dp, iconScale = .45f)
-        }
+        PageTabs(id, p) { to -> if (to == "art") onClose() else if (to != id) onTab(to) }
         Box(Modifier.weight(1f).fillMaxWidth().padding(end = 12.dp).fadeEdges(top = 12.dp, bottom = 28.dp)) {
             if (id == "lyrics") SleeveLyrics(t, snap.playing, big = true)
             else TrackInfoPanel(t, snap, Modifier.fillMaxSize(), tint = p.main.value, tone = p.tone.value, ground = p.ground.value, nav = nav, lyricsSource = rememberLyricsSource(t),
@@ -1119,6 +1106,15 @@ private fun SleeveOutline(label: String, on: Boolean, glyph: Glyph? = null, onCl
 
 /** A panel tab (Up next, Lyrics, Visualisers, Info): its word, dim until chosen; the chosen one bright with a short bar in the cover's colour
  *  that grows in under it (260 ms; a plain fade with motion off). The web's .ls-seg, 10 Dec night. */
+/** The pages of Now Playing on a phone as the web's tab row (owner, 12 Dec: "can't we add something like this", on the web's Up next / Lyrics /
+ *  Visualisers / Info): Cover first, so the way back is one tap and the page you are on is the underlined one. It scrolls rather than cut a word. */
+@Composable
+private fun PageTabs(current: String, p: SleevePalette, onTab: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+        for ((id, label) in NowPlayingPages.TABS) SleeveTab(label, NowPlayingPages.selected(id, current), p) { onTab(id) }
+    }
+}
+
 @Composable
 private fun SleeveTab(label: String, on: Boolean, p: SleevePalette, onClick: () -> Unit) {
     val still = !Tweaks.motion

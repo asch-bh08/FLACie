@@ -1416,3 +1416,14 @@ body.np-open .dj-bar { display: none; }
 @media (max-width: 760px) { .ls .ls-seg button { padding: 0 10px; font-size: 14px; } .ls .ls-seg button::after { left: 10px; right: 10px; } }
 @media (max-width: 380px) { .ls .ls-seg button { padding: 0 8px; font-size: 13.5px; } .ls .ls-seg button::after { left: 8px; right: 8px; } }
 @media (prefers-reduced-motion: reduce) { .ls .ls-seg button, .ls .ls-seg button::after { transition: opacity .15s; } }
+
+/* repeat one: the times round, as on the phone (12 Dec); in the flow on a wide screen, in the Up next band on a phone */
+.ls-onrepeat { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 8px 12px; border-radius: 14px; background: color-mix(in srgb, var(--ink, #F3ECE0) 7%, transparent); color: var(--ink, #F3ECE0); animation: ls-rep-in .5s cubic-bezier(.2,.9,.25,1) both; }
+.ls-onrepeat > span:first-of-type { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ls-onrepeat small { font: 500 10.5px var(--k-type-mono-family, 'JetBrains Mono'), monospace; letter-spacing: .14em; text-transform: uppercase; opacity: .6; }
+.ls-onrepeat b { font-size: 14px; font-weight: 600; }
+.ls-onrepeat .beads { display: flex; align-items: center; gap: 4px; }
+.ls-onrepeat .beads i { font-style: normal; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; background: color-mix(in srgb, var(--ink, #F3ECE0) 16%, transparent); transition: all .4s cubic-bezier(.34,1.56,.64,1); }
+.ls-onrepeat .beads i.now { width: 26px; height: 26px; font-size: 12px; background: var(--ink, #F3ECE0); color: #000; animation: ls-bead .6s cubic-bezier(.34,1.56,.64,1) both; }
+@keyframes ls-rep-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes ls-bead { from { transform: scale(.2); } to { transform: none; } }

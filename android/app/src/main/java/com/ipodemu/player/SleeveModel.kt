@@ -465,3 +465,10 @@ class CoverColourMemo(private val size: Int = 64) {
 
     companion object { val shared = CoverColourMemo() }
 }
+
+/** The pages of Now Playing on a phone, as tabs (owner, 12 Dec): Cover first, then the web's Up next, Lyrics, Visualisers ("Visuals", the word that
+ *  fits a narrow phone) and Info. */
+object NowPlayingPages {
+    val TABS = listOf("art" to "Cover", "queue" to "Up next", "lyrics" to "Lyrics", "viz" to "Visuals", "info" to "Info")
+    fun selected(id: String, current: String) = id == current
+}

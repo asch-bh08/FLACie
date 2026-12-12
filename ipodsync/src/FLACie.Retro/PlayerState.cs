@@ -262,6 +262,8 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     public void RequestFullScreen() => FullScreenRequested?.Invoke();
     /// <summary>A song began (for the play history).</summary>
     public event Action<Track>? Started;
+    /// <summary>Repeat-one went round again: the same song from the start, counted as another play (the repeat line counts the rounds; 12 Dec).</summary>
+    public event Action<Track>? Looped;
     public IPlayInterceptor? Interceptor { get; set; }
     public Action? OnAutoAdvance { get; set; }
     DotNetObjectReference<PlayerState>? self;
@@ -665,7 +667,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         if (SleepEndsHere()) { ClearPlace(); await SleepFireAsync(); return; }
         ClearPlace();
         if (OnAutoAdvance is { } hand) { hand(); return; }
-        if (Repeat == 2) { await SeekRawAsync(0); await audio.PlayAsync(); }
+        if (Repeat == 2) { await SeekRawAsync(0); await audio.PlayAsync(); if (Current is { } again) Looped?.Invoke(again); }
         else { djAuto = true; try { await NextAsync(); } finally { djAuto = false; } }   // (the DJ speaks only on a move the player made by itself)
     }
     /// <summary>Something the listener should be told about the music itself (Jellyfin not answering a song); the player bar shows it.</summary>

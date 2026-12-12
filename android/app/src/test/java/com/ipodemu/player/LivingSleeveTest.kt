@@ -244,4 +244,13 @@ class LivingSleeveTest {
         memo.remember("a", c, emptyList()); memo.remember("b", c, emptyList()); memo.remember("c", c, emptyList())
         assertNull(memo["a"]); assertEquals(c, memo["c"]?.first)
     }
+
+    // owner, 12 Dec: the web's tab row on the phone's Now Playing pages, Cover first so the way back is one tap
+    @Test
+    fun the_pages_are_tabs_with_Cover_first() {
+        assertEquals(listOf("Cover", "Up next", "Lyrics", "Visuals", "Info"), NowPlayingPages.TABS.map { it.second })
+        assertEquals(listOf("art", "queue", "lyrics", "viz", "info"), NowPlayingPages.TABS.map { it.first })
+        assertTrue(NowPlayingPages.selected("viz", "viz"))
+        assertFalse(NowPlayingPages.selected("art", "lyrics"))
+    }
 }

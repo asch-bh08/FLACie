@@ -53,7 +53,7 @@ Read this first in every session, on either account. It is the one list. The det
   - Search by whole album.
   - Spectral check against fakes.
   - Move old files aside, never delete them.
-- "Radio stations" = Spotify-style themed endless playlists (GTA 6, films, genres, artists), NOT live radio.
+- "Radio stations" = Spotify-style themed endless playlists (GTA 6, films, genres, artists). PLUS (owner, 12 Dec ~21:30) real live radio from radio-browser.info, near you first, with filters (queue 0s).
 - Recommended songs: fetch them on their own (with a setting, a cap and disk-room checks).
 
 **Releases and the server**
@@ -75,6 +75,7 @@ Read this first in every session, on either account. It is the one list. The det
 - Never invent owner quotes.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **0s** (owner, 12 Dec ~21:30, on the canvas Radio page): "good but where does this live? and also can we a real radio statiosn threough https://www.radio-browser.info/?googsrc=ai-uk ort soemthign simailar? and absed on lcoation it does it like real radio statiosn but can filter that obvs". Radio mockup liked. Answered where it lives (a Radio page, from Home + the menu, web and phone). Add live stations from radio-browser.info (free, no key): near you first by the device's country (no GPS, no IP lookup sent), filters for country, genre/tag, language; one Radio page with themed stations and Live stations. Mockup the live part on the canvas first.
 - [ ] **0r** (owner, 12 Dec ~21:20, on the canvas song menu + a shot of web rows: library rows "FLAC 9:31 ♡ ⋯", others "5:43 ▶ ≡"): "i like this add a+ in flacie rounded box mini style aswlo though but look at thge differnce between web theouit liek web has a heat and time and label , i think also the "in yourkaibary" should be mroe sutbel and never influcnece the resulty of a serach , maybe jsut a green tivcck  or a rweokr of the label "FLAC" m4a etc , aslo can we maek the songs that arent in the laiabry lopok the same in the resutks jsut no tick / label but same options". So: the ⋯ menu is liked (queue 4: build it); every song row = mark, time, heart, a small rounded "+" box, ⋯, the same for songs not in the library (no mark); "in your library" only a subtle mark (green tick or the green format label), and it must NEVER change search ranking. Canvas page 4 updated with A (green label) / B (green tick).
 - [ ] **0q** (owner, 12 Dec ~20:55): "adn for reapt on web wehres the counter liek mobile": the web's Now Playing gets the phone's repeat-one line (ON REPEAT, played N times, numbered rounds).
 - [ ] **0p** (owner, 12 Dec ~20:52, with shots of the web Now Playing controls (blue prev/next, pink play, heart, sliders, volume) and the web player bar on Home (teal prev/next, orange play, headphones, mic, heart, device, ⋯, volume)): "adn still diffetn in buttons and theme ! ?". The bar and Now Playing differ in colours and in which buttons they carry: make them one set and one look (which way: asked). Owner picked (12 Dec ~21:05, button "Follow the cover"): both take their colours from the album cover.

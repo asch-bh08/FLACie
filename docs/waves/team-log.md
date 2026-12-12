@@ -1,5 +1,9 @@
 # Team log (newest at the top; see TEAM.md)
 
+## 12 Dec 10:40 Local (unattended)
+- b149.51 released (target 704588fb; smoke 29/29, search 7/7 on a rerun alone, link 5/5): parity batch (Artists on repeat ranking, mood head, artist facts, artist links open the page, wording). Lyrics retime ran on frank: 319 songs offered.
+- Queue now: 4, 5, 11 wait for mockups/picks; 8 needs the owner's listens; 10's loudness needs a listen. Parity list continues.
+
 ## 12 Dec 09:20 Local (unattended)
 - Queue 9: daily LyricsRetimeService (04d935cc, live 09:06): songs with saved lyrics go back through the Whisper timing check, one at a time. Queue 12 already on both (search Albums + Playlists rows).
 

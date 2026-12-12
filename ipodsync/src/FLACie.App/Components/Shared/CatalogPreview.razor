@@ -43,7 +43,7 @@
         </header>
         <h2 class="section">Songs</h2>
         @if (tracks is null) { <p class="status">Loading the songs…</p> }
-        else if (tracks.Count == 0) { <p class="status">The catalogue didn't list this album's songs.</p> }
+        else if (tracks.Count == 0) { <p class="status">The catalog didn't list this album's songs.</p> }
         else { <ul class="tracks">@foreach (var s in tracks) { @Row(s) }</ul> }
     }
     else if (Song is { } so)

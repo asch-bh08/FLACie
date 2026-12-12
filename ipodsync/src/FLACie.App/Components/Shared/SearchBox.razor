@@ -10,7 +10,7 @@
     <Icon Name="search" Size="@(Big ? 24 : 18)" />
     @* 300 ms after the last key: at 150 (2 Dec) a fast typist sent searches faster than the server answered them, the page's live connection backed up and
        every click waited ~10 s behind them (owner, 2 Dec); the speed gain was not worth it *@
-    <TextBox Type="search" Placeholder="Search songs, albums, artists, or music to download" Label="Search" Value="@q" ValueChanged="OnText" DelayMs="300" />
+    <TextBox Type="search" Placeholder="Search songs, albums, artists" Label="Search" Value="@q" ValueChanged="OnText" DelayMs="300" />
     @if (q.Length > 0) { <button type="button" class="icon-btn" aria-label="Clear search" @onclick="Clear" title="Clear search"><Icon Name="x" Size="@(Big ? 20 : 16)" /></button> }
     @* speak to search; a request to the DJ ("play my pop playlist") is carried out instead *@
     <DjMic Class="icon-btn" Size="@(Big ? 22 : 18)" OnHeard="Spoken" />

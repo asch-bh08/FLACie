@@ -2230,7 +2230,10 @@ private fun DetailHeader(art: String?, title: String, line1: String, line2: Stri
         Column(Modifier.entranceRise(since, 2), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (kind.isNotEmpty()) MonoLabel(kind)
             SerifTitle(title, size = DetailFit.titleSp(title.length > SleeveText.LONG_TITLE, cfg.fontScale), maxLines = 3)
-            if (line1.isNotEmpty()) Body(line1, weight = FontWeight.Bold, maxLines = 2)
+            // an album's artist opens the artist page, as the web's link under the title (parity list 1j)
+            val artistName = remember(tracks, kind) { if (kind == "Album") tracks.firstOrNull()?.let { it.albumArtist.ifEmpty { it.artist } }?.takeIf { n -> app.library.artists().any { it.name == n } } else null }
+            if (line1.isNotEmpty()) Body(line1, weight = FontWeight.Bold, maxLines = 2,
+                modifier = if (artistName != null) Modifier.clip(RoundedCornerShape(6.dp)).clickable { nav.push(Screen.Detail(DetailKind.ARTIST, artistName)) } else Modifier)
             if (line2.isNotEmpty()) Label(line2, Modifier.padding(top = 2.dp), maxLines = 2)
         }
         // Play is the list in order and Shuffle is shuffled, whatever the shuffle switch was (two buttons, two meanings). Icons only, in one row with
@@ -2317,7 +2320,7 @@ private fun playlistMoreSheet(app: App, nav: PlayerNav, title: String, playlistI
         val n = ud.removeDuplicates(playlistId) { p -> app.library.resolve(p, ud.meta[p])?.matchKey ?: p }
         app.ui.say(if (n == 0) "No duplicates in this playlist" else "Removed $n duplicate${if (n == 1) "" else "s"}", warn = n == 0)
     },
-    SheetItem("Delete playlist", Glyph.CLOSE) { nav.sheet = SheetSpec("Delete this playlist?", null, listOf(SheetItem("Delete", Glyph.CLOSE) { app.userData.deletePlaylist(playlistId); nav.pop() }, SheetItem("Cancel", Glyph.BACK) {})) },
+    SheetItem("Delete playlist", Glyph.CLOSE) { nav.sheet = SheetSpec("Delete “$title”?", null, listOf(SheetItem("Delete", Glyph.CLOSE) { app.userData.deletePlaylist(playlistId); nav.pop() }, SheetItem("Keep it", Glyph.BACK) {})) },
 ))
 
 /**
@@ -2439,7 +2442,7 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
                     SheetItem("Keep them", Glyph.CHECK) { },
                 ))
             }.semantics { contentDescription = "Clear all favourites" }.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-                KitTxt("Clear all…", KitStyle.SMALL, ipod = 13f, color = LocalScheme.current.onBgDim)
+                KitTxt("Clear all", KitStyle.SMALL, ipod = 13f, color = LocalScheme.current.onBgDim)
             }
         }
         // "Download new songs added" is on the Edit page, with the playlist's other settings
@@ -2920,7 +2923,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                     val playIt = {
                         searchFocus.clearFocus()
                         app.library.linkAndStream(x.url, x.artist, x.title, x.durationMs, play = { t -> app.player.play(listOf(t), 0, null, x.title, from = "search") },
-                            started = { ok -> if (!ok) app.ui.say("FLACie Web couldn't reach SoundCloud", warn = true) })
+                            started = { ok -> if (!ok) app.ui.say("That one wouldn't play. Try another.", warn = true) })
                     }
                     WebRow(x.title, (if (REMIX_WORD.containsMatchIn(x.title)) "Remix · " else "") + x.artist + (if (x.durationMs > 0) " · $mins:${secs.toString().padStart(2, '0')}" else "") + (if (x.genre.isNotBlank()) " · ${x.genre}" else ""), x.artUrl, null, null,
                         onPlay = playIt, onDownload = {
@@ -2928,7 +2931,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                             // the exact upload plays at once while it downloads (9 Dec)
                             app.library.linkAndStream(x.url, x.artist, x.title, x.durationMs, play = { t -> app.player.play(listOf(t), 0, null, x.title, from = "search") },
                                 started = { ok -> if (!ok) app.ui.say("That one wouldn't play. Try another.", warn = true) })
-                        }, actionLabel = "Download ${x.title}", onPress = { app.library.streamDown(com.ipodemu.library.aheadKey(x.artist, x.title, x.url)) })
+                        }, actionLabel = "Play ${x.title}", onPress = { app.library.streamDown(com.ipodemu.library.aheadKey(x.artist, x.title, x.url)) })
                 }
                 // a whole page of songs shown already leaves no row to reach: the end of the list asks for the next page itself
                 if (rmx.more && rmxRows.size < 5) scope.item(key = "rmx-more") { LaunchedEffect(rmx.list.size) { moreRemixes() } }
@@ -3315,7 +3318,7 @@ private fun Modifier.onFingerDown(action: (() -> Unit)?): Modifier = if (action 
 }
 
 @Composable
-private fun WebRow(title: String, subtitle: String, imageUrl: String?, owned: Track?, status: DownloadStatus?, onPlay: () -> Unit, onDownload: () -> Unit, actionLabel: String = "Download $title", onHiRes: (() -> Unit)? = null,
+private fun WebRow(title: String, subtitle: String, imageUrl: String?, owned: Track?, status: DownloadStatus?, onPlay: () -> Unit, onDownload: () -> Unit, actionLabel: String = "Play $title", onHiRes: (() -> Unit)? = null,
                    picked: Boolean? = null, onPick: (() -> Unit)? = null,
                    /** A tap on a song not in the library opens its page; it downloads only from the Download button (owner, 6 Nov). */
                    onOpen: (() -> Unit)? = null,
@@ -3496,8 +3499,9 @@ private fun DownloadRequestBar(app: App, query: String) {
     val title = if (parts.size > 1) parts[1].trim() else query
     val status = app.library.downloads[app.library.songKey(artist, title)]
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        KitTxt(if (parts.size > 1) "Not in the catalog." else "Not in the catalog. Typing “Artist - Title” finds the right file faster.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 3)
-        GlossPill(if (artist.isNotEmpty()) "Download “$title” by $artist" else "Download “$query”", { app.library.requestDownload(artist, title, "") }, height = 40.dp)
+        // search is one catalog (no "Download" on it): the same ask, worded as finding the song (parity list 1j)
+        KitTxt(if (parts.size > 1) "Couldn't find it yet." else "Couldn't find it yet. Try “Artist - Title”.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 3)
+        GlossPill(if (artist.isNotEmpty()) "Look everywhere for “$title” by $artist" else "Look everywhere for “$query”", { app.library.requestDownload(artist, title, "") }, height = 40.dp)
         status?.let { s ->
             val color = when (s.stage) {
                 DownloadStage.DONE -> Color(0xFF7CE0A0)

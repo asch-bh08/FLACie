@@ -85,6 +85,7 @@
     ElementReference barEl;
     [Inject] ITrackInfo Infos { get; set; } = default!;
     string? accentFor = "", chipFor, chip;
+    string? accentEl;
     CancellationTokenSource? chipCts;
     // the serif title with its last word in italics, like the full-screen player
     static RenderFragment Title(string title) => b =>
@@ -152,6 +153,7 @@
         var here = new Uri(Nav.Uri); lastPath = here.AbsolutePath + here.Query;
         Nav.LocationChanged += OnNavigated;
         Player.Started += OnStarted;
+        Player.Looped += OnLooped;
         Player.FullScreenRequested += OnFullScreen;
         Player.DjAskSaid += OnDjSaid;
         Player.Problem += OnProblem;
@@ -178,6 +180,8 @@
         if (open && moved) InvokeAsync(() => { open = false; StateHasChanged(); });
     }
     [Inject] ActivityLog Activity { get; set; } = default!;
+    // a repeat-one round is another play, so the repeat line in Now Playing counts it (12 Dec)
+    void OnLooped(Track t) { if (Session.RecordPlay(t, again: true)) SaveProfile(); }
     void OnStarted(Track t)
     {
         Activity.Add("play", Session.DisplayName, $"Started {t.Title} by {t.Artist} in the web player"); if (Session.RecordPlay(t)) SaveProfile();
@@ -185,14 +189,16 @@
         var next = Player.UpNext(2).Select(u => u.Track).Concat(Player.AutoplayNext).Take(2).Select(u => u.Path).ToArray();
         if (next.Length > 0) _ = InvokeAsync(async () => { try { await PageJs.InvokeVoidAsync("flacie.npWavePrefetch", (object)next); } catch (Exception) { } });
     }
-    public override void Dispose() { barRef?.Dispose(); if (clientId is not null) Registry.Remove(clientId); Nav.LocationChanged -= OnNavigated; Player.Started -= OnStarted; Player.FullScreenRequested -= OnFullScreen; Player.DjAskSaid -= OnDjSaid; Player.Problem -= OnProblem; base.Dispose(); }
+    public override void Dispose() { barRef?.Dispose(); if (clientId is not null) Registry.Remove(clientId); Nav.LocationChanged -= OnNavigated; Player.Started -= OnStarted; Player.Looped -= OnLooped; Player.FullScreenRequested -= OnFullScreen; Player.DjAskSaid -= OnDjSaid; Player.Problem -= OnProblem; base.Dispose(); }
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (Player.Current is { } cur)
         {
             // the bar's colours come from the cover, read once per cover in the browser (flacie.js npAccent)
             var coverUrl = Art.KeyFor(cur) is { } art ? "/art/" + Uri.EscapeDataString(CoverOverrides.Map(art)!) : null;
-            if (coverUrl != accentFor) { accentFor = coverUrl; try { await PageJs.InvokeVoidAsync("flacie.barRing", barEl); await PageJs.InvokeVoidAsync("flacie.npAccent", barEl, coverUrl); await PageJs.InvokeVoidAsync("flacie.appAccent", coverUrl); } catch (Exception) { } }
+            // also when the bar itself was drawn anew (it goes while no song is loaded): the new one had none of the colours and showed the default
+            // teal and orange beside a Now Playing in the cover's colours (owner, 12 Dec: "…")
+            if (coverUrl != accentFor || barEl.Id != accentEl) { accentFor = coverUrl; accentEl = barEl.Id; try { await PageJs.InvokeVoidAsync("flacie.barRing", barEl); await PageJs.InvokeVoidAsync("flacie.npAccent", barEl, coverUrl); await PageJs.InvokeVoidAsync("flacie.appAccent", coverUrl); } catch (Exception) { } }
             if (chipFor != cur.Path) _ = LoadChip(cur);
             // the mini player may also have been opened by the browser itself (switching tabs while music plays)
             if (lyricsFor != cur.Path && pipCheckedFor != cur.Path) { pipCheckedFor = cur.Path; try { if (await PageJs.InvokeAsync<bool>("flacie.pipActive")) await SendLyrics(cur); } catch (Exception) { } }

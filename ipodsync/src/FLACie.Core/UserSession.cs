@@ -605,11 +605,12 @@ public sealed class UserSession
     public IReadOnlyList<PlayedEntry> History => (Profile["history"] as JsonArray ?? []).OfType<JsonObject>()
         .Select(o => new PlayedEntry(S(o, "p"), S(o, "t"), S(o, "a"), o["w"]?.GetValue<long>() ?? 0)).ToList();
 
-    /// <summary>Notes that a song started. Returns true when the history changed enough to be worth saving (at most about every two minutes).</summary>
-    public bool RecordPlay(Track t)
+    /// <summary>Notes that a song started. Returns true when the history changed enough to be worth saving (at most about every two minutes).
+    /// [again]: a repeat-one round, always another play (a start of the same song within a minute is otherwise taken as the same start).</summary>
+    public bool RecordPlay(Track t, bool again = false)
     {
         var arr = Profile["history"] as JsonArray ?? (JsonArray)(Profile["history"] = new JsonArray());
-        if (arr.Count > 0 && arr[0] is JsonObject last && S(last, "p") == t.Path && Now() - (last["w"]?.GetValue<long>() ?? 0) < 60_000) return false;
+        if (!again && arr.Count > 0 && arr[0] is JsonObject last && S(last, "p") == t.Path && Now() - (last["w"]?.GetValue<long>() ?? 0) < 60_000) return false;
         arr.Insert(0, new JsonObject { ["p"] = t.Path, ["t"] = t.Title, ["a"] = t.Artist, ["w"] = Now() });
         while (arr.Count > 200) arr.RemoveAt(arr.Count - 1);
         Changed?.Invoke();

@@ -39,6 +39,7 @@ public class UpgradeWorkerTests : IDisposable
         public required string Dir; public required UpgradeStore Store; public required DownloadLog Log; public required FakeMover Mover; public required UpgradeWorker Worker; public required UserSession Session;
         public readonly List<bool> Fetches = [];   // each fetch asked for: false = Hi-Res, true = the lossless step
         public Func<bool, UpgradeCopy?> Answer = _ => null;
+        public bool Hang, TimesOut;   // the fetch never comes back by itself (a search or transfer lost in a slskd restart)
         public bool Allowed = true;
         public int Rescans;
     }
@@ -57,8 +58,8 @@ public class UpgradeWorkerTests : IDisposable
         var store = new UpgradeStore(new DataPaths(d));
         Rig? rig = null;
         var worker = new UpgradeWorker(store, log, () => rig!.Allowed, id => id == "u1" ? s : null, _ => true, _ => mover,
-            (_, _, lossless, _) => { rig!.Fetches.Add(lossless); return Task.FromResult(rig.Answer(lossless)); },
-            _ => { rig!.Rescans++; return Task.CompletedTask; }, quiet: quiet) { ReadBackWait = TimeSpan.Zero };
+            async (_, _, lossless, ct) => { rig!.Fetches.Add(lossless); if (rig.Hang) await Task.Delay(Timeout.Infinite, ct); if (rig.TimesOut) throw new TaskCanceledException("HttpClient.Timeout"); return rig.Answer(lossless); },
+            _ => { rig!.Rescans++; return Task.CompletedTask; }, quiet: quiet) { ReadBackWait = TimeSpan.Zero, SongCap = TimeSpan.FromMilliseconds(300) };
         rig = new Rig { Dir = d, Store = store, Log = log, Mover = mover, Worker = worker, Session = s };
         store.Add(new UpgradeEntry { UserId = "u1", Artist = "Artist", Title = "Song", Album = "Album", DurationMs = 200_000, File = oldFile, Format = Path.GetExtension(oldFile).TrimStart('.'), Source = source });
         return rig;
@@ -406,5 +407,29 @@ public class UpgradeWorkerTests : IDisposable
         var picked = DownloadCoordinator.BetterLossy([F("a.mp3", 192), F("b.mp3", 256), F("c.mp3", 320), F("d.flac", null), F("e.ogg", null, 8_000_000, 200)]);
         // e: 8 MB over 200 s is 320 kbps worked out from its size
         Assert.Equal(["c.mp3", "e.ogg", "b.mp3"], picked.Select(f => f.Leaf));
+    }
+
+    // 12 Dec: the lanes sat 9 hours on songs whose search or transfer was lost when slskd restarted; a song now gets a time cap, then waits an hour
+    [Fact]
+    public async Task A_song_that_never_finishes_is_given_up_after_the_cap_and_waits_an_hour()
+    {
+        var r = Make();
+        r.Hang = true;
+        var run = r.Worker.RunOnceAsync(default);
+        Assert.Same(run, await Task.WhenAny(run, Task.Delay(10_000)));
+        Assert.Contains("took too long", await run);
+        var e = Assert.Single(r.Store.All());
+        Assert.InRange(e.NextTry, DateTime.UtcNow.AddMinutes(55), DateTime.UtcNow.AddMinutes(65));
+        Assert.Contains("took too long", e.LastNote);
+    }
+
+    // 12 Dec: an HTTP timeout is a TaskCanceledException; it reached the lane as if the server were stopping, and the lane quit for good
+    [Fact]
+    public async Task A_request_that_times_out_is_not_taken_for_the_server_stopping()
+    {
+        var r = Make();
+        r.TimesOut = true;
+        Assert.Contains("took too long", await r.Worker.RunOnceAsync(default));
+        Assert.InRange(Assert.Single(r.Store.All()).NextTry, DateTime.UtcNow.AddMinutes(55), DateTime.UtcNow.AddMinutes(65));
     }
 }

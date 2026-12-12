@@ -311,9 +311,9 @@ public class UpgradeLosslessTests : IDisposable
     // ---- several songs at once ----
 
     [Fact]
-    public void The_worker_runs_three_lanes_a_second_apart_and_looks_every_minute()
+    public void The_worker_runs_four_lanes_a_second_apart_and_looks_every_minute()
     {
-        Assert.Equal(3, UpgradeWorker.Lanes);
+        Assert.Equal(4, UpgradeWorker.Lanes);
         Assert.Equal(TimeSpan.FromSeconds(1), UpgradeWorker.BetweenSongs);
         Assert.Equal(TimeSpan.FromMinutes(1), UpgradeWorker.LookEvery);
     }
@@ -374,11 +374,12 @@ public class UpgradeLosslessTests : IDisposable
         Assert.True(LibraryUpgrades.NightPerPass > LibraryUpgrades.IdlePerPass);
         // someone playing at night: the daytime manners still hold
         Assert.Equal(12, LibraryUpgrades.PassSize(quiet: false, slskdBusy: false, waiting: 0, night: true));
-        Assert.True(UpgradeWorker.NightLanes > UpgradeWorker.Lanes);
-        Assert.True(UpgradeWorker.LaneWorks(UpgradeWorker.Lanes, night: true, quiet: true));
-        Assert.False(UpgradeWorker.LaneWorks(UpgradeWorker.Lanes, night: false, quiet: true));
-        Assert.False(UpgradeWorker.LaneWorks(UpgradeWorker.Lanes, night: true, quiet: false));
-        Assert.True(UpgradeWorker.LaneWorks(0, night: false, quiet: false));
+        // owner, 12 Dec: "cant you go so much quikcer": 4 lanes while someone plays, 8 by day when nobody does, 12 at night when nobody does
+        int Working(bool night, bool quiet) => Enumerable.Range(0, UpgradeWorker.NightLanes).Count(i => UpgradeWorker.LaneWorks(i, night, quiet));
+        Assert.Equal(4, Working(night: false, quiet: false));
+        Assert.Equal(4, Working(night: true, quiet: false));
+        Assert.Equal(8, Working(night: false, quiet: true));
+        Assert.Equal(12, Working(night: true, quiet: true));
     }
 
     [Theory]

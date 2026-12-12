@@ -191,14 +191,21 @@ public sealed class UpgradeWorker(
     /// <summary>How long to wait before reading a just-arrived copy again when the file mover could not read it yet (10 Dec: five upgrades gave up at once).</summary>
     public TimeSpan ReadBackWait { get; init; } = TimeSpan.FromSeconds(5);
 
+    /// <summary>The most one song (or album) may take before it is given up and tried again in an hour (12 Dec: the lanes sat 9 hours on searches and
+    /// transfers lost when slskd restarted).</summary>
+    public TimeSpan SongCap { get; init; } = TimeSpan.FromMinutes(20);
+    public static readonly TimeSpan AfterTooLong = TimeSpan.FromHours(1);
+
     /// <summary>Songs (or albums) worked on at once (owner, 11 Dec: "the FLAC upgrade needs to be quicker"; it was one at a time). Soulseek is still asked
     /// politely whatever this is: <see cref="SlskdClient"/> lets one search start at a time, two seconds apart, whoever asks.</summary>
-    public const int Lanes = 3;
+    public const int Lanes = 4;
     /// <summary>At night, while nobody plays, this many lanes work (owner, 11 Dec ~23:20: "get the flac upgrades going quick when it's night also it
     /// doesn't matter about using franks resources"); the lanes past <see cref="Lanes"/> rest by day.</summary>
-    public const int NightLanes = 6;
+    public const int NightLanes = 12;
+    /// <summary>By day, while nobody plays or downloads, this many lanes work (owner, 12 Dec: "cant you go so much quikcer").</summary>
+    public const int QuietLanes = 8;
     /// <summary>Whether lane [number] works now.</summary>
-    public static bool LaneWorks(int number, bool night, bool quiet) => number < Lanes || (night && quiet);
+    public static bool LaneWorks(int number, bool night, bool quiet) => number < (!quiet ? Lanes : night ? NightLanes : QuietLanes);
     /// <summary>A lane's rest after it worked on something, before it takes the next (it was five seconds).</summary>
     public static readonly TimeSpan BetweenSongs = TimeSpan.FromSeconds(1);
     /// <summary>How often a lane with nothing to do looks again for anything that became due (it was five minutes).</summary>
@@ -265,7 +272,8 @@ public sealed class UpgradeWorker(
                 did = !note.StartsWith("idle", StringComparison.Ordinal);
                 if (did) logger?.LogInformation("Upgrade: {Note}", note);
             }
-            catch (OperationCanceledException) { break; }
+            // only the server stopping ends a lane (12 Dec: a timeout ended every lane, one by one, and nothing was upgraded for 9 hours)
+            catch (OperationCanceledException) when (stop.IsCancellationRequested) { break; }
             catch (Exception e) { logger?.LogWarning(e, "Upgrade pass failed"); }
             // straight on to the next song after one was worked on; otherwise a look every minute for anything that became due
             try { await Task.Delay(did ? BetweenSongs : LookEvery, stop); } catch (OperationCanceledException) { break; }
@@ -294,6 +302,7 @@ public sealed class UpgradeWorker(
         var calm = quiet?.Invoke() ?? true;
         int unreadable = 0, busyLanes = 0;
         // a song in anyone's queue goes before everyone else's, keeping each person's own order
+        var outer = ct;
         foreach (var (e, s, _) in ordered.OrderByDescending(x => x.Queued).ToList())
         {
             ct.ThrowIfCancellationRequested();
@@ -301,6 +310,9 @@ public sealed class UpgradeWorker(
             // a song another lane has; and while someone plays, library songs (the slow, polite ones) get one lane
             if (!TryClaim(e, calm)) { busyLanes++; continue; }
             var claimed = new List<UpgradeEntry> { e };
+            using var cap = CancellationTokenSource.CreateLinkedTokenSource(outer);
+            cap.CancelAfter(SongCap);
+            ct = cap.Token;
             try
             {
                 var fm = fileMover(s);
@@ -337,7 +349,14 @@ public sealed class UpgradeWorker(
                 }
                 return await TryAsync(s, fm, e, old, ct);
             }
-            finally { Release(claimed); }
+            // the cap, or a request that timed out (HttpClient says so with a TaskCanceledException): not the server stopping, so on to the next song
+            catch (OperationCanceledException) when (!outer.IsCancellationRequested)
+            {
+                foreach (var x in claimed) { x.NextTry = DateTime.UtcNow + AfterTooLong; x.LastNote = "took too long (or Soulseek stopped answering); trying again in an hour"; }
+                store.Save();
+                return $"{e.Title} · {e.Artist} took too long; trying again in an hour";
+            }
+            finally { ct = outer; Release(claimed); }
         }
         var why = unreadable > 0 ? $" ({unreadable} could not be read just now and wait an hour)" : busyLanes > 0 ? $" (the rest are with the other lanes)" : "";
         return "idle: nothing due" + why;

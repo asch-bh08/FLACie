@@ -1973,6 +1973,8 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
     val info = if (d.kind == DetailKind.ARTIST) DetailFacts.artist(tracks.map { it.albumKey }.distinct().size, tracks.size, total)
         else DetailFacts.line(if (d.kind == DetailKind.ALBUM) tracks.firstOrNull()?.year ?: 0 else 0, tracks.size, total,
             if (d.kind == DetailKind.ALBUM) tracks.map { it.filePath.ifEmpty { it.path } } else emptyList())
+        // a playlist with songs this library hasn't got says how many, as the web's facts line does
+        .let { if (d.kind == DetailKind.USER && userSongs.second.isNotEmpty()) "$it (${userSongs.second.size} not in this library)" else it }
     // a hand-made playlist's key for the DJ's per-playlist switch: its Jellyfin id when it is mirrored there (the web and Windows know it by that), else the app's own
     val djKey = userId?.let { id -> ud.playlists.firstOrNull { it.id == id }?.let { it.jfId ?: it.id } }
     androidx.compose.runtime.DisposableEffect(title, djKey) {

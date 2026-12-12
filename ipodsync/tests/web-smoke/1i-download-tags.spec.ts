@@ -256,8 +256,8 @@ test.describe.serial('download tags', () => {
     // the song is the search's Top result now (25 Nov redesign), with the same badge and tag as its row had
     const hit = page.locator('.sr-hero.song', { has: page.locator('.sr-hero-title', { hasText: /^P$/ }) }).first();
     await expect(hit).toBeVisible({ timeout: 20_000 });
-    await expect(hit.locator('.badge.cloud')).toHaveText('Streaming');
-    await expect(hit.locator('.badge.cloud')).toHaveCSS('color', 'rgb(109, 179, 255)');   // blue, a fixed colour (not the accent)
+    // search is one catalog (owner, 11 Dec, c1f9e099): no source badge (Streaming, Jellyfin) on the Top result; how it came in is the tag below
+    await expect(hit.locator('.badge.cloud, .badge.jellyfin')).toHaveCount(0);
     // the Top result card says how it came in, as its row used to
     await expect(hit.locator('.dl-tag')).toHaveText(RECENT, { timeout: 20_000 });
     // no second "Download" is offered for it in the same results
@@ -444,7 +444,10 @@ test.describe.serial('download tags', () => {
     // and a fresh search finds it among the library's songs, not under More music
     await live('/search?q=' + encodeURIComponent('Report Me'));
     // (as the Top result since the 25 Nov redesign: the library's own song, with its Streaming badge)
-    await expect(page.locator('.sr-hero.song', { has: page.locator('.sr-hero-title', { hasText: /^Report Me$/ }) }).locator('.badge.cloud')).toHaveText('Streaming', { timeout: 20_000 });
+    // the library's copy is the Top result now (no source badge on search: one catalog, owner 11 Dec)
+    const mine = page.locator('.sr-hero.song', { has: page.locator('.sr-hero-title', { hasText: /^Report Me$/ }) });
+    await expect(mine).toBeVisible({ timeout: 20_000 });
+    await expect(mine.locator('.sr-have')).toHaveText('In your library');
     await expect(page.locator('ul.tracks li.track', { has: page.locator('.track-title', { hasText: /^Report Me$/ }) })).toHaveCount(0);
   });
 

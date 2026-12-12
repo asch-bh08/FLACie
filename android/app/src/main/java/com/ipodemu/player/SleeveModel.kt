@@ -141,9 +141,13 @@ object SleeveText {
         return if (i < 0) "" to s else s.substring(0, i + 1) to s.substring(i + 1)
     }
 
-    /** The pill at the top: "ALBUM · TRACK n", or [fallback] (where it plays from) when the song has no album or no number. */
-    fun where(album: String, trackNo: Int, fallback: String): String =
-        if (album.isNotBlank() && trackNo > 0) "${album.uppercase()} · TRACK $trackNo" else fallback.uppercase()
+    /** The line at the top: "ALBUM · TRACK n", the album alone without a number, else [fallback] (what is playing: a playlist's name). Never the
+     *  source: its chip is already by the title (owner, 12 Dec: "back to the album / track ... because jellyfin is already here"). */
+    fun where(album: String, trackNo: Int, fallback: String): String = when {
+        album.isNotBlank() && trackNo > 0 -> "${album.uppercase()} · TRACK $trackNo"
+        album.isNotBlank() -> album.uppercase()
+        else -> fallback.uppercase()
+    }
 
     /** A title longer than this gets the smaller heading (40 sp instead of 52), as on the web. */
     const val LONG_TITLE = 26

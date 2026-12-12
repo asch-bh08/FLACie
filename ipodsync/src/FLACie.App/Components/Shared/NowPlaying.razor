@@ -529,8 +529,9 @@
     // the title's last word is set in italics (design I)
     static string Lead(string title) { var s = title.TrimEnd(); var i = s.LastIndexOf(' '); return i < 0 ? "" : s[..(i + 1)]; }
     static string Last(string title) { var s = title.TrimEnd(); var i = s.LastIndexOf(' '); return i < 0 ? s : s[(i + 1)..]; }
-    // the top pill: "ALBUM · TRACK n", or where it plays from when the song has no album or number
-    string WhereLine(Track t) => AlbumOf(t) is { Length: > 0 } a && t.TrackNo > 0 ? $"{a.ToUpperInvariant()} · TRACK {t.TrackNo}" : SourceLabel.PlayingFromLine(t.Source);
+    // the top line: "ALBUM · TRACK n", the album alone without a number, else what is playing; never the source, whose chip is by the title
+    // (owner, 12 Dec: "back to the album / track ... because jellyfin is already here")
+    string WhereLine(Track t) => AlbumOf(t) is { Length: > 0 } a ? (t.TrackNo > 0 ? $"{a.ToUpperInvariant()} · TRACK {t.TrackNo}" : a.ToUpperInvariant()) : (Player.Context ?? "").ToUpperInvariant();
     Lyrics? lyrics; bool lyricsLoading; string? lyricsFor;
     MediaInfo? info; bool infoLoading; string? infoFor;
     MediaInfo? shownInfo => Player.Current is { } cur && infoFor == cur.Path ? info : null;

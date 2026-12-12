@@ -203,7 +203,7 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 
 - [ ] DJ panel: sentences differ in four lines (see Settings DJ wording above); web has "All DJ settings" link, phone same (matches).
 - [ ] DJ mic: web "Listening. Press to stop", "Sorry, I couldn't reach the DJ.", "Talk to the DJ: “play my pop playlist”, “something chill”, “what's this song?”"; phone has its own messages in DjMicUi.kt → diff the three error lines and use the web's (web: DjMic.razor; phone: DjMicUi.kt).
-- [ ] Radio: no Radio station page exists on the web yet (only a mockup, Radio.dc.html); nothing to compare. Listed so it is not searched for again.
+- [x] Radio: no Radio station page exists on the web yet (only a mockup, Radio.dc.html); nothing to compare. Listed so it is not searched for again. **12 Dec: nothing to compare yet (queue 11)**
 - [ ] Recognise: web has "Headphones in? Listen to a browser tab's sound instead" (web only, browser reason), "Carry on from 1:42", "Not in your library · named by Shazam" with **Find it** (downloads the song); phone shows "From your library · heard at 1:42" and "Not in your library" with Search for it (web: Recognise.razor:18-46; phone: RecogniseUi.kt:406-513) → add the "named by Shazam" line and a **Find it** (fetch and play) button on the phone's not-in-library result, using the existing `RecogniseListen.fetch`.
 - [x] Recognise: web "Hold it near the music. It stops by itself as soon as it's sure, often in a few seconds."; phone "Hold the phone near the music" (web: Recognise.razor:16; phone: RecogniseUi.kt:261) → one line. **12 Dec: phone's Ready line is the web's sentence (3 lines allowed, no cut)**
 
@@ -219,13 +219,13 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 ## Sharing
 
 - [ ] Share: web Share on a song/album/artist/playlist uses `Sharing.ShareAsync` (link copy / system share); phone `shareSongs`/`shareTrack` (matches) but **opening a shared link** is missing on the phone (web: SharedLink.razor; phone: none, manifest has no https filter) → add the Shared screen (Play, Shuffle, Save to my playlists, "Not in your library" list) and an app link for `/s/{id}`.
-- [ ] Share: phone has "Share with…" a playlist with other users on the server; web only has the global "Share my playlists" switch (phone-only, see below).
+- [x] Share: phone has "Share with…" a playlist with other users on the server; web only has the global "Share my playlists" switch (phone-only, see below). **12 Dec: phone only, listed below**
 
 ## Onboarding, tips, setup
 
 - [ ] First-run: web **Setup** page (`/setup`) and AdminGuide on Home; phone has `AdminGuideCard` (matches, wording "FOR THE SERVER'S ADMIN"); web AdminGuide text lives in AdminGuide.razor → diff the five step lines (web: AdminGuide.razor:1-47; phone: PlayerUi.kt:3898-3925) and match.
 - [ ] Tips: web "Swipe sideways for Lyrics, Info and Up next…" (matches); web shows it only the first few times (flacie.playerTipDone); phone `LivingSleeve.kt:262` check it is also dismissed with OK and remembered.
-- [ ] Keyboard shortcuts help ("Press ? any time", Home.razor:123): web-only; skip on the phone.
+- [x] Keyboard shortcuts help ("Press ? any time", Home.razor:123): web-only; skip on the phone. **12 Dec: web only, skipped**
 - [ ] Network messages: web "Reconnecting…", "Can't reach FLACie. Still trying…", "The connection was reset." (web: App.razor:50-52; phone: OfflineChip "Offline: searching only…") → phone shows an Offline chip; add the same "Can't reach FLACie. Still trying…" line when FLACie Web (not the internet) is down.
 - [ ] Error page: web "FLACie hit an error." with "Go back home"; phone has no equivalent error screen (web: Error.razor:4; phone: none) → add a plain error state with Go home on crashes the app can catch.
 - [ ] Not found: web "There is nothing at this address. It may have moved, or the link is mistyped." (web: NotFoundPanel.razor:2; phone: none) → add for a dead share link or deleted playlist (phone says "This playlist isn't here any more" at PlayerUi.kt:4015; web says "isn't there any more", pick one).

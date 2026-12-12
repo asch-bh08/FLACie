@@ -205,7 +205,7 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 - [ ] DJ mic: web "Listening. Press to stop", "Sorry, I couldn't reach the DJ.", "Talk to the DJ: “play my pop playlist”, “something chill”, “what's this song?”"; phone has its own messages in DjMicUi.kt → diff the three error lines and use the web's (web: DjMic.razor; phone: DjMicUi.kt).
 - [ ] Radio: no Radio station page exists on the web yet (only a mockup, Radio.dc.html); nothing to compare. Listed so it is not searched for again.
 - [ ] Recognise: web has "Headphones in? Listen to a browser tab's sound instead" (web only, browser reason), "Carry on from 1:42", "Not in your library · named by Shazam" with **Find it** (downloads the song); phone shows "From your library · heard at 1:42" and "Not in your library" with Search for it (web: Recognise.razor:18-46; phone: RecogniseUi.kt:406-513) → add the "named by Shazam" line and a **Find it** (fetch and play) button on the phone's not-in-library result, using the existing `RecogniseListen.fetch`.
-- [ ] Recognise: web "Hold it near the music. It stops by itself as soon as it's sure, often in a few seconds."; phone "Hold the phone near the music" (web: Recognise.razor:16; phone: RecogniseUi.kt:261) → one line.
+- [x] Recognise: web "Hold it near the music. It stops by itself as soon as it's sure, often in a few seconds."; phone "Hold the phone near the music" (web: Recognise.razor:16; phone: RecogniseUi.kt:261) → one line. **12 Dec: phone's Ready line is the web's sentence (3 lines allowed, no cut)**
 
 ## Import and Remix
 

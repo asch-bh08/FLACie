@@ -258,11 +258,11 @@ private fun ListenPanel(phase: Phase, hum: Boolean, levels: List<Float>, elapsed
             phase == Phase.LISTEN -> Recognise.listenTitle(round) to Recognise.listenSub(round, elapsed)
             phase == Phase.CHECK -> "Checking your library…" to "This takes a few seconds"
             phase == Phase.PROBLEM -> "Couldn't check" to ""
-            else -> "Ready" to "Hold the phone near the music"
+            else -> "Ready" to "Hold it near the music. It stops by itself as soon as it's sure, often in a few seconds."
         }
         Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             SerifTitle(big, size = 34f, maxLines = 2)
-            if (small.isNotEmpty()) Label(small, maxLines = 2)
+            if (small.isNotEmpty()) Label(small, maxLines = 3)
         }
         if (!hum && (phase == Phase.LISTEN || phase == Phase.CHECK)) ProgressLine(if (phase == Phase.CHECK) 1f else elapsed / Recognise.MAX_LISTEN_MS.toFloat(), "Listening")
         when {

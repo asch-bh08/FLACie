@@ -1,5 +1,10 @@
 # Team log (newest at the top; see TEAM.md)
 
+## 12 Dec 05:30 Local (unattended)
+- b149.47 released (target e6e45e21; smoke 29/29, search 7/7 run alone after an app restart, link 5/5). Home PLAYING NOW checked by screenshot.
+- Home hero PLAYING NOW, Sign-in refused panel (AccountSync.refused), Explore Clear filters. Web unchanged since 348566bd.
+- Walk note: search-android right after smoke can't find its first button (smoke ends in Settings); restart the app and run it alone.
+
 ## 12 Dec 04:15 Local (unattended)
 - 04:40: b149.46 released (target e9dc0589; fresh-emulator smoke 29/29, search 7/7, link 5/5).
 - Phone parity batch (b149.46, e9dc0589): Import (Apple Music/YouTube/SoundCloud links, service chip, Replace switch, Older fold, Nothing imported yet), Account Shortcuts + Devices row, album Fetch all N / Fetch, DJ panel title.

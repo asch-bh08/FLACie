@@ -1,5 +1,9 @@
 # Team log (newest at the top; see TEAM.md)
 
+## 12 Dec 06:20 Local (unattended)
+- b149.48 released (target 3c3241e8; smoke 29/29 on rerun after one CPU 61.5% miss, search 7/7, link 5/5): Why this song? card, Genres empty line, DJ wording.
+- Parity left for the owner: player bar More (changes the bar: mockup first); Info "Came from" needs a server endpoint. Web unchanged since 348566bd.
+
 ## 12 Dec 05:30 Local (unattended)
 - b149.47 released (target e6e45e21; smoke 29/29, search 7/7 run alone after an app restart, link 5/5). Home PLAYING NOW checked by screenshot.
 - Home hero PLAYING NOW, Sign-in refused panel (AccountSync.refused), Explore Clear filters. Web unchanged since 348566bd.

@@ -725,6 +725,7 @@ private fun trackMoreSheet(app: App, nav: PlayerNav, t: Track): SheetSpec {
     items += SheetItem("Rate…", Glyph.STAR, group = SongMenuGroups.FOR_YOU) { nav.sheet = ratingSheet(app, t) }
     if (djSongAvailable(app, t)) items += SheetItem("The DJ and this song…", Glyph.DJ, group = SongMenuGroups.FOR_YOU) { nav.sheet = djSongSheet(app, t) }
     if (hiResAllowed(app, t)) items += SheetItem("✦ Hi-Res version…", Glyph.DOWNLOAD, group = SongMenuGroups.MORE) { nav.sheet = hiResAsk(app, t) }
+    if (RemixUi.available(app, t)) items += SheetItem("Make a version…", Glyph.EQ, group = SongMenuGroups.MORE) { RemixUi.open(app, nav, t) }
     if (t.isMusic) items += SheetItem("Fix the match…", Glyph.INFO, group = SongMenuGroups.MORE) { musicBrainzSheet(app, nav, t) }
     return SheetSpec(t.title, "More", items)
 }

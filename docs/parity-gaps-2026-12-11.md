@@ -131,12 +131,12 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 ## Downloads page
 
 - [ ] Downloads: web is admin-only and says so ("Downloads are for the server's administrators, in the Server admin"); phone shows the page to everyone it can reach (web: Downloads.razor:16; phone: DownloadsUi.kt) → show the same line to non-admins instead of an empty list.
-- [ ] Downloads: web has section tabs "Soulseek / Lidarr / YouTube and open sources", "Running now", "Failed", "Retry all"; phone has the same sections (matches). Web's per-row "Saved as" matches the phone's.
+- [x] Downloads: web has section tabs "Soulseek / Lidarr / YouTube and open sources", "Running now", "Failed", "Retry all"; phone has the same sections (matches). Web's per-row "Saved as" matches the phone's. **12 Dec: matches**
 
 ## Devices
 
 - [x] Devices: all strings match (carry on here, moments, Show all/fewer, Jam together). Web has "This browser" label where the phone says "This phone" (web: Devices.razor; phone: DevicesUi.kt:105) → fine (device-specific). **12 Dec: matches (This browser / This phone is per device)**
-- [ ] Devices: web card has a "Show the moments of <device>" aria expander; phone has Show all N (matches).
+- [x] Devices: web card has a "Show the moments of <device>" aria expander; phone has Show all N (matches). **12 Dec: matches**
 
 ## Jam
 
@@ -153,26 +153,26 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 - [x] Settings DJ wording: web "When a playlist or album starts" / "Where the DJ talks" / "This device's own voice instead of the DJ's"; phone "When a playlist or queue starts" / "Where and when" / "This phone's own voice…" (web: DjPanel.razor:46,52,77; phone: DjPanelUi.kt:125,129,135) → use the same sentences (device word can stay "phone"). — done 12 Dec
 - [ ] Settings: web "Fetch songs for you" (daily recommended downloads) sits in Playback for everyone allowed; phone puts it in the admin block (web: Settings.razor:30-34; phone: SettingsUi.kt:417) → move it to Playback so it is found in the same place. **12 Dec: not done: on the phone it reads the server's admin settings (web.saveSettings), so moving it needs a per-user endpoint first**
 - [ ] Settings: web **Alexa** card (Enable Alexa, Alexa can download songs, skill id, endpoint, "Link your Alexa" one-time code); phone only a row "Set up on FLACie Web" (web: AlexaSettings.razor:12-49; phone: SettingsUi.kt:271) → add the link-code step on the phone (it needs only `/api/alexa/*` calls) or leave the row but say what it opens.
-- [ ] Settings: web "New looks" and phone's match. Web Library section shows Add a NAS / Add Jellyfin forms for admins; phone has JellyfinSetup/NasSetup (matches).
-- [ ] Settings About: web has "You opened this page at", "Your phone uses", "Data folder", Licences, Privacy; phone has Version, licences, privacy lines (web: Settings.razor:200-215; phone: SettingsUi.kt:487-494) → fine (server facts are for the admin on web).
+- [x] Settings: web "New looks" and phone's match. Web Library section shows Add a NAS / Add Jellyfin forms for admins; phone has JellyfinSetup/NasSetup (matches). **12 Dec: matches**
+- [x] Settings About: web has "You opened this page at", "Your phone uses", "Data folder", Licences, Privacy; phone has Version, licences, privacy lines (web: Settings.razor:200-215; phone: SettingsUi.kt:487-494) → fine (server facts are for the admin on web). **12 Dec: fine as is**
 - [ ] Settings find: both have "Find a setting"; web's empty text "No setting matches. Try another word." (web: Settings.razor:17; phone: SettingsUi.kt:614-640) → check the phone has the same empty line. **12 Dec: not done: phone rows hide themselves (SettingRow), so "none matched" needs a count of shown rows; left for a later pass**
-- [ ] Settings Sleep timer: phone has a Sleep timer row in Settings; web has Sleep only in Now Playing More (web: SpeedSleep.razor; phone: SettingsUi.kt:180) → phone-only, fine.
+- [x] Settings Sleep timer: phone has a Sleep timer row in Settings; web has Sleep only in Now Playing More (web: SpeedSleep.razor; phone: SettingsUi.kt:180) → phone-only, fine. **12 Dec: phone only, fine**
 
 ## Account
 
 - [x] Account: web shows a **Shortcuts** card (Import playlists, Playlists, Jam, each with Open) and a **Connected** card with dots for Jellyfin / NAS / Downloads / Devices (web: Account.razor:35-57; phone: AccountUi.kt) → add the Shortcuts card (Import, Playlists, Jam) to the phone's Account screen; the phone's Connected rows exist but have no Devices row. — done 12 Dec (Shortcuts + Devices row)
 - [x] Account: web's stat tiles (Songs, Albums, Artists, Playlists, Favourites) are links; phone's are plain (web: Account.razor:25-31; phone: AccountUi.kt) → make them open the matching page. — done b149.44
-- [ ] Account: web Sign out and Settings sit in the hero; phone has Sign out lower (matches enough).
+- [x] Account: web Sign out and Settings sit in the hero; phone has Sign out lower (matches enough). **12 Dec: matches enough**
 
 ## Now Playing
 
 - [x] Now Playing More: web has **Make a version…** row; phone none (see Biggest wins 1). — done b149.44
 - [x] Now Playing More: web "Sleep timer" has **Add N minutes** when it is running; phone's sheet has End of song / album / minutes / Turn off (web: NowPlaying.razor:507; phone: NowPlayingUi.kt:334, SleepTimerUi.kt) → check "Add N minutes" exists on the phone (`SleepPlan.ExtendMinutes`). — already on the phone (NowPlayingUi.kt:333)
-- [ ] Now Playing top: web has **Swap sides** (PC only) and a Retro link; phone has Retro in More (web: NowPlaying.razor:29-31; phone: LivingSleeve.kt) → PC only; no phone work.
+- [x] Now Playing top: web has **Swap sides** (PC only) and a Retro link; phone has Retro in More (web: NowPlaying.razor:29-31; phone: LivingSleeve.kt) → PC only; no phone work. **12 Dec: PC only**
 - [x] Now Playing queue: web "Nothing after this song. Turn Autoplay on to keep the music going."; phone "Nothing queued after this song." (web: NowPlaying.razor:218; phone: UpNextDrawer.kt:153) → same sentence. — done 86c97922
 - [x] Now Playing queue: web row buttons titled Move up, Move down, Play next, **Remove from the queue**; phone "Remove from queue" (web: NowPlaying.razor:186; phone: UpNextDrawer.kt:85) → same words. — done 86c97922 (Remove from the queue)
 - [x] Now Playing queue: web has **Played · N songs** header with the songs already played (tap to jump back); phone's drawer lists only what is next (web: NowPlaying.razor:225-230; phone: UpNextDrawer.kt) → add the played songs fold above the current song. — already on the phone (UpNextDrawer.kt:167)
-- [ ] Now Playing queue: web **Save the queue as a playlist** and "Autoplay · similar to what you were playing"; phone has both (matches), word "Save the queue as a playlist" the same.
+- [x] Now Playing queue: web **Save the queue as a playlist** and "Autoplay · similar to what you were playing"; phone has both (matches), word "Save the queue as a playlist" the same. **12 Dec: matches**
 - [ ] Now Playing Info: web labels "Filed under", "Came from", "Resampled by device", "Reading the file…", "No details for this song's file yet: the server hasn't read it. They show once your library is scanned again."; phone lacks these (web: TrackInfoPanel.razor:14-15,44,66,204; phone: InfoPanel.kt:290-340) → add Filed under, Came from, Resampled by device and the two status lines. — 12 Dec: resampling is already in the phone Playback line; Came from / Filed under need a server answer (InfoService origin) the phone can ask for: next step is a GET /api/info/origin endpoint
 - [ ] Now Playing Info: web **MusicBrainz match** panel (Find on MusicBrainz, Your match, View on MusicBrainz link, "Choose a cover…", "Use this cover", "How well it fits this song", "Use this match", the privacy line "FLACie asks MusicBrainz only when you press the button, and never changes your files or your library.") (web: MusicBrainzMatch.razor:11-55; phone: PlayerUi.kt:3834-3880 sheets) → add View on MusicBrainz, the cover chooser (several covers), and the privacy line.
 - [x] Visualisers: web "The live graphs are paused on mobile data: they stream a second copy of the song… **Show anyway**"; phone has no data-saving pause message (web: TrackInfoPanel.razor:101-102; phone: InfoPanel.kt) → on mobile data, pause the graphs that stream a second copy and offer Show anyway. **12 Dec: n/a on the phone: its graphs tap the audio being played (LiveAudio, TeeAudioProcessor), no second copy is streamed**

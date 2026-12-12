@@ -62,7 +62,8 @@ async function main() {
   // (since 11 Dec 22:10 Florence's own song can be the Top result card, its versions in the section under it)
   const fresh = dump() ?? [];
   const topCard = fresh.find((x) => /^Top result: you('ve)? got the love/i.test(label(x)));
-  check('versions of one song are grouped into one row ("+N versions")', grouped.length > 0 || !!topCard, grouped.map(label).slice(0, 3).join(' | '));
+  // owner, 11 Dec ~23:10: one recording is one row, different versions are rows of their own: no "+N versions" fold any more
+  check('no "+N versions" fold (one row a recording, versions as their own rows)', grouped.length === 0, grouped.map(label).slice(0, 3).join(' | '));
   const titles = (res ?? []).map(label).filter((l) => /^you('ve)? got the love$/i.test(l));
   // (one row each in the library, the catalogue's grouped row and On SoundCloud's own upload, since 10 Dec one list, each song once)
   check('the same song is not listed again and again', titles.length <= 4, `${titles.length} rows titled You Got the Love`);

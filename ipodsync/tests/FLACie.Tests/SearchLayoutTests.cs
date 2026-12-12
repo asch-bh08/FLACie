@@ -98,4 +98,22 @@ public class SearchLayoutTests
 
     [Fact] public void A_playlist_search_shows_more_playlists_first() =>
         Assert.Equal(["playlists", "artists", "albums", "versions"], SearchLayout.KindOrder(SearchLayout.TopKind.Playlist, mood: false));
+
+    // owner, 11 Dec ~23:10: the same recording from several places is one row; a different version (live, remix, edit) is its own row
+    [Theory]
+    [InlineData("Dog Days Are Over", "Dog Days Are Over (2011 Remaster)")]
+    [InlineData("Dog Days Are Over", "Dog Days Are Over - Remastered 2011")]
+    [InlineData("You've Got the Love", "You've Got the Love (feat. Someone)")]
+    [InlineData("You've Got the Love", "You've Got the Love (Album Version)")]
+    [InlineData("Heads Will Roll", "Heads Will Roll [Explicit]")]
+    public void The_same_recording_is_one_song(string a, string b) =>
+        Assert.Equal(SearchLayout.CopyKey(a, "Florence + The Machine"), SearchLayout.CopyKey(b, "Florence + the Machine, Dizzee Rascal"));
+
+    [Theory]
+    [InlineData("Dog Days Are Over", "Dog Days Are Over (Live at the Brits)")]
+    [InlineData("You've Got the Love", "You've Got the Love (Little Noise Sessions)")]
+    [InlineData("Heads Will Roll", "Heads Will Roll (A-Trak Remix)")]
+    [InlineData("Heads Will Roll", "Heads Will Roll - Radio Edit")]
+    public void A_different_version_is_its_own_song(string a, string b) =>
+        Assert.NotEqual(SearchLayout.CopyKey(a, "Florence + The Machine"), SearchLayout.CopyKey(b, "Florence + The Machine"));
 }

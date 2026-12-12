@@ -38,6 +38,8 @@
     }
     @if (OnMove is not null)
     {
+        @* the phone's Move to top (parity list 1j) *@
+        @if (OnMoveTop is not null) { <button role="menuitem" disabled="@(!CanMoveUp)" @onclick="() => { OnMoveTop(); Close(); }"><Icon Name="chevron-up" Size="20" />Move to top</button> }
         <button role="menuitem" disabled="@(!CanMoveUp)" @onclick="() => { OnMove(-1); Close(); }"><Icon Name="chevron-up" Size="20" />Move up</button>
         <button role="menuitem" disabled="@(!CanMoveDown)" @onclick="() => { OnMove(1); Close(); }"><Icon Name="chevron-down" Size="20" />Move down</button>
     }
@@ -87,6 +89,7 @@
     [Parameter] public Action? OnRemove { get; set; }
     /// <summary>On a playlist: move the song one place (-1 up, +1 down).</summary>
     [Parameter] public Action<int>? OnMove { get; set; }
+    [Parameter] public Action? OnMoveTop { get; set; }
     [Parameter] public bool CanMoveUp { get; set; } = true;
     [Parameter] public bool CanMoveDown { get; set; } = true;
     /// <summary>"Never pick this song" was chosen: the list takes the song out at once (it is also told to the listening log here).</summary>

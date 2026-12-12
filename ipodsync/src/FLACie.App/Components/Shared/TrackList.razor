@@ -43,7 +43,7 @@
             @if (menu == idx)
             {
                 <SongMenu Song="t" OnClose="() => menu = -1" OnSelect="() => StartSelecting(idx)" OnNever="() => gone.Add(t.Path)"
-                          OnMove="OnMove is null ? null : d => OnMove(idx, idx + d)" CanMoveUp="@(idx > 0)" CanMoveDown="@(idx < Tracks.Count - 1)"
+                          OnMove="OnMove is null ? null : d => OnMove(idx, idx + d)" OnMoveTop="OnMove is null ? null : () => OnMove(idx, 0)" CanMoveUp="@(idx > 0)" CanMoveDown="@(idx < Tracks.Count - 1)"
                           OnRemove="OnRemove is null ? null : () => OnRemove(idx)" />
             }
         </li>

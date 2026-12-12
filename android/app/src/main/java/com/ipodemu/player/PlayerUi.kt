@@ -748,7 +748,7 @@ internal fun djSongSheet(app: App, t: Track): SheetSpec {
 internal fun hiResAllowed(app: App, t: Track) = app.ui.isAdmin && t.isMusic && app.prefs.slskdUrl.isNotBlank() && app.prefs.slskdApiKey.isNotBlank() && app.prefs.fileMoverUrl.isNotBlank() && !t.path.contains("[Hi-Res]", ignoreCase = true)
 
 internal fun hiResAsk(app: App, t: Track) = SheetSpec("Get a Hi-Res copy?", "Hi-Res files are 2 to 5 times bigger (roughly 40 to 200 MB). It is saved next to this one. If no Hi-Res copy exists, nothing is changed.", listOf(
-    SheetItem("Download Hi-Res", Glyph.DOWNLOAD) { app.library.requestDownload(t.artist, t.title, t.album, t.durationMs, hiRes = true, fallbackToNormal = false) },
+    SheetItem("Get Hi-Res", Glyph.DOWNLOAD) { app.library.requestDownload(t.artist, t.title, t.album, t.durationMs, hiRes = true, fallbackToNormal = false) },
     SheetItem("Cancel", Glyph.CLOSE) { },
 ))
 
@@ -2840,9 +2840,9 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                 onHiRes = {
                     val items = ArrayList<SheetItem>()
                     // (no Download: a tap plays it and saves it as it plays; owner, 10 Dec night)
-                    if (app.ui.isAdmin && app.prefs.slskdUrl.isNotBlank() && app.prefs.slskdApiKey.isNotBlank() && app.prefs.fileMoverUrl.isNotBlank()) items += SheetItem("✦ Hi-Res download…", Glyph.DOWN) {
-                        nav.sheet = SheetSpec("Download in Hi-Res?", "Hi-Res files are 2 to 5 times bigger (roughly 40 to 200 MB). Only “${s.title}” is downloaded, as a separate [Hi-Res] copy. If no Hi-Res copy exists you get the normal quality instead.", listOf(
-                            SheetItem("Download Hi-Res", Glyph.DOWNLOAD) { app.library.requestDownload(s.artist, s.title, s.album, s.durationMs, hiRes = true) },
+                    if (app.ui.isAdmin && app.prefs.slskdUrl.isNotBlank() && app.prefs.slskdApiKey.isNotBlank() && app.prefs.fileMoverUrl.isNotBlank()) items += SheetItem("✦ Hi-Res version…", Glyph.DOWN) {
+                        nav.sheet = SheetSpec("Get “${s.title}” in Hi-Res?", "Hi-Res files are 2 to 5 times bigger (roughly 40 to 200 MB). Only “${s.title}” is downloaded, as a separate [Hi-Res] copy. If no Hi-Res copy exists you get the normal quality instead.", listOf(
+                            SheetItem("Get Hi-Res", Glyph.DOWNLOAD) { app.library.requestDownload(s.artist, s.title, s.album, s.durationMs, hiRes = true) },
                             SheetItem("Cancel", Glyph.CLOSE) { },
                         ))
                     }
@@ -3023,6 +3023,8 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                             picked = picks?.contains(id), onPick = { picks = (picks ?: PickSet()).toggle(id) }, kind = "Song", owned = true) }
                     }
                     if (!songsExpanded && only != "songs" && picks == null && libSongs.size > 4) item { ShowMoreRow(libSongs.size - 4) { songsExpanded = true } }
+                    // and back, as the web's "Show fewer songs" (parity list 1j)
+                    else if (songsExpanded && only != "songs" && picks == null && libSongs.size > 4) item { ShowMoreRow(0, label = "Show fewer songs") { songsExpanded = false } }
                 }
                 com.ipodemu.library.SearchLayout.Section.ARTISTS -> {
                     item { SectionHeader("Artists") }
@@ -3478,13 +3480,13 @@ private fun CatalogTopCard(title: String, artist: String, artUrl: String?, line:
 
 /** Collapsed-section expander -- keeps a long song/album list from dumping everything at once. */
 @Composable
-private fun ShowMoreRow(count: Int, onClick: () -> Unit) {
+private fun ShowMoreRow(count: Int, label: String = "Show $count more", onClick: () -> Unit) {
     val sc = LocalScheme.current
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        KitTxt("Show $count more", KitStyle.SMALL, ipod = 14f, color = sc.accent, weight = FontWeight.Medium)
+        KitTxt(label, KitStyle.SMALL, ipod = 14f, color = sc.accent, weight = FontWeight.Medium)
     }
 }
 

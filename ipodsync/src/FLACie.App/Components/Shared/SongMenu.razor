@@ -70,7 +70,7 @@
     {
         @if (hiAsk)
         {
-            <div class="menu-ask" role="group" aria-label="Get a Hi-Res copy?"><b>Get a Hi-Res copy?</b><small>Hi-Res files are 2 to 5 times bigger (roughly 40 to 200 MB). It is saved next to this one. If no Hi-Res copy exists, nothing is changed.</small><span class="hires-actions"><button class="btn hires solid" @onclick="GetHiRes">Download Hi-Res</button><button class="btn ghost" @onclick="() => hiAsk = false">Cancel</button></span></div>
+            <div class="menu-ask" role="group" aria-label="Get a Hi-Res copy?"><b>Get a Hi-Res copy?</b><small>Hi-Res files are 2 to 5 times bigger (roughly 40 to 200 MB). It is saved next to this one. If no Hi-Res copy exists, nothing is changed.</small><span class="hires-actions"><button class="btn hires solid" @onclick="GetHiRes">Get Hi-Res</button><button class="btn ghost" @onclick="() => hiAsk = false">Cancel</button></span></div>
         }
         else { <button role="menuitem" class="menu-subtle" @onclick="AskHi"><Icon Name="wave" Size="20" />✦ Hi-Res version…</button> }
     }

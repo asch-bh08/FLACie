@@ -257,3 +257,16 @@ object CoverFiles {
         }
     }
 }
+
+/** What a row does with a cover (owner, 14 Dec: covers "taking 1-10 to load on phone ... makes the app feel cheap"): a saved copy always shows at
+ *  once; when the server has a newer one it is fetched behind it (the next draw shows it). Only a cover never saved waits for the server. */
+enum class CoverPlan {
+    SHOW, SHOW_THEN_REFRESH, FETCH_FIRST;
+    companion object {
+        fun forLoad(index: CoverIndex, key: String, fileExists: Boolean): CoverPlan = when {
+            !fileExists -> FETCH_FIRST
+            index.needsFetch(key, true) -> SHOW_THEN_REFRESH
+            else -> SHOW
+        }
+    }
+}

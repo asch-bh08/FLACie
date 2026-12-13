@@ -44,7 +44,7 @@ Nothing is "known" until it's in one of these and pushed. A chat is not a record
 
 ## Unattended nights (owner AFK)
 0. RULE 0 still applies, and every ask the owner leaves is logged first.
-1. Unless the owner said otherwise: web only, with no phone code and no betas. Keep-awake on (request_keep_awake until "session_idle").
+1. Unless the owner said otherwise: web only, with no phone code and no betas. Keep-awake on (request_keep_awake until "session_idle"). Auto permission mode, Remote Control on, and your own watchdog cron (CLAUDE.md).
 2. One item at a time: a failing test first, the fix, then that item's tests, its Playwright specs and those of every page touched. All green, then commit and push.
 3. Deploy at most every 2 items, from a pushed commit. After a deploy, `docker ps --filter name=flacie-web` must say Up and healthz must answer.
    Otherwise roll back at once (CLAUDE.md "Rollback").
@@ -60,6 +60,7 @@ For a night: add "I'm AFK overnight: follow 'Unattended nights' too, no question
 
 ## Per-account setup and videos
 - Plugins and connectors are per Claude account: turn on Artifacts, superpowers, wave-planning, design, anthropic-skills (list in CLAUDE.md). Artifacts are owner-only: republish old mockups from the export's mockup-sources.
+- Per account too: Remote Control on, keep-awake on, Auto permission mode for nights, your own night watchdog cron (it dies with its session), your own usage. Picks left in another account's picker can't be read: ask the owner to paste them or republish the picker. Details in CLAUDE.md.
 - Watching videos: frames with ffmpeg (`-vf fps=2,scale=720:-1` into the scratchpad), then Read the PNGs in order. Command in CLAUDE.md.
 
 ## Standard tools (owner, 30 Nov: "log them as standard use"): run these instead of checking by eye

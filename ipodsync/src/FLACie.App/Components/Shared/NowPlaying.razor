@@ -212,7 +212,9 @@
                     {
                         <div class="q-head">
                             <div><small>Playing from</small><b>@(Player.Context ?? "Your queue")</b></div>
-                            @if (Player.UpNext(1).Any()) { <button class="q-save" aria-label="Save the queue as a playlist" title="Save the queue as a playlist" @onclick="SaveQueue"><Icon Name="plus" Size="18" /><span>Save</span></button> }
+                            @* a queue of live stations is saved as Your stations, never as a playlist of songs that can't be found (queue 1a9b) *@
+                            @if (Player.UpNext(1).Any() && LiveRadio.IsLive(t)) { <button class="q-save" aria-label="Save these stations to Your stations" title="Save these stations to Your stations" @onclick="SaveStations"><Icon Name="plus" Size="18" /><span>Save stations</span></button> }
+                            else if (Player.UpNext(1).Any()) { <button class="q-save" aria-label="Save the queue as a playlist" title="Save the queue as a playlist" @onclick="SaveQueue"><Icon Name="plus" Size="18" /><span>Save</span></button> }
                         </div>
                         @* (live radio: Up next is other stations; no songs are added after a station) *@
                         @if (!LiveRadio.IsLive(t))
@@ -404,6 +406,16 @@
     {
         await Player.RemoveFromQueue(queueIndex);
         Toast.Show($"Removed “{u.Title}” from the queue", "Undo", () => { Player.InsertUpNext(u, place); Toast.Dismiss(); });
+    }
+
+    /// <summary>The live stations in the queue (the one on air first) go into Your stations on the Radio page.</summary>
+    void SaveStations()
+    {
+        if (Player.Current is not { } cur || AppHost.Radio is not { } radio) return;
+        var n = 0;
+        foreach (var x in new[] { cur }.Concat(Player.UpNext(Player.UpNextCount).Select(x => x.Item2)).Where(LiveRadio.IsLive))
+            if (radio.Known(Uri.UnescapeDataString(x.Path[LiveRadio.Prefix.Length..])) is { } st) { radio.SetSaved(Session, st, true); n++; }
+        Toast.Show(n == 1 ? "Saved 1 station to Your stations" : $"Saved {n} stations to Your stations");
     }
 
     /// <summary>The queue as it will play (the current song first) becomes a new playlist, named after where it is playing from.</summary>

@@ -66,6 +66,17 @@ public interface IPlayerClients
 
 /// <summary>Small hooks into the host and what it offers.</summary>
 /// <summary>F23: playlists from outside (Spotify, Deezer, SoundCloud) and FLACie's own, for Search, and their songs downloaded as interest shows.</summary>
+/// <summary>Radio (owner, 12 Dec, queue 0s): themed stations made from the playlists found for anything, and real live stations from radio-browser.info.</summary>
+public interface IRadio
+{
+    /// <summary>Live stations: the device's [country] first, filtered by genre [tag] and [name]; [] when the directory can't be reached.</summary>
+    Task<IReadOnlyList<LiveRadio.Station>> Live(string? country, string? tag, string? name, CancellationToken ct);
+    /// <summary>A live station listed before (its address is never taken from the caller).</summary>
+    LiveRadio.Station? Known(string id);
+    /// <summary>The stations for a search: the search's own first, then its themes; from the library alone where no outside lists are found.</summary>
+    Task<IReadOnlyList<RadioStations.Station>> Themed(UserSession s, Library lib, string query, CancellationToken ct);
+}
+
 public interface IWebPlaylists
 {
     /// <summary>The All view's lists for a search (fetched as needed, politely), best first.</summary>
@@ -102,6 +113,7 @@ public static class AppHost
     public static IImports? Imports { get; set; }
     /// <summary>F23: outside playlists (the server sets it; null on the phone app and in tests, where only FLACie's own lists show).</summary>
     public static IWebPlaylists? WebPlaylists { get; set; }
+    public static IRadio? Radio { get; set; }
     /// <summary>True on the server: downloads, import, Connect, Jams, the dashboard and the charts are offered. The phone app shows only what it can do itself.</summary>
     public static bool Server { get; set; } = true;
     /// <summary>The Connect device picker in the player bar (the server's, which knows Alexa); none when null.</summary>

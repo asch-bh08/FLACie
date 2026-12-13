@@ -1,0 +1,66 @@
+import { test, expect, type Page } from '@playwright/test';
+
+// Radio (owner, 12 Dec, queue 0s): themed stations (from the library here: the tests have no outside playlists) and real live stations from the
+// directory's stand-in in mock-jellyfin.mjs, the device's country first, genre chips, a station playing through the server.
+const MOCK = 'http://127.0.0.1:8196';
+test.use({ locale: 'en-GB' });
+
+async function signIn(page: Page) {
+  await page.goto('/login');
+  await page.locator('#jf-form summary').click();
+  await page.locator('#user').fill('tester');
+  await page.locator('#password').fill('pw');
+  await page.locator('#jf-form button[type="submit"]').click();
+  await page.waitForURL((u) => !u.pathname.startsWith('/login'));
+  await page.waitForLoadState('load');
+  await page.waitForTimeout(1500);
+}
+
+for (const [w, h] of [[1440, 900], [390, 844]] as const) {
+  test(`live radio: near you first, genre filter, plays through the server (${w}x${h})`, async ({ page, request }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await signIn(page);
+    await page.goto('/radio');
+    const live = page.getByRole('list', { name: 'Live stations' });
+    await expect(live).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('combobox', { name: 'Country' })).toHaveValue('GB');
+    const names = () => live.locator('.radio-row-name').allTextContents();
+    expect(await names()).toEqual(['Lab FM London', 'Lab Jazz UK']);
+    expect(await live.locator('.radio-row-sub').first().textContent()).toContain('United Kingdom');
+    // a genre: the near ones first, then the same genre elsewhere (too few here)
+    await page.getByRole('radio', { name: 'Jazz' }).click();
+    await expect.poll(names, { timeout: 15_000 }).toEqual(['Lab Jazz UK', 'Lab Paris Jazz']);
+    await page.getByRole('button', { name: 'Play Lab Paris Jazz' }).click();
+    await expect(live.locator('.radio-row.on .radio-row-name')).toHaveText('Lab Paris Jazz', { timeout: 15_000 });
+    await expect.poll(async () => (await (await request.get(`${MOCK}/__radio/plays`)).json()).includes('lab-fr-1'), { timeout: 15_000 }).toBe(true);
+    // nothing wider than the screen on a phone
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    await page.screenshot({ path: `C:/FLACie/docs/screens-b149/web-radio-${w}.png`, fullPage: false });
+  });
+
+  test(`a themed station: cover, Play, coming up (${w}x${h})`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await signIn(page);
+    await page.goto('/radio');
+    const tiles = page.getByTestId('radio-stations').locator('.radio-tile');
+    await expect(tiles.first()).toBeVisible({ timeout: 20_000 });
+    expect(await tiles.count()).toBeGreaterThanOrEqual(4);
+    await tiles.first().click();
+    await expect(page.locator('.radio-station-head h1')).toBeVisible({ timeout: 30_000 });
+    const name = (await page.locator('.radio-station-head h1').textContent())!.trim();
+    expect(name).toMatch(/ Radio$/);
+    expect(await page.locator('.radio-song').count()).toBeGreaterThan(0);
+    await page.locator('.radio-play').click();
+    await expect(page.locator('.radio-play')).toContainText('Playing', { timeout: 15_000 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    await page.screenshot({ path: `C:/FLACie/docs/screens-b149/web-radio-station-${w}.png`, fullPage: false });
+  });
+}
+
+test('Radio is one tap from the menu', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.goto('/');
+  await page.locator('.rail-extra').getByRole('link', { name: 'Radio' }).click();
+  await expect(page).toHaveURL(/\/radio$/);
+});

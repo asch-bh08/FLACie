@@ -9,9 +9,12 @@ public static class StreamLabel
     public const string Prefix = "/api/stream?";
 
     public static bool IsStream(Track t) => t.Path.StartsWith(Prefix, StringComparison.Ordinal);
+    /// <summary>A song played from this server's own address as it is (a stream, a live radio station), not a library file through /stream.</summary>
+    public static bool IsDirect(Track t) => t.Path.StartsWith("/api/", StringComparison.Ordinal);
 
     public static string Of(Track t)
     {
+        if (LiveRadio.IsLive(t)) return "Live radio · on air";
         if (!IsStream(t)) return SourceLabel.NewDownload;
         var q = System.Web.HttpUtility.ParseQueryString(t.Path[Prefix.Length..]);
         var src = (q["src"] ?? "").ToLowerInvariant() switch { "youtube" => "YouTube", "soundcloud" => "SoundCloud", "" => null, var s => s };

@@ -1,0 +1,139 @@
+@page "/radio"
+@attribute [Authorize]
+@inherits UserComponent
+@using FLACie.Core
+@* Radio (owner, 12 Dec, queue 0s; station design approved on the canvas, page 3): themed stations made from every playlist found for anything,
+   and real live stations from radio-browser.info, near you first (the device's own country setting), with filters *@
+<PageTitle>Radio · FLACie</PageTitle>
+<Frame Title="Radio" />
+<div class="radio-page">
+    <header class="radio-head">
+        <p class="eyebrow k-label">Radio</p>
+        <h1 class="k-title">Radio</h1>
+        <form class="radio-make" role="search" @onsubmit="Make" @onsubmit:preventDefault>
+            <Icon Name="search" Size="18" />
+            <input type="search" @bind="make" @bind:event="oninput" aria-label="Make a station" placeholder="Make a station: a game, a film, a genre, an artist" />
+            @if (make.Trim().Length > 0) { <button class="k-btn-sm" type="submit">Make</button> }
+        </form>
+    </header>
+
+    <section class="radio-sec" aria-label="Stations">
+        <h2 class="k-h2">Stations</h2>
+        <p class="radio-sub">Endless mixes built from every big playlist for it, plus your library. Every song once.</p>
+        <div class="radio-tiles" data-testid="radio-stations">
+            @foreach (var seed in Seeds())
+            {
+                <a class="radio-tile" href="/radio/station/@Uri.EscapeDataString(seed.Query)" style="--rt-h:@Hue(seed.Query)">
+                    <span class="radio-cover"><span class="radio-tag">Radio</span><span class="radio-cover-name">@seed.Name</span></span>
+                    <span class="radio-tile-name">@seed.Name</span>
+                    <span class="radio-tile-sub">@seed.Why</span>
+                </a>
+            }
+        </div>
+    </section>
+
+    <section class="radio-sec" aria-label="Live radio" data-testid="live-radio">
+        <h2 class="k-h2">Live radio</h2>
+        <p class="radio-sub">Real stations, on air now@(country.Length > 0 ? ", near you first" : "").</p>
+        <div class="radio-filters">
+            <label class="radio-country">
+                <span class="sr-only">Country</span>
+                <select @bind="country" @bind:after="Load" aria-label="Country">
+                    <option value="">Everywhere</option>
+                    @foreach (var c in Countries) { <option value="@c.Code">@c.Name</option> }
+                </select>
+            </label>
+            <input class="radio-find" type="search" @bind="find" @bind:event="oninput" @bind:after="FindLater" aria-label="Find a station" placeholder="Find a station" />
+        </div>
+        <div class="radio-genres" role="radiogroup" aria-label="Genre">
+            <button role="radio" aria-checked="@(tag.Length == 0 ? "true" : "false")" class="k-btn-sm @(tag.Length == 0 ? "on" : "")" @onclick="() => Pick(string.Empty)">All</button>
+            @foreach (var g in LiveRadio.Genres)
+            {
+                <button role="radio" aria-checked="@(tag == g ? "true" : "false")" class="k-btn-sm @(tag == g ? "on" : "")" @onclick="() => Pick(g)">@Cap(g)</button>
+            }
+        </div>
+        @if (live is null) { <Skeleton Label="Finding stations…" /> }
+        else if (live.Count == 0) { <p class="radio-none" role="status">No stations found@(tag.Length > 0 ? " for " + Cap(tag) : "")@(country.Length > 0 ? " here. Try Everywhere." : ".")</p> }
+        else
+        {
+            <ul class="radio-live" aria-label="Live stations">
+                @foreach (var st in live.Take(shown))
+                {
+                    var on = Player.Current?.Path == LiveRadio.AsTrack(st).Path;
+                    <li class="radio-row @(on ? "on" : "")">
+                        <button class="radio-row-btn" @onclick="() => PlayLive(st)" aria-label="Play @st.Name">
+                            <span class="radio-logo" style="--rt-h:@Hue(st.Name)">
+                                @if (st.Favicon.Length > 0) { <img src="@st.Favicon" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" /> }
+                                <span aria-hidden="true">@Initial(st.Name)</span>
+                            </span>
+                            <span class="radio-row-text">
+                                <span class="radio-row-name">@st.Name</span>
+                                <span class="radio-row-sub">@string.Join(" · ", new[] { st.Country, string.Join(", ", st.Tags.Take(3)), st.Quality }.Where(x => x.Length > 0))</span>
+                            </span>
+                            @if (on) { <span class="radio-live-dot" role="status">On air</span> } else { <Icon Name="play" Size="20" /> }
+                        </button>
+                    </li>
+                }
+            </ul>
+            @if (live.Count > shown) { <button class="btn radio-more" @onclick="() => shown += 30">Show more stations</button> }
+        }
+    </section>
+</div>
+@code {
+    [Inject] IJSRuntime Js { get; set; } = default!;
+    [Inject] NavigationManager Nav { get; set; } = default!;
+    string make = "", country = "", tag = "", find = "";
+    IReadOnlyList<LiveRadio.Station>? live;
+    int shown = 30;
+    bool located;
+    CancellationTokenSource? cts;
+
+    public sealed record Seed(string Query, string Name, string Why);
+
+    /// <summary>The stations offered: the library's own most played artists and genres first, then a few themes for anyone.</summary>
+    List<Seed> Seeds()
+    {
+        var res = new List<Seed>();
+        foreach (var g in Lib.Songs.Where(t => t.Genre.Length > 0).GroupBy(t => t.Genre, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).Take(3))
+            res.Add(new(g.Key, Cap(g.Key) + " Radio", "From your " + g.Key + " and more like it"));
+        foreach (var a in Lib.Songs.GroupBy(t => t.Artist, StringComparer.OrdinalIgnoreCase).Where(g => g.Key.Length > 0).OrderByDescending(g => g.Count()).Take(3))
+            res.Add(new(a.Key, a.Key + " Radio", a.Key + " and artists like them"));
+        foreach (var (q, why) in new[] { ("GTA 6", "The game's stations, as fans list them"), ("Film soundtracks", "Big film scores and songs"), ("Workout", "Fast songs for the gym"), ("Chill", "Slow and easy") })
+            if (res.All(r => !r.Query.Equals(q, StringComparison.OrdinalIgnoreCase))) res.Add(new(q, q + " Radio", why));
+        return res;
+    }
+
+    void Make() { if (make.Trim().Length > 0) Nav.NavigateTo("/radio/station/" + Uri.EscapeDataString(make.Trim())); }
+
+    protected override async Task OnAfterRenderAsync(bool first)
+    {
+        if (!first || located) return;
+        located = true;
+        try { country = LiveRadio.CountryFromLocale(await Js.InvokeAsync<string>("flacie.deviceLocale")); } catch (Exception) { }
+        if (country.Length > 0 && Countries.All(c => c.Code != country)) Countries.Insert(0, (country, country));
+        await Load();
+    }
+
+    async Task Load()
+    {
+        cts?.Cancel(); cts = new CancellationTokenSource(); var ct = cts.Token;
+        live = null; shown = 30; StateHasChanged();
+        IReadOnlyList<LiveRadio.Station> got = AppHost.Radio is { } r ? await r.Live(country, tag, find.Trim(), ct) : [];
+        if (ct.IsCancellationRequested) return;
+        live = got; StateHasChanged();
+    }
+    Task Pick(string g) { tag = g; return Load(); }
+    async Task FindLater() { var f = find; await Task.Delay(400); if (f == find) await Load(); }
+
+    async Task PlayLive(LiveRadio.Station st) => await Player.Play([LiveRadio.AsTrack(st)], 0, "Live radio");
+
+    static string Cap(string s) => s.Length == 0 ? s : string.Join(' ', s.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(w => char.ToUpperInvariant(w[0]) + w[1..]));
+    static string Initial(string s) => s.FirstOrDefault(char.IsLetterOrDigit).ToString().ToUpperInvariant();
+    /// <summary>A steady colour for a name (the same station always gets the same cover).</summary>
+    public static int Hue(string s) { var h = 0; foreach (var c in s.ToLowerInvariant()) h = (h * 31 + c) % 360; return h; }
+
+    static readonly List<(string Code, string Name)> Countries = [("GB", "United Kingdom"), ("US", "United States"), ("IE", "Ireland"), ("CA", "Canada"), ("AU", "Australia"),
+        ("FR", "France"), ("DE", "Germany"), ("ES", "Spain"), ("IT", "Italy"), ("NL", "Netherlands"), ("JP", "Japan"), ("BR", "Brazil"), ("IN", "India"), ("JM", "Jamaica"), ("NG", "Nigeria")];
+
+    public override void Dispose() { cts?.Cancel(); base.Dispose(); }
+}

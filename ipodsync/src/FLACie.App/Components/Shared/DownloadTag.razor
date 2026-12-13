@@ -44,7 +44,9 @@
         // the match key is a few regular expressions: worked out again only when the song changed
         var id = Title + "\n" + Artist;
         if (id != keyFor) { keyFor = id; key = Title.Length == 0 ? "" : Matching.MatchKey(Title, Artist); }
-        cloudAddedMs = Track is { Source: TrackSource.Cloud } t ? t.AddedMs : 0;
+        // a live station is never "Recently downloaded"
+        cloudAddedMs = Track is { Source: TrackSource.Cloud } t && !LiveRadio.IsLive(t) ? t.AddedMs : 0;
+        if (Track is { } lt && LiveRadio.IsLive(lt)) key = "";
         if (!ReferenceEquals(subscribedTo, Session))
         {
             Unsubscribe();

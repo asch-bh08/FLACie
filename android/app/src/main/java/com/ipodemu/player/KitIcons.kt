@@ -56,6 +56,7 @@ object KitIcons {
         "plus" to Icon(listOf("M12 5v14M5 12h14"), false),
         "prev" to Icon(listOf("M19 5.5v13a1 1 0 0 1-1.55.83L8 13.8v4.7a1 1 0 0 1-2 0v-13a1 1 0 0 1 2 0v4.7l9.45-5.53A1 1 0 0 1 19 5.5z"), true),
         "queue" to Icon(listOf("M21 15V6M18.5 18a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM12 12H3M16 6H3M12 18H3"), false),
+        "radio" to Icon(listOf("M5.5 8h13a2.5 2.5 0 0 1 2.5 2.5v8a2.5 2.5 0 0 1 -2.5 2.5h-13a2.5 2.5 0 0 1 -2.5 -2.5v-8a2.5 2.5 0 0 1 2.5 -2.5z", "M7 8l11-5", "M6.4 14.5a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0 -5.2 0z", "M15 12.5h3M15 16.5h3"), false),
         "refresh" to Icon(listOf("M21 12a9 9 0 1 1-2.6-6.4", "M21 3v6h-6"), false),
         "repeat" to Icon(listOf("M17 1l4 4-4 4", "M3 11V9a4 4 0 0 1 4-4h14", "M7 23l-4-4 4-4", "M21 13v2a4 4 0 0 1-4 4H3"), false),
         "repeat-one" to Icon(listOf("M17 1l4 4-4 4", "M3 11V9a4 4 0 0 1 4-4h14", "M7 23l-4-4 4-4", "M21 13v2a4 4 0 0 1-4 4H3", "M11 10h1v4"), false),

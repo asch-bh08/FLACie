@@ -51,4 +51,49 @@ public class RadioStationsTests
         var pool = RadioStations.Pool([new WebPlaylist("deezer", "1", "x", WebPlaylistKind.Other, "", [new("Dreamer", "Livin' Joy"), new("Dreamer (7\" Mix)", "Livin' Joy")])], None);
         Assert.Single(pool);
     }
+
+    static Track Lib(string title, string artist) => new("/lib/" + title, title, artist, "Al", artist, 1, 1, 200_000, 2000, null, 0, TrackSource.Jellyfin);
+
+    [Fact]
+    public void a_station_plays_the_library_file_where_there_is_one_and_streams_the_rest()
+    {
+        var songs = new List<WebTrack> { new("One", "X", 180_000), new("Two & Three", "Y Z", 0), new("Four", "W") };
+        var q = RadioStations.Queue(songs, (t, a) => t == "Four" ? Lib(t, a) : null, onlyMine: false);
+        Assert.Equal(3, q.Count);
+        Assert.Equal("/api/stream?artist=X&title=One&dur=180", q[0].Path);
+        Assert.Equal(TrackSource.Cloud, q[0].Source);
+        Assert.Equal(180_000, q[0].DurationMs);
+        Assert.Equal("/api/stream?artist=Y%20Z&title=Two%20%26%20Three&dur=0", q[1].Path);
+        Assert.Equal("/lib/Four", q[2].Path);
+    }
+
+    [Fact]
+    public void only_songs_i_have_leaves_the_streams_out()
+    {
+        var songs = new List<WebTrack> { new("One", "X"), new("Four", "W") };
+        var q = RadioStations.Queue(songs, (t, a) => t == "Four" ? Lib(t, a) : null, onlyMine: true);
+        Assert.Equal(["/lib/Four"], q.Select(t => t.Path));
+    }
+
+    [Fact]
+    public void the_station_id_names_its_search()
+    {
+        Assert.Equal("gta 6", RadioStations.SeedOf("radio:gta-6"));
+        Assert.Equal("", RadioStations.SeedOf("nope"));
+    }
+
+    [Fact]
+    public void with_no_outside_lists_a_station_comes_from_the_library()
+    {
+        Track T(string title, string artist, string genre) => new("/l/" + title, title, artist, "Al", artist, 1, 1, 1000, 2000, null, 0, TrackSource.Jellyfin, Genre: genre);
+        var lib = new[] { T("a", "Drake", "Hip-Hop"), T("b", "Other", "Rock"), T("c", "Future", "Hip-Hop"), T("d", "Drake", "R&B") };
+        var hh = RadioStations.FromLibrary("hip hop", lib);
+        Assert.NotNull(hh);
+        Assert.Equal("Hip Hop Radio", hh!.Name);
+        Assert.Equal("radio:hip-hop", hh.Id);
+        Assert.Equal(["a", "c"], hh.Songs.Select(x => x.Title).OrderBy(x => x));
+        var dr = RadioStations.FromLibrary("drake", lib)!;
+        Assert.Equal(["a", "d"], dr.Songs.Select(x => x.Title).OrderBy(x => x));
+        Assert.Null(RadioStations.FromLibrary("jazz", lib));
+    }
 }

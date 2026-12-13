@@ -1,0 +1,84 @@
+using FLACie.Core;
+using Xunit;
+
+public class LiveRadioTests
+{
+    const string Json = """
+    [
+      {"stationuuid":"a1","name":"  Capital London ","url":"http://x/cap","url_resolved":"https://x/cap.mp3","homepage":"https://cap","favicon":"https://cap/i.png",
+       "tags":"pop,hits,top 40","country":"The United Kingdom Of Great Britain And Northern Ireland","countrycode":"GB","language":"english","codec":"MP3","bitrate":128,"votes":900,"clickcount":50,"lastcheckok":1},
+      {"stationuuid":"b2","name":"Radio FIP","url":"https://fip","url_resolved":"https://fip/hls","favicon":"","tags":"jazz,eclectic","country":"France","countrycode":"FR",
+       "language":"french","codec":"AAC","bitrate":192,"votes":5000,"clickcount":10,"lastcheckok":1},
+      {"stationuuid":"c3","name":"Dead FM","url":"http://dead","url_resolved":"http://dead","tags":"","country":"","countrycode":"GB","language":"","codec":"MP3","bitrate":0,"votes":1,"lastcheckok":0},
+      {"stationuuid":"d4","name":"BBC Radio 6 Music","url":"http://bbc6","url_resolved":"http://bbc6/aac","favicon":"https://bbc/6.png","tags":"indie,alternative,bbc","country":"The United Kingdom Of Great Britain And Northern Ireland",
+       "countrycode":"GB","language":"english","codec":"AAC","bitrate":320,"votes":2000,"lastcheckok":1},
+      {"stationuuid":"","name":"No id","url_resolved":"http://n","countrycode":"GB","lastcheckok":1},
+      {"stationuuid":"e5","name":"Capital London","url_resolved":"https://x/cap2.mp3","countrycode":"GB","votes":3,"lastcheckok":1}
+    ]
+    """;
+
+    [Fact]
+    public void Parses_working_stations_with_tidy_fields()
+    {
+        var s = LiveRadio.Parse(Json);
+        Assert.Equal(["a1", "b2", "d4"], s.Select(x => x.Id).ToArray());   // broken, id-less and same-name copies go
+        var cap = s[0];
+        Assert.Equal("Capital London", cap.Name);
+        Assert.Equal("https://x/cap.mp3", cap.Url);
+        Assert.Equal(["pop", "hits", "top 40"], cap.Tags);
+        Assert.Equal("United Kingdom", cap.Country);   // the long official name said plainly
+        Assert.Equal("MP3 128 kbps", cap.Quality);
+        Assert.Equal("", s[1].Favicon);
+    }
+
+    [Fact]
+    public void Near_you_first_then_most_liked()
+    {
+        var s = LiveRadio.Order(LiveRadio.Parse(Json), "gb");
+        Assert.Equal(["d4", "a1", "b2"], s.Select(x => x.Id).ToArray());
+    }
+
+    [Fact]
+    public void Filters_by_tag_language_and_name()
+    {
+        var s = LiveRadio.Parse(Json);
+        Assert.Equal(["b2"], LiveRadio.Filter(s, tag: "Jazz").Select(x => x.Id).ToArray());
+        Assert.Equal(["a1", "d4"], LiveRadio.Filter(s, language: "English").Select(x => x.Id).ToArray());
+        Assert.Equal(["d4"], LiveRadio.Filter(s, query: "6 music").Select(x => x.Id).ToArray());
+        Assert.Equal(["a1", "d4"], LiveRadio.Filter(s, country: "GB").Select(x => x.Id).ToArray());
+    }
+
+    [Fact]
+    public void Country_from_the_device_language()
+    {
+        Assert.Equal("GB", LiveRadio.CountryFromLocale("en-GB"));
+        Assert.Equal("US", LiveRadio.CountryFromLocale("en_us"));
+        Assert.Equal("", LiveRadio.CountryFromLocale("en"));
+        Assert.Equal("", LiveRadio.CountryFromLocale(null));
+    }
+
+    [Fact]
+    public void The_search_address_asks_for_working_stations_only()
+    {
+        var u = LiveRadio.SearchPath("GB", tag: "jazz", name: "fm & co");
+        Assert.StartsWith("/json/stations/search?", u);
+        Assert.Contains("countrycode=GB", u);
+        Assert.Contains("hidebroken=true", u);
+        Assert.Contains("tag=jazz", u);
+        Assert.Contains("name=fm%20%26%20co", u);
+        Assert.Contains("order=votes", u);
+    }
+
+    [Fact]
+    public void A_live_station_plays_as_an_endless_track()
+    {
+        var st = LiveRadio.Parse(Json)[0];
+        var t = LiveRadio.AsTrack(st);
+        Assert.Equal("/api/radio/live/a1", t.Path);
+        Assert.Equal("Capital London", t.Title);
+        Assert.Equal("Live radio · United Kingdom", t.Artist);
+        Assert.Equal(0, t.DurationMs);
+        Assert.True(LiveRadio.IsLive(t));
+        Assert.False(LiveRadio.IsLive(t with { Path = "/api/stream?x" }));
+    }
+}

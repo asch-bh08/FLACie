@@ -55,6 +55,7 @@
                 @if (AppHost.Server) { <a role="menuitem" class="k-slot" href="/account" @onclick="() => open = false"><Icon Name="artists" Size="22" /><span>Account</span></a> }
                 <a role="menuitem" class="k-slot" href="/settings" @onclick="() => open = false"><Icon Name="settings" Size="22" /><span>Settings</span></a>
                 @* on a phone the bottom bar has only the main places: these come here instead *@
+                <a role="menuitem" class="k-slot" href="/radio" @onclick="() => open = false"><Icon Name="radio" Size="22" /><span>Radio</span></a>
                 @if (AppHost.Server)
                 {
                     <a role="menuitem" class="k-slot am-phone" href="/devices" @onclick="() => open = false"><Icon Name="devices" Size="22" /><span>Devices</span></a>

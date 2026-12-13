@@ -44,7 +44,8 @@ Nothing is "known" until it's in one of these and pushed. A chat is not a record
 
 ## Unattended nights (owner AFK)
 0. RULE 0 still applies, and every ask the owner leaves is logged first.
-1. Unless the owner said otherwise: web only, with no phone code and no betas. Keep-awake on (request_keep_awake until "session_idle"). Auto permission mode, Remote Control on, and your own watchdog cron (CLAUDE.md).
+1. **Night of 13-14 Dec (queue 1c9): phone AND web tonight, matching; betas (smoke 29/29 first) and web deploys as many as needed; a beta out by morning.
+   First the Radio rework and the Now Playing bar rework (both apps), then the rest of the queue.** Other nights, unless the owner said otherwise: web only, with no phone code and no betas. Keep-awake on (request_keep_awake until "session_idle"). Auto permission mode, Remote Control on, and your own watchdog cron (CLAUDE.md).
 2. One item at a time: a failing test first, the fix, then that item's tests, its Playwright specs and those of every page touched. All green, then commit and push.
 3. Deploy at most every 2 items, from a pushed commit. After a deploy, `docker ps --filter name=flacie-web` must say Up and healthz must answer.
    Otherwise roll back at once (CLAUDE.md "Rollback").

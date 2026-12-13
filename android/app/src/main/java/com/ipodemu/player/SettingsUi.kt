@@ -166,11 +166,7 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                         SettingRow("Download favourites automatically", if (prefs.offlineAutoFavorites) "On" else "Off", toggle = true, desc = "Every song you heart is kept on this phone so it plays with no signal") { prefs.offlineAutoFavorites = !prefs.offlineAutoFavorites; app.offlineSyncSoon() }
                         SettingRow("Streaming quality", desc = "Automatic and Always full play the original file. Data saver plays a smaller copy.", choices = listOf("Automatic", "Always full", "Data saver"), picked = prefs.streamQuality.coerceIn(0, 2), onPick = { prefs.streamQuality = it })
                         SettingRow("Lyrics in the car", if (prefs.lyricsInCar) "On" else "Off", toggle = true, desc = "Android Auto shows the line being sung in place of the artist (the DJ's words still come first)") { prefs.lyricsInCar = !prefs.lyricsInCar }
-                        SettingRow("Equalizer", prefs.eq, chevron = true) {
-                            nav.sheet = SheetSpec("Equalizer", prefs.eq, com.ipodemu.playback.PlayerController.EQ_NAMES.map { n ->
-                                SheetItem(if (prefs.eq == n) "$n  (on)" else n, if (prefs.eq == n) Glyph.CHECK else Glyph.LIST) { prefs.eq = n; app.player.applyEq() }
-                            })
-                        }
+                        SettingRow("Equaliser", com.ipodemu.playback.SharedEq.read(prefs.eqBands)?.let { com.ipodemu.playback.SharedEq.nameOf(it) } ?: "Flat", chevron = true) { nav.sheet = eqSheet(app) }
                         SettingRow("Fade between songs", desc = "The end of a song fades into the next. Not between the tracks of one album.", choices = com.ipodemu.playback.FadeBetween.CHOICES.map { if (it == 0) "Off" else "$it s" },
                             picked = com.ipodemu.playback.FadeBetween.CHOICES.indexOf(prefs.fadeSecs), onPick = { prefs.fadeSecs = com.ipodemu.playback.FadeBetween.CHOICES[it]; app.player.applyFade() })
                         SettingRow("Even out volume", if (prefs.levelVolume) "On" else "Off", toggle = true) { prefs.levelVolume = !prefs.levelVolume; app.player.applyLeveling() }

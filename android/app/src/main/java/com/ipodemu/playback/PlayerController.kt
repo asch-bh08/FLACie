@@ -1514,12 +1514,16 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     fun applyEq() {
         try {
             equalizer?.release(); equalizer = null
-            val curve = EQ_PRESETS[prefs.eq] ?: return
+            // the shared five bands when set (SharedEq, as the web's); else an older named preset from before them
+            val shared = SharedEq.read(prefs.eqBands)
+            if (shared != null && shared.all { it == 0 }) return
+            val curve = shared?.let { b -> FloatArray(5) { b[it].toFloat() } } ?: EQ_PRESETS[prefs.eq] ?: return
+            val ref = if (shared != null) SharedEq.HZ else REF_HZ
             val eq = Equalizer(0, exo.audioSessionId)
             val range = eq.bandLevelRange
             for (b in 0 until eq.numberOfBands) {
                 val hz = eq.getCenterFreq(b.toShort()) / 1000f
-                val db = interp(curve, hz)
+                val db = interp(curve, hz, ref)
                 eq.setBandLevel(b.toShort(), (db * 100).toInt().coerceIn(range[0].toInt(), range[1].toInt()).toShort())
             }
             eq.enabled = true
@@ -1527,10 +1531,10 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         } catch (_: Exception) { equalizer = null }
     }
 
-    private fun interp(g: FloatArray, hz: Float): Float {
-        val x = ln(hz.coerceIn(REF_HZ.first(), REF_HZ.last()))
-        for (i in 0 until REF_HZ.size - 1) {
-            val a = ln(REF_HZ[i]); val b = ln(REF_HZ[i + 1])
+    private fun interp(g: FloatArray, hz: Float, ref: FloatArray = REF_HZ): Float {
+        val x = ln(hz.coerceIn(ref.first(), ref.last()))
+        for (i in 0 until ref.size - 1) {
+            val a = ln(ref[i]); val b = ln(ref[i + 1])
             if (x <= b) return g[i] + (g[i + 1] - g[i]) * ((x - a) / (b - a))
         }
         return g.last()

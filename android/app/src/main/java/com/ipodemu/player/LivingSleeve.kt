@@ -1504,7 +1504,7 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
                 MoreRow("Speed", { GaugeIcon(it) }, com.ipodemu.playback.SpeedPolicy.label(app.player.speed), true, close { nav.sheet = speedSheet(app) }),
                 MoreRow("Sleep timer", { MoonIcon(it) }, sleepStatus(app), true, close { nav.sheet = sleepSheet(app) }),
                 MoreRow("Sound", { GlyphIcon(Glyph.WAVE, Modifier.size(24.dp), it) }, soundLabel(app), true, close { nav.sheet = soundSheet(app) }),
-                MoreRow("Equaliser", { GlyphIcon(Glyph.EQ, Modifier.size(24.dp), it) }, app.prefs.eq, true, close { nav.sheet = eqSheet(app) }),
+                MoreRow("Equaliser", { GlyphIcon(Glyph.EQ, Modifier.size(24.dp), it) }, com.ipodemu.playback.SharedEq.read(app.prefs.eqBands)?.let { com.ipodemu.playback.SharedEq.nameOf(it) } ?: "Flat", true, close { nav.sheet = eqSheet(app) }),
                 // as the web bar's More (parity list 1j: the phone could only tuck the bar away, nothing closed the player)
                 MoreRow("Stop playing", { GlyphIcon(Glyph.CLOSE, Modifier.size(24.dp), it) }, "Close the player", false, close { nav.nowPlaying = false; app.player.clearQueue() }),
             )

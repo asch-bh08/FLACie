@@ -322,9 +322,6 @@ fun djLabel(on: Boolean) = if (on) "DJ on for this queue" else "DJ off for this 
 /** The DJ button's long press: its settings (Settings opens at the DJ section). */
 fun openDjSettings(nav: PlayerNav) { nav.nowPlaying = false; nav.settingsSection = "dj"; nav.push(Screen.Settings) }
 
-fun eqSheet(app: com.ipodemu.App) = SheetSpec("Equalizer", app.prefs.eq, PlayerController.EQ_NAMES.map { n ->
-    SheetItem(n, Glyph.VOLUME, selected = app.prefs.eq == n) { app.prefs.eq = n; app.player.applyEq() }
-})
 
 fun sleepSheet(app: com.ipodemu.App): SheetSpec {
     val p = app.player

@@ -193,4 +193,16 @@ public sealed class RemixTests : IDisposable
         }
         static HttpResponseMessage Json(string s) => new(HttpStatusCode.OK) { Content = new StringContent(s, Encoding.UTF8, "application/json") };
     }
+
+    // (owner, 13 Dec: "not a library path" on every style of an upgraded Hi-Res song): a song FLACie filed itself is named /file?path=/music/...;
+    // the helper refuses a path that starts with "/", so the path is always given relative to the disk
+    [Theory]
+    [InlineData("https://mover.test/file?path=%2Fmusic%2FBasic%20Element%2Fa.flac", "music/Basic Element/a.flac")]
+    [InlineData("https://mover.test/file?path=music%2Fa.flac", "music/a.flac")]
+    public void A_filed_songs_path_is_relative_to_the_disk(string path, string want)
+    {
+        var paths = new LibraryCleanupRun(_ => null, _ => null!, "/music-root", null, () => DateTime.UtcNow);
+        var t = new Track(path, "A", "B", "C", "B", 1, 1, 1000, 0, null, 0, TrackSource.Nas);
+        Assert.Equal(want, paths.MoverPath(t));
+    }
 }

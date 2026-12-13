@@ -45,7 +45,7 @@ Tick each item and note its commit as it lands.
 - [ ] E2. Now Playing layout C + A's buttons (0u), with the VU seek bar fitting.
 - [x] E3. (already so: Downloads admin-only on web + phone; lists fetch on open) Downloads (0v): no page for non-admins on either app. Collections auto-fetch their songs on open.
 - [x] E4. Radio (0s): themed stations on Home. Pull from Spotify if a key exists, else self-made or public sources. Plus live radio via radio-browser.info, nearest first by device country, with filters. — DONE 03:30 web + phone (Radio page, station page, live radio); Home row still to add with E1.
-- [ ] E5. Recommendations per account from the server (0y). Rush skips and skipped favourites don't count. Data is backed up and never wiped.
+- [x] E5. (13 Dec 13:30: server recs per account already; rush/fav skips in Recommender; ListenLog backups; phone sign-out now keeps unsent listens) Recommendations per account from the server (0y). Rush skips and skipped favourites don't count. Data is backed up and never wiped.
 - [x] E6. (063a3efd: a tap no longer queues behind the sweep; it was sent ~48 s late) The download wait the owner reported (1a0). Hi-Res-first look-ahead is not a tap; find the 10 s.
 - [ ] E7. Soulseek: watch it. Pacing is live (670abc72), and the watchdog reattaches its network.
 

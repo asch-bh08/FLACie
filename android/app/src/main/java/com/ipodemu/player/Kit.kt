@@ -476,9 +476,12 @@ fun Switch(on: Boolean, modifier: Modifier = Modifier, accent: Color? = null) {
     val sc = LocalScheme.current
     // the knob springs across with the one spring (a touch over, then rest) and the track eases to its colour (the overhaul, 10 Dec)
     val x by animateDpAsState(if (on) 20.dp else 2.dp, if (Tweaks.motion) moveSpring(androidx.compose.ui.unit.Dp.VisibilityThreshold) else snap(), label = "knob")
-    val track by androidx.compose.animation.animateColorAsState(if (on) accent ?: sc.accent else Kit.surface3, tween(Moves.ms(Moves.EASE_MS, Tweaks.motion), easing = MoveEase), label = "track")
-    Box(modifier.size(width = 44.dp, height = 26.dp).clip(RoundedCornerShape(13.dp)).background(track)) {
-        Box(Modifier.padding(start = x, top = 2.dp).size(22.dp).clip(CircleShape).background(Color.White))
+    val track by androidx.compose.animation.animateColorAsState(if (on) accent ?: sc.accent else Color.Transparent, tween(Moves.ms(Moves.EASE_MS, Tweaks.motion), easing = MoveEase), label = "track")
+    // clearly on or off (owner, 13 Dec, plan D8): on is the accent with a white knob; off is an outlined track with a dim knob
+    val knob by androidx.compose.animation.animateColorAsState(if (on) Color.White else sc.onBgDim, tween(Moves.ms(Moves.EASE_MS, Tweaks.motion), easing = MoveEase), label = "knob-c")
+    Box(modifier.size(width = 44.dp, height = 26.dp).clip(RoundedCornerShape(13.dp)).background(track)
+        .border(2.dp, if (on) Color.Transparent else sc.onBgDim.copy(alpha = .6f), RoundedCornerShape(13.dp))) {
+        Box(Modifier.padding(start = x, top = 2.dp).size(22.dp).padding(if (on) 0.dp else 3.dp).clip(CircleShape).background(knob))
     }
 }
 
@@ -521,7 +524,8 @@ fun plainSheetColours(): SheetColours {
  * sheet (its rows' scroll reports to it), its height under [capDp] and [pull] into its translationY. A short menu simply takes its own height.
  */
 class SheetRise internal constructor(private val halfPx: Float, private val fullPx: Float, private val closeAt: Float, private val density: androidx.compose.ui.unit.Density, private val onDismiss: () -> Unit) {
-    var cap by androidx.compose.runtime.mutableFloatStateOf(halfPx); private set
+    // menus open at full height with nothing cut off (owner, 13 Dec, plan B3): as tall as their rows, up to [full] of the screen
+    var cap by androidx.compose.runtime.mutableFloatStateOf(fullPx); private set
     var pull by androidx.compose.runtime.mutableFloatStateOf(0f); private set
     val capDp get() = with(density) { cap.toDp() }
 
@@ -533,7 +537,7 @@ class SheetRise internal constructor(private val halfPx: Float, private val full
     private val ends = HashMap<Int, Float>()
     private fun fit() {
         if (moved) return
-        val best = ends.values.map { it + headPx }.filter { it + gapPx <= halfPx }.maxOrNull() ?: return
+        val best = ends.values.map { it + headPx }.filter { it + gapPx <= fullPx }.maxOrNull() ?: return
         cap = best + gapPx
     }
     /** A sheet with its own body (the DJ panel) has no rows to measure: it opens at the half height. Fitting to its title row alone opened it

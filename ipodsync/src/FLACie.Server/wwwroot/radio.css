@@ -62,3 +62,7 @@
 .radio-badge.stream { color: var(--k-fmt-hires); background: color-mix(in srgb, var(--k-fmt-hires) 14%, transparent); }
 @media (max-width: 560px) { .radio-badge { display: none; } .radio-station-head { align-items: flex-start; } }
 @media (prefers-reduced-motion: reduce) { .radio-cover, .radio-row-btn, .radio-song, .radio-cover.big, .radio-live-dot::before { animation: none; transition: none; } }
+/* Home's radio row: the station covers in the row's own sideways scroll */
+.radio-row-tiles { display: flex; gap: 16px; overflow-x: auto; scrollbar-width: none; padding: 6px 2px 12px; }
+.radio-row-tiles .radio-tile { flex: none; width: 168px; }
+@media (max-width: 720px) { .radio-row-tiles .radio-tile { width: 140px; } }

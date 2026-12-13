@@ -64,3 +64,19 @@ test('Radio is one tap from the menu', async ({ page }) => {
   await page.locator('.rail-extra').getByRole('link', { name: 'Radio' }).click();
   await expect(page).toHaveURL(/\/radio$/);
 });
+
+for (const [w, h] of [[1440, 900], [390, 844]] as const) {
+  test(`Home has a Radio row that opens a station (${w}x${h})`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await signIn(page);
+    await page.goto('/');
+    const row = page.locator('section.radio-shelf');
+    await expect(row.locator('.radio-tile').first()).toBeAttached({ timeout: 20_000 });
+    await page.waitForTimeout(1500);   // (Home's rows settle)
+    const tiles = row.locator('.radio-tile');
+    expect(await tiles.count()).toBeGreaterThanOrEqual(3);
+    await expect(row.getByRole('link', { name: 'See all' })).toHaveAttribute('href', '/radio');
+    await tiles.first().click();
+    await expect(page.locator('.radio-station-head h1')).toBeVisible({ timeout: 30_000 });
+  });
+}

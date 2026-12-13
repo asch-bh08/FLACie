@@ -91,6 +91,8 @@ class LiveRadioTest {
 
     @Test fun the_servers_now_answer() {
         assertEquals(LiveRadio.OnAir("Madonna", "Angel"), LiveRadio.parseNow("""{"artist":"Madonna","title":"Angel"}"""))
+        // the catalog's cover of the song on air, for the lock screen and the notification (owner, 13 Dec: "fix it all")
+        assertEquals(LiveRadio.OnAir("Kolter", "Trapped", "https://cdn/x.jpg"), LiveRadio.parseNow("""{"artist":"Kolter","title":"Trapped","art":"/art/k","artUrl":"https://cdn/x.jpg"}"""))
         assertEquals(null, LiveRadio.parseNow(""))   // 204: the station hasn't said
         assertEquals(null, LiveRadio.parseNow("""{"artist":"","title":""}"""))
         assertEquals(null, LiveRadio.parseNow("not json"))

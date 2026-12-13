@@ -123,7 +123,7 @@ internal fun rememberStationCovers(query: String): List<String> {
 internal fun radioSeeds(songs: List<Track>): List<Triple<String, String, String>> = buildList {
     songs.filter { it.genre.isNotEmpty() }.groupBy { it.genre.lowercase() }.entries.sortedByDescending { it.value.size }.take(3)
         .forEach { (_, g) -> val n = g[0].genre; add(Triple(n, cap(n) + " Radio", "From your $n and more like it")) }
-    songs.filter { it.artist.isNotEmpty() }.groupBy { it.artist.lowercase() }.entries.sortedByDescending { it.value.size }.take(3)
+    songs.filter { it.artist.isNotEmpty() && !it.artist.contains("various", ignoreCase = true) }.groupBy { it.artist.lowercase() }.entries.sortedByDescending { it.value.size }.take(3)
         .forEach { (_, g) -> val n = g[0].artist; add(Triple(n, "$n Radio", "$n and artists like them")) }
     for ((q, why) in listOf("GTA 6" to "The game's stations, as fans list them", "Film soundtracks" to "Big film scores and songs", "Workout" to "Fast songs for the gym", "Chill" to "Slow and easy"))
         if (none { it.first.equals(q, true) }) add(Triple(q, "$q Radio", why))

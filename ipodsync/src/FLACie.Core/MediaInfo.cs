@@ -17,7 +17,18 @@ public sealed record MediaInfo(string Container, string Codec, int BitrateKbps, 
     public bool Known => SampleRateHz > 0 || BitDepth > 0 || BitrateKbps > 0;
 
     /// <summary>"FLAC", "MP3" ... for a badge.</summary>
-    public string Format => (Codec.Length > 0 ? Codec : Container).ToUpperInvariant() switch { "MPEG" or "MPEGAUDIO" => "MP3", "AAC" => "AAC", var f => f };
+    /// <summary>The format's plain name, as people know it: a raw codec ("pcm_s16le", "wmav2", "dsd_lsbf") never shows (owner, 12 Dec: "wtrf is thast labe").</summary>
+    public string Format => PlainFormat(Codec, Container);
+
+    public static string PlainFormat(string codec, string container)
+    {
+        var c = (codec ?? "").ToLowerInvariant(); var k = (container ?? "").ToLowerInvariant();
+        if (c.StartsWith("pcm", StringComparison.Ordinal)) return k is "aiff" or "aif" || c.EndsWith("be", StringComparison.Ordinal) ? "AIFF" : "WAV";
+        if (c.StartsWith("wma", StringComparison.Ordinal)) return "WMA";
+        if (c.StartsWith("dsd", StringComparison.Ordinal)) return "DSD";
+        var f = (c.Length > 0 ? c : k).ToUpperInvariant();
+        return f switch { "MPEG" or "MPEGAUDIO" or "MP3FLOAT" => "MP3", "VORBIS" => "OGG", _ => f.Replace('_', ' ') };
+    }
 
     /// <summary>"Hi-Res Lossless", "Lossless", "High quality" ... in one phrase.</summary>
     public string Tier => Lossless ? (HiRes ? "Hi-Res Lossless" : "Lossless") : BitrateKbps >= 256 ? "High quality" : BitrateKbps > 0 ? "Standard quality" : "";

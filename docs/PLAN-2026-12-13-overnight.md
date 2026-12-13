@@ -13,7 +13,7 @@ The owner's words are logged in docs/HANDOVER-RULES-AND-QUEUE.md, item 1a3. Clau
 Tick each item and note its commit as it lands.
 
 ## A. Search (0x)
-- [ ] A1. Plain format labels everywhere. A raw codec such as PCM_S16LE becomes WAV (also covers PCM_S24LE, ALAC, etc.). Web chip/bar and phone.
+- [x] A1. (done, see commit "Plain format names") Plain format labels everywhere. A raw codec such as PCM_S16LE becomes WAV (also covers PCM_S24LE, ALAC, etc.). Web chip/bar and phone.
 - [ ] A2. Web 50/50: the Top result sits beside the songs, so songs are on the first screen. Phone the same.
 - [ ] A3. The Top result is the best-known version (catalog popularity). The library never decides, and exact-title obscure covers never win.
 - [ ] A4. Suggestions while typing (Spotify-style) on web and phone. Rows are one line, with no "Enter" hint on touch.

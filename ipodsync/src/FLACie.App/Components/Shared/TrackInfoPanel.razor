@@ -64,7 +64,7 @@ else
             <dl class="kv">
                 <dt>Source</dt><dd><span class="badge @Track.Source.ToString().ToLowerInvariant()" title="@(Track.Source == TrackSource.Cloud ? SourceLabel.StreamingHint : "Where this song is played from")">@(Track.Source == TrackSource.Cloud ? SourceLabel.StreamingFromNewDownload : Info.Source)</span></dd>
                 <dt>Came from</dt><dd>@Origin</dd>
-                @if (Info.Codec.Length > 0) { <dt>Codec</dt><dd>@Info.Codec.ToUpperInvariant()@(Info.Container.Length > 0 && !string.Equals(Info.Container, Info.Codec, StringComparison.OrdinalIgnoreCase) ? " in " + Info.Container.ToUpperInvariant() : "")</dd> }
+                @if (Info.Codec.Length > 0) { <dt>Codec</dt><dd>@Info.Format@(Info.Container.Length > 0 && MediaInfo.PlainFormat("", Info.Container) != Info.Format ? " in " + MediaInfo.PlainFormat("", Info.Container) : "")</dd> }
                 @if (Info.SizeBytes > 0) { <dt>Size</dt><dd>@Size(Info.SizeBytes)</dd> }
                 @if (Info.Path.Length > 0) { <dt>Location</dt><dd class="path">@Info.Path</dd> }
                 <dt>Playing</dt><dd>@(Converted ? "Converted to MP3 by your server, because browsers can't play " + Info.Format + " files" : Track.Source == TrackSource.Cloud ? "Streaming from new download: played straight from your server until your library picks it up. Original file, not converted." : "Original file, streamed without converting")</dd>

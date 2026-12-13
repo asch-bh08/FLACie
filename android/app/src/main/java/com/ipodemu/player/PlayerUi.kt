@@ -3024,14 +3024,16 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                 }
                 com.ipodemu.library.SearchLayout.Section.SONGS -> {
                     item { SectionHeader("Songs") }
-                    val shown = if (songsExpanded || only == "songs" || picks != null) libSongs else libSongs.take(4)
+                    // under the Top result: the first few songs, then See all songs (the Songs view), as the web's 50/50 (owner, 12 Dec)
+                    val side = showTop && only == "" && picks == null
+                    val shown = if (side) libSongs.take(com.ipodemu.library.SearchLayout.SIDE_ROWS) else if (songsExpanded || only == "songs" || picks != null) libSongs else libSongs.take(4)
                     if (mixing) {
                         // one list (owner, 10 Dec: "nah merge them but still make it obvious which is local"): the library's songs and the catalog's
                         // by how well each matches (MixedResults, as the web), the library's marked (mark B); rows already on screen stay put
                         val merged = com.ipodemu.library.MixedResults.merge<Any>(q, shown, webRows,
                             { o -> if (o is Track) Triple(o.title, o.artist, o.album) else (o as com.ipodemu.library.WebCatalog.Song).let { Triple(it.title, it.artist, it.album) } }, pinned,
                             durationMs = { o -> if (o is Track) o.durationMs else (o as com.ipodemu.library.WebCatalog.Song).durationMs })
-                        itemsIndexed(merged, key = { i, r -> "m" + r.key }) { i, r ->
+                        itemsIndexed(if (side) merged.take(com.ipodemu.library.SearchLayout.SIDE_ROWS) else merged, key = { i, r -> "m" + r.key }) { i, r ->
                             val o = r.item
                             if (o is Track) Box(Modifier.riseFirstTime("s$i${o.path}", i)) { TrackRow(o, nav, snap, onPlay = { app.player.play(listOf(o), 0, null, from = "search") }, kind = "Song", owned = true) }
                             else Box(Modifier.riseFirstTime("m${r.key}", i)) { webSongRow(o as com.ipodemu.library.WebCatalog.Song) }
@@ -3041,7 +3043,8 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                         Box(Modifier.riseFirstTime("s$i${t.path}", i)) { TrackRow(t, nav, snap, onPlay = { app.player.play(listOf(t), 0, null, from = "search") }, sheetExtra = listOf(SheetItem("Select songs", Glyph.CHECK, group = SongMenuGroups.MORE) { picks = PickSet().toggle(id) }),
                             picked = picks?.contains(id), onPick = { picks = (picks ?: PickSet()).toggle(id) }, kind = "Song", owned = true) }
                     }
-                    if (!songsExpanded && only != "songs" && picks == null && libSongs.size > 4) item { ShowMoreRow(libSongs.size - 4) { songsExpanded = true } }
+                    if (side) item(key = "seeallsongs") { ShowMoreRow(0, label = "See all songs") { only = "songs" } }
+                    else if (!songsExpanded && only != "songs" && picks == null && libSongs.size > 4) item { ShowMoreRow(libSongs.size - 4) { songsExpanded = true } }
                     // and back, as the web's "Show fewer songs" (parity list 1j)
                     else if (songsExpanded && only != "songs" && picks == null && libSongs.size > 4) item { ShowMoreRow(0, label = "Show fewer songs") { songsExpanded = false } }
                 }

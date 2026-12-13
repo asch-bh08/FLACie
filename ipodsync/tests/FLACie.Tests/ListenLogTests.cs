@@ -70,6 +70,22 @@ public class ListenLogTests : IDisposable
         Assert.Equal(2, store.Read(me).Count);
     }
 
+    // queue 0y (owner, 12 Dec): every account's listening data is protected. Before Thin rewrites the log, the log as it was is kept as a
+    // dated copy (the newest few are kept), so nothing a clean-up does can lose it.
+    [Fact] public void Thin_keeps_a_dated_copy_of_the_log_as_it_was_first()
+    {
+        var now = new DateTime(2026, 10, 25, 12, 0, 0, DateTimeKind.Utc);
+        var store = new ListenLogStore(new DataPaths(dir));
+        store.Append(me, [Play("o1", Ms(now.AddDays(-400)), 100), Play("new", Ms(now.AddDays(-2)), 70)]);
+        var before = File.ReadAllText(LogFile());
+        store.Thin(me, now);
+        var copy = Path.Combine(dir, "listen", "backup", "ann.2026-10-25.jsonl");
+        Assert.True(File.Exists(copy));
+        Assert.Equal(before, File.ReadAllText(copy));
+        for (var d = 1; d <= 12; d++) { store.Append(me, [Play("x" + d, Ms(now.AddDays(d - 400)), 10)]); store.Thin(me, now.AddDays(d)); }
+        Assert.Equal(ListenLogStore.BackupsKept, Directory.GetFiles(Path.Combine(dir, "listen", "backup"), "ann.*.jsonl").Length);
+    }
+
     [Fact] public void Append_after_a_torn_last_line_starts_on_a_new_line()
     {
         var store = new ListenLogStore(new DataPaths(dir));

@@ -36,18 +36,24 @@ object SearchLayout {
             "downloadable" -> { if (webAlbums) out += Section.WEB_ALBUMS; if (download) out += Section.DOWNLOAD }
             else -> {
                 if (top) out += Section.TOP
+                // owner, 12 Dec ("…"): the first [SIDE_ROWS] songs straight under the Top result (the web
+                // puts them beside it, 50/50), every song one tap away under See all songs
+                if (top && songs) out += Section.SONGS
                 for (k in kindOrder(topKind, mood || !top)) when (k) {
                     "albums" -> { if (albums) out += Section.ALBUMS; if (webAlbums) out += Section.WEB_ALBUMS }
                     "playlists" -> { if (playlists) out += Section.PLAYLISTS; if (made) out += Section.MADE }
                     "artists" -> if (artists) out += Section.ARTISTS
                     "versions" -> if (versions) out += Section.VERSIONS
                 }
-                if (songs) out += Section.SONGS
+                if (songs && !top) out += Section.SONGS
                 if (download) out += Section.DOWNLOAD
             }
         }
         return out
     }
+
+    /** Songs under the Top result before See all songs: the web's ResultSections.SideRows. */
+    const val SIDE_ROWS = 5
 
     /** What the Top result is: the best match of any kind (owner, 26 Nov: "…"). The web's SearchLayout.PickTop. */
     enum class TopKind { NONE, ARTIST, ALBUM, PLAYLIST, SONG }

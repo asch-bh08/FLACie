@@ -20,12 +20,17 @@ class SearchLayoutTest {
     @Test fun theTopResultComesFirstThenTheKindsThenOneSongsList() {
         val order = SearchLayout.order(top = true, songs = true, artists = true, albums = true, playlists = true, made = true, download = true,
             topKind = SearchLayout.TopKind.SONG, versions = true, webAlbums = true)
-        assertEquals(listOf(TOP, VERSIONS, ALBUMS, WEB_ALBUMS, ARTISTS, PLAYLISTS, MADE, SONGS, DOWNLOAD), order)
+        // owner, 12 Dec ("…"): the first songs come straight under the Top result, as the web's 50/50
+        assertEquals(listOf(TOP, SONGS, VERSIONS, ALBUMS, WEB_ALBUMS, ARTISTS, PLAYLISTS, MADE, DOWNLOAD), order)
     }
 
     @Test fun anAlbumSearchShowsMoreAlbumsThenTheArtist() {
         val order = SearchLayout.order(top = true, songs = true, artists = true, albums = true, playlists = true, made = false, download = false, topKind = SearchLayout.TopKind.ALBUM)
-        assertEquals(listOf(TOP, ALBUMS, ARTISTS, PLAYLISTS, SONGS), order)
+        assertEquals(listOf(TOP, SONGS, ALBUMS, ARTISTS, PLAYLISTS), order)
+    }
+
+    @Test fun underTheTopResultOnlyTheFirstFiveSongsShowWithSeeAll() {
+        assertEquals(5, SearchLayout.SIDE_ROWS)
     }
 
     @Test fun theKindOrderMatchesTheWeb() {

@@ -1,6 +1,11 @@
 # Team log (newest at the top; see TEAM.md)
 
 
+## 13 Dec 04:55 (overnight, Claude)
+- b149.56 released 04:30 (APK + MSI 1.0.149.56) and web deployed 04:25: phone Radio, Home radio rows (web + phone), 1a0 tap-first Soulseek searches (a tap waited ~48 s behind the sweep), phone ⋯ Keep on this phone, web rows two lines at phone width.
+- Since then (in git, phone parts not in a beta yet): D4 phone Account header card + tiles, D5 phone EQ = web's 7 presets + 5 sliders (SharedEq), D6 Up next ↑ ↓ ✕ on the phone, D7 web New songs tile + artists/genres as lists on phones.
+- Soulseek healthy (no watchdog restarts since 22:53). Left tonight: D1, D8, D9, B3, E1, E2, E5, new picker (F1), b149.57, handoff.
+
 ## 13 Dec 03:30 (overnight, local)
 - b149.55 released (APK + MSI, rebuilt MSI at 1.0.149.55) and web deployed 03:05 (rollback flacie-web:rollback-b14955): search picks A1-A5, one ⋯ menu on Now Playing (B), new song rows with the format pill / "+" (C).
 - Radio built on web (2ca1b88d) and phone (48ffd7a7): /radio themed stations + live radio from radio-browser.info (country first, genre chips), station page per canvas page 3, /api/radio/stations for the phone. Not deployed yet.

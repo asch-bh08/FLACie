@@ -226,11 +226,40 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
             if (l == null) item("busy") { KitTxt("Finding stations…", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim) }
             else if (l.isEmpty()) item("none") { KitTxt(if (failed) "The station list didn't answer. Check the connection and try again." else "No stations found" + (if (tag.isNotEmpty()) " for ${cap(tag)}" else "") + if (country.isNotEmpty()) " here. Try Everywhere." else ".", KitStyle.BODY, ipod = 15f, color = sc.onBgDim, maxLines = 3) }
             else {
-                val visible = l.take(shown)
-                items(visible, key = { "live-" + it.id }) { st -> LiveStationRow(st, snap, { playStation(visible, st) }) }
+                // the most listened stations here as big cards, then the rest as rows (owner, 13 Dec: "…"; the web does the same)
+                val popular = if (find.isBlank() && l.size > 15) l.take(15) else emptyList()
+                if (popular.isNotEmpty()) {
+                    item("pop-h") { KitTxt("Popular stations", KitStyle.SECTION, ipod = 18f, weight = FontWeight.Bold) }
+                    items(popular.chunked(2), key = { "pop-" + it.first().id }) { pair ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            for (st in pair) PopularStationCard(st, snap, Modifier.weight(1f)) { playStation(l, st) }
+                            if (pair.size == 1) Box(Modifier.weight(1f))
+                        }
+                    }
+                    item("all-h") { KitTxt("All stations", KitStyle.SECTION, ipod = 18f, weight = FontWeight.Bold) }
+                }
+                val visible = l.drop(popular.size).take(shown)
+                items(visible, key = { "live-" + it.id }) { st -> LiveStationRow(st, snap, { playStation(l, st) }) }
                 if (l.size > shown) item("more") { SmallButton("Show more stations", { shown += 30 }) }
             }
         }
+    }
+}
+
+/** A popular live station as a big square card: its logo large on a glow of its colour, its name and country under it; ON AIR while it plays. */
+@Composable
+private fun PopularStationCard(st: LiveRadio.Station, snap: PlayerSnap, modifier: Modifier, onPlay: () -> Unit) {
+    val sc = LocalScheme.current
+    val on = snap.track?.let { LiveRadio.isLive(it) && (LiveRadio.idOf(it.path) == st.id || it.path == st.url) } == true
+    Column(modifier.semantics { contentDescription = "Play ${st.name}" }.clickable { onPlay() }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp))
+            .background(Brush.radialGradient(listOf(Color.hsl(radioHue(st.name), .7f, .5f), Color.hsl(radioHue(st.name), .5f, .14f)))), contentAlignment = Alignment.Center) {
+            RText(st.name.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "", color = Color.White.copy(alpha = .6f), size = 48f, weight = FontWeight.ExtraBold)
+            if (st.favicon.isNotEmpty()) RemoteArtImage(st.favicon, Modifier.fillMaxWidth(.62f).aspectRatio(1f), corner = 12.dp)
+            if (on) Box(Modifier.align(Alignment.TopStart).padding(8.dp)) { LiveTag() }
+        }
+        KitTxt(st.name, KitStyle.BODY, ipod = 14f, weight = FontWeight.Bold, maxLines = 2)
+        KitTxt(listOf(st.country, st.tags.firstOrNull() ?: "").filter { it.isNotEmpty() }.joinToString(" · "), KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 2)
     }
 }
 

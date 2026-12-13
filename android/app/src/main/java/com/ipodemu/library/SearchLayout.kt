@@ -80,10 +80,18 @@ object SearchLayout {
     }
     private val sameSound = Regex("""^((\d{4}\s*)?(digital(ly)?\s*)?remaster(ed)?(\s*(version|\d{4}))?(\s*\d{4})?|(album|single|lp|original)\s*version|explicit|clean|mono|stereo|deluxe(\s*edition)?|bonus\s*track|(feat\.?|ft\.?|featuring|with)\s.*|from\s.*)$""", RegexOption.IGNORE_CASE)
 
-    fun catalogTop(query: String, libraryBest: String?, catalogTitles: List<String>, libraryBestIsOwn: Boolean = false, catalogArtists: List<String>? = null): Int? {
+    fun catalogTop(query: String, libraryBest: String?, catalogTitles: List<String>, libraryBestIsOwn: Boolean = false, catalogArtists: List<String>? = null,
+                   libraryArtist: String? = null): Int? {
         val typed = SearchRank.words(query)
         if (typed.isEmpty()) return null
-        if (libraryBest != null && SearchRank.words(titleCore(libraryBest)) == typed) return null
+        if (libraryBest != null && SearchRank.words(titleCore(libraryBest)) == typed) {
+            // owner, 12 Dec ("is that really the top resutl?"): being in the library never decides. The library's song named exactly so stays on top when
+            // it is yours or by the artist of the best-known song of that name (the catalog's first); an unknown cover gives way (as the web's CatalogTop)
+            if (libraryBestIsOwn || libraryArtist == null || catalogArtists == null) return null
+            val first = catalogTitles.take(catalogArtists.size).indexOfFirst { SearchRank.words(titleCore(it)) == typed }
+            if (first < 0 || sameArtist(libraryArtist, catalogArtists[first])) return null
+            return first
+        }
         // owner, 4 Dec ("bubble gum" put Clairo's "Bubble Gum" to download above their own offline "Bubblegum Bitch"): your own song (a favourite,
         // one kept offline, rated or played) whose name starts with what was typed, its words joined or not, stays the Top result
         if (libraryBest != null && libraryBestIsOwn && namedLike(query, libraryBest)) return null
@@ -92,6 +100,12 @@ object SearchLayout {
             // first the song whose artist the search names ("you got the love florence": Florence's, not a string quartet's cover)
             ?: catalogArtists?.takeIf { libraryBest == null }?.take(catalogTitles.size)?.indexOfFirst { a -> SearchRank.words(a).any { it.length > 2 && it in typed } }?.takeIf { it >= 0 }
             ?: (if (libraryBest == null && catalogTitles.isNotEmpty()) 0 else null)
+    }
+
+    /** The same artist as a search reads it: "The Source" is "The Source feat. Candi Staton". */
+    private fun sameArtist(a: String, b: String): Boolean {
+        val x = SearchRank.words(primaryArtist(a)).joinToString(""); val y = SearchRank.words(primaryArtist(b)).joinToString("")
+        return x.isNotEmpty() && y.isNotEmpty() && (x.startsWith(y) || y.startsWith(x))
     }
 
     /** The name starts with what was typed, spaces ignored: "bubble gum" names "Bubblegum Bitch", "golddust" names "Gold Dust". */

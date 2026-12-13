@@ -18,11 +18,21 @@ public static class SearchLayout
     /// exactly what was typed, when the library's best song is not. The order: the library's exact name, the catalog's exact name, then the
     /// library's partial match. The phone's SearchLayout.catalogTop is the same.
     /// </summary>
-    public static int? CatalogTop(string query, string? libraryBest, IReadOnlyList<string> catalogTitles, bool libraryBestIsOwn = false, IReadOnlyList<string>? catalogArtists = null)
+    public static int? CatalogTop(string query, string? libraryBest, IReadOnlyList<string> catalogTitles, bool libraryBestIsOwn = false, IReadOnlyList<string>? catalogArtists = null,
+        string? libraryArtist = null)
     {
         var typed = Matching.SearchWords(query);
         if (typed.Count == 0) return null;
-        if (libraryBest is not null && Matching.SearchWords(TitleCore(libraryBest)).SequenceEqual(typed)) return null;
+        if (libraryBest is not null && Matching.SearchWords(TitleCore(libraryBest)).SequenceEqual(typed))
+        {
+            // owner, 12 Dec ("is that really the top resutl?"): being in the library never decides. The library's song named exactly so stays on top when it
+            // is yours (played, rated, a favourite) or by the artist of the best-known song of that name (the catalog's first one, most popular first);
+            // an unknown cover named the same gives way to the version people mean
+            if (libraryBestIsOwn || libraryArtist is null || catalogArtists is null) return null;
+            var firstExact = Enumerable.Range(0, Math.Min(catalogTitles.Count, catalogArtists.Count)).FirstOrDefault(i => Matching.SearchWords(TitleCore(catalogTitles[i])).SequenceEqual(typed), -1);
+            if (firstExact < 0 || SameArtist(libraryArtist, catalogArtists[firstExact])) return null;
+            return firstExact;
+        }
         // owner, 4 Dec ("bubble gum" put Clairo's "Bubble Gum" to download above their own offline "Bubblegum Bitch"): your own song (a favourite,
         // rated or played) whose name starts with what was typed, its words joined or not, stays the Top result
         if (libraryBest is not null && libraryBestIsOwn && NamedLike(query, libraryBest)) return null;
@@ -33,6 +43,13 @@ public static class SearchLayout
             for (var i = 0; i < Math.Min(catalogTitles.Count, catalogArtists.Count); i++)
                 if (Matching.SearchWords(catalogArtists[i]).Any(w => w.Length > 2 && typed.Contains(w))) return i;
         return libraryBest is null && catalogTitles.Count > 0 ? 0 : null;
+    }
+
+    /// <summary>The same artist, as a search would read it: "The Source" is "The Source feat. Candi Staton".</summary>
+    static bool SameArtist(string a, string b)
+    {
+        var x = Matching.SearchWords(Matching.PrimaryArtist(a)); var y = Matching.SearchWords(Matching.PrimaryArtist(b));
+        return x.Count > 0 && y.Count > 0 && (x.SequenceEqual(y) || string.Concat(y).StartsWith(string.Concat(x), StringComparison.Ordinal) || string.Concat(x).StartsWith(string.Concat(y), StringComparison.Ordinal));
     }
 
     /// <summary>The name starts with what was typed, spaces ignored: "bubble gum" names "Bubblegum Bitch", "golddust" names "Gold Dust".</summary>

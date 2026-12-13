@@ -148,4 +148,14 @@ class SearchLayoutTest {
                 "Heads Will Roll" to "Heads Will Roll (A-Trak Remix)", "Heads Will Roll" to "Heads Will Roll - Radio Edit"))
             org.junit.Assert.assertNotEquals("$a / $b", SearchLayout.copyKey(a, "Florence + The Machine"), SearchLayout.copyKey(b, "Florence + The Machine"))
     }
+
+    // owner, 12 Dec ("is that really the top resutl?"): an unknown library cover named the same gives way to the best-known version
+    @Test fun anObscureLibraryCoverDoesNotBeatTheBestKnownVersion() {
+        assertEquals(0, SearchLayout.catalogTop("you got the love", "You Got the Love", listOf("You Got the Love", "You've Got the Love"),
+            catalogArtists = listOf("The Source", "Florence + The Machine"), libraryArtist = "Rockin Moroccin"))
+        assertEquals(null, SearchLayout.catalogTop("you got the love", "You Got the Love", listOf("You Got the Love"),
+            catalogArtists = listOf("The Source feat. Candi Staton"), libraryArtist = "The Source"))
+        assertEquals(null, SearchLayout.catalogTop("you got the love", "You Got the Love", listOf("You Got the Love"), libraryBestIsOwn = true,
+            catalogArtists = listOf("The Source"), libraryArtist = "Rockin Moroccin"))
+    }
 }

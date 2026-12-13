@@ -2038,6 +2038,13 @@ window.flacie = (() => {
     // and scroll the chosen option into view
     // the device's language setting ("en-GB"): live radio lists the stations of its country first (no location or IP look-up)
     deviceLocale() { return navigator.language || ""; },
+    // the device's rough position for local radio (the browser asks the person first); null when refused or unknown
+    whereAmI() {
+        return new Promise(ok => {
+            if (!navigator.geolocation) return ok(null);
+            navigator.geolocation.getCurrentPosition(p => ok([p.coords.latitude, p.coords.longitude]), () => ok(null), { enableHighAccuracy: false, timeout: 10000, maximumAge: 3600000 });
+        });
+    },
     ddPlace(root) {
       const menu = root && root.querySelector(".dd-menu"); if (!menu) return;
       menu.classList.remove("up", "right");

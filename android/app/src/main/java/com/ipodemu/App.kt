@@ -38,7 +38,9 @@ class App : Application() {
     /** Sign-out or a different account: the waiting events are dropped and any send in progress stops, so none go out under the new sign-in. */
     fun forgetListens() {
         listenJob?.cancel()
-        listenWriter.launch { synchronized(this@App) { listenQ = null; listenOwner = "" }; com.ipodemu.library.ListenQueue.clearAll(filesDir) }
+        // only the open queue is let go: each account's unsent listens stay in its own file and go up when it signs in again, so signing out
+        // never loses listening history (owner, 12 Dec, queue 0y: "…")
+        listenWriter.launch { synchronized(this@App) { listenQ = null; listenOwner = "" } }
     }
     private val bg = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
 

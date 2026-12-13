@@ -117,4 +117,37 @@ public class LiveRadioTests
         Assert.Equal(("Silva Bumpa", "On 2Nite", "https://cdn/x.jpg"), LiveRadio.Orient(("Silva Bumpa", "On 2Nite"), hits));
         Assert.Equal(("A", "B", (string?)null), LiveRadio.Orient(("A", "B"), hits));   // the catalog doesn't know it: as the station sent it
     }
+
+    // owner, 13 Dec: "…"
+    static LiveRadio.Station St(string name, string state = "", double lat = 0, double lon = 0) =>
+        new("id-" + name, name, "https://x/" + name, "", [], "United Kingdom", "GB", "", "", 0, 10) { State = state, Lat = lat, Lon = lon };
+
+    [Fact]
+    public void A_station_is_in_a_region_by_its_area_its_name_or_where_it_is()
+    {
+        var wm = LiveRadio.Region("GB", "West Midlands")!;
+        Assert.True(LiveRadio.InRegion(St("Free Radio", "West Midlands"), wm));
+        Assert.True(LiveRadio.InRegion(St("Hits Radio", "Birmingham"), wm));
+        Assert.True(LiveRadio.InRegion(St("BBC Coventry & Warwickshire"), wm));
+        Assert.True(LiveRadio.InRegion(St("Somewhere FM", "", 52.48, -1.89), wm));      // Birmingham on the map
+        Assert.False(LiveRadio.InRegion(St("Capital London", "London", 51.5, -0.12), wm));
+        Assert.False(LiveRadio.InRegion(St("Radio Bristol"), wm));
+    }
+
+    [Fact]
+    public void Where_you_are_picks_the_nearest_region()
+    {
+        Assert.Equal("West Midlands", LiveRadio.NearestRegion("GB", 52.41, -1.51)!.Name);   // Coventry
+        Assert.Equal("London", LiveRadio.NearestRegion("GB", 51.5, -0.1)!.Name);
+        Assert.Null(LiveRadio.NearestRegion("ZZ", 0, 0));
+        Assert.Contains(LiveRadio.Regions("GB"), r => r.Name == "Scotland");
+    }
+
+    [Fact]
+    public void The_directory_answer_carries_the_area_and_the_map_position()
+    {
+        var st = Assert.Single(LiveRadio.Parse("""[{"stationuuid":"a","name":"Free Radio","url":"https://x/a","lastcheckok":1,"countrycode":"GB","country":"The United Kingdom Of Great Britain And Northern Ireland","state":"West Midlands","geo_lat":52.48,"geo_long":-1.9}]"""));
+        Assert.Equal("West Midlands", st.State);
+        Assert.Equal(52.48, st.Lat, 2);
+    }
 }

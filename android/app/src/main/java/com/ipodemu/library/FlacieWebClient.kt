@@ -379,6 +379,18 @@ class FlacieWebClient(private val prefs: Prefs) {
         fun e(s: String?) = java.net.URLEncoder.encode(s?.trim() ?: "", "UTF-8")
         return LiveRadio.parseStations(send("/api/radio/live?country=${e(country)}&tag=${e(tag)}&q=${e(q)}", "GET"))
     }
+    /** A region's local stations (owner, 13 Dec: "…"). */
+    fun radioLocal(country: String, region: String): List<LiveRadio.Station> {
+        fun e(s: String) = java.net.URLEncoder.encode(s.trim(), "UTF-8")
+        return LiveRadio.parseStations(send("/api/radio/live?country=${e(country)}&region=${e(region)}", "GET"))
+    }
+    /** A country's regions, and the one a place is in (rounded to about 10 km before it is sent). */
+    fun radioRegions(country: String, lat: Double? = null, lon: Double? = null): Pair<List<String>, String?> {
+        fun r(x: Double) = Math.round(x * 10) / 10.0
+        val o = org.json.JSONObject(send("/api/radio/regions?country=" + java.net.URLEncoder.encode(country, "UTF-8") + (if (lat != null && lon != null) "&lat=${r(lat)}&lon=${r(lon)}" else ""), "GET"))
+        val a = o.optJSONArray("regions")
+        return (0 until (a?.length() ?: 0)).map { a!!.getString(it) } to o.optString("near").takeIf { it.isNotEmpty() && !o.isNull("near") }
+    }
     fun radioSaved(): List<LiveRadio.Station> = LiveRadio.parseStations(send("/api/radio/saved", "GET"))
     fun setRadioSaved(id: String, on: Boolean) { once("/api/radio/saved/" + java.net.URLEncoder.encode(id, "UTF-8") + "?on=$on", "POST", "") }
     fun radioNow(id: String): LiveRadio.OnAir? = LiveRadio.parseNow(once("/api/radio/live/" + java.net.URLEncoder.encode(id, "UTF-8") + "/now", "GET", null))

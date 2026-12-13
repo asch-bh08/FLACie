@@ -171,4 +171,12 @@ class SearchLayoutTest {
         assertEquals(null, SearchLayout.catalogTop("you got the love", "You Got the Love", listOf("You Got the Love"), libraryBestIsOwn = true,
             catalogArtists = listOf("The Source"), libraryArtist = "Rockin Moroccin"))
     }
+
+    // owner, 13 Dec ("why is soem random rmecox heare"): the web's three cases, the same on the phone
+    @Test fun theSongByTheArtistTypedBeatsARemixWithTheArtistInItsTitle() =
+        assertEquals(null, SearchLayout.catalogTop("love is all around dj bobo", "Love is All Around", listOf("Love is all around-Dj bobo (Jk Donado Remix)"), catalogArtists = listOf("jkdonado"), libraryArtist = "DJ BoBo"))
+    @Test fun aRemixIsNeverTheTopResultUnlessAskedFor() =
+        assertEquals(1, SearchLayout.catalogTop("love is all around", null, listOf("Love Is All Around (Jk Donado Remix)", "Love Is All Around"), catalogArtists = listOf("jkdonado", "DJ BoBo")))
+    @Test fun aRemixIsTheTopResultWhenTheSearchSaysRemix() =
+        assertEquals(0, SearchLayout.catalogTop("love is all around remix", null, listOf("Love Is All Around (Jk Donado Remix)", "Love Is All Around"), catalogArtists = listOf("jkdonado", "DJ BoBo")))
 }

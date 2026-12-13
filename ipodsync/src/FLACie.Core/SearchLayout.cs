@@ -33,16 +33,40 @@ public static class SearchLayout
             if (firstExact < 0 || SameArtist(libraryArtist, catalogArtists[firstExact])) return null;
             return firstExact;
         }
+        // owner, 13 Dec ("why is soem random rmecox heare"): the library's song asked for, by the artist the search names, is the Top result
+        if (libraryBest is not null && libraryArtist is not null && AskedSong(query, libraryBest) is not null && NamesArtist(typed, libraryArtist)) return null;
+        // a remix, live take, edit or sped-up copy is the Top result only when the search asks for one: an uploader's remix named like the song
+        // ("Love is all around-Dj bobo (Jk Donado Remix)") is not the song
+        var askVersion = typed.Any(w => VersionWords.Contains(w));
+        bool Ok(int i) => askVersion || !IsVersion(catalogTitles[i]);
         // owner, 4 Dec ("bubble gum" put Clairo's "Bubble Gum" to download above their own offline "Bubblegum Bitch"): your own song (a favourite,
         // rated or played) whose name starts with what was typed, its words joined or not, stays the Top result
         if (libraryBest is not null && libraryBestIsOwn && NamedLike(query, libraryBest)) return null;
-        for (var i = 0; i < catalogTitles.Count; i++) if (Matching.SearchWords(TitleCore(catalogTitles[i])).SequenceEqual(typed)) return i;
+        for (var i = 0; i < catalogTitles.Count; i++) if (Ok(i) && Matching.SearchWords(TitleCore(catalogTitles[i])).SequenceEqual(typed)) return i;
         // nothing in the library: the catalog's best song is the Top result (owner, 11 Dec 22:10: "where's the top result card ?")
         // first the song whose artist the search names ("you got the love florence": Florence's, not a string quartet's cover)
         if (libraryBest is null && catalogArtists is not null)
             for (var i = 0; i < Math.Min(catalogTitles.Count, catalogArtists.Count); i++)
-                if (Matching.SearchWords(catalogArtists[i]).Any(w => w.Length > 2 && typed.Contains(w))) return i;
-        return libraryBest is null && catalogTitles.Count > 0 ? 0 : null;
+                if (Ok(i) && Matching.SearchWords(catalogArtists[i]).Any(w => w.Length > 2 && typed.Contains(w))) return i;
+        if (libraryBest is not null || catalogTitles.Count == 0) return null;
+        var first = Enumerable.Range(0, catalogTitles.Count).FirstOrDefault(Ok, -1);
+        return first >= 0 ? first : 0;
+    }
+
+    static readonly HashSet<string> VersionWords = new(StringComparer.OrdinalIgnoreCase)
+        { "remix", "mix", "edit", "bootleg", "rework", "flip", "vip", "live", "cover", "acoustic", "instrumental", "karaoke", "nightcore", "sped", "slowed", "reverb", "remastered", "version", "rmx" };
+    static readonly System.Text.RegularExpressions.Regex VersionLabel = new(
+        @"[(\[\-]\s*[^()\[\]]*\b(remix|rmx|mix|edit|bootleg|rework|flip|vip|live|cover|acoustic|instrumental|karaoke|nightcore|sped\s*up|slowed)\b",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    /// <summary>A remix, live take, edit, cover or sped-up copy, by the label in its title.</summary>
+    public static bool IsVersion(string title) => VersionLabel.IsMatch(title);
+
+    /// <summary>Every word of the artist's name was typed ("dj bobo" names DJ BoBo).</summary>
+    static bool NamesArtist(IReadOnlyList<string> typed, string artist)
+    {
+        var a = Matching.SearchWords(Matching.PrimaryArtist(artist));
+        return a.Count > 0 && a.All(typed.Contains);
     }
 
     /// <summary>The searches to finish what is typed, Spotify's list under the box (owner, 12 Dec: "add this auto fill sereach thing ... that wqas

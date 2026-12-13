@@ -71,6 +71,15 @@ public class SearchLayoutTests
         Assert.Equal(5, c.Count);
         Assert.DoesNotContain("dance", c);
     }
+    // owner, 13 Dec ("why is soem random rmecox heare"): "love is all around dj bobo" put an uploader's remix, its artist glued into its title, above
+    // DJ BoBo's own song in the library. The song by the artist the search names wins; a remix only when the search asks for one.
+    [Fact] public void The_song_by_the_artist_typed_beats_a_remix_with_the_artist_in_its_title() =>
+        Assert.Null(SearchLayout.CatalogTop("love is all around dj bobo", "Love is All Around", ["Love is all around-Dj bobo (Jk Donado Remix)"],
+            catalogArtists: ["jkdonado"], libraryArtist: "DJ BoBo"));
+    [Fact] public void A_remix_is_never_the_top_result_unless_asked_for() =>
+        Assert.Equal(1, SearchLayout.CatalogTop("love is all around", null, ["Love Is All Around (Jk Donado Remix)", "Love Is All Around"], catalogArtists: ["jkdonado", "DJ BoBo"]));
+    [Fact] public void A_remix_is_the_top_result_when_the_search_says_remix() =>
+        Assert.Equal(0, SearchLayout.CatalogTop("love is all around remix", null, ["Love Is All Around (Jk Donado Remix)", "Love Is All Around"], catalogArtists: ["jkdonado", "DJ BoBo"]));
     [Fact] public void The_librarys_exact_song_stays_on_top() => Assert.Null(SearchLayout.CatalogTop("luxury", "Luxury", ["Luxury"]));
     // owner, 12 Dec ~23:15 ("is that really the top resutl?"): Rockin Moroccin's "You Got the Love" in the library beat the version people mean
     [Fact] public void An_obscure_library_cover_does_not_beat_the_best_known_version() =>

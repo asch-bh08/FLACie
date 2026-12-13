@@ -112,11 +112,28 @@ object SearchLayout {
         // owner, 4 Dec ("bubble gum" put Clairo's "Bubble Gum" to download above their own offline "Bubblegum Bitch"): your own song (a favourite,
         // one kept offline, rated or played) whose name starts with what was typed, its words joined or not, stays the Top result
         if (libraryBest != null && libraryBestIsOwn && namedLike(query, libraryBest)) return null
-        return catalogTitles.indexOfFirst { SearchRank.words(titleCore(it)) == typed }.takeIf { it >= 0 }
+        // owner, 13 Dec ("why is soem random rmecox heare"): the library's song asked for, by the artist the search names, is the Top result (as the web)
+        if (libraryBest != null && libraryArtist != null && askedSong(query, libraryBest) != null && namesArtist(typed, libraryArtist)) return null
+        // a remix, live take, edit or sped-up copy is the Top result only when the search asks for one
+        val askVersion = typed.any { it in VERSION_WORDS }
+        val ok = { i: Int -> askVersion || !isVersion(catalogTitles[i]) }
+        return catalogTitles.indices.firstOrNull { ok(it) && SearchRank.words(titleCore(catalogTitles[it])) == typed }
             // nothing in the library: the catalog's best song is the Top result (owner, 11 Dec 22:10: "where's the top result card ?")
             // first the song whose artist the search names ("you got the love florence": Florence's, not a string quartet's cover)
-            ?: catalogArtists?.takeIf { libraryBest == null }?.take(catalogTitles.size)?.indexOfFirst { a -> SearchRank.words(a).any { it.length > 2 && it in typed } }?.takeIf { it >= 0 }
-            ?: (if (libraryBest == null && catalogTitles.isNotEmpty()) 0 else null)
+            ?: catalogArtists?.takeIf { libraryBest == null }?.let { arts -> (0 until minOf(arts.size, catalogTitles.size)).firstOrNull { i -> ok(i) && SearchRank.words(arts[i]).any { it.length > 2 && it in typed } } }
+            ?: (if (libraryBest == null && catalogTitles.isNotEmpty()) (catalogTitles.indices.firstOrNull(ok) ?: 0) else null)
+    }
+
+    private val VERSION_WORDS = setOf("remix", "mix", "edit", "bootleg", "rework", "flip", "vip", "live", "cover", "acoustic", "instrumental", "karaoke", "nightcore", "sped", "slowed", "reverb", "remastered", "version", "rmx")
+    private val VERSION_LABEL = Regex("""[(\[\-]\s*[^()\[\]]*\b(remix|rmx|mix|edit|bootleg|rework|flip|vip|live|cover|acoustic|instrumental|karaoke|nightcore|sped\s*up|slowed)\b""", RegexOption.IGNORE_CASE)
+
+    /** A remix, live take, edit, cover or sped-up copy, by the label in its title. */
+    fun isVersion(title: String) = VERSION_LABEL.containsMatchIn(title)
+
+    /** Every word of the artist's name was typed ("dj bobo" names DJ BoBo). */
+    private fun namesArtist(typed: List<String>, artist: String): Boolean {
+        val a = SearchRank.words(primaryArtist(artist))
+        return a.isNotEmpty() && a.all { it in typed }
     }
 
     /** The same artist as a search reads it: "The Source" is "The Source feat. Candi Staton". */

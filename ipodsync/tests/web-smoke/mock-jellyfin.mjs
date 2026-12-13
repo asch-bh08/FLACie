@@ -108,6 +108,7 @@ const wav = (() => {
   return b;
 })();
 let flakyFailed = false;
+const radioAsks = [], radioPlays = [];
 let noLyrics = new Set();
 const streamLog = [];
 const counts = { usersMe: 0, items: 0, item: 0, stream: 0, image: 0, streamAborted: 0, streamCapped: 0, streamHung: 0, imageRepeats: 0, imageFull: 0, imageRow: 0 };
@@ -152,7 +153,34 @@ http
     // the listener (u2) and "dropped" (u3) see the same library: their user paths are answered as the tester's
     const p = u.pathname.replace(/^\/Users\/u[23](?=\/|$)/, '/Users/u1'), q = u.searchParams, m = req.method;
     // request counter for the load tests: GET /__counts (totals by kind since the last POST /__reset). Not part of Jellyfin; no auth.
-    if (p === '/__mock') return json(res, 200, { mock: true });   // marker: every test harness checks this before it talks to a Jellyfin
+    if (p === '/__mock') return json(res, 200, { mock: true });
+    // the radio station directory's stand-in (FLACIE_RADIO_DIRECTORY): radio-browser.info's answer shape, and an endless live stream
+    if (p === '/__radio/json/stations/search') {
+      const u = new URL(req.url, 'http://x'); const cc = u.searchParams.get('countrycode') || ''; const tag = u.searchParams.get('tag') || ''; const name = (u.searchParams.get('name') || '').toLowerCase();
+      radioAsks.push(u.search);
+      const st = (id, n, c, cn, tags, votes) => ({ stationuuid: id, name: n, url_resolved: `http://127.0.0.1:${PORT}/__radio/live/${id}`, favicon: '', tags, country: cn, countrycode: c,
+        language: c === 'FR' ? 'french' : 'english', codec: 'MP3', bitrate: 128, votes, lastcheckok: 1 });
+      let all = [st('lab-gb-1', 'Lab FM London', 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'pop,hits', 500),
+        st('lab-gb-2', 'Lab Jazz UK', 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'jazz', 300),
+        st('lab-fr-1', 'Lab Paris Jazz', 'FR', 'France', 'jazz,chill', 900), st('lab-us-1', 'Lab Rock USA', 'US', 'The United States Of America', 'rock', 700)];
+      if (cc) all = all.filter((x) => x.countrycode === cc);
+      if (tag) all = all.filter((x) => x.tags.split(',').includes(tag));
+      if (name) all = all.filter((x) => x.name.toLowerCase().includes(name));
+      return json(res, 200, all);
+    }
+    if (p === '/__radio/asks') return json(res, 200, radioAsks);
+    if (p.startsWith('/__radio/live/')) {
+      radioPlays.push(p.slice(14));
+      res.writeHead(200, { 'content-type': 'audio/wav' });
+      const head = Buffer.from(wav.subarray(0, 44)); head.writeUInt32LE(0x7ffffff0, 4); head.writeUInt32LE(0x7fffffd0, 40);
+      res.write(head);
+      const chunk = Buffer.alloc(16000);   // a second of silence at a time, for up to two minutes
+      let n = 0; const t = setInterval(() => { if (n++ > 120 || res.destroyed) { clearInterval(t); res.end(); return; } res.write(chunk); }, 1000);
+      req.on('close', () => clearInterval(t));
+      return;
+    }
+    if (p === '/__radio/plays') return json(res, 200, radioPlays);
+   // marker: every test harness checks this before it talks to a Jellyfin
     if (p === '/__counts') return json(res, 200, counts);
     // GET /__nolyrics?ids=a,b: those songs have no lyrics in Jellyfin (1z-made-lyrics.spec.ts: lyrics made by ear)
     if (p === '/__nolyrics') { noLyrics = new Set((u.searchParams.get('ids') ?? '').split(',').filter(Boolean)); return json(res, 200, [...noLyrics]); }

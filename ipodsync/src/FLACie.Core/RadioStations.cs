@@ -72,6 +72,44 @@ public static class RadioStations
         return seen.Values.OrderByDescending(v => v.Count + (v.Mine ? 1 : 0)).ThenBy(v => v.Turn).Select(v => v.T).ToList();
     }
 
+    /// <summary>A station's songs as the player's queue: the library's file where it has the song (it plays at once, in lossless), the rest streamed
+    /// through this server (/api/stream finds each one as it comes up); [onlyMine]: the library's songs alone ("Only songs I have").</summary>
+    public static List<Track> Queue(IEnumerable<WebTrack> songs, Func<string, string, Track?> find, bool onlyMine)
+    {
+        var res = new List<Track>();
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        foreach (var w in songs)
+        {
+            if (find(w.Title, w.Artist) is { } mine) { res.Add(mine); continue; }
+            if (onlyMine) continue;
+            var path = $"{StreamLabel.Prefix}artist={Uri.EscapeDataString(w.Artist)}&title={Uri.EscapeDataString(w.Title)}&dur={w.DurationMs / 1000}";
+            res.Add(new Track(path, w.Title, w.Artist, "", w.Artist, 0, 0, w.DurationMs, 0, null, now, TrackSource.Cloud));
+        }
+        return res;
+    }
+
+    /// <summary>A station from the library alone (no outside lists found, or none asked): the songs whose artist, genre or album has every word
+    /// of the search (hyphens and "&amp;" as spaces), mixed so no artist plays twice in a row where it can be helped; null when none match.</summary>
+    public static Station? FromLibrary(string query, IEnumerable<Track> songs, int take = 300)
+    {
+        static string[] W(string x) => SearchRank.Words(x.Replace('-', ' ').Replace('&', ' '));
+        var q = W(query);
+        if (q.Length == 0) return null;
+        bool Has(string field) { var f = W(field); return q.All(w => f.Contains(w)); }
+        var hits = songs.Where(t => Has(t.Artist) || Has(t.AlbumArtist) || Has(t.Genre) || Has(t.Album)).ToList();
+        if (hits.Count == 0) return null;
+        // a steady mix: the same order for the same search and library, the artists taking turns
+        var mixed = hits.GroupBy(t => t.Artist).Select(g => g.OrderBy(t => (uint)Matching.SongKey(t.Title, t.Artist).GetHashCode()).ToList())
+            .OrderByDescending(g => g.Count).ToList();
+        var res = new List<WebTrack>();
+        for (var i = 0; res.Count < take && mixed.Any(g => i < g.Count); i++)
+            foreach (var g in mixed) if (i < g.Count && res.Count < take) res.Add(new WebTrack(g[i].Title, g[i].Artist, g[i].DurationMs));
+        return new Station("radio:" + string.Join('-', q), Title(string.Join(' ', q), []) + " Radio", 0, res);
+    }
+
+    /// <summary>The search a station was made for, from its id ("radio:gta-6" -> "gta 6").</summary>
+    public static string SeedOf(string id) => id.StartsWith("radio:", StringComparison.Ordinal) ? id[6..].Replace('-', ' ') : "";
+
     /// <summary>Short words the list names spell in capitals ("GTA", "UK"): a station name keeps them so; any other word just gets a capital first letter ("San").</summary>
     static HashSet<string> Caps(IEnumerable<WebPlaylist> lists) => lists.SelectMany(l => l.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries))
         .Where(w => w.Length is >= 2 and <= 4 && w.All(char.IsLetter) && w.All(char.IsUpper)).ToHashSet();

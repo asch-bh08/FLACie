@@ -57,6 +57,7 @@ public static class IconSet
         ["plus"] = "<path d=\"M12 5v14M5 12h14\"/>",
         ["prev"] = "<path d=\"M19 5.5v13a1 1 0 0 1-1.55.83L8 13.8v4.7a1 1 0 0 1-2 0v-13a1 1 0 0 1 2 0v4.7l9.45-5.53A1 1 0 0 1 19 5.5z\"/>",
         ["queue"] = "<path d=\"M21 15V6M18.5 18a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM12 12H3M16 6H3M12 18H3\"/>",
+        ["radio"] = "<rect x=\"3\" y=\"8\" width=\"18\" height=\"13\" rx=\"2.5\"/><path d=\"M7 8l11-5\"/><circle cx=\"9\" cy=\"14.5\" r=\"2.6\"/><path d=\"M15 12.5h3M15 16.5h3\"/>",
         ["refresh"] = "<path d=\"M21 12a9 9 0 1 1-2.6-6.4\"/><path d=\"M21 3v6h-6\"/>",
         ["repeat"] = "<path d=\"M17 1l4 4-4 4\"/><path d=\"M3 11V9a4 4 0 0 1 4-4h14\"/><path d=\"M7 23l-4-4 4-4\"/><path d=\"M21 13v2a4 4 0 0 1-4 4H3\"/>",
         ["repeat-one"] = "<path d=\"M17 1l4 4-4 4\"/><path d=\"M3 11V9a4 4 0 0 1 4-4h14\"/><path d=\"M7 23l-4-4 4-4\"/><path d=\"M21 13v2a4 4 0 0 1-4 4H3\"/><path d=\"M11 10h1v4\"/>",

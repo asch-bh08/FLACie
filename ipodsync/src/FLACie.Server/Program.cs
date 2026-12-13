@@ -189,6 +189,10 @@ builder.Services.AddSingleton<LyricsAhead>();
 // "What's this song?" against the library's own fingerprints (6 Dec)
 builder.Services.AddSingleton<RecogniseService>();
 builder.Services.AddSingleton<StreamLinks>(_ => new StreamLinks());
+// radio (owner, 12 Dec): live stations from radio-browser.info and themed stations; the directory is asked gently (a generic name, a short wait)
+builder.Services.AddSingleton<RadioService>();
+builder.Services.AddHttpClient("radio", c => { c.Timeout = TimeSpan.FromSeconds(12); c.DefaultRequestHeaders.UserAgent.ParseAdd("FLACie/1.0"); });
+builder.Services.AddHttpClient("radiostream", c => { c.Timeout = Timeout.InfiniteTimeSpan; c.DefaultRequestHeaders.UserAgent.ParseAdd("FLACie/1.0"); });
 builder.Services.AddSingleton<ITapToEar, WebTapToEar>();
 // tap-to-ear's proxied bytes: a whole song can take minutes to pass through, so no overall timeout (the caller hanging up ends it)
 builder.Services.AddHttpClient("tapstream", c => { c.Timeout = Timeout.InfiniteTimeSpan; c.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0"); });
@@ -285,6 +289,7 @@ var app = builder.Build();
     AppHost.Imports = new ServerImports(app.Services.GetRequiredService<UserStateStore>());
     // FLACIE_WEB_PLAYLISTS=off: only FLACie's own lists (the web-smoke tests set it, so they never reach Spotify or Deezer)
     if (!string.Equals(app.Configuration["FLACIE_WEB_PLAYLISTS"], "off", StringComparison.OrdinalIgnoreCase)) AppHost.WebPlaylists = app.Services.GetRequiredService<SpotifyPlaylists>();
+    AppHost.Radio = app.Services.GetRequiredService<RadioService>();
     var related = app.Services.GetRequiredService<RelatedCache>();
     // what the person does in the web player goes into their listening log, started from what they have played and liked so far (as /api/listen does)
     // the web player's DJ asks that fail go into the server log (the listener only hears no line)
@@ -357,6 +362,7 @@ app.MapStaticAssets();
 app.MapAuth();
 app.MapMedia(dataDir);
 StreamLinks.Map(app);
+RadioService.Map(app);
 app.MapApi();
 app.MapRemix();
 app.MapWhere();

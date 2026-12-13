@@ -1,0 +1,64 @@
+/* Radio (owner, 12 Dec, canvas page 3): station covers are a soft glow of one colour per name with a RADIO tag and the name big at the bottom */
+.radio-page { display: flex; flex-direction: column; gap: 28px; padding-bottom: 24px; }
+.radio-head .k-title { margin: 2px 0 14px; }
+.radio-make { display: flex; align-items: center; gap: 10px; max-width: 620px; padding: 10px 14px; border-radius: 14px; background: var(--k-glass-fill, #ffffff12); border: 1px solid var(--k-glass-rim, #ffffff24); }
+.radio-make input { flex: 1; min-width: 0; background: none; border: 0; color: inherit; font: inherit; font-size: 16px; outline: none; }
+.radio-sec .k-h2 { margin: 0; }
+.radio-sub { margin: 4px 0 14px; opacity: .72; font-size: 14px; }
+.radio-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 18px; }
+.radio-tile { display: flex; flex-direction: column; gap: 4px; color: inherit; text-decoration: none; min-width: 0; }
+.radio-cover { position: relative; display: block; aspect-ratio: 1; border-radius: 16px; overflow: hidden;
+  background: radial-gradient(circle at 32% 28%, hsl(var(--rt-h) 85% 62%) 0%, hsl(var(--rt-h) 70% 34%) 38%, hsl(var(--rt-h) 40% 9%) 82%);
+  box-shadow: 0 14px 34px -16px hsl(var(--rt-h) 80% 40% / .8); transition: transform .35s cubic-bezier(.2,.9,.25,1.25), box-shadow .35s; }
+.radio-tile:hover .radio-cover, .radio-tile:focus-visible .radio-cover { transform: translateY(-6px) scale(1.03); box-shadow: 0 24px 44px -16px hsl(var(--rt-h) 80% 45% / .95); }
+.radio-tag { position: absolute; top: 10px; left: 10px; padding: 3px 7px; border-radius: 6px; background: #0000005c; color: #fff; font: 600 10px/1 'DM Mono', monospace; letter-spacing: .12em; text-transform: uppercase; }
+.radio-cover-name { position: absolute; left: 12px; right: 12px; bottom: 12px; color: #fff; font-weight: 800; font-size: clamp(16px, 1.6vw, 21px); line-height: 1.1; overflow-wrap: anywhere; text-shadow: 0 2px 12px #0008; }
+.radio-tile-name { font-weight: 700; font-size: 14px; overflow-wrap: anywhere; }
+.radio-tile-sub { font-size: 12.5px; opacity: .68; overflow-wrap: anywhere; }
+.radio-filters { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+.radio-country select, .radio-find { padding: 9px 12px; border-radius: 12px; background: var(--k-glass-fill, #ffffff12); border: 1px solid var(--k-glass-rim, #ffffff24); color: inherit; font: inherit; }
+.radio-country select option { color: #111; }
+.radio-find { flex: 1; min-width: 160px; max-width: 360px; }
+.radio-genres { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+@media (max-width: 720px) {
+  .radio-genres { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); padding-bottom: 2px; }
+  .radio-genres .k-btn-sm { flex: none; }
+  .radio-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+}
+.radio-live, .radio-songs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.radio-row-btn { width: 100%; display: flex; align-items: center; gap: 14px; padding: 9px 10px; border: 0; border-radius: 14px; background: none; color: inherit; text-align: left; cursor: pointer; font: inherit; transition: background .2s, transform .2s; }
+.radio-row-btn:hover { background: color-mix(in srgb, var(--ink, #fff) 8%, transparent); transform: translateX(4px); }
+.radio-row.on .radio-row-btn { background: color-mix(in srgb, var(--accent, #4ee0a1) 16%, transparent); }
+.radio-logo { position: relative; flex: none; width: 46px; height: 46px; border-radius: 12px; overflow: hidden; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 18px;
+  background: radial-gradient(circle at 30% 25%, hsl(var(--rt-h) 80% 58%), hsl(var(--rt-h) 55% 22%)); }
+.radio-logo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #fff; }
+.radio-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.radio-row-name { font-weight: 650; overflow-wrap: anywhere; }
+.radio-row-sub { font-size: 13px; opacity: .7; overflow-wrap: anywhere; }
+.radio-live-dot { flex: none; display: inline-flex; align-items: center; gap: 6px; font: 600 11px/1 'DM Mono', monospace; letter-spacing: .1em; text-transform: uppercase; color: var(--accent, #4ee0a1); }
+.radio-live-dot::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: radio-pulse 1.2s ease-in-out infinite; }
+@keyframes radio-pulse { 50% { transform: scale(1.8); opacity: .35; } }
+.radio-more { align-self: flex-start; margin-top: 10px; }
+.radio-none { opacity: .75; }
+/* one station */
+.radio-station-head { display: flex; gap: 28px; align-items: flex-end; flex-wrap: wrap; }
+.radio-cover.big { width: min(240px, 60vw); flex: none; animation: radio-in .6s cubic-bezier(.2,.9,.25,1.2) both; }
+.radio-cover.big .radio-cover-name { font-size: 30px; }
+@keyframes radio-in { from { transform: scale(.82) rotate(-4deg); opacity: 0; } }
+.radio-station-text { flex: 1; min-width: 260px; }
+.radio-station-text .k-title { margin: 4px 0 10px; }
+.radio-about { max-width: 560px; opacity: .8; margin: 0 0 16px; }
+.radio-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.radio-actions .k-btn { display: inline-flex; align-items: center; gap: 8px; }
+.radio-others { display: flex; gap: 8px; flex-wrap: wrap; }
+.radio-up { margin: 0 0 8px; }
+.radio-song { display: flex; align-items: center; gap: 14px; padding: 8px 10px; border-bottom: 1px solid color-mix(in srgb, var(--ink, #fff) 7%, transparent); animation: radio-row-in .45s both; }
+.radio-song:nth-child(-n+12) { animation-delay: calc(var(--i, 0) * 1ms); }
+@keyframes radio-row-in { from { transform: translateY(10px); opacity: 0; } }
+.radio-song-art { flex: none; width: 44px; height: 44px; border-radius: 8px; overflow: hidden; }
+.radio-song-art .radio-logo { width: 44px; height: 44px; border-radius: 8px; }
+.radio-badge { flex: none; padding: 4px 8px; border-radius: 7px; font: 600 10.5px/1.2 'DM Mono', monospace; letter-spacing: .06em; text-transform: uppercase; }
+.radio-badge.mine { color: var(--k-fmt-lossless); background: color-mix(in srgb, var(--k-fmt-lossless) 14%, transparent); }
+.radio-badge.stream { color: var(--k-fmt-hires); background: color-mix(in srgb, var(--k-fmt-hires) 14%, transparent); }
+@media (max-width: 560px) { .radio-badge { display: none; } .radio-station-head { align-items: flex-start; } }
+@media (prefers-reduced-motion: reduce) { .radio-cover, .radio-row-btn, .radio-song, .radio-cover.big, .radio-live-dot::before { animation: none; transition: none; } }

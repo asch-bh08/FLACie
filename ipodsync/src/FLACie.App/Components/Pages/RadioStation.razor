@@ -1,0 +1,94 @@
+@page "/radio/station/{Seed}"
+@attribute [Authorize]
+@inherits UserComponent
+@inject IDownloads Downloads
+@using FLACie.Core
+@* One themed station (owner, 12 Dec: the canvas's page 3, approved): the cover, "…", Play, Save as playlist,
+   Only songs I have, then what's coming up. Your library's songs play from the file; the rest stream and save in lossless where this server downloads. *@
+<PageTitle>@(st?.Name ?? Seed + " Radio") · FLACie</PageTitle>
+<Frame Title="@(st?.Name ?? "Radio")" Hero="true" />
+<div class="radio-page radio-one">
+    @if (stations is null) { <Skeleton Label="Making the station…" /> }
+    else if (st is null)
+    {
+        <EmptyState Glyph="radio" Line="@($"No station for “{Seed}” yet.")" Sub="Nothing in your library matches it and no playlists were found for it."><a class="btn" href="/radio">Back to Radio</a></EmptyState>
+    }
+    else
+    {
+        var have = st.Songs.Count(w => Lib.Find(w.Title, w.Artist) is not null);
+        <header class="radio-station-head">
+            <span class="radio-cover big" style="--rt-h:@Radio.Hue(st.Name)"><span class="radio-tag">Radio</span><span class="radio-cover-name">@st.Name</span></span>
+            <div class="radio-station-text">
+                <p class="eyebrow k-label">Radio station · never ends</p>
+                <h1 class="k-title">@st.Name</h1>
+                <p class="radio-about">@About(st, have)</p>
+                <div class="radio-actions">
+                    <button class="k-btn primary radio-play" @onclick="() => Play(false)" aria-label="@(Playing ? "Playing" : "Play") @st.Name">
+                        <Icon Name="@(Playing ? "wave" : "play")" Size="22" /><span>@(Playing ? "Playing" : "Play")</span>
+                    </button>
+                    @if (savedId is { } sid) { <a class="k-btn" href="/playlist/@sid" role="status"><Icon Name="check" Size="20" /><span>Saved</span></a> }
+                    else { <button class="k-btn" @onclick="Save"><Icon Name="plus" Size="20" /><span>Save as playlist</span></button> }
+                    @if (have > 0) { <button class="k-btn" @onclick="() => Play(true)"><Icon Name="check" Size="20" /><span>Only songs I have</span></button> }
+                </div>
+            </div>
+        </header>
+        @if (stations.Count > 1)
+        {
+            <nav class="radio-others" aria-label="More stations">
+                @foreach (var o in stations)
+                {
+                    <button class="k-btn-sm @(o.Id == st.Id ? "on" : "")" aria-pressed="@(o.Id == st.Id ? "true" : "false")" @onclick="() => st = o">@o.Name</button>
+                }
+            </nav>
+        }
+        <section aria-label="Coming up">
+            <h2 class="k-label radio-up">Coming up</h2>
+            <ul class="radio-songs">
+                @foreach (var w in st.Songs.Take(40))
+                {
+                    var mine = Lib.Find(w.Title, w.Artist);
+                    <li class="radio-song">
+                        <span class="radio-song-art">@if (mine is not null) { <Cover ArtKey="@mine.ArtKey" Size="44" /> } else { <span class="radio-logo" style="--rt-h:@Radio.Hue(w.Artist)"><span aria-hidden="true">@(w.Title.FirstOrDefault(char.IsLetterOrDigit).ToString().ToUpperInvariant())</span></span> }</span>
+                        <span class="radio-row-text"><span class="radio-row-name">@w.Title</span><span class="radio-row-sub">@w.Artist</span></span>
+                        <span class="radio-badge @(mine is not null ? "mine" : "stream")">@(mine is not null ? "In your library" : Downloads.Ready(Session) ? "Streams now, saves in lossless" : "Streams")</span>
+                    </li>
+                }
+            </ul>
+            @if (st.Songs.Count > 40) { <p class="radio-sub">and @(st.Songs.Count - 40) more; it keeps going with songs like these.</p> }
+        </section>
+    }
+</div>
+@code {
+    [Parameter] public string Seed { get; set; } = "";
+    IReadOnlyList<RadioStations.Station>? stations; RadioStations.Station? st; string? loaded; string? savedId;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loaded == Seed) return;
+        loaded = Seed; stations = null; st = null; savedId = null;
+        stations = AppHost.Radio is { } r ? await r.Themed(Session, Lib, Uri.UnescapeDataString(Seed), CancellationToken.None) : [];
+        st = stations.FirstOrDefault();
+    }
+
+    bool Playing => st is not null && Player.Context == st.Name && Player.Playing;
+
+    static string About(RadioStations.Station s, int have) =>
+        (s.Lists > 0 ? $"From {s.Lists} playlists" : "From your library") + $", {s.Songs.Count} songs. " + (have > 0 && s.Lists > 0 ? $"{have} you have play first from your files; the rest stream at once. " : "") + "Every song once.";
+
+    async Task Play(bool onlyMine)
+    {
+        if (st is null) return;
+        var q = RadioStations.Queue(st.Songs, (t, a) => Lib.Find(t, a), onlyMine);
+        if (q.Count > 0) await Player.Play(q, 0, st.Name);
+    }
+
+    void Save()
+    {
+        if (st is null) return;
+        var mine = st.Songs.Select(w => Lib.Find(w.Title, w.Artist)).OfType<Track>().ToList();
+        // the songs the library lacks are fetched where this server downloads, and join the playlist when they arrive
+        if (Downloads.Ready(Session)) foreach (var w in st.Songs.Where(w => Lib.Find(w.Title, w.Artist) is null).Take(50)) Downloads.Song(Session, new CatalogSong(w.Artist, w.Title, "", null, w.DurationMs, 0, 0));
+        savedId = MadePlaylists.SaveTo(Session, new MadePlaylist(st.Id, st.Name, "Radio", mine.FirstOrDefault()?.ArtKey, mine.Select(t => t.Path).ToList())).Id;
+        SaveProfile();
+    }
+}

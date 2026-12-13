@@ -2001,6 +2001,8 @@ window.flacie = (() => {
     },
     // a dropdown just opened: open upwards when there is more room above than below, line up with the right edge when it would run off the screen,
     // and scroll the chosen option into view
+    // the device's language setting ("en-GB"): live radio lists the stations of its country first (no location or IP look-up)
+    deviceLocale() { return navigator.language || ""; },
     ddPlace(root) {
       const menu = root && root.querySelector(".dd-menu"); if (!menu) return;
       menu.classList.remove("up", "right");

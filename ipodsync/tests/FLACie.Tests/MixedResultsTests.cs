@@ -21,10 +21,11 @@ public class MixedResultsTests
     }
 
     [Fact]
-    public void an_equal_match_puts_the_library_song_first()
+    // owner, 12 Dec: being in your library "…": equal matches take turns, the catalog's first
+    public void equal_matches_take_turns_and_being_in_the_library_wins_no_tie()
     {
-        var rows = MixedResults.Merge("velvet", [new S("Velvet", "The Big Pink")], [new S("Velvet", "Pale Waves")], Names);
-        Assert.True(rows[0].Local);
+        var rows = MixedResults.Merge("velvet", [new S("Velvet", "The Big Pink"), new S("Velvet", "Jodie Abacus")], [new S("Velvet", "Pale Waves"), new S("Velvet", "Afro Bob")], Names);
+        Assert.Equal([false, true, false, true], rows.Select(r => r.Local));
     }
 
     [Fact]

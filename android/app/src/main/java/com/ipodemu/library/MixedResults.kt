@@ -46,9 +46,12 @@ object MixedResults {
             val pinnedKeys = out.map { it.key }.toHashSet()
             mine.removeAll { it.key in pinnedKeys }; theirs.removeAll { it.key in pinnedKeys }; misses.removeAll { it.key in pinnedKeys }
         }
-        var i = 0; var j = 0
+        var i = 0; var j = 0; var mineNext = false
         while (i < mine.size || j < theirs.size) {
-            if (j >= theirs.size || (i < mine.size && mine[i].score >= theirs[j].score)) out.add(mine[i++]) else out.add(theirs[j++])
+            // a tie is taken in turns, the outside's first (owner, 12 Dec: being in your library never influences a search)
+            val takeMine = j >= theirs.size || (i < mine.size && (mine[i].score > theirs[j].score || (mine[i].score == theirs[j].score && mineNext)))
+            if (i < mine.size && j < theirs.size && mine[i].score == theirs[j].score) mineNext = !takeMine
+            if (takeMine) out.add(mine[i++]) else out.add(theirs[j++])
         }
         out.addAll(misses)
         return out

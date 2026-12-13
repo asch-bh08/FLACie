@@ -4,7 +4,7 @@ namespace FLACie.Core;
 /// Search's one list (owner, 10 Dec: "…"): the library's songs and the outside
 /// sources' songs in one list by how well each matches what was typed, not grouped by where they come from. Each side keeps its own
 /// order (the library's carries its play-count boost, a catalog's its own relevance): the two are merged head to head by
-/// <see cref="SearchRank.Score"/>, a tie going to the library's song. An outside song the library has already is left out. Rows that
+/// <see cref="SearchRank.Score"/>, ties taken in turns (the outside's first). An outside song the library has already is left out. Rows that
 /// were on screen before more results came ([keep], by <see cref="Row{T}.Key"/>) stay first in their order, so nothing jumps.
 /// Outside songs whose names miss the words (a lyric hit, a translated title) come after every match, in their order.
 /// Ported to Kotlin (search/MixedResults.kt) so the phone lists the same.
@@ -54,11 +54,13 @@ public static class MixedResults
             var pinnedKeys = outList.Select(r => r.Key).ToHashSet();
             mine.RemoveAll(r => pinnedKeys.Contains(r.Key)); theirs.RemoveAll(r => pinnedKeys.Contains(r.Key)); misses.RemoveAll(r => pinnedKeys.Contains(r.Key));
         }
-        int i = 0, j = 0;
+        // a tie is taken in turns, the outside's first (owner, 12 Dec: being in your library "…")
+        int i = 0, j = 0; var mineNext = false;
         while (i < mine.Count || j < theirs.Count)
         {
-            if (j >= theirs.Count || (i < mine.Count && mine[i].Score >= theirs[j].Score)) outList.Add(mine[i++]);
-            else outList.Add(theirs[j++]);
+            bool takeMine = j >= theirs.Count || (i < mine.Count && (mine[i].Score > theirs[j].Score || (mine[i].Score == theirs[j].Score && mineNext)));
+            if (i < mine.Count && j < theirs.Count && mine[i].Score == theirs[j].Score) mineNext = !takeMine;
+            if (takeMine) outList.Add(mine[i++]); else outList.Add(theirs[j++]);
         }
         outList.AddRange(misses);
         return outList;

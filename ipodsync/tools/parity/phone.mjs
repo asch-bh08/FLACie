@@ -143,7 +143,7 @@ const tab = async (name) => {
 // finds a row by its words, scrolling down a little at a time on a short screen
 const tapRe = async (re, minY = 0.12) => {
   for (let i = 0; i < 4; i++) {
-    const n = nodesNow().find((x) => re.test(label(x)) && x.cy > H * minY && x.cy < H * 0.92 && x.w > 0);
+    const n = nodesNow().find((x) => re.test(label(x)) && x.cy > H * minY && x.cy < H * 0.97 && x.w > 0);
     if (n) { tapNode(n); await sleep(2500); return; }
     sh(`input swipe ${W / 2} ${H * 0.7} ${W / 2} ${H * 0.35} 400`); await sleep(1200);
   }
@@ -199,6 +199,32 @@ const steps = {
   'np-more': async () => { npOpen = false; await openNp(); await tapRe(MORE, 0.4); npOpen = false; },
   graph: async () => { npOpen = false; await openNp(); await tapRe(/^(Info|Song info)$/, 0.4); await tapRe(/^Full screen$/, 0); npOpen = false; },
   car: async () => { npOpen = false; await openNp(); await tapRe(MORE, 0.4); await tapRe(/^Car mode$/, 0.2); npOpen = false; },
+  // the picker's menus and pop-ups (owner, 12 Dec ~23:15)
+  'search-empty': async () => { await fresh(); await tab('Search'); },
+  'search-suggest': async () => { await fresh(); await tab('Search'); const f = nodesNow().find((n) => /EditText/.test(n.cls)); if (f) { tapNode(f); await sleep(600); } typeText('Aur'); await sleep(2500); },
+  filters: async () => { await steps.search(); await tapRe(/Filters/, 0.05); },
+  recognise: async () => { await fresh(); await tab('Search'); await tapRe(/(What's this song|Recognise|Shazam)/i, 0); },
+  'account-menu': async () => { await fresh(); await tapRe(/^Account: /, 0); },
+  'side-menu': async () => { await fresh(); await tapRe(/^Menu$/, 0); },
+  playlists: () => lib(/^Playlists$/),
+  'library-albums': () => lib(/^Albums$/),
+  'library-artists': () => lib(/^Artists$/),
+  'library-genres': () => lib(/^Genres$/),
+  'album-menu': async () => { await lib(/^Albums$/); await tapRe(/Album \d+/, 0.25); await tapRe(MORE, 0); },
+  'playlist-menu': async () => { await lib(/Late Night Drive/); await tapRe(MORE, 0); },
+  'add-to-playlist': async () => { await steps['song-menu'](); await tapRe(/^Add to playlist/, 0.1); },
+  'queue-menu': async () => { npOpen = false; await steps['np-upnext'](); await tapRe(/^More (options )?for /, 0.2); npOpen = false; },
+  'np-rate': async () => { npOpen = false; await openNp(); await tapRe(MORE, 0.4); await tapRe(/^Rate/, 0.1); npOpen = false; },
+  'np-speed': async () => { npOpen = false; await openNp(); await tapRe(MORE, 0.4); await tapRe(/^Speed/, 0.1); npOpen = false; },
+  'np-sleep': async () => { npOpen = false; await openNp(); await tapRe(MORE, 0.4); await tapRe(/^Sleep/, 0.1); npOpen = false; },
+  eq: async () => { npOpen = false; await openNp(); await tapRe(MORE, 0.4); await tapRe(/(Equali[sz]er|^EQ$)/, 0.1); npOpen = false; },
+  'dj-panel': async () => { npOpen = false; await openNp(); await tapRe(MORE, 0.4); await tapRe(/(^DJ|The DJ)/, 0.1); npOpen = false; },
+  jam: async () => { npOpen = false; await openNp(); await tapRe(MORE, 0.4); await tapRe(/^Jam/, 0.1); npOpen = false; },
+  import: async () => { await steps.settings(); await tapRe(/^Import/, 0.1); },
+  'audio-test': async () => { await steps.settings(); await tapRe(/^Audio test/, 0.1); },
+  ...Object.fromEntries([2, 3, 4, 5].map((n) => ['settings-' + n, async () => {
+    await steps.settings(); for (let i = 1; i < n; i++) { sh(`input swipe ${W / 2} ${H * 0.82} ${W / 2} ${H * 0.2} 600`); await sleep(1200); }
+  }])),
 };
 
 const result = {}, buttons = {};

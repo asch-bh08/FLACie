@@ -1120,12 +1120,17 @@ private fun SleeveTab(label: String, on: Boolean, p: SleevePalette, onClick: () 
     val shape = RoundedCornerShape(12.dp)
     Box(
         Modifier.height(48.dp).clip(shape).focusRing(shape)
-            .semantics { contentDescription = label; role = Role.Tab; selected = on }.clickable(onClick = onClick).padding(horizontal = 10.dp),
+            .clickable(onClick = onClick).semantics(mergeDescendants = true) { role = Role.Tab; selected = on }
+            // the line under the open tab, drawn on the tab itself: a filling child had no width inside the scrolling row (12 Dec)
+            .drawBehind {
+                if (grow <= 0f) return@drawBehind
+                val pad = 10.dp.toPx(); val w = (size.width - 2 * pad) * (if (still) 1f else grow); val h = 3.dp.toPx()
+                drawRoundRect(p.main.value.copy(alpha = grow), androidx.compose.ui.geometry.Offset((size.width - w) / 2, size.height - 6.dp.toPx() - h),
+                    androidx.compose.ui.geometry.Size(w, h), androidx.compose.ui.geometry.CornerRadius(h / 2))
+            }.padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         SText(label, size = 15f, weight = if (on) FontWeight.Bold else FontWeight.SemiBold, color = if (on) Ink else Ink.copy(alpha = .5f))
-        Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp).fillMaxWidth().height(3.dp)
-            .graphicsLayer { scaleX = if (still) 1f else grow; alpha = grow }.clip(RoundedCornerShape(2.dp)).background(p.main.value))
     }
 }
 

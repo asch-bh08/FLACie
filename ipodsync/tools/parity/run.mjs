@@ -53,6 +53,9 @@ const doWeb = flag('web') || !flag('phone'), doPhone = (flag('phone') || !flag('
 const sizes = pick(SIZES, arg('sizes', BUTTONS ? BUTTON_SIZES : undefined)), screens = pick(BUTTONS ? BUTTON_SCREENS : SCREENS, arg('screens'));
 // the screens the layout check shoots; the others are only read for their buttons
 const isShot = (scr) => SCREENS.some((s) => s.id === scr.id);
+// --all-shots: a picture of every --buttons screen too (menus, pop-ups, settings parts: the web/phone picker, 12 Dec)
+const ALL_SHOTS = process.argv.includes('--all-shots');
+const isPic = (scr) => ALL_SHOTS || isShot(scr);
 const MOCK_PORT = Number(process.env.MOCK_PORT || 8311), WEB_PORT = Number(process.env.WEB_PORT || 5395), PHONE_MOCK = Number(process.env.PHONE_MOCK_PORT || 8313);
 const TMP = path.join(os.tmpdir(), 'flacie-parity');
 const log = (...a) => console.log(`[parity ${new Date().toTimeString().slice(0, 8)}]`, ...a);
@@ -222,6 +225,33 @@ async function web() {
         await page.waitForTimeout(1200);
       },
       'song-menu': async () => { await go('/songs'); await click(page.locator('.tracks .track').first().getByRole('button', { name: /^More/ })); },
+      'search-empty': () => go('/search'),
+      'search-suggest': async () => { await go('/'); const b = page.getByRole('searchbox').or(page.getByRole('combobox')).first(); await b.click({ timeout: 8000 }); await b.type('Aur', { delay: 120 }); await page.waitForTimeout(2000); },
+      filters: async () => { await go('/search?q=Aurora'); await click(page.getByRole('button', { name: /Filters/ })); },
+      recognise: async () => { await go('/search'); await click(page.getByRole('button', { name: /What's this song/ })); },
+      'account-menu': async () => { await go('/'); await click(page.getByRole('button', { name: /^Account/ })); },
+      'side-menu': async () => { await go('/'); await click(page.getByRole('button', { name: /^Menu$/ })); },
+      playlists: () => go('/playlists'),
+      'library-albums': () => go('/albums'),
+      'library-artists': () => go('/artists'),
+      'library-genres': () => go('/genres'),
+      'album-menu': async () => { await go('/albums'); await click(page.locator('main a[href^="/album/"]')); await clickTop('^(More|More options)$'); },
+      'playlist-menu': async () => { await go('/playlists'); await click(page.locator('a[href^="/playlist/"]', { hasText: 'Late Night Drive' })); await clickTop('^(More|More options)$'); },
+      'add-to-playlist': async () => { await go('/songs'); await click(page.locator('.tracks .track').first().getByRole('button', { name: /^More/ })); await click(page.getByRole('menuitem', { name: /Add to playlist/ }).or(page.getByRole('button', { name: /^Add to playlist/ }))); },
+      'queue-menu': async () => { await npTab('Up next'); await click(page.locator('.ls-q-row, .q-row, [class*=queue] .track').nth(1).getByRole('button', { name: /^More/ })); },
+      'np-rate': async () => { await openNp(); await clickTop('^(More|More options)$'); await click(page.getByRole('menuitem', { name: /^Rate/ })); },
+      'np-speed': async () => { await openNp(); await clickTop('^(More|More options)$'); await click(page.getByRole('menuitem', { name: /^Speed/ })); },
+      'np-sleep': async () => { await openNp(); await clickTop('^(More|More options)$'); await click(page.getByRole('menuitem', { name: /^Sleep/ })); },
+      eq: async () => { await openNp(); const o = page.locator('.ls-opt'); if (await o.isVisible().catch(() => false)) await click(o); await clickTop('^(Equaliser|Equalizer|EQ)$'); },
+      'dj-panel': async () => { await go('/playlists'); await click(page.locator('a[href^="/playlist/"]', { hasText: 'Late Night Drive' })); await click(page.getByRole('button', { name: /^DJ$/ })); },
+      jam: () => go('/jam'),
+      import: () => go('/import'),
+      'audio-test': () => go('/headphones'),
+      ...Object.fromEntries([2, 3, 4, 5].map((n) => ['settings-' + n, async () => {
+        await go('/settings');
+        await page.evaluate((k) => { const s = [...document.querySelectorAll('main, main *, body *')].find((e) => e.scrollHeight > e.clientHeight + 80 && /(auto|scroll)/.test(getComputedStyle(e).overflowY)) || document.scrollingElement; s.scrollBy(0, innerHeight * 0.85 * k); }, n - 1);
+        await page.waitForTimeout(1000);
+      }])),
       'np-more': async () => { await openNp(); await clickTop('^(More|More options)$'); },
       graph: async () => {
         await npTab('Info'); await clickTop('^Full screen$');
@@ -268,7 +298,7 @@ async function web() {
         try { const raw = await page.evaluate(WEB_COLLECT); bres[scr.id] = { ...fromWeb(raw, await page.screenshot({ scale: 'device' }), size.dpr), ...(error ? { error } : {}) }; }
         catch (e) { bres[scr.id] = { buttons: [], title: null, error: 'no buttons: ' + e.message.slice(0, 100) }; }
       }
-      if (!isShot(scr)) continue;
+      if (!isPic(scr)) continue;
       try {
         flags = await page.evaluate(DOM_FLAGS);
         await page.screenshot({ path: png, scale: 'device' });

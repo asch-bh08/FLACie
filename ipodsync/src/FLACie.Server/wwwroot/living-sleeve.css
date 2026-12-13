@@ -1422,3 +1422,15 @@ body.np-open .dj-bar { display: none; }
 .ls-onrepeat .beads i.now { width: 26px; height: 26px; font-size: 12px; background: var(--ink, #F3ECE0); color: #000; animation: ls-bead .6s cubic-bezier(.34,1.56,.64,1) both; }
 @keyframes ls-rep-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes ls-bead { from { transform: scale(.2); } to { transform: none; } }
+
+/* the times round in the PC's bar, between the mic and shuffle (owner, 12 Dec); there the one under the title goes. Narrow: the words go, the
+   rounds stay (never cut short) */
+.ls-onrepeat.in-dock { display: none; }
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
+  .ls-onrepeat:not(.in-dock) { display: none; }
+  .ls-dock-l .ls-onrepeat.in-dock { display: flex; margin: 0 0 0 auto; height: 52px; box-sizing: border-box; flex: none; gap: 8px; padding: 0 12px; white-space: nowrap; }
+  /* in the bar the repeat sign and the rounds; the words only where they fit on one line (12 Dec: they stacked a word a line) */
+  .ls-dock-l .ls-onrepeat.in-dock > span:first-of-type { display: none; }
+  .ls-dock-l .ls-onrepeat.in-dock small { display: none; }
+}
+@media (min-width: 1700px) { .ls-dock-l .ls-onrepeat.in-dock > span:first-of-type { display: flex; flex: none; } }

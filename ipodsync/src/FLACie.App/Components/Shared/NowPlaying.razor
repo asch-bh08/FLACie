@@ -114,14 +114,7 @@
                 @* repeat one: the times round, as on the phone (owner, 12 Dec: "…") *@
                 @if (Player.Repeat == 2 && t is not null)
                 {
-                    var hist = Session.History;
-                    if (repeatFor != t.Path) { repeatFor = t.Path; repeatSince = hist.FirstOrDefault(h => h.Path == t.Path) is { } cur0 && cur0.At > 0 ? cur0.At : DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); }
-                    var round = RepeatRounds.Round(hist, t.Path, repeatSince); var total = RepeatRounds.Total(hist, t.Path);
-                    <div class="ls-onrepeat" role="status" aria-label="On repeat, time @round round. Played @total times in all">
-                        <Icon Name="repeat-one" Size="22" />
-                        <span><small>On repeat</small><b>@(total > 1 ? $"Played {total} times in all" : "Repeating this song")</b></span>
-                        <span class="beads" aria-hidden="true">@foreach (var k in RepeatRounds.Beads(round)) { <i class="@(k == round ? "now" : "")" @key="k">@k</i> }</span>
-                    </div>
+                    @OnRepeat(t, "")
                 }
                 else { repeatFor = null; }
                 @* the next song in play order, in the band at the foot that no main control may use (the home gesture's); a tap opens Up next *@
@@ -295,6 +288,8 @@
                     <button class="ls-dbtn ls-dj @(djDock ? "on" : "")" @onclick="Player.ToggleDjPanel" aria-haspopup="dialog" aria-expanded="@(Player.DjPanelOpen ? "true" : "false")" @oncontextmenu="GoDjSettings" @oncontextmenu:preventDefault="true" aria-label="DJ" aria-pressed="@(djDock ? "true" : "false")" title="@(djDock ? "DJ is on: open its settings" : "DJ is off: open its settings"). Right-click for Settings → DJ."><Icon Name="dj" Size="22" /><span>DJ</span></button>
                 }
                 <span class="ls-dbtn-wrap ls-dock-mic"><DjMic Class="ls-dbtn" Size="22" Word="Mic" /></span>
+                @* on a PC the times round sit in the bar, between the mic and shuffle (owner, 12 Dec: "…") *@
+                @if (Player.Repeat == 2) { @OnRepeat(t, "in-dock") }
             </div>
             <div class="ls-dock-c" aria-hidden="true"></div>
             <div class="ls-dock-r">
@@ -541,6 +536,18 @@
     static string Last(string title) { var s = title.TrimEnd(); var i = s.LastIndexOf(' '); return i < 0 ? s : s[(i + 1)..]; }
     // the top line: "ALBUM · TRACK n", the album alone without a number, else what is playing; never the source, whose chip is by the title
     // (owner, 12 Dec: "…")
+    /// <summary>The repeat-one line: the song's plays in all and this run's rounds (owner, 12 Dec), under the title, or in the PC's bar ("in-dock").</summary>
+    RenderFragment OnRepeat(Track t, string where)
+    {
+        var hist = Session.History;
+        if (repeatFor != t.Path) { repeatFor = t.Path; repeatSince = hist.FirstOrDefault(h => h.Path == t.Path) is { } cur0 && cur0.At > 0 ? cur0.At : DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); }
+        var round = RepeatRounds.Round(hist, t.Path, repeatSince); var total = RepeatRounds.Total(hist, t.Path);
+        return @<div class="ls-onrepeat @where" role="status" aria-label="On repeat, time @round round. Played @total times in all">
+            <Icon Name="repeat-one" Size="22" />
+            <span><small>On repeat</small><b>@(total > 1 ? $"Played {total} times in all" : "Repeating this song")</b></span>
+            <span class="beads" aria-hidden="true">@foreach (var k in RepeatRounds.Beads(round)) { <i class="@(k == round ? "now" : "")" @key="k">@k</i> }</span>
+        </div>;
+    }
     string WhereLine(Track t) => AlbumOf(t) is { Length: > 0 } a ? (t.TrackNo > 0 ? $"{a.ToUpperInvariant()} · TRACK {t.TrackNo}" : a.ToUpperInvariant()) : (Player.Context ?? "").ToUpperInvariant();
     string? repeatFor; long repeatSince;
     Lyrics? lyrics; bool lyricsLoading; string? lyricsFor;

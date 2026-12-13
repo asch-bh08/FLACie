@@ -64,7 +64,15 @@ export function kindOf(name) {
 export const BUTTON_SCREENS = [
   ...SCREENS,
   ...[['genre', 'Genre'], ['home-shelves', 'Home: the shelves (scrolled)'], ['song-menu', 'Song menu'], ['np-more', 'Now Playing: More'],
-    ['graph', 'Graph full screen'], ['car', 'Car mode']].map(([id, name]) => ({ id, name })),
+    ['graph', 'Graph full screen'], ['car', 'Car mode'],
+    // owner, 12 Dec ~23:15: "…": every menu, pop-up and settings part, for the web/phone picker
+    ['search-empty', 'Search: before typing'], ['search-suggest', 'Search: suggestions while typing'], ['filters', 'Search: filters'],
+    ['recognise', "What's this song?"], ['account-menu', 'Account menu'], ['side-menu', 'Main menu'],
+    ['playlists', 'Library: playlists'], ['library-albums', 'Library: albums'], ['library-artists', 'Library: artists'], ['library-genres', 'Library: genres'],
+    ['album-menu', 'Album: ⋯ menu'], ['playlist-menu', 'Playlist: ⋯ menu'], ['add-to-playlist', 'Add to playlist'], ['queue-menu', 'Up next: a song ⋯ menu'],
+    ['np-rate', 'Now Playing: rate'], ['np-speed', 'Now Playing: speed'], ['np-sleep', 'Now Playing: sleep timer'], ['eq', 'Equaliser'],
+    ['dj-panel', 'DJ panel'], ['jam', 'Jam'], ['import', 'Import music'], ['audio-test', 'Audio test'],
+    ['settings-2', 'Settings, part 2'], ['settings-3', 'Settings, part 3'], ['settings-4', 'Settings, part 4'], ['settings-5', 'Settings, part 5']].map(([id, name]) => ({ id, name })),
 ];
 /** The sizes the button check runs at unless --sizes says otherwise: the three of the 29 Nov phone walk. */
 export const BUTTON_SIZES = 'p390x844,fold-inner,tab768x1024';

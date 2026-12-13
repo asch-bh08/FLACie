@@ -8,8 +8,9 @@ public sealed record Pick(Track? Track, CatalogSong? New, double Score, string W
 /// <summary>[NewShare] is the part of the picks that are new to the person (not in the library, or never played); [Explicit] false leaves explicit songs out.</summary>
 public sealed record EngineOptions(int Take = 10, bool Explicit = true, double NewShare = 0.5, long Seed = 0, double RecentHours = 4, EngineWeights? Weights = null);
 
-/// <summary>How much each part of a song's score counts (see Engine). The defaults are the ones the real-listening replay (tools/receval) chose.</summary>
-public sealed record EngineWeights(double Fit = 0.35, double Love = 0.3, double Together = 0.9, double Scene = 0.1, double Era = 0.1);
+/// <summary>How much each part of a song's score counts (see Engine). The defaults are the ones the real-listening replay (tools/receval) chose.
+/// [Heat] counts only for Home (nothing playing): what the person plays lately, so a month of the same songs shows first (owner, 12 Dec, queue 0y).</summary>
+public sealed record EngineWeights(double Fit = 0.35, double Love = 0.3, double Together = 0.9, double Scene = 0.1, double Era = 0.1, double Heat = 0.5);
 
 /// <summary>
 /// What plays next, and what fills Home. Each candidate gets
@@ -19,6 +20,7 @@ public sealed record EngineWeights(double Fit = 0.35, double Love = 0.3, double 
 ///   the owner's own listening, the song really played next was in the top ten 41 times in 400 against 19, and 86 in 800 against 67 with no new-song share)
 /// + 0.10 x scene (the same genre tag, or a tag of the same scene: Indie Rock and Dance-Punk) + 0.10 x era (released near the songs playing)
 /// - 0.60 x penalty (skips, "…") - a little for a song heard in the last day.
+/// On Home (nothing playing) + 0.50 x heat (finished again and again lately, halving every 14 days) and a tenth of that for its artist's heat.
 /// A song must feel close enough (fit 0.6 or more): a liked song may then cross genres (The Prodigy into David Guetta), but a song never heard also
 /// needs a tie to what is playing (its artist, a related artist, its scene, or this person playing it with those songs), so a stranger only comes in
 /// through something familiar. Then the rails: never a thumbs-down, never an explicit song when explicit is off, never a song heard in the last four
@@ -121,7 +123,9 @@ public static class Engine
             var onList = false; foreach (var s in last) if (taste.SharesPlayedPlaylist(s, t)) { onList = true; break; }
             var together = relatedSongs.Contains(key) || onList ? 1
                 : Math.Max(coSong, Math.Max(relatedArtists.Contains(artist) ? 0.5 : 0, 0.6 * coArtist));
-            var score = w.Fit * fit + w.Love * love + w.Together * together + w.Scene * scene + w.Era * Era(t.Year) + (version ? 0.3 : 0)
+            // on Home, played lately: the song itself, and its artist a little (a queue keeps the weights the replay chose)
+            var hot = seed is null ? w.Heat * (taste.Heat(key) + 0.2 * taste.ArtistHeat(artist)) : 0;
+            var score = w.Fit * fit + w.Love * love + w.Together * together + w.Scene * scene + w.Era * Era(t.Year) + (version ? 0.3 : 0) + hot
                 - 0.6 * taste.Penalty(key, artist) - (taste.PlayedWithin(key, nowMs, 24) ? 0.05 : 0) + rnd.NextDouble() * 0.01;
             cands.Add(new(t, null, artist, score, new(t.Artist, fit, love, liked, taste.ArtistFit(t) >= 0.5, together), !heard && !liked,
                 o.RecentHours > 0 && taste.PlayedWithin(key, nowMs, o.RecentHours), artist == prevArtist && artist.Length > 0, seed is null || link || together > 0));

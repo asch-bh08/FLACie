@@ -22,6 +22,9 @@ public sealed class TasteProfile
     /// <summary>Two skips this close together are browsing, not a "no" (queue 0y).</summary>
     public const long RushMs = 15_000;
     readonly Dictionary<string, int> finishes = new();
+    // what is being played now (owner, 12 Dec, queue 0y): plays of the last 60 days, a finish 1 and any other real play a half, halving every 14 days
+    readonly Dictionary<string, double> heat = new(), artistHeat = new();
+    const double HeatDays = 14, HeatWindowDays = 60;
     readonly HashSet<string> hearted = new(), thumbedDown = new();
     readonly Dictionary<string, List<string>> playedLists = new();
     // what this person plays together: songs (and artists) heard within three songs of each other in one sitting, fading as the plays age
@@ -44,6 +47,7 @@ public sealed class TasteProfile
             var days = Math.Max(0, (now - h.At) / 86_400_000.0);
             Add(t, 2.0 * Math.Pow(0.5, days / 30));
             var k = Matching.MatchKey(t); lastPlayed[k] = Math.Max(lastPlayed.GetValueOrDefault(k), h.At);
+            Warm(t, k, 0.5, days);
         }
         foreach (var f in favourites) if (lib.Resolve(f.Path, f.Title, f.Artist) is { } t) { Add(t, 3); favKeys.Add(Matching.MatchKey(t)); }
         // skips that are browsing, not a "no" (owner, 12 Dec, queue 0y): a skip with another skip within RushMs either side is someone hunting
@@ -77,6 +81,8 @@ public sealed class TasteProfile
                     Add(t, (finish ? 3.0 : skip ? 0.3 : 2.0) * fade);
                     if (skip && !rush.Contains(e.Id)) Bump(skips, k, 0.25 * fade);
                     if (finish && now - e.At < 90L * 86_400_000) finishes[k] = finishes.GetValueOrDefault(k) + 1;
+                    // a skip, rushed or not, is never "playing it a lot"
+                    if (!skip) Warm(t, k, finish ? 1 : 0.5, Math.Max(0, (now - e.At) / 86_400_000.0));
                     lastPlayed[k] = Math.Max(lastPlayed.GetValueOrDefault(k), e.At);
                     if (!skip && !e.Id.StartsWith("day:")) sitting.Add((e.At, k, Matching.PrimaryArtist(t.Artist)));
                     break;
@@ -155,6 +161,20 @@ public sealed class TasteProfile
     internal double PlayedTogether(string a, string b) => songAt.Count == 0 ? 0 : Math.Min(1, withSong.GetOrAdd(a, k => Row(k, songAt, x => x.Key)).GetValueOrDefault(b) / 1.5);
     /// <summary>0..1: how much this person plays artist [b] near artist [a] (lead artists as <see cref="Matching.PrimaryArtist"/> spells them).</summary>
     internal double ArtistsTogether(string a, string b) => artistAt.Count == 0 ? 0 : Math.Min(1, withArtist.GetOrAdd(a, k => Row(k, artistAt, x => x.Artist)).GetValueOrDefault(b) / 3);
+
+    void Warm(Track t, string key, double w, double days)
+    {
+        if (days > HeatWindowDays) return;
+        var x = w * Math.Pow(0.5, days / HeatDays);
+        Bump(heat, key, x); Bump(artistHeat, Matching.PrimaryArtist(t.Artist), x);
+    }
+
+    /// <summary>0..1: how much this song is being played lately: finished again and again in the last weeks is near 1 (three finishes this week
+    /// about 0.6), a month ago counts a quarter, two months ago nothing. Skips never count. (owner, 12 Dec, queue 0y)</summary>
+    public double Heat(Track t) => Heat(Matching.MatchKey(t));
+    internal double Heat(string key) => 1 - Math.Exp(-heat.GetValueOrDefault(key) / 2.5);
+    /// <summary>0..1: the same for the song's lead artist, slower to fill (an artist lately played a lot lifts their other songs a little).</summary>
+    internal double ArtistHeat(string lead) => 1 - Math.Exp(-artistHeat.GetValueOrDefault(lead) / 6);
 
     static double Max(Dictionary<string, double> d) => d.Count == 0 ? 1 : Math.Max(1, d.Values.Max());
     // a library has few decades and genres, so their names are made once rather than for every song each time

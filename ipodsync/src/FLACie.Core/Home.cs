@@ -82,6 +82,38 @@ public static class HomeBuilder
         return res;
     }
 
+    /// <summary>
+    /// Quick picks' order (owner, 12 Dec, queue 0y: lean towards what the person really plays): H a song played a lot lately, O an older song they
+    /// know, N one never played. The first screen is two in three H; further along the row it is mostly finds. A kind that has run out hands its
+    /// place on (H to O to N, O to H to N, N to O to H), so a new account still gets a full row.
+    /// </summary>
+    const string QuickOrder = "HHOHHN" + "HHOHHN" + "HNOHNHON";
+    /// <summary>A song this person is playing lately enough to lead Quick picks (about two finishes in the last fortnight).</summary>
+    public const double HotHeat = 0.4;
+
+    /// <summary>Quick picks from the engine's picks (best first), laid out by <see cref="QuickOrder"/>. Each kind is spread on its own (one song an
+    /// album, two an artist), so a never-played song from an album being played can still come (the other songs of albums you play); across the row
+    /// an album comes at most twice, an artist three times, and never back to back while another song can go there.</summary>
+    static List<Track> QuickPicks(List<Track> all, TasteProfile taste, Func<Track, bool> fresh, int take)
+    {
+        char Kind(Track t) => fresh(t) ? 'N' : taste.Heat(t) >= HotHeat ? 'H' : 'O';
+        var pools = "HON".ToDictionary(k => k, k => Spread(all.Where(t => Kind(t) == k), t => t.Artist, t => t.Album, all.Count));
+        var row = new List<Track>(); var perAlbum = new Dictionary<string, int>(); var perArtist = new Dictionary<string, int>();
+        string Al(Track t) => Matching.PrimaryArtist(t.Artist) + "|" + Matching.AlbumNorm(t.Album.Trim());
+        for (var i = 0; row.Count < take; i++)
+        {
+            foreach (var l in pools.Values) l.RemoveAll(t => perAlbum.GetValueOrDefault(Al(t)) >= 2 || perArtist.GetValueOrDefault(Matching.PrimaryArtist(t.Artist)) >= 3);
+            var want = QuickOrder[i < QuickOrder.Length ? i : 12 + (i - 12) % (QuickOrder.Length - 12)];
+            if ((want switch { 'H' => "HON", 'O' => "OHN", _ => "NOH" }).Select(c => pools[c]).FirstOrDefault(l => l.Count > 0) is not { } from) break;
+            var last = row.Count > 0 ? Matching.PrimaryArtist(row[^1].Artist) : "";
+            var at = from.FindIndex(t => Matching.PrimaryArtist(t.Artist) != last); if (at < 0) at = 0;
+            var t = from[at]; from.RemoveAt(at); row.Add(t);
+            perAlbum[Al(t)] = perAlbum.GetValueOrDefault(Al(t)) + 1;
+            perArtist[Matching.PrimaryArtist(t.Artist)] = perArtist.GetValueOrDefault(Matching.PrimaryArtist(t.Artist)) + 1;
+        }
+        return row;
+    }
+
     /// <summary>The moods that have enough songs in this library to be worth a chip.</summary>
     public static List<string> MoodsAvailable(Library lib) => Moods.Where(m => lib.Songs.Count(t => InMood(t, m)) >= 6).Select(m => m.Name).ToList();
 
@@ -153,17 +185,15 @@ public static class HomeBuilder
         // Quick picks and Discover come from the engine, worked out as at the start of the hour so they hold still while Home is shown
         var hour = DateTime.UnixEpoch.AddHours(slot);
         var taste = HomeBuilder.Taste(lib, history, favourites, playlists, hour, jellyfin, hits, events);
-        var again = listen.Take(8).Select(Matching.MatchKey).ToHashSet();
-        // one pass of the engine: the songs this person knows make Quick picks, the ones never played make Discover
-        var engine = Engine.Next(lib, taste, vibe ?? (_ => null), [], [], hour, new EngineOptions(Take: 60, NewShare: 0.5, Seed: slot))
-            .Where(p => p.Track is { } t && !again.Contains(Matching.MatchKey(t))).ToList();
+        // one pass of the engine: the songs this person knows lead Quick picks, the ones never played make Discover. Only what was heard in the
+        // last hour waits: the songs played over and over this month were played this morning too (owner, 12 Dec, queue 0y)
+        var engine = Engine.Next(lib, taste, vibe ?? (_ => null), [], [], hour, new EngineOptions(Take: 60, NewShare: 0.5, Seed: slot, RecentHours: 1))
+            .Where(p => p.Track is not null).ToList();
         var scoreOf = new Dictionary<Track, double>(ReferenceEqualityComparer.Instance);
         foreach (var p in engine) scoreOf.TryAdd(p.Track!, p.Score);
         var all = engine.Select(p => p.Track!).ToList();
         bool Fresh(Track t) => taste.Known(t) == 0 && !taste.Likes(t);
-        var picks = Spread(all.Where(t => !Fresh(t)), t => t.Artist, t => t.Album, 20);
-        // an account with little to go on yet still gets a full row
-        if (picks.Count < 10) picks = Spread(all, t => t.Artist, t => t.Album, 20);
+        var picks = QuickPicks(all, taste, Fresh, 20);
         if (picks.Count > 0) shelves.Add(new("quick-picks", "Quick picks", "Chosen for you from what you play, love and add to playlists", picks, [], "Refreshes every hour",
             Strong: Shelf.StrongOf(picks.Select(t => (t, scoreOf.GetValueOrDefault(t))))));
         // Discover: about half songs the library lacks, that go with what was played lately, and the rest library songs never played

@@ -135,3 +135,11 @@
 @keyframes sr-tint-show { to { opacity: 1; } }
 @keyframes sr-tint-in { from { opacity: 0; transform: translateY(18px) scale(.94); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .sr-best.sr-tint[data-accent] { animation: none; } }
+/* the searches to finish what is typed: one row under the box that scrolls sideways, never wrapping or cut with "..." (owner, 12 Dec) */
+.sr-complete { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 4px 0 10px; padding-bottom: 2px; }
+.sr-complete::-webkit-scrollbar { display: none; }
+.sr-complete-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px; white-space: nowrap;
+  background: color-mix(in srgb, var(--ink, #fff) 8%, transparent); color: inherit; text-decoration: none; font-size: 14px; }
+.sr-complete-chip:hover { background: color-mix(in srgb, var(--ink, #fff) 16%, transparent); }
+/* "Enter" means nothing on a touch screen */
+@media (hover: none) { .sbox-all kbd { display: none; } }

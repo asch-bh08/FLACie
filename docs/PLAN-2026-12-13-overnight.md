@@ -16,7 +16,7 @@ Tick each item and note its commit as it lands.
 - [x] A1. (done, see commit "Plain format names") Plain format labels everywhere. A raw codec such as PCM_S16LE becomes WAV (also covers PCM_S24LE, ALAC, etc.). Web chip/bar and phone.
 - [x] A2. (29e60cb4 web + phone next commit) Web 50/50: the Top result sits beside the songs, so songs are on the first screen. Phone the same.
 - [x] A3. (done: an unknown library cover no longer beats the best-known version) The Top result is the best-known version (catalog popularity). The library never decides, and exact-title obscure covers never win.
-- [ ] A4. Suggestions while typing (Spotify-style) on web and phone. Rows are one line, with no "Enter" hint on touch.
+- [x] A4. (Search page suggestion row, web + phone) Suggestions while typing (Spotify-style) on web and phone. Rows are one line, with no "Enter" hint on touch.
 - [ ] A5. Filter chips sit on one scrolling row. The tab row scrolls rather than cutting "Artis".
 
 ## B. One ⋯ menu (0w)

@@ -685,11 +685,12 @@ fun TrackRow(
             if (owned) { if (sub.isNotEmpty()) KitTxt(sub, KitStyle.SMALL, ipod = 13f, color = if (hi) Color(0xDDFFFFFF) else sc.onBgDim, onTooLong = tooLong) }
             else if (lead) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (hiRes) PlTag("✦ Hi-Res", TagKind.HIRES, small = true)
-                if (cloud) PlTag(com.ipodemu.library.SourceLabel.badge(t.source), TagKind.CLOUD, small = true) else SourceBadge(t.source, compact = true)
+                // the library's own source (Jellyfin) is the usual case and says nothing on a narrow row: it cut the artist short (owner, 13 Dec)
+                if (cloud) PlTag(com.ipodemu.library.SourceLabel.badge(t.source), TagKind.CLOUD, small = true) else if (t.source != com.ipodemu.library.TrackSource.JELLYFIN) SourceBadge(t.source, compact = true)
                 if (sub.isNotEmpty()) KitTxt(sub, KitStyle.SMALL, ipod = 13f, modifier = Modifier.weight(1f), color = if (hi) Color(0xDDFFFFFF) else sc.onBgDim, onTooLong = tooLong)
             } else if (look == null && narrow && Tweaks.badges) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (hiRes) HiResBadge(compact = true)
-                SourceBadge(t.source, compact = true)
+                if (t.source != com.ipodemu.library.TrackSource.JELLYFIN) SourceBadge(t.source, compact = true)
                 if (sub.isNotEmpty()) KitTxt(sub, KitStyle.SMALL, ipod = 13f, modifier = Modifier.weight(1f), color = if (hi) Color(0xDDFFFFFF) else sc.onBgDim, onTooLong = tooLong)
             } else if (look == null && narrow && hiRes) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 HiResBadge(compact = true)
@@ -3767,11 +3768,12 @@ internal fun AccountAction() {
     var open by remember { mutableStateOf(false) }
     Box {
         // as on the web: the account button opens a small menu (it opened the Account page); Settings is in it, so it is a tap away on every screen
-        Box(Modifier.size(48.dp).clip(CircleShape).semantics { contentDescription = if (name.isNotEmpty()) "Account: $name" else "Account"; stateDescription = if (open) "Menu open" else "" }
+        // bigger to press (owner, 13 Dec: "it's hard to press the profile button in the top right"): a 56 dp target, a 40 dp dot, drawn above the hero
+        Box(Modifier.zIndex(2f).size(56.dp).clip(CircleShape).semantics { contentDescription = if (name.isNotEmpty()) "Account: $name" else "Account"; stateDescription = if (open) "Menu open" else "" }
             .clickable { if (nav == null) app.ui.accountOpen = true else open = !open }, contentAlignment = Alignment.Center) {
-            Box(Modifier.size(34.dp).clip(CircleShape).background(if (name.isNotEmpty()) sc.accent else Color(0x22FFFFFF)), contentAlignment = Alignment.Center) {
-                if (name.isNotEmpty()) KitTxt(name.take(1).uppercase(), KitStyle.BODY, ipod = 16f, color = Color.White, weight = FontWeight.Bold)
-                else GlyphIcon(Glyph.ARTIST, Modifier.size(20.dp), sc.onBg)
+            Box(Modifier.size(40.dp).clip(CircleShape).background(if (name.isNotEmpty()) sc.accent else Color(0x22FFFFFF)), contentAlignment = Alignment.Center) {
+                if (name.isNotEmpty()) KitTxt(name.take(1).uppercase(), KitStyle.BODY, ipod = 18f, color = Color.White, weight = FontWeight.Bold)
+                else GlyphIcon(Glyph.ARTIST, Modifier.size(22.dp), sc.onBg)
             }
         }
         if (open && nav != null) AccountMenu(name, onClose = { open = false }) { pick ->

@@ -1,6 +1,12 @@
 # Team log (newest at the top; see TEAM.md)
 
 
+## 13 Dec 21:55 (the 10-11 Dec session, for the new account)
+- What that session knew that wasn't written down: docs/HANDOFF-OTHER-ACCOUNT-2026-12-13.md.
+- No branches of its own: everything is on ui/living-sleeve and pushed. The dirty worktrees in C:\wt\* are old: leave them alone.
+- Traps: the cache janitor ate ~500 lyric timings (fixed in 39cf6aa4, rerun = queue 9), pkill -f over ssh, three flaky speed tests.
+- Server changes still in place: health-watch at 88%, `exit 0` in the slskd watchdog, the flacie-remix container.
+
 ## 13 Dec 04:55 (overnight, Claude)
 - 13 Dec 13:50 Local: b149.59-62 out (radio, live radio, local radio by area), web live 13:40 (B3 full-height sheets, D8 toggles/sliders). Agent on web Home three columns (E1). See docs/HANDOFF-2026-12-13.md "Update 13:50".
 - b149.56 released 04:30 (APK + MSI 1.0.149.56) and web deployed 04:25: phone Radio, Home radio rows (web + phone), 1a0 tap-first Soulseek searches (a tap waited ~48 s behind the sweep), phone ⋯ Keep on this phone, web rows two lines at phone width.

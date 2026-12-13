@@ -22,7 +22,7 @@ Tick each item and note its commit as it lands.
 ## B. One ⋯ menu (0w)
 - [x] B1. The same Now Playing ⋯ menu and song ⋯ menu on web and phone: the web's layout, words on the four tiles, Song / Playback / More sections. Add Sound and EQ.
 - [x] B2. Remove the web sliders button and its strip.
-- [ ] B3. Menus open at full height with nothing cut off. Rate, speed and sleep get their own sheets on the phone.
+- [x] B3. (13 Dec 13:40: phone sheets open as tall as their rows up to 90%) Menus open at full height with nothing cut off. Rate, speed and sleep get their own sheets on the phone.
 
 ## C. Song rows (0r)
 - [x] C1. Every row has: time, heart, a small rounded "+" box, ⋯. Same for catalog songs.
@@ -37,7 +37,7 @@ Tick each item and note its commit as it lands.
 - [x] D5. (phone SharedEq: the web's 7 presets + 5 sliders, same names in Settings, ⋯ and the iPod menu) EQ: the web's sliders + presets on the phone, with one set of preset names.
 - [x] D6. (phone Up next rows get ↑ ↓ ✕ as the web; Info File section + 24sp lyrics were already there) Up next: move/remove buttons on the phone. Info: a File section on the phone. Lyrics: big text.
 - [x] D7. (web: New songs tile → /songs?sort=new; artists + genres lists at ≤600px, grids on PC; phone already had "Where your music is") Library: the phone's shortcut tiles on the web, and the web's "Where your music is" on the phone. Artists/genres are lists on phones and grids on PC.
-- [ ] D8. Settings: one scrolling tab row. Sliders at a proper size. Toggles clearly on or off.
+- [x] D8. (13 Dec 13:40: toggles outlined when off, sliders 8px/26px, web + phone) Settings: one scrolling tab row. Sliders at a proper size. Toggles clearly on or off.
 - [x] D9. (phone car mode: graph ‹ › arrows + tap the time for the start, as the web; other controls already matched) Car mode: the web's fuller controls on the phone.
 
 ## E. Bigger asks
@@ -55,7 +55,7 @@ Tick each item and note its commit as it lands.
 - [ ] F3. Handoff + team log.
 
 ## G. Missed from this plan (owner, 13 Dec ~09:20: "Why wasn't that in the que"): numbered items 4-15 of the queue's list that were open but never copied here
-- [ ] G1. (PICKED 10:08: 1B 2B 3B 4A, building; queue 5; MOCKUP UP 09:24 https://claude.ai/artifact/Y54B23SS6CPirWL1Q158hU, waits for picks) The big motion redo, web + phone: NP grows from the chip/bar tapped, covers fly between pages, menus unfold from their button, obvious cascades + scroll reveals. Moving mockup FIRST (artifact, real motion, tap-to-pick).
+- [x] G1. (BUILT b149.59, web 10:46) (PICKED 10:08: 1B 2B 3B 4A, building; queue 5; MOCKUP UP 09:24 https://claude.ai/artifact/Y54B23SS6CPirWL1Q158hU, waits for picks) The big motion redo, web + phone: NP grows from the chip/bar tapped, covers fly between pages, menus unfold from their button, obvious cascades + scroll reveals. Moving mockup FIRST (artifact, real motion, tap-to-pick).
 - [ ] G2. (queue 4) The ⋯ song menu on every song row everywhere, with rows that feel alive (cover on every row, hover/press life, cascades). Mockup first.
 - [ ] G3. (ON HOLD, owner 10:05 "Don't do now playing tabs on top ATM"; queue 6; PICTURE UP 09:37 on the motion canvas, page "Now Playing layout", waits for the owner) NP graphs and tabs: graphs page gets the lyrics' vibe, no box; fixed graph area so buttons never move; Up next/Lyrics/Visualisers/Info tabs to the top row; "ALBUM · TRACK n" left, centred with the art. Picture first (overlaps E2).
 - [ ] G4. (queue 8) Algorithm: lean shelves towards what the owner actually plays (measure how little a month of listens shows first).

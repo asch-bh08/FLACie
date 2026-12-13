@@ -2,6 +2,7 @@
 
 
 ## 13 Dec 04:55 (overnight, Claude)
+- 13 Dec 13:50 Local: b149.59-62 out (radio, live radio, local radio by area), web live 13:40 (B3 full-height sheets, D8 toggles/sliders). Agent on web Home three columns (E1). See docs/HANDOFF-2026-12-13.md "Update 13:50".
 - b149.56 released 04:30 (APK + MSI 1.0.149.56) and web deployed 04:25: phone Radio, Home radio rows (web + phone), 1a0 tap-first Soulseek searches (a tap waited ~48 s behind the sweep), phone ⋯ Keep on this phone, web rows two lines at phone width.
 - Since then (in git, phone parts not in a beta yet): D4 phone Account header card + tiles, D5 phone EQ = web's 7 presets + 5 sliders (SharedEq), D6 Up next ↑ ↓ ✕ on the phone, D7 web New songs tile + artists/genres as lists on phones.
 - Soulseek healthy (no watchdog restarts since 22:53). Left tonight: D1, D8, D9, B3, E1, E2, E5, new picker (F1), b149.57, handoff.

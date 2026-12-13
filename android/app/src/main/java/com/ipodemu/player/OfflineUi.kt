@@ -326,7 +326,7 @@ private fun OfflineEntryRow(e: OfflineEntry, onPlay: () -> Unit, onRemove: () ->
  * On a playlist ([listId] set) it also keeps the playlist up to date: songs added to it later download too, and songs taken out go again.
  */
 @Composable
-fun KeepOfflineChip(tracks: List<Track>, nav: PlayerNav, listId: String?, title: String, slot: Modifier? = null) {
+fun KeepOfflineChip(tracks: List<Track>, nav: PlayerNav, listId: String?, title: String, slot: Modifier? = null, round: Boolean = false) {
     val app = LocalApp.current
     val m = app.offline
     val st = m.keepStatus(tracks)   // reads the downloads' revision, so the label follows their progress
@@ -355,6 +355,12 @@ fun KeepOfflineChip(tracks: List<Track>, nav: PlayerNav, listId: String?, title:
     // one button that morphs (the overhaul, 10 Dec, the upload button): it fills as the songs come, sweeps to the end and pops as it finishes,
     // its width easing to each new word; at rest it is the button it always was
     val phase = DownloadMorph.of(st.kind, st.done)
+    // [round]: a full page's 48 dp round (0z, owner 13 Dec: option C); its words are its name, the fill still sweeps as the songs come
+    if (round) {
+        RoundButton(icon, st.label, { tap() }, Modifier.downloadMorph(phase, st.done, st.total, FullPage.ROUND.dp, (FullPage.ROUND / 2).dp, LocalScheme.current.accent),
+            on = st.kind == KeepStatus.Kind.DONE)
+        return
+    }
     // [slot]: one of a playlist hero's equal slots (PlaylistLookUi.kt); the hero puts KeepNewSongsSwitch under its row itself
     if (slot != null) {
         val z = kitSizes()

@@ -605,6 +605,11 @@ fun TrackRow(
     val badgeShown = Tweaks.badges
     // a playlist's page (PlaylistLookUi.kt): fewer, calmer tags, the download state as a pill, the playing row tinted
     val look = LocalPlaylistLook.current
+    // a full page (0z, owner 12 Dec: "consistent and real button dimensions"): the heart, + and ⋯ are 24 dp icons in 48 dp taps, long names wrap
+    val full = LocalFullPage.current
+    val tapDp = if (full) FullPage.ROW_TAP.dp else 36.dp; val iconDp = if (full) FullPage.ROW_ICON.dp else 18.dp
+    // the 48 dp taps take more of the row: there the time steps aside sooner, so the name keeps its room (it is in the song's menu and on Now Playing)
+    val timeRoom = !full || FullPage.rowTime(cfg.screenWidthDp.toFloat(), cfg.fontScale)
     val cloud = t.source == com.ipodemu.library.TrackSource.CLOUD
     val tagged = isTagged(t, showNew = !badgeShown && look == null)
     val offlineDim = snap.signal == com.ipodemu.playback.SignalState.OFFLINE && !remember(t.path, snap.signal) { app.player.onPhone(t) }
@@ -645,13 +650,14 @@ fun TrackRow(
             }
         },
         trailing = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // (the 48 dp taps of a full page sit side by side: their own room is the gap)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (full) 0.dp else 8.dp)) {
                 // on the phone for listening without signal (a dim mark while it is still on its way)
                 DownloadedMark(t.path, 15.dp)
                 // the heart and the small rounded "+" on every row, as the web's (owner, 12 Dec, 0r: mark, time, heart, +, ⋯)
-                if (!LocalNoHearts.current && showMenu) Box(Modifier.size(36.dp).clip(CircleShape).semantics { contentDescription = if (fav) "Remove from favourites" else "Add to favourites" }
+                if (!LocalNoHearts.current && showMenu) Box(Modifier.size(tapDp).clip(CircleShape).semantics { contentDescription = if (fav) "Remove from favourites" else "Add to favourites" }
                     .clickable { app.userData.toggleFavorite(t) }, contentAlignment = Alignment.Center) {
-                    GlyphIcon(if (fav) Glyph.HEART_FILLED else Glyph.HEART, Modifier.size(18.dp), if (fav) sc.accent else rowDim())
+                    GlyphIcon(if (fav) Glyph.HEART_FILLED else Glyph.HEART, Modifier.size(iconDp), if (fav) sc.accent else rowDim())
                 } else if (fav && !LocalNoHearts.current) GlyphIcon(Glyph.HEART_FILLED, Modifier.size(18.dp), sc.accent)
                 if (look != null) {
                     // only what says something: Hi-Res, and Streaming (a song not filed into the library yet); a phone puts them before the artist
@@ -662,20 +668,23 @@ fun TrackRow(
                     if (!narrow && !owned) SourceBadge(t.source)
                 }
                 // times are DM Mono in design I, so the columns of digits line up
-                if (t.durationMs > 0 && showTime && showMenu) { val d = remember(t.durationMs) { fmtTime(t.durationMs) }; if (LocalStyle.current.modern) MonoLabel(d, size = 12.5f, color = rowDim(), upper = false) else KitTxt(d, KitStyle.SMALL, ipod = 13f, color = rowDim()) }
-                if (showMenu && picked == null) Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(KitTokens.glassFill).border(1.dp, KitTokens.glassRim, RoundedCornerShape(8.dp))
+                if (t.durationMs > 0 && showTime && timeRoom && showMenu) { val d = remember(t.durationMs) { fmtTime(t.durationMs) }; if (LocalStyle.current.modern) MonoLabel(d, size = 12.5f, color = rowDim(), upper = false) else KitTxt(d, KitStyle.SMALL, ipod = 13f, color = rowDim()) }
+                if (showMenu && picked == null && full) Box(Modifier.size(tapDp).clip(CircleShape)
+                    .semantics { contentDescription = "Add ${t.title} to a playlist" }.clickable { nav.sheet = playlistPicker(app, nav, t) }, contentAlignment = Alignment.Center) {
+                    GlyphIcon(Glyph.PLUS, Modifier.size(iconDp), rowDim())
+                } else if (showMenu && picked == null) Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(KitTokens.glassFill).border(1.dp, KitTokens.glassRim, RoundedCornerShape(8.dp))
                     .semantics { contentDescription = "Add ${t.title} to a playlist" }.clickable { nav.sheet = playlistPicker(app, nav, t) }, contentAlignment = Alignment.Center) {
                     GlyphIcon(Glyph.PLUS, Modifier.size(14.dp), rowDim())
                 }
                 val moreLabel = remember(t.title) { "More options for ${t.title}" }
-                if (showMenu) Box(Modifier.size(44.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = moreLabel }.clickable { openTrackSheet(app, nav, t, sheetExtra + (sheetExtraFor?.invoke(t) ?: emptyList())) }, contentAlignment = Alignment.Center) {
-                    GlyphIcon(Glyph.MORE, Modifier.size(22.dp), rowDim())
+                if (showMenu) Box(Modifier.size(if (full) tapDp else 44.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = moreLabel }.clickable { openTrackSheet(app, nav, t, sheetExtra + (sheetExtraFor?.invoke(t) ?: emptyList())) }, contentAlignment = Alignment.Center) {
+                    GlyphIcon(Glyph.MORE, Modifier.size(if (full) iconDp else 22.dp), rowDim())
                 }
             }
         },
     ) { hi ->
         Column {
-            KitTxt(t.title, KitStyle.BODY, ipod = 16f, color = if (hi) Color.White else if (isCurrent) sc.accent else sc.onBg, weight = if (isCurrent) FontWeight.Bold else FontWeight.Medium)
+            KitTxt(t.title, KitStyle.BODY, ipod = 16f, color = if (hi) Color.White else if (isCurrent) sc.accent else sc.onBg, weight = if (isCurrent) FontWeight.Bold else FontWeight.Medium, maxLines = if (full) 2 else 1)
             // search rows say what they are first ("Song · …"), as on the web (owner, 7 Nov: "a label like Spotify")
             // too long for the row even a little smaller: the album goes whole and the artist stays (owner, 7 Dec: artist names were cut with "…")
             var dropAlbum by remember(t.path, kind) { mutableStateOf(false) }
@@ -1591,16 +1600,20 @@ fun SongList(
     missingBefore: Map<Int, List<Pair<String, String>>> = emptyMap(),
     /** How the rows come in as the list opens: a page's usual cascade, or an album's slower rise after its cover has flown in (pick 2B). */
     cascade: Cascade = Cascade.LIST,
+    /** The list's scroll, for a full page's sticky bar (FullPageUi.kt). */
+    listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
 ) {
     val app = LocalApp.current
     if (tracks.isEmpty() && missing.isEmpty() && missingBefore.isEmpty()) { EmptyState("Nothing here yet"); return }
+    // a full page (0z, owner 13 Dec: option C): songs edge to edge, its chips the one set's 32 dp ones
+    val full = LocalFullPage.current
     val sc = LocalScheme.current
     // a playlist's page: its rows on glass cards (PlaylistLookUi.kt)
     val look = LocalPlaylistLook.current
     val missingRow: @Composable (String, String) -> Unit = { t, a ->
         val st = app.library.downloads[app.library.songKey(a, t)]
         IpodRow({ app.library.requestDownload(a, t, "", 0) }, height = 56.dp, trailing = { KitTxt(st?.let { it.shortWord() } ?: (if (missingBefore.isNotEmpty()) "Fetch" else "Download"), KitStyle.SMALL, ipod = 13f, color = sc.accent) }) { _ ->
-            Column { KitTxt(t, KitStyle.BODY, ipod = 16f, color = sc.onBgDim, maxLines = 1); KitTxt(a, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 1) }
+            Column { KitTxt(t, KitStyle.BODY, ipod = 16f, color = sc.onBgDim, maxLines = if (full) 2 else 1); KitTxt(a, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 1) }
         }
     }
     // choosing several songs: Select in a song's sheet starts it; a tap then ticks a row; the bar at the bottom acts on them all (as on the web)
@@ -1619,12 +1632,12 @@ fun SongList(
     }
     Box(Modifier.fillMaxSize()) {
     val groups = remember(tracks, sections) { if (sections > 0) tracks.withIndex().groupBy { letterOf(sortKey(if (sections == 2) it.value.artist.ifEmpty { "#" } else it.value.title)) } else emptyMap() }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
         if (header != null) item(contentType = "header") { header() }
         // a plain button to start choosing (the song's menu has Select too), so ticking songs to download or queue is easy to find
         // not on a playlist's page: its Edit button and each song's menu cover it, and the row cost a line of songs (owner, 26 Nov)
         if (chosen == null && tracks.size > 1 && look == null) item(contentType = "select") {
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) { DesignChip("Select", false, { chosen = emptySet() }, icon = Glyph.CHECK) }
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) { if (full) PageChip("Select", false, { chosen = emptySet() }, icon = Glyph.CHECK) else DesignChip("Select", false, { chosen = emptySet() }, icon = Glyph.CHECK) }
         }
         if (sections > 0) {
             groups.forEach { (l, list) ->
@@ -1634,11 +1647,12 @@ fun SongList(
         } else {
             val inPlace = missingBefore.values.sumOf { it.size }
             if (inPlace > 0) item {
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { GlossPill("Fetch all $inPlace", { missingBefore.values.flatten().forEach { (t, a) -> app.library.requestDownload(a, t, "", 0) } }, icon = Glyph.DOWNLOADED, height = 34.dp) }
+                val fetchAll = { missingBefore.values.flatten().forEach { (t, a) -> app.library.requestDownload(a, t, "", 0) } }
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { if (full) PageChip("Fetch all $inPlace", false, fetchAll, icon = Glyph.DOWNLOADED) else GlossPill("Fetch all $inPlace", fetchAll, icon = Glyph.DOWNLOADED, height = 34.dp) }
             }
             // a playlist's songs sit on one card, as on the web (PlaylistLookUi.kt)
             itemsIndexed(tracks, key = { i, t -> "$i${t.path}" }, contentType = { _, _ -> "song" }) { i, t ->
-                Column(if (look != null) Modifier.playlistCardRow(i, tracks.size, look) else Modifier) { missingBefore[i]?.forEach { (mt, ma) -> missingRow(mt, ma) }; row(i, t) }
+                Column(if (look != null && !full) Modifier.playlistCardRow(i, tracks.size, look) else Modifier) { missingBefore[i]?.forEach { (mt, ma) -> missingRow(mt, ma) }; row(i, t) }
             }
             missingBefore[tracks.size]?.let { last -> item { Column { last.forEach { (mt, ma) -> missingRow(mt, ma) } } } }
         }
@@ -1646,10 +1660,11 @@ fun SongList(
         if (missing.isNotEmpty()) {
             item { SectionHeader("Not in your library") }
             item {
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { GlossPill("Download all ${missing.size}", { missing.forEach { (t, a) -> app.library.requestDownload(a, t, "", 0) } }, icon = Glyph.DOWNLOADED, height = 34.dp) }
+                val getAll = { missing.forEach { (t, a) -> app.library.requestDownload(a, t, "", 0) } }
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { if (full) PageChip("Download all ${missing.size}", false, getAll, icon = Glyph.DOWNLOADED) else GlossPill("Download all ${missing.size}", getAll, icon = Glyph.DOWNLOADED, height = 34.dp) }
             }
             itemsIndexed(missing, key = { i, m -> "m$i${m.first}" }) { i, (t, a) ->
-                if (look != null) Box(Modifier.playlistCardRow(i, missing.size, look)) { missingRow(t, a) } else missingRow(t, a)
+                if (look != null && !full) Box(Modifier.playlistCardRow(i, missing.size, look)) { missingRow(t, a) } else missingRow(t, a)
             }
         }
         if (footer != null) item(contentType = "footer") { footer() }
@@ -2104,7 +2119,14 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
     CoverColouredIf(listLook, art) {
     Column(Modifier.fillMaxSize()) {
         val heroPage = LocalStyle.current.modern && (d.kind == DetailKind.ALBUM || d.kind == DetailKind.ARTIST || d.kind == DetailKind.USER || d.kind == DetailKind.FOLDER || listLook)
-        TopBar(if (heroPage) "" else title.ifEmpty { "Playlist" }, nav, showBack = true)
+        // 0z, option C (owner, 13 Dec: "and for 0z, C Big cover, sticky header"; 12 Dec: "make the page feel like full screen"): an album, an artist
+        // or a playlist with songs is one full page on an upright phone, its cover edge to edge and a sticky bar of its own instead of the top bar.
+        // A playlist follows Settings > New looks > Playlist page (off: the card as before); two panes and the iPod skins keep their pages
+        val cfgD = androidx.compose.ui.platform.LocalConfiguration.current
+        val fullPage = LocalStyle.current.modern && !DetailFit.twoPane(cfgD.screenWidthDp.toFloat(), cfgD.screenHeightDp.toFloat()) &&
+            (d.kind == DetailKind.ALBUM || d.kind == DetailKind.ARTIST || ((d.kind == DetailKind.USER || d.kind == DetailKind.FOLDER) && Looks.on("playlist"))) &&
+            !(tracks.isEmpty() && missing.isEmpty() && missingBefore.isEmpty())
+        if (!fullPage) TopBar(if (heroPage) "" else title.ifEmpty { "Playlist" }, nav, showBack = true)
         if (tracks.isEmpty() && missing.isEmpty() && missingBefore.isEmpty()) {
             // an emptied playlist keeps its Play / Rename / Delete buttons (the only way to rename or delete it from its own page)
             if (userId != null) Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) { DetailHeader(art, title, subtitle, info, tracks, nav, userId, kindLabel, djKey, since = entrance) }
@@ -2126,7 +2148,9 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             // two panes from 560 dp (a landscape phone beside the rail), the header's column scrolling: it was cut off at the bottom (DetailFit)
             val wide = DetailFit.twoPane(maxWidth.value, maxHeight.value)
-            if (wide) {
+            if (fullPage) {
+                DetailFullPage(d.kind, art, title, subtitle, info, tracks, nav, snap, userId, kindLabel, djKey, entrance, listLook, missing, missingBefore, recs, rows, userSongs.second.size)
+            } else if (wide) {
                 Row(Modifier.fillMaxSize()) {
                     Column(Modifier.width(DetailFit.sideWidth(this@BoxWithConstraints.maxWidth.value).dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         DetailHeader(art, title, subtitle, info, tracks, nav, userId, kindLabel, djKey, since = entrance)
@@ -2149,6 +2173,66 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
     }
 }
 
+
+/**
+ * 0z option C on the phone (owner, 13 Dec; FullPageUi.kt): the cover edge to edge, the name, one facts line (a playlist's four stat tiles are this
+ * line now), then Play and the round buttons in one row; what does not fit is in the bar's ⋯. Every action the old header had is still here:
+ * Play, Shuffle, Download (a playlist's download options, an album's keep offline), Edit, Share, the DJ, an album's artist, an artist's albums,
+ * and the songs' list keeps Select, Fetch all, the missing songs and Recommended songs.
+ */
+@Composable
+private fun DetailFullPage(
+    kind: DetailKind, art: String?, title: String, subtitle: String, info: String, tracks: List<Track>, nav: PlayerNav, snap: PlayerSnap, userId: String?,
+    kindLabel: String, djKey: String?, since: Long, listLook: Boolean, missing: List<Pair<String, String>>, missingBefore: Map<Int, List<Pair<String, String>>>,
+    recs: (@Composable () -> Unit)?, cascade: Cascade, notHere: Int,
+) {
+    val app = LocalApp.current
+    val cols = rememberCoverColours(art)
+    val isList = kind == DetailKind.USER || kind == DetailKind.FOLDER
+    val listId = userId ?: "folder:$title"
+    val keep = app.offline.keepStatus(tracks)   // reads the downloads' revision: the download button follows them
+    val canKeep = keep.kind != com.ipodemu.library.offline.KeepStatus.Kind.UNAVAILABLE
+    val actions = buildList {
+        // Play is the list in order and Shuffle is shuffled, whatever the shuffle switch was (two buttons, two meanings)
+        add(PageAction("Shuffle", Glyph.SHUFFLE) { app.player.play(tracks, tracks.indices.random(), true, title, djKey) })
+        // a playlist's download options (owner, 6 Dec: "it should be a page for download options"); an album's keep-offline button with its progress
+        if (isList && canKeep) add(PageAction("Download", if (keep.kind == com.ipodemu.library.offline.KeepStatus.Kind.DONE) Glyph.CHECK else Glyph.DOWNLOADED, on = app.offline.isKept(listId)) {
+            nav.sheet = downloadOptions(app, nav, tracks, listId, title)
+        })
+        else if (kind == DetailKind.ALBUM && canKeep) add(PageAction("Download", Glyph.DOWNLOADED, custom = { KeepOfflineChip(tracks, nav, null, title, round = true) }) {
+            val n = app.offline.keep(tracks, com.ipodemu.library.offline.OfflineReason.MANUAL); app.ui.say(if (n > 0) "Saving ${com.ipodemu.library.offline.OfflineMath.songs(n)} offline" else "Already offline")
+        })
+        // its own page, so it is plain you are editing (owner, 26 Nov)
+        if (kind == DetailKind.USER && userId != null) add(PageAction("Edit", Glyph.PENCIL) { nav.push(Screen.EditPlaylist(userId)) })
+        add(PageAction("Share", Glyph.SHARE) { shareSongs(app, "playlist", title, tracks) })
+    }
+    val more = listOfNotNull(if (isList && app.ui.isAdmin) SheetItem("Downloads and storage", Glyph.GEAR) { nav.push(Screen.Downloads) } else null)   // admins only (0v)
+    val mosaic = remember(tracks, isList) { if (isList) tracks.mapNotNull { it.artKey }.distinct().take(4) else emptyList() }
+    val facts = remember(tracks, info, isList, notHere) {
+        if (!isList) info
+        else FullPage.statsLine(tracks.size, tracks.sumOf { it.durationMs }, tracks.map { com.ipodemu.library.primaryArtist(it.artist) }.distinct().size, tracks.count { it.hiRes }) +
+            (if (notHere > 0) " ($notHere not in this library)" else "")
+    }
+    // an album's artist opens the artist page, as the web's link under the title (parity list 1j)
+    val artistName = remember(tracks, kind) { if (kind == DetailKind.ALBUM) tracks.firstOrNull()?.let { it.albumArtist.ifEmpty { it.artist } }?.takeIf { n -> app.library.artists().any { it.name == n } } else null }
+    FullPageScaffold(
+        art, title, kindLabel, nav, since, Color(cols.main), Color(DesignColour.readableOn(cols.main)), { app.player.play(tracks, 0, false, title, djKey) },
+        actions, more, coverMod = if (kind == DetailKind.ALBUM) Modifier.albumHeaderCover(art, nav) else Modifier, mosaic = mosaic,
+        under = {
+            if (kind == DetailKind.ALBUM && subtitle.isNotEmpty()) Body(subtitle, weight = FontWeight.Bold, maxLines = 2,
+                modifier = if (artistName != null) Modifier.clip(RoundedCornerShape(6.dp)).clickable { nav.push(Screen.Detail(DetailKind.ARTIST, artistName)) } else Modifier)
+            if (facts.isNotEmpty()) MonoLabel(facts, size = 13f, upper = false, maxLines = 3)
+            // the DJ on this playlist: a chip, its word says its state
+            if (userId != null && djKey != null && app.player.djAvailable) PlaylistDjChip(djKey, full = true)
+            // a playlist from the server keeps itself up to date once kept (the hand-made one has this on its Edit page)
+            if (isList && userId == null) KeepNewSongsSwitch(tracks, listId)
+        },
+        after = if (kind == DetailKind.ARTIST) ({ ArtistAlbums(title, tracks, nav) }) else null,
+    ) { header, state ->
+        SongList(tracks, nav, snap, showArt = listLook, numbered = !listLook, sheetExtraFor = userId?.let { id -> { t: Track -> playlistSongItems(app, id, t) } },
+            missing = missing, missingBefore = missingBefore, footer = recs, cascade = cascade, header = header, listState = state)
+    }
+}
 
 /** The artist's albums as a sideways row of covers, as the web artist page's Albums grid (parity list 1j: the phone's page was only songs). */
 @Composable
@@ -2429,7 +2513,7 @@ private fun androidx.compose.foundation.layout.RowScope.PlTool(word: String, con
 
 /** A playlist's download options (owner, 6 Dec: "clicking the download button, what does that do? it should be a page for download options"):
  *  keep it on the phone and follow it (new songs come too), save the songs once, take them off the phone, or the downloads page. */
-private fun downloadOptions(app: App, nav: PlayerNav, tracks: List<Track>, listId: String, title: String): SheetSpec {
+internal fun downloadOptions(app: App, nav: PlayerNav, tracks: List<Track>, listId: String, title: String): SheetSpec {
     val m = app.offline
     val kept = m.isKept(listId)
     val st = m.keepStatus(tracks)
@@ -2593,7 +2677,7 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
  * a bedtime list), or Auto (no entry: the DJ's own settings decide). Taps go round Auto, On, Off. [key]: the Jellyfin playlist id, else the app's own.
  */
 @Composable
-private fun PlaylistDjChip(key: String, slot: Modifier? = null, accent: Color = LocalScheme.current.accent) {
+internal fun PlaylistDjChip(key: String, slot: Modifier? = null, accent: Color = LocalScheme.current.accent, full: Boolean = false) {
     val app = LocalApp.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val web = remember { com.ipodemu.library.FlacieWebClient(app.prefs) }
@@ -2620,6 +2704,8 @@ private fun PlaylistDjChip(key: String, slot: Modifier? = null, accent: Color = 
     val label = "DJ: " + when (on) { true -> "On"; false -> "Off"; null -> "Auto" }
     // [slot]: one of a playlist hero's equal slots (PlaylistLookUi.kt), lit in the cover's colour once this playlist has its own On or Off
     if (slot != null) { ToolSlot(label, Glyph.DJ, { tap() }, slot, on = on != null, accent = accent); return }
+    // a full page: the set's 32 dp chip (0z)
+    if (full) { PageChip(label, on != null, { tap() }, icon = Glyph.DJ); return }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         DesignChip(label, on != null, { tap() }, icon = Glyph.DJ)
     }

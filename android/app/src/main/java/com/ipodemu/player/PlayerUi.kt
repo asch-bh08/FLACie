@@ -2779,7 +2779,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         val boost = remember(libRev) { searchBoost(app) }
         val catTopIdx = remember(q, w.songs, libBest, ownedSongs) {
             val own = libBest != null && (boost(libBest) > 0 || (app.userData.plays[libBest.path] ?: 0) > 0)
-            com.ipodemu.library.SearchLayout.catalogTop(q, libBest?.title, w.songs.map { it.title }, libraryBestIsOwn = own, catalogArtists = w.songs.map { it.artist })
+            com.ipodemu.library.SearchLayout.catalogTop(q, libBest?.title, w.songs.map { it.title }, libraryBestIsOwn = own, catalogArtists = w.songs.map { it.artist }, libraryArtist = libBest?.artist)
                 ?.takeIf { ownedSongs[com.ipodemu.library.matchKey(w.songs[it].title, w.songs[it].artist)] == null }
         }
         val catTop = catTopIdx?.let { w.songs[it] }

@@ -61,6 +61,13 @@ public class SearchLayoutTests
         Assert.Equal(1, SearchLayout.CatalogTop("luxury", "HeadBand", ["Luxurious", "Luxury", "Luxury Life"]));
 
     [Fact] public void The_librarys_exact_song_stays_on_top() => Assert.Null(SearchLayout.CatalogTop("luxury", "Luxury", ["Luxury"]));
+    // owner, 12 Dec ~23:15 ("…"): Rockin Moroccin's "…" in the library beat the version people mean
+    [Fact] public void An_obscure_library_cover_does_not_beat_the_best_known_version() =>
+        Assert.Equal(0, SearchLayout.CatalogTop("you got the love", "You Got the Love", ["You Got the Love", "You've Got the Love"], catalogArtists: ["The Source", "Florence + The Machine"], libraryArtist: "Rockin Moroccin"));
+    [Fact] public void The_librarys_copy_of_the_best_known_version_stays_on_top() =>
+        Assert.Null(SearchLayout.CatalogTop("you got the love", "You Got the Love", ["You Got the Love"], catalogArtists: ["The Source feat. Candi Staton"], libraryArtist: "The Source"));
+    [Fact] public void Your_own_song_still_stays_on_top() =>
+        Assert.Null(SearchLayout.CatalogTop("you got the love", "You Got the Love", ["You Got the Love"], libraryBestIsOwn: true, catalogArtists: ["The Source"], libraryArtist: "Rockin Moroccin"));
 
     // owner, 11 Dec 22:10 ("…"): with nothing in the library, the catalog's best song is the Top result
     [Fact] public void Nothing_in_the_library_makes_the_catalogs_best_the_top_result() =>

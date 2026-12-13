@@ -175,6 +175,9 @@ sealed interface Screen {
     data object DownloadLog : Screen
     data object Headphones : Screen
     data object Import : Screen
+    /** Radio (owner, 12 Dec, queue 0s): themed stations and live radio; one station made for a search. */
+    data object Radio : Screen
+    data class RadioStation(val query: String) : Screen
 }
 
 /** A sheet: its title, a line under it and its rows. A song's sheet (owner, 28 Nov: one More on both apps) also has [art], its cover beside the
@@ -497,6 +500,8 @@ private fun ScreenContent(screen: Screen, nav: PlayerNav, snap: PlayerSnap) {
         Screen.DownloadLog -> DownloadsScreen()
         Screen.Headphones -> HeadphoneTestScreen()
         Screen.Import -> ImportScreen()
+        Screen.Radio -> RadioScreen(nav, snap)
+        is Screen.RadioStation -> RadioStationScreen(screen, nav, snap)
     }
 }
 
@@ -3705,6 +3710,7 @@ internal fun AccountAction() {
                 AccountPick.RETRO -> openRetro(ctx)
                 AccountPick.CAR -> app.ui.carOpen = true
                 AccountPick.IMPORT -> app.ui.importOpen = true
+                AccountPick.RADIO -> { nav.nowPlaying = false; nav.push(Screen.Radio) }
                 AccountPick.AUDIO_TEST -> app.ui.headphonesOpen = true
                 AccountPick.SETTINGS -> { nav.nowPlaying = false; nav.push(Screen.Settings) }
                 AccountPick.DEVICES -> { nav.nowPlaying = false; nav.selectTab(Tab.DEVICES) }
@@ -3717,13 +3723,13 @@ internal fun AccountAction() {
 
 /** What More (the account menu) offers, in the web's order (TopBar.razor): Account, Settings, Import music, Car mode, Audio test, Retro, then
  * Server admin and Downloads (administrators), and Sign out apart at the end. */
-enum class AccountPick { ACCOUNT, SETTINGS, DEVICES, JAM, IMPORT, CAR, AUDIO_TEST, RETRO, DASHBOARD, DOWNLOADS, SIGN_OUT }
+enum class AccountPick { ACCOUNT, SETTINGS, DEVICES, RADIO, JAM, IMPORT, CAR, AUDIO_TEST, RETRO, DASHBOARD, DOWNLOADS, SIGN_OUT }
 
 /** The menu's items for this person: the administrators' two only for administrators; Sign out only when signed in. Pure, unit-tested. */
 fun accountPicks(admin: Boolean, signedIn: Boolean, devices: Boolean = false): List<AccountPick> = buildList {
     // Import is for everyone (owner, 30 Nov): the server decides per song what it may fetch
     // Devices here while the song's cover has its place in the tabs ([tabsFor])
-    add(AccountPick.ACCOUNT); add(AccountPick.SETTINGS); if (devices) add(AccountPick.DEVICES); if (signedIn) { add(AccountPick.JAM); add(AccountPick.IMPORT) }; add(AccountPick.CAR); add(AccountPick.AUDIO_TEST); add(AccountPick.RETRO)
+    add(AccountPick.ACCOUNT); add(AccountPick.SETTINGS); if (devices) add(AccountPick.DEVICES); add(AccountPick.RADIO); if (signedIn) { add(AccountPick.JAM); add(AccountPick.IMPORT) }; add(AccountPick.CAR); add(AccountPick.AUDIO_TEST); add(AccountPick.RETRO)
     if (admin) { add(AccountPick.DASHBOARD); add(AccountPick.DOWNLOADS) }
     if (signedIn) add(AccountPick.SIGN_OUT)
 }
@@ -3769,6 +3775,7 @@ private fun AccountMenu(name: String, onClose: () -> Unit, onPick: (AccountPick)
                             AccountPick.DEVICES -> "Devices" to Glyph.DEVICES
                             AccountPick.JAM -> (if (app.jam.inJam) "In a Jam" else "Jam") to Glyph.JAM
                             AccountPick.IMPORT -> "Import music" to Glyph.IMPORT
+                            AccountPick.RADIO -> "Radio" to Glyph.RADIO
                             AccountPick.CAR -> "Car mode" to Glyph.CAR
                             AccountPick.AUDIO_TEST -> "Audio test" to Glyph.HEADPHONES
                             AccountPick.RETRO -> "Retro" to Glyph.CASSETTE

@@ -313,3 +313,13 @@ h2.section, .dv-h { font-size: var(--k-type-section); }
   .track > .track-time { display: none; }
   .track-main .track-text, .track-main .track-text * { overflow-wrap: normal; word-break: normal; }
 }
+
+/* artists and genres are lists on phones and grids on PC (plan D7, as the phone app): a small cover beside the name and the count */
+@media (max-width: 600px) {
+  .grid.artist-grid, .grid.genre-grid { grid-template-columns: 1fr; gap: 2px; }
+  .artist-grid > .card, .genre-grid > .card { display: grid; grid-template-columns: 56px minmax(0, 1fr); grid-template-rows: 1fr 1fr; column-gap: 14px; align-items: center;
+    padding: 8px 4px; margin: 0; min-height: 72px; text-align: left; }
+  .artist-grid > .card > .cover, .genre-grid > .card > .cover { grid-row: 1 / span 2; width: 56px; height: 56px; min-width: 0; aspect-ratio: 1; overflow: hidden; margin: 0; }
+  .artist-grid > .card > .card-title, .genre-grid > .card > .card-title { align-self: end; margin: 0; }
+  .artist-grid > .card > .card-sub, .genre-grid > .card > .card-sub { align-self: start; margin: 0; }
+}

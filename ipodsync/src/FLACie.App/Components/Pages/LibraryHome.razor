@@ -11,6 +11,8 @@
 <div class="lib-tiles" aria-label="Yours">
     <a class="lib-tile k-card" href="/favorites"><span class="lib-glyph"><Icon Name="heart" Size="22" /></span><span class="lib-tile-text"><b>Favourites</b><small>@Count(Session.Favorites.Count, "song")</small></span></a>
     <a class="lib-tile k-card" href="/playlists"><span class="lib-glyph"><Icon Name="playlists" Size="22" /></span><span class="lib-tile-text"><b>Playlists</b><small>@Count(playlists.Count, "playlist")</small></span></a>
+    @* the phone's tiles too (plan D7, 13 Dec): what came in lately, newest first *@
+    <a class="lib-tile k-card" href="/songs?sort=new"><span class="lib-glyph"><Icon Name="plus" Size="22" /></span><span class="lib-tile-text"><b>New songs</b><small>@(Lib.Songs.Count(t => t.AddedMs > DateTimeOffset.UtcNow.AddDays(-14).ToUnixTimeMilliseconds())) added</small></span></a>
 </div>
 
 <section class="lib-section">

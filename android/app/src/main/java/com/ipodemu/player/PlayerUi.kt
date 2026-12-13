@@ -1011,7 +1011,8 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
             TopAction(Glyph.GEAR, "Settings") { nav.push(Screen.Settings) }
         }
         // (no glow drawn over the list: it sat still while the list scrolled and left a red patch with an edge: owner, 12 Nov "hard bars")
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        val homeList = androidx.compose.foundation.lazy.rememberLazyListState()
+        LazyColumn(Modifier.fillMaxSize(), state = homeList, contentPadding = PaddingValues(bottom = 24.dp)) {
             if (modern) item(key = "hero") {
                 val last = snap.track ?: recentsKey?.let { lib.byPath()[it] ?: lib.resolve(it, app.userData.meta[it]) }
                 // the covers behind the greeting crossfade through what you play most and Quick picks (owner, 12 Nov; as the web's hero)
@@ -1066,7 +1067,17 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
                         open = { nav.push(Screen.Detail(DetailKind.USER, pl.id)) },
                         shuffle = { val all = pl.paths.mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }; if (all.isNotEmpty()) app.player.shuffleAll(all) })
                 } }
-                Box(Modifier.entranceRise(entrance, 1)) { InfinityPair(picks, pls, onMore = { t -> openTrackSheet(app, nav, t) }, onChosen = { art -> app.ui.homePickArt = art }, nav = nav) }
+                // the new top (owner, 12 Dec, 0t): Playlists | Quick picks, the pick in the dial's centre, its songs or the queue under it
+                Box(Modifier.entranceRise(entrance, 1)) { Column { HomeTopDial(picks, pls, nav, snap) } }
+            }
+            // then the labelled grid of random picks of every kind (0t); a tap makes it the pick and brings the dial back into view
+            if (modern && mood == null && (qp != null || lists.isNotEmpty())) item(key = "home-grid") {
+                val scope = androidx.compose.runtime.rememberCoroutineScope()
+                HomePicksGrid(shelves, moodList, reps, lists) {
+                    val at = homeList.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "infinity" }?.index
+                        ?: homeList.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "home-grid" }?.index?.minus(1)
+                    if (at != null && at >= 0) scope.launch { homeList.animateScrollToItem(at) }
+                }
             }
             // the moods (owner, 12 Nov: "…"): smaller cards in one row that scrolls, each with a fan of covers from its own
             // songs, so you can see what is in it; a card again goes back to everything. As on the web

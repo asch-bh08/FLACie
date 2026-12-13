@@ -150,6 +150,9 @@ test.describe.serial('the song asked for is the Top result', () => {
     expect(t.width).toBeGreaterThan(t.height);
     expect(await noSideScroll(page)).toBe(true);
     const kinds = page.getByRole('radiogroup', { name: 'Show only' });
+    // one row that scrolls sideways: no chip alone on a second row (owner, 12 Dec picker)
+    const kb = (await kinds.boundingBox())!;
+    expect(kb.height).toBeLessThan(60);
     await kinds.getByRole('radio', { name: 'More to play' }).click();
     await expect.poll(() => regions(page)).toEqual(['More to play']);
     await kinds.getByRole('radio', { name: 'All' }).click();
@@ -238,8 +241,7 @@ test('the Search page suggests searches that finish the words, one row that neve
   const row = page.getByTestId('search-suggestions');
   await expect(row).toBeVisible({ timeout: 20_000 });
   const chip = row.locator('.sr-complete-chip').first();
-  const box = (await row.boundingBox())!;
-  expect(box.height).toBeLessThan(50);
+  await expect.poll(async () => (await row.boundingBox())?.height ?? 999, { timeout: 15_000 }).toBeLessThan(50);
   const text = (await chip.textContent())!.trim();
   expect(text.toLowerCase().startsWith('heads') || text.length > 0).toBe(true);
   await chip.click();

@@ -127,7 +127,7 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
                     for ((q, name, why) in pair) {
                         var pressed by remember { mutableStateOf(false) }
                         val sc2 by animateFloatAsState(if (pressed) .94f else 1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy), label = "tile")
-                        Column(Modifier.weight(1f).graphicsLayer { scaleX = sc2; scaleY = sc2 }.clip(RoundedCornerShape(16.dp))
+                        Column(Modifier.weight(1f).graphicsLayer { scaleX = sc2; scaleY = sc2 }
                             .semantics { contentDescription = name }.clickable { pressed = true; nav.push(Screen.RadioStation(q)) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             RadioCover(name, Modifier.fillMaxWidth())
                             KitTxt(name, KitStyle.BODY, ipod = 14f, weight = FontWeight.Bold, maxLines = 2)

@@ -16,8 +16,10 @@ class MixedResultsTest {
         assertFalse(rows[0].local); assertTrue(rows[1].local)
     }
 
-    @Test fun anEqualMatchPutsTheLibrarySongFirst() {
-        assertTrue(MixedResults.merge("velvet", listOf(S("Velvet", "The Big Pink")), listOf(S("Velvet", "Pale Waves")), names)[0].local)
+    // owner, 12 Dec: being in your library never influences a search: equal matches take turns, the catalog's first
+    @Test fun equalMatchesTakeTurnsAndTheLibraryWinsNoTie() {
+        val rows = MixedResults.merge("velvet", listOf(S("Velvet", "The Big Pink"), S("Velvet", "Jodie Abacus")), listOf(S("Velvet", "Pale Waves"), S("Velvet", "Afro Bob")), names)
+        assertEquals(listOf(false, true, false, true), rows.map { it.local })
     }
 
     @Test fun eachSideKeepsItsOwnOrder() {

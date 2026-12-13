@@ -47,7 +47,7 @@ test.describe('phone (390 x 844)', () => {
     const rep = page.locator('.ls-transport .ls-rep');
     await rep.click(); await rep.click();   // off → all → one
     await expect(rep).toHaveAttribute('aria-label', /Repeat one/);
-    const line = page.locator('.ls-onrepeat');
+    const line = page.locator('.ls-onrepeat:not(.in-dock)');
     await expect(line).toBeVisible();
     await expect(line).toContainText('On repeat');
     await expect(line.locator('.beads i.now')).toHaveText('1');
@@ -304,6 +304,24 @@ test.describe('the shape is ready instantly', () => {
 });
 
 test.describe('the full-screen player bar on a PC', () => {
+  // owner, 12 Dec: "add that in between shuffle and mic": on a PC the times round sit in the bar, not under the title
+  test('repeat one puts the On repeat line in the bar, between the mic and shuffle', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signIn(page); await openPlayer(page);
+    const rep = page.locator('.ls-transport .ls-rep');
+    await rep.click(); await rep.click();
+    await expect(rep).toHaveAttribute('aria-label', /Repeat one/);
+    const line = page.locator('.ls-dock-l .ls-onrepeat.in-dock');
+    await expect(line).toBeVisible();
+    await expect(page.locator('.ls-onrepeat:not(.in-dock)')).toBeHidden();
+    const l = (await line.boundingBox())!, mic = (await page.locator('.ls-dock-l .ls-dock-mic button').first().boundingBox())!, shuf = (await page.locator('.ls-transport .ls-shuf').boundingBox())!;
+    expect(l.x).toBeGreaterThanOrEqual(mic.x + mic.width); expect(l.x + l.width).toBeLessThanOrEqual(shuf.x);
+    // one line, the bar's own height: never words stacked in a narrow column (12 Dec: it squeezed to one word a line)
+    expect(l.height).toBeLessThanOrEqual(56);
+    await expect(line.locator('.beads i.now')).toHaveText(/\d+/);
+  });
+
   test('every button sits in one bar along the bottom with no seek bar in it, all one size, and its menus open upwards on screen', async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 1440, height: 900 });

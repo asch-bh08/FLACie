@@ -1,0 +1,91 @@
+package com.ipodemu.player
+
+import com.ipodemu.library.Group
+import com.ipodemu.library.HomeShelf
+import com.ipodemu.library.Track
+
+/**
+ * The top of the phone's Home (owner, 12 Dec, 0t: "on mobile make the centre of the selector the result and underneath the options / queue / list
+ * of songs"; "redo the phone home based on what we know"), the web's Home.razor in Kotlin terms: the dial's tab (Playlists first), a grid of random
+ * picks of every kind, each labelled with what it is, and what the middle shows. Pure, unit-tested (HomeTopTest).
+ */
+object HomeTop {
+    enum class Tab { PLAYLISTS, PICKS }
+
+    /** Playlists first (owner: "playlists default"); Quick picks when there are no playlists. */
+    fun defaultTab(hasLists: Boolean, hasPicks: Boolean): Tab = if (hasLists || !hasPicks) Tab.PLAYLISTS else Tab.PICKS
+    /** The tab that shows: the one asked for, unless it has nothing in it. */
+    fun shown(asked: Tab, hasLists: Boolean, hasPicks: Boolean): Tab = when {
+        asked == Tab.PICKS && !hasPicks -> Tab.PLAYLISTS
+        asked == Tab.PLAYLISTS && !hasLists && hasPicks -> Tab.PICKS
+        else -> asked
+    }
+    /** A sideways swipe switches the tab (the web's 60 px, mostly sideways). */
+    fun swipeSwitches(dx: Float, dy: Float): Boolean = kotlin.math.abs(dx) > 60f && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.5f
+
+    /** The kinds of pick, each tile labelled with one (owner, 12 Dec: "have random of these and maybe more but label them accordingly"). */
+    val KINDS = listOf("Quick pick", "Random song", "Album", "Playlist", "Radio station", "Artist mix", "Mix", "Mood")
+
+    /** One thing the middle can show, from the grid or the dial; [start] is the song to start on (a song tile plays its album from it);
+     *  [play] and [shuffle] when it plays its own way (a dial item). */
+    class Tile(val key: String, val kind: String, val title: String, val sub: String, val artKey: String?, val songs: () -> List<Track>,
+               val start: String? = null, val play: (() -> Unit)? = null, val shuffle: (() -> Unit)? = null, val fromDial: Boolean = false)
+
+    class ListRef(val id: String, val name: String, val count: Int, val songs: () -> List<Track>)
+    class RadioRef(val query: String, val name: String, val songs: () -> List<Track>)
+
+    /** What the grid is drawn from (the phone's Home shelves, library, playlists, radio seeds, artists on repeat and moods). */
+    data class Sources(
+        val quick: List<Track> = emptyList(), val songs: List<Track> = emptyList(), val albums: List<Group> = emptyList(),
+        val playlists: List<ListRef> = emptyList(), val radio: List<RadioRef> = emptyList(), val artists: List<Pair<String, String?>> = emptyList(),
+        val mixes: List<HomeShelf> = emptyList(), val moods: List<Pair<String, () -> List<Track>>> = emptyList(),
+        val albumOf: (Track) -> List<Track> = { listOf(it) },
+    )
+
+    private fun <T> some(l: List<T>, n: Int, rnd: kotlin.random.Random): List<T> = if (l.size <= n) l.shuffled(rnd) else l.shuffled(rnd).take(n)
+    private fun n(c: Int) = "$c ${if (c == 1) "song" else "songs"}"
+
+    /** Twelve tiles at most, two of each kind to choose from, one of every kind there is first, then the rest at random (the web's BuildGrid). */
+    fun grid(s: Sources, rnd: kotlin.random.Random, max: Int = 12): List<Tile> {
+        val picks = ArrayList<Tile>()
+        fun song(t: Track, kind: String) = Tile("$kind:${t.path}", kind, t.title, t.artist, t.artKey, { s.albumOf(t).ifEmpty { listOf(t) } }, start = t.path)
+        fun many(key: String, kind: String, title: String, sub: String, art: String?, songs: () -> List<Track>) = Tile(key, kind, title, sub, art, songs)
+        some(s.quick, 2, rnd).forEach { picks += song(it, "Quick pick") }
+        if (s.songs.isNotEmpty()) repeat(2) { picks += song(s.songs[rnd.nextInt(s.songs.size)], "Random song") }
+        some(s.albums.filter { it.tracks.isNotEmpty() }, 2, rnd).forEach { g ->
+            val f = g.tracks[0]
+            picks += many("album:${f.albumKey}", "Album", g.name, f.albumArtist.ifEmpty { f.artist }, g.artKey ?: f.artKey, { g.tracks })
+        }
+        some(s.playlists.filter { it.count > 0 }, 2, rnd).forEach { p -> picks += many("pl:${p.id}", "Playlist", p.name, n(p.count), null, p.songs) }
+        some(s.radio, 2, rnd).forEach { r -> picks += many("radio:${r.query}", "Radio station", r.name, "Endless station", null, r.songs) }
+        some(s.artists, 2, rnd).forEach { (name, art) ->
+            val mine = s.songs.filter { it.artist.contains(name, ignoreCase = true) }
+            if (mine.isNotEmpty()) picks += many("artist:$name", "Artist mix", "$name mix", n(mine.size), art ?: mine[0].artKey, { mine.shuffled().take(40) })
+        }
+        some(s.mixes.filter { it.id != "quick-picks" && it.tracks.size > 1 }, 2, rnd).forEach { sh ->
+            picks += many("mix:${sh.id}", "Mix", sh.title, sh.subtitle, sh.tracks.firstNotNullOfOrNull { it.artKey }, { sh.tracks })
+        }
+        some(s.moods, 2, rnd).forEach { (m, songs) -> picks += many("mood:$m", "Mood", m, "New picks each day", null, songs) }
+        val first = picks.groupBy { it.kind }.map { it.value.first() }
+        return (first + (picks - first.toSet()).shuffled(rnd)).distinctBy { it.key }.take(max).shuffled(rnd)
+    }
+
+    /** What the middle shows: the picked one; else the song playing (or played last) with its queue; else the dial's one; else the grid's first. */
+    sealed interface Middle {
+        class Picked(val tile: Tile) : Middle
+        class Now(val track: Track) : Middle
+    }
+    fun middle(picked: Tile?, now: Track?, dial: Tile?, firstTile: Tile?): Middle? = when {
+        picked != null -> Middle.Picked(picked)
+        now != null -> Middle.Now(now)
+        dial != null -> Middle.Picked(dial)
+        firstTile != null -> Middle.Picked(firstTile)
+        else -> null
+    }
+
+    /** The grid's columns: two on a phone, three from 560 dp (a Fold open, a tablet). */
+    fun columns(widthDp: Float): Int = if (widthDp >= 560f) 3 else 2
+
+    /** Where a song tile's songs start: its own song in its album. */
+    fun startIndex(tile: Tile, songs: List<Track>): Int = tile.start?.let { p -> songs.indexOfFirst { it.path == p } }?.coerceAtLeast(0) ?: 0
+}

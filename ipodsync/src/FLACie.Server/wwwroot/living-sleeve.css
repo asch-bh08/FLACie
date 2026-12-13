@@ -321,9 +321,10 @@
    right under the frame; the play button is a plain rounded square between the pills; the full-width cover stays behind as a soft wash of its colours ---- */
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .ls-hero .cover img { filter: blur(26px) saturate(1.25) brightness(.5); transform: scale(1.15); }   /* dimmed, so the frame's bars read on any cover */
-  .ls-art { --frame: 36px; display: grid; place-items: center; width: 100%; container-type: inline-size; order: 1; margin-top: 6px; }
+  /* layout C (owner, 12 Dec, 0u: "c but buttons from a"): a bigger cover, as wide as the phone app's, using the room that was left as gaps */
+  .ls-art { --frame: 28px; display: grid; place-items: center; width: 100%; container-type: inline-size; order: 1; margin-top: 6px; }
   .ls-art > * { grid-area: 1 / 1; }
-  .ls-frame { display: block; position: relative; width: min(100cqw, 44dvh); aspect-ratio: 1; touch-action: none; cursor: pointer; }
+  .ls-frame { display: block; position: relative; width: min(100cqw, 50dvh); aspect-ratio: 1; touch-action: none; cursor: pointer; }
   .ls-frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   .ls-cover { position: relative; z-index: 1; width: calc(min(100cqw, 44dvh) - 2 * var(--frame)); aspect-ratio: 1; padding: 0; border: 0; border-radius: 20px; background: none; overflow: hidden; box-shadow: 0 24px 60px #00000080; cursor: pointer; }
   .ls-cover .cover, .ls-cover .np-cover { width: 100%; height: 100%; max-width: none; border-radius: 20px; display: grid; place-items: center; position: relative; }
@@ -1470,3 +1471,8 @@ body.np-open .dj-bar { display: none; }
 .radio-q .radio-q-logo { flex: none; width: 52px; height: 52px; border-radius: 12px; overflow: hidden; background: #ffffff14; display: grid; place-items: center; }
 .radio-q .radio-q-row > span:nth-child(2) { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .radio-q .radio-q-row b, .radio-q .radio-q-row small { overflow-wrap: anywhere; }
+
+/* the top line on a phone wraps to a second line instead of being cut (owner hates cut-off text; three buttons sit beside it on the web) */
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
+  .ls-where { white-space: normal; overflow: visible; text-align: center; line-height: 1.35; font-size: 10px; letter-spacing: .1em; overflow-wrap: anywhere; }
+}

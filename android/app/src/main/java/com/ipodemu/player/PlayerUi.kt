@@ -921,14 +921,17 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
         val d = kotlinx.coroutines.withContext(Dispatchers.Default) {
             try { com.ipodemu.Boot.span("HomeShelves.build") { HomeData(com.ipodemu.library.HomeShelves.build(lib, app.userData, System.currentTimeMillis(), com.ipodemu.library.TasteData.jf, com.ipodemu.library.TasteData.hits), com.ipodemu.library.HomeShelves.moodsAvailable(lib)) } } catch (e: Exception) { android.util.Log.w("FLACie", "Home shelves failed", e); null }
         }
-        if (d != null) {
+        // the server's engine knows the whole listening log: its song shelves replace the phone's own when it answers (no signal or an error: the phone's stay).
+        // With FLACie Web set up the phone's own picks are never shown first, not even for a moment, nor saved as the next start's Home: Quick picks
+        // come from one place per account, the same on the web and the phone (owner, 12 Dec, queue 0y: "…")
+        val web = com.ipodemu.library.FlacieWebClient(app.prefs)
+        suspend fun keepLocal() { if (d != null) {
             offer(d)
             if (d.shelves.isNotEmpty()) kotlinx.coroutines.withContext(Dispatchers.IO) {
                 try { com.ipodemu.library.HomeSnapshot.write(java.io.File(app.filesDir, "home.json"), com.ipodemu.library.HomeSnapshot.Data(d.shelves, d.moods)) } catch (_: Exception) {}
             }
-        }
-        // the server's engine knows the whole listening log: its song shelves replace the phone's own when it answers (no signal or an error: the phone's stay)
-        val web = com.ipodemu.library.FlacieWebClient(app.prefs)
+        } }
+        if (!web.available) keepLocal()
         val served = web.available && d != null && run {
             val server = kotlinx.coroutines.withContext(Dispatchers.IO) { try { web.recommendHome() } catch (e: Exception) { android.util.Log.w("FLACie", "server Home failed: ${e.message}"); null } }
             val mixed = server?.let { sv -> kotlinx.coroutines.withContext(Dispatchers.Default) { try { com.ipodemu.library.HomeShelves.fromServer(sv, { p -> lib.resolve(p.path ?: "", p.title to p.artist) }, d!!.shelves) { a -> serverAlbum(lib, a) } } catch (_: Exception) { null } } }
@@ -939,6 +942,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
             mixed != null
         }
         if (served) return@LaunchedEffect
+        if (web.available) keepLocal()   // the server did not answer: the phone's own, as before
         // then, once an hour, learn from Jellyfin's play counts and the artists' best-known songs, and build the shelves again with them
         val before = com.ipodemu.library.TasteData.hits.size + com.ipodemu.library.TasteData.jf.size
         kotlinx.coroutines.withContext(Dispatchers.IO) { com.ipodemu.library.TasteData.refresh(app, lib) }

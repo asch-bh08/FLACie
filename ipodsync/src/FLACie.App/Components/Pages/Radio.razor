@@ -54,19 +54,32 @@
                 <button role="radio" aria-checked="@(tag == g ? "true" : "false")" class="k-btn-sm @(tag == g ? "on" : "")" @onclick="() => Pick(g)">@Cap(g)</button>
             }
         </div>
-        @if (region.Length > 0 && local is { Count: > 0 } loc)
+        @* (owner, 13 Dec: "show the search results hierarchy!"): while searching, the results come first under their own heading; local radio waits *@
+        @if (find.Trim().Length > 0)
+        {
+            <h3 class="k-label radio-up">Stations for “@find.Trim()”</h3>
+            @if (live is null) { <Skeleton Label="Finding stations…" /> }
+            else if (live.Count == 0) { <p class="radio-none" role="status">No stations called “@find.Trim()”@(country.Length > 0 ? " here. Try Everywhere." : ".")</p> }
+            else
+            {
+                <div class="radio-pop radio-found" aria-label="Stations found">@foreach (var st in live.Take(shown)) { @Card(st, live) }</div>
+                @if (live.Count > shown) { <button class="btn radio-more" @onclick="() => shown += 30">Show more stations</button> }
+            }
+        }
+        else if (region.Length > 0 && local is { Count: > 0 } loc)
         {
             <h3 class="k-label radio-up">Local radio · @region</h3>
             <div class="radio-pop" aria-label="Local stations in @region">@foreach (var st in loc.Take(12)) { @Card(st, loc) }</div>
         }
-        else if (region.Length > 0 && local is { Count: 0 }) { <p class="radio-none" role="status">No local stations listed for @region yet.</p> }
+        else if (find.Trim().Length == 0 && region.Length > 0 && local is { Count: 0 }) { <p class="radio-none" role="status">No local stations listed for @region yet.</p> }
         @* (owner, 13 Dec: "like a radio ... change station, have saved ones") *@
         @if (saved.Count > 0)
         {
             <h3 class="k-label radio-up">Your stations</h3>
             <ul class="radio-live" aria-label="Your stations">@foreach (var st in saved) { @Row(st, saved) }</ul>
         }
-        @if (live is null) { <Skeleton Label="Finding stations…" /> }
+        @if (find.Trim().Length > 0) { }
+        else if (live is null) { <Skeleton Label="Finding stations…" /> }
         else if (live.Count == 0) { <p class="radio-none" role="status">No stations found@(tag.Length > 0 ? " for " + Cap(tag) : "")@(country.Length > 0 ? " here. Try Everywhere." : ".")</p> }
         else
         {

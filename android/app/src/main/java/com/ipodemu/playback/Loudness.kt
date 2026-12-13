@@ -21,4 +21,7 @@ object Loudness {
 
     /** The volume to give the player: what the person set, times the fade and the levelling, never above full. */
     fun output(volume: Float, fade: Float, factor: Float): Float = (volume * fade * factor).coerceIn(0f, 1f)
+
+    /** A Remix studio preview's volume: the app's volume and the song's evening-out, as the song itself plays (owner, 13 Dec: "the preview loudness is off"). */
+    fun preview(volume: Float, gainDb: Float, enabled: Boolean): Float = output(volume, 1f, factor(gainDb, enabled))
 }

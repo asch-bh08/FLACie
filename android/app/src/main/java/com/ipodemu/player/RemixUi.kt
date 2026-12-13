@@ -52,20 +52,22 @@ internal object RemixUi {
                 delay(1000)
                 val s = withContext(Dispatchers.IO) { try { c.remixStatus(id) } catch (e: Exception) { null } }
                 if (s == null || s.failed) { app.ui.say("Couldn't make a preview"); return@launch }
-                if (s.done) { play(app, c, id); return@launch }
+                if (s.done) { play(app, c, id, t); return@launch }
                 if (s.words.isNotBlank() && s.words != last) { last = s.words; app.ui.say(s.words) }
             }
             app.ui.say("The preview is taking too long")
         }
     }
 
-    private fun play(app: App, c: FlacieWebClient, id: String) {
+    private fun play(app: App, c: FlacieWebClient, id: String, t: Track) {
         val (url, headers) = c.remixPreview(id)
         if (app.player.isPlaying) app.player.pause()   // the preview is heard on its own, as on the web
         previewPlayer?.release()
         previewPlayer = android.media.MediaPlayer().apply {
             try {
                 setDataSource(app, android.net.Uri.parse(url), headers)
+                val v = com.ipodemu.playback.Loudness.preview(app.player.volume, com.ipodemu.library.AudioFacts.of(t)?.gainDb ?: Float.NaN, app.prefs.levelVolume)
+                setVolume(v, v)
                 setOnPreparedListener { it.start() }
                 setOnCompletionListener { it.release(); if (previewPlayer === it) previewPlayer = null }
                 prepareAsync()

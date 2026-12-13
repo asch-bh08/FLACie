@@ -67,13 +67,21 @@ fun AccountScreen() {
             if (acct.signedIn) {
                 val viaNas = prefs.accountKind == "nas"
                 val who = if (viaNas) prefs.nasUsername.ifBlank { "guest" } else prefs.accountUserName.ifBlank { "Signed in" }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Box(Modifier.size(64.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xFFE0457B)), contentAlignment = Alignment.Center) {
-                        KitTxt(who.take(1).uppercase(), KitStyle.TITLE, ipod = 28f, color = Color.White, weight = FontWeight.Bold)
+                // the web's header card (plan D4, 13 Dec): the avatar, the name, how you signed in, then Settings and Sign out on it
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0x33E0457B), Color(0x14FFFFFF))))
+                    .padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Box(Modifier.size(72.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xFF2A6F78)), contentAlignment = Alignment.Center) {
+                            KitTxt(who.take(1).uppercase(), KitStyle.TITLE, ipod = 28f, color = Color.White, weight = FontWeight.Bold)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            KitTxt(who, KitStyle.TITLE, ipod = 26f, color = Color.White, maxLines = 2)
+                            Small(if (viaNas) "Signed in with a NAS" else "Signed in with Jellyfin", color = Color(0x99FFFFFF))
+                        }
                     }
-                    Column {
-                        KitTxt(who, KitStyle.SECTION, ipod = 22f, color = Color.White, weight = FontWeight.Bold, maxLines = 1)
-                        Small(if (viaNas) "Signed in with a NAS" else "Signed in with Jellyfin", color = Color(0x99FFFFFF))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+                        GlossPill("Settings", { frameNav?.let { nav -> close(); nav.nowPlaying = false; nav.push(Screen.Settings) } })
+                        GlossPill("Sign out", { acct.signOut(); ui.setLogin(""); ui.accountOpen = false })
                     }
                 }
                 // the numbers: from the server when FLACie Web is reachable (its library is the whole account), else what this phone holds
@@ -83,7 +91,8 @@ fun AccountScreen() {
                     stats = try { if (web.available) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { web.account() } else null } catch (_: Exception) { null }
                 }
                 val st = stats?.takeIf { it.songs > 0 } ?:com.ipodemu.library.FlacieWebClient.AccountStats(app.library.songs().size, app.library.albums().size, app.library.artists().size, app.userData.playlists.size, app.userData.favorites.size)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // the web's tiles (plan D4): three to a row, the number big over a small word
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     // each number opens its page, as the web's tiles are links (parity list 1j)
                     val goTo: (String) -> Unit = { label ->
                         frameNav?.let { nav ->
@@ -92,10 +101,16 @@ fun AccountScreen() {
                                 "Playlists" -> Screen.Lib(LibKind.PLAYLISTS); else -> Screen.Detail(DetailKind.FAVORITES) })
                         }
                     }
-                    listOf("Songs" to st.songs, "Albums" to st.albums, "Artists" to st.artists, "Playlists" to st.playlists, "Favourites" to st.favourites).forEach { (label, n) ->
-                        Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color(0x14FFFFFF)).clickable { goTo(label) }.padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Body("$n", weight = FontWeight.Bold, color = Color.White, maxLines = 1)
-                            KitTxt(label, KitStyle.SMALL, ipod = 10f, color = Color(0x99FFFFFF), maxLines = 1)
+                    listOf("Songs" to st.songs, "Albums" to st.albums, "Artists" to st.artists, "Playlists" to st.playlists, "Favourites" to st.favourites).chunked(3).forEach { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            row.forEach { (label, n) ->
+                                Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(Color(0x14FFFFFF)).clickable { goTo(label) }
+                                    .semantics { contentDescription = "$n $label" }.padding(horizontal = 14.dp, vertical = 14.dp)) {
+                                    KitTxt("$n", KitStyle.TITLE, ipod = 30f, color = Color.White, maxLines = 1)
+                                    KitTxt(label.uppercase(), KitStyle.SMALL, ipod = 10f, color = Color(0x99FFFFFF), maxLines = 1)
+                                }
+                            }
+                            repeat(3 - row.size) { androidx.compose.foundation.layout.Spacer(Modifier.weight(1f)) }
                         }
                     }
                 }

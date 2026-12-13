@@ -1,0 +1,130 @@
+package com.ipodemu.player
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.ipodemu.library.FlacieWebClient
+import com.ipodemu.library.LiveRadio
+import com.ipodemu.library.Track
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** The red of live radio (the web's LIVE RADIO line). */
+internal val LiveRed = Color(0xFFE5484D)
+
+/**
+ * "Your stations" (owner, 13 Dec: "…"): the account's saved live stations on the server (/api/radio/saved), with the phone's own copy so
+ * they show at once and without a connection. A star on a station's row saves it or takes it off.
+ */
+internal object SavedStations {
+    var list by mutableStateOf<List<LiveRadio.Station>>(emptyList()); private set
+    private var loaded = false
+
+    private fun file(app: com.ipodemu.App) = java.io.File(app.filesDir, "radio-saved.json")
+
+    fun isSaved(id: String) = list.any { it.id == id }
+
+    /** The phone's copy at once, then the server's (on a background thread). */
+    suspend fun load(app: com.ipodemu.App) {
+        if (!loaded) {
+            loaded = true
+            val kept = withContext(Dispatchers.IO) { try { LiveRadio.parseStations(file(app).readText()) } catch (_: Exception) { emptyList() } }
+            if (list.isEmpty()) list = kept
+            LiveRadio.remember(kept)
+        }
+        val web = FlacieWebClient(app.prefs)
+        if (!web.available) return
+        val fromServer = try { withContext(Dispatchers.IO) { web.radioSaved() } } catch (_: Exception) { null } ?: return
+        LiveRadio.remember(fromServer)
+        list = fromServer
+        withContext(Dispatchers.IO) { try { file(app).writeText(LiveRadio.toJson(fromServer)) } catch (_: Exception) { } }
+    }
+
+    /** Saves [st] or takes it off: shown at once, kept on the phone, sent to the server behind it. */
+    fun toggle(app: com.ipodemu.App, st: LiveRadio.Station) {
+        val on = !isSaved(st.id)
+        list = if (on) list + st else list.filter { it.id != st.id }
+        LiveRadio.remember(listOf(st))
+        val copy = list
+        Thread({
+            try { file(app).writeText(LiveRadio.toJson(copy)) } catch (_: Exception) { }
+            val web = FlacieWebClient(app.prefs)
+            if (web.available) try { web.setRadioSaved(st.id, on) } catch (_: Exception) { }
+        }, "radio-save").apply { isDaemon = true }.start()
+        app.ui.say(if (on) "${st.name} saved to Your stations" else "${st.name} taken off Your stations")
+    }
+}
+
+/** ☆ / ★: save a live station to Your stations, or take it off. */
+@Composable
+internal fun StationStar(st: LiveRadio.Station, tint: Color, modifier: Modifier = Modifier) {
+    val app = LocalApp.current
+    val on = SavedStations.isSaved(st.id)
+    Box(modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).semantics { contentDescription = if (on) "Take ${st.name} off Your stations" else "Save ${st.name} to Your stations"; role = Role.Button }
+        .clickable { SavedStations.toggle(app, st) }, contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.text.BasicText(if (on) "★" else "☆", style = TextStyle(color = if (on) LiveRed else tint, fontSize = 24.sp))
+    }
+}
+
+/**
+ * "● LIVE RADIO · Station" in red over the song on air (owner, 13 Dec: "…"). The dot
+ * pulses a few times when the station starts, then rests (never with animations off).
+ */
+@Composable
+internal fun LiveRadioLine(t: Track, modifier: Modifier = Modifier, size: Float = 13f) {
+    val dot = remember { Animatable(1f) }
+    // the saved stations name the station for Info and the star after a restart, before the Radio page is opened
+    val app = LocalApp.current
+    LaunchedEffect(Unit) { SavedStations.load(app) }
+    LaunchedEffect(t.path) {
+        if (!Tweaks.motion) return@LaunchedEffect
+        repeat(4) { dot.animateTo(.25f, tween(450)); dot.animateTo(1f, tween(450)) }
+    }
+    Row(modifier.semantics(mergeDescendants = true) { contentDescription = "Live radio, ${LiveRadio.stationName(t)}" }, verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.size((size * .62f).dp).alpha(dot.value).clip(CircleShape).background(LiveRed))
+        androidx.compose.foundation.text.BasicText("LIVE RADIO · " + LiveRadio.stationName(t), style = TextStyle(color = LiveRed, fontSize = size.sp, fontWeight = FontWeight.Bold, letterSpacing = .06.sp),
+            maxLines = 2)
+    }
+}
+
+/** The LIVE tag on the cover. */
+@Composable
+internal fun LiveTag(modifier: Modifier = Modifier) {
+    Box(modifier.clip(RoundedCornerShape(6.dp)).background(LiveRed).padding(horizontal = 8.dp, vertical = 3.dp)) {
+        androidx.compose.foundation.text.BasicText("LIVE", style = TextStyle(color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp))
+    }
+}
+
+/** Where the time goes on a song: a station has no length and no place to seek to, so it says it is live. */
+@Composable
+internal fun LiveTimeNote(color: Color, modifier: Modifier = Modifier) {
+    androidx.compose.foundation.text.BasicText("● LIVE · on air now", modifier.padding(vertical = 10.dp), style = TextStyle(color = color, fontSize = 15.sp, fontWeight = FontWeight.Medium))
+}

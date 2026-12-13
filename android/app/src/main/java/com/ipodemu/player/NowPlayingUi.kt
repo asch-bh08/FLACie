@@ -245,10 +245,13 @@ private fun NpInfo(snap: PlayerSnap, center: Boolean, titleSp: Float = 24f, albu
     val t = snap.track ?: return
     val a = if (center) TextAlign.Center else TextAlign.Start
     val app = LocalApp.current
+    val live = com.ipodemu.library.LiveRadio.isLive(t)
     Column(Modifier.fillMaxWidth().trackSwipe({ app.player.prev() }, { app.player.next() }), horizontalAlignment = if (center) Alignment.CenterHorizontally else Alignment.Start) {
+        // live radio: the red LIVE RADIO line with the station, the song on air as the title (owner, 13 Dec)
+        if (live) LiveRadioLine(t, Modifier.padding(bottom = 4.dp))
         Txt(t.title, Modifier.fillMaxWidth(), size = titleSp, weight = FontWeight.Bold, align = a)
         Txt(t.artist.ifEmpty { "Unknown Artist" }, Modifier.fillMaxWidth().padding(top = 2.dp), size = 17f, color = sc.accentLight, align = a)
-        if (tag) DownloadTagLine(t, Modifier.padding(top = 2.dp), size = 12.5f, align = a, showNew = false)
+        if (tag && !live) DownloadTagLine(t, Modifier.padding(top = 2.dp), size = 12.5f, align = a, showNew = false)
         SignalLine(snap, Modifier.padding(top = 2.dp), size = 12.5f, align = a)
         if (album && t.album.isNotEmpty()) Txt(t.album, Modifier.fillMaxWidth(), size = 14f, color = sc.onBgDim, align = a)
     }
@@ -260,6 +263,8 @@ private fun NpSeek(snap: PlayerSnap) {
     val sc = LocalScheme.current
     val pos by rememberPosition(app.player, snap.playing)
     val dur = app.player.durationMs
+    // a station has no length and nothing to seek to (owner, 13 Dec: "always live")
+    if (snap.track?.let(com.ipodemu.library.LiveRadio::isLive) == true) { Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { LiveTimeNote(LiveRed) }; return }
     Column(Modifier.fillMaxWidth()) {
         SeekBar(if (dur > 0) pos.toFloat() / dur else 0f,
             onSeek = { f -> if (dur > 0) app.player.seekTo((f * dur).toLong()) },

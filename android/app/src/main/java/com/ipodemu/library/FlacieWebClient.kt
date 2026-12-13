@@ -372,4 +372,14 @@ class FlacieWebClient(private val prefs: Prefs) {
 
     /** The themed radio stations for a search (owner, 12 Dec, queue 0s): FLACie Web makes them from the playlists it finds. */
     fun radioStations(q: String): List<RadioStations.Station> = RadioStations.parse(send("/api/radio/stations?q=" + java.net.URLEncoder.encode(q, "UTF-8"), "GET"))
+
+    /** Live radio through the server (owner, 13 Dec): its station list (so it knows them and plays them for the phone), the account's saved stations,
+     *  and the song on air on one (null when the station hasn't said: a 204). */
+    fun radioLive(country: String?, tag: String?, q: String?): List<LiveRadio.Station> {
+        fun e(s: String?) = java.net.URLEncoder.encode(s?.trim() ?: "", "UTF-8")
+        return LiveRadio.parseStations(send("/api/radio/live?country=${e(country)}&tag=${e(tag)}&q=${e(q)}", "GET"))
+    }
+    fun radioSaved(): List<LiveRadio.Station> = LiveRadio.parseStations(send("/api/radio/saved", "GET"))
+    fun setRadioSaved(id: String, on: Boolean) { once("/api/radio/saved/" + java.net.URLEncoder.encode(id, "UTF-8") + "?on=$on", "POST", "") }
+    fun radioNow(id: String): LiveRadio.OnAir? = LiveRadio.parseNow(once("/api/radio/live/" + java.net.URLEncoder.encode(id, "UTF-8") + "/now", "GET", null))
 }

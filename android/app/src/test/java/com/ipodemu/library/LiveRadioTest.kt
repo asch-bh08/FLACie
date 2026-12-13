@@ -68,4 +68,73 @@ class LiveRadioTest {
         assertEquals(listOf("a", "d"), RadioStations.fromLibrary("drake", lib)!!.songs.map { it.title }.sorted())
         assertEquals(null, RadioStations.fromLibrary("jazz", lib))
     }
+
+    // owner, 13 Dec: "…": the directory files the UK's KISS Dance under Mexico; its .co.uk stream says where it is
+    @Test fun a_stream_on_a_countrys_own_address_counts_as_that_country() {
+        assertEquals("GB", LiveRadio.addressCountry("https://stream-kiss.hellorayo.co.uk/kissdance.aac"))
+        assertEquals("DE", LiveRadio.addressCountry("https://radio.example.de/live"))
+        assertEquals("", LiveRadio.addressCountry("https://stream.example.fm/live"))   // .fm .tv .io ... are sold worldwide, not a country's
+        assertEquals("", LiveRadio.addressCountry("http://s1.nexuscast.com:8131/;"))
+        assertEquals("", LiveRadio.addressCountry("not an address"))
+        val s = LiveRadio.parse("""[{"stationuuid":"k","name":"KISS DANCE UK","url_resolved":"https://stream-kiss.hellorayo.co.uk/kissdance.aac","country":"Mexico","countrycode":"MX","lastcheckok":1},
+            {"stationuuid":"us","name":"US One","url_resolved":"http://s1.nexuscast.com:8131/;","countrycode":"US","votes":500,"lastcheckok":1}]""")
+        assertEquals("GB" to "United Kingdom", s[0].countryCode to s[0].country)
+        assertEquals(listOf("k", "us"), LiveRadio.order(s, "GB").map { it.id })
+    }
+
+    @Test fun the_song_on_air_splits_into_artist_and_title() {
+        assertEquals(LiveRadio.OnAir("Madonna", "Angel"), LiveRadio.splitOnAir("Madonna - Angel"))
+        assertEquals(LiveRadio.OnAir("Calvin Harris", "Feel So Close - Radio Edit"), LiveRadio.splitOnAir("Calvin Harris - Feel So Close - Radio Edit"))
+        assertEquals(LiveRadio.OnAir("", "KISS DANCE UK"), LiveRadio.splitOnAir("KISS DANCE UK"))
+        assertEquals(null, LiveRadio.splitOnAir("  "))
+    }
+
+    @Test fun the_servers_now_answer() {
+        assertEquals(LiveRadio.OnAir("Madonna", "Angel"), LiveRadio.parseNow("""{"artist":"Madonna","title":"Angel"}"""))
+        assertEquals(null, LiveRadio.parseNow(""))   // 204: the station hasn't said
+        assertEquals(null, LiveRadio.parseNow("""{"artist":"","title":""}"""))
+        assertEquals(null, LiveRadio.parseNow("not json"))
+    }
+
+    @Test fun the_servers_station_lists_read_back() {
+        // GET /api/radio/live: quality as words; GET /api/radio/saved: codec and bitrate
+        val listed = LiveRadio.parseStations("""[{"id":"a","name":"KISS","url":"https://k.co.uk/x","favicon":"f","tags":["dance","pop"],"country":"United Kingdom","countryCode":"GB","language":"english","quality":"AAC 127 kbps"}]""")
+        assertEquals("AAC", listed[0].codec); assertEquals(127, listed[0].bitrate); assertEquals("AAC 127 kbps", listed[0].quality)
+        assertEquals(listOf("dance", "pop"), listed[0].tags)
+        val saved = LiveRadio.parseStations("""[{"id":"b","name":"FIP","url":"https://fip/live","favicon":"","tags":["jazz"],"country":"France","countryCode":"FR","language":"french","codec":"MP3","bitrate":192,"votes":5}]""")
+        assertEquals("MP3 192 kbps", saved[0].quality); assertEquals(5, saved[0].votes)
+        assertEquals(saved, LiveRadio.parseStations(LiveRadio.toJson(saved)))
+        assertEquals(emptyList<LiveRadio.Station>(), LiveRadio.parseStations("oops"))
+    }
+
+    @Test fun quality_words_split() {
+        assertEquals("AAC" to 127, LiveRadio.splitQuality("AAC 127 kbps"))
+        assertEquals("MP3" to 0, LiveRadio.splitQuality("MP3"))
+        assertEquals("" to 128, LiveRadio.splitQuality("128 kbps"))
+        assertEquals("" to 0, LiveRadio.splitQuality(""))
+    }
+
+    @Test fun a_station_plays_through_the_server_when_there_is_one() {
+        val st = LiveRadio.parse(json)[0]
+        val t = LiveRadio.asTrack(st, "https://web.example/")
+        assertEquals("https://web.example/api/radio/live/a1", t.path)
+        assertTrue(LiveRadio.isLive(t))
+        assertEquals("a1", LiveRadio.idOf(t.path))
+        assertEquals(null, LiveRadio.idOf("https://x/cap.mp3"))
+        assertEquals("a1", LiveRadio.idOf("https://web.example/api/radio/live/a1/now"))
+    }
+
+    @Test fun the_song_on_air_shows_as_the_track() {
+        val t = LiveRadio.asTrack(LiveRadio.parse(json)[0], "https://web.example")
+        val d = LiveRadio.display(t, LiveRadio.OnAir("Madonna", "Angel"))
+        assertEquals("Angel", d.title); assertEquals("Madonna", d.artist); assertEquals(t.path, d.path)
+        assertEquals(CoverLookup.key("Madonna", "", "Angel"), d.artKey)
+        assertTrue(LiveRadio.isLive(d))
+        assertEquals("Capital London", LiveRadio.stationName(d))
+        // a slogan with no artist: the station stays the artist line, its own logo the cover
+        val s = LiveRadio.display(t, LiveRadio.OnAir("", "Non-stop hits"))
+        assertEquals("Non-stop hits", s.title); assertEquals(t.artKey, s.artKey)
+        assertEquals(t, LiveRadio.display(t, null))
+        assertEquals("Capital London", LiveRadio.stationName(t))
+    }
 }

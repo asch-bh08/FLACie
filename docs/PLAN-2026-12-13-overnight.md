@@ -30,7 +30,7 @@ Tick each item and note its commit as it lands.
 - [x] C3. (web rows at ≤600px: title + artist; album/year/source word drop out whole; length drops at ≤420px; test 1z-rows-narrow) Rows stay on one line at phone width on the web (no 3-4 line wraps).
 
 ## D. Phone pages full-screen (0z) + picker picks
-- [ ] D1. Playlist, album, artist, genre, favourites: no box or frame. Buttons are consistent and properly sized. Stats are 2x2 on phones.
+- [ ] D1. (WEB DONE 07:40: no frames + stats 2x2 at ≤600px, test 1z-list-frameless; PHONE header card still boxed: to do) Playlist, album, artist, genre, favourites: no box or frame. Buttons are consistent and properly sized. Stats are 2x2 on phones.
 - [x] D2. (DJ already on both; phone Download → ⋯ "Keep on this phone"; phone Favourites Share) Both apps get DJ on playlists; the phone's Download moves to the ⋯ menu (Keep on this phone). Favourites gets Share.
 - [x] D3. (test 1z-under-bar: web pages end above the bar at 390 + 1440; phone pages sit above the mini player by layout) Nothing hidden under the mini player on any page (bottom padding = the mini player's height).
 - [x] D4. (phone: header card with Settings + Sign out, 3-per-row tiles; account menu already on phone) Account page: the web's layout on the phone (Settings, Sign out, Shortcuts). The web's account menu also on the phone.

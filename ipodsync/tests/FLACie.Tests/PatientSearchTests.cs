@@ -47,4 +47,27 @@ public class PatientSearchTests
         }
         finally { SlskdClient.NoAnswerMs = was; }
     }
+
+    // owner, 12 Dec ~23:55 (1a0): "…": a tap's search queued behind the sweep's
+    // (the log: "…"). A tap goes before every background search still waiting its turn.
+    [Fact]
+    public async Task A_tap_goes_before_the_background_searches_waiting_their_turn()
+    {
+        int tg = SearchPace.TapGapMs, sg = SearchPace.SweepGapMs, na = SlskdClient.NoAnswerMs;
+        SearchPace.TapGapMs = 100; SearchPace.SweepGapMs = 700; SlskdClient.NoAnswerMs = 200;
+        var sl = new SlskdClient(new HttpClient(new Silent()), "http://slskd.test", "k");
+        var lines = new System.Collections.Concurrent.ConcurrentBag<string>(); var was = SlskdClient.Timing;
+        SlskdClient.Timing = l => lines.Add(l);
+        try
+        {
+            var sweeps = Enumerable.Range(0, 4).Select(i => Task.Run(async () => { SlskdClient.Patiently(); await sl.SearchAsync("sweep " + i, timeoutMs: 300); })).ToList();
+            await Task.Delay(80);
+            await Task.Run(() => sl.SearchAsync("the tap", timeoutMs: 300));
+            await Task.WhenAll(sweeps);
+            var tap = lines.Single(l => l.Contains("\"the tap\""));
+            var sent = long.Parse(System.Text.RegularExpressions.Regex.Match(tap, @"sent after (\d+) ms").Groups[1].Value);
+            Assert.True(sent < 600, $"the tap waited {sent} ms: {tap}");
+        }
+        finally { SlskdClient.Timing = was; SearchPace.TapGapMs = tg; SearchPace.SweepGapMs = sg; SlskdClient.NoAnswerMs = na; }
+    }
 }

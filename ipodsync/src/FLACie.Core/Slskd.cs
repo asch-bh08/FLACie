@@ -25,6 +25,8 @@ public sealed class SlskdClient(HttpClient http, string url, string apiKey)
 {
     static readonly SemaphoreSlim SearchGate = new(1, 1);
     static long lastSearchAt;
+    /// <summary>Taps waiting to send a search: background searches let them go first.</summary>
+    static long tapsWaiting;
     /// <summary>Background searching's pace and rest (see <see cref="SearchPace"/>), shared by every caller.</summary>
     public static readonly SearchPace Pace = new();
     static readonly string[] AudioExt = ["mp3", "flac", "m4a", "aac", "ogg", "opus", "wav", "aiff", "aif", "alac", "wma", "ape", "wv"];
@@ -86,14 +88,37 @@ public sealed class SlskdClient(HttpClient http, string url, string apiKey)
         var bg = Patient;
         if (bg && Pace.RestingUntil(DateTime.UtcNow) is { } rest) throw new IOException($"Soulseek is resting until {rest:HH:mm} UTC after refusing searches");
         // searches are spaced apart, whoever starts them (2 s after a tap, 6 s for background work), so nothing fires a burst at the Soulseek server
-        await SearchGate.WaitAsync(ct);
+        // a tap goes first (owner, 12 Dec, 1a0: "…": a tap waited ~48 s behind a sweep's searches): a
+        // background search that gets its turn while a tap is waiting steps aside and tries again
+        if (!bg) Interlocked.Increment(ref tapsWaiting);
         try
         {
-            var wait = Interlocked.Read(ref lastSearchAt) + SearchPace.GapMs(bg) - Environment.TickCount64;
-            if (wait > 0) { spaced = wait; await Task.Delay((int)wait, ct); }
-            Interlocked.Exchange(ref lastSearchAt, Environment.TickCount64);
+            while (true)
+            {
+                await SearchGate.WaitAsync(ct);
+                var yielded = false;
+                try
+                {
+                    if (bg && Interlocked.Read(ref tapsWaiting) > 0) yielded = true;
+                    else
+                    {
+                        // the gap is slept in short steps: a background search sleeping it steps aside the moment a tap comes
+                        long wait;
+                        while ((wait = Interlocked.Read(ref lastSearchAt) + SearchPace.GapMs(bg) - Environment.TickCount64) > 0)
+                        {
+                            if (bg && Interlocked.Read(ref tapsWaiting) > 0) { yielded = true; break; }
+                            var step = (int)Math.Min(wait, bg ? 100 : wait);
+                            spaced += step; await Task.Delay(step, ct);
+                        }
+                        if (!yielded) Interlocked.Exchange(ref lastSearchAt, Environment.TickCount64);
+                    }
+                }
+                finally { SearchGate.Release(); }
+                if (!yielded) break;
+                await Task.Delay(150, ct);
+            }
         }
-        finally { SearchGate.Release(); }
+        finally { if (!bg) Interlocked.Decrement(ref tapsWaiting); }
         // slskd takes one search request at a time (429 for another)
         for (var attempt = 0; attempt < 8; attempt++)
         {

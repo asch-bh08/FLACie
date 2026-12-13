@@ -210,8 +210,11 @@ class MenuBuilder(private val app: App, private val onThemeChosen: (String) -> U
     }
 
     private fun eqPage() = ListPage("Equalizer", Kind.SETTINGS) {
-        ListSourceOf(PlayerController.EQ_NAMES.map { n ->
-            Item(n, chevron = false, checked = { prefs.eq == n }) { nav -> prefs.eq = n; player.applyEq(); nav.redraw() }
+        // the shared presets (plan D5): the same words as the web and the rest of the app
+        ListSourceOf(com.ipodemu.playback.SharedEq.PRESETS.map { (n, b) ->
+            Item(n, chevron = false, checked = { com.ipodemu.playback.SharedEq.read(prefs.eqBands)?.contentEquals(b) ?: (n == "Flat") }) { nav ->
+                prefs.eqBands = com.ipodemu.playback.SharedEq.write(b); prefs.eq = n; player.applyEq(); nav.redraw()
+            }
         })
     }
 

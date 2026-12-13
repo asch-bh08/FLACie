@@ -90,6 +90,10 @@ class Prefs(ctx: Context) {
     var eq: String
         get() = sp.getString("eq", "Off") ?: "Off"
         set(v) = sp.edit().putString("eq", v).apply()
+    /** The shared equaliser's five bands as "a,b,c,d,e" dB (SharedEq, plan D5); empty: none set here yet, the old named preset applies. */
+    var eqBands: String
+        get() = sp.getString("eqBands", "") ?: ""
+        set(v) = sp.edit().putString("eqBands", v).apply()
     /** Seconds until the screen blanks; 0 = always on. */
     var backlightSec: Int
         get() = sp.getInt("backlight", 0)

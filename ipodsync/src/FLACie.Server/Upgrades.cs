@@ -442,11 +442,13 @@ public sealed class UpgradeWorker(
         if (!await fm.CarryTagsAsync(e.File, copy.File, ct))
         {
             await fm.RetireAsync(copy.File, ct);
+            logger?.LogWarning("Upgrade: {Name}: {Why} ({Said})", name, "the old file's tags could not be copied onto the new one", fm.LastError ?? "no reason given");
             return Later(e, "the old file's tags could not be copied onto the new one");
         }
         if (!await fm.RetireAsync(e.File, ct))
         {
             await fm.RetireAsync(copy.File, ct);
+            logger?.LogWarning("Upgrade: {Name}: {Why} ({Said})", name, "the old file could not be moved aside", fm.LastError ?? "no reason given");
             return Later(e, "the old file could not be moved aside");
         }
         var at = DateTime.UtcNow;

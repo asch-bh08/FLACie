@@ -34,6 +34,8 @@ public interface IFileMover
     Task<bool> CarryTagsAsync(string from, string to, CancellationToken ct = default) => Task.FromResult(false);
     /// <summary>The fake-lossless check of a file; null when it could not be done (an older helper, an unreadable file): no verdict is not a fake.</summary>
     Task<SpectrumVerdict?> SpectrumAsync(string path, CancellationToken ct = default) => Task.FromResult<SpectrumVerdict?>(null);
+    /// <summary>Why the last tag carry or retire failed, in the helper's own words (13 Dec: 46 upgrades failed and nothing said why); null after a success.</summary>
+    string? LastError => null;
 }
 
 /// <summary>The real file mover (ipodsync/tools/filemove/server.py), at the address and key in the person's download services.</summary>
@@ -85,10 +87,10 @@ public sealed class FileMoverClient(HttpClient http, string url, string key) : I
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct); limit.CancelAfter(TimeSpan.FromMinutes(5));
             using var req = Req(HttpMethod.Post, "/carry-tags", new JsonObject { ["from"] = from, ["to"] = to });
             using var res = await http.SendAsync(req, limit.Token);
-            return res.IsSuccessStatusCode;
+            return await Kept(res, limit.Token);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-        catch (Exception) { return false; }
+        catch (Exception e) { LastError = e is OperationCanceledException ? "no answer in 5 minutes" : e.Message; return false; }
     }
 
     public async Task<bool> RetireAsync(string path, CancellationToken ct = default)
@@ -97,10 +99,22 @@ public sealed class FileMoverClient(HttpClient http, string url, string key) : I
         {
             using var req = Req(HttpMethod.Post, "/retire", new JsonObject { ["path"] = path });
             using var res = await http.SendAsync(req, ct);
-            return res.IsSuccessStatusCode;
+            return await Kept(res, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-        catch (Exception) { return false; }
+        catch (Exception e) { LastError = e.Message; return false; }
+    }
+
+    public string? LastError { get; private set; }
+
+    // a refusal keeps the helper's reason ({"error": ...}) with its status; a success clears it
+    async Task<bool> Kept(HttpResponseMessage res, CancellationToken ct)
+    {
+        if (res.IsSuccessStatusCode) { LastError = null; return true; }
+        string? said = null;
+        try { said = JsonNode.Parse(await res.Content.ReadAsStringAsync(ct))?["error"]?.GetValue<string>(); } catch (Exception) { }
+        LastError = $"HTTP {(int)res.StatusCode}" + (string.IsNullOrWhiteSpace(said) ? "" : $": {said}");
+        return false;
     }
 
     public async Task<bool> PurgeHeldAsync(int days, CancellationToken ct = default)

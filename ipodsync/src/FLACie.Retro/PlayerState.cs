@@ -912,7 +912,8 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     /// <summary>The playlist the queue came from (its DJ key), when it came from one.</summary>
     public string? ContextId { get; private set; }
     /// <summary>The DJ speaks on this queue, by the switches in their order (this queue, the playlist, On/Off with this device's tick).</summary>
-    public bool DjOn => dj is not null && session is not null && DjRules.EffectiveOn(dj.Settings(session), DjSurface, ContextId, QueueDj);
+    // live radio has its own presenters: the DJ never talks over a station (owner, 13 Dec: "…")
+    public bool DjOn => !(Current is { } liveNow && FLACie.Core.LiveRadio.IsLive(liveNow)) && dj is not null && session is not null && DjRules.EffectiveOn(dj.Settings(session), DjSurface, ContextId, QueueDj);
 
     /// <summary>The DJ panel is showing (the DJ button in the player bar and Now Playing opens it; it holds the on/off switch and every DJ setting).</summary>
     /// <summary>The player bar was closed with its ✕: the song is a cover in the tab bar until another song is picked or the page is opened again (not saved).</summary>

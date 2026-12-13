@@ -80,6 +80,8 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
     public (string Artist, string Title)? NowOn(string id) =>
         onAir.TryGetValue(id, out var v) && DateTime.UtcNow - v.At < TimeSpan.FromMinutes(15) ? (v.Artist, v.Title) : null;
     /// <summary>The cover of the song on air, from the catalog (an /art key); null until found.</summary>
+    /// <summary>The catalog's own address of that cover (the phone's lock screen and notification load it).</summary>
+    public string? NowArtUrl(string id) => onAir.TryGetValue(id, out var v) && v.Art is { Length: > 0 } u ? u : null;
     public string? NowArt(string id) => onAir.TryGetValue(id, out var v) && v.Art is { Length: > 0 } u ? Art.ExternalKey(u) : null;
 
     /// <summary>Stations made before (data/radio-stations.json; owner, 13 Dec: "…"). Set once at start.</summary>
@@ -188,7 +190,7 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
         app.MapGet("/api/radio/live/{id}/now", async (HttpContext ctx, string id, SessionStore store, JellyfinClient jf, RadioService radio) =>
         {
             if (await ApiEndpoints.CallerAsync(ctx, store, jf) is null) return Results.Unauthorized();
-            return radio.NowOn(id) is { } n ? Results.Json(new { artist = n.Artist, title = n.Title, art = radio.NowArt(id) is { } k ? "/art/" + k : null }) : Results.NoContent();
+            return radio.NowOn(id) is { } n ? Results.Json(new { artist = n.Artist, title = n.Title, art = radio.NowArt(id) is { } k ? "/art/" + k : null, artUrl = radio.NowArtUrl(id) }) : Results.NoContent();
         });
         app.MapGet("/api/radio/live/{id}", async (HttpContext ctx, string id, SessionStore store, JellyfinClient jf, RadioService radio, IHttpClientFactory hf, ILogger<RadioService> log) =>
         {

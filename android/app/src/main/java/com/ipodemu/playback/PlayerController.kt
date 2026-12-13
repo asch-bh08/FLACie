@@ -701,6 +701,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
 
     private fun djAsk() {
         if (!hasQueue || !exo.playWhenReady) return
+        // live radio has its own presenters: the DJ never talks over a station (owner, 13 Dec: "…")
+        if (current?.let(LiveRadio::isLive) == true) return
         // a skip burst: asked once it settles (commitBurst)
         if (burstTarget >= 0) return
         val cur = current
@@ -824,7 +826,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     }
 
     private fun djQueueStart(first: Track, name: String) {
-        if (!djOn || interceptor != null) { noteDjQuiet(first); return }
+        if (!djOn || interceptor != null || LiveRadio.isLive(first)) { noteDjQuiet(first); return }
         val now = java.time.LocalDateTime.now()
         val loved = try { App.of(ctx).userData.isFavorite(first) } catch (_: Exception) { false }
         djSayWhenAnswered(first, dj.queueStartRequest(djSurface, DjSong.of(first), contextId, name, prefs.shuffle, now.hour, DjCoordinator.weekday(now.dayOfWeek), loved).toString(), DjCoordinator.QUEUE_WAIT_MS)
@@ -839,7 +841,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             if (cue == null) { Diag.add("dj", "no line for \"${t.title}\" (${why.ifEmpty { "the server had none" }}, $took ms)"); return@execute }
             handler.post {
                 val late = android.os.SystemClock.uptimeMillis() - askedAt > waitMs
-                val say = !late && current?.path == t.path && djOn && exo.playWhenReady && djVoice?.speaking != true
+                val say = !late && current?.path == t.path && djOn && exo.playWhenReady && djVoice?.speaking != true && !LiveRadio.isLive(t)
                 Diag.add("dj", "line for \"${t.title}\" in $took ms: " + when {
                     say -> "the DJ says it"; late -> "too late"; current?.path != t.path -> "another song is playing"; djVoice?.speaking == true -> "the DJ is already talking"; else -> "the DJ is off or paused" })
                 if (say) voice().say(cue, exo.currentPosition)
@@ -1786,7 +1788,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 val now = try { web.radioNow(id) } catch (_: Exception) { null }
                 handler.post {
                     if (current?.path != t.path) return@post
-                    if (now != onAir) { onAir = now; fire() }
+                    if (now != onAir) { onAir = now; liveMetadata(t, now); fire() }
                 }
             }
             handler.postDelayed(this, 8_000L)
@@ -1796,7 +1798,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     private fun liveState(state: Int) {
         if (!liveNow) { liveBufferingSince = -1L; handler.removeCallbacks(liveStall); return }
         when (state) {
-            Player.STATE_READY -> { liveRetry.playing(); liveBufferingSince = -1L; handler.removeCallbacks(liveStall); handler.post(onAirPoll) }
+            Player.STATE_READY -> { liveRetry.playing(); liveServerFails = 0; liveBufferingSince = -1L; handler.removeCallbacks(liveStall); handler.post(onAirPoll) }
             Player.STATE_BUFFERING -> if (exo.playWhenReady) {
                 if (liveBufferingSince < 0) liveBufferingSince = android.os.SystemClock.elapsedRealtime()
                 handler.removeCallbacks(liveStall); handler.postDelayed(liveStall, 1_000L)
@@ -1806,15 +1808,20 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         }
     }
 
+    private var liveServerFails = 0
     private fun liveError(error: androidx.media3.common.PlaybackException) {
         val t = current ?: return
         val code = ((error.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode) ?: 0
-        // the server forgot the station (it restarted and nobody listed it since): the station's own address, when the phone has it
-        if (code == 404 && LiveRadio.idOf(t.path) != null) LiveRadio.stationOf(t)?.let { st ->
-            val own = LiveRadio.asTrack(st); val idx = exo.currentMediaItemIndex
-            Diag.add("radio", "\"${st.name}\" not known to the server: its own address")
-            queue = queue.map { if (it.path == t.path) own else it }; queueRev++
-            exo.replaceMediaItem(idx, item(own))
+        // the station's own address, when the phone has it: at once if the server forgot the station (it restarted and nobody listed it since),
+        // after two tries in a row if the server can't be reached or fails (owner, 13 Dec: "…")
+        if (LiveRadio.idOf(t.path) != null) {
+            liveServerFails = if (code == 0 || code >= 500) liveServerFails + 1 else 0
+            if (code == 404 || liveServerFails >= 2) LiveRadio.stationOf(t)?.let { st ->
+                val own = LiveRadio.asTrack(st); val idx = exo.currentMediaItemIndex
+                Diag.add("radio", "\"${st.name}\" ${if (code == 404) "not known to the server" else "the server didn't answer"}: its own address")
+                queue = queue.map { if (it.path == t.path) own else it }; queueRev++; liveServerFails = 0
+                exo.replaceMediaItem(idx, item(own))
+            }
         }
         liveReconnect("${error.errorCodeName}${if (code > 0) " http $code" else ""}")
     }
@@ -2284,6 +2291,17 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     }
 
     /** The title, artist, album and cover the lock screen, the car and the notification show for [t]. */
+    /** The lock screen, the notification and the car show the song on air on a live station, with its cover (owner, 13 Dec: "…"); the
+     *  station's own name and logo when it hasn't said. Only the item's details change: its address stays, so the stream plays on. */
+    private fun liveMetadata(t: Track, now: LiveRadio.OnAir?) {
+        val n = (0 until exo.mediaItemCount).firstOrNull { exo.getMediaItemAt(it).localConfiguration?.tag === t } ?: return
+        val old = exo.getMediaItemAt(n)
+        val md = if (now == null) metadataOf(t) else MediaMetadata.Builder().setTitle(now.title)
+            .setArtist(listOf(now.artist, t.title).filter { it.isNotEmpty() }.joinToString(" · ")).setAlbumTitle("Live radio")
+            .also { b -> if (now.artUrl.isNotEmpty()) b.setArtworkUri(Uri.parse(now.artUrl)) else metadataOf(t).artworkUri?.let { b.setArtworkUri(it) } }.build()
+        exo.replaceMediaItem(n, old.buildUpon().setMediaMetadata(md).build())
+    }
+
     private fun metadataOf(t: Track): MediaMetadata {
         // artwork by file URI (decoded off the main thread by Media3), not embedded bytes: reading and attaching ~600 covers made
         // every Play tap slow and made each track change hitch on the main thread

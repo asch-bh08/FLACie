@@ -59,7 +59,7 @@ object LiveRadio {
         if (code == "GB") "United Kingdom" else java.util.Locale("", code).getDisplayCountry(java.util.Locale.ENGLISH).ifEmpty { code }
 
     /** The song on air, as the server's /now says it (owner, 13 Dec: "…"). */
-    data class OnAir(val artist: String, val title: String)
+    data class OnAir(val artist: String, val title: String, val artUrl: String = "")
 
     /** "Artist - Song" as a station sends it, split at the first " - "; no artist when it has none (a slogan or the station's name). */
     fun splitOnAir(on: String): OnAir? {
@@ -72,7 +72,7 @@ object LiveRadio {
     fun parseNow(json: String): OnAir? = try {
         val o = org.json.JSONObject(json)
         val a = o.optString("artist").trim(); val t = o.optString("title").trim()
-        if (t.isEmpty()) null else OnAir(a, t)
+        if (t.isEmpty()) null else OnAir(a, t, o.optString("artUrl").trim().takeIf { it.startsWith("https://") } ?: "")
     } catch (_: Exception) { null }
 
     /** "AAC 127 kbps" back into codec and bitrate (the server's listing says quality in words). */

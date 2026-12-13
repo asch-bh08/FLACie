@@ -1,9 +1,8 @@
 import { test, expect, Page } from '@playwright/test';
 import { setupDone } from './setup-done';
 
-// Home's adaptive circle selector (owner, 6 Dec): with Quick picks AND playlists, a wide screen has two dials with the picked one's cover, name and
-// songs between them; narrower, the name and songs only between; narrower, the two dials with the text below; then the one dial with its name and
-// songs at its sides; narrowest, the one dial with the text below. The account gets four playlists through its shared profile first.
+// Home's top by the room it has (since 12 Dec, owner: three even columns, "…"): a PC has the dial, the pick and the grid side by side; a tablet the dial and the pick with the grid under them; a phone all three stacked.
+// (was: the adaptive two dials of 6 Dec.) The account gets four playlists through its shared profile first.
 const MOCK = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`;
 const AUTH = { authorization: 'MediaBrowser Token="mock-token"', 'content-type': 'application/json' };
 
@@ -28,30 +27,29 @@ async function signIn(page: Page) {
   if (new URL(page.url()).pathname === '/') await setupDone(page);
 }
 
-test('the selector adapts to the room: two dials, then one', async ({ page }) => {
+test('Home\'s top adapts to the room: three columns, then two, then one', async ({ page }) => {
   test.setTimeout(180_000);
   await seed();
   await page.setViewportSize({ width: 1920, height: 1080 });
   await signIn(page);
-  const host = page.locator('.odial-host');
-  await expect(host).toBeVisible({ timeout: 30_000 });
-  await expect(host).toHaveClass(/has-twin/, { timeout: 30_000 });
-  for (const [w, h, want] of [[1920, 1080, 'twin-art'], [1600, 900, 'twin-text'], [1366, 768, 'twin-below'], [1100, 800, 'solo-side'], [800, 900, 'solo'], [390, 844, 'solo']] as const) {
+  const tri = page.locator('.home-tri');
+  await expect(tri).toBeVisible({ timeout: 30_000 });
+  for (const [w, h, want] of [[1920, 1080, 3], [1600, 900, 3], [1366, 768, 3], [1100, 800, 2], [800, 900, 2], [390, 844, 1]] as const) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(900);
-    await host.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    await tri.evaluate((e) => e.scrollIntoView({ block: 'start' }));
     await page.waitForTimeout(500);
     const state = await page.evaluate(() => {
-      const vis = (s: string) => { const e = document.querySelector(s) as HTMLElement | null; return !!e && e.offsetParent !== null && e.getBoundingClientRect().width > 0; };
-      const hostW = document.querySelector('.odial-host')!.getBoundingClientRect().width;
-      return { hostW, twin: vis('.odial-twin'), solo: vis('.odial-host > .odial.solo'), art: vis('.odial-centre .ocap-art'), centre: vis('.odial-centre'),
+      const cols = [...document.querySelectorAll('.home-tri > .htri-col')].map((c) => c.getBoundingClientRect());
+      // columns side by side on the first row: how many share the first one's top
+      const across = cols.filter((r) => Math.abs(r.top - cols[0].top) < 2).length;
+      return { across, dials: [...document.querySelectorAll('.odial')].filter((d) => (d as HTMLElement).offsetParent !== null).length,
         overflow: document.documentElement.scrollWidth > innerWidth + 1 };
     });
     await page.screenshot({ path: `C:/FLACie/docs/screens-b149/web-home-twin-${w}.png` });
-    console.log('TWIN', w, JSON.stringify(state));
-    if (w <= 800) console.log('BAND', w, await page.evaluate(() => { const out: string[] = []; for (let y = 560; y < innerHeight - 60; y += 30) { const e = document.elementFromPoint(innerWidth / 2, y) as HTMLElement; out.push(y + ':' + (e ? e.tagName + '.' + String(e.className).slice(0, 60) + ' < ' + String((e.parentElement as HTMLElement)?.className).slice(0, 40) : '-')); } return out.join(' | '); }));
+    console.log('TRI', w, JSON.stringify(state));
     expect(state.overflow, `${w}: page scrolls sideways`).toBe(false);
-    expect(state.twin || state.solo, `${w}: a selector shows`).toBe(true);
-    expect(state.twin && state.solo, `${w}: only one set shows`).toBe(false);
+    expect(state.dials, `${w}: one dial`).toBe(1);
+    expect(state.across, `${w}: columns across`).toBe(want);
   }
 });

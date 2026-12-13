@@ -56,8 +56,11 @@ test('a Home song pointed at before it is pressed starts without waiting for its
   await page.goto('/');
   // a Quick pick on the dial: not one of the songs just played (their starts are kept already). The last one: the ring holds as many as the engine
   // finds (3 here). A click picks it into the middle; the middle plays.
-  // (the dial on screen: with playlists too, a wide screen's two dials and the one dial are both on the page)
-  const dial = page.locator('.odial:visible').first();
+  // (Home's dial since 12 Dec: Playlists first when there are any, Quick picks on the other tab)
+  const qTab = page.locator('.htri-tabs [role=tab]', { hasText: 'Quick picks' });
+  await qTab.waitFor({ timeout: 30_000 });
+  if ((await qTab.getAttribute('aria-selected')) !== 'true') { await qTab.click(); await page.waitForTimeout(1200); }
+  const dial = page.locator('.htri-dial .odial').first();
   await dial.locator('.odial-item:not(.pl)').first().waitFor({ state: 'attached', timeout: 30_000 });
   await dial.evaluate((d) => { const all = d.querySelectorAll('.odial-item:not(.pl)'); (all[all.length - 1] as HTMLElement).click(); });
   await dial.locator('.odial-play').hover();   // the pointer resting on the big cover before the click warms the song (data-warm)

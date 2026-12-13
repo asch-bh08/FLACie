@@ -1158,3 +1158,98 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 @media (min-width: 1101px) { .ls-volpill > .ls-volpill-more { display: none !important; } }
 @media not all and (min-width: 761px) and (orientation: landscape) { .ls-volpill > .ls-volpill-more { display: none !important; } }
 .ls-volpill .snd-speaker.on { color: var(--np-accent); }
+
+/* Home's top in three even columns (owner, 12 Dec: "…"; "…"). Home.razor .home-tri. A phone stacks them. */
+.home-hero:has(> .home-tri) { flex-wrap: wrap; align-content: flex-end; }
+.home-hero:has(> .home-tri) :is(h1, .home-greet, .hero-now-by) { text-shadow: 0 2px 18px #000b; }
+.home-hero > .home-tri { width: 100%; min-width: 0; margin-top: 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+/* each column a dark card, so its light words read over the cover and over the light theme's page alike */
+.htri-col { min-width: 0; box-sizing: border-box; padding: 16px; border-radius: 22px; color: #f4efe6;
+  background: color-mix(in srgb, #0c0f11 80%, transparent); box-shadow: inset 0 0 0 1px #ffffff14;   /* (no backdrop blur: it made the column the frame of a song menu's fixed sheet, which then hid under the next column) */
+  --ink: #f4efe6; --dim: #f4efe6b8; --faint: #f4efe680; --line: #f4efe62a; --i-line: #f4efe62a; --surface-2: #ffffff14; --surface-3: #ffffff1f; }
+.htri-col h2, .htri-col h3 { color: #f4efe6; }
+
+/* the dial: two tabs over it, Playlists first; a switch (a tab or a sideways swipe) spins the new dial in */
+.htri-dial { display: flex; flex-direction: column; align-items: center; gap: 12px; touch-action: pan-y; }
+.htri-tabs { display: flex; width: min(100%, 440px); padding: 4px; border-radius: 999px; background: #00000059; box-shadow: inset 0 0 0 1px #ffffff1f; user-select: none; -webkit-user-select: none; }
+.htri-tabs button { flex: 1 1 0; min-width: 0; min-height: 46px; padding: 0 12px; border: 0; border-radius: 999px; background: none; color: #f4efe6c7;
+  font: 600 15px var(--k-sans, system-ui, sans-serif); cursor: pointer; transition: background .25s, color .25s; }
+.htri-tabs button.on { background: #f4efe6; color: #1a1714; }
+.htri-tabs button:disabled { opacity: .45; cursor: default; }
+.htri-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.htri-dial .odial { margin: 0; } .htri-dial .odial-chips { display: none; }
+.htri-dial .odial-stage { width: min(100%, 520px); }
+.htri-spin { width: 100%; display: flex; justify-content: center; animation: htri-spin-r .95s cubic-bezier(.18, .9, .22, 1) both; }
+.htri-spin.from-l { animation-name: htri-spin-l; }
+@keyframes htri-spin-r { from { transform: rotate(340deg) scale(.45); opacity: 0; filter: blur(4px); } 45% { opacity: 1; filter: none; } to { transform: none; opacity: 1; } }
+@keyframes htri-spin-l { from { transform: rotate(-340deg) scale(.45); opacity: 0; filter: blur(4px); } 45% { opacity: 1; filter: none; } to { transform: none; opacity: 1; } }
+:root.pref-calm .htri-spin { animation: none; }
+@media (prefers-reduced-motion: reduce) { .htri-spin { animation: none; } }
+.htri-hint { margin: 0; font: 500 11px var(--k-mono, ui-monospace, monospace); letter-spacing: .12em; text-transform: uppercase; color: #f4efe6a8; text-align: center; }
+
+/* the middle: the pick (or what's playing) big, its words beside the cover, its songs as the usual rows */
+.htri-mid { display: flex; flex-direction: column; }
+.htri-sel { display: flex; flex-direction: column; gap: 14px; min-width: 0; animation: htri-in .45s cubic-bezier(.2, .8, .2, 1) backwards; }
+@keyframes htri-in { from { opacity: 0; transform: translateY(14px) scale(.98); } to { opacity: 1; transform: none; } }
+:root.pref-calm .htri-sel { animation: none; }
+.htri-sel-head { display: grid; grid-template-columns: minmax(0, 44%) minmax(0, 1fr); gap: 16px; align-items: end; }
+.htri-sel-art { padding: 0; border: 0; border-radius: 18px; overflow: hidden; aspect-ratio: 1; cursor: pointer; background: #ffffff14; box-shadow: 0 18px 40px #00000080; }
+.htri-sel-art .cover, .htri-sel-art img { display: block; width: 100% !important; height: 100% !important; }
+.htri-sel-art:focus-visible { outline: 2px solid #f4efe6; outline-offset: 3px; }
+.htri-sel-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.htri-kind { font: 700 11px/1.2 var(--k-mono, ui-monospace, monospace); letter-spacing: .12em; text-transform: uppercase; color: color-mix(in srgb, var(--accent) 70%, #fff); }
+.htri-title { margin: 0; font: 400 clamp(24px, 2.1vw, 34px)/1.08 var(--serif, serif); overflow-wrap: anywhere; }
+.htri-sel-text small { font-size: 14px; color: #f4efe6c7; overflow-wrap: anywhere; }
+.htri-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.htri-acts .ocap-act { text-decoration: none; padding: 0 14px; }
+.htri-list-head { margin: 4px 0 0; font: 600 13px var(--k-sans, system-ui, sans-serif); letter-spacing: .04em; color: #f4efe6c7; }
+.htri-mid ol.tracks { margin: 0; }
+
+/* the grid: random picks of every kind, each one's kind and name UNDER its cover, never on the art (owner, 12 Dec) */
+.htri-grid { display: flex; flex-direction: column; gap: 12px; }
+.htri-grid-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.htri-grid-head h2 { margin: 0; font: 400 26px/1.1 var(--serif, serif); }
+.htri-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 12px; }
+.htri-tile { display: flex; flex-direction: column; align-items: stretch; gap: 3px; min-width: 0; padding: 0 0 4px; border: 0; border-radius: 14px; background: none;
+  color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.htri-tile .cover { display: block; width: 100% !important; height: auto !important; aspect-ratio: 1; margin-bottom: 5px; border-radius: 14px; overflow: hidden;
+  box-shadow: 0 8px 20px #00000066; transition: transform .18s ease, box-shadow .18s ease; }
+.htri-tile .cover img { width: 100% !important; height: 100% !important; object-fit: cover; border-radius: inherit; }
+@media (hover: hover) { .htri-tile:hover .cover { transform: translateY(-3px) scale(1.03); } }
+.htri-tile.on .cover { box-shadow: 0 0 0 3px var(--accent), 0 8px 20px #00000066; }
+.htri-tile:focus-visible { outline: 2px solid #f4efe6; outline-offset: 3px; }
+.htri-tile-kind { font: 700 10px/1.25 var(--k-mono, ui-monospace, monospace); letter-spacing: .1em; text-transform: uppercase; color: color-mix(in srgb, var(--accent) 70%, #fff); overflow-wrap: anywhere; }
+.htri-tile-title { font-size: 14px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.htri-tile-sub { font-size: 12px; line-height: 1.25; color: #f4efe6a8; overflow-wrap: anywhere; }
+
+/* a phone: stacked, the dial, then the pick, then the grid (the pick's songs run on with the page: a box of its own cut off a song's menu) */
+@media (max-width: 760px) {
+  .htri-col { padding: 14px 12px; border-radius: 18px; }
+  .htri-sel-head { grid-template-columns: minmax(0, 40%) minmax(0, 1fr); gap: 12px; }
+  .htri-title { font-size: 22px; }
+  .htri-tiles { gap: 12px 10px; }
+  .htri-tile-title { font-size: 13px; }
+}
+/* a tablet: the dial and the pick side by side, the grid across under them */
+@media (min-width: 761px) {
+  .home-hero > .home-tri { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .htri-grid { grid-column: 1 / -1; }
+  .htri-tiles { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+}
+/* a PC: three even columns as tall as the first screen, each scrolling on its own */
+@media (min-width: 1200px) {
+  .home-hero > .home-tri { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch;
+    height: clamp(560px, calc(100vh - var(--top, 64px) - 190px), 1100px); }
+  .htri-grid { grid-column: auto; }
+  .htri-col { height: 100%; max-height: none; overflow-y: auto; scrollbar-width: thin; }
+  .htri-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .htri-dial { justify-content: flex-start; }
+  .htri-dial .odial-stage { width: min(100%, calc(100vh - var(--top, 64px) - 330px)); }
+}
+/* the songs in a column a third of the screen wide: the badges and the add button make way for the name (they pushed it to one letter a line);
+   the heart and the menu stay */
+.htri-col .track { padding: 0 4px; gap: 4px; }
+.htri-col .track .pills, .htri-col .track .k-plus { display: none; }
+.htri-col .track-main { gap: 10px; }
+/* the dial's big cover keeps its play mark but not its name: the middle has the name in full (it was cut on the cover, "Gym M") */
+.htri-dial .odial-label-text { visibility: hidden; }

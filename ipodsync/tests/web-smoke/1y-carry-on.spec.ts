@@ -1,6 +1,7 @@
 import { test, expect, Page } from '@playwright/test';
 
-// Home's "…" has a button that does it: Carry on, with the song's name, plays it again.
+// Home's "…": the middle of Home's three columns shows the paused (or last played) song with Play, which plays it again.
+// (was a Carry on card in the hero's corner; owner, 12 Dec: "…")
 
 async function signIn(page: Page) {
   await page.goto('/login');
@@ -25,13 +26,12 @@ test('Carry on plays what was playing last', async ({ page }) => {
   await page.getByRole('button', { name: 'Pause', exact: true }).first().click();
   await page.waitForTimeout(4000);   // the play is written to the history
   await page.goto('/');
-  const carry = page.getByRole('button', { name: /^Carry on/ });
-  await expect(carry).toBeVisible({ timeout: 20_000 });
-  await expect(carry).toContainText('Lab');
-  // the same card as Playing now (owner, 30 Nov): the cover, the label, the song and who sings it
-  await expect(carry).toHaveClass(/home-now/);
-  await page.locator('.home-hero-actions').screenshot({ path: 'C:/FLACie/docs/screens-b149/web-carry-on.png' });
-  await carry.click();
+  await expect(page.locator('.carry-on')).toHaveCount(0);
+  const mid = page.locator('.htri-mid');
+  await expect(mid.locator('.htri-title')).toContainText('Lab', { timeout: 20_000 });
+  await expect(mid.locator('.htri-kind')).toHaveText(/paused|played last/i);
+  await mid.screenshot({ path: 'C:/FLACie/docs/screens-b149/web-carry-on.png' });
+  await mid.locator('.htri-acts button', { hasText: 'Play' }).first().click();
   await expect(page.getByRole('button', { name: 'Pause', exact: true }).first()).toBeVisible({ timeout: 15_000 });
   // while it plays, the hero is that song (owner, 30 Nov: "…"), not a small card
   await expect(page.locator('.home-hero .hero-now-title')).toContainText('Lab', { timeout: 10_000 });

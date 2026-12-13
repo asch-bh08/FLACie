@@ -31,8 +31,8 @@ for (const [name, w, h] of [['PC 1440x900', 1440, 900], ['laptop 1280x720', 1280
     // a full ring, no cap (owner, 7 Dec): every cover while they fit, else every place filled (an odd number, the same each side of the top)
     const out = await shown(page);
     expect(out === total || (out >= 9 && out % 2 === 1), `${out} of ${total} out`).toBe(true);
-    // (the name under the dial, or, with two dials, between them)
-    const title = page.locator('.odial-host .ocap-text b').locator('visible=true').first();
+    // (the name in the middle column since 12 Dec)
+    const title = page.locator('.htri-mid .htri-title');
     const first = await title.textContent();
     expect(first).toBeTruthy();
     // the mouse on the ring holds the drift still, as a person's would before a click
@@ -83,9 +83,13 @@ test('the dial turns with a drag round it, and the switch jumps to the playlists
   for (let i = 1; i <= 12; i++) { const a = (i / 12) * Math.PI / 2; await page.mouse.move(cx + r * Math.cos(a), cy + r * Math.sin(a)); await page.waitForTimeout(30); }
   await page.mouse.up();
   await expect(count).not.toHaveText(before!, { timeout: 5000 });
-  if (await dial.getByRole('tab', { name: 'Your playlists' }).count()) {
-    await dial.getByRole('tab', { name: 'Your playlists' }).click();
-    await expect(count).toHaveText(/^Playlists/, { timeout: 5000 });
-    await expect(dial.locator('.opair-kind')).toHaveText('PLAYLIST');
+  // the tabs over the dial (since 12 Dec): the other set, and the middle says which it is
+  const tabs = page.locator('.htri-tabs [role=tab]:not([disabled])');
+  if (await tabs.count() === 2) {
+    const other = page.locator('.htri-tabs [role=tab][aria-selected=false]');
+    const lists = /playlists/i.test((await other.textContent()) ?? '');
+    await other.click();
+    await expect(page.locator('.htri-dial .odial-count')).toHaveText(lists ? /^Playlists/ : /^Quick picks/, { timeout: 5000 });
+    await expect(page.locator('.htri-mid .htri-kind')).toHaveText(lists ? /playlist/i : /quick pick|playing now/i, { timeout: 5000 });
   }
 });

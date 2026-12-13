@@ -41,8 +41,8 @@ Tick each item and note its commit as it lands.
 - [x] D9. (phone car mode: graph ‹ › arrows + tap the time for the start, as the web; other controls already matched) Car mode: the web's fuller controls on the phone.
 
 ## E. Bigger asks
-- [ ] E1. Home redesign (0t, approved). Keep the web's Home button (owner: it's better).
-- [ ] E2. Now Playing layout C + A's buttons (0u), with the VU seek bar fitting.
+- [ ] E1. (WEB DONE 14:34 deploy: three columns; PHONE next) Home redesign (0t, approved). Keep the web's Home button (owner: it's better).
+- [x] E2. (13 Dec: web phone-width bigger cover + wrapping top line; phone already C-sized) Now Playing layout C + A's buttons (0u), with the VU seek bar fitting.
 - [x] E3. (already so: Downloads admin-only on web + phone; lists fetch on open) Downloads (0v): no page for non-admins on either app. Collections auto-fetch their songs on open.
 - [x] E4. Radio (0s): themed stations on Home. Pull from Spotify if a key exists, else self-made or public sources. Plus live radio via radio-browser.info, nearest first by device country, with filters. — DONE 03:30 web + phone (Radio page, station page, live radio); Home row still to add with E1.
 - [x] E5. (13 Dec 13:30: server recs per account already; rush/fav skips in Recommender; ListenLog backups; phone sign-out now keeps unsent listens) Recommendations per account from the server (0y). Rush skips and skipped favourites don't count. Data is backed up and never wiped.

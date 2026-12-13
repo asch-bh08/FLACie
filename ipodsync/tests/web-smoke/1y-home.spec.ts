@@ -20,7 +20,7 @@ test.describe('the menu', () => {
 
   test('is short: the five tabs (Home, Search, Library, Devices, Settings), then Jam, Import music, Car mode, Audio test and (for an administrator) Server admin', async ({ page }) => {
     const links = (await page.locator('#main-rail a').allInnerTexts()).map((t) => t.trim());
-    expect(links).toEqual(['Home', 'Search', 'Library', 'Devices', 'Settings', 'Jam', 'Import music', 'Car mode', 'Audio test', 'Server admin']);   // ONE APP part 10
+    expect(links).toEqual(['Home', 'Search', 'Library', 'Devices', 'Settings', 'Radio', 'Jam', 'Import music', 'Car mode', 'Audio test', 'Server admin']);   // ONE APP part 10
   });
 
   test('the logo reads "FLACie" with no gap before the "ie"', async ({ page }) => {

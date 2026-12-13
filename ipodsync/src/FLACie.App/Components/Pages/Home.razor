@@ -157,6 +157,22 @@ else
         </div>
     </section>
 }
+@* Radio on Home (owner, 12 Dec, 0s/0t: "…"): the stations row, then the whole Radio page *@
+@if (Lib.Songs.Count > 0)
+{
+    <section class="shelf radio-shelf" aria-label="Radio">
+        <div class="shelf-head"><div><h2><i>Radio</i></h2><small>Endless stations, and live radio near you</small></div><a class="k-btn-sm" href="/radio">See all</a></div>
+        <div class="row-scroll radio-row-tiles" role="group" aria-label="Radio stations">
+            @foreach (var seed in RadioSeeds())
+            {
+                <a class="radio-tile" href="/radio/station/@Uri.EscapeDataString(seed)" style="--rt-h:@Radio.Hue(seed + " Radio")">
+                    <span class="radio-cover"><span class="radio-tag">Radio</span><span class="radio-cover-name">@(seed.Length > 0 ? char.ToUpperInvariant(seed[0]) + seed[1..] : seed) Radio</span></span>
+                </a>
+            }
+            <a class="radio-tile" href="/radio" style="--rt-h:200"><span class="radio-cover"><span class="radio-tag">Live</span><span class="radio-cover-name">Live radio</span></span></a>
+        </div>
+    </section>
+}
 @if (mood is not null)
 {
     <section class="shelf" aria-label="@mood">
@@ -468,4 +484,12 @@ else
     // the two rings' headings (OrbitPair draws them over their rings): Quick picks with its Play all, Your playlists with its count
     RenderFragment QuickHead(Shelf? qp) => qp is null ? (b => { }) : @<div class="shelf-head"><div><h2>Quick <i>picks</i></h2><small>@qp.Subtitle</small></div><button class="k-btn-sm shelf-play" data-np @onclick="() => PlayFull(qp.Tracks, 0, qp.Title)" aria-label="Play all" title="Play all"><Icon Name="play" Size="20" /></button></div>;
     RenderFragment PlaylistsHead => @<div class="shelf-head"><div><h2>Your <i>playlists</i></h2><small>@Session.Playlists.Count @(Session.Playlists.Count == 1 ? "playlist" : "playlists")</small></div></div>;
+
+    /// <summary>Home's radio row: the library's two most common genres and artists, then GTA 6 (the Radio page has the rest).</summary>
+    List<string> RadioSeeds()
+    {
+        var g = Lib.Songs.Where(t => t.Genre.Length > 0).GroupBy(t => t.Genre, StringComparer.OrdinalIgnoreCase).OrderByDescending(x => x.Count()).Take(2).Select(x => x.Key);
+        var a = Lib.Songs.Where(t => t.Artist.Length > 0).GroupBy(t => t.Artist, StringComparer.OrdinalIgnoreCase).OrderByDescending(x => x.Count()).Take(2).Select(x => x.Key);
+        return [.. g, .. a, "GTA 6"];
+    }
 }

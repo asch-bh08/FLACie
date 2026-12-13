@@ -393,6 +393,24 @@ class ArtCache(private val dir: File) {
             val b = withContext(decoder) { try { BitmapFactory.decodeFile(pf.path, BitmapFactory.Options().apply { inSampleSize = sampleFor(key, thumb, big) }) } catch (_: Exception) { null } }
             if (b != null) { synchronized(this) { mem.put(ck, b) }; return b }
         }
+        // a saved copy shows at once, even when the server has a newer one: that one is fetched behind it, and the next draw shows it (owner,
+        // 14 Dec: covers "…"; a library sync marked many saved covers out of date and each row then waited for the server)
+        if (jf) {
+            loadIndex()
+            val saved = if (big) fullFile(key) else file(key)
+            val ik = if (big) "F$key" else key
+            if (CoverPlan.forLoad(index, ik, saved.exists()) == CoverPlan.SHOW_THEN_REFRESH) {
+                val b = withContext(decoder) {
+                    synchronized(this@ArtCache) { mem.get(ck) }?.let { return@withContext it }
+                    try { BitmapFactory.decodeFile(saved.path, BitmapFactory.Options().apply { inSampleSize = sampleFor(key, thumb, big) }) } catch (_: Exception) { null }
+                }
+                if (b != null) {
+                    synchronized(this) { mem.put(ck, b) }
+                    ioScope.launch { try { ensureJfRetrying(key, big, Priority.BACKGROUND, BACKGROUND_ATTEMPTS) } catch (_: Exception) {} }
+                    return b
+                }
+            }
+        }
         var damaged = 0
         while (true) {
             val f: File = if (jf) ensureJfRetrying(key, big, priority) ?: return null

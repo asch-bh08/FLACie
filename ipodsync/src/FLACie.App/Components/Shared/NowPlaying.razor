@@ -208,6 +208,26 @@
                             <i class="switch" aria-hidden="true"></i>
                         </label>
                         }
+                        @* live radio (owner, 13 Dec: "make it say radio stations and look like it's made for them"): stations, not songs *@
+                        @if (LiveRadio.IsLive(t))
+                        {
+                            <ol class="upnext radio-q">
+                                <li class="q-divider q-now-head">On air now</li>
+                                <li class="now"><div class="q-row radio-q-row"><span class="radio-q-logo"><Cover ArtKey="@(Art.KeyFor(t))" Size="52" /></span><span><b>@t.Title</b><small><span class="bar-live"><i></i>LIVE</span> @(onAir is { } oq ? (oq.Artist.Length > 0 ? oq.Artist + " – " : "") + oq.Title : t.Artist)</small></span></div></li>
+                                @{ var stations = Player.UpNext(60).ToList(); }
+                                @if (stations.Count > 0)
+                                {
+                                    <li class="q-divider q-next-head">Radio stations · @stations.Count</li>
+                                    @foreach (var (i2, u) in stations)
+                                    {
+                                        <li class="q-item"><button class="q-row radio-q-row" @onclick="() => Player.SkipTo(i2)" aria-label="Switch to @u.Title"><span class="radio-q-logo"><Cover ArtKey="@(Art.KeyFor(u))" Size="52" /></span><span><b>@u.Title</b><small>@u.Artist.Replace("Live radio · ", "")@(u.Genre.Length > 0 ? " · " + u.Genre : "")</small></span><Icon Name="radio" Size="20" /></button></li>
+                                    }
+                                }
+                                else { <li class="q-divider">More stations are on the Radio page</li> }
+                            </ol>
+                        }
+                        else
+                        {
                         <ol class="upnext">
                             <li class="q-divider q-now-head">Now playing</li>
                             <li class="now"><div class="q-row"><Cover ArtKey="@(Art.KeyFor(t))" Size="44" /><span><b>@Lib.DisplayTitle(t)</b><small>@t.Artist</small><DownloadTag Session="Session" Artist="@t.Artist" Title="@t.Title" Track="t" /></span><em class="eq @(Player.Playing ? "on" : "")" role="img" aria-label="Now playing"><i></i><i></i><i></i></em></div></li>
@@ -263,6 +283,7 @@
                             }
                         </ol>
                         @if (!Player.UpNext(1).Any() && (!Player.Autoplay || (Player.AutoplayNext.Count == 0 && fetching.Count == 0))) { <p class="hint">Nothing after this song. Turn Autoplay on to keep the music going.</p> }
+                        }
                     }
                     else if (tab == "viz")
                     {

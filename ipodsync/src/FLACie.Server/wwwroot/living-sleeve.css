@@ -1463,4 +1463,10 @@ body.np-open .dj-bar { display: none; }
 /* the player bar on live radio (owner, 13 Dec: "redo this for live radio") */
 .bar-live { display: inline-flex; align-items: center; gap: 5px; margin-right: 4px; padding: 2px 6px; border-radius: 5px; background: #e5484d; color: #fff; font: 700 10px/1.2 'DM Mono', monospace; letter-spacing: .14em; vertical-align: 1px; }
 .bar-live i { width: 6px; height: 6px; border-radius: 50%; background: #fff; }
-.bar-live-seek { display: flex; align-items: center; justify-content: center; gap: 8px; color: #e5484d; font: 700 12px/1 'DM Mono', monospace; letter-spacing: .16em; }
+.bar-live-l { display: inline-flex; align-items: center; gap: 6px; color: #e5484d; font-weight: 700; letter-spacing: .12em; }
+.bar-live-seek input[disabled] { opacity: .55; cursor: default; }
+/* Now Playing's Up next on live radio: a list of stations (owner, 13 Dec) */
+.radio-q .radio-q-row { display: flex; align-items: center; gap: 14px; }
+.radio-q .radio-q-logo { flex: none; width: 52px; height: 52px; border-radius: 12px; overflow: hidden; background: #ffffff14; display: grid; place-items: center; }
+.radio-q .radio-q-row > span:nth-child(2) { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.radio-q .radio-q-row b, .radio-q .radio-q-row small { overflow-wrap: anywhere; }

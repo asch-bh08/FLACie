@@ -78,3 +78,17 @@
 .radio-star { flex: none; width: 44px; height: 44px; border-radius: 12px; border: 0; background: transparent; color: var(--muted, #aaa); font-size: 22px; cursor: pointer; }
 .radio-star:hover { background: #ffffff12; }
 .radio-star.on { color: #ffcc4d; }
+/* popular live stations as big cards (owner, 13 Dec): the station's logo large on a blurred copy of itself */
+.radio-pop { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 16px; margin: 6px 0 22px; }
+.radio-pop-card { display: flex; flex-direction: column; gap: 4px; text-align: left; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; }
+.radio-pop-art { position: relative; display: grid; place-items: center; aspect-ratio: 1; border-radius: 16px; overflow: hidden;
+  background: radial-gradient(circle at 32% 28%, hsl(var(--rt-h) 70% 50%), hsl(var(--rt-h) 50% 14%)); box-shadow: 0 14px 30px -16px #000c; transition: transform .3s cubic-bezier(.2,.9,.25,1.25); }
+.radio-pop-card:hover .radio-pop-art, .radio-pop-card:focus-visible .radio-pop-art { transform: translateY(-5px) scale(1.03); }
+.radio-pop-bg { position: absolute; inset: -20%; width: 140%; height: 140%; object-fit: cover; filter: blur(26px) saturate(1.4); opacity: .7; }
+.radio-pop-logo { position: relative; z-index: 1; width: 62%; height: 62%; object-fit: contain; border-radius: 12px; }
+.radio-pop-initial { font: 800 54px/1 inherit; color: #fff9; }
+.radio-pop-logo ~ .radio-pop-initial { display: none; }
+.radio-pop-live { position: absolute; top: 10px; left: 10px; z-index: 2; padding: 3px 7px; border-radius: 6px; background: #e5484d; color: #fff; font: 700 10px/1 'DM Mono', monospace; letter-spacing: .12em; }
+.radio-pop-name { font-weight: 700; font-size: 14px; overflow-wrap: anywhere; }
+.radio-pop-sub { font-size: 12px; opacity: .7; overflow-wrap: anywhere; }
+@media (max-width: 600px) { .radio-pop { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } }

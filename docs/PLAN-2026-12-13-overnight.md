@@ -1,0 +1,55 @@
+# Overnight 13 Dec: build plan (owner AFK, queue item 1a3)
+
+The owner's words are logged in docs/HANDOVER-RULES-AND-QUEUE.md, item 1a3. Claude's picks for every screen are in the picker at https://claude.ai/artifact/1DYVWcsHwCRA5LmgCsQATH. The source for those picks is scratchpad/picker/mypicks.json, and the difference notes are in notes.json.
+
+**Rules:**
+- Web AND phone together.
+- TDD.
+- Vibe test on every page: full pages go full-screen on the phone, pop-ups stay pop-ups.
+- No "…" truncation.
+- Nothing may sit hidden under the mini player.
+- Betas only after the emulator smoke passes; web deploys only from a commit.
+
+Tick each item and note its commit as it lands.
+
+## A. Search (0x)
+- [ ] A1. Plain format labels everywhere. A raw codec such as PCM_S16LE becomes WAV (also covers PCM_S24LE, ALAC, etc.). Web chip/bar and phone.
+- [ ] A2. Web 50/50: the Top result sits beside the songs, so songs are on the first screen. Phone the same.
+- [ ] A3. The Top result is the best-known version (catalog popularity). The library never decides, and exact-title obscure covers never win.
+- [ ] A4. Suggestions while typing (Spotify-style) on web and phone. Rows are one line, with no "Enter" hint on touch.
+- [ ] A5. Filter chips sit on one scrolling row. The tab row scrolls rather than cutting "Artis".
+
+## B. One ⋯ menu (0w)
+- [ ] B1. The same Now Playing ⋯ menu and song ⋯ menu on web and phone: the web's layout, words on the four tiles, Song / Playback / More sections. Add Sound and EQ.
+- [ ] B2. Remove the web sliders button and its strip.
+- [ ] B3. Menus open at full height with nothing cut off. Rate, speed and sleep get their own sheets on the phone.
+
+## C. Song rows (0r)
+- [ ] C1. Every row has: time, heart, a small rounded "+" box, ⋯. Same for catalog songs.
+- [ ] C2. Format pill as one piece ("FLAC ✓"), colour per format: FLAC green, M4A blue, Hi-Res gold. Use one token set on web and phone. Phone: a round tick dot on the cover's corner (option 6).
+- [ ] C3. Rows stay on one line at phone width on the web (no 3-4 line wraps).
+
+## D. Phone pages full-screen (0z) + picker picks
+- [ ] D1. Playlist, album, artist, genre, favourites: no box or frame. Buttons are consistent and properly sized. Stats are 2x2 on phones.
+- [ ] D2. Both apps get DJ on playlists; the phone's Download moves to the ⋯ menu (Keep on this phone). Favourites gets Share.
+- [ ] D3. Nothing hidden under the mini player on any page (bottom padding = the mini player's height).
+- [ ] D4. Account page: the web's layout on the phone (Settings, Sign out, Shortcuts). The web's account menu also on the phone.
+- [ ] D5. EQ: the web's sliders + presets on the phone, with one set of preset names.
+- [ ] D6. Up next: move/remove buttons on the phone. Info: a File section on the phone. Lyrics: big text.
+- [ ] D7. Library: the phone's shortcut tiles on the web, and the web's "Where your music is" on the phone. Artists/genres are lists on phones and grids on PC.
+- [ ] D8. Settings: one scrolling tab row. Sliders at a proper size. Toggles clearly on or off.
+- [ ] D9. Car mode: the web's fuller controls on the phone.
+
+## E. Bigger asks
+- [ ] E1. Home redesign (0t, approved). Keep the web's Home button (owner: it's better).
+- [ ] E2. Now Playing layout C + A's buttons (0u), with the VU seek bar fitting.
+- [ ] E3. Downloads (0v): no page for non-admins on either app. Collections auto-fetch their songs on open.
+- [ ] E4. Radio (0s): themed stations on Home. Pull from Spotify if a key exists, else self-made or public sources. Plus live radio via radio-browser.info, nearest first by device country, with filters.
+- [ ] E5. Recommendations per account from the server (0y). Rush skips and skipped favourites don't count. Data is backed up and never wiped.
+- [ ] E6. The download wait the owner reported (1a0). Hi-Res-first look-ahead is not a tap; find the 10 s.
+- [ ] E7. Soulseek: watch it. Pacing is live (670abc72), and the watchdog reattaches its network.
+
+## F. Close-out
+- [ ] F1. Fresh shots (run.mjs --buttons --all-shots) → a NEW picker for the owner. Keep the filled one as it is.
+- [ ] F2. Beta(s) + web deploy(s), the emulator smoke, live checks.
+- [ ] F3. Handoff + team log.

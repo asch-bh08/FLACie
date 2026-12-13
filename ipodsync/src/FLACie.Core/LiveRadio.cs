@@ -177,6 +177,16 @@ public static class LiveRadio
 
     public static bool IsLive(Track t) => t.Path.StartsWith(Prefix, StringComparison.Ordinal);
 
+    /// <summary>A live station's own logo address (https only), for the browser to show itself: the server's cover proxy only fetches music catalogs
+    /// (owner, 13 Dec: "no cover"). Null for anything that isn't live radio or has no logo.</summary>
+    public static string? Logo(Track t)
+    {
+        if (!IsLive(t) || t.ArtKey is not { Length: > 2 } k || !k.StartsWith("ex", StringComparison.Ordinal)) return null;
+        var b = k[2..].Replace('-', '+').Replace('_', '/'); b = b.PadRight(b.Length + (4 - b.Length % 4) % 4, '=');
+        try { return Uri.TryCreate(System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(b)), UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps ? u.ToString() : null; }
+        catch (FormatException) { return null; }
+    }
+
     /// <summary>The directory's long official country names said as people say them.</summary>
     public static string PlainCountry(string c) => c switch
     {

@@ -55,11 +55,12 @@ public class SecurityHeadersTests
     [Fact]
     public void The_microphone_is_allowed_for_the_page_itself_so_talking_to_the_DJ_works()
     {
-        // the web player's mic button uses the browser's speech recognition, which needs the microphone; camera and location stay off
+        // the web player's mic button uses the browser's speech recognition, which needs the microphone; the camera stays off. Location is the
+        // page's own for Radio's Near me (owner, 13 Dec: "the near me doesn't work": geolocation=() blocked it in every browser); never a frame's
         var p = Apply()["Permissions-Policy"].ToString();
         Assert.Contains("microphone=(self)", p);
         Assert.Contains("camera=()", p);
-        Assert.Contains("geolocation=()", p);
+        Assert.Contains("geolocation=(self)", p);
     }
 
     [Fact]

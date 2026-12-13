@@ -48,6 +48,11 @@
                     <button class="ls-cover" @onclick="Player.Toggle" aria-label="@(Player.Playing ? "Pause" : "Play")">
                         @* keyed on the picture really shown, so a cover chosen on MusicBrainz replaces this one at once *@
                         @if (LiveRadio.IsLive(t) && OnAirArt(t) is { } oa) { <Cover @key="oa" ArtKey="@oa" Class="np-cover" Full="true" /> }
+                        else if (LiveRadio.IsLive(t))
+                        {
+                            @* the station's logo on its colour, its first letter under it when there is none or it won't load (owner, 13 Dec: "no cover") *@
+                            <span class="np-cover np-station" style="--rt-h:@(Math.Abs(t.Title.GetHashCode()) % 360)"><span class="np-station-initial" aria-hidden="true">@(t.Title.TrimStart().FirstOrDefault(char.IsLetterOrDigit).ToString().ToUpperInvariant())</span>@if (LiveRadio.Logo(t) is { } logo) { <img src="@logo" alt="" referrerpolicy="no-referrer" onerror="this.remove()" /> }</span>
+                        }
                         else { <Cover @key="@(Art.KeyFor(t) is { } ck ? CoverOverrides.Map(ck) : null)" ArtKey="@(Art.KeyFor(t))" Class="np-cover" Full="true" /> }
                         @if (LiveRadio.IsLive(t)) { <span class="np-live-tag" aria-hidden="true"><i></i>LIVE</span> }
                     </button>
@@ -59,9 +64,19 @@
                            then the song on air as the stream names it *@
                         @if (LiveRadio.IsLive(t))
                         {
-                            <p class="np-live-line" role="status"><i class="np-live-dot" aria-hidden="true"></i><b>LIVE RADIO</b><span>@t.Title</span></p>
-                            <h2 class="np-live-song">@(onAir is { } oa2 ? oa2.Title : "On air now")</h2>
-                            <p class="ls-artist">@(onAir is { Artist.Length: > 0 } oa3 ? oa3.Artist : t.Artist)</p>
+                            @* (owner, 13 Dec: "when no song title the 'on air now' should be 'kiss dance ...' and on air should be next to live radio small") *@
+                            @if (onAir is { Title.Length: > 0 } oa2)
+                            {
+                                <p class="np-live-line" role="status"><i class="np-live-dot" aria-hidden="true"></i><b>LIVE RADIO</b><span>@t.Title</span></p>
+                                <h2 class="np-live-song">@oa2.Title</h2>
+                                <p class="ls-artist">@(oa2.Artist.Length > 0 ? oa2.Artist : t.Artist)</p>
+                            }
+                            else
+                            {
+                                <p class="np-live-line" role="status"><i class="np-live-dot" aria-hidden="true"></i><b>LIVE RADIO</b><span>On air</span></p>
+                                <h2 class="np-live-song">@t.Title</h2>
+                                <p class="ls-artist">@t.Artist</p>
+                            }
                         }
                         else {
                         <h2 class="@(t.Title.Length > 44 ? "long longer" : t.Title.Length > 26 ? "long" : "")" title="@Lib.DisplayTitle(t)">@Lead(t.Title)<i>@Last(t.Title)</i>@if (Lib.VersionNote(t) is { } ver) { <small class="ver-note"> (@ver)</small> }</h2>
@@ -213,14 +228,14 @@
                         {
                             <ol class="upnext radio-q">
                                 <li class="q-divider q-now-head">On air now</li>
-                                <li class="now"><div class="q-row radio-q-row"><span class="radio-q-logo"><Cover ArtKey="@(Art.KeyFor(t))" Size="52" /></span><span><b>@t.Title</b><small><span class="bar-live"><i></i>LIVE</span> @(onAir is { } oq ? (oq.Artist.Length > 0 ? oq.Artist + " – " : "") + oq.Title : t.Artist)</small></span></div></li>
+                                <li class="now"><div class="q-row radio-q-row"><span class="radio-q-logo">@StationLogo(t)</span><span><b>@t.Title <span class="bar-live"><i></i>LIVE</span></b><small>@(onAir is { Title.Length: > 0 } oq ? (oq.Artist.Length > 0 ? oq.Artist + " – " : "") + oq.Title : t.Artist)</small></span></div></li>
                                 @{ var stations = Player.UpNext(60).ToList(); }
                                 @if (stations.Count > 0)
                                 {
                                     <li class="q-divider q-next-head">Radio stations · @stations.Count</li>
                                     @foreach (var (i2, u) in stations)
                                     {
-                                        <li class="q-item"><button class="q-row radio-q-row" @onclick="() => Player.SkipTo(i2)" aria-label="Switch to @u.Title"><span class="radio-q-logo"><Cover ArtKey="@(Art.KeyFor(u))" Size="52" /></span><span><b>@u.Title</b><small>@u.Artist.Replace("Live radio · ", "")@(u.Genre.Length > 0 ? " · " + u.Genre : "")</small></span><Icon Name="radio" Size="20" /></button></li>
+                                        <li class="q-item"><button class="q-row radio-q-row" @onclick="() => Player.SkipTo(i2)" aria-label="Switch to @u.Title"><span class="radio-q-logo">@StationLogo(u)</span><span><b>@u.Title</b><small>@u.Artist.Replace("Live radio · ", "")@(u.Genre.Length > 0 ? " · " + u.Genre : "")</small></span><Icon Name="radio" Size="20" /></button></li>
                                     }
                                 }
                                 else { <li class="q-divider">More stations are on the Radio page</li> }
@@ -503,6 +518,12 @@
     Timer? onAirTimer; (string Artist, string Title)? onAir;
     // the song on air's cover from the public catalog; the station's own picture until the stream names a song
     string? OnAirArt(Track t) => onAirArt ?? (onAir is { Artist.Length: > 0 } a ? Art.LookupKey(a.Artist, "", a.Title) : null);
+    // a station's own logo (the browser fetches it), else its first letter on its colour (owner, 13 Dec: "ugly up next for radio stations")
+    RenderFragment StationLogo(Track st) => __builder =>
+    {
+        <span class="radio-q-initial" style="--rt-h:@(Math.Abs(st.Title.GetHashCode()) % 360)" aria-hidden="true">@(st.Title.TrimStart().FirstOrDefault(char.IsLetterOrDigit).ToString().ToUpperInvariant())</span>
+        @if (LiveRadio.Logo(st) is { } lg) { <img src="@lg" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" /> }
+    };
     string? onAirArt;
     // the song on air as a song, for its lyrics (no file, no length: its words are shown plain, as the station's moment can't be lined up)
     static Track OnAirTrack((string Artist, string Title) a) => new("live:" + a.Artist + "|" + a.Title, a.Title, a.Artist, "", a.Artist, 0, 0, 0, 0, null, 0, TrackSource.Cloud);

@@ -150,4 +150,15 @@ public class LiveRadioTests
         Assert.Equal("West Midlands", st.State);
         Assert.Equal(52.48, st.Lat, 2);
     }
+
+    // (owner, 13 Dec: "no cover"): a station's own logo, shown by the browser from its address (the cover proxy only fetches music catalogs)
+    [Fact]
+    public void A_stations_logo_is_its_own_https_address()
+    {
+        var st = new LiveRadio.Station("id1", "KISS DANCE (UK)", "https://x.test/kiss.aac", "https://logos.test/kiss-dance.png", ["dance"], "United Kingdom", "GB", "english", "AAC", 127, 9);
+        Assert.Equal("https://logos.test/kiss-dance.png", LiveRadio.Logo(LiveRadio.AsTrack(st)));
+        Assert.Null(LiveRadio.Logo(LiveRadio.AsTrack(st with { Favicon = "" })));
+        Assert.Null(LiveRadio.Logo(LiveRadio.AsTrack(st with { Favicon = "http://logos.test/kiss.png" })));   // never mixed content on the https page
+        Assert.Null(LiveRadio.Logo(new Track("/music/a.flac", "A", "B", "C", "B", 1, 1, 1000, 0, Art.ExternalKey("https://logos.test/x.png"), 0, TrackSource.Nas)));   // not live
+    }
 }

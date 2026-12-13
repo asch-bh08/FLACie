@@ -87,7 +87,7 @@ public static class SecurityHeaders
         h["X-Robots-Tag"] = "noindex, nofollow";
         h.ContentSecurityPolicy = Csp;
         // the web player's mic button ("talk to the DJ") uses the browser's speech recognition, which needs the microphone of the page itself
-        h["Permissions-Policy"] = "camera=(), microphone=(self), geolocation=()";
+        h["Permissions-Policy"] = "camera=(), microphone=(self), geolocation=(self)";   // location: Radio's Near me (owner, 13 Dec)
         if (ctx.Request.IsHttps) h.StrictTransportSecurity = "max-age=15552000";
     }
 }

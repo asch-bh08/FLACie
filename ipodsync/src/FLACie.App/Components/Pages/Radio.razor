@@ -43,6 +43,18 @@
                     @foreach (var c in Countries) { <option value="@c.Code">@c.Name</option> }
                 </select>
             </label>
+            @* local radio for a region (owner, 13 Dec: "radio for West Midlands etc based on location") *@
+            @if (LiveRadio.Regions(country).Count > 0)
+            {
+                <label class="radio-country">
+                    <span class="sr-only">Your area</span>
+                    <select @bind="region" @bind:after="RegionChanged" aria-label="Your area">
+                        <option value="">Your area…</option>
+                        @foreach (var a in LiveRadio.Regions(country)) { <option value="@a.Name">@a.Name</option> }
+                    </select>
+                </label>
+                <button type="button" class="k-btn-sm radio-near" @onclick="NearMe" title="Find your area from where you are (asks once; stays on this device)">@(locating ? "Finding…" : "Near me")</button>
+            }
             <input class="radio-find" type="search" @bind="find" @bind:event="oninput" @bind:after="FindLater" aria-label="Find a station" placeholder="Find a station" />
         </div>
         <div class="radio-genres" role="radiogroup" aria-label="Genre">
@@ -52,6 +64,12 @@
                 <button role="radio" aria-checked="@(tag == g ? "true" : "false")" class="k-btn-sm @(tag == g ? "on" : "")" @onclick="() => Pick(g)">@Cap(g)</button>
             }
         </div>
+        @if (region.Length > 0 && local is { Count: > 0 } loc)
+        {
+            <h3 class="k-label radio-up">Local radio · @region</h3>
+            <div class="radio-pop" aria-label="Local stations in @region">@foreach (var st in loc.Take(12)) { @Card(st, loc) }</div>
+        }
+        else if (region.Length > 0 && local is { Count: 0 }) { <p class="radio-none" role="status">No local stations listed for @region yet.</p> }
         @* (owner, 13 Dec: "like a radio ... change station, have saved ones") *@
         @if (saved.Count > 0)
         {
@@ -68,19 +86,7 @@
                 @* (owner, 13 Dec: "big cards for popular stations, real popular ones"): the most listened stations here, by the directory's votes *@
                 <h3 class="k-label radio-up">Popular stations</h3>
                 <div class="radio-pop" aria-label="Popular stations">
-                    @foreach (var st in live.Take(15))
-                    {
-                        var on = Player.Current?.Path == LiveRadio.AsTrack(st).Path;
-                        <button class="radio-pop-card @(on ? "on" : "")" @onclick="() => PlayLive(st, live)" aria-label="Play @st.Name">
-                            <span class="radio-pop-art" style="--rt-h:@Hue(st.Name)">
-                                @if (st.Favicon.Length > 0) { <img class="radio-pop-bg" src="@st.Favicon" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" /><img class="radio-pop-logo" src="@st.Favicon" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" /> }
-                                <span class="radio-pop-initial" aria-hidden="true">@Initial(st.Name)</span>
-                                @if (on) { <span class="radio-pop-live">● ON AIR</span> }
-                            </span>
-                            <span class="radio-pop-name">@st.Name</span>
-                            <span class="radio-pop-sub">@string.Join(" · ", new[] { st.Country, st.Tags.FirstOrDefault() ?? "" }.Where(x => x.Length > 0))</span>
-                        </button>
-                    }
+                    @foreach (var st in live.Take(15)) { @Card(st, live) }
                 </div>
                 <h3 class="k-label radio-up">All stations</h3>
                 <ul class="radio-live" aria-label="Live stations">@foreach (var st in live.Skip(15).Take(shown)) { @Row(st, live) }</ul>
@@ -127,7 +133,51 @@
         saved = AppHost.Radio?.SavedFor(Session) ?? [];
         try { country = LiveRadio.CountryFromLocale(await Js.InvokeAsync<string>("flacie.deviceLocale")); } catch (Exception) { }
         if (country.Length > 0 && Countries.All(c => c.Code != country)) Countries.Insert(0, (country, country));
-        await Load();
+        try { region = await Js.InvokeAsync<string?>("localStorage.getItem", "flacie.radioRegion") ?? ""; } catch (Exception) { }
+        if (LiveRadio.Region(country, region) is null) region = "";
+        await Task.WhenAll(Load(), LoadLocal());
+    }
+
+    RenderFragment Card(LiveRadio.Station st, IReadOnlyList<LiveRadio.Station> from) => __builder =>
+    {
+                        var on = Player.Current?.Path == LiveRadio.AsTrack(st).Path;
+                        <button class="radio-pop-card @(on ? "on" : "")" @onclick="() => PlayLive(st, from)" aria-label="Play @st.Name">
+                            <span class="radio-pop-art" style="--rt-h:@Hue(st.Name)">
+                                @if (st.Favicon.Length > 0) { <img class="radio-pop-bg" src="@st.Favicon" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" /><img class="radio-pop-logo" src="@st.Favicon" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" /> }
+                                <span class="radio-pop-initial" aria-hidden="true">@Initial(st.Name)</span>
+                                @if (on) { <span class="radio-pop-live">● ON AIR</span> }
+                            </span>
+                            <span class="radio-pop-name">@st.Name</span>
+                            <span class="radio-pop-sub">@string.Join(" · ", new[] { st.Country, st.Tags.FirstOrDefault() ?? "" }.Where(x => x.Length > 0))</span>
+                        </button>
+    };
+
+    string region = "";
+    bool locating;
+    IReadOnlyList<LiveRadio.Station>? local;
+    async Task RegionChanged()
+    {
+        try { await Js.InvokeVoidAsync("localStorage.setItem", "flacie.radioRegion", region); } catch (Exception) { }
+        await LoadLocal();
+    }
+    async Task LoadLocal()
+    {
+        local = null;
+        if (region.Length == 0 || AppHost.Radio is not { } r) { StateHasChanged(); return; }
+        try { local = await r.Local(country, region, CancellationToken.None); } catch (Exception) { local = []; }
+        StateHasChanged();
+    }
+    // where you are, asked of the browser once, turned into an area here: the place itself is not kept or sent anywhere else
+    async Task NearMe()
+    {
+        locating = true; StateHasChanged();
+        try
+        {
+            var at = await Js.InvokeAsync<double[]?>("flacie.whereAmI");
+            if (at is { Length: 2 } && LiveRadio.NearestRegion(country, at[0], at[1]) is { } a) { region = a.Name; await RegionChanged(); }
+        }
+        catch (Exception) { }
+        locating = false; StateHasChanged();
     }
 
     async Task Load()

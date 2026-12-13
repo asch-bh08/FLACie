@@ -12,6 +12,10 @@ public static class LiveRadio
     public sealed record Station(string Id, string Name, string Url, string Favicon, IReadOnlyList<string> Tags, string Country, string CountryCode,
         string Language, string Codec, int Bitrate, int Votes)
     {
+        /// <summary>The area the directory files it under ("West Midlands", "Birmingham"), and where it is on the map (0, 0 when not said).</summary>
+        public string State { get; init; } = "";
+        public double Lat { get; init; }
+        public double Lon { get; init; }
         /// <summary>"MP3 128 kbps", "AAC", or "" when the directory does not say.</summary>
         public string Quality => (Codec.Length > 0 ? Codec.ToUpperInvariant() : "") + (Bitrate > 0 ? (Codec.Length > 0 ? " " : "") + Bitrate + " kbps" : "");
     }
@@ -38,7 +42,8 @@ public static class LiveRadio
             // a stream on a country's own address beats a wrong label (the UK's KISS Dance is filed under Mexico, owner 13 Dec)
             var cc = S("countrycode").ToUpperInvariant(); var country = PlainCountry(S("country"));
             if (AddressCountry(url) is { Length: > 0 } ac && ac != cc) { cc = ac; country = CountryName(ac); }
-            res.Add(new Station(id, name, url, S("favicon"), tags, country, cc, S("language"), S("codec"), I("bitrate"), I("votes")));
+            double D(string k) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var n) ? n : 0;
+            res.Add(new Station(id, name, url, S("favicon"), tags, country, cc, S("language"), S("codec"), I("bitrate"), I("votes")) { State = S("state"), Lat = D("geo_lat"), Lon = D("geo_long") });
         }
         return res;
     }
@@ -115,6 +120,52 @@ public static class LiveRadio
         if (name is { Length: > 0 }) q.Add("name=" + Uri.EscapeDataString(name.Trim()));
         if (language is { Length: > 0 }) q.Add("language=" + Uri.EscapeDataString(language.Trim().ToLowerInvariant()));
         return "/json/stations/search?" + string.Join('&', q);
+    }
+
+    /// <summary>A part of a country for local radio: its name, its middle on the map, how far it reaches (km), and the towns and words stations use for it.</summary>
+    public sealed record Area(string Name, double Lat, double Lon, double Km, string[] Words);
+
+    // the UK's regions (owner, 13 Dec: "radio for West Midlands etc based on location"); other countries use the areas the directory lists
+    static readonly Area[] Gb =
+    [
+        new("London", 51.51, -0.12, 45, ["london"]),
+        new("South East", 51.25, -0.6, 110, ["south east", "kent", "sussex", "surrey", "hampshire", "berkshire", "oxford", "brighton", "southampton", "portsmouth", "reading", "milton keynes", "buckinghamshire"]),
+        new("South West", 50.9, -3.4, 140, ["south west", "devon", "cornwall", "somerset", "dorset", "bristol", "bath", "plymouth", "exeter", "gloucestershire", "wiltshire", "swindon"]),
+        new("East of England", 52.3, 0.6, 110, ["east of england", "east anglia", "norfolk", "suffolk", "essex", "cambridge", "norwich", "ipswich", "hertfordshire", "bedfordshire", "peterborough", "luton"]),
+        new("West Midlands", 52.48, -1.9, 55, ["west midlands", "birmingham", "coventry", "wolverhampton", "walsall", "dudley", "solihull", "sandwell", "west bromwich", "black country", "brum", "warwickshire", "staffordshire", "stoke", "worcester", "shropshire", "telford", "hereford"]),
+        new("East Midlands", 52.85, -1.15, 70, ["east midlands", "nottingham", "leicester", "derby", "lincoln", "northampton"]),
+        new("North West", 53.6, -2.6, 75, ["north west", "manchester", "liverpool", "lancashire", "merseyside", "cheshire", "preston", "blackpool", "bolton", "cumbria"]),
+        new("Yorkshire", 53.85, -1.4, 80, ["yorkshire", "leeds", "sheffield", "bradford", "york", "hull", "humber", "doncaster", "wakefield", "huddersfield"]),
+        new("North East", 54.9, -1.6, 70, ["north east", "newcastle", "tyne", "sunderland", "durham", "teesside", "middlesbrough"]),
+        new("Scotland", 56.5, -4.2, 230, ["scotland", "scottish", "glasgow", "edinburgh", "aberdeen", "dundee", "highland", "inverness"]),
+        new("Wales", 52.3, -3.7, 120, ["wales", "welsh", "cymru", "cardiff", "swansea", "newport"]),
+        new("Northern Ireland", 54.6, -6.7, 90, ["northern ireland", "belfast", "ulster", "derry"]),
+    ];
+
+    /// <summary>The regions of a country for local radio (the UK's; none known: empty).</summary>
+    public static IReadOnlyList<Area> Regions(string? country) => (country ?? "").ToUpperInvariant() switch { "GB" or "UK" => Gb, _ => [] };
+
+    public static Area? Region(string? country, string? name) => Regions(country).FirstOrDefault(r => r.Name.Equals(name?.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The region whose middle is nearest a place (worked out here: the place never leaves the server).</summary>
+    public static Area? NearestRegion(string? country, double lat, double lon) => Regions(country).MinBy(r => Km(lat, lon, r.Lat, r.Lon));
+
+    /// <summary>A station is local to a region when the directory files it there, its area or name says one of the region's towns, or it is on
+    /// the map inside it (and nearer its middle than any other region's).</summary>
+    public static bool InRegion(Station st, Area r)
+    {
+        var text = " " + string.Join(' ', SearchRank.Words(st.State + " " + st.Name)) + " ";
+        if (r.Words.Any(w => text.Contains(" " + w + " ", StringComparison.Ordinal))) return true;
+        if (st.Lat == 0 && st.Lon == 0) return false;
+        var d = Km(st.Lat, st.Lon, r.Lat, r.Lon);
+        return d <= r.Km && Gb.Concat(Regions(st.CountryCode)).Distinct().All(o => o == r || Km(st.Lat, st.Lon, o.Lat, o.Lon) >= d);
+    }
+
+    static double Km(double lat1, double lon1, double lat2, double lon2)
+    {
+        double R(double x) => x * Math.PI / 180;
+        var a = Math.Pow(Math.Sin(R(lat2 - lat1) / 2), 2) + Math.Cos(R(lat1)) * Math.Cos(R(lat2)) * Math.Pow(Math.Sin(R(lon2 - lon1) / 2), 2);
+        return 6371 * 2 * Math.Asin(Math.Min(1, Math.Sqrt(a)));
     }
 
     public const string Prefix = "/api/radio/live/";

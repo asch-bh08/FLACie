@@ -39,6 +39,29 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
         }
     }
 
+    /// <summary>The live stations of a region (owner, 13 Dec: "radio for West Midlands etc based on location"): the country's most listened
+    /// stations (up to 1500, kept an hour) that are local to it, most listened first.</summary>
+    public async Task<IReadOnlyList<LiveRadio.Station>> Local(string? country, string? region, CancellationToken ct)
+    {
+        if (LiveRadio.Region(country, region) is not { } area) return [];
+        var key = $"{country}|*all*".ToLowerInvariant();
+        if (!(live.TryGetValue(key, out var c) && DateTime.UtcNow - c.At < TimeSpan.FromHours(1)))
+        {
+            try
+            {
+                var all = LiveRadio.Parse(await hf.CreateClient("radio").GetStringAsync(Directory + LiveRadio.SearchPath(country, limit: 1500), ct));
+                foreach (var st in all) known[st.Id] = st;
+                live[key] = c = (DateTime.UtcNow, all);
+            }
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+            {
+                log.LogInformation("Radio: the station directory did not answer ({Msg})", e.Message);
+                if (c.List is null) return [];
+            }
+        }
+        return [.. c.List.Where(st => LiveRadio.InRegion(st, area)).OrderByDescending(st => st.Votes)];
+    }
+
     public LiveRadio.Station? Known(string id) => known.GetValueOrDefault(id);
 
     /// <summary>Each account's saved live stations (data/radio-saved). Set once at start.</summary>
@@ -162,10 +185,13 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
     /// <summary>GET /api/radio/live?country&amp;tag&amp;q (the stations, for the phone); GET /api/radio/live/{id} (a station's sound, through this server).</summary>
     public static void Map(WebApplication app)
     {
-        app.MapGet("/api/radio/live", async (HttpContext ctx, string? country, string? tag, string? q, SessionStore store, JellyfinClient jf, RadioService radio) =>
+        // a country's regions for local radio, and which one a place is in (for the phone; the place is not kept)
+        app.MapGet("/api/radio/regions", (string? country, double? lat, double? lon) =>
+            Results.Json(new { regions = LiveRadio.Regions(country).Select(r => r.Name), near = lat is { } la && lon is { } lo ? LiveRadio.NearestRegion(country, la, lo)?.Name : null }));
+        app.MapGet("/api/radio/live", async (HttpContext ctx, string? country, string? tag, string? q, string? region, SessionStore store, JellyfinClient jf, RadioService radio) =>
         {
             if (await ApiEndpoints.CallerAsync(ctx, store, jf) is null) return Results.Unauthorized();
-            var list = await radio.Live(country, tag, q, ctx.RequestAborted);
+            var list = region is { Length: > 0 } ? await radio.Local(country, region, ctx.RequestAborted) : await radio.Live(country, tag, q, ctx.RequestAborted);
             return Results.Json(list.Take(100).Select(x => new { id = x.Id, name = x.Name, url = x.Url, favicon = x.Favicon, tags = x.Tags, country = x.Country, countryCode = x.CountryCode, language = x.Language, quality = x.Quality }));
         });
         // the themed stations for a search, for the phone (it plays the library's songs from its own copy and streams the rest)

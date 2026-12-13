@@ -69,6 +69,8 @@ public interface IPlayerClients
 /// <summary>Radio (owner, 12 Dec, queue 0s): themed stations made from the playlists found for anything, and real live stations from radio-browser.info.</summary>
 public interface IRadio
 {
+    /// <summary>The live stations local to a region of a country (most listened first); empty when the region isn't known.</summary>
+    Task<IReadOnlyList<FLACie.Core.LiveRadio.Station>> Local(string? country, string? region, CancellationToken ct);
     /// <summary>Live stations: the device's [country] first, filtered by genre [tag] and [name]; [] when the directory can't be reached.</summary>
     Task<IReadOnlyList<LiveRadio.Station>> Live(string? country, string? tag, string? name, CancellationToken ct);
     /// <summary>A live station listed before (its address is never taken from the caller).</summary>

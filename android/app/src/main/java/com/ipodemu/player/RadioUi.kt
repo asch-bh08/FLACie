@@ -1,5 +1,6 @@
 package com.ipodemu.player
 
+import kotlinx.coroutines.launch
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -156,6 +157,33 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
         live = found ?: try { withContext(Dispatchers.IO) { LiveRadio.fetch(country, tag, find.trim()) } } catch (_: Exception) { failed = true; emptyList() }
         live?.let(LiveRadio::remember)
     }
+    // local radio for a region (owner, 13 Dec: "radio for West Midlands etc based on location"): picked, or found from the phone's rough area
+    val radioPrefs = remember { app.getSharedPreferences("radio", 0) }
+    var regions by remember { mutableStateOf<List<String>>(emptyList()) }
+    var region by remember { mutableStateOf(radioPrefs.getString("region", "") ?: "") }
+    var local by remember { mutableStateOf<List<LiveRadio.Station>?>(null) }
+    var locating by remember { mutableStateOf(false) }
+    LaunchedEffect(country) { regions = if (web.available) try { withContext(Dispatchers.IO) { web.radioRegions(country).first } } catch (_: Exception) { emptyList() } else emptyList() }
+    LaunchedEffect(country, region) {
+        local = null
+        if (region.isNotEmpty() && web.available) local = try { withContext(Dispatchers.IO) { web.radioLocal(country, region) } } catch (_: Exception) { emptyList() }
+        local?.let(LiveRadio::remember)
+    }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    fun pickRegion(r: String) { region = r; radioPrefs.edit().putString("region", r).apply() }
+    fun findArea() {
+        locating = true
+        scope.launch {
+            val lm = app.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
+            val at = try { lm.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER) ?: lm.getLastKnownLocation(android.location.LocationManager.PASSIVE_PROVIDER) } catch (_: SecurityException) { null }
+            val near = at?.let { l -> try { withContext(Dispatchers.IO) { web.radioRegions(country, l.latitude, l.longitude).second } } catch (_: Exception) { null } }
+            if (near != null) pickRegion(near) else app.ui.say("Couldn't tell your area. Pick it from the list.")
+            locating = false
+        }
+    }
+    val askWhere = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) findArea() else app.ui.say("Pick your area from the list")
+    }
     // Your stations: the phone's copy at once, the server's behind it
     LaunchedEffect(Unit) { SavedStations.load(app) }
     // a station plays like a radio: the list it is in becomes the queue, so Next and Previous change station (owner, 13 Dec)
@@ -207,6 +235,26 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val list = if (countries.any { it.first == country }) countries else listOf(country to country) + countries
                     for ((code, cname) in list) DesignChip(cname, code == country, { country = code })
+                }
+            }
+            if (regions.isNotEmpty()) item("regions") {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DesignChip(if (locating) "Finding…" else "Near me", false, {
+                        if (androidx.core.content.ContextCompat.checkSelfPermission(app, android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) findArea()
+                        else askWhere.launch(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+                    })
+                    for (r in regions) DesignChip(r, r == region, { pickRegion(if (r == region) "" else r) })
+                }
+            }
+            val loc = local
+            if (region.isNotEmpty() && loc != null) {
+                item("local-h") { KitTxt("Local radio · $region", KitStyle.SECTION, ipod = 18f, weight = FontWeight.Bold) }
+                if (loc.isEmpty()) item("local-none") { KitTxt("No local stations listed for $region yet.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim) }
+                items(loc.take(12).chunked(2), key = { "loc-" + it.first().id }) { pair ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        for (st in pair) PopularStationCard(st, snap, Modifier.weight(1f)) { playStation(loc, st) }
+                        if (pair.size == 1) Box(Modifier.weight(1f))
+                    }
                 }
             }
             item("genres") {

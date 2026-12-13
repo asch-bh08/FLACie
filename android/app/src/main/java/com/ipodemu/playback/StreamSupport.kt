@@ -69,6 +69,8 @@ object StreamSupport {
         if (s == "smb") return true
         if (s != "http" && s != "https") return false
         val u = uri.toString()
+        // live radio never ends and is never the same twice: never cached (owner, 13 Dec: the streams kept cutting out)
+        if (com.ipodemu.library.LiveRadio.isLivePath(u)) return false
         // the Opus 128k copy is one plain file per song (not HLS pieces): it is banked ahead and kept like the original ([AheadPlan])
         if (StreamQuality.isOpusUri(u)) return true
         return !u.contains("/universal") && !u.contains(".m3u8") && !u.contains(".ts") && !u.contains("/hls")
@@ -100,6 +102,9 @@ class PatientLoadErrorPolicy(private val onNetFailure: () -> Unit = {}) : androi
     override fun getRetryDelayMsFor(info: androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo): Long {
         val code = (info.exception as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode ?: 0
         if (NetPatience.hopeless(code)) return C.TIME_UNSET
+        // live radio: no retry "from the same byte" (a live stream starts again from now, and the player would read through all it had played to get
+        // back there); the error goes to the player, which opens the station afresh (LiveReconnect, owner 13 Dec)
+        if (com.ipodemu.library.LiveRadio.isLivePath(info.loadEventInfo.uri.toString())) return C.TIME_UNSET
         // the default's own "never retry" cases: a file that can't be parsed, a file that is not there, plain http refused
         if (super.getRetryDelayMsFor(info) == C.TIME_UNSET) return C.TIME_UNSET
         // the line failed (a timeout, a dropped connection, a busy server): the signal meter hears of it, so the next songs come smaller ([SignalState])

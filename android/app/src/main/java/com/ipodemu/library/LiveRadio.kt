@@ -32,13 +32,103 @@ object LiveRadio {
             if (e.optInt("hls", 0) == 1 || url.contains(".m3u", true) || url.endsWith(".pls", true)) continue
             if (!names.add(name.lowercase())) continue
             val tags = s("tags").split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }.distinct()
-            res += Station(id, name, url, s("favicon"), tags, plainCountry(s("country")), s("countrycode").uppercase(), s("language"), s("codec"), e.optInt("bitrate", 0), e.optInt("votes", 0))
+            // a stream on a country's own address beats a wrong label (the UK's KISS Dance is filed under Mexico, owner 13 Dec)
+            var cc = s("countrycode").uppercase(); var country = plainCountry(s("country"))
+            val ac = addressCountry(url)
+            if (ac.isNotEmpty() && ac != cc) { cc = ac; country = countryName(ac) }
+            res += Station(id, name, url, s("favicon"), tags, country, cc, s("language"), s("codec"), e.optInt("bitrate", 0), e.optInt("votes", 0))
         }
         return res
     }
 
     fun order(s: List<Station>, country: String?): List<Station> =
-        s.sortedWith(compareByDescending<Station> { !country.isNullOrEmpty() && it.countryCode.equals(country, true) }.thenByDescending { it.votes })
+        s.sortedWith(compareByDescending<Station> { !country.isNullOrEmpty() && (it.countryCode.equals(country, true) || addressCountry(it.url).equals(country, true)) }.thenByDescending { it.votes })
+
+    // two-letter endings sold worldwide as words (.fm for radio, .tv, .io ...), not a country's (the web's LiveRadio.NotCountries)
+    private val notCountries = setOf("fm", "am", "tv", "io", "me", "co", "ly", "to", "cc", "ws", "la", "nu", "gg", "ai", "dj", "gs", "mu", "sh", "st", "vc", "eu")
+
+    /** The country of a stream's web address ("uk" is GB), "" when its ending is not a country's (owner, 13 Dec: KISS Dance UK on .co.uk). */
+    fun addressCountry(url: String): String {
+        val host = try { java.net.URI(url.trim()).host } catch (_: Exception) { null } ?: return ""
+        val tld = host.substringAfterLast('.').lowercase()
+        if (tld.length != 2 || !tld.all { it in 'a'..'z' } || tld in notCountries) return ""
+        return if (tld == "uk") "GB" else tld.uppercase()
+    }
+
+    private fun countryName(code: String): String =
+        if (code == "GB") "United Kingdom" else java.util.Locale("", code).getDisplayCountry(java.util.Locale.ENGLISH).ifEmpty { code }
+
+    /** The song on air, as the server's /now says it (owner, 13 Dec: "make it incorporate with the cover art and songs title and lyrics"). */
+    data class OnAir(val artist: String, val title: String)
+
+    /** "Artist - Song" as a station sends it, split at the first " - "; no artist when it has none (a slogan or the station's name). */
+    fun splitOnAir(on: String): OnAir? {
+        val s = on.trim(); if (s.isEmpty()) return null
+        val i = s.indexOf(" - ")
+        return if (i <= 0) OnAir("", s) else OnAir(s.substring(0, i).trim(), s.substring(i + 3).trim())
+    }
+
+    /** GET /api/radio/live/{id}/now: {"artist","title"}, or nothing (204) when the station hasn't said. */
+    fun parseNow(json: String): OnAir? = try {
+        val o = org.json.JSONObject(json)
+        val a = o.optString("artist").trim(); val t = o.optString("title").trim()
+        if (t.isEmpty()) null else OnAir(a, t)
+    } catch (_: Exception) { null }
+
+    /** "AAC 127 kbps" back into codec and bitrate (the server's listing says quality in words). */
+    fun splitQuality(q: String): Pair<String, Int> {
+        val w = q.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val k = w.indexOfFirst { it.equals("kbps", true) }
+        val rate = if (k > 0) w[k - 1].toIntOrNull() ?: 0 else 0
+        val codec = w.filterIndexed { i, x -> !(k >= 0 && (i == k || i == k - 1)) && x.toIntOrNull() == null }.joinToString(" ")
+        return codec to rate
+    }
+
+    /** The server's station lists (GET /api/radio/live and /api/radio/saved, camelCase), and the phone's own copy of saved stations ([toJson]). */
+    fun parseStations(json: String): List<Station> {
+        val a = try { JSONArray(json) } catch (_: Exception) { return emptyList() }
+        return (0 until a.length()).mapNotNull { i ->
+            val o = a.optJSONObject(i) ?: return@mapNotNull null
+            fun s(k: String) = if (o.isNull(k)) "" else o.optString(k, "").trim()
+            val id = s("id"); val url = s("url")
+            if (id.isEmpty() || url.isEmpty()) return@mapNotNull null
+            val tags = o.optJSONArray("tags")?.let { t -> (0 until t.length()).map { t.optString(it).trim().lowercase() }.filter { it.isNotEmpty() } }
+                ?: s("tags").split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+            var codec = s("codec"); var rate = o.optInt("bitrate", 0)
+            if (codec.isEmpty() && rate == 0) splitQuality(s("quality")).let { codec = it.first; rate = it.second }
+            Station(id, s("name").ifEmpty { id }, url, s("favicon"), tags, s("country"), s("countryCode").uppercase(), s("language"), codec, rate, o.optInt("votes", 0))
+        }
+    }
+
+    fun toJson(stations: List<Station>): String = JSONArray().also { a ->
+        for (x in stations) a.put(org.json.JSONObject().put("id", x.id).put("name", x.name).put("url", x.url).put("favicon", x.favicon).put("tags", JSONArray(x.tags))
+            .put("country", x.country).put("countryCode", x.countryCode).put("language", x.language).put("codec", x.codec).put("bitrate", x.bitrate).put("votes", x.votes))
+    }.toString()
+
+    const val SERVER_PREFIX = "/api/radio/live/"
+
+    /** The station's id from its address through the server ("…/api/radio/live/{id}"), null for anything else. */
+    fun idOf(path: String): String? {
+        val i = path.indexOf(SERVER_PREFIX); if (i < 0) return null
+        return java.net.URLDecoder.decode(path.substring(i + SERVER_PREFIX.length).substringBefore('/').substringBefore('?'), "UTF-8").ifEmpty { null }
+    }
+
+    /** Stations the phone has listed this run, by id: the Info tab's Station section, and a station's own address when the server has forgotten it. */
+    val known = java.util.concurrent.ConcurrentHashMap<String, Station>()
+    fun remember(list: List<Station>) { for (x in list) known[x.id] = x }
+    /** The station a live track plays (through the server or straight from its own address). */
+    fun stationOf(t: Track): Station? = idOf(t.path)?.let { known[it] } ?: known.values.firstOrNull { it.url == t.path }
+
+    /** What Now Playing shows for a live track: the song on air as the title and artist, its catalog cover; the station's name and logo when none. */
+    fun display(t: Track, on: OnAir?): Track {
+        if (on == null || on.title.isBlank()) return t
+        val station = stationName(t)
+        if (on.artist.isBlank()) return t.copy(title = on.title, origTitle = station)
+        return t.copy(title = on.title, artist = on.artist, artKey = CoverLookup.key(on.artist, "", on.title) ?: t.artKey, origTitle = station)
+    }
+
+    /** The station's own name, also while [display] shows the song on air. */
+    fun stationName(t: Track): String = t.origTitle.ifEmpty { t.title }
 
     private fun words(x: String) = x.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
 
@@ -61,12 +151,17 @@ object LiveRadio {
         return "/json/stations/search?" + q.joinToString("&")
     }
 
-    /** A station as a song for the player: its own address, no length (it never ends), "Live radio" as the album. */
-    fun asTrack(s: Station): Track = Track(path = s.url, title = s.name, artist = "Live radio" + (if (s.country.isNotEmpty()) " · ${s.country}" else ""), album = ALBUM,
+    /**
+     * A station as a song for the player: no length (it never ends), "Live radio" as the album. Through the server when there is one (owner, 13 Dec:
+     * the server reads the song on air out of the stream for /now, and old Shoutcast servers the phone's player refuses play), else its own address.
+     */
+    fun asTrack(s: Station, webUrl: String = ""): Track = Track(path = if (webUrl.isBlank()) s.url else webUrl.trimEnd('/') + SERVER_PREFIX + URLEncoder.encode(s.id, "UTF-8"), title = s.name, artist = "Live radio" + (if (s.country.isNotEmpty()) " · ${s.country}" else ""), album = ALBUM,
         albumArtist = ALBUM, genre = s.tags.firstOrNull() ?: "", trackNo = 0, discNo = 0, durationMs = 0, year = 0, isMusic = true,
         artKey = if (s.favicon.isNotEmpty()) s.favicon else null, mtime = System.currentTimeMillis(), size = 0, source = TrackSource.CLOUD)
 
     fun isLive(t: Track) = t.album == ALBUM && t.albumArtist == ALBUM && t.durationMs == 0L
+    /** A queue item's address is a live stream (also before its Track is known): through the server, or a station the phone listed. */
+    fun isLivePath(path: String) = path.contains(SERVER_PREFIX) || known.values.any { it.url == path }
 
     fun plainCountry(c: String) = when (c) {
         "The United Kingdom Of Great Britain And Northern Ireland" -> "United Kingdom"
@@ -120,4 +215,11 @@ object RadioStations {
             Station(o.optString("id"), o.optString("name"), o.optInt("lists"), (0 until ss.length()).mapNotNull { j -> ss.optJSONObject(j)?.let { Song(it.optString("title"), it.optString("artist"), it.optLong("durationMs")) } })
         }
     } catch (_: Exception) { emptyList() }
+
+    /** The stations as the server sends them ([parse] reads it back), for the phone's own copy (owner, 13 Dec). */
+    fun toJson(stations: List<Station>): String = JSONArray().also { a ->
+        for (s in stations) a.put(org.json.JSONObject().put("id", s.id).put("name", s.name).put("lists", s.lists).put("songs", JSONArray().also { ss ->
+            for (x in s.songs) ss.put(org.json.JSONObject().put("title", x.title).put("artist", x.artist).put("durationMs", x.durationMs))
+        }))
+    }.toString()
 }

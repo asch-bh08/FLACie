@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -48,6 +50,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ipodemu.library.FlacieWebClient
 import com.ipodemu.library.LiveRadio
+import com.ipodemu.library.RadioArt
+import com.ipodemu.library.RadioStationCache
 import com.ipodemu.library.RadioStations
 import com.ipodemu.library.TapToEar
 import com.ipodemu.library.Track
@@ -58,18 +62,61 @@ import kotlinx.coroutines.withContext
 /** A steady colour per name, the web's Radio.Hue: the same station always gets the same cover. */
 internal fun radioHue(s: String): Float { var h = 0; for (c in s.lowercase()) h = (h * 31 + c.code) % 360; return h.toFloat() }
 
-/** A station's cover (the canvas's page 3): a soft glow of one colour, a RADIO tag, the name big at the bottom. */
+/**
+ * A station's cover (the canvas's page 3): a 2x2 of its songs' real covers (owner, 13 Dec: "why are the covers just solid colours"), one cover when
+ * fewer are known, else a glow with the radio mark; the RADIO tag, the name big at the bottom.
+ */
 @Composable
-internal fun RadioCover(name: String, modifier: Modifier = Modifier, big: Boolean = false) {
+internal fun RadioCover(name: String, modifier: Modifier = Modifier, big: Boolean = false, covers: List<String> = emptyList()) {
     val h = radioHue(name)
-    Box(modifier.aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(Brush.radialGradient(
-        0f to Color.hsl(h, .85f, .62f), .38f to Color.hsl(h, .70f, .34f), .82f to Color.hsl(h, .40f, .09f), radius = if (big) 700f else 420f,
-        center = androidx.compose.ui.geometry.Offset(if (big) 200f else 120f, if (big) 170f else 100f)))) {
+    Box(modifier.aspectRatio(1f).clip(RoundedCornerShape(16.dp))) {
+        when {
+            covers.size >= 4 -> Column(Modifier.fillMaxSize()) {
+                for (r in 0..1) Row(Modifier.fillMaxWidth().weight(1f)) {
+                    for (c in 0..1) ArtImage(covers[r * 2 + c], Modifier.weight(1f).fillMaxHeight(), thumb = true, corner = 0.dp)
+                }
+            }
+            covers.isNotEmpty() -> ArtImage(covers[0], Modifier.fillMaxSize(), thumb = !big, corner = 0.dp)
+            else -> {
+                // no songs known yet (or Live radio): a glow and the radio mark, never a plain fill
+                Box(Modifier.fillMaxSize().background(Brush.radialGradient(
+                    0f to Color.hsl(h, .85f, .62f), .38f to Color.hsl(h, .70f, .34f), .82f to Color.hsl(h, .40f, .09f), radius = if (big) 700f else 420f,
+                    center = androidx.compose.ui.geometry.Offset(if (big) 200f else 120f, if (big) 170f else 100f))))
+                GlyphIcon(Glyph.RADIO, Modifier.align(Alignment.Center).offset(y = (-14).dp).fillMaxSize(.3f), Color.White.copy(alpha = .82f))
+            }
+        }
+        // the name stays readable over any cover
+        if (covers.isNotEmpty()) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x33000000), .4f to Color.Transparent, 1f to Color(0xD9000000))))
         Box(Modifier.padding(10.dp).clip(RoundedCornerShape(6.dp)).background(Color(0x5C000000)).padding(horizontal = 7.dp, vertical = 3.dp)) {
             MonoLabel("RADIO", size = 10f, color = Color.White)
         }
         RText(name, Modifier.align(Alignment.BottomStart).padding(12.dp), color = Color.White, size = if (big) 28f else 18f, weight = FontWeight.ExtraBold, maxLines = 3)
     }
+}
+
+@Volatile private var stationCache: RadioStationCache? = null
+
+/** The phone's copy of each station's last answer (owner, 13 Dec: stations open at once). */
+internal fun radioCache(app: com.ipodemu.App): RadioStationCache =
+    stationCache ?: synchronized(RadioStationCache::class) { stationCache ?: RadioStationCache(java.io.File(app.cacheDir, "radio")).also { stationCache = it } }
+
+/** A station's songs as cover keys for [RadioCover]: the library's own cover where it has the song, else the catalog's. */
+internal fun stationCovers(app: com.ipodemu.App, songs: List<RadioStations.Song>): List<String> =
+    RadioArt.collage(RadioArt.songCovers(songs) { app.library.findSong(it.title, it.artist) })
+
+/** A tile's covers before its station is opened: the station kept on the phone, else the library's own songs for that search (owner, 13 Dec). */
+@Composable
+internal fun rememberStationCovers(query: String): List<String> {
+    val app = LocalApp.current
+    var covers by remember(query) { mutableStateOf(radioCache(app).peek(query)?.stations?.firstOrNull()?.let { stationCovers(app, it.songs) } ?: emptyList()) }
+    LaunchedEffect(query, app.library.tracks.size) {
+        val found = withContext(Dispatchers.IO) {
+            val songs = radioCache(app).get(query)?.stations?.firstOrNull()?.songs ?: RadioStations.fromLibrary(query, app.library.tracks, take = 40)?.songs.orEmpty()
+            stationCovers(app, songs)
+        }
+        if (found.isNotEmpty()) covers = found
+    }
+    return covers
 }
 
 /** The stations offered: the library's most common genres and artists first, then a few themes for anyone (the web's Radio.razor Seeds). */
@@ -99,10 +146,23 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
     var live by remember { mutableStateOf<List<LiveRadio.Station>?>(null) }
     var failed by remember { mutableStateOf(false) }
     var shown by remember { mutableIntStateOf(30) }
+    val web = remember { FlacieWebClient(app.prefs) }
     LaunchedEffect(country, tag, find) {
         live = null; failed = false; shown = 30
         if (find.isNotEmpty()) delay(400)
-        live = try { withContext(Dispatchers.IO) { LiveRadio.fetch(country, tag, find.trim()) } } catch (_: Exception) { failed = true; emptyList() }
+        // through the server when there is one: it then knows the stations and plays them for the phone, and says the song on air (owner, 13 Dec);
+        // the directory itself when there isn't (or the server didn't answer)
+        val found = try { withContext(Dispatchers.IO) { if (web.available) web.radioLive(country, tag, find.trim()).takeIf { it.isNotEmpty() } else null } } catch (_: Exception) { null }
+        live = found ?: try { withContext(Dispatchers.IO) { LiveRadio.fetch(country, tag, find.trim()) } } catch (_: Exception) { failed = true; emptyList() }
+        live?.let(LiveRadio::remember)
+    }
+    // Your stations: the phone's copy at once, the server's behind it
+    LaunchedEffect(Unit) { SavedStations.load(app) }
+    // a station plays like a radio: the list it is in becomes the queue, so Next and Previous change station (owner, 13 Dec)
+    fun playStation(list: List<LiveRadio.Station>, st: LiveRadio.Station) {
+        val url = if (web.available) app.prefs.flacieWebUrl else ""
+        val tracks = list.map { LiveRadio.asTrack(it, url) }
+        app.player.play(tracks, list.indexOfFirst { it.id == st.id }.coerceAtLeast(0), context = "Live radio")
     }
     FramePage(nav, "Radio") {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 140.dp),
@@ -129,13 +189,18 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
                         val sc2 by animateFloatAsState(if (pressed) .94f else 1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy), label = "tile")
                         Column(Modifier.weight(1f).graphicsLayer { scaleX = sc2; scaleY = sc2 }
                             .semantics { contentDescription = name }.clickable { pressed = true; nav.push(Screen.RadioStation(q)) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            RadioCover(name, Modifier.fillMaxWidth())
+                            RadioCover(name, Modifier.fillMaxWidth(), covers = rememberStationCovers(q))
                             KitTxt(name, KitStyle.BODY, ipod = 14f, weight = FontWeight.Bold, maxLines = 2)
                             KitTxt(why, KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 2)
                         }
                     }
                     if (pair.size == 1) Box(Modifier.weight(1f))
                 }
+            }
+            val saved = SavedStations.list
+            if (saved.isNotEmpty()) {
+                item("saved-h") { Column(Modifier.padding(top = 12.dp)) { KitTxt("Your stations", KitStyle.SECTION, ipod = 20f, weight = FontWeight.Bold); KitTxt("Live stations you saved. Next and Previous change between them.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 2) } }
+                items(saved, key = { "saved-" + it.id }) { st -> LiveStationRow(st, snap, { playStation(saved, st) }) }
             }
             item("live-h") { Column(Modifier.padding(top = 12.dp)) { KitTxt("Live radio", KitStyle.SECTION, ipod = 20f, weight = FontWeight.Bold); KitTxt("Real stations, on air now" + if (country.isNotEmpty()) ", near you first." else ".", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 2) } }
             item("country") {
@@ -161,24 +226,31 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
             if (l == null) item("busy") { KitTxt("Finding stations…", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim) }
             else if (l.isEmpty()) item("none") { KitTxt(if (failed) "The station list didn't answer. Check the connection and try again." else "No stations found" + (if (tag.isNotEmpty()) " for ${cap(tag)}" else "") + if (country.isNotEmpty()) " here. Try Everywhere." else ".", KitStyle.BODY, ipod = 15f, color = sc.onBgDim, maxLines = 3) }
             else {
-                items(l.take(shown), key = { "live-" + it.id }) { st ->
-                    val t = remember(st.id) { LiveRadio.asTrack(st) }
-                    val on = snap.track?.path == t.path
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) sc.accent.copy(alpha = .16f) else Color.Transparent)
-                        .semantics { contentDescription = "Play ${st.name}" }.clickable { app.player.play(listOf(t), 0, context = "Live radio") }.padding(horizontal = 8.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Box(Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).background(Brush.radialGradient(listOf(Color.hsl(radioHue(st.name), .8f, .58f), Color.hsl(radioHue(st.name), .55f, .22f)))),
-                            contentAlignment = Alignment.Center) { RText(st.name.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "", color = Color.White, size = 18f, weight = FontWeight.ExtraBold) }
-                        Column(Modifier.weight(1f)) {
-                            KitTxt(st.name, KitStyle.BODY, ipod = 15f, weight = FontWeight.SemiBold, maxLines = 2)
-                            KitTxt(listOf(st.country, st.tags.take(3).joinToString(", "), st.quality).filter { it.isNotEmpty() }.joinToString(" · "), KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 2)
-                        }
-                        if (on) MonoLabel("ON AIR", size = 11f, color = sc.accent) else GlyphIcon(Glyph.PLAY, Modifier.size(20.dp), sc.onBgDim)
-                    }
-                }
+                val visible = l.take(shown)
+                items(visible, key = { "live-" + it.id }) { st -> LiveStationRow(st, snap, { playStation(visible, st) }) }
                 if (l.size > shown) item("more") { SmallButton("Show more stations", { shown += 30 }) }
             }
         }
+    }
+}
+
+/** A live station's row: its mark, name, country, tags and quality; ON AIR while it plays; ☆/★ saves it to Your stations (owner, 13 Dec). */
+@Composable
+private fun LiveStationRow(st: LiveRadio.Station, snap: PlayerSnap, onPlay: () -> Unit) {
+    val sc = LocalScheme.current
+    // the station playing, whether it plays through the server or from its own address
+    val on = snap.track?.let { LiveRadio.isLive(it) && (LiveRadio.idOf(it.path) == st.id || it.path == st.url) } == true
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) sc.accent.copy(alpha = .16f) else Color.Transparent)
+        .semantics { contentDescription = "Play ${st.name}" }.clickable { onPlay() }.padding(start = 8.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).background(Brush.radialGradient(listOf(Color.hsl(radioHue(st.name), .8f, .58f), Color.hsl(radioHue(st.name), .55f, .22f)))),
+            contentAlignment = Alignment.Center) { RText(st.name.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "", color = Color.White, size = 18f, weight = FontWeight.ExtraBold) }
+        Column(Modifier.weight(1f)) {
+            KitTxt(st.name, KitStyle.BODY, ipod = 15f, weight = FontWeight.SemiBold, maxLines = 2)
+            KitTxt(listOf(st.country, st.tags.take(3).joinToString(", "), st.quality).filter { it.isNotEmpty() }.joinToString(" · "), KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 2)
+        }
+        if (on) MonoLabel("ON AIR", size = 11f, color = sc.accent) else GlyphIcon(Glyph.PLAY, Modifier.size(20.dp), sc.onBgDim)
+        StationStar(st, sc.onBgDim)
     }
 }
 
@@ -188,30 +260,53 @@ fun RadioStationScreen(screen: Screen.RadioStation, nav: PlayerNav, snap: Player
     val app = LocalApp.current
     val sc = LocalScheme.current
     val web = remember { FlacieWebClient(app.prefs) }
-    var stations by remember(screen.query) { mutableStateOf<List<RadioStations.Station>?>(null) }
+    val cache = remember { radioCache(app) }
+    // the last answer kept on the phone shows at once and is refreshed behind it; only the very first open waits (owner, 13 Dec)
+    var stations by remember(screen.query) { mutableStateOf(cache.peek(screen.query)?.stations) }
     var pick by remember(screen.query) { mutableIntStateOf(0) }
     LaunchedEffect(screen.query) {
+        val kept = cache.peek(screen.query) ?: withContext(Dispatchers.IO) { cache.get(screen.query) }
+        if (kept != null && stations == null) stations = kept.stations
+        if (kept != null && cache.fresh(kept)) return@LaunchedEffect
         val fromServer = if (web.available) try { withContext(Dispatchers.IO) { web.radioStations(screen.query) } } catch (_: Exception) { emptyList() } else emptyList()
-        stations = fromServer.ifEmpty { listOfNotNull(RadioStations.fromLibrary(screen.query, app.library.tracks)) }
+        if (fromServer.isNotEmpty()) { withContext(Dispatchers.IO) { cache.put(screen.query, fromServer) }; stations = fromServer }
+        else if (stations == null) stations = withContext(Dispatchers.Default) { listOfNotNull(RadioStations.fromLibrary(screen.query, app.library.tracks)) }
     }
-    val st = stations?.getOrNull(pick)
+    val st = stations?.let { it.getOrNull(pick) ?: it.firstOrNull() }
     FramePage(nav, st?.name ?: "Radio") {
         val list = stations
-        if (list == null) { Box(Modifier.fillMaxSize().padding(24.dp)) { KitTxt("Making the station…", KitStyle.BODY, ipod = 15f, color = sc.onBgDim) }; return@FramePage }
-        if (st == null) { Box(Modifier.fillMaxSize().padding(24.dp)) { KitTxt("No station for “${screen.query}” yet. Nothing in your library matches it and no playlists were found for it.", KitStyle.BODY, ipod = 15f, color = sc.onBgDim, maxLines = 4) }; return@FramePage }
-        fun queue(onlyMine: Boolean): List<Track> = st.songs.mapNotNull { s ->
-            app.library.findSong(s.title, s.artist) ?: if (onlyMine || !web.available) null else TapToEar.track(app.prefs.flacieWebUrl, s.artist, s.title, "", s.durationMs)
+        if (list == null) {
+            // the very first open: the page's shape while the station is made
+            Column(Modifier.fillMaxSize().padding(top = 8.dp)) {
+                Box(Modifier.padding(horizontal = 16.dp).size(220.dp).clip(RoundedCornerShape(16.dp)).background(sc.onBg.copy(alpha = .09f)))
+                LoadingRows("Making the station…")
+            }
+            return@FramePage
         }
-        val have = remember(st.id) { st.songs.count { app.library.findSong(it.title, it.artist) != null } }
+        if (st == null) { Box(Modifier.fillMaxSize().padding(24.dp)) { KitTxt("No station for “${screen.query}” yet. Nothing in your library matches it and no playlists were found for it.", KitStyle.BODY, ipod = 15f, color = sc.onBgDim, maxLines = 4) }; return@FramePage }
+        fun pairs(onlyMine: Boolean): List<Pair<RadioStations.Song, Track>> = st.songs.mapNotNull { s ->
+            (app.library.findSong(s.title, s.artist) ?: if (onlyMine || !web.available) null else TapToEar.track(app.prefs.flacieWebUrl, s.artist, s.title, "", s.durationMs))?.let { s to it }
+        }
+        fun queue(onlyMine: Boolean): List<Track> = pairs(onlyMine).map { it.second }
+        // a tap on a song plays the station from that song on
+        fun playFrom(s: RadioStations.Song) {
+            val all = pairs(false)
+            val i = all.indexOfFirst { it.first == s }
+            if (i < 0) { app.ui.say("“${s.title}” isn't in your library, and streaming needs FLACie Web"); return }
+            app.player.play(all.map { it.second }, i, context = st.name)
+        }
+        val have = remember(st) { st.songs.count { app.library.findSong(it.title, it.artist) != null } }
+        val headCovers = remember(st, app.library.tracks.size) { stationCovers(app, st.songs) }
         val playing = snap.playing && app.player.contextName == st.name
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 140.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // full width: the song rows are the app's own (search's), which carry their own side padding
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 8.dp, bottom = 140.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)) {
             item("head") {
                 var shownIn by remember { mutableStateOf(false) }
                 LaunchedEffect(Unit) { shownIn = true }
                 val s by animateFloatAsState(if (shownIn) 1f else .82f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow), label = "cover")
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    RadioCover(st.name, Modifier.width(220.dp).graphicsLayer { scaleX = s; scaleY = s; rotationZ = (1f - s) * -20f }, big = true)
+                Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    RadioCover(st.name, Modifier.width(220.dp).graphicsLayer { scaleX = s; scaleY = s; rotationZ = (1f - s) * -20f }, big = true, covers = headCovers)
                     MonoLabel("RADIO STATION · NEVER ENDS", size = 11f, color = sc.onBgDim)
                     SerifTitle(st.name, maxLines = 3)
                     KitTxt((if (st.lists > 0) "From ${st.lists} playlists" else "From your library") + ", ${st.songs.size} songs. Every song once.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 4)
@@ -225,18 +320,14 @@ fun RadioStationScreen(screen: Screen.RadioStation, nav: PlayerNav, snap: Player
                     MonoLabel("COMING UP", size = 11f, color = sc.onBgDim, modifier = Modifier.padding(top = 8.dp))
                 }
             }
+            // the same rows as search (owner, 13 Dec: "make it like search"): a song you have is the library's row (cover with its format mark, heart, +, ⋯),
+            // one you don't is search's catalog row with its catalog cover, played by streaming
             items(st.songs.take(40), key = { "s-" + it.title + "|" + it.artist }) { s ->
-                val mine = remember(s) { app.library.findSong(s.title, s.artist) }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (mine != null) ArtImage(mine.artKey, Modifier.size(44.dp), thumb = true, corner = 8.dp)
-                    else Box(Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)).background(Brush.radialGradient(listOf(Color.hsl(radioHue(s.artist), .8f, .58f), Color.hsl(radioHue(s.artist), .55f, .22f)))))
-                    Column(Modifier.weight(1f)) {
-                        KitTxt(s.title, KitStyle.BODY, ipod = 15f, weight = FontWeight.SemiBold, maxLines = 2)
-                        KitTxt(s.artist, KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 2)
-                    }
-                    // the library mark of every row (0r): a round tick in the format's colour; a streamed song has none
-                    if (mine != null) libraryMarkColour(mine)?.let { c -> Box(Modifier.size(16.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c).semantics { contentDescription = "In your library" }, contentAlignment = Alignment.Center) { GlyphIcon(Glyph.CHECK, Modifier.size(10.dp), Color(0xFF0F1014)) } }
-                }
+                val mine = remember(s, app.library.tracks.size) { app.library.findSong(s.title, s.artist) }
+                if (mine != null) TrackRow(mine, nav, snap, onPlay = { playFrom(s) }, kind = "Song", owned = true)
+                else WebRow(s.title, "Song · ${s.artist}", null, null, null, onPlay = { playFrom(s) }, onDownload = { playFrom(s) },
+                    artKey = remember(s) { com.ipodemu.library.CoverLookup.key(s.artist, "", s.title) },
+                    onHiRes = { catalogSongSheet(app, nav, s.artist, s.title, "", s.durationMs) })
             }
         }
     }

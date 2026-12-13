@@ -134,7 +134,9 @@ data class InfinityItem(val key: String, val artKey: String?, val title: String,
  * it its first songs. The web's Home has the same dial (OrbitDial.razor).
  */
 @Composable
-fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onMore: (Track) -> Unit = {}, onChosen: (String?) -> Unit = {}) {
+fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onMore: (Track) -> Unit = {}, onChosen: (String?) -> Unit = {},
+                 /** given: the songs under the dial are the app's full song row (heart, +, format mark, menu; owner, 13 Dec: "every song list should have these options") */
+                 nav: PlayerNav? = null) {
     if (picks.isEmpty() && lists.isEmpty()) return
     val sc = LocalScheme.current
     val view = androidx.compose.ui.platform.LocalView.current
@@ -356,15 +358,19 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onMore: (
             val allRows = remember(cur.key) { cur.rows() }
             var shown by rememberSaveable(cur.key) { mutableStateOf(3) }
             val rows = allRows.take(shown)
-            if (rows.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).animateContentSize()) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            // the full rows carry their own side padding; the old compact rows keep the column's
+            val pad = if (nav != null) 0.dp else 16.dp
+            if (rows.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(horizontal = pad, vertical = 8.dp).animateContentSize()) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp - pad), verticalAlignment = Alignment.CenterVertically) {
                     MonoLabel((if (onList) "In " else "From the album · ") + (if (onList) cur.title else rows.first().album.ifBlank { cur.title }), Modifier.weight(1f))
                     KitTxt("See all", KitStyle.SMALL, ipod = 12f, color = sc.accent, weight = FontWeight.SemiBold,
                         modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = cur.open).padding(horizontal = 10.dp, vertical = 10.dp).semantics { role = Role.Button })
                 }
                 val app = LocalApp.current
+                val snap = if (nav != null) rememberSnap(app.player, app.prefs) else null
                 rows.forEachIndexed { i, t ->
-                    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(10.dp)).clickable { app.player.play(allRows, i, null, cur.title, from = "home") }
+                    if (nav != null && snap != null) TrackRow(t, nav, snap, onPlay = { app.player.play(allRows, i, null, cur.title, from = "home") })
+                    else Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(10.dp)).clickable { app.player.play(allRows, i, null, cur.title, from = "home") }
                         .semantics { contentDescription = "Play ${t.title} by ${t.artist}" }.padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         ArtImage(t.artKey, Modifier.size(40.dp), thumb = true, corner = 9.dp)

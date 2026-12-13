@@ -243,7 +243,10 @@ fun rememberSnap(player: PlayerController, prefs: Prefs): PlayerSnap {
     var tick by remember { mutableIntStateOf(0) }
     DisposableEffect(player) { val d = player.observe { tick++ }; onDispose { d() } }
     @Suppress("UNUSED_EXPRESSION") tick
-    return PlayerSnap(player.current, player.wantsToPlay, prefs.shuffle, prefs.repeat, player.queueIndex, player.queue.size, player.queueRev, player.speed, player.sleepMode,
+    // live radio: the song on air is the title, artist and cover everywhere the playing song shows (owner, 13 Dec); the station's name stays in origTitle
+    val cur = player.current
+    val shown = if (cur != null && com.ipodemu.library.LiveRadio.isLive(cur) && player.onAirPath == cur.path) com.ipodemu.library.LiveRadio.display(cur, player.onAir) else cur
+    return PlayerSnap(shown, player.wantsToPlay, prefs.shuffle, prefs.repeat, player.queueIndex, player.queue.size, player.queueRev, player.speed, player.sleepMode,
         if (player.djAvailable) player.djOn else null, player.djCaption, player.plays, player.signal())
 }
 
@@ -1062,7 +1065,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
                         open = { nav.push(Screen.Detail(DetailKind.USER, pl.id)) },
                         shuffle = { val all = pl.paths.mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }; if (all.isNotEmpty()) app.player.shuffleAll(all) })
                 } }
-                Box(Modifier.entranceRise(entrance, 1)) { InfinityPair(picks, pls, onMore = { t -> openTrackSheet(app, nav, t) }) { art -> app.ui.homePickArt = art } }
+                Box(Modifier.entranceRise(entrance, 1)) { InfinityPair(picks, pls, onMore = { t -> openTrackSheet(app, nav, t) }, onChosen = { art -> app.ui.homePickArt = art }, nav = nav) }
             }
             // the moods (owner, 12 Nov: "these huge random buttons, why?"): smaller cards in one row that scrolls, each with a fan of covers from its own
             // songs, so you can see what is in it; a card again goes back to everything. As on the web
@@ -1090,7 +1093,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
                     LazyRow(Modifier.entranceRise(entrance, 1), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(seeds.size, key = { "radio-" + seeds[it].first }) { i ->
                             val (q, name, _) = seeds[i]
-                            RadioCover(name, Modifier.width(140.dp).clip(RoundedCornerShape(16.dp)).semantics { contentDescription = name }.clickable { nav.push(Screen.RadioStation(q)) })
+                            RadioCover(name, Modifier.width(140.dp).clip(RoundedCornerShape(16.dp)).semantics { contentDescription = name }.clickable { nav.push(Screen.RadioStation(q)) }, covers = rememberStationCovers(q))
                         }
                         item(key = "radio-live") { RadioCover("Live radio", Modifier.width(140.dp).clip(RoundedCornerShape(16.dp)).semantics { contentDescription = "Live radio" }.clickable { nav.push(Screen.Radio) }) }
                     }
@@ -2937,20 +2940,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                 onPress = { app.library.streamDown(com.ipodemu.library.aheadKey(s.artist, s.title)) },
                 picked = picks?.contains(webId(s)), onPick = { picks = (picks ?: PickSet()).toggle(webId(s)) },
                 // the three-line menu: Download, Hi-Res (administrators, per song, after a confirmation: the files are several times the size), Find on YouTube
-                onHiRes = {
-                    val items = ArrayList<SheetItem>()
-                    // (no Download: a tap plays it and saves it as it plays; owner, 10 Dec night)
-                    if (app.ui.isAdmin && app.prefs.slskdUrl.isNotBlank() && app.prefs.slskdApiKey.isNotBlank() && app.prefs.fileMoverUrl.isNotBlank()) items += SheetItem("✦ Hi-Res version…", Glyph.DOWN) {
-                        nav.sheet = SheetSpec("Get “${s.title}” in Hi-Res?", "Hi-Res files are 2 to 5 times bigger (roughly 40 to 200 MB). Only “${s.title}” is downloaded, as a separate [Hi-Res] copy. If no Hi-Res copy exists you get the normal quality instead.", listOf(
-                            SheetItem("Get Hi-Res", Glyph.DOWNLOAD) { app.library.requestDownload(s.artist, s.title, s.album, s.durationMs, hiRes = true) },
-                            SheetItem("Cancel", Glyph.CLOSE) { },
-                        ))
-                    }
-                    items += SheetItem("Find on YouTube", Glyph.SEARCH) {
-                        app.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.youtube.com/results?search_query=" + android.net.Uri.encode("${s.artist} ${s.title}"))).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-                    }
-                    nav.sheet = SheetSpec(s.title, s.artist.ifEmpty { null }, items)
-                })
+                onHiRes = { catalogSongSheet(app, nav, s.artist, s.title, s.album, s.durationMs) })
         }
         if (query.isBlank()) SearchIdle(nav)
         // a link has its own answer below, never the "nothing matches" words or a Download of the address (queue item 3)
@@ -3424,6 +3414,23 @@ private fun ownedAlbumKey(artist: String, album: String) = com.ipodemu.library.p
  * A song or album from the web catalog: cover, title, a second line that turns into live progress while downloading, and
  * one action: Play (or Open) when it's already in the library, otherwise Download, a percentage while it runs, then Play.
  */
+/** The three-line menu of a song not in the library (search's catalog rows, a radio station's): Hi-Res (administrators, per song, after a confirmation:
+ *  the files are several times the size), Find on YouTube. */
+internal fun catalogSongSheet(app: App, nav: PlayerNav, artist: String, title: String, album: String, durationMs: Long) {
+    val items = ArrayList<SheetItem>()
+    // (no Download: a tap plays it and saves it as it plays; owner, 10 Dec night)
+    if (app.ui.isAdmin && app.prefs.slskdUrl.isNotBlank() && app.prefs.slskdApiKey.isNotBlank() && app.prefs.fileMoverUrl.isNotBlank()) items += SheetItem("✦ Hi-Res version…", Glyph.DOWN) {
+        nav.sheet = SheetSpec("Get “$title” in Hi-Res?", "Hi-Res files are 2 to 5 times bigger (roughly 40 to 200 MB). Only “$title” is downloaded, as a separate [Hi-Res] copy. If no Hi-Res copy exists you get the normal quality instead.", listOf(
+            SheetItem("Get Hi-Res", Glyph.DOWNLOAD) { app.library.requestDownload(artist, title, album, durationMs, hiRes = true) },
+            SheetItem("Cancel", Glyph.CLOSE) { },
+        ))
+    }
+    items += SheetItem("Find on YouTube", Glyph.SEARCH) {
+        app.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.youtube.com/results?search_query=" + android.net.Uri.encode("$artist $title"))).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+    nav.sheet = SheetSpec(title, artist.ifEmpty { null }, items)
+}
+
 /** Runs [action] the moment a finger touches, before the tap completes, leaving the touch to the button under it (cold tap, 9 Dec: the
  *  stream link is asked for on finger-down, about 0.1 s before the tap's own ask). */
 private fun Modifier.onFingerDown(action: (() -> Unit)?): Modifier = if (action == null) this else composed {
@@ -3432,8 +3439,10 @@ private fun Modifier.onFingerDown(action: (() -> Unit)?): Modifier = if (action 
 }
 
 @Composable
-private fun WebRow(title: String, subtitle: String, imageUrl: String?, owned: Track?, status: DownloadStatus?, onPlay: () -> Unit, onDownload: () -> Unit, actionLabel: String = "Play $title", onHiRes: (() -> Unit)? = null,
+internal fun WebRow(title: String, subtitle: String, imageUrl: String?, owned: Track?, status: DownloadStatus?, onPlay: () -> Unit, onDownload: () -> Unit, actionLabel: String = "Play $title", onHiRes: (() -> Unit)? = null,
                    picked: Boolean? = null, onPick: (() -> Unit)? = null,
+                   /** A cover key ([ArtImage]) when there is no catalog address: a radio station's songs (owner, 13 Dec) */
+                   artKey: String? = null,
                    /** A tap on a song not in the library opens its page; it downloads only from the Download button (owner, 6 Nov). */
                    onOpen: (() -> Unit)? = null,
                    /** A finger went down on Download (before the tap completes): its stream link is asked for now (cold tap, 9 Dec). */
@@ -3448,7 +3457,8 @@ private fun WebRow(title: String, subtitle: String, imageUrl: String?, owned: Tr
         leading = {
             // choosing keeps the cover, with the tick on it (the bare ticks made a cramped list you couldn't tell apart; owner, 1 Nov)
             Box(Modifier.size(48.dp)) {
-                RemoteArtImage(imageUrl, Modifier.size(48.dp), corner = 8.dp)
+                if (imageUrl == null && artKey != null) ArtImage(artKey, Modifier.size(48.dp), thumb = true, corner = 8.dp)
+                else RemoteArtImage(imageUrl, Modifier.size(48.dp), corner = 8.dp)
                 if (picked != null) PickTick(picked, Modifier.align(Alignment.BottomEnd))
             }
         },

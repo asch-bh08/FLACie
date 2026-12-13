@@ -254,7 +254,9 @@ fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? 
         val graphH = if (part == "viz") (maxHeight.value - 230f).coerceIn(180f, 640f).dp
             else NowPlayingFit.infoGraphHeight(maxHeight.value, androidx.compose.ui.platform.LocalDensity.current.fontScale, info.hiRes).dp
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (part != "viz") {
+            // live radio: what the station is and how it sounds, never "Quality unknown" or a file's wording (owner, 13 Dec: "unknown quality yet?")
+            if (part != "viz" && com.ipodemu.library.LiveRadio.isLive(t)) LiveInfo(t, toneC)
+            else if (part != "viz") {
             // why Autoplay chose this song, on its own card at the top (the web's "Why this song?", NowPlaying.razor)
             app.autoplay.why(t)?.takeIf { it.isNotBlank() }?.let { why ->
                 Column(Modifier.softCard(toneC).padding(16.dp).semantics(mergeDescendants = true) { }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -573,6 +575,31 @@ private fun playbackLine(ctx: android.content.Context, info: AudioInfo): String 
         mixer > 0 -> "$src → decoder (the app does not resample) → Android audio mixer at $mixKhz: native rate, but the mixer still processes it, so it is not bit-exact."
         else -> "$src → decoder (the app does not resample) → Android audio mixer. The phone does not say its mixer rate."
     }
+}
+
+/** Info for a live station (the web's TrackInfoPanel live branch): LIVE and the station's quality ("AAC 127 kbps"), the song on air, then the station. */
+@Composable
+private fun LiveInfo(t: Track, tone: Color) {
+    val st = com.ipodemu.library.LiveRadio.stationOf(t)
+    val viaServer = com.ipodemu.library.LiveRadio.idOf(t.path) != null
+    Column(Modifier.softCard(tone).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Box(Modifier.clip(RoundedCornerShape(12.dp)).background(LiveRed).padding(horizontal = 16.dp, vertical = 12.dp)) {
+                MonoLabel("Live", size = 15f, color = Color.White)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                SerifTitle(st?.quality?.ifEmpty { null } ?: "Live stream", size = 28f, color = InfoInk, maxLines = 2)
+                MonoLabel("On air now", size = 11f, color = InfoDim, maxLines = 2)
+            }
+        }
+    }
+    val station = com.ipodemu.library.LiveRadio.stationName(t)
+    // the song on air once the station names it ([LiveRadio.display] put it in the title)
+    if (t.origTitle.isNotEmpty()) Detail(listOf("Title" to t.title, "Artist" to t.artist.takeIf { !it.startsWith("Live radio") }), "On air", tone)
+    Detail(listOf(
+        "Station" to station, "Country" to st?.country, "Tags" to st?.tags?.take(6)?.joinToString(", "), "Language" to st?.language,
+        "Quality" to st?.quality, "Source" to if (viaServer) "Live internet radio through your server" else "Live internet radio, straight from the station",
+    ), "Station", tone)
 }
 
 /** A soft card of facts: a DM Mono heading, then each label in DM Mono over its value (two to a line when short, the whole width when long). */

@@ -408,7 +408,7 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
                 Spacer(Modifier.weight(1f))
                 if (card == null) SleeveTitle(nav, t, p, Modifier.padding(horizontal = 12.dp), fit, snap, onMore.takeIf { fit.actions == NowPlayingFit.Actions.MORE_ONLY })
                 Spacer(Modifier.height(8.dp))
-                SleeveTimeRow(snap, p, Modifier.padding(horizontal = 12.dp), NowPlayingSlots.togglesBesideTime(fit.actions)) { if (card == null) SleeveTime(pos, dur, scrub) else SleeveSeekLine(pos, dur, p, Modifier) }
+                SleeveTimeRow(snap, p, Modifier.padding(horizontal = 12.dp), NowPlayingSlots.togglesBesideTime(fit.actions)) { if (com.ipodemu.library.LiveRadio.isLive(t)) LiveTimeNote(LiveRed) else if (card == null) SleeveTime(pos, dur, scrub) else SleeveSeekLine(pos, dur, p, Modifier) }
                 Spacer(Modifier.height(8.dp))
                 SleeveControls(snap, p, Modifier.padding(horizontal = 8.dp), fit.bigControls)
                 Spacer(Modifier.weight(1f))
@@ -454,7 +454,7 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
                 } else Modifier), thumb = true, corner = if (big) 12.dp else 8.dp)
                 Column(Modifier.padding(start = 12.dp).weight(1f)) { Body(t.title, color = Ink, weight = FontWeight.SemiBold); Small(t.artist, color = InkDim) }
             }
-            SleeveTimeRow(snap, p, Modifier.padding(horizontal = 24.dp), NowPlayingSlots.togglesBesideTime(fit.actions)) { if (card == null) SleeveTime(pos, dur, scrub) else SleeveSeekLine(pos, dur, p, Modifier) }
+            SleeveTimeRow(snap, p, Modifier.padding(horizontal = 24.dp), NowPlayingSlots.togglesBesideTime(fit.actions)) { if (com.ipodemu.library.LiveRadio.isLive(t)) LiveTimeNote(LiveRed) else if (card == null) SleeveTime(pos, dur, scrub) else SleeveSeekLine(pos, dur, p, Modifier) }
             Spacer(Modifier.height(if (h < 700.dp) 8.dp else 14.dp))
             // the card's header names the song, so the big title steps aside for it
             if (card == null) {
@@ -595,7 +595,10 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
     val fav by app.userData.favState(t)
     val ai = rememberAudioInfo(app, t)
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        val live = com.ipodemu.library.LiveRadio.isLive(t)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // live radio: the red LIVE RADIO line with the station's name, the song on air as the title under it (owner, 13 Dec)
+            if (live) LiveRadioLine(t, size = 13.5f)
             val (lead, last) = remember(t.title) { SleeveText.split(t.title) }
             val title = remember(lead, last) { buildAnnotatedString { append(lead); withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(last) } } }
             // on a short screen the title is smaller, then one line (NowPlayingFit), so the controls below stay on screen
@@ -611,7 +614,11 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
                 // on a wide screen (the Fold open, a tablet) they sit on the artist's own line and cost no height: always shown there (owner, 3 Dec:
                 // "where is the labels" on the Fold)
                 val wideRow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
-                if (fit.chips || wideRow) Row(Modifier.align(Alignment.CenterVertically), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // live: the station's quality ("AAC 127 kbps"), never a file's format or "Streaming"
+                if (live) com.ipodemu.library.LiveRadio.stationOf(t)?.quality?.takeIf { it.isNotEmpty() }?.let { q ->
+                    Row(Modifier.align(Alignment.CenterVertically)) { SleeveChip(q, p.tone.value, p.toneFg.value) }
+                }
+                if (!live && (fit.chips || wideRow)) Row(Modifier.align(Alignment.CenterVertically), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     // the web's chips: Streaming in blue for a cloud song, the format with its sampling dimmed, and where a library song plays from
                     val cloud = t.source == com.ipodemu.library.TrackSource.CLOUD
                     if (cloud) SleeveChip(com.ipodemu.library.TapToEar.label(t), Color(0xCC12233B), Color(0xFF6DB3FF))
@@ -623,11 +630,14 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
                     if (!cloud) SleeveChip(com.ipodemu.library.SourceLabel.line(t.source), Color(0x3D000000), Ink)
                 }
             }
-            if (fit.chips) DownloadTagLine(t, size = 13f, showNew = false)
+            if (fit.chips && !live) DownloadTagLine(t, size = 13f, showNew = false)
             SignalLine(snap, size = 13f)
         }
         val heartShape = RoundedCornerShape(Kit.rButtonSmall)
-        Box(
+        // live: the star saves the station to Your stations instead of a heart for a song
+        val station = if (live) com.ipodemu.library.LiveRadio.stationOf(t) else null
+        if (station != null) StationStar(station, p.toneFg.value, Modifier.clip(heartShape).drawBehind { drawRect(p.tone.value) })
+        else if (!live) Box(
             Modifier.size(Kit.sizes(false).icon).clip(heartShape).drawBehind { drawRect(p.tone.value) }.focusRing(heartShape)
                 .semantics { contentDescription = if (fav) "Remove from favourites" else "Add to favourites"; role = Role.Button }.clickable { app.userData.toggleFavorite(t) },
             contentAlignment = Alignment.Center,
@@ -775,8 +785,12 @@ private fun SleevePillButton(g: Glyph, label: String, p: SleevePalette, k: Float
 private fun SleeveFrame(snap: PlayerSnap, t: Track, p: SleevePalette, side: Dp, pos: State<Long>, dur: State<Long>, scrub: androidx.compose.runtime.MutableFloatState, compact: Boolean = false) {
     val app = LocalApp.current
     val shape by rememberWaveShape(t)
-    CoverFrame(t.artKey, snap.playing, shape, p, side, pos, dur, scrub, compact, shared = true,
-        onSeek = { app.player.seekTo(it) }, onToggle = { app.player.toggle() }, onSkip = { app.player.skipBy(it) }, onFast = { app.player.holdFast(it) })
+    Box {
+        CoverFrame(t.artKey, snap.playing, shape, p, side, pos, dur, scrub, compact, shared = true,
+            onSeek = { app.player.seekTo(it) }, onToggle = { app.player.toggle() }, onSkip = { app.player.skipBy(it) }, onFast = { app.player.holdFast(it) })
+        // live radio: a LIVE tag on the cover (owner, 13 Dec)
+        if (com.ipodemu.library.LiveRadio.isLive(t)) LiveTag(Modifier.align(Alignment.TopCenter).padding(top = 10.dp))
+    }
 }
 
 /**
@@ -1193,8 +1207,14 @@ private sealed interface LyricsState {
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun SleeveLyrics(t: Track, playing: Boolean, big: Boolean = false) {
+private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
     val app = LocalApp.current
+    // live radio: the on-air song's lyrics, untimed (a station's song has no known start); none until the station names the song (owner, 13 Dec)
+    val live = com.ipodemu.library.LiveRadio.isLive(t0)
+    if (live && (t0.origTitle.isEmpty() || t0.artist.startsWith("Live radio"))) {
+        KitTxt("Lyrics show when the station names the song.", KitStyle.BODY, ipod = 16f, modifier = Modifier.padding(4.dp), color = InkDim, maxLines = 3); return
+    }
+    val t = if (live) t0.copy(path = "radio-on-air:" + t0.artist + "|" + t0.title) else t0
     when (val s = rememberLyrics(t)) {
         LyricsState.Loading -> KitTxt("Looking for lyrics…", KitStyle.BODY, ipod = 16f, modifier = Modifier.padding(4.dp), color = InkDim)
         LyricsState.None -> KitTxt("No lyrics for this song.", KitStyle.BODY, ipod = 16f, modifier = Modifier.padding(4.dp), color = InkDim)
@@ -1212,7 +1232,7 @@ private fun SleeveLyrics(t: Track, playing: Boolean, big: Boolean = false) {
                     kotlinx.coroutines.delay(60_000L * (n + 1))
                 }
             }
-            val l = remember(s.lyrics, nudge, auto) { s.lyrics.shifted(auto + nudge) }
+            val l = remember(s.lyrics, nudge, auto) { s.lyrics.shifted(auto + nudge).let { if (live) com.ipodemu.library.Lyrics(it.lines, false, it.source) else it } }
             val pos = rememberPosition(app.player, playing && l.synced)
             // the current line is a derived number: the list is only touched when the song moves on to the next line
             val current by remember(l) { derivedStateOf { if (!l.synced) -1 else l.lines.indexOfLast { it.timeMs <= pos.value + 250 } } }

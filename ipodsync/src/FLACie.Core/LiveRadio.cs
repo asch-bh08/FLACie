@@ -35,14 +35,46 @@ public static class LiveRadio
             if (I("hls") == 1 || url.Contains(".m3u", StringComparison.OrdinalIgnoreCase) || url.EndsWith(".pls", StringComparison.OrdinalIgnoreCase)) continue;
             if (!names.Add(name)) continue;
             var tags = S("tags").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(t => t.ToLowerInvariant()).Distinct().ToList();
-            res.Add(new Station(id, name, url, S("favicon"), tags, PlainCountry(S("country")), S("countrycode").ToUpperInvariant(), S("language"), S("codec"), I("bitrate"), I("votes")));
+            // a stream on a country's own address beats a wrong label (the UK's KISS Dance is filed under Mexico, owner 13 Dec)
+            var cc = S("countrycode").ToUpperInvariant(); var country = PlainCountry(S("country"));
+            if (AddressCountry(url) is { Length: > 0 } ac && ac != cc) { cc = ac; country = CountryName(ac); }
+            res.Add(new Station(id, name, url, S("favicon"), tags, country, cc, S("language"), S("codec"), I("bitrate"), I("votes")));
         }
         return res;
     }
 
-    /// <summary>The device's country first, then the most liked (the directory's votes).</summary>
+    /// <summary>The device's country first, then the most liked (the directory's votes). A station counts as a country's when the directory says so
+    /// or its stream is on that country's own web address (owner, 13 Dec: the UK's KISS Dance is filed under Mexico, its stream is on .co.uk).</summary>
     public static List<Station> Order(IEnumerable<Station> s, string? country) =>
-        s.OrderByDescending(x => country is { Length: > 0 } && x.CountryCode.Equals(country, StringComparison.OrdinalIgnoreCase)).ThenByDescending(x => x.Votes).ToList();
+        s.OrderByDescending(x => country is { Length: > 0 } && (x.CountryCode.Equals(country, StringComparison.OrdinalIgnoreCase) || AddressCountry(x.Url).Equals(country, StringComparison.OrdinalIgnoreCase)))
+         .ThenByDescending(x => x.Votes).ToList();
+
+    // two-letter endings that are sold worldwide as words (.fm for radio, .tv, .io ...), not a country's
+    static readonly HashSet<string> NotCountries = ["fm", "am", "tv", "io", "me", "co", "ly", "to", "cc", "ws", "la", "nu", "gg", "ai", "dj", "gs", "mu", "sh", "st", "vc", "eu"];
+
+    /// <summary>The country of a stream's web address ("uk" is GB), "" when its ending is not a country's.</summary>
+    public static string AddressCountry(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var u)) return "";
+        var tld = u.Host.Split('.').LastOrDefault() ?? "";
+        if (tld.Length != 2 || !tld.All(char.IsLetter) || NotCountries.Contains(tld.ToLowerInvariant())) return "";
+        return tld.Equals("uk", StringComparison.OrdinalIgnoreCase) ? "GB" : tld.ToUpperInvariant();
+    }
+
+    static string CountryName(string code)
+    {
+        try { return code == "GB" ? "United Kingdom" : new System.Globalization.RegionInfo(code).EnglishName; } catch (ArgumentException) { return code; }
+    }
+
+    /// <summary>"Artist - Song" as a station sends it, split at the first " - " (no artist when it has none: a slogan or the station's name).</summary>
+    public static (string Artist, string Title) SplitOnAir(string on)
+    {
+        var i = on.IndexOf(" - ", StringComparison.Ordinal);
+        return i <= 0 ? ("", on.Trim()) : (on[..i].Trim(), on[(i + 3)..].Trim());
+    }
+
+    /// <summary>Where a station most likely is: its stream's address where that names a country, else the directory's word.</summary>
+    public static string LikelyCountry(Station s) => AddressCountry(s.Url) is { Length: > 0 } c ? c : s.CountryCode;
 
     public static List<Station> Filter(IEnumerable<Station> s, string? tag = null, string? language = null, string? query = null, string? country = null) =>
         s.Where(x => tag is not { Length: > 0 } || x.Tags.Any(t => t.Equals(tag.Trim(), StringComparison.OrdinalIgnoreCase)))

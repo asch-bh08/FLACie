@@ -52,6 +52,15 @@ public static class RadioStations
     }
     static readonly HashSet<string> Filler = ["radio", "playlist", "playlists", "songs", "music", "mix", "soundtrack", "ost", "all", "best", "the", "and", "of", "hits", "station", "stations", "full", "complete", "official", "vibes", "tracks", "in", "for", "by"];
 
+    /// <summary>Songs for a station's cover collage: one per artist first (main artist), then the rest in order, [n] at most.</summary>
+    public static List<WebTrack> CoverPicks(IReadOnlyList<WebTrack> songs, int n)
+    {
+        var artists = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var res = songs.Where(w => artists.Add(Matching.PrimaryArtist(w.Artist))).Take(n).ToList();
+        foreach (var w in songs) { if (res.Count >= n) break; if (!res.Contains(w)) res.Add(w); }
+        return res;
+    }
+
     /// <summary>Every song of the lists once: the most shared first, then round-robin through the lists' own orders. Owning a song never moves it
     /// up (owner, 13 Dec: a station is never steered by the library); [inLibrary] is kept for callers and ignored here.</summary>
     public static List<WebTrack> Pool(IReadOnlyList<WebPlaylist> lists, Func<string, string, bool> inLibrary)

@@ -1441,3 +1441,16 @@ body.np-open .dj-bar { display: none; }
 .nps .seg.sub { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 16px 10px; }
 .nps .sub .eq-inline { padding: 4px 16px 10px; }
 .ls-longskip { display: flex; justify-content: center; gap: 12px; margin-top: 10px; }
+/* live radio on Now Playing (owner, 13 Dec: "…"): a red LIVE line over the song on air, a LIVE tag on the cover */
+.np-live-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 6px; font: 700 12px/1.2 'DM Mono', monospace; letter-spacing: .14em; color: #fff; }
+.np-live-line b { background: #e5484d; color: #fff; padding: 4px 8px; border-radius: 6px; }
+.np-live-line span { letter-spacing: .04em; font-weight: 600; opacity: .85; overflow-wrap: anywhere; }
+.np-live-dot { width: 10px; height: 10px; border-radius: 50%; background: #e5484d; box-shadow: 0 0 0 0 #e5484d99; animation: np-live-pulse 1.6s ease-out 6; }
+@keyframes np-live-pulse { to { box-shadow: 0 0 0 10px #e5484d00; } }
+.np-live-song { overflow-wrap: anywhere; }
+.ls-cover { position: relative; }
+.np-live-tag { position: absolute; top: 12px; left: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 8px; background: #e5484d; color: #fff; font: 700 12px/1 'DM Mono', monospace; letter-spacing: .14em; pointer-events: none; }
+.np-live-tag i { width: 8px; height: 8px; border-radius: 50%; background: #fff; }
+:root.live-reconnecting .np-live-line b::after { content: " · reconnecting"; }
+:root.pref-calm .np-live-dot { animation: none; }
+@media (prefers-reduced-motion: reduce) { .np-live-dot { animation: none; } }

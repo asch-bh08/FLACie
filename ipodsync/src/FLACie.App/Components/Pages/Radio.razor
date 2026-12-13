@@ -24,7 +24,7 @@
             @foreach (var seed in Seeds())
             {
                 <a class="radio-tile" href="/radio/station/@Uri.EscapeDataString(seed.Query)" style="--rt-h:@Hue(seed.Query)">
-                    <span class="radio-cover"><span class="radio-tag">Radio</span><span class="radio-cover-name">@seed.Name</span></span>
+                    <StationArt Query="@seed.Query" Name="@seed.Name" />
                     <span class="radio-tile-name">@seed.Name</span>
                     <span class="radio-tile-sub">@seed.Why</span>
                 </a>
@@ -52,28 +52,18 @@
                 <button role="radio" aria-checked="@(tag == g ? "true" : "false")" class="k-btn-sm @(tag == g ? "on" : "")" @onclick="() => Pick(g)">@Cap(g)</button>
             }
         </div>
+        @* (owner, 13 Dec: "…") *@
+        @if (saved.Count > 0)
+        {
+            <h3 class="k-label radio-up">Your stations</h3>
+            <ul class="radio-live" aria-label="Your stations">@foreach (var st in saved) { @Row(st, saved) }</ul>
+        }
         @if (live is null) { <Skeleton Label="Finding stations…" /> }
         else if (live.Count == 0) { <p class="radio-none" role="status">No stations found@(tag.Length > 0 ? " for " + Cap(tag) : "")@(country.Length > 0 ? " here. Try Everywhere." : ".")</p> }
         else
         {
             <ul class="radio-live" aria-label="Live stations">
-                @foreach (var st in live.Take(shown))
-                {
-                    var on = Player.Current?.Path == LiveRadio.AsTrack(st).Path;
-                    <li class="radio-row @(on ? "on" : "")">
-                        <button class="radio-row-btn" @onclick="() => PlayLive(st)" aria-label="Play @st.Name">
-                            <span class="radio-logo" style="--rt-h:@Hue(st.Name)">
-                                @if (st.Favicon.Length > 0) { <img src="@st.Favicon" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" /> }
-                                <span aria-hidden="true">@Initial(st.Name)</span>
-                            </span>
-                            <span class="radio-row-text">
-                                <span class="radio-row-name">@st.Name</span>
-                                <span class="radio-row-sub">@string.Join(" · ", new[] { st.Country, string.Join(", ", st.Tags.Take(3)), st.Quality }.Where(x => x.Length > 0))</span>
-                            </span>
-                            @if (on) { <span class="radio-live-dot" role="status">On air</span> } else { <Icon Name="play" Size="20" /> }
-                        </button>
-                    </li>
-                }
+                @foreach (var st in live.Take(shown)) { @Row(st, live) }
             </ul>
             @if (live.Count > shown) { <button class="btn radio-more" @onclick="() => shown += 30">Show more stations</button> }
         }
@@ -109,6 +99,8 @@
     {
         if (!first || located) return;
         located = true;
+        try { AppHost.Radio?.Warm(Session, Lib, Seeds().Select(x => x.Query)); } catch (Exception) { }
+        saved = AppHost.Radio?.SavedFor(Session) ?? [];
         try { country = LiveRadio.CountryFromLocale(await Js.InvokeAsync<string>("flacie.deviceLocale")); } catch (Exception) { }
         if (country.Length > 0 && Countries.All(c => c.Code != country)) Countries.Insert(0, (country, country));
         await Load();
@@ -125,7 +117,41 @@
     Task Pick(string g) { tag = g; return Load(); }
     async Task FindLater() { var f = find; await Task.Delay(400); if (f == find) await Load(); }
 
-    async Task PlayLive(LiveRadio.Station st) => await Player.Play([LiveRadio.AsTrack(st)], 0, "Live radio");
+    // the list it was picked from plays as the queue, so Next and Previous change station like a radio's buttons
+    async Task PlayLive(LiveRadio.Station st, IReadOnlyList<LiveRadio.Station> from)
+    {
+        var list = from.Take(60).ToList();
+        var at = Math.Max(0, list.FindIndex(x => x.Id == st.Id));
+        if (list.Count == 0) { list = [st]; at = 0; }
+        await Player.Play(list.Select(LiveRadio.AsTrack).ToList(), at, "Live radio");
+    }
+    IReadOnlyList<LiveRadio.Station> saved = [];
+    void Star(LiveRadio.Station st)
+    {
+        var on = saved.All(x => x.Id != st.Id);
+        AppHost.Radio?.SetSaved(Session, st, on);
+        saved = AppHost.Radio?.SavedFor(Session) ?? [];
+    }
+    RenderFragment Row(LiveRadio.Station st, IReadOnlyList<LiveRadio.Station> from)
+    {
+        var on = Player.Current?.Path == LiveRadio.AsTrack(st).Path;
+        var isSaved = saved.Any(x => x.Id == st.Id);
+        return @<li class="radio-row @(on ? "on" : "")">
+            <button class="radio-row-btn" @onclick="() => PlayLive(st, from)" aria-label="Play @st.Name">
+                <span class="radio-logo" style="--rt-h:@Hue(st.Name)">
+                    @if (st.Favicon.Length > 0) { <img src="@st.Favicon" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" /> }
+                    <span aria-hidden="true">@Initial(st.Name)</span>
+                </span>
+                <span class="radio-row-text">
+                    <span class="radio-row-name">@st.Name</span>
+                    <span class="radio-row-sub">@string.Join(" · ", new[] { st.Country, string.Join(", ", st.Tags.Take(3)), st.Quality }.Where(x => x.Length > 0))</span>
+                </span>
+                @if (on) { <span class="radio-live-dot" role="status">On air</span> } else { <Icon Name="play" Size="20" /> }
+            </button>
+            <button class="radio-star @(isSaved ? "on" : "")" @onclick="() => Star(st)" aria-pressed="@(isSaved ? "true" : "false")"
+                    aria-label="@((isSaved ? "Remove " : "Save ") + st.Name + (isSaved ? " from your stations" : " to your stations"))">@(isSaved ? "★" : "☆")</button>
+        </li>;
+    }
 
     static string Cap(string s) => s.Length == 0 ? s : string.Join(' ', s.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(w => char.ToUpperInvariant(w[0]) + w[1..]));
     static string Initial(string s) => s.FirstOrDefault(char.IsLetterOrDigit).ToString().ToUpperInvariant();

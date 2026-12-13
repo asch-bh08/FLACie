@@ -73,8 +73,18 @@ public interface IRadio
     Task<IReadOnlyList<LiveRadio.Station>> Live(string? country, string? tag, string? name, CancellationToken ct);
     /// <summary>A live station listed before (its address is never taken from the caller).</summary>
     LiveRadio.Station? Known(string id);
+    /// <summary>The song on air on a live station that is playing through this server (artist may be ""); null when it hasn't said lately.</summary>
+    (string Artist, string Title)? NowOn(string id);
+    /// <summary>This account's saved live stations, newest first.</summary>
+    IReadOnlyList<LiveRadio.Station> SavedFor(UserSession s);
+    /// <summary>Saves a live station for this account, or ([on] false) takes it off.</summary>
+    void SetSaved(UserSession s, LiveRadio.Station st, bool on);
     /// <summary>The stations for a search: the search's own first, then its themes; from the library alone where no outside lists are found.</summary>
     Task<IReadOnlyList<RadioStations.Station>> Themed(UserSession s, Library lib, string query, CancellationToken ct);
+    /// <summary>A station already made (instant); null when it isn't yet.</summary>
+    IReadOnlyList<RadioStations.Station>? Peek(string query);
+    /// <summary>Makes these searches' stations ahead, in the background.</summary>
+    void Warm(UserSession s, Library lib, IEnumerable<string> queries);
 }
 
 public interface IWebPlaylists

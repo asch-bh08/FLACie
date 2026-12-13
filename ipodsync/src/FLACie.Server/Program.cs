@@ -289,7 +289,7 @@ var app = builder.Build();
     AppHost.Imports = new ServerImports(app.Services.GetRequiredService<UserStateStore>());
     // FLACIE_WEB_PLAYLISTS=off: only FLACie's own lists (the web-smoke tests set it, so they never reach Spotify or Deezer)
     if (!string.Equals(app.Configuration["FLACIE_WEB_PLAYLISTS"], "off", StringComparison.OrdinalIgnoreCase)) AppHost.WebPlaylists = app.Services.GetRequiredService<SpotifyPlaylists>();
-    AppHost.Radio = app.Services.GetRequiredService<RadioService>();
+    { var rs = app.Services.GetRequiredService<RadioService>(); rs.Made = new StationCache(Path.Combine(dataDir, "radio-stations.json")); rs.Saved = new SavedStations(Path.Combine(dataDir, "radio-saved")); AppHost.Radio = rs; }
     var related = app.Services.GetRequiredService<RelatedCache>();
     // what the person does in the web player goes into their listening log, started from what they have played and liked so far (as /api/listen does)
     // the web player's DJ asks that fail go into the server log (the listener only hears no line)

@@ -20,13 +20,13 @@ Tick each item and note its commit as it lands.
 - [x] A5. Filter chips sit on one scrolling row. The tab row scrolls rather than cutting "Artis".
 
 ## B. One ⋯ menu (0w)
-- [ ] B1. The same Now Playing ⋯ menu and song ⋯ menu on web and phone: the web's layout, words on the four tiles, Song / Playback / More sections. Add Sound and EQ.
-- [ ] B2. Remove the web sliders button and its strip.
+- [x] B1. The same Now Playing ⋯ menu and song ⋯ menu on web and phone: the web's layout, words on the four tiles, Song / Playback / More sections. Add Sound and EQ.
+- [x] B2. Remove the web sliders button and its strip.
 - [ ] B3. Menus open at full height with nothing cut off. Rate, speed and sleep get their own sheets on the phone.
 
 ## C. Song rows (0r)
-- [ ] C1. Every row has: time, heart, a small rounded "+" box, ⋯. Same for catalog songs.
-- [ ] C2. Format pill as one piece ("FLAC ✓"), colour per format: FLAC green, M4A blue, Hi-Res gold. Use one token set on web and phone. Phone: a round tick dot on the cover's corner (option 6).
+- [x] C1. Every row has: time, heart, a small rounded "+" box, ⋯. Same for catalog songs.
+- [x] C2. Format pill as one piece ("FLAC ✓"), colour per format: FLAC green, M4A blue, Hi-Res gold. Use one token set on web and phone. Phone: a round tick dot on the cover's corner (option 6).
 - [ ] C3. Rows stay on one line at phone width on the web (no 3-4 line wraps).
 
 ## D. Phone pages full-screen (0z) + picker picks
@@ -44,7 +44,7 @@ Tick each item and note its commit as it lands.
 - [ ] E1. Home redesign (0t, approved). Keep the web's Home button (owner: it's better).
 - [ ] E2. Now Playing layout C + A's buttons (0u), with the VU seek bar fitting.
 - [ ] E3. Downloads (0v): no page for non-admins on either app. Collections auto-fetch their songs on open.
-- [ ] E4. Radio (0s): themed stations on Home. Pull from Spotify if a key exists, else self-made or public sources. Plus live radio via radio-browser.info, nearest first by device country, with filters.
+- [ ] E4. Radio (0s): themed stations on Home. Pull from Spotify if a key exists, else self-made or public sources. Plus live radio via radio-browser.info, nearest first by device country, with filters. — DONE 03:30 web + phone (Radio page, station page, live radio); Home row still to add with E1.
 - [ ] E5. Recommendations per account from the server (0y). Rush skips and skipped favourites don't count. Data is backed up and never wiped.
 - [ ] E6. The download wait the owner reported (1a0). Hi-Res-first look-ahead is not a tap; find the 10 s.
 - [ ] E7. Soulseek: watch it. Pacing is live (670abc72), and the watchdog reattaches its network.

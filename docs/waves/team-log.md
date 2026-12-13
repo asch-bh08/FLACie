@@ -1,6 +1,12 @@
 # Team log (newest at the top; see TEAM.md)
 
 
+## 13 Dec 03:30 (overnight, local)
+- b149.55 released (APK + MSI, rebuilt MSI at 1.0.149.55) and web deployed 03:05 (rollback flacie-web:rollback-b14955): search picks A1-A5, one ⋯ menu on Now Playing (B), new song rows with the format pill / "+" (C).
+- Radio built on web (2ca1b88d) and phone (48ffd7a7): /radio themed stations + live radio from radio-browser.info (country first, genre chips), station page per canvas page 3, /api/radio/stations for the phone. Not deployed yet.
+- Emulator smoke 29/29 on the B+C build. Known old failure: 1x "menus open upwards" 6 px group width.
+- Next: phone Radio on the emulator, then D (phone pages), E1 Home (+ Radio row), E2-E7.
+
 ## 13 Dec 00:35 (overnight, queue 1a3)
 - Picker filled with Claude's picks (49 screens, every button), marked "Claude's pick": https://claude.ai/artifact/1DYVWcsHwCRA5LmgCsQATH. Build plan: docs/PLAN-2026-12-13-overnight.md.
 - Done: A1 plain format names (f097475a); A3 an unknown library cover no longer wins Top result (cd44ec92); A2 search 50/50 on web (29e60cb4), with songs under the Top result on the phone (36f33deb). Not deployed yet.

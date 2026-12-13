@@ -322,3 +322,12 @@ h2.section, .dv-h { font-size: var(--k-type-section); }
   .artist-grid > .card > .card-title, .genre-grid > .card > .card-title { align-self: end; margin: 0; }
   .artist-grid > .card > .card-sub, .genre-grid > .card > .card-sub { align-self: start; margin: 0; }
 }
+
+/* list pages on phones (plan D1, 13 Dec): no box or frame around the header or the songs, the stats two by two, their values never cut */
+@media (max-width: 600px) {
+  html:not(.old-playlist) .pl-page > .pl-hero { background: none !important; border: 0 !important; box-shadow: none !important; outline: 0; padding: 4px 0 8px; border-radius: 0; }
+  html:not(.old-playlist) .pl-page > .pl-hero::before, html:not(.old-playlist) .pl-page > .pl-hero::after, html:not(.old-playlist) .pl-page > .pl-hero > .pl-wash { display: none; }
+  html:not(.old-playlist) .pl-page .pl-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html:not(.old-playlist) .pl-page .pl-stats dd { white-space: normal; overflow: visible; text-overflow: clip; }
+  .pl-page .tracks { background: none !important; border: 0 !important; box-shadow: none !important; padding-left: 0; padding-right: 0; }
+}

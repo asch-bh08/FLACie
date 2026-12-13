@@ -52,7 +52,8 @@ public static class RadioStations
     }
     static readonly HashSet<string> Filler = ["radio", "playlist", "playlists", "songs", "music", "mix", "soundtrack", "ost", "all", "best", "the", "and", "of", "hits", "station", "stations", "full", "complete", "official", "vibes", "tracks", "in", "for", "by"];
 
-    /// <summary>Every song of the lists once: the most shared first, the library's a step ahead, then round-robin through the lists' own orders.</summary>
+    /// <summary>Every song of the lists once: the most shared first, then round-robin through the lists' own orders. Owning a song never moves it
+    /// up (owner, 13 Dec: a station is never steered by the library); [inLibrary] is kept for callers and ignored here.</summary>
     public static List<WebTrack> Pool(IReadOnlyList<WebPlaylist> lists, Func<string, string, bool> inLibrary)
     {
         var seen = new Dictionary<string, (WebTrack T, int Count, int Turn, bool Mine)>();
@@ -68,8 +69,8 @@ public static class RadioStations
                 if (seen.TryGetValue(k, out var had)) { seen[k] = had with { Count = had.Count + 1 }; continue; }
                 seen[k] = (t, 1, turn++, inLibrary(t.Title, t.Artist));
             }
-        // shared by more lists counts most; a song the library has counts as one list more (it plays at once)
-        return seen.Values.OrderByDescending(v => v.Count + (v.Mine ? 1 : 0)).ThenBy(v => v.Turn).Select(v => v.T).ToList();
+        // shared by more lists counts most
+        return seen.Values.OrderByDescending(v => v.Count).ThenBy(v => v.Turn).Select(v => v.T).ToList();
     }
 
     /// <summary>A station's songs as the player's queue: the library's file where it has the song (it plays at once, in lossless), the rest streamed

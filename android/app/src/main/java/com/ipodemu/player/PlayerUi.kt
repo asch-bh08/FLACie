@@ -195,6 +195,9 @@ class PlayerNav {
     val stack = mutableStateListOf<Screen>(Screen.Home)
     val top: Screen get() = stack.last()
     var nowPlaying by mutableStateOf(false)
+    /** Where the bar (or the chip, or Home's card) that opened Now Playing was, in the root: the player grows out of it and shrinks back into it
+     *  (owner, 13 Dec, motion pick 1B; openNowPlayingFrom). Kept between openings: the bar comes back to the same place. */
+    var npFrom: androidx.compose.ui.geometry.Rect? = null
     /** Which cover opened Now Playing (a row's or a card's id, see sharedCoverFrom); null = the mini player's. */
     var coverFrom by mutableStateOf<String?>(null)
     /** The list the screen on top is showing (a playlist, an album...): what a play from it reports as "Playing from". */
@@ -368,8 +371,15 @@ fun PlayerHost(nav: PlayerNav) {
     val edgePx = with(androidx.compose.ui.platform.LocalDensity.current) { 22.dp.toPx() }
     // Now Playing: edge only, or dragging the seek bar / swiping the cover counted as "back"
     val swipeZone = if (sb == 1 || nav.nowPlaying || app.prefs.swipeRowRight != 0) edgePx else 1e9f // iPhone-style: swipe right anywhere goes back (Now Playing keeps the edge, its cover swipes skip tracks)
+    // Now Playing opening, 0 -> 1 (owner, 13 Dec, motion pick 1B): it grows out of the bar on the mockup's curve while the page behind sinks, blurs
+    // and dims; closing is the reverse. One transition, so the player stays until it has shrunk back into the bar. Instant with Animations off
+    val npT = androidx.compose.animation.core.updateTransition(nav.nowPlaying, label = "nowPlaying")
+    val npP = npT.animateFloat({
+        if (!Tweaks.motion) androidx.compose.animation.core.snap() else tween(if (targetState) NpReveal.OPEN_MS else NpReveal.CLOSE_MS, easing = OpenEase)
+    }, label = "npOpen") { if (it) 1f else 0f }
     Box(
-        Modifier.fillMaxSize().edgeSwipeBack(backEnabled, swipeZone, { backDrag = it }) { if (nav.nowPlaying) nav.nowPlaying = false else nav.pop() },
+        // every touch-down is noted, so a menu opened by a ⋯ unfolds from that button (pick 3B)
+        Modifier.fillMaxSize().recordTaps().edgeSwipeBack(backEnabled, swipeZone, { backDrag = it }) { if (nav.nowPlaying) nav.nowPlaying = false else nav.pop() },
     ) {
         androidx.compose.animation.SharedTransitionLayout(Modifier.fillMaxSize()) {
         val sharedLayout = this
@@ -386,7 +396,7 @@ fun PlayerHost(nav: PlayerNav) {
         val rail = modern && NavRailRule.useRail(maxWidth.value, maxHeight.value)
         // under the full player the pages and the tab bar are hidden from screen readers too (TalkBack reached the covered tab bar, the walk saw it
         // as five unnamed buttons under Now Playing's slots, 2 Dec)
-        Row(Modifier.fillMaxSize().then(if (nav.nowPlaying) Modifier.clearAndSetSemantics { } else Modifier)) {
+        Row(Modifier.fillMaxSize().npSink(npP) { npT.currentState != npT.targetState }.then(if (nav.nowPlaying) Modifier.clearAndSetSemantics { } else Modifier)) {
         if (rail) NavRail(nav)
         Column(Modifier.weight(1f).fillMaxHeight().graphicsLayer { translationX = if (nav.nowPlaying) 0f else backDrag }) {
             Box(Modifier.weight(1f)) {
@@ -399,6 +409,8 @@ fun PlayerHost(nav: PlayerNav) {
                 androidx.compose.runtime.SideEffect { lastDepth.intValue = depth }
                 androidx.compose.runtime.key(nav.top) {
                     val start = remember { move.start }
+                    // a page come back to keeps its rows still (pick 4A: they cascade only on its first appearance)
+                    val back = remember { move == PageMove.BACK }
                     val p = remember { androidx.compose.animation.core.Animatable(if (start == PageMove.NONE.start) 1f else 0f) }
                     LaunchedEffect(Unit) { if (p.value < 1f) p.animateTo(1f, pageSpring()) }
                     Box(Modifier.fillMaxSize().graphicsLayer {
@@ -411,7 +423,7 @@ fun PlayerHost(nav: PlayerNav) {
                     }) {
                         // each screen on the back stack keeps its saved state (a list's scroll position), so Back returns to the same place in it
                         val key = "${nav.stack.size}:${nav.top}"
-                        stateHolder.SaveableStateProvider(key) { ScreenContent(nav.top, nav, snap) }
+                        androidx.compose.runtime.CompositionLocalProvider(LocalPageBack provides back) { stateHolder.SaveableStateProvider(key) { ScreenContent(nav.top, nav, snap) } }
                         // the song's chip at the top right while no header shows it (the page scrolled, or one without it, as Settings and Search)
                         if (modern) PinnedChip(snap, nav, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 14.dp, end = 12.dp))
                     }
@@ -439,12 +451,20 @@ fun PlayerHost(nav: PlayerNav) {
                 val miniState = remember { androidx.compose.animation.core.MutableTransitionState(false) }
                 // the bar folds down into the cover in the tabs (its ✕) and grows back out of it; otherwise it slides up and fades as before
                 val dockMove = remember { androidx.compose.runtime.mutableStateOf(false) }
-                if (miniState.targetState != showMini) { dockMove.value = docked || (miniState.currentState == false && app.ui.miniTuckedOnce); miniState.targetState = showMini }
+                // Now Playing growing out of the bar or shrinking back into it (pick 1B): the bar fades out under it, and back in as it lands
+                val npMove = remember { androidx.compose.runtime.mutableStateOf(false) }
+                if (miniState.targetState != showMini) {
+                    dockMove.value = docked || (miniState.currentState == false && app.ui.miniTuckedOnce)
+                    npMove.value = Tweaks.motion && npT.currentState != npT.targetState
+                    miniState.targetState = showMini
+                }
                 // toward the chip at the top right (it was the tab bar's middle)
                 val toDock = androidx.compose.ui.graphics.TransformOrigin(0.94f, -9f)
-                val enter = if (dockMove.value && Tweaks.motion) androidx.compose.animation.scaleIn(androidx.compose.animation.core.spring(0.62f, 420f), initialScale = .12f, transformOrigin = toDock) + androidx.compose.animation.fadeIn(tween(140))
+                val enter = if (npMove.value) androidx.compose.animation.fadeIn(tween(200, NpReveal.CLOSE_MS - 200))
+                    else if (dockMove.value && Tweaks.motion) androidx.compose.animation.scaleIn(androidx.compose.animation.core.spring(0.62f, 420f), initialScale = .12f, transformOrigin = toDock) + androidx.compose.animation.fadeIn(tween(140))
                     else slideInVertically(androidx.compose.animation.core.spring(0.8f, 380f)) { it } + androidx.compose.animation.fadeIn(tween(160))
-                val exit = if (dockMove.value && Tweaks.motion) androidx.compose.animation.scaleOut(tween(260, easing = androidx.compose.animation.core.FastOutLinearInEasing), targetScale = .1f, transformOrigin = toDock) + fadeOut(tween(220, 60))
+                val exit = if (npMove.value) fadeOut(tween(120))
+                    else if (dockMove.value && Tweaks.motion) androidx.compose.animation.scaleOut(tween(260, easing = androidx.compose.animation.core.FastOutLinearInEasing), targetScale = .1f, transformOrigin = toDock) + fadeOut(tween(220, 60))
                     else fadeOut(tween(160))
                 // the bar slides up from the bottom the first time a song starts (and when coming back from the full player); it fades out as the full player opens, the cover flies on
                 AnimatedVisibility(miniState, enter = enter, exit = exit) {
@@ -455,12 +475,16 @@ fun PlayerHost(nav: PlayerNav) {
         }
         }
         }
-        AnimatedVisibility(
-            nav.nowPlaying,
-            // the full player springs up (and the cover flies into it); instant with Animations off
-            enter = if (Tweaks.motion) slideInVertically(androidx.compose.animation.core.spring(0.9f, 380f)) { it } + fadeIn(tween(200)) else androidx.compose.animation.EnterTransition.None,
-            exit = if (Tweaks.motion) slideOutVertically(androidx.compose.animation.core.spring(1f, 520f)) { it } + fadeOut(tween(200)) else androidx.compose.animation.ExitTransition.None,
-        ) { Box(Modifier.graphicsLayer { translationX = backDrag }.focusProperties { canFocus = nav.sheet == null && nav.nameDialog == null }) {
+        // a cover flying from its card to the album page it opened, or home again (pick 2B)
+        CoverFlightLayer()
+        NpScrim(npP)
+        // the full player grows out of the bar that was tapped (pick 1B: npReveal; it was a slide up from the bottom) and its cover flies into the
+        // big one (sharedCover); closing shrinks it back into the bar. Nothing of its own moves in or out: npP is the whole of it
+        npT.AnimatedVisibility(
+            { it },
+            enter = androidx.compose.animation.EnterTransition.None,
+            exit = androidx.compose.animation.ExitTransition.None,
+        ) { Box(Modifier.npReveal(npP) { nav.npFrom }.graphicsLayer { translationX = backDrag }.focusProperties { canFocus = nav.sheet == null && nav.nameDialog == null }) {
             androidx.compose.runtime.CompositionLocalProvider(LocalPlayerNav provides nav, LocalSharedCover provides SharedCoverScope(sharedLayout, this@AnimatedVisibility)) { NowPlayingScreen(snap, nav) }
         } }
         // the full-screen player draws its menus in design I itself (LivingSleeve.DesignSheet)
@@ -1434,9 +1458,11 @@ fun AlbumCard(g: Group, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
     val focused by src.collectIsFocusedAsState()
     val spoken = remember(g.name) { g.name + (g.tracks.firstOrNull()?.let { t -> t.albumArtist.ifEmpty { t.artist } }?.takeIf { it.isNotEmpty() }?.let { ", $it" } ?: "") }
-    Column(modifier.clip(RoundedCornerShape(14.dp)).semantics(mergeDescendants = true) { contentDescription = spoken }.clickable(src, null, onClick = onClick).padding(4.dp)) {
+    // the cover flies from here to the album page's big one, and home again on Back (owner, 13 Dec, motion pick 2B)
+    val cover = rememberSpot()
+    Column(modifier.clip(RoundedCornerShape(14.dp)).semantics(mergeDescendants = true) { contentDescription = spoken }.clickable(src, null) { CoverFlights.launch(g.artKey, cover); onClick() }.padding(4.dp)) {
         // rounded covers with a soft shadow, as on the web's new look
-        ArtImage(g.artKey, Modifier.fillMaxWidth().aspectRatio(1f).pressLift(src).coverShadow(12.dp, 8.dp).border(if (focused) 3.dp else 0.dp, if (focused) sc.accent else Color.Transparent, RoundedCornerShape(12.dp)), corner = 12.dp)
+        ArtImage(g.artKey, Modifier.fillMaxWidth().aspectRatio(1f).spot(cover).coverFlightEnd(g.artKey, home = true).pressLift(src).coverShadow(12.dp, 8.dp).border(if (focused) 3.dp else 0.dp, if (focused) sc.accent else Color.Transparent, RoundedCornerShape(12.dp)), corner = 12.dp)
         KitTxt(g.name, KitStyle.SMALL, ipod = 14f, modifier = Modifier.padding(top = 8.dp), weight = FontWeight.SemiBold)
         KitTxt(g.tracks.firstOrNull()?.artist ?: "", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim)
         // (cover cards keep the tag only when there are several sources: under every cover on a shelf it is noise)
@@ -1546,6 +1572,8 @@ fun SongList(
     footer: (@Composable () -> Unit)? = null,
     /** Songs the library lacks shown in their place (an album's tracklist; owner, 13 Nov): the row index each one comes before (tracks.size: at the end). */
     missingBefore: Map<Int, List<Pair<String, String>>> = emptyMap(),
+    /** How the rows come in as the list opens: a page's usual cascade, or an album's slower rise after its cover has flown in (pick 2B). */
+    cascade: Cascade = Cascade.LIST,
 ) {
     val app = LocalApp.current
     if (tracks.isEmpty() && missing.isEmpty() && missingBefore.isEmpty()) { EmptyState("Nothing here yet"); return }
@@ -1566,7 +1594,7 @@ fun SongList(
     val entrance = rememberEntrance()
     val row: @Composable (Int, Track) -> Unit = { i, t ->
         val c = chosen
-        Box(Modifier.entranceRise(entrance, i)) {
+        Box(Modifier.entranceRise(entrance, i, cascade)) {
         TrackRow(t, nav, snap, showArt = showArt, index = if (numbered) i + 1 else null, sheetExtra = sheetExtra + SheetItem("Select songs", Glyph.CHECK, group = SongMenuGroups.MORE) { chosen = setOf(i) }, sheetExtraFor = sheetExtraFor, onPlay = {
             app.player.play(tracks, i, null, nav.playContext, nav.playContextId?.takeIf { it.first == nav.playContext }?.second)
         }, picked = c?.contains(i), onPick = c?.let { cur -> { chosen = if (i in cur) cur - i else cur + i } })
@@ -2049,6 +2077,8 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
     val missingBefore = remember(albumMissing, tracks) { missingPlaces(tracks, albumMissing) }
     // kept here, outside the list, so the cover and title rise in once as the page opens and not again when scrolled back to
     val entrance = rememberEntrance()
+    // opened by a cover that is flying in: the songs rise in after it, slower and further, one after another (owner, 13 Dec, motion pick 2B)
+    val rows = remember { if (d.kind == DetailKind.ALBUM && CoverFlights.flying(art, back = false)) Cascade.AFTER_FLIGHT else Cascade.LIST }
     // a playlist and Favourites in the web's playlist look (PlaylistLookUi.kt): covers on the rows (the songs come from many albums), a card, calm tags
     val listLook = LocalStyle.current.modern && (d.kind == DetailKind.USER || d.kind == DetailKind.FOLDER || d.kind == DetailKind.FAVORITES)
     val look = if (listLook) rememberPlaylistLook(art) else null
@@ -2084,10 +2114,10 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
                         DetailHeader(art, title, subtitle, info, tracks, nav, userId, kindLabel, djKey, since = entrance)
                         if (d.kind == DetailKind.ARTIST) ArtistAlbums(title, tracks, nav)
                     }
-                    SongList(tracks, nav, snap, showArt = listLook, numbered = !listLook, sheetExtraFor = userId?.let { id -> { t: Track -> playlistSongItems(app, id, t) } }, missing = missing, missingBefore = missingBefore, footer = recs)
+                    SongList(tracks, nav, snap, showArt = listLook, numbered = !listLook, sheetExtraFor = userId?.let { id -> { t: Track -> playlistSongItems(app, id, t) } }, missing = missing, missingBefore = missingBefore, footer = recs, cascade = rows)
                 }
             } else {
-                SongList(tracks, nav, snap, showArt = listLook, numbered = !listLook, sheetExtraFor = userId?.let { id -> { t: Track -> playlistSongItems(app, id, t) } }, missing = missing, missingBefore = missingBefore, footer = recs, header = {
+                SongList(tracks, nav, snap, showArt = listLook, numbered = !listLook, sheetExtraFor = userId?.let { id -> { t: Track -> playlistSongItems(app, id, t) } }, missing = missing, missingBefore = missingBefore, footer = recs, cascade = rows, header = {
                     // the card sits right under the top bar (owner, 26 Nov: wasted space above it)
                     Column(Modifier.padding(start = 16.dp, end = 16.dp, top = if (look != null) 0.dp else 16.dp, bottom = if (look != null) 0.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {   // (no gap under a playlist's card: the songs continue it, one card, owner 2 Dec)
                         DetailHeader(art, title, subtitle, info, tracks, nav, userId, kindLabel, djKey, since = entrance)
@@ -2310,7 +2340,8 @@ private fun DetailHeader(art: String?, title: String, line1: String, line2: Stri
         // an artist gets a round picture, as on the web; everything else the rounded square cover. The cover, the words and the buttons rise in
         // one after another as the page opens ([since]: when it opened; 0 leaves them still)
         if (kind == "Artist") ArtImage(art, Modifier.entranceRise(since, 0).fillMaxWidth(.62f).widthIn(max = (cap * .87f).dp).aspectRatio(1f).coverShadow(200.dp, 18.dp), corner = 200.dp, circle = true)
-        else ArtImage(art, Modifier.entranceRise(since, 0).fillMaxWidth(.7f).widthIn(max = cap.dp).aspectRatio(1f).coverShadow(22.dp, 18.dp), corner = 22.dp)
+        // the cover tapped on a card flies onto this one (pick 2B)
+        else ArtImage(art, Modifier.entranceRise(since, 0).fillMaxWidth(.7f).widthIn(max = cap.dp).aspectRatio(1f).albumHeaderCover(art, nav).coverShadow(22.dp, 18.dp), corner = 22.dp)
         Column(Modifier.entranceRise(since, 2), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (kind.isNotEmpty()) MonoLabel(kind)
             SerifTitle(title, size = DetailFit.titleSp(title.length > SleeveText.LONG_TITLE, cfg.fontScale), maxLines = 3)
@@ -2331,7 +2362,7 @@ private fun DetailHeader(art: String?, title: String, line1: String, line2: Stri
         if (tracks.isNotEmpty() && kind == "Album") Row(Modifier.fillMaxWidth().entranceRise(since, 5)) { KeepOfflineChip(tracks, nav, null, title, slot = Modifier.weight(1f)) }
     } else {
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        ArtImage(art, Modifier.size(104.dp), corner = 12.dp)
+        ArtImage(art, Modifier.size(104.dp).albumHeaderCover(art, nav), corner = 12.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             KitTxt(title, KitStyle.SECTION, ipod = 20f, weight = FontWeight.Bold, maxLines = 2)
             if (line1.isNotEmpty()) KitTxt(line1, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim)

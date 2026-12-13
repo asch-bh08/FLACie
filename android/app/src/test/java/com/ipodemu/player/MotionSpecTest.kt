@@ -15,9 +15,14 @@ class MotionSpecTest {
     @Test fun each_comes_after_the_one_before() {
         for (i in 1 until Moves.STAGGER_CAP) assertTrue("row $i", Moves.staggerDelay(i) > Moves.staggerDelay(i - 1))
     }
-    @Test fun the_whole_stagger_stays_within_350_ms() {
+    // owner, 13 Dec, motion pick 4A: 40 ms apart, only the first 12 (it was 16 within 350 ms)
+    @Test fun rows_come_40_ms_apart() {
+        for (i in 1 until Moves.STAGGER_CAP) assertEquals("row $i", 40, Moves.staggerDelay(i) - Moves.staggerDelay(i - 1))
+    }
+    @Test fun only_the_first_12_cascade() = assertEquals(12, Moves.STAGGER_CAP)
+    @Test fun the_whole_stagger_has_an_end() {
         for (i in 0..2000) assertTrue("row $i", Moves.staggerDelay(i) <= Moves.STAGGER_TOTAL_MS)
-        assertTrue(Moves.STAGGER_TOTAL_MS <= 350)
+        assertEquals(11 * 40, Moves.STAGGER_TOTAL_MS)
     }
     @Test fun rows_past_the_cap_come_with_the_last_one() {
         val last = Moves.staggerDelay(Moves.STAGGER_CAP - 1)

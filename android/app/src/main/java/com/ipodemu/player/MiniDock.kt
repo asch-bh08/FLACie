@@ -35,7 +35,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.ime
@@ -230,10 +232,32 @@ fun NowChip(snap: PlayerSnap, nav: PlayerNav?, modifier: Modifier = Modifier) {
     val frac = if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
     // Now Playing grows out of the chip too (owner, 13 Dec, motion pick 1B)
     val here = rememberSpot()
-    androidx.compose.foundation.layout.BoxWithConstraints(modifier.height(40.dp).spot(here).clip(RoundedCornerShape(20.dp))
+    // pull the chip down and the bar comes back out after the finger (owner, 13 Dec: "…"):
+    // past 60 dp, or a flick, and the bar is back; else the chip springs home. A tap and a hold stay the chip's own
+    val pull = remember { androidx.compose.animation.core.Animatable(0f) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.height(40.dp)
+        .graphicsLayer { translationY = pull.value; val g = 1f + (pull.value / density.density).coerceAtMost(120f) / 600f; scaleX = g; scaleY = g }
+        .pointerInput(Unit) {
+            val tracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
+            detectVerticalDragGestures(
+                onDragStart = { tracker.resetTracking() },
+                onVerticalDrag = { ch, dy -> tracker.addPosition(ch.uptimeMillis, ch.position); ch.consume(); scope.launch { pull.snapTo((pull.value + dy).coerceAtLeast(0f).let { if (it > 120.dp.toPx()) 120.dp.toPx() + (it - 120.dp.toPx()) * .3f else it }) } },
+                onDragEnd = {
+                    val back = pull.value > 60.dp.toPx() || (tracker.calculateVelocity().y > 1200f && pull.value > 24.dp.toPx())
+                    if (back) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); app.ui.tuckMini(false) }
+                    scope.launch { pull.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = .6f, stiffness = 380f)) }
+                },
+                onDragCancel = { scope.launch { pull.animateTo(0f) } })
+        }
+        .spot(here).clip(RoundedCornerShape(20.dp))
         .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(tone, Palette.surface)))
         .drawWithContent { drawContent(); drawRoundRect(main, cornerRadius = androidx.compose.ui.geometry.CornerRadius(20.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx())) }
-        .semantics { contentDescription = "${t.title} by ${t.artist}. Open Now Playing. Hold to ${if (snap.playing) "pause" else "play"}" }
+        .semantics {
+            contentDescription = "${t.title} by ${t.artist}. Open Now Playing. Hold to ${if (snap.playing) "pause" else "play"}"
+            this.customActions = listOf(androidx.compose.ui.semantics.CustomAccessibilityAction("Bring the bar back") { app.ui.tuckMini(false); true })
+        }
         .combinedClickable(
             // its cover flies up into Now Playing and back down into the chip when it closes (owner, 8 Dec: "…")
             onClick = { if (nav != null) { here.rect()?.let { nav.npFrom = it }; nav.openFromCover("chip") } else app.ui.requestNowPlaying() },

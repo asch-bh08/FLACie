@@ -122,10 +122,19 @@ window.flaciePip = (() => {
     const nxt = b?.dataset.pipNext || '';
     v.next.textContent = nxt ? 'Next: ' + nxt : ''; v.next.hidden = !nxt;
     v.play.innerHTML = audio.paused ? ICON.play : ICON.pause; v.play.setAttribute('aria-label', audio.paused ? 'Play' : 'Pause');
-    const dur = isFinite(audio.duration) ? audio.duration : 0;
-    v.seek.max = Math.max(1, Math.floor(dur)); v.seek.value = Math.floor(audio.currentTime || 0);
-    v.pos.textContent = fmt(audio.currentTime); v.dur.textContent = fmt(dur);
-    drawWave(v, dur > 0 ? audio.currentTime / dur : 0); drawRing(v, dur > 0 ? audio.currentTime / dur : 0);
+    // live radio: no seeking and no times, LIVE and "on air" as the bar's row (queue 1c9/1d0: the mini player matches the bar)
+    const live = path.startsWith('/api/radio/live/');
+    v.seek.disabled = live; v.seek.style.visibility = live ? 'hidden' : ''; v.wave.style.visibility = live ? 'hidden' : '';
+    if (live) {
+      v.pos.textContent = '● LIVE'; v.pos.style.color = '#e5484d'; v.d.querySelector('.mp-sep').textContent = ''; v.dur.textContent = 'on air';
+      drawRing(v, 1);
+    } else {
+      v.pos.style.color = ''; v.d.querySelector('.mp-sep').textContent = '/';
+      const dur = isFinite(audio.duration) ? audio.duration : 0;
+      v.seek.max = Math.max(1, Math.floor(dur)); v.seek.value = Math.floor(audio.currentTime || 0);
+      v.pos.textContent = fmt(audio.currentTime); v.dur.textContent = fmt(dur);
+      drawWave(v, dur > 0 ? audio.currentTime / dur : 0); drawRing(v, dur > 0 ? audio.currentTime / dur : 0);
+    }
     // the buttons follow the bar's: on/off, the repeat mode, the heart
     for (const name of ['shuffle', 'repeat', 'heart', 'dj', 'mic', 'max']) {
       const src = ctl(name), mine = v.d.querySelector(`[data-do="${name}"]`);

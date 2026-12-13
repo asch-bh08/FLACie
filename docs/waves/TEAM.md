@@ -55,6 +55,7 @@ Nothing is "known" until it's in one of these and pushed. A chat is not a record
    BY EYE against "What the owner would say" below, not just with automated tests. Morning report: screenshots (phone 390 + PC 1920) and
    the commit, so the owner can say yes or revert it.
 5. Never change frank's or Proxmox's config, Jellyfin, slskd settings or the library files without an OK in the queue.
+5b. Never stop to wait for the owner: no question dialogs at night. Anything that truly needs them goes under "Needs the owner" in the morning report, and you carry on.
 6. Unclear, or the fix needs a guess: skip it, write why in the queue, and move on.
    **Night of 13-14 Dec (queue 1c8): the owner would "rather have something than nothing".** Don't skip: make the call using
    "What the owner would do" below, build it, check it properly, and put it under **"Guesses: keep or revert?"** in the morning

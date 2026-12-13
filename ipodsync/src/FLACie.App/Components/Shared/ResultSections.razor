@@ -180,11 +180,15 @@ else
    Artists, Albums and Playlists (yours, then the ready-made ones); the page puts the catalog last. With no Top result (a genre, "2010s") the
    ready-made playlists are the answer and stay first, like Spotify's (owner, 2 Nov). *@
 var hasHero = only == "" && (heroArtist || heroAlbum || heroPlaylist || heroSong is not null || catHero is not null);
+var sideSongs = ranked && hasHero && Shows("songs") && (SongsList is not null || songs.Count > (heroSong is null ? 0 : 1));
 var listSongs = only == "" && heroSong is not null && hasHero ? songs.Where(t => t.Path != heroSong.Path).ToList() : songs; var listShown = Math.Min(shown, listSongs.Count);
 @if (Made.Count > 0 && only == "" && !hasHero) { @MadeRow }
 @if (hasHero)
 {
-    <div class="sr-top-pair">
+    @* owner, 12 Dec ("…"): Spotify's search: the Top result
+       and the first songs side by side (one column on a narrow screen, the songs straight under it); every song is one tap away in the Songs view,
+       so there is never a second songs list (owner, 11 Dec) *@
+    <div class="sr-top-pair @(sideSongs ? "both" : "")">
     <section aria-label="Top result" class="sr-section sr-best-section">
         <h2 class="section k-section">Top <i>result</i></h2>
         @if (heroArtist && topArtist is not null)
@@ -263,6 +267,15 @@ var listSongs = only == "" && heroSong is not null && hasHero ? songs.Where(t =>
             </div>
         }
     </section>
+    @if (sideSongs)
+    {
+        <section aria-label="Songs" class="sr-section sr-side-songs">
+            <h2 class="section k-section"><i>Songs</i></h2>
+            @if (SongsList is not null) { @SongsList(new(listSongs.Take(listShown).ToList(), SideRows)) }
+            else { <TrackList Tracks="listSongs.Take(SideRows).ToList()" PlayContext="@context" Single="true" ThumbSize="48" KindTag="Song" Owned="true" /> }
+            <button class="k-btn-sm sr-more" data-testid="see-all-songs" @onclick='() => PickKind("songs")'>See all songs</button>
+        </section>
+    }
     </div>
 }
 @* owner, 11 Dec 10:40, "hierarchy": a search is the Top result, then the most relevant other kinds for what was typed (an artist's albums, a song's
@@ -276,7 +289,7 @@ var listSongs = only == "" && heroSong is not null && hasHero ? songs.Where(t =>
         else if (kind == "albums") { @AlbumsRow(albums, ranked) @KindsExtra }
         else if (kind == "playlists") { @PlaylistsRow(plays, hasHero || Made.Count == 0) }
     }
-    @SongsSection(listSongs, listShown, moreSongs, context, ranked)
+    @if (!sideSongs) { @SongsSection(listSongs, listShown, moreSongs, context, ranked) }
 }
 else
 {
@@ -307,7 +320,7 @@ else
         if (!((listSongs.Count > 0 || moreSongs.Count > 0 || (SongsList is not null && ranked)) && Shows("songs"))) return;
         __b.AddContent(0, (RenderFragment)(@<section aria-label="Songs" class="sr-section">
             <h2 class="section k-section">@((MarkupString)(ranked ? "<i>Songs</i>" : "Recently added <i>songs</i>"))</h2>
-            @if (SongsList is not null && ranked) { @SongsList(listSongs.Take(listShown).ToList()) }
+            @if (SongsList is not null && ranked) { @SongsList(new(listSongs.Take(listShown).ToList(), int.MaxValue)) }
             else if (listSongs.Count > 0) { <TrackList Tracks="listSongs.Take(listShown).ToList()" PlayContext="@context" Single="true" ThumbSize="48" KindTag="@(ranked ? "Song" : null)" Owned="@ranked" /> }
             @if (moreSongs.Count > 0) { <div data-testid="more-songs"><TrackList Tracks="moreSongs.ToList()" PlayContext="@context" Single="true" ThumbSize="48" KindTag="Song" Owned="true" /></div> }
             @if (listSongs.Count > listShown)
@@ -401,7 +414,12 @@ else
     [Parameter] public IReadOnlyList<string> CatalogArtists { get; set; } = [];
     [Parameter] public RenderFragment<int>? CatalogTop { get; set; }
     /// <summary>Search's one list (owner, 10 Dec): given the library's songs for the Songs section, it draws them mixed with the outside ones.</summary>
-    [Parameter] public RenderFragment<IReadOnlyList<Track>>? SongsList { get; set; }
+    /// <summary>The library's found songs and how many rows to draw: the page mixes the catalog's in first, then cuts (so the side list beside
+    /// the Top result and the Songs view show the same order).</summary>
+    public sealed record SongSlice(IReadOnlyList<Track> Mine, int Take);
+    [Parameter] public RenderFragment<SongSlice>? SongsList { get; set; }
+    /// <summary>Songs beside the Top result on a wide screen, under it on a narrow one (owner, 12 Dec: "…").</summary>
+    const int SideRows = 5;
     /// <summary>Shown right under that row (the Playlists filter's genres and its lists, when it is on).</summary>
     [Parameter] public RenderFragment? UnderKinds { get; set; }
     [Parameter] public bool ShowEmpty { get; set; } = true;

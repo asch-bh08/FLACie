@@ -319,11 +319,13 @@ else
     /// <summary>Search's one list (owner, 10 Dec: "…"): the library's songs and the
     /// catalog's in one list by how well each matches (<see cref="MixedResults"/>), the library's marked with a tick and "…"
     /// (mark B). The library's rows come at once; the catalog's slot in when they come, under the first rows already on screen, so nothing jumps.</summary>
-    RenderFragment<IReadOnlyList<Track>> MixedSongs => mine =>
+    RenderFragment<ResultSections.SongSlice> MixedSongs => slice =>
     {
+        var mine = slice.Mine;
         var outside = SearchLayout.FoldCopies(ShownWebSongs().Where(x => Lib.Find(x.Title, x.Artist) is null), x => x.Title, askedSong).Shown;
         var merged = MixedResults.Merge<object>(q, mine, outside, o => o is Track t ? (t.Title, t.Artist, t.Album) : o is CatalogSong c ? (c.Title, c.Artist, c.Album) : ("", "", ""), pinned, o => o is Track t ? t.DurationMs : o is CatalogSong c ? c.DurationMs : 0);
         if (webSongs.Count == 0 && pinned.Count == 0) pinned = merged.Take(3).Select(r => r.Key).ToList();
+        if (slice.Take < merged.Count) merged = merged.Take(slice.Take).ToList();
         return @<div class="sr-mixed" data-testid="mixed-songs">
             @foreach (var run in Runs(merged))
             {

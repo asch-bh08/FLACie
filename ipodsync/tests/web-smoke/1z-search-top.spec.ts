@@ -88,7 +88,15 @@ test.describe.serial('the song asked for is the Top result', () => {
     // owner, 11 Dec "hierarchy": the other kinds (this song's versions, playlists) under the Top result, then the one Songs list, the catalog's
     // leftovers last
     expect(order.indexOf('Playlists')).toBeGreaterThan(order.indexOf('Top result'));
-    expect(order.indexOf('Songs')).toBeGreaterThan(order.indexOf('Playlists'));
+    // owner, 12 Dec ("…"): the songs sit beside the Top result, half each, on the first screen
+    expect(order[1]).toBe('Songs');
+    const sb = (await page.getByRole('region', { name: 'Songs', exact: true }).boundingBox())!, tb0 = (await top.boundingBox())!;
+    expect(sb.x).toBeGreaterThanOrEqual(tb0.x + tb0.width - 2);
+    expect(Math.abs(sb.y - tb0.y)).toBeLessThan(40);
+    expect(sb.width).toBeGreaterThan(tb0.width * 0.8);
+    expect(await page.getByRole('region', { name: 'Songs', exact: true }).locator('.track').count()).toBeLessThanOrEqual(5);
+    // every song one tap away: See all songs opens the Songs view (one list, never Songs + More songs)
+    await expect(page.getByTestId('see-all-songs')).toBeVisible();
     expect(order[order.length - 1]).toBe('More to play');
     const lists = page.getByRole('region', { name: 'Playlists' });
     await expect(lists.locator('.card', { hasText: list })).toBeVisible();
@@ -109,6 +117,9 @@ test.describe.serial('the song asked for is the Top result', () => {
     await fold.click();
     await expect(dl.locator('.sr-copies-list .track').first()).toBeVisible();
     expect(await noSideScroll(page)).toBe(true);
+    await page.getByTestId('see-all-songs').click();
+    await expect(page.getByRole('radiogroup', { name: 'Show only' }).getByRole('radio', { name: 'Songs' })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByRole('region', { name: 'Songs', exact: true }).locator('.track-title', { hasText: 'Heads Will Roll Tonight' })).toBeVisible();
   });
 
   test('"heads will roll" at 390 px: the same order, no side scroll, and the More to play chip shows only the catalog', async ({ page }) => {
@@ -123,6 +134,8 @@ test.describe.serial('the song asked for is the Top result', () => {
     if (SHOTS) await page.screenshot({ path: path.join(shotDir, `web-390-${SHOTS}.png`), fullPage: true });
     const order = await regions(page);
     expect(order[0]).toBe('Top result');
+    // the songs straight under the Top result (owner, 12 Dec: no scrolling far to see songs)
+    expect(order[1]).toBe('Songs');
     expect(order[order.length - 1]).toBe('More to play');
     // owner, 26 Nov: narrow, the Top result is first and full width, the playlists stacked under it
     const tb = (await top.boundingBox())!, vw = page.viewportSize()!.width;

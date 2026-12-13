@@ -349,6 +349,23 @@ fun sleepStatus(app: com.ipodemu.App): String {
     }
 }
 
+/** The sound, as the web ⋯ menu's Sound (owner, 12 Dec: one menu, the same options on both): even out volume and the fade between songs. */
+fun soundLabel(app: com.ipodemu.App): String {
+    val p = app.prefs
+    return if (p.levelVolume && p.fadeSecs > 0) "even out, fade ${p.fadeSecs} s" else if (p.levelVolume) "even out" else if (p.fadeSecs > 0) "fade ${p.fadeSecs} s" else "default"
+}
+
+fun soundSheet(app: com.ipodemu.App): SheetSpec {
+    val p = app.prefs
+    return SheetSpec("Sound", soundLabel(app), listOf(
+        SheetItem(if (p.levelVolume) "Even out volume  (on)" else "Even out volume", if (p.levelVolume) Glyph.CHECK else Glyph.VOLUME, selected = p.levelVolume) {
+            p.levelVolume = !p.levelVolume; app.player.applyLeveling()
+        },
+    ) + com.ipodemu.playback.FadeBetween.CHOICES.map { n ->
+        SheetItem(if (n == 0) "No fade between songs" else "Fade $n s between songs", Glyph.WAVE, selected = p.fadeSecs == n) { p.fadeSecs = n; app.player.applyFade() }
+    })
+}
+
 fun speedSheet(app: com.ipodemu.App): SheetSpec {
     val cur = app.player.speed
     return SheetSpec("Playback speed", com.ipodemu.playback.SpeedPolicy.label(cur) + (if (cur != 1f) " (kept for this item)" else ""), com.ipodemu.playback.SpeedPolicy.STEPS.map { s ->

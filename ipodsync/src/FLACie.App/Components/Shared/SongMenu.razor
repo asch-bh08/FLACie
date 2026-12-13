@@ -96,6 +96,9 @@
     [Parameter] public Action? OnNever { get; set; }
     /// <summary>Choosing several songs; only lists that can do it offer it.</summary>
     [Parameter] public Action? OnSelect { get; set; }
+    /// <summary>The sub-menu to open with (the row's "+": "pl", add to a playlist).</summary>
+    [Parameter] public string StartSub { get; set; } = "";
+    protected override void OnInitialized() { base.OnInitialized(); sub = StartSub; }
     [Inject] IDownloads Downloads { get; set; } = default!;
     [Inject] Toasts Toast { get; set; } = default!;
     [Inject] Sharing Sharing { get; set; } = default!;

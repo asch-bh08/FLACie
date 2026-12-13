@@ -133,13 +133,14 @@ test.describe('phone (390 x 844)', () => {
     await expect(page.locator('.ls')).toHaveClass(/panel-open/);
   });
 
-  test('rating, speed, sleep and sound stay reachable behind one Options button', async ({ page }) => {
-    await expect(page.locator('.ls-toolset')).toBeHidden();
-    await page.getByRole('button', { name: 'Options', exact: true }).click();
-    await expect(page.locator('.ls-toolset button[aria-label^="Rating:"]')).toBeVisible();
-    await expect(page.locator('.ls-toolset button[aria-label^="Speed:"]')).toBeVisible();
-    await expect(page.locator('.ls-toolset button[aria-label^="Sleep timer:"]')).toBeVisible();
-    await expect(page.locator('.ls-toolset button[aria-label^="Sound:"]')).toBeVisible();
+  // owner, 12 Dec: the Options button is gone; rating, speed, sleep, sound and the equaliser are rows of the one ⋯ menu, as on the phone
+  test('rating, speed, sleep, sound and the equaliser are in the one ⋯ menu; no Options button', async ({ page }) => {
+    await expect(page.getByRole('button', { name: 'Options', exact: true })).toHaveCount(0);
+    await page.locator('.ls-more-btn:visible').first().click();
+    const m = page.locator('.np-menu.nps:not(.m-ghost)');
+    for (const n of [/^Rate…/, /^Speed/, /^Sleep timer/, /^Sound/, /^Equaliser/]) await expect(m.getByRole('menuitem', { name: n })).toBeVisible();
+    await m.getByRole('menuitem', { name: /^Equaliser/ }).click();
+    await expect(m.getByRole('group', { name: 'Equaliser' }).locator('input[type=range]')).toHaveCount(5);
   });
 });
 
@@ -394,7 +395,6 @@ test.describe('the full-screen player bar on a PC', () => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 1440, height: 900 });
     await signIn(page); await openPlayer(page);
-    await expect(page.locator('.ls-toolset')).toBeHidden();
     // since 10 Dec the dock's volume is the bar's own control (.vol inside the Sound tile)
     const tr = (await page.locator('.ls-transport').boundingBox())!;
     const left = (await page.locator('.ls-dock-l').boundingBox())!, right = (await page.locator('.ls-tiles').boundingBox())!;

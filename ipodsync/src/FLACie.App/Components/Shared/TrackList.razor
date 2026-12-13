@@ -16,19 +16,23 @@
             }
             <button class="track-main" data-np="@(now && Player.Playing)" @onclick="e => Main(e, idx)" aria-label="@(selecting ? "Tick " + t.Title : "Play " + t.Title + " by " + t.Artist)">
                 @if (Numbered) { <span class="track-no">@(t.TrackNo > 0 ? t.TrackNo : idx + 1)</span> }
-                else if (Owned) { <span class="own-cover"><Cover ArtKey="@(ArtFor?.Invoke(t) ?? Art.KeyFor(t))" Size="@ThumbSize" /><span class="own-tick" aria-hidden="true"><Icon Name="check" Size="11" /></span></span> }
                 else { <Cover ArtKey="@(ArtFor?.Invoke(t) ?? Art.KeyFor(t))" Size="@ThumbSize" /> }
                 <span class="track-text">
                     <span class="track-title">@Lib.DisplayTitle(t)</span>
                     @* the meaningful tags again, before the artist: a playlist on a phone shows them here instead of beside the time (design-i-playlists.css), as the phone app does *@
-                    <span class="track-sub">@if (Owned) { <span class="own-line">In your library<span aria-hidden="true"> · </span></span> }@if (KindTag is { Length: > 0 }) { <span class="kind-tag">@KindTag</span> }@if (fmt == "HI-RES") { <span class="track-tag hires">✦ Hi-Res</span> }@if (t.Source == TrackSource.Cloud) { <span class="track-tag cloud">@SourceLabel.Short(t.Source)</span> }@if (t.Source != TrackSource.Cloud && !Owned) { <span class="track-src" aria-hidden="true">@SourceLabel.Short(t.Source)</span> }@t.Artist@(ShowAlbum && t.Album.Length > 0 ? " · " + t.Album : "")@(t.Year > 0 ? " · " + t.Year : "")</span>
+                    <span class="track-sub">@if (KindTag is { Length: > 0 }) { <span class="kind-tag">@KindTag</span> }@if (fmt == "HI-RES") { <span class="track-tag hires">✦ Hi-Res</span> }@if (t.Source == TrackSource.Cloud) { <span class="track-tag cloud">@SourceLabel.Short(t.Source)</span> }@if (t.Source != TrackSource.Cloud && !Owned) { <span class="track-src" aria-hidden="true">@SourceLabel.Short(t.Source)</span> }@t.Artist@(ShowAlbum && t.Album.Length > 0 ? " · " + t.Album : "")@(t.Year > 0 ? " · " + t.Year : "")</span>
                     <DownloadTag Session="Session" Artist="@t.Artist" Title="@t.Title" Track="t" />
                 </span>
             </button>
             <span class="pills">
                 @* search is one catalog (owner, 11 Dec): no "Jellyfin" chip on its rows, only "…" *@
+                @* a streamed song says so; a library song's mark is its format with a tick, ONE pill in the format's colour (owner, 12 Dec: "…", "…", the same colour on every page, platform and theme: --k-fmt-*). Search has no "Jellyfin" chip (11 Dec). *@
                 @if (!Owned) { <span class="badge @t.Source.ToString().ToLowerInvariant()" title="@(t.Source == TrackSource.Cloud ? SourceLabel.StreamingHint : "Where this song is played from")">@SourceLabel.Short(t.Source)</span> }
-                @if (fmt.Length > 0) { <span class="badge fmt @(fmt == "HI-RES" ? "hires" : MediaInfo.LosslessCodecs.Contains(fmt.ToLowerInvariant()) ? "lossless" : "")" title="@(fmt == "HI-RES" ? "Hi-Res: lossless at more than CD quality" : "File format")">@(fmt == "HI-RES" ? "✦ Hi-Res" : fmt)</span> }
+                @if (fmt.Length > 0)
+                {
+                    var fk = fmt == "HI-RES" ? "hires" : MediaInfo.LosslessCodecs.Contains(fmt.ToLowerInvariant()) ? "lossless" : "lossy";
+                    <span class="badge fmt k-own @fk" title="@(fmt == "HI-RES" ? "In your library, Hi-Res: lossless at more than CD quality" : "In your library, " + fmt)">@(fmt == "HI-RES" ? "✦ Hi-Res" : fmt)@if (t.Source != TrackSource.Cloud) { <Icon Name="check" Size="11" /> }</span>
+                }
             </span>
             @if (ShowVersions && Lib.OtherVersions(t) is { Count: > 0 } vers && Lib.Find(t.Title, t.Artist)?.Path == t.Path)
             {
@@ -39,10 +43,12 @@
             @if (Hearts) {
             <button class="icon-btn @(Session.IsFavorite(t) ? "on" : "")" @onclick="() => { Toast.Hearted(Session, t, SaveProfile); }" aria-label="@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")" title="@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")"><Icon Name="@(Session.IsFavorite(t) ? "heart-fill" : "heart")" /></button>
             }
-            <button class="icon-btn" @onclick="() => { menu = menu == idx ? -1 : idx; }" aria-label="More for @t.Title" aria-expanded="@((menu == idx) ? "true" : "false")" title="More for @t.Title"><Icon Name="more" /></button>
+            @* the small rounded "+" (owner, 12 Dec: "…"): add to a playlist *@
+            <button class="k-plus" @onclick="() => { plusMenu = menu != idx || !plusMenu; menu = plusMenu ? idx : -1; }" aria-label="Add @t.Title to a playlist" title="Add to a playlist"><Icon Name="plus" Size="14" /></button>
+            <button class="icon-btn" @onclick="() => { plusMenu = false; menu = menu == idx ? -1 : idx; }" aria-label="More for @t.Title" aria-expanded="@((menu == idx) ? "true" : "false")" title="More for @t.Title"><Icon Name="more" /></button>
             @if (menu == idx)
             {
-                <SongMenu Song="t" OnClose="() => menu = -1" OnSelect="() => StartSelecting(idx)" OnNever="() => gone.Add(t.Path)"
+                <SongMenu Song="t" StartSub="@(plusMenu ? "pl" : "")" OnClose="() => { menu = -1; plusMenu = false; }" OnSelect="() => StartSelecting(idx)" OnNever="() => gone.Add(t.Path)"
                           OnMove="OnMove is null ? null : d => OnMove(idx, idx + d)" OnMoveTop="OnMove is null ? null : () => OnMove(idx, 0)" CanMoveUp="@(idx > 0)" CanMoveDown="@(idx < Tracks.Count - 1)"
                           OnRemove="OnRemove is null ? null : () => OnRemove(idx)" />
             }
@@ -71,6 +77,7 @@
     </section>
 }
 @code {
+    bool plusMenu;
     [Parameter] public IReadOnlyList<Track> Tracks { get; set; } = [];
     /// <summary>F26.6: songs of an import not in the library yet, greyed in their place with their live state; they can't be played.</summary>
     [Parameter] public IReadOnlyList<WaitingSong>? Waiting { get; set; }

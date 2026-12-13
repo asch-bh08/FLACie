@@ -531,6 +531,16 @@ private fun TinySpin(modifier: Modifier, color: Color) {
 /** mark B's green (the web's .own-tick, #4ee0a1) */
 private val OwnGreen = Color(0xFF4EE0A1)
 
+/** The library mark's colour (owner, 12 Dec, option 6: a round tick on the cover's corner in the format's colour, the web's "FLAC ✓" pill colours from
+ *  the shared tokens): Hi-Res gold, lossless green, lossy blue; null for a song that is not in the library (streamed). */
+internal fun libraryMarkColour(t: Track): Color? {
+    if (t.source == com.ipodemu.library.TrackSource.CLOUD) return null
+    if (t.hiRes) return KitTokens.fmtHiRes
+    val facts = AudioFacts.of(t)
+    val lossless = facts?.lossless ?: (t.filePath.ifEmpty { t.path }.substringAfterLast('.', "").lowercase() in setOf("flac", "alac", "wav", "aiff", "aif", "ape", "wv", "dsf", "dff"))
+    return if (lossless) KitTokens.fmtLossless else KitTokens.fmtLossy
+}
+
 @Composable
 fun TrackRow(
     t: Track, nav: PlayerNav, snap: PlayerSnap, onPlay: () -> Unit, modifier: Modifier = Modifier,
@@ -591,8 +601,9 @@ fun TrackRow(
                 if (isCurrent) Box(Modifier.fillMaxSize().background(Color(0x66000000)), contentAlignment = Alignment.Center) {
                     EqualizerBars(Modifier.size(22.dp), snap.playing, Color.White)
                 }
-                if (owned) Box(Modifier.align(Alignment.BottomEnd).offset(4.dp, 4.dp).size(18.dp).clip(CircleShape).background(sc.bottom).padding(2.dp)
-                    .clip(CircleShape).background(OwnGreen), contentAlignment = Alignment.Center) {
+                val mark = remember(t, AudioFacts.version) { libraryMarkColour(t) }
+                if (mark != null) Box(Modifier.align(Alignment.BottomEnd).offset(4.dp, 4.dp).size(18.dp).clip(CircleShape).background(sc.bottom).padding(2.dp)
+                    .clip(CircleShape).background(mark).semantics { contentDescription = "In your library" }, contentAlignment = Alignment.Center) {
                     GlyphIcon(Glyph.CHECK, Modifier.size(10.dp), Color(0xFF0F1014))
                 }
             } else if (index != null) {
@@ -605,7 +616,11 @@ fun TrackRow(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // on the phone for listening without signal (a dim mark while it is still on its way)
                 DownloadedMark(t.path, 15.dp)
-                if (fav && !LocalNoHearts.current) GlyphIcon(Glyph.HEART_FILLED, Modifier.size(18.dp), sc.accent)
+                // the heart and the small rounded "+" on every row, as the web's (owner, 12 Dec, 0r: mark, time, heart, +, ⋯)
+                if (!LocalNoHearts.current && showMenu) Box(Modifier.size(36.dp).clip(CircleShape).semantics { contentDescription = if (fav) "Remove from favourites" else "Add to favourites" }
+                    .clickable { app.userData.toggleFavorite(t) }, contentAlignment = Alignment.Center) {
+                    GlyphIcon(if (fav) Glyph.HEART_FILLED else Glyph.HEART, Modifier.size(18.dp), if (fav) sc.accent else rowDim())
+                } else if (fav && !LocalNoHearts.current) GlyphIcon(Glyph.HEART_FILLED, Modifier.size(18.dp), sc.accent)
                 if (look != null) {
                     // only what says something: Hi-Res, and Streaming (a song not filed into the library yet); a phone puts them before the artist
                     // search is one catalog (owner, 11 Dec): a row marked "…" has no "Jellyfin" chip
@@ -616,6 +631,10 @@ fun TrackRow(
                 }
                 // times are DM Mono in design I, so the columns of digits line up
                 if (t.durationMs > 0 && showTime && showMenu) { val d = remember(t.durationMs) { fmtTime(t.durationMs) }; if (LocalStyle.current.modern) MonoLabel(d, size = 12.5f, color = rowDim(), upper = false) else KitTxt(d, KitStyle.SMALL, ipod = 13f, color = rowDim()) }
+                if (showMenu && picked == null) Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(KitTokens.glassFill).border(1.dp, KitTokens.glassRim, RoundedCornerShape(8.dp))
+                    .semantics { contentDescription = "Add ${t.title} to a playlist" }.clickable { nav.sheet = playlistPicker(app, nav, t) }, contentAlignment = Alignment.Center) {
+                    GlyphIcon(Glyph.PLUS, Modifier.size(14.dp), rowDim())
+                }
                 val moreLabel = remember(t.title) { "More options for ${t.title}" }
                 if (showMenu) Box(Modifier.size(44.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = moreLabel }.clickable { openTrackSheet(app, nav, t, sheetExtra + (sheetExtraFor?.invoke(t) ?: emptyList())) }, contentAlignment = Alignment.Center) {
                     GlyphIcon(Glyph.MORE, Modifier.size(22.dp), rowDim())
@@ -631,10 +650,8 @@ fun TrackRow(
             val sub = remember(t.artist, t.album, kind, dropAlbum) { NoCut.songLine(kind, t.artist, t.album, dropAlbum) }
             val tooLong = remember(t.path, kind) { { dropAlbum = true } }
             val lead = look != null && narrow && Tweaks.badges
-            if (owned) Row(verticalAlignment = Alignment.CenterVertically) {
-                KitTxt("In your library" + if (sub.isNotEmpty()) " · " else "", KitStyle.SMALL, ipod = 13f, color = OwnGreen, weight = FontWeight.SemiBold)
-                if (sub.isNotEmpty()) KitTxt(sub, KitStyle.SMALL, ipod = 13f, modifier = Modifier.weight(1f), color = if (hi) Color(0xDDFFFFFF) else sc.onBgDim, onTooLong = tooLong)
-            } else if (lead) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (owned) { if (sub.isNotEmpty()) KitTxt(sub, KitStyle.SMALL, ipod = 13f, color = if (hi) Color(0xDDFFFFFF) else sc.onBgDim, onTooLong = tooLong) }
+            else if (lead) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (hiRes) PlTag("✦ Hi-Res", TagKind.HIRES, small = true)
                 if (cloud) PlTag(com.ipodemu.library.SourceLabel.badge(t.source), TagKind.CLOUD, small = true) else SourceBadge(t.source, compact = true)
                 if (sub.isNotEmpty()) KitTxt(sub, KitStyle.SMALL, ipod = 13f, modifier = Modifier.weight(1f), color = if (hi) Color(0xDDFFFFFF) else sc.onBgDim, onTooLong = tooLong)

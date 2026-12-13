@@ -19,6 +19,7 @@
   --k-space-page: 32px; --k-space-section: 40px; --k-space-card: 16px; --k-gap-1: 4px; --k-gap-2: 8px; --k-gap-3: 12px; --k-gap-4: 16px; --k-gap-5: 24px;
   --k-touch: 48px; --k-title-size: 34px; --k-section-size: 26px; --k-body: 15px; --k-small: 13px; --k-label-size: 11px; --k-label-track: 0.12em;
   --k-chip-px: 16px; --k-chip-gap: 8px; --k-chip-text: 15px; --k-chip-icon: 18px; --k-row-gap: 12px; --k-r-row: 16px; --k-row-px: 8px; --k-glass: #ffffff0f; --k-rim: #ffffff24;
+  --k-fmt-hires: #ffc857; --k-fmt-lossless: #4ee0a1; --k-fmt-lossy: #5aa9ff;
   --t-r-toggle: 16px; --t-r-skip: 18px; --t-r-play: 22px; --t-on-tint: 22%;
   --k-btn: 56px; --k-btn-sm: 44px; --k-slot: 60px; --k-icon: 52px; --k-row: 72px; --k-row-cover: 52px;
     --t-toggle-w: 48px; --t-toggle-h: 48px; --t-skip-w: 64px; --t-skip-h: 56px; --t-play-w: 88px; --t-play-h: 68px; --t-icon: 24px; --t-play-icon: 30px;
@@ -289,3 +290,13 @@ h2.section, .dv-h { font-size: var(--k-type-section); }
 [data-roll] { text-overflow: clip !important; }
 [data-roll="on"] { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent); }
 [data-roll="wrap"] { white-space: normal !important; overflow-wrap: break-word; }
+/* the library mark on every song row (owner, 12 Dec, 0r): ONE pill, the format and a tick, in the format's colour from the shared tokens
+   (Hi-Res gold, lossless green, lossy blue), the same on every page and theme; a song not in the library has none */
+.badge.fmt.k-own.k-own { display: inline-flex; align-items: center; gap: 3px; background: color-mix(in srgb, var(--k-fmt-lossy) 16%, transparent) !important; color: var(--k-fmt-lossy) !important; border: 1px solid color-mix(in srgb, var(--k-fmt-lossy) 40%, transparent) !important; }
+.badge.fmt.k-own.k-own.lossless { background: color-mix(in srgb, var(--k-fmt-lossless) 16%, transparent) !important; color: var(--k-fmt-lossless) !important; border-color: color-mix(in srgb, var(--k-fmt-lossless) 40%, transparent) !important; }
+.badge.fmt.k-own.k-own.hires { background: color-mix(in srgb, var(--k-fmt-hires) 18%, transparent) !important; color: var(--k-fmt-hires) !important; border-color: color-mix(in srgb, var(--k-fmt-hires) 45%, transparent) !important; box-shadow: none !important; }
+.badge.fmt.k-own svg { flex: none; }
+/* the row's small rounded "+" box: add to a playlist */
+.k-plus { flex: none; width: 28px; height: 28px; display: inline-grid; place-items: center; border-radius: 8px; border: 1px solid var(--k-glass-rim, #ffffff24);
+  background: var(--k-glass-fill, #ffffff0f); color: inherit; cursor: pointer; padding: 0; }
+.k-plus:hover { background: color-mix(in srgb, var(--ink, #fff) 14%, transparent); }

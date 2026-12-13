@@ -22,6 +22,8 @@ object KitTokens {
     const val ON_TINT = 0.22f
     val chipPadX = 16.dp; val chipGap = 8.dp; const val CHIP_TEXT = 15f; val chipIcon = 18.dp
     val rowGap = 12.dp; val rRow = 16.dp; val rowPadX = 8.dp
+    /** The library mark's colour per format: Hi-Res, lossless, lossy (the web's --k-fmt-*). */
+    val fmtHiRes = androidx.compose.ui.graphics.Color(0xFFFFC857); val fmtLossless = androidx.compose.ui.graphics.Color(0xFF4EE0A1); val fmtLossy = androidx.compose.ui.graphics.Color(0xFF5AA9FF)
     /** The glass under cards, slots and chips (ARGB). */
     val glassFill = androidx.compose.ui.graphics.Color(0x0FFFFFFF); val glassRim = androidx.compose.ui.graphics.Color(0x24FFFFFF)
     /** The five text styles (sp): title and section serif, body and small sans, label mono caps. */

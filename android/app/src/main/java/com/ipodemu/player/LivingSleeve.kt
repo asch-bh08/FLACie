@@ -1503,6 +1503,7 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
                 }),
                 MoreRow("Speed", { GaugeIcon(it) }, com.ipodemu.playback.SpeedPolicy.label(app.player.speed), true, close { nav.sheet = speedSheet(app) }),
                 MoreRow("Sleep timer", { MoonIcon(it) }, sleepStatus(app), true, close { nav.sheet = sleepSheet(app) }),
+                MoreRow("Sound", { GlyphIcon(Glyph.WAVE, Modifier.size(24.dp), it) }, soundLabel(app), true, close { nav.sheet = soundSheet(app) }),
                 MoreRow("Equaliser", { GlyphIcon(Glyph.EQ, Modifier.size(24.dp), it) }, app.prefs.eq, true, close { nav.sheet = eqSheet(app) }),
                 // as the web bar's More (parity list 1j: the phone could only tuck the bar away, nothing closed the player)
                 MoreRow("Stop playing", { GlyphIcon(Glyph.CLOSE, Modifier.size(24.dp), it) }, "Close the player", false, close { nav.nowPlaying = false; app.player.clearQueue() }),
@@ -1552,10 +1553,11 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
                     }
                     Spacer(Modifier.height(16.dp))
                     Row(rise.row(-2).fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MoreTile("Play next", Glyph.NEXT, p, false, Modifier.weight(1f), close { app.player.addNext(t); app.ui.say("“${t.title}” plays next") })
-                        MoreTile("Add to queue", Glyph.QUEUE, p, false, Modifier.weight(1f), close { app.player.addToQueue(t); app.ui.say("Added “${t.title}” to the queue") })
-                        MoreTile(if (fav) "Remove from favourites" else "Add to favourites", if (fav) Glyph.HEART_FILLED else Glyph.HEART, p, fav, Modifier.weight(1f)) { app.userData.toggleFavorite(t) }
-                        MoreTile("Add to playlist…", Glyph.PLUS, p, false, Modifier.weight(1f), close { nav.sheet = playlistPicker(app, nav, t) })
+                        // the web's words under the icons (owner, 12 Dec: "…": they fit in two lines)
+                        MoreTile("Play next", Glyph.NEXT, p, false, Modifier.weight(1f), word = "Play next", onClick = close { app.player.addNext(t); app.ui.say("“${t.title}” plays next") })
+                        MoreTile("Add to queue", Glyph.QUEUE, p, false, Modifier.weight(1f), word = "Add to queue", onClick = close { app.player.addToQueue(t); app.ui.say("Added “${t.title}” to the queue") })
+                        MoreTile(if (fav) "Remove from favourites" else "Add to favourites", if (fav) Glyph.HEART_FILLED else Glyph.HEART, p, fav, Modifier.weight(1f), word = "Favourite") { app.userData.toggleFavorite(t) }
+                        MoreTile("Add to playlist…", Glyph.PLUS, p, false, Modifier.weight(1f), word = "Add to playlist", onClick = close { nav.sheet = playlistPicker(app, nav, t) })
                     }
                     // each group's rows keyed apart (100 a group), so the opening height can stop under a whole row
                     MoreGroup("Song", song, rise, 0)
@@ -1571,7 +1573,7 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
 }
 
 @Composable
-private fun MoreTile(label: String, g: Glyph, p: SleevePalette, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun MoreTile(label: String, g: Glyph, p: SleevePalette, on: Boolean, modifier: Modifier, word: String? = null, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val s by animateFloatAsState(if (pressed) .94f else 1f, androidx.compose.animation.core.spring(.6f, 600f), label = "tile")
@@ -1584,8 +1586,9 @@ private fun MoreTile(label: String, g: Glyph, p: SleevePalette, on: Boolean, mod
     ) {
         // on, the tile is the cover's colour: its ink is the one that reads on it (white on a dark cover), not a fixed dark
         val onInk = Color(DesignColour.readableOn(p.main.value.toArgb()))
-        // icons only (owner, 28 Nov: "…"); the name is the tile's description
         GlyphIcon(g, Modifier.size(28.dp), if (on) onInk else p.toneFg.value)
+        // the word under it, as the web's tile; two short lines at most, never cut with "…" (owner's rule)
+        if (word != null) SText(AnnotatedString(word), Modifier.padding(top = 4.dp), size = 12f, weight = FontWeight.Medium, color = if (on) onInk else p.toneFg.value, maxLines = 2, align = TextAlign.Center)
     }
 }
 

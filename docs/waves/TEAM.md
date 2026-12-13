@@ -55,7 +55,24 @@ Nothing is "known" until it's in one of these and pushed. A chat is not a record
    the commit, so the owner can say yes or revert it.
 5. Never change frank's or Proxmox's config, Jellyfin, slskd settings or the library files without an OK in the queue.
 6. Unclear, or the fix needs a guess: skip it, write why in the queue, and move on.
+   **Night of 13-14 Dec (queue 1c8): the owner would "rather have something than nothing".** Don't skip: make the call using
+   "What the owner would do" below, build it, check it properly, and put it under **"Guesses: keep or revert?"** in the morning
+   report (what you chose, why, the commit). Skip only what would cross a safety line in 5, or deploy something you couldn't check.
 7. Every 2 items: run the handoff steps above. Morning report at the top of the HANDOFF: done, skipped and why, anything rolled back.
+
+## What the owner would do (for any call you have to make yourself)
+- **Something working beats a question left open.** Pick the most likely reading of the ask, do it, and say so. Read typos generously.
+- **Prefer what they already chose.** Look for an earlier pick, mockup or decision in the queue/HANDOFF and follow its spirit before inventing.
+- **Web and phone the same.** When the two differ, the web is usually the model (its tabs, DJ panel, Downloads page). Match the other side
+  rather than inventing a third way.
+- **Keep everything, use the space.** Never remove a feature, button, option or setting to make something simpler. Add the new thing beside it.
+- **Small and reversible over big.** Change as little as solves it, in one commit per item so it can be reverted alone.
+- **Lossless and quality first** (80%+ FLAC goal): the best-quality source, never a worse file over a better one.
+- **Fast matters.** Never make a page slower to make it nicer, and measure if unsure.
+- **Bugs before polish.** Something broken they hit every day (playback, skipping, covers, search) comes before a new look.
+- **Visible beats subtle:** big obvious motion, clear labels, nothing cut off.
+- **Data is sacred:** never delete or overwrite their music, playlists, favourites, listens or lyrics. When in doubt, keep both copies.
+- **Honest report:** what's done, what's a guess, what's broken and what's skipped, with commits. Never claim done without checking.
 
 ## What the owner would say (check a new or changed page by eye against every line)
 Take screenshots from the browser pane (flacie-shots) at 320, 360, 390 and 1920 wide. Look at each one and click every button.

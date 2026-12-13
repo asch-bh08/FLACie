@@ -31,7 +31,7 @@ Tick each item and note its commit as it lands.
 
 ## D. Phone pages full-screen (0z) + picker picks
 - [ ] D1. Playlist, album, artist, genre, favourites: no box or frame. Buttons are consistent and properly sized. Stats are 2x2 on phones.
-- [ ] D2. Both apps get DJ on playlists; the phone's Download moves to the ⋯ menu (Keep on this phone). Favourites gets Share.
+- [x] D2. (DJ already on both; phone Download → ⋯ "Keep on this phone"; phone Favourites Share) Both apps get DJ on playlists; the phone's Download moves to the ⋯ menu (Keep on this phone). Favourites gets Share.
 - [ ] D3. Nothing hidden under the mini player on any page (bottom padding = the mini player's height).
 - [ ] D4. Account page: the web's layout on the phone (Settings, Sign out, Shortcuts). The web's account menu also on the phone.
 - [ ] D5. EQ: the web's sliders + presets on the phone, with one set of preset names.

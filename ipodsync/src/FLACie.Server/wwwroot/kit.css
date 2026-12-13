@@ -301,3 +301,15 @@ h2.section, .dv-h { font-size: var(--k-type-section); }
 .k-plus { flex: none; width: 28px; height: 28px; display: inline-grid; place-items: center; border-radius: 8px; border: 1px solid var(--k-glass-rim, #ffffff24);
   background: var(--k-glass-fill, #ffffff0f); color: inherit; cursor: pointer; padding: 0; }
 .k-plus:hover { background: color-mix(in srgb, var(--ink, #fff) 14%, transparent); }
+
+/* song rows at phone width (plan C3, 13 Dec): the title and the artist; the album, the year and the source word drop out whole (never "…"), the
+   source chip beside the time too. The pill row keeps only the format pill */
+@media (max-width: 600px) {
+  .track-main .track-sub .ts-album, .track-main .track-sub .ts-year, .track-main .track-sub .track-src { display: none; }
+  .track .pills .badge:not(.fmt) { display: none; }
+}
+@media (max-width: 420px) {
+  /* the song's length drops out on the narrowest phones so the title and artist get the room; words never break mid-word */
+  .track > .track-time { display: none; }
+  .track-main .track-text, .track-main .track-text * { overflow-wrap: normal; word-break: normal; }
+}

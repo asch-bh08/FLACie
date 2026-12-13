@@ -27,7 +27,7 @@ Tick each item and note its commit as it lands.
 ## C. Song rows (0r)
 - [x] C1. Every row has: time, heart, a small rounded "+" box, ⋯. Same for catalog songs.
 - [x] C2. Format pill as one piece ("FLAC ✓"), colour per format: FLAC green, M4A blue, Hi-Res gold. Use one token set on web and phone. Phone: a round tick dot on the cover's corner (option 6).
-- [ ] C3. Rows stay on one line at phone width on the web (no 3-4 line wraps).
+- [x] C3. (web rows at ≤600px: title + artist; album/year/source word drop out whole; length drops at ≤420px; test 1z-rows-narrow) Rows stay on one line at phone width on the web (no 3-4 line wraps).
 
 ## D. Phone pages full-screen (0z) + picker picks
 - [ ] D1. Playlist, album, artist, genre, favourites: no box or frame. Buttons are consistent and properly sized. Stats are 2x2 on phones.

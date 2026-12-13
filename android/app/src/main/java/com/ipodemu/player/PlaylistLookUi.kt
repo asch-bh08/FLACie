@@ -109,8 +109,10 @@ fun PlaylistHeroCard(look: PlaylistLook, art: String?, content: @Composable Colu
     val shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
     // the new look: the rim round the top and both sides only, so it runs on down the songs' card and goes round the whole page's card (owner,
     // 4 Dec: "…"); the old look keeps its own rim
-    Box(Modifier.fillMaxWidth().clip(shape).background(look.cardFill)
-        .then(if (Looks.on("playlist")) Modifier.drawBehind { rimPath(look.cardRim, 22.dp.toPx(), top = true) } else Modifier.border(1.dp, look.cardRim, shape))) {
+    // no box or frame round the header or the songs, as the web's on a phone (owner, 13 Dec, asked whether the phone should match: "Yes";
+    // this replaces the 4 Dec rim round the whole page). The old look keeps its card.
+    val frameless = Looks.on("playlist")
+    Box(Modifier.fillMaxWidth().then(if (frameless) Modifier else Modifier.clip(shape).background(look.cardFill).border(1.dp, look.cardRim, shape))) {
         // the cover's colours behind the card (a plain faint fill on phones too old to blur), and the accent faintly when there is no cover
         // (the new look: the DJ pop-up's one solid ground, no blurred cover behind it, so it is the songs' card's colour too)
         if (Looks.on("playlist")) Unit
@@ -128,8 +130,8 @@ fun Modifier.playlistCardRow(index: Int, count: Int, look: PlaylistLook? = null)
     return this.padding(horizontal = 16.dp)
         // the new look's rim down both sides, round the foot on the last row (see PlaylistHeroCard)
         // (drawn after the row's own fill: drawn behind, the fill covered it and the rim stopped at the songs; owner, 4 Dec)
-        .then(if (look != null && Looks.on("playlist")) Modifier.drawWithContent { drawContent(); rimPath(look.cardRim, if (index == count - 1) 22.dp.toPx() else 0f, top = false, last = index == count - 1) } else Modifier)
-        .clip(RoundedCornerShape(top, top, bottom, bottom)).background(look?.cardFill ?: GlassFill)
+        // the new look: no card behind the songs (owner, 13 Dec: "Yes", the web's frameless list); the old look keeps its glass card
+        .then(if (look != null && Looks.on("playlist")) Modifier else Modifier.clip(RoundedCornerShape(top, top, bottom, bottom)).background(look?.cardFill ?: GlassFill))
         .padding(start = 4.dp, end = 4.dp, top = if (index == 0) 4.dp else 0.dp, bottom = if (index == count - 1) 4.dp else 0.dp)
 }
 

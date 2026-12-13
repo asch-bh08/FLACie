@@ -118,3 +118,65 @@
   :is(.dl-morph, .dl-morph .dl-fill, .switch, .k-switch), :is(.switch, .k-switch)::after { transition: none !important; }
   .m-burst { display: none !important; }
 }
+
+/* ==== Motion, part three: the owner's picks from the moving mockup (13 Dec, "1b 2b 3b 4a"). Each overrides the earlier, quieter version above.
+   Settings → Animations off and "less motion" still stop all of it (the rules at the end of design-j-motion.css). ==== */
+:root { --m-pick: cubic-bezier(.2, 1.15, .3, 1); --m-pick-bounce: cubic-bezier(.2, 1.3, .3, 1); }
+
+/* 4A: as a page opens its rows rise in quickly, one after another (14 px, 40 ms apart, the first 12) */
+@keyframes flow-in { from { opacity: 0; transform: translateY(14px); } }
+.tracks:not(.virtual) > .track:nth-child(-n+12), .row-scroll > .card:nth-child(-n+12), .grid > .card:nth-child(-n+12) {
+  animation: flow-in .35s var(--m-pick-bounce) backwards; }
+.tracks:not(.virtual) > .track:nth-child(2), .row-scroll > .card:nth-child(2), .grid > .card:nth-child(2) { animation-delay: 40ms; }
+.tracks:not(.virtual) > .track:nth-child(3), .row-scroll > .card:nth-child(3), .grid > .card:nth-child(3) { animation-delay: 80ms; }
+.tracks:not(.virtual) > .track:nth-child(4), .row-scroll > .card:nth-child(4), .grid > .card:nth-child(4) { animation-delay: 120ms; }
+.tracks:not(.virtual) > .track:nth-child(5), .row-scroll > .card:nth-child(5), .grid > .card:nth-child(5) { animation-delay: 160ms; }
+.tracks:not(.virtual) > .track:nth-child(6), .row-scroll > .card:nth-child(6), .grid > .card:nth-child(6) { animation-delay: 200ms; }
+.tracks:not(.virtual) > .track:nth-child(7), .row-scroll > .card:nth-child(7), .grid > .card:nth-child(7) { animation-delay: 240ms; }
+.tracks:not(.virtual) > .track:nth-child(8), .row-scroll > .card:nth-child(8), .grid > .card:nth-child(8) { animation-delay: 280ms; }
+.tracks:not(.virtual) > .track:nth-child(9), .row-scroll > .card:nth-child(9), .grid > .card:nth-child(9) { animation-delay: 320ms; }
+.tracks:not(.virtual) > .track:nth-child(10), .row-scroll > .card:nth-child(10), .grid > .card:nth-child(10) { animation-delay: 360ms; }
+.tracks:not(.virtual) > .track:nth-child(11), .row-scroll > .card:nth-child(11), .grid > .card:nth-child(11) { animation-delay: 400ms; }
+.tracks:not(.virtual) > .track:nth-child(12), .row-scroll > .card:nth-child(12), .grid > .card:nth-child(12) { animation-delay: 440ms; }
+
+/* 2B: an album's cover flies into its page (motion.js), and its songs then rise in under it one after another (26 px, 70 ms apart, from .3 s) */
+@keyframes m-rise-big { from { opacity: 0; transform: translateY(26px); } }
+:is(.detail-head ~ .tracks, .detail-head ~ * .tracks):not(.virtual) > .track:nth-child(-n+12) { animation: m-rise-big .5s var(--m-pick-bounce) backwards; }
+:is(.detail-head ~ .tracks, .detail-head ~ * .tracks):not(.virtual) > .track:nth-child(1) { animation-delay: 300ms; }
+:is(.detail-head ~ .tracks, .detail-head ~ * .tracks):not(.virtual) > .track:nth-child(2) { animation-delay: 370ms; }
+:is(.detail-head ~ .tracks, .detail-head ~ * .tracks):not(.virtual) > .track:nth-child(3) { animation-delay: 440ms; }
+:is(.detail-head ~ .tracks, .detail-head ~ * .tracks):not(.virtual) > .track:nth-child(4) { animation-delay: 510ms; }
+:is(.detail-head ~ .tracks, .detail-head ~ * .tracks):not(.virtual) > .track:nth-child(5) { animation-delay: 580ms; }
+:is(.detail-head ~ .tracks, .detail-head ~ * .tracks):not(.virtual) > .track:nth-child(6) { animation-delay: 650ms; }
+:is(.detail-head ~ .tracks, .detail-head ~ * .tracks):not(.virtual) > .track:nth-child(7) { animation-delay: 720ms; }
+:is(.detail-head ~ .tracks, .detail-head ~ * .tracks):not(.virtual) > .track:nth-child(8) { animation-delay: 790ms; }
+:is(.detail-head ~ .tracks, .detail-head ~ * .tracks):not(.virtual) > .track:nth-child(9) { animation-delay: 860ms; }
+:is(.detail-head ~ .tracks, .detail-head ~ * .tracks):not(.virtual) > .track:nth-child(10) { animation-delay: 930ms; }
+:is(.detail-head ~ .tracks, .detail-head ~ * .tracks):not(.virtual) > .track:nth-child(11) { animation-delay: 1000ms; }
+:is(.detail-head ~ .tracks, .detail-head ~ * .tracks):not(.virtual) > .track:nth-child(12) { animation-delay: 1070ms; }
+
+/* 3B: a menu unfolds out of the button that opened it, with a bounce, and its choices slide in one after another */
+@keyframes m-pop { 0% { opacity: 0; transform: scale(.15); } 55% { opacity: 1; transform: scale(1.03); } 80% { transform: scale(.99); } 100% { opacity: 1; transform: none; } }
+:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu) { animation: m-pop .45s var(--m-pick) backwards; }
+@keyframes m-item { from { opacity: 0; transform: translateX(18px); } }
+:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid):not(.np *) > * { animation: m-item .4s var(--m-pick-bounce) backwards; }
+:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid):not(.np *) > :nth-child(1) { animation-delay: 120ms; }
+:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid):not(.np *) > :nth-child(2) { animation-delay: 170ms; }
+:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid):not(.np *) > :nth-child(3) { animation-delay: 220ms; }
+:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid):not(.np *) > :nth-child(4) { animation-delay: 270ms; }
+:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid):not(.np *) > :nth-child(5) { animation-delay: 320ms; }
+:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid):not(.np *) > :nth-child(6) { animation-delay: 370ms; }
+:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid):not(.np *) > :nth-child(7) { animation-delay: 420ms; }
+:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid):not(.np *) > :nth-child(8) { animation-delay: 470ms; }
+:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid):not(.np *) > :nth-child(9) { animation-delay: 520ms; }
+:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid):not(.np *) > :nth-child(10) { animation-delay: 570ms; }
+:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid):not(.np *) > :nth-child(11) { animation-delay: 620ms; }
+:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid):not(.np *) > :nth-child(12) { animation-delay: 670ms; }
+
+/* 1B: Now Playing grows out of the bar (or whatever was pressed) to the whole screen, a little past and back; the page behind sinks back and blurs */
+@keyframes np-grow { from { clip-path: inset(var(--np-t, 40%) var(--np-r, 40%) var(--np-b, 40%) var(--np-l, 40%) round 18px); } to { clip-path: inset(0 0 0 0 round 0); } }
+.np-from .np:not(.closing) { animation: np-grow .6s var(--m-pick) backwards; }
+:root.np-sink main.content, :root.np-unsink main.content { transform-origin: 50% 40%; transition: transform .6s var(--m-pick), filter .6s ease, opacity .6s ease; }
+:root.np-sink main.content { transform: scale(.92); filter: blur(6px); opacity: .45; }
+:root.pref-calm.np-sink main.content { transform: none; filter: none; opacity: 1; transition: none; }
+@media (prefers-reduced-motion: reduce) { :root.np-sink main.content { transform: none; filter: none; opacity: 1; transition: none; } }

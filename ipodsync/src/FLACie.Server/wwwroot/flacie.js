@@ -80,6 +80,12 @@ window.flacie = (() => {
     xfadeRaf = requestAnimationFrame(xfadeStep);
   };
   try { const v = parseFloat(localStorage.getItem("flacie.volume")); if (v >= 0 && v <= 1) { audio.volume = v; baseVolume = v; } } catch { }
+  // a remix preview (Make a version…) plays in its own <audio>, which started at full volume whatever the volume was set to: it is heard at the
+  // player's volume instead (Remix studio, "the preview loudness is off", 13 Dec)
+  document.addEventListener("play", e => {
+    const el = e.target;
+    if (el instanceof HTMLAudioElement && el.classList.contains("remix-preview")) el.volume = Math.min(1, Math.max(0, Math.min(baseVolume, volLimit)));
+  }, true);
   audio.preload = "auto";
   // the EQ (eq(), tone(), bass()): five bands the music goes through (a bass shelf, three peaks, a treble shelf), made the first time one is moved off
   // flat; what was set last time comes back. Once the music goes through them, the analysers tap the same graph (no second copy of the song: buildGraph)

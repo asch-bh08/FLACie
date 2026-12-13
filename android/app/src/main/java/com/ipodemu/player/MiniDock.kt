@@ -103,9 +103,11 @@ private fun DockCoverFace(snap: PlayerSnap, t: com.ipodemu.library.Track, nav: P
     var downAt by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
     val shape = RoundedCornerShape(16.dp)
     val density = androidx.compose.ui.platform.LocalDensity.current.density
+    // Now Playing grows out of the docked cover (owner, 13 Dec, motion pick 1B)
+    val here = rememberSpot()
     Box(Modifier.width(72.dp).fillMaxSize(), contentAlignment = Alignment.Center) {
         Box(
-            Modifier.offset(y = (-16).dp).size(58.dp)
+            Modifier.offset(y = (-16).dp).size(58.dp).spot(here)
                 .graphicsLayer {
                     translationX = dx.value; translationY = dy.value.coerceAtMost(0f)
                     rotationZ = dx.value / density / 4f
@@ -146,7 +148,7 @@ private fun DockCoverFace(snap: PlayerSnap, t: com.ipodemu.library.Track, nav: P
                     ) { ch, d -> ch.consume(); scope.launch { dx.snapTo(dx.value + d.x); dy.snapTo((dy.value + d.y).coerceIn(-60f * density, 0f)) } }
                 }
                 .combinedClickable(
-                    onClick = { nav.coverFrom = null; nav.nowPlaying = true },
+                    onClick = { nav.openNowPlayingFrom(here) },
                     onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); app.player.toggle() },
                 ),
             contentAlignment = Alignment.Center,
@@ -226,14 +228,16 @@ fun NowChip(snap: PlayerSnap, nav: PlayerNav?, modifier: Modifier = Modifier) {
     val pos by rememberPosition(app.player, snap.playing)
     val dur = app.player.durationMs
     val frac = if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
-    androidx.compose.foundation.layout.BoxWithConstraints(modifier.height(40.dp).clip(RoundedCornerShape(20.dp))
+    // Now Playing grows out of the chip too (owner, 13 Dec, motion pick 1B)
+    val here = rememberSpot()
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.height(40.dp).spot(here).clip(RoundedCornerShape(20.dp))
         .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(tone, Palette.surface)))
         .drawWithContent { drawContent(); drawRoundRect(main, cornerRadius = androidx.compose.ui.geometry.CornerRadius(20.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx())) }
         .semantics { contentDescription = "${t.title} by ${t.artist}. Open Now Playing. Hold to ${if (snap.playing) "pause" else "play"}" }
         .combinedClickable(
             // its cover flies up into Now Playing and back down into the chip when it closes (owner, 8 Dec: "nice animations and smooth transitions ...
             // closing Now Playing to the chip and opening it from it")
-            onClick = { if (nav != null) nav.openFromCover("chip") else app.ui.requestNowPlaying() },
+            onClick = { if (nav != null) { here.rect()?.let { nav.npFrom = it }; nav.openFromCover("chip") } else app.ui.requestNowPlaying() },
             onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); app.player.toggle() })) {
         val words = maxWidth.value >= ChipFit.WORDS
         Row(Modifier.fillMaxSize().padding(start = 4.dp, end = if (words) 10.dp else 4.dp), verticalAlignment = Alignment.CenterVertically,

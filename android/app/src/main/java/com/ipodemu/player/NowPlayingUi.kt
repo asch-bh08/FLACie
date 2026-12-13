@@ -71,14 +71,16 @@ fun MiniPlayer(snap: PlayerSnap, nav: PlayerNav) {
     // big text: the bar grows a little and the download line goes; a narrow phone keeps the title's room before the DJ and its mic (MiniFit)
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
     val fit = MiniFit.classic(cfg.screenWidthDp.toFloat(), cfg.fontScale, snap.dj != null)
+    // Now Playing grows out of this bar (owner, 13 Dec, motion pick 1B)
+    val here = rememberSpot()
     Box(
-        Modifier.fillMaxWidth().navigationBarsPadding().height(fit.height.dp)
+        Modifier.fillMaxWidth().navigationBarsPadding().height(fit.height.dp).spot(here)
             .background(Brush.verticalGradient(listOf(Color(0x40FFFFFF), Color(0x1AFFFFFF))))
             .trackSwipe({ app.player.prev() }, { app.player.next() })
-            .clickable { nav.coverFrom = null; nav.nowPlaying = true }
+            .clickable { nav.openNowPlayingFrom(here) }
             .pointerInput(Unit) {
                 var up = 0f
-                detectVerticalDragGestures(onDragStart = { up = 0f }, onDragEnd = { up = 0f }) { _, dy -> up += dy; if (up < -28f) { up = 0f; nav.nowPlaying = true } }
+                detectVerticalDragGestures(onDragStart = { up = 0f }, onDragEnd = { up = 0f }) { _, dy -> up += dy; if (up < -28f) { up = 0f; nav.openNowPlayingFrom(here) } }
             },
     ) {
         Box(Modifier.align(Alignment.TopStart).fillMaxWidth().height(1.dp).background(sc.onBg.copy(alpha = .16f)))
@@ -110,14 +112,16 @@ fun NowPlayingCard(snap: PlayerSnap, nav: PlayerNav, onShuffleAll: () -> Unit) {
     val sc = LocalScheme.current
     val t = snap.track
     val shape = RoundedCornerShape(16.dp)
+    val here = rememberSpot()
     val pos by rememberPosition(app.player, snap.playing && t != null)
     val dur = app.player.durationMs
     val frac = if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
     Box(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp).clip(shape)
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp).spot(here).clip(shape)
             .background(Brush.verticalGradient(listOf(Color(0x40FFFFFF), Color(0x1AFFFFFF))))
             .border(1.dp, sc.cardBorder, shape)
-            .clickable { if (t != null) { nav.coverFrom = null; nav.nowPlaying = true } else onShuffleAll() },
+            // Now Playing grows out of this card (pick 1B)
+            .clickable { if (t != null) nav.openNowPlayingFrom(here) else onShuffleAll() },
     ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             ArtImage(t?.artKey, Modifier.size(64.dp), corner = 10.dp)
@@ -405,8 +409,10 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
     LaunchedEffect(app.ui.miniTucked) { if (!app.ui.miniTucked) swipeX.snapTo(0f) }
     // the first time the bar shows, a word on how to put it away (once ever)
     LaunchedEffect(Unit) { if (!app.prefs.miniSwipeHinted) { app.prefs.miniSwipeHinted = true; kotlinx.coroutines.delay(1500); app.ui.say("Swipe the bar left or right to tuck it away at the top") } }
+    // Now Playing grows out of this bar (owner, 13 Dec, motion pick 1B)
+    val here = rememberSpot()
     Box(
-        Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = if (short) 4.dp else 6.dp, bottom = if (short) 4.dp else 10.dp).height(fit.height.dp)
+        Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = if (short) 4.dp else 6.dp, bottom = if (short) 4.dp else 10.dp).height(fit.height.dp).spot(here)
             .graphicsLayer {
                 translationX = swipeX.value
                 val f = (kotlin.math.abs(swipeX.value) / barW).coerceIn(0f, 1f)
@@ -449,7 +455,7 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
             .focusRing(shape)
             // (no ✕: TalkBack gets "Tuck the bar away" as an action of the bar instead)
             .semantics { this.customActions = listOf(androidx.compose.ui.semantics.CustomAccessibilityAction("Tuck the bar away") { app.ui.tuckMini(true); true }) }
-            .clickable { nav.coverFrom = null; nav.nowPlaying = true }
+            .clickable { nav.openNowPlayingFrom(here) }
     ) {
         Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             ArtImage(t.artKey, Modifier.size(if (fit.compact) 40.dp else if (short) 44.dp else 50.dp).sharedCover(nav.coverFrom == null).popIn(t.path, 0.7f), thumb = true, corner = 10.dp)

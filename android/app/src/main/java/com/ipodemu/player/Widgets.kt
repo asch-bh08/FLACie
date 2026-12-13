@@ -851,14 +851,20 @@ fun ActionSheet(title: String, subtitle: String?, items: List<SheetItem>, spec: 
       androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().safeArea()) {
         androidx.compose.animation.AnimatedVisibility(
             shown, Modifier.align(Alignment.BottomCenter),
-            // springs up from the bottom; with Animations off it is simply there
-            enter = if (Tweaks.motion) androidx.compose.animation.slideInVertically(androidx.compose.animation.core.spring(0.82f, 420f)) { it } + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(160)) else androidx.compose.animation.EnterTransition.None,
-            exit = if (Tweaks.motion) androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(Moves.EXIT_MS)) { it } + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(Moves.EXIT_MS)) else androidx.compose.animation.ExitTransition.None,
+            // unfolds from the button that was tapped and folds back there (owner, 13 Dec, motion pick 3B: it slid up from the bottom); it ends up
+            // where it always was; with Animations off it is simply there
+            enter = androidx.compose.animation.EnterTransition.None,
+            exit = androidx.compose.animation.ExitTransition.None,
         ) {
+        val unfolded = transition.animateFloat({
+            if (!Tweaks.motion) androidx.compose.animation.core.snap()
+            else if (targetState == androidx.compose.animation.EnterExitState.Visible) unfoldSpring() else androidx.compose.animation.core.tween(Moves.EXIT_MS, easing = MoveEase)
+        }, label = "unfold") { if (it == androidx.compose.animation.EnterExitState.Visible) 1f else 0f }
         // capped to the screen and scrollable, so long lists (EQ presets, landscape phones) never run off the bottom
         Column(
             Modifier.fillMaxWidth().widthIn(max = 640.dp)
                 .heightIn(max = maxHeight * 0.9f)
+                .unfold(items, unfolded)
                 .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
                 .background(Brush.verticalGradient(listOf(sc.top.copy(alpha = 1f).mix(Color.Black, .35f), sc.bottom.mix(Color.Black, .25f))))
                 .pointerInput(Unit) { detectTapGestures { } }

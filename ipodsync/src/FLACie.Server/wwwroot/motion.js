@@ -144,15 +144,26 @@
   const barCover = () => document.querySelector(".player .bar-song .cover");
   // the player grows out of what was pressed (owner, 10 Dec: from Home's "Playing now" it came up from the bottom): its box is the start of the
   // player's own opening (clip-path from that box to the whole screen, app.css np-grow); a cover there also flies into the big one below
+  // owner, 13 Dec, motion pick 1B: the player bar itself is a start too (the whole bar grows into Now Playing), and the page behind sinks back and blurs
   const npGrowFrom = src => {
-    if (!on() || src.closest(".player")) return;
-    const r = src.getBoundingClientRect();
+    if (!on()) return;
+    const player = src.closest(".player");
+    const box = player ? (player.querySelector(".bar") || player) : src;
+    const r = box.getBoundingClientRect();
     if (!r.width || !r.height) return;
     const st = root.style;
     st.setProperty("--np-t", Math.max(0, r.top) + "px"); st.setProperty("--np-l", Math.max(0, r.left) + "px");
     st.setProperty("--np-r", Math.max(0, innerWidth - r.right) + "px"); st.setProperty("--np-b", Math.max(0, innerHeight - r.bottom) + "px");
     root.classList.add("np-from");
+    root.classList.remove("np-unsink"); root.classList.add("np-sink");
     setTimeout(() => root.classList.remove("np-from"), 900);
+    // never leave the page sunk without a player over it (it closed another way, or never opened): checked until it goes
+    clearInterval(M.__sinkWatch);
+    const t0 = performance.now(); let seen = false;
+    M.__sinkWatch = setInterval(() => {
+      if (document.querySelector(".np")) { seen = true; return; }
+      if (seen || performance.now() - t0 > 1500) { clearInterval(M.__sinkWatch); M.npClosing(); }
+    }, 300);
   };
   const npOpen = src => {
     if (document.querySelector(".np")) return;
@@ -172,7 +183,12 @@
   // flacie.js calls this as the player starts to close (Back, Esc, the ⌄): the big cover flies back to the player bar
   // (no page-wide transition on close any more: its picture covered the page and ate the next click on the bar, owner 25 Nov: "it needs 2 clicks".
   // The player's own slide-down plays instead.)
-  M.npClosing = () => { };
+  // (13 Dec, 1B: the page behind comes forward again as the player goes)
+  M.npClosing = () => {
+    if (!root.classList.contains("np-sink")) return;
+    root.classList.add("np-unsink"); root.classList.remove("np-sink");
+    setTimeout(() => root.classList.remove("np-unsink"), 700);
+  };
 
   // ---- Retro: no page-wide cross-fade on a new scene, look, model or colour (29 Nov): its snapshot covered the whole page while it was taken and
   // played, so every change froze Retro for a second or more on a big page (~10 s on the owner's PC). A change is instant; the iPod's own parts move ----

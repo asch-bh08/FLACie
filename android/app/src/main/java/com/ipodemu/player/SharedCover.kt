@@ -21,8 +21,13 @@ val LocalSharedCover = compositionLocalOf<SharedCoverScope?> { null }
 fun Modifier.sharedCover(active: Boolean = true): Modifier {
     if (!active || !Tweaks.motion) return this
     val s = LocalSharedCover.current ?: return this
-    return with(s.shared) { this@sharedCover.sharedElement(rememberSharedContentState("cover"), s.visibility) }
+    return with(s.shared) { this@sharedCover.sharedElement(rememberSharedContentState("cover"), s.visibility, boundsTransform = NpCoverFlight) }
 }
+
+/** The cover's flight keeps time with Now Playing growing out of the bar: the same curve and length, so the small cover becomes the big one in one
+ *  continuous move (owner, 13 Dec, motion pick 1B). */
+@OptIn(ExperimentalSharedTransitionApi::class)
+private val NpCoverFlight = androidx.compose.animation.BoundsTransform { _, _ -> androidx.compose.animation.core.tween(NpReveal.OPEN_MS, easing = OpenEase) }
 
 /** The shared-transition layout around the whole player, so a cover outside the mini player (a list row) can fly into Now Playing too. */
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -38,7 +43,7 @@ val LocalSharedRoot = compositionLocalOf<SharedTransitionScope?> { null }
 fun Modifier.sharedCoverFrom(id: String, nav: PlayerNav): Modifier {
     if (!Tweaks.motion || nav.coverFrom != id) return this
     val root = LocalSharedRoot.current ?: return this
-    return with(root) { this@sharedCoverFrom.sharedElementWithCallerManagedVisibility(rememberSharedContentState("cover"), visible = !nav.nowPlaying) }
+    return with(root) { this@sharedCoverFrom.sharedElementWithCallerManagedVisibility(rememberSharedContentState("cover"), visible = !nav.nowPlaying, boundsTransform = NpCoverFlight) }
 }
 
 /** Opens Now Playing from a cover on a page: that cover flies into the big one. */

@@ -11,6 +11,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -616,12 +617,16 @@ fun Sheet(
     LaunchedEffect(spec) { if (spec != null) drag.snapTo(0f) }
     AnimatedVisibility(
         shown, Modifier.fillMaxSize(),
-        // springs open from where it lives (the bottom edge): up, growing from a touch smaller and fading in; its rows then cascade in (cascadeIn).
-        // Away quickly. (The overhaul, 10 Dec: menus "spring open from their anchor".)
-        enter = if (Tweaks.motion) slideInVertically(spring(.8f, 420f)) { it / 2 } + androidx.compose.animation.scaleIn(spring(.8f, 420f), initialScale = .94f,
-            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 1f)) + androidx.compose.animation.fadeIn(tween(180)) else EnterTransition.None,
-        exit = if (Tweaks.motion) slideOutVertically(tween(Moves.EXIT_MS)) { it / 2 } + androidx.compose.animation.fadeOut(tween(Moves.EXIT_MS)) else ExitTransition.None,
+        // unfolds from the ⋯ button that was tapped (owner, 13 Dec, motion pick 3B: it was a rise from the bottom edge): it grows from 15% at the
+        // button to its place, with a little bounce, and its rows then slide in one after another (cascadeIn); it folds back there quickly as it
+        // closes. Where it ends up is where it always was. All of it is [unfolded] (Modifier.unfold), so nothing of its own moves in or out here
+        enter = EnterTransition.None,
+        exit = ExitTransition.None,
     ) {
+        val unfolded = transition.animateFloat({
+            if (!Tweaks.motion) androidx.compose.animation.core.snap()
+            else if (targetState == androidx.compose.animation.EnterExitState.Visible) unfoldSpring() else tween(Moves.EXIT_MS, easing = MoveEase)
+        }, label = "unfold") { if (it == androidx.compose.animation.EnterExitState.Visible) 1f else 0f }
         val s = last ?: return@AnimatedVisibility
         if (focusFirst) LaunchedEffect(s) { try { first.requestFocus() } catch (_: Exception) {} }
         val accent = colours.accent()
@@ -634,6 +639,7 @@ fun Sheet(
             val rise = rememberSheetRise(s, maxHeight, .9f, onDismiss)
             Column(
                 Modifier.fillMaxWidth().widthIn(max = 640.dp).heightIn(max = rise.capDp)
+                    .unfold(s, unfolded)
                     .graphicsLayer { translationY = drag.value + rise.pull }
                     .nestedScroll(rise.connection)
                     .clip(shape).drawBehind { drawRect(Brush.verticalGradient(listOf(colours.top(), colours.bottom()), endY = 360.dp.toPx())) }

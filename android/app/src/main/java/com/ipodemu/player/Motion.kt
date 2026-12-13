@@ -38,22 +38,29 @@ fun Modifier.riseIn(delayMs: Int = 0, key: Any? = Unit, riseDp: Float = 28f): Mo
     return this.graphicsLayer { translationY = (1f - a.value) * riseDp * density; alpha = a.value }
 }
 
-/** When a list or grid screen first showed: its rows rise in only then, not every time one scrolls back into view (that would flicker). */
+/** When a list or grid screen first showed: its rows rise in only then, not every time one scrolls back into view (that would flicker), and not
+ *  on a page come back to with Back (owner, 13 Dec, motion pick 4A: "only on the page's first appearance"); 0 leaves them still. */
 @Composable
-fun rememberEntrance(): Long = remember { android.os.SystemClock.uptimeMillis() }
+fun rememberEntrance(): Long {
+    val back = LocalPageBack.current
+    return remember { Cascade.since(back, android.os.SystemClock.uptimeMillis()) ?: 0L }
+}
+
+/** True on a page that came in by Back (PageMove.BACK): its rows were seen already, so they do not cascade again. */
+val LocalPageBack = androidx.compose.runtime.staticCompositionLocalOf { false }
 
 /**
- * A row or a card coming in with the screen: it rises a little, grows from a touch smaller and comes into focus, landing with the one spring
- * (the overhaul of 10 Dec: the unlock where the icons fly into their grid one after another). One after another down the first 16 (all within
- * 350 ms, Moves.staggerDelay); rows laid out later, by scrolling, just appear. Only graphics-layer values move, so nothing is laid out again and
- * nothing can overlap its neighbour; off with Animations off (Tweaks.motion: the app's switch, the phone's Remove animations, battery saver).
+ * A row or a card coming in with the screen: it rises from 14 dp below and from see-through, landing with the one spring, one after another 40 ms
+ * apart down the first 12 (owner, 13 Dec, motion pick 4A; [cascade] gives an album's songs after its cover's flight their slower rise, pick 2B).
+ * Rows laid out later, by scrolling, just appear. Only graphics-layer values move, so nothing is laid out again and nothing can overlap its
+ * neighbour; off with Animations off (Tweaks.motion: the app's switch, the phone's Remove animations, battery saver).
  */
 @Composable
-fun Modifier.entranceRise(since: Long, index: Int): Modifier {
+fun Modifier.entranceRise(since: Long, index: Int, cascade: Cascade = Cascade.LIST): Modifier {
     if (!Tweaks.motion) return this
-    val fresh = remember { android.os.SystemClock.uptimeMillis() - since < 500L }
+    val fresh = remember { since > 0L && android.os.SystemClock.uptimeMillis() - since < 500L }
     if (!fresh) return this
-    return this.springIn(Moves.staggerDelay(index), riseDp = 14f, from = 0.94f)
+    return this.springIn(cascade.delay(index), riseDp = cascade.riseDp, from = 1f)
 }
 
 /** The spring every entrance lands with: a touch over, then rest (the web's --m-spring). */
@@ -76,9 +83,16 @@ fun Modifier.springIn(delayMs: Int, key: Any? = Unit, riseDp: Float = 14f, from:
     }
 }
 
-/** A menu's rows cascading in as it opens: [index] down the menu, fresh for each [menu]. */
+/** A menu's rows cascading in once it has unfolded: [index] down the menu, each sliding in from 18 dp to the side and from see-through, 50 ms
+ *  apart from 120 ms (owner, 13 Dec, motion pick 3B); fresh for each [menu]. */
 @Composable
-fun Modifier.cascadeIn(index: Int, menu: Any?): Modifier = springIn(Moves.staggerDelay(index) / 2 + 40, menu, riseDp = 10f, from = 0.97f)
+fun Modifier.cascadeIn(index: Int, menu: Any?): Modifier {
+    if (!Tweaks.motion) return this
+    val c = Cascade.MENU
+    val a = remember(menu) { Animatable(0f) }
+    LaunchedEffect(menu) { kotlinx.coroutines.delay(c.delay(index).toLong()); a.animateTo(1f, moveSpring()) }
+    return this.graphicsLayer { val v = a.value; translationX = (1f - v) * c.slideDp * density; alpha = (v * 1.6f).coerceIn(0f, 1f) }
+}
 
 
 /** A press makes the thing dip and spring back. */

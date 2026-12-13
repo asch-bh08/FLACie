@@ -56,7 +56,7 @@ Tick each item and note its commit as it lands.
 
 ## G. Missed from this plan (owner, 13 Dec ~09:20: "Why wasn't that in the que"): numbered items 4-15 of the queue's list that were open but never copied here
 - [x] G1. (BUILT b149.59, web 10:46) (PICKED 10:08: 1B 2B 3B 4A, building; queue 5; MOCKUP UP 09:24 https://claude.ai/artifact/Y54B23SS6CPirWL1Q158hU, waits for picks) The big motion redo, web + phone: NP grows from the chip/bar tapped, covers fly between pages, menus unfold from their button, obvious cascades + scroll reveals. Moving mockup FIRST (artifact, real motion, tap-to-pick).
-- [ ] G2. (queue 4) The ⋯ song menu on every song row everywhere, with rows that feel alive (cover on every row, hover/press life, cascades). Mockup first.
+- [ ] G2. (MOCKUP UP 15:50 https://claude.ai/artifact/8L86UTHbyYhEJCnSziYCPX, waits for the owner's A/B/C pick) (queue 4) The ⋯ song menu on every song row everywhere, with rows that feel alive (cover on every row, hover/press life, cascades). Mockup first.
 - [ ] G3. (ON HOLD, owner 10:05 "Don't do now playing tabs on top ATM"; queue 6; PICTURE UP 09:37 on the motion canvas, page "Now Playing layout", waits for the owner) NP graphs and tabs: graphs page gets the lyrics' vibe, no box; fixed graph area so buttons never move; Up next/Lyrics/Visualisers/Info tabs to the top row; "ALBUM · TRACK n" left, centred with the art. Picture first (overlaps E2).
 - [x] G4. (15:25 deployed: heat score, month songs no longer hidden, never-played back; HomeQuickPicksTasteTests) (queue 8) Algorithm: lean shelves towards what the owner actually plays (measure how little a month of listens shows first).
 - [ ] G5. (queue 10) Remix studio: Best bits needs a listen; preview loudness is off.

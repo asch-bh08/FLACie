@@ -114,10 +114,14 @@ internal fun buildAudioInfo(facts: AudioFacts.Fact?, ext: String, decoder: Decod
         factCodec == "alac" -> "ALAC"
         factCodec in setOf("mp3", "mpeg", "mpegaudio") -> "MP3"
         factCodec == "aac" -> "AAC"
-        factCodec == "opus" -> "Opus"
-        factCodec == "vorbis" -> "Vorbis"
-        factCodec in setOf("wav", "pcm", "aiff") || factCodec.startsWith("pcm_") -> "WAV"
-        else -> factCodec.uppercase()
+        // the same plain names as the web's MediaInfo.PlainFormat (owner, 12 Dec: no raw codec names, one name everywhere)
+        factCodec == "opus" -> "OPUS"
+        factCodec == "vorbis" -> "OGG"
+        factCodec == "aiff" || (factCodec.startsWith("pcm") && factCodec.endsWith("be")) -> "AIFF"
+        factCodec in setOf("wav", "pcm") || factCodec.startsWith("pcm_") -> "WAV"
+        factCodec.startsWith("wma") -> "WMA"
+        factCodec.startsWith("dsd") -> "DSD"
+        else -> factCodec.uppercase().replace('_', ' ')
     } else when {
         mime.contains("flac") || ext == "flac" -> "FLAC"
         mime.contains("alac") || ext == "alac" -> "ALAC"

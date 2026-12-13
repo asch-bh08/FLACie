@@ -50,12 +50,12 @@ Tick each item and note its commit as it lands.
 - [ ] E7. Soulseek: watch it. Pacing is live (670abc72), and the watchdog reattaches its network.
 
 ## F. Close-out
-- [ ] F1. Fresh shots (run.mjs --buttons --all-shots) → a NEW picker for the owner. Keep the filled one as it is.
+- [x] F1. (picker 2 up 10:07: https://claude.ai/artifact/E78CWew9eevKv5x2UntkXD) Fresh shots (run.mjs --buttons --all-shots) → a NEW picker for the owner. Keep the filled one as it is.
 - [ ] F2. Beta(s) + web deploy(s), the emulator smoke, live checks.
 - [ ] F3. Handoff + team log.
 
 ## G. Missed from this plan (owner, 13 Dec ~09:20: "Why wasn't that in the que"): numbered items 4-15 of the queue's list that were open but never copied here
-- [ ] G1. (queue 5; MOCKUP UP 09:24 https://claude.ai/artifact/Y54B23SS6CPirWL1Q158hU, waits for picks) The big motion redo, web + phone: NP grows from the chip/bar tapped, covers fly between pages, menus unfold from their button, obvious cascades + scroll reveals. Moving mockup FIRST (artifact, real motion, tap-to-pick).
+- [ ] G1. (PICKED 10:08: 1B 2B 3B 4A, building; queue 5; MOCKUP UP 09:24 https://claude.ai/artifact/Y54B23SS6CPirWL1Q158hU, waits for picks) The big motion redo, web + phone: NP grows from the chip/bar tapped, covers fly between pages, menus unfold from their button, obvious cascades + scroll reveals. Moving mockup FIRST (artifact, real motion, tap-to-pick).
 - [ ] G2. (queue 4) The ⋯ song menu on every song row everywhere, with rows that feel alive (cover on every row, hover/press life, cascades). Mockup first.
 - [ ] G3. (ON HOLD, owner 10:05 "Don't do now playing tabs on top ATM"; queue 6; PICTURE UP 09:37 on the motion canvas, page "Now Playing layout", waits for the owner) NP graphs and tabs: graphs page gets the lyrics' vibe, no box; fixed graph area so buttons never move; Up next/Lyrics/Visualisers/Info tabs to the top row; "ALBUM · TRACK n" left, centred with the art. Picture first (overlaps E2).
 - [ ] G4. (queue 8) Algorithm: lean shelves towards what the owner actually plays (measure how little a month of listens shows first).

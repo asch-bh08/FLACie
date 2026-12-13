@@ -6,7 +6,9 @@ namespace FLACie.Core;
 /// row up to an hour. A tap is never held back by it.</summary>
 public sealed class SearchPace
 {
-    public static int GapMs(bool patient) => patient ? 6_000 : 2_000;
+    public static int GapMs(bool patient) => patient ? SweepGapMs : TapGapMs;
+    /// <summary>The gaps (settable for the tests): 2 s after anything for a tap, 6 s for background work.</summary>
+    public static int TapGapMs = 2_000, SweepGapMs = 6_000;
     static readonly TimeSpan FirstRest = TimeSpan.FromMinutes(10), LongestRest = TimeSpan.FromHours(1);
 
     readonly object sync = new();

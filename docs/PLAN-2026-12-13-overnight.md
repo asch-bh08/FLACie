@@ -35,7 +35,7 @@ Tick each item and note its commit as it lands.
 - [x] D3. (test 1z-under-bar: web pages end above the bar at 390 + 1440; phone pages sit above the mini player by layout) Nothing hidden under the mini player on any page (bottom padding = the mini player's height).
 - [x] D4. (phone: header card with Settings + Sign out, 3-per-row tiles; account menu already on phone) Account page: the web's layout on the phone (Settings, Sign out, Shortcuts). The web's account menu also on the phone.
 - [x] D5. (phone SharedEq: the web's 7 presets + 5 sliders, same names in Settings, ⋯ and the iPod menu) EQ: the web's sliders + presets on the phone, with one set of preset names.
-- [ ] D6. Up next: move/remove buttons on the phone. Info: a File section on the phone. Lyrics: big text.
+- [x] D6. (phone Up next rows get ↑ ↓ ✕ as the web; Info File section + 24sp lyrics were already there) Up next: move/remove buttons on the phone. Info: a File section on the phone. Lyrics: big text.
 - [ ] D7. Library: the phone's shortcut tiles on the web, and the web's "Where your music is" on the phone. Artists/genres are lists on phones and grids on PC.
 - [ ] D8. Settings: one scrolling tab row. Sliders at a proper size. Toggles clearly on or off.
 - [ ] D9. Car mode: the web's fuller controls on the phone.

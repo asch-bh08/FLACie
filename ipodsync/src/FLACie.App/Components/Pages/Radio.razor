@@ -62,9 +62,18 @@
         else if (live.Count == 0) { <p class="radio-none" role="status">No stations found@(tag.Length > 0 ? " for " + Cap(tag) : "")@(country.Length > 0 ? " here. Try Everywhere." : ".")</p> }
         else
         {
-            <ul class="radio-live" aria-label="Live stations">
-                @foreach (var st in live.Take(shown)) { @Row(st, live) }
-            </ul>
+            @* (owner, 13 Dec: "…") *@
+            @if (find.Trim().Length == 0 && live.Count > 15)
+            {
+                <h3 class="k-label radio-up">Recommended</h3>
+                <ul class="radio-live" aria-label="Recommended stations">@foreach (var st in live.Take(15)) { @Row(st, live) }</ul>
+                <h3 class="k-label radio-up">All stations</h3>
+                <ul class="radio-live" aria-label="Live stations">@foreach (var st in live.Skip(15).Take(shown)) { @Row(st, live) }</ul>
+            }
+            else
+            {
+                <ul class="radio-live" aria-label="Live stations">@foreach (var st in live.Take(shown)) { @Row(st, live) }</ul>
+            }
             @if (live.Count > shown) { <button class="btn radio-more" @onclick="() => shown += 30">Show more stations</button> }
         }
     </section>
@@ -86,7 +95,7 @@
         var res = new List<Seed>();
         foreach (var g in Lib.Songs.Where(t => t.Genre.Length > 0).GroupBy(t => t.Genre, StringComparer.OrdinalIgnoreCase).OrderByDescending(g => g.Count()).Take(3))
             res.Add(new(g.Key, Cap(g.Key) + " Radio", "From your " + g.Key + " and more like it"));
-        foreach (var a in Lib.Songs.GroupBy(t => t.Artist, StringComparer.OrdinalIgnoreCase).Where(g => g.Key.Length > 0).OrderByDescending(g => g.Count()).Take(3))
+        foreach (var a in Lib.Songs.GroupBy(t => t.Artist, StringComparer.OrdinalIgnoreCase).Where(g => g.Key.Length > 0 && !g.Key.Contains("various", StringComparison.OrdinalIgnoreCase)).OrderByDescending(g => g.Count()).Take(3))
             res.Add(new(a.Key, a.Key + " Radio", a.Key + " and artists like them"));
         foreach (var (q, why) in new[] { ("GTA 6", "The game's stations, as fans list them"), ("Film soundtracks", "Big film scores and songs"), ("Workout", "Fast songs for the gym"), ("Chill", "Slow and easy") })
             if (res.All(r => !r.Query.Equals(q, StringComparison.OrdinalIgnoreCase))) res.Add(new(q, q + " Radio", why));
@@ -120,7 +129,10 @@
     // the list it was picked from plays as the queue, so Next and Previous change station like a radio's buttons
     async Task PlayLive(LiveRadio.Station st, IReadOnlyList<LiveRadio.Station> from)
     {
+        // with more stations after it: the popular ones near you (owner, 13 Dec: "…")
         var list = from.Take(60).ToList();
+        if (list.Count < 20 && AppHost.Radio is { } r)
+            try { list = [.. list, .. (await r.Live(country, "", "", CancellationToken.None)).Where(x => list.All(y => y.Id != x.Id)).Take(30 - list.Count)]; } catch (Exception) { }
         var at = Math.Max(0, list.FindIndex(x => x.Id == st.Id));
         if (list.Count == 0) { list = [st]; at = 0; }
         await Player.Play(list.Select(LiveRadio.AsTrack).ToList(), at, "Live radio");

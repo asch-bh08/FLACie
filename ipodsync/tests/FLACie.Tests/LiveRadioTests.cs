@@ -107,4 +107,14 @@ public class LiveRadioTests
     [InlineData("Calvin Harris - Feel So Close - Radio Edit", "Calvin Harris", "Feel So Close - Radio Edit")]
     [InlineData("KISS DANCE UK", "", "KISS DANCE UK")]   // a station's own slogan: no artist
     public void The_song_on_air_splits_into_artist_and_title(string on, string artist, string title) => Assert.Equal((artist, title), LiveRadio.SplitOnAir(on));
+
+    // owner, 13 Dec: "…": KISS sends "Title - Artist"; the catalog tells which side is the artist, and gives the cover
+    [Fact]
+    public void The_song_on_air_is_turned_the_right_way_round_by_the_catalog()
+    {
+        var hits = new List<CatalogSong> { new("Silva Bumpa", "On 2Nite", "On 2Nite", "https://cdn/x.jpg", 0, 1, 1), new("Other", "Thing", "", null, 0, 1, 1) };
+        Assert.Equal(("Silva Bumpa", "On 2Nite", "https://cdn/x.jpg"), LiveRadio.Orient(("On 2Nite", "Silva Bumpa"), hits));
+        Assert.Equal(("Silva Bumpa", "On 2Nite", "https://cdn/x.jpg"), LiveRadio.Orient(("Silva Bumpa", "On 2Nite"), hits));
+        Assert.Equal(("A", "B", (string?)null), LiveRadio.Orient(("A", "B"), hits));   // the catalog doesn't know it: as the station sent it
+    }
 }

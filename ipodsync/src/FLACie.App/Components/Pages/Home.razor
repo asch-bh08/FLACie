@@ -491,7 +491,7 @@ else
     List<string> RadioSeeds()
     {
         var g = Lib.Songs.Where(t => t.Genre.Length > 0).GroupBy(t => t.Genre, StringComparer.OrdinalIgnoreCase).OrderByDescending(x => x.Count()).Take(2).Select(x => x.Key);
-        var a = Lib.Songs.Where(t => t.Artist.Length > 0).GroupBy(t => t.Artist, StringComparer.OrdinalIgnoreCase).OrderByDescending(x => x.Count()).Take(2).Select(x => x.Key);
+        var a = Lib.Songs.Where(t => t.Artist.Length > 0 && !t.Artist.Contains("various", StringComparison.OrdinalIgnoreCase)).GroupBy(t => t.Artist, StringComparer.OrdinalIgnoreCase).OrderByDescending(x => x.Count()).Take(2).Select(x => x.Key);
         return [.. g, .. a, "GTA 6"];
     }
 }

@@ -73,6 +73,20 @@ public static class LiveRadio
         return i <= 0 ? ("", on.Trim()) : (on[..i].Trim(), on[(i + 3)..].Trim());
     }
 
+    /// <summary>The song on air the right way round: stations send "Artist - Title" or "Title - Artist" (KISS); a catalog hit whose artist is one side
+    /// and title the other decides it, and gives its cover. Not found: as sent, no cover.</summary>
+    public static (string Artist, string Title, string? Art) Orient((string A, string B) sent, IEnumerable<CatalogSong> hits)
+    {
+        static string K(string x) => string.Join(' ', SearchRank.Words(x));
+        static bool Same(string a, string b) { var x = K(a); var y = K(b); return x.Length > 0 && (x == y || x.StartsWith(y + " ", StringComparison.Ordinal) || y.StartsWith(x + " ", StringComparison.Ordinal)); }
+        foreach (var h in hits)
+        {
+            if (Same(h.Artist, sent.A) && Same(h.Title, sent.B)) return (h.Artist, h.Title, h.ArtUrl);
+            if (Same(h.Artist, sent.B) && Same(h.Title, sent.A)) return (h.Artist, h.Title, h.ArtUrl);
+        }
+        return (sent.A, sent.B, null);
+    }
+
     /// <summary>Where a station most likely is: its stream's address where that names a country, else the directory's word.</summary>
     public static string LikelyCountry(Station s) => AddressCountry(s.Url) is { Length: > 0 } c ? c : s.CountryCode;
 

@@ -51,12 +51,36 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
     }
     public void SetSaved(UserSession s, LiveRadio.Station st, bool on) { known.TryAdd(st.Id, st); Saved?.Set(s.Id, st, on); }
 
-    // the song on air per station, as its stream last said (owner, 13 Dec: live radio shows the song's cover, title and lyrics)
-    readonly ConcurrentDictionary<string, (string Title, DateTime At)> onAir = new();
-    public void OnAir(string id, string title) => onAir[id] = (title, DateTime.UtcNow);
-    /// <summary>The song on air: (artist, title) split from "Artist - Song"; null when the station hasn't said in the last 15 minutes.</summary>
+    // the song on air per station, as its stream last said, turned the right way round by the catalog, with its cover (owner, 13 Dec: live radio
+    // shows the song's cover, title and lyrics; "…": KISS sends "Title - Artist")
+    readonly ConcurrentDictionary<string, (string Raw, string Artist, string Title, string? Art, DateTime At)> onAir = new();
+    readonly ConcurrentDictionary<string, (string Artist, string Title, string? Art)> oriented = new();
+    public WebCatalog? Catalog { get; set; }
+    public void OnAir(string id, string raw)
+    {
+        if (onAir.TryGetValue(id, out var was) && was.Raw == raw) { onAir[id] = was with { At = DateTime.UtcNow }; return; }
+        var (a, b) = LiveRadio.SplitOnAir(raw);
+        if (oriented.TryGetValue(raw, out var o)) { onAir[id] = (raw, o.Artist, o.Title, o.Art, DateTime.UtcNow); return; }
+        onAir[id] = (raw, a, b, null, DateTime.UtcNow);
+        if (a.Length == 0 || Catalog is not { } cat) return;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                using var soon = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+                var hits = await cat.SongsAsync(a + " " + b, 8, soon.Token);
+                var r = LiveRadio.Orient((a, b), hits);
+                oriented[raw] = r;
+                if (onAir.TryGetValue(id, out var cur) && cur.Raw == raw) onAir[id] = (raw, r.Artist, r.Title, r.Art, cur.At);
+            }
+            catch (Exception e) when (e is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException) { }
+        });
+    }
+    /// <summary>The song on air (artist may be ""); null when the station hasn't said in the last 15 minutes.</summary>
     public (string Artist, string Title)? NowOn(string id) =>
-        onAir.TryGetValue(id, out var v) && DateTime.UtcNow - v.At < TimeSpan.FromMinutes(15) ? LiveRadio.SplitOnAir(v.Title) : null;
+        onAir.TryGetValue(id, out var v) && DateTime.UtcNow - v.At < TimeSpan.FromMinutes(15) ? (v.Artist, v.Title) : null;
+    /// <summary>The cover of the song on air, from the catalog (an /art key); null until found.</summary>
+    public string? NowArt(string id) => onAir.TryGetValue(id, out var v) && v.Art is { Length: > 0 } u ? Art.ExternalKey(u) : null;
 
     /// <summary>Stations made before (data/radio-stations.json; owner, 13 Dec: "…"). Set once at start.</summary>
     public StationCache Made { get; set; } = new();
@@ -164,7 +188,7 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
         app.MapGet("/api/radio/live/{id}/now", async (HttpContext ctx, string id, SessionStore store, JellyfinClient jf, RadioService radio) =>
         {
             if (await ApiEndpoints.CallerAsync(ctx, store, jf) is null) return Results.Unauthorized();
-            return radio.NowOn(id) is { } n ? Results.Json(new { artist = n.Artist, title = n.Title }) : Results.NoContent();
+            return radio.NowOn(id) is { } n ? Results.Json(new { artist = n.Artist, title = n.Title, art = radio.NowArt(id) is { } k ? "/art/" + k : null }) : Results.NoContent();
         });
         app.MapGet("/api/radio/live/{id}", async (HttpContext ctx, string id, SessionStore store, JellyfinClient jf, RadioService radio, IHttpClientFactory hf, ILogger<RadioService> log) =>
         {

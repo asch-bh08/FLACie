@@ -84,7 +84,10 @@
                     <button class="ls-heart @(Session.IsFavorite(t) ? "on" : "")" @onclick="() => { Toast.Hearted(Session, t, SaveProfile); }" aria-label="@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")" title="@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")"><Icon Name="@(Session.IsFavorite(t) ? "heart-fill" : "heart")" Size="24" /></button>
                 </div>
                 <div class="ls-bar">
+                    @if (LiveRadio.IsLive(t)) { <div class="ls-times np-live-time"><i class="np-live-dot" aria-hidden="true"></i>LIVE</div> }
+                    else {
                     <div class="ls-times"><button type="button" class="time-restart" aria-label="Back to the start of the song" title="Back to the start" @onclick="() => Player.Seek(0)">@Time(Player.Position)</button> <span class="ls-dur">/ @Time(Player.Duration)</span></div>
+                    }
                     <div class="ls-transport @(Player.Dj is null ? "" : "has-dj")">
                         @* the DJ for this queue only (a new queue starts on what Settings and the playlist say): first in the row, so the row balances round
                            the play button with the mic at the other end (owner, 7 Nov: "…"); as on the phone. White when off, the
@@ -158,7 +161,7 @@
                     @if (tab == "lyrics")
                     {
                         @if (lyricsLoading) { <p class="ls-hint">Looking for lyrics…</p> }
-                        else if (lyrics is null) { <p class="ls-hint">No lyrics for this song.</p> }
+                        else if (lyrics is null) { <p class="ls-hint">@(LiveRadio.IsLive(t) ? (onAir is null ? "Lyrics show when the station names the song on air." : "No lyrics for the song on air.") : "No lyrics for this song.")</p> }
                         else
                         {
                             <ol class="ls-lyrics @(lyrics.Synced ? "synced" : "")" id="lyrics">
@@ -196,11 +199,15 @@
                             <div><small>Playing from</small><b>@(Player.Context ?? "Your queue")</b></div>
                             @if (Player.UpNext(1).Any()) { <button class="q-save" aria-label="Save the queue as a playlist" title="Save the queue as a playlist" @onclick="SaveQueue"><Icon Name="plus" Size="18" /><span>Save</span></button> }
                         </div>
+                        @* (live radio: Up next is other stations; no songs are added after a station) *@
+                        @if (!LiveRadio.IsLive(t))
+                        {
                         <label class="switch-row">
                             <span><b>Autoplay</b><small>Add similar songs to the end of the queue</small></span>
                             <input type="checkbox" role="switch" checked="@Player.Autoplay" @onchange="e => Player.SetAutoplayAsync((bool)(e.Value ?? false))" />
                             <i class="switch" aria-hidden="true"></i>
                         </label>
+                        }
                         <ol class="upnext">
                             <li class="q-divider q-now-head">Now playing</li>
                             <li class="now"><div class="q-row"><Cover ArtKey="@(Art.KeyFor(t))" Size="44" /><span><b>@Lib.DisplayTitle(t)</b><small>@t.Artist</small><DownloadTag Session="Session" Artist="@t.Artist" Title="@t.Title" Track="t" /></span><em class="eq @(Player.Playing ? "on" : "")" role="img" aria-label="Now playing"><i></i><i></i><i></i></em></div></li>
@@ -460,12 +467,21 @@
         {
             var cur = Player.Current;
             (string Artist, string Title)? now = cur is not null && LiveRadio.IsLive(cur) ? AppHost.Radio?.NowOn(Uri.UnescapeDataString(cur.Path[LiveRadio.Prefix.Length..])) : null;
-            if (now != onAir) { onAir = now; StateHasChanged(); }
+            var art = cur is not null && LiveRadio.IsLive(cur) ? AppHost.Radio?.NowArt(Uri.UnescapeDataString(cur.Path[LiveRadio.Prefix.Length..])) : null;
+            if (now != onAir || art != onAirArt)
+            {
+                var songChanged = now != onAir;
+                onAir = now; onAirArt = art; StateHasChanged();
+                if (songChanged && tab == "lyrics") _ = LoadLyrics();
+            }
         }), null, 1000, 8000);
     }
     Timer? onAirTimer; (string Artist, string Title)? onAir;
     // the song on air's cover from the public catalog; the station's own picture until the stream names a song
-    string? OnAirArt(Track t) => onAir is { Artist.Length: > 0 } a ? Art.LookupKey(a.Artist, "", a.Title) : null;
+    string? OnAirArt(Track t) => onAirArt ?? (onAir is { Artist.Length: > 0 } a ? Art.LookupKey(a.Artist, "", a.Title) : null);
+    string? onAirArt;
+    // the song on air as a song, for its lyrics (no file, no length: its words are shown plain, as the station's moment can't be lined up)
+    static Track OnAirTrack((string Artist, string Title) a) => new("live:" + a.Artist + "|" + a.Title, a.Title, a.Artist, "", a.Artist, 0, 0, 0, 0, null, 0, TrackSource.Cloud);
     /// <summary>A suggestion that is being downloaded and is not in the library yet: a row that says so, then the song itself takes its place.</summary>
     RenderFragment Pending(CatalogSong f) => @<li class="q-item q-pending">
         <div class="q-row"><Cover ArtKey="@(f.ArtUrl is null ? null : Art.ExternalKey(f.ArtUrl))" Size="44" /><span><b>@f.Title</b><small>@f.Artist@(f.Album.Length > 0 ? " · " + f.Album : "")</small><DownloadTag Session="Session" Artist="@f.Artist" Title="@f.Title" /></span><span class="q-time">@Time(f.DurationMs / 1000.0)</span></div>
@@ -707,6 +723,18 @@
     async Task LoadLyrics()
     {
         if (Player.Current is not { } t) return;
+        if (LiveRadio.IsLive(t))
+        {
+            // live radio: the song on air's words, plain (owner, 13 Dec: "…")
+            if (onAir is not { Artist.Length: > 0 } oa) { lyrics = null; lyricsLoading = false; await InvokeAsync(StateHasChanged); return; }
+            var song = OnAirTrack(oa);
+            lyricsFor = song.Path; lyricsLoading = true; lyrics = null; lyricsPushed = null;
+            await InvokeAsync(StateHasChanged);
+            var words = await LyricsSvc.GetAsync(song, Session.Jellyfin);
+            if (lyricsFor == song.Path) { lyrics = words is null ? null : words with { Synced = false }; nudge = 0; auto = 0; lyricsLoading = false; }
+            await InvokeAsync(StateHasChanged);
+            return;
+        }
         lyricsFor = t.Path; lyricsLoading = true; lyrics = null; lyricsPushed = null;
         await InvokeAsync(StateHasChanged);
         var got = await LyricsSvc.GetAsync(t, Session.Jellyfin);

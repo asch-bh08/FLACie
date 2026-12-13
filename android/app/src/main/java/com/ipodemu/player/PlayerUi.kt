@@ -1049,6 +1049,25 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
                     }
                 }
             }
+            // Radio on Home (owner, 12 Dec, 0s/0t: "they should live on the home page"), as the web's row: station covers, then Live radio; See all opens Radio
+            if (modern) {
+                item(key = "radio-head") {
+                    Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { SectionHeader("Radio") }
+                        SmallButton("See all", { nav.push(Screen.Radio) })
+                    }
+                }
+                item(key = "radio-row") {
+                    val seeds = remember(app.library.tracks.size) { radioSeeds(app.library.tracks).take(5) }
+                    LazyRow(Modifier.entranceRise(entrance, 1), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(seeds.size, key = { "radio-" + seeds[it].first }) { i ->
+                            val (q, name, _) = seeds[i]
+                            RadioCover(name, Modifier.width(140.dp).clip(RoundedCornerShape(16.dp)).semantics { contentDescription = name }.clickable { nav.push(Screen.RadioStation(q)) })
+                        }
+                        item(key = "radio-live") { RadioCover("Live radio", Modifier.width(140.dp).clip(RoundedCornerShape(16.dp)).semantics { contentDescription = "Live radio" }.clickable { nav.push(Screen.Radio) }) }
+                    }
+                }
+            }
             // the shortcuts in one tidy row of four (owner, 12 Nov: "why are there so many of these buttons"): the moods are the cards above
             if (modern) item {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).entranceRise(entrance, 1), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

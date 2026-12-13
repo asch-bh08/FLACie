@@ -99,13 +99,41 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
             catch (Exception e) when (e is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException) { }
         });
     }
-    /// <summary>The song on air (artist may be ""); null when the station hasn't said in the last 15 minutes.</summary>
-    public (string Artist, string Title)? NowOn(string id) =>
-        onAir.TryGetValue(id, out var v) && DateTime.UtcNow - v.At < TimeSpan.FromMinutes(15) ? (v.Artist, v.Title) : null;
-    /// <summary>The cover of the song on air, from the catalog (an /art key); null until found.</summary>
+    /// <summary>The song on air (artist may be ""); null when the station hasn't said in the last 15 minutes. A station whose stream names nothing
+    /// (KISS: StreamTitle='') takes its network's now-playing list instead, only while that song is on (queue 1a9a).</summary>
+    public (string Artist, string Title)? NowOn(string id)
+    {
+        if (onAir.TryGetValue(id, out var v) && DateTime.UtcNow - v.At < TimeSpan.FromMinutes(15)) return (v.Artist, v.Title);
+        return Network(id) is { } n ? (n.Artist, n.Title) : null;
+    }
     /// <summary>The catalog's own address of that cover (the phone's lock screen and notification load it).</summary>
-    public string? NowArtUrl(string id) => onAir.TryGetValue(id, out var v) && v.Art is { Length: > 0 } u ? u : null;
-    public string? NowArt(string id) => onAir.TryGetValue(id, out var v) && v.Art is { Length: > 0 } u ? Art.ExternalKey(u) : null;
+    public string? NowArtUrl(string id) => onAir.TryGetValue(id, out var v) && DateTime.UtcNow - v.At < TimeSpan.FromMinutes(15)
+        ? (v.Art is { Length: > 0 } u ? u : null) : Network(id) is { Image.Length: > 0 } n ? n.Image : null;
+    /// <summary>The cover of the song on air (an /art key); null until found.</summary>
+    public string? NowArt(string id) => NowArtUrl(id) is { } u ? Art.ExternalKey(u) : null;
+
+    // the network's list of every station's song on air (one answer for all of them), asked at most every 30 s and only while someone asks
+    (DateTime At, IReadOnlyList<PlanetRadio.Station> List) planet = (DateTime.MinValue, []);
+    int planetBusy;
+    PlanetRadio.Song? Network(string id)
+    {
+        if (Known(id) is not { } st || !st.Url.Contains("sharp-stream.com", StringComparison.OrdinalIgnoreCase) && !st.Url.Contains("hellorayo", StringComparison.OrdinalIgnoreCase)
+            && !st.Url.Contains("planetradio", StringComparison.OrdinalIgnoreCase) && !st.Url.Contains("bauer", StringComparison.OrdinalIgnoreCase)) return null;
+        if (DateTime.UtcNow - planet.At > TimeSpan.FromSeconds(30) && Interlocked.Exchange(ref planetBusy, 1) == 0)
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    var url = conf["FLACIE_PLANET_RADIO"] is { Length: > 0 } p ? p : PlanetRadio.ListUrl;
+                    using var soon = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+                    var list = PlanetRadio.Parse(await hf.CreateClient("radio").GetStringAsync(url, soon.Token));
+                    planet = (DateTime.UtcNow, list.Count > 0 ? list : planet.List);
+                }
+                catch (Exception e) when (e is HttpRequestException or OperationCanceledException) { planet = (DateTime.UtcNow, planet.List); }
+                finally { Interlocked.Exchange(ref planetBusy, 0); }
+            });
+        return PlanetRadio.Match(st.Url, planet.List)?.Now is { } s && PlanetRadio.IsCurrent(s, DateTime.UtcNow) ? s : null;
+    }
 
     /// <summary>Stations made before (data/radio-stations.json; owner, 13 Dec: "…"). Set once at start.</summary>
     public StationCache Made { get; set; } = new();

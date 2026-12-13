@@ -58,6 +58,10 @@ Nothing is "known" until it's in one of these and pushed. A chat is not a record
 
 For a night: add "I'm AFK overnight: follow 'Unattended nights' too, no questions."
 
+## Per-account setup and videos
+- Plugins and connectors are per Claude account: turn on Artifacts, superpowers, wave-planning, design, anthropic-skills (list in CLAUDE.md). Artifacts are owner-only: republish old mockups from the export's mockup-sources.
+- Watching videos: frames with ffmpeg (`-vf fps=2,scale=720:-1` into the scratchpad), then Read the PNGs in order. Command in CLAUDE.md.
+
 ## Standard tools (owner, 30 Nov: "log them as standard use"): run these instead of checking by eye
 - `node design/gen.mjs`: design/tokens.json (sizes, type, spacing) and design/icons.json (the one icon set) into every platform: web kit.css, IconSet.g.cs (web and Windows), icons.g.js (mini player), KitTokens.kt / KitIcons.kt (phone). `--check` fails on drift (run.mjs runs it). Change a look there, never in one app.
 - `AUDIT=1 npx playwright test design-audit` (ipodsync/tests/web-smoke): docs/audit/web.md, every font family and off-scale size on the web's pages at PC and phone size (with the role it should be and the elements behind it), and any icon not from the set.

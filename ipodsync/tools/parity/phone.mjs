@@ -17,7 +17,7 @@ setAdb(arg('adb'));
 const PORT = Number(arg('port', 8313)), SHOTS = arg('shots', path.join(here, '.shots'));
 // --buttons (from run.mjs --buttons): also the screens only read for their buttons, each one's buttons to <shots>/buttons.json
 const BUTTONS = process.argv.includes('--buttons');
-const sizes = pick(SIZES, arg('sizes')).filter((s) => s.phone), screens = pick(BUTTONS ? BUTTON_SCREENS : SCREENS, arg('screens'));
+const sizes = pick(SIZES, arg('sizes')).filter((s) => s.phone), screens = pick([...(BUTTONS ? BUTTON_SCREENS : SCREENS), ...(arg('screens') ? [1, 2, 3, 4, 5].map((k) => ({ id: `home-${k}`, name: `Home, ${k} down` })) : [])], arg('screens'));
 fs.mkdirSync(SHOTS, { recursive: true });
 const PKG = 'app.flacie', MOCK = `http://127.0.0.1:${PORT}`, ACT = `${PKG}/com.ipodemu.ui.MainActivity`;
 const log = (...a) => console.log(`[phone ${new Date().toTimeString().slice(0, 8)}]`, ...a);
@@ -194,6 +194,8 @@ const steps = {
   'np-info': () => npTab(/^(Info|Song info)$/),
   // only read for their buttons (--buttons), as walk-1129.mjs reaches them; each leaves the player shut for the next
   genre: async () => { await lib(/^Genres$/); await tapRe(/^(Rock|Pop|Jazz|Electronic|Classical|Genre \d+)/, 0.25); },
+  // the whole of Home, top to bottom (owner, 13 Dec: "…"): each a screen further down
+  ...Object.fromEntries([1, 2, 3, 4, 5].map((k) => [`home-${k}`, async () => { await fresh(); await tab('Home'); for (let i = 0; i < k; i++) { sh(`input swipe ${W / 2} ${H * 0.8} ${W / 2} ${H * 0.2} 600`); await sleep(900); } await sleep(1500); }])),
   'home-shelves': async () => { await fresh(); await tab('Home'); sh(`input swipe ${W / 2} ${H * 0.75} ${W / 2} ${H * 0.3} 500`); await sleep(1500); },
   'song-menu': async () => { await lib(/^Songs$/); await tapRe(/^More (options )?for Song \d+/, 0.2); },
   'np-more': async () => { npOpen = false; await openNp(); await tapRe(MORE, 0.4); npOpen = false; },

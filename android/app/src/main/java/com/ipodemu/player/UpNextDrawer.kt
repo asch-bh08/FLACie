@@ -157,7 +157,10 @@ fun QueuePanel(snap: PlayerSnap, modifier: Modifier = Modifier) {
             val dim = snap.signal == com.ipodemu.playback.SignalState.OFFLINE && !remember(p.second.path, snap.signal, snap.rev) { app.player.onPhone(p.second) }
             Column(Modifier.fillMaxWidth().glide(this@itemsIndexed).then(if (dim) Modifier.alpha(.42f) else Modifier)) {
                 if (p.first == plan.dividerBefore) AutoplayDivider()
-                DrawerRow(p.second, current = false, onMore = nav?.let { n -> { n.sheet = upNextSheet(app, p.second, p.first, pos, next.size, more, false) } }) { app.player.skipTo(p.first) }
+                DrawerRow(p.second, current = false, onMore = nav?.let { n -> { n.sheet = upNextSheet(app, p.second, p.first, pos, next.size, more, false) } },
+                    onUp = if (pos > 0) ({ app.player.moveInQueue(p.first, next[pos - 1].first) }) else null,
+                    onDown = if (pos < next.size - 1) ({ app.player.moveInQueue(p.first, next[pos + 1].first) }) else null,
+                    onRemove = { removeFromQueueWithUndo(app, p.first) }) { app.player.skipTo(p.first) }
             }
         }
         // Autoplay suggestions still being fetched: display only (not queue items, so the indices and actions above are untouched)
@@ -206,7 +209,8 @@ fun PendingDrawerRow(r: UpNextMerge.PendingRow) {
 }
 
 @Composable
-private fun DrawerRow(t: Track, current: Boolean, onMore: (() -> Unit)? = null, onClick: () -> Unit) {
+private fun DrawerRow(t: Track, current: Boolean, onMore: (() -> Unit)? = null, onUp: (() -> Unit)? = null, onDown: (() -> Unit)? = null,
+                      onRemove: (() -> Unit)? = null, onClick: () -> Unit) {
     val app = LocalApp.current
     val sc = LocalScheme.current
     // in a narrow column (the Fold open's 50/50 panel is ~200 dp) the gaps, the cover and More shrink and the time steps aside, so the name keeps
@@ -226,7 +230,18 @@ private fun DrawerRow(t: Track, current: Boolean, onMore: (() -> Unit)? = null, 
         DownloadedMark(t.path, 14.dp)
         // the time steps aside at big text on a narrow phone, as in the song lists (ListFit)
         val cfg = androidx.compose.ui.platform.LocalConfiguration.current
-        if (t.durationMs > 0 && !narrow && ListFit.showTime(cfg.screenWidthDp.toFloat(), cfg.fontScale)) Txt(fmtTime(t.durationMs), size = 12.5f, color = sc.onBgDim)
+        val moves = onRemove != null && !narrow
+        if (t.durationMs > 0 && !narrow && !(moves && cfg.screenWidthDp < 420) && ListFit.showTime(cfg.screenWidthDp.toFloat(), cfg.fontScale)) Txt(fmtTime(t.durationMs), size = 12.5f, color = sc.onBgDim)
+        // move up, move down and remove on the row itself, as the web's Up next (plan D6, 13 Dec); quiet, like More
+        if (moves) {
+            val ink = sc.onBgDim.copy(alpha = sc.onBgDim.alpha * .8f)
+            for ((label, go, turn) in listOf(Triple("Move ${t.title} up", onUp, 180f), Triple("Move ${t.title} down", onDown, 0f))) {
+                Box(Modifier.size(36.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = label }.then(if (go != null) Modifier.clickable(onClick = go) else Modifier),
+                    contentAlignment = Alignment.Center) { GlyphIcon(Glyph.DOWN, Modifier.size(16.dp).graphicsLayer { rotationZ = turn }, if (go != null) ink else ink.copy(alpha = ink.alpha * .35f)) }
+            }
+            Box(Modifier.size(36.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = "Remove ${t.title}" }.clickable(onClick = onRemove!!),
+                contentAlignment = Alignment.Center) { GlyphIcon(Glyph.CLOSE, Modifier.size(16.dp), ink) }
+        }
         if (onMore != null) Box(
             Modifier.size(if (narrow) 40.dp else 48.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = "More for ${t.title}" }.clickable(onClick = onMore),
             contentAlignment = Alignment.Center,

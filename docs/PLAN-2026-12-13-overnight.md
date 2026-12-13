@@ -55,9 +55,9 @@ Tick each item and note its commit as it lands.
 - [ ] F3. Handoff + team log.
 
 ## G. Missed from this plan (owner, 13 Dec ~09:20: "Why wasn't that in the que"): numbered items 4-15 of the queue's list that were open but never copied here
-- [ ] G1. (queue 5) The big motion redo, web + phone: NP grows from the chip/bar tapped, covers fly between pages, menus unfold from their button, obvious cascades + scroll reveals. Moving mockup FIRST (artifact, real motion, tap-to-pick).
+- [ ] G1. (queue 5; MOCKUP UP 09:24 https://claude.ai/artifact/Y54B23SS6CPirWL1Q158hU, waits for picks) The big motion redo, web + phone: NP grows from the chip/bar tapped, covers fly between pages, menus unfold from their button, obvious cascades + scroll reveals. Moving mockup FIRST (artifact, real motion, tap-to-pick).
 - [ ] G2. (queue 4) The ⋯ song menu on every song row everywhere, with rows that feel alive (cover on every row, hover/press life, cascades). Mockup first.
-- [ ] G3. (queue 6) NP graphs and tabs: graphs page gets the lyrics' vibe, no box; fixed graph area so buttons never move; Up next/Lyrics/Visualisers/Info tabs to the top row; "ALBUM · TRACK n" left, centred with the art. Picture first (overlaps E2).
+- [ ] G3. (queue 6; PICTURE UP 09:37 on the motion canvas, page "Now Playing layout", waits for the owner) NP graphs and tabs: graphs page gets the lyrics' vibe, no box; fixed graph area so buttons never move; Up next/Lyrics/Visualisers/Info tabs to the top row; "ALBUM · TRACK n" left, centred with the art. Picture first (overlaps E2).
 - [ ] G4. (queue 8) Algorithm: lean shelves towards what the owner actually plays (measure how little a month of listens shows first).
 - [ ] G5. (queue 10) Remix studio: Best bits needs a listen; preview loudness is off.
 - [ ] G6. (queue 15) Leftovers: "What's this song?" from the phone's own audio; hum to find a song; design tokens off the scale; emulator walk scripts; phone Jam card + admin guide never seen on the emulator; HomeSpeedTests ~256-300 ms vs 250.

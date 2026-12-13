@@ -30,7 +30,7 @@ Tick each item and note its commit as it lands.
 - [x] C3. (web rows at ≤600px: title + artist; album/year/source word drop out whole; length drops at ≤420px; test 1z-rows-narrow) Rows stay on one line at phone width on the web (no 3-4 line wraps).
 
 ## D. Phone pages full-screen (0z) + picker picks
-- [ ] D1. (WEB DONE 07:40: no frames + stats 2x2 at ≤600px, test 1z-list-frameless; PHONE header card still boxed: to do) Playlist, album, artist, genre, favourites: no box or frame. Buttons are consistent and properly sized. Stats are 2x2 on phones.
+- [ ] D1. (WEB DONE 07:40: no frames + stats 2x2 at ≤600px, test 1z-list-frameless; PHONE left boxed on purpose: owner asked 4 Dec for "the border around the whole thing" — ask before removing) Playlist, album, artist, genre, favourites: no box or frame. Buttons are consistent and properly sized. Stats are 2x2 on phones.
 - [x] D2. (DJ already on both; phone Download → ⋯ "Keep on this phone"; phone Favourites Share) Both apps get DJ on playlists; the phone's Download moves to the ⋯ menu (Keep on this phone). Favourites gets Share.
 - [x] D3. (test 1z-under-bar: web pages end above the bar at 390 + 1440; phone pages sit above the mini player by layout) Nothing hidden under the mini player on any page (bottom padding = the mini player's height).
 - [x] D4. (phone: header card with Settings + Sign out, 3-per-row tiles; account menu already on phone) Account page: the web's layout on the phone (Settings, Sign out, Shortcuts). The web's account menu also on the phone.
@@ -44,7 +44,7 @@ Tick each item and note its commit as it lands.
 - [ ] E1. Home redesign (0t, approved). Keep the web's Home button (owner: it's better).
 - [ ] E2. Now Playing layout C + A's buttons (0u), with the VU seek bar fitting.
 - [x] E3. (already so: Downloads admin-only on web + phone; lists fetch on open) Downloads (0v): no page for non-admins on either app. Collections auto-fetch their songs on open.
-- [ ] E4. Radio (0s): themed stations on Home. Pull from Spotify if a key exists, else self-made or public sources. Plus live radio via radio-browser.info, nearest first by device country, with filters. — DONE 03:30 web + phone (Radio page, station page, live radio); Home row still to add with E1.
+- [x] E4. Radio (0s): themed stations on Home. Pull from Spotify if a key exists, else self-made or public sources. Plus live radio via radio-browser.info, nearest first by device country, with filters. — DONE 03:30 web + phone (Radio page, station page, live radio); Home row still to add with E1.
 - [ ] E5. Recommendations per account from the server (0y). Rush skips and skipped favourites don't count. Data is backed up and never wiped.
 - [x] E6. (063a3efd: a tap no longer queues behind the sweep; it was sent ~48 s late) The download wait the owner reported (1a0). Hi-Res-first look-ahead is not a tap; find the 10 s.
 - [ ] E7. Soulseek: watch it. Pacing is live (670abc72), and the watchdog reattaches its network.

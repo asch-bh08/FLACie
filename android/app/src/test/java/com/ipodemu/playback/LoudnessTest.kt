@@ -2,6 +2,7 @@ package com.ipodemu.playback
 
 import com.ipodemu.library.JellyfinFacts
 import org.json.JSONObject
+import kotlin.math.pow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -35,5 +36,13 @@ class LoudnessTest {
         assertEquals(-7.25f, p.fact!!.gainDb, 0.001f)
         val none = JellyfinFacts.parse(JSONObject("""{"Id":"b","MediaSources":[{"Size":1,"MediaStreams":[{"Type":"Audio","Codec":"mp3","SampleRate":44100,"BitRate":320000}]}]}"""))
         assertTrue(none.fact!!.gainDb.isNaN())
+    }
+
+    // the Remix studio's preview (owner, 13 Dec queue 10: "…"): the app's volume and the song's evening-out, like the song itself
+    @Test fun preview_plays_at_the_songs_own_level() {
+        assertEquals(0.5f * 10.0.pow(-9.8 / 20.0).toFloat(), Loudness.preview(0.5f, -9.8f, true), 1e-4f)
+        assertEquals(0.5f, Loudness.preview(0.5f, -9.8f, false), 1e-6f)
+        assertEquals(0.8f, Loudness.preview(0.8f, Float.NaN, true), 1e-6f)
+        assertEquals(1f, Loudness.preview(1f, 6f, true), 1e-6f)   // never past full volume
     }
 }

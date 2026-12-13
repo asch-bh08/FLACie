@@ -15,7 +15,7 @@
         </span>
         @if (p is { AudioId: { } aid })
         {
-            <audio class="remix-preview" src="@($"/api/remix/{aid}/preview")" autoplay controls aria-label="@(st.Name + " preview")"></audio>
+            <audio class="remix-preview" data-gain="@Loudness.Factor(Song.GainDb, Player.LevelVolume).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)" src="@($"/api/remix/{aid}/preview")" autoplay controls aria-label="@(st.Name + " preview")"></audio>
         }
     </div>
 }

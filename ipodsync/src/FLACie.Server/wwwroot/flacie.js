@@ -84,7 +84,8 @@ window.flacie = (() => {
   // player's volume instead (Remix studio, "the preview loudness is off", 13 Dec)
   document.addEventListener("play", e => {
     const el = e.target;
-    if (el instanceof HTMLAudioElement && el.classList.contains("remix-preview")) el.volume = Math.min(1, Math.max(0, Math.min(baseVolume, volLimit)));
+    // and the song's evening-out (data-gain), as the song itself plays (13 Dec)
+    if (el instanceof HTMLAudioElement && el.classList.contains("remix-preview")) el.volume = Math.min(1, Math.max(0, Math.min(baseVolume, volLimit) * (parseFloat(el.dataset.gain) || 1)));
   }, true);
   audio.preload = "auto";
   // the EQ (eq(), tone(), bass()): five bands the music goes through (a bass shelf, three peaks, a treble shelf), made the first time one is moved off

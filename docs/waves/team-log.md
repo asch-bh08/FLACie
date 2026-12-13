@@ -1,5 +1,11 @@
 # Team log (newest at the top; see TEAM.md)
 
+
+## 13 Dec 00:35 (overnight, queue 1a3)
+- Picker filled with Claude's picks (49 screens, every button), marked "Claude's pick": https://claude.ai/artifact/1DYVWcsHwCRA5LmgCsQATH. Build plan: docs/PLAN-2026-12-13-overnight.md.
+- Done: A1 plain format names (f097475a); A3 an unknown library cover no longer wins Top result (cd44ec92); A2 search 50/50 on web (29e60cb4), with songs under the Top result on the phone (36f33deb). Not deployed yet.
+- Paused at 92% of the 5-hour limit until 01:50; next is A4 (suggestions while typing on the phone).
+
 ## 12 Dec 20:10 Local
 - FLAC upgrades were stuck 11:05-20:05 (after slskd's watchdog restart at 11:00); restarted flacie-web, upgrades flowing again. Queue 0l: add a per-song time cap. Queue 0k: mockup np-pages-2026-12-12.html waits for A/B; lyrics fade built on the phone.
 

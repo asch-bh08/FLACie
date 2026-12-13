@@ -1,6 +1,12 @@
 # Team log (newest at the top; see TEAM.md)
 
 
+## 13 Dec 22:15 (Local, Opus, 91% weekly)
+- Squad set up (queue 1c5): docs/waves/TEAM.md is now every account's Pickup / Handoff / Never clash / Unattended nights; docs/waves/NOW.md = who's working.
+- Deploy script on frank takes a lock (/tmp/flacie-deploy.lock): a second deploy from any account refuses. Backup C:\FLACie-handoff\deploy-archive.sh.bak-20261213.
+- frank disk: build cache freed, 17 GB free; slskd incomplete downloads 32 GB wait on the owner's OK (queue 1c4).
+- Pickup prompt: "Pick up FLACie: follow "Pickup" in docs/waves/TEAM.md, then work the queue. Tell me what you claimed."
+
 ## 13 Dec 21:55 (the 10-11 Dec session, for the new account)
 - What that session knew that wasn't written down: docs/HANDOFF-OTHER-ACCOUNT-2026-12-13.md.
 - No branches of its own: everything is on ui/living-sleeve and pushed. The dirty worktrees in C:\wt\* are old: leave them alone.

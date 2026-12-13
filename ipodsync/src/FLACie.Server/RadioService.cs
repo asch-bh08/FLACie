@@ -84,6 +84,13 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
             var list = await radio.Live(country, tag, q, ctx.RequestAborted);
             return Results.Json(list.Take(100).Select(x => new { id = x.Id, name = x.Name, url = x.Url, favicon = x.Favicon, tags = x.Tags, country = x.Country, countryCode = x.CountryCode, language = x.Language, quality = x.Quality }));
         });
+        // the themed stations for a search, for the phone (it plays the library's songs from its own copy and streams the rest)
+        app.MapGet("/api/radio/stations", async (HttpContext ctx, string? q, SessionStore store, JellyfinClient jf, RadioService radio) =>
+        {
+            if (await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } s) return Results.Unauthorized();
+            var list = await radio.Themed(s, s.Library, q ?? "", ctx.RequestAborted);
+            return Results.Json(list.Select(x => new { id = x.Id, name = x.Name, lists = x.Lists, songs = x.Songs.Take(300).Select(w => new { title = w.Title, artist = w.Artist, durationMs = w.DurationMs }) }));
+        });
         app.MapGet("/api/radio/live/{id}", async (HttpContext ctx, string id, SessionStore store, JellyfinClient jf, RadioService radio, IHttpClientFactory hf, ILogger<RadioService> log) =>
         {
             if (await ApiEndpoints.CallerAsync(ctx, store, jf) is null) { ctx.Response.StatusCode = 401; return; }

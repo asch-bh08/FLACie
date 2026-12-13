@@ -369,4 +369,7 @@ class FlacieWebClient(private val prefs: Prefs) {
         val a = JSONArray(send("/api/import", "GET"))
         return List(a.length()) { parse(a.getJSONObject(it)) }
     }
+
+    /** The themed radio stations for a search (owner, 12 Dec, queue 0s): FLACie Web makes them from the playlists it finds. */
+    fun radioStations(q: String): List<RadioStations.Station> = RadioStations.parse(send("/api/radio/stations?q=" + java.net.URLEncoder.encode(q, "UTF-8"), "GET"))
 }

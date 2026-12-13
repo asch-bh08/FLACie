@@ -59,7 +59,11 @@ Nothing is "known" until it's in one of these and pushed. A chat is not a record
    **Night of 13-14 Dec (queue 1c8): the owner would "rather have something than nothing".** Don't skip: make the call using
    "What the owner would do" below, build it, check it properly, and put it under **"Guesses: keep or revert?"** in the morning
    report (what you chose, why, the commit). Skip only what would cross a safety line in 5, or deploy something you couldn't check.
-7. Every 2 items: run the handoff steps above. Morning report at the top of the HANDOFF: done, skipped and why, anything rolled back.
+7. **Night of 13-14 Dec (queue 1d5): usage is no reason to stop.** Use each 5-hour window to 99%, then wait for the reset (your watchdog
+   cron) and carry on until the WHOLE list is done. No 90% weekly stop tonight; hand off only if the weekly limit itself blocks you.
+   **Work efficiently:** build a batch of features, then one test round, one beta and one deploy. Not a beta per feature, unless a change
+   needs testing on the phone on its own (playback, Android Auto, radio streams).
+   Every 2 items: run the handoff steps above. Morning report at the top of the HANDOFF: done, skipped and why, anything rolled back.
 
 ## What the owner would do (for any call you have to make yourself)
 - **Something working beats a question left open.** Pick the most likely reading of the ask, do it, and say so. Read typos generously.

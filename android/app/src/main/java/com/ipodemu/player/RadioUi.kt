@@ -140,7 +140,6 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
     val app = LocalApp.current
     val sc = LocalScheme.current
     val seeds = remember(app.library.tracks.size) { radioSeeds(app.library.tracks) }
-    var make by remember { mutableStateOf("") }
     var country by remember { mutableStateOf(java.util.Locale.getDefault().country.uppercase()) }
     var tag by remember { mutableStateOf("") }
     var find by remember { mutableStateOf("") }
@@ -192,23 +191,94 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
         val tracks = list.map { LiveRadio.asTrack(it, url) }
         app.player.play(tracks, list.indexOfFirst { it.id == st.id }.coerceAtLeast(0), context = "Live radio")
     }
+    // the country's most listened stations, kept apart from Browse all so a genre picked there doesn't change them
+    var popular by remember { mutableStateOf<List<LiveRadio.Station>?>(null) }
+    LaunchedEffect(country) {
+        popular = null
+        val found = try { withContext(Dispatchers.IO) { if (web.available) web.radioLive(country, "", "").takeIf { it.isNotEmpty() } else null } } catch (_: Exception) { null }
+        popular = found ?: try { withContext(Dispatchers.IO) { LiveRadio.fetch(country, "", "") } } catch (_: Exception) { emptyList() }
+        popular?.let(LiveRadio::remember)
+    }
+    // two big cards to a row, as the web's phone width
+    fun androidx.compose.foundation.lazy.LazyListScope.cards(key: String, list: List<LiveRadio.Station>, from: List<LiveRadio.Station>) =
+        items(list.chunked(2), key = { key + it.first().id }) { pair ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                for (st in pair) PopularStationCard(st, snap, Modifier.weight(1f)) { playStation(from, st) }
+                if (pair.size == 1) Box(Modifier.weight(1f))
+            }
+        }
+    fun androidx.compose.foundation.lazy.LazyListScope.head(key: String, title: String, sub: String? = null) =
+        item(key) { Column(Modifier.padding(top = 12.dp)) { KitTxt(title, KitStyle.SECTION, ipod = 20f, weight = FontWeight.Bold); if (sub != null) KitTxt(sub, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 3) } }
+    // Radio reworked (queue 1c9, night of 13-14 Dec; the web's /radio the same): one box finds a live station or makes a mix; then your stations,
+    // local radio, popular near you, mixes for you, and everything else under Browse all. Every earlier control is kept.
     FramePage(nav, "Radio") {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 140.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item("make") {
+            item("find") {
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(KitTokens.glassFill).border(1.dp, KitTokens.glassRim, RoundedCornerShape(14.dp))
                     .padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     GlyphIcon(Glyph.SEARCH, Modifier.size(18.dp), sc.onBgDim)
                     Box(Modifier.weight(1f)) {
-                        if (make.isEmpty()) RText("Make a station: a game, a film, a genre, an artist", color = sc.onBgDim, size = 15f, maxLines = 2)
-                        BasicTextField(make, { make = it }, Modifier.fillMaxWidth().semantics { contentDescription = "Make a station" }, singleLine = true,
+                        if (find.isEmpty()) RText("Find a station or make a mix", color = sc.onBgDim, size = 15f, maxLines = 2)
+                        BasicTextField(find, { find = it }, Modifier.fillMaxWidth().semantics { contentDescription = "Find a station or make one" }, singleLine = true,
                             textStyle = TextStyle(color = sc.onBg, fontSize = 16.sp), cursorBrush = SolidColor(sc.accent),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { if (make.isNotBlank()) nav.push(Screen.RadioStation(make.trim())) }))
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = {
+                                val l = live
+                                if (l != null && l.isNotEmpty()) playStation(l, l[0]) else if (find.isNotBlank()) nav.push(Screen.RadioStation(find.trim()))
+                            }))
                     }
-                    if (make.isNotBlank()) SmallButton("Make", { nav.push(Screen.RadioStation(make.trim())) })
                 }
             }
-            item("st-h") { Column { KitTxt("Stations", KitStyle.SECTION, ipod = 20f, weight = FontWeight.Bold); KitTxt("Endless mixes built from every big playlist for it, plus your library. Every song once.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 3) } }
+            val l = live
+            if (find.isNotBlank()) {
+                // while searching, only the results: the live stations called that, then a mix made from it (owner, 13 Dec: "show the search results hierarchy!")
+                head("found-h", "Stations for “${find.trim()}”")
+                if (l == null) item("busy") { KitTxt("Finding stations…", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim) }
+                else if (l.isEmpty()) item("none") { KitTxt(if (failed) "The station list didn't answer. Check the connection and try again." else "No live stations called “${find.trim()}”" + if (country.isNotEmpty()) " here. Try Everywhere." else ".", KitStyle.BODY, ipod = 15f, color = sc.onBgDim, maxLines = 3) }
+                else cards("found-", l.take(shown), l)
+                head("make-h", "Make a mix")
+                item("make") {
+                    val q = find.trim()
+                    Row(Modifier.fillMaxWidth().clickable { nav.push(Screen.RadioStation(q)) }.semantics { contentDescription = "$q Radio" }, horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        RadioCover("$q Radio", Modifier.size(96.dp), covers = rememberStationCovers(q))
+                        Column(Modifier.weight(1f)) {
+                            KitTxt("$q Radio", KitStyle.BODY, ipod = 15f, weight = FontWeight.Bold, maxLines = 2)
+                            KitTxt("An endless mix of “$q”, every song once", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 2)
+                        }
+                    }
+                }
+                return@LazyColumn
+            }
+            val saved = SavedStations.list
+            if (saved.isNotEmpty()) {
+                head("saved-h", "Your stations", "Live stations you saved. Next and Previous change between them.")
+                cards("saved-", saved, saved)
+            }
+            // local radio for a region (owner, 13 Dec: "radio for West Midlands etc based on location")
+            if (regions.isNotEmpty()) {
+                head("local-h", "Local radio" + if (region.isNotEmpty()) " · $region" else "", if (region.isEmpty()) "Pick your area, or tap Near me, for the stations where you live." else null)
+                item("regions") {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DesignChip(if (locating) "Finding…" else "Near me", false, {
+                            if (androidx.core.content.ContextCompat.checkSelfPermission(app, android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) findArea()
+                            else askWhere.launch(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+                        })
+                        for (r in regions) DesignChip(r, r == region, { pickRegion(if (r == region) "" else r) })
+                    }
+                }
+                val loc = local
+                if (region.isNotEmpty() && loc != null) {
+                    if (loc.isEmpty()) item("local-none") { KitTxt("No local stations listed for $region yet.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim) }
+                    else cards("loc-", loc.take(12), loc)
+                }
+            }
+            // (owner, 13 Dec: "big cards for popular stations, real popular ones")
+            head("pop-h", "Popular" + if (country.isNotEmpty()) " near you" else "")
+            val pop = popular
+            if (pop == null) item("pop-busy") { KitTxt("Finding stations…", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim) }
+            else if (pop.isEmpty()) item("pop-none") { KitTxt("The station list didn't answer. Try again in a minute.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim) }
+            else cards("pop-", pop.take(14), pop)
+            head("st-h", "Mixes for you", "Endless mixes built from every big playlist for it, plus your library. Every song once.")
             // two to a row, as the web's phone width
             items(seeds.chunked(2), key = { "seeds-" + it[0].first }) { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -225,36 +295,11 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
                     if (pair.size == 1) Box(Modifier.weight(1f))
                 }
             }
-            val saved = SavedStations.list
-            if (saved.isNotEmpty()) {
-                item("saved-h") { Column(Modifier.padding(top = 12.dp)) { KitTxt("Your stations", KitStyle.SECTION, ipod = 20f, weight = FontWeight.Bold); KitTxt("Live stations you saved. Next and Previous change between them.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 2) } }
-                items(saved, key = { "saved-" + it.id }) { st -> LiveStationRow(st, snap, { playStation(saved, st) }) }
-            }
-            item("live-h") { Column(Modifier.padding(top = 12.dp)) { KitTxt("Live radio", KitStyle.SECTION, ipod = 20f, weight = FontWeight.Bold); KitTxt("Real stations, on air now" + if (country.isNotEmpty()) ", near you first." else ".", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 2) } }
+            head("live-h", "Browse all", "Real stations, on air now" + if (country.isNotEmpty()) ", near you first." else ".")
             item("country") {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val list = if (countries.any { it.first == country }) countries else listOf(country to country) + countries
                     for ((code, cname) in list) DesignChip(cname, code == country, { country = code })
-                }
-            }
-            if (regions.isNotEmpty()) item("regions") {
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DesignChip(if (locating) "Finding…" else "Near me", false, {
-                        if (androidx.core.content.ContextCompat.checkSelfPermission(app, android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) findArea()
-                        else askWhere.launch(android.Manifest.permission.ACCESS_COARSE_LOCATION)
-                    })
-                    for (r in regions) DesignChip(r, r == region, { pickRegion(if (r == region) "" else r) })
-                }
-            }
-            val loc = local
-            if (region.isNotEmpty() && loc != null) {
-                item("local-h") { KitTxt("Local radio · $region", KitStyle.SECTION, ipod = 18f, weight = FontWeight.Bold) }
-                if (loc.isEmpty()) item("local-none") { KitTxt("No local stations listed for $region yet.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim) }
-                items(loc.take(12).chunked(2), key = { "loc-" + it.first().id }) { pair ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        for (st in pair) PopularStationCard(st, snap, Modifier.weight(1f)) { playStation(loc, st) }
-                        if (pair.size == 1) Box(Modifier.weight(1f))
-                    }
                 }
             }
             item("genres") {
@@ -263,31 +308,10 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
                     for (g in LiveRadio.genres) DesignChip(cap(g), tag == g, { tag = g })
                 }
             }
-            item("find") {
-                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(KitTokens.glassFill).border(1.dp, KitTokens.glassRim, RoundedCornerShape(12.dp)).padding(12.dp)) {
-                    if (find.isEmpty()) RText("Find a station", color = sc.onBgDim, size = 15f)
-                    BasicTextField(find, { find = it }, Modifier.fillMaxWidth().semantics { contentDescription = "Find a station" }, singleLine = true,
-                        textStyle = TextStyle(color = sc.onBg, fontSize = 16.sp), cursorBrush = SolidColor(sc.accent))
-                }
-            }
-            val l = live
             if (l == null) item("busy") { KitTxt("Finding stations…", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim) }
             else if (l.isEmpty()) item("none") { KitTxt(if (failed) "The station list didn't answer. Check the connection and try again." else "No stations found" + (if (tag.isNotEmpty()) " for ${cap(tag)}" else "") + if (country.isNotEmpty()) " here. Try Everywhere." else ".", KitStyle.BODY, ipod = 15f, color = sc.onBgDim, maxLines = 3) }
             else {
-                // the most listened stations here as big cards, then the rest as rows (owner, 13 Dec: "big cards for popular stations"; the web does the same)
-                val popular = if (find.isBlank() && l.size > 15) l.take(15) else emptyList()
-                if (popular.isNotEmpty()) {
-                    item("pop-h") { KitTxt("Popular stations", KitStyle.SECTION, ipod = 18f, weight = FontWeight.Bold) }
-                    items(popular.chunked(2), key = { "pop-" + it.first().id }) { pair ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            for (st in pair) PopularStationCard(st, snap, Modifier.weight(1f)) { playStation(l, st) }
-                            if (pair.size == 1) Box(Modifier.weight(1f))
-                        }
-                    }
-                    item("all-h") { KitTxt("All stations", KitStyle.SECTION, ipod = 18f, weight = FontWeight.Bold) }
-                }
-                val visible = l.drop(popular.size).take(shown)
-                items(visible, key = { "live-" + it.id }) { st -> LiveStationRow(st, snap, { playStation(l, st) }) }
+                items(l.take(shown), key = { "live-" + it.id }) { st -> LiveStationRow(st, snap, { playStation(l, st) }) }
                 if (l.size > shown) item("more") { SmallButton("Show more stations", { shown += 30 }) }
             }
         }

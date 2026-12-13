@@ -94,3 +94,11 @@
 @media (max-width: 600px) { .radio-pop { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } }
 /* Near me's answer when the browser won't say where it is (owner, 13 Dec: "the near me doesn't work") */
 .radio-near-note { flex-basis: 100%; color: var(--k-ink-2, #ffffffb3); font-size: 13px; line-height: 1.35; }
+/* the Radio rework (queue 1c9): one search box (find or make), a section head with its own area picker, and short shelves that scroll sideways on a phone */
+.radio-make .radio-find { padding: 0; border: 0; border-radius: 0; background: none; max-width: none; min-width: 0; }
+.radio-sec-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 6px; }
+.radio-sec-head .radio-filters { margin: 0; align-items: center; }
+@media (max-width: 600px) {
+  .radio-pop-row { display: flex; overflow-x: auto; scrollbar-width: none; gap: 12px; scroll-snap-type: x mandatory; }
+  .radio-pop-row .radio-pop-card { flex: none; width: 42vw; scroll-snap-align: start; }
+}

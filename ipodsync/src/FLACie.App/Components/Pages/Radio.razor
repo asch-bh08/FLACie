@@ -7,110 +7,121 @@
 <PageTitle>Radio · FLACie</PageTitle>
 <Frame Title="Radio" />
 <div class="radio-page">
+    @* Radio reworked (queue 1c9, night of 13-14 Dec): one box finds a live station or makes a mix; then what you'd play most, in order:
+       your stations, local radio, popular near you, mixes for you, and everything else under Browse all. Every earlier control is kept. *@
     <header class="radio-head">
         <p class="eyebrow k-label">Radio</p>
         <h1 class="k-title">Radio</h1>
         <form class="radio-make" role="search" @onsubmit="Make" @onsubmit:preventDefault>
             <Icon Name="search" Size="18" />
-            <input type="search" @bind="make" @bind:event="oninput" aria-label="Make a station" placeholder="Make a station: a game, a film, a genre, an artist" />
-            @if (make.Trim().Length > 0) { <button class="k-btn-sm" type="submit">Make</button> }
+            <input class="radio-find" type="search" @bind="find" @bind:event="oninput" @bind:after="FindLater" aria-label="Find a station or make one"
+                   placeholder="Find a station or make a mix" />
         </form>
     </header>
 
-    <section class="radio-sec" aria-label="Stations">
-        <h2 class="k-h2">Stations</h2>
-        <p class="radio-sub">Endless mixes built from every big playlist for it, plus your library. Every song once.</p>
-        <div class="radio-tiles" data-testid="radio-stations">
-            @foreach (var seed in Seeds())
-            {
-                <a class="radio-tile" href="/radio/station/@Uri.EscapeDataString(seed.Query)" style="--rt-h:@Hue(seed.Query)">
-                    <StationArt Query="@seed.Query" Name="@seed.Name" />
-                    <span class="radio-tile-name">@seed.Name</span>
-                    <span class="radio-tile-sub">@seed.Why</span>
-                </a>
-            }
-        </div>
-    </section>
-
-    <section class="radio-sec" aria-label="Live radio" data-testid="live-radio">
-        <h2 class="k-h2">Live radio</h2>
-        <p class="radio-sub">Real stations, on air now@(country.Length > 0 ? ", near you first" : "").</p>
-        <div class="radio-filters">
-            @* the app's own drop-down, not the browser's grey list (owner, 13 Dec: "look at the drop down on the country/ region") *@
-            <Dropdown Class="radio-country" Label="Country" AnyText="Everywhere" Options="@(Countries.Select(c => new DropOption(c.Code, c.Name)).ToList())" Value="@country" ValueChanged="async v => { country = v; await Load(); }" />
-            @* local radio for a region (owner, 13 Dec: "radio for West Midlands etc based on location") *@
-            @if (LiveRadio.Regions(country).Count > 0)
-            {
-                <Dropdown Class="radio-country" Label="Area" AnyText="Your area…" Options="@(LiveRadio.Regions(country).Select(r => new DropOption(r.Name, r.Name)).ToList())" Value="@region" ValueChanged="async v => { region = v; await RegionChanged(); }" />
-                <button type="button" class="k-btn-sm radio-near" @onclick="NearMe" title="Find your area from where you are (asks once; stays on this device)">@(locating ? "Finding…" : "Near me")</button>
-                @if (nearNote is { } nn) { <small class="radio-near-note" role="status">@nn</small> }
-            }
-            <input class="radio-find" type="search" @bind="find" @bind:event="oninput" @bind:after="FindLater" aria-label="Find a station" placeholder="Find a station" />
-        </div>
-        <div class="radio-genres" role="radiogroup" aria-label="Genre">
-            <button role="radio" aria-checked="@(tag.Length == 0 ? "true" : "false")" class="k-btn-sm @(tag.Length == 0 ? "on" : "")" @onclick="() => Pick(string.Empty)">All</button>
-            @foreach (var g in LiveRadio.Genres)
-            {
-                <button role="radio" aria-checked="@(tag == g ? "true" : "false")" class="k-btn-sm @(tag == g ? "on" : "")" @onclick="() => Pick(g)">@Cap(g)</button>
-            }
-        </div>
-        @* (owner, 13 Dec: "show the search results hierarchy!"): while searching, the results come first under their own heading; local radio waits *@
-        @if (find.Trim().Length > 0)
-        {
-            <h3 class="k-label radio-up">Stations for “@find.Trim()”</h3>
+    @if (find.Trim().Length > 0)
+    {
+        @* (owner, 13 Dec: "show the search results hierarchy!"): while searching, only the results: the live stations called that, then a mix made from it *@
+        <section class="radio-sec" aria-label="Search results" data-testid="live-radio">
+            <h2 class="k-h2 radio-up">Stations for “@find.Trim()”</h2>
             @if (live is null) { <Skeleton Label="Finding stations…" /> }
-            else if (live.Count == 0) { <p class="radio-none" role="status">No stations called “@find.Trim()”@(country.Length > 0 ? " here. Try Everywhere." : ".")</p> }
+            else if (live.Count == 0) { <p class="radio-none" role="status">No live stations called “@find.Trim()”@(country.Length > 0 ? " here. Try Everywhere." : ".")</p> }
             else
             {
                 <div class="radio-pop radio-found" aria-label="Stations found">@foreach (var st in live.Take(shown)) { @Card(st, live) }</div>
                 @if (live.Count > shown) { <button class="btn radio-more" @onclick="() => shown += 30">Show more stations</button> }
             }
-        }
-        else if (region.Length > 0 && local is { Count: > 0 } loc)
-        {
-            <h3 class="k-label radio-up">Local radio · @region</h3>
-            <div class="radio-pop" aria-label="Local stations in @region">@foreach (var st in loc.Take(12)) { @Card(st, loc) }</div>
-        }
-        else if (find.Trim().Length == 0 && region.Length > 0 && local is { Count: 0 }) { <p class="radio-none" role="status">No local stations listed for @region yet.</p> }
+            <h2 class="k-h2 radio-up">Make a mix</h2>
+            <div class="radio-tiles" data-testid="radio-make-result">
+                <a class="radio-tile" href="/radio/station/@Uri.EscapeDataString(find.Trim())" style="--rt-h:@Hue(find.Trim())">
+                    <StationArt Query="@find.Trim()" Name="@(find.Trim() + " Radio")" />
+                    <span class="radio-tile-name">@find.Trim() Radio</span>
+                    <span class="radio-tile-sub">An endless mix of “@find.Trim()”, every song once</span>
+                </a>
+            </div>
+        </section>
+    }
+    else
+    {
         @* (owner, 13 Dec: "like a radio ... change station, have saved ones") *@
         @if (saved.Count > 0)
         {
-            <h3 class="k-label radio-up">Your stations</h3>
-            <ul class="radio-live" aria-label="Your stations">@foreach (var st in saved) { @Row(st, saved) }</ul>
+            <section class="radio-sec" aria-label="Your stations">
+                <h2 class="k-h2 radio-up">Your stations</h2>
+                <div class="radio-pop radio-pop-row" aria-label="Your saved stations">@foreach (var st in saved) { @Card(st, saved) }</div>
+            </section>
         }
-        @if (find.Trim().Length > 0) { }
-        else if (live is null) { <Skeleton Label="Finding stations…" /> }
-        else if (live.Count == 0) { <p class="radio-none" role="status">No stations found@(tag.Length > 0 ? " for " + Cap(tag) : "")@(country.Length > 0 ? " here. Try Everywhere." : ".")</p> }
-        else
+
+        @* local radio for a region (owner, 13 Dec: "radio for West Midlands etc based on location") *@
+        @if (LiveRadio.Regions(country).Count > 0)
         {
-            @* (owner, 13 Dec: "recommend and then a list because there's like 100s but only 10-20 popular ones") *@
-            @if (find.Trim().Length > 0)
-            {
-                @* (owner, 13 Dec: "why isn't the search like big cards?") *@
-                <div class="radio-pop radio-found" aria-label="Stations found">@foreach (var st in live.Take(shown)) { @Card(st, live) }</div>
-            }
-            else if (live.Count > 15)
-            {
-                @* (owner, 13 Dec: "big cards for popular stations, real popular ones"): the most listened stations here, by the directory's votes *@
-                <h3 class="k-label radio-up">Popular stations</h3>
-                <div class="radio-pop" aria-label="Popular stations">
-                    @foreach (var st in live.Take(15)) { @Card(st, live) }
+            <section class="radio-sec" aria-label="Local radio">
+                <div class="radio-sec-head">
+                    <h2 class="k-h2 radio-up">Local radio@(region.Length > 0 ? " · " + region : "")</h2>
+                    <div class="radio-filters">
+                        <Dropdown Class="radio-country radio-area" Label="Area" AnyText="Your area…" Options="@(LiveRadio.Regions(country).Select(r => new DropOption(r.Name, r.Name)).ToList())" Value="@region" ValueChanged="async v => { region = v; await RegionChanged(); }" />
+                        <button type="button" class="k-btn-sm radio-near" @onclick="NearMe" title="Find your area from where you are (asks once; stays on this device)">@(locating ? "Finding…" : "Near me")</button>
+                    </div>
                 </div>
-                <h3 class="k-label radio-up">All stations</h3>
-                <ul class="radio-live" aria-label="Live stations">@foreach (var st in live.Skip(15).Take(shown)) { @Row(st, live) }</ul>
-            }
+                @if (nearNote is { } nn) { <small class="radio-near-note" role="status">@nn</small> }
+                @if (region.Length == 0) { <p class="radio-sub">Pick your area, or tap Near me, for the stations where you live.</p> }
+                else if (local is null) { <Skeleton Label="Finding local stations…" /> }
+                else if (local.Count == 0) { <p class="radio-none" role="status">No local stations listed for @region yet.</p> }
+                else { <div class="radio-pop radio-pop-row" aria-label="Local stations in @region">@foreach (var st in local.Take(12)) { @Card(st, local) }</div> }
+            </section>
+        }
+
+        @* (owner, 13 Dec: "big cards for popular stations, real popular ones"): the most listened stations here, by the directory's votes *@
+        <section class="radio-sec" aria-label="Popular stations">
+            <h2 class="k-h2 radio-up">Popular@(country.Length > 0 ? " near you" : "")</h2>
+            @if (popular is null) { <Skeleton Label="Finding stations…" /> }
+            else if (popular.Count == 0) { <p class="radio-none" role="status">The station list didn't answer. Try again in a minute.</p> }
+            else { <div class="radio-pop" aria-label="Popular stations">@foreach (var st in popular.Take(15)) { @Card(st, popular) }</div> }
+        </section>
+
+        <section class="radio-sec" aria-label="Mixes for you">
+            <h2 class="k-h2">Mixes for you</h2>
+            <p class="radio-sub">Endless mixes built from every big playlist for it, plus your library. Every song once.</p>
+            <div class="radio-tiles" data-testid="radio-stations">
+                @foreach (var seed in Seeds())
+                {
+                    <a class="radio-tile" href="/radio/station/@Uri.EscapeDataString(seed.Query)" style="--rt-h:@Hue(seed.Query)">
+                        <StationArt Query="@seed.Query" Name="@seed.Name" />
+                        <span class="radio-tile-name">@seed.Name</span>
+                        <span class="radio-tile-sub">@seed.Why</span>
+                    </a>
+                }
+            </div>
+        </section>
+
+        <section class="radio-sec" aria-label="Browse all live radio" data-testid="live-radio">
+            <h2 class="k-h2">Browse all</h2>
+            <p class="radio-sub">Real stations, on air now@(country.Length > 0 ? ", near you first" : "").</p>
+            <div class="radio-filters">
+                @* the app's own drop-down, not the browser's grey list (owner, 13 Dec: "look at the drop down on the country/ region") *@
+                <Dropdown Class="radio-country" Label="Country" AnyText="Everywhere" Options="@(Countries.Select(c => new DropOption(c.Code, c.Name)).ToList())" Value="@country" ValueChanged="CountryChanged" />
+            </div>
+            <div class="radio-genres" role="radiogroup" aria-label="Genre">
+                <button role="radio" aria-checked="@(tag.Length == 0 ? "true" : "false")" class="k-btn-sm @(tag.Length == 0 ? "on" : "")" @onclick="() => Pick(string.Empty)">All</button>
+                @foreach (var g in LiveRadio.Genres)
+                {
+                    <button role="radio" aria-checked="@(tag == g ? "true" : "false")" class="k-btn-sm @(tag == g ? "on" : "")" @onclick="() => Pick(g)">@Cap(g)</button>
+                }
+            </div>
+            @if (live is null) { <Skeleton Label="Finding stations…" /> }
+            else if (live.Count == 0) { <p class="radio-none" role="status">No stations found@(tag.Length > 0 ? " for " + Cap(tag) : "")@(country.Length > 0 ? " here. Try Everywhere." : ".")</p> }
             else
             {
                 <ul class="radio-live" aria-label="Live stations">@foreach (var st in live.Take(shown)) { @Row(st, live) }</ul>
+                @if (live.Count > shown) { <button class="btn radio-more" @onclick="() => shown += 30">Show more stations</button> }
             }
-            @if (live.Count > shown) { <button class="btn radio-more" @onclick="() => shown += 30">Show more stations</button> }
-        }
-    </section>
+        </section>
+    }
 </div>
 @code {
     [Inject] IJSRuntime Js { get; set; } = default!;
     [Inject] NavigationManager Nav { get; set; } = default!;
-    string make = "", country = "", tag = "", find = "";
+    string country = "", tag = "", find = "";
     IReadOnlyList<LiveRadio.Station>? live;
     int shown = 30;
     bool located;
@@ -131,7 +142,14 @@
         return res;
     }
 
-    void Make() { if (make.Trim().Length > 0) Nav.NavigateTo("/radio/station/" + Uri.EscapeDataString(make.Trim())); }
+    // Enter in the box: the first live station found plays; with none, the mix for it opens
+    async Task Make()
+    {
+        var q = find.Trim();
+        if (q.Length == 0) return;
+        if (live is { Count: > 0 } l) await PlayLive(l[0], l);
+        else Nav.NavigateTo("/radio/station/" + Uri.EscapeDataString(q));
+    }
 
     protected override async Task OnAfterRenderAsync(bool first)
     {
@@ -143,7 +161,7 @@
         if (country.Length > 0 && Countries.All(c => c.Code != country)) Countries.Insert(0, (country, country));
         try { region = await Js.InvokeAsync<string?>("localStorage.getItem", "flacie.radioRegion") ?? ""; } catch (Exception) { }
         if (LiveRadio.Region(country, region) is null) region = "";
-        await Task.WhenAll(Load(), LoadLocal());
+        await Task.WhenAll(Load(), LoadPopular(), LoadLocal());
     }
 
     RenderFragment Card(LiveRadio.Station st, IReadOnlyList<LiveRadio.Station> from) => __builder =>
@@ -201,6 +219,20 @@
         live = got; StateHasChanged();
     }
     Task Pick(string g) { tag = g; return Load(); }
+    async Task CountryChanged(string v)
+    {
+        country = v;
+        if (LiveRadio.Region(country, region) is null) region = "";
+        await Task.WhenAll(Load(), LoadPopular(), LoadLocal());
+    }
+    // the country's most listened stations, kept apart from Browse all so a genre picked there doesn't change them
+    IReadOnlyList<LiveRadio.Station>? popular;
+    async Task LoadPopular()
+    {
+        popular = null; StateHasChanged();
+        try { popular = AppHost.Radio is { } r ? await r.Live(country, "", "", CancellationToken.None) : []; } catch (Exception) { popular = []; }
+        StateHasChanged();
+    }
     async Task FindLater() { var f = find; await Task.Delay(400); if (f == find) await Load(); }
 
     // the list it was picked from plays as the queue, so Next and Previous change station like a radio's buttons

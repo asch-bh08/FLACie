@@ -39,6 +39,29 @@ public class TasteEventsTests
         Assert.True(old.Penalty(a) < 0.05);
     }
 
+    // queue 0y (owner, 12 Dec): skips that are browsing don't count. Several skips seconds apart are someone hunting for a song, and
+    // skipping a favourite never marks it down.
+    [Fact]
+    public void Skips_in_a_rush_seconds_apart_do_not_mark_songs_down()
+    {
+        var a = Song("A", "One"); var b = Song("B", "Two"); var c = Song("C", "Three"); var d = Song("D", "Four");
+        long t0 = Ago(1);
+        ListenEvent At(Track t, long ms) => new(Guid.NewGuid().ToString(), ListenKind.Play, ms, t.Path, t.Title, t.Artist, 3, 200, "autoplay");
+        var taste = Taste(new Library([a, b, c, d]), [At(a, t0), At(b, t0 + 3_000), At(c, t0 + 6_000), At(d, t0 + 3_600_000)]);
+        Assert.Equal(0, taste.Penalty(a)); Assert.Equal(0, taste.Penalty(b)); Assert.Equal(0, taste.Penalty(c));
+        Assert.True(taste.Penalty(d) > 0, "a skip on its own still counts");
+    }
+
+    [Fact]
+    public void Skipping_a_favourite_does_not_mark_it_down()
+    {
+        var a = Song("A", "One"); var b = Song("B", "Two");
+        var taste = Taste(new Library([a, b]), [Did(ListenKind.Heart, a, 5), Play(a, 5, 3), Play(a, 5, 2), Play(a, 5, 1)]);
+        Assert.Equal(0, taste.Penalty(a));
+        var fav = new TasteProfile(new Library([a, b]), [], [new PlaylistEntry(b.Path, b.Title, b.Artist)], [], Now, events: [Play(b, 5, 3), Play(b, 5, 2)]);
+        Assert.Equal(0, fav.Penalty(b));
+    }
+
     [Fact]
     public void Thumbs_down_is_a_full_penalty()
     {

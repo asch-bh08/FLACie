@@ -18,6 +18,9 @@ public sealed class TasteProfile
     readonly Dictionary<string, long> lastPlayed = new();
     readonly IReadOnlySet<string> hits;
     readonly Dictionary<string, double> skips = new(), lessArtist = new();
+    readonly HashSet<string> favKeys = new();
+    /// <summary>Two skips this close together are browsing, not a "no" (queue 0y).</summary>
+    public const long RushMs = 15_000;
     readonly Dictionary<string, int> finishes = new();
     readonly HashSet<string> hearted = new(), thumbedDown = new();
     readonly Dictionary<string, List<string>> playedLists = new();
@@ -42,7 +45,13 @@ public sealed class TasteProfile
             Add(t, 2.0 * Math.Pow(0.5, days / 30));
             var k = Matching.MatchKey(t); lastPlayed[k] = Math.Max(lastPlayed.GetValueOrDefault(k), h.At);
         }
-        foreach (var f in favourites) if (lib.Resolve(f.Path, f.Title, f.Artist) is { } t) Add(t, 3);
+        foreach (var f in favourites) if (lib.Resolve(f.Path, f.Title, f.Artist) is { } t) { Add(t, 3); favKeys.Add(Matching.MatchKey(t)); }
+        // skips that are browsing, not a "no" (owner, 12 Dec, queue 0y): a skip with another skip within RushMs either side is someone hunting
+        // for a song, so it never marks that song down
+        var skipAt = (events ?? []).Where(e => ListenClass.IsSkip(e) && !e.Id.StartsWith("day:") && !e.Id.StartsWith("seed:")).OrderBy(e => e.At).ToList();
+        var rush = new HashSet<string>();
+        for (var i = 0; i < skipAt.Count; i++)
+            if ((i > 0 && skipAt[i].At - skipAt[i - 1].At <= RushMs) || (i + 1 < skipAt.Count && skipAt[i + 1].At - skipAt[i].At <= RushMs)) rush.Add(skipAt[i].Id);
         // what the person did in FLACie, oldest first so a heart taken back is taken back
         var fromList = new Dictionary<string, double>();
         var sitting = new List<(long At, string Key, string Artist)>();
@@ -66,7 +75,7 @@ public sealed class TasteProfile
                     var day = e.Id.StartsWith("day:") || e.Id.StartsWith("seed:");
                     var skip = !day && ListenClass.IsSkip(e); var finish = !day && ListenClass.IsFinish(e);
                     Add(t, (finish ? 3.0 : skip ? 0.3 : 2.0) * fade);
-                    if (skip) Bump(skips, k, 0.25 * fade);
+                    if (skip && !rush.Contains(e.Id)) Bump(skips, k, 0.25 * fade);
                     if (finish && now - e.At < 90L * 86_400_000) finishes[k] = finishes.GetValueOrDefault(k) + 1;
                     lastPlayed[k] = Math.Max(lastPlayed.GetValueOrDefault(k), e.At);
                     if (!skip && !e.Id.StartsWith("day:")) sitting.Add((e.At, k, Matching.PrimaryArtist(t.Artist)));
@@ -182,7 +191,8 @@ public sealed class TasteProfile
     public double GenreFit(Track t) => Gen(t).Length > 0 ? genre.GetValueOrDefault(Gen(t)) / genreMax : 0;
     /// <summary>0..1, how much the person has said no to this song: thumbs-down is 1; each recent skip adds a quarter (fading over 30 days); "less like this" marks the lead artist.</summary>
     public double Penalty(Track t) => Penalty(Matching.MatchKey(t), Matching.PrimaryArtist(t.Artist));
-    internal double Penalty(string key, string lead) => thumbedDown.Contains(key) ? 1 : Math.Min(1, skips.GetValueOrDefault(key) + lessArtist.GetValueOrDefault(lead));
+    internal double Penalty(string key, string lead) => thumbedDown.Contains(key) ? 1
+        : Math.Min(1, (hearted.Contains(key) || favKeys.Contains(key) ? 0 : skips.GetValueOrDefault(key)) + lessArtist.GetValueOrDefault(lead));   // skipping a favourite is not a "no" (0y)
     /// <summary>The person gave this song a thumbs-down.</summary>
     public bool Disliked(Track t) => Disliked(Matching.MatchKey(t));
     internal bool Disliked(string key) => thumbedDown.Contains(key);

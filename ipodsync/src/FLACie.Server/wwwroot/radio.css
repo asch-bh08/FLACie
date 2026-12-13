@@ -92,3 +92,5 @@
 .radio-pop-name { font-weight: 700; font-size: 14px; overflow-wrap: anywhere; }
 .radio-pop-sub { font-size: 12px; opacity: .7; overflow-wrap: anywhere; }
 @media (max-width: 600px) { .radio-pop { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } }
+/* Near me's answer when the browser won't say where it is (owner, 13 Dec: "…") */
+.radio-near-note { flex-basis: 100%; color: var(--k-ink-2, #ffffffb3); font-size: 13px; line-height: 1.35; }

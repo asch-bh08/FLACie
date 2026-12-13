@@ -23,7 +23,7 @@ for (const [w, h] of [[1440, 900], [390, 844]] as const) {
     await page.goto('/radio');
     const live = page.getByRole('list', { name: 'Live stations' });
     await expect(live).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByRole('combobox', { name: 'Country' })).toHaveValue('GB');
+    await expect(page.locator('.radio-country .dd-val').first()).toHaveText('United Kingdom');
     const names = () => live.locator('.radio-row-name').allTextContents();
     expect(await names()).toEqual(['Lab FM London', 'Lab Jazz UK']);
     expect(await live.locator('.radio-row-sub').first().textContent()).toContain('United Kingdom');
@@ -83,3 +83,61 @@ for (const [w, h] of [[1440, 900], [390, 844]] as const) {
     await expect(page.locator('.radio-station-head h1')).toBeVisible({ timeout: 30_000 });
   });
 }
+
+// (owner, 13 Dec ~17:45: "…")
+test('live radio: search shows big cards, the app own drop-downs, Near me finds the area or says why', async ({ page, context }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.goto('/radio');
+  await expect(page.getByRole('list', { name: 'Live stations' })).toBeVisible({ timeout: 20_000 });
+  // the area list is the app's menu (readable), not the browser's grey one
+  await expect(page.locator('.radio-filters select')).toHaveCount(0);
+  await page.locator('.radio-country .dd-btn').nth(1).click();
+  const menu = page.getByRole('listbox', { name: 'Area' });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('option', { name: 'London' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  // a search shows its stations as the same big cards as Popular stations
+  await page.getByRole('searchbox', { name: 'Find a station' }).fill('lab');
+  const found = page.locator('.radio-found .radio-pop-card');
+  await expect(found.first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('list', { name: 'Live stations' })).toHaveCount(0);
+  // Near me allowed and in Birmingham: West Midlands
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 52.48, longitude: -1.89 });
+  await page.reload();
+  await page.getByRole('button', { name: 'Near me' }).click();
+  await expect(page.locator('.radio-country .dd-val').nth(1)).toHaveText('West Midlands', { timeout: 15_000 });
+  await expect(page.locator('.radio-near-note')).toHaveCount(0);
+  // with no location allowed (Brave on a PC, or blocked) it says why instead of doing nothing
+  await context.clearPermissions();
+  await page.reload();
+  await page.getByRole('button', { name: 'Near me' }).click();
+  await expect(page.locator('.radio-near-note')).toContainText(/didn't share where you are/, { timeout: 15_000 });
+});
+
+// (owner, 13 Dec ~17:55: "…")
+test('live Now Playing: the station big when no song is named, "On air" small, square station logos in Up next', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.goto('/radio');
+  const live = page.getByRole('list', { name: 'Live stations' });
+  await expect(live).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Play Lab FM London' }).click();
+  await page.getByRole('button', { name: 'Open Now Playing' }).click();
+  const h2 = page.locator('.ls-names h2');
+  await expect(h2).toBeVisible({ timeout: 15_000 });
+  await expect(h2).not.toHaveText('On air now');
+  const line = page.locator('.np-live-line');
+  // either the song on air (station small on the line) or the station itself big with "On air" small
+  const big = (await h2.textContent())!.trim();
+  if (big === 'Lab FM London') await expect(line).toContainText('On air');
+  else await expect(line).toContainText('Lab FM London');
+  const logos = page.locator('.upnext.radio-q .radio-q-logo');
+  await expect(logos.first()).toBeVisible();
+  for (const b of await logos.evaluateAll(els => els.slice(0, 4).map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; })))
+    expect(b).toEqual([52, 52]);
+  // the LIVE tag stays a small tag, not a bar across the row
+  const tag = await page.locator('.upnext.radio-q li.now .bar-live').boundingBox();
+  expect(tag!.width).toBeLessThan(80);
+});

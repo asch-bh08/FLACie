@@ -1471,3 +1471,16 @@ body.np-open .dj-bar { display: none; }
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   .ls-where { white-space: normal; overflow: visible; text-align: center; line-height: 1.35; font-size: 10px; letter-spacing: .1em; overflow-wrap: anywhere; }
 }
+/* live radio Up next (owner, 13 Dec: "…"): a square logo, never stretched by the song rows' span rule; the LIVE tag small */
+.upnext.radio-q .q-row.radio-q-row > .radio-q-logo { flex: 0 0 52px; width: 52px; height: 52px; display: grid; place-items: center; position: relative; border-radius: 12px; overflow: hidden; background: hsl(var(--rt-h, 200) 45% 28%); }
+.upnext.radio-q .radio-q-logo > * { grid-area: 1 / 1; }
+.upnext.radio-q .radio-q-logo img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
+.upnext.radio-q .radio-q-initial { color: #fff; font: 800 20px/1 Archivo, system-ui, sans-serif; }
+.upnext.radio-q .q-row.radio-q-row > span:nth-child(2) { flex: 1 1 auto; }
+.upnext.radio-q .radio-q-row b .bar-live { vertical-align: 2px; margin-left: 6px; }
+/* no song art: the station's logo on its colour as the big cover */
+.np-cover.np-station { display: grid; place-items: center; width: 100%; height: 100%; background: radial-gradient(circle at 50% 40%, hsl(var(--rt-h, 200) 55% 32%), hsl(var(--rt-h, 200) 50% 12%)); }
+.np-cover.np-station img { width: 56%; height: 56%; object-fit: contain; border-radius: 18px; background: #fff; padding: 6%; box-shadow: 0 18px 50px #0007; }
+.upnext.radio-q .q-row .bar-live { display: inline-flex; flex-direction: row; width: fit-content; max-width: max-content; align-self: flex-start; flex: none; }
+.np-cover.np-station .np-station-initial { color: #fff; font: 800 clamp(64px, 12vw, 160px)/1 Archivo, system-ui, sans-serif; opacity: .9; }
+.np-cover.np-station > * { grid-area: 1 / 1; }

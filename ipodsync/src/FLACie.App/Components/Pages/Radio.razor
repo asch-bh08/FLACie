@@ -36,24 +36,14 @@
         <h2 class="k-h2">Live radio</h2>
         <p class="radio-sub">Real stations, on air now@(country.Length > 0 ? ", near you first" : "").</p>
         <div class="radio-filters">
-            <label class="radio-country">
-                <span class="sr-only">Country</span>
-                <select @bind="country" @bind:after="Load" aria-label="Country">
-                    <option value="">Everywhere</option>
-                    @foreach (var c in Countries) { <option value="@c.Code">@c.Name</option> }
-                </select>
-            </label>
+            @* the app's own drop-down, not the browser's grey list (owner, 13 Dec: "…") *@
+            <Dropdown Class="radio-country" Label="Country" AnyText="Everywhere" Options="@(Countries.Select(c => new DropOption(c.Code, c.Name)).ToList())" Value="@country" ValueChanged="async v => { country = v; await Load(); }" />
             @* local radio for a region (owner, 13 Dec: "…") *@
             @if (LiveRadio.Regions(country).Count > 0)
             {
-                <label class="radio-country">
-                    <span class="sr-only">Your area</span>
-                    <select @bind="region" @bind:after="RegionChanged" aria-label="Your area">
-                        <option value="">Your area…</option>
-                        @foreach (var a in LiveRadio.Regions(country)) { <option value="@a.Name">@a.Name</option> }
-                    </select>
-                </label>
+                <Dropdown Class="radio-country" Label="Area" AnyText="Your area…" Options="@(LiveRadio.Regions(country).Select(r => new DropOption(r.Name, r.Name)).ToList())" Value="@region" ValueChanged="async v => { region = v; await RegionChanged(); }" />
                 <button type="button" class="k-btn-sm radio-near" @onclick="NearMe" title="Find your area from where you are (asks once; stays on this device)">@(locating ? "Finding…" : "Near me")</button>
+                @if (nearNote is { } nn) { <small class="radio-near-note" role="status">@nn</small> }
             }
             <input class="radio-find" type="search" @bind="find" @bind:event="oninput" @bind:after="FindLater" aria-label="Find a station" placeholder="Find a station" />
         </div>
@@ -81,7 +71,12 @@
         else
         {
             @* (owner, 13 Dec: "…") *@
-            @if (find.Trim().Length == 0 && live.Count > 15)
+            @if (find.Trim().Length > 0)
+            {
+                @* (owner, 13 Dec: "…") *@
+                <div class="radio-pop radio-found" aria-label="Stations found">@foreach (var st in live.Take(shown)) { @Card(st, live) }</div>
+            }
+            else if (live.Count > 15)
             {
                 @* (owner, 13 Dec: "…"): the most listened stations here, by the directory's votes *@
                 <h3 class="k-label radio-up">Popular stations</h3>
@@ -154,6 +149,7 @@
 
     string region = "";
     bool locating;
+    string? nearNote;
     IReadOnlyList<LiveRadio.Station>? local;
     async Task RegionChanged()
     {
@@ -170,13 +166,16 @@
     // where you are, asked of the browser once, turned into an area here: the place itself is not kept or sent anywhere else
     async Task NearMe()
     {
-        locating = true; StateHasChanged();
+        locating = true; nearNote = null; StateHasChanged();
         try
         {
             var at = await Js.InvokeAsync<double[]?>("flacie.whereAmI");
-            if (at is { Length: 2 } && LiveRadio.NearestRegion(country, at[0], at[1]) is { } a) { region = a.Name; await RegionChanged(); }
+            // (owner, 13 Dec: "…"): a browser that won't say where it is (a PC without location, or blocked) now says so
+            if (at is not { Length: 2 }) nearNote = "This browser didn't share where you are. Allow location for this site, or pick your area.";
+            else if (LiveRadio.NearestRegion(country, at[0], at[1]) is { } a) { region = a.Name; await RegionChanged(); }
+            else nearNote = "You're not near any of these areas. Pick one.";
         }
-        catch (Exception) { }
+        catch (Exception) { nearNote = "Couldn't find where you are. Pick your area."; }
         locating = false; StateHasChanged();
     }
 

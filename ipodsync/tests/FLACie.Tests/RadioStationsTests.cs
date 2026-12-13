@@ -39,10 +39,11 @@ public class RadioStationsTests
     }
 
     [Fact]
-    public void the_librarys_songs_come_a_step_ahead()
+    // owner, 13 Dec: "it should never be ingfulcneced by sogns locally": owning a song never moves it up a station
+    public void owning_a_song_never_moves_it_up_the_station()
     {
         var pool = RadioStations.Pool([L("x", "a", "b"), L("y", "c", "d")], (t, _) => t == "d");
-        Assert.Equal("d", pool[0].Title);
+        Assert.Equal(["a", "c", "b", "d"], pool.Select(t => t.Title));
     }
 
     [Fact]

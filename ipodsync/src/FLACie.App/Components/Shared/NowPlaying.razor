@@ -29,7 +29,7 @@
                     <button class="ls-icon ls-glass ls-dj ls-phone-top @(djTop ? "on" : "")" @onclick="Player.ToggleDjPanel" aria-haspopup="dialog" aria-expanded="@(Player.DjPanelOpen ? "true" : "false")" @oncontextmenu="GoDjSettings" @oncontextmenu:preventDefault="true" aria-label="DJ" aria-pressed="@(djTop ? "true" : "false")" title="@(djTop ? "DJ is on: open its settings" : "DJ is off: open its settings")"><Icon Name="dj" Size="24" /></button>
                 }
                 <span class="ls-phone-top ls-top-mic"><DjMic Class="ls-icon ls-glass" Size="24" /></span>
-                <button class="ls-icon ls-glass ls-opt" @onclick="() => opts = !opts" aria-label="Options" aria-expanded="@(opts ? "true" : "false")" title="Options"><Icon Name="sliders" Size="22" /></button>
+                @* (the sliders button is gone: its options are in ⋯ More, owner 12 Dec) *@
             }
             @* the cover side and the Up next / Lyrics / Info side change places (owner, 12 Nov), remembered; a PC only (a phone shows one at a time) *@
             <button type="button" class="ls-icon ls-tint np-swap" @onclick="SwapSides" aria-label="Swap sides" aria-pressed="@(swapped ? "true" : "false")" title="Swap the cover and the lyrics sides" data-testid="np-swap"><Icon Name="swap" Size="22" /></button>
@@ -96,6 +96,14 @@
                         @* talk to the DJ: at the other end of the row from the DJ button *@
                         <DjMic />
                     </div>
+                    @* an audiobook, a podcast or a long item, or a changed speed: back 10 / forward 30 under the play row (they were in the Options strip, gone 12 Dec) *@
+                    @if (SpeedPolicy.ShowLongItemControls(t.Genre, t.DurationMs, Player.Speed))
+                    {
+                        <div class="ls-longskip">
+                            <button class="k-btn-sm" @onclick="() => Player.SkipByAsync(-10)" aria-label="Back 10 seconds" title="Back 10 seconds">−10 s</button>
+                            <button class="k-btn-sm" @onclick="() => Player.SkipByAsync(30)" aria-label="Forward 30 seconds" title="Forward 30 seconds">+30 s</button>
+                        </div>
+                    }
                 </div>
                 @* the first few times on a phone: the pages and the buttons below are there (owner, 1 Nov: his dad never knew about lyrics or swiping); as on Android *@
                 <p class="ls-tip ls-phone" id="ls-tip" hidden>Swipe sideways for Lyrics, Info and Up next, or tap the buttons below <button type="button" onclick="flacie.playerTipDone()">OK</button></p>
@@ -297,7 +305,6 @@
             <div class="ls-dock-c" aria-hidden="true"></div>
             <div class="ls-dock-r">
                 @* the phone's Options pop-up (on a PC these sit in More and the tiles) *@
-                <div class="ls-toolset"><RatingMenu /><SpeedSleep /></div>
                 <div class="ls-tiles">
                 <button class="ls-dbtn ls-dock-heart @(Session.IsFavorite(t) ? "on" : "")" @onclick="() => { Toast.Hearted(Session, t, SaveProfile); }" aria-label="@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")" title="Favourite"><Icon Name="@(Session.IsFavorite(t) ? "heart-fill" : "heart")" Size="22" /><span>Favourite</span></button>
                 <div class="ls-tile-eq ls-dbtn-wrap"><EqMenu /></div>
@@ -363,10 +370,10 @@
     }
 
     // the "..." menu: closes on a click anywhere outside it or Escape (flacie.watchOutside calls Dismiss)
-    bool more, plOpen, nopeOpen, djOpen, opts; string moreAt = "w";
+    bool more, plOpen, nopeOpen, djOpen, opts, soundOpen, eqOpen; string moreAt = "w";
     // one sub-menu open at a time, so the menu never grows past the screen
     bool rateOpen, speedOpen, sleepOpen;
-    void Sub(ref bool which) { var was = which; plOpen = nopeOpen = djOpen = rateOpen = speedOpen = sleepOpen = false; which = !was; }
+    void Sub(ref bool which) { var was = which; plOpen = nopeOpen = djOpen = rateOpen = speedOpen = sleepOpen = soundOpen = eqOpen = false; which = !was; }
     async Task Sleep(Task work) { await work; CloseMore(); }
     [Inject] JellyfinClient RateJf { get; set; } = default!;
     // as RatingMenu: kept in the profile and written to Jellyfin when the song is a Jellyfin one (best effort)
@@ -522,6 +529,23 @@
                     }
                     @if (Player.SleepMode != SleepMode.Off) { <button role="menuitem" class="sub danger" @onclick="() => Sleep(Player.SetSleepAsync(SleepMode.Off))">Turn off</button> }
                 }
+                @* owner, 12 Dec: the sliders strip's options live in this one menu, on web and phone (its button is gone) *@
+                <button role="menuitem" class="has-sub" aria-expanded="@(soundOpen ? "true" : "false")" @onclick="() => Sub(ref soundOpen)"><Icon Name="wave" Size="20" />Sound <small class="menu-val">@(Player.LevelVolume && Player.FadeSecs > 0 ? $"even out, fade {Player.FadeSecs} s" : Player.LevelVolume ? "even out" : Player.FadeSecs > 0 ? $"fade {Player.FadeSecs} s" : "default")</small> <span aria-hidden="true" class="chev">›</span></button>
+                @if (soundOpen)
+                {
+                    <label class="sub nps-vol"><Icon Name="volume-1" Size="18" /><input type="range" min="0" max="100" step="1" value="@((int)Math.Round(Player.Volume * 100))" aria-label="Volume" style="--fill:@((int)Math.Round(Player.Volume * 100))%"
+                        oninput="flacie.userVolume(this.value / 100); this.style.setProperty('--fill', this.value + '%')" @onchange="e => int.TryParse(e.Value?.ToString(), out var v) ? Player.SetVolumeAsync(v / 100.0) : Task.CompletedTask" /></label>
+                    <label class="switch-row sub"><span>Even out volume</span><input type="checkbox" role="switch" aria-label="Even out volume" checked="@Player.LevelVolume" @onchange="e => Player.SetLevelVolumeAsync((bool)(e.Value ?? false))" /><i class="switch" aria-hidden="true"></i></label>
+                    <div class="seg sub" role="group" aria-label="Fade between songs">
+                        @foreach (var n in FadeBetween.Choices)
+                        {
+                            var nn = n;
+                            <button type="button" class="@(Player.FadeSecs == nn ? "sel" : "")" aria-pressed="@(Player.FadeSecs == nn ? "true" : "false")" @onclick="() => Player.SetFadeSecsAsync(nn)">@(nn == 0 ? "Off" : $"{nn} s")</button>
+                        }
+                    </div>
+                }
+                <button role="menuitem" class="has-sub" aria-expanded="@(eqOpen ? "true" : "false")" @onclick="() => Sub(ref eqOpen)"><Icon Name="eq" Size="20" />Equaliser <span aria-hidden="true" class="chev">›</span></button>
+                @if (eqOpen) { <div class="sub"><EqMenu Inline="true" /></div> }
                 <small class="nps-label">More</small>
                 @if (AppHost.Server)
                 {

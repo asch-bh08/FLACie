@@ -1439,3 +1439,10 @@ body.np-open .dj-bar { display: none; }
   .ls-dock-l .ls-onrepeat.in-dock small { display: none; }
 }
 @media (min-width: 1700px) { .ls-dock-l .ls-onrepeat.in-dock > span:first-of-type { display: flex; flex: none; } }
+/* the ⋯ menu's Sound section (owner, 12 Dec: the sliders strip's options in the one menu): the volume as a wide bar, the switch and the fade choices */
+.nps .nps-vol { display: flex; align-items: center; gap: 12px; padding: 8px 16px; }
+.nps .nps-vol input[type=range] { flex: 1; min-width: 0; accent-color: var(--accent, #e8794a); }
+.nps .switch-row.sub { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; }
+.nps .seg.sub { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 16px 10px; }
+.nps .sub .eq-inline { padding: 4px 16px 10px; }
+.ls-longskip { display: flex; justify-content: center; gap: 12px; margin-top: 10px; }

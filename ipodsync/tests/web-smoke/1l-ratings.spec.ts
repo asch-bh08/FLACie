@@ -20,32 +20,54 @@ async function playLab(page: Page) {
   await expect(page.getByRole('button', { name: 'Open Now Playing' })).toBeVisible({ timeout: 20_000 });
   await page.getByRole('button', { name: 'Open Now Playing' }).click();
   await expect(page.locator('.ls-title')).toBeVisible({ timeout: 20_000 });
-  await page.getByRole('button', { name: 'Options', exact: true }).click();
 }
-// on a phone, where the stars are in the Options pop-up (on a PC, Web A puts them in More: 1x-new-look)
+// on a phone, where the stars are in ⋯ More, as on a PC (owner, 12 Dec: the Options strip is gone, its options are in the one menu)
 test.use({ viewport: { width: 390, height: 844 } });
-const btn = (page: Page) => page.locator('.ls-toolset button[aria-label^="Rating:"]');
+const menu = (page: Page) => page.locator('.np-menu.nps:not(.m-ghost)');
+const btn = (page: Page) => menu(page).getByRole('menuitem', { name: /^Rate…/ });
+async function closeMore(page: Page) {
+  if (!(await menu(page).isVisible())) return;
+  await page.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
+  await expect(menu(page)).toBeHidden();
+}
+async function openMore(page: Page) {
+  if (await menu(page).isVisible()) return;
+  await page.locator('.ls-more-btn:visible').first().click();
+  await expect(menu(page)).toBeVisible();
+}
+// paused, or the mock's 3 s songs end while the menu opens and closes, and the next song (unrated) is the one it shows
+async function hold(page: Page) {
+  const pause = page.locator('.ls-transport').getByRole('button', { name: 'Pause' });
+  if (await pause.isVisible()) await pause.click();
+  await expect(page.locator('.ls-transport').getByRole('button', { name: 'Play' })).toBeVisible();
+}
+const says = async (page: Page, label: string) => { await openMore(page); await expect(btn(page).locator('.menu-val')).toHaveText(label, { timeout: 15_000 }); await closeMore(page); };
 
 test.describe.serial('ratings', () => {
   test('stars are set, shown, written to Jellyfin and cleared', async ({ page, request }) => {
     test.setTimeout(120_000);
     await signIn(page);
     await playLab(page);
-    await expect(btn(page)).toHaveAttribute('aria-label', 'Rating: not rated');
-    await btn(page).click();
-    await expect(page.locator('.stars .star')).toHaveCount(5);
-    await page.getByRole('button', { name: '4 stars', exact: true }).click();
-    await expect(btn(page)).toHaveAttribute('aria-label', 'Rating: 4 stars');
+    await hold(page);
+    await says(page, 'not rated');
+    await openMore(page); await btn(page).click();
+    await expect(menu(page).locator('.stars .star')).toHaveCount(5);
+    await menu(page).getByRole('button', { name: '4 stars', exact: true }).click();
+    await says(page, '4 stars');
     await expect.poll(async () => (await (await request.get(`${MOCK}/__userdata`)).json())['h1'], { timeout: 10_000 }).toBe(8);   // 4 stars = rating 8 of 10
     // another song starts unrated; coming back, the rating is still there
+    await closeMore(page);
     await page.locator('.ls-transport').getByRole('button', { name: 'Next' }).click();
-    await expect(btn(page)).toHaveAttribute('aria-label', 'Rating: not rated', { timeout: 15_000 });
+    await hold(page);
+    await says(page, 'not rated');
+    await closeMore(page);
     await page.locator('.ls-transport').getByRole('button', { name: 'Previous' }).click();
-    await expect(btn(page)).toHaveAttribute('aria-label', 'Rating: 4 stars', { timeout: 15_000 });
+    await hold(page);
+    await says(page, '4 stars');
     // tapping the same star again clears it
-    await btn(page).click();
-    await page.getByRole('button', { name: '4 stars', exact: true }).click();
-    await expect(btn(page)).toHaveAttribute('aria-label', 'Rating: not rated');
+    await openMore(page); await btn(page).click();
+    await menu(page).getByRole('button', { name: '4 stars', exact: true }).click();
+    await says(page, 'not rated');
     await expect.poll(async () => (await (await request.get(`${MOCK}/__userdata`)).json())['h1'], { timeout: 10_000 }).toBe(0);
     await page.screenshot({ path: 'test-results/ratings.png' });
   });

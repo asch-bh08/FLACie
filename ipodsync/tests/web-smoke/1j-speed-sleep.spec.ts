@@ -20,23 +20,40 @@ async function playLab(page: Page) {
   await page.locator('.tracks .track-main').first().click();
   await expect(page.getByRole('button', { name: 'Open Now Playing' })).toBeVisible({ timeout: 20_000 });
   await page.getByRole('button', { name: 'Open Now Playing' }).click();
-  await page.getByRole('button', { name: 'Options', exact: true }).click();
-  await expect(page.locator('#speed-sleep')).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('.ls-title')).toBeVisible({ timeout: 20_000 });
 }
 
 const rate = (page: Page) => page.evaluate(() => (window as any).flacie.rate() as number);
-/** The icon button of a menu (its accessible name is "Label: value"). */
-const pill = (page: Page, label: string) => page.locator('#speed-sleep button.chip-ico[aria-label^="' + label + ':"]');
-const says = (page: Page, label: string, value: string | RegExp) => expect(pill(page, label)).toHaveAttribute('aria-label', typeof value === 'string' ? label + ': ' + value : new RegExp('^' + label + ': ' + value.source));
+// owner, 12 Dec: the Options strip is gone; speed, the sleep timer and the sound are rows of ⋯ More, on a phone as on a PC
+const menu = (page: Page) => page.locator('.np-menu.nps:not(.m-ghost)');
+const pill = (page: Page, label: string) => menu(page).getByRole('menuitem', { name: new RegExp('^' + label) });
+async function closeMore(page: Page) {
+  if (!(await menu(page).isVisible())) return;
+  await page.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
+  await expect(menu(page)).toBeHidden();
+}
+async function openMore(page: Page) {
+  if (await menu(page).isVisible()) return;
+  await page.locator('.ls-more-btn:visible').first().click();
+  await expect(menu(page)).toBeVisible();
+}
+const says = async (page: Page, label: string, value: string | RegExp) => {
+  await openMore(page);
+  await expect(pill(page, label).locator('.menu-val')).toHaveText(typeof value === 'string' ? value : new RegExp('^' + value.source), { timeout: 15_000 });
+  await closeMore(page);
+};
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-async function open(page: Page, label: string) { await pill(page, label).click(); await expect(page.locator('#speed-sleep .chip-pop:not(.m-ghost)')).toBeVisible(); }
-/** Opens a pill's menu and picks the entry that starts with [option]. */
+async function open(page: Page, label: string) {
+  await openMore(page);
+  if ((await pill(page, label).getAttribute('aria-expanded')) !== 'true') await pill(page, label).click();
+  await expect(pill(page, label)).toHaveAttribute('aria-expanded', 'true');
+}
+/** Opens a row's choices and picks the one that starts with [option]. */
 async function pick(page: Page, label: string, option: string) {
-  // the sleep timer's countdown redraws the open menu every second: a click that lands as its button is swapped fails, and is tried again
-  // (a person's tap is not raced like this: checked by hand in the pane, 2 Dec)
+  // the sleep timer's countdown redraws the open menu every second: a click that lands as its button is swapped is tried again
   await expect(async () => {
-    if (!(await page.locator('#speed-sleep .chip-pop:not(.m-ghost)').isVisible())) await open(page, label);
-    await page.locator('#speed-sleep .chip-pop button').filter({ hasText: new RegExp('^\\s*' + esc(option)) }).first().click({ timeout: 3000 });
+    await open(page, label);
+    await menu(page).locator('.sub').filter({ hasText: new RegExp('^\\s*' + esc(option)) }).first().click({ timeout: 3000 });
   }).toPass({ timeout: 20_000 });
 }
 
@@ -44,15 +61,13 @@ async function pick(page: Page, label: string, option: string) {
 test.use({ viewport: { width: 390, height: 844 } });
 
 test.describe.serial('speed and sleep', () => {
-  test('the controls are icon buttons in the Options pop-up of the full-screen player, all one size', async ({ page }) => {
+  test('speed, the sleep timer, the sound and the equaliser are rows of the one ⋯ menu, and the Options button is gone', async ({ page }) => {
     test.setTimeout(120_000);
     await signIn(page);
     await playLab(page);
-    for (const n of ['Speed', 'Sleep timer', 'Sound']) await expect(pill(page, n)).toBeVisible();
-    await expect(page.locator('#speed-sleep .dd')).toHaveCount(0);
-    // all in the Options pop-up, the same size as each other
-    const hs = await page.locator('.ls-toolset #speed-sleep button.chip-ico').evaluateAll((es) => es.map((e) => e.getBoundingClientRect().height));
-    expect(hs.length).toBeGreaterThanOrEqual(3); expect(Math.max(...hs) - Math.min(...hs)).toBeLessThanOrEqual(2);
+    await expect(page.getByRole('button', { name: 'Options', exact: true })).toHaveCount(0);
+    await openMore(page);
+    for (const n of ['Speed', 'Sleep timer', 'Sound', 'Equaliser', 'Rate…']) await expect(pill(page, n)).toBeVisible();
     await says(page, 'Speed', '1x'); await says(page, 'Sleep timer', 'off'); await says(page, 'Sound', 'default');
     // pictures for a person to look at (test-results is not kept)
     await page.screenshot({ path: 'test-results/icons.png' });
@@ -97,7 +112,7 @@ test.describe.serial('speed and sleep', () => {
     const pause = page.locator('.ls-transport').getByRole('button', { name: 'Pause' });
     if (await pause.isVisible()) await pause.click();
     await pick(page, 'Sleep timer', 'End of this song');
-    await expect.poll(async () => (await pill(page, 'Sleep timer').getAttribute('aria-label')) ?? '', { timeout: 10_000 }).toMatch(/^Sleep timer: (End of this song|off)/);
+    await says(page, 'Sleep timer', /(End of this song|end of this song|off)/);
   });
 
   test('"end of this song" pauses at the end instead of playing the next song', async ({ page }) => {
@@ -122,10 +137,11 @@ test.describe.serial('speed and sleep', () => {
     const base = await page.evaluate(() => (window as any).flacie.volume() as number);
     await expect.poll(vol).toBeCloseTo(base, 3);   // off by default: untouched
     await open(page, 'Sound');
-    await page.locator('#speed-sleep .sound-row').click();
+    await menu(page).locator('.switch-row').click();
     await expect.poll(vol).toBeCloseTo(base * 0.501, 2);   // -6 dB
     await says(page, 'Sound', 'even out');
-    await page.locator('#speed-sleep .sound-row').click();
+    await open(page, 'Sound');
+    await menu(page).locator('.switch-row').click();
     await expect.poll(vol).toBeCloseTo(base, 3);
     await says(page, 'Sound', 'default');
   });
@@ -138,13 +154,14 @@ test.describe.serial('speed and sleep', () => {
     await page.evaluate(() => (window as any).flacie.seek(0.4));
     await expect.poll(gain, { timeout: 5_000 }).toBe(1);   // off by default: no fade
     await open(page, 'Sound');
-    await page.locator('#speed-sleep .seg button').filter({ hasText: /^4 s$/ }).click();
+    await menu(page).locator('.seg.sub button').filter({ hasText: /^4 s$/ }).click();
     await says(page, 'Sound', 'fade 4 s');
     await page.evaluate(() => (window as any).flacie.seek(0.4));
     await expect.poll(gain, { timeout: 10_000 }).toBeLessThan(0.9);   // the first track of an album fades in
     await page.evaluate(() => (window as any).flacie.seek(2));
     await expect.poll(gain, { timeout: 10_000 }).toBe(1);
-    await page.locator('#speed-sleep .seg button').filter({ hasText: /^Off$/ }).click();
+    await open(page, 'Sound');
+    await menu(page).locator('.seg.sub button').filter({ hasText: /^Off$/ }).click();
     await page.evaluate(() => (window as any).flacie.seek(0.4));
     await expect.poll(gain, { timeout: 10_000 }).toBe(1);
   });
@@ -154,7 +171,8 @@ test.describe.serial('speed and sleep', () => {
     await signIn(page);
     await playLab(page);
     await open(page, 'Speed');
-    await page.locator('.ls-top').click({ position: { x: 5, y: 5 } });
-    await expect(page.locator('#speed-sleep .chip-pop:not(.m-ghost)')).toHaveCount(0);
+    // a tap above the sheet (on a phone it covers the rest of the screen)
+    await page.mouse.click(200, 100);
+    await expect(menu(page)).toBeHidden();
   });
 });

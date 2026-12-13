@@ -31,6 +31,7 @@ function css() {
     `  --k-space-page: ${all.space.page.web}px; --k-space-section: ${all.space.section.web}px; --k-space-card: ${all.space.card}px; ${all.space.gaps.map((v, i) => `--k-gap-${i + 1}: ${v}px;`).join(' ')}`,
     `  --k-touch: ${t.touch}px; --k-title-size: ${t.text.title}px; --k-section-size: ${t.text.section}px; --k-body: ${t.text.body}px; --k-small: ${t.text.small}px; --k-label-size: ${t.text.label}px; --k-label-track: ${t.text.labelTracking}em;`,
     `  --k-chip-px: ${t.chip.padX}px; --k-chip-gap: ${t.chip.gap}px; --k-chip-text: ${t.chip.text}px; --k-chip-icon: ${t.chip.icon}px; --k-row-gap: ${t.row.gap}px; --k-r-row: ${t.row.radius}px; --k-row-px: ${t.row.padX}px; --k-glass: ${t.glass.fill}; --k-rim: ${t.glass.rim};`,
+    `  --k-fmt-hires: ${all.formatColour.hires}; --k-fmt-lossless: ${all.formatColour.lossless}; --k-fmt-lossy: ${all.formatColour.lossy};`,
     `  --t-r-toggle: ${tr.toggle}px; --t-r-skip: ${tr.skip}px; --t-r-play: ${tr.play}px; --t-on-tint: ${Math.round(t.transport.onTint * 100)}%;`,
     `  ${sizes(b, tb)}`,
     '}',
@@ -74,6 +75,8 @@ object KitTokens {
     const val ON_TINT = ${t.transport.onTint}f
     val chipPadX = ${t.chip.padX}.dp; val chipGap = ${t.chip.gap}.dp; const val CHIP_TEXT = ${t.chip.text}f; val chipIcon = ${t.chip.icon}.dp
     val rowGap = ${t.row.gap}.dp; val rRow = ${t.row.radius}.dp; val rowPadX = ${t.row.padX}.dp
+    /** The library mark's colour per format: Hi-Res, lossless, lossy (the web's --k-fmt-*). */
+    val fmtHiRes = androidx.compose.ui.graphics.Color(${argb(all.formatColour.hires)}); val fmtLossless = androidx.compose.ui.graphics.Color(${argb(all.formatColour.lossless)}); val fmtLossy = androidx.compose.ui.graphics.Color(${argb(all.formatColour.lossy)})
     /** The glass under cards, slots and chips (ARGB). */
     val glassFill = androidx.compose.ui.graphics.Color(${argb(t.glass.fill)}); val glassRim = androidx.compose.ui.graphics.Color(${argb(t.glass.rim)})
     /** The five text styles (sp): title and section serif, body and small sans, label mono caps. */

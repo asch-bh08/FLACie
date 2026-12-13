@@ -3,29 +3,41 @@
 @* The equaliser in the full-screen player (owner, 7 Nov: "EQ back, make it obvious"): a pill that says EQ (and the preset when one is on), opening the
    presets as words and a slider per band. It sets the player's own five-band EQ (flacie.eq), the one the Retro scenes' preamp, sliders and EQ keys set, so
    all of them agree; the browser keeps it for next time. *@
+@if (Inline)
+{
+    <div class="eq-inline" role="group" aria-label="Equaliser">@Body</div>
+}
+else
+{
 <div class="eq-menu">
     <ChipMenu Label="Equaliser" Text="@PillText" IconName="eq" Active="@(!flat)" CloseOnChoice="false" Class="eq-pop">
-        <div class="seg eq-presets" role="group" aria-label="Presets">
-            @foreach (var p in SceneEq.Presets)
-            {
-                var pp = p; var on = SceneEq.NameOf(bands) == pp.Name;
-                <button type="button" class="@(on ? "sel" : "")" aria-pressed="@(on ? "true" : "false")" @onclick="() => Set(pp.Bands)">@SceneEq.Word(pp.Name)</button>
-            }
-        </div>
-        <div class="eq-bands">
-            @for (var i = 0; i < Names.Length; i++)
-            {
-                var ii = i;
-                <label class="eq-band">
-                    <span>@Names[ii]<small>@Hz[ii]</small></span>
-                    <input type="range" min="-12" max="12" step="1" value="@bands[ii]" aria-label="@(Names[ii] + " (" + Hz[ii] + ")")" aria-valuetext="@Db(bands[ii])" style="--fill:@((bands[ii] + 12) * 100 / 24)%" @oninput="e => Band(ii, e)" />
-                    <b>@Db(bands[ii])</b>
-                </label>
-            }
-        </div>
+        @Body
     </ChipMenu>
 </div>
+}
 @code {
+    /// <summary>Drawn in place (the ⋯ menu's Playback section, owner 12 Dec: every option of the sliders strip in the one menu), not behind its pill.</summary>
+    [Parameter] public bool Inline { get; set; }
+    RenderFragment Body => @<text>
+    <div class="seg eq-presets" role="group" aria-label="Presets">
+        @foreach (var p in SceneEq.Presets)
+        {
+            var pp = p; var on = SceneEq.NameOf(bands) == pp.Name;
+            <button type="button" class="@(on ? "sel" : "")" aria-pressed="@(on ? "true" : "false")" @onclick="() => Set(pp.Bands)">@SceneEq.Word(pp.Name)</button>
+        }
+    </div>
+    <div class="eq-bands">
+        @for (var i = 0; i < Names.Length; i++)
+        {
+            var ii = i;
+            <label class="eq-band">
+                <span>@Names[ii]<small>@Hz[ii]</small></span>
+                <input type="range" min="-12" max="12" step="1" value="@bands[ii]" aria-label="@(Names[ii] + " (" + Hz[ii] + ")")" aria-valuetext="@Db(bands[ii])" style="--fill:@((bands[ii] + 12) * 100 / 24)%" @oninput="e => Band(ii, e)" />
+                <b>@Db(bands[ii])</b>
+            </label>
+        }
+    </div>
+</text>;
     [Inject] IJSRuntime Js { get; set; } = default!;
     static readonly string[] Names = ["Bass", "Low mids", "Mids", "Presence", "Treble"];
     static readonly string[] Hz = ["100 Hz", "400 Hz", "1 kHz", "3 kHz", "8 kHz"];

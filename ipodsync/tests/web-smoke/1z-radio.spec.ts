@@ -102,6 +102,9 @@ test('live radio: search shows big cards, the app own drop-downs, Near me finds 
   const found = page.locator('.radio-found .radio-pop-card');
   await expect(found.first()).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole('list', { name: 'Live stations' })).toHaveCount(0);
+  // the results come first under their own heading; local radio steps aside while searching (owner, 13 Dec: "…")
+  await expect(page.getByRole('heading', { name: 'Stations for “lab”' })).toBeVisible();
+  await expect(page.locator('[aria-label^="Local stations"]')).toHaveCount(0);
   // Near me allowed and in Birmingham: West Midlands
   await context.grantPermissions(['geolocation']);
   await context.setGeolocation({ latitude: 52.48, longitude: -1.89 });

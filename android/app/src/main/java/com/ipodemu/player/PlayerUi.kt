@@ -345,7 +345,7 @@ fun PlayerHost(nav: PlayerNav) {
         while (app.connect.available) { if (app.connect.connected) app.connect.loadSessions(); delay(if (app.connect.remoteNow() != null) 3_000 else 8_000) }
     }
     // a playlist link shared to FLACie: show Playlists, whose link box takes it (NewPlaylistRow)
-    LaunchedEffect(ui.openDownloadsRequest) { if (ui.openDownloadsRequest > 0) { nav.nowPlaying = false; nav.push(Screen.Downloads) } }
+    LaunchedEffect(ui.openDownloadsRequest) { if (ui.openDownloadsRequest > 0 && ui.isAdmin) { nav.nowPlaying = false; nav.push(Screen.Downloads) } }
     LaunchedEffect(ui.sharedLinkRequest) { if (ui.sharedLinkRequest > 0) { nav.nowPlaying = false; nav.push(Screen.Lib(LibKind.PLAYLISTS)) } }
     LaunchedEffect(ui.nowPlayingRequest) { if (ui.nowPlayingRequest > 0 && app.player.hasQueue) { nav.coverFrom = null; nav.nowPlaying = true } }
     // the app shortcuts (S2: Ask the DJ, Search, Favourites) and What's this song?'s "Search for it" open their place here
@@ -424,7 +424,7 @@ fun PlayerHost(nav: PlayerNav) {
             // results were cut off half way down an empty band. They step aside until the keyboard goes.
             val typing = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
             // what is downloading, above the mini player, wherever you are (owner, 1 Nov: it took ten menus to find out)
-            if (!typing && !nav.nowPlaying && modern && !LocalHardware.current && !app.ui.guest) DownloadActivityBar { nav.push(Screen.Downloads) }
+            if (!typing && !nav.nowPlaying && modern && !LocalHardware.current && !app.ui.guest && app.ui.isAdmin) DownloadActivityBar { nav.push(Screen.Downloads) }
             // what the DJ is doing after a press of the mic (as the web's DJ bar): listening, what it heard, thinking
             if (!typing && !nav.nowPlaying && !LocalHardware.current) DjStatusBar()
             if (typing) Unit
@@ -1075,10 +1075,10 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
             // the shortcuts in one tidy row of four (owner, 12 Nov: "why are there so many of these buttons"): the moods are the cards above
             if (modern) item {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).entranceRise(entrance, 1), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for ((label, glyph, go) in listOf<Triple<String, Glyph, () -> Unit>>(
+                    for ((label, glyph, go) in listOfNotNull<Triple<String, Glyph, () -> Unit>>(
                         Triple("Favourites", Glyph.HEART) { nav.push(Screen.Detail(DetailKind.FAVORITES)) },
                         Triple("Recent", Glyph.CLOCK) { nav.push(Screen.Detail(DetailKind.RECENT)) },
-                        Triple("Offline music", Glyph.DOWNLOADED) { nav.push(Screen.Downloads) },
+                        if (app.ui.isAdmin) Triple("Offline music", Glyph.DOWNLOADED) { nav.push(Screen.Downloads) } else null,   // admins only (0v)
                         // car mode one tap from Home (owner, 12 Nov: "easy on/off")
                         Triple("Car", Glyph.CAR) { app.ui.carOpen = true },
                     )) {
@@ -1093,7 +1093,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
                     GlossPill(if (snap.shuffle) "Shuffle on" else "Shuffle off", { app.shuffleTap() }, icon = Glyph.SHUFFLE, height = 32.dp, primary = snap.shuffle)
                     GlossPill("Favourites", { nav.push(Screen.Detail(DetailKind.FAVORITES)) }, icon = Glyph.HEART, height = 32.dp)
                     GlossPill("Recent", { nav.push(Screen.Detail(DetailKind.RECENT)) }, icon = Glyph.CLOCK, height = 32.dp)
-                    GlossPill("Offline music", { nav.push(Screen.Downloads) }, icon = Glyph.DOWNLOADED, height = 32.dp)
+                    if (app.ui.isAdmin) GlossPill("Offline music", { nav.push(Screen.Downloads) }, icon = Glyph.DOWNLOADED, height = 32.dp)   // admins only (0v)
                     GlossPill("Recently added", { nav.push(Screen.Detail(DetailKind.DOWNLOADS)) }, icon = Glyph.PLUS, height = 32.dp)
                     moodList.forEach { m -> GlossPill(m, { mood = if (mood == m) null else m }, height = 32.dp, primary = mood == m) }
                 }
@@ -2394,7 +2394,7 @@ private fun downloadOptions(app: App, nav: PlayerNav, tracks: List<Track>, listI
         } else SheetItem("Stop following it (keep what's saved)", Glyph.CHECK) { m.setKept(listId, false); app.ui.say("New songs in “$title” won't be saved") },
         SheetItem("Save these songs once", Glyph.DOWN) { val n = m.keep(tracks, com.ipodemu.library.offline.OfflineReason.MANUAL); app.ui.say(if (n > 0) "Saving ${com.ipodemu.library.offline.OfflineMath.songs(n)}" else "Already on this phone") },
         SheetItem("Remove them from this phone", Glyph.CLOSE) { m.setKept(listId, false); tracks.forEach { m.remove(it.path) }; app.ui.say("Removed from this phone") },
-        SheetItem("Downloads and storage", Glyph.GEAR) { nav.push(Screen.Downloads) },
+        if (app.ui.isAdmin) SheetItem("Downloads and storage", Glyph.GEAR) { nav.push(Screen.Downloads) } else null,   // admins only (0v)
     ))
 }
 
@@ -2464,9 +2464,9 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
                     if (isList || kind == "Your favourites") PlTool("Share") { IconMain(Glyph.SHARE, "Share", toolBg, toolFg, { shareSongs(app, if (isList) "playlist" else "songs", title, tracks) }, it) }
                     if (kind == "Playlist" && playlistId != null) PlTool("Edit") { IconMain(Glyph.PENCIL, "Edit", toolBg, toolFg, { nav.push(Screen.EditPlaylist(playlistId)) }, it) }
                     // the download options behind ⋯ as "Keep on this phone" (13 Dec plan D2: one ⋯ menu, as the web's)
-                    if (isList) PlTool("More") { IconMain(Glyph.MORE, "More", toolBg, toolFg, { nav.sheet = SheetSpec(title, "Playlist", listOf(
+                    if (isList) PlTool("More") { IconMain(Glyph.MORE, "More", toolBg, toolFg, { nav.sheet = SheetSpec(title, "Playlist", listOfNotNull(
                         SheetItem("Keep on this phone", Glyph.DOWNLOADED) { nav.sheet = downloadOptions(app, nav, tracks, listId, title) },
-                        SheetItem("Downloads and storage", Glyph.GEAR) { nav.push(Screen.Downloads) },
+                        if (app.ui.isAdmin) SheetItem("Downloads and storage", Glyph.GEAR) { nav.push(Screen.Downloads) } else null,   // admins only (0v)
                     )) }, it) }
                     if (playlistId != null && djKey != null && app.player.djAvailable) PlTool("DJ") { PlaylistDjChip(djKey, slot = it, accent = look.accent) }
                 }
@@ -3951,7 +3951,7 @@ private fun SearchIdle(nav: PlayerNav) {
         androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             GlossPill("Favourites", { nav.push(Screen.Detail(DetailKind.FAVORITES)) }, icon = Glyph.HEART, height = 36.dp)
             GlossPill("Recent", { nav.push(Screen.Detail(DetailKind.RECENT)) }, icon = Glyph.CLOCK, height = 36.dp)
-            GlossPill("Offline music", { nav.push(Screen.Downloads) }, icon = Glyph.DOWNLOADED, height = 36.dp)
+            if (app.ui.isAdmin) GlossPill("Offline music", { nav.push(Screen.Downloads) }, icon = Glyph.DOWNLOADED, height = 36.dp)   // admins only (0v)
             GlossPill("Recently added", { nav.push(Screen.Detail(DetailKind.DOWNLOADS)) }, icon = Glyph.PLUS, height = 36.dp)
             GlossPill("Albums", { nav.push(Screen.Lib(LibKind.ALBUMS)) }, icon = Glyph.ALBUM, height = 36.dp)
             GlossPill("Artists", { nav.push(Screen.Lib(LibKind.ARTISTS)) }, icon = Glyph.ARTIST, height = 36.dp)

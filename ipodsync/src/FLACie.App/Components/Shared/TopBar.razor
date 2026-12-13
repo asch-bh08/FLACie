@@ -69,7 +69,8 @@
                 @if (AdminAccess.Is(Session, Conf))
                 {
                     <a role="menuitem" class="k-slot" href="/dashboard" @onclick="() => open = false"><Icon Name="shield" Size="22" /><span>Server admin</span></a>
-                    @if (Dls.Allowed) { <a role="menuitem" class="k-slot" href="/downloads" @onclick="() => open = false"><Icon Name="download" Size="22" /><span>Downloads</span></a> }
+                    @* owner, 12 Dec (0v): no Downloads page for non-admins, on web and phone; they see each song's label only *@
+                    @if (Dls.Allowed && AdminAccess.Is(Session, Conf)) { <a role="menuitem" class="k-slot" href="/downloads" @onclick="() => open = false"><Icon Name="download" Size="22" /><span>Downloads</span></a> }
                 }
                 </div>
                 @* the player bar or the song's cover in the tabs, one tap here (owner, 7 Dec); the bar's ✕ does it until the next song *@

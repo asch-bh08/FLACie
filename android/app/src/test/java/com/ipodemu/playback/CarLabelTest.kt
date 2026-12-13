@@ -45,4 +45,13 @@ class CarLabelTest {
         assertEquals("Robyn · Offline", CarLabel.line("Robyn", null, "Offline"))
         assertEquals("FLAC · Offline", CarLabel.line("", "FLAC", "Offline"))
     }
+
+    // queue 0x (owner, 12 Dec): a chip showed the raw codec "PCM_S16LE"; every format label says the plain name
+    @Test fun plain_codec_names_never_show_the_raw_codec() {
+        assertEquals("WAV", CarLabel.plainCodec("pcm_s16le"))
+        assertEquals("AIFF", CarLabel.plainCodec("pcm_s24be"))
+        assertEquals("OGG", CarLabel.plainCodec("vorbis"))
+        assertEquals("FLAC", CarLabel.plainCodec("flac"))
+        assertEquals("DSD", CarLabel.plainCodec("dsd_lsbf_planar"))
+    }
 }

@@ -121,7 +121,7 @@ internal fun buildAudioInfo(facts: AudioFacts.Fact?, ext: String, decoder: Decod
         factCodec in setOf("wav", "pcm") || factCodec.startsWith("pcm_") -> "WAV"
         factCodec.startsWith("wma") -> "WMA"
         factCodec.startsWith("dsd") -> "DSD"
-        else -> factCodec.uppercase().replace('_', ' ')
+        else -> com.ipodemu.playback.CarLabel.plainCodec(factCodec)
     } else when {
         mime.contains("flac") || ext == "flac" -> "FLAC"
         mime.contains("alac") || ext == "alac" -> "ALAC"

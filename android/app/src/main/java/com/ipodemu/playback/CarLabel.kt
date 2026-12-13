@@ -22,14 +22,18 @@ object CarLabel {
 
     private fun khz(rate: Int): String = if (rate % 1000 == 0) (rate / 1000).toString() else String.format(java.util.Locale.ROOT, "%.1f", rate / 1000.0)
 
-    private fun codecName(codec: String): String {
+    private fun codecName(codec: String): String = plainCodec(codec)
+
+    /** The plain name of a codec for any label ("pcm_s16le" -> "WAV", "pcm_s24be" -> "AIFF"), never Jellyfin's raw id (queue 0x). */
+    fun plainCodec(codec: String): String {
         val c = codec.lowercase()
         return when {
+            c.startsWith("pcm") && c.endsWith("be") -> "AIFF"
             c.startsWith("pcm") -> "WAV"
             c == "vorbis" -> "OGG"
             c == "wmalossless" || c.startsWith("wma") -> "WMA"
             c.startsWith("dsd") -> "DSD"
-            else -> c.uppercase()
+            else -> c.uppercase().replace('_', ' ')
         }
     }
 

@@ -208,4 +208,4 @@ private fun QuickPicksFeature(tracks: List<com.ipodemu.library.Track>, nav: Play
 }
 
 /** The small quality tag on a Quick pick: "Hi-Res", or the lossless format ("FLAC"); nothing for a lossy file or one not known yet (as the web's). */
-internal fun pickQuality(t: com.ipodemu.library.Track): String? = com.ipodemu.library.AudioFacts.of(t)?.let { f -> if (f.hiRes) "Hi-Res" else if (f.lossless) f.codec.uppercase() else null }
+internal fun pickQuality(t: com.ipodemu.library.Track): String? = com.ipodemu.library.AudioFacts.of(t)?.let { f -> if (f.hiRes) "Hi-Res" else if (f.lossless) com.ipodemu.playback.CarLabel.plainCodec(f.codec) else null }

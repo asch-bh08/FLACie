@@ -2452,9 +2452,14 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
                 val toolBg = LocalScheme.current.onBg.copy(alpha = .12f); val toolFg = LocalScheme.current.onBg
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PlTool("Shuffle") { IconMain(Glyph.SHUFFLE, "Shuffle", toolBg, toolFg, { app.player.play(tracks, tracks.indices.random(), true, title, djKey) }, it) }
-                    if (isList) PlTool("Share") { IconMain(Glyph.SHARE, "Share", toolBg, toolFg, { shareSongs(app, "playlist", title, tracks) }, it) }
+                    // Favourites gets Share too (13 Dec plan D2, as the web)
+                    if (isList || kind == "Your favourites") PlTool("Share") { IconMain(Glyph.SHARE, "Share", toolBg, toolFg, { shareSongs(app, if (isList) "playlist" else "songs", title, tracks) }, it) }
                     if (kind == "Playlist" && playlistId != null) PlTool("Edit") { IconMain(Glyph.PENCIL, "Edit", toolBg, toolFg, { nav.push(Screen.EditPlaylist(playlistId)) }, it) }
-                    if (isList) PlTool("Download") { IconMain(Glyph.DOWNLOADED, "Download options", toolBg, toolFg, { nav.sheet = downloadOptions(app, nav, tracks, listId, title) }, it) }
+                    // the download options behind ⋯ as "Keep on this phone" (13 Dec plan D2: one ⋯ menu, as the web's)
+                    if (isList) PlTool("More") { IconMain(Glyph.MORE, "More", toolBg, toolFg, { nav.sheet = SheetSpec(title, "Playlist", listOf(
+                        SheetItem("Keep on this phone", Glyph.DOWNLOADED) { nav.sheet = downloadOptions(app, nav, tracks, listId, title) },
+                        SheetItem("Downloads and storage", Glyph.GEAR) { nav.push(Screen.Downloads) },
+                    )) }, it) }
                     if (playlistId != null && djKey != null && app.player.djAvailable) PlTool("DJ") { PlaylistDjChip(djKey, slot = it, accent = look.accent) }
                 }
             }

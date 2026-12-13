@@ -47,9 +47,13 @@
     /// <summary>/songs?source=jellyfin: the Library page's source tiles open Songs with only that source's songs.</summary>
     [SupplyParameterFromQuery(Name = "source")] public string? From { get; set; }
     string? fromApplied;
+    /// <summary>/songs?sort=new: the Library page's New songs tile (plan D7, the phone's tile) opens Songs newest first.</summary>
+    [SupplyParameterFromQuery(Name = "sort")] public string? SortBy { get; set; }
+    string? sortApplied;
     protected override void OnParametersSet()
     {
         if (From is { Length: > 0 } f && f != fromApplied) { fromApplied = f; X.Source = f.ToLowerInvariant(); X.Touch(); }
+        if (SortBy is { Length: > 0 } so && so != sortApplied) { sortApplied = so; X.Sort = so.ToLowerInvariant(); X.Touch(); }
         Build();
     }
     protected override bool ShouldRender() { Build(); return true; }

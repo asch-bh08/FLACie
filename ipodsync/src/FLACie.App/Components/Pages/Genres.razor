@@ -10,7 +10,7 @@
 <LibraryStatus />
 @if (list.Count == 0 && Lib.Songs.Count > 0) { @if (X.Filtering) { <EmptyState Glyph="search" Line="Nothing matches these filters." Sub="Try fewer, or start again with everything."><button class="btn" @onclick="ClearFilters">Clear filters</button></EmptyState> }
     else { <EmptyState Glyph="songs" Line="None of your songs have a genre tag yet." Sub="Songs show up here once their files say what genre they are."><a class="btn" href="/songs">Browse songs</a></EmptyState> } }
-<div class="grid">
+<div class="grid genre-grid">
     @foreach (var g in list)
     {
         <a class="card" href="/genre/@Uri.EscapeDataString(g.Name)"><Cover ArtKey="@(g.ArtKey)" Class="square" /><span class="card-title">@g.Name</span><span class="card-sub">@g.Tracks.Count @(g.Tracks.Count == 1 ? "song" : "songs")</span></a>

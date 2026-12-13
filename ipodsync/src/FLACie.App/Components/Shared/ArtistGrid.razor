@@ -1,6 +1,6 @@
 @inherits TileGridBase
 @{ var (from, to, pad) = Window(Artists.Count); }
-<div class="grid virtual" @ref="GridEl" style="@pad">
+<div class="grid virtual artist-grid" @ref="GridEl" style="@pad">
     @for (var i = from; i < to; i++)
     {
         var a = Artists[i];

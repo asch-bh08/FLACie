@@ -38,7 +38,7 @@ Tick each item and note its commit as it lands.
 - [x] D6. (phone Up next rows get ↑ ↓ ✕ as the web; Info File section + 24sp lyrics were already there) Up next: move/remove buttons on the phone. Info: a File section on the phone. Lyrics: big text.
 - [x] D7. (web: New songs tile → /songs?sort=new; artists + genres lists at ≤600px, grids on PC; phone already had "Where your music is") Library: the phone's shortcut tiles on the web, and the web's "Where your music is" on the phone. Artists/genres are lists on phones and grids on PC.
 - [ ] D8. Settings: one scrolling tab row. Sliders at a proper size. Toggles clearly on or off.
-- [ ] D9. Car mode: the web's fuller controls on the phone.
+- [x] D9. (phone car mode: graph ‹ › arrows + tap the time for the start, as the web; other controls already matched) Car mode: the web's fuller controls on the phone.
 
 ## E. Bigger asks
 - [ ] E1. Home redesign (0t, approved). Keep the web's Home button (owner: it's better).

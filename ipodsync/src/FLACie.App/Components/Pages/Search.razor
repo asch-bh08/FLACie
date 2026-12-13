@@ -76,6 +76,13 @@ else
     }
     else
     {
+    @* the searches to finish what is typed, in one row under the box (owner, 12 Dec: "…", Spotify's); a tap searches it *@
+    @if (Completions() is { Count: > 0 } done)
+    {
+        <nav class="sr-complete" aria-label="Search suggestions" data-testid="search-suggestions">
+            @foreach (var c in done) { <a class="sr-complete-chip" href="@("/search?q=" + Uri.EscapeDataString(c))"><Icon Name="search" Size="14" /><span>@c</span></a> }
+        </nav>
+    }
     <ExploreBar Compact="true" Changed="OnFilters" />
     @* F26.3: Playlists is one of the kind chips (one choice) and shows only playlists; genre and decade come from the Filters panel above.
        Downloadable (owner, 25 Nov) shows only the catalog's music below *@
@@ -447,6 +454,17 @@ else
     List<MadePlaylist> Made() => q.Length < 2 || Lib.Songs.Count == 0 ? [] : MadePlaylists.Search(MadePlaylists.Cached(Session, () => AppHost.ListenLog(Session), DateTime.UtcNow), q);
     void Suggest(string v) => Nav.NavigateTo("/search?q=" + Uri.EscapeDataString(v));
     List<CatalogSong> webSongs = [];
+    (string Q, int Web, List<string> List)? completions;
+    /// <summary>SearchLayout.Completions for what is typed, worked out once per search and catalog answer.</summary>
+    List<string> Completions()
+    {
+        if (completions is { } c && c.Q == q && c.Web == webSongs.Count) return c.List;
+        var r = Lib.Search(q.Trim(), Session.SearchBoost());
+        var list = FLACie.Core.SearchLayout.Completions(q, Session.RecentSearches, r.Songs.Take(1).Select(t => t.Title + " " + t.Artist), r.Artists.Take(1).Select(a => a.Name),
+            webSongs.Select(w => w.Title + " " + w.Artist));
+        completions = (q, webSongs.Count, list);
+        return list;
+    }
     List<CatalogAlbum> webAlbums = [];
     bool webBusy, webPaused;
     CancellationTokenSource? pending;

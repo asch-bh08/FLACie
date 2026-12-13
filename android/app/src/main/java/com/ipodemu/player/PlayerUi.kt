@@ -2965,6 +2965,15 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
             // any music link (owner, 11 Dec): FLACie Web reads it; the song is one normal row, a list shows with Play and Import
             // only the link's answer: no chips, no other results (queue item 3)
             if (isLink) { item(key = "musiclink") { LinkResult(query.trim(), nav, snap) }; return@LazyColumn }
+            // the searches to finish what is typed, one sideways row (owner, 12 Dec: "…", Spotify's), as the web's Search page
+            val done = com.ipodemu.library.SearchLayout.completions(q, app.prefs.recentSearches, listOfNotNull(topSong?.let { it.title + " " + it.artist }),
+                libArtists.take(1).map { it.name }, w.songs.map { it.title + " " + it.artist })
+            if (picks == null && done.isNotEmpty()) item(key = "completions") {
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 2.dp).semantics { contentDescription = "Search suggestions" },
+                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    done.forEach { c -> DesignChip(c, false, { app.ui.searchQuery = c }, icon = Glyph.SEARCH) }
+                }
+            }
             // the filter chips in one row, as on the web: All, Songs, Artists, Albums, Playlists, Downloadable (one choice), then Select
             if (picks == null) item(key = "kinds") {
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

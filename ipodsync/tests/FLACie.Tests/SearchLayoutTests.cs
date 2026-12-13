@@ -60,6 +60,17 @@ public class SearchLayoutTests
     [Fact] public void A_catalog_song_named_exactly_beats_a_partial_library_match() =>
         Assert.Equal(1, SearchLayout.CatalogTop("luxury", "HeadBand", ["Luxurious", "Luxury", "Luxury Life"]));
 
+    // owner, 12 Dec ("…", Spotify's): the searches to finish what is typed
+    [Fact] public void Completions_finish_the_words_past_searches_first() =>
+        Assert.Equal(["heads up", "heads will roll yeah yeah yeahs", "yeah yeah yeahs", "heads will roll a-trak remix yeah yeah yeahs"],
+            SearchLayout.Completions("heads", ["Heads up", "dance", "heads"], ["Heads Will Roll Yeah Yeah Yeahs"], ["Yeah Yeah Yeahs"], ["heads will roll yeah yeah yeahs", "Heads Will Roll A-Trak Remix Yeah Yeah Yeahs"]));
+    [Fact] public void Completions_never_repeat_what_is_typed_and_stop_at_five()
+    {
+        Assert.Empty(SearchLayout.Completions("  ", ["a"], ["b"], ["c"], ["d"]));
+        var c = SearchLayout.Completions("dance", ["Dance", "dance1", "dance2", "dance3", "dance4", "dance5", "dance6"], [], [], []);
+        Assert.Equal(5, c.Count);
+        Assert.DoesNotContain("dance", c);
+    }
     [Fact] public void The_librarys_exact_song_stays_on_top() => Assert.Null(SearchLayout.CatalogTop("luxury", "Luxury", ["Luxury"]));
     // owner, 12 Dec ~23:15 ("…"): Rockin Moroccin's "…" in the library beat the version people mean
     [Fact] public void An_obscure_library_cover_does_not_beat_the_best_known_version() =>

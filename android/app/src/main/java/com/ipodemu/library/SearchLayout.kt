@@ -52,6 +52,17 @@ object SearchLayout {
         return out
     }
 
+    /** The searches to finish what is typed (owner, 12 Dec: "…", Spotify's): past searches starting with it, the best
+     *  song's "title artist", the best artist, the catalog's best songs; never what is typed, each once, at most [max]. The web's SearchLayout.Completions. */
+    fun completions(query: String, recent: List<String>, songs: List<String>, artists: List<String>, catalog: List<String>, max: Int = 5): List<String> {
+        val t = query.trim()
+        if (t.isEmpty()) return emptyList()
+        val key = SearchRank.words(t).joinToString(" ")
+        return (recent.filter { it.startsWith(t, ignoreCase = true) } + songs.take(1) + artists.take(1) + catalog.take(3))
+            .map { it.trim().lowercase() }.filter { it.isNotEmpty() && SearchRank.words(it).joinToString(" ") != key }
+            .distinct().take(max)
+    }
+
     /** Songs under the Top result before See all songs: the web's ResultSections.SideRows. */
     const val SIDE_ROWS = 5
 

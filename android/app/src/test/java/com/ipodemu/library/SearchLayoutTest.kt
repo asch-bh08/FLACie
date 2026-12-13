@@ -33,6 +33,14 @@ class SearchLayoutTest {
         assertEquals(5, SearchLayout.SIDE_ROWS)
     }
 
+    @Test fun completionsFinishTheWordsAsTheWeb() {
+        assertEquals(listOf("heads up", "heads will roll yeah yeah yeahs", "yeah yeah yeahs", "heads will roll a-trak remix yeah yeah yeahs"),
+            SearchLayout.completions("heads", listOf("Heads up", "dance", "heads"), listOf("Heads Will Roll Yeah Yeah Yeahs"), listOf("Yeah Yeah Yeahs"),
+                listOf("heads will roll yeah yeah yeahs", "Heads Will Roll A-Trak Remix Yeah Yeah Yeahs")))
+        assertEquals(emptyList<String>(), SearchLayout.completions("  ", listOf("a"), listOf("b"), listOf("c"), listOf("d")))
+        assertEquals(5, SearchLayout.completions("dance", listOf("Dance", "dance1", "dance2", "dance3", "dance4", "dance5", "dance6"), emptyList(), emptyList(), emptyList()).size)
+    }
+
     @Test fun theKindOrderMatchesTheWeb() {
         assertEquals(listOf("albums", "playlists", "artists", "versions"), SearchLayout.kindOrder(SearchLayout.TopKind.ARTIST, mood = false))
         assertEquals(listOf("versions", "albums", "artists", "playlists"), SearchLayout.kindOrder(SearchLayout.TopKind.SONG, mood = false))

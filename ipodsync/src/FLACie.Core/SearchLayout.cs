@@ -44,6 +44,18 @@ public static class SearchLayout
         return libraryBest is null && catalogTitles.Count > 0 ? 0 : null;
     }
 
+    /// <summary>The searches to finish what is typed, Spotify's list under the box (owner, 12 Dec: "…"): past searches that start with it, then the best song's "title artist", the best artist, then the catalog's best songs; never what is
+    /// typed itself, each once, at most [max]. The phone's SearchLayout.completions is the same.</summary>
+    public static List<string> Completions(string query, IEnumerable<string> recent, IEnumerable<string> songs, IEnumerable<string> artists, IEnumerable<string> catalog, int max = 5)
+    {
+        var t = query.Trim();
+        if (t.Length == 0) return [];
+        var key = string.Join(' ', Matching.SearchWords(t));
+        return recent.Where(x => x.StartsWith(t, StringComparison.OrdinalIgnoreCase)).Concat(songs.Take(1)).Concat(artists.Take(1)).Concat(catalog.Take(3))
+            .Select(x => x.Trim().ToLowerInvariant()).Where(x => x.Length > 0 && string.Join(' ', Matching.SearchWords(x)) != key)
+            .Distinct().Take(max).ToList();
+    }
+
     /// <summary>The same artist, as a search would read it: "The Source" is "The Source feat. Candi Staton".</summary>
     static bool SameArtist(string a, string b)
     {

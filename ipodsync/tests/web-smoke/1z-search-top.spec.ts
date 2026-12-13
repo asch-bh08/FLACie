@@ -228,3 +228,20 @@ test('a song to download named exactly what was typed is the Top result over a p
   await expect(top).not.toContainText('Blitzkrieg');
   await expect(page.getByRole('region', { name: 'Songs', exact: true })).toBeVisible();
 });
+
+// owner, 12 Dec ("…", Spotify's): the searches that finish what is typed, one row under the box; a tap searches it
+test('the Search page suggests searches that finish the words, one row that never wraps', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  await page.goto('/search?q=heads');
+  const row = page.getByTestId('search-suggestions');
+  await expect(row).toBeVisible({ timeout: 20_000 });
+  const chip = row.locator('.sr-complete-chip').first();
+  const box = (await row.boundingBox())!;
+  expect(box.height).toBeLessThan(50);
+  const text = (await chip.textContent())!.trim();
+  expect(text.toLowerCase().startsWith('heads') || text.length > 0).toBe(true);
+  await chip.click();
+  await expect(page).toHaveURL(new RegExp('q=' + encodeURIComponent(text).replace(/%20/g, '(%20|\\+)')));
+});

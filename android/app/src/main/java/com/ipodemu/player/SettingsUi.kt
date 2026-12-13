@@ -579,7 +579,8 @@ internal fun DjLevelRow(title: String, desc: String, value: Int, ink: Color? = n
     var shown by remember { mutableStateOf(value) }
     // the saved value only moves the knob when the finger is not on it
     androidx.compose.runtime.LaunchedEffect(value) { if (!dragging) shown = value }
-    val inset = with(androidx.compose.ui.platform.LocalDensity.current) { 10.dp.toPx() }
+    // a proper size to hold (owner, 13 Dec, plan D8): an 8 dp track and a 13 dp knob, 48 dp to touch
+    val inset = with(androidx.compose.ui.platform.LocalDensity.current) { 13.dp.toPx() }
     Column(Modifier.fillMaxWidth().padding(horizontal = side, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -589,7 +590,7 @@ internal fun DjLevelRow(title: String, desc: String, value: Int, ink: Color? = n
             Small("$shown%", color = dimC)
         }
         androidx.compose.foundation.Canvas(
-            Modifier.fillMaxWidth().height(40.dp)
+            Modifier.fillMaxWidth().height(48.dp)
                 .semantics {
                     contentDescription = title
                     progressBarRangeInfo = ProgressBarRangeInfo(shown.toFloat(), 0f..100f, 19)
@@ -606,8 +607,8 @@ internal fun DjLevelRow(title: String, desc: String, value: Int, ink: Color? = n
                 },
         ) {
             val y = size.height / 2; val x = LevelBar.knobX(shown, size.width, inset)
-            drawLine(dimC.copy(alpha = 0.3f), androidx.compose.ui.geometry.Offset(inset, y), androidx.compose.ui.geometry.Offset(size.width - inset, y), strokeWidth = 5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
-            drawLine(accentC, androidx.compose.ui.geometry.Offset(inset, y), androidx.compose.ui.geometry.Offset(x, y), strokeWidth = 5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(dimC.copy(alpha = 0.3f), androidx.compose.ui.geometry.Offset(inset, y), androidx.compose.ui.geometry.Offset(size.width - inset, y), strokeWidth = 8.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(accentC, androidx.compose.ui.geometry.Offset(inset, y), androidx.compose.ui.geometry.Offset(x, y), strokeWidth = 8.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
             drawCircle(accentC, inset, androidx.compose.ui.geometry.Offset(x, y))
         }
     }

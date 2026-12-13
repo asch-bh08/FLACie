@@ -17,7 +17,7 @@ Tick each item and note its commit as it lands.
 - [x] A2. (29e60cb4 web + phone next commit) Web 50/50: the Top result sits beside the songs, so songs are on the first screen. Phone the same.
 - [x] A3. (done: an unknown library cover no longer beats the best-known version) The Top result is the best-known version (catalog popularity). The library never decides, and exact-title obscure covers never win.
 - [x] A4. (Search page suggestion row, web + phone) Suggestions while typing (Spotify-style) on web and phone. Rows are one line, with no "Enter" hint on touch.
-- [ ] A5. Filter chips sit on one scrolling row. The tab row scrolls rather than cutting "Artis".
+- [x] A5. Filter chips sit on one scrolling row. The tab row scrolls rather than cutting "Artis".
 
 ## B. One ⋯ menu (0w)
 - [ ] B1. The same Now Playing ⋯ menu and song ⋯ menu on web and phone: the web's layout, words on the four tiles, Song / Playback / More sections. Add Sound and EQ.

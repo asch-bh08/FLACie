@@ -143,3 +143,11 @@
 .sr-complete-chip:hover { background: color-mix(in srgb, var(--ink, #fff) 16%, transparent); }
 /* "Enter" means nothing on a touch screen */
 @media (hover: none) { .sbox-all kbd { display: none; } }
+/* the kind chips and the Explore tabs: one row that scrolls sideways on a narrow screen, never wrapping one chip onto a row of its own (owner, 12 Dec
+   picker: "Playlists drops onto a second row"); the far edge fades so the row reads as one that scrolls, not as cut-off words (as the phone's) */
+@media (max-width: 720px) {
+  .sr-kinds { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -16px; padding-right: 16px; }
+  .sr-kinds::-webkit-scrollbar { display: none; }
+  .sr-kinds > * { flex: none; }
+  .sr-kinds, .mood-chips, .sr-complete { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+}

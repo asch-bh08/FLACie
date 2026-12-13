@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -146,6 +147,14 @@ fun CarScreen(onExit: () -> Unit) {
             ) {
                 LiveGraph(viz, analysis, snap.playing, maxHeight, accent, tone, ground)
                 MonoLabel(CarVisuals.firstOrNull { it.first == viz }?.second ?: "", Modifier.align(Alignment.TopEnd), size = 12f, color = Color(0xA6F4EFE6))
+                // the web's arrows on the graph (plan D9, 13 Dec): the previous and the next graph, big enough to hit while driving
+                for ((label, back) in listOf("Previous graph" to true, "Next graph" to false)) {
+                    Box(Modifier.align(if (back) Alignment.CenterStart else Alignment.CenterEnd).size(56.dp).clip(RoundedCornerShape(50)).background(Color(0x55000000))
+                        .semantics { contentDescription = label; role = Role.Button }
+                        .clickable { viz = if (back) prevCarVisual(viz) else nextCarVisual(viz); app.prefs.carVisual = viz }, contentAlignment = Alignment.Center) {
+                        GlyphIcon(if (back) Glyph.BACK else Glyph.CHEVRON, Modifier.size(26.dp), ink)
+                    }
+                }
             }
         }
         val controls: @Composable (Modifier) -> Unit = { m ->
@@ -214,7 +223,11 @@ private fun CarSeek(posMs: Long, durMs: Long, accent: Color, ink: Color, onSeek:
     val dur = durMs.coerceAtLeast(1)
     val frac = if (drag >= 0f) drag else (posMs.toFloat() / dur).coerceIn(0f, 1f)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        MonoLabel(fmtTime((frac * dur).toLong()), size = 13f, color = ink.copy(alpha = .7f), upper = false)
+        // tap the time to go back to the start of the song, as the web's (plan D9)
+        Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).semantics { contentDescription = "Back to the start of the song"; role = Role.Button }
+            .clickable { onSeek(0L) }.padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+            MonoLabel(fmtTime((frac * dur).toLong()), size = 13f, color = ink.copy(alpha = .7f), upper = false)
+        }
         Box(Modifier.weight(1f).height(44.dp)
             .semantics { contentDescription = "Seek"; stateDescription = fmtTime((frac * dur).toLong()) + " of " + fmtTime(dur) }
             .pointerInput(durMs) { detectTapGestures { o -> onSeek(((o.x / size.width).coerceIn(0f, 1f) * durMs).toLong()) } }

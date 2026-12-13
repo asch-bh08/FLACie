@@ -65,8 +65,23 @@
             @* (owner, 13 Dec: "…") *@
             @if (find.Trim().Length == 0 && live.Count > 15)
             {
-                <h3 class="k-label radio-up">Recommended</h3>
-                <ul class="radio-live" aria-label="Recommended stations">@foreach (var st in live.Take(15)) { @Row(st, live) }</ul>
+                @* (owner, 13 Dec: "…"): the most listened stations here, by the directory's votes *@
+                <h3 class="k-label radio-up">Popular stations</h3>
+                <div class="radio-pop" aria-label="Popular stations">
+                    @foreach (var st in live.Take(15))
+                    {
+                        var on = Player.Current?.Path == LiveRadio.AsTrack(st).Path;
+                        <button class="radio-pop-card @(on ? "on" : "")" @onclick="() => PlayLive(st, live)" aria-label="Play @st.Name">
+                            <span class="radio-pop-art" style="--rt-h:@Hue(st.Name)">
+                                @if (st.Favicon.Length > 0) { <img class="radio-pop-bg" src="@st.Favicon" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" /><img class="radio-pop-logo" src="@st.Favicon" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" /> }
+                                <span class="radio-pop-initial" aria-hidden="true">@Initial(st.Name)</span>
+                                @if (on) { <span class="radio-pop-live">● ON AIR</span> }
+                            </span>
+                            <span class="radio-pop-name">@st.Name</span>
+                            <span class="radio-pop-sub">@string.Join(" · ", new[] { st.Country, st.Tags.FirstOrDefault() ?? "" }.Where(x => x.Length > 0))</span>
+                        </button>
+                    }
+                </div>
                 <h3 class="k-label radio-up">All stations</h3>
                 <ul class="radio-live" aria-label="Live stations">@foreach (var st in live.Skip(15).Take(shown)) { @Row(st, live) }</ul>
             }

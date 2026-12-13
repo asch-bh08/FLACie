@@ -1,5 +1,7 @@
 package com.ipodemu.player
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -123,8 +125,13 @@ internal fun LiveTag(modifier: Modifier = Modifier) {
     }
 }
 
-/** Where the time goes on a song: a station has no length and no place to seek to, so it says it is live. */
+/** Where the time goes on a song, in the same row (owner, 13 Dec: "don't change the bar, just change the contents"): LIVE where the time
+ *  played is, a full line where the seek bar is (nothing to seek to), "on air" where the length is. The web's player bar does the same. */
 @Composable
 internal fun LiveTimeNote(color: Color, modifier: Modifier = Modifier) {
-    androidx.compose.foundation.text.BasicText("● LIVE · on air now", modifier.padding(vertical = 10.dp), style = TextStyle(color = color, fontSize = 15.sp, fontWeight = FontWeight.Medium))
+    androidx.compose.foundation.layout.Row(modifier.fillMaxWidth().padding(vertical = 10.dp).semantics { contentDescription = "Live radio, on air now" }, verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.foundation.text.BasicText("● LIVE", style = TextStyle(color = color, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp))
+        Box(Modifier.weight(1f).padding(horizontal = 12.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(color.copy(alpha = .55f)))
+        androidx.compose.foundation.text.BasicText("on air", style = TextStyle(color = color.copy(alpha = .8f), fontSize = 13.sp, fontWeight = FontWeight.Medium))
+    }
 }

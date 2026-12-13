@@ -126,6 +126,20 @@ fun QueuePanel(snap: PlayerSnap, modifier: Modifier = Modifier) {
     // the song playing and what is next come first; the played songs are at the end, the latest first (owner, 10 Dec: "make the now playing and
     // next more relevant, not what's been played; still keep what's been played")
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    // live radio: Up next is a list of stations, made for them (owner, 13 Dec: "make it say radio stations and look like it's made for them")
+    if (cur != null && com.ipodemu.library.LiveRadio.isLive(cur)) {
+        LazyColumn(modifier.clip(RoundedCornerShape(18.dp)).background(Color(0x14FFFFFF)), state = listState, contentPadding = PaddingValues(12.dp)) {
+            item { KitTxt("On air now", KitStyle.SMALL, ipod = 12f, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp), color = sc.onBgDim) }
+            item {
+                val oa = app.player.onAir.takeIf { app.player.onAirPath == cur.path }
+                StationQueueRow(cur, true, oa?.let { (if (it.artist.isNotEmpty()) it.artist + " – " else "") + it.title } ?: cur.artist) {}
+            }
+            if (next.isEmpty()) item { KitTxt("More stations are on the Radio page.", KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(4.dp), color = sc.onBgDim) }
+            else item { KitTxt("Radio stations · ${next.size}", KitStyle.SMALL, ipod = 12f, modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 6.dp), color = sc.onBgDim) }
+            items(next, key = { "st-" + it.second.path }) { p -> StationQueueRow(p.second, false, p.second.artist.removePrefix("Live radio · ") + (if (p.second.genre.isNotEmpty()) " · " + p.second.genre else "")) { app.player.skipTo(p.first) } }
+        }
+        return
+    }
     LazyColumn(modifier.clip(RoundedCornerShape(18.dp)).background(Color(0x14FFFFFF)), state = listState, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp)) {
         item {
             Row(Modifier.padding(start = 8.dp, top = 2.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -169,6 +183,28 @@ fun QueuePanel(snap: PlayerSnap, modifier: Modifier = Modifier) {
         items(plan.pending, key = { "ap-" + it.pending.key }) { PendingDrawerRow(it) }
         if (before.isNotEmpty()) item(key = "played-divider") { Txt("Played · ${before.size} ${if (before.size == 1) "song" else "songs"}", Modifier.padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 8.dp), size = 12f, weight = FontWeight.Bold, color = sc.onBgDim) }
         items(before.asReversed(), key = { "played-" + it.first }) { p -> Box(Modifier.alpha(.55f)) { DrawerRow(p.second, current = false) { app.player.skipTo(p.first) } } }
+    }
+}
+
+/** A station in live radio's Up next: its logo, name and country / genre, LIVE on the one on air; a tap switches to it. */
+@Composable
+private fun StationQueueRow(t: Track, current: Boolean, sub: String, onClick: () -> Unit) {
+    val sc = LocalScheme.current
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (current) sc.accent.copy(alpha = .16f) else Color.Transparent)
+        .semantics { contentDescription = (if (current) "On air: " else "Switch to ") + t.title }.clickable(onClick = onClick).padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)).background(Color.hsl(radioHue(t.title), .55f, .26f)), contentAlignment = Alignment.Center) {
+            GlyphIcon(Glyph.RADIO, Modifier.size(24.dp), Color.White.copy(alpha = .7f))
+            if (!t.artKey.isNullOrEmpty()) RemoteArtImage(t.artKey, Modifier.size(52.dp), corner = 12.dp)
+        }
+        Column(Modifier.weight(1f)) {
+            KitTxt(t.title, KitStyle.BODY, ipod = 15f, weight = FontWeight.SemiBold, maxLines = 2)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (current) LiveTag()
+                KitTxt(sub, KitStyle.SMALL, ipod = 12.5f, color = sc.onBgDim, maxLines = 2)
+            }
+        }
+        if (!current) GlyphIcon(Glyph.RADIO, Modifier.size(20.dp), sc.onBgDim)
     }
 }
 

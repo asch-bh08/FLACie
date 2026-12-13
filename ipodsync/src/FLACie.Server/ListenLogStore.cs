@@ -126,6 +126,20 @@ public sealed class ListenLogStore(DataPaths paths)
         }
     }
 
+    /// <summary>How many dated copies of each account's log are kept (queue 0y: the listening data is never lost to a clean-up).</summary>
+    public const int BackupsKept = 8;
+
+    /// <summary>The log as it is now, copied to listen/backup/[account].[day].jsonl before it is rewritten; one a day, the newest [BackupsKept] kept.</summary>
+    static void Backup(string file, string account, DateTime utcNow)
+    {
+        if (!File.Exists(file)) return;
+        var dir = Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(file)!, "backup")).FullName;
+        var copy = Path.Combine(dir, $"{account}.{utcNow:yyyy-MM-dd}.jsonl");
+        if (!File.Exists(copy)) File.Copy(file, copy);
+        foreach (var gone in Directory.GetFiles(dir, account + ".*.jsonl").OrderByDescending(f => f, StringComparer.Ordinal).Skip(BackupsKept))
+            try { File.Delete(gone); } catch (IOException) { }
+    }
+
     /// <summary>Plays older than a year are folded into one play per song per day (time heard added up); hearts and the like stay as they are.</summary>
     public void Thin(UserSession s, DateTime utcNow)
     {
@@ -143,6 +157,7 @@ public sealed class ListenLogStore(DataPaths paths)
             });
             var kept = all.Except(old).Concat(folded).OrderBy(e => e.At).ToList();
             var file = FileOf(s);
+            Backup(file, s.Id, utcNow);
             File.WriteAllLines(file + ".tmp", damaged.Concat(kept.Select(e => JsonSerializer.Serialize(e, Json))));
             File.Move(file + ".tmp", file, true);
             log.Ids = kept.Select(e => e.Id).ToHashSet();

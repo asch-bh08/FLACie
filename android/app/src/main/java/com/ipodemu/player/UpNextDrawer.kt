@@ -253,6 +253,7 @@ private fun DrawerRow(t: Track, current: Boolean, onMore: (() -> Unit)? = null, 
     // its line (sweep 5 Dec: "Song / 102" broken over two lines)
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
     val narrow = maxWidth < 300.dp
+    val roomW = maxWidth.value
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (current) sc.accent.copy(alpha = .14f) else Color.Transparent).clickable(onClick = onClick).then(if (current) Modifier.drawBehind { drawRect(sc.accent, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height)) } else Modifier).padding(horizontal = if (narrow) 8.dp else 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (narrow) 8.dp else 16.dp)) {
         Box(Modifier.size(if (narrow) 40.dp else 46.dp)) {
             ArtImage(t.artKey, Modifier.fillMaxSize(), thumb = true, corner = 7.dp)
@@ -266,7 +267,10 @@ private fun DrawerRow(t: Track, current: Boolean, onMore: (() -> Unit)? = null, 
         DownloadedMark(t.path, 14.dp)
         // the time steps aside at big text on a narrow phone, as in the song lists (ListFit)
         val cfg = androidx.compose.ui.platform.LocalConfiguration.current
-        val moves = onRemove != null && !narrow
+        // only when the title keeps its room: on a phone at big text they squeezed it to nothing, the row went blank and tall (owner, 13 Dec, "Bugg");
+        // they are in the row's ⋯ too (Move up / Move down / Remove)
+        val fs = androidx.compose.ui.platform.LocalDensity.current.fontScale
+        val moves = onRemove != null && !narrow && UpNextFit.rowMoves(roomW, fs)
         if (t.durationMs > 0 && !narrow && !(moves && cfg.screenWidthDp < 420) && ListFit.showTime(cfg.screenWidthDp.toFloat(), cfg.fontScale)) Txt(fmtTime(t.durationMs), size = 12.5f, color = sc.onBgDim)
         // move up, move down and remove on the row itself, as the web's Up next (plan D6, 13 Dec); quiet, like More
         if (moves) {
@@ -285,6 +289,9 @@ private fun DrawerRow(t: Track, current: Boolean, onMore: (() -> Unit)? = null, 
     }
     }
 }
+
+/** Whether an Up next row has room for its ↑ ↓ ✕: cover and gaps (~70 dp), the title at least 150 dp at the text size, the three (108) and ⋯ (48). */
+object UpNextFit { fun rowMoves(widthDp: Float, fontScale: Float): Boolean = widthDp >= 70f + 150f * fontScale + 108f + 48f }
 
 /** The line under a queue row's title: artist and album joined by a middle dot (written as · so a file saved in the wrong encoding can never garble it). */
 fun queueRowSubtitle(artist: String, album: String): String = listOf(artist, album).filter { it.isNotEmpty() }.joinToString(" · ")

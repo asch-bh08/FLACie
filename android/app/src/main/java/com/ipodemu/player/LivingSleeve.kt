@@ -1122,8 +1122,14 @@ private fun SleeveOutline(label: String, on: Boolean, glyph: Glyph? = null, onCl
  *  Visualisers / Info): Cover first, so the way back is one tap and the page you are on is the underlined one. It scrolls rather than cut a word. */
 @Composable
 private fun PageTabs(current: String, p: SleevePalette, onTab: (String) -> Unit) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-        for ((id, label) in NowPlayingPages.TABS) SleeveTab(label, NowPlayingPages.selected(id, current), p) { onTab(id) }
+    // as the web's (owner, 13 Dec: "…"): the panels as small
+    // bold words with a thin white line under the open one, and ⌄ at the right back to the cover (in place of a "Cover" tab)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+            for ((id, label) in NowPlayingPages.TABS) if (id != "art") SleeveTab(label, NowPlayingPages.selected(id, current), p) { onTab(id) }
+        }
+        Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).semantics { contentDescription = "Back to the cover"; role = Role.Button }.clickable { onTab("art") },
+            contentAlignment = Alignment.Center) { GlyphIcon(Glyph.DOWN, Modifier.size(22.dp), Ink) }
     }
 }
 
@@ -1138,13 +1144,13 @@ private fun SleeveTab(label: String, on: Boolean, p: SleevePalette, onClick: () 
             // the line under the open tab, drawn on the tab itself: a filling child had no width inside the scrolling row (12 Dec)
             .drawBehind {
                 if (grow <= 0f) return@drawBehind
-                val pad = 10.dp.toPx(); val w = (size.width - 2 * pad) * (if (still) 1f else grow); val h = 3.dp.toPx()
-                drawRoundRect(p.main.value.copy(alpha = grow), androidx.compose.ui.geometry.Offset((size.width - w) / 2, size.height - 6.dp.toPx() - h),
+                val pad = 8.dp.toPx(); val w = (size.width - 2 * pad) * (if (still) 1f else grow); val h = 2.dp.toPx()
+                drawRoundRect(Ink.copy(alpha = .9f * grow), androidx.compose.ui.geometry.Offset((size.width - w) / 2, size.height - 6.dp.toPx() - h),
                     androidx.compose.ui.geometry.Size(w, h), androidx.compose.ui.geometry.CornerRadius(h / 2))
-            }.padding(horizontal = 10.dp),
+            }.padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        SText(label, size = 15f, weight = if (on) FontWeight.Bold else FontWeight.SemiBold, color = if (on) Ink else Ink.copy(alpha = .5f))
+        SText(label, size = 14f, weight = FontWeight.Bold, color = if (on) Ink else Ink.copy(alpha = .5f))
     }
 }
 

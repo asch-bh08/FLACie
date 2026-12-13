@@ -153,7 +153,9 @@ private fun MarkIcon(mark: DownloadMark, size: Dp) {
     Row(Modifier.semantics(mergeDescendants = true) { contentDescription = if (done) "Offline" else "Saving offline" }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         GlyphIcon(Glyph.DOWNLOADED, Modifier.size(size).bumpOnChange(done), tint)
         // on a playlist's page the arrow alone: its Download button already says the list is on the phone, and the word on every row cut the titles short (owner, 26 Nov)
-        androidx.compose.animation.AnimatedVisibility(done && LocalPlaylistLook.current == null,
+        // no word on the rows any more (owner, 13 Dec: "…": the word with the source chip cut the
+        // titles short); the accent arrow alone says it, and is read out as "Offline"
+        androidx.compose.animation.AnimatedVisibility(false,
             enter = if (Tweaks.motion) androidx.compose.animation.expandHorizontally(androidx.compose.animation.core.tween(Moves.EASE_MS, easing = MoveEase)) + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(Moves.EASE_MS)) else androidx.compose.animation.EnterTransition.None,
             exit = if (Tweaks.motion) androidx.compose.animation.shrinkHorizontally(androidx.compose.animation.core.tween(Moves.EXIT_MS)) + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(Moves.EXIT_MS)) else androidx.compose.animation.ExitTransition.None) {
             KitTxt("Offline", KitStyle.SMALL, ipod = 11f, color = sc.accent, weight = FontWeight.SemiBold, maxLines = 1)

@@ -67,7 +67,8 @@ public sealed class LibraryCleanupRun(Func<UserSession, (long Free, long Total)?
     public string? MoverPath(Track t)
     {
         var p = t.Path; var i = p.IndexOf("/file?path=", StringComparison.Ordinal);
-        if (i >= 0) return Uri.UnescapeDataString(p[(i + "/file?path=".Length)..]);
+        // relative to the disk: the remix helper refuses a leading "/" (owner, 13 Dec: "not a library path"); the file mover drops it anyway
+        if (i >= 0) return Uri.UnescapeDataString(p[(i + "/file?path=".Length)..]).TrimStart('/', '\\');
         if (root is not { Length: > 0 } r || t.FilePath is not { Length: > 0 } f) return null;
         var prefix = r.TrimEnd('/') + "/";
         return f.Replace('\\', '/').StartsWith(prefix, StringComparison.Ordinal) ? f.Replace('\\', '/')[prefix.Length..] : null;

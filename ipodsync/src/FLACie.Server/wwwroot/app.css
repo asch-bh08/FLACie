@@ -1445,3 +1445,4 @@ main.content { min-width: 0; }
 :is(.graph-box:fullscreen, .graph-box.full) .graph-plain { width: 48px !important; height: 48px !important; padding: 0 !important; }
 :is(.graph-box:fullscreen, .graph-box.full) .graph-plain.on { background: color-mix(in srgb, var(--np-accent, var(--accent)) 22%, transparent); border-color: transparent; color: var(--np-accent, var(--accent)); }
 .cat-preview .track.playable .track-main { cursor: pointer; }
+.fmt-big.live { background: #e5484d; color: #fff; letter-spacing: .14em; }

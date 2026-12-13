@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Net.Sockets;
 using FLACie.Core;
 
 namespace FLACie.Server;
@@ -40,12 +41,69 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
 
     public LiveRadio.Station? Known(string id) => known.GetValueOrDefault(id);
 
+    /// <summary>Each account's saved live stations (data/radio-saved). Set once at start.</summary>
+    public SavedStations? Saved { get; set; }
+    public IReadOnlyList<LiveRadio.Station> SavedFor(UserSession s)
+    {
+        var list = Saved?.For(s.Id) ?? [];
+        foreach (var st in list) known.TryAdd(st.Id, st);   // a saved station plays after a restart without the directory being asked again
+        return list;
+    }
+    public void SetSaved(UserSession s, LiveRadio.Station st, bool on) { known.TryAdd(st.Id, st); Saved?.Set(s.Id, st, on); }
+
+    // the song on air per station, as its stream last said (owner, 13 Dec: live radio shows the song's cover, title and lyrics)
+    readonly ConcurrentDictionary<string, (string Title, DateTime At)> onAir = new();
+    public void OnAir(string id, string title) => onAir[id] = (title, DateTime.UtcNow);
+    /// <summary>The song on air: (artist, title) split from "Artist - Song"; null when the station hasn't said in the last 15 minutes.</summary>
+    public (string Artist, string Title)? NowOn(string id) =>
+        onAir.TryGetValue(id, out var v) && DateTime.UtcNow - v.At < TimeSpan.FromMinutes(15) ? LiveRadio.SplitOnAir(v.Title) : null;
+
+    /// <summary>Stations made before (data/radio-stations.json; owner, 13 Dec: "they should be instant"). Set once at start.</summary>
+    public StationCache Made { get; set; } = new();
+    readonly SemaphoreSlim building = new(2);
+
     public Task<IReadOnlyList<RadioStations.Station>> Themed(UserSession s, Library lib, string query, CancellationToken ct)
     {
         var key = string.Join(' ', SearchRank.Words(query));
         if (key.Length == 0) return Task.FromResult<IReadOnlyList<RadioStations.Station>>([]);
-        if (themed.TryGetValue(key, out var c) && DateTime.UtcNow - c.At < TimeSpan.FromHours(6) && !c.T.IsFaulted) return c.T;
-        var t = Build(s, lib, query);
+        // made before: shown at once; a copy older than 6 hours is remade behind it
+        var (kept, fresh) = Made.Get(key, DateTime.UtcNow);
+        if (kept is not null)
+        {
+            if (!fresh) _ = Remake(s, lib, query, key);
+            return Task.FromResult(kept);
+        }
+        return Remake(s, lib, query, key);
+    }
+
+    /// <summary>A station already made, without making it (for covers on tiles); null when it isn't.</summary>
+    public IReadOnlyList<RadioStations.Station>? Peek(string query)
+    {
+        var key = string.Join(' ', SearchRank.Words(query));
+        return key.Length == 0 ? null : Made.Get(key, DateTime.UtcNow).List;
+    }
+
+    /// <summary>Makes the stations for these searches ahead, two at a time, the ones made already skipped (Home and Radio call it as they open).</summary>
+    public void Warm(UserSession s, Library lib, IEnumerable<string> queries)
+    {
+        foreach (var q in queries.Distinct(StringComparer.OrdinalIgnoreCase).ToList())
+            if (Peek(q) is null) _ = Themed(s, lib, q, CancellationToken.None);
+    }
+
+    Task<IReadOnlyList<RadioStations.Station>> Remake(UserSession s, Library lib, string query, string key)
+    {
+        if (themed.TryGetValue(key, out var c) && !c.T.IsCompleted) return c.T;   // already being made
+        var t = Task.Run(async () =>
+        {
+            await building.WaitAsync();
+            try
+            {
+                var got = await Build(s, lib, query);
+                Made.Put(key, got, DateTime.UtcNow);
+                return got;
+            }
+            finally { building.Release(); }
+        });
         themed[key] = (DateTime.UtcNow, t);
         return t;
     }
@@ -91,6 +149,23 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
             var list = await radio.Themed(s, s.Library, q ?? "", ctx.RequestAborted);
             return Results.Json(list.Select(x => new { id = x.Id, name = x.Name, lists = x.Lists, songs = x.Songs.Take(300).Select(w => new { title = w.Title, artist = w.Artist, durationMs = w.DurationMs }) }));
         });
+        // the song on air on a live station (its stream must be playing through this server): {artist, title}, or 204 when it hasn't said
+        // the account's saved live stations (the phone's "Your stations"); POST ?on=1|0 saves or takes off one it has listed
+        app.MapGet("/api/radio/saved", async (HttpContext ctx, SessionStore store, JellyfinClient jf, RadioService radio) =>
+            await ApiEndpoints.CallerAsync(ctx, store, jf) is { } s ? Results.Json(radio.SavedFor(s)) : Results.Unauthorized());
+        app.MapPost("/api/radio/saved/{id}", async (HttpContext ctx, string id, bool on, SessionStore store, JellyfinClient jf, RadioService radio) =>
+        {
+            if (await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } s) return Results.Unauthorized();
+            var st = radio.Known(id) ?? radio.SavedFor(s).FirstOrDefault(x => x.Id == id);
+            if (st is null) return Results.NotFound();
+            radio.SetSaved(s, st, on);
+            return Results.NoContent();
+        });
+        app.MapGet("/api/radio/live/{id}/now", async (HttpContext ctx, string id, SessionStore store, JellyfinClient jf, RadioService radio) =>
+        {
+            if (await ApiEndpoints.CallerAsync(ctx, store, jf) is null) return Results.Unauthorized();
+            return radio.NowOn(id) is { } n ? Results.Json(new { artist = n.Artist, title = n.Title }) : Results.NoContent();
+        });
         app.MapGet("/api/radio/live/{id}", async (HttpContext ctx, string id, SessionStore store, JellyfinClient jf, RadioService radio, IHttpClientFactory hf, ILogger<RadioService> log) =>
         {
             if (await ApiEndpoints.CallerAsync(ctx, store, jf) is null) { ctx.Response.StatusCode = 401; return; }
@@ -98,17 +173,21 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
             if (radio.Known(id) is not { } st) { ctx.Response.StatusCode = 404; return; }
             try
             {
-                using var req = new HttpRequestMessage(HttpMethod.Get, st.Url);
-                using var up = await hf.CreateClient("radiostream").SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ctx.RequestAborted);
-                if (!up.IsSuccessStatusCode) { ctx.Response.StatusCode = 502; return; }
-                ctx.Response.ContentType = up.Content.Headers.ContentType?.MediaType is { } mt && mt.StartsWith("audio", StringComparison.OrdinalIgnoreCase) ? mt
+                // read over a plain socket: old Shoutcast servers answer "ICY 200 OK", which the HTTP client refuses (owner, 13 Dec: "it couldn't
+                // even play them"); the song names the station sends inside the sound are taken out and kept for /now
+                if (!Uri.TryCreate(st.Url, UriKind.Absolute, out var url)) { ctx.Response.StatusCode = 502; return; }
+                var o = await IcyStream.OpenAsync(url, ctx.RequestAborted);
+                if (o is null) { log.LogInformation("Radio: {Name} did not answer with sound", st.Name); ctx.Response.StatusCode = 502; return; }
+                using var owner = o.Owner;
+                ctx.Response.ContentType = o.ContentType is { } mt && mt.StartsWith("audio", StringComparison.OrdinalIgnoreCase) ? mt.Split(';')[0]
                     : st.Codec.Contains("AAC", StringComparison.OrdinalIgnoreCase) ? "audio/aac" : st.Codec.Contains("OGG", StringComparison.OrdinalIgnoreCase) ? "audio/ogg" : "audio/mpeg";
                 ctx.Response.Headers.CacheControl = "no-store";
-                await using var body = await up.Content.ReadAsStreamAsync(ctx.RequestAborted);
+                await using var body = new IcyMetaReader(o.Body, o.MetaInt, t => radio.OnAir(id, t));
                 await body.CopyToAsync(ctx.Response.Body, 16 * 1024, ctx.RequestAborted);
             }
             catch (OperationCanceledException) { }
-            catch (HttpRequestException e) { log.LogInformation("Radio: {Name} did not play ({Msg})", st.Name, e.Message); if (!ctx.Response.HasStarted) ctx.Response.StatusCode = 502; }
+            catch (Exception e) when (e is IOException or SocketException or System.Security.Authentication.AuthenticationException)
+            { log.LogInformation("Radio: {Name} did not play ({Msg})", st.Name, e.Message); if (!ctx.Response.HasStarted) ctx.Response.StatusCode = 502; }
         });
     }
 }

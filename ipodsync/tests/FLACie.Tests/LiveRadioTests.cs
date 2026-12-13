@@ -81,4 +81,30 @@ public class LiveRadioTests
         Assert.True(LiveRadio.IsLive(t));
         Assert.False(LiveRadio.IsLive(t with { Path = "/api/stream?x" }));
     }
+
+    // owner, 13 Dec: "im looking for kiss dance uk": the directory files the UK's KISS Dance under Mexico; its stream on a .co.uk address
+    // says where it really is, so with United Kingdom chosen it comes first
+    [Fact]
+    public void A_station_whose_stream_is_on_the_countrys_own_web_address_counts_as_that_country()
+    {
+        static LiveRadio.Station St(string id, string url, string cc, int votes) => new(id, id, url, "", [], "", cc, "", "AAC", 128, votes);
+        var s = LiveRadio.Order([St("us", "http://s1.nexuscast.com:8131/;", "US", 500), St("uk", "https://stream-kiss.hellorayo.co.uk/kissdance.aac", "MX", 10)], "GB");
+        Assert.Equal(["uk", "us"], s.Select(x => x.Id).ToArray());
+        Assert.Equal("DE", LiveRadio.LikelyCountry(St("x", "https://radio.example.de/live", "", 0)));
+        Assert.Equal("", LiveRadio.LikelyCountry(St("y", "https://stream.example.fm/live", "", 0)));   // .fm and the like are not countries
+        Assert.Equal("US", LiveRadio.LikelyCountry(St("z", "https://stream.example.fm/live", "US", 0)));   // the directory's own word when the address says nothing
+    }
+
+    [Fact]
+    public void A_wrong_country_label_is_put_right_by_the_streams_address()
+    {
+        var s = LiveRadio.Parse("""[{"stationuuid":"k","name":"KISS DANCE UK","url_resolved":"https://stream-kiss.hellorayo.co.uk/kissdance.aac","country":"Mexico","countrycode":"MX","lastcheckok":1}]""");
+        Assert.Equal(("GB", "United Kingdom"), (s[0].CountryCode, s[0].Country));
+    }
+
+    [Theory]
+    [InlineData("Madonna - Angel", "Madonna", "Angel")]
+    [InlineData("Calvin Harris - Feel So Close - Radio Edit", "Calvin Harris", "Feel So Close - Radio Edit")]
+    [InlineData("KISS DANCE UK", "", "KISS DANCE UK")]   // a station's own slogan: no artist
+    public void The_song_on_air_splits_into_artist_and_title(string on, string artist, string title) => Assert.Equal((artist, title), LiveRadio.SplitOnAir(on));
 }

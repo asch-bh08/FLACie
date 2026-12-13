@@ -10,11 +10,31 @@
 @* The Visualisers tab needs no file details: every graph but the bit rate listens to the song as it plays. So it shows at once, and a read that
    ends with nothing (a file the server has not scanned yet, 10 Dec: the library fixer's rewritten files) never leaves it on "Reading the file…". *@
 @{ var showDetails = Part != "viz"; var showViz = Part != "details" && Track is not null && (Info is not null || vizEver || Part == "viz"); }
-@if (!showViz && (!showDetails || Info is null)) { <p class="hint">@(Loading ? "Reading the file…" : "No details available for this song.")</p> }
+@if (!showViz && (!showDetails || Info is null) && !FLACie.Core.LiveRadio.IsLive(Track)) { <p class="hint">@(Loading ? "Reading the file…" : "No details available for this song.")</p> }
 else
 {
     <div class="info @(showDetails ? "" : "viz-only")">
     @if (!showDetails) { }
+    else if (FLACie.Core.LiveRadio.IsLive(Track))
+    {
+        @* live radio (owner, 13 Dec: "unknown quality yet?"): no file to read; the station's own quality, where it is, and what it is *@
+        var stn = AppHost.Radio?.Known(Uri.UnescapeDataString(Track.Path[FLACie.Core.LiveRadio.Prefix.Length..]));
+        <div class="info-file">
+        <div class="info-head">
+            <span class="fmt-big live">LIVE</span>
+            <div><b>@(stn is null ? "Live radio" : stn.Quality.Length > 0 ? stn.Quality : stn.Codec)</b><small>Live radio · on air now, the same moment on every device</small></div>
+        </div>
+        </div>
+        <section class="kv-sec">
+            <h4>Station</h4>
+            <dl class="kv">
+                <dt>Name</dt><dd>@Track.Title</dd>
+                @if (stn is not null && stn.Country.Length > 0) { <dt>Country</dt><dd>@stn.Country</dd> }
+                @if (stn is not null && stn.Tags.Count > 0) { <dt>Plays</dt><dd>@string.Join(", ", stn.Tags.Take(5))</dd> }
+                <dt>Source</dt><dd>Live internet radio, through your server (radio-browser.info's directory)</dd>
+            </dl>
+        </section>
+    }
     else if (Loading) { <p class="hint reading">Reading the file…</p> }
     else if (Info is null) { <p class="hint reading">No details for this song's file yet: the server hasn't read it. They show once your library is scanned again.</p> }
     else

@@ -168,7 +168,7 @@ else
             @foreach (var seed in RadioSeeds())
             {
                 <a class="radio-tile" href="/radio/station/@Uri.EscapeDataString(seed)" style="--rt-h:@Radio.Hue(seed + " Radio")">
-                    <span class="radio-cover"><span class="radio-tag">Radio</span><span class="radio-cover-name">@(seed.Length > 0 ? char.ToUpperInvariant(seed[0]) + seed[1..] : seed) Radio</span></span>
+                    <StationArt Query="@seed" Name="@((seed.Length > 0 ? char.ToUpperInvariant(seed[0]) + seed[1..] : seed) + " Radio")" />
                 </a>
             }
             <a class="radio-tile" href="/radio" style="--rt-h:200"><span class="radio-cover"><span class="radio-tag">Live</span><span class="radio-cover-name">Live radio</span></span></a>
@@ -408,6 +408,8 @@ else
     protected override void OnParametersSet() => Rebuild();
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        // the radio row's stations are made ahead, so they open at once and their covers fill in (owner, 13 Dec: "they should be instant")
+        if (firstRender) try { AppHost.Radio?.Warm(Session, Lib, RadioSeeds()); } catch (Exception) { }
         if (Session is null) return;
         // the hero takes its colours from that cover, once per cover
         var art = (chosenArt ?? LastPlayed?.ArtKey) is { } k ? "/art/" + Uri.EscapeDataString(CoverOverrides.Map(k)!) : null;

@@ -47,12 +47,23 @@
                     <div class="ls-frame" @ref="frameEl" @onpointerdown="hold.Press" @onpointerup="hold.Release" @onpointercancel="hold.Release"><canvas class="np-frame" @ref="frameCv" aria-hidden="true"></canvas></div>
                     <button class="ls-cover" @onclick="Player.Toggle" aria-label="@(Player.Playing ? "Pause" : "Play")">
                         @* keyed on the picture really shown, so a cover chosen on MusicBrainz replaces this one at once *@
-                        <Cover @key="@(Art.KeyFor(t) is { } ck ? CoverOverrides.Map(ck) : null)" ArtKey="@(Art.KeyFor(t))" Class="np-cover" Full="true" />
+                        @if (LiveRadio.IsLive(t) && OnAirArt(t) is { } oa) { <Cover @key="oa" ArtKey="@oa" Class="np-cover" Full="true" /> }
+                        else { <Cover @key="@(Art.KeyFor(t) is { } ck ? CoverOverrides.Map(ck) : null)" ArtKey="@(Art.KeyFor(t))" Class="np-cover" Full="true" /> }
+                        @if (LiveRadio.IsLive(t)) { <span class="np-live-tag" aria-hidden="true"><i></i>LIVE</span> }
                     </button>
                     <DjCaption Text="@Player.DjCaption" Class="np-dj-caption" />
                 </div>
                 <div class="ls-title">
                     <div class="ls-names">
+                        @* live radio (owner, 13 Dec: "make the nowplaying very clear that its live radio not a song"): the station on a red LIVE line,
+                           then the song on air as the stream names it *@
+                        @if (LiveRadio.IsLive(t))
+                        {
+                            <p class="np-live-line" role="status"><i class="np-live-dot" aria-hidden="true"></i><b>LIVE RADIO</b><span>@t.Title</span></p>
+                            <h2 class="np-live-song">@(onAir is { } oa2 ? oa2.Title : "On air now")</h2>
+                            <p class="ls-artist">@(onAir is { Artist.Length: > 0 } oa3 ? oa3.Artist : t.Artist)</p>
+                        }
+                        else {
                         <h2 class="@(t.Title.Length > 44 ? "long longer" : t.Title.Length > 26 ? "long" : "")" title="@Lib.DisplayTitle(t)">@Lead(t.Title)<i>@Last(t.Title)</i>@if (Lib.VersionNote(t) is { } ver) { <small class="ver-note"> (@ver)</small> }</h2>
                         <div class="ls-byline">
                             <p class="ls-artist"><a href="/artist/@Uri.EscapeDataString(t.AlbumArtist.Length > 0 ? t.AlbumArtist : t.Artist)" @onclick="() => GoArtist(t)" @onclick:preventDefault="true">@t.Artist</a>@if (AlbumOf(t).Length > 0) { <span class="ls-album"> · <a href="/album/@Uri.EscapeDataString(t.AlbumKey)" @onclick="() => GoAlbum(t)" @onclick:preventDefault="true">@AlbumOf(t)</a></span> }</p>
@@ -67,6 +78,7 @@
                             </span>
                         </div>
                         <DownloadTag Session="Session" Artist="@t.Artist" Title="@t.Title" Track="t" Class="np-dl" />
+                        }
                     </div>
                     @MoreMenu("w", t)
                     <button class="ls-heart @(Session.IsFavorite(t) ? "on" : "")" @onclick="() => { Toast.Hearted(Session, t, SaveProfile); }" aria-label="@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")" title="@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")"><Icon Name="@(Session.IsFavorite(t) ? "heart-fill" : "heart")" Size="24" /></button>
@@ -446,12 +458,22 @@
         fetchSig = FetchSig();
         onDls = () => { var sig = FetchSig(); if (sig == fetchSig) return; fetchSig = sig; _ = InvokeAsync(StateHasChanged); };
         Dls.Subscribe(Session, onDls);
+        // the song on air, asked every 8 s while a live station plays
+        onAirTimer = new Timer(_ => _ = InvokeAsync(() =>
+        {
+            var cur = Player.Current;
+            (string Artist, string Title)? now = cur is not null && LiveRadio.IsLive(cur) ? AppHost.Radio?.NowOn(Uri.UnescapeDataString(cur.Path[LiveRadio.Prefix.Length..])) : null;
+            if (now != onAir) { onAir = now; StateHasChanged(); }
+        }), null, 1000, 8000);
     }
+    Timer? onAirTimer; (string Artist, string Title)? onAir;
+    // the song on air's cover from the public catalog; the station's own picture until the stream names a song
+    string? OnAirArt(Track t) => onAir is { Artist.Length: > 0 } a ? Art.LookupKey(a.Artist, "", a.Title) : null;
     /// <summary>A suggestion that is being downloaded and is not in the library yet: a row that says so, then the song itself takes its place.</summary>
     RenderFragment Pending(CatalogSong f) => @<li class="q-item q-pending">
         <div class="q-row"><Cover ArtKey="@(f.ArtUrl is null ? null : Art.ExternalKey(f.ArtUrl))" Size="44" /><span><b>@f.Title</b><small>@f.Artist@(f.Album.Length > 0 ? " · " + f.Album : "")</small><DownloadTag Session="Session" Artist="@f.Artist" Title="@f.Title" /></span><span class="q-time">@Time(f.DurationMs / 1000.0)</span></div>
     </li>;
-    public override void Dispose() { if (aura is not null) { _ = StopAura(aura); aura = null; } if (auraSide is not null) { _ = StopAura(auraSide); auraSide = null; } if (timing is not null && timingHooked) timing.Done -= TimingDone; infoCts?.Cancel(); if (onDls is not null) Dls.Unsubscribe(Session, onDls); self?.Dispose(); _ = Js.InvokeVoidAsync("flacie.npWaveStop").AsTask().ContinueWith(_ => { }); _ = Js.InvokeVoidAsync("flacie.npReset").AsTask().ContinueWith(_ => { }); base.Dispose(); }
+    public override void Dispose() { onAirTimer?.Dispose(); if (aura is not null) { _ = StopAura(aura); aura = null; } if (auraSide is not null) { _ = StopAura(auraSide); auraSide = null; } if (timing is not null && timingHooked) timing.Done -= TimingDone; infoCts?.Cancel(); if (onDls is not null) Dls.Unsubscribe(Session, onDls); self?.Dispose(); _ = Js.InvokeVoidAsync("flacie.npWaveStop").AsTask().ContinueWith(_ => { }); _ = Js.InvokeVoidAsync("flacie.npReset").AsTask().ContinueWith(_ => { }); base.Dispose(); }
     /// <summary>The "..." menu: drawn beside the heart (PC) and in the phone's lower row; only one of the two is shown, and it opens where it was pressed.</summary>
     RenderFragment MoreMenu(string at, Track t) => @<div class="np-more @at">
         <button class="ls-icon ls-more-btn" @onclick="() => ToggleMore(at)" aria-label="More options" aria-haspopup="menu" aria-expanded="@(more && moreAt == at ? "true" : "false")" title="More"><Icon Name="more" Size="@(at == "p" ? 24 : 22)" /></button>

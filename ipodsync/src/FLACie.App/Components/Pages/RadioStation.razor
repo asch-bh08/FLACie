@@ -17,7 +17,7 @@
     {
         var have = st.Songs.Count(w => Lib.Find(w.Title, w.Artist) is not null);
         <header class="radio-station-head">
-            <span class="radio-cover big" style="--rt-h:@Radio.Hue(st.Name)"><span class="radio-tag">Radio</span><span class="radio-cover-name">@st.Name</span></span>
+            <StationArt Query="@Seed" Name="@st.Name" Songs="st.Songs" Big="true" />
             <div class="radio-station-text">
                 <p class="eyebrow k-label">Radio station · never ends</p>
                 <h1 class="k-title">@st.Name</h1>
@@ -43,17 +43,8 @@
         }
         <section aria-label="Coming up">
             <h2 class="k-label radio-up">Coming up</h2>
-            <ul class="radio-songs">
-                @foreach (var w in st.Songs.Take(40))
-                {
-                    var mine = Lib.Find(w.Title, w.Artist);
-                    <li class="radio-song">
-                        <span class="radio-song-art">@if (mine is not null) { <Cover ArtKey="@mine.ArtKey" Size="44" /> } else { <span class="radio-logo" style="--rt-h:@Radio.Hue(w.Artist)"><span aria-hidden="true">@(w.Title.FirstOrDefault(char.IsLetterOrDigit).ToString().ToUpperInvariant())</span></span> }</span>
-                        <span class="radio-row-text"><span class="radio-row-name">@w.Title</span><span class="radio-row-sub">@w.Artist</span></span>
-                        <span class="radio-badge @(mine is not null ? "mine" : "stream")">@(mine is not null ? "In your library" : Downloads.Ready(Session) ? "Streams now, saves in lossless" : "Streams")</span>
-                    </li>
-                }
-            </ul>
+            @* (owner, 13 Dec: "make it like seach": the same song rows as everywhere, heart, +, format label and ⋯; no "In your library" pill) *@
+            <TrackList Tracks="@RadioStations.Queue(st.Songs.Take(40), (t, a) => Lib.Find(t, a), false)" PlayContext="@st.Name" />
             @if (st.Songs.Count > 40) { <p class="radio-sub">and @(st.Songs.Count - 40) more; it keeps going with songs like these.</p> }
         </section>
     }
@@ -66,6 +57,8 @@
     {
         if (loaded == Seed) return;
         loaded = Seed; stations = null; st = null; savedId = null;
+        // made before: at once, with no "Making the station…" (owner, 13 Dec: "they should be instant")
+        if (AppHost.Radio?.Peek(Uri.UnescapeDataString(Seed)) is { Count: > 0 } kept) { stations = kept; st = kept[0]; return; }
         stations = AppHost.Radio is { } r ? await r.Themed(Session, Lib, Uri.UnescapeDataString(Seed), CancellationToken.None) : [];
         st = stations.FirstOrDefault();
     }

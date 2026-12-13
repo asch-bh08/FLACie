@@ -1,0 +1,40 @@
+@inherits UserComponent
+@using FLACie.Core
+@* A themed station's cover (owner, 13 Dec: "why are the covers just solid colours make them real covers or like a compilation cover"): the covers
+   of its first four different artists' songs, two by two, with the "Radio" tag and its name over them. Until the station is made (it is made in
+   the background as Home and Radio open) the tile keeps its coloured ground and a radio glyph, then the covers come in. *@
+<span class="radio-cover @(Big ? "big" : "") @(arts.Count >= 4 ? "has-art" : "")" style="--rt-h:@Hue(Name)">
+    @if (arts.Count >= 4)
+    {
+        <span class="radio-mosaic" aria-hidden="true">@foreach (var a in arts) { <Cover ArtKey="@a" Size="@(Big ? 160 : 96)" /> }</span>
+    }
+    else { <span class="radio-glyph" aria-hidden="true"><Icon Name="radio" Size="@(Big ? 64 : 40)" /></span> }
+    <span class="radio-tag">@Tag</span><span class="radio-cover-name">@Name</span>
+</span>
+@code {
+    [Parameter] public string Query { get; set; } = "";
+    [Parameter] public string Name { get; set; } = "";
+    [Parameter] public string Tag { get; set; } = "Radio";
+    [Parameter] public bool Big { get; set; }
+    /// <summary>The station's songs when the caller has them already (the station page).</summary>
+    [Parameter] public IReadOnlyList<WebTrack>? Songs { get; set; }
+    List<string> arts = [];
+    // (the same steady colour per name as the Radio page's)
+    static int Hue(string s) { var h = 0; foreach (var c in s.ToLowerInvariant()) h = (h * 31 + c) % 360; return h; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        arts = Pick(Songs ?? AppHost.Radio?.Peek(Query)?.FirstOrDefault()?.Songs);
+        if (arts.Count >= 4 || Songs is not null || AppHost.Radio is not { } r || Query.Length == 0) return;
+        // not made yet: wait for it (Warm has started it) and fill in
+        try
+        {
+            var made = await r.Themed(Session, Lib, Query, CancellationToken.None);
+            arts = Pick(made.FirstOrDefault()?.Songs);
+        }
+        catch (Exception) { }
+    }
+
+    List<string> Pick(IReadOnlyList<WebTrack>? songs) =>
+        songs is null ? [] : RadioStations.CoverPicks(songs, 4).Select(w => (Lib.Find(w.Title, w.Artist) is { } t ? Art.KeyFor(t) : null) ?? Art.LookupKey(w.Artist, "", w.Title)).OfType<string>().Take(4).ToList();
+}

@@ -97,4 +97,13 @@ public class RadioStationsTests
         Assert.Equal(["a", "d"], dr.Songs.Select(x => x.Title).OrderBy(x => x));
         Assert.Null(RadioStations.FromLibrary("jazz", lib));
     }
+
+    // owner, 13 Dec: a station's cover is a collage of its songs' covers: four different artists where it has them
+    [Fact]
+    public void A_station_cover_takes_songs_of_four_different_artists()
+    {
+        var songs = new List<WebTrack> { new("a1", "A"), new("a2", "A"), new("b1", "B"), new("c1", "C"), new("c2", "C"), new("d1", "D"), new("e1", "E") };
+        Assert.Equal(["a1", "b1", "c1", "d1"], RadioStations.CoverPicks(songs, 4).Select(w => w.Title));
+        Assert.Equal(["a1", "a2"], RadioStations.CoverPicks([new("a1", "A"), new("a2", "A")], 4).Select(w => w.Title));   // too few artists: fill from the rest
+    }
 }

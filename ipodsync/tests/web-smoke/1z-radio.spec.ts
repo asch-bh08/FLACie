@@ -49,7 +49,10 @@ for (const [w, h] of [[1440, 900], [390, 844]] as const) {
     await expect(page.locator('.radio-station-head h1')).toBeVisible({ timeout: 30_000 });
     const name = (await page.locator('.radio-station-head h1').textContent())!.trim();
     expect(name).toMatch(/ Radio$/);
-    expect(await page.locator('.radio-song').count()).toBeGreaterThan(0);
+    // (owner, 13 Dec: the same song rows as search: heart, +, ⋯; no "In your library" pill)
+    expect(await page.locator('.radio-one .tracks .track').count()).toBeGreaterThan(0);
+    await expect(page.locator('.radio-one .radio-badge')).toHaveCount(0);
+    await expect(page.locator('.radio-one .tracks .track').first().getByRole('button', { name: /more|⋯/i }).first()).toBeVisible();
     await page.locator('.radio-play').click();
     await expect(page.locator('.radio-play')).toContainText('Playing', { timeout: 15_000 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);

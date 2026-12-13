@@ -66,3 +66,15 @@
 .radio-row-tiles { display: flex; gap: 16px; overflow-x: auto; scrollbar-width: none; padding: 6px 2px 12px; }
 .radio-row-tiles .radio-tile { flex: none; width: 168px; }
 @media (max-width: 720px) { .radio-row-tiles .radio-tile { width: 140px; } }
+/* a station's cover: its songs' covers two by two under a shade for the words (owner, 13 Dec: never a flat colour) */
+.radio-mosaic { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+.radio-mosaic > * { width: 100% !important; height: 100% !important; border-radius: 0 !important; object-fit: cover; }
+.radio-cover.has-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, #0000 35%, #000c 100%); pointer-events: none; }
+.radio-cover.has-art > .radio-tag, .radio-cover.has-art > .radio-cover-name { z-index: 1; }
+.radio-glyph { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; opacity: .5; }
+/* save a live station (owner, 13 Dec: "have saved ones"): a star beside each row */
+.radio-row { display: flex; align-items: center; gap: 6px; }
+.radio-row > .radio-row-btn { flex: 1 1 auto; min-width: 0; }
+.radio-star { flex: none; width: 44px; height: 44px; border-radius: 12px; border: 0; background: transparent; color: var(--muted, #aaa); font-size: 22px; cursor: pointer; }
+.radio-star:hover { background: #ffffff12; }
+.radio-star.on { color: #ffcc4d; }

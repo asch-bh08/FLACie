@@ -1,8 +1,8 @@
 import { test, expect, Page } from '@playwright/test';
 import { setupDone } from './setup-done';
 
-// Home's dial actions (owner, 8 Dec, of the phone's dial, brought to the web 9 Dec): Play, Shuffle and Spin under the pick; each song row has its
-// menu; Show more grows the rows 3/4, then double, then all. Uses 1z-home-twin's seeding.
+// Home's dial actions (owner, 8 Dec, of the phone's dial, brought to the web 9 Dec): Play, Shuffle and Spin with the pick, in the middle column
+// since 12 Dec, its songs as the usual rows, each with its menu. Uses 1z-home-twin's seeding.
 // (was: Home's adaptive circle selector (owner, 6 Dec): with Quick picks AND playlists, a wide screen has two dials with the picked one's cover, name and
 // songs between them; narrower, the name and songs only between; narrower, the two dials with the text below; then the one dial with its name and
 // songs at its sides; narrowest, the one dial with the text below. The account gets four playlists through its shared profile first.
@@ -37,34 +37,30 @@ for (const [w, h] of [[1920, 1080], [800, 900]] as const) {
     await seed();
     await page.setViewportSize({ width: w, height: h });
     await signIn(page);
-    const cap = page.locator('.ocap:visible').filter({ has: page.locator('.ocap-actions') }).first();
-    await expect(cap).toBeVisible({ timeout: 30_000 });
-    for (const word of ['Play', 'Shuffle', 'Spin']) await expect(cap.locator('.ocap-act', { hasText: word })).toBeVisible();
-    // Spin lands on another cover (the caption's title changes) and says so while it whirls
-    const before = await cap.locator('.ocap-text b').innerText();
-    await cap.locator('.ocap-act', { hasText: 'Spin' }).click();
-    await expect.poll(async () => await cap.locator('.ocap-text b').innerText(), { timeout: 8_000 }).not.toBe(before);
-    await expect(cap.locator('.ocap-act', { hasText: /^Spin$/ })).toBeVisible({ timeout: 8_000 });
-    // a playlist pick (Gym Mix has 6 songs): its rows have a menu each and Show more grows to all
-    const lists = page.locator('[role=tab]:visible', { hasText: 'Your playlists' });
-    if (await lists.count()) await lists.first().click();
-    else await page.locator('.odial.twin-r .odial-item').first().click();
-    const c2 = page.locator('.ocap:visible').filter({ has: page.locator('.opair-rows') }).first();
-    await expect(c2.locator('.opair-row-more').first()).toBeVisible({ timeout: 10_000 });
-    const rows0 = await c2.locator('.opair-row').count();
-    const more = c2.locator('.ocap-more');
-    if (await more.count()) { await more.click(); await expect.poll(() => c2.locator('.opair-row').count()).toBeGreaterThan(rows0); }
-    await c2.locator('.opair-row-more').first().click();
+    // a pick on the dial (Playlists first) fills the middle
+    const dial = page.locator('.htri-dial .odial');
+    await expect(dial.locator('.odial-item').first()).toBeAttached({ timeout: 30_000 });
+    await dial.locator('.odial-stage').evaluate((e) => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(800);
+    await dial.locator('.odial-item[data-i="1"]').click();
+    const mid = page.locator('.htri-mid');
+    await expect(mid.locator('.htri-kind')).toHaveText(/playlist/i, { timeout: 10_000 });
+    for (const word of ['Play', 'Shuffle', 'Spin']) await expect(mid.locator('.htri-acts .ocap-act', { hasText: word })).toBeVisible();
+    // Spin lands on another cover (the middle's title changes) and says so while it whirls
+    const before = await mid.locator('.htri-title').innerText();
+    await mid.locator('.htri-acts .ocap-act', { hasText: 'Spin' }).click();
+    await expect.poll(async () => await mid.locator('.htri-title').innerText(), { timeout: 8_000 }).not.toBe(before);
+    await expect(mid.locator('.htri-acts .ocap-act', { hasText: /^Spin$/ })).toBeVisible({ timeout: 8_000 });
+    // its songs: the usual rows, each with its menu, on top of everything (9 Dec: at 800 wide the sections under the hero drew over its sheet)
+    const more = mid.locator('ol.tracks li.track button[aria-label^="More for"]').first();
+    await expect(more).toBeVisible({ timeout: 10_000 });
+    await more.click();
     const menu = page.locator('[role=menu]').first();
     await expect(menu).toBeVisible({ timeout: 5_000 });
-    // the menu is on top of everything (9 Dec: at 800 wide the sections under the hero drew over its sheet)
     const onTop = await menu.evaluate((m) => { const r = m.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + Math.min(r.height / 2, 120);
       const el = document.elementFromPoint(x, y); return !!el && m.contains(el); });
     expect(onTop).toBeTruthy();
-    // Shuffle plays the pick (the menu's own button closes it; at this width its sheet covers the button, so the click goes to it directly)
-    await c2.locator('.opair-row-more').first().dispatchEvent('click');
-    await expect(page.locator('[role=menu]')).toHaveCount(0, { timeout: 5_000 });
-    await c2.locator('.ocap-act', { hasText: 'Shuffle' }).click();
+    // Shuffle plays the pick (the menu's sheet can cover the button at this width, so the click goes to it directly)
+    await mid.locator('.htri-acts .ocap-act', { hasText: 'Shuffle' }).dispatchEvent('click');
     await expect(page.locator('.np, .player-bar, [data-np-bar]').first()).toBeVisible({ timeout: 15_000 });
   });
 }

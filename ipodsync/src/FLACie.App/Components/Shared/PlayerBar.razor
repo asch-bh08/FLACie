@@ -71,12 +71,11 @@
                 </div>
                 <VolumeControl />
                 <button class="icon-btn" data-np @onclick="Open" aria-label="Full screen player" title="Full screen player"><Icon Name="expand" /></button>
+                @* the ✕ is back (owner, 13 Dec: "where's the x gone to close now playing"): it tucks the bar into the song's chip at the top, as the swipe
+                   does (flacie.barSwipe, kept); dragging the chip down brings the bar back out (flacie.chipDrag), as does the next song picked *@
+                <button class="icon-btn bar-tuck" @onclick="() => Player.TuckBar(true)" aria-label="Tuck the bar away" title="Hide the bar: the song becomes a chip at the top"><Icon Name="x" /></button>
             </div>
         </div>
-        @* no ✕ (owner, 7 Dec: "nah, just a swipe mechanic, wipe it off the screen left or right"): the bar is swiped off into the song's chip at the
-           top (flacie.barSwipe); the next song picked brings it back. The keyboard and a screen reader get this button instead, unseen until it has
-           the focus, as the phone's "Tuck the bar away" action. Stop playing is in More *@
-        <button type="button" class="bar-tuck-key" @onclick="() => Player.TuckBar(true)">Tuck the bar away</button>
     </section>
 }
 @code {

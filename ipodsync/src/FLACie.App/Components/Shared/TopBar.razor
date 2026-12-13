@@ -103,10 +103,20 @@
     {
         await base.OnAfterRenderAsync(first);
         var key = Player.BarDocked && Player.Current is { } c ? c.Path : null;
-        if (key is not null && key != rolledFor) { rolledFor = key; try { await PageJs.InvokeVoidAsync("flacie.chipRoll", chipEl); } catch (Exception) { } }
+        if (key is not null && key != rolledFor)
+        {
+            rolledFor = key;
+            try { await PageJs.InvokeVoidAsync("flacie.chipRoll", chipEl); } catch (Exception) { }
+            // pull the chip down and the bar comes back out after the finger (owner, 13 Dec: "I also want to be able to drag the now playing back")
+            chipRef ??= DotNetObjectReference.Create(this);
+            try { await PageJs.InvokeVoidAsync("flacie.chipDrag", chipEl, chipRef); } catch (Exception) { }
+        }
         else if (key is null) rolledFor = null;
     }
-    void ChipKey(KeyboardEventArgs e) { if (e.Key is "Enter" or " ") Player.RequestFullScreen(); }
+    void ChipKey(KeyboardEventArgs e) { if (e.Key is "Enter" or " ") Player.RequestFullScreen(); else if (e.Key == "ArrowDown") Player.TuckBar(false); }
+    DotNetObjectReference<TopBar>? chipRef;
+    /// <summary>The chip was dragged down far enough (flacie.chipDrag): the bar comes back.</summary>
+    [JSInvokable] public void UntuckFromDrag() => InvokeAsync(() => Player.TuckBar(false));
     async Task ToggleCoverOnly()
     {
         Player.SetBarCoverOnly(!Player.BarCoverOnly);
@@ -153,5 +163,5 @@
 
     void OnLocation(object? s, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) { ShareAddress(); InvokeAsync(StateHasChanged); }
 
-    public override void Dispose() { Nav.LocationChanged -= OnLocation; Frame.Changed -= FrameChanged; base.Dispose(); }
+    public override void Dispose() { Nav.LocationChanged -= OnLocation; Frame.Changed -= FrameChanged; chipRef?.Dispose(); base.Dispose(); }
 }

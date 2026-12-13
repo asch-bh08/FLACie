@@ -3323,3 +3323,38 @@ window.flacie.recogniseLive = async (net, tab) => {
   document.fonts?.ready.then(soon);
   soon();
 })();
+
+// Drag the bar back out of the song's chip at the top (owner, 13 Dec: "I also want to be able to drag the now playing back"): pull the chip down
+// and it follows the finger or the mouse, growing a little; let go past 60 px down (or with a flick) and the bar comes back (TopBar.UntuckFromDrag),
+// else the chip springs back. A tap and a hold stay the chip's own (Now Playing, play / pause): a drag never reaches them.
+window.flacie.chipDrag = (chip, ref) => {
+  if (!chip || chip.dataset.drag) return;
+  chip.dataset.drag = "1";
+  let g = null;
+  const reset = () => { chip.style.translate = ""; chip.style.scale = ""; chip.style.transition = ""; };
+  chip.addEventListener("pointerdown", e => { if (e.button === 0) g = { x: e.clientX, y: e.clientY, t: performance.now(), on: false, id: e.pointerId }; });
+  chip.addEventListener("pointermove", e => {
+    if (!g || e.pointerId !== g.id) return;
+    const dy = e.clientY - g.y, dx = e.clientX - g.x;
+    if (!g.on && dy > 10 && dy > Math.abs(dx)) { g.on = true; try { chip.setPointerCapture(e.pointerId); } catch { } chip.style.transition = "none"; }
+    if (!g.on) return;
+    const d = Math.max(0, dy);
+    chip.style.translate = "0 " + (d < 120 ? d : 120 + (d - 120) * .3) + "px";
+    chip.style.scale = String(1 + Math.min(d, 120) / 600);
+  });
+  const end = e => {
+    if (!g || e.pointerId !== g.id) return;
+    const was = g; g = null;
+    if (!was.on) return;
+    // a drag is not a tap or a hold: the chip's own handlers (Blazor's, on the page) never hear this release
+    e.stopPropagation();
+    const dy = e.clientY - was.y, fast = dy / Math.max(1, performance.now() - was.t) > .6;
+    chip.style.transition = "translate .45s cubic-bezier(.2,.9,.25,1.2), scale .45s cubic-bezier(.2,.9,.25,1.2)";
+    if (dy > 60 || (fast && dy > 24)) ref.invokeMethodAsync("UntuckFromDrag").catch(() => { });
+    reset(); chip.style.transition = "translate .45s cubic-bezier(.2,.9,.25,1.2), scale .45s cubic-bezier(.2,.9,.25,1.2)";
+    setTimeout(() => { chip.style.transition = ""; }, 500);
+  };
+  chip.addEventListener("pointerup", end);
+  chip.addEventListener("pointercancel", e => { if (g && g.on) e.stopPropagation(); g = null; reset(); });
+  chip.style.touchAction = "none";
+};

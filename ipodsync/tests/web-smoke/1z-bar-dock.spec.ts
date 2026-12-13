@@ -40,9 +40,11 @@ for (const [name, w, h] of [['phone', 390, 844], ['PC', 1440, 900]] as const) {
     await signIn(page);
     await page.evaluate(() => { localStorage.removeItem('flacie.dock'); localStorage.setItem('flacie.barSwipeHint', '1'); });
     await playSomething(page);
-    // no ✕ any more
-    await expect(page.locator('.player .bar-tuck')).toHaveCount(0);
-    await expect(page.locator('.player button[aria-label="Hide the bar"]')).toHaveCount(0);
+    // the ✕ is back beside the swipe (owner, 13 Dec: "where's the x gone"), on the bar and inside the window
+    const x = page.locator('.player .bar-tuck');
+    await expect(x).toBeVisible();
+    const xb = (await x.boundingBox())!;
+    expect(xb.x >= 0 && xb.x + xb.width <= w).toBe(true);
     // a short drag springs back: still the bar, back in its place, and Now Playing not opened by it
     const home = (await page.locator('.player').boundingBox())!;
     await dragBar(page, Math.round(home.width * 0.15), 10, 250);
@@ -120,22 +122,40 @@ test('a tap on the bar still opens Now Playing, and its buttons still work', asy
   await expect(page.locator('.np')).toBeVisible({ timeout: 5000 });
 });
 
-test('the keyboard: "Tuck the bar away", unseen until it has the focus', async ({ page }) => {
-  test.setTimeout(120_000);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await signIn(page);
-  await playSomething(page);
-  const key = page.getByRole('button', { name: 'Tuck the bar away' });
-  await expect(key).toHaveCount(1);
-  expect((await key.boundingBox())!.width).toBeLessThanOrEqual(2);
-  await key.focus();
-  await expect(key).toBeFocused();
-  expect((await key.boundingBox())!.width).toBeGreaterThan(60);
-  await page.screenshot({ path: 'test-results/shots/bar-tuck-key-focused.png' });
-  await page.keyboard.press('Enter');
-  await expect(page.locator('.player')).toHaveClass(/docked/);
-  await expect(page.locator('.top-chip')).toBeVisible();
-});
+for (const [name, w, h] of [['phone', 390, 844], ['PC', 1440, 900]] as const) {
+  // (owner, 13 Dec: the ✕ back; "I also want to be able to drag the now playing back")
+  test(`the ✕ tucks the bar into the chip; dragging the chip down brings it back (${name})`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: w, height: h });
+    await signIn(page);
+    await page.evaluate(() => { localStorage.removeItem('flacie.dock'); localStorage.setItem('flacie.barSwipeHint', '1'); });
+    await playSomething(page);
+    await page.getByRole('button', { name: 'Tuck the bar away' }).click();
+    await expect(page.locator('.player')).toHaveClass(/docked/);
+    const chip = page.locator('.top-chip');
+    await expect(chip).toBeVisible();
+    await page.waitForTimeout(600);
+    // a short pull springs back: still tucked, and Now Playing not opened
+    const c = (await chip.boundingBox())!;
+    const x = c.x + c.width / 2, y = c.y + c.height / 2;
+    await page.mouse.move(x, y); await page.mouse.down();
+    for (let i = 1; i <= 6; i++) { await page.mouse.move(x, y + 5 * i); await page.waitForTimeout(16); }
+    await page.waitForTimeout(200); await page.mouse.up();
+    await page.waitForTimeout(600);
+    await expect(page.locator('.player')).toHaveClass(/docked/);
+    await expect(page.locator('.np')).toHaveCount(0);
+    // pulled well down: the bar comes back, and the drag doesn't open Now Playing or pause
+    const playing = await page.locator('.player .play').getAttribute('aria-label');
+    await page.mouse.move(x, y); await page.mouse.down();
+    for (let i = 1; i <= 12; i++) { await page.mouse.move(x, y + 12 * i); await page.waitForTimeout(16); }
+    await page.mouse.up();
+    await expect(page.locator('.player')).not.toHaveClass(/docked/, { timeout: 5000 });
+    await expect(page.locator('.top-chip')).toHaveCount(0);
+    await expect(page.locator('.np')).toHaveCount(0);
+    expect(await page.locator('.player .play').getAttribute('aria-label')).toBe(playing);
+    await page.screenshot({ path: `test-results/shots/bar-dragged-back-${name}.png` });
+  });
+}
 
 test.describe('on a touch phone', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 360, height: 780 } });

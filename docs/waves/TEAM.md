@@ -49,9 +49,32 @@ Nothing is "known" until it's in one of these and pushed. A chat is not a record
 3. Deploy at most every 2 items, from a pushed commit. After a deploy, `docker ps --filter name=flacie-web` must say Up and healthz must answer.
    Otherwise roll back at once (CLAUDE.md "Rollback").
 4. Nothing visual that the owner hasn't already picked: make a mockup and leave it for the morning. Never restyle anything else on the way.
+   **Exception, night of 13-14 Dec ONLY (queue 1c7):** if a queue item needs a new page, you may build it. Follow the queue's picks and
+   mockups where they exist (0z option C, 1b1, 1b2, 1b6, 1b7, 1b9, 1c0, 1c1, 1c2), and only touch that page. Before committing, check it
+   BY EYE against "What the owner would say" below, not just with automated tests. Morning report: screenshots (phone 390 + PC 1920) and
+   the commit, so the owner can say yes or revert it.
 5. Never change frank's or Proxmox's config, Jellyfin, slskd settings or the library files without an OK in the queue.
 6. Unclear, or the fix needs a guess: skip it, write why in the queue, and move on.
 7. Every 2 items: run the handoff steps above. Morning report at the top of the HANDOFF: done, skipped and why, anything rolled back.
+
+## What the owner would say (check a new or changed page by eye against every line)
+Take screenshots from the browser pane (flacie-shots) at 320, 360, 390 and 1920 wide. Look at each one and click every button.
+- **Cut-off text?** Any "…", clipped word or overlapping text, at any width. Long song, album and artist names too.
+- **Lost buttons or options?** Everything the old page could do must still be there and still work. "Use the space": no big empty areas,
+  and nothing squeezed while there's room.
+- **Buttons:** rounded squares (circles only where round really fits), the same kind, size and order as on the phone. No odd one out.
+- **Does it look like the same app as the phone?** Same buttons in the same order and place. Compare with the phone shot or mockup.
+- **Can you tell what it is?** Album (blue, numbered rows), playlist (orange, Edit), artist (purple, round photo, Top songs, Albums),
+  favourites (pink ♥, Sort). They mustn't all look the same.
+- **☰ on the page** (collapses the sidebar) and ‹ back placed so it doesn't replace ☰.
+- **Rows:** the codec label (FLAC/M4A…), ✓ only when downloaded for offline, ♡, + for Add to playlist, ⋯ on every row.
+- **Colours** follow the playing cover (accents, buttons), and it reads well on light and dark covers.
+- **Motion:** opening, scrolling and the sticky bar slide in big and smooth, never jumpy. Nothing animates all the time.
+- **Nothing overlaps:** the sticky bar doesn't cover the status bar or the first row, and the mini player doesn't cover the last row.
+- **Real data:** real covers (not blank or black boxes), an empty playlist, a 1-song album, a 500-song playlist, a missing cover.
+- **Nothing else changed:** `git diff --stat` touches only this page's files. No other page looks different.
+- **Fast:** it opens quickly and scrolls without lag. No blur or shadow on moving things.
+Fix everything you find, re-shoot, then run the page's Playwright specs and 1-pages, and commit.
 
 ## The pickup prompt (the owner pastes this into any account)
 > Pick up FLACie: follow "Pickup" in docs/waves/TEAM.md, then work the queue. Tell me what you claimed.

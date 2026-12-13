@@ -16,7 +16,8 @@ public sealed class RemixClient(HttpClient http, string baseUrl)
 
     public async Task<RemixStart> StartAsync(string key, string path, string style, bool preview, CancellationToken ct = default)
     {
-        using var req = new HttpRequestMessage(HttpMethod.Post, Url("/remix")) { Content = JsonContent.Create(new { path, style, preview }) };
+        using var req = new HttpRequestMessage(HttpMethod.Post, Url("/remix")) // a plain string body so it carries Content-Length: the helper reads exactly that many bytes, and a streamed body reached it empty
+        { Content = new StringContent(System.Text.Json.JsonSerializer.Serialize(new { path, style, preview }), System.Text.Encoding.UTF8, "application/json") };
         req.Headers.TryAddWithoutValidation("X-Api-Key", key);
         try
         {

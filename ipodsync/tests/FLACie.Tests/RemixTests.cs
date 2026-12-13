@@ -80,6 +80,8 @@ public sealed class RemixTests : IDisposable
         Assert.Equal("h1", r.Id);
         Assert.Equal("fk", helper.Keys[0]);
         Assert.Equal("music/A/A - Song.flac", helper.Bodies[0]!["path"]!.ToString());
+        // the helper reads exactly Content-Length bytes; a streamed body without one reached it empty ("not a library path" on every song, owner 13 Dec)
+        Assert.NotNull(helper.Lengths[0]);
         Assert.True(helper.Bodies[0]!["preview"]!.GetValue<bool>());
         var dead = await new RemixClient(new HttpClient(new NoNet()), "http://remix.test").StartAsync("fk", "music/A/A - Song.flac", "bass", false);
         Assert.Null(dead.Id);
@@ -179,6 +181,7 @@ public sealed class RemixTests : IDisposable
     {
         public readonly List<string?> Keys = [];
         public readonly List<JsonObject?> Bodies = [];
+        public readonly List<long?> Lengths = [];
         public Func<int, string> Answer = _ => """{"id":"h1","state":"running","stage":"styling","percent":80}""";
         int asked;
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
@@ -186,6 +189,7 @@ public sealed class RemixTests : IDisposable
             Keys.Add(r.Headers.TryGetValues("X-Api-Key", out var k) ? k.First() : null);
             if (r.Method == HttpMethod.Post)
             {
+                Lengths.Add(r.Content!.Headers.ContentLength);
                 Bodies.Add(JsonNode.Parse(await r.Content!.ReadAsStringAsync(ct)) as JsonObject);
                 return Json("""{"id":"h1","state":"queued","stage":"queued","percent":0}""");
             }

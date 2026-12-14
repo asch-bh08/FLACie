@@ -29,7 +29,7 @@
             else
             {
                 <div class="radio-pop radio-found" aria-label="Stations found">@foreach (var st in live.Take(shown)) { @Card(st, live) }</div>
-                @if (live.Count > shown) { <button class="btn radio-more" @onclick="() => shown += 30">Show more stations</button> }
+                @if (live.Count > shown) { var step = ListSteps.Next(shown, live.Count); <button class="btn radio-more" @onclick="() => shown = step.Count">@step.Label</button> }
             }
             <h2 class="k-h2 radio-up">Make a mix</h2>
             <div class="radio-tiles" data-testid="radio-make-result">
@@ -121,7 +121,7 @@
             else
             {
                 <ul class="radio-live" aria-label="Live stations">@foreach (var st in live.Take(shown)) { @Row(st, live) }</ul>
-                @if (live.Count > shown) { <button class="btn radio-more" @onclick="() => shown += 30">Show more stations</button> }
+                @if (live.Count > shown) { var step = ListSteps.Next(shown, live.Count); <button class="btn radio-more" @onclick="() => shown = step.Count">@step.Label</button> }
             }
         </section>
     }

@@ -27,17 +27,28 @@ test('an address FLACie does not know is not searched as words', async ({ page }
   await expect(page.getByRole('button', { name: 'Songs', exact: true })).toHaveCount(0);
 });
 
-test('a song link is laid out like a search: a Top result with its cover, and nothing else', async ({ page }) => {
+// owner, 13 Dec (1d2): "add thew sogn them what a nroaml sogn would liook like from the sogn": a song link is a normal search for that song (its
+// name and artist), with the linked song as the Top result and its cover; the link's own text is never searched (no rows naming the address)
+test('a song link is a normal search for that song: the Top result with its cover, and no rows from the address', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await signIn(page);
   await page.goto('/search?q=' + encodeURIComponent('https://soundcloud.com/someproducer/dreamer-remix?si=abc'));
-  const card = page.getByTestId('song-link');
-  await expect(card).toBeVisible({ timeout: 20_000 });
-  await expect(card.getByRole('heading', { name: 'Top result' })).toBeVisible();
-  const hero = card.locator('.sr-best');
-  await expect(hero).toHaveCount(1);
+  const hero = page.getByRole('region', { name: 'Top result' }).first();
+  await expect(hero).toBeVisible({ timeout: 20_000 });
   await expect(hero).toContainText('Dreamer Remix');
-  await expect(hero.locator('.sr-cover')).toBeVisible();
+  await expect(hero.getByRole('button', { name: /^Open Dreamer Remix/ }).first()).toBeVisible();
   await page.waitForTimeout(2500);
-  await expect(page.getByTestId('mixed-songs')).toHaveCount(0);
+  await expect(page.locator('main')).not.toContainText('soundcloud.com');
+  await expect(page.locator('main')).not.toContainText("couldn't read that link");
+});
+
+test('a link pasted with words round it is read as the link, not searched as words', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signIn(page);
+  await page.goto('/search?q=' + encodeURIComponent('Dreamer by someproducer https://soundcloud.com/someproducer/dreamer-remix?si=abc'));
+  const hero = page.getByRole('region', { name: 'Top result' }).first();
+  await expect(hero).toBeVisible({ timeout: 20_000 });
+  await expect(hero).toContainText('Dreamer Remix');
+  await page.waitForTimeout(2000);
+  await expect(page.locator('main')).not.toContainText('soundcloud.com');
 });

@@ -65,7 +65,9 @@
 /* Home's radio row: the station covers in the row's own sideways scroll */
 .radio-row-tiles { display: flex; gap: 16px; overflow-x: auto; scrollbar-width: none; padding: 6px 2px 12px; }
 .radio-row-tiles .radio-tile { flex: none; width: 168px; }
-@media (max-width: 720px) { .radio-row-tiles .radio-tile { width: 140px; } }
+/* your own live stations in Home's row, the same size as the made stations' tiles */
+.radio-row-tiles .radio-pop-card { flex: none; width: 168px; }
+@media (max-width: 720px) { .radio-row-tiles .radio-tile, .radio-row-tiles .radio-pop-card { width: 140px; } }
 /* a station's cover: its songs' covers two by two under a shade for the words (owner, 13 Dec: never a flat colour) */
 .radio-mosaic { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
 .radio-mosaic > * { width: 100% !important; height: 100% !important; border-radius: 0 !important; object-fit: cover; }

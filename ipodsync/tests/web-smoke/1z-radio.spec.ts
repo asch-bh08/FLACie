@@ -276,3 +276,23 @@ test('live radio starts with a cushion of sound banked', async ({ page }) => {
   // and it is playing, shown as playing
   await expect.poll(() => page.evaluate(() => { const a = (window as any).__a as HTMLAudioElement; return !!a && !a.paused && !a.muted && a.playbackRate === 1; }), { timeout: 10_000 }).toBe(true);
 });
+
+// your stations lead Home's Radio row (owner, 14 Dec: "…")
+test('a played station leads the Radio row on Home', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.goto('/radio');
+  const live = page.getByRole('list', { name: 'Live stations' });
+  await expect(live).toBeVisible({ timeout: 20_000 });
+  await live.getByRole('button', { name: 'Play Lab Jazz UK' }).click();
+  await page.waitForTimeout(3000);
+  await page.goto('/');
+  const row = page.locator('section.radio-shelf');
+  await expect(row.locator('.radio-tile').first()).toBeAttached({ timeout: 20_000 });
+  await page.waitForTimeout(1500);   // (Home's rows settle)
+  // first in the row, before the made stations
+  await expect(row.locator('.radio-row-tiles > *').first()).toHaveAttribute('aria-label', /^Play Lab /);
+  await row.scrollIntoViewIfNeeded();
+  await row.screenshot({ path: 'test-results/home-radio-row.png' });
+});

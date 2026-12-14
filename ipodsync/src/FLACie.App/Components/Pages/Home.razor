@@ -168,6 +168,8 @@ else
     <section class="shelf radio-shelf" aria-label="Radio">
         <div class="shelf-head"><div><h2><i>Radio</i></h2><small>Endless stations, and live radio near you</small></div><a class="k-btn-sm" href="/radio">See all</a></div>
         <div class="row-scroll radio-row-tiles" role="group" aria-label="Radio stations">
+            @* your favourite live stations, then your most played, first in the row (owner, 14 Dec: "…") *@
+            @foreach (var st in MyStations()) { <LiveStationCard Station="st" From="MyStations()" /> }
             @foreach (var seed in RadioSeeds())
             {
                 <a class="radio-tile" href="/radio/station/@Uri.EscapeDataString(seed)" style="--rt-h:@Radio.Hue(seed + " Radio")">
@@ -650,6 +652,10 @@ else
     RenderFragment QuickHead(Shelf? qp) => qp is null ? (b => { }) : @<div class="shelf-head"><div><h2>Quick <i>picks</i></h2><small>@qp.Subtitle</small></div><button class="k-btn-sm shelf-play" data-np @onclick="() => PlayFull(qp.Tracks, 0, qp.Title)" aria-label="Play all" title="Play all"><Icon Name="play" Size="20" /></button></div>;
     RenderFragment PlaylistsHead => @<div class="shelf-head"><div><h2>Your <i>playlists</i></h2><small>@Session.Playlists.Count @(Session.Playlists.Count == 1 ? "playlist" : "playlists")</small></div></div>;
 
+    /// <summary>Your live stations for Home's radio row: saved first, then most played; a handful.</summary>
+    IReadOnlyList<LiveRadio.Station> MyStations() => myStations ??= AppHost.Radio is { } r
+        ? r.SavedFor(Session).Concat(r.FrequentFor(Session, 8)).DistinctBy(x => x.Id).Take(6).ToList() : [];
+    IReadOnlyList<LiveRadio.Station>? myStations;
     /// <summary>Home's radio row: the library's two most common genres and artists, then GTA 6 (the Radio page has the rest).</summary>
     List<string> RadioSeeds()
     {

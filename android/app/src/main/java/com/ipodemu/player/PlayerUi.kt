@@ -91,6 +91,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.animation.animateContentSize
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
@@ -1537,16 +1538,24 @@ private fun LibraryScreen(kind: LibKind, nav: PlayerNav, snap: PlayerSnap) {
                 // Offline only: just the songs kept on this phone (they play without a connection)
                 var offlineOnly by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
                 val offlineRev = app.offline.rev
-                val songs = remember(allSongs, sourceFilter, offlineOnly, offlineRev) {
+                var query by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
+                val songs = remember(allSongs, sourceFilter, offlineOnly, offlineRev, query) {
                     val bySource = sourceFilter?.let { f -> allSongs.filter { it.source == f } } ?: allSongs
-                    if (offlineOnly) bySource.filter { app.offline.isDownloaded(it.path) } else bySource
+                    val kept = if (offlineOnly) bySource.filter { app.offline.isDownloaded(it.path) } else bySource
+                    SongsFilter.match(kept, query)
                 }
                 // no letter rows between the songs (owner, 13 Dec, 1b7: "…"); the A-Z sort stays
                 SongList(songs, nav, snap, showArt = true, sections = 0,
                     header = {
-                        ShuffleHeader(songs, nav, SORTS[sort]) { sort = (sort + 1) % SORTS.size }
-                        SourceFilterChips(allSongs, sourceFilter) { sourceFilter = it }
-                        if (app.offline.doneCount > 0) Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { DesignChip("Offline only", offlineOnly, { offlineOnly = !offlineOnly }, icon = Glyph.DOWNLOADED) }
+                        ShuffleHeader(songs, nav, null) { }
+                        // the web's filter card (owner, 13 Dec, 1b7: "…"): search this list, SORT, and Filters (Offline only,
+                        // the sources) folded inside it
+                        SongsFilterCard(query, { query = it }, SORTS[sort], { sort = (sort + 1) % SORTS.size }, (if (offlineOnly) 1 else 0) + (if (sourceFilter != null) 1 else 0)) {
+                            SourceFilterChips(allSongs, sourceFilter) { sourceFilter = it }
+                            if (app.offline.doneCount > 0) Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { DesignChip("Offline only", offlineOnly, { offlineOnly = !offlineOnly }, icon = Glyph.DOWNLOADED) }
+                            if (app.offline.doneCount == 0 && allSongs.groupingBy { it.source }.eachCount().size <= 1)
+                                KitTxt("No filters yet: Offline only shows once songs are kept on this phone.", KitStyle.SMALL, ipod = 13f, color = LocalScheme.current.onBgDim, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp), maxLines = 3)
+                        }
                     })
             }
             LibKind.MEMOS -> { val memos = lib.memos; SongList(memos, nav, snap, showArt = false) }
@@ -1559,7 +1568,7 @@ private fun LibraryScreen(kind: LibKind, nav: PlayerNav, snap: PlayerSnap) {
 }
 
 @Composable
-private fun ShuffleHeader(tracks: List<Track>, nav: PlayerNav, sortLabel: String, onSort: () -> Unit) {
+private fun ShuffleHeader(tracks: List<Track>, nav: PlayerNav, sortLabel: String?, onSort: () -> Unit) {
     val app = LocalApp.current
     // wraps rather than squeezing: on a 360 dp phone Play, Shuffle and the sort pill fill the line, and the count used to be pressed to nothing
     // against the right edge; now it drops to the next line instead (owner, 9 Nov: nothing may hang off or overlap)
@@ -1567,8 +1576,49 @@ private fun ShuffleHeader(tracks: List<Track>, nav: PlayerNav, sortLabel: String
     androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         GlossPill("Play", { app.player.play(tracks, 0, null) }, icon = Glyph.PLAY, primary = true)
         GlossPill("Shuffle", { app.player.play(tracks, tracks.indices.random(), true) }, icon = Glyph.SHUFFLE)
-        GlossPill(sortLabel, onSort, height = 32.dp)
+        if (sortLabel != null) GlossPill(sortLabel, onSort, height = 32.dp)
         KitTxt(songCount(tracks.size), KitStyle.SMALL, ipod = 13f, modifier = Modifier.align(Alignment.CenterVertically).padding(start = 4.dp), color = LocalScheme.current.onBgDim)
+    }
+}
+
+/** Songs' search box: every word must be in the title, artist or album, in any order, case ignored. Pure, unit-tested (SongsFilterTest). */
+object SongsFilter {
+    fun match(songs: List<Track>, query: String): List<Track> {
+        val words = query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (words.isEmpty()) return songs
+        return songs.filter { t -> val hay = (t.title + " " + t.artist + " " + t.album).lowercase(); words.all { it in hay } }
+    }
+}
+
+/** The web's filter card on Songs: a rounded card holding the search field, then SORT and Filters; Filters opens [filters] inside the card. */
+@Composable
+private fun SongsFilterCard(query: String, onQuery: (String) -> Unit, sortLabel: String, onSort: () -> Unit, on: Int, filters: @Composable () -> Unit) {
+    val sc = LocalScheme.current
+    var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(18.dp)).background(sc.onBg.copy(alpha = .05f))
+        .border(1.dp, sc.onBg.copy(alpha = .08f), RoundedCornerShape(18.dp)).padding(10.dp).then(Modifier.animateContentSize()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(sc.onBg.copy(alpha = .06f)).padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GlyphIcon(Glyph.SEARCH, Modifier.size(18.dp), sc.onBgDim)
+            Box(Modifier.weight(1f)) {
+                if (query.isEmpty()) KitTxt("Search songs by name or artist", KitStyle.SMALL, ipod = 14f, color = sc.onBgDim, maxLines = 2)
+                androidx.compose.foundation.text.BasicTextField(query, onQuery, singleLine = true, cursorBrush = androidx.compose.ui.graphics.SolidColor(sc.onBg),
+                    textStyle = androidx.compose.ui.text.TextStyle(color = sc.onBg, fontSize = 15.sp, fontFamily = DesignFonts.sans),
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Search songs" })
+            }
+            if (query.isNotEmpty()) Box(Modifier.size(Kit.touch).clip(CircleShape).clickable { onQuery("") }.semantics { contentDescription = "Clear search" }, contentAlignment = Alignment.Center) {
+                GlyphIcon(Glyph.CLOSE, Modifier.size(16.dp), sc.onBgDim)
+            }
+        }
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MonoLabel("Sort", size = 11f, color = sc.onBgDim)
+                SmallButton(sortLabel, onSort)
+            }
+            SmallButton(if (on > 0) "Filters · $on" else "Filters", { open = !open }, selected = open, icon = Glyph.LIST)
+        }
+        if (open) Column(Modifier.fillMaxWidth().padding(top = 2.dp)) { filters() }
     }
 }
 

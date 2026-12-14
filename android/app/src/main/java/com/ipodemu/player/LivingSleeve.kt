@@ -49,6 +49,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -207,9 +208,11 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
     // the player is laid out from under the status bar down, so the strip above it showed the app's own colour (grey on the owner's phone,
     // 26 Nov): the stage's top colour is carried up through it, so the screen reads as one from the very top
     val statusPx = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toFloat() }
+    val navPx = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toFloat() }
     BoxWithConstraints(Modifier.fillMaxSize().drawBehind {
         drawRect(palette.ground.value)
         drawRect(palette.tone.value, topLeft = androidx.compose.ui.geometry.Offset(0f, -statusPx - 1f), size = androidx.compose.ui.geometry.Size(size.width, statusPx + 2f))
+        drawRect(palette.ground.value, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - 1f), size = androidx.compose.ui.geometry.Size(size.width, navPx + 2f))
     }) {
         // how the player fits this screen with nothing to scroll (owner, 10 Nov: his dad had to scroll down to the controls and the graphs): the cover
         // shrinks first, then the band of bars round it, then the secondary things go behind More (NowPlayingFit, unit tested)
@@ -287,23 +290,28 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
 @Composable
 private fun SleevePane(id: String, snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePalette, onTab: (String) -> Unit = {}, onBack: () -> Unit) {
     val title = when (id) { "lyrics" -> "Lyrics"; "info" -> "Song info"; "viz" -> "Visualisers"; else -> "Up next" }
+    // Lyrics and Visualisers: their moving ground behind the whole page, title and tabs included, and on under the status bar and the gesture
+    // bar (owner, 15 Dec: "…")
+    val whole = id == "lyrics" || id == "viz"
+    Box(Modifier.fillMaxSize()) {
+    if (whole) SleeveLyricsGround(t, p, snap.playing, Modifier.matchParentSize(), calm = id == "viz")
     Column(
-        Modifier.fillMaxSize().drawBehind { drawRect(Brush.verticalGradient(listOf(p.tone.value, p.ground.value), endY = size.height * .6f)) }
+        Modifier.fillMaxSize().then(if (whole) Modifier else Modifier.drawBehind { drawRect(Brush.verticalGradient(listOf(p.tone.value, p.ground.value), endY = size.height * .6f)) })
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(horizontal = 16.dp),
     ) {
         Box(Modifier.fillMaxWidth().heightIn(min = 64.dp), contentAlignment = Alignment.CenterStart) { PageTabs(id, p) { to -> if (to == "art") onBack() else onTab(to) } }
         Box(Modifier.weight(1f).fillMaxWidth().fadeEdges(top = 16.dp, bottom = 40.dp)) {
             TabSwap(id) { id -> when (id) {
-                "lyrics" -> { SleeveLyricsGround(t, p, snap.playing, Modifier.matchParentSize()); SleeveLyrics(t, snap.playing, big = true) }
+                "lyrics" -> { SleeveLyrics(t, snap.playing, big = true) }
                 "info", "viz" -> {
                     // the Visualisers sit on the same moving ground as the lyrics, no card round them (owner, 10 Dec evening, as on the web)
-                    if (id == "viz") SleeveLyricsGround(t, p, snap.playing, Modifier.matchParentSize(), calm = true)
                     TrackInfoPanel(t, snap, Modifier.fillMaxSize(), tint = p.main.value, tone = p.tone.value, ground = p.ground.value, nav = nav, lyricsSource = rememberLyricsSource(t),
                         part = if (id == "viz") "viz" else "details")
                 }
                 else -> androidx.compose.runtime.CompositionLocalProvider(LocalPlayerNav provides nav) { QueuePanel(snap, Modifier.fillMaxSize()) }
             } }
         }
+    }
     }
 }
 
@@ -1393,7 +1401,7 @@ internal fun SleeveAura(p: SleevePalette, playing: Boolean, modifier: Modifier =
  * playing), and a dark fade at the foot so the controls stay easy to read.
  */
 @Composable
-internal fun SleeveLyricsGround(t: Track, p: SleevePalette, playing: Boolean, modifier: Modifier = Modifier, calm: Boolean = false) {
+internal fun SleeveLyricsGround(t: Track, p: SleevePalette, playing: Boolean, modifier: Modifier = Modifier, calm: Boolean = false, bleed: Boolean = true) {
     val app = LocalApp.current
     val levels = remember { FloatArray(4) }
     val tick = remember { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -1418,7 +1426,12 @@ internal fun SleeveLyricsGround(t: Track, p: SleevePalette, playing: Boolean, mo
             }
         }
     }
-    Box(modifier.then(if (calm) Modifier.graphicsLayer { alpha = .55f } else Modifier)) {
+    // it reaches up under the status bar and down under the gesture bar (owner, 15 Dec: "…"): the app keeps clear of them, so the ground is drawn past its own edges by their height
+    val d = LocalDensity.current
+    val upPx = if (bleed) WindowInsets.statusBars.getTop(d) else 0
+    val downPx = if (bleed) WindowInsets.navigationBars.getBottom(d) else 0
+    Box(modifier.layout { m, c -> val pl = m.measure(androidx.compose.ui.unit.Constraints.fixed(c.maxWidth, c.maxHeight + upPx + downPx)); layout(c.maxWidth, c.maxHeight) { pl.place(0, -upPx) } }
+        .then(if (calm) Modifier.graphicsLayer { alpha = .55f } else Modifier)) {
         val blur = android.os.Build.VERSION.SDK_INT >= 31
         // the cover washed across the page: blurred where Android can (12+), else only faint so it reads as colour, not a picture
         // (dimmer since 10 Dec evening, owner: "…")

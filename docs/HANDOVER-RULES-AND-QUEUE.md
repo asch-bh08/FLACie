@@ -134,6 +134,8 @@ Read this first in every session, on either account. It is the one list. The det
   cuts the colour at top and bottom like the notifactipn bar and home button bar"
   So: phone NP: (a) rework the top tab strip (mockup first: it repeats the bottom buttons); (b) the background visualiser should look like the web's
   (the drifting glows); (c) the colour stops at the status bar and the gesture bar: draw edge to edge behind them.
+- [ ] **1k8** (owner, 15 Dec ~23:30, with a web Lyrics shot and a phone one) "idk because i feel liek the webs is good but then also then thats the only tiem a styyle like that gest ues in flacie , and i liek the bwes becuase of the sapce inwbteen the luyrs and the tabs on ,oblie its all bneldniung trogtehr erunning the oission of floating lyrics"
+  So: on the 1k4 tabs pick, they like the web's tabs (words with an underline) but worry that look is used nowhere else in FLACie. On the phone the lyrics run right up under the tabs and blend in, which spoils the floating-lyrics feel: the phone needs the web's gap (the lyrics fade out before the tabs). Recommended: C (the web's look) on both, plus the gap; waiting for their yes.
 - [ ] **1k5 BUG** [WEB DONE + LIVE cb85cefe; phone written, in the next beta] (owner, 15 Dec ~21:55, after I said 1f1 was done): "nah it isnt bro it snaps ike down one side wierdlry"
   So: pulling the bar back out of the chip still doesn't follow the finger/mouse: it snaps, and comes down from one side oddly (not straight down
   under the finger). Check web and phone; ask which one if unclear. TDD + a screen recording/frames to see the motion.

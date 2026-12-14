@@ -37,11 +37,11 @@
                         @if (menu == at) { <SongMenu Song="t" OnClose="() => menu = -1" /> }
                     </div>
                 }
-                @* more of it, doubling each time (3, 6, 12 ...; owner, 8 Dec: "exponential, show more, even more, all"); the last step is everything *@
+                @* more of it, doubling each time (owner, 8 Dec: "exponential, show more, even more, all"); the shared rule, FLACie.Core.ListSteps *@
                 @if (songs.Count > shown)
                 {
-                    var next = shown * 2 >= songs.Count ? songs.Count : shown * 2;
-                    <button type="button" class="ocap-more" @onclick="() => { shownFor = cap.Key; shownRows = next; }">@(next >= songs.Count ? $"Show all {songs.Count}" : shown <= Rows ? "Show more" : "Show even more")</button>
+                    var (next, label) = FLACie.Core.ListSteps.Next(shown, songs.Count);
+                    <button type="button" class="ocap-more" @onclick="() => { shownFor = cap.Key; shownRows = next; }">@label</button>
                 }
             </div>
         }

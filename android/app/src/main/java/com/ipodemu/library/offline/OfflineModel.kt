@@ -118,6 +118,9 @@ sealed interface ResumeDecision {
 }
 
 object OfflineMath {
+    /** A failure that passes on its own (the network changed, the server didn't answer for a moment): the song waits and tries again, never failed for it. */
+    fun passing(message: String?): Boolean = message != null && (message.contains("network changed", true) || message.contains("not answering", true)
+        || message.contains("timeout", true) || message.contains("timed out", true) || message.contains("Unable to resolve host", true))
     /** The same stable key the speed memory uses: the Jellyfin item id, so the key survives an address change of the server. */
     fun keyOf(path: String): String = com.ipodemu.playback.SpeedPolicy.keyOf(path)
 

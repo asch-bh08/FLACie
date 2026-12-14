@@ -230,4 +230,11 @@ class OfflineModelTest {
         val ix = OfflineIndex(); ix.add(t(1, size = 7 * mb), OfflineReason.FAVORITE, 1)
         assertEquals(7 * mb, OfflineIndex.decode(ix.encode()).entries.single().sizeHint)
     }
+
+    // owner, 14 Dec: 17 songs "…", most of them only because the phone moved between Wi-Fi and mobile data
+    @Test fun networkBlipsAreNotFailures() {
+        assertTrue(OfflineMath.passing("network changed"))
+        assertTrue(OfflineMath.passing("Jellyfin is not answering right now"))
+        assertTrue(!OfflineMath.passing("http 404"))
+    }
 }

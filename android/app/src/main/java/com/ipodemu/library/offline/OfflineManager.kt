@@ -263,6 +263,12 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
                 catch (ex: Exception) {
                     var lost: OfflineEntry? = null
                     // a dropped connection or a server hiccup: the .part file stays, the song goes to the back of the line after a pause; three misses in a row = failed
+                    // switching between Wi-Fi and mobile data, or the server not answering for a moment, is not the song's fault: it waits and goes again,
+                    // never marked failed for it (owner, 14 Dec: "…"; the phone's log showed most were "network changed")
+                    if (OfflineMath.passing(ex.message)) {
+                        synchronized(lock) { if (index[e.key] != null && e.state == OfflineState.DOWNLOADING) { e.state = OfflineState.QUEUED; save() } }
+                        changed(); delay(15_000); continue
+                    }
                     val tries = failures.merge(e.key, 1, Int::plus) ?: 1
                     synchronized(lock) {
                         if (index[e.key] != null) {

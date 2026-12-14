@@ -3396,29 +3396,42 @@ window.flacie.recogniseLive = async (net, tab) => {
   soon();
 })();
 
-// Drag the bar back out of the song's chip at the top (owner, 13 Dec: "…"): pull the chip down
-// and it follows the finger or the mouse, growing a little; let go past 60 px down (or with a flick) and the bar comes back (TopBar.UntuckFromDrag),
-// else the chip springs back. A tap and a hold stay the chip's own (Now Playing, play / pause): a drag never reaches them.
+// Drag the bar back out of the song's chip at the top (owner, 13 Dec: "…"). The bar itself comes out
+// under the finger or the mouse, in the middle where it lives, growing to its full size as it comes down to its place (owner, 15 Dec: the chip sliding
+// down one side then the bar springing out of the corner was "…"); let go past a third of the way (or with a flick)
+// and it settles into its place (TopBar.UntuckFromDrag), else it folds back up into the chip. A tap and a hold stay the chip's own (Now Playing,
+// play / pause): a drag never reaches them.
 window.flacie.chipDrag = (chip, ref) => {
   if (!chip || chip.dataset.drag) return;
   chip.dataset.drag = "1";
   let g = null;
-  const reset = () => { chip.style.translate = ""; chip.style.scale = ""; chip.style.transition = ""; };
-  // how far down the bar sits from the chip: the bottom of the window, less the bar's height and the tabs under it on a phone
-  const barRoom = () => { const r = chip.getBoundingClientRect(); const tabs = document.querySelector(".tabbar, .bottom-tabs, nav.tabs")?.getBoundingClientRect().height ?? 0;
-    return Math.max(120, window.innerHeight - tabs - 90 - r.bottom); };
+  const bar = () => document.querySelector(".player");
+  const props = ["translate", "scale", "opacity", "transition", "transform-origin", "pointer-events"];
+  const clear = el => { if (el) for (const p of props) el.style.removeProperty(p); };
+  // where the bar sits when it's out: its own layout box, without the docked scale and shift
+  const home = el => { el.style.transition = "none"; el.style.scale = "1"; el.style.translate = "0 0"; const r = el.getBoundingClientRect(); return { top: r.top }; };
+  const place = (el, top, p) => {
+    el.style.transformOrigin = "50% 0";
+    el.style.translate = "0 " + (top - g.home.top) + "px";
+    el.style.scale = String(.55 + .45 * p);
+    el.style.opacity = String(Math.min(1, .25 + p * 2));
+  };
   chip.addEventListener("pointerdown", e => { if (e.button === 0) g = { x: e.clientX, y: e.clientY, t: performance.now(), on: false, id: e.pointerId }; });
   // moves and the release are heard from the whole page: a quick mouse pull leaves the 38 px chip before the drag has begun (a finger is held by it)
   addEventListener("pointermove", e => {
     if (!g || e.pointerId !== g.id) return;
     const dy = e.clientY - g.y, dx = e.clientX - g.x;
-    if (!g.on && dy > 10 && dy > Math.abs(dx)) { g.on = true; try { chip.setPointerCapture(e.pointerId); } catch { } chip.style.transition = "none"; }
+    if (!g.on && dy > 10 && dy > Math.abs(dx)) {
+      const el = bar(); if (!el) { g = null; return; }
+      g.on = true; g.el = el; g.home = home(el);
+      try { chip.setPointerCapture(e.pointerId); } catch { }
+      chip.style.transition = "opacity .15s"; chip.style.opacity = "0";
+    }
     if (!g.on) return;
-    // the whole way down (owner, 14 Dec: "…"): the chip stays under the finger to where the bar
-    // sits, growing a little as it goes; it only snaps when let go
-    const d = Math.max(0, Math.min(dy, g.room ??= barRoom()));
-    chip.style.translate = "0 " + d + "px";
-    chip.style.scale = String(1 + .25 * d / g.room);
+    // the bar's top stays at the finger, from the chip down to its own place (never past it)
+    const top = Math.min(g.home.top, Math.max(g.y, e.clientY));
+    g.room = Math.max(60, g.home.top - g.y);
+    place(g.el, top, Math.max(0, Math.min(1, (top - g.y) / g.room)));
   });
   const end = e => {
     if (!g || e.pointerId !== g.id) return;
@@ -3426,19 +3439,21 @@ window.flacie.chipDrag = (chip, ref) => {
     if (!was.on) return;
     // a drag is not a tap or a hold: the chip's own handlers (Blazor's, on the page) never hear this release
     e.stopPropagation();
-    const dy = e.clientY - was.y, fast = dy / Math.max(1, performance.now() - was.t) > .6, room = was.room ?? barRoom();
-    // let go past a third of the way (or with a flick down) and it snaps on into the bar's place, which then comes back; else it springs home
-    if (dy > room / 3 || (fast && dy > 24)) {
-      chip.style.transition = "translate .22s cubic-bezier(.3,.7,.4,1), scale .22s ease-out, opacity .22s ease-out";
-      chip.style.translate = "0 " + room + "px"; chip.style.scale = "1.25"; chip.style.opacity = "0";
-      setTimeout(() => { ref.invokeMethodAsync("UntuckFromDrag").catch(() => { }); reset(); chip.style.opacity = ""; }, 200);
+    const el = was.el, dy = e.clientY - was.y, fast = dy / Math.max(1, performance.now() - was.t) > .6;
+    const ease = "translate .3s cubic-bezier(.2,.9,.3,1), scale .3s cubic-bezier(.2,.9,.3,1), opacity .2s";
+    if (dy > (was.room ?? 120) / 3 || (fast && dy > 24)) {
+      // settles straight down into its place, at full size, then is out for real
+      el.style.transition = ease; el.style.translate = "0 0"; el.style.scale = "1"; el.style.opacity = "1";
+      ref.invokeMethodAsync("UntuckFromDrag").catch(() => { });
+      setTimeout(() => { clear(el); chip.style.opacity = ""; chip.style.transition = ""; }, 420);
       return;
     }
-    chip.style.transition = "translate .45s cubic-bezier(.2,.9,.25,1.2), scale .45s cubic-bezier(.2,.9,.25,1.2)";
-    reset(); chip.style.transition = "translate .45s cubic-bezier(.2,.9,.25,1.2), scale .45s cubic-bezier(.2,.9,.25,1.2)";
-    setTimeout(() => { chip.style.transition = ""; }, 500);
+    // not far enough: it folds back up into the chip
+    el.style.transition = ease; el.style.translate = "0 " + (was.y - was.home.top) + "px"; el.style.scale = ".4"; el.style.opacity = "0";
+    chip.style.transition = "opacity .25s .1s"; chip.style.opacity = "";
+    setTimeout(() => { clear(el); chip.style.transition = ""; }, 380);
   };
   addEventListener("pointerup", end, true);
-  chip.addEventListener("pointercancel", e => { if (g && g.on) e.stopPropagation(); g = null; reset(); });
+  chip.addEventListener("pointercancel", e => { if (g && g.on) { e.stopPropagation(); clear(g.el); chip.style.opacity = ""; } g = null; });
   chip.style.touchAction = "none";
 };

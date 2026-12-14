@@ -71,16 +71,16 @@ for (const [w, h] of [[1440, 900], [1024, 768], [390, 844]]) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(w);
     });
 
-    test('an album: Play, Shuffle and Share icons on one row, all inside the page; on a phone the cover is in the middle', async ({ page }) => {
+    test('an album: the page buttons on one row, all inside the page; on a phone the cover is in the middle', async ({ page }) => {
       await live(page, '/albums');
       await page.locator('.grid .card').first().click();
       await page.waitForURL(/\/album\//); await page.waitForTimeout(1200);
       const main = await box(page, 'main.content');
-      // owner, 28 Nov ("…"): Shuffle and Share are icons in one row; Play is the phone's pill with its word (option C, queue 1b1)
-      const btns = await page.locator('.detail-actions > *').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { top: r.top, left: r.left, right: r.right }; }));
-      expect(btns.length).toBe(3);
-      expect((await page.locator('.detail-actions').innerText()).trim()).toBe('Play');
-      for (const n of ['Play', 'Shuffle', 'Share']) await expect(page.locator('.detail-actions').getByRole('button', { name: n, exact: true })).toBeVisible();
+      // one row of five since 14 Dec (queue 1j7): Play, Shuffle, Radio, Download, More, a word under each
+      const row = page.getByRole('group', { name: 'Page buttons' });
+      const btns = await row.locator(':scope > button, :scope > .pb-more > button').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { top: r.top, left: r.left, right: r.right }; }));
+      expect(btns.length).toBe(5);
+      for (const n of ['Play', 'Shuffle', 'Radio', 'More']) await expect(row.getByRole('button', { name: n, exact: true })).toBeVisible();
       for (const b of btns) { expect(Math.abs(b.top - btns[0].top)).toBeLessThan(2); expect(b.right).toBeLessThanOrEqual(main.right); expect(b.left).toBeGreaterThanOrEqual(main.left); }
       if (w < 761) {
         const cover = await box(page, '.detail-head .detail-cover'), head = await box(page, '.detail-head');
@@ -94,7 +94,7 @@ for (const [w, h] of [[1440, 900], [1024, 768], [390, 844]]) {
       await page.getByRole('button', { name: 'Create' }).click();
       await page.waitForURL(/\/playlist\//); await page.waitForTimeout(1200);
       const hero = await box(page, '.pl-hero');
-      const out = await page.locator('.pl-hero .chips button').evaluateAll((els, hb) => els.filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > hb.right + 1 || r.left < hb.left - 1 || r.bottom > hb.bottom + 1); }).map((e) => (e as HTMLElement).innerText.trim()), hero);
+      const out = await page.locator('.pl-hero .page-buttons button').evaluateAll((els, hb) => els.filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > hb.right + 1 || r.left < hb.left - 1 || r.bottom > hb.bottom + 1); }).map((e) => (e as HTMLElement).innerText.trim()), hero);
       expect(out).toEqual([]);
       const empty = page.locator('.empty-state');
       await expect(empty.getByRole('link', { name: 'Find songs to add' })).toBeVisible();

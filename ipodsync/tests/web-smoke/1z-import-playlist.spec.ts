@@ -41,7 +41,9 @@ test('an imported playlist shows every song in order, the missing ones greyed, a
   expect(Number(await items.nth(0).evaluate((e) => getComputedStyle(e).opacity))).toBeLessThan(0.9);
 
   // the downloads for this playlist: this import's songs only
-  await page.getByTestId('pl-downloads').click();
+  // in the page's More card since 14 Dec (queue 1j7)
+  await page.getByRole('group', { name: 'Page buttons' }).getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menu', { name: 'More' }).getByRole('menuitem', { name: "This playlist's downloads" }).click();
   await expect(page.getByRole('heading', { name: /Downloads for/ })).toBeVisible({ timeout: 20_000 });
   const dl = page.getByTestId('import-download');
   await expect(dl).toHaveCount(3);

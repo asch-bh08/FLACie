@@ -127,6 +127,7 @@ for (const [name, w, h] of [['phone', 390, 844], ['PC', 1440, 900]] as const) {
     await signIn(page);
     await page.evaluate(() => { localStorage.removeItem('flacie.dock'); localStorage.setItem('flacie.barSwipeHint', '1'); });
     await playSomething(page);
+    await page.waitForTimeout(900);   // (the bar slides up as the song starts: its place once it has settled)
     const home = (await page.locator('.player').boundingBox())!;
     await dragBar(page, Math.round(home.width * 0.45));
     await expect(page.locator('.player')).toHaveClass(/docked/);
@@ -149,10 +150,22 @@ for (const [name, w, h] of [['phone', 390, 844], ['PC', 1440, 900]] as const) {
     await page.mouse.move(x, y); await page.mouse.down();
     for (let i = 1; i <= 20; i++) { await page.mouse.move(x, y + (far * i) / 20); await page.waitForTimeout(16); }
     await page.waitForTimeout(100);
-    const held = (await chip.boundingBox())!;
-    expect(held.y + held.height / 2).toBeGreaterThan(y + far - 40);
+    // (owner, 15 Dec: "…"): the BAR itself is out under the pointer, its top at the pointer,
+    // in the middle where it lives, not the chip sliding down the side
+    const bar = await page.locator('.player').evaluate((el) => { const r = el.getBoundingClientRect(); return { top: r.top, mid: (r.left + r.right) / 2, w: r.width, op: Number(getComputedStyle(el).opacity) }; });
+    expect(bar.op).toBeGreaterThan(0.5);
+    expect(Math.abs(bar.top - (y + far))).toBeLessThan(40);
+    expect(Math.abs(bar.mid - (home.x + home.width / 2))).toBeLessThan(home.width * 0.1);
+    expect(bar.w).toBeGreaterThan(home.width * 0.6);
     await page.mouse.up();
+    // let go: it settles into its own place, no jump in from a side
+    await page.waitForTimeout(120);
+    const mid = (await page.locator('.player').boundingBox())!;
+    expect(Math.abs(mid.x + mid.width / 2 - (home.x + home.width / 2))).toBeLessThan(home.width * 0.1);
     await expect(page.locator('.player')).not.toHaveClass(/docked/, { timeout: 5000 });
+    await page.waitForTimeout(600);
+    const back = (await page.locator('.player').boundingBox())!;
+    expect(Math.abs(back.y - home.y)).toBeLessThan(3);
     await expect(page.locator('.top-chip')).toHaveCount(0);
     await expect(page.locator('.np')).toHaveCount(0);
     expect(await page.locator('.player .play').getAttribute('aria-label')).toBe(playing);

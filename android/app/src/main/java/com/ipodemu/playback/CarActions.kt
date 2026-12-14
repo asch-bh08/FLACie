@@ -18,11 +18,11 @@ object CarActions {
      * controls), the heart, shuffle, Start radio from this song, DJ on/off and repeat. In the car without the DJ (no FLACie Web): the heart, shuffle, radio, repeat
      * and, for long items, speed. Without a car (the notification): repeat, heart, shuffle and speed for long items.
      * [live]: live radio plays, which can't be shuffled, repeated or sped up (the Now Playing bar's rule, queue 1c9): Next station and Save station instead,
-     * and the mic in the car with the DJ (owner, 13 Dec, queue 1d0).
+     * and the mic in the car with the DJ (owner, 13 Dec, queue 1d0); the notification player gets Next station and Save station too (1d0: "and the mini palyer").
      */
     fun order(car: Boolean, carDj: Boolean, speedButton: Boolean, live: Boolean = false): List<Id> = when {
         live && car -> listOfNotNull(if (carDj) Id.TALK else null, Id.NEXT_STATION, Id.SAVE_STATION)
-        live -> listOf(Id.SAVE_STATION)
+        live -> listOf(Id.NEXT_STATION, Id.SAVE_STATION)
         car && carDj -> listOf(Id.TALK, Id.FAVORITE, Id.SHUFFLE, Id.RADIO, Id.DJ, Id.REPEAT)
         car -> listOfNotNull(Id.FAVORITE, Id.SHUFFLE, Id.RADIO, Id.REPEAT, if (speedButton) Id.SPEED else null)
         else -> listOfNotNull(Id.REPEAT, Id.FAVORITE, Id.SHUFFLE, if (speedButton) Id.SPEED else null)

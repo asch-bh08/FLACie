@@ -540,7 +540,7 @@
     };
     string? onAirArt;
     // the song on air as a song, for its lyrics (no file, no length: its words are shown plain, as the station's moment can't be lined up)
-    static Track OnAirTrack((string Artist, string Title) a) => new("live:" + a.Artist + "|" + a.Title, a.Title, a.Artist, "", a.Artist, 0, 0, 0, 0, null, 0, TrackSource.Cloud);
+    static Track OnAirTrack((string Artist, string Title) a) => LiveRadio.OnAirSong(a);
     /// <summary>A suggestion that is being downloaded and is not in the library yet: a row that says so, then the song itself takes its place.</summary>
     RenderFragment Pending(CatalogSong f) => @<li class="q-item q-pending">
         <div class="q-row"><Cover ArtKey="@(f.ArtUrl is null ? null : Art.ExternalKey(f.ArtUrl))" Size="44" /><span><b>@f.Title</b><small>@f.Artist@(f.Album.Length > 0 ? " · " + f.Album : "")</small><DownloadTag Session="Session" Artist="@f.Artist" Title="@f.Title" /></span><span class="q-time">@Time(f.DurationMs / 1000.0)</span></div>
@@ -720,7 +720,7 @@
         if (t.Path != waveFor) { waveFor = t.Path; try { await Js.InvokeVoidAsync("flacie.npWave", waveEl, "/api/wave?p=" + Uri.EscapeDataString(t.Path), ringEl, frameCv, frameEl); } catch (Exception) { } }
         // a new song: refresh whatever is showing
         if (infoFor != t.Path) { await LoadInfo(); _ = LoadRealAlbum(t); }
-        if (tab == "lyrics" && lyricsFor != t.Path) await LoadLyrics();
+        if (tab == "lyrics" && lyricsFor != LiveRadio.LyricsKey(t, onAir)) await LoadLyrics();
         // the highlight runs in the browser (flacie.js) off the audio clock itself, so it never trails the singer by a round trip
         var wantLyrics = tab == "lyrics" && lyrics is { Synced: true } ? t.Path : null;
         if (wantLyrics != lyricsPushed)
@@ -791,7 +791,7 @@
         if (LiveRadio.IsLive(t))
         {
             // live radio: the song on air's words, plain (owner, 13 Dec: "why no real cover or lyrics?")
-            if (onAir is not { Artist.Length: > 0 } oa) { lyrics = null; lyricsLoading = false; await InvokeAsync(StateHasChanged); return; }
+            if (onAir is not { Artist.Length: > 0 } oa) { lyricsFor = t.Path; lyrics = null; lyricsLoading = false; await InvokeAsync(StateHasChanged); return; }
             var song = OnAirTrack(oa);
             lyricsFor = song.Path; lyricsLoading = true; lyrics = null; lyricsPushed = null;
             await InvokeAsync(StateHasChanged);
@@ -828,7 +828,7 @@
     static async Task StopAura(IJSObjectReference a) { try { await a.InvokeVoidAsync("stop"); await a.DisposeAsync(); } catch (Exception) { } }
     void TimingDone(string _) => InvokeAsync(() =>
     {
-        if (Player.Current is not { } t || lyricsFor != t.Path) return;
+        if (Player.Current is not { } t || lyricsFor != LiveRadio.LyricsKey(t, onAir)) return;
         // lyrics made by ear just now for the song open with none
         if (lyrics is null && !lyricsLoading && Timing?.Made(Session, t) is { } made) { lyrics = made; auto = 0; lyricsPushed = null; StateHasChanged(); return; }
         if (lyrics is null) return;

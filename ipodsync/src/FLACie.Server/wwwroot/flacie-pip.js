@@ -111,7 +111,7 @@ window.flaciePip = (() => {
       const words = (meta.title || '').trim().split(/\s+/), last = words.length > 1 ? words.pop() : '';
       v.title.textContent = words.join(' ') + (last ? ' ' : ''); if (last) { const em = v.d.createElement('i'); em.textContent = last; v.title.append(em); }
       v.artist.textContent = meta.artist || '';
-      if (meta.art !== v.art) { v.art = meta.art; v.img.src = meta.art || ''; v.img.onload = () => paint(v, audio); v.img.style.visibility = meta.art ? 'visible' : 'hidden'; if (meta.art) window.flacie?.npAccent(v.d.body, meta.art); }
+      if (meta.art !== v.art) { v.art = meta.art; v.img.src = meta.art || ''; v.img.onload = () => paint(v, audio); v.img.onerror = () => { v.img.style.visibility = 'hidden'; }; v.img.style.visibility = meta.art ? 'visible' : 'hidden'; if (meta.art) window.flacie?.npAccent(v.d.body, meta.art); }
     }
     const b = bar();
     const path = b?.dataset.pipPath || '';

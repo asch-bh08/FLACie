@@ -171,7 +171,16 @@
             var now = id is null ? null : AppHost.Radio?.NowOn(id);
             // only a real cover; without one the bar keeps the station's logo, as Now Playing does (1a5: a lookup that found nothing drew the song's initials)
             var art = id is null ? null : AppHost.Radio?.NowArt(id);
-            if (now != liveNow || art != liveArt) { liveNow = now; liveArt = art; StateHasChanged(); }
+            if (now != liveNow || art != liveArt)
+            {
+                liveNow = now; liveArt = art; StateHasChanged();
+                // the mini player window and the lock screen show the song on air too, else the station (its logo when no cover)
+                if (cur is not null && id is not null)
+                {
+                    var pic = art is not null ? "/art/" + Uri.EscapeDataString(art) : LiveRadio.Logo(cur);
+                    _ = PageJs.InvokeVoidAsync("flacie.nowMeta", now is { Title.Length: > 0 } n ? n.Title : cur.Title, now is { Title.Length: > 0 } m ? (m.Artist.Length > 0 ? m.Artist : cur.Title) : cur.Artist, pic).AsTask();
+                }
+            }
         }), null, 1000, 8000);
         await base.OnInitializedAsync();
         var here = new Uri(Nav.Uri); lastPath = here.AbsolutePath + here.Query;

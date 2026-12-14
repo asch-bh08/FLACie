@@ -176,4 +176,19 @@ public class LiveRadioTests
         Assert.Null(LiveRadio.Logo(LiveRadio.AsTrack(st with { Favicon = "http://logos.test/kiss.png" })));   // never mixed content on the https page
         Assert.Null(LiveRadio.Logo(new Track("/music/a.flac", "A", "B", "C", "B", 1, 1, 1000, 0, Art.ExternalKey("https://logos.test/x.png"), 0, TrackSource.Nas)));   // not live
     }
+
+    // the lyrics on live radio belong to the song on air, not the station (owner, 14 Dec, a recording: the words flashed up once and vanished, as
+    // the player took them for another song's and asked again on every redraw)
+    [Fact]
+    public void Live_lyrics_are_the_song_on_airs_and_stay_put()
+    {
+        var st = new Track(LiveRadio.Prefix + "kiss", "KISS DANCE", "", "", "", 0, 0, 0, 0, null, 0, TrackSource.Cloud);
+        Assert.Equal(st.Path, LiveRadio.LyricsKey(st, null));
+        Assert.Equal(st.Path, LiveRadio.LyricsKey(st, ("", "")));
+        var song = LiveRadio.LyricsKey(st, ("Bob Sinclar", "World Hold On"));
+        Assert.Equal(LiveRadio.OnAirSong(("Bob Sinclar", "World Hold On")).Path, song);
+        Assert.Equal(song, LiveRadio.LyricsKey(st, ("Bob Sinclar", "World Hold On")));
+        var lib = new Track("/music/a.flac", "A", "B", "C", "B", 1, 1, 1000, 0, null, 0, TrackSource.Nas);
+        Assert.Equal(lib.Path, LiveRadio.LyricsKey(lib, ("X", "Y")));
+    }
 }

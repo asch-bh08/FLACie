@@ -182,6 +182,12 @@ public static class LiveRadio
             s.Favicon.Length > 0 ? Art.ExternalKey(s.Favicon) : null, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), TrackSource.Cloud, Genre: s.Tags.FirstOrDefault() ?? "");
 
     public static bool IsLive(Track t) => t.Path.StartsWith(Prefix, StringComparison.Ordinal);
+    /// <summary>The song on air as a song, for its lyrics (no file, no length: its words are shown plain).</summary>
+    public static Track OnAirSong((string Artist, string Title) a) => new("live:" + a.Artist + "|" + a.Title, a.Title, a.Artist, "", a.Artist, 0, 0, 0, 0, null, 0, TrackSource.Cloud);
+    /// <summary>Whose lyrics Now Playing shows: on live radio the song on air's (once its artist is known), else the track's own. Compared with the
+    /// lyrics loaded so they're asked for once per song, not on every redraw (owner, 14 Dec: on radio the words flashed up once and vanished).</summary>
+    public static string LyricsKey(Track t, (string Artist, string Title)? onAir) =>
+        IsLive(t) && onAir is { Artist.Length: > 0 } a ? OnAirSong(a).Path : t.Path;
 
     /// <summary>A live station's own logo address (https only), for the browser to show itself: the server's cover proxy only fetches music catalogs
     /// (owner, 13 Dec: "no cover"). Null for anything that isn't live radio or has no logo.</summary>

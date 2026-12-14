@@ -77,11 +77,14 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
     // the song on air per station, as its stream last said, turned the right way round by the catalog, with its cover (owner, 13 Dec: live radio
     // shows the song's cover, title and lyrics; "…": KISS sends "Title - Artist")
     readonly ConcurrentDictionary<string, (string Raw, string Artist, string Title, string? Art, DateTime At)> onAir = new();
+    // when each station's song changed (its stream named a new one): the song's start, for its lyrics' timing
+    readonly ConcurrentDictionary<string, DateTime> onAirSince = new();
     readonly ConcurrentDictionary<string, (string Artist, string Title, string? Art)> oriented = new();
     public WebCatalog? Catalog { get; set; }
     public void OnAir(string id, string raw)
     {
         if (onAir.TryGetValue(id, out var was) && was.Raw == raw) { onAir[id] = was with { At = DateTime.UtcNow }; return; }
+        onAirSince[id] = DateTime.UtcNow;
         var (a, b) = LiveRadio.SplitOnAir(raw);
         if (oriented.TryGetValue(raw, out var o)) { onAir[id] = (raw, o.Artist, o.Title, o.Art, DateTime.UtcNow); return; }
         // turned round at once when only the second part has an artist credit ("Song - Artist ft. X"); the catalog may correct it below
@@ -107,6 +110,12 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
     {
         if (onAir.TryGetValue(id, out var v) && DateTime.UtcNow - v.At < TimeSpan.FromMinutes(15)) return (v.Artist, v.Title);
         return Network(id) is { } n ? (n.Artist, n.Title) : null;
+    }
+    /// <summary>When the song on air started: the network's own time, else when the stream named it; null when unknown.</summary>
+    public DateTime? NowStart(string id)
+    {
+        if (onAir.TryGetValue(id, out var v) && DateTime.UtcNow - v.At < TimeSpan.FromMinutes(15)) return onAirSince.TryGetValue(id, out var at) ? at : null;
+        return Network(id) is { } n ? n.StartUtc : null;
     }
     /// <summary>The catalog's own address of that cover (the phone's lock screen and notification load it).</summary>
     public string? NowArtUrl(string id) => onAir.TryGetValue(id, out var v) && DateTime.UtcNow - v.At < TimeSpan.FromMinutes(15)

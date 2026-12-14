@@ -77,6 +77,8 @@ public interface IRadio
     LiveRadio.Station? Known(string id);
     /// <summary>The song on air on a live station that is playing through this server (artist may be ""); null when it hasn't said lately.</summary>
     (string Artist, string Title)? NowOn(string id);
+    /// <summary>When the song on air started (UTC), for its lyrics' timing; null when unknown.</summary>
+    DateTime? NowStart(string id) => null;
     /// <summary>The cover of the song on air (an art key); null until the catalog has found it.</summary>
     string? NowArt(string id);
     /// <summary>This account's saved live stations, newest first.</summary>

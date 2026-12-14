@@ -191,4 +191,18 @@ public class LiveRadioTests
         var lib = new Track("/music/a.flac", "A", "B", "C", "B", 1, 1, 1000, 0, null, 0, TrackSource.Nas);
         Assert.Equal(lib.Path, LiveRadio.LyricsKey(lib, ("X", "Y")));
     }
+
+    // live radio's lyrics lined up with the song (owner, 14 Dec: "…"): the song started on air at a known moment, the player
+    // is some seconds into its own stream; a line's time plus the shift is where it falls on the player's clock
+    [Fact]
+    public void Live_lyrics_shift_puts_the_song_start_on_the_players_clock()
+    {
+        var start = new DateTime(2026, 12, 14, 12, 0, 0, DateTimeKind.Utc);
+        // 30 s into the song, the player 100 s into its stream, no delay: the song began at the player's 70 s
+        Assert.Equal(70_000, LiveRadio.LyricShiftMs(100, start, start.AddSeconds(30), 0));
+        // the stream reaches us 5 s late: everything is heard 5 s later
+        Assert.Equal(75_000, LiveRadio.LyricShiftMs(100, start, start.AddSeconds(30), 5000));
+        // joined mid-song: the song began before the player's clock started
+        Assert.Equal(-20_000, LiveRadio.LyricShiftMs(10, start, start.AddSeconds(30), 0));
+    }
 }

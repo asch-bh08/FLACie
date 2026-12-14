@@ -1515,6 +1515,8 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
                 }))
                 add(MoreRow("Rate…", { GlyphIcon(Glyph.STAR, Modifier.size(24.dp), it) }, app.userData.rating(t).takeIf { it > 0 }?.let { RatingStore.label(it) } ?: "None", true, close { nav.sheet = ratingSheet(app, t) }))
                 if (djSongAvailable(app, t)) add(MoreRow("The DJ and this song…", { GlyphIcon(Glyph.DJ, Modifier.size(24.dp), it) }, null, true, close { nav.sheet = djSongSheet(app, t) }))
+                // the remix studio, as the song menu and the web's Now Playing menu have it (owner, 13 Dec, 1b0: "…")
+                if (RemixUi.available(app, t)) add(MoreRow("Make a version…", { GlyphIcon(Glyph.EQ, Modifier.size(24.dp), it) }, null, true, close { RemixUi.open(app, nav, t) }))
             }
             val songMore = buildList {
                 if (hiResAllowed(app, t)) add(MoreRow("✦ Hi-Res version…", { GlyphIcon(Glyph.IPOD, Modifier.size(24.dp), it) }, null, true, close { nav.sheet = hiResAsk(app, t) }))

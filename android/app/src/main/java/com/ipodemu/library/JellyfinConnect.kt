@@ -129,7 +129,8 @@ class JellyfinConnect(private val app: App) {
                     np?.optString("Id"), np?.optString("Name").orEmpty(), np?.optJSONArray("Artists")?.optString(0) ?: np?.optString("AlbumArtist").orEmpty(),
                     (ps?.optLong("PositionTicks") ?: 0) / 10_000, (np?.optLong("RunTimeTicks") ?: 0) / 10_000, ps?.optBoolean("IsPaused") ?: true,
                     q, q.indexOf(np?.optString("Id")).coerceAtLeast(0),
-                    artKey = np?.let { n -> artKeyOf(n) ?: ("jf" + n.optString("Id")) },   // the same rule as the listing: the album's picture, so the file is shared
+                    // the cover FLACie Web shows for it first (owner, 13 Dec, 1b3: one cover per song), else the same rule as the listing: the album's picture
+                    artKey = np?.let { n -> LibraryFixes.artFor(n.optString("Id")) ?: artKeyOf(n) ?: ("jf" + n.optString("Id")) },
                     deviceId = o.optString("DeviceId").takeIf { it.isNotBlank() },
                     lastSeen = try { java.time.Instant.parse(o.optString("LastActivityDate")).toEpochMilli() } catch (_: Exception) { 0L },
                 )

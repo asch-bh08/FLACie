@@ -24,3 +24,26 @@ class LibraryFixesTest {
         LibraryFixes.parse("""{"fixes":[],"hidden":[]}""")
     }
 }
+
+/** Owner, 13 Dec (1b3): "3 differnt cover arts" for one song: the "Listening on FLACie Web" card showed Jellyfin's picture, not the one FLACie Web shows. */
+class LibraryFixesArtTest {
+    @org.junit.Test fun anotherDevicesSongShowsTheCoverFlacieWebShows() {
+        LibraryFixes.parse("""{"fixes":[{"id":"877E7BB10EEC5EEF416C403EBB265F65","album":"Impossible","artKey":"exCover"}],"hidden":[]}""")
+        org.junit.Assert.assertEquals("exCover", LibraryFixes.artFor("877e7bb10eec5eef416c403ebb265f65"))
+        org.junit.Assert.assertNull(LibraryFixes.artFor("00000000000000000000000000000000"))
+        org.junit.Assert.assertNull(LibraryFixes.artFor(null))
+    }
+}
+
+/** Owner, 13 Dec (1b3): the phone showed "D.J.HITS VOL.5" and its cover for a song FLACie Web files under "Impossible": a song asked for by its id gets the fixes too. */
+class LibraryFixesOneSongTest {
+    @org.junit.Test fun aSongTakenByItsIdHasTheServersAlbumAndCover() {
+        LibraryFixes.parse("""{"fixes":[{"id":"877e7bb10eec5eef416c403ebb265f65","album":"Impossible","artKey":"exCover"}],"hidden":[]}""")
+        val raw = Track(path = "http://jf.invalid/Audio/877e7bb10eec5eef416c403ebb265f65/stream?static=true", title = "Impossible (Radio Edit)", artist = "Captain Hollywood Project",
+            album = "D.J.HITS VOL.5", albumArtist = "Various Artists", genre = "", trackNo = 2, discNo = 1, durationMs = 254_400, year = 1993, isMusic = true,
+            artKey = "jfOther", mtime = 0, size = 0, source = TrackSource.JELLYFIN)
+        val t = LibraryFixes.over(raw)
+        org.junit.Assert.assertEquals("Impossible", t.album)
+        org.junit.Assert.assertEquals("exCover", t.artKey)
+    }
+}

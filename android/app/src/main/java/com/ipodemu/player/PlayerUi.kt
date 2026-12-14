@@ -692,7 +692,9 @@ fun TrackRow(
         },
     ) { hi ->
         Column {
-            KitTxt(t.title, KitStyle.BODY, ipod = 16f, color = if (hi) Color.White else if (isCurrent) sc.accent else sc.onBg, weight = if (isCurrent) FontWeight.Bold else FontWeight.Medium, maxLines = if (full) 2 else 1)
+            // a long title wraps onto a second line, as the web's rows, rather than rolling sideways: caught mid-roll it read as cut and jumbled
+            // (owner, 14 Dec, a shot of Home's Up next: "…"); the artist line drops the album when it won't fit
+            KitTxt(t.title, KitStyle.BODY, ipod = 16f, color = if (hi) Color.White else if (isCurrent) sc.accent else sc.onBg, weight = if (isCurrent) FontWeight.Bold else FontWeight.Medium, maxLines = 2)
             // search rows say what they are first ("Song · …"), as on the web (owner, 7 Nov: "…")
             // too long for the row even a little smaller: the album goes whole and the artist stays (owner, 7 Dec: artist names were cut with "…")
             var dropAlbum by remember(t.path, kind) { mutableStateOf(false) }

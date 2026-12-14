@@ -72,7 +72,7 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
         foreach (var st in list) known.TryAdd(st.Id, st);   // a saved station plays after a restart without the directory being asked again
         return list;
     }
-    public void SetSaved(UserSession s, LiveRadio.Station st, bool on) { known.TryAdd(st.Id, st); Saved?.Set(s.Id, st, on); }
+    public void SetSaved(UserSession s, LiveRadio.Station st, bool on) { known.TryAdd(st.Id, st); Saved?.Set(s.Id, st, on); s.StationsChanged(); }
 
     // the song on air per station, as its stream last said, turned the right way round by the catalog, with its cover (owner, 13 Dec: live radio
     // shows the song's cover, title and lyrics; "…": KISS sends "Title - Artist")
@@ -108,7 +108,9 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
     /// (KISS: StreamTitle='') takes its network's now-playing list instead, only while that song is on (queue 1a9a).</summary>
     public (string Artist, string Title)? NowOn(string id)
     {
-        if (onAir.TryGetValue(id, out var v) && DateTime.UtcNow - v.At < TimeSpan.FromMinutes(15)) return (v.Artist, v.Title);
+        // the stream's words, turned round when the station's network names the same song the other way (KISS sends "Title - Artist"; owner, 14 Dec)
+        if (onAir.TryGetValue(id, out var v) && DateTime.UtcNow - v.At < TimeSpan.FromMinutes(15))
+            return LiveRadio.ByNetwork((v.Artist, v.Title), Network(id) is { } nw ? (nw.Artist, nw.Title) : null);
         return Network(id) is { } n ? (n.Artist, n.Title) : null;
     }
     /// <summary>When the song on air started: the network's own time, else when the stream named it; null when unknown.</summary>

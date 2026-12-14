@@ -207,6 +207,9 @@ test('live radio: the heart favourites the station from a little menu', async ({
   await expect(heart).toBeVisible({ timeout: 15_000 });
   await heart.click();
   const menu = page.getByRole('menu', { name: 'Favourite' });
+  // the test server keeps favourites between runs: start from not saved
+  const off = menu.getByRole('menuitem', { name: /Remove the station/ });
+  if (await off.isVisible()) { await off.click(); await expect(heart).not.toHaveClass(/on/); await heart.click(); }
   await expect(menu.getByRole('menuitem', { name: /Favourite this station/ })).toBeVisible();
   await expect(menu.getByRole('menuitem', { name: /this song/ })).toHaveCount(0);
   await menu.getByRole('menuitem', { name: /Favourite this station/ }).click();

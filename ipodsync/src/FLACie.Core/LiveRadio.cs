@@ -94,6 +94,15 @@ public static class LiveRadio
         if (Credit(sent.B) && !Credit(sent.A)) return (sent.B, sent.A, null);
         return (sent.A, sent.B, null);
     }
+    /// <summary>The song on air in its network's order (artist, title) when the network names the same song the other way round; else as it was.
+    /// The network's spelling is kept for the artist ("&" for "and").</summary>
+    public static (string Artist, string Title) ByNetwork((string Artist, string Title) mine, (string Artist, string Title)? net)
+    {
+        static string K(string x) => string.Join(' ', SearchRank.Words(x.Replace("&", " and ")));
+        if (net is not { } n || n.Artist.Length == 0) return mine;
+        if (K(mine.Artist) == K(n.Title) && K(mine.Title) == K(n.Artist)) return (n.Artist, n.Title);
+        return mine;
+    }
     static readonly System.Text.RegularExpressions.Regex credit = new(@"\s(ft\.?|feat\.?|featuring|&|x|vs\.?)\s", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
     /// <summary>A name with an artist credit in it ("A ft. B", "A feat. B", "A & B", "A x B", "A vs B").</summary>
     static bool Credit(string s) => credit.IsMatch(s);

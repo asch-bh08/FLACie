@@ -1,8 +1,8 @@
 import { test, expect, Page } from '@playwright/test';
 import { setupDone } from './setup-done';
 
-// Every list inside a page opens a bit at a time (owner, 14 Dec: "…"): Home's
-// Up next shows three of its forty, then Show more (6), Show even more (12, 24), Show all 40.
+// Every list inside a page opens a bit at a time (owner, 14 Dec: "…"),
+// except Home's Up next, which fills its block (15 Dec).
 async function signIn(page: Page) {
   await page.goto('/login');
   await page.locator('#jf-form summary').click();
@@ -15,12 +15,8 @@ async function signIn(page: Page) {
   if (new URL(page.url()).pathname === '/') await setupDone(page);
 }
 
-test('Home\'s Up next opens three, then more, even more, all', async ({ page }) => {
-  test.setTimeout(120_000);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await signIn(page);
-  await page.goto('/songs');
-  await page.locator('.tracks .track-main').nth(4).click();
+async function playThenHome(page: Page, play: () => Promise<void>) {
+  await play();
   await expect(page.locator('.player')).toHaveCount(1, { timeout: 20_000 });
   const close = page.getByRole('button', { name: 'Close Now Playing' });
   if (await close.waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false)) await close.click();
@@ -28,17 +24,41 @@ test('Home\'s Up next opens three, then more, even more, all', async ({ page }) 
   await page.waitForTimeout(2500);
   const back = page.locator('.htri-back-now');
   if (await back.count()) await back.first().click().catch(() => {});
-  const rows = page.locator('.htri-queue li.track');
-  await expect(rows.first()).toBeVisible({ timeout: 10_000 });
-  const total = Number((await page.locator('.htri-list-head').first().innerText()).replace(/\D+/g, ''));
-  expect(total).toBeGreaterThan(20);
-  await expect(rows).toHaveCount(3);
-  const more = page.locator('.htri-more');
-  await expect(more).toHaveText('Show more');
-  await more.click(); await expect(rows).toHaveCount(6);
-  await expect(more).toHaveText('Show even more');
-  await more.click(); await expect(rows).toHaveCount(12);
-  for (let n = 12; n < total; ) { const next = n * 2 >= total - 2 ? total : n * 2; await more.click(); await expect(rows).toHaveCount(next); n = next; }
-  await expect(rows).toHaveCount(total);
-  await expect(more).toHaveCount(0);
+}
+
+// Home's Up next is the exception (owner, 15 Dec: "…"): every song, the card scrolls, no Show more
+for (const [w, h] of [[1440, 900], [390, 844]] as const) {
+  test(`Home's Up next shows every song and scrolls, no Show more (${w}x${h})`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: w, height: h });
+    await signIn(page);
+    await playThenHome(page, async () => { await page.goto('/songs'); await page.locator('.tracks .track-main').nth(4).click(); });
+    const rows = page.locator('.htri-queue li.track');
+    await expect(rows.first()).toBeVisible({ timeout: 10_000 });
+    const total = Number((await page.locator('.htri-list-head').first().innerText()).replace(/\D+/g, ''));
+    expect(total).toBeGreaterThan(20);
+    await expect(rows).toHaveCount(total);
+    await expect(page.locator('.htri-more')).toHaveCount(0);
+    // it scrolls inside its block rather than making the page 40 songs long
+    const scrolls = await page.locator('.htri-queue').evaluate((ol) => {
+      for (let e: HTMLElement | null = ol as HTMLElement; e && e !== document.body; e = e.parentElement) {
+        const o = getComputedStyle(e).overflowY; if ((o === 'auto' || o === 'scroll') && e.scrollHeight > e.clientHeight + 20) return true; }
+      return false; });
+    expect(scrolls).toBe(true);
+  });
+}
+
+// a song on its own (from Search, or an album's last): nothing is queued, so Home lists what Autoplay plays next (owner, 15 Dec: "…")
+test('Home shows Autoplay\'s next songs when nothing is queued', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await playThenHome(page, async () => {
+    const top = page.locator('section[aria-label="Top result"]', { hasText: 'Velvet 1' });
+    await expect(async () => { await page.goto('/search?q=Velvet%201'); await expect(top).toBeVisible({ timeout: 8000 }); }).toPass({ timeout: 40_000 });
+    await top.getByRole('button', { name: /^Play/ }).first().click();
+  });
+  await expect(page.locator('.htri-list-head', { hasText: /Autoplay/ })).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('.htri-queue li.track').first()).toBeVisible();
 });
+

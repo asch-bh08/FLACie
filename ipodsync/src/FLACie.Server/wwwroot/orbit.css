@@ -1253,3 +1253,6 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 .htri-col .track-main { gap: 10px; }
 /* the dial's big cover keeps its play mark but not its name: the middle has the name in full (it was cut on the cover, "Gym M") */
 .htri-dial .odial-label-text { visibility: hidden; }
+/* Home's Up next: every song, scrolling inside its card (owner, 15 Dec: "…"). A PC's column already scrolls on
+   its own; stacked on a phone or tablet the list keeps to about half the screen and scrolls there */
+@media (max-width: 1199px) { .htri-queue { max-height: min(52vh, 460px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; } }

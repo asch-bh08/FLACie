@@ -1,0 +1,127 @@
+@* The one row of buttons on album, playlist, artist and favourites (owner, 14 Dec, queue 1j7: "il iked this stile but with the mini ...
+   popuo so yes build it"): Play, Shuffle, Radio, Download, More, the same five in the same places on every page, each with its word under it,
+   in the cover's colours (--np-accent, set on the page's header). Everything else a page has sits in More: a small card under the button. *@
+@inherits UserComponent
+@inject Sharing Sharing
+@inject Toasts Toast
+<div class="page-buttons" role="group" aria-label="Page buttons" @onkeydown="Key">
+    <button class="pb-play" @onclick="() => Player.PlayInOrder(Songs, Context, ContextId)" disabled="@(Songs.Count == 0)" aria-label="Play" title="Play"><Icon Name="play" Size="22" /><span>Play</span></button>
+    <button class="pb-sq" @onclick="() => Player.ShuffleAll(Songs, Context, ContextId)" disabled="@(Songs.Count == 0)" aria-label="Shuffle" title="Shuffle"><Icon Name="shuffle" Size="22" /><i>Shuffle</i></button>
+    <button class="pb-sq" @onclick="Radio" disabled="@(RadioFrom.Length == 0 || busy)" aria-label="Radio" title="Radio from this"><Icon Name="radio" Size="22" /><i>Radio</i></button>
+    @{ var all = Have >= Of; }
+    <button class="@($"pb-sq pb-dl {(all ? "done" : "")}")" @onclick="Fetch" disabled="@(all || OnDownload is null)" aria-label="@(all ? "Download: all in your library" : $"Download: {Have} of {Of} in your library")" title="@(all ? "All in your library" : "Get the missing songs")">
+        @* the ring fills with the songs already in the library; a tick when they all are *@
+        <svg class="pb-ring" viewBox="0 0 36 36" aria-hidden="true"><circle class="bg" cx="18" cy="18" r="15.5" />@if (Of > 0 && Have > 0) { <circle class="fg" cx="18" cy="18" r="15.5" stroke-dasharray="@($"{Ring(Have, Of)} 100")" pathLength="100" /> }</svg>
+        <Icon Name="@(all ? "check" : "download")" Size="16" />
+        <i>@(all ? "Got all" : Have > 0 ? $"{Have} of {Of}" : "Download")</i>
+    </button>
+    <span class="pb-more">
+        <button class="@($"pb-sq {(open ? "on" : "")}")" @onclick="Toggle" aria-label="More" title="More" aria-haspopup="menu" aria-expanded="@(open ? "true" : "false")"><Icon Name="more" Size="22" /><i>More</i></button>
+        @if (open)
+        {
+            <div class="pb-menu" role="menu" aria-label="More">
+                @if (asking is { } a)
+                {
+                    <p class="pb-ask" role="alert">@a.Ask</p>
+                    <button role="menuitem" class="danger" @onclick="() => Run(a, true)"><Icon Name="@a.Icon" Size="18" />@a.Word</button>
+                    <button role="menuitem" @onclick="() => asking = null"><Icon Name="back" Size="18" />Keep it</button>
+                }
+                else if (picking)
+                {
+                    <button role="menuitem" @onclick="() => picking = false"><Icon Name="back" Size="18" />Add to a playlist</button>
+                    @foreach (var p in Session.Playlists.Where(p => p.Id != NotInto))
+                    {
+                        <button role="menuitem" @onclick="() => AddAll(p)"><Icon Name="playlists" Size="18" />@p.Name</button>
+                    }
+                }
+                else
+                {
+                    @foreach (var it in Items)
+                    {
+                        @if (it.Word == "-") { <hr /> }
+                        else { <button role="menuitem" class="@(it.Danger ? "danger" : "")" @onclick="() => Run(it, false)"><Icon Name="@it.Icon" Size="18" />@it.Word</button> }
+                    }
+                    <button role="menuitem" @onclick='() => Close(() => Sharing.ShareAsync(Session, "playlist", Context, Songs))'><Icon Name="share" Size="18" />Share</button>
+                    <button role="menuitem" @onclick="PlayNext"><Icon Name="queue" Size="18" />Play next</button>
+                    <button role="menuitem" @onclick="AddLast"><Icon Name="plus" Size="18" />Add to queue</button>
+                    @if (Session.Playlists.Any(p => p.Id != NotInto)) { <button role="menuitem" @onclick="() => picking = true"><Icon Name="playlists" Size="18" />Add to a playlist</button> }
+                    @foreach (var it in After)
+                    {
+                        @if (it.Word == "-") { <hr /> }
+                        else { <button role="menuitem" class="@(it.Danger ? "danger" : "")" @onclick="() => Run(it, false)"><Icon Name="@it.Icon" Size="18" />@it.Word</button> }
+                    }
+                }
+            </div>
+        }
+    </span>
+</div>
+@code {
+    /// <summary>One choice in More: its icon, its word, what it does; [Ask] makes it ask first ("Delete “x”?"); a word of "-" is a thin line.</summary>
+    public sealed record Item(string Icon, string Word, Func<Task> Do, bool Danger = false, string? Ask = null);
+
+    [Parameter] public IReadOnlyList<Track> Songs { get; set; } = [];
+    [Parameter] public string Context { get; set; } = "";
+    [Parameter] public string? ContextId { get; set; }
+    /// <summary>What Radio starts from (an album or artist name); empty hides nothing but makes Radio do nothing.</summary>
+    [Parameter] public string RadioFrom { get; set; } = "";
+    /// <summary>How many of the page's songs are in the library, out of how many: the Download ring.</summary>
+    [Parameter] public int Have { get; set; }
+    [Parameter] public int Of { get; set; }
+    /// <summary>Gets the missing songs; null when this page can't.</summary>
+    [Parameter] public Func<Task>? OnDownload { get; set; }
+    /// <summary>The page's own choices at the top of More (a playlist's DJ and Edit).</summary>
+    [Parameter] public IReadOnlyList<Item> Items { get; set; } = [];
+    /// <summary>The page's own choices at the bottom of More, under a line (Rename, Delete, Go to the artist, Follow).</summary>
+    [Parameter] public IReadOnlyList<Item> After { get; set; } = [];
+    /// <summary>A playlist's own id, so Add to a playlist doesn't offer the playlist itself.</summary>
+    [Parameter] public string? NotInto { get; set; }
+
+    bool open, picking, busy;
+    Item? asking;
+
+    static string Ring(int have, int of) => (Math.Clamp(have / (double)of, 0, 1) * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+    void Toggle() { open = !open; picking = false; asking = null; }
+    void Key(KeyboardEventArgs e) { if (e.Key == "Escape") { open = false; picking = false; asking = null; } }
+    async Task Close(Func<Task> then) { open = false; picking = false; asking = null; await then(); }
+    async Task Run(Item it, bool sure)
+    {
+        if (it.Ask is not null && !sure) { asking = it; return; }
+        await Close(it.Do);
+    }
+    async Task Fetch() { if (OnDownload is { } d) await d(); }
+    Task PlayNext()
+    {
+        // the first song plays next, the rest straight after it, in order
+        foreach (var t in Songs.Reverse()) Player.PlayNext(t);
+        Toast.Show(Songs.Count == 1 ? $"“{Songs[0].Title}” plays next" : $"{Context} plays next");
+        return Close(() => Task.CompletedTask);
+    }
+    Task AddLast()
+    {
+        foreach (var t in Songs) Player.AddToQueue(t);
+        Toast.Show($"Added {Context} to the queue");
+        return Close(() => Task.CompletedTask);
+    }
+    Task AddAll(FLACie.Core.Playlist p)
+    {
+        var n = Songs.Count(t => Session.AddToPlaylist(p.Id, t) == UserSession.PlaylistAdd.Added);
+        if (n > 0) SaveProfile();
+        Toast.Show(n == 0 ? $"They're all in {p.Name} already" : $"Added {n} song{(n == 1 ? "" : "s")} to {p.Name}");
+        return Close(() => Task.CompletedTask);
+    }
+    async Task Radio()
+    {
+        // the first station made from this album or artist, songs from the library only (the Radio page offers the rest)
+        if (AppHost.Radio is not { } r || RadioFrom.Length == 0) return;
+        busy = true;
+        try
+        {
+            var st = (await r.Themed(Session, Lib, RadioFrom, CancellationToken.None)).FirstOrDefault();
+            var q = st is null ? [] : RadioStations.Queue(st.Songs, (t, a) => Lib.Find(t, a), true);
+            if (q.Count > 0) { await Player.Play(q, 0, st!.Name); Toast.Show($"Radio from {Context}"); }
+            else Toast.Show($"No radio for {Context} yet", warn: true);
+        }
+        catch (Exception) { Toast.Show("Radio isn't answering", warn: true); }
+        finally { busy = false; }
+    }
+}

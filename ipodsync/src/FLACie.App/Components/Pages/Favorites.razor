@@ -28,23 +28,11 @@
                 <div><dt>Hi-Res</dt><dd>@tracks.Count(t => QuickFormats.Of(t) == "HI-RES")</dd></div>
             </dl>
         }
-        <div class="chips">
-            <button class="btn primary pl-play" @onclick='() => Player.PlayInOrder(tracks, "Favourites")' disabled="@(tracks.Count == 0)" aria-label="Play" title="Play"><Icon Name="play" Size="26" /><span class="pc-word">Play</span></button>
-            <button class="btn pl-shuffle" @onclick='() => Player.ShuffleAll(tracks, "Favourites")' disabled="@(tracks.Count == 0)" aria-label="Shuffle" title="Shuffle" data-word="Shuffle"><Icon Name="shuffle" Size="22" /></button>
-            <button class="btn pl-icon" disabled="@(tracks.Count == 0)" @onclick='() => Sharing.ShareAsync(Session, "playlist", "Favourites", tracks)' aria-label="Share" title="Share" data-word="Share"><Icon Name="share" Size="22" /></button>
-            @if (Session.Favorites.Count > 0)
-            {
-                <div class="pl-tools">
-                @if (confirmClear)
-                {
-                    <Slot Class="btn danger pl-slot" OnClick="Clear" Icon="x" Label="Clear all" Title="Clear all favourites?" />
-                    <Slot Class="btn pl-tool pl-slot" OnClick="() => confirmClear = false" Icon="check" Label="Keep them" />
-                }
-                @* a quiet word apart from Play and Shuffle, never a main button one slip away (owner, 30 Nov); it still asks before it clears *@
-                else { <button class="btn pl-icon pl-tool fav-clear" @onclick="() => confirmClear = true" aria-label="Clear all favourites" title="Clear all" data-word="Clear all"><Icon Name="x" Size="22" /></button> }
-                </div>
-            }
-        </div>
+        @{
+            // clearing every favourite stays a quiet choice that asks first (owner, 30 Nov), now at the bottom of More
+            var favAfter = Session.Favorites.Count == 0 ? new List<PageButtons.Item>() : new List<PageButtons.Item> { new("-", "-", () => Task.CompletedTask), new("x", "Clear all favourites", () => { Clear(); return Task.CompletedTask; }, Danger: true, Ask: "Clear all favourites?") };
+        }
+        <PageButtons Songs="tracks" Context="Favourites" RadioFrom="@(tracks.FirstOrDefault()?.Artist ?? "")" Have="tracks.Count" Of="tracks.Count" After="favAfter" />
     </div>
 </header>
 <div class="pl-main">

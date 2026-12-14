@@ -85,3 +85,7 @@ html body main.content > .detail-head.page-c .detail-facts { font-family: var(--
   html body main.content > .detail-head.page-c .detail-actions { gap: 8px; }
   html body main.content > .detail-head.page-c .detail-actions .detail-play { width: auto !important; min-width: 96px !important; max-width: 132px; flex: 1 1 96px !important; }
 }
+/* an artist keeps the round photo on a PC (how an artist is told apart from an album); on a phone it fills the top like the phone app's */
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
+  html body main.content > .detail-head.page-c .cover.detail-cover.round, html body main.content > .detail-head.page-c .cover.detail-cover.round img { border-radius: 50% !important; }
+}

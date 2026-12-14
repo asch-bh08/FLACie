@@ -4321,6 +4321,7 @@ internal fun missingPlaces(tracks: List<Track>, missing: List<com.ipodemu.librar
 
 /** A hand-made playlist's edit page (owner, 26 Nov: a page of its own, just the songs and their options): its name to rename, then every song
  *  full width with download, remove and a ≡ handle to drag it to a new place (saved when it is let go). */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun EditPlaylistScreen(id: String, nav: PlayerNav, snap: PlayerSnap) {
     val app = LocalApp.current
@@ -4349,29 +4350,30 @@ private fun EditPlaylistScreen(id: String, nav: PlayerNav, snap: PlayerSnap) {
         if (pl == null) { EmptyState("This playlist isn't there any more.", glyph = Glyph.LIST, detail = "It may have been deleted on another device."); return@Column }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 4.dp, bottom = 24.dp)) {
             item(key = "name") {
-                Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, bottom = 8.dp).clip(RoundedCornerShape(14.dp)).clickable {
-                    nav.nameDialogRename = pl.name; nav.nameDialog = { n -> ud.rename(id, n) }
-                }.padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                // the web's Edit page, without its separate header card (owner, 13 Dec, 1b7: "…"): the name and its note on the page, Rename the web's pencil button beside them
+                Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, bottom = 8.dp).padding(horizontal = 4.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.weight(1f)) {
-                        KitTxt(pl.name, KitStyle.SECTION, ipod = 20f, weight = FontWeight.SemiBold, maxLines = 2)
-                        KitTxt("${tracks.size} songs · hold ≡ and drag to move a song", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim)
+                        KitTxt(pl.name, KitStyle.SECTION, ipod = 20f, weight = FontWeight.SemiBold, maxLines = 3)
+                        KitTxt("${songCount(tracks.size)} · hold ≡ and drag to move a song", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 3)
                     }
-                    KitTxt("Rename", KitStyle.SMALL, ipod = 14f, color = sc.accent, weight = FontWeight.SemiBold)
+                    SmallButton("Rename", { nav.nameDialogRename = pl.name; nav.nameDialog = { n -> ud.rename(id, n) } }, icon = Glyph.PENCIL)
                 }
             }
             // the playlist's own settings and actions, which used to hide behind More on its page
             item(key = "opts") {
                 Column(Modifier.padding(start = 4.dp, end = 8.dp, bottom = 12.dp)) {
                     if (tracks.isNotEmpty()) KeepNewSongsSwitch(tracks, id)
-                    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         DesignChip("Remove duplicates", false, {
                             val n = ud.removeDuplicates(id) { p -> lib.resolve(p, ud.meta[p])?.matchKey ?: p }
                             app.ui.say(if (n == 0) "No duplicates in this playlist" else "Removed $n duplicate${if (n == 1) "" else "s"}", warn = n == 0)
                         }, icon = Glyph.CHECK)
-                        DesignChip("Delete playlist", false, {
+                        // red, as the web's: the one button here that can't be taken back
+                        SmallButton("Delete playlist", {
                             nav.sheet = SheetSpec("Delete “${pl.name}”?", "${tracks.size} songs. This can't be undone here.", listOf(
                                 SheetItem("Delete", Glyph.CLOSE) { ud.deletePlaylist(id); nav.pop(); nav.pop() }, SheetItem("Keep it", Glyph.CHECK) { }))
-                        }, icon = Glyph.CLOSE)
+                        }, icon = Glyph.CLOSE, tint = LiveRed)
                     }
                 }
             }
@@ -4389,16 +4391,20 @@ private fun EditPlaylistScreen(id: String, nav: PlayerNav, snap: PlayerSnap) {
                 // the kit's song row: a 52 cover, the title over artist · album (as the web's Edit page); dragging lifts it (bigger, a shadow)
                 Row(Modifier.fillMaxWidth().zIndex(if (dragging) 1f else 0f)
                     .graphicsLayer { translationY = if (dragging) dragDy else 0f; shadowElevation = if (dragging) 24f else 0f; val s = if (dragging) 1.02f else 1f; scaleX = s; scaleY = s }
-                    .background(if (dragging) sc.onBg.copy(alpha = .1f) else Color.Transparent, RoundedCornerShape(Kit.rButtonSmall))
+                    // the songs sit in one rounded card with a thin line between them, as the web's Edit list
+                    .padding(end = 8.dp)
+                    .background(if (dragging) sc.onBg.copy(alpha = .14f) else sc.onBg.copy(alpha = .05f),
+                        when { order.size == 1 -> RoundedCornerShape(18.dp); i == 0 -> RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp); i == order.lastIndex -> RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp); else -> RoundedCornerShape(0.dp) })
+                    .drawBehind { if (i > 0 && !dragging) drawLine(sc.onBg.copy(alpha = .08f), androidx.compose.ui.geometry.Offset(12.dp.toPx(), 0f), androidx.compose.ui.geometry.Offset(size.width - 12.dp.toPx(), 0f), 1.dp.toPx()) }
                     .onSizeChanged { rowH = it.height.toFloat() }
                     .semantics { customActions = listOfNotNull(
                         if (i > 0) androidx.compose.ui.semantics.CustomAccessibilityAction("Move up") { step(-1) } else null,
                         if (i < order.lastIndex) androidx.compose.ui.semantics.CustomAccessibilityAction("Move down") { step(1) } else null) }
-                    .padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    .padding(start = 10.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     ArtImage(t.artKey, Modifier.size(52.dp), corner = 10.dp)
                     Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                         KitTxt(t.title, KitStyle.BODY, ipod = 16f, weight = FontWeight.SemiBold, maxLines = 1)
-                        KitTxt(listOf(t.artist, t.album).filter { it.isNotBlank() }.joinToString(" · "), KitStyle.SMALL, ipod = 14f, color = sc.onBgDim, maxLines = 1)
+                        KitTxt(listOf(t.artist, t.album).filter { it.isNotBlank() }.joinToString(" · "), KitStyle.SMALL, ipod = 14f, color = sc.onBgDim, maxLines = 2)
                     }
                     PlaylistEditButtons(downloaded = done, handle = Modifier.pointerInput(k) {
                         detectDragGestures(

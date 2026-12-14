@@ -134,7 +134,7 @@ Read this first in every session, on either account. It is the one list. The det
   cuts the colour at top and bottom like the notifactipn bar and home button bar"
   So: phone NP: (a) rework the top tab strip (mockup first: it repeats the bottom buttons); (b) the background visualiser should look like the web's
   (the drifting glows); (c) the colour stops at the status bar and the gesture bar: draw edge to edge behind them.
-- [ ] **1k5 BUG** (owner, 15 Dec ~21:55, after I said 1f1 was done): "nah it isnt bro it snaps ike down one side wierdlry"
+- [ ] **1k5 BUG** [WEB DONE + LIVE cb85cefe; phone written, in the next beta] (owner, 15 Dec ~21:55, after I said 1f1 was done): "nah it isnt bro it snaps ike down one side wierdlry"
   So: pulling the bar back out of the chip still doesn't follow the finger/mouse: it snaps, and comes down from one side oddly (not straight down
   under the finger). Check web and phone; ask which one if unclear. TDD + a screen recording/frames to see the motion.
 - [ ] **1k6** (owner, 15 Dec ~22:00, a shot of the WEB Home dial, Playlists 8/8, the pick big in the middle): "and on nwoaplying on phoen make this
@@ -150,7 +150,7 @@ Read this first in every session, on either account. It is the one list. The det
   Plus (owner, ~23:55): "evrything feels smaller"
   Found (14 Dec ~00:05): no size change in the code since 29 Nov (PC shots match; bar 96 px, Pause 64x48 at 1920). The owner's shot is ~85% of that
   and Brave shows its zoom magnifier in the address bar, so the tab is likely zoomed out (Ctrl+0 resets). Told the owner.
-- [ ] **1j7 DECISION: BUILD** (owner, 14 Dec ~22:55, a shot of the "pages with the tidy buttons, full" mockup, playlist page and its More sheet): "il iked this stile but with the mini ... popuo so yes build it"
+- [ ] **1j7 DECISION: BUILD** [WEB DONE + LIVE cb85cefe 15 Dec; phone still to do] (owner, 14 Dec ~22:55, a shot of the "pages with the tidy buttons, full" mockup, playlist page and its More sheet): "il iked this stile but with the mini ... popuo so yes build it"
   So: build the tidy pages in the style of https://claude.ai/artifact/CC1uRZgm9o9RPVmU6tgLPH (one row Play/Shuffle/Radio/Offline-ring/More, words under, buttons in the cover's colour, Play filled) but More opens the small card popup (mockup C), not the bottom sheet. Together with the new page designs (1i8 "build all of it"). Web first, then phone.
 - [x] **1j6** [DONE: mockup steps, ended in the 1j7 pick] [22:50: finished-pages mockup republished (same link https://claude.ai/artifact/LmHf1C7YWx3GWoLJ2WUXJ9): new album/playlist/artist/favourites designs now with the tidy row (Play, Shuffle, Radio, Download/Offline, More, words under) + C card menu; extra phone frame with More open; phone search bar on top; PC gets worded buttons. Waits for OK] (owner, 14 Dec ~22:40, on the real-pages buttons mockup): "i need the new palytiust and alumb in there thouh"
   So: the mockup must show the NEW album and playlist page designs (from the finished-pages mockup) with the tidy row and the C More menu, not today's pages.

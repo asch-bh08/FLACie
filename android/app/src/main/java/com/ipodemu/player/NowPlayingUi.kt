@@ -461,10 +461,8 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
             .semantics { this.customActions = listOf(androidx.compose.ui.semantics.CustomAccessibilityAction("Tuck the bar away") { app.ui.tuckMini(true); true }) }
             .clickable { nav.openNowPlayingFrom(here) }
     ) {
-        Row(Modifier.fillMaxSize().padding(start = 2.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            // the ✕ is back (owner, 13 Dec: "where's the x gone"), at the left end, away from the playback controls (owner, 7 Dec: "move the X to
-            // the other side"): it tucks the bar into the song's chip at the top, as the swipe (kept) does; pulling the chip down brings it back
-            IconAction(Glyph.CLOSE, "Tuck the bar away", { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); app.ui.tuckMini(true) }, tint = sc.onBgDim, size = if (fit.compact) 30.dp else 34.dp, iconScale = .42f)
+        Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            // (no ✕: owner, 7 Dec and again 14 Dec "remove it / keep swiping"; TalkBack gets "Tuck the bar away" as an action of the bar instead)
             ArtImage(t.artKey, Modifier.size(if (fit.compact) 40.dp else if (short) 44.dp else 50.dp).sharedCover(nav.coverFrom == null).popIn(t.path, 0.7f), thumb = true, corner = 10.dp)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 SerifTitle(t.title, size = fit.titleSp)

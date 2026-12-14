@@ -233,21 +233,27 @@ fun NowChip(snap: PlayerSnap, nav: PlayerNav?, modifier: Modifier = Modifier) {
     // Now Playing grows out of the chip too (owner, 13 Dec, motion pick 1B)
     val here = rememberSpot()
     // pull the chip down and the bar comes back out after the finger (owner, 13 Dec: "I also want to be able to drag the now playing back"):
-    // past 60 dp, or a flick, and the bar is back; else the chip springs home. A tap and a hold stay the chip's own
+    // the chip stays under the finger the whole way to where the bar sits (owner, 14 Dec: "drag back all the way not just drag and snap"); let
+    // go past a third of the way, or flick, and it snaps on into the bar, else it springs home. A tap and a hold stay the chip's own
     val pull = remember { androidx.compose.animation.core.Animatable(0f) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val density = androidx.compose.ui.platform.LocalDensity.current
+    // how far the bar sits below the chip: the screen less the chip's row at the top and the bar with the tabs under it
+    val room = with(density) { (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp - 220.dp).coerceAtLeast(160.dp).toPx() }
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.height(40.dp)
-        .graphicsLayer { translationY = pull.value; val g = 1f + (pull.value / density.density).coerceAtMost(120f) / 600f; scaleX = g; scaleY = g }
+        .graphicsLayer { translationY = pull.value; val g = 1f + .25f * pull.value / room; scaleX = g; scaleY = g }
         .pointerInput(Unit) {
             val tracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
             detectVerticalDragGestures(
                 onDragStart = { tracker.resetTracking() },
-                onVerticalDrag = { ch, dy -> tracker.addPosition(ch.uptimeMillis, ch.position); ch.consume(); scope.launch { pull.snapTo((pull.value + dy).coerceAtLeast(0f).let { if (it > 120.dp.toPx()) 120.dp.toPx() + (it - 120.dp.toPx()) * .3f else it }) } },
+                onVerticalDrag = { ch, dy -> tracker.addPosition(ch.uptimeMillis, ch.position); ch.consume(); scope.launch { pull.snapTo((pull.value + dy).coerceIn(0f, room)) } },
                 onDragEnd = {
-                    val back = pull.value > 60.dp.toPx() || (tracker.calculateVelocity().y > 1200f && pull.value > 24.dp.toPx())
-                    if (back) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); app.ui.tuckMini(false) }
-                    scope.launch { pull.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = .6f, stiffness = 380f)) }
+                    val back = pull.value > room / 3 || (tracker.calculateVelocity().y > 1200f && pull.value > 24.dp.toPx())
+                    if (back) scope.launch {
+                        // on into the bar's place, then the bar is back
+                        pull.animateTo(room, androidx.compose.animation.core.tween(200))
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress); app.ui.tuckMini(false); pull.snapTo(0f)
+                    } else scope.launch { pull.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = .6f, stiffness = 380f)) }
                 },
                 onDragCancel = { scope.launch { pull.animateTo(0f) } })
         }

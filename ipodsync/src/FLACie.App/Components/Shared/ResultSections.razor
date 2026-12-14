@@ -54,7 +54,7 @@
         ? FLACie.Core.SearchLayout.CatalogTop(q, best?.Title, CatalogTitles, best is not null && Session.IsOwnSong(best), CatalogArtists, best?.Artist) : null;
     if (catHero is not null) heroSong = null;
     heroArtKey = heroSong is not null && only == "" ? Art.KeyFor(heroSong) : null;
-    var shown = showAll || only == "songs" ? songs.Count : Math.Min(songs.Count, SongRows);
+    var shown = only == "songs" ? songs.Count : Math.Min(songs.Count, songsShown ?? SongRows);
     // F6.2: a search for an artist is laid out like their page: the Top result with their top 5 songs beside it, then Playlists, Popular, Albums, Singles & EPs
     // (Playlists: Best of, Radio, decades, genres, their own) and other artists with similar names. A search for a song keeps the song-first layout.
     var artistPage = heroArtist && topArtist is not null && only == ""
@@ -326,9 +326,10 @@ else
             @if (listSongs.Count > listShown)
             {
                 @if (!string.IsNullOrEmpty(SeeAllHref)) { <a class="k-btn-sm sr-more" href="@SeeAllHref">See all @listSongs.Count @(listSongs.Count == 1 ? "song" : "songs")</a> }
-                else { <button class="k-btn-sm sr-more" @onclick="() => showAll = true">Show all @listSongs.Count songs</button> }
+                @* Show more, Show even more, then Show all N (owner, 14 Dec: "it should be like this for all lists") *@
+                else { var step = ListSteps.Next(listShown, listSongs.Count); <button class="k-btn-sm sr-more" @onclick="() => songsShown = step.Count">@step.Label</button> }
             }
-            else if (showAll && listSongs.Count > SongRows) { <button class="k-btn-sm sr-more" @onclick="() => showAll = false">Show fewer songs</button> }
+            else if (songsShown is not null && listSongs.Count > SongRows) { <button class="k-btn-sm sr-more" @onclick="() => songsShown = null">Show fewer songs</button> }
         </section>));
     };
 
@@ -428,7 +429,7 @@ else
     /// <summary>The "Did you mean ...?" link was pressed: the page puts the corrected text in its own search box.</summary>
     [Parameter] public EventCallback<string> OnQuery { get; set; }
 
-    bool showAll;
+    int? songsShown;   // null: the first few (SongRows)
 
     // ---- the Top result song card (owner, 25 Nov) ----
     [Inject] Toasts Toast { get; set; } = default!;

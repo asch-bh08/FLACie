@@ -87,20 +87,25 @@ class WidgetNow(
     /** How far into the song, 0-1000, when it was read: the line moves on a song or play/pause change, not every second (battery). */
     val progress: Int,
     val upNext: List<Row>,
+    /** Live radio plays (owner, 13 Dec, 1d0): the second line says LIVE, as the Now Playing bar does. */
+    val live: Boolean = false,
 ) {
     class Row(val title: String, val artist: String, val artKey: String?, val path: String)
 
     /** Everything that changes what the widget shows except the progress line (which alone never sends an update). */
-    val signature: String get() = listOf(path, title, artist, artKey, playing, hasQueue, upNext.joinToString(",") { it.path }).joinToString("|")
+    val signature: String get() = listOf(path, title, artist, artKey, playing, hasQueue, upNext.joinToString(",") { it.path }, live).joinToString("|")
 
     companion object {
+        /** The line under the title: the artist, with LIVE in front while live radio plays. */
+        fun artistLine(artist: String, live: Boolean): String = if (live) listOf("● LIVE", artist).filter { it.isNotEmpty() }.joinToString(" · ") else artist
+
         fun of(p: PlayerController): WidgetNow {
             val t = p.current
             val dur = p.durationMs
             val up = try { p.upNext(4).map { (_, u) -> Row(u.title, u.artist, u.artKey, u.path) } } catch (_: Exception) { emptyList() }
             return WidgetNow(
                 t?.title, t?.artist ?: "", t?.artKey, t?.path, p.wantsToPlay, p.hasQueue,
-                if (dur > 0) (p.positionMs * 1000 / dur).toInt().coerceIn(0, 1000) else 0, up,
+                if (dur > 0) (p.positionMs * 1000 / dur).toInt().coerceIn(0, 1000) else 0, up, live = p.liveNow,
             )
         }
     }

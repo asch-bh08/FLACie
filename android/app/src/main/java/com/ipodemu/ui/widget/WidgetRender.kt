@@ -117,7 +117,7 @@ internal object WidgetRender {
         // the song: kept in place when switched off (invisible), so the buttons stay where they were
         rv.setViewVisibility(R.id.w_text, if (p.title) View.VISIBLE else View.INVISIBLE)
         rv.setTextViewText(R.id.w_title, title(now.title ?: "Nothing playing", look.accent))
-        rv.setTextViewText(R.id.w_artist, if (nothing) "Tap to open FLACie" else now.artist)
+        rv.setTextViewText(R.id.w_artist, if (nothing) "Tap to open FLACie" else WidgetNow.artistLine(now.artist, now.live))
         rv.setTextColor(R.id.w_title, look.ink)
         rv.setTextColor(R.id.w_artist, look.dim)
 

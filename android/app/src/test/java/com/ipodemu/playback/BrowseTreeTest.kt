@@ -34,9 +34,11 @@ class BrowseTreeTest {
         override fun allSongs() = songs
     }
 
+    // owner, 13 Dec (queue 1d0): "i hate the way android auto looks": Home, Radio, Playlists and Library, each with a clear icon
     @Test fun rootIsFourTabsWithIcons() {
         val r = BrowseTree.root()
-        assertEquals(listOf("Home", "Playlists", "Albums", "Artists"), r.map { it.title })
+        assertEquals(listOf("Home", "Radio", "Playlists", "Library"), r.map { it.title })
+        assertEquals(listOf("ic_car_home", "ic_car_radio", "ic_car_playlists", "ic_car_library"), r.map { it.icon })
         assertTrue(r.all { it.browsable && !it.playable && it.icon != null })
         assertEquals(r.map { it.id }, BrowseTree.children(BrowseTree.ROOT, 0, 50, Src()).map { it.id })
     }
@@ -167,7 +169,7 @@ class BrowseTreeTest {
         assertTrue(kinds.indexOf("pl") < kinds.indexOf("s") && kinds.indexOf("ar") < kinds.indexOf("s") && kinds.indexOf("al") < kinds.indexOf("s"))
         assertTrue(r.filter { it.browsable }.all { it.cover })
         // grouped under headings, as the phone's Search (owner, 26 Nov)
-        assertEquals(listOf("Playlists", "Artists", "Albums", "Songs"), r.map { it.group }.distinct())
+        assertEquals(listOf("Playlists", "Artists", "Albums", "Radio", "Songs"), r.map { it.group }.distinct())
     }
 
     @Test fun everyPlayableRowIsAPlayRequestThePlayerTakes() {

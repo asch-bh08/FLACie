@@ -1453,6 +1453,29 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
 
     fun skipTo(index: Int) { if (interceptor?.skipTo(index) == true) return; exo.seekTo(index, 0L); exo.play() }
 
+    /**
+     * "Start radio from this song" (the car's button; owner, 13 Dec, queue 1d0): [song] carries on where it is and [mix] follows it instead of the rest of
+     * the queue, named [name] ("Blur Radio"). Nothing stops or starts again. When [song] is no longer the one playing, the mix plays from its start.
+     */
+    fun radioAfter(song: Track, mix: List<Track>, name: String) {
+        val rest = mix.filter { it.path != song.path }.take(BrowseTree.MAX_QUEUE - 1)
+        if (rest.isEmpty()) return
+        val cur = exo.currentMediaItemIndex
+        if (interceptor != null || current?.path != song.path || cur < 0) { play(listOf(song) + rest, 0, context = name); return }
+        quietTransition = true
+        try {
+            if (cur + 1 < exo.mediaItemCount) exo.removeMediaItems(cur + 1, exo.mediaItemCount)
+            if (cur > 0) exo.removeMediaItems(0, cur)
+        } finally { quietTransition = false }
+        val before = if (exo.shuffleModeEnabled) playOrderNow() else null
+        exo.addMediaItems(rest.map(::item))
+        // on shuffle too, the mix follows the song in its own order (as Autoplay's songs do)
+        if (before != null) setShuffleOrderQuiet(QueueEdit.appendOrder(before, rest.size))
+        contextName = name; contextId = null; queueGen++
+        Diag.add("queue", "car: radio from \"${song.title}\" -> ${rest.size} songs after it")
+        edited()
+    }
+
     fun applyVolumeLimit() { applyOutputVolume() }
 
     // ---- speed and long items ------------------------------------------------------------------------------------------------------

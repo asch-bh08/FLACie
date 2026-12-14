@@ -1,5 +1,6 @@
 package com.ipodemu.playback
 
+import androidx.media3.common.Player
 import com.ipodemu.library.LyricLine
 
 /**
@@ -7,21 +8,37 @@ import com.ipodemu.library.LyricLine
  * its custom buttons (which, in what order), the places it reserves for skip, the browse tree and the song's text.
  */
 object CarActions {
-    enum class Id { TALK, FAVORITE, SHUFFLE, DJ, REPEAT, SPEED }
+    enum class Id { TALK, FAVORITE, SHUFFLE, DJ, REPEAT, SPEED, RADIO, NEXT_STATION, SAVE_STATION }
 
     /** At most this many custom buttons: the car shows the first few on its bar and the rest under its "more" button. */
-    const val MAX = 5
+    const val MAX = 6
 
     /**
      * The custom buttons in order, the most used first (owner, 26 Nov: "Android Auto maximum improvement"). In the car with the DJ: the mic (next to the playback
-     * controls), the heart, shuffle, DJ on/off and repeat. In the car without the DJ (no FLACie Web): the heart, shuffle, repeat and, for long items, speed.
-     * Without a car (the notification): repeat, heart, shuffle and speed for long items.
+     * controls), the heart, shuffle, Start radio from this song, DJ on/off and repeat. In the car without the DJ (no FLACie Web): the heart, shuffle, radio, repeat
+     * and, for long items, speed. Without a car (the notification): repeat, heart, shuffle and speed for long items.
+     * [live]: live radio plays, which can't be shuffled, repeated or sped up (the Now Playing bar's rule, queue 1c9): Next station and Save station instead,
+     * and the mic in the car with the DJ (owner, 13 Dec, queue 1d0).
      */
-    fun order(car: Boolean, carDj: Boolean, speedButton: Boolean): List<Id> = when {
-        car && carDj -> listOf(Id.TALK, Id.FAVORITE, Id.SHUFFLE, Id.DJ, Id.REPEAT)
-        car -> listOfNotNull(Id.FAVORITE, Id.SHUFFLE, Id.REPEAT, if (speedButton) Id.SPEED else null)
+    fun order(car: Boolean, carDj: Boolean, speedButton: Boolean, live: Boolean = false): List<Id> = when {
+        live && car -> listOfNotNull(if (carDj) Id.TALK else null, Id.NEXT_STATION, Id.SAVE_STATION)
+        live -> listOf(Id.SAVE_STATION)
+        car && carDj -> listOf(Id.TALK, Id.FAVORITE, Id.SHUFFLE, Id.RADIO, Id.DJ, Id.REPEAT)
+        car -> listOfNotNull(Id.FAVORITE, Id.SHUFFLE, Id.RADIO, Id.REPEAT, if (speedButton) Id.SPEED else null)
         else -> listOfNotNull(Id.REPEAT, Id.FAVORITE, Id.SHUFFLE, if (speedButton) Id.SPEED else null)
     }.take(MAX)
+
+    const val RADIO_NAME = "Start radio from this song"
+    const val NEXT_STATION_NAME = "Next station"
+    fun saveStationName(saved: Boolean) = if (saved) "Station saved" else "Save station"
+
+    /** What a controller may do: everything, but no seeking inside live radio (a stream has no length, so the car draws no seek bar it can't use). */
+    fun commands(live: Boolean): List<Int> = listOf(
+        Player.COMMAND_PLAY_PAUSE, Player.COMMAND_PREPARE, Player.COMMAND_STOP, Player.COMMAND_SEEK_TO_DEFAULT_POSITION, Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
+        Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM, Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, Player.COMMAND_SEEK_TO_MEDIA_ITEM,
+        Player.COMMAND_SET_REPEAT_MODE, Player.COMMAND_SET_SHUFFLE_MODE, Player.COMMAND_SET_SPEED_AND_PITCH, Player.COMMAND_GET_CURRENT_MEDIA_ITEM, Player.COMMAND_GET_TIMELINE,
+        Player.COMMAND_GET_METADATA, Player.COMMAND_SET_MEDIA_ITEM, Player.COMMAND_CHANGE_MEDIA_ITEMS,
+    ).filter { !live || it != Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM }
 
     // the names say the state (the car reads them out and shows them on a long press), the icons change with it
     fun shuffleName(on: Boolean) = if (on) "Shuffle: on" else "Shuffle: off"

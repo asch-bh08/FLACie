@@ -1,0 +1,127 @@
+package com.ipodemu.playback
+
+import com.ipodemu.App
+import com.ipodemu.library.FlacieWebClient
+import com.ipodemu.library.LiveRadio
+import com.ipodemu.library.RadioStations
+import com.ipodemu.library.TapToEar
+import com.ipodemu.library.Track
+import com.ipodemu.player.SavedStations
+import com.ipodemu.player.radioCache
+import com.ipodemu.player.radioSeeds
+import com.ipodemu.player.stationCovers
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Radio for the car (owner, 13 Dec, queue 1d0: "android auto needs all this"): the same stations and mixes the phone's Radio page shows (Your stations, Local radio
+ * for the area picked there, Popular near you, Mixes for you), and "Start radio from this song". Called on the browse thread: the lists from the web are kept for ten
+ * minutes, so the car's Radio tab opens at once after the first time, and with no signal it shows what it had (never waits for a time-out).
+ */
+object CarRadio {
+    private class Kept(val atMs: Long, val list: List<LiveRadio.Station>)
+    private val kept = ConcurrentHashMap<String, Kept>()
+    private const val FRESH_MS = 10 * 60_000L
+    @Volatile private var savedAskedAt = 0L
+
+    private fun country() = java.util.Locale.getDefault().country.uppercase()
+
+    /** The area Local radio is for, as picked on the phone's Radio page. */
+    fun area(app: App): String? = app.getSharedPreferences("radio", 0).getString("region", "")?.takeIf { it.isNotBlank() }
+
+    /** FLACie Web's address when stations play through it (it then says the song on air), else "". */
+    fun server(app: App): String = FlacieWebClient(app.prefs).let { if (it.available) app.prefs.flacieWebUrl else "" }
+
+    private fun cached(app: App, key: String, fetch: () -> List<LiveRadio.Station>): List<LiveRadio.Station> {
+        val k = kept[key]
+        if (k != null && System.currentTimeMillis() - k.atMs < FRESH_MS) return k.list
+        if (!app.player.online()) return k?.list ?: emptyList()
+        val got = try { fetch() } catch (_: Exception) { null }
+        if (got.isNullOrEmpty()) return k?.list ?: emptyList()
+        LiveRadio.remember(got)
+        kept[key] = Kept(System.currentTimeMillis(), got)
+        return got
+    }
+
+    fun stations(app: App, list: String): List<LiveRadio.Station> {
+        val web = FlacieWebClient(app.prefs)
+        return when (list) {
+            BrowseTree.SAVED -> saved(app)
+            BrowseTree.LOCAL -> area(app)?.let { r -> if (!web.available) emptyList() else cached(app, "local:$r") { web.radioLocal(country(), r) } } ?: emptyList()
+            BrowseTree.POPULAR -> cached(app, "popular") {
+                (if (web.available) try { web.radioLive(country(), "", "") } catch (_: Exception) { emptyList() } else emptyList()).ifEmpty { LiveRadio.fetch(country(), "", "") }
+            }
+            else -> emptyList()
+        }
+    }
+
+    /** Your stations: the phone's copy, loaded once from the phone and the server when the Radio page hasn't been opened yet. */
+    private fun saved(app: App): List<LiveRadio.Station> {
+        if (SavedStations.list.isEmpty() && System.currentTimeMillis() - savedAskedAt > FRESH_MS) {
+            savedAskedAt = System.currentTimeMillis()
+            try { kotlinx.coroutines.runBlocking { SavedStations.load(app) } } catch (_: Exception) { }
+        }
+        return SavedStations.list
+    }
+
+    /** Stations whose names hold the words: the ones the phone knows first, then the directory's (only with signal). */
+    fun find(app: App, query: String): List<LiveRadio.Station> {
+        val q = query.trim(); if (q.isEmpty()) return emptyList()
+        val known = LiveRadio.filter((saved(app) + LiveRadio.known.values).distinctBy { it.id }, query = q)
+        val web = FlacieWebClient(app.prefs)
+        val more = cached(app, "find:" + q.lowercase()) {
+            (if (web.available) try { web.radioLive(country(), "", q) } catch (_: Exception) { emptyList() } else emptyList()).ifEmpty { LiveRadio.fetch(country(), "", q) }
+        }
+        return (known + more).distinctBy { it.id }
+    }
+
+    @Volatile private var seedsFor = -1
+    @Volatile private var seeds: List<Triple<String, String, String>> = emptyList()
+    /** Mixes for you, as the phone's Radio page offers them (worked out again only when the library changes size). */
+    fun mixes(app: App): List<Triple<String, String, String>> {
+        val songs = app.library.tracks
+        if (seedsFor != songs.size) { seeds = radioSeeds(songs); seedsFor = songs.size }
+        return seeds
+    }
+
+    private fun mixSongs(app: App, query: String, take: Int): List<RadioStations.Song> =
+        radioCache(app).get(query)?.stations?.firstOrNull()?.songs ?: RadioStations.fromLibrary(query, app.library.tracks, take)?.songs.orEmpty()
+
+    /** A mix's cover: one of its songs' (the station the phone kept, else the library's songs for it). */
+    fun mixCover(app: App, query: String): String? = stationCovers(app, mixSongs(app, query, 40)).firstOrNull()
+
+    /**
+     * A mix's songs, as the phone's station page plays them: the server's station for it (kept on the phone for ten minutes) or one made from the library,
+     * the songs you have from the library and the rest streamed through FLACie Web.
+     */
+    fun mixTracks(app: App, query: String): List<Track> {
+        val cache = radioCache(app)
+        val web = FlacieWebClient(app.prefs)
+        var stations = cache.get(query)?.takeIf { cache.fresh(it) || !web.available || !app.player.online() }?.stations
+        if (stations == null && web.available && app.player.online()) stations = try { web.radioStations(query).also { if (it.isNotEmpty()) cache.put(query, it) } } catch (_: Exception) { null }
+        val st = stations?.firstOrNull() ?: cache.get(query)?.stations?.firstOrNull() ?: RadioStations.fromLibrary(query, app.library.tracks) ?: return emptyList()
+        val url = if (web.available) app.prefs.flacieWebUrl else ""
+        return st.songs.mapNotNull { s -> app.library.findSong(s.title, s.artist) ?: if (url.isEmpty()) null else TapToEar.track(url, s.artist, s.title, "", s.durationMs) }
+    }
+
+    private val credits = Regex("\\s*(;|,|&|/|\\s+(feat\\.?|ft\\.?|featuring)\\s+)\\s*", RegexOption.IGNORE_CASE)
+
+    /** "Start radio from this song": the song plays on and a mix of its artist follows it (of its genre when the artist's has nothing else). On the browse thread. */
+    fun startFrom(app: App, t: Track) {
+        val artist = t.artist.split(credits).firstOrNull { it.isNotBlank() }?.trim()?.takeIf { !it.contains("various", true) }
+        var q = ""; var songs = emptyList<Track>()
+        for (c in listOfNotNull(artist, t.genre.trim().ifEmpty { null })) {
+            songs = mixTracks(app, c)
+            if (songs.any { it.path != t.path }) { q = c; break }
+        }
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            if (q.isEmpty()) app.player.carNote("No radio for “${t.title}” yet")
+            else { app.player.radioAfter(t, songs, CarText.mixName(q)); app.player.carNote(CarText.mixName(q) + " plays next") }
+        }
+    }
+
+    /** The playing station is in Your stations. */
+    fun isSaved(app: App): Boolean = app.player.current?.takeIf { LiveRadio.isLive(it) }?.let(LiveRadio::stationOf)?.let { SavedStations.isSaved(it.id) } == true
+
+    /** Saves the playing station to Your stations or takes it off (as the ☆ on the phone does); true when it is saved now. */
+    fun toggleSaved(app: App, st: LiveRadio.Station): Boolean { SavedStations.toggle(app, st); return SavedStations.isSaved(st.id) }
+}

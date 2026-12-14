@@ -167,7 +167,10 @@ class PlaybackService : MediaLibraryService() {
                     CMD_RADIO -> app.player.current?.takeIf { !com.ipodemu.library.LiveRadio.isLive(it) }?.let { t ->
                         app.player.carNote("Starting radio from “${t.title}”…")
                         io.execute { CarRadio.startFrom(app, t) }; true
-                    } ?: false.also { app.player.carNote("Play a song first, then start radio from it") }
+                    } ?: if (app.player.current?.let { com.ipodemu.library.LiveRadio.isLive(it) } == true) {
+                        // on a live station the Radio button moves on to the next station, rather than a note the car barely shows (owner, 14 Dec: "…")
+                        app.player.carNote("Next station…"); app.player.next(); true
+                    } else false.also { app.player.carNote("Play a song first, then start radio from it") }
                     CMD_NEXT_STATION -> { app.player.next(); true }
                     CMD_SAVE_STATION -> app.player.current?.let(com.ipodemu.library.LiveRadio::stationOf)?.let { st ->
                         val on = CarRadio.toggleSaved(app, st); app.player.carNote(if (on) "${st.name} saved to Your stations" else "${st.name} taken off Your stations"); true

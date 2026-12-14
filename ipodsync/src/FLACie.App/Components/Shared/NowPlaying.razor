@@ -549,8 +549,14 @@
     // the live song's lines on the player's clock: how far into its stream the player is, less how far into the song the station is, plus the few
     // seconds the sound takes to reach us (each station's own lag is the nudge, kept per station)
     const int LiveLagMs = 3000;
-    long? LiveShift(Track station) => AppHost.Radio?.NowStart(Uri.UnescapeDataString(station.Path[LiveRadio.Prefix.Length..])) is { } start
-        ? LiveRadio.LyricShiftMs(Player.Position, start, DateTime.UtcNow, LiveLagMs + (int)(Player.LiveBehind * 1000)) : null;
+    long? LiveShift(Track station)
+    {
+        var id = Uri.UnescapeDataString(station.Path[LiveRadio.Prefix.Length..]);
+        // exact: where in this player's own stream the song began (the player's position counts along the same stream)
+        if (AppHost.Radio?.SongAt(Session, id) is { } at) return (long)Math.Round(at * 1000);
+        // tuned in part way through the song: from when the station named it, allowing for how far behind live this player is
+        return AppHost.Radio?.NowStart(id) is { } start ? LiveRadio.LyricShiftMs(Player.Position, start, DateTime.UtcNow, LiveLagMs + (int)(Player.LiveBehind * 1000)) : null;
+    }
     // the song on air as a song, for its lyrics (no file, no length: its words are shown plain, as the station's moment can't be lined up)
     static Track OnAirTrack((string Artist, string Title) a) => LiveRadio.OnAirSong(a);
     /// <summary>A suggestion that is being downloaded and is not in the library yet: a row that says so, then the song itself takes its place.</summary>

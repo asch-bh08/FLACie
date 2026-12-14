@@ -74,6 +74,17 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
     }
     /// <summary>Each account's station plays (data/radio-plays). Set once at start.</summary>
     public StationPlays? Plays { get; set; }
+    // each account's latest connection to each station: where in it (seconds of sound) the song on air began, for the live lyrics (owner, 14 Dec:
+    // "the lyrics are slightly out of time": KISS names a song ~62 s before its network's start time, so only the stream itself can say)
+    readonly ConcurrentDictionary<(string User, string Id), (object Conn, string? Raw, double? At)> songAt = new();
+    public double? SongAt(UserSession s, string id) => songAt.TryGetValue((s.Id, id), out var m) ? m.At : null;
+    void Tuned(string user, string id, object conn) => songAt[(user, id)] = (conn, null, null);
+    void Named(string user, string id, object conn, string raw, double secs)
+    {
+        if (!songAt.TryGetValue((user, id), out var m) || m.Conn != conn || m.Raw == raw) return;
+        // the first name on a connection is the song already playing (start unknown); a change after it is a song starting there
+        songAt[(user, id)] = (conn, raw, m.Raw is null ? null : secs);
+    }
     public IReadOnlyList<LiveRadio.Station> FrequentFor(UserSession s, int n) => Plays?.Top(s.Id, n) ?? [];
     public void SetSaved(UserSession s, LiveRadio.Station st, bool on) { known.TryAdd(st.Id, st); Saved?.Set(s.Id, st, on); s.StationsChanged(); }
 
@@ -84,11 +95,43 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
     readonly ConcurrentDictionary<string, DateTime> onAirSince = new();
     readonly ConcurrentDictionary<string, (string Artist, string Title, string? Art)> oriented = new();
     public WebCatalog? Catalog { get; set; }
-    public void OnAir(string id, string raw)
+    // what each station's stream says is on (its network's event: "Song", or an advert, a jingle, talk), for the ad breaks (queue 1h2)
+    readonly ConcurrentDictionary<string, string> onAirKind = new();
+    readonly ConcurrentDictionary<string, PlanetRadio.Event?> events = new();
+    public void OnAir(string id, string raw, string url = "")
     {
         if (onAir.TryGetValue(id, out var was) && was.Raw == raw) { onAir[id] = was with { At = DateTime.UtcNow }; return; }
         onAirSince[id] = DateTime.UtcNow;
         var (a, b) = LiveRadio.SplitOnAir(raw);
+        // the network's own record of this song (KISS: StreamUrl='.../eventdata/N'): its artist and title the right way round and its cover, at
+        // once (the network's now-playing list moves on a minute later than the stream; owner, 14 Dec: "still no cover", "the wrong way round")
+        if (PlanetRadio.IsEventUrl(url))
+        {
+            onAir[id] = (raw, LiveRadio.Orient((a, b), []).Artist, LiveRadio.Orient((a, b), []).Title, null, DateTime.UtcNow);
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    if (!events.TryGetValue(url, out var ev))
+                    {
+                        using var soon = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+                        ev = PlanetRadio.ParseEvent(await hf.CreateClient("radio").GetStringAsync(url, soon.Token));
+                        if (events.Count > 500) events.Clear();
+                        events[url] = ev;
+                    }
+                    if (ev is null) return;
+                    onAirKind[id] = ev.Type;
+                    if (ev.Type == "Song" && ev.Title.Length > 0 && onAir.TryGetValue(id, out var cur) && cur.Raw == raw)
+                    {
+                        var r = (ev.Artist.Length > 0 ? ev.Artist : cur.Artist, ev.Title, ev.Image.Length > 0 ? ev.Image : null);
+                        oriented[raw] = r;
+                        onAir[id] = (raw, r.Item1, r.Item2, r.Item3, cur.At);
+                    }
+                }
+                catch (Exception e) when (e is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException) { }
+            });
+            return;
+        }
         if (oriented.TryGetValue(raw, out var o)) { onAir[id] = (raw, o.Artist, o.Title, o.Art, DateTime.UtcNow); return; }
         // turned round at once when only the second part has an artist credit ("Song - Artist ft. X"); the catalog may correct it below
         var first = LiveRadio.Orient((a, b), []);
@@ -119,11 +162,10 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
     /// <summary>When the song on air started: the network's own time, else when the stream named it; null when unknown.</summary>
     public DateTime? NowStart(string id)
     {
-        // the network's own start when it names the same song (to the second); else when the stream named it (late by however long we took to notice)
-        var nw = Network(id);
-        if (onAir.TryGetValue(id, out var v) && DateTime.UtcNow - v.At < TimeSpan.FromMinutes(15))
-            return nw is { } n0 && LiveRadio.SameSong((v.Artist, v.Title), (n0.Artist, n0.Title)) ? n0.StartUtc : onAirSince.TryGetValue(id, out var at) ? at : null;
-        return nw?.StartUtc;
+        // when the stream named it (its network's start time can be a minute out: KISS names a song ~62 s before it); the network's only when the
+        // stream names nothing
+        if (onAir.TryGetValue(id, out var v) && DateTime.UtcNow - v.At < TimeSpan.FromMinutes(15)) return onAirSince.TryGetValue(id, out var at) ? at : null;
+        return Network(id)?.StartUtc;
     }
     /// <summary>The catalog's own address of that cover (the phone's lock screen and notification load it).</summary>
     public string? NowArtUrl(string id)
@@ -289,7 +331,11 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
                 ctx.Response.ContentType = o.ContentType is { } mt && mt.StartsWith("audio", StringComparison.OrdinalIgnoreCase) ? mt.Split(';')[0]
                     : st.Codec.Contains("AAC", StringComparison.OrdinalIgnoreCase) ? "audio/aac" : st.Codec.Contains("OGG", StringComparison.OrdinalIgnoreCase) ? "audio/ogg" : "audio/mpeg";
                 ctx.Response.Headers.CacheControl = "no-store";
-                await using var body = new IcyMetaReader(o.Body, o.MetaInt, t => radio.OnAir(id, t));
+                var conn = new object();
+                var perSec = (o.Kbps > 0 ? o.Kbps : st.Bitrate > 0 ? st.Bitrate : 128) * 125.0;
+                radio.Tuned(who.Id, id, conn);
+                IcyMetaReader? reader = null;
+                await using var body = reader = new IcyMetaReader(o.Body, o.MetaInt, t => { radio.OnAir(id, t, reader!.LastUrl); radio.Named(who.Id, id, conn, t, reader!.AudioBytes / perSec); });
                 await body.CopyToAsync(ctx.Response.Body, 16 * 1024, ctx.RequestAborted);
             }
             catch (OperationCanceledException) { }

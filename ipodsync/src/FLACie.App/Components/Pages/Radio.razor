@@ -51,6 +51,14 @@
                 <div class="radio-pop radio-pop-row" aria-label="Your saved stations">@foreach (var st in saved) { @Card(st, saved) }</div>
             </section>
         }
+        @* the stations you go back to most (owner, 14 Dec: "have a frequently played radios") *@
+        @if (frequent.Count > 0)
+        {
+            <section class="radio-sec" aria-label="Frequently played">
+                <h2 class="k-h2 radio-up">Frequently played</h2>
+                <div class="radio-pop radio-pop-row" aria-label="Your most played stations">@foreach (var st in frequent) { @Card(st, frequent) }</div>
+            </section>
+        }
 
         @* local radio for a region (owner, 13 Dec: "radio for West Midlands etc based on location") *@
         @if (LiveRadio.Regions(country).Count > 0)
@@ -157,6 +165,7 @@
         located = true;
         try { AppHost.Radio?.Warm(Session, Lib, Seeds().Select(x => x.Query)); } catch (Exception) { }
         saved = AppHost.Radio?.SavedFor(Session) ?? [];
+        frequent = AppHost.Radio?.FrequentFor(Session, 10) ?? [];
         Session.Changed += SavedChanged;
         // near you: the clock's time zone first, then the browser's language (a UK PC set to US English got US stations; owner, 14 Dec)
         try { country = LiveRadio.HomeCountry(await Js.InvokeAsync<string>("flacie.deviceZone"), await Js.InvokeAsync<string>("flacie.deviceLocale")); } catch (Exception) { }
@@ -248,7 +257,7 @@
         if (list.Count == 0) { list = [st]; at = 0; }
         await Player.Play(list.Select(LiveRadio.AsTrack).ToList(), at, "Live radio");
     }
-    IReadOnlyList<LiveRadio.Station> saved = [];
+    IReadOnlyList<LiveRadio.Station> saved = [], frequent = [];
     void Star(LiveRadio.Station st)
     {
         var on = saved.All(x => x.Id != st.Id);

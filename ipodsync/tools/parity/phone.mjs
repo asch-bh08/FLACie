@@ -183,6 +183,16 @@ const steps = {
   'playlist-edit': async () => { await lib(/Late Night Drive/); await tapRe(/^Edit$/, 0.1); },
   favourites: () => lib(/^Favourites/),
   downloads: () => lib(/^Offline/),
+  // the server's download log (the web's Downloads page): Settings, down to "Download log"
+  'download-log': async () => {
+    await fresh(); await tab('Settings');
+    for (let i = 0; i < 12; i++) {
+      const n = nodesNow().find((x) => /^Download log/.test(label(x)) && x.cy > H * 0.12 && x.cy < H * 0.85 && x.w > 0);
+      if (n) { tapNode(n); await sleep(2500); return; }
+      sh(`input swipe ${W / 2} ${H * 0.7} ${W / 2} ${H * 0.35} 400`); await sleep(900);
+    }
+    throw new Error('not found: Download log');
+  },
   // no Devices tab on a phone (26 Nov): it opens from the player's More
   devices: async () => { npOpen = false; await openNp(); await tapRe(MORE, 0.5); await tapRe(/^Devices$/, 0.2); npOpen = false; },
   settings: async () => { await fresh(); await tab('Settings'); },

@@ -33,7 +33,7 @@ export const SIZES = [
 export const SCREENS = [
   ['home', 'Home'], ['search', 'Search (with a query)'], ['library', 'Library'], ['songs', 'Songs'], ['album', 'Album'], ['artist', 'Artist'],
   ['playlist', 'Playlist'], ['playlist-edit', 'Edit playlist'], ['favourites', 'Favourites'], ['devices', 'Devices'], ['settings', 'Settings'],
-  ['downloads', 'Downloads / Offline'], ['account', 'Account'],
+  ['downloads', 'Downloads / Offline'], ['download-log', 'Download log'], ['account', 'Account'],
   ['search', 'Search: results'], ['np', 'Now Playing'], ['np-lyrics', 'Now Playing: Lyrics'], ['np-upnext', 'Now Playing: Up next'], ['np-info', 'Now Playing: Info'],
 ].map(([id, name]) => ({ id, name }));
 

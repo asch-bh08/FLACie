@@ -127,7 +127,11 @@ fun DownloadsScreen() {
                 item(key = "h-$id") {
                     val n = if (id == "running") running.size else by[id]?.size ?: 0
                     Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Body("$name  $n", Modifier.weight(1f), weight = FontWeight.Bold, color = Color.White)
+                        // the web's section heads (owner, 13 Dec, 1b7: "i like the style web has there"): the name in the serif, its count small beside it
+                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            KitTxt(name, KitStyle.SECTION, ipod = 24f, color = Color.White, maxLines = 2)
+                            MonoLabel("$n", size = 11f, color = Color(0x99FFFFFF))
+                        }
                         // Retry all, as on the web's Downloads page (owner, 25 Nov): the server's failed downloads start again
                         if (id == "failed" && web.available && by["failed"].orEmpty().any { it.origin == "server" })
                             GlossPill("Retry all", {
@@ -139,12 +143,12 @@ fun DownloadsScreen() {
                     }
                 }
                 if (id == "running") {
-                    if (running.isEmpty()) item(key = "e-running") { Small("Nothing is downloading.", color = Color(0x99FFFFFF)) }
+                    if (running.isEmpty()) item(key = "e-running") { QuietCard("Nothing is downloading.") }
                     items(running) { r -> RunningCard(r, admin) }
                 } else {
                     val rows = by[id] ?: emptyList()
                     if (rows.isEmpty()) item(key = "e-$id") {
-                        Small(when (id) { "failed" -> "Nothing failed."; "done" -> "Nothing downloaded yet."; "soulseek" -> "Nothing came from Soulseek yet."; "lidarr" -> "Nothing came from Lidarr yet."; else -> "Nothing came from the Internet Archive, Audius or Jamendo yet." }, color = Color(0x99FFFFFF))
+                        QuietCard(when (id) { "failed" -> "Nothing failed."; "done" -> "Nothing downloaded yet."; "soulseek" -> "Nothing came from Soulseek yet."; "lidarr" -> "Nothing came from Lidarr yet."; else -> "Nothing came from the Internet Archive, Audius or Jamendo yet." })
                     }
                     val limit = shown[id] ?: 15
                     items(rows.take(limit), key = { "${it.origin}-${it.id}" }) { r ->
@@ -204,6 +208,14 @@ private fun RecordCard(r: DownloadRecord, admin: Boolean, open: Boolean, toggle:
                 else if (r.done) KitTxt("Filed by Lidarr into your library; it shows up after the next Jellyfin scan.", KitStyle.SMALL, ipod = 12f, color = Color(0x99FFFFFF), maxLines = 3)
             }
         }
+    }
+}
+
+/** An empty section's note in a rounded card, as the web's Downloads sections. */
+@Composable
+private fun QuietCard(text: String) {
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0x0FFFFFFF)).padding(horizontal = 16.dp, vertical = 16.dp)) {
+        KitTxt(text, KitStyle.SMALL, ipod = 14f, color = Color(0xB3FFFFFF), maxLines = 4)
     }
 }
 

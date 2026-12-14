@@ -362,7 +362,8 @@ private fun RecogniseResult(r: Recognise.Reply, clipStart: Long, onAgain: () -> 
     val app = LocalApp.current
     // the server's path is the library's key; a song the phone's library spells differently is found by its title and artist
     val byPath = remember(r) { app.library.byPath() }
-    fun track(h: Recognise.Hit): Track? = byPath[h.path] ?: h.title.takeIf { it.isNotBlank() }?.let { app.library.findSong(it, h.artist) }
+    fun track(h: Recognise.Hit): Track? = byPath[h.path] ?: h.title.takeIf { it.isNotBlank() }?.let { app.library.findSong(it, h.artist)
+        ?: com.ipodemu.library.HeardMatch.best(it, h.artist, app.library.tracks) }
     val view = remember(r) { Recognise.view(r) { track(it) != null } }
     // the time since the clip began, ticking, so "Carry on from" is where the song is in the room now
     val now by produceState(SystemClock.elapsedRealtime()) { while (true) { delay(1000); value = SystemClock.elapsedRealtime() } }
@@ -371,6 +372,15 @@ private fun RecogniseResult(r: Recognise.Reply, clipStart: Long, onAgain: () -> 
         app.ui.requestNowPlaying(); onClose(true)
     }
     val found = r.found?.let { h -> track(h)?.let { h to it } }
+    // found: it plays straight away, from where it is in the room; not in the library: fetched and played the moment it lands, no asking and no
+    // Search (owner, 14 Dec: "when a song is found just auto play it straight away no asking or searching")
+    LaunchedEffect(r) {
+        if (view == Recognise.View.FOUND && found != null) carryOn(found.first, found.second)
+        else if (view == Recognise.View.NOT_FOUND) r.found?.takeIf { it.title.isNotBlank() }?.let { h ->
+            app.library.requestDownload(h.artist, h.title, "", 0L) { t -> app.player.play(listOf(t), 0); app.ui.requestNowPlaying() }
+            onClose(false)
+        }
+    }
     val guesses = remember(r) { r.guesses.mapNotNull { h -> track(h)?.let { h to it } } }
     val art = when (view) { Recognise.View.FOUND -> found?.second?.artKey; Recognise.View.GUESSES -> guesses.firstOrNull()?.second?.artKey; else -> null }
     CoverGround(art) {

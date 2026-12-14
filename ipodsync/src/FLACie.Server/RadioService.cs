@@ -119,12 +119,21 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
     /// <summary>When the song on air started: the network's own time, else when the stream named it; null when unknown.</summary>
     public DateTime? NowStart(string id)
     {
-        if (onAir.TryGetValue(id, out var v) && DateTime.UtcNow - v.At < TimeSpan.FromMinutes(15)) return onAirSince.TryGetValue(id, out var at) ? at : null;
-        return Network(id) is { } n ? n.StartUtc : null;
+        // the network's own start when it names the same song (to the second); else when the stream named it (late by however long we took to notice)
+        var nw = Network(id);
+        if (onAir.TryGetValue(id, out var v) && DateTime.UtcNow - v.At < TimeSpan.FromMinutes(15))
+            return nw is { } n0 && LiveRadio.SameSong((v.Artist, v.Title), (n0.Artist, n0.Title)) ? n0.StartUtc : onAirSince.TryGetValue(id, out var at) ? at : null;
+        return nw?.StartUtc;
     }
     /// <summary>The catalog's own address of that cover (the phone's lock screen and notification load it).</summary>
-    public string? NowArtUrl(string id) => onAir.TryGetValue(id, out var v) && DateTime.UtcNow - v.At < TimeSpan.FromMinutes(15)
-        ? (v.Art is { Length: > 0 } u ? u : null) : Network(id) is { Image.Length: > 0 } n ? n.Image : null;
+    public string? NowArtUrl(string id)
+    {
+        var nw = Network(id);
+        if (onAir.TryGetValue(id, out var v) && DateTime.UtcNow - v.At < TimeSpan.FromMinutes(15))
+            // the catalog's cover; when it found none, the station network's picture of the same song (owner, 14 Dec: "still no cover")
+            return v.Art is { Length: > 0 } u ? u : nw is { Image.Length: > 0 } n0 && LiveRadio.SameSong((v.Artist, v.Title), (n0.Artist, n0.Title)) ? n0.Image : null;
+        return nw is { Image.Length: > 0 } n ? n.Image : null;
+    }
     /// <summary>The cover of the song on air (an /art key); null until found.</summary>
     public string? NowArt(string id) => NowArtUrl(id) is { } u ? Art.ExternalKey(u) : null;
 

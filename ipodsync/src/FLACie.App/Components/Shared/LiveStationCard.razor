@@ -1,0 +1,32 @@
+@inherits UserComponent
+@* A live station's card: the Radio page's own, also in Search and on Home (owner, 14 Dec: "work it how it would normally work like include radios
+   in search ... and include that into the recommendations shown on the home screen") *@
+@{ var on = Player.Current?.Path == LiveRadio.AsTrack(Station).Path; }
+<button class="radio-pop-card @(on ? "on" : "")" @onclick="Play" aria-label="Play @Station.Name">
+    <span class="radio-pop-art" style="--rt-h:@Hue(Station.Name)">
+        @if (Station.Favicon.Length > 0) { <img class="radio-pop-bg" src="@Station.Favicon" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" /><img class="radio-pop-logo" src="@Station.Favicon" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" /> }
+        <span class="radio-pop-initial" aria-hidden="true">@Station.Name.FirstOrDefault(char.IsLetterOrDigit).ToString().ToUpperInvariant()</span>
+        @if (on) { <span class="radio-pop-live">● ON AIR</span> }
+    </span>
+    <span class="radio-pop-name">@Station.Name</span>
+    <span class="radio-pop-sub">@string.Join(" · ", new[] { Station.Country, Station.Tags.FirstOrDefault() ?? "" }.Where(x => x.Length > 0))</span>
+</button>
+
+@code {
+    [Parameter, EditorRequired] public LiveRadio.Station Station { get; set; } = default!;
+    /// <summary>The stations around it, for Up next.</summary>
+    [Parameter] public IReadOnlyList<LiveRadio.Station>? From { get; set; }
+    /// <summary>Plays it some other way (the Radio page fills Up next with stations near you).</summary>
+    [Parameter] public EventCallback OnPlay { get; set; }
+
+    // the same steady colour per name as the Radio page's
+    static int Hue(string s) { var h = 0; foreach (var c in s.ToLowerInvariant()) h = (h * 31 + c) % 360; return h; }
+
+    async Task Play()
+    {
+        if (OnPlay.HasDelegate) { await OnPlay.InvokeAsync(); return; }
+        var list = (From ?? [Station]).Take(60).ToList();
+        var at = Math.Max(0, list.FindIndex(x => x.Id == Station.Id));
+        await Player.Play(list.Select(LiveRadio.AsTrack).ToList(), at, "Live radio");
+    }
+}

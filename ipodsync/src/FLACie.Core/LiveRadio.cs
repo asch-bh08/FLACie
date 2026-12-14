@@ -103,6 +103,13 @@ public static class LiveRadio
         if (K(mine.Artist) == K(n.Title) && K(mine.Title) == K(n.Artist)) return (n.Artist, n.Title);
         return mine;
     }
+    /// <summary>Two namings of one song, whichever way round each has artist and title.</summary>
+    public static bool SameSong((string Artist, string Title) a, (string Artist, string Title)? b)
+    {
+        static string K(string x) => string.Join(' ', SearchRank.Words(x.Replace("&", " and ")));
+        if (b is not { } n) return false;
+        return K(a.Artist) == K(n.Artist) && K(a.Title) == K(n.Title) || K(a.Artist) == K(n.Title) && K(a.Title) == K(n.Artist);
+    }
     static readonly System.Text.RegularExpressions.Regex credit = new(@"\s(ft\.?|feat\.?|featuring|&|x|vs\.?)\s", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
     /// <summary>A name with an artist credit in it ("A ft. B", "A feat. B", "A & B", "A x B", "A vs B").</summary>
     static bool Credit(string s) => credit.IsMatch(s);

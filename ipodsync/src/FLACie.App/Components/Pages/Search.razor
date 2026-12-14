@@ -99,6 +99,15 @@ else
     @* one list (owner, 10 Dec: "the WHOLE search results should just be the whole list of every song on these platforms, not a list from them"): after
        the library's songs, the catalog's songs and then SoundCloud's carry on the same list with no heading of their own, each song once, and it goes on
        as it is scrolled. The catalog's albums sit above them as a row of cards. *@
+    @* live radio in the results (owner, 14 Dec: "include radios in search"): your own stations first, then ones near you; another country's only on
+       the Radio page with that country picked ("dont add united states radio in the recommendations or search unless that country is filtered") *@
+    @if (stations.Count > 0 && kind == "" && !linkMode)
+    {
+        <section class="sr-section sr-stations" aria-label="Radio stations">
+            <h2 class="section k-section">Radio <i>stations</i></h2>
+            <div class="radio-pop radio-pop-row">@foreach (var st in stations) { <LiveStationCard Station="st" From="stations" /> }</div>
+        </section>
+    }
     @if (q.Trim().Length >= 2 && kind is "" or "songs" or "albums" or "downloadable")
     {
         @* a song the library has is its own row above: never a second time here (it leaves the moment it arrives) *@
@@ -566,7 +575,7 @@ else
             _ = ReadLink(link!, lc.Token);
             return;
         }
-        webSongs = []; webAlbums = []; webPaused = false; pinned = []; openVersions.Clear(); preAlbum = null; preSong = null; copiesOpen = false;
+        stations = []; webSongs = []; webAlbums = []; webPaused = false; pinned = []; openVersions.Clear(); preAlbum = null; preSong = null; copiesOpen = false;
         askedSong = q.Length < 2 ? null : SearchLayout.AskedSong(q, Lib.Search(q, Session.SearchBoost()).Songs.FirstOrDefault()?.Title);
         if (q.Length < 2) { webBusy = false; lists = []; return; }
         // our own lists at once only when they are built already; otherwise LoadLists builds them in the background
@@ -588,6 +597,25 @@ else
         webBusy = true;
         _ = SearchWeb(q, cts.Token);
         _ = LoadLists(q, cts.Token);
+        _ = LoadStations(q, cts.Token);
+    }
+
+    IReadOnlyList<LiveRadio.Station> stations = [];
+    string? homeCountry;
+    async Task LoadStations(string query, CancellationToken ct)
+    {
+        stations = [];
+        if (AppHost.Radio is not { } r || query.Length < 2) return;
+        try
+        {
+            homeCountry ??= LiveRadio.HomeCountry(await Js.InvokeAsync<string>("flacie.deviceZone"), await Js.InvokeAsync<string>("flacie.deviceLocale"));
+            bool Named(LiveRadio.Station st) => st.Name.Contains(query, StringComparison.OrdinalIgnoreCase);
+            var mine = r.SavedFor(Session).Concat(r.FrequentFor(Session, 30)).Where(Named).DistinctBy(x => x.Id).ToList();
+            var near = homeCountry.Length == 0 ? [] : (await r.Live(homeCountry, "", query, ct)).Where(x => LiveRadio.LikelyCountry(x) == homeCountry);
+            var all = mine.Concat(near).DistinctBy(x => x.Id).Take(12).ToList();
+            if (!ct.IsCancellationRequested && q == query) { stations = all; StateHasChanged(); }
+        }
+        catch (Exception e) when (e is OperationCanceledException or HttpRequestException or JSException or TaskCanceledException or InvalidOperationException) { }
     }
 
     /// <summary>Any web address is a link, never words to search for (queue item 3: a URL searched as text showed junk rows); one FLACie does

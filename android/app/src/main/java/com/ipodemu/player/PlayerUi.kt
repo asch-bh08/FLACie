@@ -1358,7 +1358,7 @@ private fun HomeSearchDrop(nav: PlayerNav) {
     val libData = rememberLibData(app.library, LocalLibRev.current)
     // keyed on the library too: a download that lands while the words are there shows up without retyping
     // a web address is a link, never words: no suggestions are searched for it (queue item 3)
-    val isLink = com.ipodemu.library.LinkAnswers.looksLikeLink(q)
+    val isLink = com.ipodemu.library.LinkAnswers.linkIn(q) != null
     LaunchedEffect(q, libData) {
         if (q.isEmpty() || isLink) { songs = emptyList(); artists = emptyList(); albums = emptyList(); return@LaunchedEffect }
         delay(120)
@@ -2741,7 +2741,9 @@ private fun LinkResult(url: String, nav: PlayerNav, snap: PlayerSnap) {
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         when (val a = answer) {
             // laid out like a search (queue item 3): the song as the Top result, with its cover, as the web does
-            is com.ipodemu.library.LinkAnswers.Song -> {
+            // a song on a music service (not an upload played as it is): a normal search for that song, by its name and artist, as the web (owner,
+            // 13 Dec: "add thew sogn them what a nroaml sogn would liook like"); the library's copy or the catalog's comes first with its cover
+            is com.ipodemu.library.LinkAnswers.Song -> if (!a.exact) LaunchedEffect(a) { app.ui.searchQuery = com.ipodemu.library.LinkAnswers.searchFor(a) } else {
                 SectionHeader("Top result")
                 val owned = app.library.findSong(a.title, a.artist)
                 val play = { playSong(a.artist, a.title, "", a.durationMs, a.artUrl, a.url.takeIf { a.exact }) }
@@ -2811,7 +2813,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
     // Keyed on the library too, so a download landing updates the results without retyping (its progress ticks don't: rememberLibData)
     val libData = rememberLibData(app.library, libRev)
     // a web address is a link, never words: nothing is searched for it (queue item 3: the URL searched as text showed junk rows)
-    val isLink = com.ipodemu.library.LinkAnswers.looksLikeLink(query)
+    val isLink = com.ipodemu.library.LinkAnswers.linkIn(query) != null
     LaunchedEffect(query, libData) {
         val q = query.trim()
         if (q.isEmpty() || isLink) { results = Results(emptyList(), emptyList()); return@LaunchedEffect }
@@ -3137,7 +3139,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
             // a SoundCloud or YouTube song link pasted into search (owner, 8 Nov): FLACie Web gets just that song
             // any music link (owner, 11 Dec): FLACie Web reads it; the song is one normal row, a list shows with Play and Import
             // only the link's answer: no chips, no other results (queue item 3)
-            if (isLink) { item(key = "musiclink") { LinkResult(query.trim(), nav, snap) }; return@LazyColumn }
+            if (isLink) { item(key = "musiclink") { LinkResult(com.ipodemu.library.LinkAnswers.linkIn(query) ?: query.trim(), nav, snap) }; return@LazyColumn }
             // the searches to finish what is typed, one sideways row (owner, 12 Dec: "add this auto fill sereach thing", Spotify's), as the web's Search page
             val done = com.ipodemu.library.SearchLayout.completions(q, app.prefs.recentSearches, listOfNotNull(topSong?.let { it.title + " " + it.artist }),
                 libArtists.take(1).map { it.name }, w.songs.map { it.title + " " + it.artist })

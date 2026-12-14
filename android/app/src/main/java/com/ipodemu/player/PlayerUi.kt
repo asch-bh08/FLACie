@@ -451,7 +451,10 @@ fun PlayerHost(nav: PlayerNav) {
                 val firstPlays = remember { snap.plays }
                 LaunchedEffect(snap.plays) { if (snap.plays != firstPlays) app.ui.tuckMini(false) }
                 val docked = modern && MiniDock.docked(app.ui.miniTucked, app.ui.miniCoverOnly)
-                val showMini = snap.track != null && !nav.nowPlaying && (modern || nav.top != Screen.Home) && !LocalHardware.current && !docked
+                // (while the chip is pulled down the bar is out under the finger, docked or not)
+                val pulling = app.ui.miniPull
+                val showMini = snap.track != null && !nav.nowPlaying && (modern || nav.top != Screen.Home) && !LocalHardware.current && (!docked || pulling != null)
+                val cfgMini = androidx.compose.ui.platform.LocalConfiguration.current
                 val miniState = remember { androidx.compose.animation.core.MutableTransitionState(false) }
                 // the bar folds down into the cover in the tabs (its ✕) and grows back out of it; otherwise it slides up and fades as before
                 val dockMove = remember { androidx.compose.runtime.mutableStateOf(false) }
@@ -464,14 +467,23 @@ fun PlayerHost(nav: PlayerNav) {
                 }
                 // toward the chip at the top right (it was the tab bar's middle)
                 val toDock = androidx.compose.ui.graphics.TransformOrigin(0.94f, -9f)
-                val enter = if (npMove.value) androidx.compose.animation.fadeIn(tween(200, NpReveal.CLOSE_MS - 200))
+                val enter = if (pulling != null) androidx.compose.animation.EnterTransition.None
+                    else if (npMove.value) androidx.compose.animation.fadeIn(tween(200, NpReveal.CLOSE_MS - 200))
                     else if (dockMove.value && Tweaks.motion) androidx.compose.animation.scaleIn(androidx.compose.animation.core.spring(0.62f, 420f), initialScale = .12f, transformOrigin = toDock) + androidx.compose.animation.fadeIn(tween(140))
                     else slideInVertically(androidx.compose.animation.core.spring(0.8f, 380f)) { it } + androidx.compose.animation.fadeIn(tween(160))
                 val exit = if (npMove.value) fadeOut(tween(120))
                     else if (dockMove.value && Tweaks.motion) androidx.compose.animation.scaleOut(tween(260, easing = androidx.compose.animation.core.FastOutLinearInEasing), targetScale = .1f, transformOrigin = toDock) + fadeOut(tween(220, 60))
                     else fadeOut(tween(160))
                 // the bar slides up from the bottom the first time a song starts (and when coming back from the full player); it fades out as the full player opens, the cover flies on
-                AnimatedVisibility(miniState, enter = enter, exit = exit) {
+                AnimatedVisibility(miniState, enter = enter, exit = if (pulling != null) fadeOut(tween(1)) else exit, modifier = Modifier.graphicsLayer {
+                    // pulled out of the chip: its top under the finger, in the middle, growing to its full size as it comes down to its place
+                    val p = app.ui.miniPull ?: return@graphicsLayer
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 0f)
+                    val far = with(density) { (cfgMini.screenHeightDp.dp - 220.dp).coerceAtLeast(160.dp).toPx() }
+                    translationY = -far * (1f - p)
+                    val g = .55f + .45f * p; scaleX = g; scaleY = g
+                    alpha = (.25f + p * 2f).coerceAtMost(1f)
+                }) {
                     androidx.compose.runtime.CompositionLocalProvider(LocalSharedCover provides SharedCoverScope(sharedLayout, this)) { snap.track?.let { MiniPlayer(snap, nav) } }
                 }
             }
@@ -1271,7 +1283,9 @@ private fun HomeHero(last: Track?, nav: PlayerNav, onShuffleAll: () -> Unit, art
     Column {
         // with no covers to show yet (a new account, nothing played) the hero is only as tall as its words and buttons: its full height was an
         // empty band of colour at the top of Home (sweep 5 Dec, S22)
-        Box(Modifier.fillMaxWidth().height(if (arts.isEmpty()) minOf(hero.height, 224f).dp else hero.height.dp)) {
+        // (a song loaded: only the search box and the greeting up here, so the dial with the song in its middle comes right up)
+        val loaded = rememberSnap(app.player, app.prefs).track != null
+        Box(Modifier.fillMaxWidth().height(if (loaded) 128.dp else if (arts.isEmpty()) minOf(hero.height, 224f).dp else hero.height.dp)) {
             if (arts.isNotEmpty()) {
                 // the covers drift and breathe behind the greeting, one fading into the next every fifteen seconds (owner, 12 Nov: "alive", "faded nicely")
                 var shown by remember(arts) { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -1296,19 +1310,14 @@ private fun HomeHero(last: Track?, nav: PlayerNav, onShuffleAll: () -> Unit, art
             // reworking, we need more space"): the greeting, a one-line headline, and Shuffle all / Resume beside it, over the cover
             Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
                 val who = remember { app.prefs.accountUserName.ifBlank { if (app.prefs.accountKind == "nas") app.prefs.nasUsername else "" } }
-                // what's playing gets the hero's words, as on the web (Home.razor: PLAYING NOW, the title, artist · album; a tap opens Now Playing)
+                // a song loaded: no Playing now words or card up here (owner, 15 Dec: "dont have the chip / ttile at the top of the hokem scvreen
+                // tkaign up space"); it's the one in the dial's middle under this, with its queue
                 val snap = rememberSnap(app.player, app.prefs)
-                val now = snap.track?.takeIf { snap.playing }
-                if (now != null) {
-                    MonoLabel("PLAYING NOW", color = sc.accent)
-                    SerifTitle(now.title, Modifier.padding(top = 8.dp).clickable { nav.nowPlaying = true }.semantics { contentDescription = "Open Now Playing: ${now.title}" },
-                        size = minOf(hero.headlineSp, 30f), maxLines = 2, italicWords = 1)
-                    Small(now.artist + if (now.album.isNotBlank()) " · ${now.album}" else "", Modifier.padding(top = 2.dp, bottom = 12.dp), color = sc.onBg.copy(alpha = .8f), maxLines = 2)
-                } else {
                 MonoLabel(HomeWords.greeting(hour) + if (who.isNotBlank()) ", $who" else "", color = sc.onBg.copy(alpha = .75f))
-                SerifTitle(HomeWords.headline(last != null), Modifier.padding(top = 8.dp, bottom = 12.dp), size = minOf(hero.headlineSp, 30f), maxLines = 1, italicWords = if (last != null) 3 else 1)
+                if (snap.track == null) {
+                    SerifTitle(HomeWords.headline(last != null), Modifier.padding(top = 8.dp, bottom = 12.dp), size = minOf(hero.headlineSp, 30f), maxLines = 1, italicWords = if (last != null) 3 else 1)
+                    HeroButtons(cols, last, onShuffleAll, nav)
                 }
-                HeroButtons(cols, last, onShuffleAll, nav)
             }
         }
     }

@@ -16,8 +16,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,20 +83,43 @@ internal fun HomeTopDial(picks: List<InfinityItem>, lists: List<InfinityItem>, n
             play = { if (inPlayer) app.player.toggle() else playFrom(app, m.track) }, rows = { emptyList() }, open = {})
         null -> null
     }
+    // a song starting, or Home opened while one plays: it's the one in the middle (owner, 15 Dec: "on nowplaying on phoen make this miuddel
+    // sleciton the [song]"); a swipe or a tap on the dial picks something else until the next song
+    LaunchedEffect(snap.track?.path) { if (snap.track != null) picked = null }
+    // the words, buttons and songs for what's in the middle
+    val words: @Composable (InfinityItem, (() -> Unit)?, Boolean) -> Unit = { cur, spin, spinning ->
+        when {
+            m is HomeTop.Middle.Now -> NowView(m.track, nav, snap)
+            m is HomeTop.Middle.Picked && !m.tile.fromDial -> PickedView(m.tile, nav, snap, null, false) { picked = null }
+            // the dial's pick: the one in its centre, Spin with it
+            else -> { val t = remember(cur.key) { tileOf(cur, lists) }; PickedView(t, nav, snap, spin, spinning) { picked = null } }
+        }
+    }
+    // an unfolded phone or a tablet: the dial and the pick side by side, as the web's Home at that width (owner, 15 Dec: "the new home screen
+    // just isn't on unfolded")
+    val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+    if (wide) {
+        var held by remember { mutableStateOf<Triple<InfinityItem, (() -> Unit)?, Boolean>?>(null) }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.weight(1f)) {
+                InfinityPair(picks, lists, onMore = { t -> openTrackSheet(app, nav, t) }, onChosen = { art -> app.ui.homePickArt = art }, nav = nav,
+                    listsFirst = true, centre = centre,
+                    onPick = { i -> val t = tileOf(i, lists); dialTile = t; picked = t },
+                    below = { cur, spin, spinning -> SideEffect { if (held?.first?.key != cur.key || held?.third != spinning) held = Triple(cur, spin, spinning) } })
+            }
+            Column(Modifier.weight(1f).padding(top = 24.dp)) { held?.let { (cur, spin, spinning) -> words(cur, spin, spinning) } }
+        }
+        return
+    }
     InfinityPair(picks, lists, onMore = { t -> openTrackSheet(app, nav, t) }, onChosen = { art -> app.ui.homePickArt = art }, nav = nav,
         listsFirst = true, centre = centre,
         onPick = { i -> val t = tileOf(i, lists); dialTile = t; picked = t },
         below = { cur, spin, spinning ->
-            // the name, buttons and list start inside the circle's lower rim, under the cover, not below the whole circle (the Home mockup, owner
-            // 14 Dec: "saving space")
-            val pull = with(androidx.compose.ui.platform.LocalDensity.current) { 64.dp.roundToPx() }
+            // the name, buttons and list start a little up into the circle's foot (the Home mockup, owner 14 Dec: "saving space"), but clear of the
+            // cover at the bottom of the ring: 64 dp put the name over it (owner, 15 Dec: "Clipping")
+            val pull = with(androidx.compose.ui.platform.LocalDensity.current) { 12.dp.roundToPx() }
             Column(Modifier.layout { m, c -> val pl = m.measure(c); layout(pl.width, (pl.height - pull).coerceAtLeast(0)) { pl.place(0, -pull) } }) {
-            when {
-                m is HomeTop.Middle.Now -> NowView(m.track, nav, snap)
-                m is HomeTop.Middle.Picked && !m.tile.fromDial -> PickedView(m.tile, nav, snap, null, false) { picked = null }
-                // the dial's pick: the one in its centre, Spin with it
-                else -> { val t = remember(cur.key) { tileOf(cur, lists) }; PickedView(t, nav, snap, spin, spinning) { picked = null } }
-            }
+                words(cur, spin, spinning)
             }
         })
 }
@@ -166,7 +193,8 @@ private fun NowView(t: Track, nav: PlayerNav, snap: PlayerSnap) {
     }
     if (inPlayer) {
         val up = remember(snap.track?.path, snap.index, snap.shuffle, snap.repeat, snap.count, snap.rev) { app.player.upNext(40) }
-        // a few, then Show more / Show even more / Show all (owner, 14 Dec: "show more show even more show all" for every list)
+        // a few, then Show more / Show even more / Show all (owner, 14 Dec: "show more show even more show all" for every list; kept on the
+        // phone, 15 Dec: "no bro" to it filling and scrolling like the web's)
         if (up.isNotEmpty()) Stepped(up.size, "up", "Up next · ${up.size}") { i -> val (qi, u) = up[i]; TrackRow(u, nav, snap, onPlay = { app.player.skipTo(qi) }) }
     } else {
         val al = remember(t.path) { albumOf(app, t) }
@@ -286,7 +314,7 @@ internal fun HomePicksGrid(shelves: List<HomeShelf>, moods: List<String>, artist
 private fun PickTile(p: HomeTop.Tile, art: String?, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val sc = LocalScheme.current
     val shape = RoundedCornerShape(14.dp)
-    Column(modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick)
+    Column(modifier.clickable(onClick = onClick)
         .semantics { contentDescription = p.kind + ": " + p.title + if (p.sub.isNotBlank()) ", " + p.sub else ""; selected = on; role = Role.Button }) {
         ArtImage(art, Modifier.fillMaxWidth().aspectRatio(1f).border(if (on) 3.dp else 1.dp, if (on) sc.accent else Color.White.copy(alpha = .14f), shape).clip(shape),
             thumb = true, corner = 14.dp)

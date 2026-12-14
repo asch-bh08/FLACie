@@ -198,6 +198,10 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     /** [done]: called once the new queue is in the player (or nothing will be), so the car is told about the new queue only when it is there. */
     internal fun playBrowse(items: List<MediaItem>, done: () -> Unit = {}): Boolean {
         val id = items.firstOrNull()?.mediaId ?: return false.also { done() }
+        // a car pick still loading when something else is picked (or after a long wait with no signal) is dropped, not played out of nowhere minutes
+        // later over the song that was picked since (owner, 14 Dec: "3 mins later that song played no warning cutting off the playing one")
+        val asked = plays; val askedAt = android.os.SystemClock.elapsedRealtime()
+        fun stillWanted() = plays == asked && android.os.SystemClock.elapsedRealtime() - askedAt < 45_000
         // the queue of last time, put back paused; the play that follows carries on with it
         if (id == BrowseTree.RESUME) { restoreQueue(); done(); return true }
         // a car voice request: the DJ understands it; when FLACie Web can't be reached, the first song that matches, as before
@@ -205,7 +209,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             askDj(BrowseTree.askWords(q)) { a ->
                 if (a === DjAskAnswer.SORRY || a.say == "Sorry, I didn't catch that.") browseExec.execute {
                     val r = try { BrowseTree.searchPlay(q, AppBrowseSource(App.of(ctx))) } catch (_: Exception) { null }
-                    if (r != null) handler.post { play(r.tracks, r.index) }
+                    if (r != null) handler.post { if (stillWanted()) play(r.tracks, r.index) }
                 }
             }
             done()
@@ -213,7 +217,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         }
         // a song the car's search found in the online catalog: downloaded the normal way, and played the moment it lands
         BrowseTree.parseDownload(id)?.let { c ->
-            App.of(ctx).library.requestDownload(c.artist, c.title, c.album, c.durationMs) { t -> play(listOf(t), 0) }
+            App.of(ctx).library.requestDownload(c.artist, c.title, c.album, c.durationMs) { t -> if (plays == asked) play(listOf(t), 0) }
             done()
             return true
         }
@@ -230,7 +234,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             val key = BrowseTree.playlistOf(id)?.let { pl -> try { App.of(ctx).userData.playlists.toList().firstOrNull { it.id == pl }?.let { it.jfId ?: it.id } } catch (_: Exception) { null } }
             Diag.add("queue", "car: ${id.take(60)} -> ${r?.tracks?.size ?: 0} songs (library ${if (App.of(ctx).library.loaded) "loaded" else "NOT loaded"})")
             handler.post {
-                if (r != null && r.tracks.isNotEmpty()) play(r.tracks, r.index, shuffle = BrowseTree.shuffleFor(id), context = name, contextId = key)
+                if (r != null && r.tracks.isNotEmpty() && !stillWanted()) { if (plays == asked) carNote("That took too long to load, so it didn't start") }
+                else if (r != null && r.tracks.isNotEmpty()) play(r.tracks, r.index, shuffle = BrowseTree.shuffleFor(id), context = name, contextId = key)
                 // nothing to play: said on the car's screen, not silence (owner, 25 Nov: the car's buttons "sometimes ... don't even work")
                 else carNote(if (!online()) "No signal, and nothing there is downloaded" else "Nothing to play there yet")
                 done()

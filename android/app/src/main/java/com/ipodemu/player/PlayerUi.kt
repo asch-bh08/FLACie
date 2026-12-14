@@ -588,6 +588,9 @@ fun TrackRow(
     val sc = LocalScheme.current
     val fav by app.userData.favState(t)   // per-track state: a favourite toggle recomposes only this row
     val hiRes = remember(t, AudioFacts.version) { t.hiRes }   // not worked out again on every recomposition while scrolling
+    // the web's label: the codec, Hi-Res, and a tick only when kept on this phone (owner, 13 Dec, 1b6/1b9)
+    val fmtLabel = remember(t, AudioFacts.version, app.offline.stateRev) {
+        RowLabel.of(AudioFacts.of(t)?.codec, hiRes, app.offline.stateOf(t.path) == com.ipodemu.library.offline.OfflineState.DONE) }
     val isCurrent = snap.track?.path == t.path
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val rCode = app.prefs.swipeRowRight; val lCode = app.prefs.swipeRowLeft
@@ -638,7 +641,8 @@ fun TrackRow(
                 if (isCurrent) Box(Modifier.fillMaxSize().background(Color(0x66000000)), contentAlignment = Alignment.Center) {
                     EqualizerBars(Modifier.size(22.dp), snap.playing, Color.White)
                 }
-                val mark = remember(t, AudioFacts.version) { libraryMarkColour(t) }
+                // the tick only for a song kept on this phone, in its format's colour (owner, 13 Dec, 1b6: "only have it for offline"); the label says the codec
+                val mark = remember(t, AudioFacts.version, app.offline.stateRev) { libraryMarkColour(t)?.takeIf { app.offline.stateOf(t.path) == com.ipodemu.library.offline.OfflineState.DONE } }
                 if (mark != null) Box(Modifier.align(Alignment.BottomEnd).offset(4.dp, 4.dp).size(18.dp).clip(CircleShape).background(sc.bottom).padding(2.dp)
                     .clip(CircleShape).background(mark).semantics { contentDescription = "In your library" }, contentAlignment = Alignment.Center) {
                     GlyphIcon(Glyph.CHECK, Modifier.size(10.dp), Color(0xFF0F1014))
@@ -662,16 +666,19 @@ fun TrackRow(
                 if (look != null) {
                     // only what says something: Hi-Res, and Streaming (a song not filed into the library yet); a phone puts them before the artist
                     // search is one catalog (owner, 11 Dec): a row marked "In your library" has no "Jellyfin" chip
-                    if (!narrow && Tweaks.badges) { if (hiRes) PlTag("✦ Hi-Res", TagKind.HIRES); if (!owned) { if (cloud) PlTag(com.ipodemu.library.SourceLabel.badge(t.source), TagKind.CLOUD) else SourceBadge(t.source) } }
+                    if (!narrow && Tweaks.badges) { fmtLabel?.let { PlTag(it, if (hiRes) TagKind.HIRES else TagKind.PLAIN) }; if (!owned) { if (cloud) PlTag(com.ipodemu.library.SourceLabel.badge(t.source), TagKind.CLOUD) else SourceBadge(t.source) } }
                 } else {
                     if (hiRes && !narrow) HiResBadge()
                     if (!narrow && !owned) SourceBadge(t.source)
                 }
                 // times are DM Mono in design I, so the columns of digits line up
                 if (t.durationMs > 0 && showTime && timeRoom && showMenu) { val d = remember(t.durationMs) { fmtTime(t.durationMs) }; if (LocalStyle.current.modern) MonoLabel(d, size = 12.5f, color = rowDim(), upper = false) else KitTxt(d, KitStyle.SMALL, ipod = 13f, color = rowDim()) }
-                if (showMenu && picked == null && full) Box(Modifier.size(tapDp).clip(CircleShape)
-                    .semantics { contentDescription = "Add ${t.title} to a playlist" }.clickable { nav.sheet = playlistPicker(app, nav, t) }, contentAlignment = Alignment.Center) {
-                    GlyphIcon(Glyph.PLUS, Modifier.size(iconDp), rowDim())
+                // FLACie's rounded box, as on the web and the narrow row (owner, 13 Dec, 1b9/1c0: "why are tje + button differnt?"), in a full-size tap area
+                if (showMenu && picked == null && full) Box(Modifier.size(tapDp).semantics { contentDescription = "Add ${t.title} to a playlist" }
+                    .clickable { nav.sheet = playlistPicker(app, nav, t) }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)).background(KitTokens.glassFill).border(1.dp, KitTokens.glassRim, RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
+                        GlyphIcon(Glyph.PLUS, Modifier.size(16.dp), rowDim())
+                    }
                 } else if (showMenu && picked == null) Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(KitTokens.glassFill).border(1.dp, KitTokens.glassRim, RoundedCornerShape(8.dp))
                     .semantics { contentDescription = "Add ${t.title} to a playlist" }.clickable { nav.sheet = playlistPicker(app, nav, t) }, contentAlignment = Alignment.Center) {
                     GlyphIcon(Glyph.PLUS, Modifier.size(14.dp), rowDim())
@@ -693,7 +700,7 @@ fun TrackRow(
             val lead = look != null && narrow && Tweaks.badges
             if (owned) { if (sub.isNotEmpty()) KitTxt(sub, KitStyle.SMALL, ipod = 13f, color = if (hi) Color(0xDDFFFFFF) else sc.onBgDim, onTooLong = tooLong) }
             else if (lead) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (hiRes) PlTag("✦ Hi-Res", TagKind.HIRES, small = true)
+                fmtLabel?.let { PlTag(it, if (hiRes) TagKind.HIRES else TagKind.PLAIN, small = true) }
                 // the library's own source (Jellyfin) is the usual case and says nothing on a narrow row: it cut the artist short (owner, 13 Dec)
                 if (cloud) PlTag(com.ipodemu.library.SourceLabel.badge(t.source), TagKind.CLOUD, small = true) else if (t.source != com.ipodemu.library.TrackSource.JELLYFIN) SourceBadge(t.source, compact = true)
                 if (sub.isNotEmpty()) KitTxt(sub, KitStyle.SMALL, ipod = 13f, modifier = Modifier.weight(1f), color = if (hi) Color(0xDDFFFFFF) else sc.onBgDim, onTooLong = tooLong)

@@ -321,3 +321,9 @@ public sealed class Connect : IDisposable
 
     public async Task PostSafe(string path, JsonNode? body) { try { await jf.PostAsync(Account, path, body); } catch { } }
 }
+
+/// <summary>The cover for another device's song: the one this library shows for that Jellyfin item, else Jellyfin's own picture (owner, 13 Dec, 1b3: one cover per song).</summary>
+public static class ConnectCover
+{
+    public static string? For(ConnectSession s, Library lib) => s.ItemId is { Length: > 0 } id && lib.ByJellyfinId(id) is { } t ? Art.KeyFor(t) : s.ArtKey;
+}

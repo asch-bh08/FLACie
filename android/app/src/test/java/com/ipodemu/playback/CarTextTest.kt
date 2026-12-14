@@ -31,6 +31,20 @@ class CarTextTest {
         assertEquals("XS - Manchester", CarText.station("XS - Manchester"))
     }
 
+    // seen on the car emulator: "Radio Paradise Mai…" and stream details in names, a city or a year as the genre
+    @Test fun aStationNameLosesStreamDetailsAndBrackets() {
+        assertEquals("Radio Paradise Main Mix", CarText.station("Radio Paradise Main Mix (EU) 320k AAC"))
+        assertEquals("Jazz FM", CarText.station("Jazz FM [128kbps MP3]"))
+        assertEquals("Classic Vinyl HD", CarText.station("Classic Vinyl HD"))
+        assertEquals("(Bracketed)", CarText.station("(Bracketed)"))
+    }
+
+    @Test fun aStationLinePrefersARealGenreOverAPlaceOrAYear() {
+        assertEquals("United States · Rock", CarText.stationLine("United States", listOf("california", "rock")))
+        assertEquals("United States · Jazz", CarText.stationLine("United States", listOf("1930", "jazz")))
+        assertEquals("United States", CarText.stationLine("United States", listOf("1930")))
+    }
+
     @Test fun aStationLineSaysWhereItIsFromAndItsGenre() {
         assertEquals("United Kingdom · Pop", CarText.stationLine("United Kingdom", listOf("pop", "top 40")))
         assertEquals("Hip Hop", CarText.stationLine("", listOf("hip hop")))

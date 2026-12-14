@@ -149,6 +149,14 @@ class OfflineModelTest {
         assertEquals(listOf("Song 2"), p.add.map { it.title })
     }
 
+    // owner, 14 Dec: favourites stuck at 41 of 57 for a week whatever the limit: the playlists kept offline (8.9 GB) filled the favourites limit
+    @Test fun playlistDownloadsDoNotUseTheFavouritesLimit() {
+        val ix = OfflineIndex()
+        for (n in 10..14) { val e = ix.add(t(n, size = 100_000_000), OfflineReason.PLAYLIST, n.toLong()); e.state = OfflineState.DONE; e.bytes = 100_000_000; e.total = 100_000_000 }
+        val p = AutoDownloadPlan.plan((1..2).map { t(it, size = 100_000_000) }, ix, 250_000_000)
+        assertEquals(listOf("Song 1", "Song 2"), p.add.map { it.title })
+    }
+
     @Test fun unfavouritedFavoriteEntriesGoButManualOnesStay() {
         val ix = OfflineIndex()
         ix.add(t(1), OfflineReason.FAVORITE, 1); ix.add(t(2), OfflineReason.MANUAL, 2); ix.add(t(3), OfflineReason.FAVORITE, 3)

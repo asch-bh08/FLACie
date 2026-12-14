@@ -26,6 +26,18 @@ object LinkAnswers {
         return try { !java.net.URI(t).host.isNullOrBlank() } catch (_: Exception) { false }
     }
 
+    /** The web address in what was pasted, even with words round it (a share sheet's "Cheap Thrills by Sia https://...") or without its https://
+     *  ("open.spotify.com/track/..."): the address alone is read, the words never searched for (owner, 13 Dec, 1d2; as the web's LinkIn). */
+    fun linkIn(text: String): String? {
+        Regex("""https?://\S+""", RegexOption.IGNORE_CASE).find(text)?.let { return it.value.takeIf(::looksLikeLink) }
+        val m = Regex("""(?<![\w.])((open|play)\.spotify\.com|music\.apple\.com|(www\.|m\.|music\.)?youtube\.com|youtu\.be|(on\.)?soundcloud\.com|(listen\.)?tidal\.com|(www\.)?deezer\.com|deezer\.page\.link|spotify\.link)/\S+""", RegexOption.IGNORE_CASE).find(text) ?: return null
+        return ("https://" + m.value).takeIf(::looksLikeLink)
+    }
+
+    /** A song link (not an exact upload) is searched as the song: its name and its lead artist (owner, 13 Dec: "…"). */
+    fun searchFor(s: Song): String =
+        "${s.title} ${s.artist.split(Regex("""\s+(feat\.?|ft\.?|featuring|with|x|&)\s+|,|;""", RegexOption.IGNORE_CASE)).first().trim()}".trim()
+
     /** The id of a FLACie share link on [server] ("https://host/s/AbCd1234"), else null. */
     fun shareId(text: String, server: String): String? {
         val u = try { java.net.URI(text.trim()) } catch (_: Exception) { return null }

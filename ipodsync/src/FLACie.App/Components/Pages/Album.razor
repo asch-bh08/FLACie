@@ -15,7 +15,8 @@ else
     var missing = waiting.Count(w => !w.Failed && w.Status == "Not downloaded yet");
     <PageTitle>@g.Name · FLACie</PageTitle>
 <Frame Title="@g.Name" Hero="true" />
-<header class="detail-head" @ref="headEl">
+@* option C (queue 1b1, as the phone's FullPageUi; page-c.css) *@
+<header class="detail-head page-c page-album" @ref="headEl">
         <Cover ArtKey="@(g.ArtKey)" Class="detail-cover" />
         <div class="detail-text">
             <p class="eyebrow k-label">Album</p>
@@ -23,7 +24,7 @@ else
             <p class="detail-artist"><a href="/artist/@Uri.EscapeDataString(head.AlbumArtist)">@head.AlbumArtist</a></p>
             <p class="detail-facts">@Facts(g.Tracks, head.Year, rows.Count + waiting.Count)</p>
             <div class="detail-actions">
-                <button class="k-btn primary detail-play" @onclick="() => Player.PlayInOrder(g.Tracks, g.Name)" aria-label="Play" title="Play"><Icon Name="play" Size="28" /></button>
+                <button class="k-btn primary detail-play" @onclick="() => Player.PlayInOrder(g.Tracks, g.Name)" aria-label="Play" title="Play"><Icon Name="play" Size="28" /><span class="pc-word">Play</span></button>
                 <button class="k-btn tone detail-shuffle" @onclick="() => Player.ShuffleAll(g.Tracks, g.Name)" aria-label="Shuffle" title="Shuffle"><Icon Name="shuffle" Size="24" /></button>
                 <ShareButton Title="@g.Name" Songs="g.Tracks" Icon="true" />
             </div>

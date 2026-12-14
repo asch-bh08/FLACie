@@ -1540,7 +1540,8 @@ private fun LibraryScreen(kind: LibKind, nav: PlayerNav, snap: PlayerSnap) {
                     val bySource = sourceFilter?.let { f -> allSongs.filter { it.source == f } } ?: allSongs
                     if (offlineOnly) bySource.filter { app.offline.isDownloaded(it.path) } else bySource
                 }
-                SongList(songs, nav, snap, showArt = true, sections = if (sort == 0) 1 else if (sort == 1) 2 else 0,
+                // no letter rows between the songs (owner, 13 Dec, 1b7: "…"); the A-Z sort stays
+                SongList(songs, nav, snap, showArt = true, sections = 0,
                     header = {
                         ShuffleHeader(songs, nav, SORTS[sort]) { sort = (sort + 1) % SORTS.size }
                         SourceFilterChips(allSongs, sourceFilter) { sourceFilter = it }

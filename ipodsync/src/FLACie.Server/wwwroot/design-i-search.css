@@ -151,3 +151,15 @@
   .sr-kinds > * { flex: none; }
   .sr-kinds, .mood-chips, .sr-complete { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
 }
+
+/* a clearer play button on a row of a song you haven't got (owner, 13 Dec: "add a bvtter paly button"): a FLACie rounded square in the accent,
+   that sinks a little when pressed */
+.track .k-play { flex: none; width: 34px; height: 34px; display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 10px;
+  background: var(--accent, #e8794a); color: #111; cursor: pointer; transition: transform .12s ease, filter .12s ease; }
+.track .k-play:hover { filter: brightness(1.08); }
+.track .k-play:active { transform: scale(.9); }
+.track .k-play.busy::after { border-color: #111; border-right-color: transparent; }
+/* a narrow list (the Songs half beside the Top result on a small window): the title keeps its room; the heart, time and + of a song you haven't got
+   step into its ⋯ menu instead of squeezing the words to a letter a line */
+.sr-mixed { container-type: inline-size; }
+@container (max-width: 440px) { .cat-row .cat-heart, .cat-row .k-plus, .cat-row .track-time { display: none; } }

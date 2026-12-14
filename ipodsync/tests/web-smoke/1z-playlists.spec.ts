@@ -130,7 +130,7 @@ for (const [name, size] of [['phone', { width: 390, height: 844 }], ['pc', { wid
 
       await live(page, '/favorites');
       const fh = page.locator('.pl-hero h1');
-      expect(await font(fh)).toContain('Archivo');   // the new look's bold sans (mockup 14), as the playlist
+      expect(await font(fh)).toContain('Instrument Serif');   // the new playlist page's serif, as the playlist (1b7: "favs ... the new playlist page")
       await expect(fh.locator('i')).toBeVisible();
       expect(await font(page.locator('.pl-hero .pl-facts'))).toContain('DM Mono');
       expect(await radius(page.locator('.pl-hero').getByRole('button', { name: 'Play', exact: true }))).toBeGreaterThanOrEqual(14);

@@ -5,10 +5,11 @@
 @{ var tracks = Session.Resolve(Session.Favorites); }
 @* design I: like a playlist, a hero with the first song's cover in its own colours, a serif title with the last word in italics, mono facts, a big Play and a tinted Shuffle *@
 @* the colours are set on the whole page, so the playing row takes them too (as on a playlist) *@
-<Frame Title="Favourites" Hero="true" />
+<Frame Title="Favourites" Hero="true"><Actions><PageCBar ArtKey="@(tracks.Select(t => t.ArtKey).FirstOrDefault(k => k is not null))" /></Actions></Frame>
 @* the same page as a playlist (owner, 7 Dec: "just make favs like playlists"): the card across the top with four covers, the name, Play, the
    buttons and the four numbers, the songs under it *@
-<div class="pl-page" @ref="heroEl">
+@* the new playlist page (owner, 13 Dec, 1b7: "favs / it should be the new playlsit page"): option C, page-c.css *@
+<div class="pl-page page-c page-favourites" @ref="heroEl">
 <header class="pl-hero">
     @{ var mosaic = tracks.Select(t => t.ArtKey).Where(k => k is not null).Distinct().Take(4).ToList(); }
     @if (mosaic.Count == 4) { <div class="pl-mosaic" aria-hidden="true">@foreach (var mk in mosaic) { <Cover ArtKey="@mk" /> }</div> }
@@ -28,7 +29,7 @@
             </dl>
         }
         <div class="chips">
-            <button class="btn primary pl-play" @onclick='() => Player.PlayInOrder(tracks, "Favourites")' disabled="@(tracks.Count == 0)" aria-label="Play" title="Play"><Icon Name="play" Size="26" /></button>
+            <button class="btn primary pl-play" @onclick='() => Player.PlayInOrder(tracks, "Favourites")' disabled="@(tracks.Count == 0)" aria-label="Play" title="Play"><Icon Name="play" Size="26" /><span class="pc-word">Play</span></button>
             <button class="btn pl-shuffle" @onclick='() => Player.ShuffleAll(tracks, "Favourites")' disabled="@(tracks.Count == 0)" aria-label="Shuffle" title="Shuffle" data-word="Shuffle"><Icon Name="shuffle" Size="22" /></button>
             <button class="btn pl-icon" disabled="@(tracks.Count == 0)" @onclick='() => Sharing.ShareAsync(Session, "playlist", "Favourites", tracks)' aria-label="Share" title="Share" data-word="Share"><Icon Name="share" Size="22" /></button>
             @if (Session.Favorites.Count > 0)

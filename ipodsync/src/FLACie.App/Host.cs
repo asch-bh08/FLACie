@@ -87,6 +87,8 @@ public interface IRadio
     void SetSaved(UserSession s, LiveRadio.Station st, bool on);
     /// <summary>This account's most played live stations (owner, 14 Dec: "…").</summary>
     IReadOnlyList<LiveRadio.Station> FrequentFor(UserSession s, int n) => [];
+    /// <summary>How many seconds into this account's own connection to the station the song on air began; null when it was already playing at tuning in.</summary>
+    double? SongAt(UserSession s, string id) => null;
     /// <summary>The stations for a search: the search's own first, then its themes; from the library alone where no outside lists are found.</summary>
     Task<IReadOnlyList<RadioStations.Station>> Themed(UserSession s, Library lib, string query, CancellationToken ct);
     /// <summary>A station already made (instant); null when it isn't yet.</summary>

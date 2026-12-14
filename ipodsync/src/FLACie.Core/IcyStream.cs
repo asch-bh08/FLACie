@@ -9,7 +9,8 @@ namespace FLACie.Core;
 /// station sends inside the sound (Icy-MetaData) and takes them back out (<see cref="IcyMetaReader"/>), so the player can show what is on air.</summary>
 public static class IcyStream
 {
-    public sealed record Opened(Stream Body, string? ContentType, int MetaInt, IDisposable Owner);
+    /// <summary>[Kbps]: the stream's own bitrate (icy-br), 0 when it doesn't say.</summary>
+    public sealed record Opened(Stream Body, string? ContentType, int MetaInt, IDisposable Owner, int Kbps = 0);
 
     public static async Task<Opened?> OpenAsync(Uri url, CancellationToken ct, int redirects = 3)
     {
@@ -41,7 +42,7 @@ public static class IcyStream
             }
             if (code != 200) { tcp.Dispose(); return null; }
             var metaInt = int.TryParse(H("icy-metaint"), out var mi) && mi > 0 ? mi : 0;
-            return new Opened(net, H("content-type"), metaInt, tcp);
+            return new Opened(net, H("content-type"), metaInt, tcp, int.TryParse((H("icy-br") ?? "").Split(',')[0], out var kb) ? kb : 0);
         }
         catch { tcp.Dispose(); throw; }
     }
@@ -67,10 +68,14 @@ public static class IcyStream
 public sealed class IcyMetaReader(Stream inner, int metaInt, Action<string> onTitle) : Stream
 {
     int left = metaInt;
+    /// <summary>How much sound (not the song names) has been passed on so far: with the stream's bitrate, how many seconds into it.</summary>
+    public long AudioBytes { get; private set; }
+    /// <summary>The address sent with the latest song name (StreamUrl), "" when none.</summary>
+    public string LastUrl { get; private set; } = "";
     public override int Read(byte[] buffer, int offset, int count) => ReadAsync(buffer, offset, count).GetAwaiter().GetResult();
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct = default)
     {
-        if (metaInt <= 0) return await inner.ReadAsync(buffer, ct);
+        if (metaInt <= 0) { var all = await inner.ReadAsync(buffer, ct); AudioBytes += all; return all; }
         if (left == 0)
         {
             var lenByte = new byte[1];
@@ -80,12 +85,14 @@ public sealed class IcyMetaReader(Stream inner, int metaInt, Action<string> onTi
             {
                 var meta = new byte[len];
                 if (await ReadFully(meta, ct) < len) return 0;
-                if (Title(Encoding.UTF8.GetString(meta).TrimEnd('\0')) is { Length: > 0 } t) onTitle(t);
+                var text = Encoding.UTF8.GetString(meta).TrimEnd('\0');
+                LastUrl = Url(text);
+                if (Title(text) is { Length: > 0 } t) onTitle(t);
             }
             left = metaInt;
         }
         var n = await inner.ReadAsync(buffer[..Math.Min(buffer.Length, left)], ct);
-        left -= n;
+        left -= n; AudioBytes += n;
         return n;
     }
     public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken ct) => ReadAsync(buffer.AsMemory(offset, count), ct).AsTask();
@@ -98,9 +105,11 @@ public sealed class IcyMetaReader(Stream inner, int metaInt, Action<string> onTi
     }
 
     /// <summary>StreamTitle='Artist - Song'; -> "Artist - Song" ("" when it has none).</summary>
-    public static string Title(string meta)
+    public static string Title(string meta) => Field(meta, "StreamTitle='");
+    /// <summary>StreamUrl='...'; -> the address the station gives with the song (KISS: its network's event for it); "" when none.</summary>
+    public static string Url(string meta) => Field(meta, "StreamUrl='");
+    static string Field(string meta, string key)
     {
-        const string key = "StreamTitle='";
         var i = meta.IndexOf(key, StringComparison.OrdinalIgnoreCase);
         if (i < 0) return "";
         var start = i + key.Length;

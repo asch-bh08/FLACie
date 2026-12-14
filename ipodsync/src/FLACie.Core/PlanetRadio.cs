@@ -14,6 +14,27 @@ public static class PlanetRadio
     public sealed record Song(string Artist, string Title, string Image, DateTime StartUtc, int Seconds);
     public sealed record Station(string Code, string Name, string Logo, IReadOnlyList<(string Host, string Stem)> Streams, Song? Now);
 
+    /// <summary>One of the network's events, as a station's stream points to it: [Type] is "Song" for a song (anything else: an advert, a jingle, talk).</summary>
+    public sealed record Event(string Artist, string Title, string Image, string Type);
+
+    /// <summary>An address the stream gave that is one of the network's own events (https, its host, a real event number): the only kind ever asked.</summary>
+    public static bool IsEventUrl(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps && u.Host == "listenapi.planetradio.co.uk"
+        && System.Text.RegularExpressions.Regex.IsMatch(u.AbsolutePath, @"^/api[\d.]+/eventdata/\d+$");
+
+    public static Event? ParseEvent(string json)
+    {
+        try
+        {
+            using var d = JsonDocument.Parse(json);
+            var r = d.RootElement;
+            string S(string n) => r.ValueKind == JsonValueKind.Object && r.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+            var type = S("eventType");
+            return type.Length == 0 ? null : new Event(S("eventSongArtist"), S("eventSongTitle"), S("eventImageUrl"), type);
+        }
+        catch (JsonException) { return null; }
+    }
+
     public static List<Station> Parse(string json)
     {
         var res = new List<Station>();

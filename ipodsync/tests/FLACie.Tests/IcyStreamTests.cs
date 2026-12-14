@@ -42,4 +42,30 @@ public class IcyStreamTests
     [InlineData("StreamTitle='';", "")]
     [InlineData("nothing", "")]
     public void The_song_name_is_read_from_the_stations_text(string meta, string want) => Assert.Equal(want, IcyMetaReader.Title(meta));
+
+    // each song name comes with how much sound was passed on before it, so the player's position tells how far into that song it is (owner, 14 Dec:
+    // "…": KISS names a song ~62 s before its network's start time)
+    [Fact]
+    public async Task Each_song_name_comes_with_the_sound_before_it()
+    {
+        static byte[] Meta(string t) { var b = Encoding.UTF8.GetBytes($"StreamTitle='{t}';"); var len = (b.Length + 15) / 16; var m = new byte[1 + len * 16]; m[0] = (byte)len; b.CopyTo(m, 1); return m; }
+        var ms = new MemoryStream();
+        ms.Write(new byte[8]); ms.Write(Meta("A - First"));
+        ms.Write(new byte[8]); ms.Write(new byte[] { 0 });
+        ms.Write(new byte[8]); ms.Write(Meta("B - Second"));
+        ms.Write(new byte[8]);
+        ms.Position = 0;
+        var seen = new List<(string, long)>();
+        IcyMetaReader? r = null;
+        r = new IcyMetaReader(ms, 8, t => seen.Add((t, r!.AudioBytes)));
+        var buf = new byte[5];
+        while (await r.ReadAsync(buf) > 0) { }
+        Assert.Equal([("A - First", 8L), ("B - Second", 24L)], seen);
+        Assert.Equal(32, r.AudioBytes);
+    }
+
+    [Fact]
+    public void The_address_sent_with_a_song_is_read_too() =>
+        Assert.Equal("https://listenapi.planetradio.co.uk/api9.2/eventdata/436877749",
+            IcyMetaReader.Url("StreamTitle='Can I Ride - Sidepiece ft. 95 South';StreamUrl='https://listenapi.planetradio.co.uk/api9.2/eventdata/436877749';"));
 }

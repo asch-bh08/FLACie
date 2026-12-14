@@ -52,4 +52,21 @@ public class PlanetRadioTests
         Assert.Null(PlanetRadio.Parse(List)[1].Now);
         Assert.Empty(PlanetRadio.Parse("not json"));
     }
+
+    // the stream names each song with its network event's address (StreamUrl='.../eventdata/436879842'): that event says the song's artist and
+    // title the right way round, its cover, and what it is (a song, or not); owner, 14 Dec: "…", "…"
+    [Fact]
+    public void A_streams_event_gives_the_song_its_cover_and_its_kind()
+    {
+        const string json = """{"eventId":436879842,"eventStart":"2026-12-14 13:12:17","eventFinish":"2026-12-14 13:14:50","eventDuration":154,"eventType":"Song","eventSongTitle":"Shinjuku","eventSongArtist":"Franky Rizardo","eventImageUrl":"https://media.bauerradio.com/image/upload/tracks/497163.jpg?ver=1778287177"}""";
+        var e = PlanetRadio.ParseEvent(json)!;
+        Assert.Equal(("Franky Rizardo", "Shinjuku", "https://media.bauerradio.com/image/upload/tracks/497163.jpg?ver=1778287177", "Song"), (e.Artist, e.Title, e.Image, e.Type));
+        Assert.Null(PlanetRadio.ParseEvent("""{"error":"invalid paramaters"}"""));
+        Assert.Null(PlanetRadio.ParseEvent("not json"));
+        // only the network's own event addresses are ever asked
+        Assert.True(PlanetRadio.IsEventUrl("https://listenapi.planetradio.co.uk/api9.2/eventdata/436879842"));
+        Assert.False(PlanetRadio.IsEventUrl("https://listenapi.planetradio.co.uk/api9.2/eventdata/-1"));
+        Assert.False(PlanetRadio.IsEventUrl("https://example.com/api9.2/eventdata/436879842"));
+        Assert.False(PlanetRadio.IsEventUrl("http://listenapi.planetradio.co.uk/api9.2/eventdata/1"));
+    }
 }

@@ -72,6 +72,9 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
         foreach (var st in list) known.TryAdd(st.Id, st);   // a saved station plays after a restart without the directory being asked again
         return list;
     }
+    /// <summary>Each account's station plays (data/radio-plays). Set once at start.</summary>
+    public StationPlays? Plays { get; set; }
+    public IReadOnlyList<LiveRadio.Station> FrequentFor(UserSession s, int n) => Plays?.Top(s.Id, n) ?? [];
     public void SetSaved(UserSession s, LiveRadio.Station st, bool on) { known.TryAdd(st.Id, st); Saved?.Set(s.Id, st, on); s.StationsChanged(); }
 
     // the song on air per station, as its stream last said, turned the right way round by the catalog, with its cover (owner, 13 Dec: live radio
@@ -261,9 +264,11 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
         });
         app.MapGet("/api/radio/live/{id}", async (HttpContext ctx, string id, SessionStore store, JellyfinClient jf, RadioService radio, IHttpClientFactory hf, ILogger<RadioService> log) =>
         {
-            if (await ApiEndpoints.CallerAsync(ctx, store, jf) is null) { ctx.Response.StatusCode = 401; return; }
+            if (await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } who) { ctx.Response.StatusCode = 401; return; }
             // only an address the directory gave: this is never a way to fetch any page through the server
             if (radio.Known(id) is not { } st) { ctx.Response.StatusCode = 404; return; }
+            // a play, for Frequently played (a reconnect within half an hour is the same listen)
+            try { radio.Plays?.Played(who.Id, st, DateTime.UtcNow); } catch (IOException) { }
             try
             {
                 // read over a plain socket: old Shoutcast servers answer "ICY 200 OK", which the HTTP client refuses (owner, 13 Dec: "…"); the song names the station sends inside the sound are taken out and kept for /now

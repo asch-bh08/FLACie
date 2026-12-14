@@ -209,11 +209,26 @@ test('live radio: the heart favourites the station from a little menu', async ({
   const menu = page.getByRole('menu', { name: 'Favourite' });
   // the test server keeps favourites between runs: start from not saved
   const off = menu.getByRole('menuitem', { name: /Remove the station/ });
-  if (await off.isVisible()) { await off.click(); await expect(heart).not.toHaveClass(/on/); await heart.click(); }
+  if (await off.isVisible()) { await off.click(); await expect(heart).not.toHaveClass(/(^|\s)on(\s|$)/); await heart.click(); }
   await expect(menu.getByRole('menuitem', { name: /Favourite this station/ })).toBeVisible();
   await expect(menu.getByRole('menuitem', { name: /this song/ })).toHaveCount(0);
   await menu.getByRole('menuitem', { name: /Favourite this station/ }).click();
-  await expect(heart).toHaveClass(/on/);
+  await expect(heart).toHaveClass(/(^|\s)on(\s|$)/);
   await page.goto('/radio');
   await expect(page.getByRole('region', { name: 'Your stations' })).toContainText('Lab FM London', { timeout: 20_000 });
+});
+
+// a station you've played comes back under Frequently played (owner, 14 Dec: "…")
+test('a played station shows under Frequently played', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.goto('/radio');
+  const live = page.getByRole('list', { name: 'Live stations' });
+  await expect(live).toBeVisible({ timeout: 20_000 });
+  await live.getByRole('button', { name: 'Play Lab Jazz UK' }).click();
+  await expect(page.locator('.player .live-heart > button').first()).toBeVisible({ timeout: 15_000 });
+  await page.waitForTimeout(3000);
+  await page.goto('/radio');
+  await expect(page.getByRole('region', { name: 'Frequently played' })).toContainText('Lab Jazz UK', { timeout: 20_000 });
 });

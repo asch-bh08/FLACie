@@ -1,5 +1,6 @@
 package com.ipodemu.player
 
+import com.ipodemu.library.ListSteps
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -156,10 +157,8 @@ private fun NowView(t: Track, nav: PlayerNav, snap: PlayerSnap) {
     }
     if (inPlayer) {
         val up = remember(snap.track?.path, snap.index, snap.shuffle, snap.repeat, snap.count, snap.rev) { app.player.upNext(40) }
-        if (up.isNotEmpty()) {
-            ListHead("Up next · ${up.size}")
-            up.forEach { (qi, u) -> TrackRow(u, nav, snap, onPlay = { app.player.skipTo(qi) }) }
-        }
+        // a few, then Show more / Show even more / Show all (owner, 14 Dec: "…" for every list)
+        if (up.isNotEmpty()) Stepped(up.size, "up", "Up next · ${up.size}") { i -> val (qi, u) = up[i]; TrackRow(u, nav, snap, onPlay = { app.player.skipTo(qi) }) }
     } else {
         val al = remember(t.path) { albumOf(app, t) }
         if (al.size > 1) Songs(al, nav, snap, "last:" + t.path, head = "From " + t.album) { i -> app.player.play(al, i, null, t.album, from = "home") }
@@ -187,15 +186,21 @@ private fun ListHead(text: String) {
 private fun Songs(all: List<Track>, nav: PlayerNav, snap: PlayerSnap, key: String, head: String? = null, play: (Int) -> Unit) {
     if (all.isEmpty()) return
     val sc = LocalScheme.current
-    var shown by rememberSaveable(key) { mutableStateOf(5) }
+    Stepped(all.size, key, head) { i -> TrackRow(all[i], nav, snap, onPlay = { play(i) }) }
+}
+
+/** A list of [total] rows that opens a bit at a time: Show more, Show even more, Show all (ListSteps, the same rule as the web's). */
+@Composable
+private fun Stepped(total: Int, key: String, head: String?, row: @Composable (Int) -> Unit) {
+    val sc = LocalScheme.current
+    var picked by rememberSaveable(key) { mutableStateOf(0) }
+    val shown = minOf(total, if (picked > 0) picked else ListSteps.first(total))
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).animateContentSize()) {
         if (head != null) ListHead(head)
-        all.take(shown).forEachIndexed { i, t -> TrackRow(t, nav, snap, onPlay = { play(i) }) }
-        if (all.size > shown) {
-            val next = (shown * 2).let { if (it >= all.size) all.size else it }
-            val word = if (next >= all.size) "Show all ${all.size}" else if (shown <= 5) "Show more" else "Show even more"
+        for (i in 0 until shown) row(i)
+        ListSteps.label(shown, total)?.let { word ->
             KitTxt(word, KitStyle.SMALL, ipod = 12f, color = sc.accent, weight = FontWeight.SemiBold,
-                modifier = Modifier.align(Alignment.CenterHorizontally).clip(RoundedCornerShape(12.dp)).clickable { shown = next }
+                modifier = Modifier.align(Alignment.CenterHorizontally).clip(RoundedCornerShape(12.dp)).clickable { picked = ListSteps.next(shown, total).first }
                     .padding(horizontal = 18.dp, vertical = 12.dp).semantics { role = Role.Button })
         }
     }

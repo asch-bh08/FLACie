@@ -456,13 +456,19 @@ else
             @if (up.Count > 0)
             {
                 <h3 class="htri-list-head">Up next · @up.Count</h3>
+                @* a few, then Show more / Show even more / Show all (owner, 14 Dec: "…" for every list) *@
+                var upShow = Math.Min(up.Count, upShown > 0 ? upShown : FLACie.Core.ListSteps.First(up.Count));
                 <ol class="tracks htri-queue">
-                    @foreach (var (qi, u) in up)
+                    @foreach (var (qi, u) in up.Take(upShow))
                     {
                         var at = qi;
                         <li class="track" @key="@(at + ":" + u.Path)"><button type="button" class="track-main" @onclick="() => Player.SkipTo(at)" aria-label="@("Play " + u.Title + " by " + u.Artist)"><Cover ArtKey="@u.ArtKey" Size="40" /><span class="track-text"><span class="track-title">@Lib.DisplayTitle(u)</span><span class="track-sub">@u.Artist</span></span></button></li>
                     }
                 </ol>
+                @if (FLACie.Core.ListSteps.Label(upShow, up.Count) is { } more)
+                {
+                    <button type="button" class="ocap-more htri-more" @onclick="() => upShown = FLACie.Core.ListSteps.Next(upShow, up.Count).Count">@more</button>
+                }
             }
         }
         else if (Lib.Albums.FirstOrDefault(g => g.Tracks[0].AlbumKey == t.AlbumKey) is { } al && t.Album.Length > 0)
@@ -471,6 +477,7 @@ else
             <TrackList Tracks="@al.Tracks" PlayContext="@al.Name" ThumbSize="40" />
         }
     </div>;
+    int upShown;
     Task OpenPlayer() { Player.RequestFullScreen(); return Task.CompletedTask; }
 
     RenderFragment SelView(Sel m, bool canSpin) => @<div class="htri-sel" @key="m.Key">

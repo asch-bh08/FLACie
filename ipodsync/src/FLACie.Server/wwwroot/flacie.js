@@ -2063,6 +2063,7 @@ window.flacie = (() => {
     // and scroll the chosen option into view
     // the device's language setting ("en-GB"): live radio lists the stations of its country first (no location or IP look-up)
     deviceLocale() { return navigator.language || ""; },
+    deviceZone() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { return ""; } },
     // the device's rough position for local radio (the browser asks the person first); null when refused or unknown
     whereAmI() {
         return new Promise(ok => {

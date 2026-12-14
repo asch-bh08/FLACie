@@ -141,7 +141,7 @@ async function web() {
   }
   const dataDir = path.join(TMP, 'web-data'); fs.rmSync(dataDir, { recursive: true, force: true });
   procs.push(spawn('dotnet', ['FLACie.Server.dll'], { cwd: pub, stdio: 'ignore', windowsHide: true, env: { ...process.env,
-    ASPNETCORE_URLS: WEB, ASPNETCORE_ENVIRONMENT: 'Production', FLACIE_JELLYFIN_URL: MOCK, FLACIE_JELLYFIN_INTERNAL_URL: MOCK, FLACIE_DATA: dataDir,
+    ASPNETCORE_URLS: WEB, ASPNETCORE_ENVIRONMENT: 'Production', FLACIE_JELLYFIN_URL: MOCK, FLACIE_JELLYFIN_INTERNAL_URL: MOCK, FLACIE_RADIO_DIRECTORY: MOCK + '/__radio', FLACIE_DATA: dataDir,
     FLACIE_WEB_PLAYLISTS: 'off', FLACIE_DOWNLOADS: 'on', FLACIE_CATALOG_REDIRECT: `http://127.0.0.1:${MOCK_PORT + 2}`, FLACIE_CACHE_MIN_FREE_MB: '1',
     FLACIE_CACHE_MIN_FREE_PERCENT: '0', FLACIE_RATE_SCALE: '50' } }));
   if (!await up(WEB + '/healthz', 240000)) throw new Error('FLACie Web did not start');

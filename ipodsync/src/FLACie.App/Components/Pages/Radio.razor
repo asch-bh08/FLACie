@@ -157,7 +157,8 @@
         located = true;
         try { AppHost.Radio?.Warm(Session, Lib, Seeds().Select(x => x.Query)); } catch (Exception) { }
         saved = AppHost.Radio?.SavedFor(Session) ?? [];
-        try { country = LiveRadio.CountryFromLocale(await Js.InvokeAsync<string>("flacie.deviceLocale")); } catch (Exception) { }
+        // near you: the clock's time zone first, then the browser's language (a UK PC set to US English got US stations; owner, 14 Dec)
+        try { country = LiveRadio.HomeCountry(await Js.InvokeAsync<string>("flacie.deviceZone"), await Js.InvokeAsync<string>("flacie.deviceLocale")); } catch (Exception) { }
         if (country.Length > 0 && Countries.All(c => c.Code != country)) Countries.Insert(0, (country, country));
         try { region = await Js.InvokeAsync<string?>("localStorage.getItem", "flacie.radioRegion") ?? ""; } catch (Exception) { }
         if (LiveRadio.Region(country, region) is null) region = "";

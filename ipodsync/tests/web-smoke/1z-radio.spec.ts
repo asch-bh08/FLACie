@@ -193,3 +193,24 @@ test('live radio plays on without reconnecting', async ({ page }) => {
   expect(ev.some(e => e.includes(' playing ')), ev.join('\n')).toBe(true);
   expect(ev.filter(e => e.includes(' loadstart ')), ev.join('\n')).toHaveLength(1);
 });
+
+// the heart on live radio opens a little menu: the song on air or the station (owner, 14 Dec: "…"); the test station names no song, so only the station is offered
+test('live radio: the heart favourites the station from a little menu', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.goto('/radio');
+  const live = page.getByRole('list', { name: 'Live stations' });
+  await expect(live).toBeVisible({ timeout: 20_000 });
+  await live.getByRole('button', { name: 'Play Lab FM London' }).click();
+  const heart = page.locator('.player .live-heart > button').first();
+  await expect(heart).toBeVisible({ timeout: 15_000 });
+  await heart.click();
+  const menu = page.getByRole('menu', { name: 'Favourite' });
+  await expect(menu.getByRole('menuitem', { name: /Favourite this station/ })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: /this song/ })).toHaveCount(0);
+  await menu.getByRole('menuitem', { name: /Favourite this station/ }).click();
+  await expect(heart).toHaveClass(/on/);
+  await page.goto('/radio');
+  await expect(page.getByRole('region', { name: 'Your stations' })).toContainText('Lab FM London', { timeout: 20_000 });
+});

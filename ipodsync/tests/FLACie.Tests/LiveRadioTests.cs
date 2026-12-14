@@ -205,4 +205,15 @@ public class LiveRadioTests
         // joined mid-song: the song began before the player's clock started
         Assert.Equal(-20_000, LiveRadio.LyricShiftMs(10, start, start.AddSeconds(30), 0));
     }
+
+    // "near you" from the clock's time zone, not the browser's language (owner, 14 Dec: a UK PC with a US-English browser got US stations: "…")
+    [Theory]
+    [InlineData("Europe/London", "en-US", "GB")]
+    [InlineData("Europe/Dublin", "en-US", "IE")]
+    [InlineData("America/New_York", "en-GB", "US")]
+    [InlineData("Europe/Paris", "en-US", "FR")]
+    [InlineData("", "en-GB", "GB")]
+    [InlineData("Mars/Base", "de-DE", "DE")]
+    public void Near_you_is_the_time_zones_country_first(string zone, string locale, string want) =>
+        Assert.Equal(want, LiveRadio.HomeCountry(zone, locale));
 }

@@ -52,7 +52,8 @@
                     <button class="icon-btn bar-dj @(djOn ? "on" : "")" data-pip="dj" @onclick="Player.ToggleDjPanel" aria-label="DJ" aria-haspopup="dialog" aria-expanded="@(Player.DjPanelOpen ? "true" : "false")" aria-pressed="@(djOn ? "true" : "false")" title="@(djOn ? "DJ is on: open its settings" : "DJ is off: open its settings")"><Icon Name="dj" Size="20" /></button>
                 }
                 <DjMic Class="icon-btn" Size="20" />
-                <button class="icon-btn fav @(Session.IsFavorite(t) ? "on" : "")" data-pip="heart" @onclick="() => { DjToast.Hearted(Session, t, SaveProfile); }" aria-label="@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")" title="@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")"><Icon Name="@(Session.IsFavorite(t) ? "heart-fill" : "heart")" /></button>
+                @if (LiveRadio.IsLive(t)) { <LiveHeart Station="t" OnAir="liveNow" Class="icon-btn fav" Pip="heart" /> }
+                else { <button class="icon-btn fav @(Session.IsFavorite(t) ? "on" : "")" data-pip="heart" @onclick="() => { DjToast.Hearted(Session, t, SaveProfile); }" aria-label="@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")" title="@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")"><Icon Name="@(Session.IsFavorite(t) ? "heart-fill" : "heart")" /></button> }
                 @if (AppHost.DevicePicker is { } picker) { <DynamicComponent Type="picker" /> }
                 @* Retro and the mini player, in words behind one More (owner, 7 Nov: "…") *@
                 <div class="bar-more">

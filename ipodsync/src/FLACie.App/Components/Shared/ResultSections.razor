@@ -245,7 +245,7 @@ var listSongs = only == "" && heroSong is not null && hasHero ? songs.Where(t =>
                 <div class="sr-hero-text">
                     <span class="sr-eyebrow">Song<span aria-hidden="true"> · </span><span class="sr-have">In your library</span></span>
                     <span class="sr-hero-title">@Lead(hs.Title)<i>@Last(hs.Title)</i></span>
-                    <span class="sr-hero-sub"><a href="/artist/@Uri.EscapeDataString(hsArtist)" @onclick="Noop" @onclick:stopPropagation>@hs.Artist</a>@(hs.Album.Length > 0 ? " · " + hs.Album : "")@(hs.Year > 0 ? " · " + hs.Year : "")</span>
+                    <span class="sr-hero-sub"><a href="/artist/@Uri.EscapeDataString(hsArtist)" @onclick="Noop" @onclick:stopPropagation>@hs.Artist</a>@(FLACie.Core.SearchLayout.OriginalAlbum(hs, CatalogSongs) is { } orig ? " · " + orig : hs.Album.Length > 0 ? " · " + hs.Album : "")@(hs.Year > 0 && FLACie.Core.SearchLayout.OriginalAlbum(hs, CatalogSongs) is null ? " · " + hs.Year : "")</span>
                     <span class="pills">
                         @if (fmt.Length > 0) { <span class="badge fmt @(fmt == "HI-RES" ? "hires" : FLACie.Core.MediaInfo.LosslessCodecs.Contains(fmt.ToLowerInvariant()) ? "lossless" : "")">@(fmt == "HI-RES" ? "✦ Hi-Res" : fmt)</span> }
                         @if (facts is { Depth: > 0, Rate: > 0 }) { <span class="badge plain">@facts.Depth-bit / @((facts.Rate / 1000.0).ToString("0.#")) kHz</span> }
@@ -412,6 +412,8 @@ else
     [Parameter] public IReadOnlyList<string> CatalogTitles { get; set; } = [];
     /// <summary>The catalog songs' artists, in the same order: the Top result prefers the artist the search names.</summary>
     [Parameter] public IReadOnlyList<string> CatalogArtists { get; set; } = [];
+    /// <summary>The catalog's songs for this search: a library song on a greatest hits shows the album it first came out on (owner, 13 Dec, 1d1b).</summary>
+    [Parameter] public IReadOnlyList<FLACie.Core.CatalogSong> CatalogSongs { get; set; } = [];
     [Parameter] public RenderFragment<int>? CatalogTop { get; set; }
     /// <summary>Search's one list (owner, 10 Dec): given the library's songs for the Songs section, it draws them mixed with the outside ones.</summary>
     /// <summary>The library's found songs and how many rows to draw: the page mixes the catalog's in first, then cuts (so the side list beside

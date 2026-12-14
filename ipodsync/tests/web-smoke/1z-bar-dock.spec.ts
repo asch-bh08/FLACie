@@ -40,11 +40,9 @@ for (const [name, w, h] of [['phone', 390, 844], ['PC', 1440, 900]] as const) {
     await signIn(page);
     await page.evaluate(() => { localStorage.removeItem('flacie.dock'); localStorage.setItem('flacie.barSwipeHint', '1'); });
     await playSomething(page);
-    // the ✕ is back beside the swipe (owner, 13 Dec: "where's the x gone"), on the bar and inside the window
-    const x = page.locator('.player .bar-tuck');
-    await expect(x).toBeVisible();
-    const xb = (await x.boundingBox())!;
-    expect(xb.x >= 0 && xb.x + xb.width <= w).toBe(true);
+    // no ✕ on the bar (owner, 7 Dec "just a swipe mechanic", 14 Dec "remove it / keep swiping"): only the keyboard's unseen button
+    await expect(page.locator('.player .bar-tuck')).toHaveCount(0);
+    await expect(page.locator('.player .bar-tuck-key')).toHaveCount(1);
     // a short drag springs back: still the bar, back in its place, and Now Playing not opened by it
     const home = (await page.locator('.player').boundingBox())!;
     await dragBar(page, Math.round(home.width * 0.15), 10, 250);
@@ -123,14 +121,15 @@ test('a tap on the bar still opens Now Playing, and its buttons still work', asy
 });
 
 for (const [name, w, h] of [['phone', 390, 844], ['PC', 1440, 900]] as const) {
-  // (owner, 13 Dec: the ✕ back; "I also want to be able to drag the now playing back")
-  test(`the ✕ tucks the bar into the chip; dragging the chip down brings it back (${name})`, async ({ page }) => {
+  // (owner, 13 Dec: "I also want to be able to drag the now playing back"; 14 Dec: "drag back all the way not just drag and snap (make it snap but)")
+  test(`the chip follows a pull all the way down, and snaps into the bar when let go (${name})`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: w, height: h });
     await signIn(page);
     await page.evaluate(() => { localStorage.removeItem('flacie.dock'); localStorage.setItem('flacie.barSwipeHint', '1'); });
     await playSomething(page);
-    await page.getByRole('button', { name: 'Tuck the bar away' }).click();
+    const home = (await page.locator('.player').boundingBox())!;
+    await dragBar(page, Math.round(home.width * 0.45));
     await expect(page.locator('.player')).toHaveClass(/docked/);
     const chip = page.locator('.top-chip');
     await expect(chip).toBeVisible();
@@ -146,8 +145,13 @@ for (const [name, w, h] of [['phone', 390, 844], ['PC', 1440, 900]] as const) {
     await expect(page.locator('.np')).toHaveCount(0);
     // pulled well down: the bar comes back, and the drag doesn't open Now Playing or pause
     const playing = await page.locator('.player .play').getAttribute('aria-label');
+    // held part way down, far past the old 120 px stop: the chip is still under the pointer
+    const far = Math.round((home.y - y) * 0.6);
     await page.mouse.move(x, y); await page.mouse.down();
-    for (let i = 1; i <= 12; i++) { await page.mouse.move(x, y + 12 * i); await page.waitForTimeout(16); }
+    for (let i = 1; i <= 20; i++) { await page.mouse.move(x, y + (far * i) / 20); await page.waitForTimeout(16); }
+    await page.waitForTimeout(100);
+    const held = (await chip.boundingBox())!;
+    expect(held.y + held.height / 2).toBeGreaterThan(y + far - 40);
     await page.mouse.up();
     await expect(page.locator('.player')).not.toHaveClass(/docked/, { timeout: 5000 });
     await expect(page.locator('.top-chip')).toHaveCount(0);

@@ -10,14 +10,15 @@
    italics) · up to two actions · the account. A tab root shows the logo where back would be. *@
 <header class="topbar @(Frame.Title is null ? "" : "has-title") @(Back ? "has-back" : "")">
     <span class="top-left">
+        @* the ☰: on a PC it folds the menu to its icons; on every page, Back or not (owner, 13 Dec, 1b2: Back had taken its place) *@
+        <button class="top-burger @(MenuOpen ? "open" : "")" @onclick="OnMenu" aria-label="Menu" title="Menu" aria-expanded="@(MenuOpen ? "true" : "false")" aria-controls="main-rail"><i></i><i></i><i></i></button>
         @if (Back)
         {
+            @* Back after the ☰, beside the page's title *@
             <button type="button" class="frame-back" onclick="history.length > 1 ? history.back() : location.assign('/')" aria-label="Back" title="Back"><Icon Name="chevron-left" Size="26" /></button>
         }
         else
         {
-        @* the ☰: on a PC it folds the menu to its icons *@
-        <button class="top-burger @(MenuOpen ? "open" : "")" @onclick="OnMenu" aria-label="Menu" title="Menu" aria-expanded="@(MenuOpen ? "true" : "false")" aria-controls="main-rail"><i></i><i></i><i></i></button>
         <a class="top-brand" href="/" aria-label="FLACie home"><Logo Size="32" Class="top-name-wrap" /></a>
         }
         @if (Frame.Title is { } title)

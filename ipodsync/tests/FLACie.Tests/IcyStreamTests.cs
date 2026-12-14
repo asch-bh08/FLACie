@@ -68,4 +68,25 @@ public class IcyStreamTests
     public void The_address_sent_with_a_song_is_read_too() =>
         Assert.Equal("https://listenapi.planetradio.co.uk/api9.2/eventdata/436877749",
             IcyMetaReader.Url("StreamTitle='Can I Ride - Sidepiece ft. 95 South';StreamUrl='https://listenapi.planetradio.co.uk/api9.2/eventdata/436877749';"));
+
+    // an empty name after a song is reported too, once: a long one is an ad break (KISS: 3 min 48 s of StreamTitle='' after a song; owner, 14 Dec:
+    // "…")
+    [Fact]
+    public async Task An_empty_name_after_a_song_is_reported_once()
+    {
+        static byte[] Meta(string t) { var b = Encoding.UTF8.GetBytes($"StreamTitle='{t}';"); var len = (b.Length + 15) / 16; var m = new byte[1 + len * 16]; m[0] = (byte)len; b.CopyTo(m, 1); return m; }
+        var ms = new MemoryStream();
+        ms.Write(new byte[4]); ms.Write(Meta(""));
+        ms.Write(new byte[4]); ms.Write(Meta("A - Song"));
+        ms.Write(new byte[4]); ms.Write(Meta(""));
+        ms.Write(new byte[4]); ms.Write(Meta(""));
+        ms.Write(new byte[4]); ms.Write(Meta("B - Next"));
+        ms.Write(new byte[4]);
+        ms.Position = 0;
+        var seen = new List<string>();
+        var r = new IcyMetaReader(ms, 4, seen.Add);
+        var buf = new byte[3];
+        while (await r.ReadAsync(buf) > 0) { }
+        Assert.Equal(["A - Song", "", "B - Next"], seen);
+    }
 }

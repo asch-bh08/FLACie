@@ -68,6 +68,7 @@ public static class IcyStream
 public sealed class IcyMetaReader(Stream inner, int metaInt, Action<string> onTitle) : Stream
 {
     int left = metaInt;
+    string lastTitle = "";
     /// <summary>How much sound (not the song names) has been passed on so far: with the stream's bitrate, how many seconds into it.</summary>
     public long AudioBytes { get; private set; }
     /// <summary>The address sent with the latest song name (StreamUrl), "" when none.</summary>
@@ -87,7 +88,10 @@ public sealed class IcyMetaReader(Stream inner, int metaInt, Action<string> onTi
                 if (await ReadFully(meta, ct) < len) return 0;
                 var text = Encoding.UTF8.GetString(meta).TrimEnd('\0');
                 LastUrl = Url(text);
-                if (Title(text) is { Length: > 0 } t) onTitle(t);
+                // a song's name every time; an empty one once, right after a song (a long one is an ad break)
+                var t = Title(text);
+                if (t.Length > 0 || lastTitle.Length > 0) onTitle(t);
+                lastTitle = t;
             }
             left = metaInt;
         }

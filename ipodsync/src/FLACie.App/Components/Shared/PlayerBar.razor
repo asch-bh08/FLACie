@@ -182,6 +182,7 @@
                     _ = PageJs.InvokeVoidAsync("flacie.nowMeta", now is { Title.Length: > 0 } n ? n.Title : cur.Title, now is { Title.Length: > 0 } m ? (m.Artist.Length > 0 ? m.Artist : cur.Title) : cur.Artist, pic).AsTask();
                 }
             }
+            AdBreak(cur, id, now);
         }), null, 1000, 8000);
         await base.OnInitializedAsync();
         var here = new Uri(Nav.Uri); lastPath = here.AbsolutePath + here.Query;
@@ -224,6 +225,48 @@
         if (next.Length > 0) _ = InvokeAsync(async () => { try { await PageJs.InvokeVoidAsync("flacie.npWavePrefetch", (object)next); } catch (Exception) { } });
     }
     Timer? liveTimer; (string Artist, string Title)? liveNow; string? liveArt;
+
+    // Radio ad breaks (owner, 14 Dec: "…"). The station going quiet (no song named) for 20 s of what this player has heard is a
+    // break: one of the songs it played this listen (the library's copy), else another of yours by those artists, plays now with the station
+    // straight after it, and the DJ says so each way.
+    readonly List<(string Artist, string Title)> airSongs = [];
+    readonly HashSet<string> covered = [];
+    bool breakCovered;
+    Track? coverReturn;
+    void AdBreak(Track? cur, string? id, (string Artist, string Title)? now)
+    {
+        if (coverReturn is { } back && cur?.Path == back.Path && Player.Playing)
+        {
+            coverReturn = null;
+            Say($"Back to {back.Title}.");
+        }
+        if (cur is null || id is null) return;
+        if (now is { Title.Length: > 0 } n && !airSongs.Contains(n)) { airSongs.Add(n); if (airSongs.Count > 60) airSongs.RemoveAt(0); }
+        var quiet = AppHost.Radio?.QuietAt(Session, id);
+        if (quiet is null) { breakCovered = false; return; }
+        if (breakCovered || !Player.Playing || Player.Position < quiet.Value + 20) return;
+        breakCovered = true;
+        var heard = airSongs.Select(a => Lib.Find(a.Title, a.Artist)).OfType<Track>().Where(t => !covered.Contains(t.Path)).ToList();
+        var pool = heard.Count > 0 ? heard : Lib.Songs.Where(t => !covered.Contains(t.Path) && airSongs.Any(a => a.Artist.Length > 0
+            && (t.Artist.StartsWith(a.Artist, StringComparison.OrdinalIgnoreCase) || a.Artist.StartsWith(t.Artist, StringComparison.OrdinalIgnoreCase)) && t.Artist.Length > 1)).ToList();
+        if (pool.Count == 0) return;
+        var song = pool[Random.Shared.Next(pool.Count)];
+        covered.Add(song.Path);
+        coverReturn = cur;
+        Player.PlayNext(cur);
+        Player.PlayNext(song);
+        _ = Task.Run(async () =>
+        {
+            await InvokeAsync(Player.Next);
+            await Task.Delay(1500);
+            Say($"{cur.Title} is on an ad break, so here's {song.Title} by {song.Artist}. Back to the station after this.");
+        });
+    }
+    void Say(string text)
+    {
+        var url = AppHost.DjLine?.Invoke(text);
+        _ = InvokeAsync(async () => { DjToast.Show(text); try { await PageJs.InvokeVoidAsync("flacie.djPlay", url, text, url is null, 0, 0); } catch (Exception) { } });
+    }
     public override void Dispose() { liveTimer?.Dispose(); barRef?.Dispose(); if (clientId is not null) Registry.Remove(clientId); Nav.LocationChanged -= OnNavigated; Player.Started -= OnStarted; Player.Looped -= OnLooped; Player.FullScreenRequested -= OnFullScreen; Player.DjAskSaid -= OnDjSaid; Player.Problem -= OnProblem; base.Dispose(); }
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

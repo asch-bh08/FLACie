@@ -143,7 +143,8 @@ window.flacie = (() => {
   audio.addEventListener("timeupdate", () => {
     const now = performance.now();
     if (now - lastSent > 500) {
-      lastSent = now; send("OnTime", audio.currentTime, audio.duration || 0);
+      // a live stream's length is Infinity, which can't be sent (every update was lost: the live lyrics and ad breaks never saw the position)
+      lastSent = now; send("OnTime", audio.currentTime, isFinite(audio.duration) ? audio.duration : 0);
       // how far behind the station's live sound this player is (the cushion, and any gap since): the live lyrics' timing allows for it
       if (isLive(audio.src) && liveConnectAt) send("OnLiveBehind", Math.max(0, (now - liveConnectAt) / 1000 - audio.currentTime));
     }

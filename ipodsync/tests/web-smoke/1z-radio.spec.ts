@@ -25,7 +25,7 @@ for (const [w, h] of [[1440, 900], [390, 844]] as const) {
     await expect(live).toBeVisible({ timeout: 20_000 });
     await expect(page.locator('.radio-country:not(.radio-area) .dd-val')).toHaveText('United Kingdom');
     const names = () => live.locator('.radio-row-name').allTextContents();
-    expect(await names()).toEqual(['Lab FM London', 'Lab Jazz UK']);
+    expect((await names()).filter((n) => n !== 'Lab Ads UK')).toEqual(['Lab FM London', 'Lab Jazz UK']); // Lab Ads UK: the ad-break test's station
     expect(await live.locator('.radio-row-sub').first().textContent()).toContain('United Kingdom');
     // a genre: the near ones first, then the same genre elsewhere (too few here)
     await page.getByRole('radio', { name: 'Jazz' }).click();
@@ -310,4 +310,20 @@ test('the server lists your most played stations for the phone', async ({ page }
   expect(r.status()).toBe(200);
   const list = await r.json();
   expect(list.map((x: any) => x.name)).toContain('Lab Jazz UK');
+});
+
+// an ad break (the station names no song for 20 s) is covered with one of the songs it played, from the library, the DJ saying so, and the station
+// comes back after it (owner, 14 Dec: "…")
+test('a radio ad break plays one of its songs from the library, then the station again', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.goto('/radio');
+  const live = page.getByRole('list', { name: 'Live stations' });
+  await expect(live).toBeVisible({ timeout: 20_000 });
+  await live.getByRole('button', { name: 'Play Lab Ads UK' }).click();
+  await expect(page.locator('.toast')).toContainText('Lab Ads UK is on an ad break', { timeout: 150_000 });
+  await expect(page.locator('.player .bar-text b')).toHaveText('Velvet 1', { timeout: 15_000 });
+  // the station is next
+  await expect.poll(async () => (await page.request.get('/api/radio/frequent')).status()).toBe(200);
 });

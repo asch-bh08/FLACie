@@ -168,7 +168,8 @@
             var cur = Player.Current;
             var id = cur is not null && LiveRadio.IsLive(cur) ? Uri.UnescapeDataString(cur.Path[LiveRadio.Prefix.Length..]) : null;
             var now = id is null ? null : AppHost.Radio?.NowOn(id);
-            var art = id is null ? null : AppHost.Radio?.NowArt(id) ?? (now is { Artist.Length: > 0 } a ? Art.LookupKey(a.Artist, "", a.Title) : null);
+            // only a real cover; without one the bar keeps the station's logo, as Now Playing does (1a5: a lookup that found nothing drew the song's initials)
+            var art = id is null ? null : AppHost.Radio?.NowArt(id);
             if (now != liveNow || art != liveArt) { liveNow = now; liveArt = art; StateHasChanged(); }
         }), null, 1000, 8000);
         await base.OnInitializedAsync();

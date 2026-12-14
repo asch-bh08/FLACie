@@ -120,6 +120,8 @@ enum class Glyph {
     WAVE, REFRESH,
     /** Radio (owner, 12 Dec): the web's "radio". Last, so stored ordinals keep their meaning. */
     RADIO,
+    /** Home: a house, roof and walls with a door gap, as the web's tab (owner, 13 Dec, 1b7: "…"). */
+    HOME,
 }
 
 @Composable
@@ -231,6 +233,11 @@ fun DrawScope.drawGlyph(g: Glyph, c: Color) {
         Glyph.CLOSE -> {
             drawLine(c, Offset(x(.24f), y(.24f)), Offset(x(.76f), y(.76f)), w, StrokeCap.Round)
             drawLine(c, Offset(x(.76f), y(.24f)), Offset(x(.24f), y(.76f)), w, StrokeCap.Round)
+        }
+        Glyph.HOME -> {
+            // the roof's peak, down to the eaves, the walls and the floor, with the door's gap in the middle (the web's house, in the app's line)
+            drawPath(path { moveTo(x(.14f), y(.46f)); lineTo(x(.5f), y(.16f)); lineTo(x(.86f), y(.46f)) }, c, style = line)
+            drawPath(path { moveTo(x(.24f), y(.4f)); lineTo(x(.24f), y(.84f)); lineTo(x(.42f), y(.84f)); lineTo(x(.42f), y(.62f)); lineTo(x(.58f), y(.62f)); lineTo(x(.58f), y(.84f)); lineTo(x(.76f), y(.84f)); lineTo(x(.76f), y(.4f)) }, c, style = line)
         }
         Glyph.NOTE -> {
             drawCircle(c, s * .13f, Offset(x(.33f), y(.74f)))

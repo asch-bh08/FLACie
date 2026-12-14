@@ -480,6 +480,8 @@ public sealed class UserSession
     // ---- the first-run welcome (once per account, on any device) ----
 
     public bool Welcomed => Profile["welcomed"] is JsonValue v && v.TryGetValue<bool>(out var b) && b;
+    /// <summary>A favourite station was added or taken off: every open part of the page redraws (the bar's heart, the Radio page).</summary>
+    public void StationsChanged() => Changed?.Invoke();
     public void MarkWelcomed() { Profile["welcomed"] = true; Changed?.Invoke(); }
     /// <summary>The administrator's setup guide was read (AdminGuide; owner, 30 Nov).</summary>
     public bool AdminGuided => Profile["adminGuided"] is JsonValue v && v.TryGetValue<bool>(out var b) && b;

@@ -217,4 +217,16 @@ public class LiveRadioTests
     [InlineData("Mars/Base", "de-DE", "DE")]
     public void Near_you_is_the_time_zones_country_first(string zone, string locale, string want) =>
         Assert.Equal(want, LiveRadio.HomeCountry(zone, locale));
+
+    // the stream said "Free Your Mind - Prospa and Cloonee" and nothing turned it round; the station's network names the same song the right way
+    // (owner, 14 Dec: "this is the wrong way round")
+    [Fact]
+    public void The_networks_order_wins_when_it_names_the_same_song()
+    {
+        Assert.Equal(("Prospa & Cloonee", "Free Your Mind"), LiveRadio.ByNetwork(("Free Your Mind", "Prospa and Cloonee"), ("Prospa & Cloonee", "Free Your Mind")));
+        Assert.Equal(("Rudimental", "Waiting All Night"), LiveRadio.ByNetwork(("Rudimental", "Waiting All Night"), ("Rudimental", "Waiting All Night")));
+        // another song on the network (it's behind or ahead): the stream's own words stand
+        Assert.Equal(("A", "B"), LiveRadio.ByNetwork(("A", "B"), ("Someone", "Else")));
+        Assert.Equal(("A", "B"), LiveRadio.ByNetwork(("A", "B"), null));
+    }
 }

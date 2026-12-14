@@ -157,6 +157,7 @@
         located = true;
         try { AppHost.Radio?.Warm(Session, Lib, Seeds().Select(x => x.Query)); } catch (Exception) { }
         saved = AppHost.Radio?.SavedFor(Session) ?? [];
+        Session.Changed += SavedChanged;
         // near you: the clock's time zone first, then the browser's language (a UK PC set to US English got US stations; owner, 14 Dec)
         try { country = LiveRadio.HomeCountry(await Js.InvokeAsync<string>("flacie.deviceZone"), await Js.InvokeAsync<string>("flacie.deviceLocale")); } catch (Exception) { }
         if (country.Length > 0 && Countries.All(c => c.Code != country)) Countries.Insert(0, (country, country));
@@ -283,5 +284,7 @@
     static readonly List<(string Code, string Name)> Countries = [("GB", "United Kingdom"), ("US", "United States"), ("IE", "Ireland"), ("CA", "Canada"), ("AU", "Australia"),
         ("FR", "France"), ("DE", "Germany"), ("ES", "Spain"), ("IT", "Italy"), ("NL", "Netherlands"), ("JP", "Japan"), ("BR", "Brazil"), ("IN", "India"), ("JM", "Jamaica"), ("NG", "Nigeria")];
 
-    public override void Dispose() { cts?.Cancel(); base.Dispose(); }
+    // a station saved or taken off elsewhere (the player's heart): Your stations follows
+    void SavedChanged() => saved = AppHost.Radio?.SavedFor(Session) ?? [];
+    public override void Dispose() { cts?.Cancel(); Session.Changed -= SavedChanged; base.Dispose(); }
 }

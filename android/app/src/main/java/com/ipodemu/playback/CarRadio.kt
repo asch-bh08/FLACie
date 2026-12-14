@@ -97,7 +97,11 @@ object CarRadio {
         val cache = radioCache(app)
         val web = FlacieWebClient(app.prefs)
         var stations = cache.get(query)?.takeIf { cache.fresh(it) || !web.available || !app.player.online() }?.stations
-        if (stations == null && web.available && app.player.online()) stations = try { web.radioStations(query).also { if (it.isNotEmpty()) cache.put(query, it) } } catch (_: Exception) { null }
+        // at most 6 s on the server: with a weak signal the car's Radio button waited a minute and looked dead (owner, 14 Dec); the kept mix or
+        // the library's own then
+        if (stations == null && web.available && app.player.online()) stations = try {
+            java.util.concurrent.CompletableFuture.supplyAsync { web.radioStations(query) }.get(6, java.util.concurrent.TimeUnit.SECONDS).also { if (it.isNotEmpty()) cache.put(query, it) }
+        } catch (_: Exception) { null }
         val st = stations?.firstOrNull() ?: cache.get(query)?.stations?.firstOrNull() ?: RadioStations.fromLibrary(query, app.library.tracks) ?: return emptyList()
         val url = if (web.available) app.prefs.flacieWebUrl else ""
         return st.songs.mapNotNull { s -> app.library.findSong(s.title, s.artist) ?: if (url.isEmpty()) null else TapToEar.track(url, s.artist, s.title, "", s.durationMs) }

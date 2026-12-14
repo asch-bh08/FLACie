@@ -68,11 +68,8 @@
   .player .bar-controls .buttons { gap: 6px; }
   .player .play { width: 54px; height: 44px; border-radius: 16px; }
   .player .bar-controls .buttons .icon-btn:nth-child(2), .player .bar-controls .buttons .icon-btn:nth-child(4) { width: 42px; height: 40px; }
-  /* only the ✕ of the right-hand group (owner, 13 Dec: "…"), at the LEFT end as the phone app's (owner, 7 Dec: "…"), away from the play buttons; the swipe still tucks the bar away too. The rest waits in Now Playing and the tabs below */
-  .player .bar { grid-template-columns: auto minmax(0, 1fr) auto; }
-  .player .bar-right { display: flex; gap: 0; order: -1; }
-  .player .bar-right > :not(.bar-tuck), .player .bar-right > .devpick { display: none !important; }
-  .player .bar-right .bar-tuck { width: 30px; height: 40px; margin: 0 -6px 0 -4px; opacity: .75; }
+  /* nothing on the right at phone widths: no ✕ (owner, 14 Dec: "…"); the swipe tucks the bar away, the chip brings it back */
+  .player .bar-right { display: none; }
   .player .bar-progress { top: auto; bottom: -8px; left: 16px; right: 16px; width: calc(100% - 32px); }
   /* the progress round the card's whole edge (the ring), not a line at its foot; the line still seeks, unseen (owner, 29 Nov) */
   .player .bar-ring { display: block; }

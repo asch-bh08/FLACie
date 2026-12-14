@@ -83,7 +83,7 @@ test.describe('on a phone', () => {
     expect(p.y + p.height).toBeLessThanOrEqual(844 - 62);
     expect(p.x).toBeGreaterThanOrEqual(8); expect(p.x + p.width).toBeLessThanOrEqual(382);
     expect(parseFloat(await page.locator('.player').evaluate((e) => getComputedStyle(e).borderTopLeftRadius))).toBeGreaterThanOrEqual(16);
-    // (the ✕ is checked in 1z-bar-dock.spec.ts: back since 13 Dec, beside the swipe)
+    // (no ✕ to check: the bar is swiped away, 7 Dec and again 14 Dec; 1z-bar-dock.spec.ts)
     for (const sel of ['.player .play', '.player button[aria-label="Next"]']) {
       const b = (await page.locator(sel).first().boundingBox())!;
       expect(b.y + b.height, sel).toBeLessThanOrEqual(844 - 62);

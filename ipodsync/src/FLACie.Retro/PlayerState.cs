@@ -663,6 +663,9 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     // ---- from flacie.js ----
 
     [JSInvokable] public void OnTime(double pos, double dur) { RetroHost.Heartbeat?.Invoke(); CountHeard(pos); Position = pos; if (dur > 0 && !double.IsInfinity(dur)) Duration = dur; Stash(false); RememberPlace(); SleepTick(); PlayTick(); if (djFor is null && DjOn && DjNearEnd()) DjAhead(); Ticking = true; try { Changed?.Invoke(); } finally { Ticking = false; } }
+    /// <summary>On live radio: how many seconds behind the station's live sound this player is (its cushion and any gaps); the live lyrics allow for it.</summary>
+    public double LiveBehind { get; private set; }
+    [JSInvokable] public void OnLiveBehind(double secs) => LiveBehind = secs is >= 0 and < 600 ? secs : 0;
     [JSInvokable] public void OnState(bool playing) { Playing = playing; PlayTick(); Changed?.Invoke(); }
     [JSInvokable] public async Task OnEnded()
     {

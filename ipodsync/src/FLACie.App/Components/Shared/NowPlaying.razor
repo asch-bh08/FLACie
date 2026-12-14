@@ -550,7 +550,7 @@
     // seconds the sound takes to reach us (each station's own lag is the nudge, kept per station)
     const int LiveLagMs = 3000;
     long? LiveShift(Track station) => AppHost.Radio?.NowStart(Uri.UnescapeDataString(station.Path[LiveRadio.Prefix.Length..])) is { } start
-        ? LiveRadio.LyricShiftMs(Player.Position, start, DateTime.UtcNow, LiveLagMs) : null;
+        ? LiveRadio.LyricShiftMs(Player.Position, start, DateTime.UtcNow, LiveLagMs + (int)(Player.LiveBehind * 1000)) : null;
     // the song on air as a song, for its lyrics (no file, no length: its words are shown plain, as the station's moment can't be lined up)
     static Track OnAirTrack((string Artist, string Title) a) => LiveRadio.OnAirSong(a);
     /// <summary>A suggestion that is being downloaded and is not in the library yet: a row that says so, then the song itself takes its place.</summary>

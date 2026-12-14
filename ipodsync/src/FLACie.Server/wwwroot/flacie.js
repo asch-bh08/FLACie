@@ -142,7 +142,11 @@ window.flacie = (() => {
   const send = (m, ...a) => dotnet && dotnet.invokeMethodAsync(m, ...a).catch(() => {});
   audio.addEventListener("timeupdate", () => {
     const now = performance.now();
-    if (now - lastSent > 500) { lastSent = now; send("OnTime", audio.currentTime, audio.duration || 0); }
+    if (now - lastSent > 500) {
+      lastSent = now; send("OnTime", audio.currentTime, audio.duration || 0);
+      // how far behind the station's live sound this player is (the cushion, and any gap since): the live lyrics' timing allows for it
+      if (isLive(audio.src) && liveConnectAt) send("OnLiveBehind", Math.max(0, (now - liveConnectAt) / 1000 - audio.currentTime));
+    }
   });
   audio.addEventListener("play", () => send("OnState", true));
   audio.addEventListener("pause", () => send("OnState", false));
@@ -151,6 +155,42 @@ window.flacie = (() => {
   // skipped); playing again after a pause joins it live, not where it stopped, so every device hears the same moment.
   const isLive = src => typeof src === "string" && src.includes("/api/radio/live/");
   let liveTries = 0, liveTimer = 0, livePausedAt = 0, liveStall = 0, livePlayed = false;
+  // a cushion of sound before a station plays, and again after any gap (owner, 14 Dec: "it also still drops in and out the audio"): the stream
+  // comes through the tunnel in uneven bursts, and a player started with nothing banked ran dry, came back on each scrap and ran dry again. It
+  // plays silently at the slowest speed the browser allows (a paused live stream stops loading) until a few seconds are banked, then at its
+  // own speed with the sound on; the play button shows it as playing, with the buffering spinner.
+  let liveHolding = false, liveHoldTimer = 0, liveConnectAt = 0, liveRateWas = 1, liveSlowAt = 0;
+  const LIVE_CUSHION = 4;
+  const liveAhead = () => { const b = audio.buffered; return b.length ? b.end(b.length - 1) - audio.currentTime : 0; };
+  const liveHoldOff = () => {
+    if (!liveHolding) return;
+    liveHolding = false; clearTimeout(liveHoldTimer); liveHoldTimer = 0;
+    audio.defaultPlaybackRate = liveRateWas; audio.playbackRate = liveRateWas; audio.muted = false; buffering(false);
+  };
+  const liveHold = () => {
+    if (!isLive(audio.src) || liveHolding) return;
+    liveHolding = true; buffering(true);
+    liveRateWas = audio.defaultPlaybackRate || 1;
+    audio.muted = true;
+    // slow only once the stream has started (at that speed the browser never starts reading it); the default speed too, which a new source resets to
+    const slow = () => { liveSlowAt = performance.now(); if (liveHolding) { audio.defaultPlaybackRate = 0.0625; audio.playbackRate = 0.0625; } };
+    if (audio.readyState >= 1) slow(); else audio.addEventListener("loadedmetadata", slow, { once: true });
+    if (audio.paused) audio.play().catch(() => { });
+    const src = audio.src, t0 = performance.now();
+    const check = () => {
+      if (!liveHolding) return;
+      if (audio.src !== src) { liveHoldOff(); return; }
+      // the cushion banked, or as much as the browser will hold ahead (it stops loading once it thinks it has enough)
+      if (liveAhead() >= LIVE_CUSHION || audio.readyState === 4 && audio.networkState === 1 && liveAhead() >= 1) { liveHoldOff(); return; }
+      // not started after 25 s (some stations take a while), or started but nothing more for 15 s: open it again; some, but slowly: play what there is
+      const waited = performance.now() - t0;
+      if (audio.readyState < 1 ? waited > 25000 : waited > 15000 && performance.now() - liveSlowAt > 15000) {
+        const dry = liveAhead() < 0.5; liveHoldOff(); if (dry) liveReconnect("stall"); return;
+      }
+      liveHoldTimer = setTimeout(check, 250);
+    };
+    liveHoldTimer = setTimeout(check, 250);
+  };
   const liveBase = src => { const u = new URL(src, location.href); u.searchParams.delete("r"); return u; };
   const liveReconnect = (why) => {
     const src = audio.src;
@@ -160,20 +200,22 @@ window.flacie = (() => {
     liveTimer = setTimeout(() => {
       liveTimer = 0;
       if (audio.src !== src) return;
-      livePlayed = false;
+      livePlayed = false; liveHoldOff();
       const u = liveBase(src); u.searchParams.set("r", Date.now().toString(36));
-      audio.src = u.toString(); audio.play().catch(() => { });
+      audio.src = u.toString(); liveConnectAt = performance.now(); liveHold();
     }, why === "resume" ? 0 : wait);
   };
   // sound again: a reconnect still waiting to happen is called off (owner, 14 Dec: "the radio keeps cutting out": one queued during a slow start
   // went ahead a moment after the station had begun, and cut it)
   audio.addEventListener("playing", () => { liveTries = 0; livePlayed = true; clearTimeout(liveStall); clearTimeout(liveTimer); liveTimer = 0; root.classList.remove("live-reconnecting"); });
-  audio.addEventListener("pause", () => { if (isLive(audio.src)) livePausedAt = performance.now(); });
+  audio.addEventListener("pause", () => { if (isLive(audio.src)) { liveHoldOff(); livePausedAt = performance.now(); } });
   audio.addEventListener("play", () => {
     if (isLive(audio.src) && livePausedAt && performance.now() - livePausedAt > 1500) { livePausedAt = 0; liveTries = 0; liveReconnect("resume"); }
   });
   audio.addEventListener("waiting", () => {
     if (!isLive(audio.src)) return;
+    // ran dry once playing: bank a cushion again rather than stutter back in on every scrap
+    if (livePlayed && !audio.paused) { liveHold(); return; }
     clearTimeout(liveStall);
     // stuck means the sound has stopped moving: 8 s once a station has played, 25 s for its first start (some take a while to fill up)
     const at = audio.currentTime, src = audio.src;
@@ -1206,11 +1248,13 @@ window.flacie = (() => {
       document.title = title ? `${title} · ${artist}` : "FLACie";
       const open = () => {
         pendingLoad = 0;
-        livePlayed = false;
+        livePlayed = false; liveHoldOff();
         audio.src = url;
+        liveConnectAt = isLive(url) ? performance.now() : 0;
         if (autoplay) buffering(true);
         if (startAt > 0) audio.addEventListener("loadedmetadata", () => { selfSeek = true; audio.currentTime = startAt; }, { once: true });
-        if (autoplay) audio.play().catch(() => send("OnState", false)); else { audio.pause(); send("OnState", false); }
+        if (autoplay && isLive(url)) liveHold();
+        else if (autoplay) audio.play().catch(() => send("OnState", false)); else { audio.pause(); send("OnState", false); }
       };
       // A burst of skips: songs the user passes over never open a stream. The first load of a burst starts at once (a single play is not
       // delayed); a load that follows another within half a second drops whatever was loading and waits for the next skip: longer than the
@@ -1280,7 +1324,9 @@ window.flacie = (() => {
     // is the player laid out as a phone (tabs open a sheet over the cover)?
     sheetMode() { return window.matchMedia("(max-width: 760px), (max-width: 1100px) and (orientation: portrait)").matches; },
     // a song that failed (Jellyfin did not answer, the music stopped) is asked for again when play is pressed: an element in error does not load again by itself
-    toggle() { if (audio.error && audio.src) { jfTries = 0; audio.src = audio.src; } audio.paused ? audio.play().catch(() => {}) : audio.pause(); },
+    toggle() {
+      if (audio.error && audio.src) { jfTries = 0; audio.src = audio.src; } audio.paused ? audio.play().catch(() => {}) : audio.pause();
+    },
     play() { if (audio.error && audio.src) { jfTries = 0; audio.src = audio.src; } audio.play().catch(() => send("OnState", false)); },
     setLyrics(times) { lyr = { times, cur: -2 }; },
     clearLyrics() { lyr = null; },
@@ -2117,8 +2163,10 @@ window.flacie = (() => {
     seek(s) { if (isFinite(s)) { selfSeek = false; audio.currentTime = s; } },
     // playback speed with the pitch kept (setting src reloads the element, which would reset playbackRate: the default is set too)
     rate(r) {
-      if (r === undefined || r === null) return audio.playbackRate;
+      if (r === undefined || r === null) return liveHolding ? liveRateWas : audio.playbackRate;
       const x = Math.min(3, Math.max(0.5, Number(r) || 1));
+      // a station banking its cushion keeps its slow silent speed: the speed asked for comes in when the sound does
+      if (liveHolding) { liveRateWas = x; return x; }
       audio.defaultPlaybackRate = x; audio.playbackRate = x;
       audio.preservesPitch = true; audio.mozPreservesPitch = true; audio.webkitPreservesPitch = true;
       return audio.playbackRate;

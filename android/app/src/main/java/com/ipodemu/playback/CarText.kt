@@ -1,0 +1,77 @@
+package com.ipodemu.playback
+
+/**
+ * The car's words, pure and unit-tested (owner, 13 Dec, queue 1d0: "…"). A car screen cuts a long title with "…", so the
+ * parts a driver doesn't need go first: a remaster or explicit tag on a song, a slogan after a station's name. Also the lines under a station and under live radio.
+ */
+object CarText {
+    // "(2012 Remaster)", "[Explicit]", "(Deluxe Edition)", "(25th Anniversary Edition)", "(Bonus Track)", "(Album Version)"
+    private val tag = Regex(
+        """\s*[(\[]\s*(\d{4}\s+)?(digital(ly)?\s+)?(remaster(ed)?|explicit|clean|deluxe|expanded|super deluxe|bonus track|album version|\d+(st|nd|rd|th)\s+anniversary)[^)\]]*[)\]]""",
+        RegexOption.IGNORE_CASE)
+    // "- 2014 Remaster", "- Remastered 2014", "- Remastered Version"
+    private val dashRemaster = Regex("""\s+[-–]\s+(\d{4}\s+)?(digital(ly)?\s+)?remaster(ed)?(\s+\d{4})?(\s+version)?\s*$""", RegexOption.IGNORE_CASE)
+
+    /** A song's or album's title without the tags that only make the car cut it short; the title as it is when nothing would be left. */
+    fun short(title: String): String {
+        val s = dashRemaster.replace(tag.replace(title, ""), "").trim()
+        return s.ifEmpty { title.trim() }
+    }
+
+    /** A station's name without its slogan ("Capital FM - London's No.1 Hit Music Station" is "Capital FM"); a short front is part of the name ("XS - Manchester"). */
+    fun station(name: String): String {
+        val n = name.trim()
+        val bar = n.indexOf(" | ")
+        if (bar >= 2) return n.substring(0, bar).trim()
+        val dash = Regex("""\s[-–]\s""").find(n)?.range?.first ?: -1
+        if (dash >= 5) return n.substring(0, dash).trim()
+        return n
+    }
+
+    private fun cap(s: String) = s.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ") { it.replaceFirstChar(Char::uppercaseChar) }
+
+    /** The line under a station: where it is from and its first genre ("United Kingdom · Pop"). */
+    fun stationLine(country: String, tags: List<String>): String =
+        listOf(country.trim(), tags.firstOrNull()?.let(::cap).orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { "Live radio" }
+
+    /** A mix's name, as the phone's Radio page names it ("blur" is "Blur Radio"). */
+    fun mixName(query: String): String = cap(query) + " Radio"
+
+    /** The line under live radio: the artist on air and the station ("Blur · Capital"), or "Live radio · Capital" while the station hasn't said. */
+    fun liveLine(artist: String?, station: String): String =
+        if (artist.isNullOrBlank()) "Live radio · $station" else "${artist.trim()} · $station"
+}
+
+/**
+ * Covers from the web for the car (a station's logo, the song on air): the car reads covers only through FLACie's own content address ([ArtProvider]), so a web
+ * address travels inside the key, with no slashes. Only addresses FLACie itself handed out are fetched, so no other app can make the phone fetch something.
+ */
+object CarArt {
+    const val WEB = "web-"
+    private val given = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    private fun isWeb(url: String) = url.startsWith("https://", true) || url.startsWith("http://", true)
+
+    fun webKey(url: String): String = WEB + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(url.toByteArray(Charsets.UTF_8))
+
+    /** The web address inside a key from [webKey]; null for any other key or one that isn't a web address. */
+    fun urlOf(key: String): String? {
+        if (!key.startsWith(WEB)) return null
+        val url = try { String(java.util.Base64.getUrlDecoder().decode(key.removePrefix(WEB)), Charsets.UTF_8) } catch (_: IllegalArgumentException) { return null }
+        return url.takeIf(::isWeb)
+    }
+
+    fun allowed(url: String) = url in given
+
+    /** The key the car is given for a cover: a web address is wrapped (and noted as one FLACie gave out), a library cover key stays as it is. */
+    fun keyFor(key: String?): String? {
+        if (key.isNullOrEmpty()) return null
+        if (!isWeb(key)) return key
+        if (given.size > 5_000) given.clear()
+        given += key
+        return webKey(key)
+    }
+
+    /** The cover's address for the car. */
+    fun uri(key: String?): android.net.Uri? = ArtProvider.uri(keyFor(key))
+}

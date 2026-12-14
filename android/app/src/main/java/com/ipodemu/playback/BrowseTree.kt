@@ -1,6 +1,7 @@
 package com.ipodemu.playback
 
 import com.ipodemu.library.Group
+import com.ipodemu.library.LiveRadio
 import com.ipodemu.library.Track
 
 /** What the car (Android Auto), a Bluetooth head unit and voice search browse. The lists come from the library; this file only shapes them. */
@@ -35,25 +36,42 @@ interface BrowseSource {
     fun resume(): Track? = null
     /** The library has this song already (so the catalog's copy is not offered). */
     fun owns(title: String, artist: String): Boolean = false
+
+    // Radio, as the phone's Radio page has it (owner, 13 Dec, queue 1d0: "…")
+    /** The live stations of one of Radio's lists ([BrowseTree.SAVED], [BrowseTree.LOCAL], [BrowseTree.POPULAR]). */
+    fun stations(list: String): List<LiveRadio.Station> = emptyList()
+    /** The area Local radio is for ("West Midlands"), null when none is picked. */
+    fun localArea(): String? = null
+    /** Mixes for you: (what it is made from, its name, a line about it), as the Radio page's tiles. */
+    fun mixes(): List<Triple<String, String, String>> = emptyList()
+    /** A mix's cover (one of its songs'), or null. */
+    fun mixCover(query: String): String? = null
+    /** A mix's songs, ready to play. */
+    fun mixTracks(query: String): List<Track> = emptyList()
+    /** Live stations whose names hold the words, for the car's search. */
+    fun findStations(query: String): List<LiveRadio.Station> = emptyList()
+    /** FLACie Web's address when stations play through it (it then says the song on air), "" when they play from their own address. */
+    fun radioServer(): String = ""
 }
 
 /**
  * One row of the browse tree: a folder you can open and/or a song or set of songs you can play. [grid]: the car shows its children as big covers (albums,
- * playlists, artists) instead of a list. [group]: the heading it sits under in a list (Home's sections). [icon]: a drawable's name for a row with no cover (the tabs,
+ * playlists, artists) instead of a list. [playGrid]: the same for the things in it you play straight off (Radio's stations and mixes). [group]: the heading it sits under in a list (Home's sections). [icon]: a drawable's name for a row with no cover (the tabs,
  * Favourites, Shuffle all). [offline]: the song is on the phone, so the car marks it as downloaded. [cover]: this one row is drawn as a big cover in
  * a list (Home's recent songs and playlists).
  */
 class BrowseNode(
     val id: String, val title: String, val subtitle: String?, val browsable: Boolean, val playable: Boolean, val artKey: String?, val path: String? = null,
     val grid: Boolean = false, val group: String? = null, val icon: String? = null, val offline: Boolean = false, val cover: Boolean = false,
+    val playGrid: Boolean = false,
 )
 
 /** A play request: the songs of the list the person picked from, and where to start. */
 class Resolved(val tracks: List<Track>, val index: Int)
 
 /**
- * The browse tree, pure and unit-tested. The car shows the root as four tabs (Android Auto's most): Home (Shuffle all, Favourites and Downloads, then the songs played lately),
- * Playlists, Albums and Artists, the last three as grids of covers. A song's id carries the list it was picked from, so playing it queues that list (what a person
+ * The browse tree, pure and unit-tested. The car shows the root as four tabs (Android Auto's most): Home (Continue, Quick picks, your playlists, the songs played lately),
+ * Radio (your stations, local radio, popular near you and mixes, as big covers), Playlists (covers) and Library (Albums, Artists, Favourites and the rest; owner, 13 Dec, queue 1d0). A song's id carries the list it was picked from, so playing it queues that list (what a person
  * expects in a car), not the one song. Lists are paged and capped: a car screen shows a handful, and the answer to one call must stay small.
  */
 object BrowseTree {
@@ -63,6 +81,11 @@ object BrowseTree {
     const val RESUME = "resume"
     /** The folder of every downloaded song inside Downloads. */
     const val DOWNLOADED_SONGS = "dlsongs"
+    const val RADIO = "radio"; const val LIBRARY = "library"
+    /** Radio's lists of live stations. */
+    const val SAVED = "saved"; const val LOCAL = "local"; const val POPULAR = "popular"
+    /** How many stations each of Radio's lists shows (the phone's page shows about as many). */
+    const val RADIO_EACH = 14
     const val QUICK = "quick"; const val RECENT = "recent"; const val FAVORITES = "favorites"; const val PLAYLISTS = "playlists"; const val ALBUMS = "albums"; const val ARTISTS = "artists"; const val DOWNLOADED = "downloaded"
     private const val SEP = '\u001F'
     const val MAX_PAGE = 100
@@ -83,12 +106,17 @@ object BrowseTree {
 
     /** The lists the car is told to reload when the library or the account's lists change (PlaybackService): it keeps what it was first told, and
      * a car that connected before FLACie had loaded anything showed "No items" in every tab until it was restarted. */
-    val LIVE = listOf(HOME, RECENT, FAVORITES, PLAYLISTS, ALBUMS, ARTISTS, DOWNLOADED, DOWNLOADED_SONGS)
+    val LIVE = listOf(HOME, RADIO, LIBRARY, RECENT, FAVORITES, PLAYLISTS, ALBUMS, ARTISTS, DOWNLOADED, DOWNLOADED_SONGS)
 
     fun songId(parent: String, path: String) = "s:$parent$SEP$path"
     /** An id the car or a voice command asks to play, which the player resolves through [resolve]. Shuffle all, Play all and Shuffle were missing here
      * and did nothing when pressed in the car. */
-    fun isPlayId(id: String) = id == SHUFFLE || id == RESUME || id == DOWNLOADED_SONGS || listOf("s:", "pl:", "al:", "ar:", "all:", "shuf:", "dl:").any { id.startsWith(it) }
+    fun isPlayId(id: String) = id == SHUFFLE || id == RESUME || id == DOWNLOADED_SONGS || listOf("s:", "pl:", "al:", "ar:", "all:", "shuf:", "dl:", "st:", "mix:").any { id.startsWith(it) }
+
+    /** A live station in one of Radio's lists (or a search's: "find:" and the words); playing it queues its list, so Next changes station. */
+    fun stationId(list: String, id: String) = "st:$list$SEP$id"
+    /** A mix made from [query] ("blur", "Workout"), as the phone's Radio page makes it. */
+    fun mixId(query: String) = "mix:$query"
 
     /** A song from the online catalog that a car's search offers: picking it downloads it, and it plays when it lands (the player does that, see playBrowse). */
     data class CatalogSong(val artist: String, val title: String, val album: String, val durationMs: Long)
@@ -136,6 +164,8 @@ object BrowseTree {
             else -> mediaId
         }
         return when {
+            list.startsWith("st:") -> LiveRadio.ALBUM
+            list.startsWith("mix:") -> CarText.mixName(list.removePrefix("mix:"))
             list.startsWith("pl:") -> list.removePrefix("pl:").let { id -> src.playlists().firstOrNull { it.first == id }?.second }
             list.startsWith("al:") -> list.removePrefix("al:").let { key -> src.albums().firstOrNull { g -> g.tracks.firstOrNull()?.albumKey == key || g.name == key }?.name }
             list.startsWith("ar:") -> list.removePrefix("ar:").takeIf { name -> src.artists().any { it.name == name } }
@@ -154,8 +184,34 @@ object BrowseTree {
         BrowseNode(id, title, null, browsable = true, playable = false, artKey = null, grid = grid, group = group, icon = icon)
 
     fun root(): List<BrowseNode> = listOf(
-        folder(HOME, "Home", "ic_car_home"), folder(PLAYLISTS, "Playlists", "ic_car_playlists", grid = true),
+        folder(HOME, "Home", "ic_car_home"),
+        BrowseNode(RADIO, "Radio", null, browsable = true, playable = false, artKey = null, grid = true, icon = "ic_car_radio", playGrid = true),
+        folder(PLAYLISTS, "Playlists", "ic_car_playlists", grid = true), folder(LIBRARY, "Library", "ic_car_library"),
+    )
+
+    /**
+     * Radio, in the phone's Radio page order (queue 1c9): Your stations, Local radio, Popular near you, then Mixes for you, every one a big cover that plays at once.
+     * A station shows its logo (the radio mark when it has none) and where it is from; a mix the cover of one of its songs.
+     */
+    private fun radio(src: BrowseSource): List<BrowseNode> {
+        fun stations(list: String, group: String) = src.stations(list).take(RADIO_EACH).map { stationNode(list, it, group) }
+        val area = src.localArea()?.takeIf { it.isNotBlank() }
+        return stations(SAVED, "Your stations") + stations(LOCAL, if (area != null) "Local radio · $area" else "Local radio") + stations(POPULAR, "Popular near you") +
+            src.mixes().map { (q, name, why) -> mixNode(q, name, why.ifBlank { null }, src.mixCover(q), "Mixes for you") }
+    }
+
+    private fun stationNode(list: String, st: LiveRadio.Station, group: String?) = BrowseNode(stationId(list, st.id), CarText.station(st.name), CarText.stationLine(st.country, st.tags),
+        browsable = false, playable = true, artKey = st.favicon.ifBlank { null }, group = group, icon = "ic_car_radio")
+
+    private fun mixNode(q: String, name: String, line: String?, cover: String?, group: String?) =
+        BrowseNode(mixId(q), name, line, browsable = false, playable = true, artKey = cover, group = group, icon = "ic_car_radio")
+
+    /** Library: Shuffle all, then Albums and Artists (covers), Favourites, Recently played and Offline music, each with its own icon. */
+    private fun library(src: BrowseSource): List<BrowseNode> = listOf(
+        BrowseNode(SHUFFLE, "Shuffle all", "Your whole library", browsable = false, playable = true, artKey = null, icon = "ic_car_shuffle"),
         folder(ALBUMS, "Albums", "ic_car_albums", grid = true), folder(ARTISTS, "Artists", "ic_car_artists", grid = true),
+        folder(FAVORITES, "Favourites", "ic_car_favourites"), folder(RECENT, "Recently played", "ic_car_recent"),
+        downloadsFolder(src, null),
     )
 
     /**
@@ -187,7 +243,14 @@ object BrowseTree {
     }
 
     private fun albumNode(g: Group, offline: Boolean, grid: Boolean = true, cover: Boolean = false, group: String? = null) =
-        BrowseNode(albumId(g.tracks.firstOrNull()?.albumKey ?: g.name), g.name, g.tracks.firstOrNull()?.albumArtist?.ifEmpty { null }, browsable = true, playable = true, artKey = g.artKey, grid = grid, group = group, icon = "ic_car_albums", offline = offline, cover = cover)
+        BrowseNode(albumId(g.tracks.firstOrNull()?.albumKey ?: g.name), CarText.short(g.name), albumLine(g), browsable = true, playable = true, artKey = g.artKey, grid = grid, group = group, icon = "ic_car_albums", offline = offline, cover = cover)
+
+    /** Under an album: its artist and year ("Blur · 1994"). */
+    private fun albumLine(g: Group): String? {
+        val first = g.tracks.firstOrNull() ?: return null
+        val year = g.tracks.firstOrNull { it.year > 0 }?.year
+        return listOfNotNull(first.albumArtist.ifEmpty { first.artist }.ifEmpty { null }, year?.toString()).joinToString(" · ").ifEmpty { null }
+    }
 
     /**
      * What is inside Downloads: Play all and Shuffle for everything on the phone, then the downloaded playlists, the downloaded albums (each a cover that opens to its own Play all, Shuffle and songs),
@@ -233,7 +296,7 @@ object BrowseTree {
      *  it plays from ("Yeah Yeah Yeahs · FLAC · Jellyfin", [CarLabel]; owner, 25 Nov: "…"). */
     private fun songNode(src: BrowseSource, parent: String, t: Track, group: String? = null): BrowseNode {
         val offline = src.isDownloaded(t.path)
-        return BrowseNode(songId(parent, t.path), t.title, CarLabel.line(t.artist, src.quality(t), CarLabel.source(t.source, offline)).ifEmpty { null },
+        return BrowseNode(songId(parent, t.path), CarText.short(t.title), CarLabel.line(t.artist, src.quality(t), CarLabel.source(t.source, offline)).ifEmpty { null },
             browsable = false, playable = true, artKey = t.artKey, path = t.path, group = group, offline = offline)
     }
 
@@ -249,6 +312,8 @@ object BrowseTree {
         val all: List<BrowseNode> = when {
             parent == ROOT -> root()
             parent == HOME -> home(src)
+            parent == RADIO -> radio(src)
+            parent == LIBRARY -> library(src)
             parent == QUICK -> src.quickPicks().map { songNode(src, parent, it) }
             parent == RECENT -> src.recent().map { songNode(src, parent, it) }
             parent == FAVORITES -> src.favorites().map { songNode(src, parent, it) }
@@ -276,6 +341,15 @@ object BrowseTree {
 
     /** The songs behind any id: a song (with its list around it), or a whole playlist, album or artist from its first song. Null for an id that is not playable. */
     fun resolve(mediaId: String, src: BrowseSource): Resolved? {
+        if (mediaId.startsWith("st:")) {
+            val body = mediaId.removePrefix("st:"); val cut = body.indexOf(SEP)
+            if (cut <= 0) return null
+            val list = stationsOf(body.substring(0, cut), src); val id = body.substring(cut + 1)
+            val i = list.indexOfFirst { it.id == id }
+            if (i < 0) return null
+            val server = src.radioServer()
+            return Resolved(list.map { LiveRadio.asTrack(it, server) }, i)
+        }
         if (mediaId.startsWith("s:")) {
             val body = mediaId.removePrefix("s:"); val cut = body.indexOf(SEP)
             if (cut <= 0) return null
@@ -296,10 +370,15 @@ object BrowseTree {
         id == SHUFFLE -> src.allSongs().shuffled().take(MAX_QUEUE)
         id.startsWith("pl:") -> src.playlistTracks(id.removePrefix("pl:")); id.startsWith("al:") -> albumTracks(id, src); id.startsWith("ar:") -> artistTracks(id, src)
         id.startsWith("search:") -> src.search(id.removePrefix("search:"))
+        id.startsWith("mix:") -> src.mixTracks(id.removePrefix("mix:")).take(MAX_QUEUE)
         // a voice command's songs: the playlist, artist or album it named, or the songs it found (searchPlay)
         id.startsWith("voice:") -> searchPlay(id.removePrefix("voice:"), src)?.tracks ?: emptyList()
         else -> emptyList()
     }
+
+    /** The stations of one of Radio's lists, or of a search ("find:" and the words). */
+    private fun stationsOf(list: String, src: BrowseSource): List<LiveRadio.Station> =
+        if (list.startsWith("find:")) src.findStations(list.removePrefix("find:")) else src.stations(list)
 
     /** At most [MAX_QUEUE] songs, with the chosen one inside them. */
     private fun window(list: List<Track>, index: Int): Resolved {
@@ -316,8 +395,14 @@ object BrowseTree {
             playlistNodes(src).filter { it.title.lowercase().contains(q) }.map { BrowseNode(it.id, it.title, it.subtitle, true, true, it.artKey, icon = it.icon, cover = true, offline = it.offline, group = "Playlists") } +
             sorted(mergedArtists(src)).filter { it.name.lowercase().contains(q) }.take(12).map { g -> BrowseNode(artistId(g.name), g.name, songs(g.tracks.size), true, true, g.artKey, icon = "ic_car_artists", cover = true, group = "Artists") } +
             sorted(src.albums()).filter { it.name.lowercase().contains(q) }.take(12).map { g -> BrowseNode(albumId(g.tracks.firstOrNull()?.albumKey ?: g.name), g.name, g.tracks.firstOrNull()?.albumArtist?.ifEmpty { null }, true, true, g.artKey, icon = "ic_car_albums", cover = true, group = "Albums") }
+        val songs = src.search(query)
+        // live stations called that, then a mix made from it, as the phone's Radio search offers them (owner, 13 Dec, queue 1d0); the mix only for an artist or a
+        // genre the library has, so a song's title or a search for nothing doesn't offer a radio
+        val radio = if (q.isEmpty()) emptyList() else
+            src.findStations(query.trim()).take(8).map { stationNode("find:" + query.trim(), it, "Radio") } +
+                (if (lists.any { it.id.startsWith("ar:") } || songs.any { it.genre.lowercase().contains(q) }) listOf(mixNode(query.trim(), CarText.mixName(query), "A mix of “${query.trim()}”, every song once", songs.firstOrNull()?.artKey, "Radio")) else emptyList())
         // under headings, as the phone's Search groups them (owner, 26 Nov)
-        val all = lists + src.search(query).map { songNode(src, "search:" + query, it, "Songs") } +
+        val all = lists + radio + songs.map { songNode(src, "search:" + query, it, "Songs") } +
             // songs the library lacks, from the online catalog: picked, they download and then play (as the phone's More music)
             (if (q.isEmpty()) emptyList() else src.catalog(query).filter { !src.owns(it.title, it.artist) }.take(CATALOG_IN_SEARCH).map { c ->
                 BrowseNode(downloadId(c), c.title, "${c.artist} · Download and play", browsable = false, playable = true, artKey = null, icon = "ic_car_download", group = "More music")

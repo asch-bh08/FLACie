@@ -53,4 +53,13 @@ class AppBrowseSource(private val app: App) : BrowseSource {
             (glued.length >= 3 && t.title.lowercase().replace(" ", "").contains(glued))
         return app.library.songs().asSequence().filter { (!offline || app.offline.isDownloaded(it.path)) && hit(it) }.take(50).toList()
     }
+
+    // Radio, as the phone's Radio page has it (owner, 13 Dec, queue 1d0)
+    override fun stations(list: String) = CarRadio.stations(app, list)
+    override fun localArea() = CarRadio.area(app)
+    override fun mixes() = CarRadio.mixes(app)
+    override fun mixCover(query: String) = CarRadio.mixCover(app, query)
+    override fun mixTracks(query: String) = CarRadio.mixTracks(app, query)
+    override fun findStations(query: String) = CarRadio.find(app, query)
+    override fun radioServer() = CarRadio.server(app)
 }

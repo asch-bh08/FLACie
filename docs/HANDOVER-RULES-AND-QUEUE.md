@@ -116,8 +116,13 @@ Read this first in every session, on either account. It is the one list. The det
   So: the web feels flat/less alive than it was. Find what changed (motion, glow, colour) in recent pushes.
 - [ ] **1j9** (owner, 14 Dec ~23:50): "also why sdoes the hoemscreen rows on web say wheo mroe when htes space to scroll?"
   So: Home's rows on web show a "Show more" button though they could just scroll sideways. Find why, and offer the fix.
+  Found: it's the 1f5 rule (Show more / even more / all on every list, commit 070f09ec, 14 Dec 09:43), which put Show more on Home's Up next
+  even with empty room below. Offered: Home's columns fill their height and scroll, no Show more there. Waiting on the owner.
 - [ ] **1k0** (owner, 14 Dec ~23:50, a shot of the web player bar): "aswell the button on the nowpalying bar loo msm aler comapre the last few oushes for silent changes"
   So: the player bar's buttons look smaller. Compare the last few pushes for silent changes to the bar and say what changed.
+  Plus (owner, ~23:55): "evrything feels smaller"
+  Found (14 Dec ~00:05): no size change in the code since 29 Nov (PC shots match; bar 96 px, Pause 64x48 at 1920). The owner's shot is ~85% of that
+  and Brave shows its zoom magnifier in the address bar, so the tab is likely zoomed out (Ctrl+0 resets). Told the owner.
 - [ ] **1j7 DECISION: BUILD** (owner, 14 Dec ~22:55, a shot of the "pages with the tidy buttons, full" mockup, playlist page and its More sheet): "il iked this stile but with the mini ... popuo so yes build it"
   So: build the tidy pages in the style of https://claude.ai/artifact/CC1uRZgm9o9RPVmU6tgLPH (one row Play/Shuffle/Radio/Offline-ring/More, words under, buttons in the cover's colour, Play filled) but More opens the small card popup (mockup C), not the bottom sheet. Together with the new page designs (1i8 "build all of it"). Web first, then phone.
 - [ ] **1j6** [22:50: finished-pages mockup republished (same link https://claude.ai/artifact/LmHf1C7YWx3GWoLJ2WUXJ9): new album/playlist/artist/favourites designs now with the tidy row (Play, Shuffle, Radio, Download/Offline, More, words under) + C card menu; extra phone frame with More open; phone search bar on top; PC gets worded buttons. Waits for OK] (owner, 14 Dec ~22:40, on the real-pages buttons mockup): "i need the new palytiust and alumb in there thouh"

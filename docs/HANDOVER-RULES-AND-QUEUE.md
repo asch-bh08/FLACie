@@ -118,6 +118,10 @@ Read this first in every session, on either account. It is the one list. The det
   So: Home's rows on web show a "Show more" button though they could just scroll sideways. Find why, and offer the fix.
   Found: it's the 1f5 rule (Show more / even more / all on every list, commit 070f09ec, 14 Dec 09:43), which put Show more on Home's Up next
   even with empty room below. Offered: Home's columns fill their height and scroll, no Show more there. Waiting on the owner.
+  DECISION (owner, 15 Dec ~00:10): "and yeah jsut fill that blcok with all and scroll". So: Home's Up next shows all its songs, fills the card and scrolls inside; no Show more.
+  1k0 answered same message: "i was on 80% zoom haha" (no change needed).
+- [ ] **1k1** (owner, 15 Dec ~00:10, a shot of Home's middle card "Playing now" with nothing under it): "it aslos doesnt haev the que when now palying form search (auto play)"
+  So: playing a song from Search, Home's card shows no Up next, though autoplay/the DJ will carry on. Show what's coming there.
 - [ ] **1k0** (owner, 14 Dec ~23:50, a shot of the web player bar): "aswell the button on the nowpalying bar loo msm aler comapre the last few oushes for silent changes"
   So: the player bar's buttons look smaller. Compare the last few pushes for silent changes to the bar and say what changed.
   Plus (owner, ~23:55): "evrything feels smaller"

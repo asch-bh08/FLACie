@@ -54,7 +54,26 @@ object StreamSupport {
 
     /** Buffers 3-10 minutes ahead (a FLAC is about 7 MB a minute), starts after 1.5 s of audio, and after running dry waits for 12 s so it doesn't stutter in
      *  and out (6 s was not enough on a weak signal in the car: it played a moment, stopped, played a moment; owner, 30 Oct). */
-    fun loadControl(): LoadControl = DefaultLoadControl.Builder()
+    fun loadControl(): LoadControl = LiveCushion(baseLoadControl())
+
+    /** Live radio (a stream with no end) starts only with [START_US] of sound in hand, and [AGAIN_US] after running dry: at 1.5 s any hiccup on the
+     *  way dropped it in and out (owner, 14 Dec: "it also still drops in and out the audio"). Songs start as before. */
+    class LiveCushion(private val inner: LoadControl) : LoadControl by inner {
+        private val window = androidx.media3.common.Timeline.Window()
+        private val period = androidx.media3.common.Timeline.Period()
+        override fun shouldStartPlayback(timeline: androidx.media3.common.Timeline, mediaPeriodId: androidx.media3.exoplayer.source.MediaSource.MediaPeriodId,
+                                         bufferedDurationUs: Long, playbackSpeed: Float, rebuffering: Boolean, targetLiveOffsetUs: Long): Boolean {
+            val live = try {
+                !timeline.isEmpty && timeline.getWindow(timeline.getPeriodByUid(mediaPeriodId.periodUid, period).windowIndex, window).let { w ->
+                    (w.mediaItem.localConfiguration?.tag as? com.ipodemu.library.Track)?.let(com.ipodemu.library.LiveRadio::isLive) == true }
+            } catch (_: Exception) { false }
+            if (live) return bufferedDurationUs >= (if (rebuffering) AGAIN_US else START_US)
+            return inner.shouldStartPlayback(timeline, mediaPeriodId, bufferedDurationUs, playbackSpeed, rebuffering, targetLiveOffsetUs)
+        }
+        companion object { const val START_US = 5_000_000L; const val AGAIN_US = 15_000_000L }
+    }
+
+    private fun baseLoadControl(): LoadControl = DefaultLoadControl.Builder()
         .setAllocator(androidx.media3.exoplayer.upstream.DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE))
         .setBufferDurationsMs(180_000, 600_000, 1_500, 12_000)
         .setTargetBufferBytes(64 * 1024 * 1024)

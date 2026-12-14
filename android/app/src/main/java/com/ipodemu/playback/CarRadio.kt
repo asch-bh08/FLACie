@@ -105,12 +105,16 @@ object CarRadio {
 
     private val credits = Regex("\\s*(;|,|&|/|\\s+(feat\\.?|ft\\.?|featuring)\\s+)\\s*", RegexOption.IGNORE_CASE)
 
-    /** "Start radio from this song": the song plays on and a mix of its artist follows it (its genre's when it has no artist). On the browse thread. */
+    /** "Start radio from this song": the song plays on and a mix of its artist follows it (of its genre when the artist's has nothing else). On the browse thread. */
     fun startFrom(app: App, t: Track) {
-        val q = t.artist.split(credits).firstOrNull { it.isNotBlank() }?.trim()?.takeIf { !it.contains("various", true) } ?: t.genre.trim()
-        val songs = if (q.isEmpty()) emptyList() else mixTracks(app, q)
+        val artist = t.artist.split(credits).firstOrNull { it.isNotBlank() }?.trim()?.takeIf { !it.contains("various", true) }
+        var q = ""; var songs = emptyList<Track>()
+        for (c in listOfNotNull(artist, t.genre.trim().ifEmpty { null })) {
+            songs = mixTracks(app, c)
+            if (songs.any { it.path != t.path }) { q = c; break }
+        }
         android.os.Handler(android.os.Looper.getMainLooper()).post {
-            if (songs.none { it.path != t.path }) app.player.carNote("No radio for “${t.title}” yet")
+            if (q.isEmpty()) app.player.carNote("No radio for “${t.title}” yet")
             else { app.player.radioAfter(t, songs, CarText.mixName(q)); app.player.carNote(CarText.mixName(q) + " plays next") }
         }
     }

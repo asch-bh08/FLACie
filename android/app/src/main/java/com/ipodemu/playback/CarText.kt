@@ -19,8 +19,12 @@ object CarText {
     }
 
     /** A station's name without its slogan ("Capital FM - London's No.1 Hit Music Station" is "Capital FM"); a short front is part of the name ("XS - Manchester"). */
+    private val brackets = Regex("""\s*[(\[][^)\]]*[)\]]""")
+    private val streamWords = Regex("""(\s+(\d+\s?k(bps)?|aac\+?|he-aac|mp3|ogg|opus|flac|hls))+\s*$""", RegexOption.IGNORE_CASE)
+
     fun station(name: String): String {
-        val n = name.trim()
+        // "(EU)", "[128kbps MP3]" and a closing "320k AAC" are for the stream, not the listener
+        val n = streamWords.replace(brackets.replace(name, ""), "").trim().ifEmpty { name.trim() }
         val bar = n.indexOf(" | ")
         if (bar >= 2) return n.substring(0, bar).trim()
         val dash = Regex("""\s[-–]\s""").find(n)?.range?.first ?: -1
@@ -30,9 +34,15 @@ object CarText {
 
     private fun cap(s: String) = s.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ") { it.replaceFirstChar(Char::uppercaseChar) }
 
+    // the directory's tags hold places and years too ("california", "1930"): only a word that is a kind of music is shown as one
+    private val genres = setOf("pop", "rock", "dance", "hip hop", "jazz", "classical", "indie", "electronic", "chill", "country", "news", "talk", "ambient", "oldies",
+        "soul", "r&b", "rnb", "reggae", "metal", "blues", "folk", "latin", "house", "techno", "trance", "alternative", "christian", "gospel", "hits", "top 40", "edm",
+        "lounge", "funk", "disco", "punk", "choral", "world", "easy listening", "80s", "90s", "70s", "60s", "00s", "rap", "grime", "drum and bass", "dnb", "sport",
+        "comedy", "kids", "christmas", "smooth jazz", "classic rock", "hard rock", "soundtrack", "anime", "k-pop", "kpop", "bollywood", "afrobeats", "dubstep")
+
     /** The line under a station: where it is from and its first genre ("United Kingdom · Pop"). */
     fun stationLine(country: String, tags: List<String>): String =
-        listOf(country.trim(), tags.firstOrNull()?.let(::cap).orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { "Live radio" }
+        listOf(country.trim(), tags.firstOrNull { it.trim().lowercase() in genres }?.let(::cap).orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { "Live radio" }
 
     /** A mix's name, as the phone's Radio page names it ("blur" is "Blur Radio"). */
     fun mixName(query: String): String = cap(query) + " Radio"

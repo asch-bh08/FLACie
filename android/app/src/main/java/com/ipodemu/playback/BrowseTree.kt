@@ -50,6 +50,8 @@ interface BrowseSource {
     fun mixTracks(query: String): List<Track> = emptyList()
     /** Live stations whose names hold the words, for the car's search. */
     fun findStations(query: String): List<LiveRadio.Station> = emptyList()
+    /** The library has songs of this genre ("jazz"), so the car's search can offer a mix of it. */
+    fun hasGenre(query: String): Boolean = false
     /** FLACie Web's address when stations play through it (it then says the song on air), "" when they play from their own address. */
     fun radioServer(): String = ""
 }
@@ -400,7 +402,7 @@ object BrowseTree {
         // genre the library has, so a song's title or a search for nothing doesn't offer a radio
         val radio = if (q.isEmpty()) emptyList() else
             src.findStations(query.trim()).take(8).map { stationNode("find:" + query.trim(), it, "Radio") } +
-                (if (lists.any { it.id.startsWith("ar:") } || songs.any { it.genre.lowercase().contains(q) }) listOf(mixNode(query.trim(), CarText.mixName(query), "A mix of “${query.trim()}”, every song once", songs.firstOrNull()?.artKey, "Radio")) else emptyList())
+                (if (lists.any { it.id.startsWith("ar:") } || songs.any { it.genre.lowercase().contains(q) } || src.hasGenre(query.trim())) listOf(mixNode(query.trim(), CarText.mixName(query), "A mix of “${query.trim()}”, every song once", songs.firstOrNull()?.artKey, "Radio")) else emptyList())
         // under headings, as the phone's Search groups them (owner, 26 Nov)
         val all = lists + radio + songs.map { songNode(src, "search:" + query, it, "Songs") } +
             // songs the library lacks, from the online catalog: picked, they download and then play (as the phone's More music)

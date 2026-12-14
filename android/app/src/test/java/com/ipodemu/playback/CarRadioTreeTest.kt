@@ -125,6 +125,9 @@ class CarRadioTreeTest {
         assertEquals(listOf("Kiss", "Blur Radio"), radio.map { it.title })
         assertTrue(radio.all { it.playable && BrowseTree.isPlayId(it.id) })
         assertNotNull(BrowseTree.resolve(radio[0].id, src)); assertEquals(listOf("Song 1"), BrowseTree.resolve(radio[1].id, src)!!.tracks.map { it.title })
+        // a genre the library has is offered as a mix too
+        val jazz = object : Src() { override fun hasGenre(query: String) = query.equals("jazz", true) }
+        assertEquals(listOf("Jazz Radio"), BrowseTree.searchNodes("jazz", 0, 100, jazz).filter { it.group == "Radio" }.map { it.title })
         // nothing in the library for it and no station: no mix offered
         assertTrue(BrowseTree.searchNodes("zzz", 0, 100, Src()).none { it.group == "Radio" })
     }

@@ -62,4 +62,5 @@ class AppBrowseSource(private val app: App) : BrowseSource {
     override fun mixTracks(query: String) = CarRadio.mixTracks(app, query)
     override fun findStations(query: String) = CarRadio.find(app, query)
     override fun radioServer() = CarRadio.server(app)
+    override fun hasGenre(query: String) = app.library.songs().any { it.genre.equals(query, ignoreCase = true) }
 }

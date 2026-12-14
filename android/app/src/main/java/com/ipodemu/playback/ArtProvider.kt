@@ -21,7 +21,8 @@ class ArtProvider : ContentProvider() {
         val key = uri.lastPathSegment ?: throw FileNotFoundException()
         val ctx = context ?: throw FileNotFoundException()
         // a station's logo or the song on air's picture from the web (owner, 13 Dec, queue 1d0: covers on every item, stations too)
-        CarArt.urlOf(key)?.let { url -> return ParcelFileDescriptor.open(webFile(ctx, url) ?: placeholder(ctx), ParcelFileDescriptor.MODE_READ_ONLY) }
+        // (a logo that can't be had or drawn is the radio mark, as a station with no logo has: seen on the car emulator, it was the FLACie logo)
+        CarArt.urlOf(key)?.let { url -> return ParcelFileDescriptor.open(webFile(ctx, url) ?: radioMark(ctx), ParcelFileDescriptor.MODE_READ_ONLY) }
         if (key.length > 400 || key.contains('/') || key.contains('\\') || key.contains("..")) throw FileNotFoundException()
         val art = App.of(ctx).art
         val file = CoverWait.file({ art.bestFile(key) }, { art.load(key, priority = com.ipodemu.library.Priority.VISIBLE) }, 5_000) ?: placeholder(ctx)
@@ -74,6 +75,25 @@ class ArtProvider : ContentProvider() {
             if (!tmp.renameTo(f)) { tmp.delete(); return null }
             f
         } catch (_: Exception) { null }
+    }
+
+    /** The radio mark in light grey on near-black, a car tile's size. Made once, kept in the cache. */
+    private fun radioMark(ctx: android.content.Context): java.io.File {
+        val f = java.io.File(ctx.cacheDir, "car-radio-mark.png")
+        if (f.length() > 0) return f
+        synchronized(ArtProvider::class.java) {
+            if (f.length() > 0) return f
+            val d = androidx.core.content.ContextCompat.getDrawable(ctx, com.ipodemu.R.drawable.ic_car_radio) ?: return placeholder(ctx)
+            val side = 320
+            val b = android.graphics.Bitmap.createBitmap(side, side, android.graphics.Bitmap.Config.ARGB_8888)
+            val c = android.graphics.Canvas(b)
+            c.drawColor(0xFF202124.toInt())
+            d.setTint(0xFFB0B0B0.toInt()); d.setBounds(side / 4, side / 4, side * 3 / 4, side * 3 / 4); d.draw(c)
+            val tmp = java.io.File(ctx.cacheDir, "car-radio-mark.tmp")
+            tmp.outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            tmp.renameTo(f)
+        }
+        return f
     }
 
     override fun getType(uri: Uri): String = "image/*"

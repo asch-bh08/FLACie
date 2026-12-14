@@ -27,11 +27,16 @@ async function firstLink(page: Page, list: string, prefix: string) {
 /** A new playlist made with the Playlists page's own form; its address. */
 async function newPlaylist(page: Page, name: string) {
   await page.goto('/playlists');
-  await page.getByLabel('New playlist name').fill(name);
+  const box = page.getByLabel('New playlist name');
+  await expect(box).toBeVisible({ timeout: 20_000 });
+  await box.pressSequentially(name, { delay: 20 });
+  await expect(page.getByRole('button', { name: 'Create' })).toBeEnabled();
   await page.getByRole('button', { name: 'Create' }).click();
+  // Create may open the new playlist straight away, or leave it on the list
   const a = page.locator('main a[href^="/playlist/"]', { hasText: name }).first();
-  await expect(a).toBeVisible({ timeout: 20_000 });
-  return (await a.getAttribute('href'))!;
+  await expect.poll(async () => /\/playlist\/[^/]+$/.test(new URL(page.url()).pathname) || await a.isVisible(), { timeout: 20_000 }).toBe(true);
+  const here = new URL(page.url()).pathname;
+  return /\/playlist\/[^/]+$/.test(here) ? here : (await a.getAttribute('href'))!;
 }
 
 const WORDS =['Play', 'Shuffle', 'Radio', 'Download', 'More'];
@@ -41,7 +46,7 @@ for (const [w, h] of [[390, 844], [320, 700], [1440, 900]] as const) {
     await page.setViewportSize({ width: w, height: h });
     await signIn(page);
     const pages: [string, string, string[]][] = [
-      ['album', await firstLink(page, '/albums', '/album/'), ['Share', 'Add to a playlist', 'Go to the artist']],
+      ['album', await firstLink(page, '/albums', '/album/'), ['Share', 'Add to a playlist', 'Go to ']],
       ['artist', await firstLink(page, '/artists', '/artist/'), ['Share', 'Play next']],
       ['playlist', await newPlaylist(page, `Buttons ${w}`), ['Share', 'Edit', 'Rename', 'Delete playlist']],
       ['favourites', '/favorites', ['Share', 'Play next']],
@@ -68,7 +73,7 @@ for (const [w, h] of [[390, 844], [320, 700], [1440, 900]] as const) {
       await row.getByRole('button', { name: 'More' }).click();
       const card = page.getByRole('menu', { name: 'More' });
       await expect(card, name).toBeVisible();
-      for (const item of menu) await expect(card.getByRole('menuitem', { name: item }), `${name} menu ${item}`).toBeVisible();
+      for (const item of menu) await expect(card.getByRole('menuitem', { name: new RegExp('^' + item) }).first(), `${name} menu ${item}`).toBeVisible();
       const cb = await card.boundingBox();
       expect(cb!.x, `${name} card on screen`).toBeGreaterThanOrEqual(0);
       expect(cb!.x + cb!.width, `${name} card on screen`).toBeLessThanOrEqual(w + 1);

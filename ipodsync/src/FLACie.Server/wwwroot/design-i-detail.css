@@ -52,3 +52,42 @@ a.detail-shuffle { text-decoration: none; }
   .fav-page > .pl-hero .pl-cover { width: min(100%, 46vh); height: auto; aspect-ratio: 1; }
   .fav-page > .pl-main { min-width: 0; }
 }
+
+/* The one row of page buttons (PageButtons.razor; owner, 14 Dec, queue 1j7): Play, Shuffle, Radio, Download, More, each word under its
+   button, in the cover's own colours (--np-accent from the header). Play is the only filled one. */
+.page-buttons{display:flex;gap:8px;align-items:flex-start;margin:14px 0 4px;padding-bottom:20px;width:100%;max-width:520px}
+.page-buttons button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.page-buttons button:disabled{cursor:default;opacity:.55}
+.pb-play{flex:1 1 auto;min-width:96px;max-width:170px;height:50px;border:0;border-radius:16px;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+ background:var(--np-accent,var(--accent));color:var(--np-accent-fg,#140d0a);font-weight:700!important;font-size:16px!important;
+ box-shadow:0 8px 22px color-mix(in srgb,var(--np-accent,var(--accent)) 35%,transparent),inset 0 1px 0 rgba(255,255,255,.3);transition:transform .12s}
+.pb-play:active{transform:scale(.97)}
+.pb-sq{position:relative;flex:none;width:50px;height:50px;border-radius:16px;display:grid;place-items:center;color:var(--fg,#f3efe8);
+ background:linear-gradient(180deg,color-mix(in srgb,var(--np-accent,var(--accent)) 20%,#23262b),color-mix(in srgb,var(--np-accent,var(--accent)) 9%,#1b1d21));
+ border:1px solid color-mix(in srgb,var(--np-accent,var(--accent)) 22%,rgba(255,255,255,.06));box-shadow:inset 0 1px 0 rgba(255,255,255,.07);transition:transform .12s,background .2s}
+.pb-sq:active{transform:scale(.94)}
+.pb-sq.on{background:color-mix(in srgb,var(--np-accent,var(--accent)) 30%,#23262b)}
+.pb-sq > i{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:4px;font:600 10.5px/1.2 var(--sans);font-style:normal;color:var(--fg-dim,#a7a39b);white-space:nowrap;pointer-events:none}
+.pb-dl.done{color:var(--np-accent,var(--accent))}
+.pb-ring{position:absolute;inset:7px;width:calc(100% - 14px);height:calc(100% - 14px);transform:rotate(-90deg)}
+.pb-ring circle{fill:none;stroke-width:2.6}.pb-ring .bg{stroke:rgba(255,255,255,.12)}.pb-ring .fg{stroke:var(--np-accent,var(--accent));stroke-linecap:round}
+.pb-dl.done .pb-ring .bg{stroke:var(--np-accent,var(--accent))}
+.pb-more{position:relative;flex:none}
+.pb-menu{position:absolute;right:0;top:calc(100% + 26px);z-index:60;width:236px;max-width:calc(100vw - 24px);max-height:min(420px,60vh);overflow-y:auto;
+ background:#1d2024;border:1px solid rgba(255,255,255,.09);border-radius:16px;padding:6px;box-shadow:0 18px 40px rgba(0,0,0,.55);display:flex;flex-direction:column;
+ animation:pb-pop .16s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes pb-pop{from{opacity:0;transform:translateY(-6px) scale(.97)}to{opacity:1;transform:none}}
+.pb-menu button{display:flex;align-items:center;gap:12px;padding:10px;border:0;border-radius:10px;background:none;color:var(--fg,#f3efe8);font:500 14.5px var(--sans);text-align:left;white-space:normal}
+.pb-menu button:hover{background:rgba(255,255,255,.06)}
+.pb-menu button svg{color:var(--fg-dim,#a7a39b);flex:none}
+.pb-menu button.danger,.pb-menu button.danger svg{color:#ff6b6b}
+.pb-menu hr{border:0;border-top:1px solid rgba(255,255,255,.08);margin:4px 8px}
+.pb-ask{margin:6px 10px 4px;font:600 13.5px var(--sans);color:var(--fg,#f3efe8)}
+@media (max-width:360px){.page-buttons{gap:6px}.pb-sq{width:44px;height:46px}.pb-play{height:46px;min-width:84px}}
+/* the open card sits over the songs and covers under the header, not beneath them: lift the row and whatever header holds it */
+.page-buttons{position:relative;z-index:40}
+header:has(.pb-menu),.detail-text:has(.pb-menu),.pl-hero:has(.pb-menu) *:has(> .page-buttons){position:relative;z-index:50}
+header:has(.pb-menu){isolation:auto}
+.pb-menu{background-color:#1d2024!important;isolation:isolate}
+/* "Got all" is news, not a switched-off button */
+.pb-dl.done:disabled{opacity:1}

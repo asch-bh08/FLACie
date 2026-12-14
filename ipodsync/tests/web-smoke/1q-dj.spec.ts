@@ -278,20 +278,23 @@ test.describe.serial('the DJ', () => {
     await page.waitForURL(/\/playlist\//);
     const url = page.url();
     await live(page, url);
-    const chip = page.locator('.pl-hero').getByRole('button', { name: /^DJ: / });
-    await expect(chip).toHaveAttribute('aria-label', /DJ: Auto/);
-    await chip.click();
-    await expect(chip).toHaveAttribute('aria-label', /DJ: On/);
+    // the DJ choice lives in the page's More card since 14 Dec (queue 1j7): its row says Auto, On or Off, a tap moves it on
+    const more = page.getByRole('group', { name: 'Page buttons' }).getByRole('button', { name: 'More' });
+    const dj = page.getByRole('menu', { name: 'More' }).getByRole('menuitem', { name: /^DJ: / });
+    const djIs = async (want: RegExp) => { await more.click(); await expect(dj).toHaveText(want); };
+    await djIs(/DJ: Auto/);
+    await dj.click();
+    await djIs(/DJ: On/); await more.click();
     expect(Object.values((await settings(page)).playlists ?? {})).toContain(true);
     await live(page, url);
-    await expect(page.locator('.pl-hero').getByRole('button', { name: /^DJ: / })).toHaveAttribute('aria-label', /DJ: On/);   // kept
-    await page.locator('.pl-hero').getByRole('button', { name: /^DJ: / }).click();
-    await expect(page.locator('.pl-hero').getByRole('button', { name: /^DJ: / })).toHaveAttribute('aria-label', /DJ: Off/);
-    await page.locator('.pl-hero').getByRole('button', { name: /^DJ: / }).click();
-    await expect(page.locator('.pl-hero').getByRole('button', { name: /^DJ: / })).toHaveAttribute('aria-label', /DJ: Auto/);
+    await djIs(/DJ: On/);   // kept
+    await dj.click();
+    await djIs(/DJ: Off/);
+    await dj.click();
+    await djIs(/DJ: Auto/);
     await page.screenshot({ path: 'test-results/shots/dj-playlist-chip.png' });
     // clean up so a rerun starts clean
-    await page.locator('.pl-hero').getByRole('link', { name: 'Edit', exact: true }).click();
+    await page.getByRole('menu', { name: 'More' }).getByRole('menuitem', { name: 'Edit', exact: true }).click();
     await page.getByRole('button', { name: 'Delete playlist' }).click();
     await page.getByRole('button', { name: 'Delete', exact: true }).click();
     await page.waitForURL(/\/playlists$/);

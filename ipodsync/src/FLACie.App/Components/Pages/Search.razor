@@ -353,7 +353,10 @@ else
                     @if (inLib is not null) { <button class="btn sr-go sr-go-ic" aria-label="Play @s.Title" title="Play" @onclick='async () => await Player.Play([inLib], 0, "Search")'><Icon Name="play" Size="24" /></button> }
                     else { <button class="btn sr-go sr-go-ic @(Busy(s) ? "busy" : "")" aria-label="Play @s.Title" title="Play" @onpointerdown="() => Ahead.Down(AheadKey(s))" @onclick="() => GetSong(s)"><Icon Name="play" Size="24" /></button> }
                     <button class="btn" @onclick="() => { preAlbum = null; preSong = s; }">Open</button>
+                    <button class="icon-btn cat-heart @(Session.IsFavorite(Stub(s)) ? "on" : "")" aria-label="@(Session.IsFavorite(Stub(s)) ? "Remove from favourites" : "Add to favourites")" title="@(Session.IsFavorite(Stub(s)) ? "Remove from favourites" : "Add to favourites")" @onclick="() => Heart(s)"><Icon Name="@(Session.IsFavorite(Stub(s)) ? "heart-fill" : "heart")" /></button>
+                    @SongMenus(s)
                 </span>
+                @SongAsk(s)
             </div>
         </div>;
     }
@@ -384,23 +387,12 @@ else
         foreach (var r in rows) { if (runs.Count == 0 || runs[^1][0].Local != r.Local) runs.Add([]); runs[^1].Add(r); }
         return runs;
     }
-    RenderFragment SongRow(CatalogSong s)
+    // a catalog song's + (to a playlist) and ⋯ menu, on its row and on the Top result card (owner, 14 Dec, the Top result: "…")
+    RenderFragment SongMenus(CatalogSong s)
     {
         var jb = Downloads.JobFor(Session, s.Artist, s.Title); var hiKey = FLACie.Core.Matching.MatchKey(s.Title, s.Artist);
-        // already playable now (a download that just finished, or one the phone reported): never offered again
         var inLib = Lib.Find(s.Title, s.Artist) is not null;
-        return @<li class="track cat-row @(hiAsk == hiKey ? "asking" : "")" data-ahead="@Ahead.Group" data-ahead-key="@AheadKey(s)">
-            <span class="track-main">
-                <button type="button" class="card-open" aria-label="Play @s.Title" @onpointerdown="() => Ahead.Down(AheadKey(s))" @onclick="() => GetSong(s)"><Cover ArtKey="@(KeptArt(s.Title, s.Artist, s.ArtUrl is null ? null : Art.ExternalKey(s.ArtUrl)))" Size="44" /></button>
-                <span class="track-text"><button type="button" class="track-title link-btn open-song" @onpointerdown="() => Ahead.Down(AheadKey(s))" @onclick="() => GetSong(s)">@s.Title</button><span class="track-sub">@s.Artist@(s.Album.Length > 0 ? " · " + s.Album : "")@if (MoreVersions(s) is > 0 and var more) { <text> · </text><button type="button" class="link-btn versions" aria-expanded="false" @onclick="() => openVersions.Add(VersionKey(s))">+@more version@(more == 1 ? "" : "s")</button> }</span></span>
-            </span>
-            @* every song row has the library row's options (owner, 13 Dec: "…"): ♡, the time,
-               + to a playlist and ⋯; a song you haven't got is saved as it is hearted or added, and joins the list when it arrives *@
-            <button class="icon-btn cat-heart @(Session.IsFavorite(Stub(s)) ? "on" : "")" aria-label="@(Session.IsFavorite(Stub(s)) ? "Remove from favourites" : "Add to favourites")" title="@(Session.IsFavorite(Stub(s)) ? "Remove from favourites" : "Add to favourites")" @onclick="() => Heart(s)"><Icon Name="@(Session.IsFavorite(Stub(s)) ? "heart-fill" : "heart")" /></button>
-            <span class="track-time">@Time(s.DurationMs / 1000.0)</span>
-            <span class="track-actions">
-            @* a clearer play button (owner, 13 Dec: "…"): a FLACie rounded square in the accent *@
-            <button class="k-play sc-go @(Busy(s) ? "busy" : "")" aria-label="Play @s.Title" title="Play" @onpointerdown="() => Ahead.Down(AheadKey(s))" @onclick="() => GetSong(s)"><Icon Name="play" Size="16" /></button>
+        return @<text>
             <span class="dl-more">
                 <button class="k-plus" aria-haspopup="menu" aria-expanded="@((plMenu == hiKey) ? "true" : "false")" aria-label="Add @s.Title to a playlist" title="Add to a playlist" @onclick="() => { dlMenu = null; plMenu = plMenu == hiKey ? null : hiKey; }"><Icon Name="plus" Size="14" /></button>
             </span>
@@ -427,8 +419,35 @@ else
                     </div>
                 }
             </span>
+</text>;
+    }
+    RenderFragment SongAsk(CatalogSong s)
+    {
+        var jb = Downloads.JobFor(Session, s.Artist, s.Title); var hiKey = FLACie.Core.Matching.MatchKey(s.Title, s.Artist);
+        return @<text>
+        @if (isAdmin && hiAsk == hiKey) { <div class="hires-ask track-ask" role="group" aria-label="Download in Hi-Res?"><b>Get “@s.Title” in Hi-Res?</b><span>Hi-Res files are 2 to 5 times bigger (roughly 40 to 200 MB). If no Hi-Res copy exists, you get the normal quality instead. Only this song.</span><span class="hires-actions"><button class="btn hires solid" @onclick="() => { hiAsk = null; Downloads.Song(Session, s, true); }">Get Hi-Res</button><button class="k-btn-sm" @onclick="() => hiAsk = null">Cancel</button></span></div> }
+</text>;
+    }
+    RenderFragment SongRow(CatalogSong s)
+    {
+        var jb = Downloads.JobFor(Session, s.Artist, s.Title); var hiKey = FLACie.Core.Matching.MatchKey(s.Title, s.Artist);
+        // already playable now (a download that just finished, or one the phone reported): never offered again
+        var inLib = Lib.Find(s.Title, s.Artist) is not null;
+        return @<li class="track cat-row @(hiAsk == hiKey ? "asking" : "")" data-ahead="@Ahead.Group" data-ahead-key="@AheadKey(s)">
+            <span class="track-main">
+                <button type="button" class="card-open" aria-label="Play @s.Title" @onpointerdown="() => Ahead.Down(AheadKey(s))" @onclick="() => GetSong(s)"><Cover ArtKey="@(KeptArt(s.Title, s.Artist, s.ArtUrl is null ? null : Art.ExternalKey(s.ArtUrl)))" Size="44" /></button>
+                <span class="track-text"><button type="button" class="track-title link-btn open-song" @onpointerdown="() => Ahead.Down(AheadKey(s))" @onclick="() => GetSong(s)">@s.Title</button><span class="track-sub">@s.Artist@(s.Album.Length > 0 ? " · " + s.Album : "")@if (MoreVersions(s) is > 0 and var more) { <text> · </text><button type="button" class="link-btn versions" aria-expanded="false" @onclick="() => openVersions.Add(VersionKey(s))">+@more version@(more == 1 ? "" : "s")</button> }</span></span>
             </span>
-            @if (isAdmin && hiAsk == hiKey) { <div class="hires-ask track-ask" role="group" aria-label="Download in Hi-Res?"><b>Get “@s.Title” in Hi-Res?</b><span>Hi-Res files are 2 to 5 times bigger (roughly 40 to 200 MB). If no Hi-Res copy exists, you get the normal quality instead. Only this song.</span><span class="hires-actions"><button class="btn hires solid" @onclick="() => { hiAsk = null; Downloads.Song(Session, s, true); }">Get Hi-Res</button><button class="k-btn-sm" @onclick="() => hiAsk = null">Cancel</button></span></div> }
+            @* every song row has the library row's options (owner, 13 Dec: "…"): ♡, the time,
+               + to a playlist and ⋯; a song you haven't got is saved as it is hearted or added, and joins the list when it arrives *@
+            <button class="icon-btn cat-heart @(Session.IsFavorite(Stub(s)) ? "on" : "")" aria-label="@(Session.IsFavorite(Stub(s)) ? "Remove from favourites" : "Add to favourites")" title="@(Session.IsFavorite(Stub(s)) ? "Remove from favourites" : "Add to favourites")" @onclick="() => Heart(s)"><Icon Name="@(Session.IsFavorite(Stub(s)) ? "heart-fill" : "heart")" /></button>
+            <span class="track-time">@Time(s.DurationMs / 1000.0)</span>
+            <span class="track-actions">
+            @* a clearer play button (owner, 13 Dec: "…"): a FLACie rounded square in the accent *@
+            <button class="k-play sc-go @(Busy(s) ? "busy" : "")" aria-label="Play @s.Title" title="Play" @onpointerdown="() => Ahead.Down(AheadKey(s))" @onclick="() => GetSong(s)"><Icon Name="play" Size="16" /></button>
+            @SongMenus(s)
+            </span>
+            @SongAsk(s)
         </li>;
     }
     // the Filters panel changed: the Playlists view follows its genre and decade

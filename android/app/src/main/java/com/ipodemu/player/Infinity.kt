@@ -356,10 +356,11 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onMore: (
                     Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                         .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000), Color(0xD9000000))))
                         .padding(start = 12.dp, end = 10.dp, top = 28.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
+                        // where its name is written in full under the dial (Home), the cover carries only Play: on it the name was cut ("Late Nig")
+                        if (below == null) Column(Modifier.weight(1f)) {
                             KitTxt(mid.title, KitStyle.BODY, ipod = 14f, weight = FontWeight.Bold, maxLines = 1, color = Color(0xFFF4EFE6))
                             if (mid.sub.isNotBlank()) KitTxt(mid.sub, KitStyle.SMALL, ipod = 12f, maxLines = 1, color = Color(0xCCF4EFE6))
-                        }
+                        } else androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                         Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(sc.accent), contentAlignment = Alignment.Center) {
                             GlyphIcon(Glyph.PLAY, Modifier.size(22.dp), tint = Color(0xFF111111))
                         }

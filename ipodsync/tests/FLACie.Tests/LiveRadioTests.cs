@@ -118,6 +118,21 @@ public class LiveRadioTests
         Assert.Equal(("A", "B", (string?)null), LiveRadio.Orient(("A", "B"), hits));   // the catalog doesn't know it: as the station sent it
     }
 
+    // owner, 13 Dec (1a5): KISS DANCE showed "Rudimental ft. Ella Eyre" as the song and "Waiting All Night" as the artist. Its stream sends
+    // "Song - Artist"; when the catalog can't say which way round, an artist credit ("ft.", "feat.", "&", " x ", "vs") marks the artist side
+    [Fact]
+    public void Without_the_catalog_the_side_with_an_artist_credit_is_the_artist()
+    {
+        Assert.Equal(("Rudimental ft. Ella Eyre", "Waiting All Night", (string?)null), LiveRadio.Orient(("Waiting All Night", "Rudimental ft. Ella Eyre"), []));
+        Assert.Equal(("Calvin Harris feat. Rihanna", "This Is What You Came For", (string?)null), LiveRadio.Orient(("This Is What You Came For", "Calvin Harris feat. Rihanna"), []));
+        Assert.Equal(("Sonny Fodera x D.O.D", "Think About It", (string?)null), LiveRadio.Orient(("Think About It", "Sonny Fodera x D.O.D"), []));
+        // the usual "Artist - Song", and a credit on both sides or neither: as sent
+        Assert.Equal(("Rudimental ft. Ella Eyre", "Waiting All Night", (string?)null), LiveRadio.Orient(("Rudimental ft. Ella Eyre", "Waiting All Night"), []));
+        Assert.Equal(("A", "B", (string?)null), LiveRadio.Orient(("A", "B"), []));
+        Assert.Equal(("A & B", "C feat. D", (string?)null), LiveRadio.Orient(("A & B", "C feat. D"), []));
+        Assert.Equal(("Sam Smith", "Dancing With A Stranger", (string?)null), LiveRadio.Orient(("Sam Smith", "Dancing With A Stranger"), []));   // "with" is in titles too
+    }
+
     // owner, 13 Dec: "radio for West Midlands etc based on location"
     static LiveRadio.Station St(string name, string state = "", double lat = 0, double lon = 0) =>
         new("id-" + name, name, "https://x/" + name, "", [], "United Kingdom", "GB", "", "", 0, 10) { State = state, Lat = lat, Lon = lon };

@@ -47,11 +47,12 @@
                     <div class="ls-frame" @ref="frameEl" @onpointerdown="hold.Press" @onpointerup="hold.Release" @onpointercancel="hold.Release"><canvas class="np-frame" @ref="frameCv" aria-hidden="true"></canvas></div>
                     <button class="ls-cover" @onclick="Player.Toggle" aria-label="@(Player.Playing ? "Pause" : "Play")">
                         @* keyed on the picture really shown, so a cover chosen on MusicBrainz replaces this one at once *@
-                        @if (LiveRadio.IsLive(t) && OnAirArt(t) is { } oa) { <Cover @key="oa" ArtKey="@oa" Class="np-cover" Full="true" /> }
-                        else if (LiveRadio.IsLive(t))
+                        @if (LiveRadio.IsLive(t))
                         {
                             @* the station's logo on its colour, its first letter under it when there is none or it won't load (owner, 13 Dec: "no cover") *@
                             <span class="np-cover np-station" style="--rt-h:@(Math.Abs(t.Title.GetHashCode()) % 360)"><span class="np-station-initial" aria-hidden="true">@(t.Title.TrimStart().FirstOrDefault(char.IsLetterOrDigit).ToString().ToUpperInvariant())</span>@if (LiveRadio.Logo(t) is { } logo) { <img src="@logo" alt="" referrerpolicy="no-referrer" onerror="this.remove()" /> }</span>
+                            @* the song's own cover over the logo; a picture that won't load leaves the logo showing, not a blank note (1a5) *@
+                            @if (OnAirArt(t) is { } oa) { <Cover @key="oa" ArtKey="@oa" Class="np-cover np-onair" Full="true" /> }
                         }
                         else { <Cover @key="@(Art.KeyFor(t) is { } ck ? CoverOverrides.Map(ck) : null)" ArtKey="@(Art.KeyFor(t))" Class="np-cover" Full="true" /> }
                         @if (LiveRadio.IsLive(t)) { <span class="np-live-tag" aria-hidden="true"><i></i>LIVE</span> }
@@ -528,8 +529,9 @@
         }), null, 1000, 8000);
     }
     Timer? onAirTimer; (string Artist, string Title)? onAir;
-    // the song on air's cover from the public catalog; the station's own picture until the stream names a song
-    string? OnAirArt(Track t) => onAirArt ?? (onAir is { Artist.Length: > 0 } a ? Art.LookupKey(a.Artist, "", a.Title) : null);
+    // the song on air's cover, only when the server found a real one (the catalog's, or the station network's); else the station's own logo
+    // (owner, 13 Dec, 1a5: "no cover": a lookup that found nothing drew the song's initials, "WA", where the KISS DANCE logo should be)
+    string? OnAirArt(Track t) => onAirArt;
     // a station's own logo (the browser fetches it), else its first letter on its colour (owner, 13 Dec: "ugly up next for radio stations")
     RenderFragment StationLogo(Track st) => __builder =>
     {

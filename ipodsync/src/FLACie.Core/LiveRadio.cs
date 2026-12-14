@@ -89,8 +89,14 @@ public static class LiveRadio
             if (Same(h.Artist, sent.A) && Same(h.Title, sent.B)) return (h.Artist, h.Title, h.ArtUrl);
             if (Same(h.Artist, sent.B) && Same(h.Title, sent.A)) return (h.Artist, h.Title, h.ArtUrl);
         }
+        // the catalog can't tell (or isn't there): a station sending "Song - Artist" (KISS: "Waiting All Night - Rudimental ft. Ella Eyre", queue 1a5)
+        // is turned round when only its second part has an artist credit
+        if (Credit(sent.B) && !Credit(sent.A)) return (sent.B, sent.A, null);
         return (sent.A, sent.B, null);
     }
+    static readonly System.Text.RegularExpressions.Regex credit = new(@"\s(ft\.?|feat\.?|featuring|&|x|vs\.?)\s", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    /// <summary>A name with an artist credit in it ("A ft. B", "A feat. B", "A & B", "A x B", "A vs B").</summary>
+    static bool Credit(string s) => credit.IsMatch(s);
 
     /// <summary>Where a station most likely is: its stream's address where that names a country, else the directory's word.</summary>
     public static string LikelyCountry(Station s) => AddressCountry(s.Url) is { Length: > 0 } c ? c : s.CountryCode;

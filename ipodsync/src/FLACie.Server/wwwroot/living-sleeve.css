@@ -1489,3 +1489,6 @@ body.np-open .dj-bar { display: none; }
 .upnext.radio-q .q-row .bar-live { display: inline-flex; flex-direction: row; width: fit-content; max-width: max-content; align-self: flex-start; flex: none; }
 .np-cover.np-station .np-station-initial { color: #fff; font: 800 clamp(64px, 12vw, 160px)/1 Archivo, system-ui, sans-serif; opacity: .9; }
 .np-cover.np-station > * { grid-area: 1 / 1; }
+/* (1a5) the song on air's cover lies over the station's logo; until it loads, or when it won't, the logo shows through (no grey note) */
+.ls-cover .np-cover.np-onair { position: absolute; inset: 0; background: none !important; }
+.ls-cover .np-cover.np-onair .cover-ph { display: none; }

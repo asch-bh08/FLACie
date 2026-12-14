@@ -59,7 +59,7 @@
                 <div class="radio-sec-head">
                     <h2 class="k-h2 radio-up">Local radio@(region.Length > 0 ? " · " + region : "")</h2>
                     <div class="radio-filters">
-                        <Dropdown Class="radio-country radio-area" Label="Area" AnyText="Your area…" Options="@(LiveRadio.Regions(country).Select(r => new DropOption(r.Name, r.Name)).ToList())" Value="@region" ValueChanged="async v => { region = v; await RegionChanged(); }" />
+                        <Dropdown Class="radio-country radio-area" Label="Area" AnyText="Pick an area" Options="@(LiveRadio.Regions(country).Select(r => new DropOption(r.Name, r.Name)).ToList())" Value="@region" ValueChanged="async v => { region = v; await RegionChanged(); }" />
                         <button type="button" class="k-btn-sm radio-near" @onclick="NearMe" title="Find your area from where you are (asks once; stays on this device)">@(locating ? "Finding…" : "Near me")</button>
                     </div>
                 </div>

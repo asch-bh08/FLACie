@@ -84,7 +84,9 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
         if (onAir.TryGetValue(id, out var was) && was.Raw == raw) { onAir[id] = was with { At = DateTime.UtcNow }; return; }
         var (a, b) = LiveRadio.SplitOnAir(raw);
         if (oriented.TryGetValue(raw, out var o)) { onAir[id] = (raw, o.Artist, o.Title, o.Art, DateTime.UtcNow); return; }
-        onAir[id] = (raw, a, b, null, DateTime.UtcNow);
+        // turned round at once when only the second part has an artist credit ("Song - Artist ft. X"); the catalog may correct it below
+        var first = LiveRadio.Orient((a, b), []);
+        onAir[id] = (raw, first.Artist, first.Title, null, DateTime.UtcNow);
         if (a.Length == 0 || Catalog is not { } cat) return;
         _ = Task.Run(async () =>
         {

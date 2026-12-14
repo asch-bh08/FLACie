@@ -46,6 +46,18 @@ import java.net.URL
 class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
     private val dir: File = (ctx.getExternalFilesDir(null)?.let { File(it, "offline") } ?: File(ctx.filesDir, "offline")).also { it.mkdirs() }
     private val indexFile = File(ctx.filesDir, "offline.json")
+    // songs the server moved (a better copy got a new id): the old key -> the new path. Favourites and playlists still name the old path, so without this
+    // each sync took the new copy off and put the dead one back, for ever (owner, 14 Dec: "constant waiting for downloads", the same songs 404 daily)
+    private val movedFile = File(ctx.filesDir, "offline-moved.tsv")
+    private val moved: MutableMap<String, String> = java.util.concurrent.ConcurrentHashMap<String, String>().also { m ->
+        try { if (movedFile.exists()) movedFile.readLines().forEach { l -> l.split('\t').takeIf { it.size == 2 }?.let { m[it[0]] = it[1] } } } catch (_: Exception) { }
+    }
+    private fun follow(ts: List<Track>): List<Track> = if (moved.isEmpty()) ts else ts.map { t -> moved[OfflineMath.keyOf(t.path)]?.let { t.copy(path = it) } ?: t }
+    private fun followKey(k: String): String = moved[k]?.let { OfflineMath.keyOf(it) } ?: k
+    private fun moveTo(oldKey: String, newPath: String) {
+        moved[oldKey] = newPath
+        try { movedFile.writeText(moved.entries.joinToString("\n") { it.key + "\t" + it.value }) } catch (_: Exception) { }
+    }
     private val lock = Any()
     private var index: OfflineIndex = OfflineIndex.decode(try { if (indexFile.exists()) indexFile.readText(Charsets.UTF_8) else null } catch (_: Exception) { null })
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -159,11 +171,12 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
     }
 
     /** How many of [favorites] play with no signal ("120 of 140 favourites ready offline"). */
-    fun favouritesReady(favorites: List<Track>): AutoDownloadPlan.Ready { rev; return synchronized(lock) { AutoDownloadPlan.ready(favorites, index) } }
+    fun favouritesReady(favorites: List<Track>): AutoDownloadPlan.Ready { rev; val f = follow(favorites); return synchronized(lock) { AutoDownloadPlan.ready(f, index) } }
 
     /** Applies the auto-download setting: favourites are added up to the limit; downloaded favourites that are no longer favourites go. */
-    fun syncFavorites(favorites: List<Track>) {
+    fun syncFavorites(all: List<Track>) {
         if (!prefs.offlineAutoFavorites) return
+        val favorites = follow(all)
         val plan = synchronized(lock) { AutoDownloadPlan.plan(favorites, index, prefs.offlineLimitGb * 1_000_000_000L, freeBytes) }
         for (k in plan.removeKeys) synchronized(lock) { index[k] }?.let { remove(it.path) }
         if (plan.add.isNotEmpty()) enqueue(plan.add, OfflineReason.FAVORITE)
@@ -194,7 +207,8 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
     fun forget(tracks: List<Track>) { for (t in tracks) if (isDownloaded(t.path) || entry(t.path) != null) remove(t.path) }
 
     /** Brings the downloads in line with the kept playlists: new songs download, songs that left every kept playlist go (a favourite kept offline carries on as one). */
-    fun syncPlaylists(lists: List<List<Track>>, favoriteKeys: Set<String>) {
+    fun syncPlaylists(given: List<List<Track>>, givenKeys: Set<String>) {
+        val lists = given.map(::follow); val favoriteKeys = givenKeys.mapTo(HashSet(), ::followKey)
         val plan = synchronized(lock) { PlaylistKeepPlan.plan(lists, favoriteKeys, index) }
         for (k in plan.removeKeys) synchronized(lock) { index[k] }?.let { remove(it.path) }
         if (plan.demoteKeys.isNotEmpty()) { synchronized(lock) { for (k in plan.demoteKeys) index[k]?.reason = OfflineReason.FAVORITE; save() }; changed() }
@@ -279,7 +293,7 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
                     changed()
                     // the server lost the song (Jellyfin gave the file a new id): the library's copy of it is downloaded instead, once (owner, 2 Nov: Moves Like Jagger)
                     lost?.let { l -> relocate?.invoke(l)?.takeIf { OfflineMath.refetchAs(l.error, l.path, it.path) }?.let { t ->
-                        com.ipodemu.playback.Diag.add("download", "\"${l.title}\" lost on the server: fetching its new copy"); remove(l.path); enqueue(listOf(t), l.reason) } }
+                        com.ipodemu.playback.Diag.add("download", "\"${l.title}\" lost on the server: fetching its new copy"); moveTo(l.key, t.path); remove(l.path); enqueue(listOf(t), l.reason) } }
                     delay(if (tries >= 3) 500L else 4_000L * tries)
                 }
             }

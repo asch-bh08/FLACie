@@ -28,6 +28,13 @@ for (const [w, h] of [[1440, 900], [1024, 768], [390, 844]]) {
 
     test('Explore: the tabs, the search bar and the song rows stop short of the A–Z strip; the pills are round', async ({ page }) => {
       await live(page, '/songs');
+      // phone width: no A-Z strip down the side (owner, 13 Dec, 1b7: "…"); the rows use the width
+      if (w <= 760) {
+        await expect(page.locator('.tracks .track').first()).toBeVisible();
+        await expect(page.locator('.az-rail')).toBeHidden();
+        expect((await box(page, '.tracks .track')).right).toBeGreaterThan(w - 40);
+        return;
+      }
       const rail = await box(page, '.az-rail');
       for (const sel of ['.mood-chips[aria-label="Explore"]', '.x-bar', '.tracks .track', '.page-lede .btn']) {
         const b = await box(page, sel);

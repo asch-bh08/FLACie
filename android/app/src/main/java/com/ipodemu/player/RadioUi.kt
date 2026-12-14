@@ -196,6 +196,9 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
     }
     // the country's most listened stations, kept apart from Browse all so a genre picked there doesn't change them
     var popular by remember { mutableStateOf<List<LiveRadio.Station>?>(null) }
+    // the station lists step up as the web's: Show more, Show even more, Show all N (owner, 14 Dec: "…")
+    var popShown by remember(popular) { mutableStateOf(14) }
+    var locShown by remember(local) { mutableStateOf(12) }
     LaunchedEffect(country) {
         popular = null
         val found = try { withContext(Dispatchers.IO) { if (web.available) web.radioLive(country, "", "").takeIf { it.isNotEmpty() } else null } } catch (_: Exception) { null }
@@ -276,7 +279,11 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
                 val loc = local
                 if (region.isNotEmpty() && loc != null) {
                     if (loc.isEmpty()) item("local-none") { KitTxt("No local stations listed for $region yet.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim) }
-                    else cards("loc-", loc.take(12), loc)
+                    else {
+                        cards("loc-", loc.take(locShown), loc)
+                        com.ipodemu.library.ListSteps.label(locShown, loc.size)?.let { w -> item("loc-more") {
+                            Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) { SmallButton(w, { locShown = com.ipodemu.library.ListSteps.next(locShown, loc.size).first }) } } }
+                    }
                 }
             }
             // (owner, 13 Dec: "…")
@@ -284,7 +291,11 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
             val pop = popular
             if (pop == null) item("pop-busy") { KitTxt("Finding stations…", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim) }
             else if (pop.isEmpty()) item("pop-none") { KitTxt("The station list didn't answer. Try again in a minute.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim) }
-            else cards("pop-", pop.take(14), pop)
+            else {
+                cards("pop-", pop.take(popShown), pop)
+                com.ipodemu.library.ListSteps.label(popShown, pop.size)?.let { w -> item("pop-more") {
+                    Box(Modifier.fillMaxWidth().padding(vertical = 4.dp), contentAlignment = Alignment.Center) { SmallButton(w, { popShown = com.ipodemu.library.ListSteps.next(popShown, pop.size).first }) } } }
+            }
             head("st-h", "Mixes for you", "Endless mixes built from every big playlist for it, plus your library. Every song once.")
             // two to a row, as the web's phone width
             items(seeds.chunked(2), key = { "seeds-" + it[0].first }) { pair ->

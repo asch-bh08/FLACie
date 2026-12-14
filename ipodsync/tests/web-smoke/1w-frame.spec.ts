@@ -46,7 +46,12 @@ for (const [w, h] of [[390, 844], [1366, 900]]) {
       if ((await back.count()) !== (wantBack ? 1 : 0)) bad.push(`${path}: back button ${wantBack ? 'missing' : 'should not be there'}`);
       if (wantBack) {
         const b = (await back.boundingBox())!;
-        if (b.x > 24 || b.y > 20) bad.push(`${path}: back is not top left (${Math.round(b.x)},${Math.round(b.y)})`);
+        // owner, 13 Dec (1b2): the ☰ keeps the top left wherever it shows (a PC), and Back comes straight after it, beside the title
+        const burger = page.locator('.topbar .top-burger');
+        const bb = (await burger.isVisible()) ? (await burger.boundingBox())! : null;
+        const leftEdge = bb ? bb.x + bb.width + 16 : 24;
+        if (bb && (bb.x > 24 || bb.y > 20)) bad.push(`${path}: ☰ is not top left (${Math.round(bb.x)},${Math.round(bb.y)})`);
+        if (b.x > leftEdge || b.y > 20) bad.push(`${path}: back is not ${bb ? 'just after the ☰' : 'top left'} (${Math.round(b.x)},${Math.round(b.y)})`);
       }
       if (!(await page.locator('#main-rail').isVisible())) bad.push(`${path}: no tab bar`);
       const lit = (await page.locator('#main-rail .rail-main a.active').allInnerTexts()).map((x) => x.trim());

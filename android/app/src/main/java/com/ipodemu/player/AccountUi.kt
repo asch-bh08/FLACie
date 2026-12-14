@@ -81,7 +81,8 @@ fun AccountScreen() {
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
                         GlossPill("Settings", { frameNav?.let { nav -> close(); nav.nowPlaying = false; nav.push(Screen.Settings) } })
-                        GlossPill("Sign out", { acct.signOut(); ui.setLogin(""); ui.accountOpen = false })
+                        // red, as the web's (1b7: "Account / mix best of both"): the one button here that ends something
+                        SmallButton("Sign out", { acct.signOut(); ui.setLogin(""); ui.accountOpen = false }, tint = LiveRed)
                     }
                 }
                 // the numbers: from the server when FLACie Web is reachable (its library is the whole account), else what this phone holds
@@ -114,20 +115,29 @@ fun AccountScreen() {
                         }
                     }
                 }
-                Body("Connected", weight = FontWeight.SemiBold, color = Color.White)
+                // the web's Connected card (1b7, mix best of both): one card, a serif heading and what it means, each service with Manage or Add
+                val openSettings = { frameNav?.let { nav -> close(); nav.nowPlaying = false; nav.push(Screen.Settings) }; Unit }
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0x14FFFFFF)).padding(horizontal = 16.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                KitTxt("Connected", KitStyle.SECTION, ipod = 24f, color = Color.White)
+                Small("Where your music and profile live. Your playlists, favourites and services are kept in your Jellyfin account, so every FLACie you sign in to picks them up.",
+                    color = Color(0x99FFFFFF), maxLines = 5, modifier = Modifier.padding(bottom = 6.dp))
                 listOf(
                     Triple("Jellyfin", prefs.hasJellyfinAccount, if (prefs.hasJellyfinAccount) "${prefs.accountUserName} on ${prefs.accountServer.removePrefix("https://").removePrefix("http://")}" else "Not connected"),
                     Triple("NAS", prefs.hasNasAccount, if (prefs.hasNasAccount) "${prefs.nasHost}/${prefs.nasShare}" else "Not connected"),
                     Triple("Download services", app.library.lidarrConnected, if (app.library.lidarrConnected) "Set up" else "Not set up"),
                     Triple("FLACie Web", web.available, if (web.available) prefs.flacieWebUrl.removePrefix("https://").removePrefix("http://") else "Not found yet"),
                 ).plus(listOfNotNull(Triple("Devices", app.connect.connected, if (app.connect.connected) "Connected for remote control and Jams" else "Connecting…").takeIf { app.connect.available })).forEach { (name, on, detail) ->
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x14FFFFFF)).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Box(Modifier.size(10.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (on) Color(0xFF7CE0A0) else Color(0x55FFFFFF)))
                         Column(Modifier.weight(1f)) {
                             Body(name, weight = FontWeight.SemiBold, color = Color.White, maxLines = 1)
-                            Small(detail, color = Color(0x99FFFFFF), maxLines = 1)
+                            Small(detail, color = Color(0x99FFFFFF), maxLines = 2)
                         }
+                        // Manage when it's on, Add when it isn't: both open Settings, where each service is set up (Devices connects by itself)
+                        if (name != "Devices") SmallButton(if (on) "Manage" else "Add", openSettings)
                     }
+                }
                 }
                 // the web's Shortcuts card: Import, Playlists, Jam, each one tap away
                 Body("Shortcuts", weight = FontWeight.SemiBold, color = Color.White)

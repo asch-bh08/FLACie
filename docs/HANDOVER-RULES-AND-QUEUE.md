@@ -129,6 +129,11 @@ Read this first in every session, on either account. It is the one list. The det
   screen just isn't on unfolded, clipoi g also on small text under each random pick ,"
   So: phone Home: (a) the dial's song name overlaps the bottom cover; (b) the small line under each Random pick is cut at its left edge;
   (c) it looks bad overall; (d) the new (three-part) Home isn't used on the Fold's inner (unfolded) screen. Phone work (after web this week).
+- [ ] **1k4** (owner, 15 Dec 21:51 phone time, a shot of the PHONE app's Now Playing, Lyrics tab, with the tabs Up next / Lyrics / Visuals / Info at
+  the top and the four tab buttons at the bottom): "The tabs at the top need a rework and also the vizulizer looks different to the webs and also it
+  cuts the colour at top and bottom like the notifactipn bar and home button bar"
+  So: phone NP: (a) rework the top tab strip (mockup first: it repeats the bottom buttons); (b) the background visualiser should look like the web's
+  (the drifting glows); (c) the colour stops at the status bar and the gesture bar: draw edge to edge behind them.
 - [x] **1k0** (no change: browser at 80% zoom) (owner, 14 Dec ~23:50, a shot of the web player bar): "aswell the button on the nowpalying bar loo msm aler comapre the last few oushes for silent changes"
   So: the player bar's buttons look smaller. Compare the last few pushes for silent changes to the bar and say what changed.
   Plus (owner, ~23:55): "evrything feels smaller"

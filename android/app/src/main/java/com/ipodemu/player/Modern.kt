@@ -82,8 +82,9 @@ object Palette {
     val line = Kit.line; val ink = Kit.ink; val dim = Kit.dim; val faint = Kit.faint; val pink = Kit.pink
 }
 
-fun buildModernScheme(art: ArtColors?): Scheme {
-    val accent = Tweaks.accent ?: Palette.pink
+/** [coverAccent]: the playing song's colour (cover colours on), the accent on every page as on the web (queue 1b4); a colour picked by hand wins. */
+fun buildModernScheme(art: ArtColors?, coverAccent: Color? = null): Scheme {
+    val accent = Tweaks.accent ?: coverAccent ?: Palette.pink
     val top = if (art == null) Palette.bg else hsvOf(art.primary).let { p -> hsvColor(p[0], p[1] * 0.55f, 0.27f) }
     return Scheme(top, Palette.bg, accent, Palette.ink, Palette.dim, Palette.surface, Palette.line, true)
 }

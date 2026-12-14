@@ -154,8 +154,19 @@ private fun PlayerRoot(activity: MainActivity, nav: PlayerNav) {
         if (!ui.dynamicColor || artKey == null) artColors = null
         else artColors = ArtPalette.of(app.art, artKey)
     }
+    // the playing song's colour as the accent on every page, not only in Now Playing (owner, 13 Dec, queue 1b4: "the phone doesnt follow the
+    // nowplaying ... theme like web does ... not ont buttonms or accents"): the same colour Now Playing reads (CoverColourMemo), worked out
+    // off the main thread once per song, so the screen recomposes once when it changes, not every frame of the fade
+    val playingArt = snap.track?.artKey
+    var coverAccent by remember { mutableStateOf<androidx.compose.ui.graphics.Color?>(null) }
+    LaunchedEffect(playingArt, ui.dynamicColor, modern) {
+        coverAccent = if (!ui.dynamicColor || !modern || playingArt == null) null
+        else (CoverColourMemo.shared[playingArt]?.first ?: app.art.load(playingArt, thumb = true)?.let { b ->
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { coverReading(playingArt, b) }.first
+        })?.takeIf { it.fromCover }?.let { androidx.compose.ui.graphics.Color(it.main) }
+    }
     val dark = when (app.prefs.appearance) { 0 -> true; 1 -> false; else -> isSystemInDarkTheme() }
-    val scheme = animatedScheme(if (modern) buildModernScheme(if (ui.dynamicColor && nav.nowPlaying) artColors else null) else buildScheme(style, artColors, if (style.mono) false else dark, ui.dynamicColor))
+    val scheme = animatedScheme(if (modern) buildModernScheme(if (ui.dynamicColor && nav.nowPlaying) artColors else null, coverAccent) else buildScheme(style, artColors, if (style.mono) false else dark, ui.dynamicColor))
 
     CompositionLocalProvider(LocalStyle provides style, LocalScheme provides scheme, LocalHardware provides (mode == 1)) {
         // (movableContentOf here left a frozen, unresponsive copy of the screen after switching modes, so the UI is simply rebuilt)

@@ -2,7 +2,7 @@ import { test, expect, Page } from '@playwright/test';
 import { setupDone } from './setup-done';
 
 // Every list inside a page opens a bit at a time (owner, 14 Dec: "…"): Home's
-// Up next shows five of its forty, then Show more (10), Show even more (20), Show all 40.
+// Up next shows three of its forty, then Show more (6), Show even more (12, 24), Show all 40.
 async function signIn(page: Page) {
   await page.goto('/login');
   await page.locator('#jf-form summary').click();
@@ -15,7 +15,7 @@ async function signIn(page: Page) {
   if (new URL(page.url()).pathname === '/') await setupDone(page);
 }
 
-test('Home\'s Up next opens five, then more, even more, all', async ({ page }) => {
+test('Home\'s Up next opens three, then more, even more, all', async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
@@ -32,13 +32,13 @@ test('Home\'s Up next opens five, then more, even more, all', async ({ page }) =
   await expect(rows.first()).toBeVisible({ timeout: 10_000 });
   const total = Number((await page.locator('.htri-list-head').first().innerText()).replace(/\D+/g, ''));
   expect(total).toBeGreaterThan(20);
-  await expect(rows).toHaveCount(5);
+  await expect(rows).toHaveCount(3);
   const more = page.locator('.htri-more');
   await expect(more).toHaveText('Show more');
-  await more.click(); await expect(rows).toHaveCount(10);
+  await more.click(); await expect(rows).toHaveCount(6);
   await expect(more).toHaveText('Show even more');
-  await more.click(); await expect(rows).toHaveCount(Math.min(20, total));
-  if (total > 22) { await expect(more).toHaveText(`Show all ${total}`); await more.click(); }
+  await more.click(); await expect(rows).toHaveCount(12);
+  for (let n = 12; n < total; ) { const next = n * 2 >= total - 2 ? total : n * 2; await more.click(); await expect(rows).toHaveCount(next); n = next; }
   await expect(rows).toHaveCount(total);
   await expect(more).toHaveCount(0);
 });

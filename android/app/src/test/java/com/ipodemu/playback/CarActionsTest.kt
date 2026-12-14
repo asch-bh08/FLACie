@@ -36,7 +36,8 @@ class CarActionsTest {
     @Test fun live_radio_has_next_station_and_save_station_only() {
         assertEquals(listOf(CarActions.Id.TALK, CarActions.Id.NEXT_STATION, CarActions.Id.SAVE_STATION), CarActions.order(car = true, carDj = true, speedButton = true, live = true))
         assertEquals(listOf(CarActions.Id.NEXT_STATION, CarActions.Id.SAVE_STATION), CarActions.order(car = true, carDj = false, speedButton = false, live = true))
-        assertEquals(listOf(CarActions.Id.SAVE_STATION), CarActions.order(car = false, carDj = false, speedButton = true, live = true))
+        // the phone's notification player has them too, as the Now Playing bar (owner, 13 Dec, 1d0: "…")
+        assertEquals(listOf(CarActions.Id.NEXT_STATION, CarActions.Id.SAVE_STATION), CarActions.order(car = false, carDj = false, speedButton = true, live = true))
         assertEquals("Save station", CarActions.saveStationName(false)); assertEquals("Station saved", CarActions.saveStationName(true))
         assertEquals("Next station", CarActions.NEXT_STATION_NAME); assertEquals("Start radio from this song", CarActions.RADIO_NAME)
     }

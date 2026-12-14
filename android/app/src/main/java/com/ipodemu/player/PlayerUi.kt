@@ -2128,7 +2128,7 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
         // A playlist follows Settings > New looks > Playlist page (off: the card as before); two panes and the iPod skins keep their pages
         val cfgD = androidx.compose.ui.platform.LocalConfiguration.current
         val fullPage = LocalStyle.current.modern && !DetailFit.twoPane(cfgD.screenWidthDp.toFloat(), cfgD.screenHeightDp.toFloat()) &&
-            (d.kind == DetailKind.ALBUM || d.kind == DetailKind.ARTIST || ((d.kind == DetailKind.USER || d.kind == DetailKind.FOLDER) && Looks.on("playlist"))) &&
+            (d.kind == DetailKind.ALBUM || d.kind == DetailKind.ARTIST || ((d.kind == DetailKind.USER || d.kind == DetailKind.FOLDER || d.kind == DetailKind.FAVORITES) && Looks.on("playlist"))) &&   // favourites: the new playlist page too (1b7)
             !(tracks.isEmpty() && missing.isEmpty() && missingBefore.isEmpty())
         if (!fullPage) TopBar(if (heroPage) "" else title.ifEmpty { "Playlist" }, nav, showBack = true)
         if (tracks.isEmpty() && missing.isEmpty() && missingBefore.isEmpty()) {
@@ -2209,9 +2209,19 @@ private fun DetailFullPage(
         // its own page, so it is plain you are editing (owner, 26 Nov)
         if (kind == DetailKind.USER && userId != null) add(PageAction("Edit", Glyph.PENCIL) { nav.push(Screen.EditPlaylist(userId)) })
         add(PageAction("Share", Glyph.SHARE) { shareSongs(app, "playlist", title, tracks) })
+        // favourites: Clear all, asked first, with Undo, as the old page and the web's ✕ (1b7: favourites as the new playlist page)
+        if (kind == DetailKind.FAVORITES && tracks.isNotEmpty()) add(PageAction("Clear all", Glyph.CLOSE) {
+            nav.sheet = SheetSpec("Clear all favourites?", "${tracks.size} songs. Every device you're signed in on follows.", listOf(
+                SheetItem("Clear all", Glyph.CLOSE) {
+                    val was = app.userData.clearFavorites()
+                    app.ui.say("Cleared ${was.size} favourites", "Undo") { app.userData.restoreFavorites(was) }
+                },
+                SheetItem("Keep them", Glyph.CHECK) { },
+            ))
+        })
     }
     val more = listOfNotNull(if (isList && app.ui.isAdmin) SheetItem("Downloads and storage", Glyph.GEAR) { nav.push(Screen.Downloads) } else null)   // admins only (0v)
-    val mosaic = remember(tracks, isList) { if (isList) tracks.mapNotNull { it.artKey }.distinct().take(4) else emptyList() }
+    val mosaic = remember(tracks, isList) { if (isList || kind == DetailKind.FAVORITES) tracks.mapNotNull { it.artKey }.distinct().take(4) else emptyList() }
     val facts = remember(tracks, info, isList, notHere) {
         if (!isList) info
         else FullPage.statsLine(tracks.size, tracks.sumOf { it.durationMs }, tracks.map { com.ipodemu.library.primaryArtist(it.artist) }.distinct().size, tracks.count { it.hiRes }) +

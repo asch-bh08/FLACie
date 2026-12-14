@@ -122,7 +122,7 @@ Read this first in every session, on either account. It is the one list. The det
   1k0 answered same message: "i was on 80% zoom haha" (no change needed).
 - [x] **1k1** (DONE 822eae46 web; phone to match later) (owner, 15 Dec ~00:10, a shot of Home's middle card "Playing now" with nothing under it): "it aslos doesnt haev the que when now palying form search (auto play)"
   So: playing a song from Search, Home's card shows no Up next, though autoplay/the DJ will carry on. Show what's coming there.
-- [ ] **1k2** (owner, 15 Dec ~00:35): "make it lcaer that the ild wires are still in use"
+- [x] **1k2** DROPPED (owner, 15 Dec ~00:37: "wrong chat igniore that carryon") (owner, 15 Dec ~00:35): "make it lcaer that the ild wires are still in use"
   So: unclear. Maybe "old wires" = something old still running/used that should show it is. Asked the owner what they mean.
 - [x] **1k0** (no change: browser at 80% zoom) (owner, 14 Dec ~23:50, a shot of the web player bar): "aswell the button on the nowpalying bar loo msm aler comapre the last few oushes for silent changes"
   So: the player bar's buttons look smaller. Compare the last few pushes for silent changes to the bar and say what changed.

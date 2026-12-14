@@ -277,20 +277,22 @@ fun MainButton(
  * tabs, settings choices and every quiet action. The fill fades in and out as it is chosen.
  */
 @Composable
-fun SmallButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false, icon: Glyph? = null, enabled: Boolean = true, padX: Dp = KitTokens.chipPadX, textSp: Float = KitTokens.CHIP_TEXT) {
+fun SmallButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false, icon: Glyph? = null, enabled: Boolean = true, padX: Dp = KitTokens.chipPadX, textSp: Float = KitTokens.CHIP_TEXT,
+                /** a colour for the word, icon and edge (the web's red "Delete playlist"); null: the ink */ tint: Color? = null) {
     val tick = rememberTick()
     val sc = LocalScheme.current
     val shape = RoundedCornerShape(Kit.rButtonSmall)
     val h = kitSizes().small
     val k = chosenAmount(selected, "chip")
-    val fg = androidx.compose.ui.graphics.lerp(sc.onBg, Kit.bg, k)
+    val ink = tint ?: sc.onBg
+    val fg = androidx.compose.ui.graphics.lerp(ink, Kit.bg, k)
     // (no press dip: with one per button, lists with button headers scrolled at half the frames on the emulator, 10 Nov)
     Row(
         modifier.heightIn(min = Kit.touch).clip(shape)
             .semantics { role = Role.Button; this.selected = selected }
             .clickable(enabled = enabled, onClick = tick(onClick)).padding(vertical = (Kit.touch - h).coerceAtLeast(0.dp) / 2)
             .height(h).clip(shape).graphicsLayer { alpha = if (enabled) 1f else .45f }
-            .background(sc.onBg.copy(alpha = sc.onBg.alpha * k)).border(1.dp, sc.onBg.copy(alpha = .28f * (1f - k)), shape)
+            .background(sc.onBg.copy(alpha = sc.onBg.alpha * k)).border(1.dp, ink.copy(alpha = (if (tint != null) .55f else .28f) * (1f - k)), shape)
             .padding(horizontal = padX),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
     ) {

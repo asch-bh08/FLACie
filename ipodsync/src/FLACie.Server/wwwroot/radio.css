@@ -102,3 +102,8 @@
   .radio-pop-row { display: flex; overflow-x: auto; scrollbar-width: none; gap: 12px; scroll-snap-type: x mandatory; }
   .radio-pop-row .radio-pop-card { flex: none; width: 42vw; scroll-snap-align: start; }
 }
+/* every station card's picture is the same big square (14 Dec: a station with a tiny or no logo shrank its tile to a dot, so the rows jumped about) */
+.radio-pop-card { align-items: stretch; min-width: 0; }
+.radio-pop-art { width: 100%; }
+/* the big letter of a station with no logo ("font: 800 54px/1 inherit" was dropped as a whole, so it came out small) */
+.radio-pop-initial { font-size: 54px; font-weight: 800; line-height: 1; }

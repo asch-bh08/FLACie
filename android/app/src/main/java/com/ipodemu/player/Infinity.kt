@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -437,6 +438,24 @@ internal fun DialAction(g: Glyph, word: String, primary: Boolean = false, onClic
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         GlyphIcon(g, Modifier.size(18.dp), tint = if (primary) Color(0xFF111111) else Color(0xFFF4EFE6))
         KitTxt(word, KitStyle.SMALL, ipod = 13f, weight = FontWeight.SemiBold, color = if (primary) Color(0xFF111111) else Color(0xFFF4EFE6), maxLines = 1)
+    }
+}
+
+/** Home's buttons under the dial (owner, 14 Dec, the Home mockup: "build this phone home"): a rounded square with its word under it, all in one row. */
+@Composable
+internal fun SquareAction(g: Glyph, word: String, primary: Boolean = false, onClick: () -> Unit) {
+    val sc = LocalScheme.current
+    val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState()
+    val k by androidx.compose.animation.core.animateFloatAsState(if (pressed) .9f else 1f, androidx.compose.animation.core.spring(.45f, 700f), label = "press")
+    Column(Modifier.width(66.dp).graphicsLayer { scaleX = k; scaleY = k }.clip(RoundedCornerShape(16.dp))
+        .clickable(interactionSource = src, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick)
+        .semantics { role = Role.Button; contentDescription = word }.padding(vertical = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Box(Modifier.size(50.dp).clip(RoundedCornerShape(16.dp)).background(if (primary) sc.accent else Color(0x26FFFFFF)), contentAlignment = Alignment.Center) {
+            GlyphIcon(g, Modifier.size(20.dp), tint = if (primary) Color(0xFF111111) else Color(0xFFF4EFE6))
+        }
+        KitTxt(word, KitStyle.SMALL, ipod = 11.5f, weight = FontWeight.SemiBold, color = Color(0xFFF4EFE6), maxLines = 2, align = TextAlign.Center)
     }
 }
 

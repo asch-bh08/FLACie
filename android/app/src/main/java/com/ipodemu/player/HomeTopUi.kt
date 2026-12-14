@@ -132,13 +132,14 @@ private fun openOf(tile: HomeTop.Tile, nav: PlayerNav): (() -> Unit)? {
 private fun PickedView(tile: HomeTop.Tile, nav: PlayerNav, snap: PlayerSnap, spin: (() -> Unit)?, spinning: Boolean, backToNow: () -> Unit) {
     val app = LocalApp.current
     Head(tile.kind, tile.title, tile.sub)
-    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+    // one row of square buttons, each with its word under it (the Home mockup, owner 14 Dec)
+    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        DialAction(Glyph.PLAY, "Play", primary = true) { playTile(app, tile) }
-        DialAction(Glyph.SHUFFLE, "Shuffle") { shuffleTile(app, tile) }
-        if (spin != null) DialAction(Glyph.STAR, if (spinning) "Spinning" else "Spin", onClick = spin)
-        openOf(tile, nav)?.let { DialAction(Glyph.CHEVRON, "See all", onClick = it) }
-        if (snap.track != null) DialAction(Glyph.WAVE, "Playing now", onClick = backToNow)
+        SquareAction(Glyph.PLAY, "Play", primary = true) { playTile(app, tile) }
+        SquareAction(Glyph.SHUFFLE, "Shuffle") { shuffleTile(app, tile) }
+        if (spin != null) SquareAction(Glyph.STAR, if (spinning) "Spinning" else "Spin", onClick = spin)
+        openOf(tile, nav)?.let { SquareAction(Glyph.CHEVRON, "See all", onClick = it) }
+        if (snap.track != null) SquareAction(Glyph.WAVE, "Playing now", onClick = backToNow)
     }
     val all = remember(tile.key) { try { tile.songs() } catch (_: Exception) { emptyList() } }
     Songs(all, nav, snap, tile.key) { i -> app.player.play(all, i, null, tile.title, from = "home") }
@@ -151,10 +152,11 @@ private fun NowView(t: Track, nav: PlayerNav, snap: PlayerSnap) {
     val app = LocalApp.current
     val inPlayer = snap.track != null
     Head(if (snap.playing) "Playing now" else if (inPlayer) "Paused" else "Played last", t.title, t.artist + if (t.album.isNotBlank()) " · " + t.album else "")
-    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+    // one row of square buttons, each with its word under it (the Home mockup, owner 14 Dec)
+    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        DialAction(if (snap.playing) Glyph.PAUSE else Glyph.PLAY, if (snap.playing) "Pause" else "Play", primary = true) { if (inPlayer) app.player.toggle() else playFrom(app, t) }
-        if (inPlayer) DialAction(Glyph.CHEVRON, "Open player") { nav.openFromCover("home") }
+        SquareAction(if (snap.playing) Glyph.PAUSE else Glyph.PLAY, if (snap.playing) "Pause" else "Play", primary = true) { if (inPlayer) app.player.toggle() else playFrom(app, t) }
+        if (inPlayer) SquareAction(Glyph.CHEVRON, "Open player") { nav.openFromCover("home") }
     }
     if (inPlayer) {
         val up = remember(snap.track?.path, snap.index, snap.shuffle, snap.repeat, snap.count, snap.rev) { app.player.upNext(40) }
@@ -169,7 +171,7 @@ private fun NowView(t: Track, nav: PlayerNav, snap: PlayerSnap) {
 @Composable
 private fun Head(kind: String, title: String, sub: String) {
     val sc = LocalScheme.current
-    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 0.dp, bottom = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         MonoLabel(kind, color = sc.accent, maxLines = 2)
         // whole names, wrapped, never cut (owner: no "...")
         SerifTitle(title, size = 24f, maxLines = 3, align = TextAlign.Center, italicWords = 0)

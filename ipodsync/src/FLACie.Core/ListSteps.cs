@@ -2,13 +2,13 @@ namespace FLACie.Core;
 
 /// <summary>
 /// How a list inside a page opens a bit at a time (owner, 8 Dec: "exponential, show more, even more, all"; 14 Dec: "for all lists ... based on how
-/// long the list is make more steps"). Eight or fewer show whole. Longer ones start at five and double each tap ("Show more", then "Show even
+/// long the list is make more steps"). Four or fewer show whole. Longer ones start at three (the Home mockup, owner 14 Dec) and double each tap ("Show more", then "Show even
 /// more"), so a long list takes more steps and bigger ones; the last tap is "Show all N", and a step that would leave two or fewer is that last
 /// one. The phone has the same rule (com.ipodemu.library.ListSteps).
 /// </summary>
 public static class ListSteps
 {
-    public const int Whole = 8, Start = 5;
+    public const int Whole = 4, Start = 3;
 
     public static int First(int total) => total <= Whole ? total : Start;
 

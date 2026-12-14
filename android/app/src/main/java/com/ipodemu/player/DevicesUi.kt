@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -208,9 +209,28 @@ private fun KindBadge(kind: String, size: androidx.compose.ui.unit.Dp = 34.dp) {
 @Composable
 private fun Glass(modifier: Modifier = Modifier, content: @Composable () -> Unit) = GlassCard(modifier) { content() }
 
-/** Nothing to show in a section: the kit's empty state, sized to the section rather than the page. */
+/** "No other device right now": the web's form (owner, 13 Dec, 1b7: "Devices / use the webs"): a dashed rounded box, the device icon on the left,
+ *  the words beside it, not a centred empty page. */
 @Composable
-private fun Empty(title: String, text: String) = EmptyState(title, glyph = Glyph.DEVICES, detail = text, fill = false)
+private fun Empty(title: String, text: String) {
+    val sc = LocalScheme.current
+    val line = sc.onBg.copy(alpha = .22f)
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(18.dp))
+        .drawBehind {
+            val r = 18.dp.toPx(); val w = 1.5.dp.toPx()
+            drawRoundRect(line, topLeft = androidx.compose.ui.geometry.Offset(w / 2, w / 2), size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(w, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))))
+        }
+        .padding(horizontal = 18.dp, vertical = 20.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        GlyphIcon(Glyph.DEVICES, Modifier.size(26.dp), sc.onBgDim)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            KitTxt(title, KitStyle.BODY, ipod = 16f, weight = FontWeight.Bold, color = sc.onBg, maxLines = 3)
+            KitTxt(text, KitStyle.SMALL, ipod = 14f, color = sc.onBgDim, maxLines = 6)
+        }
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

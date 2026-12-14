@@ -37,7 +37,7 @@ else
 {
     @* any music link pasted into search (owner, 11 Dec): a song link is one normal row that plays on a tap; a playlist or album link lists its
        songs, with Play and Import. Nothing else is searched for a link. *@
-    @if (linkMode)
+    @if (linkMode && linkWords is null)
     {
         <section class="sr-link" aria-label="Music link" data-testid="@(linkAsk is not null ? "song-link" : profileLists.Count > 0 ? "profile-link" : "list-link")">
             @if (linkSong is { } ls)
@@ -77,7 +77,7 @@ else
     else
     {
     @* the searches to finish what is typed, in one row under the box (owner, 12 Dec: "…", Spotify's); a tap searches it *@
-    @if (Completions() is { Count: > 0 } done)
+    @if (linkWords is null && Completions() is { Count: > 0 } done)
     {
         <nav class="sr-complete" aria-label="Search suggestions" data-testid="search-suggestions">
             @foreach (var c in done) { <a class="sr-complete-chip" href="@("/search?q=" + Uri.EscapeDataString(c))"><Icon Name="search" Size="14" /><span>@c</span></a> }
@@ -87,8 +87,8 @@ else
     @* F26.3: Playlists is one of the kind chips (one choice) and shows only playlists; genre and decade come from the Filters panel above.
        Downloadable (owner, 25 Nov) shows only the catalog's music below *@
     @* a search naming a version ("fancy hoodtrap"): SoundCloud's remixes lead (owner, 6 Dec) *@
-    @if (Remixes.AskedFor(q) && kind is "" or "songs" or "downloadable") { <RemixSection Query="@q" /> }
-    <ResultSections Query="@q" Rev="@X.Version" Context="Search" Made="@lists" ListsKind="true" AllLists="@filterLists" OnKind="KindPicked" ShowEmpty="@(!(webBusy || webSongs.Count > 0 || webAlbums.Count > 0))" OnQuery="Suggest" Downloadable="@(webSongs.Count + webAlbums.Count)"
+    @if (Remixes.AskedFor(SQ) && kind is "" or "songs" or "downloadable") { <RemixSection Query="@q" /> }
+    <ResultSections Query="@SQ" Rev="@X.Version" Context="Search" Made="@lists" ListsKind="true" AllLists="@filterLists" OnKind="KindPicked" ShowEmpty="@(!(webBusy || webSongs.Count > 0 || webAlbums.Count > 0))" OnQuery="Suggest" Downloadable="@(webSongs.Count + webAlbums.Count)"
                    CatalogTitles="@(webSongs.Select(s => s.Title).ToList())" CatalogArtists="@(webSongs.Select(s => s.Artist).ToList())" CatalogTop="CatalogHero" SongsList="@(kind == "downloadable" ? null : MixedSongs)" KindsExtra="CatalogAlbums" />
     @if (webPaused) { <p class="hint" role="status">Online results are paused for a moment: that was a lot of searches in one minute. Your library's results are still here.</p> }
     }
@@ -156,6 +156,10 @@ else
 
     string? linkAsked;
     List<LinkSongs.ProfileList> profileLists = [];
+    /// <summary>A song link, once read (owner, 13 Dec: "…"): the page is a normal search for
+    /// that song by its name and artist, never for the link's text, with the linked song first.</summary>
+    string? linkWords;
+    string SQ => linkWords ?? q;
     bool linkMode, linkBusy; LinkSongs.Ask? linkAsk; CatalogSong? linkSong; ImportedPlaylist? linkList; List<CatalogSong> linkRows = [];
 
     /// <summary>A pasted link (owner, 11 Dec): read once; the song or the list shows when it answers.</summary>
@@ -184,7 +188,20 @@ else
                 linkAsk = ask;
                 var f = await reader.SongAsync(ask, ct) ?? LinkSongs.FromAddress(ask);
                 if (ct.IsCancellationRequested) return;
-                if (f is not null) linkSong = new CatalogSong(f.Artist, f.Title, "", f.ArtUrl, f.DurationMs, 0, 0);
+                if (f is not null)
+                {
+                    linkSong = new CatalogSong(f.Artist, f.Title, "", f.ArtUrl, f.DurationMs, 0, 0);
+                    linkWords = $"{f.Title} {Matching.PrimaryArtist(f.Artist)}";
+                    linkBusy = false; webBusy = true;
+                    await InvokeAsync(StateHasChanged);
+                    await SearchWeb(linkWords, ct);
+                    // the linked song itself leads the catalog's songs when the library hasn't got it
+                    if (!ct.IsCancellationRequested && Lib.Find(f.Title, f.Artist) is null
+                        && !webSongs.Any(w => SearchLayout.CopyKey(w.Title, w.Artist) == SearchLayout.CopyKey(f.Title, f.Artist)))
+                        webSongs = [linkSong, .. webSongs];
+                    else if (!ct.IsCancellationRequested && Lib.Find(f.Title, f.Artist) is null)
+                        webSongs = [.. webSongs.Where(w => SearchLayout.CopyKey(w.Title, w.Artist) == SearchLayout.CopyKey(f.Title, f.Artist)).Take(1), .. webSongs.Where(w => SearchLayout.CopyKey(w.Title, w.Artist) != SearchLayout.CopyKey(f.Title, f.Artist))];
+                }
             }
             // only a recognised playlist or album address is ever read: any other address is answered "couldn't read", never fetched
             else if (PlaylistLinks.Recognise(url) is not null && await reader.ListAsync(Session, url, ct) is { } list && !ct.IsCancellationRequested)
@@ -309,7 +326,7 @@ else
         var jb = Downloads.JobFor(Session, s.Artist, s.Title); var inLib = Lib.Find(s.Title, s.Artist);
         var words = s.Title.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         return @<div class="sr-hero song sr-best sr-hero-dl" data-ahead="@Ahead.Group" data-ahead-key="@AheadKey(s)" @onclick="() => { preAlbum = null; preSong = s; }">
-            <button class="sr-art sr-cover" aria-label="Open @s.Title" @onclick="() => { preAlbum = null; preSong = s; }" @onclick:stopPropagation><Cover ArtKey="@(KeptArt(s.Title, s.Artist, s.ArtUrl is null ? null : Art.ExternalKey(s.ArtUrl)))" Size="232" Class="square" Eager="true" /></button>
+            <button class="sr-art sr-cover" aria-label="Open @s.Title" @onclick="() => { preAlbum = null; preSong = s; }" @onclick:stopPropagation><Cover ArtKey="@(KeptArt(s.Title, s.Artist, s.ArtUrl is not null ? Art.ExternalKey(s.ArtUrl) : inLib is not null ? Art.KeyFor(inLib) : null))" Size="232" Class="square" Eager="true" /></button>
             <div class="sr-hero-text">
                 <span class="sr-eyebrow">Song @if (inLib is not null) { <span aria-hidden="true"> · </span><span class="sr-have own-line">In your library</span> }</span>
                 <span class="sr-hero-title">@(words.Length > 1 ? string.Join(' ', words[..^1]) + " " : "")<i>@(words.Length > 0 ? words[^1] : s.Title)</i></span>
@@ -484,13 +501,14 @@ else
         if (next == q) return;
         q = next; keptArt.Clear();
         pending?.Cancel();
-        linkMode = LooksLikeLink(next); linkSong = null; linkList = null; linkRows = []; linkAsk = null; profileLists = [];
+        var link = LinkIn(next);
+        linkMode = link is not null; linkWords = null; linkSong = null; linkList = null; linkRows = []; linkAsk = null; profileLists = [];
         if (linkMode)
         {
             pending?.Cancel();
             var lc = pending = new CancellationTokenSource();
             linkBusy = true; webBusy = false; webSongs = []; webAlbums = []; lists = [];
-            _ = ReadLink(next, lc.Token);
+            _ = ReadLink(link!, lc.Token);
             return;
         }
         webSongs = []; webAlbums = []; webPaused = false; pinned = []; openVersions.Clear(); preAlbum = null; preSong = null; copiesOpen = false;
@@ -519,7 +537,17 @@ else
 
     /// <summary>Any web address is a link, never words to search for (queue item 3: a URL searched as text showed junk rows); one FLACie does
     /// not know says it couldn't be read.</summary>
-    static bool LooksLikeLink(string s) => (s.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || s.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+    static bool LooksLikeLink(string s) => LinkIn(s) is not null;
+    /// <summary>The web address in what was pasted, even with words round it ("Cheap Thrills by Sia https://open.spotify.com/...", a share sheet's
+    /// text) or without its https:// ("open.spotify.com/track/..."): the address alone is read; the words are never searched for.</summary>
+    static string? LinkIn(string s)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(s, @"https?://\S+", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        if (m.Success) return IsLink(m.Value) ? m.Value : null;
+        m = System.Text.RegularExpressions.Regex.Match(s, @"(?<![\w.])((open|play)\.spotify\.com|music\.apple\.com|(www\.|m\.|music\.)?youtube\.com|youtu\.be|(on\.)?soundcloud\.com|(listen\.)?tidal\.com|(www\.)?deezer\.com|deezer\.page\.link|spotify\.link)/\S+", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        return m.Success && IsLink("https://" + m.Value) ? "https://" + m.Value : null;
+    }
+    static bool IsLink(string s) => (s.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || s.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
         && !s.Contains(' ') && Uri.TryCreate(s, UriKind.Absolute, out _);
 
     /// <summary>A list link's songs in their order, cut into runs: the library's (drawn as its rows, covers and all) and the rest.</summary>

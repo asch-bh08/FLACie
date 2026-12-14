@@ -252,7 +252,8 @@ object AutoDownloadPlan {
     fun plan(favorites: List<Track>, index: OfflineIndex, limitBytes: Long, freeBytes: Long? = null): Plan {
         val favKeys = favorites.mapTo(HashSet()) { OfflineMath.keyOf(it.path) }
         val remove = index.entries.filter { it.reason == OfflineReason.FAVORITE && it.key !in favKeys }.map { it.key }
-        var used = index.entries.filter { it.key !in remove }.sumOf { if (it.total > 0) it.total else if (it.bytes > 0) it.bytes else OfflineMath.estimateBytes(it.toTrack()) }
+        // the favourites limit counts favourites only: the playlists kept offline filled it and no favourite came down for a week (owner, 14 Dec)
+        var used = index.entries.filter { it.key !in remove && (it.reason == OfflineReason.FAVORITE || it.key in favKeys) }.sumOf { if (it.total > 0) it.total else if (it.bytes > 0) it.bytes else OfflineMath.estimateBytes(it.toTrack()) }
         val add = ArrayList<Track>()
         // what is still to come down of entries already queued takes from the free space too
         var room = freeBytes?.let { it - RESERVE_BYTES - index.entries.filter { e -> e.state != OfflineState.DONE }.sumOf { e -> (OfflineMath.estimateBytes(e.toTrack()) - e.bytes).coerceAtLeast(0L) } }

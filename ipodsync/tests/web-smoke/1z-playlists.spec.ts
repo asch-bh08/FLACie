@@ -81,48 +81,32 @@ for (const [name, size] of [['phone', { width: 390, height: 844 }], ['pc', { wid
       // option C (queue 1b1; 0z "C Big cover, sticky header"): the cover big at the top and the songs edge to edge, no card round them
       if (name === 'phone') await page.screenshot({ path: `test-results/shots/playlist-page-${name}.png` });
       expect(await list.evaluate((e) => getComputedStyle(e).boxShadow)).toBe('none');
-      // Share is an icon beside Play and Shuffle (owner, 28 Nov: "no labels on the obvious stuff"), round, with no word; the row under it keeps its words
-      const share = hero.getByRole('button', { name: 'Share' });
-      expect(await share.evaluate((e) => e.closest('.pl-tools') === null && e.textContent!.trim() === '')).toBe(true);
-      // a rounded square like every hero button, not a circle (item 22; the owner prefers rounded squares to pills, 30 Nov)
-      expect(await radius(share)).toBeGreaterThanOrEqual(14);
+      // one row of page buttons since 14 Dec (queue 1j7): Share is in More's card; More is a rounded square like every hero button, not a circle
+      // (item 22; the owner prefers rounded squares to pills, 30 Nov)
+      const pbMore = hero.getByRole('group', { name: 'Page buttons' }).getByRole('button', { name: 'More' });
+      expect(await radius(pbMore)).toBeGreaterThanOrEqual(14);
       const shownTags = await list.locator('.track .pills .badge, .track .track-src, .track .track-tag').evaluateAll((els) =>
         els.filter((e) => getComputedStyle(e).display !== 'none').map((e) => ({ cls: e.className, r: parseFloat(getComputedStyle(e).borderRadius), border: getComputedStyle(e).borderStyle })));
       // Hi-Res, a song still streaming, and where each song is from (owner, 5 Dec: the Jellyfin label back)
       for (const t of shownTags) { expect(t.cls).toMatch(/hires|cloud|jellyfin|nas|plex|track-src|k-own/); expect(t.r).toBeGreaterThanOrEqual(10); expect(t.border).toBe('solid'); }
       // the quieter actions are equal rounded slots, the icon over its word (the phone's ToolSlot). Rename, Remove duplicates and Delete are on the Edit
       // page; a PC also has them in a More slot after Edit (owner, 27 Nov: there's room), a phone keeps Download / DJ / Share / Edit
-      const more = hero.getByRole('button', { name: 'More for this playlist' });
-      if (name === 'phone') await expect(more).toBeHidden();
-      else {
-        await expect(more).toBeVisible();
-        await more.click();
-        const menu = page.getByRole('menu', { name: 'More for this playlist' });
-        for (const item of ['Rename', 'Remove duplicates', 'Delete playlist']) await expect(menu.getByRole('menuitem', { name: item })).toBeVisible();
-        // the menu is whole on screen and inside the hero card (which clips)
-        const mb = (await menu.boundingBox())!, hb = (await hero.boundingBox())!;
-        expect(mb.y).toBeGreaterThanOrEqual(hb.y); expect(mb.y + mb.height).toBeLessThanOrEqual(hb.y + hb.height);
-        // Delete asks first; Keep it goes back
-        await menu.getByRole('menuitem', { name: 'Delete playlist' }).click();
-        await expect(menu.getByRole('alert')).toContainText('Delete “');
-        await menu.getByRole('menuitem', { name: 'Keep it' }).click();
-        await expect(menu.getByRole('menuitem', { name: 'Rename' })).toBeVisible();
-        await page.keyboard.press('Escape');
-        await expect(menu).toHaveCount(0);
-      }
-      await expect(page.getByRole('button', { name: 'Rename' })).toHaveCount(0);
-      // no words under icons (item 22, owner 30 Nov): the DJ and More are round icons in Play's row, the same size as Share and Edit
-      const icons = hero.locator('.pl-tools .btn, .pl-more-slot > .btn');
-      expect(await icons.count()).toBeGreaterThanOrEqual(1);
-      const boxes = await icons.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), text: (e as HTMLElement).innerText.trim() }; }));
-      for (const b of boxes.filter((x) => x.h > 0)) { expect(b.text).toBe(''); expect(b.h).toBeGreaterThanOrEqual(44); expect(b.w).toBeLessThan(200); }   // (square on a PC; on a phone the row stretches evenly)
-      const edit = hero.getByRole('link', { name: 'Edit', exact: true });
-      await expect(edit).toBeVisible();
+      // Rename, Delete (and Edit) in the page's More pbCard since 14 Dec (queue 1j7), on a phone as on a PC; Delete asks first, Keep it goes back
+      const pbCard = page.getByRole('menu', { name: 'More' });
+      await hero.getByRole('group', { name: 'Page buttons' }).getByRole('button', { name: 'More' }).click();
+      for (const item of ['Edit', 'Rename', 'Delete playlist']) await expect(pbCard.getByRole('menuitem', { name: item, exact: true })).toBeVisible();
+      await pbCard.getByRole('menuitem', { name: 'Delete playlist' }).click();
+      await expect(pbCard.getByRole('alert')).toContainText('Delete “');
+      await pbCard.getByRole('menuitem', { name: 'Keep it' }).click();
+      await expect(pbCard.getByRole('menuitem', { name: 'Rename' })).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(pbCard).toHaveCount(0);
       expect(await noSideScroll(page)).toBe(true);
       await page.screenshot({ path: `test-results/shots/playlists-one-${name}.png` });
 
       // clean up so a rerun starts clean: Delete is on the Edit page and asks first
-      await edit.click();
+      await hero.getByRole('group', { name: 'Page buttons' }).getByRole('button', { name: 'More' }).click();
+      await pbCard.getByRole('menuitem', { name: 'Edit', exact: true }).click();
       await page.waitForURL(/\/edit$/);
       await page.getByRole('button', { name: 'Delete playlist' }).click();
       await page.getByRole('button', { name: 'Delete', exact: true }).click();

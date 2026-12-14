@@ -29,8 +29,12 @@ test('Clear all favourites, then Undo', async ({ page }) => {
   await expect.poll(titles, { timeout: 20_000 }).toEqual(expect.arrayContaining(['Lab 5', 'Lab 6']));
   const before = (await titles()).length;
   // (a quiet "Clear all…" first, then the real "Clear all" to confirm: owner, 30 Nov)
-  await page.getByRole('button', { name: 'Clear all favourites', exact: true }).click();   // (a labelled button in the row since 7 Dec)
-  await page.getByRole('button', { name: 'Clear all', exact: true }).click();
+  // in the page's More card since 14 Dec (queue 1j7): it asks first, a second tap on the same words clears
+  await page.getByRole('group', { name: 'Page buttons' }).getByRole('button', { name: 'More' }).click();
+  const card = page.getByRole('menu', { name: 'More' });
+  await card.getByRole('menuitem', { name: 'Clear all favourites' }).click();
+  await expect(card.getByRole('alert')).toHaveText('Clear all favourites?');
+  await card.getByRole('menuitem', { name: 'Clear all favourites' }).click();
   await expect.poll(titles).toEqual([]);
   await expect(page.locator('.toast')).toContainText(`Cleared ${before} favourites`);
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();

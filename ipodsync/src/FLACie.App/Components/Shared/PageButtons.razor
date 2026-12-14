@@ -19,7 +19,7 @@
         <button class="@($"pb-sq {(open ? "on" : "")}")" @onclick="Toggle" aria-label="More" title="More" aria-haspopup="menu" aria-expanded="@(open ? "true" : "false")"><Icon Name="more" Size="22" /><i>More</i></button>
         @if (open)
         {
-            <div class="pb-menu" role="menu" aria-label="More">
+            <div class="pb-menu" role="menu" aria-label="More" tabindex="-1" @ref="menuEl">
                 @if (asking is { } a)
                 {
                     <p class="pb-ask" role="alert">@a.Ask</p>
@@ -78,6 +78,17 @@
 
     bool open, picking, busy;
     Item? asking;
+    ElementReference menuEl;
+    string? focusedFor;
+
+    // the card keeps the focus while it's open, whatever it shows (a choice that asks first, the playlists), so Escape always closes it
+    protected override async Task OnAfterRenderAsync(bool first)
+    {
+        var now = open ? $"{picking}|{asking?.Word}" : null;
+        if (now == focusedFor) return;
+        focusedFor = now;
+        if (now is not null) try { await menuEl.FocusAsync(); } catch (Exception) { }
+    }
 
     static string Ring(int have, int of) => (Math.Clamp(have / (double)of, 0, 1) * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
     void Toggle() { open = !open; picking = false; asking = null; }

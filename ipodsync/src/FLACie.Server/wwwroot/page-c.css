@@ -89,3 +89,17 @@ html body main.content > .detail-head.page-c .detail-facts { font-family: var(--
 @media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
   html body main.content > .detail-head.page-c .cover.detail-cover.round, html body main.content > .detail-head.page-c .cover.detail-cover.round img { border-radius: 50% !important; }
 }
+
+/* option C's sticky bar (PageCBar.razor, queue 0z/1a7): a small cover and a round Play slide into the top bar once the big Play has scrolled away */
+.pc-bar { display: inline-flex; align-items: center; gap: 8px; visibility: hidden; opacity: 0; transform: translateY(-10px);
+  transition: opacity .28s var(--m-ease, ease), transform .28s var(--m-ease, ease), visibility 0s linear .28s; }
+html.pc-past .pc-bar { visibility: visible; opacity: 1; transform: none; transition: opacity .28s var(--m-ease, ease), transform .28s var(--m-ease, ease), visibility 0s; }
+.pc-bar .pc-mini { width: 36px; height: 36px; flex: none; border-radius: 8px; overflow: hidden; }
+.pc-bar .pc-mini img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; }
+.pc-bar .pc-bar-play { width: 44px; height: 44px; flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; cursor: pointer;
+  border-radius: 999px; background: var(--np-accent, var(--accent)); color: var(--np-accent-fg, #1a120c); }
+@media (prefers-reduced-motion: reduce) { .pc-bar, html.pc-past .pc-bar { transition: none; transform: none; } }
+/* (the Cover's own sizing set 64 px: the bar's cover is the phone's 36) */
+html body .topbar .pc-bar .cover.pc-mini, html body .topbar .pc-bar .pc-mini { width: 36px !important; height: 36px !important; min-width: 0; flex: 0 0 36px !important; border-radius: 8px !important; }
+/* the phone's solid ground slides in with the bar, so the page doesn't show through it */
+html.pc-past body .topbar { background: color-mix(in srgb, var(--bg, #1c1714) 96%, transparent); transition: background .28s var(--m-ease, ease); }

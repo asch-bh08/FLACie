@@ -12,7 +12,7 @@ else
     var keys = a.Tracks.Select(t => t.AlbumKey).ToHashSet(StringComparer.OrdinalIgnoreCase);
     var albums = Lib.Albums.Where(g => keys.Contains(g.Tracks[0].AlbumKey)).ToList();
     <PageTitle>@a.Name · FLACie</PageTitle>
-<Frame Title="@a.Name" Hero="true" />
+<Frame Title="@a.Name" Hero="true"><Actions><PageCBar ArtKey="@a.ArtKey" /></Actions></Frame>
 @* option C (queue 1b1, as the phone's FullPageUi; page-c.css) *@
 <header class="detail-head page-c page-artist" @ref="headEl">
         <Cover ArtKey="@(a.ArtKey)" Class="detail-cover round" />

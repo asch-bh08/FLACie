@@ -1,0 +1,10 @@
+@* Option C's sticky bar (queue 0z/1a7, owner 13 Dec: "C Big cover, sticky header"; the phone's FullPageUi StickyBar): once the page's own Play
+   has scrolled away, a small cover and a round Play come into the top bar beside the title. Play here presses the page's own Play, so both do
+   the same. Hidden (and out of the tab order) until then: flacie.js puts "pc-past" on the page while the big Play is out of sight. *@
+<span class="pc-bar">
+    <Cover ArtKey="@ArtKey" Size="64" Class="pc-mini" />
+    <button type="button" class="pc-bar-play" aria-label="Play" title="Play" onclick="document.querySelector('.page-c .pl-play, .page-c .detail-play')?.click()"><Icon Name="play" Size="22" /></button>
+</span>
+@code {
+    [Parameter] public string? ArtKey { get; set; }
+}

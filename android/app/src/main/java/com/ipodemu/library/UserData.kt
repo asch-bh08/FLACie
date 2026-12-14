@@ -77,6 +77,9 @@ class UserData(dir: File) {
     /** Says what a heart did (set by the app: the same words as FLACie Web, owner, 26 Nov). */
     var say: ((String, () -> Unit) -> Unit)? = null
     fun toggleFavorite(t: Track) {
+        // its name kept with it, so the library's copy that arrives later (another path) has the heart too: a song hearted from search before
+        // it is saved (owner, 13 Dec, 1d3: every row has every option)
+        if (storedFavorite(t) == null && t.title.isNotEmpty() && t.path !in meta) meta[t.path] = t.title to t.artist
         toggleFavorite(storedFavorite(t) ?: t.path)
         // with Undo, as the web's toast: the same heart again puts it back
         say?.invoke(if (isFavorite(t)) "Added “${t.title}” to favourites" else "Removed “${t.title}” from favourites") { toggleFavorite(storedFavorite(t) ?: t.path) }

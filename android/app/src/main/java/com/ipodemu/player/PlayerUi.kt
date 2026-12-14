@@ -3040,7 +3040,10 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                 onPress = { app.library.streamDown(com.ipodemu.library.aheadKey(s.artist, s.title)) },
                 picked = picks?.contains(webId(s)), onPick = { picks = (picks ?: PickSet()).toggle(webId(s)) },
                 // the three-line menu: Download, Hi-Res (administrators, per song, after a confirmation: the files are several times the size), Find on YouTube
-                onHiRes = { catalogSongSheet(app, nav, s.artist, s.title, s.album, s.durationMs) })
+                onHiRes = { catalogSongSheet(app, nav, s.artist, s.title, s.album, s.durationMs) },
+                hearted = app.userData.favState(catalogStubKey(s.title, s.artist)).value || (owned != null && app.userData.isFavorite(owned)),
+                onHeart = { heartCatalog(app, s.artist, s.title, s.album, s.durationMs) },
+                onAdd = { addCatalogTo(app, nav, s.artist, s.title, s.album, s.durationMs) })
         }
         if (query.isBlank()) SearchIdle(nav)
         // a link has its own answer below, never the "nothing matches" words or a Download of the address (queue item 3)
@@ -3516,8 +3519,38 @@ private fun ownedAlbumKey(artist: String, album: String) = com.ipodemu.library.p
  */
 /** The three-line menu of a song not in the library (search's catalog rows, a radio station's): Hi-Res (administrators, per song, after a confirmation:
  *  the files are several times the size), Find on YouTube. */
+/** A song not in the library, as a favourite or a playlist entry (owner, 13 Dec, 1d3: "add all the options for songs in libary to the ones not"):
+ *  known by its name and artist, so the library's copy takes its place once saved (as the web's Stub). */
+internal fun catalogStub(app: App, artist: String, title: String, album: String, durationMs: Long): Track {
+    val t = Track(path = "catalog:" + com.ipodemu.library.matchKey(title, artist), title = title, artist = artist, album = album, albumArtist = artist, genre = "",
+        trackNo = 0, discNo = 0, durationMs = durationMs, year = 0, isMusic = true, artKey = null, mtime = 0, size = 0, source = com.ipodemu.library.TrackSource.JELLYFIN)
+    app.userData.meta.putIfAbsent(t.path, title to artist)
+    return t
+}
+
+internal fun catalogStubKey(title: String, artist: String) = "catalog:" + com.ipodemu.library.matchKey(title, artist)
+
+/** Hearts a song not in the library and saves it, so the heart fills in when it arrives; one already there is hearted as it is. */
+internal fun heartCatalog(app: App, artist: String, title: String, album: String, durationMs: Long) {
+    val t = app.library.findSong(title, artist) ?: catalogStub(app, artist, title, album, durationMs)
+    val was = app.userData.isFavorite(t)
+    app.userData.toggleFavorite(t)
+    if (!was && t.path.startsWith("catalog:")) app.library.requestDownload(artist, title, album, durationMs)
+}
+
+/** The playlist picker for a song not in the library; the song is saved, and the entry fills in when it arrives. */
+internal fun addCatalogTo(app: App, nav: PlayerNav, artist: String, title: String, album: String, durationMs: Long) {
+    val t = app.library.findSong(title, artist) ?: catalogStub(app, artist, title, album, durationMs).also { app.library.requestDownload(artist, title, album, durationMs) }
+    nav.sheet = playlistPicker(app, nav, t)
+}
+
 internal fun catalogSongSheet(app: App, nav: PlayerNav, artist: String, title: String, album: String, durationMs: Long) {
     val items = ArrayList<SheetItem>()
+    val stub = app.library.findSong(title, artist) ?: Track(path = "catalog:" + com.ipodemu.library.matchKey(title, artist), title = title, artist = artist, album = album,
+        albumArtist = artist, genre = "", trackNo = 0, discNo = 0, durationMs = durationMs, year = 0, isMusic = true, artKey = null, mtime = 0, size = 0, source = com.ipodemu.library.TrackSource.JELLYFIN)
+    // the library row's options here too (owner, 13 Dec, 1d3)
+    items += SheetItem(if (app.userData.isFavorite(stub)) "Remove from favourites" else "Add to favourites", Glyph.HEART, tile = true) { heartCatalog(app, artist, title, album, durationMs) }
+    items += SheetItem("Add to playlist…", Glyph.PLUS, tile = true) { addCatalogTo(app, nav, artist, title, album, durationMs) }
     // (no Download: a tap plays it and saves it as it plays; owner, 10 Dec night)
     if (app.ui.isAdmin && app.prefs.slskdUrl.isNotBlank() && app.prefs.slskdApiKey.isNotBlank() && app.prefs.fileMoverUrl.isNotBlank()) items += SheetItem("✦ Hi-Res version…", Glyph.DOWN) {
         nav.sheet = SheetSpec("Get “$title” in Hi-Res?", "Hi-Res files are 2 to 5 times bigger (roughly 40 to 200 MB). Only “$title” is downloaded, as a separate [Hi-Res] copy. If no Hi-Res copy exists you get the normal quality instead.", listOf(
@@ -3546,7 +3579,9 @@ internal fun WebRow(title: String, subtitle: String, imageUrl: String?, owned: T
                    /** A tap on a song not in the library opens its page; it downloads only from the Download button (owner, 6 Nov). */
                    onOpen: (() -> Unit)? = null,
                    /** A finger went down on Download (before the tap completes): its stream link is asked for now (cold tap, 9 Dec). */
-                   onPress: (() -> Unit)? = null) {
+                   onPress: (() -> Unit)? = null,
+                   /** The library row's ♡ and + (owner, 13 Dec, 1d3); a narrow phone keeps them in ⋯ only, so the title keeps its room. */
+                   hearted: Boolean = false, onHeart: (() -> Unit)? = null, onAdd: (() -> Unit)? = null) {
     val sc = LocalScheme.current
     val busy = status != null && status.stage != DownloadStage.DONE && status.stage != DownloadStage.FAILED
     val failed = status?.stage == DownloadStage.FAILED
@@ -3571,7 +3606,9 @@ internal fun WebRow(title: String, subtitle: String, imageUrl: String?, owned: T
                 // the one sign a tapped song is still being found: a small ring where Play is (owner, 10 Dec night)
                 busy -> Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { TinySpin(Modifier.size(18.dp).semantics { contentDescription = "Starting $title" }, sc.accent) }
                 else -> Row(Modifier.onFingerDown(onPress), horizontalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (onHiRes != null) IconAction(Glyph.LIST, "More options for $title", onHiRes, size = 44.dp)
+                    if (!compact && onHeart != null) IconAction(if (hearted) Glyph.HEART_FILLED else Glyph.HEART, if (hearted) "Remove from favourites" else "Add to favourites", onHeart, tint = if (hearted) sc.accent else sc.onBgDim, size = 40.dp)
+                    if (!compact && onAdd != null) IconAction(Glyph.PLUS, "Add $title to a playlist", onAdd, tint = sc.onBgDim, size = 40.dp)
+                    if (onHiRes != null) IconAction(Glyph.MORE, "More options for $title", onHiRes, size = 44.dp)
                     if (compact) IconAction(Glyph.PLAY, "Play $title", onDownload, tint = sc.accent)
                     else GlossPill("Play", onDownload, Modifier.semantics { contentDescription = "Play $title" }, height = 32.dp)
                 }

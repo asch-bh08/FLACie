@@ -1,6 +1,18 @@
 // The audio element for FLACie Web. The queue lives on the server (PlayerState); this plays one song at a time and
 // reports time, state and the end of each song back. Media Session gives lock-screen and headphone controls.
 window.flacie = (() => {
+  // option C's sticky bar (PageCBar.razor): "pc-past" on the page once the big Play of an option C page slides under the top bar, so the top bar's small
+  // cover and Play come in. A scroll anywhere checks at once; a slow tick catches a page change without a scroll. One rectangle read, no layout writes.
+  {
+    let past = false;
+    const check = () => {
+      const play = document.querySelector('.page-c .pl-play, .page-c .detail-play');
+      const now = !!play && play.getBoundingClientRect().top < ((document.querySelector('.topbar')?.getBoundingClientRect().bottom) ?? 64);
+      if (now !== past) { past = now; document.documentElement.classList.toggle('pc-past', now); }
+    };
+    document.addEventListener('scroll', () => requestAnimationFrame(check), { capture: true, passive: true });
+    setInterval(check, 1000);
+  }
   const audio = new Audio();
   // the text colour that reads on a colour ("rgb(r, g, b)" or "#rrggbb"): near-black when the colour is light, white when it is dark
   const accentFg = (c) => {

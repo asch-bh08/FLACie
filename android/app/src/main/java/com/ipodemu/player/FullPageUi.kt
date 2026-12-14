@@ -61,6 +61,8 @@ object FullPage {
     const val PLAY_W = 132f; const val PLAY_H = 48f
     /** Shuffle, download, share, edit, ⋯: 48 dp rounds. */
     const val ROUND = 48f
+    /** The header buttons are FLACie's rounded square, not circles (owner, 13 Dec, 1c0: "make all round buttons liek the flacie style roudner box"). */
+    const val ROUND_CORNER = 14f
     /** Chips (the DJ, Select, Fetch all): 32 dp high, padded out to a 48 dp tap. */
     const val CHIP_H = 32f
     /** A song row's heart, + and ⋯: a 24 dp icon in a 48 dp tap. */
@@ -139,7 +141,8 @@ fun PlayPill(fill: Color, ink: Color, onClick: () -> Unit, modifier: Modifier = 
 @Composable
 fun RoundButton(icon: Glyph, description: String, onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean = false, fill: Color? = null, ink: Color? = null) {
     val sc = LocalScheme.current
-    Box(modifier.size(FullPage.ROUND.dp).clip(CircleShape).background(fill ?: if (on) sc.accent.copy(alpha = .30f) else sc.onBg.copy(alpha = .12f)).focusRing(CircleShape)
+    val shape = RoundedCornerShape(FullPage.ROUND_CORNER.dp)
+    Box(modifier.size(FullPage.ROUND.dp).clip(shape).background(fill ?: if (on) sc.accent.copy(alpha = .30f) else sc.onBg.copy(alpha = .12f)).focusRing(shape)
         .semantics { role = Role.Button; contentDescription = description; if (on) stateDescription = "On" }.clickable(onClick = onClick),
         contentAlignment = Alignment.Center) { GlyphIcon(icon, Modifier.size(FullPage.ROW_ICON.dp), ink ?: sc.onBg) }
 }

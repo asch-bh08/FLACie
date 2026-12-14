@@ -1,0 +1,60 @@
+@inherits UserComponent
+@* The heart on live radio (owner, 14 Dec: "get the radio song playing like fav that goes into favs, and then also in the fav button add a little menu
+   for fav the radio station or the song playing"): a tap opens a little menu, the song on air (into Favourites like any song, fetched as Search's
+   heart does) or the station (Favourite stations). Lit when either is a favourite. *@
+<span class="live-heart">
+    <button class="@Class @(On ? "on" : "")" data-pip="@Pip" aria-haspopup="menu" aria-expanded="@(open ? "true" : "false")" aria-label="Favourite" title="Favourite"
+            @onclick="() => open = !open" @onclick:stopPropagation="true"><Icon Name="@(On ? "heart-fill" : "heart")" Size="@Size" />@if (Word) { <span>Favourite</span> }</button>
+    @if (open)
+    {
+        <button class="scrim" aria-label="Close" @onclick="() => open = false" @onclick:stopPropagation="true"></button>
+        <div class="menu live-heart-menu" role="menu" aria-label="Favourite" @onclick:stopPropagation="true">
+            @if (Song is { } so)
+            {
+                <button role="menuitem" @onclick="HeartSong"><Icon Name="@(Session.IsFavorite(so) ? "heart-fill" : "heart")" Size="18" /><span>@(Session.IsFavorite(so) ? "Remove the song from favourites" : "Favourite this song")<small>@so.Title · @so.Artist</small></span></button>
+            }
+            <button role="menuitem" @onclick="HeartStation"><Icon Name="@(StationSaved ? "heart-fill" : "radio")" Size="18" /><span>@(StationSaved ? "Remove the station from favourites" : "Favourite this station")<small>@Station.Title</small></span></button>
+        </div>
+    }
+</span>
+
+@code {
+    [Parameter, EditorRequired] public Track Station { get; set; } = default!;
+    [Parameter] public (string Artist, string Title)? OnAir { get; set; }
+    [Parameter] public string Class { get; set; } = "icon-btn";
+    [Parameter] public int Size { get; set; } = 22;
+    [Parameter] public bool Word { get; set; }
+    [Parameter] public string? Pip { get; set; }
+    [Inject] Toasts Toast { get; set; } = default!;
+    [Inject] IDownloads Downloads { get; set; } = default!;
+    bool open;
+
+    string Id => Uri.UnescapeDataString(Station.Path[LiveRadio.Prefix.Length..]);
+    // the song on air as the library's song when there, else as Search keeps a song you haven't got (the same key, so one favourite either way)
+    Track? Song => OnAir is { Artist.Length: > 0, Title.Length: > 0 } a
+        ? Lib.Find(a.Title, a.Artist) ?? new Track("catalog:" + Matching.MatchKey(a.Title, a.Artist), a.Title, a.Artist, "", a.Artist, 0, 0, 0, 0, null, 0, TrackSource.Cloud)
+        : null;
+    bool StationSaved => AppHost.Radio?.SavedFor(Session).Any(x => x.Id == Id) == true;
+    bool On => StationSaved || Song is { } s && Session.IsFavorite(s);
+
+    void HeartSong()
+    {
+        open = false;
+        if (Song is not { } s || OnAir is not { } a) return;
+        var was = Session.IsFavorite(s);
+        Toast.Hearted(Session, s, SaveProfile);
+        // saved to the library as it would be from Search, so the favourite plays later
+        if (!was && Lib.Find(a.Title, a.Artist) is null && Downloads.Allowed && Session.Services.Any && Downloads.JobFor(Session, a.Artist, a.Title) is null or { Stage: DownloadStage.Failed })
+            Downloads.Song(Session, new CatalogSong(a.Artist, a.Title, "", null, 0, 0, 0), kind: "Radio");
+    }
+    void HeartStation()
+    {
+        open = false;
+        if (AppHost.Radio is not { } r) return;
+        var st = r.Known(Id) ?? r.SavedFor(Session).FirstOrDefault(x => x.Id == Id);
+        if (st is null) { Toast.Show("Can't save this station right now"); return; }
+        var on = !StationSaved;
+        r.SetSaved(Session, st, on);
+        Toast.Show(on ? $"Added “{Station.Title}” to favourite stations" : $"Removed “{Station.Title}” from favourite stations");
+    }
+}

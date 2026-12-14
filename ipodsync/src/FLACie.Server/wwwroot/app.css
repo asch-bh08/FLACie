@@ -1446,3 +1446,10 @@ main.content { min-width: 0; }
 :is(.graph-box:fullscreen, .graph-box.full) .graph-plain.on { background: color-mix(in srgb, var(--np-accent, var(--accent)) 22%, transparent); border-color: transparent; color: var(--np-accent, var(--accent)); }
 .cat-preview .track.playable .track-main { cursor: pointer; }
 .fmt-big.live { background: #e5484d; color: #fff; letter-spacing: .14em; }
+
+/* live radio's heart: a little menu, the song on air or the station (owner, 14 Dec) */
+.live-heart { position: relative; display: inline-flex; }
+.live-heart-menu { right: 0; top: auto; bottom: calc(100% + 8px); min-width: 250px; display: grid; gap: 2px; }
+.live-heart-menu button { display: flex; gap: 10px; align-items: center; width: 100%; color: var(--text); }
+.live-heart-menu button span { display: grid; text-align: left; }
+.live-heart-menu small { color: var(--text-2, #b9b6c9); font-size: 12px; overflow-wrap: anywhere; }

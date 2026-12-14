@@ -97,7 +97,8 @@
                         }
                     </div>
                     @MoreMenu("w", t)
-                    <button class="ls-heart @(Session.IsFavorite(t) ? "on" : "")" @onclick="() => { Toast.Hearted(Session, t, SaveProfile); }" aria-label="@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")" title="@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")"><Icon Name="@(Session.IsFavorite(t) ? "heart-fill" : "heart")" Size="24" /></button>
+                    @if (LiveRadio.IsLive(t)) { <LiveHeart Station="t" OnAir="onAir" Class="ls-heart" Size="24" /> }
+                    else { <button class="ls-heart @(Session.IsFavorite(t) ? "on" : "")" @onclick="() => { Toast.Hearted(Session, t, SaveProfile); }" aria-label="@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")" title="@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")"><Icon Name="@(Session.IsFavorite(t) ? "heart-fill" : "heart")" Size="24" /></button> }
                 </div>
                 <div class="ls-bar">
                     @if (LiveRadio.IsLive(t)) { <div class="ls-times np-live-time"><i class="np-live-dot" aria-hidden="true"></i>LIVE</div> }
@@ -364,7 +365,8 @@
             <div class="ls-dock-r">
                 @* the phone's Options pop-up (on a PC these sit in More and the tiles) *@
                 <div class="ls-tiles">
-                <button class="ls-dbtn ls-dock-heart @(Session.IsFavorite(t) ? "on" : "")" @onclick="() => { Toast.Hearted(Session, t, SaveProfile); }" aria-label="@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")" title="Favourite"><Icon Name="@(Session.IsFavorite(t) ? "heart-fill" : "heart")" Size="22" /><span>Favourite</span></button>
+                @if (LiveRadio.IsLive(t)) { <LiveHeart Station="t" OnAir="onAir" Class="ls-dbtn ls-dock-heart" Size="22" Word="true" /> }
+                else { <button class="ls-dbtn ls-dock-heart @(Session.IsFavorite(t) ? "on" : "")" @onclick="() => { Toast.Hearted(Session, t, SaveProfile); }" aria-label="@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")" title="Favourite"><Icon Name="@(Session.IsFavorite(t) ? "heart-fill" : "heart")" Size="22" /><span>Favourite</span></button> }
                 <div class="ls-tile-eq ls-dbtn-wrap"><EqMenu /></div>
                 <SoundTile />
                 </div>

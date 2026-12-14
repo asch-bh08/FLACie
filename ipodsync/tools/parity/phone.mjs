@@ -141,8 +141,8 @@ const tab = async (name) => {
   if (!n) throw new Error(`no "${name}" tab`); tapNode(n); await sleep(2500);
 };
 // finds a row by its words, scrolling down a little at a time on a short screen
-const tapRe = async (re, minY = 0.12) => {
-  for (let i = 0; i < 4; i++) {
+const tapRe = async (re, minY = 0.12, tries = 4) => {
+  for (let i = 0; i < tries; i++) {
     const n = nodesNow().find((x) => re.test(label(x)) && x.cy > H * minY && x.cy < H * 0.97 && x.w > 0);
     if (n) { tapNode(n); await sleep(2500); return; }
     sh(`input swipe ${W / 2} ${H * 0.7} ${W / 2} ${H * 0.35} 400`); await sleep(1200);
@@ -183,6 +183,27 @@ const steps = {
   'playlist-edit': async () => { await lib(/Late Night Drive/); await tapRe(/^Edit$/, 0.1); },
   favourites: () => lib(/^Favourites/),
   downloads: () => lib(/^Offline/),
+  // the owner's crash (14 Dec, 1f0): Radio's search, then tap a station; the crash log goes to radio-crash.txt next to the shots
+  'radio-search': async () => {
+    sh('logcat -c', { quiet: true });
+    await fresh(); await tab('Home');
+    // the Radio row's See all (Live radio is the last card of a sideways row, off the screen)
+    let go = null;
+    for (let i = 0; i < 14 && !go; i++) {
+      const u = nodesNow(), h = u.find((x) => label(x) === 'Radio' && x.cy > H * 0.12 && x.cy < H * 0.9);
+      go = h && u.find((x) => label(x) === 'See all' && Math.abs(x.cy - h.cy) < 80);
+      if (!go) { sh(`input swipe ${W / 2} ${H * 0.7} ${W / 2} ${H * 0.35} 400`); await sleep(1200); }
+    }
+    if (!go) throw new Error('no Radio row on Home');
+    tapNode(go); await sleep(3000);
+    const f = nodesNow().find((n) => /EditText/.test(n.cls)); if (f) { tapNode(f); await sleep(600); }
+    typeText('kiss'); await sleep(6000); key('KEYCODE_BACK'); await sleep(1500);
+    try { await tapRe(/^Play /, 0.2); } catch (e) { console.log('radio-search: no station row: ' + e.message); }
+    await sleep(6000);
+    const log = sh('logcat -d -b crash', { quiet: true }) ?? '';
+    (await import('node:fs')).writeFileSync((await import('node:path')).join(process.env.TEMP || '.', 'radio-crash.txt'), log);
+    console.log('radio-search: crash log ' + (log.trim() ? 'HAS ' + log.split('\n').length + ' lines' : 'empty'));
+  },
   // the server's download log (the web's Downloads page): Settings, down to "Download log"
   'download-log': async () => {
     await fresh(); await tab('Settings');

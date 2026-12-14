@@ -103,3 +103,11 @@ html.pc-past .pc-bar { visibility: visible; opacity: 1; transform: none; transit
 html body .topbar .pc-bar .cover.pc-mini, html body .topbar .pc-bar .pc-mini { width: 36px !important; height: 36px !important; min-width: 0; flex: 0 0 36px !important; border-radius: 8px !important; }
 /* the phone's solid ground slides in with the bar, so the page doesn't show through it */
 html.pc-past body .topbar { background: color-mix(in srgb, var(--bg, #1c1714) 96%, transparent); transition: background .28s var(--m-ease, ease); }
+
+/* phone width: no A-Z strip down the side of a long list (owner, 13 Dec, 1b7: "remvoe the a-z on web phone size and macth it to phoens enw one");
+   the rows take the width back */
+@media (max-width: 760px) {
+  html body .az-rail { display: none !important; }
+  html body .content:has(.az-rail) { padding-right: clamp(16px, 4vw, 44px) !important; }
+  html body main.content:has(.az-rail) .tracks { padding-right: 0 !important; }
+}

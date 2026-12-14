@@ -164,3 +164,32 @@ test('Radio rework: one search box, sections in order, a search offers a live st
   await expect(page.getByTestId('radio-make-result').locator('.radio-tile')).toHaveAttribute('href', '/radio/station/lab');
   await expect(page.getByRole('heading', { name: 'Mixes for you' })).toHaveCount(0);
 });
+
+// (owner, 14 Dec: "…": the stall guard tore down a station still filling up, and a reconnect queued then went ahead
+// just after the sound had started)
+test('live radio plays on without reconnecting', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.addInitScript(() => {
+    (window as any).__ev = [];
+    const t0 = performance.now();
+    const orig = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      if (!(this as any).__hooked) { (this as any).__hooked = 1;
+        for (const ev of ['waiting', 'stalled', 'ended', 'error', 'emptied', 'loadstart', 'playing', 'pause', 'abort'])
+          this.addEventListener(ev, () => (window as any).__ev.push(Math.round((performance.now() - t0) / 100) / 10 + 's ' + ev + ' ' + (this.src || '').replace(/^.*\/api\//, '')));
+      }
+      return orig.call(this);
+    };
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.goto('/radio');
+  const live = page.getByRole('list', { name: 'Live stations' });
+  await expect(live).toBeVisible({ timeout: 20_000 });
+  await live.getByRole('button', { name: 'Play Lab FM London' }).click();
+  await page.getByRole('button', { name: 'Open Now Playing' }).click();
+  await page.waitForTimeout(80_000);
+  const ev: string[] = await page.evaluate(() => (window as any).__ev);
+  expect(ev.some(e => e.includes(' playing ')), ev.join('\n')).toBe(true);
+  expect(ev.filter(e => e.includes(' loadstart ')), ev.join('\n')).toHaveLength(1);
+});

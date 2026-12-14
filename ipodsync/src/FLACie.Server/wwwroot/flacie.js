@@ -150,7 +150,7 @@ window.flacie = (() => {
   // and no earlier second to go back to. A drop, an end or a long stall reconnects to what is on air now (1 s, 2 s, 4 s ... up to 8 s apart, never
   // skipped); playing again after a pause joins it live, not where it stopped, so every device hears the same moment.
   const isLive = src => typeof src === "string" && src.includes("/api/radio/live/");
-  let liveTries = 0, liveTimer = 0, livePausedAt = 0, liveStall = 0;
+  let liveTries = 0, liveTimer = 0, livePausedAt = 0, liveStall = 0, livePlayed = false;
   const liveBase = src => { const u = new URL(src, location.href); u.searchParams.delete("r"); return u; };
   const liveReconnect = (why) => {
     const src = audio.src;
@@ -160,11 +160,14 @@ window.flacie = (() => {
     liveTimer = setTimeout(() => {
       liveTimer = 0;
       if (audio.src !== src) return;
+      livePlayed = false;
       const u = liveBase(src); u.searchParams.set("r", Date.now().toString(36));
       audio.src = u.toString(); audio.play().catch(() => { });
     }, why === "resume" ? 0 : wait);
   };
-  audio.addEventListener("playing", () => { liveTries = 0; clearTimeout(liveStall); root.classList.remove("live-reconnecting"); });
+  // sound again: a reconnect still waiting to happen is called off (owner, 14 Dec: "…": one queued during a slow start
+  // went ahead a moment after the station had begun, and cut it)
+  audio.addEventListener("playing", () => { liveTries = 0; livePlayed = true; clearTimeout(liveStall); clearTimeout(liveTimer); liveTimer = 0; root.classList.remove("live-reconnecting"); });
   audio.addEventListener("pause", () => { if (isLive(audio.src)) livePausedAt = performance.now(); });
   audio.addEventListener("play", () => {
     if (isLive(audio.src) && livePausedAt && performance.now() - livePausedAt > 1500) { livePausedAt = 0; liveTries = 0; liveReconnect("resume"); }
@@ -172,7 +175,9 @@ window.flacie = (() => {
   audio.addEventListener("waiting", () => {
     if (!isLive(audio.src)) return;
     clearTimeout(liveStall);
-    liveStall = setTimeout(() => { if (isLive(audio.src) && !audio.paused && audio.readyState < 3) liveReconnect("stall"); }, 8000);
+    // stuck means the sound has stopped moving: 8 s once a station has played, 25 s for its first start (some take a while to fill up)
+    const at = audio.currentTime, src = audio.src;
+    liveStall = setTimeout(() => { if (audio.src === src && !audio.paused && audio.currentTime <= at + 0.5) liveReconnect("stall"); }, livePlayed ? 8000 : 25000);
   });
   audio.addEventListener("ended", () => { if (isLive(audio.src)) { liveReconnect("ended"); return; } send("OnEnded"); });
   // buffering: the play button shows a spinner (html.buffering) from the moment a song is asked for until it has data to play
@@ -1185,6 +1190,12 @@ window.flacie = (() => {
       };
       if (wasPlaying) ramp(true, go); else go();
     },
+    // live radio: the song on air changes with no new load; the mini player, the lock screen and the tab follow it (owner, 14 Dec: "…": it kept the station's name and a broken picture while Now Playing showed the song)
+    nowMeta(title, artist, art) {
+      pip.meta(title, artist, art);
+      if ("mediaSession" in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title, artist, artwork: art ? [{ src: art, sizes: "500x500", type: "image/jpeg" }] : [] });
+      document.title = title ? `${title} · ${artist}` : "FLACie";
+    },
     load(ref, url, title, artist, album, art, autoplay, dur, startAt, nextUrl) {
       dotnet = ref;
       swapMatch = 1; swapGain = 1;
@@ -1193,6 +1204,7 @@ window.flacie = (() => {
       document.title = title ? `${title} · ${artist}` : "FLACie";
       const open = () => {
         pendingLoad = 0;
+        livePlayed = false;
         audio.src = url;
         if (autoplay) buffering(true);
         if (startAt > 0) audio.addEventListener("loadedmetadata", () => { selfSeek = true; audio.currentTime = startAt; }, { once: true });

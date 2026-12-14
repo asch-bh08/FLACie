@@ -80,6 +80,15 @@ public class SearchLayoutTests
         Assert.Equal(1, SearchLayout.CatalogTop("love is all around", null, ["Love Is All Around (Jk Donado Remix)", "Love Is All Around"], catalogArtists: ["jkdonado", "DJ BoBo"]));
     [Fact] public void A_remix_is_the_top_result_when_the_search_says_remix() =>
         Assert.Equal(0, SearchLayout.CatalogTop("love is all around remix", null, ["Love Is All Around (Jk Donado Remix)", "Love Is All Around"], catalogArtists: ["jkdonado", "DJ BoBo"]));
+    // owner, 13 Dec (1d1b): DJ BoBo's song in the library is filed under "25 Years - Greatest Hits": it shows with its own album, from the catalog
+    static Track Lib(string album, string aa = "DJ BoBo") => new("/m/x.flac", "Love Is All Around", "DJ BoBo", album, aa, 1, 1, 230_000, 2018, null, 0, TrackSource.Nas);
+    [Fact] public void A_song_on_a_greatest_hits_shows_its_own_album() =>
+        Assert.Equal("There Is a Party", SearchLayout.OriginalAlbum(Lib("25 Years - Greatest Hits"),
+            [new CatalogSong("DJ BoBo", "Love Is All Around", "25 Years - Greatest Hits", null, 0, 0, 0), new CatalogSong("DJ BoBo", "Love Is All Around", "There Is a Party", null, 0, 0, 0)]));
+    [Fact] public void A_song_on_its_own_album_keeps_it() =>
+        Assert.Null(SearchLayout.OriginalAlbum(Lib("There Is a Party"), [new CatalogSong("DJ BoBo", "Love Is All Around", "Other", null, 0, 0, 0)]));
+    [Fact] public void Another_artists_copy_is_never_taken_for_the_original() =>
+        Assert.Null(SearchLayout.OriginalAlbum(Lib("Greatest Hits"), [new CatalogSong("Wet Wet Wet", "Love Is All Around", "End of Part One", null, 0, 0, 0)]));
     [Fact] public void The_librarys_exact_song_stays_on_top() => Assert.Null(SearchLayout.CatalogTop("luxury", "Luxury", ["Luxury"]));
     // owner, 12 Dec ~23:15 ("is that really the top resutl?"): Rockin Moroccin's "You Got the Love" in the library beat the version people mean
     [Fact] public void An_obscure_library_cover_does_not_beat_the_best_known_version() =>

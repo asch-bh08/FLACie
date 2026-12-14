@@ -59,6 +59,17 @@ public static class SearchLayout
         @"[(\[\-]\s*[^()\[\]]*\b(remix|rmx|mix|edit|bootleg|rework|flip|vip|live|cover|acoustic|instrumental|karaoke|nightcore|sped\s*up|slowed)\b",
         System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
+    /// <summary>The album a song first came out on, when the library's copy sits on a compilation ("25 Years - Greatest Hits"; owner, 13 Dec, 1d1b):
+    /// the catalog's copy of the same recording, by the same artist, on an album that is not a compilation. Null when the library's album is its own,
+    /// or none is known. Only what is shown; the file and its tags are never changed.</summary>
+    public static string? OriginalAlbum(Track t, IEnumerable<CatalogSong> catalog)
+    {
+        if (!Matching.IsCompilation(t)) return null;
+        var key = CopyKey(t.Title, t.Artist);
+        return catalog.FirstOrDefault(c => c.Album.Length > 0 && CopyKey(c.Title, c.Artist) == key
+            && !Matching.IsCompilation(t with { Album = c.Album, AlbumArtist = c.Artist }))?.Album;
+    }
+
     /// <summary>A remix, live take, edit, cover or sped-up copy, by the label in its title.</summary>
     public static bool IsVersion(string title) => VersionLabel.IsMatch(title);
 

@@ -113,8 +113,8 @@ internal fun HomeTopDial(picks: List<InfinityItem>, lists: List<InfinityItem>, n
         onPick = { i -> val t = tileOf(i, lists); dialTile = t; picked = t },
         below = { cur, spin, spinning ->
             // the name, buttons and list start a little up into the circle's foot (the Home mockup, owner 14 Dec: "saving space"), but clear of the
-            // cover at the bottom of the ring: 64 dp put the name over it (owner, 15 Dec: "Clipping")
-            val pull = with(androidx.compose.ui.platform.LocalDensity.current) { 12.dp.roundToPx() }
+            // cover at the bottom of the ring: 64 dp put the name over it (owner, 15 Dec: "Clipping"); now 10 dp under the dial's count line
+            val pull = with(androidx.compose.ui.platform.LocalDensity.current) { (-10).dp.roundToPx() }   // (12 dp up still met the dial's count line: emulator, 15 Dec)
             Column(Modifier.layout { m, c -> val pl = m.measure(c); layout(pl.width, (pl.height - pull).coerceAtLeast(0)) { pl.place(0, -pull) } }) {
                 words(cur, spin, spinning)
             }

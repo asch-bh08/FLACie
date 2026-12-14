@@ -143,6 +143,8 @@ Read this first in every session, on either account. It is the one list. The det
   the "Playing now" card and the big song title at the top of Home, which take up room. Goes with 1k3 (phone Home).
 - [ ] **1k7** (owner, 15 Dec ~22:40): "whats left on the list and check if anythiongs been slitne chanegd or forgotton"
   So: list what's still open, and check tonight's changes for anything changed without being asked or anything missed.
+  DECISION (owner, 15 Dec ~22:50, on "Phone Home, Up next: I made it show every song and scroll, the same as the web's, with no Show more"): "no bro".
+  So: phone Home's Up next keeps Show more / even more / all. Reverted before any commit.
 - [x] **1k0** (no change: browser at 80% zoom) (owner, 14 Dec ~23:50, a shot of the web player bar): "aswell the button on the nowpalying bar loo msm aler comapre the last few oushes for silent changes"
   So: the player bar's buttons look smaller. Compare the last few pushes for silent changes to the bar and say what changed.
   Plus (owner, ~23:55): "evrything feels smaller"

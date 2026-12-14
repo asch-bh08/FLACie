@@ -46,6 +46,9 @@ class PlaybackService : MediaLibraryService() {
     private val repeatCommand = SessionCommand(CMD_REPEAT, Bundle.EMPTY)
     private val djCommand = SessionCommand(CMD_DJ, Bundle.EMPTY)
     private val talkCommand = SessionCommand(CMD_TALK, Bundle.EMPTY)
+    private val radioCommand = SessionCommand(CMD_RADIO, Bundle.EMPTY)
+    private val nextStationCommand = SessionCommand(CMD_NEXT_STATION, Bundle.EMPTY)
+    private val saveStationCommand = SessionCommand(CMD_SAVE_STATION, Bundle.EMPTY)
 
     /** "Talk to the DJ" from the car: the phone's recogniser (made on the main thread, where this all runs), the player, and the DJ's voice. */
     private val carMic: CarDjMic by lazy {
@@ -116,10 +119,10 @@ class PlaybackService : MediaLibraryService() {
         val md = MediaMetadata.Builder().setTitle(n.title).setIsBrowsable(n.browsable).setIsPlayable(n.playable && !(n.browsable && (n.grid || n.cover)))
             .setMediaType(if (n.browsable) MediaMetadata.MEDIA_TYPE_FOLDER_MIXED else MediaMetadata.MEDIA_TYPE_MUSIC)
         n.subtitle?.let { md.setSubtitle(it); if (!n.browsable) md.setArtist(it) }
-        (ArtProvider.uri(n.artKey) ?: n.icon?.let { android.net.Uri.parse("android.resource://$packageName/drawable/$it") })?.let { md.setArtworkUri(it) }
+        (CarArt.uri(n.artKey) ?: n.icon?.let { android.net.Uri.parse("android.resource://$packageName/drawable/$it") })?.let { md.setArtworkUri(it) }
         // what the car draws: this folder's contents as big covers or a list, the heading a row sits under, and a tick on a song kept on the phone
         val extras = Bundle()
-        if (n.browsable) { extras.putInt(STYLE_BROWSABLE, if (n.grid) STYLE_GRID else STYLE_LIST); extras.putInt(STYLE_PLAYABLE, STYLE_LIST) }
+        if (n.browsable) { extras.putInt(STYLE_BROWSABLE, if (n.grid) STYLE_GRID else STYLE_LIST); extras.putInt(STYLE_PLAYABLE, if (n.playGrid) STYLE_GRID else STYLE_LIST) }
         n.group?.let { extras.putString(STYLE_GROUP, it) }
         if (n.cover) extras.putInt(STYLE_SINGLE, STYLE_GRID)
         if (n.offline) extras.putLong(DOWNLOAD_STATUS, 2L)
@@ -136,7 +139,8 @@ class PlaybackService : MediaLibraryService() {
 
     private val library = object : MediaLibrarySession.Callback {
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
-            val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(favCommand).add(speedCommand).add(shuffleCommand).add(repeatCommand).add(djCommand).add(talkCommand).build()
+            val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(favCommand).add(speedCommand).add(shuffleCommand).add(repeatCommand).add(djCommand).add(talkCommand)
+                .add(radioCommand).add(nextStationCommand).add(saveStationCommand).build()
             // Android Auto connected: the DJ's "Where" is now the car, and its button goes on the car's screen (see layout)
             if (isCar(session, controller)) main.post { countCars(); refreshLayout(force = true) }
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session).setAvailableSessionCommands(commands).setCustomLayout(layout()).build()
@@ -159,6 +163,15 @@ class PlaybackService : MediaLibraryService() {
                     CMD_DJ -> if (!app.player.djAvailable) false.also { app.player.carNote("The DJ needs FLACie Web: sign in on the phone") }
                         else { val on = app.player.flipDj(); app.player.carNote(CarActions.djName(on)); true }
                     CMD_TALK -> { carMic.press(); true }
+                    // the song plays on and a mix of its artist follows it (owner, 13 Dec, queue 1d0)
+                    CMD_RADIO -> app.player.current?.takeIf { !com.ipodemu.library.LiveRadio.isLive(it) }?.let { t ->
+                        app.player.carNote("Starting radio from “${t.title}”…")
+                        io.execute { CarRadio.startFrom(app, t) }; true
+                    } ?: false.also { app.player.carNote("Play a song first, then start radio from it") }
+                    CMD_NEXT_STATION -> { app.player.next(); true }
+                    CMD_SAVE_STATION -> app.player.current?.let(com.ipodemu.library.LiveRadio::stationOf)?.let { st ->
+                        val on = CarRadio.toggleSaved(app, st); app.player.carNote(if (on) "${st.name} saved to Your stations" else "${st.name} taken off Your stations"); true
+                    } ?: false.also { app.player.carNote("Couldn't tell which station this is") }
                     else -> false
                 }
             } catch (e: Exception) {
@@ -180,7 +193,8 @@ class PlaybackService : MediaLibraryService() {
                 val nodes = BrowseTree.children(parentId, page, pageSize, AppBrowseSource(app))
                 opened.add(parentId)
                 // the covers of this page are fetched in the background, so the next look finds them
-                app.art.warmAround(nodes.mapNotNull { it.artKey }, emptyList())
+                // (a station's logo from the web comes through ArtProvider's own fetch, not the library's covers)
+                app.art.warmAround(nodes.mapNotNull { it.artKey?.takeIf { k -> !k.startsWith("http", ignoreCase = true) } }, emptyList())
                 LibraryResult.ofItemList(ImmutableList.copyOf(nodes.map(::nodeItem)), params)
             }
 
@@ -296,16 +310,17 @@ class PlaybackService : MediaLibraryService() {
         val carDj = car && app.player.djAvailable
         // only for audiobooks, podcasts and long items (or to get back to 1x): a stray tap on it in a pocket left songs at 1.75x (owner, 1 Nov)
         val speedButton = app.player.current?.let { SpeedPolicy.speedButton(it.genre, it.durationMs, speed) } == true
+        val live = app.player.liveNow
         fun button(name: String, icon: Int, cmd: SessionCommand) = CommandButton.Builder().setDisplayName(name).setIconResId(icon).setSessionCommand(cmd).build()
         // by R, not by looking the name up, so the shrinker keeps every one
         fun drawable(name: String) = when (name) {
             "ic_car_heart_on" -> R.drawable.ic_car_heart_on; "ic_car_heart" -> R.drawable.ic_car_heart
             "ic_car_shuffle_on" -> R.drawable.ic_car_shuffle_on; "ic_car_shuffle_off" -> R.drawable.ic_car_shuffle_off
             "ic_car_repeat" -> R.drawable.ic_car_repeat; "ic_car_repeat_one" -> R.drawable.ic_car_repeat_one; "ic_car_repeat_off" -> R.drawable.ic_car_repeat_off
-            "ic_car_dj_on" -> R.drawable.ic_car_dj_on; else -> R.drawable.ic_car_dj_off
+            "ic_car_dj_on" -> R.drawable.ic_car_dj_on; "ic_car_star_on" -> R.drawable.ic_car_star_on; "ic_car_star" -> R.drawable.ic_car_star; else -> R.drawable.ic_car_dj_off
         }
         // in the car: large simple icons that change with the state, and names that say it ("Shuffle: on"), the most used first ([CarActions]; owner, 26 Nov)
-        val buttons = CarActions.order(car, carDj, speedButton).map { id ->
+        val buttons = CarActions.order(car, carDj, speedButton, live).map { id ->
             when (id) {
                 CarActions.Id.TALK -> carMic.let { m ->
                     button(when { m.state == CarDjMic.State.LISTENING -> "Listening… tap to stop"; m.state == CarDjMic.State.THINKING -> "Working… tap to cancel"; m.conversing -> "Talking with the DJ"; else -> "Talk to the DJ" },
@@ -318,6 +333,9 @@ class PlaybackService : MediaLibraryService() {
                 CarActions.Id.REPEAT -> app.prefs.repeat.let { r -> button(CarActions.repeatName(r), if (car) drawable(CarActions.repeatIcon(r))
                     else when (r) { RepeatCycle.ALL -> R.drawable.ic_repeat; RepeatCycle.ONE -> R.drawable.ic_repeat_one; else -> R.drawable.ic_repeat_off }, repeatCommand) }
                 CarActions.Id.SPEED -> button("Speed " + SpeedPolicy.label(speed), R.drawable.ic_speed, speedCommand)
+                CarActions.Id.RADIO -> button(CarActions.RADIO_NAME, R.drawable.ic_car_radio, radioCommand)
+                CarActions.Id.NEXT_STATION -> button(CarActions.NEXT_STATION_NAME, R.drawable.ic_car_next_station, nextStationCommand)
+                CarActions.Id.SAVE_STATION -> CarRadio.isSaved(app).let { on -> button(CarActions.saveStationName(on), drawable(if (on) "ic_car_star_on" else "ic_car_star"), saveStationCommand) }
             }
         }
         return ImmutableList.copyOf(buttons)
@@ -331,7 +349,7 @@ class PlaybackService : MediaLibraryService() {
         val s = session ?: return
         val app = App.of(this)
         val key = (app.player.current?.path ?: "") + "|" + isFavorite(app) + "|" + app.player.speed + "|" + app.prefs.shuffle + "|" + app.prefs.repeat +
-            "|" + app.player.carControllers + "|" + app.player.djAvailable + "|" + app.player.djOn + "|" + (if (app.player.carControllers > 0) carMic.state.name + carMic.conversing else "")
+            "|" + app.player.carControllers + "|" + app.player.liveNow + "|" + CarRadio.isSaved(app) + "|" + app.player.djAvailable + "|" + app.player.djOn + "|" + (if (app.player.carControllers > 0) carMic.state.name + carMic.conversing else "")
         if (!force && key == lastLayoutKey) return
         lastLayoutKey = key
         s.setCustomLayout(layout())
@@ -368,6 +386,9 @@ class PlaybackService : MediaLibraryService() {
         const val CMD_REPEAT = "com.ipodemu.REPEAT"
         const val CMD_DJ = "com.ipodemu.DJ"
         const val CMD_TALK = "com.ipodemu.TALK"
+        const val CMD_RADIO = "com.ipodemu.RADIO"
+        const val CMD_NEXT_STATION = "com.ipodemu.NEXT_STATION"
+        const val CMD_SAVE_STATION = "com.ipodemu.SAVE_STATION"
         /** Android Auto's package: its media browser is the car. */
         private const val GEARHEAD = "com.google.android.projection.gearhead"
         // Android Auto's content-style hints (the keys of androidx.media.utils.MediaConstants)

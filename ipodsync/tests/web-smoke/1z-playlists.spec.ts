@@ -62,13 +62,13 @@ for (const [name, size] of [['phone', { width: 390, height: 844 }], ['pc', { wid
       const hero = page.locator('.pl-hero');
       await expect(hero).toBeVisible();
       const t = hero.locator('h1');
-      // the new look (mockup 14, owner 4 Dec): the name in the bold sans (the old look's serif is in Settings > New looks)
-      expect(await font(t)).toContain('Archivo');
-      expect(Number(await t.evaluate((e) => getComputedStyle(e).fontWeight))).toBeGreaterThanOrEqual(700);
+      // option C (queue 1b1, owner 13 Dec: the web like the phone's pages): the name in the serif, its last word in italics, as the phone app
+      expect(await font(t)).toContain('Instrument Serif');
       const words = (await t.innerText()).trim().split(/\s+/);
       expect((await t.locator('i').innerText()).trim()).toBe(words[words.length - 1]);
       expect(await font(hero.locator('.pl-facts'))).toContain('DM Mono');
-      expect(await radius(hero.locator('.cover').first())).toBeGreaterThanOrEqual(14);
+      // (on a phone the cover runs edge to edge under the top bar, square: option C)
+      if (name !== 'phone') expect(await radius(hero.locator('.cover').first())).toBeGreaterThanOrEqual(14);
       const play = hero.getByRole('button', { name: 'Play', exact: true });
       expect(await radius(play)).toBeGreaterThanOrEqual(14);
       expect((await play.boundingBox())!.height).toBeGreaterThanOrEqual(48);
@@ -78,12 +78,9 @@ for (const [name, size] of [['phone', { width: 390, height: 844 }], ['pc', { wid
       // the Devices look (owner, 26 Nov): the songs on a rounded card, the quieter actions as outlined round buttons, and calm tags: no file format
       // or source on every row (only Hi-Res and Streaming show), every tag the same outlined round pill
       const list = page.locator('.pl-main > ol.tracks');
-      // on a phone the songs start on the first screen: a small cover beside the name, not a big cover over it (owner, 26 Nov)
-      if (name === 'phone') {
-        expect((await list.locator('.track').first().boundingBox())!.y).toBeLessThan(size.height * .6);
-        await page.screenshot({ path: `test-results/shots/playlist-page-${name}.png` });
-      }
-      expect(await radius(list)).toBeGreaterThanOrEqual(20);
+      // option C (queue 1b1; 0z "C Big cover, sticky header"): the cover big at the top and the songs edge to edge, no card round them
+      if (name === 'phone') await page.screenshot({ path: `test-results/shots/playlist-page-${name}.png` });
+      expect(await list.evaluate((e) => getComputedStyle(e).boxShadow)).toBe('none');
       // Share is an icon beside Play and Shuffle (owner, 28 Nov: "no labels on the obvious stuff"), round, with no word; the row under it keeps its words
       const share = hero.getByRole('button', { name: 'Share' });
       expect(await share.evaluate((e) => e.closest('.pl-tools') === null && e.textContent!.trim() === '')).toBe(true);

@@ -1,0 +1,57 @@
+/* Option C on the web (queue 1b1, owner 13 Dec: "web needs a redo"; 0z: "C Big cover, sticky header"), as the phone's FullPageUi:
+   no card, box or rim round the header or the songs; the cover big; the facts as one line; ONE button set: Play a 132 x 48 pill with its word,
+   every other action a 48 px rounded square (radius 14, owner 1c0), icons only. Scoped to html:not(.old-playlist) body .pl-page.page-c so other pages keep their look. */
+
+/* no card */
+html:not(.old-playlist) body .pl-page.page-c .pl-hero { background: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; padding: 0 0 8px !important; overflow: visible; }
+html:not(.old-playlist) body .pl-page.page-c .pl-wash { display: none; }
+html:not(.old-playlist) body .pl-page.page-c .pl-stats { display: none !important; }
+html:not(.old-playlist) body .pl-page.page-c .pl-hero h1 { font-family: var(--serif, 'Instrument Serif', serif); font-weight: 400; }
+
+/* the facts as one line (the stat tiles' numbers are in it), the text stacked: eyebrow, title, facts, buttons */
+html:not(.old-playlist) body .pl-page.page-c .pl-hero .pl-facts { display: block !important; margin: 0 0 14px; font: 500 13px/1.4 var(--mono, 'DM Mono', monospace); color: var(--ink-2, var(--dim)); }
+html:not(.old-playlist) body .pl-page.page-c .pl-hero .pl-hero-text { display: block !important; min-width: 0; flex: 1 1 auto; }
+html:not(.old-playlist) body .pl-page.page-c .pl-hero h1 i { font-style: italic !important; }
+
+/* the buttons */
+html:not(.old-playlist) body .pl-page.page-c .pl-hero .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+html:not(.old-playlist) body .pl-page.page-c .pl-hero .chips .btn, html:not(.old-playlist) body .pl-page.page-c .pl-hero .pl-tools .btn { flex: 0 0 auto !important; }
+html:not(.old-playlist) body .pl-page.page-c .pl-hero .pl-play { display: inline-flex !important; align-items: center; justify-content: center; gap: 8px; width: 132px !important; height: 48px !important; padding: 0 !important;
+  border-radius: 999px !important; background: var(--np-accent) !important; color: var(--np-accent-fg, #1a120c) !important; font: 700 16px/1 var(--sans); }
+html:not(.old-playlist) body .pl-page.page-c .pl-hero .pl-play .icon { width: 22px; height: 22px; }
+html:not(.old-playlist) body .pl-page.page-c .pl-hero .pl-shuffle, html:not(.old-playlist) body .pl-page.page-c .pl-hero .pl-icon, html:not(.old-playlist) body .pl-page.page-c .pl-hero .pl-tool { display: inline-flex !important; align-items: center; justify-content: center;
+  width: 48px !important; min-width: 48px; height: 48px !important; min-height: 48px; padding: 0 !important; border-radius: 14px !important; gap: 0 !important;
+  background: color-mix(in srgb, var(--ink) 12%, transparent) !important; border: 0 !important; color: var(--ink) !important; flex-direction: row !important; }
+html:not(.old-playlist) body .pl-page.page-c .pl-hero [data-word]::after { content: none !important; }
+html:not(.old-playlist) body .pl-page.page-c .pl-hero .pl-tools { display: contents; }
+html:not(.old-playlist) body .pl-page.page-c .pl-hero .pl-more-slot { position: relative; width: auto; }
+html:not(.old-playlist) body .pl-page.page-c .pl-hero .pl-dj.set.on { background: color-mix(in srgb, var(--np-accent) 30%, transparent) !important; }
+html:not(.old-playlist) body .pl-page.page-c .pl-hero .pl-dj.set.off { opacity: .55; }
+
+/* the songs edge to edge: no box round them */
+html:not(.old-playlist) body .pl-page.page-c .pl-main > ol.tracks:has(> li) { border: 0 !important; background: none !important; box-shadow: none !important; padding: 0 !important; border-radius: 0 !important; }
+
+/* a PC: the cover big at the left of the title, no card behind them */
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
+  html:not(.old-playlist) body .pl-page.page-c .pl-hero { display: flex !important; flex-wrap: nowrap !important; align-items: flex-end; gap: 32px; }
+  html:not(.old-playlist) body .pl-page.page-c .pl-hero .pl-cover, html:not(.old-playlist) body .pl-page.page-c .pl-hero .pl-mosaic { width: 240px !important; height: 240px !important; flex: 0 0 240px; border-radius: 16px; }
+  html:not(.old-playlist) body .pl-page.page-c .pl-hero h1 { font-size: clamp(44px, 5vw, 76px); line-height: 1; margin: 4px 0 10px; }
+}
+
+/* a phone: the cover fills the top edge to edge and fades into the page, the title under it (the phone app's look) */
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
+  html:not(.old-playlist) body .pl-page.page-c .pl-hero { display: block !important; margin-top: calc(-1 * var(--top, 64px) - 16px); }
+  html:not(.old-playlist) body .pl-page.page-c .pl-hero .pl-cover, html:not(.old-playlist) body .pl-page.page-c .pl-hero .pl-mosaic { display: block; width: calc(100% + 32px) !important; height: auto !important; aspect-ratio: 1; max-height: 62dvh;
+    margin: 0 -16px 12px; border-radius: 0 !important; -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
+  html:not(.old-playlist) body .pl-page.page-c .pl-hero .pl-mosaic ~ .pl-cover { display: none; }
+  html:not(.old-playlist) body .pl-page.page-c .pl-hero .pl-cover img, html:not(.old-playlist) body .pl-page.page-c .pl-hero .pl-mosaic .cover, html:not(.old-playlist) body .pl-page.page-c .pl-hero .pl-mosaic img { border-radius: 0 !important; }
+  html:not(.old-playlist) body .pl-page.page-c .pl-hero h1 { font-size: 40px; line-height: 1.05; margin: 2px 0 8px; overflow-wrap: anywhere; }
+  html:not(.old-playlist) body .pl-page.page-c .pl-hero .chips { gap: 12px; }
+}
+/* (orbit.css's ".chips > :is(.pl-shuffle, .pl-icon)" let them shrink to their icon: the phone's 48 px squares win here) */
+html:not(.old-playlist) body .pl-page.page-c .pl-hero .chips > .btn:not(.pl-play) { width: 48px !important; min-width: 48px !important; flex: 0 0 48px !important; }
+/* a phone: Play gives a little so the phone's set fits on one line at 360 and 390 (Play, Shuffle, Share, Edit, the DJ) */
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
+  html:not(.old-playlist) body .pl-page.page-c .pl-hero .chips { gap: 8px; flex-wrap: wrap; }
+  html:not(.old-playlist) body .pl-page.page-c .pl-hero .chips > .pl-play { width: auto !important; min-width: 96px; max-width: 132px !important; flex: 1 1 96px !important; }
+}

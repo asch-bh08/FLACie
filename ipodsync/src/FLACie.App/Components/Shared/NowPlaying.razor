@@ -437,10 +437,10 @@
     }
 
     // the "..." menu: closes on a click anywhere outside it or Escape (flacie.watchOutside calls Dismiss)
-    bool more, plOpen, nopeOpen, djOpen, opts, soundOpen, eqOpen; string moreAt = "w";
+    bool more, plOpen, nopeOpen, djOpen, remixOpen, opts, soundOpen, eqOpen; string moreAt = "w";
     // one sub-menu open at a time, so the menu never grows past the screen
     bool rateOpen, speedOpen, sleepOpen;
-    void Sub(ref bool which) { var was = which; plOpen = nopeOpen = djOpen = rateOpen = speedOpen = sleepOpen = soundOpen = eqOpen = false; which = !was; }
+    void Sub(ref bool which) { var was = which; plOpen = nopeOpen = djOpen = remixOpen = rateOpen = speedOpen = sleepOpen = soundOpen = eqOpen = false; which = !was; }
     async Task Sleep(Task work) { await work; CloseMore(); }
     [Inject] JellyfinClient RateJf { get; set; } = default!;
     // as RatingMenu: kept in the profile and written to Jellyfin when the song is a Jellyfin one (best effort)
@@ -452,7 +452,7 @@
     [JSInvokable] public void Dismiss() => InvokeAsync(() => { CloseMore(); StateHasChanged(); });
     async Task ToggleMore(string at)
     {
-        more = !(more && moreAt == at); moreAt = at; plOpen = nopeOpen = djOpen = rateOpen = speedOpen = sleepOpen = false;
+        more = !(more && moreAt == at); moreAt = at; plOpen = nopeOpen = djOpen = remixOpen = rateOpen = speedOpen = sleepOpen = false;
         if (more && self is not null) { try { await Js.InvokeVoidAsync("flacie.watchOutside", ".np-more." + at, self); } catch (Exception) { } }
         else { try { await Js.InvokeVoidAsync("flacie.unwatchOutside"); } catch (Exception) { } }
     }
@@ -597,6 +597,12 @@
                 {
                     <button role="menuitem" class="has-sub" aria-expanded="@(djOpen ? "true" : "false")" @onclick="() => Sub(ref djOpen)"><Icon Name="dj" Size="20" />The DJ and this song… <span aria-hidden="true" class="chev">›</span></button>
                     @if (djOpen) { <DjSongMenu Player="Player" Session="Session" Song="t" OnDone="CloseMore" /> }
+                }
+                @* the remix studio, as in a song row's menu (owner, 13 Dec, 1b0: "where is the remix?") *@
+                @if (Services.GetService(typeof(IRemix)) is IRemix rx && rx.CanMake(Session, t))
+                {
+                    <button role="menuitem" class="has-sub" aria-expanded="@(remixOpen ? "true" : "false")" @onclick="() => Sub(ref remixOpen)"><Icon Name="sliders" Size="20" />Make a version… <span aria-hidden="true" class="chev">›</span></button>
+                    @if (remixOpen) { <RemixMenu Remix="rx" Session="Session" Player="Player" Song="t" OnDone="CloseMore" /> }
                 }
                 <small class="nps-label">Playback</small>
                 <button role="menuitem" class="has-sub" aria-expanded="@(speedOpen ? "true" : "false")" @onclick="() => Sub(ref speedOpen)"><Icon Name="gauge" Size="20" />Speed <small class="menu-val">@SpeedPolicy.Label(Player.Speed)</small> <span aria-hidden="true" class="chev">›</span></button>

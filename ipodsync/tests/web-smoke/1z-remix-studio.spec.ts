@@ -32,6 +32,23 @@ test.describe('remix studio', () => {
     expect(styles.styles.map((s: { id: string }) => s.id)).toEqual(['bass', 'slowed', 'deeper', 'sped']);
   });
 
+  // owner, 13 Dec (1b0, a shot of the Now Playing menu): "where is the remix?": the playing song's menu has it too
+  test('the Now Playing menu has "Make a version…" too', async ({ page }) => {
+    await signIn(page);
+    await page.setViewportSize({ width: 1280, height: 1000 });
+    await page.goto('/artist/Hires%20Lab');
+    await page.getByRole('link', { name: /Lab Album/ }).first().click();
+    await page.locator('.tracks .track-main').first().click();
+    await expect(page.locator('.player')).toBeVisible({ timeout: 20_000 });
+    await page.getByRole('button', { name: 'Open Now Playing' }).click();
+    await page.getByRole('button', { name: 'More options' }).first().click();
+    const menu = page.getByRole('menu', { name: 'More for this song' });
+    const item = menu.getByRole('menuitem', { name: /Make a version/ });
+    await expect(item).toBeVisible();
+    await item.click();
+    await expect(menu.locator('.remix-style')).toHaveCount(4);
+  });
+
   test('a song menu has "Make a version…": the styles, each with Preview and Make', async ({ page }) => {
     await signIn(page);
     await page.setViewportSize({ width: 1280, height: 1000 });

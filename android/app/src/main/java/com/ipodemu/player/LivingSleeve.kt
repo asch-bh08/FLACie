@@ -633,9 +633,10 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
             SignalLine(snap, size = 13f)
         }
         val heartShape = RoundedCornerShape(Kit.rButtonSmall)
-        // live: the star saves the station to Your stations instead of a heart for a song
+        // live: the heart opens a little sheet, the song on air or the station (owner, 14 Dec), as on the web
         val station = if (live) com.ipodemu.library.LiveRadio.stationOf(t) else null
-        if (station != null) StationStar(station, p.toneFg.value, Modifier.clip(heartShape).drawBehind { drawRect(p.tone.value) })
+        if (station != null) LiveHeart(station, app.player.onAir?.takeIf { app.player.onAirPath == t.path }, p.toneFg.value, p.main.value,
+            Modifier.clip(heartShape).drawBehind { drawRect(p.tone.value) })
         else if (!live) Box(
             Modifier.size(Kit.sizes(false).icon).clip(heartShape).drawBehind { drawRect(p.tone.value) }.focusRing(heartShape)
                 .semantics { contentDescription = if (fav) "Remove from favourites" else "Add to favourites"; role = Role.Button }.clickable { app.userData.toggleFavorite(t) },

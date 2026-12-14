@@ -392,6 +392,8 @@ class FlacieWebClient(private val prefs: Prefs) {
         return (0 until (a?.length() ?: 0)).map { a!!.getString(it) } to o.optString("near").takeIf { it.isNotEmpty() && !o.isNull("near") }
     }
     fun radioSaved(): List<LiveRadio.Station> = LiveRadio.parseStations(send("/api/radio/saved", "GET"))
+    /** The account's most played live stations, most first (owner, 14 Dec: "…"). */
+    fun radioFrequent(): List<LiveRadio.Station> = LiveRadio.parseStations(send("/api/radio/frequent", "GET"))
     fun setRadioSaved(id: String, on: Boolean) { once("/api/radio/saved/" + java.net.URLEncoder.encode(id, "UTF-8") + "?on=$on", "POST", "") }
     fun radioNow(id: String): LiveRadio.OnAir? = LiveRadio.parseNow(once("/api/radio/live/" + java.net.URLEncoder.encode(id, "UTF-8") + "/now", "GET", null))
 }

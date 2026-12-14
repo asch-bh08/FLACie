@@ -185,6 +185,9 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
     }
     // Your stations: the phone's copy at once, the server's behind it
     LaunchedEffect(Unit) { SavedStations.load(app) }
+    // the stations you go back to most (owner, 14 Dec: "…"), from the server
+    LaunchedEffect(Unit) { FrequentStations.load(app) }
+    val frequent = FrequentStations.list
     // a station plays like a radio: the list it is in becomes the queue, so Next and Previous change station (owner, 13 Dec)
     fun playStation(list: List<LiveRadio.Station>, st: LiveRadio.Station) {
         val url = if (web.available) app.prefs.flacieWebUrl else ""
@@ -254,6 +257,10 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
                 head("saved-h", "Your stations", "Live stations you saved. Next and Previous change between them.")
                 cards("saved-", saved, saved)
             }
+            if (frequent.isNotEmpty()) {
+                head("freq-h", "Frequently played", null)
+                cards("freq-", frequent, frequent)
+            }
             // local radio for a region (owner, 13 Dec: "…")
             if (regions.isNotEmpty()) {
                 head("local-h", "Local radio" + if (region.isNotEmpty()) " · $region" else "", if (region.isEmpty()) "Pick your area, or tap Near me, for the stations where you live." else null)
@@ -320,7 +327,7 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
 
 /** A popular live station as a big square card: its logo large on a glow of its colour, its name and country under it; ON AIR while it plays. */
 @Composable
-private fun PopularStationCard(st: LiveRadio.Station, snap: PlayerSnap, modifier: Modifier, onPlay: () -> Unit) {
+internal fun PopularStationCard(st: LiveRadio.Station, snap: PlayerSnap, modifier: Modifier, onPlay: () -> Unit) {
     val sc = LocalScheme.current
     val on = snap.track?.let { LiveRadio.isLive(it) && (LiveRadio.idOf(it.path) == st.id || it.path == st.url) } == true
     Column(modifier.semantics { contentDescription = "Play ${st.name}" }.clickable { onPlay() }, verticalArrangement = Arrangement.spacedBy(4.dp)) {

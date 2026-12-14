@@ -300,6 +300,9 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
         // the account's saved live stations (the phone's "Your stations"); POST ?on=1|0 saves or takes off one it has listed
         app.MapGet("/api/radio/saved", async (HttpContext ctx, SessionStore store, JellyfinClient jf, RadioService radio) =>
             await ApiEndpoints.CallerAsync(ctx, store, jf) is { } s ? Results.Json(radio.SavedFor(s)) : Results.Unauthorized());
+        // the account's most played live stations (the phone's "Frequently played"; owner, 14 Dec)
+        app.MapGet("/api/radio/frequent", async (HttpContext ctx, SessionStore store, JellyfinClient jf, RadioService radio) =>
+            await ApiEndpoints.CallerAsync(ctx, store, jf) is { } s ? Results.Json(radio.FrequentFor(s, 12)) : Results.Unauthorized());
         app.MapPost("/api/radio/saved/{id}", async (HttpContext ctx, string id, bool on, SessionStore store, JellyfinClient jf, RadioService radio) =>
         {
             if (await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } s) return Results.Unauthorized();

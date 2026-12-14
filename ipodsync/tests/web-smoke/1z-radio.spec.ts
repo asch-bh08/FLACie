@@ -296,3 +296,18 @@ test('a played station leads the Radio row on Home', async ({ page }) => {
   await row.scrollIntoViewIfNeeded();
   await row.screenshot({ path: 'test-results/home-radio-row.png' });
 });
+
+// the phone's Frequently played comes from the server (owner, 14 Dec: "…")
+test('the server lists your most played stations for the phone', async ({ page }) => {
+  test.setTimeout(90_000);
+  await signIn(page);
+  await page.goto('/radio');
+  const live = page.getByRole('list', { name: 'Live stations' });
+  await expect(live).toBeVisible({ timeout: 20_000 });
+  await live.getByRole('button', { name: 'Play Lab Jazz UK' }).click();
+  await page.waitForTimeout(3000);
+  const r = await page.request.get('/api/radio/frequent');
+  expect(r.status()).toBe(200);
+  const list = await r.json();
+  expect(list.map((x: any) => x.name)).toContain('Lab Jazz UK');
+});

@@ -1272,7 +1272,8 @@ private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
                 .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
                 .drawWithContent {
                     drawContent()
-                    drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Transparent, .1f to Color.Black, .82f to Color.Black, 1f to Color.Transparent),
+                    // and a clear gap under the tabs, as the web (owner, 15 Dec: "…")
+                    drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Transparent, .07f to Color.Transparent, .22f to Color.Black, .82f to Color.Black, 1f to Color.Transparent),
                         blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
                 }, state = list, contentPadding = PaddingValues(top = 0.dp, bottom = 120.dp), verticalArrangement = Arrangement.spacedBy(if (big) 14.dp else 8.dp)) {
                 item { Spacer(Modifier.height(if (big) 80.dp else 24.dp)) }

@@ -38,6 +38,12 @@ object LibraryFixes {
         return tracks.map { t -> idOf(t)?.let { f[it] }?.let { x -> t.copy(title = x.title ?: t.title, album = x.album ?: t.album, albumArtist = x.albumArtist ?: t.albumArtist, artKey = x.artKey ?: t.artKey) } ?: t }
     }
 
+    /** One song with its fixes over it: a song taken by its Jellyfin id (another device's, a link, a restored queue) shows what the lists show (owner, 13 Dec, 1b3). */
+    fun over(t: Track): Track = apply(listOf(t)).first()
+
+    /** The cover FLACie Web shows for a Jellyfin item, when it put one over Jellyfin's (another device's song card; owner, 13 Dec, 1b3: one cover per song). */
+    fun artFor(itemId: String?): String? = itemId?.let { fixes[it.lowercase()]?.artKey }
+
     /** A second copy of a recording: left out of the song lists (its album keeps it). */
     fun isHidden(t: Track): Boolean = hidden.isNotEmpty() && idOf(t)?.let { it in hidden } == true
 }

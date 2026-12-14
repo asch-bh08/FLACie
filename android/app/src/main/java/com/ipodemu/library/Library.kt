@@ -279,7 +279,8 @@ class Library(ctx: Context, val art: ArtCache) {
     fun jellyfinTrack(id: String): Track? {
         val t = jellyfinTracks
         val m = jfIdCache?.takeIf { it.first === t }?.second ?: t.mapNotNull { x -> jfItemRe.find(x.path)?.let { it.groupValues[1].lowercase() to x } }.toMap().also { jfIdCache = t to it }
-        return m[id.lowercase()]
+        // with the server's fixes over it, as the lists have it: the song's own album and cover, never the compilation's (owner, 13 Dec, 1b3)
+        return m[id.lowercase()]?.let { LibraryFixes.over(it) }
     }
     /** This track as a Jellyfin item id: its own stream, or the Jellyfin copy of the same song; null if Jellyfin has none. */
     fun jellyfinIdOf(t: Track): String? = jfItemRe.find(t.path)?.groupValues?.get(1) ?: jellyfinByKey()[dedupKey(t)]?.let { jfItemRe.find(it.path)?.groupValues?.get(1) }

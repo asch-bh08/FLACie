@@ -357,7 +357,7 @@ fun KeepOfflineChip(tracks: List<Track>, nav: PlayerNav, listId: String?, title:
     val phase = DownloadMorph.of(st.kind, st.done)
     // [round]: a full page's 48 dp round (0z, owner 13 Dec: option C); its words are its name, the fill still sweeps as the songs come
     if (round) {
-        RoundButton(icon, st.label, { tap() }, Modifier.downloadMorph(phase, st.done, st.total, FullPage.ROUND.dp, (FullPage.ROUND / 2).dp, LocalScheme.current.accent),
+        RoundButton(icon, st.label, { tap() }, Modifier.downloadMorph(phase, st.done, st.total, FullPage.ROUND.dp, FullPage.ROUND_CORNER.dp, LocalScheme.current.accent),
             on = st.kind == KeepStatus.Kind.DONE)
         return
     }

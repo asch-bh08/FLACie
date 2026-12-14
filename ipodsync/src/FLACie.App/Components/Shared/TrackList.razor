@@ -31,7 +31,7 @@
                 @if (fmt.Length > 0)
                 {
                     var fk = fmt == "HI-RES" ? "hires" : MediaInfo.LosslessCodecs.Contains(fmt.ToLowerInvariant()) ? "lossless" : "lossy";
-                    <span class="badge fmt k-own @fk" title="@(fmt == "HI-RES" ? "In your library, Hi-Res: lossless at more than CD quality" : "In your library, " + fmt)">@(fmt == "HI-RES" ? "✦ Hi-Res" : fmt)@if (t.Source != TrackSource.Cloud) { <Icon Name="check" Size="11" /> }</span>
+                    <span class="badge fmt k-own @fk" title="@(fmt == "HI-RES" ? "In your library, Hi-Res: lossless at more than CD quality" : "In your library, " + fmt)">@(fmt == "HI-RES" ? "✦ Hi-Res" : fmt)</span>@* just the codec: the tick means "kept on this device", which the web never does (owner, 13 Dec, 1b6) *@
                 }
             </span>
             @if (ShowVersions && Lib.OtherVersions(t) is { Count: > 0 } vers && Lib.Find(t.Title, t.Artist)?.Path == t.Path)

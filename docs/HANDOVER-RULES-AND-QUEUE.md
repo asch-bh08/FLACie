@@ -140,6 +140,8 @@ Read this first in every session, on either account. It is the one list. The det
   So: in the tabs mockup the lyrics sit right under the tabs and the empty space is at the bottom. Fixed in the mockup: the lyrics sit lower with the gap under the tabs, as on the web.
 - [ ] **1l0** (owner, 15 Dec ~23:45, on the tabs mockup) "bu them theres blasnk space?" then "maybe add some otions form now palying"
   So: the mockup still had empty space between the lyrics and the song; fill it (lyrics run down to the song and fade). And add more tab ideas built from looks Now Playing already uses (its rounded-square buttons), so the tabs aren't a style used nowhere else. Done in the mockup as D and E; waiting for the pick.
+- [ ] **1l1** (owner, 15 Dec ~23:50, on the tabs mockup) "bro why do wee need the tabs at the top if have hte, at the bototm?"
+  So: they question having both; the top words repeat the foot buttons. Answered: we don't need both; that's option B (keep the foot row, drop the top words). Asked whether the web drops its top tabs the same way (one app).
 - [ ] **1k5 BUG** [WEB DONE + LIVE cb85cefe; phone written, in the next beta] (owner, 15 Dec ~21:55, after I said 1f1 was done): "nah it isnt bro it snaps ike down one side wierdlry"
   So: pulling the bar back out of the chip still doesn't follow the finger/mouse: it snaps, and comes down from one side oddly (not straight down
   under the finger). Check web and phone; ask which one if unclear. TDD + a screen recording/frames to see the motion.

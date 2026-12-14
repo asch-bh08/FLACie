@@ -1121,7 +1121,16 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
                 }
                 item(key = "radio-row") {
                     val seeds = remember(app.library.tracks.size) { radioSeeds(app.library.tracks).take(5) }
+                    // your live stations first: saved, then most played (owner, 14 Dec: "include that into the recommendations shown on the home screen")
+                    LaunchedEffect(Unit) { SavedStations.load(app); FrequentStations.load(app) }
+                    val mine = (SavedStations.list + FrequentStations.list).distinctBy { it.id }.take(6)
                     LazyRow(Modifier.entranceRise(entrance, 1), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(mine.size, key = { "mine-" + mine[it].id }) { i ->
+                            PopularStationCard(mine[i], snap, Modifier.width(140.dp)) {
+                                val url = if (com.ipodemu.library.FlacieWebClient(app.prefs).available) app.prefs.flacieWebUrl else ""
+                                app.player.play(mine.map { com.ipodemu.library.LiveRadio.asTrack(it, url) }, i, context = "Live radio")
+                            }
+                        }
                         items(seeds.size, key = { "radio-" + seeds[it].first }) { i ->
                             val (q, name, _) = seeds[i]
                             RadioCover(name, Modifier.width(140.dp).clip(RoundedCornerShape(16.dp)).semantics { contentDescription = name }.clickable { nav.push(Screen.RadioStation(q)) }, covers = rememberStationCovers(q))
@@ -3064,6 +3073,20 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         var songsExpanded by remember(q) { mutableStateOf(false) }
         var albumsExpanded by remember(q) { mutableStateOf(false) }
         var only by remember(q) { mutableStateOf("") }
+        // stations named like the search: saved and most played first, then live ones in this phone's country
+        var stationHits by remember(q) { mutableStateOf<List<com.ipodemu.library.LiveRadio.Station>>(emptyList()) }
+        LaunchedEffect(q) {
+            if (q.trim().length < 2 || app.ui.guest) return@LaunchedEffect
+            delay(400)
+            val needle = q.trim()
+            val mine = (SavedStations.list + FrequentStations.list).filter { it.name.contains(needle, ignoreCase = true) }
+            val c = com.ipodemu.library.FlacieWebClient(app.prefs)
+            val home = java.util.Locale.getDefault().country.uppercase()
+            val near = if (c.available && home.isNotEmpty()) withContext(Dispatchers.IO) { try { c.radioLive(home, "", needle) } catch (_: Exception) { emptyList() } }
+                .filter { it.countryCode.equals(home, ignoreCase = true) } else emptyList()
+            stationHits = (mine + near).distinctBy { it.id }.take(12)
+            com.ipodemu.library.LiveRadio.remember(stationHits)
+        }
         // the Playlists chip's lists (null while asking) and its genre and decade
         var listGenre by remember { mutableStateOf("") }
         var listDecade by remember { mutableStateOf("") }
@@ -3402,6 +3425,22 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                     }
                     // (no "Searching for more…": the rest slots in as it comes; owner, 10 Dec night)
                     if (!webLoading && w.songs.isEmpty() && !app.ui.guest) item { DownloadRequestBar(app, q) }
+                }
+            }
+            // live radio in the results (owner, 14 Dec: "include radios in search"): your own stations first, then ones in your country; another country's
+            // only on Radio with that country picked ("dont add united states radio in the recommendations or search unless that country is filtered")
+            if (only == "" && stationHits.isNotEmpty()) {
+                item(key = "stations-h") { SectionHeader("Radio stations") }
+                item(key = "stations") {
+                    androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(stationHits.size, key = { "st-" + stationHits[it].id }) { i ->
+                            PopularStationCard(stationHits[i], snap, Modifier.width(140.dp)) {
+                                searchFocus.clearFocus()
+                                val url = if (com.ipodemu.library.FlacieWebClient(app.prefs).available) app.prefs.flacieWebUrl else ""
+                                app.player.play(stationHits.map { com.ipodemu.library.LiveRadio.asTrack(it, url) }, i, context = "Live radio")
+                            }
+                        }
+                    }
                 }
             }
         }

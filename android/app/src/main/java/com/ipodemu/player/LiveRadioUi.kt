@@ -84,6 +84,18 @@ internal object SavedStations {
     }
 }
 
+/** The account's most played live stations (owner, 14 Dec: "have a frequently played radios"): the server counts each listen. */
+internal object FrequentStations {
+    var list by mutableStateOf<List<LiveRadio.Station>>(emptyList()); private set
+    suspend fun load(app: com.ipodemu.App) {
+        val web = FlacieWebClient(app.prefs)
+        if (!web.available) return
+        val got = try { withContext(Dispatchers.IO) { web.radioFrequent() } } catch (_: Exception) { null } ?: return
+        LiveRadio.remember(got)
+        list = got
+    }
+}
+
 /** ☆ / ★: save a live station to Your stations, or take it off. */
 @Composable
 internal fun StationStar(st: LiveRadio.Station, tint: Color, modifier: Modifier = Modifier) {
@@ -92,6 +104,33 @@ internal fun StationStar(st: LiveRadio.Station, tint: Color, modifier: Modifier 
     Box(modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).semantics { contentDescription = if (on) "Take ${st.name} off Your stations" else "Save ${st.name} to Your stations"; role = Role.Button }
         .clickable { SavedStations.toggle(app, st) }, contentAlignment = Alignment.Center) {
         androidx.compose.foundation.text.BasicText(if (on) "★" else "☆", style = TextStyle(color = if (on) LiveRed else tint, fontSize = 24.sp))
+    }
+}
+
+/**
+ * The heart on live radio (owner, 14 Dec: "get the radio song playing like fav that goes into favs, and then also in the fav button add a little
+ * menu for fav the radio station or the song playing"): a tap opens a little sheet, the song on air (into Favourites as a Search song is, and
+ * saved to the library) or the station (Your stations). Lit when either is. The web's is the same (LiveHeart.razor).
+ */
+@Composable
+internal fun LiveHeart(st: LiveRadio.Station, onAir: LiveRadio.OnAir?, tint: Color, lit: Color, modifier: Modifier = Modifier) {
+    val app = LocalApp.current
+    var open by remember { mutableStateOf(false) }
+    val song = onAir?.takeIf { it.artist.isNotBlank() && it.title.isNotBlank() }
+    val songFav = song != null && app.userData.isFavorite(app.library.findSong(song.title, song.artist) ?: catalogStub(app, song.artist, song.title, "", 0))
+    val stationFav = SavedStations.isSaved(st.id)
+    val on = songFav || stationFav
+    Box(modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).semantics { contentDescription = "Favourite"; role = Role.Button }
+        .clickable { open = true }, contentAlignment = Alignment.Center) {
+        GlyphIcon(if (on) Glyph.HEART_FILLED else Glyph.HEART, Modifier.size(24.dp), if (on) lit else tint)
+    }
+    if (open) {
+        val items = ArrayList<SheetItem>()
+        if (song != null) items += SheetItem(if (songFav) "Remove the song from favourites" else "Favourite this song", if (songFav) Glyph.HEART_FILLED else Glyph.HEART,
+            tile = true, detail = song.title + " · " + song.artist) { heartCatalog(app, song.artist, song.title, "", 0) }
+        items += SheetItem(if (stationFav) "Remove the station from favourites" else "Favourite this station", if (stationFav) Glyph.HEART_FILLED else Glyph.RADIO,
+            tile = true, detail = st.name) { SavedStations.toggle(app, st) }
+        ActionSheet("Favourite", null, items) { open = false }
     }
 }
 

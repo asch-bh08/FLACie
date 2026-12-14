@@ -202,7 +202,7 @@ class BrowseTreeTest {
     }
 
     @Test fun everyListTheCarShowsIsRefreshed() =
-        assertTrue(BrowseTree.LIVE.containsAll(BrowseTree.root().map { it.id } + listOf(BrowseTree.RECENT, BrowseTree.FAVORITES, BrowseTree.DOWNLOADED)))
+        assertTrue(BrowseTree.LIVE.containsAll(BrowseTree.root().map { it.id }.filter { it != BrowseTree.RADIO } + listOf(BrowseTree.RECENT, BrowseTree.FAVORITES, BrowseTree.DOWNLOADED)))
 
     @Test fun songsCarryTheirListSoPlayingQueuesTheList() {
         val src = Src(favs = (1..4).map { t(it) })

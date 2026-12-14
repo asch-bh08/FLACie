@@ -132,6 +132,10 @@ class CarRadioTreeTest {
         assertTrue(BrowseTree.searchNodes("zzz", 0, 100, Src()).none { it.group == "Radio" })
     }
 
-    @Test fun theNewTabsAreRefreshedToo() =
-        assertTrue(BrowseTree.LIVE.containsAll(listOf(BrowseTree.RADIO, BrowseTree.LIBRARY)))
+    // Library is refreshed with the library; Radio is not (its lists are the web's, kept 10 minutes): working it out on every play took the phone to
+    // ~110 % of a core with Now Playing open (smoke, 14 Dec)
+    @Test fun libraryIsRefreshedButRadioIsNot() {
+        assertTrue(BrowseTree.LIBRARY in BrowseTree.LIVE)
+        assertTrue(BrowseTree.RADIO !in BrowseTree.LIVE)
+    }
 }

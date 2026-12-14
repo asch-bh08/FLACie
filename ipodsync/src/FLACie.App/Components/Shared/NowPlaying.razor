@@ -185,7 +185,7 @@
                                 {
                                     var line = lyrics.Lines[i];
                                     <li>
-                                        @if (lyrics.Synced) { <button title="Play from this line" @onclick="() => Player.Seek((line.TimeMs + Shift) / 1000.0)">@(line.Text.Length == 0 ? "♪" : line.Text)</button> }
+                                        @if (lyrics.Synced && !LiveRadio.IsLive(t)) { <button title="Play from this line" @onclick="() => Player.Seek((line.TimeMs + Shift) / 1000.0)">@(line.Text.Length == 0 ? "♪" : line.Text)</button> }
                                         else { <span>@(line.Text.Length == 0 ? " " : line.Text)</span> }
                                     </li>
                                 }
@@ -526,6 +526,11 @@
                 onAir = now; onAirArt = art; StateHasChanged();
                 if (songChanged && tab == "lyrics") _ = LoadLyrics();
             }
+            // the player's clock moves on its own (a reconnect starts it at 0 again): keep the timed words lined up with the song
+            else if (cur is not null && LiveRadio.IsLive(cur) && lyrics is { Synced: true } && LiveShift(cur) is { } sh && Math.Abs(sh - auto) > 1500)
+            {
+                auto = sh; lyricsPushed = null; StateHasChanged();
+            }
         }), null, 1000, 8000);
     }
     Timer? onAirTimer; (string Artist, string Title)? onAir;
@@ -539,6 +544,11 @@
         @if (LiveRadio.Logo(st) is { } lg) { <img src="@lg" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" /> }
     };
     string? onAirArt;
+    // the live song's lines on the player's clock: how far into its stream the player is, less how far into the song the station is, plus the few
+    // seconds the sound takes to reach us (each station's own lag is the nudge, kept per station)
+    const int LiveLagMs = 3000;
+    long? LiveShift(Track station) => AppHost.Radio?.NowStart(Uri.UnescapeDataString(station.Path[LiveRadio.Prefix.Length..])) is { } start
+        ? LiveRadio.LyricShiftMs(Player.Position, start, DateTime.UtcNow, LiveLagMs) : null;
     // the song on air as a song, for its lyrics (no file, no length: its words are shown plain, as the station's moment can't be lined up)
     static Track OnAirTrack((string Artist, string Title) a) => LiveRadio.OnAirSong(a);
     /// <summary>A suggestion that is being downloaded and is not in the library yet: a row that says so, then the song itself takes its place.</summary>
@@ -796,7 +806,9 @@
             lyricsFor = song.Path; lyricsLoading = true; lyrics = null; lyricsPushed = null;
             await InvokeAsync(StateHasChanged);
             var words = await LyricsSvc.GetAsync(song, Session.Jellyfin);
-            if (lyricsFor == song.Path) { lyrics = words is null ? null : words with { Synced = false }; nudge = 0; auto = 0; lyricsLoading = false; }
+            // timed words follow the song from when it started on air (owner, 14 Dec: "can we sync the lyrics?"); without a start, plain
+            var shift = LiveShift(t);
+            if (lyricsFor == song.Path) { lyrics = words is null ? null : words.Synced && shift is not null ? words : words with { Synced = false }; nudge = LyricsSvc.Nudge(t); auto = shift ?? 0; lyricsLoading = false; }
             await InvokeAsync(StateHasChanged);
             return;
         }

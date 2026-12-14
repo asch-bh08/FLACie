@@ -186,6 +186,11 @@ public static class LiveRadio
     public static Track OnAirSong((string Artist, string Title) a) => new("live:" + a.Artist + "|" + a.Title, a.Title, a.Artist, "", a.Artist, 0, 0, 0, 0, null, 0, TrackSource.Cloud);
     /// <summary>Whose lyrics Now Playing shows: on live radio the song on air's (once its artist is known), else the track's own. Compared with the
     /// lyrics loaded so they're asked for once per song, not on every redraw (owner, 14 Dec: on radio the words flashed up once and vanished).</summary>
+    /// <summary>Where live radio's timed lyrics fall on the player's own clock (owner, 14 Dec: "can we sync the lyrics?"): the song started on air at
+    /// <paramref name="songStartUtc"/>, the player is <paramref name="playerPosSecs"/> into its stream now, and the sound reaches us
+    /// <paramref name="delayMs"/> late. A line's time plus this is the player's second it is sung at.</summary>
+    public static long LyricShiftMs(double playerPosSecs, DateTime songStartUtc, DateTime nowUtc, int delayMs) =>
+        (long)Math.Round((playerPosSecs - (nowUtc - songStartUtc).TotalSeconds) * 1000) + delayMs;
     public static string LyricsKey(Track t, (string Artist, string Title)? onAir) =>
         IsLive(t) && onAir is { Artist.Length: > 0 } a ? OnAirSong(a).Path : t.Path;
 

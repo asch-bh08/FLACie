@@ -253,6 +253,8 @@ html.buffering .play::after { border-radius: calc(var(--k-r-btn) + 3px); }
 /* ==== The type roles on the pieces every page shares (owner, 30 Nov: "…"; the design audit, docs/audit/web.md, listed
    these as the commonest sizes off the hierarchy). Sizes from design/tokens.json "type" (--k-type-*). ==== */
 .rail a, .rail-tab { font-size: var(--k-type-item); }
+/* a short PC window (app.css drops the side menu to its icons there): keep it to the icons, the word above would be cut off in its 64 px */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 761px) { .app:not(.collapsed) .rail a { font-size: 0; } }
 .rail-label, .badge, .kind-tag, .track-src, .pick-q, .dv-chip { font-family: var(--k-type-label-family), monospace; font-size: var(--k-type-label); }
 .card-sub, .dd-label, .track-time, .car-tag, .dv-note { font-size: var(--k-type-meta); }
 h2.section, .dv-h { font-size: var(--k-type-section); }

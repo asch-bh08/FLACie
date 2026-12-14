@@ -137,6 +137,10 @@ Read this first in every session, on either account. It is the one list. The det
 - [ ] **1k5 BUG** (owner, 15 Dec ~21:55, after I said 1f1 was done): "nah it isnt bro it snaps ike down one side wierdlry"
   So: pulling the bar back out of the chip still doesn't follow the finger/mouse: it snaps, and comes down from one side oddly (not straight down
   under the finger). Check web and phone; ask which one if unclear. TDD + a screen recording/frames to see the motion.
+- [ ] **1k6** (owner, 15 Dec ~22:00, a shot of the WEB Home dial, Playlists 8/8, the pick big in the middle): "and on nwoaplying on phoen make this
+  miuddel sleciton the and dont have the chip / ttile at the top of the hokem scvreen tkaign up space"
+  So: phone Home, while something plays: the song playing goes in the dial's big middle spot (as the web's middle shows what's playing), and drop
+  the "Playing now" card and the big song title at the top of Home, which take up room. Goes with 1k3 (phone Home).
 - [x] **1k0** (no change: browser at 80% zoom) (owner, 14 Dec ~23:50, a shot of the web player bar): "aswell the button on the nowpalying bar loo msm aler comapre the last few oushes for silent changes"
   So: the player bar's buttons look smaller. Compare the last few pushes for silent changes to the bar and say what changed.
   Plus (owner, ~23:55): "evrything feels smaller"

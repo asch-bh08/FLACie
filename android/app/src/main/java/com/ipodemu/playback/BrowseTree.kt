@@ -108,7 +108,9 @@ object BrowseTree {
 
     /** The lists the car is told to reload when the library or the account's lists change (PlaybackService): it keeps what it was first told, and
      * a car that connected before FLACie had loaded anything showed "No items" in every tab until it was restarted. */
-    val LIVE = listOf(HOME, RADIO, LIBRARY, RECENT, FAVORITES, PLAYLISTS, ALBUMS, ARTISTS, DOWNLOADED, DOWNLOADED_SONGS)
+    // not Radio: its lists come from the web (kept 10 minutes), not the library, and working them out (each mix's cover) on every change of the library
+    // or of what was played, about once a second while a song plays, took the phone from ~5 % to ~110 % of a core with Now Playing open (smoke, 14 Dec)
+    val LIVE = listOf(HOME, LIBRARY, RECENT, FAVORITES, PLAYLISTS, ALBUMS, ARTISTS, DOWNLOADED, DOWNLOADED_SONGS)
 
     fun songId(parent: String, path: String) = "s:$parent$SEP$path"
     /** An id the car or a voice command asks to play, which the player resolves through [resolve]. Shuffle all, Play all and Shuffle were missing here

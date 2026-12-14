@@ -45,7 +45,8 @@ for (const [name, size] of [['phone', { width: 390, height: 844 }], ['pc', { wid
         const facts = head.locator('.detail-facts');
         await expect(facts).toBeVisible();
         expect(await font(facts)).toContain('DM Mono');
-        expect(await radius(head.locator('.cover').first())).toBeGreaterThanOrEqual(20);
+        // option C (queue 1b1): a rounded cover on a PC; on a phone it fills the top edge to edge, square
+        if ((page.viewportSize()?.width ?? 0) > 760) expect(await radius(head.locator('.cover').first())).toBeGreaterThanOrEqual(14);
         const play = head.getByRole('button', { name: /Play/ }).first();
         await expect(play).toBeVisible();
         const same = await play.evaluate((e) => {

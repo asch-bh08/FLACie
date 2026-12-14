@@ -69,10 +69,10 @@ for (const [w, h] of [[1440, 900], [1024, 768], [390, 844]]) {
       await page.locator('.grid .card').first().click();
       await page.waitForURL(/\/album\//); await page.waitForTimeout(1200);
       const main = await box(page, 'main.content');
-      // owner, 28 Nov ("…"): Play, Shuffle and Share are icons in one row, no words in it
+      // owner, 28 Nov ("…"): Shuffle and Share are icons in one row; Play is the phone's pill with its word (option C, queue 1b1)
       const btns = await page.locator('.detail-actions > *').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { top: r.top, left: r.left, right: r.right }; }));
       expect(btns.length).toBe(3);
-      expect((await page.locator('.detail-actions').innerText()).trim()).toBe('');
+      expect((await page.locator('.detail-actions').innerText()).trim()).toBe('Play');
       for (const n of ['Play', 'Shuffle', 'Share']) await expect(page.locator('.detail-actions').getByRole('button', { name: n, exact: true })).toBeVisible();
       for (const b of btns) { expect(Math.abs(b.top - btns[0].top)).toBeLessThan(2); expect(b.right).toBeLessThanOrEqual(main.right); expect(b.left).toBeGreaterThanOrEqual(main.left); }
       if (w < 761) {

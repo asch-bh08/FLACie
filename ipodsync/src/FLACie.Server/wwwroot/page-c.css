@@ -55,3 +55,33 @@ html:not(.old-playlist) body .pl-page.page-c .pl-hero .chips > .btn:not(.pl-play
   html:not(.old-playlist) body .pl-page.page-c .pl-hero .chips { gap: 8px; flex-wrap: wrap; }
   html:not(.old-playlist) body .pl-page.page-c .pl-hero .chips > .pl-play { width: auto !important; min-width: 96px; max-width: 132px !important; flex: 1 1 96px !important; }
 }
+
+/* ---- the album page (and any .detail-head that opts in): the same option C ---- */
+html body main.content:has(> .detail-head.page-c) { display: block !important; }
+html body main.content:has(> .detail-head.page-c) > * { grid-column: auto !important; }
+html body main.content > .detail-head.page-c { background: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; position: relative !important;
+  min-height: 0 !important; margin: 0 0 16px !important; padding: 0 0 8px !important; overflow: visible !important; grid-row: auto !important; }
+html body main.content > .detail-head.page-c .detail-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+html body main.content > .detail-head.page-c .detail-actions .detail-play { display: inline-flex !important; align-items: center; justify-content: center; gap: 8px; width: 132px !important; min-width: 0 !important;
+  height: 48px !important; padding: 0 !important; border-radius: 999px !important; flex: 0 0 auto !important; font: 700 16px/1 var(--sans);
+  background: var(--np-accent) !important; color: var(--np-accent-fg, #1a120c) !important; }
+html body main.content > .detail-head.page-c .detail-actions .detail-play .icon { width: 22px; height: 22px; }
+html body main.content > .detail-head.page-c .detail-actions > :is(button, a):not(.detail-play), html body main.content > .detail-head.page-c .detail-actions .share-btn {
+  width: 48px !important; min-width: 48px !important; height: 48px !important; padding: 0 !important; border-radius: 14px !important; flex: 0 0 48px !important;
+  background: color-mix(in srgb, var(--ink) 12%, transparent) !important; color: var(--ink) !important; border: 0 !important; }
+html body main.content > .detail-head.page-c .detail-facts { font-family: var(--mono, 'DM Mono', monospace); }
+@media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
+  html body main.content > .detail-head.page-c { display: flex !important; flex-direction: row !important; flex-wrap: nowrap !important; align-items: flex-end !important; gap: 32px !important; }
+  html body main.content > .detail-head.page-c .cover.detail-cover { width: 240px !important; height: 240px !important; flex: 0 0 240px; border-radius: 16px; aspect-ratio: auto; }
+  html body main.content > .detail-head.page-c .cover.detail-cover img { border-radius: 16px; }
+  html body main.content > .detail-head.page-c .detail-text { flex: 1 1 auto !important; width: auto !important; min-width: 0; }
+  html body main.content > .detail-head.page-c h1 { font-size: clamp(44px, 5vw, 76px) !important; }
+}
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
+  html body main.content > .detail-head.page-c { display: block !important; margin-top: calc(-1 * var(--top, 64px) - 16px) !important; }
+  html body main.content > .detail-head.page-c .cover.detail-cover { display: block; width: calc(100% + 32px) !important; height: auto !important; aspect-ratio: 1; max-height: 62dvh;
+    margin: 0 -16px 12px; border-radius: 0 !important; box-shadow: none !important; -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
+  html body main.content > .detail-head.page-c .cover.detail-cover img { border-radius: 0 !important; }
+  html body main.content > .detail-head.page-c .detail-actions { gap: 8px; }
+  html body main.content > .detail-head.page-c .detail-actions .detail-play { width: auto !important; min-width: 96px !important; max-width: 132px; flex: 1 1 96px !important; }
+}

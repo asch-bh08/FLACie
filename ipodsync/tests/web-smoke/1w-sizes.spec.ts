@@ -25,14 +25,15 @@ async function open(page: Page, url: string) {
 
 const rect = (page: Page, sel: string) => page.locator(sel).first().evaluate((e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, h: r.height }; });
 
-test('1920x1080: an album is two columns, its header as tall as the window, the songs beside it', async ({ page }) => {
+// option C (queue 1b1, owner 13 Dec: the web's pages like the phone's): the cover beside the title with no card, the songs under them, full width
+test('1920x1080: an album has its cover beside the title and the songs under them, full width', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await open(page, '/albums');
   await page.locator('.grid .card').first().click();
   await page.waitForURL(/\/album\//); await page.waitForTimeout(1200);
   const head = await rect(page, '.detail-head'), row = await rect(page, 'main.content .track, main.content [role=row], main.content li');
-  expect(head.h).toBeGreaterThan(1080 * 0.8);
-  expect(row.l).toBeGreaterThan(head.r);
+  expect(head.h).toBeLessThan(1080 * 0.5);
+  expect(row.t).toBeGreaterThanOrEqual(head.b - 1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
 

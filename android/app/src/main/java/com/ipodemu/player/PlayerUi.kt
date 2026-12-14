@@ -3202,7 +3202,8 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                     item(key = "top${topSong.path}") {
                         BestResultCard(topSong,
                             onPlay = { searchFocus.clearFocus(); if (snap.track?.path == topSong.path) { if (!snap.playing) app.player.toggle(); nav.coverFrom = null; nav.nowPlaying = true } else { app.player.play(listOf(topSong), 0, null, from = "search") } },
-                            onMore = { searchFocus.clearFocus(); openTrackSheet(app, nav, topSong) })
+                            onMore = { searchFocus.clearFocus(); openTrackSheet(app, nav, topSong) },
+                            shownAlbum = remember(topSong.path, w.songs) { com.ipodemu.library.SearchLayout.originalAlbum(topSong, w.songs.map { Triple(it.title, it.artist, it.album) }) })
                     }
                 }
                 com.ipodemu.library.SearchLayout.Section.SONGS -> {
@@ -3653,8 +3654,9 @@ private fun PlaylistResultCard(name: String, songs: Int, artKey: String?, onOpen
  * The song asked for, first and big, in Now Playing's look (owner, 25 Nov): the cover's colours behind it, the serif title with its last word in italics,
  * the format chip, what it is to you ("In your library", or "Downloaded" when it is kept on this phone), Play and the song's menu.
  */
+// [shownAlbum]: the album it first came out on when the library's copy is on a greatest hits (owner, 13 Dec, 1d1b); the file is never changed.
 @Composable
-private fun BestResultCard(t: Track, onPlay: () -> Unit, onMore: () -> Unit) {
+private fun BestResultCard(t: Track, onPlay: () -> Unit, onMore: () -> Unit, shownAlbum: String? = null) {
     val sc = LocalScheme.current
     val app = LocalApp.current
     // NAS scans and Cloud/Soulseek songs have no artKey: the catalog rows' cover lookup, so the card is not left with the note placeholder
@@ -3683,7 +3685,7 @@ private fun BestResultCard(t: Track, onPlay: () -> Unit, onMore: () -> Unit) {
             Column(Modifier.weight(1f).padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 MonoLabel("Top result", color = sc.onBg.copy(alpha = .8f))
                 SerifTitle(t.title, size = if (t.title.length > 22) 24f else 30f, maxLines = 2, italicWords = 0)
-                KitTxt(listOf(t.artist, t.album).filter { it.isNotEmpty() }.joinToString(" · "), KitStyle.SMALL, ipod = 14f, color = sc.onBg.copy(alpha = .8f), maxLines = 1)
+                KitTxt(listOf(t.artist, shownAlbum ?: t.album).filter { it.isNotEmpty() }.joinToString(" · "), KitStyle.SMALL, ipod = 14f, color = sc.onBg.copy(alpha = .8f), maxLines = 1)
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

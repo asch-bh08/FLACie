@@ -1,5 +1,6 @@
 package com.ipodemu.player
 
+import androidx.compose.ui.layout.layout
 import com.ipodemu.library.ListSteps
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.border
@@ -82,11 +83,16 @@ internal fun HomeTopDial(picks: List<InfinityItem>, lists: List<InfinityItem>, n
         listsFirst = true, centre = centre,
         onPick = { i -> val t = tileOf(i, lists); dialTile = t; picked = t },
         below = { cur, spin, spinning ->
+            // the name, buttons and list start inside the circle's lower rim, under the cover, not below the whole circle (the Home mockup, owner
+            // 14 Dec: "saving space")
+            val pull = with(androidx.compose.ui.platform.LocalDensity.current) { 64.dp.roundToPx() }
+            Column(Modifier.layout { m, c -> val pl = m.measure(c); layout(pl.width, (pl.height - pull).coerceAtLeast(0)) { pl.place(0, -pull) } }) {
             when {
                 m is HomeTop.Middle.Now -> NowView(m.track, nav, snap)
                 m is HomeTop.Middle.Picked && !m.tile.fromDial -> PickedView(m.tile, nav, snap, null, false) { picked = null }
                 // the dial's pick: the one in its centre, Spin with it
                 else -> { val t = remember(cur.key) { tileOf(cur, lists) }; PickedView(t, nav, snap, spin, spinning) { picked = null } }
+            }
             }
         })
 }

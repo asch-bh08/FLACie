@@ -1484,7 +1484,8 @@ private fun MenuRow(title: String, g: Glyph, count: String, onClick: () -> Unit)
 }
 
 @Composable
-fun AlbumCard(g: Group, modifier: Modifier = Modifier, onClick: () -> Unit) {
+/** [sub]: the line under the name (a playlist's "18 songs", as the web's); null: the album's artist. */
+fun AlbumCard(g: Group, modifier: Modifier = Modifier, sub: String? = null, onClick: () -> Unit) {
     val sc = LocalScheme.current
     val src = remember { MutableInteractionSource() }
     val focused by src.collectIsFocusedAsState()
@@ -1495,7 +1496,7 @@ fun AlbumCard(g: Group, modifier: Modifier = Modifier, onClick: () -> Unit) {
         // rounded covers with a soft shadow, as on the web's new look
         ArtImage(g.artKey, Modifier.fillMaxWidth().aspectRatio(1f).spot(cover).coverFlightEnd(g.artKey, home = true).pressLift(src).coverShadow(12.dp, 8.dp).border(if (focused) 3.dp else 0.dp, if (focused) sc.accent else Color.Transparent, RoundedCornerShape(12.dp)), corner = 12.dp)
         KitTxt(g.name, KitStyle.SMALL, ipod = 14f, modifier = Modifier.padding(top = 8.dp), weight = FontWeight.SemiBold)
-        KitTxt(g.tracks.firstOrNull()?.artist ?: "", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim)
+        KitTxt(sub ?: g.tracks.firstOrNull()?.artist ?: "", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim)
         // (cover cards keep the tag only when there are several sources: under every cover on a shelf it is noise)
         if (LocalApp.current.library.mixedSources) g.tracks.firstOrNull()?.let { Box(Modifier.padding(top = 4.dp)) { SourceBadge(it.source) } }
     }

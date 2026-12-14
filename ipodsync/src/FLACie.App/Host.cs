@@ -89,6 +89,8 @@ public interface IRadio
     IReadOnlyList<LiveRadio.Station> FrequentFor(UserSession s, int n) => [];
     /// <summary>How many seconds into this account's own connection to the station the song on air began; null when it was already playing at tuning in.</summary>
     double? SongAt(UserSession s, string id) => null;
+    /// <summary>Where in this account's own connection the station went quiet (no song named): a long quiet is an ad break. Null while a song is on.</summary>
+    double? QuietAt(UserSession s, string id) => null;
     /// <summary>The stations for a search: the search's own first, then its themes; from the library alone where no outside lists are found.</summary>
     Task<IReadOnlyList<RadioStations.Station>> Themed(UserSession s, Library lib, string query, CancellationToken ct);
     /// <summary>A station already made (instant); null when it isn't yet.</summary>
@@ -134,6 +136,8 @@ public static class AppHost
     /// <summary>F23: outside playlists (the server sets it; null on the phone app and in tests, where only FLACie's own lists show).</summary>
     public static IWebPlaylists? WebPlaylists { get; set; }
     public static IRadio? Radio { get; set; }
+    /// <summary>The DJ's voice for a line of its own (a radio ad break's "here's a song while they're away"): the clip's address, or null (the device's own voice then).</summary>
+    public static Func<string, string?>? DjLine { get; set; }
     /// <summary>True on the server: downloads, import, Connect, Jams, the dashboard and the charts are offered. The phone app shows only what it can do itself.</summary>
     public static bool Server { get; set; } = true;
     /// <summary>The Connect device picker in the player bar (the server's, which knows Alexa); none when null.</summary>

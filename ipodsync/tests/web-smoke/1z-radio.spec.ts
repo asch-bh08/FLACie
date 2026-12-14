@@ -232,3 +232,18 @@ test('a played station shows under Frequently played', async ({ page }) => {
   await page.goto('/radio');
   await expect(page.getByRole('region', { name: 'Frequently played' })).toContainText('Lab Jazz UK', { timeout: 20_000 });
 });
+
+// stations in Search, near you only (owner, 14 Dec: "…" / "…")
+test.describe('radio in Search', () => {
+  test.use({ timezoneId: 'Europe/London', locale: 'en-US' });
+  test('a search shows matching stations near you', async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signIn(page);
+    await page.goto('/search?q=Lab');
+    const sec = page.getByRole('region', { name: 'Radio stations' });
+    await expect(sec).toContainText('Lab FM London', { timeout: 20_000 });
+    await sec.getByRole('button', { name: 'Play Lab FM London' }).click();
+    await expect(page.locator('.player .live-heart > button').first()).toBeVisible({ timeout: 15_000 });
+  });
+});

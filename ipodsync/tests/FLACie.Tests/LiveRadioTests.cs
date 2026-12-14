@@ -228,4 +228,15 @@ public class LiveRadioTests
         Assert.Equal(("A", "B"), LiveRadio.ByNetwork(("A", "B"), ("Someone", "Else")));
         Assert.Equal(("A", "B"), LiveRadio.ByNetwork(("A", "B"), null));
     }
+
+    // the stream and the network naming the same song (either way round, "&" or "and"): the network's cover and start time can be used (owner,
+    // 14 Dec: "still no cover and the lyrics are slightly out of time")
+    [Fact]
+    public void The_same_song_whichever_way_round()
+    {
+        Assert.True(LiveRadio.SameSong(("When Love Takes Over", "David Guetta ft. Kelly Rowland"), ("David Guetta ft. Kelly Rowland", "When Love Takes Over")));
+        Assert.True(LiveRadio.SameSong(("Prospa and Cloonee", "Free Your Mind"), ("Prospa & Cloonee", "Free Your Mind")));
+        Assert.False(LiveRadio.SameSong(("A", "B"), ("A", "C")));
+        Assert.False(LiveRadio.SameSong(("A", "B"), null));
+    }
 }

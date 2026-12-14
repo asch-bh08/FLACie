@@ -177,16 +177,7 @@
 
     RenderFragment Card(LiveRadio.Station st, IReadOnlyList<LiveRadio.Station> from) => __builder =>
     {
-                        var on = Player.Current?.Path == LiveRadio.AsTrack(st).Path;
-                        <button class="radio-pop-card @(on ? "on" : "")" @onclick="() => PlayLive(st, from)" aria-label="Play @st.Name">
-                            <span class="radio-pop-art" style="--rt-h:@Hue(st.Name)">
-                                @if (st.Favicon.Length > 0) { <img class="radio-pop-bg" src="@st.Favicon" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" /><img class="radio-pop-logo" src="@st.Favicon" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" /> }
-                                <span class="radio-pop-initial" aria-hidden="true">@Initial(st.Name)</span>
-                                @if (on) { <span class="radio-pop-live">● ON AIR</span> }
-                            </span>
-                            <span class="radio-pop-name">@st.Name</span>
-                            <span class="radio-pop-sub">@string.Join(" · ", new[] { st.Country, st.Tags.FirstOrDefault() ?? "" }.Where(x => x.Length > 0))</span>
-                        </button>
+        <LiveStationCard Station="st" From="from" OnPlay="() => PlayLive(st, from)" />
     };
 
     string region = "";

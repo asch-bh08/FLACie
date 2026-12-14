@@ -281,7 +281,8 @@ fun LibraryHome(nav: PlayerNav) {
                     items(lists.take(12).size) { i ->
                         val pl = lists[i]
                         val ts = remember(pl.id, pl.paths.size) { pl.paths.asSequence().take(6).mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }.toList() }
-                        AlbumCard(com.ipodemu.library.Group("${pl.name} (${pl.paths.size})", ts, ts.firstNotNullOfOrNull { it.artKey }), Modifier.width(140.dp).entranceRise(since, 6 + i)) { nav.push(Screen.Detail(DetailKind.USER, pl.id)) }
+                        // the name, then "18 songs", as the web's (1b7: "Library / use the webs"); it was "Late Night Drive (18)" over an artist
+                        AlbumCard(com.ipodemu.library.Group(pl.name, ts, ts.firstNotNullOfOrNull { it.artKey }), Modifier.width(140.dp).entranceRise(since, 6 + i), sub = songCount(pl.paths.size)) { nav.push(Screen.Detail(DetailKind.USER, pl.id)) }
                     }
                 }
             }

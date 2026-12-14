@@ -59,6 +59,15 @@ class SessionPlayer(
     }
     private fun exoPlaying() = c.exo.isPlaying
 
+    /** The cover of the song on air (the server's picture of it, else the catalog's), else the station's logo. */
+    private fun liveArt(t: Track): android.net.Uri? {
+        val on = c.onAir?.takeIf { c.onAirPath == t.path }
+        on?.artUrl?.takeIf { it.isNotEmpty() }?.let { return CarArt.uri(it) }
+        // a station with no logo: the radio mark, not the car's blank note
+        return CarArt.uri(com.ipodemu.library.LiveRadio.display(t, on).artKey)
+            ?: android.net.Uri.parse("android.resource://" + com.ipodemu.BuildConfig.APPLICATION_ID + "/drawable/ic_car_radio")
+    }
+
     override fun getState(): State {
         val exo = c.exo
         val count = exo.mediaItemCount
@@ -73,15 +82,27 @@ class SessionPlayer(
             val t = mi.localConfiguration?.tag as? Track
             // covers as addresses other apps can read; the song's own length (the stream's is not known until it is open)
             // in the car, every song of the queue says what it is and where it plays from, not only the playing one (owner, 26 Nov: the queue in the car)
-            val line = if (real == cur) artistFor(t) else if (c.carControllers > 0 && t != null) try { labelOf(t) } catch (_: Exception) { null } else null
-            val md = mi.mediaMetadata.buildUpon().also { b -> ArtProvider.uri(t?.artKey)?.let { b.setArtworkUri(it) }; line?.let { b.setArtist(it) } }.build()
+            // live radio (owner, 13 Dec, queue 1d0): the song on air with its cover and "Artist · Station" under it (the player has put them in the item's details),
+            // a station not playing says its name; no length and no seeking. The car showed the FLACie logo and "…" before
+            val live = t != null && com.ipodemu.library.LiveRadio.isLive(t)
+            val line = when {
+                live && real == cur -> if (c.carControllers > 0) c.micLine else null
+                live -> CarText.liveLine(null, com.ipodemu.library.LiveRadio.stationName(t!!))
+                real == cur -> artistFor(t)
+                c.carControllers > 0 && t != null -> try { labelOf(t) } catch (_: Exception) { null }
+                else -> null
+            }
+            val art = if (live && real == cur) liveArt(t!!) else CarArt.uri(t?.artKey)
+            val md = mi.mediaMetadata.buildUpon().also { b -> art?.let { b.setArtworkUri(it) }; line?.let { b.setArtist(it) } }.build()
             MediaItemData.Builder(real.toString() + "|" + (t?.path ?: mi.mediaId)).setMediaItem(mi.buildUpon().setMediaMetadata(md).build()).setMediaMetadata(md)
-                .setDurationUs(((t?.durationMs ?: 0L).takeIf { it > 0 } ?: 0L) * 1000L).setIsSeekable(true).build()
+                .setDurationUs(if (live) C.TIME_UNSET else ((t?.durationMs ?: 0L).takeIf { it > 0 } ?: 0L) * 1000L).setIsSeekable(!live).setIsDynamic(live)
+                .also { if (live) it.setLiveConfiguration(MediaItem.LiveConfiguration.UNSET) }.build()
         }
+        val liveNow = c.current?.let(com.ipodemu.library.LiveRadio::isLive) == true
         val playing = exo.isPlaying
         val pos = c.positionMs
         val b = State.Builder()
-            .setAvailableCommands(COMMANDS)
+            .setAvailableCommands(if (liveNow) LIVE_COMMANDS else COMMANDS)
             .setPlayWhenReady(exo.playWhenReady, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
             .setPlaybackState(if (items.isEmpty()) Player.STATE_IDLE else exo.playbackState)
             .setPlayerError(exo.playerError)
@@ -144,11 +165,8 @@ class SessionPlayer(
 
     companion object {
         private val QUEUE_TITLE: androidx.media3.common.MediaMetadata = androidx.media3.common.MediaMetadata.Builder().setTitle("Up next").build()
-        private val COMMANDS: Player.Commands = Player.Commands.Builder().addAll(
-            Player.COMMAND_PLAY_PAUSE, Player.COMMAND_PREPARE, Player.COMMAND_STOP, Player.COMMAND_SEEK_TO_DEFAULT_POSITION, Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
-            Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM, Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, Player.COMMAND_SEEK_TO_MEDIA_ITEM,
-            Player.COMMAND_SET_REPEAT_MODE, Player.COMMAND_SET_SHUFFLE_MODE, Player.COMMAND_SET_SPEED_AND_PITCH, Player.COMMAND_GET_CURRENT_MEDIA_ITEM, Player.COMMAND_GET_TIMELINE,
-            Player.COMMAND_GET_METADATA, Player.COMMAND_SET_MEDIA_ITEM, Player.COMMAND_CHANGE_MEDIA_ITEMS,
-        ).build()
+        private val COMMANDS: Player.Commands = Player.Commands.Builder().addAll(*CarActions.commands(live = false).toIntArray()).build()
+        /** Live radio: the same, without seeking inside the stream. */
+        private val LIVE_COMMANDS: Player.Commands = Player.Commands.Builder().addAll(*CarActions.commands(live = true).toIntArray()).build()
     }
 }

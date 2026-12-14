@@ -10,24 +10,44 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CarActionsTest {
-    // owner, 26 Nov: every button the car has (talk, heart, shuffle, DJ, repeat); the most used first, as the car's bar shows the first few and the rest under "more"
-    @Test fun the_mic_is_first_then_heart_shuffle_dj_and_repeat() {
-        assertEquals(listOf(CarActions.Id.TALK, CarActions.Id.FAVORITE, CarActions.Id.SHUFFLE, CarActions.Id.DJ, CarActions.Id.REPEAT), CarActions.order(car = true, carDj = true, speedButton = true))
+    // owner, 26 Nov: every button the car has (talk, heart, shuffle, DJ, repeat); the most used first, as the car's bar shows the first few and the rest under "more".
+    // owner, 13 Dec (queue 1d0): "…" joins them, after shuffle
+    @Test fun the_mic_is_first_then_heart_shuffle_radio_dj_and_repeat() {
+        assertEquals(listOf(CarActions.Id.TALK, CarActions.Id.FAVORITE, CarActions.Id.SHUFFLE, CarActions.Id.RADIO, CarActions.Id.DJ, CarActions.Id.REPEAT), CarActions.order(car = true, carDj = true, speedButton = true))
     }
 
-    @Test fun never_more_than_five_buttons() {
-        for (car in listOf(true, false)) for (dj in listOf(true, false)) for (speed in listOf(true, false)) assertTrue(CarActions.order(car, dj, speed).size <= CarActions.MAX)
-        assertEquals(5, CarActions.MAX)
+    @Test fun never_more_than_six_buttons() {
+        for (car in listOf(true, false)) for (dj in listOf(true, false)) for (speed in listOf(true, false)) for (live in listOf(true, false))
+            assertTrue(CarActions.order(car, dj, speed, live).size <= CarActions.MAX)
+        assertEquals(6, CarActions.MAX)
     }
 
     @Test fun in_the_car_without_the_dj_the_heart_and_shuffle_lead() {
-        assertEquals(listOf(CarActions.Id.FAVORITE, CarActions.Id.SHUFFLE, CarActions.Id.REPEAT), CarActions.order(car = true, carDj = false, speedButton = false))
+        assertEquals(listOf(CarActions.Id.FAVORITE, CarActions.Id.SHUFFLE, CarActions.Id.RADIO, CarActions.Id.REPEAT), CarActions.order(car = true, carDj = false, speedButton = false))
         assertEquals(CarActions.Id.SPEED, CarActions.order(true, false, true).last())
     }
 
     @Test fun without_a_car_the_old_buttons_stay_and_speed_only_when_asked() {
         assertEquals(listOf(CarActions.Id.REPEAT, CarActions.Id.FAVORITE, CarActions.Id.SHUFFLE), CarActions.order(false, false, false))
         assertEquals(CarActions.Id.SPEED, CarActions.order(false, false, true).last())
+    }
+
+    // live radio (the Now Playing bar's rule, queue 1c9): no shuffle, repeat or speed; Next station and save the station instead
+    @Test fun live_radio_has_next_station_and_save_station_only() {
+        assertEquals(listOf(CarActions.Id.TALK, CarActions.Id.NEXT_STATION, CarActions.Id.SAVE_STATION), CarActions.order(car = true, carDj = true, speedButton = true, live = true))
+        assertEquals(listOf(CarActions.Id.NEXT_STATION, CarActions.Id.SAVE_STATION), CarActions.order(car = true, carDj = false, speedButton = false, live = true))
+        assertEquals(listOf(CarActions.Id.SAVE_STATION), CarActions.order(car = false, carDj = false, speedButton = true, live = true))
+        assertEquals("Save station", CarActions.saveStationName(false)); assertEquals("Station saved", CarActions.saveStationName(true))
+        assertEquals("Next station", CarActions.NEXT_STATION_NAME); assertEquals("Start radio from this song", CarActions.RADIO_NAME)
+    }
+
+    // no seek on live radio: the car draws no seek bar it can't use
+    @Test fun live_radio_cannot_be_seeked_but_still_changes_station() {
+        val live = CarActions.commands(live = true); val song = CarActions.commands(live = false)
+        assertTrue(androidx.media3.common.Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM in song)
+        assertTrue(androidx.media3.common.Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM !in live)
+        assertTrue(androidx.media3.common.Player.COMMAND_SEEK_TO_NEXT in live && androidx.media3.common.Player.COMMAND_SEEK_TO_PREVIOUS in live && androidx.media3.common.Player.COMMAND_PLAY_PAUSE in live)
+        assertEquals(song - androidx.media3.common.Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM, live)
     }
 
     // owner, 26 Nov: a button's name says its state, so the car's long-press and the voice assistant read it
@@ -119,7 +139,8 @@ class CarActionsTest {
 
     @Test fun playlists_albums_and_artists_browse_as_grids() {
         for (tab in listOf(BrowseTree.PLAYLISTS, BrowseTree.ALBUMS, BrowseTree.ARTISTS)) {
-            assertTrue("$tab tab", BrowseTree.root().first { it.id == tab }.grid)
+            // Albums and Artists sit in the Library tab since the car got Radio (queue 1d0)
+            assertTrue("$tab tab", (BrowseTree.root() + BrowseTree.children(BrowseTree.LIBRARY, 0, 100, src)).first { it.id == tab }.grid)
             val kids = BrowseTree.children(tab, 0, 100, src)
             assertTrue(kids.isNotEmpty()); assertTrue("$tab children", kids.all { it.grid && it.browsable })
         }
@@ -130,7 +151,8 @@ class CarActionsTest {
         assertTrue(tabs.size <= 4)
         // taps from a tab's own screen: open a list (1), then its Play all, Shuffle or a song (2); nothing opens a third level
         fun levels(id: String): Int = 1 + (BrowseTree.children(id, 0, 100, src).filter { it.browsable }.maxOfOrNull { levels(it.id) } ?: 0)
-        for (tab in tabs) assertTrue("${tab.id} is deeper than two taps", levels(tab.id) <= 2)
+        // Library is a list of Albums, Artists and the rest (queue 1d0), so an album's songs are one tap further there than in the old Albums tab
+        for (tab in tabs) assertTrue("${tab.id} is deeper than it should be", levels(tab.id) <= if (tab.id == BrowseTree.LIBRARY) 3 else 2)
         for (id in listOf("pl:a", "al:" + songs[0].albumKey, "ar:Ar")) assertEquals(listOf("all:$id", "shuf:$id"), BrowseTree.children(id, 0, 100, src).take(2).map { it.id })
     }
 }

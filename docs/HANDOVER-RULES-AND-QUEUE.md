@@ -124,6 +124,11 @@ Read this first in every session, on either account. It is the one list. The det
   So: playing a song from Search, Home's card shows no Up next, though autoplay/the DJ will carry on. Show what's coming there.
 - [x] **1k2** DROPPED (owner, 15 Dec ~00:37: "wrong chat igniore that carryon") (owner, 15 Dec ~00:35): "make it lcaer that the ild wires are still in use"
   So: unclear. Maybe "old wires" = something old still running/used that should show it is. Asked the owner what they mean.
+- [ ] **1k3** (owner, 15 Dec 21:50 phone time, two shots of the PHONE app's Home: the dial with "Lovegame / Lady Gaga" written over the bottom cover,
+  and Random picks with the first letter of "Endless station" / "Various Artists" cut at the left): "Clipping and also it looks bad and the new home
+  screen just isn't on unfolded, clipoi g also on small text under each random pick ,"
+  So: phone Home: (a) the dial's song name overlaps the bottom cover; (b) the small line under each Random pick is cut at its left edge;
+  (c) it looks bad overall; (d) the new (three-part) Home isn't used on the Fold's inner (unfolded) screen. Phone work (after web this week).
 - [x] **1k0** (no change: browser at 80% zoom) (owner, 14 Dec ~23:50, a shot of the web player bar): "aswell the button on the nowpalying bar loo msm aler comapre the last few oushes for silent changes"
   So: the player bar's buttons look smaller. Compare the last few pushes for silent changes to the bar and say what changed.
   Plus (owner, ~23:55): "evrything feels smaller"

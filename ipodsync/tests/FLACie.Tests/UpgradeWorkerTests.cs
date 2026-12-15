@@ -21,6 +21,7 @@ public class UpgradeWorkerTests : IDisposable
         public readonly List<string> Calls = [];
         public readonly Dictionary<string, ProbeFacts> Files = [];
         public bool HasCarry = true, CarryWorks = true;
+        public string? LastError { get; set; }
         public readonly Dictionary<string, int> NotYet = [];   // a file the mover can't read yet: null for this many more probes
         public Task<bool> CanRetireAsync(CancellationToken ct = default) => Task.FromResult(HasRetire);
         public Task<bool> CanCarryTagsAsync(CancellationToken ct = default) => Task.FromResult(HasCarry);
@@ -334,6 +335,18 @@ public class UpgradeWorkerTests : IDisposable
         Assert.DoesNotContain("retire " + Old, r.Mover.Calls);
         Assert.Contains("retire " + Lossless, r.Mover.Calls);
         Assert.Equal(Old, Assert.Single(r.Store.All()).File);
+    }
+
+    // 15 Dec: 45 upgrades stuck on "tags could not be copied" / "could not be moved aside", and the mover's reason was only in a log a restart
+    // had cleared: the entry keeps it, so the next look says why
+    [Fact]
+    public async Task A_failed_tag_copy_keeps_the_mover_s_reason_with_the_song()
+    {
+        var r = Make();
+        r.Mover.CarryWorks = false; r.Mover.LastError = "carry-tags: 500 bad header";
+        r.Answer = lossless => lossless ? Filed(r.Mover, new ProbeFacts("flac", 44_100, 16, 30_000_000, 200_500), "Artist/Artist - Song.flac", 30_000_000) : null;
+        await r.Worker.RunOnceAsync(default);
+        Assert.Equal("carry-tags: 500 bad header", Assert.Single(r.Store.All()).LastError);
     }
 
     // 10 Dec: five upgrades ended "the new copy could not be read back" just after the copy arrived; the mover reads it a moment later

@@ -11,7 +11,9 @@
 /* ---- menus and pop-ups: the menu springs from its button (design-j-motion.css), and its items follow it in, one after another, each a little after the
    last. The copy left behind as one closes (.m-ghost) does not play them again ---- */
 @keyframes m-item { from { opacity: 0; transform: translateY(6px); } }
-:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid):not(.np *) > * { animation: m-item .26s var(--m-ease) backwards; animation-delay: calc(var(--mi, 12) * 28ms + 50ms); }
+:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid):not(.np *) > * { animation: m-item .22s var(--m-ease) backwards; animation-delay: calc(min(var(--mi, 8), 8) * 18ms + 30ms); }
+/* (a long song menu's rows came in up to 0.4 s late, so it opened half empty: owner, 15 Dec "…". Now the first rows follow each other
+   and the rest come with the eighth, all in by about 0.2 s) */
 :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid) > :nth-child(1) { --mi: 0; }
 :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid) > :nth-child(2) { --mi: 1; }
 :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid) > :nth-child(3) { --mi: 2; }

@@ -235,7 +235,8 @@ html.buffering .play::after { border-radius: calc(var(--k-r-btn) + 3px); }
 /* sheets on a PC (ONE APP 1k): the song menu and More open centred over the page with a scrim, as one sheet, not hung off their button
    (the dropdowns of a form stay where they are; Now Playing's, the player bar's and the playlist page's menus keep their own placement) */
 @media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
-  .menu:not(.np-menu):not(.bar-menu):not(.pl-menu):not(.chip-pop), .account-menu {
+  /* (a song's own menu now opens by its ⋯ or + instead: owner, 15 Dec "…"; flacie.js places it) */
+  .menu:not(.np-menu):not(.bar-menu):not(.pl-menu):not(.chip-pop):not(.nps), .account-menu {
     position: fixed !important; inset: auto !important; left: 50% !important; top: 50% !important; transform: translate(-50%, -50%) !important;
     width: min(420px, calc(100vw - 48px)) !important; max-height: min(80vh, 680px); overflow-y: auto; z-index: 300;
     border-radius: var(--k-r-card) !important; box-shadow: 0 0 0 100vmax #0000008c, 0 30px 80px #0009; transform-origin: center; }

@@ -85,6 +85,13 @@ public class DjAskTests
     [InlineData("play my favourites", AskIntent.Favourites, null)]
     [InlineData("Play my favorites", AskIntent.Favourites, null)]
     [InlineData("play my favs", AskIntent.Favourites, null)]
+    // owner, 15 Dec: "…": as heard on the web (a full stop, "please",
+    // the singular, "…")
+    [InlineData("Play my favourites.", AskIntent.Favourites, null)]
+    [InlineData("play my favourite", AskIntent.Favourites, null)]
+    [InlineData("play my favourites please", AskIntent.Favourites, null)]
+    [InlineData("can you play my favourites", AskIntent.Favourites, null)]
+    [InlineData("put my favourites on", AskIntent.Favourites, null)]
     [InlineData("shuffle my faves", AskIntent.Favourites, null)]
     [InlineData("play songs i love", AskIntent.Loved, null)]
     [InlineData("play my liked songs", AskIntent.Favourites, null)]

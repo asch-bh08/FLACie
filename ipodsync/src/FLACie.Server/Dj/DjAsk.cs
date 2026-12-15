@@ -54,7 +54,7 @@ public static partial class DjAskRules
         (new(@"^(?:thumbs down|dislike(?: this| it| this song)?|i (?:dont|do not) like (?:this|it|this song)|i hate (?:this|it|this song))$"), AskIntent.ThumbsDown),
         // "my favourites" / "my favs" is the Favourites list itself, shuffled, as the Favourites page plays it (owner, 5 Dec: it was the "loved" mix, so
         // songs not in their favourites came on and favourites already heard came round again); "…" keeps the mix
-        (new(@"^(?:play |shuffle )?(?:my |the )?(?:liked songs|hearted songs|hearts|liked|hearted|favourites|favorites|favs|faves|favourite songs|favorite songs)$"), AskIntent.Favourites),
+        (new(@"^(?:play |shuffle |put on |put )?(?:my |the )?(?:liked songs|hearted songs|hearts|liked|hearted|favourites|favorites|favourite|favorite|favs|faves|fav|fave|favourite songs|favorite songs)(?: on)?$"), AskIntent.Favourites),
         (new(@"^(?:play |shuffle )?(?:my |the )?(?:loved songs|songs i (?:like|love))$"), AskIntent.Loved),
         (new(@"^(?:play )?(?:my |the )?(?:most played|most listened(?: to)?|frequently played|top|most popular)(?: songs| tracks| music)?$|^play what i play (?:the )?most$|^play my top songs$"), AskIntent.MostPlayed),
         (new(@"^(?:play )?(?:me )?something (?:i (?:havent|have not|never) (?:heard|listened to|played)|ive never heard|new to me)(?: before| yet)?$|^(?:play )?(?:songs|music) i (?:havent|have not|never) heard(?: before| yet)?$"), AskIntent.Unheard),

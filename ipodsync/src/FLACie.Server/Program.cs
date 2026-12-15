@@ -15,6 +15,9 @@ builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = MaxBody.Byte
 // Everything the server keeps (sign-in key ring, cover cache) lives in one folder: mount it as a volume in Docker.
 var dataDir = Directory.CreateDirectory(builder.Configuration["FLACIE_DATA"] ?? Path.Combine(AppContext.BaseDirectory, "data")).FullName;
 FLACie.Server.TapTimingLog.File = Path.Combine(dataDir, "tap-timing.log");
+// a signed-in person's download helpers are used only when they are an admin's (security review, queue 1q5)
+FLACie.Core.UserSession.Helpers = new FLACie.Core.HelperHosts(Path.Combine(dataDir, "helper-hosts.txt"));
+FLACie.Core.UserSession.AdminCheck = s => FLACie.Server.AdminAccess.Is(s, builder.Configuration);
 
 builder.Services.AddDataProtection().PersistKeysToFileSystem(Directory.CreateDirectory(Path.Combine(dataDir, "keys"))).SetApplicationName("FLACie");
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(o =>

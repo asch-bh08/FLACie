@@ -1,0 +1,26 @@
+# Dependabot (owner, 16 Dec, queue 1q8: "1" = yes): tells us when a library FLACie is built on has a known security hole and opens a ready
+# update on the working branch. Kept quiet: once a week, a few at a time, minor and patch updates grouped into one request per kind.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /ipodsync
+    target-branch: ui/living-sleeve
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 3
+    groups: { nuget-minor: { update-types: [minor, patch] } }
+  - package-ecosystem: gradle
+    directory: /android
+    target-branch: ui/living-sleeve
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 3
+    groups: { gradle-minor: { update-types: [minor, patch] } }
+  - package-ecosystem: docker
+    directories: [/ipodsync/src/FLACie.Server, /ipodsync/tools/ytdl, /ipodsync/tools/remix, /ipodsync/tools/hum, /ipodsync/tools/kokoro]
+    target-branch: ui/living-sleeve
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 2
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: ui/living-sleeve
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 2

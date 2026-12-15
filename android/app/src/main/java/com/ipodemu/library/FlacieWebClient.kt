@@ -92,6 +92,9 @@ class FlacieWebClient(private val prefs: Prefs) {
             mapOf("X-Emby-Token" to prefs.accountToken, "X-Jellyfin-Server" to prefs.accountServer.trimEnd('/'))
 
     /** One call; a read (GET) that fails on the way is tried again at most twice ([WebRetry]: the server restarting, a weak signal, a busy server). */
+    /** FLACie Web answers at all (its /healthz; a refusal is still an answer): for Home's "Can't reach FLACie. Still trying…". */
+    fun reachable(): Boolean = try { once("/healthz", "GET", null); true } catch (_: WebRetry.Refused) { true } catch (_: WebRetry.HttpStatus) { true } catch (_: Exception) { false }
+
     private fun send(path: String, method: String, body: String? = null): String =
         if (method == "GET" && body == null) WebRetry.run { once(path, method, null) } else once(path, method, body)
 

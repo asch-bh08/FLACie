@@ -35,3 +35,12 @@ def test_one_wrong_note_still_finds_it():
 
 def test_too_short_a_hum_finds_nothing():
     assert hum.match(hum.steps(frames([60, 62])), songs(10)) == []
+
+def test_a_recording_decodes_with_and_without_a_time_limit(tmp_path):
+    # (needs ffmpeg, as the helper's image has: "-t" once landed between "-i" and the file, and every hum decoded to nothing)
+    import shutil, subprocess
+    if not shutil.which("ffmpeg"): return
+    w = str(tmp_path / "tone.wav")
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=3", "-y", w], check=True)
+    assert len(hum.decode(w)) == 3 * 8000
+    assert len(hum.decode(w, seconds=1)) == 8000

@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -313,6 +314,8 @@ fun Slot(
     rim: Boolean = true,
     /** the icon alone, a size up (owner, 28 Nov: "…"); [word] stays its name for screen readers via [description] */
     iconOnly: Boolean = false,
+    /** a small count on the icon's corner (the profile menu's Downloads: songs coming in now; owner, 15 Dec); 0 = none */
+    badge: Int = 0,
 ) {
     val tick = rememberTick()
     val shape = RoundedCornerShape(Kit.rSlot)
@@ -325,7 +328,13 @@ fun Slot(
     ) {
         val fg = if (on) onInk else ink
         if (iconOnly) { GlyphIcon(icon, Modifier.size(if (compact) 22.dp else 26.dp), fg); return@Column }
-        if (!compact) GlyphIcon(icon, Modifier.size(22.dp), fg)
+        if (!compact) Box {
+            GlyphIcon(icon, Modifier.size(22.dp), fg)
+            if (badge > 0) Box(Modifier.align(Alignment.TopEnd).offset(x = 12.dp, y = (-6).dp).heightIn(min = 16.dp).widthIn(min = 16.dp)
+                .clip(RoundedCornerShape(8.dp)).background(LocalScheme.current.accent).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+                androidx.compose.foundation.text.BasicText(if (badge > 99) "99+" else "$badge", style = TextStyle(color = Kit.bg, fontSize = 10.sp, fontFamily = DesignFonts.sans, fontWeight = FontWeight.Bold))
+            }
+        }
         NoCutText(word, style = TextStyle(color = fg, fontSize = 12.5.sp, fontFamily = DesignFonts.sans, fontWeight = FontWeight.SemiBold))
     }
 }

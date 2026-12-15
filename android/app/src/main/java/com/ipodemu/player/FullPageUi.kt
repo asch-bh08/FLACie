@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -86,6 +88,16 @@ object FullPage {
     /** The row's buttons and the ones that go into the ⋯ menu, in order. */
     fun <T> split(wanted: List<T>, width: Float): Pair<List<T>, List<T>> { val n = rounds(width); return wanted.take(n) to wanted.drop(n) }
 
+    /** The page buttons as on the web (owner, 15 Dec, 1j7): the gap between them. */
+    const val PAGE_GAP = 6f
+    class PageRow(val play: Float, val square: Float)
+    /** Play then four squares (Shuffle, Radio, Download, More) with their words under, one row held to the web's 520 px: the squares a little
+     *  smaller on a small phone so Play keeps room for its word. */
+    fun pageRow(width: Float): PageRow {
+        val total = min(width, 552f); val sq = if (width < 360f) 44f else 50f
+        return PageRow(total - 2 * SIDE - 4 * (sq + PAGE_GAP), sq)
+    }
+
     /** The cover: square, edge to edge, unless the window is short (then at most 55% of it, so the title and Play are on the first screen). */
     fun coverHeight(width: Float, height: Float): Float = min(width, max(MIN_COVER, height * .55f))
 
@@ -129,7 +141,7 @@ class PageAction(val label: String, val glyph: Glyph, val on: Boolean = false, v
 @Composable
 fun PlayPill(fill: Color, ink: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(FullPage.PLAY_H / 2)
-    Row(modifier.size(FullPage.PLAY_W.dp, FullPage.PLAY_H.dp).clip(shape).background(fill).focusRing(shape)
+    Row(Modifier.size(FullPage.PLAY_W.dp, FullPage.PLAY_H.dp).then(modifier).clip(shape).background(fill).focusRing(shape)
         .semantics(mergeDescendants = true) { role = Role.Button; contentDescription = "Play" }.clickable(onClick = onClick),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
         GlyphIcon(Glyph.PLAY, Modifier.size(20.dp), ink)
@@ -145,6 +157,18 @@ fun RoundButton(icon: Glyph, description: String, onClick: () -> Unit, modifier:
     Box(modifier.size(FullPage.ROUND.dp).clip(shape).background(fill ?: if (on) sc.accent.copy(alpha = .30f) else sc.onBg.copy(alpha = .12f)).focusRing(shape)
         .semantics { role = Role.Button; contentDescription = description; if (on) stateDescription = "On" }.clickable(onClick = onClick),
         contentAlignment = Alignment.Center) { GlyphIcon(icon, Modifier.size(FullPage.ROW_ICON.dp), ink ?: sc.onBg) }
+}
+
+/** A page button as the web's: a tinted rounded square with its icon, the word under it (wraps, never cut); [custom] draws the square itself. */
+@Composable
+fun PageSquare(icon: Glyph, word: String, size: Float, on: Boolean, custom: (@Composable () -> Unit)?, onClick: () -> Unit) {
+    val sc = LocalScheme.current
+    Column(Modifier.width(size.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (custom != null) Box(Modifier.size(size.dp), contentAlignment = Alignment.Center) { custom() }
+        else RoundButton(icon, word, onClick, Modifier.size(size.dp), on = on)
+        // the word may reach a little past its square ("Download" broke in two at 390 dp: emulator, 15 Dec)
+        KitTxt(word, KitStyle.SMALL, ipod = 11f, modifier = Modifier.requiredWidth((size + 16f).dp), color = sc.onBg.copy(alpha = .8f), weight = FontWeight.SemiBold, maxLines = 2, align = androidx.compose.ui.text.style.TextAlign.Center)
+    }
 }
 
 /** The set's chip: 32 dp high, as wide as its word (it wraps rather than cut), in a 48 dp tap. */
@@ -180,8 +204,8 @@ internal fun FullPageScaffold(
     val motion = Tweaks.motion
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val coverDp = FullPage.coverHeight(maxWidth.value, maxHeight.value)
-        val (row, spill) = FullPage.split(actions, maxWidth.value)
-        val moreItems = spill.map { a -> SheetItem(a.label, a.glyph) { a.onClick() } } + more
+        val rowFit = FullPage.pageRow(maxWidth.value)
+        val moreItems = actions.drop(3).map { a -> SheetItem(a.label, a.glyph) { a.onClick() } } + more
         val state = rememberLazyListState()
         val header: @Composable () -> Unit = {
             Column {
@@ -206,11 +230,14 @@ internal fun FullPageScaffold(
                     }
                 }
                 Column(Modifier.fillMaxWidth().padding(start = FullPage.SIDE.dp, end = FullPage.SIDE.dp, top = 4.dp).entranceRise(since, 2), verticalArrangement = Arrangement.spacedBy(4.dp)) { under() }
-                // ONE row: Play, then the rounds that fit; the rest are in ⋯ (FlowRow: at a size no one measured it wraps rather than cuts)
-                FlowRow(Modifier.fillMaxWidth().padding(start = FullPage.SIDE.dp, end = FullPage.SIDE.dp, top = 16.dp, bottom = 8.dp).entranceRise(since, 4),
-                    horizontalArrangement = Arrangement.spacedBy(FullPage.GAP.dp), verticalArrangement = Arrangement.spacedBy(FullPage.GAP.dp)) {
-                    PlayPill(playFill, playInk, onPlay)
-                    row.forEach { a -> a.custom?.invoke() ?: RoundButton(a.glyph, a.label, a.onClick, on = a.on) }
+                // the page buttons, as the web's (owner, 15 Dec, 1j7): Play, then Shuffle, Radio and Download as squares with their word under,
+                // and More with everything else (the page's own Edit, Share, Play next, Add to queue, Add to a playlist, Clear all...)
+                val pr = rowFit
+                Row(Modifier.fillMaxWidth().padding(start = FullPage.SIDE.dp, end = FullPage.SIDE.dp, top = 16.dp, bottom = 8.dp).entranceRise(since, 4),
+                    horizontalArrangement = Arrangement.spacedBy(FullPage.PAGE_GAP.dp), verticalAlignment = Alignment.Top) {
+                    PlayPill(playFill, playInk, onPlay, Modifier.width(pr.play.dp).height(pr.square.dp))
+                    actions.take(3).forEach { a -> PageSquare(a.glyph, a.label, pr.square, a.on, a.custom, a.onClick) }
+                    PageSquare(Glyph.MORE, "More", pr.square, false, null) { nav.sheet = SheetSpec(title, "", actions.drop(3).map { a -> SheetItem(a.label, a.glyph) { a.onClick() } } + more) }
                 }
                 if (after != null) Box(Modifier.padding(horizontal = FullPage.SIDE.dp)) { after() }
             }

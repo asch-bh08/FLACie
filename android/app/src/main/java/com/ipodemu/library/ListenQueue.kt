@@ -15,10 +15,12 @@ object ListenKind {
 data class ListenEventJson(val id: String, val kind: Int, val at: Long, val path: String, val title: String, val artist: String,
                            val heard: Double = 0.0, val length: Double = 0.0, val context: String? = null, val surface: String? = null, val hour: Int? = null) {
     fun json(): JSONObject = JSONObject().put("id", id).put("kind", kind).put("at", at).put("path", path).put("title", title).put("artist", artist)
-        .put("heard", heard).put("length", length).put("context", context ?: JSONObject.NULL)
+        .put("heard", fin(heard)).put("length", fin(length)).put("context", context ?: JSONObject.NULL)
         .also { o -> surface?.let { o.put("surface", it) }; hour?.let { o.put("hour", it) } }
 
     companion object {
+        // a broken number (NaN, infinite) makes org.json throw, and one such listen stopped every later one being saved or sent (queue 1m3, 15 Dec)
+        private fun fin(d: Double) = if (d.isFinite()) d else 0.0
         fun of(kind: Int, t: Track, heard: Double = 0.0, context: String? = null, now: Long = System.currentTimeMillis(), surface: String? = null) =
             ListenEventJson(java.util.UUID.randomUUID().toString().replace("-", ""), kind, now, t.path, t.title, t.artist, heard, t.durationMs / 1000.0, context,
                 surface, java.util.Calendar.getInstance().apply { timeInMillis = now }.get(java.util.Calendar.HOUR_OF_DAY))

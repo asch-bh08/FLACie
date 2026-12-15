@@ -1709,10 +1709,11 @@ fun SongList(
     val sc = LocalScheme.current
     // a playlist's page: its rows on glass cards (PlaylistLookUi.kt)
     val look = LocalPlaylistLook.current
+    // a song the library lacks looks like any other song: no "Finding" or "Fetch" word, the same ink; it comes down quietly (an album's first songs
+    // fetch themselves), and a tap asks for it now (owner, 15 Dec: "…")
     val missingRow: @Composable (String, String) -> Unit = { t, a ->
-        val st = app.library.downloads[app.library.songKey(a, t)]
-        IpodRow({ app.library.requestDownload(a, t, "", 0) }, height = 56.dp, trailing = { KitTxt(st?.let { it.shortWord() } ?: (if (missingBefore.isNotEmpty()) "Fetch" else "Download"), KitStyle.SMALL, ipod = 13f, color = sc.accent) }) { _ ->
-            Column { KitTxt(t, KitStyle.BODY, ipod = 16f, color = sc.onBgDim, maxLines = if (full) 2 else 1); KitTxt(a, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 1) }
+        IpodRow({ app.library.requestDownload(a, t, "", 0) }, height = 56.dp) {
+            Column { KitTxt(t, KitStyle.BODY, ipod = 16f, color = sc.onBg, maxLines = if (full) 2 else 1); KitTxt(a, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 1) }
         }
     }
     // choosing several songs: Select in a song's sheet starts it; a tap then ticks a row; the bar at the bottom acts on them all (as on the web)

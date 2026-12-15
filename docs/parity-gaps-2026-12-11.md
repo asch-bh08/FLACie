@@ -201,7 +201,7 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 
 ## DJ, Radio, Recognise (Shazam)
 
-- [ ] DJ panel: sentences differ in four lines (see Settings DJ wording above); web has "All DJ settings" link, phone same (matches).
+- [x] MATCHES (checked 15 Dec: DjPanelUi.kt 125-135 use the web's sentences since the 12 Dec fix) DJ panel: sentences differ in four lines (see Settings DJ wording above); web has "All DJ settings" link, phone same (matches).
 - [x] DJ mic: web "Listening. Press to stop", "Sorry, I couldn't reach the DJ.", "Talk to the DJ: “play my pop playlist”, “something chill”, “what's this song?”"; phone has its own messages in DjMicUi.kt → diff the three error lines and use the web's (web: DjMic.razor; phone: DjMicUi.kt). **12 Dec: matches ("Listening. Press to stop", "Sorry, I couldn't reach the DJ."); the phone's extra lines are microphone-permission reasons, phone only**
 - [x] Radio: no Radio station page exists on the web yet (only a mockup, Radio.dc.html); nothing to compare. Listed so it is not searched for again. **12 Dec: nothing to compare yet (queue 11)**
 - [ ] Recognise: web has "Headphones in? Listen to a browser tab's sound instead" (web only, browser reason), "Carry on from 1:42", "Not in your library · named by Shazam" with **Find it** (downloads the song); phone shows "From your library · heard at 1:42" and "Not in your library" with Search for it (web: Recognise.razor:18-46; phone: RecogniseUi.kt:406-513) → add the "named by Shazam" line and a **Find it** (fetch and play) button on the phone's not-in-library result, using the existing `RecogniseListen.fetch`.

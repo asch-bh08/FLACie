@@ -18,10 +18,15 @@ internal object RemixUi {
     private val scope = MainScope()
     private var previewPlayer: android.media.MediaPlayer? = null
 
-    fun available(app: App, t: Track): Boolean = t.isMusic && !app.ui.guest && JellyfinPaths.idOf(t.path) != null && FlacieWebClient(app.prefs).available
+    /** The Jellyfin song to remix: the track's own, else your library's copy of the same song (a song FLACie just downloaded plays from its
+     *  download, not from Jellyfin: owner, 15 Dec, "Make a version" was missing on it) */
+    fun itemOf(t: Track, find: (String, String) -> Track?): String? =
+        JellyfinPaths.idOf(t.path) ?: find(t.title, t.artist)?.let { JellyfinPaths.idOf(it.path) }
+
+    fun available(app: App, t: Track): Boolean = t.isMusic && !app.ui.guest && itemOf(t) { ti, ar -> app.library.findSong(ti, ar) } != null && FlacieWebClient(app.prefs).available
 
     fun open(app: App, nav: PlayerNav, t: Track) {
-        val item = JellyfinPaths.idOf(t.path) ?: return
+        val item = itemOf(t) { ti, ar -> app.library.findSong(ti, ar) } ?: return
         nav.sheet = SheetSpec("Make a version", "Asking FLACie Web…", emptyList())
         scope.launch {
             val styles = withContext(Dispatchers.IO) { try { FlacieWebClient(app.prefs).remixStyles() } catch (e: Exception) { null } }

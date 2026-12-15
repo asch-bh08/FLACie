@@ -6,7 +6,7 @@ def test_index_is_kept_and_resumed(tmp_path, monkeypatch=None):
     os.environ["HUM_ROOT"] = str(tmp_path); os.environ["HUM_CACHE"] = str(tmp_path / "cache")
     import importlib, server
     importlib.reload(server)
-    music = tmp_path / "Music" / "A"; music.mkdir(parents=True)
+    music = tmp_path / "music" / "A"; music.mkdir(parents=True)
     for i in range(3): (music / f"{i}.flac").write_bytes(b"x")
     calls = []
     def fake(path):
@@ -14,7 +14,7 @@ def test_index_is_kept_and_resumed(tmp_path, monkeypatch=None):
     server.build(melody=fake)
     assert len(calls) == 3 and len(server.index) == 3
     server.index.clear(); server.load_all()
-    assert len(server.index) == 3 and list(server.index["Music/A/0.flac"]) == [2, 2, 1]
+    assert len(server.index) == 3 and list(server.index["music/A/0.flac"]) == [2, 2, 1]
     calls.clear(); server.build(melody=fake)
     assert calls == []                       # nothing redone
     os.utime(music / "1.flac", (1, 1)); server.build(melody=fake)

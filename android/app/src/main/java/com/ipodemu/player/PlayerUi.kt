@@ -2304,10 +2304,10 @@ private fun DetailFullPage(
         val radioFrom = if (kind == DetailKind.ARTIST) title else tracks.firstOrNull()?.let { com.ipodemu.library.primaryArtist(it.albumArtist.ifEmpty { it.artist }) }
         if (!radioFrom.isNullOrBlank()) add(PageAction("Radio", Glyph.RADIO) { nav.push(Screen.RadioStation(radioFrom)) })
         // a playlist's download options (owner, 6 Dec: "it should be a page for download options"); an album's keep-offline button with its progress
-        if (isList && canKeep) add(PageAction("Download", if (keep.kind == com.ipodemu.library.offline.KeepStatus.Kind.DONE) Glyph.CHECK else Glyph.DOWNLOADED, on = app.offline.isKept(listId)) {
+        if (isList && canKeep) add(PageAction("Save offline", if (keep.kind == com.ipodemu.library.offline.KeepStatus.Kind.DONE) Glyph.CHECK else Glyph.DOWNLOADED, on = app.offline.isKept(listId)) {
             nav.sheet = downloadOptions(app, nav, tracks, listId, title)
         })
-        else if (kind == DetailKind.ALBUM && canKeep) add(PageAction("Download", Glyph.DOWNLOADED, custom = { KeepOfflineChip(tracks, nav, null, title, round = true) }) {
+        else if (kind == DetailKind.ALBUM && canKeep) add(PageAction("Save offline", Glyph.DOWNLOADED) {
             val n = app.offline.keep(tracks, com.ipodemu.library.offline.OfflineReason.MANUAL); app.ui.say(if (n > 0) "Saving ${com.ipodemu.library.offline.OfflineMath.songs(n)} offline" else "Already offline")
         })
         // its own page, so it is plain you are editing (owner, 26 Nov)

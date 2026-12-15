@@ -8,13 +8,7 @@
     <button class="pb-play" @onclick="() => Player.PlayInOrder(Songs, Context, ContextId)" disabled="@(Songs.Count == 0)" aria-label="Play" title="Play"><Icon Name="play" Size="22" /><span>Play</span></button>
     <button class="pb-sq" @onclick="() => Player.ShuffleAll(Songs, Context, ContextId)" disabled="@(Songs.Count == 0)" aria-label="Shuffle" title="Shuffle"><Icon Name="shuffle" Size="22" /><i>Shuffle</i></button>
     <button class="pb-sq" @onclick="Radio" disabled="@(RadioFrom.Length == 0 || busy)" aria-label="Radio" title="Radio from this"><Icon Name="radio" Size="22" /><i>Radio</i></button>
-    @{ var all = Have >= Of; }
-    <button class="@($"pb-sq pb-dl {(all ? "done" : "")}")" @onclick="Fetch" disabled="@(all || OnDownload is null)" aria-label="@(all ? "Download: all in your library" : $"Download: {Have} of {Of} in your library")" title="@(all ? "All in your library" : "Get the missing songs")">
-        @* the ring fills with the songs already in the library; a tick when they all are *@
-        <svg class="pb-ring" viewBox="0 0 36 36" aria-hidden="true"><circle class="bg" cx="18" cy="18" r="15.5" />@if (Of > 0 && Have > 0) { <circle class="fg" cx="18" cy="18" r="15.5" stroke-dasharray="@($"{Ring(Have, Of)} 100")" pathLength="100" /> }</svg>
-        <Icon Name="@(all ? "check" : "download")" Size="16" />
-        <i>@(all ? "Got all" : Have > 0 ? $"{Have} of {Of}" : "Download")</i>
-    </button>
+    @* no Download button: every song is there or comes down by itself (owner, 15 Dec: "remove it and keep it on mobile for offlien downadloes") *@
     <span class="pb-more">
         <button class="@($"pb-sq {(open ? "on" : "")}")" @onclick="Toggle" aria-label="More" title="More" aria-haspopup="menu" aria-expanded="@(open ? "true" : "false")"><Icon Name="more" Size="22" /><i>More</i></button>
         @if (open)

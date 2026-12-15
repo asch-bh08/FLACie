@@ -146,6 +146,8 @@ Read this first in every session, on either account. It is the one list. The det
   So: DECISION: the top tabs go; the foot buttons stay as they are (no words added), matching the web's, in order with Lyrics on the left and Up next on the far right. And the "Up next" bar (the strip with the next song) seems to have gone: bring it back on every Now Playing page, in the room the tabs leave.
 - [ ] **1l3** (owner, 15 Dec ~00:05, on mockup F) "No bro like they are now at the bottom and how the up next bar would be the top bar and the bottom buttons are mostly dupes"
   So: my F was wrong. The foot buttons stay exactly as they are today (no Up next button added); the top tabs go because the foot buttons mostly repeat them; the Up next line (the next song) goes at the top, where the tabs were, on every page. F redrawn that way; waiting for the OK.
+- [x] **1l4** (owner, 15 Dec ~00:10, on mockup F) "Why is the info tab like that then it has it's own look no?"
+  So: the mockup's Info page was a stand-in, not a change. Answered: Info keeps its own look exactly as today; only the top (Up next line in place of the tabs) and the foot are F. Mockup caption fixed to say so.
 - [ ] **1k5 BUG** [WEB DONE + LIVE cb85cefe; phone written, in the next beta] (owner, 15 Dec ~21:55, after I said 1f1 was done): "nah it isnt bro it snaps ike down one side wierdlry"
   So: pulling the bar back out of the chip still doesn't follow the finger/mouse: it snaps, and comes down from one side oddly (not straight down
   under the finger). Check web and phone; ask which one if unclear. TDD + a screen recording/frames to see the motion.

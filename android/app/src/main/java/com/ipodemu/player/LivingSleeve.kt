@@ -1605,12 +1605,13 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
                         }
                     }
                     Spacer(Modifier.height(16.dp))
-                    Row(rise.row(-2).fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // all four the same height, the tallest's: "Add to playlist" takes two lines (owner, 15 Dec: "the add to playist button is slightly bigger?")
+                    Row(rise.row(-2).fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Max).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         // the web's words under the icons (owner, 12 Dec: "make them the same ... text on buttons maybe doesn't fit on mobile?": they fit in two lines)
-                        MoreTile("Play next", Glyph.NEXT, p, false, Modifier.weight(1f), word = "Play next", onClick = close { app.player.addNext(t); app.ui.say("“${t.title}” plays next") })
-                        MoreTile("Add to queue", Glyph.QUEUE, p, false, Modifier.weight(1f), word = "Add to queue", onClick = close { app.player.addToQueue(t); app.ui.say("Added “${t.title}” to the queue") })
-                        MoreTile(if (fav) "Remove from favourites" else "Add to favourites", if (fav) Glyph.HEART_FILLED else Glyph.HEART, p, fav, Modifier.weight(1f), word = "Favourite") { app.userData.toggleFavorite(t) }
-                        MoreTile("Add to playlist…", Glyph.PLUS, p, false, Modifier.weight(1f), word = "Add to playlist", onClick = close { nav.sheet = playlistPicker(app, nav, t) })
+                        MoreTile("Play next", Glyph.NEXT, p, false, Modifier.weight(1f).fillMaxHeight(), word = "Play next", onClick = close { app.player.addNext(t); app.ui.say("“${t.title}” plays next") })
+                        MoreTile("Add to queue", Glyph.QUEUE, p, false, Modifier.weight(1f).fillMaxHeight(), word = "Add to queue", onClick = close { app.player.addToQueue(t); app.ui.say("Added “${t.title}” to the queue") })
+                        MoreTile(if (fav) "Remove from favourites" else "Add to favourites", if (fav) Glyph.HEART_FILLED else Glyph.HEART, p, fav, Modifier.weight(1f).fillMaxHeight(), word = "Favourite") { app.userData.toggleFavorite(t) }
+                        MoreTile("Add to playlist…", Glyph.PLUS, p, false, Modifier.weight(1f).fillMaxHeight(), word = "Add to playlist", onClick = close { nav.sheet = playlistPicker(app, nav, t) })
                     }
                     // each group's rows keyed apart (100 a group), so the opening height can stop under a whole row
                     MoreGroup("Song", song, rise, 0)

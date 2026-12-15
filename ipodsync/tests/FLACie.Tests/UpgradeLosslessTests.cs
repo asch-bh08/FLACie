@@ -201,7 +201,7 @@ public class UpgradeLosslessTests : IDisposable
         Rig? rig = null;
         var worker = new UpgradeWorker(store, new DownloadLog(new DataPaths(d)), () => true, id => id == "u1" ? s : null, _ => true, _ => mover,
             async (_, e, _, _) => { lock (rig!.Singles) rig.Singles.Add(e.Title); if (rig.Hold is { } h) await h(e); return rig.Single(e); },
-            _ => Task.CompletedTask,
+            (_, _) => Task.CompletedTask,
             quiet: () => rig!.Quiet,
             fetchAlbum: (_, group, _) => { rig!.Albums.Add(group.Select(g => g.Title).ToList()); return Task.FromResult<IReadOnlyList<UpgradeCopy?>>(group.Select(g => rig.FromAlbum(g)).ToList()); })
         { ReadBackWait = TimeSpan.Zero };

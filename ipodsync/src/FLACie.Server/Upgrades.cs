@@ -178,7 +178,7 @@ public sealed class UpgradeStore
 /// </summary>
 public sealed class UpgradeWorker(
     UpgradeStore store, DownloadLog log, Func<bool> allowed, Func<string, UserSession?> sessionOf, Func<UserSession, bool> roomFor,
-    Func<UserSession, IFileMover> fileMover, Func<UserSession, UpgradeEntry, bool, CancellationToken, Task<UpgradeCopy?>> fetch, Func<UserSession, Task> rescan,
+    Func<UserSession, IFileMover> fileMover, Func<UserSession, UpgradeEntry, bool, CancellationToken, Task<UpgradeCopy?>> fetch, Func<UserSession, string?, Task> rescan,
     Func<UserSession, IReadOnlySet<string>>? queuedOf = null, ILogger<UpgradeWorker>? logger = null, Func<bool>? quiet = null,
     Func<UserSession, IReadOnlyList<UpgradeEntry>, CancellationToken, Task<IReadOnlyList<UpgradeCopy?>>>? fetchAlbum = null) : BackgroundService
 {
@@ -469,7 +469,7 @@ public sealed class UpgradeWorker(
         // the song plays from the new file at once (before Jellyfin has looked again), and FLACie playlists find it by title and artist
         s.ReplaceDownloaded(e.File, copy.Track);
         s.RepointPlaylists(copy.Track, e.File);
-        try { await rescan(s); } catch (Exception) { }
+        try { await rescan(s, e.File); } catch (Exception) { }   // only the song's own folder is looked at again
         if (copy.BetterLossy)
         {
             // better than the stream, still not lossless: kept on the list, now pointing at the new copy, and Soulseek's own copy is never swapped sideways again

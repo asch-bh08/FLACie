@@ -90,9 +90,9 @@ public sealed class DownloadManager(IHttpClientFactory hf, WebCatalog catalog, D
 
     // ---- a finished download is only a file on the NAS until Jellyfin scans it: ask for a scan (LibraryScans never cancels one that's running) ----
     readonly LibraryScans scans = libraryScans ?? LibraryScans.For(jf);
-    void ScanSoon(UserSession s)
+    void ScanSoon(UserSession s, string? file)
     {
-        if (s.Jellyfin is { } a) scans.Ask(a);
+        if (s.Jellyfin is { } a) scans.Ask(a, file);
     }
 
     /// <summary>A job is over: stamp it and write it to the log.</summary>
@@ -101,7 +101,7 @@ public sealed class DownloadManager(IHttpClientFactory hf, WebCatalog catalog, D
         job.FinishedAt ??= DateTime.UtcNow;
         try { log.Add(job.ToRecord(s)); } catch (Exception) { }
         NoteFinished(jobs, job);
-        if (job.Stage == DownloadStage.Done && job.File is not null) ScanSoon(s);
+        if (job.Stage == DownloadStage.Done && job.File is not null) ScanSoon(s, job.File);
         // a single song's lyrics are made once Jellyfin has it, before its first play (LyricsAhead; owner, 10 Dec: remixes they download)
         if (job is { Stage: DownloadStage.Done, IsAlbum: false } && job.Kind != RemixKind && job.File is not null && lyricsAhead is not null) lyricsAhead.Soon(s, job.Artist, job.Title, job.File);
         // smart downloads: a song that arrived below Hi-Res (YouTube, a 320, a CD-quality FLAC) goes on the upgrade list, once, and the background worker
@@ -263,7 +263,7 @@ public sealed class DownloadManager(IHttpClientFactory hf, WebCatalog catalog, D
         var key = Matching.MatchKey(title, artist);
         lock (j.Sync) { Newest(j.LastDone, key, finishedMs); j.Succeeded.Add(key); }
         if (track is not null) s.AddDownloaded([track]);
-        ScanSoon(s);
+        ScanSoon(s, file);
         j.Raise();
     }
 

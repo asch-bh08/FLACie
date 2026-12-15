@@ -60,7 +60,7 @@ public class UpgradeWorkerTests : IDisposable
         Rig? rig = null;
         var worker = new UpgradeWorker(store, log, () => rig!.Allowed, id => id == "u1" ? s : null, _ => true, _ => mover,
             async (_, _, lossless, ct) => { rig!.Fetches.Add(lossless); if (rig.Hang) await Task.Delay(Timeout.Infinite, ct); if (rig.TimesOut) throw new TaskCanceledException("HttpClient.Timeout"); return rig.Answer(lossless); },
-            _ => { rig!.Rescans++; return Task.CompletedTask; }, quiet: quiet) { ReadBackWait = TimeSpan.Zero, SongCap = TimeSpan.FromMilliseconds(300) };
+            (_, _) => { rig!.Rescans++; return Task.CompletedTask; }, quiet: quiet) { ReadBackWait = TimeSpan.Zero, SongCap = TimeSpan.FromMilliseconds(300) };
         rig = new Rig { Dir = d, Store = store, Log = log, Mover = mover, Worker = worker, Session = s };
         store.Add(new UpgradeEntry { UserId = "u1", Artist = "Artist", Title = "Song", Album = "Album", DurationMs = 200_000, File = oldFile, Format = Path.GetExtension(oldFile).TrimStart('.'), Source = source });
         return rig;

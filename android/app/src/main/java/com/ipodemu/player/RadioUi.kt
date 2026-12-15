@@ -207,7 +207,7 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
     }
     // two big cards to a row, as the web's phone width
     fun androidx.compose.foundation.lazy.LazyListScope.cards(key: String, list: List<LiveRadio.Station>, from: List<LiveRadio.Station>) =
-        items(list.chunked(2), key = { key + it.first().id }) { pair ->
+        items(list.distinctBy { it.id }.chunked(2), key = { key + it.first().id }) { pair ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 for (st in pair) PopularStationCard(st, snap, Modifier.weight(1f)) { playStation(from, st) }
                 if (pair.size == 1) Box(Modifier.weight(1f))
@@ -298,7 +298,7 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
             }
             head("st-h", "Mixes for you", "Endless mixes built from every big playlist for it, plus your library. Every song once.")
             // two to a row, as the web's phone width
-            items(seeds.chunked(2), key = { "seeds-" + it[0].first }) { pair ->
+            items(seeds.distinctBy { it.first }.chunked(2), key = { "seeds-" + it[0].first }) { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     for ((q, name, why) in pair) {
                         var pressed by remember { mutableStateOf(false) }
@@ -329,7 +329,7 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
             if (l == null) item("busy") { KitTxt("Finding stations…", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim) }
             else if (l.isEmpty()) item("none") { KitTxt(if (failed) "The station list didn't answer. Check the connection and try again." else "No stations found" + (if (tag.isNotEmpty()) " for ${cap(tag)}" else "") + if (country.isNotEmpty()) " here. Try Everywhere." else ".", KitStyle.BODY, ipod = 15f, color = sc.onBgDim, maxLines = 3) }
             else {
-                items(l.take(shown), key = { "live-" + it.id }) { st -> LiveStationRow(st, snap, { playStation(l, st) }) }
+                items(l.distinctBy { it.id }.take(shown), key = { "live-" + it.id }) { st -> LiveStationRow(st, snap, { playStation(l, st) }) }
                 if (l.size > shown) item("more") { SmallButton("Show more stations", { shown += 30 }) }
             }
         }
@@ -441,7 +441,8 @@ fun RadioStationScreen(screen: Screen.RadioStation, nav: PlayerNav, snap: Player
             }
             // the same rows as search (owner, 13 Dec: "…"): a song you have is the library's row (cover with its format mark, heart, +, ⋯),
             // one you don't is search's catalog row with its catalog cover, played by streaming
-            items(st.songs.take(40), key = { "s-" + it.title + "|" + it.artist }) { s ->
+            // (a station may list the same song twice: two rows with one key crashed the page, queue 1f0)
+            items(st.songs.take(40).distinctBy { it.title.lowercase() + "|" + it.artist.lowercase() }, key = { "s-" + it.title.lowercase() + "|" + it.artist.lowercase() }) { s ->
                 val mine = remember(s, app.library.tracks.size) { app.library.findSong(s.title, s.artist) }
                 if (mine != null) TrackRow(mine, nav, snap, onPlay = { playFrom(s) }, kind = "Song", owned = true)
                 else WebRow(s.title, "Song · ${s.artist}", null, null, null, onPlay = { playFrom(s) }, onDownload = { playFrom(s) },

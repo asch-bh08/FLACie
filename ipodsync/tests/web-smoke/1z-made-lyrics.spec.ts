@@ -51,7 +51,7 @@ test('a song with no lyrics gets lines made by ear', async ({ page }) => {
   await page.locator('a[href*="/album/"]').first().click();
   await page.locator('.tracks .track-main').last().click();
   await page.locator('.player [aria-label="Full screen player"], .player [aria-label="Open Now Playing"]').first().click();
-  await page.locator('.ls-seg [role=tab]:has-text("Lyrics")').first().click();
+  await page.locator('.ls-seg [role=tab][aria-label="Lyrics"]').first().click();
   // first "No lyrics" (or looking); the made lines arrive when Whisper has answered, without reopening anything
   await expect(page.locator('.ls-lyrics li', { hasText: 'Under the city lights we run' })).toBeVisible({ timeout: 60_000 });
   await expect(page.locator('.ls-src')).toContainText('Made by ear');

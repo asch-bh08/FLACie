@@ -166,11 +166,13 @@
             <section class="ls-side" aria-label="@TabTitle" @ref="sideEl">
                 @if (t is not null) { <span class="ls-wash side" aria-hidden="true"><Cover ArtKey="@(Art.KeyFor(t))" Full="true" /></span> }<span class="ls-aura side" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
                 <div class="ls-side-head">
-                    <div class="ls-seg" role="tablist">
-                        <button role="tab" aria-selected="@(tab == "queue" ? "true" : "false")" class="@(tab == "queue" ? "on" : "")" @onclick='() => Show("queue")'>Up next</button>
-                        <button role="tab" aria-selected="@(tab == "lyrics" ? "true" : "false")" class="@(tab == "lyrics" ? "on" : "")" @onclick='() => Show("lyrics")'>Lyrics</button>
-                        <button role="tab" aria-selected="@(tab == "viz" ? "true" : "false")" class="@(tab == "viz" ? "on" : "")" @onclick='() => Show("viz")'>Visualisers</button>
-                        <button role="tab" aria-selected="@(tab == "info" ? "true" : "false")" class="@(tab == "info" ? "on" : "")" @onclick='() => Show("info")'>Info</button>
+                    @* F (owner, 15 Dec, queue 1l6): the phone's buttons, not words, in its order, Lyrics on the left and Up next on the right; on a phone
+                       this switch is not drawn: the foot buttons and the Up next line below do it (they "…") *@
+                    <div class="ls-seg ls-seg-f" role="tablist" aria-label="Now Playing pages">
+                        @foreach (var (id, word, icon) in new[] { ("lyrics", "Lyrics", "lyrics"), ("viz", "Visualisers", "wave"), ("info", "Info", "info"), ("queue", "Up next", "queue") })
+                        {
+                            <button role="tab" aria-selected="@(tab == id ? "true" : "false")" aria-label="@word" title="@word" class="ls-slot @(tab == id ? "on" : "")" @onclick="() => Show(id)"><Icon Name="@icon" Size="22" /></button>
+                        }
                     </div>
                     <button class="ls-icon ls-phone" @onclick="() => panelOpen = false" aria-label="Back to the cover" title="Back to the cover"><Icon Name="chevron-down" Size="24" /></button>
                 </div>
@@ -335,6 +337,22 @@
                             <button class="ls-pillbtn" @onclick="Player.Next" aria-label="Next"><Icon Name="next" Size="24" /></button>
                             <button class="ls-slot ls-slot-rep @(Player.Repeat > 0 ? "on" : "")" @onclick="() => { Player.CycleRepeat(); }" aria-label="@(Player.Repeat switch { 1 => "Repeat all", 2 => "Repeat one", _ => "Repeat off" })" aria-pressed="@(Player.Repeat > 0 ? "true" : "false")"><Icon Name="repeat" Size="20" /><span>@(Player.Repeat == 2 ? "Repeat 1" : "Repeat")</span></button>
                         </div>
+                    </div>
+                }
+                @* F on a phone: the same foot as the cover on every page: the foot buttons, and the next song's line (not on Up next itself) *@
+                @if (panelOpen && t is not null)
+                {
+                    <div class="ls-side-foot ls-phone">
+                        <div class="ls-actions">
+                            <button class="ls-slot @(tab == "lyrics" ? "on" : "")" @onclick='() => Open("lyrics")' aria-label="Lyrics" title="Lyrics"><Icon Name="lyrics" Size="24" /></button>
+                            <button class="ls-slot ls-slot-viz @(tab == "viz" ? "on" : "")" @onclick='() => Open("viz")' aria-label="Visualisers" title="Visualisers"><Icon Name="wave" Size="24" /></button>
+                            <button class="ls-slot ls-slot-info @(tab == "info" ? "on" : "")" @onclick='() => Open("info")' aria-label="Info" title="Info"><Icon Name="info" Size="24" /></button>
+                            @MoreMenu("p", t)
+                        </div>
+                        @if (tab != "queue" && Player.Repeat != 2 && Player.UpNext(1).Select(x => x.Track).FirstOrDefault() is { } nx2)
+                        {
+                            <button type="button" class="ls-peek" @onclick='() => Show("queue")' aria-label="Up next: @nx2.Title"><Cover ArtKey="@(Art.KeyFor(nx2))" Size="36" /><span><small>Up next</small><b>@nx2.Title · @nx2.Artist</b></span><Icon Name="queue" Size="20" /></button>
+                        }
                     </div>
                 }
             </section>

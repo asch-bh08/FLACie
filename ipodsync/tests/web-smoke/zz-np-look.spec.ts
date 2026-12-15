@@ -29,7 +29,7 @@ for (const [name, w, h] of shots) {
     await page.waitForTimeout(1200);
     const dir = `test-results-look/${process.env.LOOK_TAG ?? 'now'}`;
     for (const tab of ['Up next', 'Lyrics', 'Visualisers', 'Info']) {
-      const t = page.locator('.ls-seg [role=tab]', { hasText: tab });
+      const t = page.getByRole('tab', { name: tab, exact: true });
       if (await t.count()) { await t.first().click(); await page.waitForTimeout(1500); }
       await page.screenshot({ path: `${dir}/${name}-${tab.replace(' ', '-').toLowerCase()}.png` });
     }

@@ -1487,3 +1487,25 @@ body.np-open .dj-bar { display: none; }
 /* (1a5) the song on air's cover lies over the station's logo; until it loads, or when it won't, the logo shows through (no grey note) */
 .ls-cover .np-cover.np-onair { position: absolute; inset: 0; background: none !important; }
 .ls-cover .np-cover.np-onair .cover-ph { display: none; }
+
+/* ==== F (owner, 15 Dec, queue 1l6): no words at the top of Now Playing's pages. A PC's switch is the phone's buttons, in its order (Lyrics on the
+   left, Up next on the right); a phone has no switch at the top at all: every page keeps the cover's foot, the buttons and the next song's line ==== */
+.ls-seg.ls-seg-f { display: flex; gap: 8px; padding: 0; background: none; border: 0; box-shadow: none; }
+.ls-seg.ls-seg-f .ls-slot { width: 52px; height: 44px; flex: none; padding: 0; border-radius: var(--k-r-btn, 12px); }
+.ls-seg.ls-seg-f .ls-slot { background: var(--k-glass, #ffffff14); color: var(--ink); }
+.ls-seg.ls-seg-f .ls-slot.on { background: var(--ink); color: var(--ground, var(--bg)); }
+.ls-seg.ls-seg-f .ls-slot::after, .ls-seg.ls-seg-f .ls-slot::before { display: none !important; }
+.ls-side-foot { display: none; }
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
+  .ls.panel-open .ls-side-head { display: none !important; }
+  .ls.panel-open .ls-side-foot { display: flex; flex-direction: column; gap: 10px; flex: none; padding-top: 10px; }
+  .ls-side-foot .ls-actions { display: flex; gap: 8px; margin: 0; }
+  .ls-side-foot .ls-actions .ls-slot.on { background: var(--ink); color: var(--ground, var(--bg)); }
+  .ls .ls-side-foot .ls-peek { position: static; display: flex; }
+  /* the foot takes room: the transport is one row, Shuffle and Repeat icon-only at its ends, as the phone app */
+  .ls.panel-open .ls-side-tr { grid-template-columns: 1fr 1.2fr 1.5fr 1.2fr 1fr; grid-template-areas: "s p y n r"; gap: 6px; }
+  .ls.panel-open .ls-side-tr .ls-slot { height: 52px; } .ls.panel-open .ls-side-tr .ls-slot > span { display: none; }
+  .ls.panel-open .ls-side-tr .ls-pillbtn { height: 52px; } .ls.panel-open .ls-side-play { height: 56px; }
+  .ls.panel-open .ls-side { overflow: hidden; }
+  .ls.panel-open .ls-side > .ls-side-foot.ls-side-foot.ls-side-foot { flex: none; }
+}

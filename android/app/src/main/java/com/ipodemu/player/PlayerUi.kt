@@ -1022,6 +1022,20 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
     app.ui.rev
     val clock by androidx.compose.runtime.produceState("") { while (true) { value = java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault()).format(java.util.Date()); delay(15000) } }
     val online = rememberOnline()
+    // checked while Home is open: every minute, every 15 s while it is down
+    var webDown by remember { mutableStateOf(false) }
+    val homeCtx = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(online) {
+        webDown = false
+        if (!online) return@LaunchedEffect
+        val web = com.ipodemu.library.FlacieWebClient(com.ipodemu.App.of(homeCtx).prefs)
+        if (!web.available) return@LaunchedEffect
+        val reach = com.ipodemu.library.WebReach()
+        while (true) {
+            webDown = reach.seen(withContext(Dispatchers.IO) { web.reachable() })
+            kotlinx.coroutines.delay(if (webDown) 15_000L else 60_000L)
+        }
+    }
     // the chips and the first shelves come in with a short rise as Home opens (as the web's page does), not again on scrolling
     val entrance = rememberEntrance()
     // Artists on repeat and the mood covers: worked out once per library or history change, not on every redraw of the list (it froze the app, 12 Nov)
@@ -1057,6 +1071,8 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
                 HomeHero(last, nav, onShuffleAll = { val s = lib.songs(); if (s.isNotEmpty()) app.player.shuffleAll(s) }, arts = heroArts) { AccountAction() }
             }
             if (!online) item { OfflineChip(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
+            // the internet is fine but FLACie Web doesn't answer: the web's own words (parity list, 15 Dec)
+            else if (webDown) item { OfflineChip(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), text = "Can't reach FLACie. Still trying…") }
             // Jellyfin dropped this sign-in: say so, with the way out (the web's Home panel)
             if (app.account.refused) item(key = "refused") {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(sc.card).padding(16.dp),

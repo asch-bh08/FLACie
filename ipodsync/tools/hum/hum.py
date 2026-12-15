@@ -8,19 +8,17 @@ SHORTLIST = 300     # songs kept by the quick three-step count before the carefu
 
 
 def notes(midi):
-    """Frames (midi pitch, nan when silent) -> one pitch per held note: frames within half a semitone of the note's start join it;
-    notes shorter than two frames (a slide or a crack) are dropped."""
+    """Frames (midi pitch, nan when silent) -> one pitch per held note: a frame within a semitone of the note so far joins it. Every note is
+    kept, even one frame long: pitch taken from a full mix wobbles, and dropping short notes left a 15 s clip with about 11 notes (right
+    song first 11 times in 25 on frank, 15 Dec); keeping them, 23 in 25."""
     out, cur = [], []
     for v in midi:
-        if not np.isfinite(v):
-            if len(cur) >= 2: out.append(float(np.median(cur)))
-            cur = []
+        if not np.isfinite(v) or (cur and abs(v - np.median(cur)) > 1.0):
+            if cur: out.append(float(np.median(cur)))
+            cur = [v] if np.isfinite(v) else []
             continue
-        if cur and abs(v - cur[0]) > 0.5:
-            if len(cur) >= 2: out.append(float(np.median(cur)))
-            cur = []
         cur.append(v)
-    if len(cur) >= 2: out.append(float(np.median(cur)))
+    if cur: out.append(float(np.median(cur)))
     return out
 
 
@@ -71,7 +69,7 @@ def decode(path, sr=8000, seconds=None):
     """Any audio file -> mono samples at [sr], by ffmpeg (librosa's own loading took 18 s a song on frank; ffmpeg well under one)."""
     import subprocess
     cmd = ["ffmpeg", "-v", "error", "-nostdin", "-i", path, "-ac", "1", "-ar", str(sr), "-f", "f32le"]
-    if seconds: cmd[5:5] = ["-t", str(seconds)]
+    if seconds: cmd[4:4] = ["-t", str(seconds)]   # before -i: a limit on the input
     out = subprocess.run(cmd + ["-"], capture_output=True, timeout=120).stdout
     return np.frombuffer(out, dtype=np.float32)
 

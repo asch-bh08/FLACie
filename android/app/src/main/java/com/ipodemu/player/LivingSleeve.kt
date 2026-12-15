@@ -1275,10 +1275,12 @@ private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
                 .drawWithContent {
                     drawContent()
                     // and a clear gap under the tabs, as the web (owner, 15 Dec: "…")
-                    drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Transparent, .07f to Color.Transparent, .22f to Color.Black, .82f to Color.Black, 1f to Color.Transparent),
+                    // the web phone's own fade (living-sleeve.css .lyrics-tab .ls-panel: in by 8 %, out from 84 %), so the lines use the whole card (owner, 15 Dec:
+                    // "…")
+                    drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Transparent, .08f to Color.Black, .84f to Color.Black, 1f to Color.Transparent),
                         blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
                 }, state = list, contentPadding = PaddingValues(top = 0.dp, bottom = 120.dp), verticalArrangement = Arrangement.spacedBy(if (big) 14.dp else 8.dp)) {
-                item { Spacer(Modifier.height(if (big) 80.dp else 24.dp)) }
+                item { Spacer(Modifier.height(if (big) 32.dp else 24.dp)) }
                 itemsIndexed(l.lines) { i, line ->
                     val cur = l.synced && i == current
                     // owner, 9 Dec (Apple Music's look, as on the web): the sung line bright, the next two fading out under it, the rest dim,
@@ -1434,6 +1436,9 @@ internal fun SleeveLyricsGround(t: Track, p: SleevePalette, playing: Boolean, mo
     val upPx = if (bleed) WindowInsets.statusBars.getTop(d) else 0
     val downPx = if (bleed) WindowInsets.navigationBars.getBottom(d) else 0
     Box(modifier.layout { m, c -> val pl = m.measure(androidx.compose.ui.unit.Constraints.fixed(c.maxWidth, c.maxHeight + upPx + downPx)); layout(c.maxWidth, c.maxHeight) { pl.place(0, -upPx) } }
+        // the song's own ground under the whole stretch, at full strength: the calm (see-through) Visualisers ground over the bare window
+        // left a darker band under the status and gesture bars (owner, 15 Dec: "…")
+        .then(if (bleed) Modifier.background(p.ground.value) else Modifier)
         .then(if (calm) Modifier.graphicsLayer { alpha = .55f } else Modifier)) {
         val blur = android.os.Build.VERSION.SDK_INT >= 31
         // the cover washed across the page: blurred where Android can (12+), else only faint so it reads as colour, not a picture

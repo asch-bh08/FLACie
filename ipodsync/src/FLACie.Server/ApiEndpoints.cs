@@ -384,6 +384,14 @@ public static class ApiEndpoints
             return await AlacServe.TryServeAsync(ctx, s, t, jf, hf, alac) ? Results.Empty : Results.StatusCode(422);
         }).DisableAntiforgery().RateLimited("stream");
 
+        // where one song's file came from, for the phone's Info panel ("Came from", as the web's; parity list, 15 Dec)
+        app.MapGet("/api/origin", async (HttpContext ctx, string path, SessionStore store, JellyfinClient jf, DownloadLog log) =>
+        {
+            if (await Who(ctx, store, jf) is not { } s) return Results.Unauthorized();
+            var a = OriginApi.Of(s.Library.Songs, path, log.FindByFile);
+            return Results.Json(new { origin = a.Origin, source = a.Source, at = a.At });
+        });
+
         app.MapGet("/api/audiofacts", async (HttpContext ctx, SessionStore store, JellyfinClient jf, FormatIndex index, FormatProbeService probe) =>
         {
             if (await Who(ctx, store, jf) is not { } s) return Results.Unauthorized();

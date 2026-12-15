@@ -92,6 +92,13 @@ class FlacieWebClient(private val prefs: Prefs) {
             mapOf("X-Emby-Token" to prefs.accountToken, "X-Jellyfin-Server" to prefs.accountServer.trimEnd('/'))
 
     /** One call; a read (GET) that fails on the way is tried again at most twice ([WebRetry]: the server restarting, a weak signal, a busy server). */
+    /** Where this song's file came from, in the web Info panel's words ("Came from"), or null when the server can't say. */
+    fun origin(path: String): String? = try {
+        val o = JSONObject(send("/api/origin?path=" + java.net.URLEncoder.encode(path, "UTF-8"), "GET"))
+        val at = o.optString("at").takeIf { it.isNotEmpty() && it != "null" }?.let { try { java.time.Instant.parse(if (it.endsWith("Z") || it.contains('+')) it else it + "Z").toEpochMilli() } catch (_: Exception) { null } }
+        OriginLine.text(o.optString("origin"), o.optString("source"), at?.let { OriginLine.ago(it) })
+    } catch (_: Exception) { null }
+
     /** FLACie Web answers at all (its /healthz; a refusal is still an answer): for Home's "Can't reach FLACie. Still trying…". */
     fun reachable(): Boolean = try { once("/healthz", "GET", null); true } catch (_: WebRetry.Refused) { true } catch (_: WebRetry.HttpStatus) { true } catch (_: Exception) { false }
 

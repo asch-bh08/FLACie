@@ -108,7 +108,8 @@ class PatientLoadErrorPolicy(private val onNetFailure: () -> Unit = {}) : androi
         // the default's own "never retry" cases: a file that can't be parsed, a file that is not there, plain http refused
         if (super.getRetryDelayMsFor(info) == C.TIME_UNSET) return C.TIME_UNSET
         // the line failed (a timeout, a dropped connection, a busy server): the signal meter hears of it, so the next songs come smaller ([SignalState])
-        try { onNetFailure() } catch (_: Exception) { }
+        // (a server's own error answer is the server, not the line: it doesn't make a good Wi-Fi "weak", 15 Dec)
+        if (SignalMeter.lineError(info.exception)) try { onNetFailure() } catch (_: Exception) { }
         return NetPatience.loaderDelayMs(info.errorCount)
     }
 }

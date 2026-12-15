@@ -163,3 +163,23 @@ class SignalTest {
         assertTrue(DjAskGate.WEAK_DEADLINE_MS < DjAskGate.STALE_MS)
     }
 }
+
+/** 15 Dec (owner, on Wi-Fi at 250 KB/s: "it also says weak signal even though I'm on WiFi"). */
+class SignalOnWifiTest {
+    @Test fun wifi_is_not_weak_from_a_low_speed_estimate_or_an_unchecked_vpn() {
+        val m = SignalMeter { 100_000L }; m.bytes()
+        // the player's estimate from small reads (covers, the start of a song) is low; on Wi-Fi that alone isn't a weak line
+        assertEquals(SignalState.ONLINE, m.state(true, true, 900_000L, true, wifi = true))
+        // through a VPN (Tailscale) Android may not mark the network checked, and its link speed is made up: bytes are flowing, so it's fine
+        assertEquals(SignalState.ONLINE, m.state(true, false, 0L, false, linkKbps = 100, wifi = true, vpn = true))
+        // a really slow Wi-Fi still is weak
+        assertEquals(SignalState.WEAK, m.state(true, true, 200_000L, true, wifi = true))
+        // on mobile data nothing changes
+        assertEquals(SignalState.WEAK, m.state(true, true, 900_000L, true))
+    }
+
+    @Test fun a_server_error_is_not_a_bad_line() {
+        assertEquals(false, SignalMeter.lineError(java.io.IOException("load", java.io.FileNotFoundException("gone"))))
+        assertEquals(true, SignalMeter.lineError(java.net.SocketTimeoutException("timeout")))
+    }
+}

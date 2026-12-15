@@ -3522,3 +3522,27 @@ window.flacie.chipDrag = (chip, ref) => {
   chip.addEventListener("pointercancel", e => { if (g && g.on) { e.stopPropagation(); clear(g.el); chip.style.opacity = ""; } g = null; });
   chip.style.touchAction = "none";
 };
+
+/* ---- a song menu opens by the button that opened it (owner, 15 Dec: "whjy does that open there"): pinned beside the ⋯ or + with the menu open,
+   below it, or above when there is no room, kept on screen, and it grows out of that button ---- */
+(() => {
+  const place = (m) => {
+    const host = m.parentElement; if (!host || m.closest(".np, .ls") || innerWidth <= 760) return;   // Now Playing places its own; a phone width gets a sheet
+    const btn = [...host.querySelectorAll(':scope > [aria-expanded="true"], :scope > .k-plus')].pop() || host.querySelector('[aria-expanded="true"]');
+    if (!btn) return;
+    const b = btn.getBoundingClientRect(), vw = innerWidth, vh = innerHeight, pad = 8;
+    m.style.position = "fixed"; m.style.right = "auto"; m.style.bottom = "auto"; m.style.zIndex = "300";
+    const r = m.getBoundingClientRect(), w = r.width, h = Math.min(r.height, vh - 2 * pad);
+    const below = vh - b.bottom - pad, above = b.top - pad, down = below >= h || below >= above;
+    const top = down ? Math.min(b.bottom + 6, vh - pad - h) : Math.max(pad, b.top - 6 - h);
+    const left = Math.max(pad, Math.min(b.right - w, vw - pad - w));
+    m.style.left = left + "px"; m.style.top = top + "px"; m.style.maxHeight = (vh - 2 * pad) + "px";
+    // a moved or animated row makes "fixed" count from the row, not the window: measure where it landed and shift by the difference
+    m.style.transform = "none"; const got = m.getBoundingClientRect(); m.style.transform = "";
+    if (Math.abs(got.left - left) > 1 || Math.abs(got.top - top) > 1) { m.style.left = (2 * left - got.left) + "px"; m.style.top = (2 * top - got.top) + "px"; }
+    m.style.transformOrigin = (b.left + b.width / 2 - left) + "px " + (down ? "0px" : h + "px");
+  };
+  const seen = (root) => { if (!(root instanceof Element)) return; if (root.matches(".menu.nps")) place(root); root.querySelectorAll?.(".menu.nps").forEach(place); };
+  try { new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) seen(n); }).observe(document.documentElement, { childList: true, subtree: true }); } catch { }
+  addEventListener("resize", () => document.querySelectorAll(".menu.nps").forEach(place));
+})();

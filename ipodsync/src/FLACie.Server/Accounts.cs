@@ -114,7 +114,8 @@ public static class AuthEndpoints
     /// <summary>Where to go after signing in: the page that asked (a shared link) when it is a page on this site, else Home. Never another site
     /// ("//evil.example", "https://..."), never the login page itself.</summary>
     public static string LocalReturn(string? r) =>
-        r is { Length: > 1 } && r[0] == '/' && r[1] != '/' && r[1] != '\\' &&!r.StartsWith("/login", StringComparison.OrdinalIgnoreCase) && !r.Contains("://") ? r : "/";
+        r is { Length: > 1 } && r[0] == '/' && r[1] != '/' && r[1] != '\\' && !r.StartsWith("/login", StringComparison.OrdinalIgnoreCase) && !r.Contains("://")
+        && !r.Any(char.IsControl) ? r : "/";   // (a tab the browser drops would turn "/<tab>/x" into "//x", another site)
 
     public static void MapAuth(this WebApplication app)
     {

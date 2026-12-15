@@ -43,8 +43,10 @@ test('phone: the row of quiet actions is Lyrics, Info, More (shuffle and repeat 
   expect((await page.locator('.ls-actions').innerText()).trim()).toBe('');
   // Info opens the Info pane (owner, 28 Nov: "where's Info")
   await page.locator('.ls-actions').getByRole('button', { name: 'Info', exact: true }).click();
-  await expect(page.locator('.ls-seg [role=tab][aria-selected=true]')).toHaveText('Info');
-  await page.getByRole('button', { name: 'Back to the cover' }).click();
+  // F (owner, 15 Dec): no tabs at the top on a phone; the Info button at the foot is lit and goes back to the cover
+  const footInfo = page.locator('.ls-side .ls-actions').getByRole('button', { name: 'Info', exact: true });
+  await expect(footInfo).toHaveClass(/\bon\b/);
+  await footInfo.click();
   await page.locator('.ls-actions').getByRole('button', { name: 'Lyrics', exact: true }).click();
   const ctl = page.locator('.ls-side-ctl');
   await expect(ctl).toBeVisible();

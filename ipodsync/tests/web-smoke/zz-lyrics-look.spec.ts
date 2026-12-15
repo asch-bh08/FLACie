@@ -51,12 +51,12 @@ for (const [name, w, h] of [['PC', 1440, 900], ['phone', 390, 844]] as const) {
     if (name === 'PC') expect(await page.locator('.ls-side').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
     await page.screenshot({ path: `test-results-look/lyrics-${name}.png` });
     // the visualisers: their own tab
-    await page.locator('.ls-side .ls-seg [role=tab]:text-is("Visualisers")').click();
+    await page.locator('.ls-side .ls-seg [role=tab][aria-label="Visualisers"]').click();
     await expect(page.locator('.ls-viz .graph-box').first()).toBeVisible({ timeout: 10000 });
     await page.waitForTimeout(1200);
     await page.screenshot({ path: `test-results-look/viz-${name}.png` });
     // Info: the song's details and its file, no graphs
-    await page.locator('.ls-side .ls-seg [role=tab]:text-is("Info")').click();
+    await page.locator('.ls-side .ls-seg [role=tab][aria-label="Info"]').click();
     await expect(page.locator('.info .kv-sec').first()).toBeVisible({ timeout: 10000 });
     expect(await page.locator('.ls-info .graph-box').count()).toBe(0);
     await page.waitForTimeout(800);

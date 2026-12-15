@@ -127,8 +127,10 @@ test.describe('phone (390 x 844)', () => {
     // Info is a button under the controls again (owner, 28 Nov: "where's Info")
     await page.locator('.ls-actions').getByRole('button', { name: 'Info', exact: true }).click();
     await expect(page.locator('.ls')).toHaveClass(/panel-open/);
-    await expect(page.locator('.ls-seg [role=tab]', { hasText: 'Info' })).toHaveAttribute('aria-selected', 'true');
-    await page.getByRole('button', { name: 'Back to the cover' }).click();
+    // F (owner, 15 Dec): no tabs at the top on a phone; the foot's Info is lit and takes you back to the cover
+    const footInfo = page.locator('.ls-side .ls-actions').getByRole('button', { name: 'Info', exact: true });
+    await expect(footInfo).toHaveClass(/\bon\b/);
+    await footInfo.click();
     await page.locator('.ls-actions').getByRole('button', { name: 'Lyrics' }).click();
     await expect(page.locator('.ls')).toHaveClass(/panel-open/);
   });
@@ -167,7 +169,7 @@ for (const [w, h] of [[1280, 720], [1440, 900]]) {
     });
 
     test('the Info tab: the file at a glance, its numbers as tiles, graph tabs and a live graph', async ({ page }) => {
-      await page.locator('.ls-seg [role=tab]', { hasText: 'Info' }).click();
+      await page.getByRole('tab', { name: 'Info', exact: true }).click();
       await expect(page.locator('.info .fmt-big')).toBeVisible({ timeout: 20_000 });
       expect(await page.locator('.info-stats .stat').count()).toBeGreaterThanOrEqual(2);
       // where it plays from is a small chip beside the format, not a card in Info; the graph comes first
@@ -177,7 +179,7 @@ for (const [w, h] of [[1280, 720], [1440, 900]]) {
       expect(await page.locator('.info > *').first().getAttribute('class')).toContain('info-file');
       await expect(page.locator('.ls-info .graph-box')).toHaveCount(0);
       await expect(page.locator('.info-stats .stat', { hasText: 'kHz rate' })).toBeVisible();
-      await page.locator('.ls-seg [role=tab]', { hasText: 'Visualisers' }).click();
+      await page.getByRole('tab', { name: 'Visualisers', exact: true }).click();
       await expect(page.locator('.ls-viz .graph-box')).toBeVisible({ timeout: 20_000 });
       const tabs = (await page.locator('.graph-tabs [role=tab]').allInnerTexts()).map((t) => t.trim());
       expect(tabs.slice(0, 3)).toEqual(['Spectrum', 'Visualizer', 'Spectrogram']);
@@ -241,10 +243,11 @@ for (const [w, h] of [[1280, 720], [1440, 900]]) {
       await expect.poll(async () => Math.abs(Number(await input.inputValue()) - max / 4), { timeout: 5_000 }).toBeLessThanOrEqual(1);
     });
 
-    test('Up next is the first tab; Lyrics and Info are there too; the options show inline', async ({ page }) => {
-      const tabs = await page.locator('.ls-seg [role=tab]').allInnerTexts();
-      expect(tabs.map((t) => t.trim())).toEqual(['Up next', 'Lyrics', 'Visualisers', 'Info']);
-      await expect(page.locator('.ls-seg [role=tab]').first()).toHaveAttribute('aria-selected', 'true');
+    test('Up next opens first; Lyrics and Info are there too; the options show inline', async ({ page }) => {
+      // F (owner, 15 Dec): the phone's buttons in its order, Lyrics on the left, Up next on the right; Up next is still the one open first
+      const tabs = await page.locator('.ls-seg [role=tab]').evaluateAll((b) => b.map((x) => x.getAttribute('aria-label')));
+      expect(tabs).toEqual(['Lyrics', 'Visualisers', 'Info', 'Up next']);
+      await expect(page.getByRole('tab', { name: 'Up next' })).toHaveAttribute('aria-selected', 'true');
       await expect(page.locator('.ls-tiles .eq-menu .chipbtn')).toBeVisible();   // Web A: the options are the bar's tiles (rating, speed and sleep in More)
       await expect(page.getByRole('button', { name: 'Options', exact: true })).toBeHidden();
       // the lyrics are in the app's own bold sans, not the title serif

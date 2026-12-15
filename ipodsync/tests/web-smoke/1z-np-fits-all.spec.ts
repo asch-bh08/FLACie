@@ -165,7 +165,7 @@ for (const [name, w, h, dpr] of sizes) {
       await expect(rep).toHaveAttribute('aria-label', 'Repeat one');
       // the graphs have their own button and tab (owner, 10 Dec)
       if (phone) await page.locator('.ls-actions').getByRole('button', { name: 'Visualisers', exact: true }).click();
-      else await page.locator('.ls-seg [role=tab]', { hasText: 'Visualisers' }).click();
+      else await page.getByRole('tab', { name: 'Visualisers' }).click();   // (the switch is icons now: F, 15 Dec)
       await expect(page.locator('.info .graph-box')).toBeAttached({ timeout: 20_000 });
       // the visualisers sit under the details since 9 Dec (owner): scrolled to, as you would, then they must fit whole
       await page.locator('.info .viz-sec').evaluate((e) => (e.querySelector('canvas, .bars') ?? e).scrollIntoView({ block: 'center' }));

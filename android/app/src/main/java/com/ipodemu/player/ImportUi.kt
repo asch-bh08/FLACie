@@ -79,8 +79,14 @@ fun ImportScreen() {
                     return@Column
                 }
                 KitTxt("Paste a playlist link", KitStyle.SECTION, ipod = 20f, weight = FontWeight.Bold)
-                KitTxt("Songs you have are added at once; the rest are found and downloaded on the server where your account is allowed.",
-                    KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 6)
+                // the web's two lines when the server won't fetch the rest (parity list, 15 Dec): read from the server's own settings
+                var srv by remember { mutableStateOf<com.ipodemu.library.FlacieWebClient.ServerSettings?>(null) }
+                LaunchedEffect(Unit) { srv = try { withContext(Dispatchers.IO) { web.settings() } } catch (_: Exception) { null } }
+                KitTxt(when {
+                    srv?.downloads == false -> "Downloads aren't set up yet, so only songs you already have are added."
+                    srv?.bulk == false -> "Songs you already have are added to the playlist. Getting the ones you don't have is turned off for your account on this server."
+                    else -> "Songs you have are added at once; the rest are found and downloaded on the server where your account is allowed."
+                }, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 6)
                 LinkImportBox(startWith = remember { pendingImportLink.also { pendingImportLink = null } }, showProgress = true, replace = replace, onStarted = { scope.launch { refresh() } })
                 // the web's "Replace playlists with the same name" (the server already takes replace)
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(sc.card).clickable { replace = !replace }

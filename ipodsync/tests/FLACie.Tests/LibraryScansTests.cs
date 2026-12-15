@@ -10,6 +10,52 @@ public class LibraryScansTests
     static readonly JellyfinAccount A = new("http://jf", "u", "hms", "t");
     static readonly TimeSpan Quick = TimeSpan.FromMilliseconds(5);
 
+    // owner, 15 Dec: "…": a batch of downloads asks Jellyfin to look
+    // at just their artists' folders, never the whole server (a full scan also walks the films and series: 274 % CPU, songs lagging)
+    [Fact]
+    public async Task Downloads_scan_only_their_own_folders()
+    {
+        var full = 0; List<string>? folders = null;
+        var scans = new LibraryScans(_ => Task.FromResult(false), _ => { full++; return Task.CompletedTask; }, Quick, Quick, TimeSpan.Zero,
+            (_, f) => { folders = [.. f]; return Task.CompletedTask; });
+        scans.Ask(A, "music/Jeremy Zucker/Jeremy Zucker - orchid.flac");
+        var wait = scans.Last!;
+        scans.Ask(A, "music/Erasure/Erasure - A Little Respect.flac");
+        scans.Ask(A, "music/Jeremy Zucker/Jeremy Zucker - comethru.flac");
+        await wait;
+        Assert.Equal(0, full);
+        Assert.Equal(["music/Erasure", "music/Jeremy Zucker"], folders!.Order());
+    }
+
+    [Fact]
+    public async Task An_ask_with_no_file_still_gets_a_whole_scan()
+    {
+        var full = 0; var parts = 0;
+        var scans = new LibraryScans(_ => Task.FromResult(false), _ => { full++; return Task.CompletedTask; }, Quick, Quick, TimeSpan.Zero,
+            (_, _) => { parts++; return Task.CompletedTask; });
+        scans.Ask(A, "music/Erasure/a.flac");
+        var wait = scans.Last!;
+        scans.Ask(A);
+        await wait;
+        Assert.Equal(1, full);
+        Assert.Equal(0, parts);
+    }
+
+    [Fact]
+    public void Folders_become_jellyfin_s_own_paths_in_the_music_library_only()
+    {
+        var vf = JsonNode.Parse("""[{"Name":"Films","CollectionType":"movies","Locations":["/media/Movies/Films"]},{"Name":"Music","CollectionType":"music","Locations":["/media/Movies/music/"]}]""");
+        Assert.Equal(["/media/Movies/music/Erasure"], LibraryScans.JellyfinPaths(vf, ["music/Erasure", "Films/Heat"]));
+    }
+
+    [Fact]
+    public void The_folder_is_the_file_s_own()
+    {
+        Assert.Equal("music/Tinie Tempah", LibraryScans.FolderOf("music/Tinie Tempah/Tinie Tempah - Pass Out.flac"));
+        Assert.Null(LibraryScans.FolderOf("song.flac"));
+        Assert.Null(LibraryScans.FolderOf(null));
+    }
+
     [Fact]
     public async Task Many_downloads_while_a_scan_runs_make_one_scan_after_it()
     {

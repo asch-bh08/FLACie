@@ -9,9 +9,12 @@ namespace FLACie.Server;
 /// the running one and starts again, so a busy run of downloads kept Jellyfin rescanning forever (9 Dec: 280% CPU, every library read 5-16 s).
 /// Now: asks that come while a wait is on are folded into it; the wait lasts till Jellyfin's scan is over; then one scan covers everything that arrived.
 /// </summary>
-public sealed class LibraryScans(Func<JellyfinAccount, Task<bool>> running, Func<JellyfinAccount, Task> start, TimeSpan? settle = null, TimeSpan? poll = null, TimeSpan? minGap = null)
+public sealed class LibraryScans(Func<JellyfinAccount, Task<bool>> running, Func<JellyfinAccount, Task> start, TimeSpan? settle = null, TimeSpan? poll = null, TimeSpan? minGap = null,
+    Func<JellyfinAccount, IReadOnlyCollection<string>, Task>? startFolders = null)
 {
-    sealed class Server { public int Waiting; public JellyfinAccount? Account; public long LastStart = long.MinValue / 2; }
+    sealed class Server { public int Waiting; public JellyfinAccount? Account; public long LastStart = long.MinValue / 2;
+        // the folders the asks so far landed in; Whole once an ask came with none (then the whole library is scanned, as before)
+        public readonly object Sync = new(); public HashSet<string> Folders = new(StringComparer.Ordinal); public bool Whole; }
     readonly ConcurrentDictionary<string, Server> servers = new();
     readonly TimeSpan settle = settle ?? TimeSpan.FromSeconds(15);   // as before: the file lands, then the scan is asked for
     readonly TimeSpan poll = poll ?? TimeSpan.FromSeconds(10);
@@ -21,10 +24,12 @@ public sealed class LibraryScans(Func<JellyfinAccount, Task<bool>> running, Func
     /// <summary>The wait now running for a server, if any (tests).</summary>
     public Task? Last { get; private set; }
 
-    public void Ask(JellyfinAccount a)
+    /// <summary>A file landed (its path under the downloads share, e.g. "music/Artist/Song.flac"), or something changed somewhere (no file).</summary>
+    public void Ask(JellyfinAccount a, string? file = null)
     {
         var s = servers.GetOrAdd(a.Server.TrimEnd('/'), _ => new Server());
         s.Account = a;
+        lock (s.Sync) { if (FolderOf(file) is { } f) s.Folders.Add(f); else s.Whole = true; }
         if (Interlocked.Exchange(ref s.Waiting, 1) == 1) return;   // a wait is on: its scan will find this file too
         Last = Task.Run(() => Run(s));
     }
@@ -45,9 +50,20 @@ public sealed class LibraryScans(Func<JellyfinAccount, Task<bool>> running, Func
             if (since < (long)minGap.TotalMilliseconds) await Task.Delay(TimeSpan.FromMilliseconds(minGap.TotalMilliseconds - since));
             Volatile.Write(ref s.Waiting, 0);   // files from here on wait for the next scan
             Interlocked.Exchange(ref s.LastStart, Environment.TickCount64);
-            await start(s.Account!);
+            string[] folders; bool whole;
+            lock (s.Sync) { folders = [.. s.Folders]; whole = s.Whole || startFolders is null || folders.Length == 0; s.Folders.Clear(); s.Whole = false; }
+            // only the new songs' folders: Jellyfin looks at those and nothing else (owner, 15 Dec: "…")
+            if (whole) await start(s.Account!); else await startFolders!(s.Account!, folders);
         }
         catch (Exception) { Volatile.Write(ref s.Waiting, 0); /* only administrators may start a scan; the next scheduled one still finds it */ }
+    }
+
+    /// <summary>The folder a file sits in ("music/Artist" for "music/Artist/Song.flac"); null when there is none.</summary>
+    public static string? FolderOf(string? file)
+    {
+        if (string.IsNullOrWhiteSpace(file)) return null;
+        var i = file.Replace('\\', '/').TrimEnd('/').LastIndexOf('/');
+        return i > 0 ? file.Replace('\\', '/')[..i] : null;
     }
 
     /// <summary>Whether Jellyfin is scanning now (the library sync waits for it to finish).</summary>
@@ -57,7 +73,30 @@ public sealed class LibraryScans(Func<JellyfinAccount, Task<bool>> running, Func
     public static bool ScanRunning(JsonNode? tasks) =>
         tasks is JsonArray arr && arr.Any(t => t?["Key"]?.ToString() == "RefreshLibrary" && t["State"]?.ToString() == "Running");
 
+    /// <summary>The downloads share's folders ("music/Artist") as Jellyfin's own paths: a library location whose last folder is the first
+    /// part ("/media/Movies/music" for "music"), with the rest added. Folders no music library holds are left out.</summary>
+    public static List<string> JellyfinPaths(JsonNode? virtualFolders, IEnumerable<string> folders)
+    {
+        var roots = (virtualFolders as JsonArray ?? []).Where(v => v?["CollectionType"]?.ToString() is "music" or null)
+            .SelectMany(v => v?["Locations"] as JsonArray ?? []).Select(l => l?.ToString()?.TrimEnd('/')).OfType<string>().Where(l => l.Length > 0).ToList();
+        var paths = new List<string>();
+        foreach (var f in folders)
+        {
+            var cut = f.IndexOf('/'); if (cut <= 0) continue;
+            var root = roots.FirstOrDefault(r => r[(r.LastIndexOf('/') + 1)..] == f[..cut]);
+            if (root is not null) paths.Add(root + f[cut..]);
+        }
+        return paths;
+    }
+
     public static LibraryScans For(JellyfinClient jf) => new(
         async a => ScanRunning(await jf.GetAsync(a, "/ScheduledTasks?isHidden=false")),
-        async a => await jf.PostAsync(a, "/Library/Refresh", null));
+        async a => await jf.PostAsync(a, "/Library/Refresh", null),
+        startFolders: async (a, folders) =>
+        {
+            // Jellyfin's "these paths changed": it scans just those folders (a whole scan also walks the films and series)
+            var paths = JellyfinPaths(await jf.GetAsync(a, "/Library/VirtualFolders"), folders);
+            if (paths.Count == 0) { await jf.PostAsync(a, "/Library/Refresh", null); return; }
+            await jf.PostAsync(a, "/Library/Media/Updated", new JsonObject { ["Updates"] = new JsonArray([.. paths.Select(p => (JsonNode)new JsonObject { ["Path"] = p, ["UpdateType"] = "Created" })]) });
+        });
 }

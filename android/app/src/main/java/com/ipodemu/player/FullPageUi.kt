@@ -58,6 +58,8 @@ import kotlin.math.min
  * cover, the name and Play slides in. No card, box or rim round the header or the songs. One button set on every such page.
  */
 object FullPage {
+    /** The page buttons shown as squares beside Play; the rest go in More (1p1) */
+    val ROW_ACTIONS = setOf("Shuffle", "Radio")
     /** Play: a pill 132 x 48 dp. */
     const val PLAY_W = 132f; const val PLAY_H = 48f
     /** Shuffle, download, share, edit, ⋯: 48 dp rounds. */
@@ -235,8 +237,10 @@ internal fun FullPageScaffold(
                 Row(Modifier.fillMaxWidth().padding(start = FullPage.SIDE.dp, end = FullPage.SIDE.dp, top = 16.dp, bottom = 8.dp).entranceRise(since, 4),
                     horizontalArrangement = Arrangement.spacedBy(FullPage.PAGE_GAP.dp), verticalAlignment = Alignment.Top) {
                     PlayPill(playFill, playInk, onPlay, Modifier.width(pr.play.dp).height(pr.square.dp))
-                    actions.take(3).forEach { a -> PageSquare(a.glyph, a.label, pr.square, a.on, a.custom, a.onClick) }
-                    PageSquare(Glyph.MORE, "More", pr.square, false, null) { nav.sheet = SheetSpec(title, "", actions.drop(3).map { a -> SheetItem(a.label, a.glyph) { a.onClick() } } + more) }
+                    // Shuffle and Radio in the row, everything else (Save offline too) in More, as the web's (owner, 15 Dec: "…")
+                    val (row, rest) = actions.partition { it.label in FullPage.ROW_ACTIONS }
+                    row.forEach { a -> PageSquare(a.glyph, a.label, pr.square, a.on, a.custom, a.onClick) }
+                    PageSquare(Glyph.MORE, "More", pr.square, false, null) { nav.sheet = SheetSpec(title, "", rest.map { a -> SheetItem(a.label, a.glyph) { a.onClick() } } + more) }
                 }
                 if (after != null) Box(Modifier.padding(horizontal = FullPage.SIDE.dp)) { after() }
             }

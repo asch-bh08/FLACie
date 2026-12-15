@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 
 // Tidy page buttons (owner, 14 Dec, queue 1j7: "…"): album, playlist, artist and
-// favourites all carry the same one row: Play, Shuffle, Radio, Download, More, each with its word under it, in the same places on every page.
+// favourites all carry the same one row: Play, Shuffle, Radio, More, each with its word under it (no Download: owner, 15 Dec, 1p1), in the same places on every page.
 // Everything else moved into More, a small card that drops down under the button.
 test.use({ locale: 'en-GB' });
 
@@ -39,7 +39,7 @@ async function newPlaylist(page: Page, name: string) {
   return /\/playlist\/[^/]+$/.test(here) ? here : (await a.getAttribute('href'))!;
 }
 
-const WORDS =['Play', 'Shuffle', 'Radio', 'Download', 'More'];
+const WORDS =['Play', 'Shuffle', 'Radio', 'More'];
 
 for (const [w, h] of [[390, 844], [320, 700], [1440, 900]] as const) {
   test(`every page has the same one row and a small More card (${w}x${h})`, async ({ page }) => {
@@ -55,12 +55,12 @@ for (const [w, h] of [[390, 844], [320, 700], [1440, 900]] as const) {
       await page.goto(url);
       const row = page.getByRole('group', { name: 'Page buttons' });
       await expect(row, name).toBeVisible({ timeout: 20_000 });
-      // the same five, in the same order, each with its word
+      // the same four, in the same order, each with its word
       const buttons = row.locator(':scope > button, :scope > .pb-more > button');
-      await expect(buttons, name).toHaveCount(5);
+      await expect(buttons, name).toHaveCount(4);
       for (let i = 0; i < WORDS.length; i++) {
         await expect(buttons.nth(i), `${name} ${WORDS[i]}`).toHaveAccessibleName(new RegExp(`^${WORDS[i]}`));
-        await expect(buttons.nth(i), `${name} ${WORDS[i]} word`).toContainText(WORDS[i] === 'Download' ? /Download|of|Got/ : WORDS[i]);
+        await expect(buttons.nth(i), `${name} ${WORDS[i]} word`).toContainText(WORDS[i]);
       }
       // one line, nothing cut off
       const boxes = await buttons.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.top, r.right]; }));

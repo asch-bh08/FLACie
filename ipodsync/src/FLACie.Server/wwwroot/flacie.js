@@ -783,6 +783,39 @@ window.flacie = (() => {
     labelFont(f); g.textAlign = "left"; g.fillText("HIGHS", 7 * dpr, h - 3 * dpr); g.textAlign = "center"; g.fillText("BASS", w / 2, h - 3 * dpr); g.textAlign = "right"; g.fillText("HIGHS", w - 7 * dpr, h - 3 * dpr);
   };
 
+  // ---- dust (owner, 15 Dec, a TikTok's particle waveform: "cool vizukizer idea ... jsu tfiot it to the fizxler optionbs"): the last few seconds as
+  // a cloud of specks, newest on the right; each column spreads with how loud it was, its specks in the main colour (deep) or the second (high). The phone's the same ----
+  let dustL = null, dustH = null, dustAcc = 0, dustT = 0;
+  const drawDust = (f) => {
+    const { g, w, h, dpr, c } = f, data = freqData(), nyq = actx.sampleRate / 2, bins = data.length;
+    const cols = Math.max(40, Math.floor(w / (3.5 * dpr)));
+    if (!dustL || dustL.length !== cols) { dustL = new Float32Array(cols); dustH = new Float32Array(cols); dustT = performance.now(); }
+    const n = an.fftSize, d = vs.wave && vs.wave.length === n ? vs.wave : (vs.wave = new Uint8Array(n)); an.getByteTimeDomainData(d);
+    let sq = 0; for (let i = 0; i < n; i++) { const x = (d[i] - 128) / 128; sq += x * x; }
+    const level = Math.min(1, Math.sqrt(sq / n) * 3.2);
+    const split = Math.max(2, Math.floor(2000 / nyq * bins)); let lo = 0, hi = 0;
+    for (let k = 0; k < bins; k++) { if (k < split) lo += data[k]; else hi += data[k] * 0.8; }
+    const high = lo + hi > 0 ? hi / (lo + hi) : 0;
+    const now = performance.now(), dt = Math.min(100, now - dustT); dustT = now;
+    if (!audio.paused) dustAcc += dt / 4000 * cols;
+    while (dustAcc >= 1) { dustAcc -= 1; dustL.copyWithin(0, 1); dustH.copyWithin(0, 1); dustL[cols - 1] = level; dustH[cols - 1] = high; }
+    g.clearRect(0, 0, w, h);
+    const mid = (h - 16 * dpr) / 2, amp = mid - 6 * dpr, tick = Math.floor(now / 90);
+    const rnd = (i, j, t) => { let x = (i * 73856093) ^ (j * 19349663) ^ (t * 83492791); x ^= x >>> 13; x = Math.imul(x, 1274126177); return ((x >>> 8) & 0xFFFF) / 65535; };
+    const lowC = rgba(c.accent, .75), topC = 'rgba(214, 238, 240, .8)', coreC = 'rgba(255, 255, 255, .55)';
+    for (let col = 0; col < cols; col++) {
+      const lv = dustL[col]; if (lv <= .01) continue;
+      const x = (col + 1 - dustAcc) / cols * w, m = 3 + Math.floor(lv * 14);
+      for (let j = 0; j < m; j++) {
+        const u = rnd(col, j, tick) * 2 - 1, y = mid + u * u * u * amp * lv, px = x + (rnd(col, j + 99, tick) - .5) * 3 * dpr;
+        const core = Math.abs(u) < .1 && lv > .5 && rnd(col, j + 3, 0) < .5, top = !core && rnd(col, j + 7, 0) < dustH[col];
+        g.fillStyle = core ? coreC : top ? topC : lowC;
+        g.beginPath(); g.arc(px, y, (core ? 1.3 : top ? .9 : 1.1) * dpr, 0, Math.PI * 2); g.fill();
+      }
+    }
+    labelFont(f); g.textAlign = "left"; g.fillText("THE LAST FEW SECONDS", 7 * dpr, h - 3 * dpr);
+  };
+
   // ---- bars (owner, 12 Nov: "make more graphs"): the classic analyser, bars standing up from the floor, bass on the left, a cap that falls slowly ----
   const drawBars = (f) => {
     const { g, w, h, dpr, c } = f, data = freqData(), nyq = actx.sampleRate / 2, bins = data.length;
@@ -826,7 +859,7 @@ window.flacie = (() => {
     labelFont(f); g.textAlign = "left"; g.fillText("BASS BELOW, MIDS LEFT, HIGHS RIGHT", 7 * dpr, h - 3 * dpr);
   };
 
-  const views = { curve: drawCurve, leds: drawLeds, wall: drawWall, loud: drawLoud, stereo: drawStereo, ring: drawRing, scope: drawScope, orbit: drawOrbit, skyline: drawSkyline, bars: drawBars, aura: drawAura };
+  const views = { curve: drawCurve, leds: drawLeds, wall: drawWall, loud: drawLoud, stereo: drawStereo, ring: drawRing, scope: drawScope, orbit: drawOrbit, skyline: drawSkyline, dust: drawDust, bars: drawBars, aura: drawAura };
   let lastSync = 0;
   const vizDraw = (ts) => {
     if (!vizOn) return;

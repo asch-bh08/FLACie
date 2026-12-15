@@ -207,7 +207,7 @@ for (const [w, h] of [[1280, 720], [1440, 900]]) {
       // shuffle and repeat beside the transport, as in the player bar (owner, 12 Nov)
       await scrolledTo(page, '.graph-transport button[aria-label^="Shuffle"]');
       await scrolledTo(page, '.graph-transport button[aria-label^="Repeat"]');
-      for (const [tab, cls] of [['Circle', 'ring'], ['Waveform', 'scope'], ['Orbit', 'orbit'], ['Skyline', 'skyline'], ['Bars', 'bars'], ['Aura', 'aura']]) {
+      for (const [tab, cls] of [['Circle', 'ring'], ['Waveform', 'scope'], ['Orbit', 'orbit'], ['Skyline', 'skyline'], ['Dust', 'dust'], ['Bars', 'bars'], ['Aura', 'aura']]) {
         await page.locator('.graph-tabs [role=tab]', { hasText: tab }).click();
         await expect(page.locator('#viz.' + cls)).toBeVisible();
         await page.waitForTimeout(600);

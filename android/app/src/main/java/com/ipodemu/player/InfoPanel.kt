@@ -189,12 +189,12 @@ private var cutLabel = ""
 
 /** The graphs in the web's order (TrackInfoPanel.razor Picks); the bit rate only when the file says it. */
 internal fun infoGraphs(kbps: Int, channels: Int): List<Pair<String, String>> = buildList {
-    add("curve" to "Spectrum"); add("leds" to "Visualizer"); add("wall" to "Spectrogram"); add("loud" to "Loudness"); add("ring" to "Circle"); add("scope" to "Waveform"); add("orbit" to "Orbit"); add("skyline" to "Skyline"); add("bars" to "Bars"); add("aura" to "Aura")
+    add("curve" to "Spectrum"); add("leds" to "Visualizer"); add("wall" to "Spectrogram"); add("loud" to "Loudness"); add("ring" to "Circle"); add("scope" to "Waveform"); add("orbit" to "Orbit"); add("skyline" to "Skyline"); add("dust" to "Dust"); add("bars" to "Bars"); add("aura" to "Aura")
     add("stereo" to if (channels == 1) "Mono" else "Stereo")
     if (kbps > 0) add("rate" to "Bit rate")
 }
 
-private fun graphTitle(mode: String) = when (mode) { "rate" -> "Bit rate"; "curve" -> "Spectrum"; "leds" -> "Visualizer"; "wall" -> "Spectrogram"; "loud" -> "Loudness"; "ring" -> "Circle"; "scope" -> "Waveform"; "orbit" -> "Orbit"; "skyline" -> "Skyline"; "bars" -> "Bars"; "aura" -> "Aura"; else -> "Stereo" }
+private fun graphTitle(mode: String) = when (mode) { "rate" -> "Bit rate"; "curve" -> "Spectrum"; "leds" -> "Visualizer"; "wall" -> "Spectrogram"; "loud" -> "Loudness"; "ring" -> "Circle"; "scope" -> "Waveform"; "orbit" -> "Orbit"; "skyline" -> "Skyline"; "dust" -> "Dust"; "bars" -> "Bars"; "aura" -> "Aura"; else -> "Stereo" }
 
 private fun hint(mode: String, sampleRate: Int = 0) = when (mode) {
     "rate" -> "How much data each second of the song uses, next to common formats."
@@ -206,6 +206,7 @@ private fun hint(mode: String, sampleRate: Int = 0) = when (mode) {
     "scope" -> "The sound wave itself, live: tall swings are loud, tight wiggles are high notes."
     "orbit" -> "Three rings: the bass in the middle, the mids, the highs outside. Each swells and glows with its part of the song, and its dots circle faster the louder it is."
     "skyline" -> "The song as a city at night: the bass in the middle, the highs out to both sides, mirrored in the water below."
+    "dust" -> "The last few seconds as a cloud of specks, newest on the right: louder spreads wider, deep sounds in the cover's main colour, high ones in its second."
     "bars" -> "The classic analyser: a bar for each pitch, deep on the left and high on the right, with a cap that falls slowly from the last peak."
     "aura" -> "The song as light: the bass glows up from the bottom, the mids drift on the left, the highs sparkle on the right."
     else -> "The dots show what left and right do together: a thin vertical line is the same sound in both, a wide cloud is a wide stereo picture. The bars are the level of each side."
@@ -649,6 +650,9 @@ private fun RateBars(kbps: Int, accent: Color) {
 private class GraphState {
     // the waveform's line, kept and refilled each frame (a new Path every frame, 120 a second on the Fold, was garbage mid-animation)
     val scopePath = Path()
+    // dust: the level and brightness of each column, newest last, and the specks drawn (kept, refilled every frame)
+    var dustLevel = FloatArray(0); var dustHigh = FloatArray(0); var dustAcc = 0f; var dustNs = 0L
+    val dustLow = ArrayList<Offset>(); val dustTop = ArrayList<Offset>(); val dustCore = ArrayList<Offset>()
     // spectrum / visualizer
     var peaks = FloatArray(0); var holds = FloatArray(0); var heights = FloatArray(0); var bass = 0f
     // orbit: each ring's level and where its dots are
@@ -710,7 +714,7 @@ internal fun LiveGraph(mode: String, analysis: LiveAnalysis, playing: Boolean, h
         @Suppress("UNUSED_EXPRESSION") frameNs
         val g = Gfx(this, paint, accent, tone, ground, analysis, state, frameNs, playing && analysis.active)
         when (mode) {
-            "curve" -> g.curve(); "leds" -> g.leds(); "wall" -> g.wall(); "loud" -> g.loud(); "ring" -> g.ring(); "scope" -> g.scope(); "orbit" -> g.orbit(); "skyline" -> g.skyline(); "bars" -> g.bars(); "aura" -> g.aura(); else -> g.stereo()
+            "curve" -> g.curve(); "leds" -> g.leds(); "wall" -> g.wall(); "loud" -> g.loud(); "ring" -> g.ring(); "scope" -> g.scope(); "orbit" -> g.orbit(); "skyline" -> g.skyline(); "dust" -> g.dust(); "bars" -> g.bars(); "aura" -> g.aura(); else -> g.stereo()
         }
     }
 }
@@ -934,6 +938,48 @@ private class Gfx(
     }
 
     // waveform: the sound itself, an oscilloscope trace that holds still on the beat (each frame starts where the wave crosses upwards); as on the web
+    // dust (owner, 15 Dec, a TikTok's particle waveform: "cool vizukizer idea ... jsu tfiot it to the fizxler optionbs"): the last few seconds as a
+    // cloud of specks, the newest on the right; each column spreads with how loud it was, its specks in the main colour (deep) or the second (high)
+    fun dust() {
+        val cols = max(40, (w / (3.5f * dp)).toInt())
+        if (st.dustLevel.size != cols) { st.dustLevel = FloatArray(cols); st.dustHigh = FloatArray(cols); st.dustNs = ns }
+        // the level now: the wave's loudness, and how much of it is high
+        var sq = 0f; for (x in a.left) sq += x * x
+        val level = kotlin.math.sqrt(sq / max(1, a.left.size)).let { (it * 3.2f).coerceIn(0f, 1f) }
+        var lo = 0f; var hi = 0f; val split = max(2, (2000f / nyq * a.bins).toInt())
+        for (k in 0 until a.bins) { val v = a.freq[k].toFloat(); if (k < split) lo += v else hi += v * .8f }
+        val high = if (lo + hi > 0f) hi / (lo + hi) else 0f
+        // scroll at a steady pace: about four seconds across
+        val dt = min(100f, (ns - st.dustNs) / 1_000_000f); st.dustNs = ns
+        if (playing) st.dustAcc += dt / 4000f * cols
+        while (st.dustAcc >= 1f) {
+            st.dustAcc -= 1f
+            System.arraycopy(st.dustLevel, 1, st.dustLevel, 0, cols - 1); System.arraycopy(st.dustHigh, 1, st.dustHigh, 0, cols - 1)
+            st.dustLevel[cols - 1] = level; st.dustHigh[cols - 1] = high
+        }
+        val mid = (h - 16 * dp) / 2; val amp = mid - 6 * dp
+        st.dustLow.clear(); st.dustTop.clear(); st.dustCore.clear()
+        // the specks shimmer: a cheap hash of the column, the speck and a slow clock, so they drift instead of jumping every frame
+        val tick = (ns / 90_000_000L).toInt()
+        fun rnd(i: Int, j: Int, t: Int): Float { var x = i * 73856093 xor j * 19349663 xor t * 83492791; x = x xor (x ushr 13); x *= 1274126177; return ((x ushr 8) and 0xFFFF) / 65535f }
+        for (c in 0 until cols) {
+            val lv = st.dustLevel[c]; if (lv <= .01f) continue
+            val x = (c + 1 - st.dustAcc) / cols * w
+            val n = 3 + (lv * 14).toInt()
+            for (j in 0 until n) {
+                // more specks near the middle line, fewer out at the edge
+                val u = rnd(c, j, tick) * 2f - 1f; val y = mid + u * u * u * amp * lv
+                val o = Offset(x + (rnd(c, j + 99, tick) - .5f) * 3f * dp, y)
+                when { kotlin.math.abs(u) < .1f && lv > .5f && rnd(c, j + 3, 0) < .5f -> st.dustCore.add(o); rnd(c, j + 7, 0) < st.dustHigh[c] -> st.dustTop.add(o); else -> st.dustLow.add(o) }
+            }
+        }
+        val pm = androidx.compose.ui.graphics.PointMode.Points
+        d.drawPoints(st.dustLow, pm, accent.copy(alpha = .75f), 2.2f * dp, StrokeCap.Round)
+        d.drawPoints(st.dustTop, pm, androidx.compose.ui.graphics.lerp(tone, Color.White, .45f).copy(alpha = .8f), 1.8f * dp, StrokeCap.Round)
+        d.drawPoints(st.dustCore, pm, Color.White.copy(alpha = .55f), 2.6f * dp, StrokeCap.Round)
+        text("THE LAST FEW SECONDS", 7 * dp, h - 3 * dp)
+    }
+
     fun scope() {
         val s = a.left; val n = s.size
         val mid = (h - 16 * dp) / 2; val amp = mid - 8 * dp

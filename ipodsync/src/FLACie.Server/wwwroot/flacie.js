@@ -2187,6 +2187,9 @@ window.flacie = (() => {
       } catch { return false; }
     },
     unstash(key) { try { return localStorage.getItem(key); } catch { return null; } },
+    // the Now Playing page you were on, given back only where the screen is wider than a phone (owner, 15 Dec, queue 1p8: "expect for on
+    // mlbile (not unfoled or tabvlet)"): a folded phone opens on the cover as before
+    npTabBack() { try { return Math.min(innerWidth, screen.width || innerWidth) >= 600 ? localStorage.getItem("flacie.nptab") : null; } catch { return null; } },
     ready() { return audio.readyState >= 3; },
     pause() { audio.pause(); },
     // the Search page with nothing typed: the cursor in the search bar (not on a phone, where the keyboard would cover the page at once)

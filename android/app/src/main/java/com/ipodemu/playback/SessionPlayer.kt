@@ -64,7 +64,7 @@ class SessionPlayer(
         val on = c.onAir?.takeIf { c.onAirPath == t.path }
         on?.artUrl?.takeIf { it.isNotEmpty() }?.let { return CarArt.uri(it) }
         // a station with no logo: the radio mark, not the car's blank note
-        return CarArt.uri(com.ipodemu.library.LiveRadio.display(t, on).artKey)
+        return CarArt.uri(com.ipodemu.library.LiveRadio.display(t, on) { ti, ar -> c.ownCopy(ti, ar) }.artKey)
             ?: android.net.Uri.parse("android.resource://" + com.ipodemu.BuildConfig.APPLICATION_ID + "/drawable/ic_car_radio")
     }
 

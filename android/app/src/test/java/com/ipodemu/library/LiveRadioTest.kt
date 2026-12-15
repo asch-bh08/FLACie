@@ -139,4 +139,13 @@ class LiveRadioTest {
         assertEquals(t, LiveRadio.display(t, null))
         assertEquals("Capital London", LiveRadio.stationName(t))
     }
+
+    @Test fun a_song_on_air_you_have_shows_your_own_copys_cover() {
+        // queue 1g2: the cover lookup can find nothing for the song on air; your own copy's cover is sure
+        val t = LiveRadio.asTrack(LiveRadio.parse(json)[0], "https://web.example")
+        val mine = t.copy(path = "/lib/angel.flac", title = "Angel", artist = "Madonna", artKey = "own-cover")
+        val d = LiveRadio.display(t, LiveRadio.OnAir("Madonna", "Angel")) { title, artist -> if (title == "Angel" && artist == "Madonna") mine else null }
+        assertEquals("own-cover", d.artKey); assertEquals(t.path, d.path)
+        assertEquals(CoverLookup.key("Madonna", "", "Angel"), LiveRadio.display(t, LiveRadio.OnAir("Madonna", "Angel")) { _, _ -> null }.artKey)
+    }
 }

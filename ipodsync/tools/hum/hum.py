@@ -67,12 +67,24 @@ def match(q, index, top=5):
     return [(k, round(sc, 3)) for k, sc, _ in scored[:top] if sc > 0]
 
 
-def melody(path, sr=16000, seconds=None):
-    """A recording or a song file -> its melody frames (midi, nan when silent), FPS a second. librosa is only in the helper's image."""
+def decode(path, sr=8000, seconds=None):
+    """Any audio file -> mono samples at [sr], by ffmpeg (librosa's own loading took 18 s a song on frank; ffmpeg well under one)."""
+    import subprocess
+    cmd = ["ffmpeg", "-v", "error", "-nostdin", "-i", path, "-ac", "1", "-ar", str(sr), "-f", "f32le"]
+    if seconds: cmd[5:5] = ["-t", str(seconds)]
+    out = subprocess.run(cmd + ["-"], capture_output=True, timeout=120).stdout
+    return np.frombuffer(out, dtype=np.float32)
+
+
+def melody(path, sr=8000, seconds=None):
+    """A recording or a song file -> its melody frames (midi, nan when quiet), FPS a second. librosa is only in the helper's image.
+    YIN over the singing range (150-800 Hz, above most bass lines), the quietest third of frames counted as silent: pyin took 48 s a
+    song on frank (15 days for the library), this about 2."""
     import librosa
-    y, sr = librosa.load(path, sr=sr, mono=True, duration=seconds)
-    if len(y) == 0: return np.zeros(0)
-    y = librosa.effects.harmonic(y)
+    y = decode(path, sr, seconds)
+    if len(y) < sr: return np.zeros(0)
     hop = sr // FPS
-    f0, voiced, _ = librosa.pyin(y, fmin=65, fmax=1000, sr=sr, hop_length=hop, frame_length=hop * 4)
-    return np.where(voiced, librosa.hz_to_midi(np.nan_to_num(f0, nan=1.0)), np.nan)
+    f0 = librosa.yin(y, fmin=150, fmax=800, sr=sr, hop_length=hop, frame_length=1024)
+    rms = librosa.feature.rms(y=y, frame_length=1024, hop_length=hop)[0][:len(f0)]
+    f0 = f0[:len(rms)]
+    return np.where(rms > np.percentile(rms, 33), librosa.hz_to_midi(f0), np.nan)

@@ -235,7 +235,7 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 - [x] Hearted: web "Added “x” to favourites" / "Removed … from favourites" with Undo; phone `Snack` says similar with Undo (matches) → check Undo exists on remove. **12 Dec: the phone had no Undo; now "Added/Removed … favourites" has Undo, as the web (next beta)**
 - [x] Playlist add: web "Added “x” to <list>" with Undo, "“x” is already in <list>"; phone same (matches). **12 Dec: matches**
 - [ ] [15 Dec: "Playing from" MATCHES (phone Up next header, PhoneFit.kt 245); the Jam itself is web-only, a whole feature to build on the phone] Web "Playing from" + "Playing in the Jam" labels have no phone twin (see Jam).
-- [ ] Phone toasts that say "Download": "Downloads aren't set up on this phone" (PlayerUi.kt:3762), "Getting “x”: it plays when it arrives" (PlayerUi.kt `playShelf`) → fine ("Getting" is the right word); first one → "This phone can't get new songs yet" if the owner agrees.
+- [x] DONE 15 Dec (owner 1n2: "Offline downloads aren't set up on this device yet") Phone toasts that say "Download": "Downloads aren't set up on this phone" (PlayerUi.kt:3762), "Getting “x”: it plays when it arrives" (PlayerUi.kt `playShelf`) → fine ("Getting" is the right word); first one → "This phone can't get new songs yet" if the owner agrees.
 
 ## Motion
 

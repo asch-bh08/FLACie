@@ -4226,7 +4226,7 @@ private fun playShelf(app: App, tracks: List<Track>, t: Track, title: String) {
     // the card hands over its own song, which is found again by its path in the queue (HomeShelves.startOf), not by its place on the shelf
     val start = com.ipodemu.library.HomeShelves.startOf(tracks, t)
     if (start == null) {
-        app.ui.say(if (app.autoplay.fetch(t)) "Getting “${t.title}”: it plays when it arrives" else "Downloads aren't set up on this phone", warn = !app.library.downloadsConfigured())
+        app.ui.say(if (app.autoplay.fetch(t)) "Getting “${t.title}”: it plays when it arrives" else "Offline downloads aren't set up on this device yet", warn = !app.library.downloadsConfigured())
         return
     }
     app.player.play(start.queue, start.index, null, title, from = "home")

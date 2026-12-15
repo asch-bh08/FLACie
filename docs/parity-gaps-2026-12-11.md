@@ -272,7 +272,7 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 - [x] (12 Dec: web TrackList gets one Select all / Select none button, 1z-select spec) Select none in the select bar, "Already on this phone, or not downloadable" message (phone: PlayerUi.kt:1539-1544) → web TrackList select bar has no "none".
 - [x] Face buttons / game controller settings, Permissions, Notifications rows (phone: SettingsUi.kt:455-469) → phone hardware only. **12 Dec: phone hardware only**
 - [x] Widgets and Android Auto browse tree (phone: nav/MenuBuilder.kt) → phone only. **12 Dec: phone only**
-- [ ] Download log screen and "Fetched ahead for Autoplay" source labels (phone: DownloadsUi.kt:56) → web Downloads page has similar sections; add the source label column on the web (web-side).
+- [x] MATCHES (checked 15 Dec: the web Downloads page shows the same source words, Downloads.razor KindText, and the source badge) Download log screen and "Fetched ahead for Autoplay" source labels (phone: DownloadsUi.kt:56) → web Downloads page has similar sections; add the source label column on the web (web-side).
 
 ---
 

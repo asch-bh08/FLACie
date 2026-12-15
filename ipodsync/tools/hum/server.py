@@ -23,7 +23,7 @@ import hum
 
 API_KEY = open("/key").read().strip() if os.path.exists("/key") else os.environ.get("HUM_KEY", "")
 ROOT = os.environ.get("HUM_ROOT", "/data")
-MUSIC = os.environ.get("HUM_MUSIC", "Music")
+MUSIC = os.environ.get("HUM_MUSIC", "music,Music")   # the folders under ROOT that hold the library (frank: music has it all)
 CACHE = os.environ.get("HUM_CACHE", "/cache")
 PORT = int(os.environ.get("HUM_PORT", "8094"))
 AUDIO = (".flac", ".mp3", ".m4a", ".ogg", ".opus", ".wav", ".aac")
@@ -62,8 +62,13 @@ def load_all():
 
 
 def songs_newest_first():
-    out = []
-    for dirpath, _, files in os.walk(os.path.join(ROOT, MUSIC)):
+    out, seen = [], []
+    for top in MUSIC.split(","):
+      d = os.path.join(ROOT, top.strip())
+      # the same folder twice (a disk that ignores case) is walked once
+      if not os.path.isdir(d) or any(os.path.samefile(d, x) for x in seen): continue
+      seen.append(d)
+      for dirpath, _, files in os.walk(d):
         for fn in files:
             if fn.lower().endswith(AUDIO):
                 full = os.path.join(dirpath, fn)

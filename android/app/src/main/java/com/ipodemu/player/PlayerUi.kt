@@ -1332,7 +1332,9 @@ private fun HomeHero(last: Track?, nav: PlayerNav, onShuffleAll: () -> Unit, art
                 val who = remember { app.prefs.accountUserName.ifBlank { if (app.prefs.accountKind == "nas") app.prefs.nasUsername else "" } }
                 // a song loaded: no Playing now words or card up here (owner, 15 Dec: "…"); it's the one in the dial's middle under this, with its queue
                 val snap = rememberSnap(app.player, app.prefs)
-                MonoLabel(HomeWords.greeting(hour) + if (who.isNotBlank()) ", $who" else "", color = sc.onBg.copy(alpha = .75f))
+                // the greeting in the headline's serif and size (owner, 15 Dec: "…"); two lines
+                // rather than ever cut a long name
+                SerifTitle(HomeWords.greeting(hour) + if (who.isNotBlank()) ", $who" else "", size = minOf(hero.headlineSp, 30f), maxLines = 2, italicWords = if (who.isNotBlank()) 1 else 0)
                 if (snap.track == null) {
                     SerifTitle(HomeWords.headline(last != null), Modifier.padding(top = 8.dp, bottom = 12.dp), size = minOf(hero.headlineSp, 30f), maxLines = 1, italicWords = if (last != null) 3 else 1)
                     HeroButtons(cols, last, onShuffleAll, nav)

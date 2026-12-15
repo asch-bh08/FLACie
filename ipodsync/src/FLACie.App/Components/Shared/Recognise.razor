@@ -9,16 +9,39 @@
 {
     <div class="rec-full" role="dialog" aria-modal="true" aria-label="What's this song?" tabindex="-1" @ref="box" @onkeydown="Key" style="@(Found is { } f && f.ArtKey is { } ak ? "--rec-art:url('/art/" + Uri.EscapeDataString(CoverOverrides.Map(ak)!) + "')" : "")">
         <div class="rec-top">
-            <span class="rec-kicker">@(state switch { "listen" => "Listening", "check" => "Checking", _ => "What's this song?" })</span>
+            <span class="rec-kicker">@(state switch { "listen" => "Listening", "check" => "Checking", "hum" => "Hum or sing it", _ => "What's this song?" })</span>
             <button type="button" class="icon-btn" aria-label="Close" @onclick="Close"><Icon Name="x" Size="22" /></button>
         </div>
-        @if (state is "listen" or "check")
+        @if (state == "hum")
+        {
+            @* hum to search (queue 1b5): the tune, in any key and at any speed, matched against the tune of every song *@
+            <div class="rec-bars" aria-hidden="true">@foreach (var l in levels) { <i style="transform:scaleY(@((0.06 + l * 0.94).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)))"></i> }</div>
+            <p class="rec-big">@(humTicks >= 120 ? "Finding the tune…" : "Hum or sing the tune…")</p>
+            <p class="rec-sub">About 12 seconds. The key and the speed don't matter.</p>
+            <div class="rec-actions"><button type="button" class="k-btn" @onclick="Close">Stop</button></div>
+        }
+        else if (hummed is { } hs)
+        {
+            @if (hs.Count > 0)
+            {
+                <h2 class="rec-title">That <i>tune</i></h2>
+                <p class="rec-sub">The songs in your library whose tune is closest.</p>
+                @foreach (var (g, sure) in hs)
+                {
+                    <button type="button" class="rec-guess" @onclick="() => PlayAt(g, 0)"><Cover ArtKey="@g.ArtKey" Size="56" /><span><b>@g.Title</b><small>@g.Artist</small><span class="rec-bar"><i style="width:@sure%"></i></span></span></button>
+                }
+            }
+            else { <div class="rec-none"><b>No tune matched</b><span>@(humError ?? "Try a longer bit, or the chorus.")</span></div> }
+            <div class="rec-actions"><button type="button" class="k-btn primary" @onclick="Hum">Hum again</button></div>
+        }
+        else if (state is "listen" or "check")
         {
             <div class="rec-bars" aria-hidden="true">@foreach (var l in levels) { <i style="transform:scaleY(@((0.06 + l * 0.94).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)))"></i> }</div>
             <p class="rec-big">@(state != "listen" ? "Checking your library…" : round <= 1 ? "Listening…" : "Not sure yet, still listening…")</p>
             <p class="rec-sub">@(round <= 1 ? "Hold it near the music. It stops by itself as soon as it's sure, often in a few seconds." : "It stops as soon as it's sure, at most 30 seconds.")</p>
             <div class="rec-actions"><button type="button" class="k-btn" @onclick="Close">Stop listening</button></div>
             @if (state == "listen" && !tab) { <button type="button" class="rec-link" @onclick="() => Open(true)">Headphones in? Listen to a browser tab's sound instead</button> }
+            @if (state == "listen") { <button type="button" class="rec-link" @onclick="Hum">No music playing? Hum or sing it instead</button> }
         }
         else if (error is { } e) { <p class="rec-big">@e</p><button type="button" class="k-btn primary" @onclick="() => Open(tab)">Try again</button> }
         else if (!ready) { <p class="rec-big">Still learning your library</p><p class="rec-sub">@done of @total songs so far. It does this once, in the background.</p> }
@@ -60,7 +83,7 @@
         {
             @* big and clear (owner, 6 Dec: "make it clearer that it's not in the library, the tiny text doesn't cut it") *@
             <div class="rec-none"><b>Not in your library</b><span>It isn't one of your songs, or it was too quiet to hear.</span></div>
-            <div class="rec-actions"><button type="button" class="k-btn primary" @onclick="() => Open(tab)">Listen again</button><a class="k-btn" href="/search" @onclick="Close">Search for it</a></div>
+            <div class="rec-actions"><button type="button" class="k-btn primary" @onclick="() => Open(tab)">Listen again</button><button type="button" class="k-btn" @onclick="Hum">Hum it</button><a class="k-btn" href="/search" @onclick="Close">Search for it</a></div>
         }
     </div>
 }
@@ -82,7 +105,7 @@
     readonly List<RecogniseRounds.Go> goes = [];
     async Task Open(bool fromTab)
     {
-        open = true; focusBox = true; tab = fromTab; state = "listen"; error = null; Found = null; outside = null; guesses.Clear(); levels.Clear(); ready = true; round = 1; goes.Clear();
+        open = true; focusBox = true; tab = fromTab; state = "listen"; hummed = null; humError = null; error = null; Found = null; outside = null; guesses.Clear(); levels.Clear(); ready = true; round = 1; goes.Clear();
         StateHasChanged();
         me ??= DotNetObjectReference.Create(this);
         // quick checks (owner, 7 Dec: "speed it up"): the browser keeps recording and asks every 2.5 s with what it has heard so far; each answer
@@ -105,6 +128,28 @@
         if (Found is not null) outside = null;
         // Shazam's name stopped the listening: it is the answer, not an earlier weak guess (review, 8 Dec)
         else if (outside is not null) guesses.Clear();
+        StateHasChanged();
+    }
+
+    List<(Track, int)>? hummed;
+    string? humError;
+    int humGo, humTicks;
+    /// <summary>Hum to search: 12 s of humming or singing, then the songs whose tune is closest (queue 1b5).</summary>
+    async Task Hum()
+    {
+        var go = ++humGo;
+        open = true; state = "hum"; error = null; Found = null; outside = null; guesses.Clear(); levels.Clear(); hummed = null; humError = null; humTicks = 0;
+        StateHasChanged();
+        me ??= DotNetObjectReference.Create(this);
+        string? json = null;
+        try { json = await Js.InvokeAsync<string>("flacie.hum", TimeSpan.FromSeconds(60), me); }
+        catch (Exception) { }
+        if (!open || go != humGo || state != "hum") return;
+        state = "done"; hummed = [];
+        var o = json is null ? null : System.Text.Json.Nodes.JsonNode.Parse(json);
+        humError = json is null ? "FLACie couldn't listen." : o?["error"]?.GetValue<string>();
+        foreach (var n in o?["songs"] as System.Text.Json.Nodes.JsonArray ?? [])
+            if (n?["path"]?.GetValue<string>() is { } p && Session.FindByPath(p) is { } t) hummed.Add((t, n["sure"]?.GetValue<int>() ?? 0));
         StateHasChanged();
     }
 
@@ -144,7 +189,7 @@
     /// <summary>Whether the listening was closed (the browser stops recording).</summary>
     [JSInvokable] public bool Stopped() => !open;
 
-    [JSInvokable] public Task Level(double v) { levels.Add(v); if (levels.Count > 40) levels.RemoveAt(0); if (levels.Count == 100) state = "check"; StateHasChanged(); return Task.CompletedTask; }
+    [JSInvokable] public Task Level(double v) { if (state == "hum") humTicks++; levels.Add(v); if (levels.Count > 40) levels.RemoveAt(0); if (levels.Count == 100) state = "check"; StateHasChanged(); return Task.CompletedTask; }
 
     async Task PlayAt(Track t, double seconds)
     {

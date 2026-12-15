@@ -230,7 +230,7 @@ class Library(ctx: Context, val art: ArtCache) {
                 ?: if (prefs.jellyfinUrl.isBlank()) null else covers.fetch(prefs.jellyfinUrl, prefs.jellyfinApiKey, id, full, tag, etag, p)
         }
         art.fetcher = { key ->
-            (if (key.startsWith("it")) webCover.fetch(key, null, false, null)?.takeIf { it.code in 200..299 }?.body else null) ?: when {
+            (if (fromWeb(key)) webCover.fetch(key, null, false, null)?.takeIf { it.code in 200..299 }?.body else null) ?: when {
                 key.startsWith("px") && prefs.plexUrl.isNotBlank() ->
                     CoverLookup.bytes("${prefs.plexUrl.trimEnd('/')}/library/metadata/${key.substring(2)}/thumb", mapOf("X-Plex-Token" to prefs.plexToken))
                 key.startsWith("it") -> CoverLookup.fetch(key)
@@ -1251,6 +1251,8 @@ class Library(ctx: Context, val art: ArtCache) {
     private fun readTrack(r: android.util.JsonReader): Track = TrackJson.read(r)
 
     companion object {
+        /** Covers FLACie Web holds for us: looked-up ones ("it") and a downloaded song's own from the web ("ex", which the phone never asked for: a blank note, 15 Dec). */
+        fun fromWeb(key: String) = key.startsWith("it") || key.startsWith("ex")
         private val REMOTE_KEYS = setOf("jf", "px", "nas", "dl")
         val trackOrder = compareBy<Track>({ it.discNo }, { it.trackNo }, { sortKey(it.title) })
         val albumOrder = compareBy<Track>({ sortKey(it.album) }, { it.discNo }, { it.trackNo }, { sortKey(it.title) })

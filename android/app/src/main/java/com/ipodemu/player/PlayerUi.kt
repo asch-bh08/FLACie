@@ -2008,7 +2008,7 @@ private fun PlaylistsGrid(nav: PlayerNav) {
                 val by = lib.byPath()
                 val keys = p.paths.asSequence().take(20).mapNotNull { (by[it] ?: lib.resolve(it, ud.meta[it]))?.artKey }.toList()
                 // a cover already on disk, else one a server can supply; a local key with no file behind it shows nothing
-                val first = keys.firstOrNull { app.art.has(it) } ?: keys.firstOrNull { it.startsWith("jf") || it.startsWith("px") || it.startsWith("it") }
+                val first = keys.firstOrNull { app.art.has(it) } ?: keys.firstOrNull { it.startsWith("jf") || it.startsWith("px") || com.ipodemu.library.Library.fromWeb(it) }
                 PlaylistCard(p.name, songCount(p.paths.size), first, Modifier.glide(this@gridItemsIndexed).entranceRise(entrance, i + 2), onLong = { nav.sheet = playlistSheet(app, nav, p) },
                     mark = { DownloadedListMark(p.paths) }) { nav.push(Screen.Detail(DetailKind.USER, p.id)) }
             }
@@ -2046,7 +2046,7 @@ private fun PlaylistsList(nav: PlayerNav) {
             val by = lib.byPath()
             val keys = p.paths.asSequence().take(20).mapNotNull { (by[it] ?: lib.resolve(it, ud.meta[it]))?.artKey }.toList()
             // a cover already on disk, else one a server can supply; a local key with no file behind it shows nothing
-            val first = keys.firstOrNull { app.art.has(it) } ?: keys.firstOrNull { it.startsWith("jf") || it.startsWith("px") || it.startsWith("it") }
+            val first = keys.firstOrNull { app.art.has(it) } ?: keys.firstOrNull { it.startsWith("jf") || it.startsWith("px") || com.ipodemu.library.Library.fromWeb(it) }
             IpodRow({ nav.push(Screen.Detail(DetailKind.USER, p.id)) },
                 onLong = { nav.sheet = SheetSpec(p.name, songCount(p.paths.size), listOfNotNull(
                     // share the Jellyfin copy with someone else on the same server (it then shows in their Jellyfin and FLACie)

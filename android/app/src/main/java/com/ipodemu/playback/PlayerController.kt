@@ -2327,9 +2327,14 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         val old = exo.getMediaItemAt(n)
         val md = if (now == null) metadataOf(t) else MediaMetadata.Builder().setTitle(now.title)
             .setArtist(listOf(now.artist, t.title).filter { it.isNotEmpty() }.joinToString(" · ")).setAlbumTitle("Live radio")
-            .also { b -> if (now.artUrl.isNotEmpty()) b.setArtworkUri(Uri.parse(now.artUrl)) else metadataOf(t).artworkUri?.let { b.setArtworkUri(it) } }.build()
+            .also { b -> if (now.artUrl.isNotEmpty()) b.setArtworkUri(Uri.parse(now.artUrl))
+                // else your own copy's cover (queue 1g2), else the station's logo
+                else ((if (now.artist.isNotBlank()) ownCopy(now.title, now.artist)?.let { metadataOf(it).artworkUri } else null) ?: metadataOf(t).artworkUri)?.let { b.setArtworkUri(it) } }.build()
         exo.replaceMediaItem(n, old.buildUpon().setMediaMetadata(md).build())
     }
+
+    /** The library's own copy of a song named on air (its cover, queue 1g2), or null. */
+    fun ownCopy(title: String, artist: String): Track? = App.of(ctx).library.findSong(title, artist)
 
     private fun metadataOf(t: Track): MediaMetadata {
         // artwork by file URI (decoded off the main thread by Media3), not embedded bytes: reading and attaching ~600 covers made

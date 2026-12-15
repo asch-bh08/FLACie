@@ -241,12 +241,13 @@ data class PlayerSnap(val track: Track?, val playing: Boolean, val shuffle: Bool
 
 @Composable
 fun rememberSnap(player: PlayerController, prefs: Prefs): PlayerSnap {
+    val lib = LocalApp.current.library
     var tick by remember { mutableIntStateOf(0) }
     DisposableEffect(player) { val d = player.observe { tick++ }; onDispose { d() } }
     @Suppress("UNUSED_EXPRESSION") tick
     // live radio: the song on air is the title, artist and cover everywhere the playing song shows (owner, 13 Dec); the station's name stays in origTitle
     val cur = player.current
-    val shown = if (cur != null && com.ipodemu.library.LiveRadio.isLive(cur) && player.onAirPath == cur.path) com.ipodemu.library.LiveRadio.display(cur, player.onAir) else cur
+    val shown = if (cur != null && com.ipodemu.library.LiveRadio.isLive(cur) && player.onAirPath == cur.path) com.ipodemu.library.LiveRadio.display(cur, player.onAir) { ti, ar -> lib.findSong(ti, ar) } else cur
     return PlayerSnap(shown, player.wantsToPlay, prefs.shuffle, prefs.repeat, player.queueIndex, player.queue.size, player.queueRev, player.speed, player.sleepMode,
         if (player.djAvailable) player.djOn else null, player.djCaption, player.plays, player.signal())
 }

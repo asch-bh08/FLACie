@@ -120,11 +120,13 @@ object LiveRadio {
     fun stationOf(t: Track): Station? = idOf(t.path)?.let { known[it] } ?: known.values.firstOrNull { it.url == t.path }
 
     /** What Now Playing shows for a live track: the song on air as the title and artist, its catalog cover; the station's name and logo when none. */
-    fun display(t: Track, on: OnAir?): Track {
+    fun display(t: Track, on: OnAir?, mine: ((String, String) -> Track?)? = null): Track {
         if (on == null || on.title.isBlank()) return t
         val station = stationName(t)
         if (on.artist.isBlank()) return t.copy(title = on.title, origTitle = station)
-        return t.copy(title = on.title, artist = on.artist, artKey = CoverLookup.key(on.artist, "", on.title) ?: t.artKey, origTitle = station)
+        // your own copy's cover first, when the library has the song: the cover lookup can find none (queue 1g2, as the web)
+        val own = mine?.invoke(on.title, on.artist)?.artKey
+        return t.copy(title = on.title, artist = on.artist, artKey = own ?: CoverLookup.key(on.artist, "", on.title) ?: t.artKey, origTitle = station)
     }
 
     /** The station's own name, also while [display] shows the song on air. */

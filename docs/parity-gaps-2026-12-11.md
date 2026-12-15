@@ -234,7 +234,7 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 
 - [x] Hearted: web "Added “x” to favourites" / "Removed … from favourites" with Undo; phone `Snack` says similar with Undo (matches) → check Undo exists on remove. **12 Dec: the phone had no Undo; now "Added/Removed … favourites" has Undo, as the web (next beta)**
 - [x] Playlist add: web "Added “x” to <list>" with Undo, "“x” is already in <list>"; phone same (matches). **12 Dec: matches**
-- [ ] Web "Playing from" + "Playing in the Jam" labels have no phone twin (see Jam).
+- [ ] [15 Dec: "Playing from" MATCHES (phone Up next header, PhoneFit.kt 245); the Jam itself is web-only, a whole feature to build on the phone] Web "Playing from" + "Playing in the Jam" labels have no phone twin (see Jam).
 - [ ] Phone toasts that say "Download": "Downloads aren't set up on this phone" (PlayerUi.kt:3762), "Getting “x”: it plays when it arrives" (PlayerUi.kt `playShelf`) → fine ("Getting" is the right word); first one → "This phone can't get new songs yet" if the owner agrees.
 
 ## Motion
@@ -277,3 +277,9 @@ The two sides are already very close (Home, Search, Library, playlists, Devices,
 ---
 
 Item count: 164 unchecked boxes (about 120 real gaps, the rest are "matches, checked" notes and phone-only items). Verified by reading both sides: gaps 1-10, Home play-all/subtitle, Artist page, Did you mean, shared link, Stop playing, Import, Jam, Settings reset, Info panel labels, wording items quoted. "Check…" items are lighter claims from the string diff only; open the lines before building.
+
+
+## 15 Dec triage of what is left (31 open)
+- Need the owner's pick or a mockup first (new looks or wording): 48/262 Home shortcut row on the web, 182 WhereLine, 189 bar More, 238 "Downloads aren't set up" wording, 260 swipes on the web, 264 share with a user on the web.
+- Whole features to build: 59/76 search box + suggestions in every top bar (phone), 75 active filters (phone), 112/119 playlist downloads (phone), 155 Alexa card (phone), 176/177 Info labels + MusicBrainz panel (phone), 207 Recognise extras, 216 Import wording, 221 opening shared links (phone), 229 a FLACie-Web-reachable watcher (phone), 230 error screen (phone), 237 Jam (phone), 263 Recent/New pages (web), 275 download source labels (web).
+- Decided earlier (no change): 133 (queue 0v), 261 (no web offline), 266 (Plex).

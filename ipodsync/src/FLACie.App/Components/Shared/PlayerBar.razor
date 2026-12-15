@@ -172,6 +172,8 @@
             var now = id is null ? null : AppHost.Radio?.NowOn(id);
             // only a real cover; without one the bar keeps the station's logo, as Now Playing does (1a5: a lookup that found nothing drew the song's initials)
             var art = id is null ? null : AppHost.Radio?.NowArt(id);
+            // else your own copy's cover, as Now Playing (queue 1g2)
+            if (art is null && now is { } on && on.Title.Length > 0 && Session.Library.Find(on.Title, on.Artist) is { } mine) art = Art.KeyFor(mine);
             if (now != liveNow || art != liveArt)
             {
                 liveNow = now; liveArt = art; StateHasChanged();

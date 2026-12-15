@@ -3087,7 +3087,8 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         val ownLists = remember(q, libData, app.userData.rev) {
             com.ipodemu.library.PlaylistHits.find(shownPlaylists(app), { it.name }, { pl -> pl.paths.mapNotNull { byPath[it] }.map { com.ipodemu.library.PlaylistHits.Song(it.title, it.artist) } }, q)
         }
-        var songsExpanded by remember(q) { mutableStateOf(false) }
+        // the songs open a step at a time, as every list (owner, 14 Dec, 1f5: "show more show even more show all"); 0 = the first few
+        var songsShown by remember(q) { mutableStateOf(0) }
         var albumsExpanded by remember(q) { mutableStateOf(false) }
         var only by remember(q) { mutableStateOf("") }
         // stations named like the search: saved and most played first, then live ones in this phone's country
@@ -3182,7 +3183,8 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         var copiesOpen by remember(q) { mutableStateOf(false) }
         val libArtists = remember(q, libRev) { if (q.length < 2) emptyList() else SearchArtists.matching(app.library.artists(), q) }
         val hasWeb = w.songs.isNotEmpty() || w.albums.isNotEmpty() || webLoading
-        val shownSongs = if (songsExpanded || only == "songs" || picks != null) libSongs else libSongs.take(4)
+        val songN = if (only == "songs" || picks != null) libSongs.size else if (songsShown > 0) songsShown else minOf(4, libSongs.size)
+        val shownSongs = libSongs.take(songN)
         val versionRows = remember(topSong, shownSongs, versionsOf, only, picks == null, artistMode) {
             if (picks != null || artistMode || (only != "" && only != "songs")) emptyList()
             else com.ipodemu.library.SearchLayout.versions(listOfNotNull(topSong.takeIf { showTop }) + shownSongs, { it.path }, { versionsOf[it.songKey].orEmpty() })
@@ -3321,7 +3323,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                     item { SectionHeader("Songs") }
                     // under the Top result: the first few songs, then See all songs (the Songs view), as the web's 50/50 (owner, 12 Dec)
                     val side = showTop && only == "" && picks == null
-                    val shown = if (side) libSongs.take(com.ipodemu.library.SearchLayout.SIDE_ROWS) else if (songsExpanded || only == "songs" || picks != null) libSongs else libSongs.take(4)
+                    val shown = if (side) libSongs.take(com.ipodemu.library.SearchLayout.SIDE_ROWS) else libSongs.take(songN)
                     if (mixing) {
                         // one list (owner, 10 Dec: "nah merge them but still make it obvious which is local"): the library's songs and the catalog's
                         // by how well each matches (MixedResults, as the web), the library's marked (mark B); rows already on screen stay put
@@ -3339,9 +3341,10 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                             picked = picks?.contains(id), onPick = { picks = (picks ?: PickSet()).toggle(id) }, kind = "Song", owned = true) }
                     }
                     if (side) item(key = "seeallsongs") { ShowMoreRow(0, label = "See all songs") { only = "songs" } }
-                    else if (!songsExpanded && only != "songs" && picks == null && libSongs.size > 4) item { ShowMoreRow(libSongs.size - 4) { songsExpanded = true } }
-                    // and back, as the web's "Show fewer songs" (parity list 1j)
-                    else if (songsExpanded && only != "songs" && picks == null && libSongs.size > 4) item { ShowMoreRow(0, label = "Show fewer songs") { songsExpanded = false } }
+                    else if (only != "songs" && picks == null && songN < libSongs.size) com.ipodemu.library.ListSteps.label(songN, libSongs.size)?.let { w ->
+                        item(key = "moresongs") { ShowMoreRow(0, label = w) { songsShown = com.ipodemu.library.ListSteps.next(songN, libSongs.size).first } } }
+                    // all open: back to the first few, as the web's "Show fewer songs"
+                    else if (only != "songs" && picks == null && songsShown > 0 && libSongs.size > 4) item(key = "fewersongs") { ShowMoreRow(0, label = "Show fewer songs") { songsShown = 0 } }
                 }
                 com.ipodemu.library.SearchLayout.Section.ARTISTS -> {
                     item { SectionHeader("Artists") }

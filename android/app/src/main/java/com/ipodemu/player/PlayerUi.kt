@@ -30,6 +30,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -1307,13 +1308,16 @@ private fun HomeHero(last: Track?, nav: PlayerNav, onShuffleAll: () -> Unit, art
                 // the covers drift and breathe behind the greeting, one fading into the next every fifteen seconds (owner, 12 Nov: "alive", "faded nicely")
                 var shown by remember(arts) { androidx.compose.runtime.mutableIntStateOf(0) }
                 if (arts.size > 1 && Tweaks.motion) LaunchedEffect(arts) { while (true) { kotlinx.coroutines.delay(15000); shown = (shown + 1) % arts.size } }
-                Box(Modifier.fillMaxSize().clipToBounds()) {
+                // a song loaded: the words take a short band, but the art still runs down the page behind the dial at its full height and fades out,
+                // as on the web (owner, 15 Dec: "why is the album art now just a slither at the top make it like web")
+                val artBox = Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).height(hero.height.dp)
+                Box(artBox.clipToBounds()) {
                     androidx.compose.animation.Crossfade(arts[shown.coerceIn(0, arts.lastIndex)], animationSpec = androidx.compose.animation.core.tween(3000), label = "heroArt") { key ->
                         ArtImage(key, Modifier.fillMaxSize().then(if (arts.size == 1) Modifier.pan() else Modifier.drift()), corner = 0.dp)
                     }
                 }
                 // (into the page's own colour, the cover's wash: into the plain dark it left a hard band under the hero, owner 3 Dec "why the sudden colour change")
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x55000000), .25f to Color.Transparent, .45f to sc.bottom.copy(alpha = .35f), .8f to sc.bottom.copy(alpha = .9f), 1f to sc.bottom)))
+                Box(artBox.background(Brush.verticalGradient(0f to Color(0x55000000), .25f to Color.Transparent, .45f to sc.bottom.copy(alpha = .35f), .8f to sc.bottom.copy(alpha = .9f), 1f to sc.bottom)))
             } else Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(sc.top, sc.bottom))))
             // the web's top bar: the search box at the left (a tap opens Search), then Settings and the account
             Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {

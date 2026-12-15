@@ -2270,6 +2270,9 @@ private fun DetailFullPage(
     val actions = buildList {
         // Play is the list in order and Shuffle is shuffled, whatever the shuffle switch was (two buttons, two meanings)
         add(PageAction("Shuffle", Glyph.SHUFFLE) { app.player.play(tracks, tracks.indices.random(), true, title, djKey) })
+        // Radio, as the web's page buttons (owner, 15 Dec, 1j7): a station from the page's artist (an artist's own, an album's, a playlist's first song's)
+        val radioFrom = if (kind == DetailKind.ARTIST) title else tracks.firstOrNull()?.let { com.ipodemu.library.primaryArtist(it.albumArtist.ifEmpty { it.artist }) }
+        if (!radioFrom.isNullOrBlank()) add(PageAction("Radio", Glyph.RADIO) { nav.push(Screen.RadioStation(radioFrom)) })
         // a playlist's download options (owner, 6 Dec: "…"); an album's keep-offline button with its progress
         if (isList && canKeep) add(PageAction("Download", if (keep.kind == com.ipodemu.library.offline.KeepStatus.Kind.DONE) Glyph.CHECK else Glyph.DOWNLOADED, on = app.offline.isKept(listId)) {
             nav.sheet = downloadOptions(app, nav, tracks, listId, title)
@@ -2280,6 +2283,11 @@ private fun DetailFullPage(
         // its own page, so it is plain you are editing (owner, 26 Nov)
         if (kind == DetailKind.USER && userId != null) add(PageAction("Edit", Glyph.PENCIL) { nav.push(Screen.EditPlaylist(userId)) })
         add(PageAction("Share", Glyph.SHARE) { shareSongs(app, "playlist", title, tracks) })
+        // in More, as the web's card: Play next and Add to queue for the whole page
+        if (tracks.isNotEmpty()) {
+            add(PageAction("Play next", Glyph.NEXT) { tracks.asReversed().forEach { app.player.addNext(it) }; app.ui.say("${tracks.size} songs play next") })
+            add(PageAction("Add to queue", Glyph.QUEUE) { tracks.forEach { app.player.addToQueue(it) }; app.ui.say("Added ${tracks.size} songs to the queue") })
+        }
         // favourites: Clear all, asked first, with Undo, as the old page and the web's ✕ (1b7: favourites as the new playlist page)
         if (kind == DetailKind.FAVORITES && tracks.isNotEmpty()) add(PageAction("Clear all", Glyph.CLOSE) {
             nav.sheet = SheetSpec("Clear all favourites?", "${tracks.size} songs. Every device you're signed in on follows.", listOf(

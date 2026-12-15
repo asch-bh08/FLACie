@@ -299,7 +299,8 @@ private fun SleevePane(id: String, snap: PlayerSnap, nav: PlayerNav, t: Track, p
         Modifier.fillMaxSize().then(if (whole) Modifier else Modifier.drawBehind { drawRect(Brush.verticalGradient(listOf(p.tone.value, p.ground.value), endY = size.height * .6f)) })
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(horizontal = 16.dp),
     ) {
-        Box(Modifier.fillMaxWidth().heightIn(min = 64.dp), contentAlignment = Alignment.CenterStart) { PageTabs(id, p) { to -> if (to == "art") onBack() else onTab(to) } }
+        // F: no tabs; Up next has no button at the foot, so its page keeps a way back to the cover at the top
+        Box(Modifier.fillMaxWidth().heightIn(min = 56.dp), contentAlignment = Alignment.CenterEnd) { IconAction(Glyph.DOWN, "Back to the cover", onBack, tint = Ink, size = 48.dp, iconScale = .55f) }
         Box(Modifier.weight(1f).fillMaxWidth().fadeEdges(top = 16.dp, bottom = 40.dp)) {
             TabSwap(id) { id -> when (id) {
                 "lyrics" -> { SleeveLyrics(t, snap.playing, big = true) }
@@ -475,7 +476,7 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
             val wideScreen = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
             // the next song in play order (shuffle included), read afresh each time: a remembered one went stale when the shuffle order was rebuilt
             // after the toggle, and the line vanished for good (owner, 6 Dec). Repeat one has no line: the song plays again.
-            val next = if (wide || card != null || snap.repeat == RepeatCycle.ONE) null else app.player.upNext(1).firstOrNull()?.second
+            val next = if (wide || snap.repeat == RepeatCycle.ONE) null else app.player.upNext(1).firstOrNull()?.second   // (on Lyrics, Visuals and Info too: F)
             // with no line, its room goes to the play row and the row below (owner, 6 Dec: "…")
             val slotH = NowPlayingFit.SLOT_H * grow
             // repeat one: its own line where Up next goes, counting the times round (owner, 6 Dec: "…"), instead of the controls stretching into the room
@@ -984,8 +985,9 @@ private fun SleeveCard(id: String, snap: PlayerSnap, t: Track, p: SleevePalette,
     val shape = RoundedCornerShape(28.dp)
     val open = id == "lyrics"   // the lyrics sit straight on the page's ground: no box round them
     Column(if (open) size.padding(start = 8.dp, top = 4.dp) else size.clip(shape).background(Color(0x38000000)).border(1.dp, Color(0x1FF4EFE6), shape).padding(start = 16.dp, end = 8.dp, top = 8.dp)) {
-        // at least 52 dp, taller at big text (the serif name and the song line were cut at font scale 1.5)
-        PageTabs(id, p) { to -> if (to == "art") onClose() else if (to != id) onTab(to) }
+        // F (owner, 15 Dec, queue 1l6): no tabs at the top, the foot buttons switch the pages ("…") and the
+        // lit one goes back to the cover; the Up next line stays under the controls as on the cover
+        Spacer(Modifier.height(8.dp))
         Box(Modifier.weight(1f).fillMaxWidth().padding(end = 12.dp).fadeEdges(top = 12.dp, bottom = 28.dp)) {
             if (id == "lyrics") SleeveLyrics(t, snap.playing, big = true)
             else TrackInfoPanel(t, snap, Modifier.fillMaxSize(), tint = p.main.value, tone = p.tone.value, ground = p.ground.value, nav = nav, lyricsSource = rememberLyricsSource(t),

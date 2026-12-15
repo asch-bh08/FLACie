@@ -334,3 +334,9 @@ h2.section, .dv-h { font-size: var(--k-type-section); }
   html:not(.old-playlist) .pl-page .pl-stats dd { white-space: normal; overflow: visible; text-overflow: clip; }
   .pl-page .tracks { background: none !important; border: 0 !important; box-shadow: none !important; padding-left: 0; padding-right: 0; }
 }
+
+/* the songs coming in now, on the profile menu's Downloads (owner, 15 Dec: "add the current downloads to a simple logo in the downloads button"; the
+   bar above the player is gone). The same small count as the phone's */
+.k-slot-ico { position: relative; display: inline-flex; }
+.k-slot-badge { position: absolute; top: -6px; left: calc(100% - 10px); min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px;
+  background: var(--accent, #ff6b8b); color: #111; font: 700 10px/16px var(--sans, system-ui); text-align: center; }

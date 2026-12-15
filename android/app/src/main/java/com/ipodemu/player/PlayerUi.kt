@@ -4137,6 +4137,11 @@ private fun AccountMenu(name: String, onClose: () -> Unit, onPick: (AccountPick)
             // ONE APP 1f, the redesigned More: every place as a kit slot, three to a row, and Sign out apart as a small button (the web's TopBar is the same)
             val picks = accountPicks(app.ui.isAdmin && !app.ui.guest, app.prefs.accountKind.isNotEmpty())
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // the songs coming in now, on the Downloads button (owner, 15 Dec: "add the current downloads to a simple logo in the downloads button"; the
+                // bar above the player is gone)
+                val downloadsNow by androidx.compose.runtime.produceState(0) {
+                    while (true) { value = app.library.runningDownloads.size + (try { app.offline.pendingCount } catch (_: Exception) { 0 }); kotlinx.coroutines.delay(1000) }
+                }
                 for (row in picks.filter { it != AccountPick.SIGN_OUT }.chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (pick in row) {
                         val (label, glyph) = when (pick) {
@@ -4153,7 +4158,8 @@ private fun AccountMenu(name: String, onClose: () -> Unit, onPick: (AccountPick)
                             AccountPick.DOWNLOADS -> "Downloads" to Glyph.DOWNLOAD
                             AccountPick.SIGN_OUT -> "Sign out" to Glyph.LOGOUT
                         }
-                        Slot(label, glyph, { onPick(pick) }, Modifier.weight(1f))
+                        Slot(label, glyph, { onPick(pick) }, Modifier.weight(1f), badge = if (pick == AccountPick.DOWNLOADS) downloadsNow else 0,
+                            description = if (pick == AccountPick.DOWNLOADS && downloadsNow > 0) "Downloads, $downloadsNow coming in" else label)
                     }
                     repeat(3 - row.size) { Box(Modifier.weight(1f)) }
                 }

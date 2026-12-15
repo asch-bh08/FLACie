@@ -723,6 +723,7 @@
     void OpenQueue() { tab = "queue"; panelOpen = true; }
     void PeekKey(KeyboardEventArgs e) { if (e.Key is "Enter" or " ") OpenQueue(); }
     bool panelOpen;
+    string? tabSaved;
     bool queueAll;
     // Swap sides, remembered in the browser and, for this sign-in, on the server too: the player is drawn on the right side from its first frame
     // (it used to open the other way round and jump; owner's recording, 13 Nov)
@@ -745,7 +746,11 @@
             try { aura = await Js.InvokeAsync<IJSObjectReference>("flacie.aura", fieldsEl); } catch (Exception) { }
             try { auraSide = await Js.InvokeAsync<IJSObjectReference>("flacie.aura", sideEl); } catch (Exception) { }
             try { var saved = await Js.InvokeAsync<string?>("flacie.unstash", "flacie.npswap") == "1"; if (saved != swapped) { swapped = saved; StateHasChanged(); } } catch (Exception) { }
+            // opens again on the page you left it on, wider than a phone (queue 1p8)
+            try { if (await Js.InvokeAsync<string?>("flacie.npTabBack") is { Length: > 0 } back && back is "lyrics" or "viz" or "info" or "queue") { Show(back); StateHasChanged(); } } catch (Exception) { }
+            tabSaved = panelOpen ? tab : "";
         }
+        else if ((panelOpen ? tab : "") is var nowTab && nowTab != tabSaved) { tabSaved = nowTab; try { await Js.InvokeVoidAsync("flacie.stash", "flacie.nptab", nowTab); } catch (Exception) { } }
         if (shownTab != tab) { shownTab = tab; try { await Js.InvokeVoidAsync("flacie.panelTop"); } catch (Exception) { } }
         if (Player.Current is not { } t) return;
         // the player's colour comes from the cover: read once per cover in the browser (flacie.js npAccent)

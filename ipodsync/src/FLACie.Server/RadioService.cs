@@ -351,7 +351,29 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
                 radio.Tuned(who.Id, id, conn);
                 IcyMetaReader? reader = null;
                 await using var body = reader = new IcyMetaReader(o.Body, o.MetaInt, t => { radio.OnAir(id, t, reader!.LastUrl); radio.Named(who.Id, id, conn, t, reader!.AudioBytes / perSec); });
-                await body.CopyToAsync(ctx.Response.Body, 16 * 1024, ctx.RequestAborted);
+                // the drops (queue 1h4/1i1, owner: "…"): copy by hand and note every wait for sound from the station, so each
+                // listen's log line says whether the station paused (long waits) or the listener went away (the copy to them failed or was cancelled)
+                var buf = new byte[16 * 1024]; var started = DateTime.UtcNow; long sent = 0; double longest = 0; int waits = 0; var endedBy = "the station";
+                try
+                {
+                    while (true)
+                    {
+                        var t0 = DateTime.UtcNow;
+                        var n = await body.ReadAsync(buf, ctx.RequestAborted);
+                        var waited = (DateTime.UtcNow - t0).TotalSeconds;
+                        if (waited > longest) longest = waited;
+                        if (waited > 2) waits++;
+                        if (n <= 0) break;
+                        try { await ctx.Response.Body.WriteAsync(buf.AsMemory(0, n), ctx.RequestAborted); } catch { endedBy = "the listener"; throw; }
+                        sent += n;
+                    }
+                }
+                catch (OperationCanceledException) { endedBy = "the listener"; throw; }
+                finally
+                {
+                    log.LogInformation("Radio: {Name} ended by {By} after {Min:0.0} min, {MB:0.0} MB, longest wait for sound {Longest:0.0} s, {Waits} waits over 2 s",
+                        st.Name, endedBy, (DateTime.UtcNow - started).TotalMinutes, sent / 1e6, longest, waits);
+                }
             }
             catch (OperationCanceledException) { }
             catch (Exception e) when (e is IOException or SocketException or System.Security.Authentication.AuthenticationException)

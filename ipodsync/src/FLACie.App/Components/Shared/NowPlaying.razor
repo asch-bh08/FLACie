@@ -540,6 +540,8 @@
             var cur = Player.Current;
             (string Artist, string Title)? now = cur is not null && LiveRadio.IsLive(cur) ? AppHost.Radio?.NowOn(Uri.UnescapeDataString(cur.Path[LiveRadio.Prefix.Length..])) : null;
             var art = cur is not null && LiveRadio.IsLive(cur) ? AppHost.Radio?.NowArt(Uri.UnescapeDataString(cur.Path[LiveRadio.Prefix.Length..])) : null;
+            // no cover found for the song on air: your own copy's, when the library has it (owner, 14 Dec: "has the title no cover", queue 1g2)
+            if (art is null && now is { } on && on.Title.Length > 0 && Lib.Find(on.Title, on.Artist) is { } mine) art = Art.KeyFor(mine);
             if (now != onAir || art != onAirArt)
             {
                 var songChanged = now != onAir;

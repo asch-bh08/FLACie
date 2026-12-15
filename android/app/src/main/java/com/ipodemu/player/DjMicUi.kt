@@ -353,10 +353,14 @@ object MicSpeech {
         } catch (_: Exception) { }
     }
 
+    /** On-device hearing only with no signal: the online one knows song and artist names far better, above road noise (owner, 15 Dec: the car DJ
+     *  "…"). */
+    fun preferOffline(online: Boolean) = !online
+
     fun intent(ctx: Context): Intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
         .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
         .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-        .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+        .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, preferOffline(try { com.ipodemu.App.of(ctx).player.online() } catch (_: Exception) { false }))
         .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, ctx.packageName)
         // about 1.2 s of quiet after the person stops talking is the end of their turn (the recogniser's own default is shorter and cuts people off mid-thought)
         .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, DjConversation.END_OF_SPEECH_MS.toLong())

@@ -85,6 +85,13 @@ public class DjAskTests
     [InlineData("play my favourites", AskIntent.Favourites, null)]
     [InlineData("Play my favorites", AskIntent.Favourites, null)]
     [InlineData("play my favs", AskIntent.Favourites, null)]
+    // owner, 15 Dec: "i asked it to play my favourites and it sadi cant fdind my favourites in your libary": as heard on the web (a full stop, "please",
+    // the singular, "my favourite songs please")
+    [InlineData("Play my favourites.", AskIntent.Favourites, null)]
+    [InlineData("play my favourite", AskIntent.Favourites, null)]
+    [InlineData("play my favourites please", AskIntent.Favourites, null)]
+    [InlineData("can you play my favourites", AskIntent.Favourites, null)]
+    [InlineData("put my favourites on", AskIntent.Favourites, null)]
     [InlineData("shuffle my faves", AskIntent.Favourites, null)]
     [InlineData("play songs i love", AskIntent.Loved, null)]
     [InlineData("play my liked songs", AskIntent.Favourites, null)]

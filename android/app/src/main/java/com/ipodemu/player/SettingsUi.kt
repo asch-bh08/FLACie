@@ -79,6 +79,7 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
     fun SettingRow(title: String, value: String? = null, chevron: Boolean = false, toggle: Boolean = false, desc: String? = null,
                    choices: List<String>? = null, picked: Int = -1, onPick: ((Int) -> Unit)? = null, action: String? = null, onClick: () -> Unit = {}) {
         if (!setMatches(LocalSetQuery.current, title, desc, value, choices?.joinToString(" "), action)) return
+        LocalSetHits.current?.add(title)   // counted, so the list can say when nothing matched
         val tapRow = choices == null && action == null
         // big text on a narrow phone: the value and the chip go under the name instead of pressing it to nothing (SettingsFit)
         val cfg = androidx.compose.ui.platform.LocalConfiguration.current
@@ -139,7 +140,8 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
             at[s]?.let { list.scrollToItem(it) }
         }
         var query by remember { mutableStateOf("") }
-        androidx.compose.runtime.CompositionLocalProvider(LocalSetQuery provides query) {
+        val hits = remember(query) { HashSet<String>() }
+        androidx.compose.runtime.CompositionLocalProvider(LocalSetQuery provides query, LocalSetHits provides hits) {
         LazyColumn(Modifier.widthIn(max = 620.dp).fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 30.dp)) {
             if (!dashboard) item(key = "find") { SettingsFind(query) { query = it } }
             // design I, the web's Settings page (Settings.razor): a row of section chips, then each section as one panel with a serif heading and a
@@ -497,6 +499,8 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                 }
             }
             }
+            // the web's words when the search finds no row (parity list): drawn last, so every matching row has been counted
+            item(key = "none") { if (query.isNotBlank() && hits.isEmpty()) Small("No setting matches. Try another word.", Modifier.padding(horizontal = 16.dp, vertical = 12.dp), color = LocalScheme.current.onBgDim) }
         }
         }   // CompositionLocalProvider (Find a setting)
         }
@@ -510,6 +514,8 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
 /** What Find a setting holds (owner, 25 Nov: the web has a search box in Settings, the phone did not): rows that don't match hide, and while searching
  *  the panels drop their frame and heading so only the matching rows show, one list. */
 internal val LocalSetQuery = androidx.compose.runtime.compositionLocalOf { "" }
+/** The rows that matched this search, filled as they are drawn (the list draws in order, so its last line knows), for the web's "No setting matches". */
+internal val LocalSetHits = androidx.compose.runtime.compositionLocalOf<MutableSet<String>?> { null }
 
 internal fun setMatches(q: String, vararg text: String?): Boolean {
     val words = q.lowercase().split(' ').filter { it.isNotBlank() }

@@ -23,6 +23,8 @@ public sealed class UpgradeEntry
     /// <summary>A lossy copy was swapped for a lossless one after the first look found no Hi-Res: it stays on the list for Hi-Res, but that step is done.</summary>
     public bool LosslessTaken { get; set; }
     public string LastNote { get; set; } = "";
+    /// <summary>The file mover's own reason when a swap step failed (kept here, as the log is cleared by a restart), or empty.</summary>
+    public string LastError { get; set; } = "";
     /// <summary>An old file of the library's own (a WMA or low bit rate rip) that an administrator put on the list on purpose: not in the download log,
     /// upgraded all the same (owner, 12 Nov: "…"). Its old file is moved aside like any other.</summary>
     public bool OwnRip { get; set; }
@@ -442,12 +444,14 @@ public sealed class UpgradeWorker(
         {
             await fm.RetireAsync(copy.File, ct);
             logger?.LogWarning("Upgrade: {Name}: {Why} ({Said})", name, "the old file's tags could not be copied onto the new one", fm.LastError ?? "no reason given");
+            e.LastError = fm.LastError ?? "";
             return Later(e, "the old file's tags could not be copied onto the new one");
         }
         if (!await fm.RetireAsync(e.File, ct))
         {
             await fm.RetireAsync(copy.File, ct);
             logger?.LogWarning("Upgrade: {Name}: {Why} ({Said})", name, "the old file could not be moved aside", fm.LastError ?? "no reason given");
+            e.LastError = fm.LastError ?? "";
             return Later(e, "the old file could not be moved aside");
         }
         var at = DateTime.UtcNow;

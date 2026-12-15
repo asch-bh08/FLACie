@@ -3151,6 +3151,35 @@ window.flacie.recognise = async (net, tab) => {
   } catch { return JSON.stringify({ error: "FLACie couldn't be reached." }); }
 };
 
+// Hum to search (queue 1b5): 12 s of humming or singing from the mic, the level to the page as it goes, then /api/hum; stops early when the page
+// is closed (Stopped). The recording is sent once and not kept.
+window.flacie.hum = async (net) => {
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: true } }); }
+  catch { return JSON.stringify({ error: "The microphone wasn't allowed." }); }
+  const ctx = new AudioContext(); const an = ctx.createAnalyser(); an.fftSize = 512; ctx.createMediaStreamSource(stream).connect(an);
+  const buf = new Uint8Array(an.fftSize);
+  const rec = new MediaRecorder(stream); const parts = [];
+  rec.ondataavailable = e => parts.push(e.data);
+  const done = new Promise(r => rec.onstop = r);
+  let ticks = 0, gone = false;
+  rec.start();
+  await new Promise(r => {
+    const tick = setInterval(async () => {
+      an.getByteTimeDomainData(buf); let m = 0; for (const v of buf) m = Math.max(m, Math.abs(v - 128));
+      net.invokeMethodAsync("Level", m / 128).catch(() => { });
+      if (++ticks % 5 === 0) gone = await net.invokeMethodAsync("Stopped").catch(() => true);
+      if (gone || ticks >= 120) { clearInterval(tick); r(); }
+    }, 100);
+  });
+  rec.stop(); await done; stream.getTracks().forEach(t => t.stop()); ctx.close();
+  if (gone) return JSON.stringify({ error: "Stopped." });
+  try {
+    const res = await fetch("/api/hum", { method: "POST", body: new Blob(parts, { type: rec.mimeType }), credentials: "same-origin" });
+    return res.ok || res.status === 409 ? await res.text() : JSON.stringify({ error: "FLACie couldn't check it (" + res.status + ")." });
+  } catch { return JSON.stringify({ error: "FLACie couldn't be reached." }); }
+};
+
 // The song's chip in the top bar (TopBar.razor, 7 Dec): a name wider than the chip rolls round slowly (a copy follows it so it loops), never cut
 // with "…" (owner: "…"); looked at again when the window changes size.
 (() => {

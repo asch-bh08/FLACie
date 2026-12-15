@@ -13,6 +13,8 @@
     <a class="lib-tile k-card" href="/playlists"><span class="lib-glyph"><Icon Name="playlists" Size="22" /></span><span class="lib-tile-text"><b>Playlists</b><small>@Count(playlists.Count, "playlist")</small></span></a>
     @* the phone's tiles too (plan D7, 13 Dec): what came in lately, newest first *@
     <a class="lib-tile k-card" href="/songs?sort=new"><span class="lib-glyph"><Icon Name="plus" Size="22" /></span><span class="lib-tile-text"><b>New songs</b><small>@(Lib.Songs.Count(t => t.AddedMs > DateTimeOffset.UtcNow.AddDays(-14).ToUnixTimeMilliseconds())) added</small></span></a>
+    @* and what you played lately, as the phone's Recent tile (parity list 263, 15 Dec) *@
+    <a class="lib-tile k-card" href="/recent"><span class="lib-glyph"><Icon Name="play" Size="22" /></span><span class="lib-tile-text"><b>Recently played</b><small>@Count(FLACie.Core.RecentPlays.Entries(Session.History).Count, "song")</small></span></a>
 </div>
 
 <section class="lib-section">

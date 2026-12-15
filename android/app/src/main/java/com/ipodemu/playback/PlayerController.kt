@@ -217,7 +217,11 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         }
         // a song the car's search found in the online catalog: downloaded the normal way, and played the moment it lands
         BrowseTree.parseDownload(id)?.let { c ->
-            App.of(ctx).library.requestDownload(c.artist, c.title, c.album, c.durationMs) { t -> if (plays == asked) play(listOf(t), 0) }
+            App.of(ctx).library.requestDownload(c.artist, c.title, c.album, c.durationMs) { t ->
+                // landed while another song plays (it can take minutes on a weak line): it goes next rather than cut that one off (owner, 15 Dec)
+                if (plays != asked) return@requestDownload
+                if (isPlaying) { addNext(t); carNote("Got ${t.title}: it plays next") } else play(listOf(t), 0)
+            }
             done()
             return true
         }
@@ -1042,7 +1046,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                 android.util.Log.w("FLACie", "playback error at ${exo.currentPosition}ms: ${error.errorCodeName}", error)
                 // a network error (2000s: IO): the line is weak or gone, and what is shown and streamed next follows that
-                if (error.errorCode in 2000..2999) { signalMeter.failed(); refreshSignal() }
+                if (error.errorCode in 2000..2999 && SignalMeter.lineError(error)) { signalMeter.failed(); refreshSignal() }
                 // live radio: the same station again after 1, 2, 4, then 8 s, for ever; never the next one, never "couldn't play" (owner, 13 Dec)
                 if (current?.let(LiveRadio::isLive) == true) { liveError(error); fire(); return }
                 // a song on the Opus copy that fails is tried once more on the original stream, from the same spot; the next songs stay full quality until the line is measured again
@@ -2175,10 +2179,10 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         // into other processes (the phone service's bars cost the most); asked every frame they took a whole core with Now Playing open (smoke walk, 9 Dec)
         if (now - lineAt >= LINE_EVERY_MS || lineAt == 0L) { line = readLine(); lineAt = now }
         val l = line
-        return signalMeter.state(l.has, l.valid, bandwidth.bitrateEstimate, measuredBytes.get() - opusHeldAt >= StreamQuality.MIN_MEASURED_BYTES, l.bars, l.link)
+        return signalMeter.state(l.has, l.valid, bandwidth.bitrateEstimate, measuredBytes.get() - opusHeldAt >= StreamQuality.MIN_MEASURED_BYTES, l.bars, l.link, l.wifi, l.vpn)
     }
 
-    private data class Line(val has: Boolean, val valid: Boolean, val bars: Int, val link: Int)
+    private data class Line(val has: Boolean, val valid: Boolean, val bars: Int, val link: Int, val wifi: Boolean = false, val vpn: Boolean = false)
     private var line = Line(false, false, -1, 0)
     private var lineAt = 0L
 
@@ -2190,7 +2194,9 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         // the phone's own bars (no permission needed for the level): what the person sees in the status bar, and the best early sign in the car
         val bars = if (!cellular || android.os.Build.VERSION.SDK_INT < 28) -1 else try { ctx.getSystemService(android.telephony.TelephonyManager::class.java)?.signalStrength?.level ?: -1 } catch (_: Exception) { -1 }
         val link = try { caps?.linkDownstreamBandwidthKbps ?: 0 } catch (_: Exception) { 0 }
-        return Line(has, valid, bars, link)
+        val wifi = caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true || caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) == true
+        val vpn = caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) == true
+        return Line(has, valid, bars, link, wifi || (vpn && !cellular), vpn)
     }
     /** The song playing comes from the phone (a downloaded file or the phone's own music), not the network. */
     fun currentPlaysLocal(): Boolean = exo.currentMediaItem?.localConfiguration?.uri?.scheme.let { it == "file" || it == "content" }

@@ -23,16 +23,22 @@ class SignalMeter(private val clock: () -> Long) {
     /** [bps]: the measured line (bits per second), [measured]: enough has been downloaded for that to be a measurement, not the meter's guess.
      *  [bars]: the phone's mobile signal level 0-4 when it is on mobile data (-1: not known, or on Wi-Fi); [linkKbps]: the speed the network says its
      *  link has (0: not known). One bar or none, or a 2G-speed link, is weak before anything has failed (the next songs may be cached already). */
-    fun state(hasNetwork: Boolean, validated: Boolean, bps: Long, measured: Boolean, bars: Int = -1, linkKbps: Int = 0): SignalState {
+    fun state(hasNetwork: Boolean, validated: Boolean, bps: Long, measured: Boolean, bars: Int = -1, linkKbps: Int = 0, wifi: Boolean = false,
+              vpn: Boolean = false): SignalState {
         val now = clock()
         val fails = recentFailures(now)
+        // through a VPN (the owner's Tailscale) Android may leave the network unchecked and make up its link speed: bytes still flowing say more
+        // (owner, 15 Dec, on Wi-Fi: "…")
+        val checked = validated || (vpn && now - lastBytesAt < FLOWING_MS)
+        // the player's speed estimate comes from small reads (covers, a song's first seconds) and runs low: on Wi-Fi only a really slow one is weak
+        val slowBps = if (wifi) WIFI_SLOW_BPS else StreamQuality.LOW_BPS
         return when {
             !hasNetwork -> SignalState.OFFLINE
             fails >= DEAD_FAILURES && now - lastBytesAt > DEAD_MS -> SignalState.OFFLINE
-            !validated || fails > 0 -> SignalState.WEAK
-            measured && bps in 1 until StreamQuality.LOW_BPS -> SignalState.WEAK
+            !checked || fails > 0 -> SignalState.WEAK
+            measured && bps in 1 until slowBps -> SignalState.WEAK
             bars in 0..WEAK_BARS -> SignalState.WEAK
-            linkKbps in 1 until WEAK_LINK_KBPS -> SignalState.WEAK
+            !vpn && linkKbps in 1 until WEAK_LINK_KBPS -> SignalState.WEAK
             else -> SignalState.ONLINE
         }
     }
@@ -52,6 +58,23 @@ class SignalMeter(private val clock: () -> Long) {
             return false
         }
 
+        /** Whether a player load error says the line is bad: a server's answer (404, 500: the file is missing, the server failed) is the server, not
+         *  the signal; it was counted, and one missing file made a good Wi-Fi "weak" for a minute. */
+        fun lineError(e: Throwable?): Boolean {
+            var c: Throwable? = e
+            for (depth in 0 until 4) {
+                val now = c ?: return true
+                if (now is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) return false
+                if (now is java.io.FileNotFoundException) return false
+                c = now.cause
+            }
+            return true
+        }
+
+        /** Bytes within this long count as a line that works. */
+        const val FLOWING_MS = 20_000L
+        /** On Wi-Fi a measured line under this is weak (enough for the small copy to keep playing). */
+        const val WIFI_SLOW_BPS = 400_000L
         /** A failure counts against the line for this long. */
         const val WINDOW_MS = 60_000L
         /** With this many failures and no bytes for [DEAD_MS], the network is there but passes nothing: offline. */

@@ -27,6 +27,22 @@ class SmoothHeadTest {
         return reads
     }
 
+    // owner, 15 Dec: "the spectrogram ... is at like 1fps": one big burst (a resume, a refilled buffer) made the lead that big for good, so the
+    // window sat a second behind, past what the tap keeps, and only moved when a burst landed. After normal bursts it is close behind again
+    @Test fun oneBigBurstDoesNotKeepTheWindowFarBehindForGood() {
+        val h = SmoothHead()
+        val chunkNs = 4096 * 1_000_000_000L / rate
+        var written = 44_100L; h.wrote(written, 0)   // a whole second at once
+        var t = 0L; var nextWrite = chunkNs
+        var last = 0L
+        while (t < 3_000L * ms) {
+            while (nextWrite <= t) { written += 4096; h.wrote(written, nextWrite); nextWrite += chunkNs }
+            last = h.readEnd(t, rate)
+            t += 16 * ms
+        }
+        assertTrue("still ${written - last} frames behind", written - last < 8_192)
+    }
+
     @Test fun theReadPointMovesOnEveryFrameNotOnlyWhenABurstArrives() {
         val reads = run(chunk = 4096, frameMs = 16, seconds = 3).drop(60)   // (after the first second: settled)
         val steps = reads.zipWithNext { a, b -> b - a }

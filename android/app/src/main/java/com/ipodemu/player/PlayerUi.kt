@@ -2451,6 +2451,8 @@ private fun CatalogAlbumScreen(d: Screen.CatalogAlbum, nav: PlayerNav, snap: Pla
             }
             val list = tracks
             if (list == null) item { KitTxt("Loading the songs…", KitStyle.SMALL, ipod = 14f, modifier = Modifier.padding(24.dp), color = sc.onBgDim) }
+            // the web's words when the catalogue gave no songs (parity list), not an empty Songs heading
+            else if (list.isEmpty()) item { KitTxt("The catalogue didn't list this album's songs.", KitStyle.SMALL, ipod = 14f, modifier = Modifier.padding(24.dp), color = sc.onBgDim) }
             else {
                 item { SectionHeader("Songs") }
                 items(list, key = { "t" + it.trackNo + it.discNo + it.title }) { s ->

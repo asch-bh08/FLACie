@@ -3854,7 +3854,8 @@ private fun CatalogTopCard(title: String, artist: String, artUrl: String?, line:
             RemoteArtImage(artUrl, Modifier.size(cover).coverShadow(18.dp), corner = 16.dp)
             Column(Modifier.weight(1f).padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 // one catalog (owner, 10 Dec night: "not 'download'"): a tap plays it whether or not it is in the library, as the web's card
-                MonoLabel("Top result", color = sc.onBg.copy(alpha = .8f))
+                // "In your library" by the label too, as the web's top result (parity list, 11 Dec)
+                MonoLabel(if (owned) "Top result · In your library" else "Top result", color = sc.onBg.copy(alpha = .8f))
                 SerifTitle(title, size = if (title.length > 22) 24f else 30f, maxLines = 2, italicWords = 0)
                 KitTxt(artist, KitStyle.SMALL, ipod = 14f, color = sc.onBg.copy(alpha = .8f), maxLines = 1)
             }

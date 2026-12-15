@@ -317,8 +317,13 @@ fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? 
                 "Played" to played,
                 "Lyrics" to lyricsSource,
             ), "Song", toneC)
+            // where the file came from, asked of FLACie Web (the web's "Came from"; parity list, 15 Dec)
+            val cameFrom by androidx.compose.runtime.produceState<String?>(null, t.path) {
+                val web = com.ipodemu.library.FlacieWebClient(app.prefs)
+                if (web.available) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { web.origin(t.path) }
+            }
             Detail(listOf(
-                "Source" to com.ipodemu.library.SourceLabel.line(t.source), "Codec" to info.codec.takeIf { it.isNotEmpty() },
+                "Source" to com.ipodemu.library.SourceLabel.line(t.source), "Came from" to cameFrom, "Codec" to info.codec.takeIf { it.isNotEmpty() },
                 "Size" to t.size.takeIf { it > 0 }?.let { if (it >= 1L shl 30) "%.2f GB".format(it / 1073741824.0) else "%.1f MB".format(it / 1048576.0) },
                 "Location" to t.filePath.takeIf { it.isNotEmpty() },
                 "Playback" to playbackLine(ctx, info),

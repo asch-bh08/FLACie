@@ -182,3 +182,42 @@ object RecogniseWeb {
         } catch (e: Failed) { throw e } catch (_: Exception) { throw Failed(0) } finally { c.disconnect() }
     }
 }
+
+/** Hum to search (queue 1b5; the web's is in Recognise.razor): FLACie Web's /api/hum answer, the songs whose tune is closest, best first. */
+object Hum {
+    /** How long the mic takes a hum (the web's 12 s). */
+    const val HUM_MS = 12_000L
+
+    data class Hit(val path: String, val title: String, val artist: String, val artKey: String?, val sure: Int)
+
+    fun parse(json: String): List<Hit> = try {
+        val a = org.json.JSONObject(json).optJSONArray("songs") ?: org.json.JSONArray()
+        (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { o ->
+            val p = o.optString("path"); if (p.isEmpty()) null
+            else Hit(p, o.optString("title"), o.optString("artist"), if (o.isNull("artKey")) null else o.optString("artKey").ifEmpty { null }, o.optInt("sure"))
+        } }.sortedByDescending { it.sure }
+    } catch (_: Exception) { emptyList() }
+
+    fun error(json: String): String? = try { org.json.JSONObject(json).optString("error").ifEmpty { null } } catch (_: Exception) { null }
+}
+
+/** FLACie Web's /api/hum, signed in as /api/recognise is. Blocking: call off the main thread. */
+object HumWeb {
+    /** The answer's text (409 is "not ready", with words); throws [RecogniseWeb.Failed] with the HTTP code otherwise. */
+    fun send(prefs: Prefs, wav: ByteArray): String {
+        val c = try { URL(prefs.flacieWebUrl.trimEnd('/') + "/api/hum").openConnection() as HttpURLConnection } catch (_: Exception) { throw RecogniseWeb.Failed(0) }
+        try {
+            c.connectTimeout = 6_000; c.readTimeout = 40_000
+            c.requestMethod = "POST"; c.doOutput = true
+            c.setRequestProperty("Content-Type", "audio/wav")
+            c.setRequestProperty("X-Emby-Token", prefs.accountToken)
+            c.setRequestProperty("X-Jellyfin-Server", prefs.accountServer.trimEnd('/'))
+            c.setFixedLengthStreamingMode(wav.size)
+            c.outputStream.use { it.write(wav) }
+            val code = c.responseCode
+            if (code == 409) return c.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
+            if (code != 200) throw RecogniseWeb.Failed(code)
+            return c.inputStream.bufferedReader().use { it.readText() }
+        } catch (e: RecogniseWeb.Failed) { throw e } catch (_: Exception) { throw RecogniseWeb.Failed(0) } finally { c.disconnect() }
+    }
+}

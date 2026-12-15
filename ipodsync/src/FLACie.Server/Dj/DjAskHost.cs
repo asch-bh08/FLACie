@@ -211,9 +211,11 @@ public static class DjAskEndpoints
         }).DisableAntiforgery();
 
         // the web mic when the browser cannot recognise speech itself (Brave): the page sends its recording, Cloudflare's Whisper writes down what was said
-        app.MapPost("/api/dj/hear", async (HttpContext ctx, SessionStore store, JellyfinClient jf, CloudflareVoice voice) =>
+        app.MapPost("/api/dj/hear", async (HttpContext ctx, SessionStore store, JellyfinClient jf, CloudflareVoice voice, RateLimits limits) =>
         {
-            if (await ApiEndpoints.CallerAsync(ctx, store, jf) is null) return Results.Unauthorized();
+            if (await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } who) return Results.Unauthorized();
+            // each recording is a paid speech-to-text call: the same per-account limit a minute as a typed ask (security review, 15 Dec)
+            if (!limits.TryTake("dj-ask", RateKey.Of(who.Id), out _)) return Results.Json(new { error = "Give the DJ a moment, then ask again." }, statusCode: 429);
             var seconds = double.TryParse(ctx.Request.Headers["X-Seconds"], System.Globalization.CultureInfo.InvariantCulture, out var sec) ? sec : DjHear.MaxSeconds + 1;
             if (DjHear.Refuse(ctx.Request.ContentLength, seconds) is { } why) return Results.Json(new { error = why }, statusCode: 413);
             using var ms = new MemoryStream();

@@ -170,11 +170,16 @@ private fun tabPress(nav: PlayerNav): (Tab) -> Unit {
 
 /** Bottom navigation bar for phones and the Fold's cover screen. */
 @Composable
-fun BottomNav(nav: PlayerNav, dock: PlayerSnap? = null) {
+fun BottomNav(nav: PlayerNav, dock: PlayerSnap? = null, playingArt: String? = null) {
     val sc = LocalScheme.current
     val cur = nav.currentTab()
+    // the bar in the page's own colours: the ground of the cover a page is painted in (an album, artist or playlist; Home: the song playing), else
+    // the plain dark (owner, 15 Dec: "…")
+    val pageArt = nav.overrideArt ?: if (nav.top == Screen.Home) playingArt else null
+    val pal = rememberSleevePalette(pageArt)
+    val barBg by androidx.compose.animation.animateColorAsState(if (pageArt != null) pal.ground.value else Palette.bg, androidx.compose.animation.core.tween(400), label = "bar")
     // no room for Android's own navigation here: AppRoot's safeArea keeps the tabs above it (lifting them too doubled the gap on an S22)
-    Row(Modifier.fillMaxWidth().background(Palette.bg).drawBehind { drawLine(Palette.line, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), 1f) }.height(76.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().background(barBg).drawBehind { drawLine(Palette.line, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), 1f) }.height(76.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         val press = tabPress(nav)
         // (the song's chip is at the top of the page now, not in the tabs: all five tabs stay, owner 7 Dec)
         shownTabs().forEach { t -> NavItem(t, t == cur && t.root != null, Modifier.weight(1f).fillMaxHeight()) { press(t) } }

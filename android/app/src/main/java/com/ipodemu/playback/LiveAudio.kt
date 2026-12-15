@@ -28,9 +28,13 @@ class SmoothHead {
     /** The tap now holds [total] frames since the last [reset], the newest arrived at [nowNs]. */
     fun wrote(total: Long, nowNs: Long) {
         val chunk = total - written
-        if (chunk > 0 && chunk > lead) lead = chunk
+        // the lead follows the recent bursts, never more than two FLAC blocks: one big burst (a resume, a refilled buffer) used to set it for good,
+        // and the window then sat past what the tap keeps and moved only when a burst landed (owner, 15 Dec: the spectrum "…")
+        if (chunk > 0) lead = minOf(MAX_LEAD, maxOf(chunk, (lead * 0.9).toLong()))
         written = total
     }
+
+    private companion object { const val MAX_LEAD = 8_192L }
 
     /** A seek, a new song, a new format: the sound starts again. */
     fun reset() { written = 0; lead = 0; pos = 0.0; started = false }

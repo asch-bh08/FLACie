@@ -442,7 +442,7 @@ fun PlayerHost(nav: PlayerNav) {
             // results were cut off half way down an empty band. They step aside until the keyboard goes.
             val typing = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
             // what is downloading, above the mini player, wherever you are (owner, 1 Nov: it took ten menus to find out)
-            if (!typing && !nav.nowPlaying && modern && !LocalHardware.current && !app.ui.guest && app.ui.isAdmin) DownloadActivityBar { nav.push(Screen.Downloads) }
+            // no "Downloading N songs · See" bar above the player: the page gets the room, downloads are on the Downloads page (owner, 15 Dec, queue 1o5)
             // what the DJ is doing after a press of the mic (as the web's DJ bar): listening, what it heard, thinking
             if (!typing && !nav.nowPlaying && !LocalHardware.current) DjStatusBar()
             if (typing) Unit
@@ -489,7 +489,7 @@ fun PlayerHost(nav: PlayerNav) {
                     androidx.compose.runtime.CompositionLocalProvider(LocalSharedCover provides SharedCoverScope(sharedLayout, this)) { snap.track?.let { MiniPlayer(snap, nav) } }
                 }
             }
-            if (modern && !rail && !typing) BottomNav(nav)
+            if (modern && !rail && !typing) BottomNav(nav, playingArt = snap.track?.artKey)
         }
         }
         }
@@ -2218,7 +2218,8 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
     val listLook = LocalStyle.current.modern && (d.kind == DetailKind.USER || d.kind == DetailKind.FOLDER || d.kind == DetailKind.FAVORITES)
     val look = if (listLook) rememberPlaylistLook(art) else null
     androidx.compose.runtime.CompositionLocalProvider(LocalPlaylistLook provides look, LocalNoHearts provides (d.kind == DetailKind.FAVORITES)) {
-    CoverColouredIf(listLook, art) {
+    // albums and artists in their cover's colours too, as playlists (owner, 15 Dec: "why's the playlsit page and alumb artsit page colours sperate?")
+    CoverColouredIf(LocalStyle.current.modern, art) {
     Column(Modifier.fillMaxSize()) {
         val heroPage = LocalStyle.current.modern && (d.kind == DetailKind.ALBUM || d.kind == DetailKind.ARTIST || d.kind == DetailKind.USER || d.kind == DetailKind.FOLDER || listLook)
         // 0z, option C (owner, 13 Dec: "and for 0z, C Big cover, sticky header"; 12 Dec: "make the page feel like full screen"): an album, an artist

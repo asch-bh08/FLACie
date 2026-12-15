@@ -113,7 +113,21 @@ fun RecogniseScreen(onClose: () -> Unit) {
     BackHandler { close() }
 
     var round by remember { mutableStateOf(0) }
+    // hum to search (queue 1b5): the songs whose tune is closest, once the hum has been matched
+    var hummed by remember { mutableStateOf<List<Hum.Hit>?>(null) }
+    var humWhy by remember { mutableStateOf<String?>(null) }
+    fun humNow() {
+        job?.cancel()
+        hummed = null; humWhy = null; problem = ""; levels.clear(); elapsed = 0; phase = Phase.LISTEN
+        if (app.player.isPlaying) { app.player.pause(); pausedByUs = true }
+        job = scope.launch {
+            val (hits, why) = RecogniseListen.hum(app.prefs, onTick = { ms, level -> elapsed = ms; levels.add(level); if (levels.size > REC_BARS) levels.removeAt(0) },
+                onChecking = { phase = Phase.CHECK })
+            humWhy = why; hummed = hits; phase = Phase.RESULT
+        }
+    }
     fun listen() {
+        if (hum) { humNow(); return }
         job?.cancel()
         reply = null; problem = ""; levels.clear(); elapsed = 0; round = 0; phase = Phase.LISTEN
         if (app.player.isPlaying) { app.player.pause(); pausedByUs = true }
@@ -165,6 +179,11 @@ fun RecogniseScreen(onClose: () -> Unit) {
         why = "FLACie listens only while the bars move, a few seconds at a time, and sends what it heard to your FLACie Web to find the song in your library. If your library doesn't have it, the clip is also checked with Shazam to name the song. Nothing is kept.",
     )
 
+    val hs = hummed
+    if (hum && phase == Phase.RESULT && hs != null) {
+        HumResult(hs, humWhy, onAgain = { start() }, onClose = { played -> close(played) })
+        return
+    }
     val r = reply
     if (phase == Phase.RESULT && r != null) {
         RecogniseResult(r, clipStart, onAgain = { hum = false; start() }, onClose = { played -> close(played) })
@@ -175,8 +194,9 @@ fun RecogniseScreen(onClose: () -> Unit) {
         ListenPanel(phase, hum, levels, elapsed, round, problem,
             onHum = { on ->
                 hum = on
-                // humming can't be matched yet: the switch stops the listening rather than send a hum the server can't place
-                if (on) { job?.cancel(); job = null; phase = Phase.IDLE } else start()
+                // the switch stops whatever was listening; humming starts on its own button (you need a moment to think of the tune)
+                job?.cancel(); job = null; hummed = null
+                if (on) phase = Phase.IDLE else start()
             },
             onListen = { start() }, onClose = { close() },
             onBackground = {
@@ -252,9 +272,12 @@ private fun ListenPanel(phase: Phase, hum: Boolean, levels: List<Float>, elapsed
             SmallButton("Song playing", { if (hum) onHum(false) }, Modifier.weight(1f), selected = !hum, icon = Glyph.WAVE)
             SmallButton("Hum or sing it", { if (!hum) onHum(true) }, Modifier.weight(1f), selected = hum, icon = Glyph.NOTE)
         }
-        if (hum) HumStage() else WaveStage(levels, live = phase == Phase.LISTEN)
+        if (hum && phase != Phase.LISTEN && phase != Phase.CHECK) HumStage() else WaveStage(levels, live = phase == Phase.LISTEN)
         val (big, small) = when {
-            hum -> "Coming soon" to "Humming and singing can't be matched yet"
+            hum && phase == Phase.LISTEN -> "Hum or sing the tune…" to "About ${Hum.HUM_MS / 1000} seconds. The key and the speed don't matter."
+            hum && phase == Phase.CHECK -> "Finding the tune…" to "This takes a few seconds"
+            hum && phase == Phase.PROBLEM -> "Couldn't check" to ""
+            hum -> "Ready" to "Hum or sing a bit of the tune: the chorus works best."
             phase == Phase.LISTEN -> Recognise.listenTitle(round) to Recognise.listenSub(round, elapsed)
             phase == Phase.CHECK -> "Checking your library…" to "This takes a few seconds"
             phase == Phase.PROBLEM -> "Couldn't check" to ""
@@ -264,15 +287,16 @@ private fun ListenPanel(phase: Phase, hum: Boolean, levels: List<Float>, elapsed
             SerifTitle(big, size = 34f, maxLines = 2)
             if (small.isNotEmpty()) Label(small, maxLines = 3)
         }
-        if (!hum && (phase == Phase.LISTEN || phase == Phase.CHECK)) ProgressLine(if (phase == Phase.CHECK) 1f else elapsed / Recognise.MAX_LISTEN_MS.toFloat(), "Listening")
+        if (phase == Phase.LISTEN || phase == Phase.CHECK) ProgressLine(if (phase == Phase.CHECK) 1f else elapsed / (if (hum) Hum.HUM_MS else Recognise.MAX_LISTEN_MS).toFloat(), "Listening")
         when {
-            hum -> Note(Glyph.NOTE, "FLACie can't match a hummed or sung tune yet: that's coming. Switch to Song playing to have it listen to a recording.")
+            hum && phase != Phase.PROBLEM -> Note(Glyph.NOTE, "Your hum goes to your FLACie Web, which matches it against the tune of every song in your library. FLACie's own music pauses meanwhile.")
             phase == Phase.PROBLEM -> Note(Glyph.INFO, problem)
             phase == Phase.LISTEN || phase == Phase.CHECK -> Note(Glyph.INFO, "It stops by itself as soon as it's sure, often in a few seconds, at most ${Recognise.MAX_LISTEN_MS / 1000}. FLACie's own music is paused meanwhile. Go back to another app and it keeps listening there, the answer comes as a notification.")
             else -> Note(Glyph.INFO, "FLACie's own music pauses while it listens. If headphones are in, the mic may hear nothing: play the song out loud.")
         }
         when {
-            hum -> MainButton("Listen", {}, Modifier.fillMaxWidth(), icon = Glyph.WAVE, enabled = false)
+            hum && (phase == Phase.LISTEN || phase == Phase.CHECK) -> SmallButton("Stop", onClose, Modifier.fillMaxWidth(), icon = Glyph.CLOSE)
+            hum -> MainButton(if (phase == Phase.PROBLEM) "Try again" else "Hum", onListen, Modifier.fillMaxWidth(), icon = Glyph.NOTE)
             // what you can do while it listens, in words (owner, 7 Dec: "…")
             phase == Phase.LISTEN || phase == Phase.CHECK -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SmallButton("Stop listening", onClose, Modifier.weight(1f), icon = Glyph.CLOSE)
@@ -400,7 +424,7 @@ private fun RecogniseResult(r: Recognise.Reply, clipStart: Long, onAgain: () -> 
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 when (view) {
                     Recognise.View.FOUND -> found?.let { (h, t) -> Found(h, t, now - clipStart, { carryOn(h, t) }, onClose) }
-                    Recognise.View.GUESSES -> Guesses(guesses, { (h, t) -> carryOn(h, t) }, onAgain)
+                    Recognise.View.GUESSES -> Guesses(guesses.map { it.first.sure to it.second }, { i -> carryOn(guesses[i].first, guesses[i].second) }, onAgain)
                     Recognise.View.LEARNING -> Learning(r, onAgain)
                     Recognise.View.NOT_FOUND -> NotInLibrary(r.found, onAgain) { query ->
                         app.ui.searchQuery = query
@@ -473,17 +497,44 @@ private fun OtherVersions(t: Track, onClose: (Boolean) -> Unit) {
 
 /** R3, not sure: the best three from the library with how sure each is (owner, 6 Dec: "…"; the same layout as humming will use). A tap plays it from where the room is. */
 @Composable
-private fun Guesses(guesses: List<Pair<Recognise.Hit, Track>>, onPick: (Pair<Recognise.Hit, Track>) -> Unit, onAgain: () -> Unit) {
+private fun HumResult(hits: List<Hum.Hit>, why: String?, onAgain: () -> Unit, onClose: (played: Boolean) -> Unit) {
+    val app = LocalApp.current
+    val byPath = remember(hits) { app.library.byPath() }
+    val rows = remember(hits) { hits.mapNotNull { h -> (byPath[h.path] ?: h.title.takeIf { it.isNotBlank() }?.let { app.library.findSong(it, h.artist) })?.let { h.sure to it } } }
+    CoverGround(rows.firstOrNull()?.second?.artKey) {
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconAction(Glyph.BACK, "Hum again", onAgain)
+                Label("Hum or sing it", Modifier.weight(1f), align = TextAlign.Center, color = LocalScheme.current.onBg.copy(alpha = .8f))
+                IconAction(Glyph.CLOSE, "Close", { onClose(false) })
+            }
+            Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                if (rows.isNotEmpty()) Guesses(rows, { i -> app.player.play(listOf(rows[i].second), 0); app.ui.requestNowPlaying(); onClose(true) }, onAgain,
+                    title = "That tune", sub = "The songs in your library whose tune is closest.", again = "Hum again")
+                else {
+                    SerifTitle("No tune matched", Modifier.semantics { heading() }, size = 38f, maxLines = 2)
+                    Body(why ?: "Try a longer bit, or the chorus.", color = LocalScheme.current.onBgDim, maxLines = 4)
+                    MainButton("Hum again", onAgain, Modifier.fillMaxWidth(), icon = Glyph.NOTE)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Guesses(guesses: List<Pair<Int, Track>>, onPick: (Int) -> Unit, onAgain: () -> Unit,
+                    title: String = "Best guesses", sub: String = "Not sure which. Is it one of these?", again: String = "Listen again") {
     val sc = LocalScheme.current
-    SerifTitle("Best guesses", Modifier.semantics { heading() }, size = 38f, maxLines = 2)
-    Body("Not sure which. Is it one of these?", color = sc.onBgDim, maxLines = 2)
+    SerifTitle(title, Modifier.semantics { heading() }, size = 38f, maxLines = 2)
+    Body(sub, color = sc.onBgDim, maxLines = 2)
     guesses.forEachIndexed { i, g ->
-        val (h, t) = g
+        val (sure, t) = g
         val cover = if (i == 0) 88.dp else 56.dp
         Row(
             Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(Kit.rCard)).background(if (i == 0) Color(0x1CFFFFFF) else Color(0x0DFFFFFF))
-                .semantics(mergeDescendants = true) { role = Role.Button; contentDescription = "Play ${t.title} by ${t.artist}, ${h.sure}% sure" }
-                .clickable { onPick(g) }.padding(10.dp),
+                .semantics(mergeDescendants = true) { role = Role.Button; contentDescription = "Play ${t.title} by ${t.artist}, $sure% sure" }
+                .clickable { onPick(i) }.padding(10.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             ArtImage(t.artKey, Modifier.size(cover), thumb = i != 0, corner = 10.dp)
@@ -491,14 +542,14 @@ private fun Guesses(guesses: List<Pair<Recognise.Hit, Track>>, onPick: (Pair<Rec
                 Body(t.title, weight = FontWeight.SemiBold, maxLines = 2)
                 Small(t.artist, maxLines = 1)
                 Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(5.dp)).background(Color(0x1FFFFFFF))) {
-                    Box(Modifier.fillMaxWidth(h.sure / 100f).height(5.dp).clip(RoundedCornerShape(5.dp)).background(sc.accent))
+                    Box(Modifier.fillMaxWidth(sure / 100f).height(5.dp).clip(RoundedCornerShape(5.dp)).background(sc.accent))
                 }
             }
-            Label("${h.sure}%", color = if (i == 0) sc.accent else sc.onBgDim)
+            Label("$sure%", color = if (i == 0) sc.accent else sc.onBgDim)
         }
     }
-    guesses.firstOrNull()?.let { top -> MainButton("Play the top one", { onPick(top) }, Modifier.fillMaxWidth(), icon = Glyph.PLAY) }
-    SmallButton("Listen again", onAgain, Modifier.fillMaxWidth(), icon = Glyph.WAVE)
+    if (guesses.isNotEmpty()) MainButton("Play the top one", { onPick(0) }, Modifier.fillMaxWidth(), icon = Glyph.PLAY)
+    SmallButton(again, onAgain, Modifier.fillMaxWidth(), icon = Glyph.WAVE)
 }
 
 /**

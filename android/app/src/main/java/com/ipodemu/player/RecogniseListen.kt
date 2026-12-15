@@ -86,6 +86,33 @@ object RecogniseListen {
         try { ctx.getSystemService(android.app.NotificationManager::class.java).notify(ui.RESULT_ID + 1, n) } catch (_: SecurityException) { }
     }
 
+    /** Hum to search: [Hum.HUM_MS] of humming or singing (onTick: time so far, level), then FLACie Web's songs whose tune is closest; or a problem. */
+    suspend fun hum(prefs: com.ipodemu.Prefs, onTick: (elapsedMs: Long, level: Float) -> Unit, onChecking: () -> Unit): Pair<List<Hum.Hit>, String?> {
+        val rec = openMic() ?: return emptyList<Hum.Hit>() to "The mic is busy. Close the other app using it and try again."
+        val pcm = java.io.ByteArrayOutputStream(RATE * 2 * 13)
+        val buf = ShortArray(RATE / 10)
+        val start = SystemClock.elapsedRealtime()
+        try {
+            rec.startRecording()
+            if (rec.recordingState != android.media.AudioRecord.RECORDSTATE_RECORDING) return emptyList<Hum.Hit>() to "The mic is busy. Close the other app using it and try again."
+            while (true) {
+                val n = withContext(Dispatchers.IO) { rec.read(buf, 0, buf.size) }
+                if (n < 0) break
+                var peak = 0
+                for (i in 0 until n) { val v = buf[i].toInt(); pcm.write(v and 0xff); pcm.write((v shr 8) and 0xff); val a = kotlin.math.abs(v); if (a > peak) peak = a }
+                val elapsed = SystemClock.elapsedRealtime() - start
+                onTick(elapsed, Recognise.level(peak))
+                if (elapsed >= Hum.HUM_MS) break
+            }
+        } finally { try { rec.stop() } catch (_: Exception) { }; rec.release() }
+        onChecking()
+        val wav = wav(pcm.toByteArray(), Hum.HUM_MS)
+        return try {
+            val text = withContext(Dispatchers.IO) { HumWeb.send(prefs, wav) }
+            Hum.parse(text) to Hum.error(text)
+        } catch (e: RecogniseWeb.Failed) { emptyList<Hum.Hit>() to Recognise.problem(e.code) }
+    }
+
     /** The mic as VOICE_RECOGNITION (phones may run noise suppression on MIC, which takes the music away with the noise); null when it can't start. */
     @android.annotation.SuppressLint("MissingPermission")
     private fun openMic(): android.media.AudioRecord? {

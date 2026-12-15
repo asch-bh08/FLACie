@@ -286,7 +286,10 @@ public sealed class UserSession
     // ---- downloads ----
 
     readonly List<Track> downloaded = [];
-    public DownloadServices Services => DownloadServices.From(Profile);
+    public DownloadServices Services => Helpers is { } h ? h.Check(DownloadServices.From(Profile), AdminCheck is { } admin && admin(this)) : DownloadServices.From(Profile);
+    /// <summary>Set by the server at start: the admins' remembered download helpers, and who is an admin (queue 1q5)</summary>
+    public static HelperHosts? Helpers { get; set; }
+    public static Func<UserSession, bool>? AdminCheck { get; set; }
 
     /// <summary>Songs downloaded in this session play at once; a later library reload finds them again through Jellyfin or the NAS.</summary>
     public void AddDownloaded(IEnumerable<Track> tracks)

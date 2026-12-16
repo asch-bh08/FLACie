@@ -410,7 +410,7 @@
     string AlbumOf(Track t) => realAlbumFor == t.Path && realAlbum is { Length: > 0 } a ? a : t.Album;
     DotNetObjectReference<NowPlaying>? self;
     string tab = "queue"; string? shownTab;   // (null: the first draw places Up next on the song playing)
-    // closing plays the slide-down (the cover pops down) before the player is taken out of the page
+    // closing folds the player into the bar (motion.js npFold) before the player is taken out of the page
     bool closing;
     /// <summary>A sideways swipe on the phone player moves between its panes, left to right: Lyrics, the cover, Visualisers, Info, Up next (a swipe no longer skips the song).</summary>
     [JSInvokable] public void PaneSwipe(int dir) => InvokeAsync(() =>
@@ -426,7 +426,7 @@
     [JSInvokable] public async Task Closed()
     {
         await OnClosing.InvokeAsync();
-        await InvokeAsync(async () => { closing = true; StateHasChanged(); await Task.Delay(260); });
+        await InvokeAsync(async () => { closing = true; StateHasChanged(); await Task.Delay(400); });
         await OnClose.InvokeAsync();
     }
     [Inject] Toasts Toast { get; set; } = default!;

@@ -1,0 +1,108 @@
+using System.Globalization;
+using System.Text;
+
+namespace FLACie.Core;
+
+/// <summary>
+/// What a live station said is on, along one player's own stream: each name or advert at the second of sound it came with. The station's words
+/// reach the server before the player plays that moment (its cushion of banked sound), so what to show is asked by the player's own position
+/// (owner, 16 Dec: "changes the cover art and title quick whilst the old song is still playing").
+/// </summary>
+public sealed class LiveTimeline
+{
+    /// <summary>What is heard at one moment: the name as sent ("" when none), the address sent with it, whether it is an advert, the second the
+    /// song began at (below 0: before tuning in; null: not known) and, with no name, the second the quiet began at.</summary>
+    public sealed record Moment(string Raw, string Url, bool Ad, double? Start, double? QuietFrom);
+
+    /// <summary>Stations leave the name out for a moment between two songs (KISS: about 3 s): the song before stays shown that long.</summary>
+    public const double ShortGapSecs = 5;
+    const int Keep = 200;
+    readonly List<(double At, string Key, Moment M)> list = [];
+
+    /// <summary>The station's words [meta] (StreamTitle='...'; and whatever else it sends) came [secs] into the sound.</summary>
+    public void Add(string meta, double secs)
+    {
+        if (meta.Length == 0) return;
+        string raw = IcyMetaReader.Title(meta), url = IcyMetaReader.Url(meta);
+        var ad = IsAd(raw) || raw.Length == 0 && IcyMetaReader.Field(meta, "adw_ad='") == "true";
+        // an advert's own name is no song's, and the address with it is still the song's before
+        if (ad) raw = url = "";
+        var key = raw + "|" + (raw.Length > 0 ? "" : ad ? "ad" : url);
+        lock (list)
+        {
+            if (list.Count > 0 && list[^1].Key == key) return;
+            var quiet = raw.Length > 0 ? (double?)null : list.Count > 0 && list[^1].M.Raw.Length == 0 ? list[^1].M.QuietFrom : secs;
+            // the first name on a connection is the song already playing: its start only when the station says it
+            var start = raw.Length == 0 ? null : SaidStart(meta, secs) ?? (list.Count == 0 ? null : secs);
+            list.Add((secs, key, new(raw, url, ad, start, quiet)));
+            if (list.Count > Keep) list.RemoveAt(0);
+        }
+    }
+
+    /// <summary>What the player hears [pos] seconds into the sound; null when the station has said nothing.</summary>
+    public Moment? Heard(double pos)
+    {
+        lock (list)
+        {
+            if (list.Count == 0) return null;
+            var i = list.FindLastIndex(x => x.At <= pos);
+            if (i < 0) return list[0].M;
+            var m = list[i].M;
+            if (m.Raw.Length > 0 || m.Ad || m.QuietFrom is not { } q || pos - q >= ShortGapSecs) return m;
+            var before = list.FindLastIndex(i, x => x.M.Raw.Length > 0 || x.M.Ad);
+            return before >= 0 && !list[before].M.Ad ? list[before].M : m;
+        }
+    }
+
+    /// <summary>A name that marks an advert, not a song (Greatest Hits Radio: "AD 6", "STOP ADBREAK 1").</summary>
+    public static bool IsAd(string name) => System.Text.RegularExpressions.Regex.IsMatch(name, @"^(AD \d+|(START|STOP|END) AD ?BREAK( \d+)?)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    /// <summary>The station's latest words are an advert: one is on, or about to be heard (so the DJ's line can be made ready).</summary>
+    public bool AdNext { get { lock (list) return list.Count > 0 && list[^1].M.Ad; } }
+
+    /// <summary>A network's word for what is on, as one of "song", "ad", "jingle", "talk" ("" when it says nothing we know).</summary>
+    public static string Kind(string type)
+    {
+        bool Has(params string[] words) => words.Any(w => type.Contains(w, StringComparison.OrdinalIgnoreCase));
+        return Has("song", "music") ? "song" : Has("advert", "commercial", "spot") ? "ad" : Has("jingle", "sweeper", "promo", "ident") ? "jingle" : Has("link", "talk", "voice", "news", "speech") ? "talk" : "";
+    }
+
+    // Global's stations (Heart, Capital, Smooth) send the songs around now with their start times, and the clock of this moment of the sound: the
+    // latest one begun by then is the song on air
+    static double? SaidStart(string meta, double secs)
+    {
+        var info = IcyMetaReader.Field(meta, "track_info='");
+        if (info.Length == 0 || !DateTime.TryParseExact(IcyMetaReader.Field(meta, "UTC='"), "yyyyMMdd'T'HHmmss.fff", CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var at)) return null;
+        var now = (at - DateTime.UnixEpoch).TotalSeconds;
+        var bytes = new byte[info.Length];
+        if (!Convert.TryFromBase64String(info.PadRight((info.Length + 3) / 4 * 4, '='), bytes, out var n)) return null;
+        double? best = null;
+        try
+        {
+            var p = 0;
+            if (Pack(bytes.AsSpan(0, n), ref p) is not List<object?> items) return null;
+            foreach (var o in items.OfType<Dictionary<string, object?>>())
+                if (o.GetValueOrDefault("@") is long t && t <= now + 1 && (best is null || t > best)) best = t;
+        }
+        catch (Exception e) when (e is IndexOutOfRangeException or ArgumentException or InvalidDataException) { return null; }
+        // a start more than 20 minutes back isn't this song's
+        return best is { } b && now - b < 1200 ? secs - (now - b) : null;
+    }
+
+    // the little of MessagePack those stations use: lists, maps, short text and numbers
+    static object? Pack(ReadOnlySpan<byte> b, ref int p, int deep = 0)
+    {
+        if (deep > 4) throw new InvalidDataException();
+        var c = b[p++];
+        if (c < 0x80) return (long)c;
+        if (c < 0x90) { var d = new Dictionary<string, object?>(); for (var i = c & 15; i > 0; i--) { var k = Pack(b, ref p, deep + 1) as string ?? throw new InvalidDataException(); d[k] = Pack(b, ref p, deep + 1); } return d; }
+        if (c < 0xa0) { var l = new List<object?>(); for (var i = c & 15; i > 0; i--) l.Add(Pack(b, ref p, deep + 1)); return l; }
+        if (c < 0xc0) { var s = Encoding.UTF8.GetString(b.Slice(p, c & 31)); p += c & 31; return s; }
+        if (c == 0xc0) return null;
+        if (c is 0xc2 or 0xc3) return c == 0xc3;
+        if (c is >= 0xcc and <= 0xd3) { var n = 1 << (c & 3); long v = 0; for (var i = 0; i < n; i++) v = v << 8 | b[p++]; return v; }
+        if (c == 0xd9) { int n = b[p++]; var s = Encoding.UTF8.GetString(b.Slice(p, n)); p += n; return s; }
+        throw new InvalidDataException();
+    }
+}

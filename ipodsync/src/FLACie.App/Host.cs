@@ -67,6 +67,16 @@ public interface IPlayerClients
 /// <summary>Small hooks into the host and what it offers.</summary>
 /// <summary>F23: playlists from outside (Spotify, Deezer, SoundCloud) and FLACie's own, for Search, and their songs downloaded as interest shows.</summary>
 /// <summary>Radio (owner, 12 Dec, queue 0s): themed stations made from the playlists found for anything, and real live stations from radio-browser.info.</summary>
+/// <summary>What is heard on a live station. Title "" with no song named; On: "song", "ad", "jingle", "talk", or "" (nothing named, not known why).
+/// SongAt: the second of the player's stream the song began at (null: not known); QuietFrom: the second the naming stopped at; AdNext: an advert is on or
+/// about to be.</summary>
+public sealed record LiveHeard(string Artist, string Title, string? Art, string On, double? SongAt, double? QuietFrom, bool AdNext)
+{
+    public (string Artist, string Title)? Song => Title.Length > 0 ? (Artist, Title) : null;
+    /// <summary>What to say in place of a song's name; null while a song is on, or when there is nothing sure to say.</summary>
+    public string? Says => Title.Length > 0 ? null : On switch { "ad" => "Ad break", "jingle" => "Jingle", "talk" => "Presenter talking", _ => null };
+}
+
 public interface IRadio
 {
     /// <summary>The live stations local to a region of a country (most listened first); empty when the region isn't known.</summary>
@@ -77,8 +87,6 @@ public interface IRadio
     LiveRadio.Station? Known(string id);
     /// <summary>The song on air on a live station that is playing through this server (artist may be ""); null when it hasn't said lately.</summary>
     (string Artist, string Title)? NowOn(string id);
-    /// <summary>When the song on air started (UTC), for its lyrics' timing; null when unknown.</summary>
-    DateTime? NowStart(string id) => null;
     /// <summary>The cover of the song on air (an art key); null until the catalog has found it.</summary>
     string? NowArt(string id);
     /// <summary>This account's saved live stations, newest first.</summary>
@@ -87,10 +95,8 @@ public interface IRadio
     void SetSaved(UserSession s, LiveRadio.Station st, bool on);
     /// <summary>This account's most played live stations (owner, 14 Dec: "have a frequently played radios").</summary>
     IReadOnlyList<LiveRadio.Station> FrequentFor(UserSession s, int n) => [];
-    /// <summary>How many seconds into this account's own connection to the station the song on air began; null when it was already playing at tuning in.</summary>
-    double? SongAt(UserSession s, string id) => null;
-    /// <summary>Where in this account's own connection the station went quiet (no song named): a long quiet is an ad break. Null while a song is on.</summary>
-    double? QuietAt(UserSession s, string id) => null;
+    /// <summary>What [player] hears on the station now, [pos] seconds into its own stream: the song with its cover, or the break; null when not known.</summary>
+    LiveHeard? Heard(UserSession s, string id, string player, double pos) => null;
     /// <summary>The stations for a search: the search's own first, then its themes; from the library alone where no outside lists are found.</summary>
     Task<IReadOnlyList<RadioStations.Station>> Themed(UserSession s, Library lib, string query, CancellationToken ct);
     /// <summary>A station already made (instant); null when it isn't yet.</summary>

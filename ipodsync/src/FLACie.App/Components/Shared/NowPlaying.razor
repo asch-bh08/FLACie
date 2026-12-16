@@ -72,6 +72,13 @@
                                 <h2 class="np-live-song">@oa2.Title</h2>
                                 <p class="ls-artist">@(oa2.Artist.Length > 0 ? oa2.Artist : t.Artist)</p>
                             }
+                            else if (onAirSays is { } says)
+                            {
+                                @* adverts, a jingle or talk is said as that (owner, 16 Dec: "can we make it clear if i join when an ads on") *@
+                                <p class="np-live-line" role="status"><i class="np-live-dot" aria-hidden="true"></i><b>LIVE RADIO</b><span>@t.Title</span></p>
+                                <h2 class="np-live-song">@says</h2>
+                                <p class="ls-artist">@t.Artist</p>
+                            }
                             else
                             {
                                 <p class="np-live-line" role="status"><i class="np-live-dot" aria-hidden="true"></i><b>LIVE RADIO</b><span>On air</span></p>
@@ -534,18 +541,18 @@
         fetchSig = FetchSig();
         onDls = () => { var sig = FetchSig(); if (sig == fetchSig) return; fetchSig = sig; _ = InvokeAsync(StateHasChanged); };
         Dls.Subscribe(Session, onDls);
-        // the song on air, asked every 8 s while a live station plays
+        // what is heard on a live station, by this player's own place in its stream (the station names a song before it gets here)
         onAirTimer = new Timer(_ => _ = InvokeAsync(() =>
         {
             var cur = Player.Current;
-            (string Artist, string Title)? now = cur is not null && LiveRadio.IsLive(cur) ? AppHost.Radio?.NowOn(Uri.UnescapeDataString(cur.Path[LiveRadio.Prefix.Length..])) : null;
-            var art = cur is not null && LiveRadio.IsLive(cur) ? AppHost.Radio?.NowArt(Uri.UnescapeDataString(cur.Path[LiveRadio.Prefix.Length..])) : null;
+            heard = cur is not null && LiveRadio.IsLive(cur) ? AppHost.Radio?.Heard(Session, Uri.UnescapeDataString(cur.Path[LiveRadio.Prefix.Length..]), Player.LiveKey, Player.Position) : null;
+            var now = heard?.Song; var art = heard?.Art;
             // no cover found for the song on air: your own copy's, when the library has it (owner, 14 Dec: "has the title no cover", queue 1g2)
             if (art is null && now is { } on && on.Title.Length > 0 && Lib.Find(on.Title, on.Artist) is { } mine) art = Art.KeyFor(mine);
-            if (now != onAir || art != onAirArt)
+            if (now != onAir || art != onAirArt || heard?.Says != onAirSays)
             {
                 var songChanged = now != onAir;
-                onAir = now; onAirArt = art; StateHasChanged();
+                onAir = now; onAirArt = art; onAirSays = heard?.Says; StateHasChanged();
                 if (songChanged && tab == "lyrics") _ = LoadLyrics();
             }
             // the player's clock moves on its own (a reconnect starts it at 0 again): keep the timed words lined up with the song
@@ -553,9 +560,9 @@
             {
                 auto = sh; lyricsPushed = null; StateHasChanged();
             }
-        }), null, 1000, 8000);
+        }), null, 300, 1000);
     }
-    Timer? onAirTimer; (string Artist, string Title)? onAir;
+    Timer? onAirTimer; (string Artist, string Title)? onAir; string? onAirSays; LiveHeard? heard;
     // the song on air's cover, only when the server found a real one (the catalog's, or the station network's); else the station's own logo
     // (owner, 13 Dec, 1a5: "no cover": a lookup that found nothing drew the song's initials, "WA", where the KISS DANCE logo should be)
     string? OnAirArt(Track t) => onAirArt;
@@ -566,17 +573,9 @@
         @if (LiveRadio.Logo(st) is { } lg) { <img src="@lg" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" /> }
     };
     string? onAirArt;
-    // the live song's lines on the player's clock: how far into its stream the player is, less how far into the song the station is, plus the few
-    // seconds the sound takes to reach us (each station's own lag is the nudge, kept per station)
-    const int LiveLagMs = 3000;
-    long? LiveShift(Track station)
-    {
-        var id = Uri.UnescapeDataString(station.Path[LiveRadio.Prefix.Length..]);
-        // exact: where in this player's own stream the song began (the player's position counts along the same stream)
-        if (AppHost.Radio?.SongAt(Session, id) is { } at) return (long)Math.Round(at * 1000);
-        // tuned in part way through the song: from when the station named it, allowing for how far behind live this player is
-        return AppHost.Radio?.NowStart(id) is { } start ? LiveRadio.LyricShiftMs(Player.Position, start, DateTime.UtcNow, LiveLagMs + (int)(Player.LiveBehind * 1000)) : null;
-    }
+    // the live song's lines on the player's clock: the second of its own stream the song began at. Not known (joined part way through, and the station
+    // doesn't say): no timing, so the words are shown plain rather than from the start (owner, 16 Dec); each station's own lag is the nudge
+    long? LiveShift(Track station) => heard?.SongAt is { } at ? (long)Math.Round(at * 1000) : null;
     // the song on air as a song, for its lyrics (no file, no length: its words are shown plain, as the station's moment can't be lined up)
     static Track OnAirTrack((string Artist, string Title) a) => LiveRadio.OnAirSong(a);
     /// <summary>A suggestion that is being downloaded and is not in the library yet: a row that says so, then the song itself takes its place.</summary>

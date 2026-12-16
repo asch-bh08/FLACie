@@ -1,0 +1,120 @@
+using Xunit;
+using FLACie.Core;
+
+namespace FLACie.Tests;
+
+// Live radio shows what is HEARD, not what the station has just named (owner, 16 Dec: "changes the cover art and title quick whilst the old song
+// is still playing"; queue 1u8/1s7). Seconds are seconds of sound in the player's own stream. The stations' words are as they were sent, 16 Dec.
+public class LiveTimelineTests
+{
+    static string Song(string t, string url = "") => $"StreamTitle='{t}';StreamUrl='{url}';";
+    const string Ad = "StreamTitle='';StreamUrl='';adw_ad='true';durationMilliseconds='30000';adId='27359';insertionType='midroll';";
+
+    [Fact]
+    public void The_old_song_stays_until_the_player_reaches_the_new_one()
+    {
+        var t = new LiveTimeline();
+        t.Add(Song("A - Old"), 0); t.Add(Song("B - New"), 30);
+        Assert.Equal("A - Old", t.Heard(28)!.Raw);
+        Assert.Equal("B - New", t.Heard(31)!.Raw);
+        Assert.Equal(30, t.Heard(31)!.Start);
+        Assert.Null(t.Heard(28)!.Start);   // already playing at tuning in: where it began is not known
+    }
+
+    [Fact]
+    public void Two_names_ahead_of_the_player_are_both_kept()
+    {
+        var t = new LiveTimeline();
+        t.Add(Song("A - One"), 0); t.Add(Song("B - Two"), 30); t.Add(Song("C - Three"), 36);
+        Assert.Equal("A - One", t.Heard(20)!.Raw);
+        Assert.Equal("B - Two", t.Heard(33)!.Raw);
+        Assert.Equal("C - Three", t.Heard(40)!.Raw);
+    }
+
+    [Fact]
+    public void A_name_said_again_is_the_same_song()
+    {
+        var t = new LiveTimeline();
+        t.Add(Song("A - One"), 0); t.Add(Song("B - Two"), 30); t.Add(Song("B - Two"), 60);
+        Assert.Equal(30, t.Heard(70)!.Start);
+    }
+
+    [Fact]
+    public void An_advert_is_an_ad_break_from_its_first_second()
+    {
+        var t = new LiveTimeline();
+        t.Add(Song("A - One"), 0); t.Add(Ad, 16); t.Add(Ad.Replace("27359", "27759"), 46); t.Add(Song("B - Two"), 80);
+        Assert.Equal("A - One", t.Heard(15)!.Raw);
+        Assert.True(t.Heard(16)!.Ad);
+        Assert.Equal(16, t.Heard(60)!.QuietFrom);   // the second advert is the same break
+        Assert.Equal(("B - Two", false), (t.Heard(81)!.Raw, t.Heard(81)!.Ad));
+    }
+
+    [Fact]
+    public void A_name_that_marks_an_advert_is_not_a_song()
+    {
+        var t = new LiveTimeline();
+        t.Add(Song("A - One"), 0); t.Add(Ad, 16); t.Add(Song("AD 6", "https://listenapi.planetradio.co.uk/api9.2/eventdata/437433132"), 148); t.Add(Song("STOP ADBREAK 1"), 230); t.Add(Song("B - Two"), 242);
+        Assert.Equal((true, "", 16d), (t.Heard(200)!.Ad, t.Heard(200)!.Raw, t.Heard(200)!.QuietFrom!.Value));
+        Assert.True(t.Heard(235)!.Ad);
+        Assert.False(LiveTimeline.IsAd("AD Astra - Song"));
+    }
+
+    [Fact]
+    public void Tuning_in_during_the_adverts_says_so_at_once()
+    {
+        var t = new LiveTimeline();
+        t.Add(Ad, 0.1);
+        Assert.True(t.Heard(0)!.Ad);
+    }
+
+    // KISS names nothing for about 3 s between two songs: the title must not blink to the station and back
+    [Fact]
+    public void A_short_gap_between_songs_keeps_the_song()
+    {
+        var t = new LiveTimeline();
+        t.Add(Song("A - One"), 0); t.Add(Song("", "https://listenapi.planetradio.co.uk/api9.2/eventdata/-1"), 57); t.Add(Song("B - Two"), 60);
+        Assert.Equal("A - One", t.Heard(59)!.Raw);
+        Assert.Equal("B - Two", t.Heard(60)!.Raw);
+    }
+
+    [Fact]
+    public void A_long_gap_is_quiet_from_where_it_began()
+    {
+        var t = new LiveTimeline();
+        t.Add(Song("A - One"), 0); t.Add(Song(""), 57);
+        Assert.Equal("", t.Heard(70)!.Raw);
+        Assert.Equal(57, t.Heard(70)!.QuietFrom);
+        Assert.False(t.Heard(70)!.Ad);
+    }
+
+    // Heart, Capital and Smooth send when the song on air began and the time of that moment of the sound: the words line up even when you join
+    // part way through it (owner, 16 Dec: "the lyrics start from the start of the song no matter when you join")
+    [Fact]
+    public void Joining_part_way_through_a_song_knows_where_it_began_when_the_station_says()
+    {
+        var t = new LiveTimeline();
+        t.Add("StreamTitle='Toto - Africa';StreamUrl='';inf='MZTHW';track_info='k4Smc3RhdHVzoUihQNJrIqM1pHR5cGWhVKJpZKYxMzg1MDeEpnN0YXR1c6FDoUDSayKky6R0eXBloVSiaWSmMTM3MDg4hKZzdGF0dXOhQ6FA0msipb6kdHlwZaFUomlkpjExNjAzNQ==';UTC='20261216T144435.423';", 0.5);
+        Assert.Equal(0.5 - 158.4, t.Heard(1)!.Start!.Value, 1);
+    }
+
+    [Fact]
+    public void Words_that_cannot_be_read_are_no_start_rather_than_an_error()
+    {
+        var t = new LiveTimeline();
+        t.Add("StreamTitle='A - B';track_info='!!not base64';UTC='x';", 1);
+        t.Add("", 2);
+        Assert.Null(t.Heard(3)!.Start);
+        Assert.Null(new LiveTimeline().Heard(3));
+    }
+
+    [Theory]
+    [InlineData("Advert", "ad")]
+    [InlineData("Commercial", "ad")]
+    [InlineData("Jingle", "jingle")]
+    [InlineData("Sweeper", "jingle")]
+    [InlineData("Link", "talk")]
+    [InlineData("Song", "song")]
+    [InlineData("", "")]
+    public void What_is_on_in_plain_kinds(string type, string want) => Assert.Equal(want, LiveTimeline.Kind(type));
+}

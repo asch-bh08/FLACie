@@ -2261,6 +2261,23 @@ window.flacie = (() => {
       if (djPre) { try { djPre.removeAttribute("src"); djPre.load(); } catch { } }
       djPre = new Audio(); djPre.preload = "auto"; djPre.dataset.u = url; djPre.src = url;
     },
+    // says one clip over what is playing, and answers when it has ended (false: the voice wasn't ready within readyMs, so it was not said)
+    djLine(url, readyMs) {
+      return new Promise((resolve) => {
+        const a = new Audio(); a.preload = "auto"; a.dataset.u = url;
+        let done = false;
+        const end = (said) => { if (done) return; done = true; clearTimeout(late); resolve(said); };
+        const late = setTimeout(() => { a.removeAttribute("src"); end(false); }, readyMs);
+        a.addEventListener("canplaythrough", () => {
+          if (done) return;
+          clearTimeout(late); setTimeout(() => end(true), 20000);
+          ["ended", "error", "pause"].forEach((e) => a.addEventListener(e, () => end(true), { once: true }));
+          djPre = a; window.flacie.djPlay(url, null, false, 0, 0);
+        }, { once: true });
+        a.addEventListener("error", () => end(false), { once: true });
+        a.src = url;
+      });
+    },
     // how long the clip fetched ahead lasts (ms), so PlayerState can time it (DjTiming); null until the browser knows
     djClipMs(url) {
       const d = djPre && djPre.dataset.u === url ? djPre.duration : NaN;

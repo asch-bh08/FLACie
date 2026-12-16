@@ -204,6 +204,15 @@ public static class LiveRadio
             s.Favicon.Length > 0 ? Art.ExternalKey(s.Favicon) : null, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), TrackSource.Cloud, Genre: s.Tags.FirstOrDefault() ?? "");
 
     public static bool IsLive(Track t) => t.Path.StartsWith(Prefix, StringComparison.Ordinal);
+    /// <summary>A station's name as a presenter says it: without its slogan, its town or "24/7", and not shouted (owner, 16 Dec: "the dj says the
+    /// whole radio station name which is like 10 words"). "KISS DANCE UK: The biggest dance anthems 24/7 - Londres" is "Kiss Dance UK".</summary>
+    public static string SpokenName(string name)
+    {
+        var s = System.Text.RegularExpressions.Regex.Split(name.Trim(), @"\s*[:|(\[]|\s+[-\u2013\u2014]\s+").FirstOrDefault(x => x.Trim().Length > 1)?.Trim() ?? name.Trim();
+        s = System.Text.RegularExpressions.Regex.Replace(s, @"\s*\b(24/7|24 ?hrs?|(\d+ ?k(bps|b)?)|HQ|HD)\b\s*", " ", System.Text.RegularExpressions.RegexOptions.IgnoreCase).Trim(' ', ',', '!');
+        // a word in capitals is said as a word (KISS), but two or three letters are an abbreviation (UK, FM, BBC)
+        return s.Length == 0 ? name.Trim() : string.Join(' ', s.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(w => w.Length > 3 && w.All(char.IsUpper) ? w[0] + w[1..].ToLowerInvariant() : w));
+    }
     /// <summary>An ad break's one song has ended and something other than the station started (Autoplay, the queue): time to go back to the
     /// station, so a break always ends (owner, 16 Dec).</summary>
     public static bool BreakOver(Track started, Track? previous, Track? cover, Track? station) =>
@@ -218,11 +227,6 @@ public static class LiveRadio
     public static Track OnAirSong((string Artist, string Title) a) => new("live:" + a.Artist + "|" + a.Title, a.Title, a.Artist, "", a.Artist, 0, 0, 0, 0, null, 0, TrackSource.Cloud);
     /// <summary>Whose lyrics Now Playing shows: on live radio the song on air's (once its artist is known), else the track's own. Compared with the
     /// lyrics loaded so they're asked for once per song, not on every redraw (owner, 14 Dec: on radio the words flashed up once and vanished).</summary>
-    /// <summary>Where live radio's timed lyrics fall on the player's own clock (owner, 14 Dec: "can we sync the lyrics?"): the song started on air at
-    /// <paramref name="songStartUtc"/>, the player is <paramref name="playerPosSecs"/> into its stream now, and the sound reaches us
-    /// <paramref name="delayMs"/> late. A line's time plus this is the player's second it is sung at.</summary>
-    public static long LyricShiftMs(double playerPosSecs, DateTime songStartUtc, DateTime nowUtc, int delayMs) =>
-        (long)Math.Round((playerPosSecs - (nowUtc - songStartUtc).TotalSeconds) * 1000) + delayMs;
     public static string LyricsKey(Track t, (string Artist, string Title)? onAir) =>
         IsLive(t) && onAir is { Artist.Length: > 0 } a ? OnAirSong(a).Path : t.Path;
 

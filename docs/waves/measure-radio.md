@@ -44,3 +44,15 @@ player's position). The same "heard position" drives lyrics, the ad break start 
 "What's on" label: RadioService keeps each station's network event (Song / advert / jingle / talk) and the quiet span: show a clear state
 in the title area and bar: "Ad break" (with the cover song when FLACie covers it), "Presenter talking", "Jingle", else the song. Tuning in
 mid-advert shows "Ad break" straight away, not the last song.
+
+## What stations really send (listened to 10 public stations, 16 Dec 14:45-15:25; web side built the same afternoon)
+- **Global (Heart, Capital, Smooth, LBC):** `track_info` (base64 MessagePack: songs with start times, "@") + `UTC` (the clock of that moment of the
+  sound). So the song's true start is known even when joining part way through. Checked: the name changes within 1-3 s of the start they give.
+- **Bauer (KISS, Magic, Greatest Hits):** adverts are marked: `adw_ad='true'` with no name, or names like "AD 6", "STOP ADBREAK 1" (with the last
+  song's address still on them). Song starts come from the event address, by a clock that is out by the same amount each time (KISS DANCE 62 s, KISS 18 s):
+  FLACie learns it whenever a song begins while someone listens, then uses it for songs joined part way through.
+- KISS names nothing for 2-3 s between songs: the old song stays shown through that.
+- Small stations send slogans and web addresses as "songs" (Joy Hits): not handled.
+- Built: FLACie.Core/LiveTimeline.cs (what was said, by second of sound), RadioService.Heard (per account + station + player, `?p=`), used by the bar,
+  Now Playing, lyrics and the ad break. `/api/radio/live/{id}/now?p=&pos=` gives the phone the same answer (WORK-ORDER 11).
+- Left: matching lyrics by sound for stations that send no start.

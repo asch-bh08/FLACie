@@ -25,7 +25,7 @@ for (const [w, h] of [[1440, 900], [390, 844]] as const) {
     await expect(live).toBeVisible({ timeout: 20_000 });
     await expect(page.locator('.radio-country:not(.radio-area) .dd-val')).toHaveText('United Kingdom');
     const names = () => live.locator('.radio-row-name').allTextContents();
-    expect((await names()).filter((n) => n !== 'Lab Ads UK')).toEqual(['Lab FM London', 'Lab Jazz UK']); // Lab Ads UK: the ad-break test's station
+    expect((await names()).filter((n) => n !== 'Lab Ads UK' && n !== 'Lab Break UK')).toEqual(['Lab FM London', 'Lab Jazz UK']); // those two: the ad-break tests' stations
     expect(await live.locator('.radio-row-sub').first().textContent()).toContain('United Kingdom');
     // a genre: the near ones first, then the same genre elsewhere (too few here)
     await page.getByRole('radio', { name: 'Jazz' }).click();
@@ -211,6 +211,7 @@ test('live radio: the heart favourites the station from a little menu', async ({
   const menu = page.getByRole('menu', { name: 'Favourite' });
   // the test server keeps favourites between runs: start from not saved
   const off = menu.getByRole('menuitem', { name: /Remove the station/ });
+  await expect(menu.getByRole('menuitem').first()).toBeVisible();   // drawn first: asked too soon, a station kept from the last run looked not kept
   if (await off.isVisible()) { await off.click(); await expect(heart).not.toHaveClass(/(^|\s)on(\s|$)/); await heart.click(); }
   await expect(menu.getByRole('menuitem', { name: /Favourite this station/ })).toBeVisible();
   await expect(menu.getByRole('menuitem', { name: /this song/ })).toHaveCount(0);
@@ -329,4 +330,23 @@ test('a radio ad break plays one of its songs from the library, then the station
   await expect(page.locator('.player .bar-text b')).toHaveText('Velvet 1', { timeout: 15_000 });
   // the station is next
   await expect.poll(async () => (await page.request.get('/api/radio/frequent')).status()).toBe(200);
+});
+
+// tuning in during the adverts says "Ad break", in the bar and Now Playing, until the song is heard (owner, 16 Dec: "can we make it clear if i join
+// when an ads on")
+test('tuning in during adverts says Ad break, then the song when it is heard', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.goto('/radio');
+  const live = page.getByRole('list', { name: 'Live stations' });
+  await expect(live).toBeVisible({ timeout: 20_000 });
+  await live.getByRole('button', { name: 'Play Lab Break UK' }).click();
+  const bar = page.locator('.player .bar-text b');
+  await expect(bar).toHaveText('Ad break', { timeout: 20_000 });
+  await page.getByRole('button', { name: 'Open Now Playing' }).first().click();
+  await expect(page.locator('.np-live-song')).toHaveText('Ad break');
+  await page.screenshot({ path: 'test-results/radio-ad-break.png' });
+  await expect(page.locator('.np-live-song')).toHaveText('Velvet 2', { timeout: 60_000 });
+  await page.screenshot({ path: 'test-results/radio-after-break.png' });
 });

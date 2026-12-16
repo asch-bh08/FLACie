@@ -164,24 +164,27 @@ http
         st('lab-gb-2', 'Lab Jazz UK', 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'jazz', 300),
         st('lab-fr-1', 'Lab Paris Jazz', 'FR', 'France', 'jazz,chill', 900), st('lab-us-1', 'Lab Rock USA', 'US', 'The United States Of America', 'rock', 700),
         // names a library song for 6 s, then goes quiet like an ad break (queue 1h2)
-        st('lab-gb-ads', 'Lab Ads UK', 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'talk', 5)];
+        st('lab-gb-ads', 'Lab Ads UK', 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'talk', 5),
+        // in the middle of its adverts when you tune in, as Bauer's stations mark them; then a library song (owner, 16 Dec, queue 1u8)
+        st('lab-gb-inad', 'Lab Break UK', 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'talk', 4)];
       if (cc) all = all.filter((x) => x.countrycode === cc);
       if (tag) all = all.filter((x) => x.tags.split(',').includes(tag));
       if (name) all = all.filter((x) => x.name.toLowerCase().includes(name));
       return json(res, 200, all);
     }
     if (p === '/__radio/asks') return json(res, 200, radioAsks);
-    if (p === '/__radio/live/lab-gb-ads') {
-      radioPlays.push('lab-gb-ads');
+    if (p === '/__radio/live/lab-gb-ads' || p === '/__radio/live/lab-gb-inad') {
+      const inAd = p.endsWith('inad');
+      radioPlays.push(p.slice(14));
       const metaInt = 16000;
       res.writeHead(200, { 'content-type': 'audio/wav', 'icy-metaint': String(metaInt), 'icy-br': '128' });
       const head = Buffer.from(wav.subarray(0, 44)); head.writeUInt32LE(0x7ffffff0, 4); head.writeUInt32LE(0x7fffffd0, 40);
       let pending = Buffer.from(head), sec = 0;
-      const meta = (t) => { const b = Buffer.from(`StreamTitle='${t}';`); const n = Math.ceil(b.length / 16); const m = Buffer.alloc(1 + n * 16); m[0] = n; b.copy(m, 1); return m; };
+      const meta = (t) => { const b = Buffer.from(`StreamTitle='${t}';${inAd && !t ? "adw_ad='true';" : ''}`); const n = Math.ceil(b.length / 16); const m = Buffer.alloc(1 + n * 16); m[0] = n; b.copy(m, 1); return m; };
       const t = setInterval(() => {
         if (sec++ > 150 || res.destroyed) { clearInterval(t); res.end(); return; }
         pending = Buffer.concat([pending, Buffer.alloc(16000)]);
-        while (pending.length >= metaInt) { res.write(pending.subarray(0, metaInt)); res.write(meta(sec < 6 ? 'Aurora Vale - Velvet 1' : '')); pending = pending.subarray(metaInt); }
+        while (pending.length >= metaInt) { res.write(pending.subarray(0, metaInt)); res.write(meta(inAd ? (sec < 25 ? '' : 'Aurora Vale - Velvet 2') : sec < 6 ? 'Aurora Vale - Velvet 1' : '')); pending = pending.subarray(metaInt); }
       }, 1000);
       req.on('close', () => clearInterval(t));
       return;

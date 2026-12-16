@@ -22,4 +22,36 @@ public class RadioFindTests
         Assert.Null(radio.Known("kiss1"));
         Assert.Equal("KISS DANCE UK", radio.Find("me", "kiss1")?.Name);
     }
+
+    static RadioService Service() => new(new NoHttp(), new ConfigurationBuilder().Build(), NullLogger<RadioService>.Instance);
+
+    // each player is shown its own moment of the station, not the latest name (owner, 16 Dec: "changes the cover art and title quick")
+    [Fact]
+    public void Two_devices_on_one_station_each_hear_their_own_moment()
+    {
+        var radio = Service(); object web = new(), phone = new();
+        radio.Tuned("me", "k", "web", web); radio.Said("me", "k", "web", web, "StreamTitle='A - Old';", 0); radio.Said("me", "k", "web", web, "StreamTitle='B - New';", 30);
+        radio.Tuned("me", "k", "phone", phone); radio.Said("me", "k", "phone", phone, "StreamTitle='B - New';", 0);
+        Assert.Equal("Old", radio.Heard("me", "k", "web", 28)!.Title);
+        Assert.Equal(("New", 30d), (radio.Heard("me", "k", "web", 31)!.Title, radio.Heard("me", "k", "web", 31)!.SongAt!.Value));
+        Assert.Null(radio.Heard("me", "k", "phone", 5)!.SongAt);
+    }
+
+    [Fact]
+    public void A_reconnect_starts_the_players_stream_again_and_the_old_one_is_not_listened_to()
+    {
+        var radio = Service(); object first = new(), second = new();
+        radio.Tuned("me", "k", "web", first); radio.Said("me", "k", "web", first, "StreamTitle='A - Old';", 0);
+        radio.Tuned("me", "k", "web", second); radio.Said("me", "k", "web", first, "StreamTitle='X - Late';", 90); radio.Said("me", "k", "web", second, "StreamTitle='B - New';", 0);
+        Assert.Equal("New", radio.Heard("me", "k", "web", 1)!.Title);
+    }
+
+    [Fact]
+    public void Adverts_are_said_as_an_ad_break()
+    {
+        var radio = Service(); var c = new object();
+        radio.Tuned("me", "k", "", c); radio.Said("me", "k", "", c, "StreamTitle='';adw_ad='true';", 0);
+        var h = radio.Heard("me", "k", "", 1)!;
+        Assert.Equal(("Ad break", null), (h.Says, h.Song?.Title));
+    }
 }

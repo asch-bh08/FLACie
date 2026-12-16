@@ -192,19 +192,14 @@ public class LiveRadioTests
         Assert.Equal(lib.Path, LiveRadio.LyricsKey(lib, ("X", "Y")));
     }
 
-    // live radio's lyrics lined up with the song (owner, 14 Dec: "can we sync the lyrics?"): the song started on air at a known moment, the player
-    // is some seconds into its own stream; a line's time plus the shift is where it falls on the player's clock
-    [Fact]
-    public void Live_lyrics_shift_puts_the_song_start_on_the_players_clock()
-    {
-        var start = new DateTime(2026, 12, 14, 12, 0, 0, DateTimeKind.Utc);
-        // 30 s into the song, the player 100 s into its stream, no delay: the song began at the player's 70 s
-        Assert.Equal(70_000, LiveRadio.LyricShiftMs(100, start, start.AddSeconds(30), 0));
-        // the stream reaches us 5 s late: everything is heard 5 s later
-        Assert.Equal(75_000, LiveRadio.LyricShiftMs(100, start, start.AddSeconds(30), 5000));
-        // joined mid-song: the song began before the player's clock started
-        Assert.Equal(-20_000, LiveRadio.LyricShiftMs(10, start, start.AddSeconds(30), 0));
-    }
+    [Theory]
+    [InlineData("KISS DANCE UK: The biggest dance anthems 24/7 - Londres, Inglaterra", "Kiss Dance UK")]
+    [InlineData("KISS - The Best Vibes & Energy", "Kiss")]
+    [InlineData("Heart 80s", "Heart 80s")]
+    [InlineData("BBC Radio 1 (128 kbps)", "BBC Radio 1")]
+    [InlineData("Capital FM London", "Capital FM London")]
+    [InlineData("24/7", "24/7")]
+    public void A_stations_name_as_the_dj_says_it(string name, string want) => Assert.Equal(want, LiveRadio.SpokenName(name));
 
     // "near you" from the clock's time zone, not the browser's language (owner, 14 Dec: a UK PC with a US-English browser got US stations: "dont add
     // united states radio ... unless that country is filtered")

@@ -359,7 +359,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         self ??= DotNetObjectReference.Create(this);
         if (startAt <= 0) startAt = ResumeFor(t);   // a long item (audiobook, podcast, long mix) starts where it was left
         // a tap-to-ear song (not in the library yet) carries its stream address as its path
-        await audio.LoadAsync(self, t, StreamLabel.IsDirect(t) ? t.Path : "/stream?p=" + Uri.EscapeDataString(t.Path), t.Title, t.Artist, t.Album,
+        await audio.LoadAsync(self, t, StreamLabel.IsDirect(t) ? LiveRadio.IsLive(t) ? t.Path + "?p=" + LiveKey : t.Path : "/stream?p=" + Uri.EscapeDataString(t.Path), t.Title, t.Artist, t.Album,
             t.ArtKey is null ? null : "/art/" + Uri.EscapeDataString(CoverOverrides.Map(t.ArtKey)!) + "?v=3", autoplay, t.DurationMs / 1000.0, startAt, PrefetchUrl());
         Position = startAt; Duration = t.DurationMs / 1000.0;
         heardTrack = t; heard = 0; heardFrom = startAt; heardContext = ListenContextOf(Index);
@@ -665,6 +665,8 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     [JSInvokable] public void OnTime(double pos, double dur) { RetroHost.Heartbeat?.Invoke(); CountHeard(pos); Position = pos; if (dur > 0 && !double.IsInfinity(dur)) Duration = dur; Stash(false); RememberPlace(); SleepTick(); PlayTick(); if (djFor is null && DjOn && DjNearEnd()) DjAhead(); Ticking = true; try { Changed?.Invoke(); } finally { Ticking = false; } }
     /// <summary>On live radio: how many seconds behind the station's live sound this player is (its cushion and any gaps); the live lyrics allow for it.</summary>
     public double LiveBehind { get; private set; }
+    /// <summary>This player's own name on a live station's stream: two devices of one account on the same station are each at their own moment of it.</summary>
+    public string LiveKey { get; } = Guid.NewGuid().ToString("N")[..8];
     [JSInvokable] public void OnLiveBehind(double secs) => LiveBehind = secs is >= 0 and < 600 ? secs : 0;
     [JSInvokable] public void OnState(bool playing) { Playing = playing; PlayTick(); Changed?.Invoke(); }
     [JSInvokable] public async Task OnEnded()

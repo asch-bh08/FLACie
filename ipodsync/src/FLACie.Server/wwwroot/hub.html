@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FLACie hub</title>
+<link rel="stylesheet" href="/fonts/ls/fonts.css">
+<style>
+:root{color-scheme:dark;--bg:#17130f;--card:#241e19;--ink:#f4efe6;--dim:#b9aea0;--go:#e8774f;--ok:#7fd6a4;--half:#ffc94d;--line:#3a3028}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--sans,Archivo,system-ui,sans-serif);overflow-wrap:anywhere}
+main{max-width:1180px;margin:auto;padding:24px 16px 80px}h1{font:400 44px/1.05 "Instrument Serif",Georgia,serif;margin:0}h2{font:400 30px/1.1 "Instrument Serif",Georgia,serif;margin:40px 0 12px}
+p{margin:6px 0}.dim{color:var(--dim)}.card{background:var(--card);border-radius:18px;padding:16px 18px}
+.bar{height:18px;border-radius:9px;background:#3a3028;display:flex;overflow:hidden;margin:18px 0 8px}.bar i{display:block;background:var(--ok)}.bar i+i{background:var(--half)}
+.two{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr))}
+.live{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--ok);margin-right:8px}.stale{background:var(--half)}
+.check{display:grid;grid-template-columns:44px 1fr;gap:4px 10px;align-items:start;cursor:pointer}.check input{width:26px;height:26px;margin:6px;accent-color:var(--ok)}.check textarea{grid-column:2;width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:#17130f;color:inherit;font:16px/1.4 inherit;font-family:inherit;padding:10px;resize:vertical}
+.check:has(input:checked) b{color:var(--ok)}.tag{display:inline-block;border-radius:6px;padding:1px 8px;font-size:13px;font-weight:600;background:#3a3028;margin-right:8px}.tag.do{background:var(--go);color:#1a120c}.tag.done{background:var(--ok);color:#10241a}.tag.part{background:var(--half);color:#2a1d00}
+button{min-height:44px;border:0;border-radius:12px;background:#3a3028;color:inherit;font:600 15px inherit;font-family:inherit;padding:0 16px;cursor:pointer}button.on,button.go{background:var(--ink);color:#1a120c}:focus-visible{outline:2px solid var(--go);outline-offset:2px}
+.row{border-top:1px solid var(--line);padding:12px 0}.row:first-child{border:0}details summary{cursor:pointer;min-height:44px;padding:8px 0}.btns{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}input[type=search]{flex:1 1 220px;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:inherit;font:16px inherit;font-family:inherit;padding:0 14px}a{color:inherit}
+</style></head><body><main>
+<h1>FLACie hub</h1><p class="dim" id="read" role="status">Reading the latest notes</p>
+<div class="bar" id="bar" aria-hidden="true"></div><p id="sum"></p>
+<h2>Working now</h2><div class="two" id="now"></div>
+<h2>For you to check or do</h2><p class="dim">Tick what's fine, or write what's wrong. Then copy it and paste it to any Claude.</p><div class="two" id="checks"></div>
+<div class="btns"><button class="go" id="copy" type="button">Copy my answers</button><span id="copied" class="dim" role="status"></span></div>
+<h2>The plan, in order</h2><div class="card" id="work"></div>
+<h2>Everything you've asked for</h2><div class="btns" id="filters"><input type="search" id="find" placeholder="Find an ask" aria-label="Find an ask"><button type="button" data-s="open" class="on">Open</button><button type="button" data-s="done">Done</button></div><div class="card" id="queue"></div>
+<h2>Latest changes</h2><div class="card" id="log"></div>
+</main><script>{
+const $=i=>document.getElementById(i),e=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let data=null,show='open',mine={};try{mine=JSON.parse(localStorage.hubAnswers||'{}')}catch{}
+const keep=()=>{try{localStorage.hubAnswers=JSON.stringify(mine)}catch{}};
+const ago=t=>{const m=Math.round((Date.now()-new Date(t))/6e4);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'};
+const words={done:'Done',part:'Begun',todo:'To do',open:'Open'};
+const asks=()=>{const f=$('find').value.trim().toLowerCase(),l=data.queue.filter(q=>(show==='done')===(q.state==='done')&&(!f||(q.id+q.words+q.meaning).toLowerCase().includes(f)));
+ $('queue').innerHTML=l.slice(0,150).map(q=>`<details class="row"><summary><span class="tag ${e(q.state)}">${words[q.state]}</span><b>${e(q.id)}</b> ${e(q.meaning.length>140?q.meaning.slice(0,q.meaning.lastIndexOf(' ',140)):q.meaning)}</summary>${q.words?`<p>You said: “${e(q.words)}”</p>`:''}<p class="dim">${e(q.when)}</p><p>${e(q.meaning)}</p></details>`).join('')||'<p>Nothing here.</p>'};
+const draw=()=>{const w=data.work,t=w.reduce((a,x)=>a+x.size,0)||1,s=k=>w.filter(x=>x.state===k),p=k=>s(k).reduce((a,x)=>a+x.size,0)/t*100;
+ $('read').textContent='Read '+ago(data.read)+'. It reads again every two minutes.';
+ $('bar').innerHTML=`<i style="width:${p('done')}%"></i><i style="width:${p('part')}%"></i>`;
+ $('sum').textContent=`${s('done').length} of ${w.length} plan items done, ${s('part').length} begun, ${s('todo').length} to do. ${data.queue.filter(q=>q.state!=='done').length} asks open.`;
+ const newest=data.log[0]&&Date.now()-new Date(data.log[0].when)<72e5;
+ $('now').innerHTML=data.now.map(n=>`<div class="card"><p><span class="live ${newest?'':'stale'}"></span><b>${e(n.who)}</b></p><p>${e(n.doing)}</p><p class="dim">${e(n.area)}</p><p class="dim">Since ${e(n.since)}${data.log[0]?'. Last change '+ago(data.log[0].when):''}</p></div>`).join('')||'<div class="card">Nobody is working right now.</div>';
+ $('checks').innerHTML=data.checks.map(c=>{const m=mine[c.id]||{};return `<div class="card"><label class="check"><input type="checkbox" data-id="${e(c.id)}" ${m.ok?'checked':''}><span><span class="tag ${e(c.where)}">${c.where==='do'?'Only you':c.where==='web'?'Web':'Phone'}</span><b>${e(c.title)}</b><br><span class="dim">${e(c.look)}</span></span></label><label class="check"><textarea data-say="${e(c.id)}" rows="1" placeholder="Anything wrong?" aria-label="Notes on ${e(c.title)}">${e(m.say)}</textarea></label></div>`}).join('')||'<div class="card">Nothing to check.</div>';
+ $('work').innerHTML=w.map(x=>`<details class="row"><summary><span class="tag ${e(x.state)}">${words[x.state]}</span><b>${x.no}.</b> ${e(x.title)}</summary><p>${e(x.note||'Not begun.')}</p></details>`).join('');
+ asks();$('log').innerHTML=data.log.map(l=>`<p class="row">${e(l.said)}<br><span class="dim">${ago(l.when)}, ${e(l.sha)}</span></p>`).join('')||'<p>Not read this time.</p>'};
+const load=async()=>{try{const r=await fetch('/api/hub',{credentials:'same-origin'});if(!r.ok||!(r.headers.get('content-type')||'').includes('json')){$('read').innerHTML=r.status===403?'The hub is for this server’s admins.':r.status===502?'GitHub can’t be reached. Trying again in two minutes.':'<a href="/login">Sign in to FLACie</a> first, then come back here.';return}
+ const fresh=await r.json();if(document.activeElement?.tagName==='TEXTAREA'&&data)return;data=fresh;draw()}catch{$('read').textContent='FLACie can’t be reached. Trying again in two minutes.'}};
+$('checks').addEventListener('input',v=>{const t=v.target,id=t.dataset.id||t.dataset.say;mine[id]??={};if(t.dataset.id)mine[id].ok=t.checked;else mine[id].say=t.value;keep()});
+$('find').addEventListener('input',()=>data&&asks());
+$('filters').addEventListener('click',v=>{const b=v.target.closest('button');if(!b)return;show=b.dataset.s;for(const x of $('filters').querySelectorAll('button'))x.classList.toggle('on',x===b);data&&asks()});
+$('copy').addEventListener('click',async()=>{const t=(data?.checks||[]).map(c=>{const m=mine[c.id]||{};return m.ok||m.say?`${c.id} (${c.title}): ${m.ok?'fine':'not right'}${m.say?': '+m.say:''}`:''}).filter(Boolean).join('\n');if(!t){$('copied').textContent='Nothing ticked or written yet.';return}try{await navigator.clipboard.writeText('My hub answers:\n'+t);$('copied').textContent='Copied. Paste it to Claude.'}catch{$('copied').textContent='Couldn’t copy on this browser.'}});
+load();setInterval(load,12e4);
+}</script></body></html>

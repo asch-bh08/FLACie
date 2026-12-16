@@ -245,6 +245,16 @@ class LivingSleeveTest {
         assertNull(memo["a"]); assertEquals(c, memo["c"]?.first)
     }
 
+    // owner, 15 Dec (1p8): "make the selectrion you was on in palying save expect for on mlbile (not unfoled or tabvlet)"
+    @Test
+    fun a_tablet_or_an_open_fold_comes_back_to_its_page_a_phone_to_the_cover() {
+        assertEquals("lyrics", NowPlayingPages.reopen("lyrics", 600))
+        assertEquals("viz", NowPlayingPages.reopen("viz", 840))
+        assertEquals("art", NowPlayingPages.reopen("lyrics", 411))
+        assertEquals("art", NowPlayingPages.reopen(null, 840))
+        assertEquals("art", NowPlayingPages.reopen("a page that went", 840))
+    }
+
     // owner, 12 Dec: the web's tab row on the phone's Now Playing pages, Cover first so the way back is one tap
     @Test
     fun the_pages_are_tabs_with_Cover_first() {

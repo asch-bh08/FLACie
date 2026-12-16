@@ -471,4 +471,8 @@ class CoverColourMemo(private val size: Int = 64) {
 object NowPlayingPages {
     val TABS = listOf("art" to "Cover", "queue" to "Up next", "lyrics" to "Lyrics", "viz" to "Visuals", "info" to "Info")
     fun selected(id: String, current: String) = id == current
+    /** The smallest side, in dp, from which a screen is a tablet or an open fold: it remembers its page, a phone does not (owner, 15 Dec). */
+    const val REMEMBERS = 600
+    /** The page Now Playing opens on, from the one it was [saved] on. */
+    fun reopen(saved: String?, smallest: Int): String = TABS.firstOrNull { it.first == saved && smallest >= REMEMBERS }?.first ?: "art"
 }

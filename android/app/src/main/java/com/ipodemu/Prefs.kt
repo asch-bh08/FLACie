@@ -421,6 +421,10 @@ class Prefs(ctx: Context) {
     var overlayAsked: Boolean
         get() = sp.getBoolean("overlayAsked", false)
         set(v) = sp.edit().putBoolean("overlayAsked", v).apply()
+    /** Now Playing's page when it was last left, for a tablet or an open fold (NowPlayingPages.reopen). */
+    var npPage: String?
+        get() = sp.getString("npPage", null)
+        set(v) = sp.edit().putString("npPage", v).apply()
     var miniSwipeHinted: Boolean
         get() = sp.getBoolean("miniSwipeHinted", false)
         set(v) = sp.edit().putBoolean("miniSwipeHinted", v).apply()

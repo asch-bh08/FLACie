@@ -382,12 +382,15 @@ class ArtCache(private val dir: File) {
         if (key == null) return null
         val jf = isJf(key)
         val big = full && jf   // only Jellyfin covers have a second (Now Playing) size
-        // which picture Now Playing asks for (a wrong cover on the owner's phone could not be traced, 2 Nov)
-        if (full) android.util.Log.i("FLACieCover", "now playing asks ${key.take(48)} pinned=${pins?.file(key) != null} saved=${(if (big) fullFile(key) else file(key)).exists()}")
-        // which picture Now Playing asks for (a wrong cover on the owner's phone could not be traced, 2 Nov)
-        if (full) android.util.Log.i("FLACieCover", "now playing asks ${key.take(48)} pinned=${pins?.file(key) != null} saved=${(if (big) fullFile(key) else file(key)).exists()}")
         val ck = memKey(key, thumb, big)
         synchronized(this) { mem.get(ck)?.let { return it }; if (ck in missing) return null }
+        // the rest looks on the disk, so never on the thread that draws: those looks were the app's own biggest cost while a list scrolled (16 Dec, 1q4)
+        return withContext(Dispatchers.IO) { loadSaved(key, ck, thumb, jf, big, full, priority) }
+    }
+
+    private suspend fun loadSaved(key: String, ck: String, thumb: Boolean, jf: Boolean, big: Boolean, full: Boolean, priority: Priority): Bitmap? {
+        // which picture Now Playing asks for (a wrong cover on the owner's phone could not be traced, 2 Nov)
+        if (full) android.util.Log.i("FLACieCover", "now playing asks ${key.take(48)} pinned=${pins?.file(key) != null} saved=${(if (big) fullFile(key) else file(key)).exists()}")
         // a cover the person chose wins over the one from the server or the catalog
         pins?.file(key)?.let { pf ->
             val b = withContext(decoder) { try { BitmapFactory.decodeFile(pf.path, BitmapFactory.Options().apply { inSampleSize = sampleFor(key, thumb, big) }) } catch (_: Exception) { null } }

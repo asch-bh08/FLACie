@@ -78,7 +78,7 @@ class AccountSync(private val app: App) {
                 status = "Waiting for approval…"
                 val deadline = System.currentTimeMillis() + 5 * 60_000
                 while (System.currentTimeMillis() < deadline) {
-                    delay(2000)
+                    delay(1000)
                     val (cc, ct) = http("GET", "$base/QuickConnect/Connect?secret=$secret", null, null)
                     if (cc in 200..299 && JSONObject(ct).optBoolean("Authenticated")) {
                         val (ac, at) = http("POST", "$base/Users/AuthenticateWithQuickConnect", null, JSONObject().put("Secret", secret).toString())

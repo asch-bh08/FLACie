@@ -5,6 +5,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- tools/receval replays real listening against the engine (a copy of the data, offline) -->
+    <InternalsVisibleTo Include="receval" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="SMBLibrary" Version="1.5.8.1" />

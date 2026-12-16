@@ -71,6 +71,29 @@ if (accounts.Count == 0 && File.Exists(tsv))
 foreach (var (name, lib, events) in accounts)
 {
     var ordered = events.OrderBy(e => e.At).ToList();
+    // RECEVAL_FEATURES=<file prefix>: every play with how it ended and what was known of the song just before it, as a table (what tells a skip from a finish?)
+    if (Environment.GetEnvironmentVariable("RECEVAL_FEATURES") is { Length: > 0 } prefix)
+    {
+        var rows = new List<string> { "at,context,surface,heard,length,known,love,likes,artistFit,genreFit,tasteFit,heat,artistHeat,penalty,within24,together,artistsTogether,sameArtist,scene,vibe,inLib" };
+        Track? before = null; var started = 0L; var recent = new List<Track>();
+        for (var i = 0; i < ordered.Count; i++)
+        {
+            var e = ordered[i];
+            if (e.Kind != ListenKind.Play || e.Id.StartsWith("day:") || e.Id.StartsWith("seed:")) continue;
+            if (lib.Resolve(e.Path, e.Title, e.Artist) is not { } t) { rows.Add(string.Create(CultureInfo.InvariantCulture, $"{e.At},{e.Context},{e.Surface},{e.Heard},{e.Length},0,0,0,0,0,0,0,0,0,0,0,0,0,0,,0")); continue; }
+            var now = DateTimeOffset.FromUnixTimeMilliseconds(e.At).UtcDateTime;
+            var tp = new TasteProfile(lib, [], [], [], now, events: ordered.Take(i).ToList());
+            if (e.At - started > 30 * 60_000L) { recent.Clear(); before = null; }
+            var vs = recent.TakeLast(3).Select(x => vibes.GetValueOrDefault(x.Path)).OfType<Vibe>().ToList(); var v = vibes.GetValueOrDefault(t.Path);
+            var fit = vs.Count > 0 && v is not null ? vs.Average(x => 1 - VibeMath.Distance(x, v)).ToString("0.000", CultureInfo.InvariantCulture) : "";
+            var a = Matching.PrimaryArtist(t.Artist); var b = before is null ? "" : Matching.PrimaryArtist(before.Artist);
+            rows.Add(string.Create(CultureInfo.InvariantCulture, $"{e.At},{e.Context},{e.Surface},{e.Heard},{e.Length},{tp.Known(t):0.000},{tp.Love(t):0.000},{(tp.Likes(t) ? 1 : 0)},{tp.ArtistFit(t):0.000},{tp.GenreFit(t):0.000},{tp.Fit(t):0.000},{tp.Heat(t):0.000},{tp.ArtistHeat(a):0.000},{tp.Penalty(t):0.000},{(tp.PlayedWithin(t, now, 24) ? 1 : 0)},{(before is null ? 0 : tp.PlayedTogether(before, t)):0.000},{(before is null ? 0 : tp.ArtistsTogether(b, a)):0.000},{(a == b ? 1 : 0)},{(before is null ? 0 : GenreFamily.Near(before.Genre, t.Genre)):0.000},{fit},1"));
+            // what the person chose to hear sets the mood, not what they skipped
+            if (PlayCounts.IsReal(e.Heard, e.Length)) { before = t; recent.Add(t); }
+            started = e.At;
+        }
+        File.WriteAllLines(prefix + name + ".csv", rows); Console.WriteLine($"{name}: {rows.Count - 1} plays written"); continue;
+    }
     var plays = ordered.Where(e => e.Kind == ListenKind.Play).Select(e => (lib.Resolve(e.Path, e.Title, e.Artist), e.At)).Where(p => p.Item1 is not null).Select(p => (p.Item1!, p.At));
     // the latest cases, so each has the most history before it; at least a day of history before the first
     var first = ordered.Count > 0 ? ordered[0].At : 0;

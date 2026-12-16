@@ -26,6 +26,8 @@ public class DjAskUnderstandTests
         public List<Track> Top = [];
         public Dictionary<string, int> Pop = [];
         public IReadOnlyList<Track> MostPlayed(int take) => Top.Take(take).ToList();
+        public List<Track> Often = [];
+        public IReadOnlyList<Track> FrequentlyPlayed(int take) => Often.Count > 0 ? Often : MostPlayed(take);
         public int Popularity(Track t) => Pop.GetValueOrDefault(t.Path);
         public Dictionary<string, int> JfPlays = [];
         public int JellyfinPlays(Track t) => JfPlays.GetValueOrDefault(t.Path);

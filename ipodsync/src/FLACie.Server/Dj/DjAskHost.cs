@@ -39,6 +39,13 @@ public sealed class SessionAskUser(UserSession s, SessionAlexaUser alexa, Func<R
         return plays.OrderByDescending(x => x.Value).Select(x => s.FindByPath(x.Key)).OfType<Track>().Take(take).ToList();
     }
 
+    public IReadOnlyList<Track> FrequentlyPlayed(int take)
+    {
+        var often = PlayCounts.Rank(Listens, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()).Select(e => s.Library.Resolve(e.Path, e.Title, e.Artist)).OfType<Track>().DistinctBy(Matching.MatchKey).Take(take).ToList();
+        // too little heard in FLACie yet for a list: the all-time count stands in
+        return often.Count >= 5 ? often : often.Concat(MostPlayed(take)).DistinctBy(Matching.MatchKey).Take(take).ToList();
+    }
+
     HashSet<string>? heard; DateTime heardAt;
     public bool Heard(Track t)
     {

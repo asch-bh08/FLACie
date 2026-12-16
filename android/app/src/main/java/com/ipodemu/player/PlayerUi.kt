@@ -3067,8 +3067,11 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         val online = rememberOnline()
         if (!online) OfflineChip(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp), "Offline: searching only the music on this device")
         val r = results
-        val w = web
         val q = query.trim()
+        val w = remember(web, q, libRev) {
+            val coming = app.library.songsComing()
+            if (coming.isEmpty()) web else WebResults(com.ipodemu.library.SearchLayout.onTheirWay(q, coming, web.songs), web.albums, web.versions)
+        }
         // owned copies of web hits: a song you have plays instead of offering a download
         // a copy per library change, so rows recompose as download progress arrives
         val dl = remember(libRev) { HashMap(app.library.downloads) }
@@ -3345,7 +3348,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                 com.ipodemu.library.SearchLayout.Section.TOP -> if (topKind == com.ipodemu.library.SearchLayout.TopKind.PLAYLIST && topList != null) {
                     item(key = "toplist${topList.list.id}") {
                         val pl = topList.list
-                        PlaylistResultCard(pl.name, pl.paths.size, remember(pl.id, libRev) { pl.paths.firstNotNullOfOrNull { byPath[it]?.artKey } },
+                        PlaylistResultCard(pl.name, pl.paths.size, remember(pl.id, libRev) { com.ipodemu.library.SearchLayout.listArt(pl.paths.take(40).map { byPath[it]?.artKey }) },
                             onOpen = { searchFocus.clearFocus(); nav.push(Screen.Detail(DetailKind.USER, pl.id)) },
                             onPlay = { searchFocus.clearFocus(); val l = pl.paths.mapNotNull { byPath[it] }; if (l.isNotEmpty()) app.player.play(l, 0, null, from = "search") })
                     }
@@ -3419,7 +3422,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                     item(key = "libalbums") {
                         androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             items(r.albums, key = { "b" + it.tracks.first().albumKey }) { g ->
-                                SearchCover(g.artKey, g.name, "Album · " + (g.tracks.firstOrNull()?.let { it.albumArtist.ifEmpty { it.artist } } ?: ""), "Open album ${g.name}") {
+                                SearchCover(g.artKey, g.name, "Album · " + (g.tracks.firstOrNull()?.let { it.albumArtist.ifEmpty { it.artist } } ?: ""), "Open album ${g.name}", shape = ResultShape.ALBUM) {
                                     searchFocus.clearFocus(); nav.push(Screen.Detail(DetailKind.ALBUM, g.tracks.first().albumKey))
                                 }
                             }
@@ -3433,8 +3436,8 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                         androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             items(ownLists, key = { "own" + it.list.id }) { h ->
                                 val pl = h.list
-                                val cover = remember(pl.id, libRev) { pl.paths.firstNotNullOfOrNull { byPath[it]?.artKey } }
-                                SearchCover(cover, pl.name, "Your playlist · " + (h.holds ?: "${pl.paths.size} ${if (pl.paths.size == 1) "song" else "songs"}"), "Open playlist ${pl.name}") {
+                                val art = remember(pl.id, libRev) { com.ipodemu.library.SearchLayout.listArt(pl.paths.take(40).map { byPath[it]?.artKey }) }
+                                SearchCover(art.first(), pl.name, "Your playlist · " + (h.holds ?: "${pl.paths.size} ${if (pl.paths.size == 1) "song" else "songs"}"), "Open playlist ${pl.name}", shape = ResultShape.LIST, four = art) {
                                     searchFocus.clearFocus(); nav.push(Screen.Detail(DetailKind.USER, pl.id))
                                 }
                             }
@@ -3566,7 +3569,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.ArtistResults(
             androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(rows, key = { it.tracks.first().albumKey }) { g ->
                     val year = g.tracks.maxOf { it.year }
-                    SearchCover(g.artKey, g.name, (if (year > 0) "$year · " else "") + com.ipodemu.library.ArtistPage.kind(g), "Open album ${g.name}") { unfocus(); nav.push(Screen.Detail(DetailKind.ALBUM, g.tracks.first().albumKey)) }
+                    SearchCover(g.artKey, g.name, (if (year > 0) "$year · " else "") + com.ipodemu.library.ArtistPage.kind(g), "Open album ${g.name}", shape = ResultShape.ALBUM) { unfocus(); nav.push(Screen.Detail(DetailKind.ALBUM, g.tracks.first().albumKey)) }
                 }
             }
         }
@@ -3611,16 +3614,41 @@ private fun ListRow(lists: List<com.ipodemu.library.MadeLists.Summary>, nav: Pla
 private fun ListCard(m: com.ipodemu.library.MadeLists.Summary, app: com.ipodemu.App, nav: PlayerNav, unfocus: () -> Unit) {
     val cover = m.first?.let { f -> app.library.resolve(f.path ?: "", f.title to f.artist)?.artKey }
     val what = if (com.ipodemu.library.MadeLists.isOutside(m.id)) "playlist from ${com.ipodemu.library.MadeLists.source(m.id)}" else "playlist for you"
-    SearchCover(cover, m.name, m.subtitle, "${m.name}, $what. ${m.subtitle}", picture = m.picture) { unfocus(); nav.push(Screen.Made(m.id, m.name)) }
+    SearchCover(cover, m.name, m.subtitle, "${m.name}, $what. ${m.subtitle}", picture = m.picture, shape = ResultShape.LIST) { unfocus(); nav.push(Screen.Made(m.id, m.name)) }
+}
+
+/** Each kind of search result has its own shape (owner, 16 Dec, pick A: "make it pick pictures for playlists, albums and artists, each slightly different"): an
+ *  artist is a circle, an album a crisp square like its sleeve, a playlist its covers on a little stack of sheets. As the web's. */
+private enum class ResultShape { PLAIN, ALBUM, LIST }
+
+/** A playlist's picture: its covers, four as one ([SearchLayout.listArt]), on a little stack of sheets; an outside list's own [picture] when no song of it is here. */
+@Composable
+private fun ListPicture(art: List<String?>, picture: String?, size: androidx.compose.ui.unit.Dp) {
+    val sc = LocalScheme.current
+    val back = androidx.compose.ui.graphics.lerp(Kit.bg, sc.onBg, .18f); val front = androidx.compose.ui.graphics.lerp(Kit.bg, sc.onBg, .34f)
+    Box(Modifier.size(size).drawBehind {
+        val r = androidx.compose.ui.geometry.CornerRadius(14.dp.toPx())
+        drawRoundRect(back, androidx.compose.ui.geometry.Offset(this.size.width * .16f, 0f), androidx.compose.ui.geometry.Size(this.size.width * .68f, 40.dp.toPx()), r)
+        drawRoundRect(front, androidx.compose.ui.geometry.Offset(this.size.width * .08f, 5.dp.toPx()), androidx.compose.ui.geometry.Size(this.size.width * .84f, 40.dp.toPx()), r)
+    }.padding(top = 10.dp).clip(RoundedCornerShape(16.dp))) {
+        if (art.size == 4) Column(Modifier.fillMaxSize()) {
+            for (row in art.chunked(2)) Row(Modifier.fillMaxWidth().weight(1f)) { for (k in row) ArtImage(k, Modifier.weight(1f).fillMaxHeight(), thumb = true, corner = 0.dp) }
+        }
+        else if (art.first() == null && picture != null) RemoteArtImage(picture, Modifier.fillMaxSize(), corner = 16.dp)
+        else ArtImage(art.first(), Modifier.fillMaxSize(), corner = 16.dp)
+    }
 }
 
 /** A square cover with a title and a line under it, for the search rows. */
 @Composable
-private fun SearchCover(artKey: String?, title: String, sub: String, description: String, picture: String? = null, circle: Boolean = false, onClick: () -> Unit) {
+private fun SearchCover(artKey: String?, title: String, sub: String, description: String, picture: String? = null, circle: Boolean = false, shape: ResultShape = ResultShape.PLAIN,
+                        four: List<String?>? = null, onClick: () -> Unit) {
     // 112 wide (was 132): three fit across a phone, so a shelf shows more than one and a half (owner, 29 Nov: wasted space)
     Column(Modifier.width(112.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick).semantics { contentDescription = description }) {
         // an outside list the phone has none of the songs of shows its own picture; an artist is round
-        if (artKey == null && picture != null) RemoteArtImage(picture, Modifier.size(112.dp), corner = 10.dp) else ArtImage(artKey, Modifier.size(112.dp), corner = 10.dp, circle = circle)
+        val corner = if (shape == ResultShape.ALBUM) 6.dp else 10.dp
+        if (shape == ResultShape.LIST) ListPicture(four ?: listOf(artKey), picture, 112.dp)
+        else if (artKey == null && picture != null) RemoteArtImage(picture, Modifier.size(112.dp), corner = corner) else ArtImage(artKey, Modifier.size(112.dp), corner = corner, circle = circle)
         KitTxt(title, KitStyle.SMALL, ipod = 14f, modifier = Modifier.padding(top = 8.dp), weight = FontWeight.SemiBold, maxLines = 2)
         KitTxt(sub, KitStyle.SMALL, ipod = 12f, color = LocalScheme.current.onBgDim, maxLines = 1)
     }
@@ -3661,7 +3689,7 @@ private fun AlbumCard(a: WebCatalog.Album, owned: Boolean, status: DownloadStatu
     Column(Modifier.width(132.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onOpen)
         .semantics { contentDescription = "${a.cleanTitle}, ${a.kind} by ${a.artist}" + if (owned) ". In your library" else "" }) {
         Box {
-            RemoteArtImage(a.artUrl, Modifier.size(132.dp), corner = 10.dp)
+            RemoteArtImage(a.artUrl, Modifier.size(132.dp), corner = 6.dp)
             // 40 dp (it was 32): the one place on the card that downloads, so easy to hit and hard to miss for the cover's own tap
             Box(Modifier.align(Alignment.BottomEnd).padding(4.dp).height(40.dp).widthIn(min = 40.dp).clip(RoundedCornerShape(50))
                 .background(if (owned) Color(0xCC000000) else sc.accent).clickable(onClick = { onOpen() })
@@ -3796,8 +3824,9 @@ internal fun WebRow(title: String, subtitle: String, imageUrl: String?, owned: T
 
 /** The Top result when it is a playlist (owner, 26 Nov): the cover, the name, the song count and Play, in the same card as a song's. */
 @Composable
-private fun PlaylistResultCard(name: String, songs: Int, artKey: String?, onOpen: () -> Unit, onPlay: () -> Unit) {
+private fun PlaylistResultCard(name: String, songs: Int, art: List<String?>, onOpen: () -> Unit, onPlay: () -> Unit) {
     val sc = LocalScheme.current
+    val artKey = art.first()
     val cols = rememberCoverColours(artKey)
     val shape = RoundedCornerShape(24.dp)
     Column(
@@ -3808,7 +3837,7 @@ private fun PlaylistResultCard(name: String, songs: Int, artKey: String?, onOpen
             .semantics { contentDescription = "Top result: playlist $name, $songs ${if (songs == 1) "song" else "songs"}" },
     ) {
         Row(verticalAlignment = Alignment.Top) {
-            ArtImage(artKey, Modifier.size(116.dp).coverShadow(14.dp), corner = 14.dp)
+            ListPicture(art, null, 116.dp)
             Column(Modifier.weight(1f).padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Label("Playlist · Yours", color = sc.onBg.copy(alpha = .8f), maxLines = 2)
                 Title(name, maxLines = 3)
@@ -3856,7 +3885,7 @@ private fun BestResultCard(t: Track, onPlay: () -> Unit, onMore: () -> Unit, sho
             Column(Modifier.weight(1f).padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 MonoLabel("Top result", color = sc.onBg.copy(alpha = .8f))
                 SerifTitle(t.title, size = if (t.title.length > 22) 24f else 30f, maxLines = 2, italicWords = 0)
-                KitTxt(listOf(t.artist, shownAlbum ?: t.album).filter { it.isNotEmpty() }.joinToString(" · "), KitStyle.SMALL, ipod = 14f, color = sc.onBg.copy(alpha = .8f), maxLines = 1)
+                KitTxt(listOf(t.artist, shownAlbum ?: t.album).filter { it.isNotEmpty() }.joinToString(" · "), KitStyle.SMALL, ipod = 14f, color = sc.onBg.copy(alpha = .8f), maxLines = 2)
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -3897,7 +3926,7 @@ private fun CatalogTopCard(title: String, artist: String, artUrl: String?, line:
                 // "In your library" by the label too, as the web's top result (parity list, 11 Dec)
                 MonoLabel(if (owned) "Top result · In your library" else "Top result", color = sc.onBg.copy(alpha = .8f))
                 SerifTitle(title, size = if (title.length > 22) 24f else 30f, maxLines = 2, italicWords = 0)
-                KitTxt(artist, KitStyle.SMALL, ipod = 14f, color = sc.onBg.copy(alpha = .8f), maxLines = 1)
+                KitTxt(artist, KitStyle.SMALL, ipod = 14f, color = sc.onBg.copy(alpha = .8f), maxLines = 2)
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

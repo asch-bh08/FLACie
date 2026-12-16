@@ -392,7 +392,9 @@ private fun RecogniseResult(r: Recognise.Reply, clipStart: Long, onAgain: () -> 
     // the time since the clip began, ticking, so "Carry on from" is where the song is in the room now
     val now by produceState(SystemClock.elapsedRealtime()) { while (true) { delay(1000); value = SystemClock.elapsedRealtime() } }
     fun carryOn(h: Recognise.Hit, t: Track) {
-        app.player.playFrom(listOf(t), 0, Recognise.carryOnMs(h.atSec, SystemClock.elapsedRealtime() - clipStart, t.durationMs))
+        val at = Recognise.carryOnMs(h.atSec, SystemClock.elapsedRealtime() - clipStart, t.durationMs)
+        app.player.carriedOn = t.path to at
+        app.player.playFrom(listOf(t), 0, at)
         app.ui.requestNowPlaying(); onClose(true)
     }
     val found = r.found?.let { h -> track(h)?.let { h to it } }
@@ -400,6 +402,8 @@ private fun RecogniseResult(r: Recognise.Reply, clipStart: Long, onAgain: () -> 
     // Search (owner, 14 Dec: "when a song is found just auto play it straight away no asking or searching")
     LaunchedEffect(r) {
         if (view == Recognise.View.FOUND && found != null) carryOn(found.first, found.second)
+        // nothing at all: it just closes, with a word on why (owner, 15 Dec, 1q3: "if nothing just cancel")
+        else if (view == Recognise.View.NOT_FOUND && r.found?.title.isNullOrBlank()) { app.ui.say("No song found: not one of yours, or too quiet to hear."); onClose(false) }
         else if (view == Recognise.View.NOT_FOUND) r.found?.takeIf { it.title.isNotBlank() }?.let { h ->
             app.library.requestDownload(h.artist, h.title, "", 0L) { t -> app.player.play(listOf(t), 0); app.ui.requestNowPlaying() }
             onClose(false)

@@ -1,0 +1,135 @@
+// Live radio on the phone, end to end on the emulator (owner, 16 Dec: queue 1s7, 1t0, 1t9, 1u0, 1u8): a pretend station plays one of the library's songs, then
+// marked adverts, then another song. The phone must show each when it is HEARD, say "Ad break", cover it with a song of the library after the DJ's line, and come
+// back to the station. Started by run-android.ps1 -Driver radio-android.mjs, as dj-android.mjs; the FLACie Web it runs is .pub-dj (dotnet publish src/FLACie.Server).
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { requireMock } from './require-mock.mjs';
+import { requireEmulator, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, mediaSession, shot } from './adbui.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
+const PORT = Number(arg('port', 8297)) + 1, WEB = Number(arg('web', 5391)), VOICE = Number(arg('voice', 8093));
+// how long the voice takes to make a clip: Kokoro on the owner's server takes 1.5-4.5 s (owner, 7 Nov: lines were dropped while it worked)
+const VOICE_MS = Number(arg('voice-ms', 4500));
+setAdb(arg('adb', ''));
+const PKG = 'app.flacie';
+const MOCK = `http://127.0.0.1:${PORT}`, WEBURL = `http://127.0.0.1:${WEB}`;
+const TOKEN = { 'X-Emby-Token': 'mock-token', 'X-Jellyfin-Server': `http://10.0.2.2:${PORT}`, 'content-type': 'application/json' };
+const kids = [];
+const stopAll = () => { for (const k of kids) { try { k.kill('SIGKILL'); } catch { } } };
+process.on('exit', stopAll);
+const log = (...a) => console.error('[radio]', ...a);
+
+async function waitOk(url, tries = 150) { for (let i = 0; i < tries; i++) { try { if ((await fetch(url)).ok) return true; } catch { } await sleep(400); } return false; }
+
+async function main() {
+  // 1. the mock Jellyfin: 30 songs of 45 s, its shared profile naming the local FLACie Web
+  kids.push(spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '0.0.0.0', '--items', '30', '--wavsec', '45'], { stdio: 'ignore', windowsHide: true }));
+  if (!await waitOk(`${MOCK}/System/Info/Public`)) throw new Error('mock did not start');
+  await requireMock(MOCK);
+  const profile = { services: { flacieweb: { url: `http://10.0.2.2:${WEB}` } } };
+  await fetch(`${MOCK}/DisplayPreferences/ipodplayer?userId=x&client=ipodplayer`, { method: 'POST', headers: { 'content-type': 'application/json', 'X-Emby-Token': 'mock-token' }, body: JSON.stringify({ CustomPrefs: { 'ipodplayer.profile': JSON.stringify(profile) }, Client: 'ipodplayer' }) });
+
+  // 2. Kokoro's stand-in: every line is the same real clip, made as slowly as the real one
+  const clip = fs.readFileSync(path.join(here, 'dj-voice-sample.mp3'));
+  let said = 0;
+  const voice = http.createServer((req, res) => { req.resume(); req.on('end', () => setTimeout(() => { said++; res.writeHead(200, { 'content-type': 'audio/mpeg', 'content-length': clip.length }); res.end(clip); }, VOICE_MS)); }).listen(VOICE, '127.0.0.1');
+
+  // the station directory and one station: "icy" names in the sound, as Bauer's send them. 8 s of sound at once (real stations send a burst), then live
+  const STN = Number(arg('station', 5397)), tunes = [];
+  const list = [{ stationuuid: 'lab-ads', name: 'LAB DANCE UK: The biggest anthems 24/7 - London', url_resolved: `http://127.0.0.1:${STN}/live`, favicon: '', tags: 'dance', country: 'The United States Of America',
+    countrycode: 'US', language: 'english', codec: 'MP3', bitrate: 128, votes: 900, lastcheckok: 1 }];
+  const songs = await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=30`, { headers: { 'X-Emby-Token': 'mock-token' } })).json();
+  const named = (i) => { const x = songs.Items[i]; return { title: x.Name, artist: (x.Artists ?? [x.AlbumArtist])[0] }; };
+  const A = named(3), B = named(7); log('on air:', JSON.stringify(A), 'then adverts, then', JSON.stringify(B));
+  const RATE = 16000;   // bytes a second: 8 kHz, 16 bit, one channel
+  http.createServer((req, res) => {
+    if (!req.url.startsWith('/live')) { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(list)); }
+    const turn = tunes.push(Date.now()); log('tuned in, time', turn);
+    res.writeHead(200, { 'content-type': 'audio/wav', 'icy-metaint': String(RATE), 'icy-br': '128' });
+    const h = Buffer.alloc(44); h.write('RIFF', 0); h.writeUInt32LE(0x7ffffff0, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(8000, 24); h.writeUInt32LE(RATE, 28);
+    h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(0x7fffffd0, 40);
+    let sec = 0, pending = h;
+    const said = () => turn === 1 ? (sec <= 25 ? `StreamTitle='${A.artist} - ${A.title}';` : "StreamTitle='';adw_ad='true';") : `StreamTitle='${B.artist} - ${B.title}';`;
+    const one = () => { sec++; const tone = Buffer.alloc(RATE); for (let i = 0; i < RATE / 2; i++) tone.writeInt16LE(Math.round(4000 * Math.sin(i * 2 * Math.PI * 330 / 8000)), i * 2);
+      pending = Buffer.concat([pending, tone]);
+      while (pending.length >= RATE) { res.write(pending.subarray(0, RATE)); const t = Buffer.from(said()), n = Math.ceil(t.length / 16), m = Buffer.alloc(1 + n * 16); m[0] = n; t.copy(m, 1); res.write(m); pending = pending.subarray(RATE); } };
+    for (let i = 0; i < 8; i++) one();
+    const from = Date.now();   // by the clock: this process stands still while it reads the phone's screen
+    const t = setInterval(() => { if (res.destroyed || sec > 400) { clearInterval(t); return res.end(); } while (sec < 8 + (Date.now() - from) / 1000) one(); }, 250); req.on('close', () => clearInterval(t));
+  }).listen(STN, '127.0.0.1');
+
+  // 3. FLACie Web with the DJ: Kokoro's voice (no Cloudflare), its own data folder
+  const data = path.join(here, '.data-dj'); fs.rmSync(data, { recursive: true, force: true }); fs.mkdirSync(data, { recursive: true });
+  fs.writeFileSync(path.join(data, 'dj.json'), JSON.stringify({ Voice: 'kokoro:am_liam', AiLines: false, CapPercent: 50, Version: 2 }));
+  const web = spawn('dotnet', ['FLACie.Server.dll'], { cwd: path.join(here, '.pub-dj'), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env,
+    ASPNETCORE_URLS: `http://0.0.0.0:${WEB}`, FLACIE_JELLYFIN_URL: MOCK, FLACIE_JELLYFIN_INTERNAL_URL: MOCK, FLACIE_DATA: data, FLACIE_WEB_PLAYLISTS: 'off',
+    FLACIE_DOWNLOADS: 'off', FLACIE_RADIO_DIRECTORY: `http://127.0.0.1:${STN}`, FLACIE_KOKORO_URL: `http://127.0.0.1:${VOICE}`, Logging__LogLevel__Default: 'Information', 'Logging__LogLevel__Microsoft.AspNetCore.Hosting.Diagnostics': 'Information' } });
+  kids.push(web);
+  const webLog = []; web.stdout.on('data', (d) => webLog.push(String(d))); web.stderr.on('data', (d) => webLog.push(String(d)));
+  if (!await waitOk(`${WEBURL}/healthz`)) { log(webLog.join('').slice(-3000)); throw new Error('FLACie Web did not start'); }
+  // 4. the phone: signed in with Quick Connect (the profile brings FLACie Web), a song played
+  requireEmulator(); sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`);
+  sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
+  sh('logcat -c', { quiet: true });
+  sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
+  let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000);
+  tapNode(find(ui, 'Sign in with Jellyfin'));
+  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 30000, 1000);
+  const field = ui?.find((n) => /EditText/.test(n.cls));
+  // the field may hold a suggested address: cleared first, and typed again until it reads right (as v1-shots.mjs does)
+  const addr = `http://10.0.2.2:${PORT}`;
+  for (let i = 0; i < 4; i++) {
+    tapAt(field.cx, field.cy); await sleep(600); key('KEYCODE_MOVE_END'); key('--longpress KEYCODE_DEL'); await sleep(300);
+    for (let k = 0; k < 3; k++) key('KEYCODE_DEL ' + 'KEYCODE_DEL '.repeat(12));
+    typeText(addr); await sleep(1000);
+    if ((dump() || []).some((n) => /EditText/.test(n.cls) && n.text === addr)) break;
+  }
+  key('KEYCODE_BACK'); await sleep(800);
+  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000);
+  tapNode(find(ui, 'Sign in with Quick Connect'));
+  await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Jellyfin server') && !has(n, 'Signing in'), 60000, 1500);
+  const step = (n) => { try { shot(path.join(here, `radio-shot-${n}.png`)); } catch { } log('screen', n + ':', (dump() ?? []).map(label).filter(Boolean).slice(0, 25).join(' | ')); };
+  step('signed-in');
+  await sleep(15000);   // the library, the account sync (FLACie Web's address) and the DJ settings
+  // Search finds the station; a tap plays it
+  const nav = (dump() ?? []).find((x) => label(x).toLowerCase() === 'search' && x.cy >= 1900); if (nav) tapNode(nav); await sleep(2000);
+  const sb = await waitUi((n) => n.some((x) => /^Songs, albums/.test(label(x)) || /EditText/.test(x.cls)), 10000, 800);
+  const box = (sb ?? []).find((x) => /^Songs, albums/.test(label(x))) ?? (sb ?? []).find((x) => /EditText/.test(x.cls)); if (box) tapAt(box.cx, box.cy); await sleep(800);
+  typeText('lab dance'); await sleep(1000); key('KEYCODE_BACK');
+  const st = await waitUi((n) => n.some((x) => /LAB DANCE UK/.test(label(x)) && !/EditText/.test(x.cls)), 30000, 1500);
+  step('search');
+  tapNode(st.filter((x) => /LAB DANCE UK/.test(label(x)) && !/EditText/.test(x.cls))[0]);
+  // what the phone says is on, every half second, with how long since the station was tuned in
+  const seen = []; const t0 = Date.now(); let shots = new Set();
+  const opened = () => { const mini = (dump() ?? []).filter((n) => label(n) === A.title && n.cy > 1800).pop(); if (mini) { tapNode(mini); return true; } return false; };
+  let np = false;
+  while (Date.now() - t0 < 150000) {
+    const d = mediaSession().description ?? ''; const at = tunes[0] ? (Date.now() - tunes[0]) / 1000 : 0;
+    if (d && seen[seen.length - 1]?.d !== d) { seen.push({ at, d }); log(at.toFixed(1), d);
+      if (np) { await sleep(700); const k = 'np-' + seen.length; if (!shots.has(k)) { shots.add(k); step(k); } } }
+    if (!np && d.startsWith(A.title + ',')) { np = opened(); if (np) { await sleep(1500); step('np-song'); } }
+    if (tunes.length > 1 && d.startsWith(B.title + ',')) break;
+    await sleep(500);
+  }
+  await sleep(4000); step('np-back');
+  const lc = String(sh('logcat -d', { quiet: true }) ?? ''); fs.writeFileSync(path.join(here, 'radio-logcat.txt'), lc);
+  const diag = lc.split('\n').filter((l) => /FLACieDiag/.test(l)); console.log(diag.slice(-25).join('\n'));
+  voice.close(); stopAll();
+  const checks = []; const check = (name, pass, detail = '') => { checks.push(!!pass); log(`${pass ? 'PASS' : 'FAIL'} ${name}${detail ? ` (${detail})` : ''}`); };
+  const when = (f) => seen.find(f)?.at ?? -1;
+  const ad = when((x) => /^Ad break/.test(x.d)), song = when((x) => x.d.startsWith(A.title + ',') && x.d.includes('Lab') || x.d.startsWith(A.title + ',') && /LAB DANCE/.test(x.d));
+  const iAd = seen.findIndex((x) => /^Ad break/.test(x.d)); const after = iAd >= 0 ? seen.slice(iAd + 1) : [];
+  check('the song on air is shown', song >= 0, String(song));
+  check('"Ad break" is said when it is heard, not when the station sends it', ad > 24, `sent at 18 s (a burst ahead), heard from 25 s, said at ${ad.toFixed(1)} s`);
+  check('the DJ says so over the adverts', diag.some((l) => /ad break on/.test(l)) && diag.some((l) => /DJ's voice is playing/.test(l)));
+  check('one of your songs covers it', after.length > 0 && !/LAB DANCE|Ad break/.test(after[0].d), after[0]?.d ?? 'nothing');
+  check('the station comes back', tunes.length > 1 && after.some((x) => x.d.startsWith(B.title + ',') && /LAB DANCE/.test(x.d)), after.map((x) => x.d).join(' | '));
+  const failed = checks.filter((c) => !c).length; console.log(`radio: ${checks.length - failed} passed, ${failed} failed`);
+  process.exit(failed ? 1 : 0);
+}
+
+main().catch((e) => { console.error(e); stopAll(); process.exit(1); });

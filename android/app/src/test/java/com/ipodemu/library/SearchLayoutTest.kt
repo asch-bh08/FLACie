@@ -179,4 +179,22 @@ class SearchLayoutTest {
         assertEquals(1, SearchLayout.catalogTop("love is all around", null, listOf("Love Is All Around (Jk Donado Remix)", "Love Is All Around"), catalogArtists = listOf("jkdonado", "DJ BoBo")))
     @Test fun aRemixIsTheTopResultWhenTheSearchSaysRemix() =
         assertEquals(0, SearchLayout.catalogTop("love is all around remix", null, listOf("Love Is All Around (Jk Donado Remix)", "Love Is All Around"), catalogArtists = listOf("jkdonado", "DJ BoBo")))
+
+    // owner, 16 Dec: playlists have a picture of their own in search: four of their covers as one, never the same one twice (as the web)
+    @Test fun aPlaylistsPictureIsFourDifferentCoversOrJustTheFirst() {
+        assertEquals(listOf("a", "b", "c", "d"), SearchLayout.listArt(listOf("a", null, "a", "b", "c", "d", "e")))
+        assertEquals(listOf("a"), SearchLayout.listArt(listOf(null, "a", "b", "b")))
+        assertEquals(listOf<String?>(null), SearchLayout.listArt(emptyList()))
+    }
+
+    // owner, 15 Dec: a past search said "Nothing in your library matches" while that very song was being fetched (the web's OnTheirWay)
+    @Test fun aSongBeingFetchedIsFoundBeforeAnythingElse() {
+        fun s(artist: String, title: String) = WebCatalog.Song(artist, title, "", null, 0, 0, 0)
+        val luxury = s("Forest", "Luxury (My Honest Reaction) [Slowed & Reverb]"); val other = s("Azealia Banks", "Luxury")
+        assertEquals(listOf(luxury), SearchLayout.onTheirWay("luxury (my honest reaction) [slowed & reverb] forest", listOf(other, luxury), emptyList()))
+        assertEquals(listOf(luxury, other), SearchLayout.onTheirWay("luxury hon", listOf(luxury), listOf(other)))
+        assertEquals("once, not twice", listOf(other), SearchLayout.onTheirWay("luxury", listOf(other), listOf(other)))
+        assertEquals(listOf(other), SearchLayout.onTheirWay("banks", listOf(luxury), listOf(other)))
+        assertEquals(emptyList<WebCatalog.Song>(), SearchLayout.onTheirWay("", listOf(luxury), emptyList()))
+    }
 }

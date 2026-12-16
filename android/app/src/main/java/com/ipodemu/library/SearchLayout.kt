@@ -128,6 +128,21 @@ object SearchLayout {
     private val VERSION_LABEL = Regex("""[(\[\-]\s*[^()\[\]]*\b(remix|rmx|mix|edit|bootleg|rework|flip|vip|live|cover|acoustic|instrumental|karaoke|nightcore|sped\s*up|slowed)\b""", RegexOption.IGNORE_CASE)
 
     /** A remix, live take, edit, cover or sped-up copy, by the label in its title. */
+    /** The covers a playlist's picture is made of: four different ones as one square, else just its first (or none). */
+    fun listArt(songs: List<String?>): List<String?> = songs.filterNotNull().distinct().take(4).let { if (it.size == 4) it else listOf(it.firstOrNull()) }
+
+    /** A search's outside songs with those already on their way to the library ([coming]) that it names put first, each song once: a song being fetched is
+     *  never "nothing found" (owner, 15 Dec). */
+    fun onTheirWay(query: String, coming: List<WebCatalog.Song>, found: List<WebCatalog.Song>): List<WebCatalog.Song> {
+        fun words(s: String) = s.lowercase().replace("'", "").replace("’", "").split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+        val asked = words(query)
+        if (asked.isEmpty()) return found
+        val mine = coming.filter { c -> words(c.title + " " + c.artist).let { have -> asked.all { a -> have.any { it.startsWith(a) } } } }.distinctBy { copyKey(it.title, it.artist) }
+        if (mine.isEmpty()) return found
+        val keys = mine.mapTo(HashSet()) { copyKey(it.title, it.artist) }
+        return mine + found.filter { copyKey(it.title, it.artist) !in keys }
+    }
+
     fun isVersion(title: String) = VERSION_LABEL.containsMatchIn(title)
 
     /** The album a song first came out on, when the library's copy sits on a compilation (owner, 13 Dec, 1d1b; as the web's OriginalAlbum):

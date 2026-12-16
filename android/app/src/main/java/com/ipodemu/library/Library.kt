@@ -320,6 +320,9 @@ class Library(ctx: Context, val art: ArtCache) {
 
     /** Each request's latest status, by [songKey]/[albumKey], so every search row can show its own progress. */
     val downloads = java.util.concurrent.ConcurrentHashMap<String, DownloadStatus>()
+    private val asked = java.util.concurrent.ConcurrentHashMap<String, WebCatalog.Song>()
+    /** The songs being fetched right now, for Search: they are there at once, and play as they arrive. */
+    fun songsComing(): List<WebCatalog.Song> = asked.filter { (k, s) -> downloads[k]?.stage != DownloadStage.FAILED && findSong(s.title, s.artist) == null }.values.toList()
     /** Downloads in progress on this phone (with their story so far) and the log of finished ones, for the Downloads screen. */
     val runningDownloads = java.util.concurrent.ConcurrentHashMap<String, RunningDownload>()
     val downloadLog = DownloadLog(ctx)
@@ -451,6 +454,7 @@ class Library(ctx: Context, val art: ArtCache) {
         if (then != null) thenPlay[key] = then
         if (downloads[key]?.stage.let { it != null && it != DownloadStage.DONE && it != DownloadStage.FAILED }) return
         val label = "${title.ifBlank { album }} · $artist${if (hiRes) " (Hi-Res)" else ""}"
+        if (title.isNotBlank()) asked[key] = WebCatalog.Song(artist, title, album, artUrl, durationMs, 0, 0)
         runningDownloads[key] = RunningDownload(java.util.UUID.randomUUID().toString(), label, "Search", CoverLookup.key(artist, album, title))
         // the tag is there at once (before the job's first status): a row asked to download shows "Downloading · Starting..." immediately
         if (title.isNotBlank()) tags.onStatus(matchKey(title, artist), DownloadStatus(DownloadStage.REQUESTED, ""), System.currentTimeMillis())

@@ -796,12 +796,26 @@ private fun SleeveFrame(snap: PlayerSnap, t: Track, p: SleevePalette, side: Dp, 
     val app = LocalApp.current
     val shape by rememberWaveShape(t)
     Box {
-        CoverFrame(t.artKey, snap.playing, shape, p, side, pos, dur, scrub, compact, shared = true,
+        val carried = app.player.carriedOn?.takeIf { it.first == t.path }?.second
+        CoverFrame(t.artKey, snap.playing, shape, p, side, pos, dur, scrub, compact, shared = true, mark = carried,
             onSeek = { app.player.seekTo(it) }, onToggle = { app.player.toggle() }, onSkip = { app.player.skipBy(it) }, onFast = { app.player.holdFast(it) })
         // live radio: a LIVE tag on the cover (owner, 13 Dec)
         if (com.ipodemu.library.LiveRadio.isLive(t)) LiveTag(Modifier.align(Alignment.TopCenter).padding(top = 10.dp))
+        // where Listen picked the song up: said in words on the cover's foot (no height of its own, so nothing below moves); a press goes back there
+        if (carried != null) Row(
+            Modifier.align(Alignment.BottomCenter).padding(bottom = (if (compact) NowPlayingFit.COMPACT_BAND.dp else NowPlayingFit.normalBand(side.value).dp) + 12.dp)
+                .clip(RoundedCornerShape(10.dp)).background(Color(0xCC000000)).clickable(onClickLabel = "Go back there") { app.player.seekTo(carried) }
+                .heightIn(min = 40.dp).padding(horizontal = 12.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(Modifier.size(4.dp, 14.dp).clip(RoundedCornerShape(2.dp)).background(ListenGold))
+            SText("Carried on from Listen · %d:%02d".format(carried / 60_000, carried / 1000 % 60), size = 13f, weight = FontWeight.SemiBold, color = ListenGold)
+        }
     }
 }
+
+/** The place Listen carried a song on from, on the seek bar (the web's #ffc94d). */
+private val ListenGold = Color(0xFFFFC94D)
 
 /**
  * The frame and the cover inside it, for this phone's song ([SleeveFrame]) or another device's (the remote, whose loudness is not known here, so its
@@ -810,7 +824,7 @@ private fun SleeveFrame(snap: PlayerSnap, t: Track, p: SleevePalette, side: Dp, 
 @Composable
 private fun CoverFrame(
     artKey: String?, playing: Boolean, shape: IntArray?, p: SleevePalette, side: Dp, pos: State<Long>, dur: State<Long>, scrub: androidx.compose.runtime.MutableFloatState,
-    compact: Boolean, shared: Boolean, onSeek: (Long) -> Unit, onToggle: () -> Unit, onSkip: (Long) -> Unit, onFast: ((Boolean) -> Unit)? = null,
+    compact: Boolean, shared: Boolean, mark: Long? = null, onSeek: (Long) -> Unit, onToggle: () -> Unit, onSkip: (Long) -> Unit, onFast: ((Boolean) -> Unit)? = null,
 ) {
     // the gesture below outlives a recomposition, so it calls the newest lambdas (the remote's device report changes under it)
     val toggleNow by androidx.compose.runtime.rememberUpdatedState(onToggle)
@@ -911,11 +925,14 @@ private fun CoverFrame(
             val inset = 1.5.dp.toPx(); val minL = 3.dp.toPx()
             val on = p.main.value
             val upTo = played
+            // where Listen carried the song on from: three full-height gold bars, as the web
+            val gold = mark?.takeIf { dur.value > 0 }?.let { minOf(n - 1, (it.toFloat() / dur.value * n).toInt().coerceAtLeast(0)) } ?: -9
             for (i in 0 until n) {
+                val marked = kotlin.math.abs(i - gold) <= 1
                 val w = geo.walk((i + .5f) / n)
-                val len = max(minL, heights[i] * maxL)
+                val len = if (marked) maxL else max(minL, heights[i] * maxL)
                 val x = center.x + w[0]; val y = center.y + w[1]
-                drawLine(if (i < upTo) on else rest, Offset(x + w[2] * inset, y + w[3] * inset), Offset(x + w[2] * (len - inset), y + w[3] * (len - inset)), bw, StrokeCap.Round)
+                drawLine(if (marked) ListenGold else if (i < upTo) on else rest, Offset(x + w[2] * inset, y + w[3] * inset), Offset(x + w[2] * (len - inset), y + w[3] * (len - inset)), bw, StrokeCap.Round)
             }
         }
         // the cover, rounded, with a soft shadow; a tap on it is play / pause (handled above, so a press on the frame never reaches it)

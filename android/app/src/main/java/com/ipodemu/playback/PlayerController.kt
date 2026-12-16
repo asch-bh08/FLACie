@@ -1011,7 +1011,9 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 // looked at once the change is complete: this runs inside setMediaItems, before play() puts in the shuffle order, and the player's own
                 // order then often looked nearly over, so Autoplay added its songs to a playlist that had just started (owner, 6 Nov)
                 handler.post { checkQueueLow() }
-                (mediaItem?.localConfiguration?.tag as? Track)?.let { startedItem(it); if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) breakStarted(it) }
+                (mediaItem?.localConfiguration?.tag as? Track)?.let { startedItem(it); if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) breakStarted(it)
+                    // a station read ahead is ready already, so no READY comes to start asking what is on
+                    if (LiveRadio.isLive(it)) handler.post(onAirPoll) }
                 if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && (sleepMode == SleepMode.END_OF_TRACK || sleepMode == SleepMode.END_OF_ALBUM)) sleepFired()
                 reviewQuality(); adaptUpcoming(); schedulePrefetch(); freePlayed()
                 rememberPrevious(mediaItem)
@@ -1846,6 +1848,9 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             handler.postDelayed(this, 15_000L)
         }
     }
+    /** The song Listen found and where the music in the room had got to: Now Playing marks that place on the seek bar (owner, 15 Dec, 1q3; as the web). */
+    var carriedOn: Pair<String, Long>? = null
+
     /** This phone's own name on a station's stream (the web's LiveKey). */
     private val liveKey = java.util.UUID.randomUUID().toString().take(8)
 
@@ -1897,6 +1902,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 // the station is in the queue once again: the one before the break and the break's song go
                 val at = exo.currentMediaItemIndex
                 if (at >= 2 && trackAt(at - 2)?.path == station.path) { exo.removeMediaItems(at - 2, at); queueChanged() }
+                // opened afresh: the player had read the station ahead while the song played, so it would have gone on with the adverts just skipped
+                rejoinLive(exo.currentMediaItemIndex)
                 adWords?.second?.second?.let { if (it.clip != null) voice().say(it) else App.of(ctx).ui.say(it.text) }
             }
         }

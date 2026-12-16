@@ -23,13 +23,20 @@ class OfflineEntry(
     var ext: String = "",
     /** The song's size as the library knows it (before any download): small songs may come down on mobile data ([OfflineMath.okOnData]). */
     var sizeHint: Long = 0L,
+    /** What this copy was made at ([OfflineQuality]), 0 for the server's own file. Set as its download starts, then never changed. */
+    var kbps: Int = 0,
 ) {
     fun toTrack(): Track = Track(
         path = path, title = title, artist = artist, album = album, albumArtist = albumArtist, genre = genre, trackNo = trackNo, discNo = discNo,
         durationMs = durationMs, year = year, isMusic = true, artKey = artKey, mtime = addedMs, size = if (total > 0) total else bytes, source = TrackSource.JELLYFIN,
     )
 
-    val progress: Float get() = if (total > 0) (bytes.toFloat() / total).coerceIn(0f, 1f) else 0f
+    val progress: Float get() = when {
+        total > 0 -> (bytes.toFloat() / total).coerceIn(0f, 1f)
+        // the server gives no size for a converted copy: by the size it should come to
+        kbps > 0 && durationMs > 0 -> (bytes.toFloat() / OfflineQuality.bytes(kbps, durationMs)).coerceIn(0f, .99f)
+        else -> 0f
+    }
 }
 
 /**
@@ -94,7 +101,7 @@ class OfflineIndex {
         for (e in map.values) a.put(JSONObject()
             .put("k", e.key).put("p", e.path).put("ti", e.title).put("ar", e.artist).put("al", e.album).put("aa", e.albumArtist).put("g", e.genre)
             .put("d", e.durationMs).put("ak", e.artKey ?: "").put("tn", e.trackNo).put("dn", e.discNo).put("y", e.year)
-            .put("st", e.state.name).put("r", e.reason.name).put("b", e.bytes).put("t", e.total).put("ad", e.addedMs).put("er", e.error ?: "").put("x", e.ext).put("sh", e.sizeHint))
+            .put("st", e.state.name).put("r", e.reason.name).put("b", e.bytes).put("t", e.total).put("ad", e.addedMs).put("er", e.error ?: "").put("x", e.ext).put("sh", e.sizeHint).put("q", e.kbps))
         return JSONObject().put("v", VERSION).put("e", a).toString()
     }
 
@@ -115,7 +122,7 @@ class OfflineIndex {
                 val state = runCatching { OfflineState.valueOf(o.optString("st")) }.getOrDefault(OfflineState.QUEUED)
                 val reason = runCatching { OfflineReason.valueOf(o.optString("r")) }.getOrDefault(OfflineReason.MANUAL)
                 idx.map[key] = OfflineEntry(key, path, o.optString("ti"), o.optString("ar"), o.optString("al"), o.optString("aa"), o.optString("g"), o.optLong("d"),
-                    o.optString("ak").ifEmpty { null }, o.optInt("tn"), o.optInt("dn"), o.optInt("y"), state, reason, o.optLong("b"), o.optLong("t"), o.optLong("ad"), o.optString("er").ifEmpty { null }, o.optString("x"), o.optLong("sh"))
+                    o.optString("ak").ifEmpty { null }, o.optInt("tn"), o.optInt("dn"), o.optInt("y"), state, reason, o.optLong("b"), o.optLong("t"), o.optLong("ad"), o.optString("er").ifEmpty { null }, o.optString("x"), o.optLong("sh"), o.optInt("q"))
             }
             return idx
         }
@@ -191,8 +198,10 @@ object OfflineMath {
      * within the day's allowance. Playlists wait for Wi-Fi. (Owner, 3 Dec: a favourite sat at "waiting" on mobile data and stayed stuck after; "maybe
      * auto download on Wi-Fi or if it's small enough download on data".) A song whose size the library doesn't know waits.
      */
-    fun okOnData(e: OfflineEntry, usedTodayBytes: Long): Boolean =
-        e.reason != OfflineReason.PLAYLIST && e.sizeHint in 1..SMALL_ON_DATA && usedTodayBytes + (e.sizeHint - e.bytes).coerceAtLeast(0L) <= DATA_DAY_CAP
+    fun okOnData(e: OfflineEntry, usedTodayBytes: Long, kbps: Int = 0): Boolean {
+        val size = OfflineQuality.expect(kbps, e.sizeHint, e.durationMs)
+        return e.reason != OfflineReason.PLAYLIST && size in 1..SMALL_ON_DATA && usedTodayBytes + (size - e.bytes).coerceAtLeast(0L) <= DATA_DAY_CAP
+    }
 
     /** One downloaded album's share of the space: its name, artist, how many songs and bytes (finished downloads only). */
     data class AlbumUse(val album: String, val artist: String, val songs: Int, val bytes: Long, val paths: List<String>)
@@ -255,6 +264,7 @@ object OfflineMath {
     }
 
     /** The size to expect for a song whose size the server did not say: a typical lossless file is about 7 MB a minute; with no length, 40 MB. */
+    fun estimateBytes(t: Track, kbps: Int): Long = if (kbps > 0 && t.durationMs > 0) OfflineQuality.expect(kbps, t.size, t.durationMs) else estimateBytes(t)
     fun estimateBytes(t: Track): Long = if (t.size > 0) t.size else if (t.durationMs > 0) t.durationMs / 60_000L * 7_000_000L + 3_000_000L else 40_000_000L
 }
 
@@ -270,19 +280,19 @@ object AutoDownloadPlan {
      * Songs are added in the order given until the estimated total would pass the limit; a FAVORITE entry whose song is no longer a favourite is removed
      * (a MANUAL one never is). [freeBytes]: the space free on the phone now (null: not known); downloads stop [RESERVE_BYTES] short of filling it.
      */
-    fun plan(favorites: List<Track>, index: OfflineIndex, limitBytes: Long, freeBytes: Long? = null): Plan {
+    fun plan(favorites: List<Track>, index: OfflineIndex, limitBytes: Long, freeBytes: Long? = null, kbps: Int = 0): Plan {
         index.learn(favorites)
         val favKeys = favorites.mapTo(HashSet()) { t -> OfflineMath.keyOf(t.path).let { index[it]?.key ?: it } }
         val remove = index.entries.filter { it.reason == OfflineReason.FAVORITE && it.key !in favKeys }.map { it.key }
         // the favourites limit counts favourites only: the playlists kept offline filled it and no favourite came down for a week (owner, 14 Dec)
-        var used = index.entries.filter { it.key !in remove && (it.reason == OfflineReason.FAVORITE || it.key in favKeys) }.sumOf { if (it.total > 0) it.total else if (it.bytes > 0) it.bytes else OfflineMath.estimateBytes(it.toTrack()) }
+        var used = index.entries.filter { it.key !in remove && (it.reason == OfflineReason.FAVORITE || it.key in favKeys) }.sumOf { if (it.total > 0) it.total else if (it.bytes > 0) it.bytes else OfflineMath.estimateBytes(it.toTrack(), kbps) }
         val add = ArrayList<Track>()
         // what is still to come down of entries already queued takes from the free space too
-        var room = freeBytes?.let { it - RESERVE_BYTES - index.entries.filter { e -> e.state != OfflineState.DONE }.sumOf { e -> (OfflineMath.estimateBytes(e.toTrack()) - e.bytes).coerceAtLeast(0L) } }
+        var room = freeBytes?.let { it - RESERVE_BYTES - index.entries.filter { e -> e.state != OfflineState.DONE }.sumOf { e -> (OfflineMath.estimateBytes(e.toTrack(), kbps) - e.bytes).coerceAtLeast(0L) } }
         for (t in favorites) {
             if (t.source != TrackSource.JELLYFIN) continue
             if (index.has(OfflineMath.keyOf(t.path))) continue
-            val est = OfflineMath.estimateBytes(t)
+            val est = OfflineMath.estimateBytes(t, kbps)
             if (limitBytes > 0 && used + est > limitBytes) break
             if (room != null && est > room) break
             used += est; add += t

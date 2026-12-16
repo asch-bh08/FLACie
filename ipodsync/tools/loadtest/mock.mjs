@@ -23,6 +23,7 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import { spawn } from 'node:child_process';
 
 const arg = (name, def) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : (process.env[name.toUpperCase()] ?? def); };
 const PORT = Number(arg('port', 8196)), HOST = arg('host', '0.0.0.0'), N = Number(arg('items', 10000));
@@ -179,6 +180,12 @@ http.createServer(async (req, res) => {
   }
   let mm = /^\/Users\/u1\/Items\/([0-9a-f]{32})$/.exec(p);
   if (mm) { const s = songs.find((x) => x.Id === mm[1]); return s ? json(res, 200, sources(s)) : json(res, 404, {}); }
+  // Jellyfin's own conversion: a real Ogg Opus of the song's length at the bitrate asked for, sent without its size, as the real one does
+  if (/^\/Audio\/[^/]+\/universal/.test(p)) {
+    const it = songs.find((x) => x.Id === p.split('/')[2]), secs = Math.round((it?.RunTimeTicks ?? 1.2e9) / 1e7), k = Math.round(Number(q.get('AudioBitRate') || 128000) / 1000);
+    const ff = spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', `anoisesrc=d=${secs}:c=pink:a=0.2`, '-c:a', 'libopus', '-b:a', `${k}k`, '-f', 'opus', 'pipe:1'], { windowsHide: true });
+    res.writeHead(200, { 'Content-Type': 'audio/ogg' }); ff.stdout.pipe(res); req.on('close', () => ff.kill()); return;
+  }
   if (/^\/Audio\/[^/]+\/stream/.test(p)) {
     const r = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
     const from = r && r[1] !== '' ? +r[1] : 0, to = r && r[2] !== '' ? Math.min(+r[2], wav.length - 1) : wav.length - 1;

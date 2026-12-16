@@ -2436,7 +2436,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     /** Where [t] plays from now ([PlaySource]: its file when downloaded, the original stream, the conversion only when it must). */
     private fun sourceOf(t: Track): PlaySource.From {
         val own = ownAlacUri(t) != null
-        val transcode = needsTranscode(t)
+        // (a copy kept offline as Opus is one every phone can play, whatever the server's own file is)
+        val transcode = needsTranscode(t) && (App.of(ctx).offline.peek(t.path)?.let { it.kbps > 0 && it.state == com.ipodemu.library.offline.OfflineState.DONE } != true)
         // a song kept offline plays from its file (unless this phone needs the server to convert it): no network, no data used, no waiting
         val local = !own && !transcode && t.path !in freshPaths && App.of(ctx).offline.localFile(t) != null
         val opusPossible = prefs.accountUserId.isNotBlank() && com.ipodemu.library.JellyfinPaths.idOf(t.path) != null && t.path !in opusFailed

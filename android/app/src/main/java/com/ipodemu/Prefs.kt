@@ -155,6 +155,10 @@ class Prefs(ctx: Context) {
     var offlineLimitGb: Int
         get() = sp.getInt("offLimitGb", 0)
         set(v) = sp.edit().putInt("offLimitGb", v).apply()
+    /** How small downloads are kept: Opus at this many kbps, or 0 for the original file ([com.ipodemu.library.offline.OfflineQuality]). */
+    var offlineKbps: Int
+        get() = sp.getInt("offKbps", 0)
+        set(v) = sp.edit().putInt("offKbps", v).apply()
     /** Even out volume: songs are turned up or down by the gain Jellyfin measured for them (off by default). */
     var levelVolume: Boolean
         get() = sp.getBoolean("levelVol", false)

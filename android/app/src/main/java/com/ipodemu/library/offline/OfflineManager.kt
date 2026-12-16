@@ -177,7 +177,7 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
     fun syncFavorites(all: List<Track>) {
         if (!prefs.offlineAutoFavorites) return
         val favorites = follow(all)
-        val plan = synchronized(lock) { AutoDownloadPlan.plan(favorites, index, prefs.offlineLimitGb * 1_000_000_000L, freeBytes) }
+        val plan = synchronized(lock) { AutoDownloadPlan.plan(favorites, index, prefs.offlineLimitGb * 1_000_000_000L, freeBytes, prefs.offlineKbps) }
         for (k in plan.removeKeys) synchronized(lock) { index[k] }?.let { remove(it.path) }
         if (plan.add.isNotEmpty()) enqueue(plan.add, OfflineReason.FAVORITE)
     }
@@ -254,7 +254,7 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
                 val first = synchronized(lock) { index.next() } ?: break
                 val reason = waitReason()
                 // "Wi-Fi only" on mobile data: a small favourite or single song still comes down (within the day's allowance); playlists wait
-                val small = if (reason == WAIT_WIFI) synchronized(lock) { index.nextWhere { OfflineMath.okOnData(it, prefs.offlineDataToday()) } } else null
+                val small = if (reason == WAIT_WIFI) synchronized(lock) { index.nextWhere { OfflineMath.okOnData(it, prefs.offlineDataToday(), prefs.offlineKbps) } } else null
                 val onData = small != null
                 val e = small ?: first
                 val why: String? = if (onData) null else reason
@@ -330,10 +330,15 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
             synchronized(lock) { e.state = OfflineState.DOWNLOADING; save() }
             changed()
             val part = partFor(e)
-            val have = if (part.exists()) part.length() else 0L
+            var have = if (part.exists()) part.length() else 0L
+            // the quality picked now, for a song only starting; one part way down carries on as it began
+            if (have == 0L) e.kbps = if (prefs.accountUserId.isBlank()) 0 else OfflineQuality.fetch(prefs.offlineKbps, e.sizeHint, e.durationMs)
+            // a converted copy is made as it is sent and can't be carried on from the middle: from its start again
+            if (e.kbps > 0 && have > 0) { part.delete(); have = 0L }
             // a song saved under the server's older address is fetched from the server in use, with its sign-in: from the old address it went without
             // one, was refused, and failed every time, "Try again" too (owner, 2 Nov: 5 songs of a playlist never downloaded)
-            val url = com.ipodemu.library.JellyfinPaths.rebase(e.path, prefs.jellyfinUrl)
+            val own = com.ipodemu.library.JellyfinPaths.rebase(e.path, prefs.jellyfinUrl)
+            val url = if (e.kbps > 0) com.ipodemu.library.JellyfinPaths.opusUrl(own, prefs.accountUserId, prefs.deviceId, e.kbps * 1000) ?: own.also { e.kbps = 0 } else own
             val conn = URL(url).openConnection() as HttpURLConnection
             conn.connectTimeout = 10_000; conn.readTimeout = 30_000; conn.instanceFollowRedirects = true
             for ((k, v) in authFor(url)) conn.setRequestProperty(k, v)
@@ -374,10 +379,13 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
         finish(e, part, written, conn)
     }
 
+    private fun tailOf(f: File): ByteArray = java.io.RandomAccessFile(f, "r").use { r -> val n = minOf(r.length(), 70_000L).toInt(); ByteArray(n).also { r.seek(r.length() - n); r.readFully(it) } }
+
     private fun finish(e: OfflineEntry, part: File, bytes: Long, conn: HttpURLConnection) {
         if (e.ext.isEmpty()) e.ext = OfflineMath.extensionFor(conn.contentType, conn.getHeaderField("Content-Disposition"))
         val expected = if (e.total > 0) e.total else bytes
         if (part.length() != expected) throw IOException("incomplete (${part.length()} of $expected bytes)")
+        if (e.kbps > 0 && !OfflineQuality.whole(tailOf(part), e.durationMs)) { part.delete(); throw IOException("incomplete (the copy stopped early)") }
         val dest = fileFor(e)
         if (!part.renameTo(dest)) { dest.delete(); if (!part.renameTo(dest)) throw IOException("could not save the file") }
         synchronized(lock) {

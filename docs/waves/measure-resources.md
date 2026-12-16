@@ -69,3 +69,7 @@ only in the seek bar (lambda / derivedStateOf), update 4-10x a second. Tool to c
 | scrolling the list | | | **85% late** (117 / 300 ms) | **26% late (53 / 101 ms)** |
 So: idle CPU mostly down from 25-100% to ~4-10%, scrolling 3x smoother. Still to do: the remaining late frames at rest (AliveClock 30x/s,
 InfoPanel graphs, the 30% spike), scroll still above 16 ms, then confirm on the owner's real phone. Not released: needs smoke 29/29 + a beta.
+
+## AFTER the server memory fix (commit "Web server: lean memory mode", LIVE 11:55 d0424c50)
+flacie-web 2 minutes after start: 1.39 GB (was 3.37 GB in docker stats / 4.2 GB RSS). Re-check after a day of use; next step is the
+857 MB recognition index (memory-map it or load on demand).

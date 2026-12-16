@@ -38,7 +38,13 @@ screen layer redraws 60x a second even if its value changes 20x a second. Found:
 4. **PlayingBars** in the mini player (MiniDock.kt ~316): an infinite transition while playing: on screen on EVERY page, so the whole app
    redraws 60x/s during playback (the "list idle, playing = 25-93% CPU" result). Fix: draw the bars at ~12 fps (a step animation),
    or let the bars move only on the screen's own layer with graphicsLayer so the list doesn't recompose.
-5. Carousel sway (Carousel.kt ~83), DJ mic pulse, Widgets eq (Widgets.kt ~737), TinySpin: infinite while visible: check each stops off screen.
+5. CHECKED (16 Dec ~11:40):
+   - **Carousel sway (Carousel.kt ~83): BAD.** Infinite 4 s sway runs whenever the carousel is composed: no motion-off check, no pause when
+     Now Playing covers Home or nobody looks, so Home keeps asking for 60 frames/s forever. Fix: only while visible + Tweaks.motion, ~15 fps.
+   - **DJ mic pulse (DjMicUi.kt ~225): BAD.** The infinite transition is created on every mic button all the time and only READ while
+     listening, so it ticks every frame even when idle. Fix: create it inside `if (on)`.
+   - Widgets eq bars (Widgets.kt ~737): only while playing (like the mini-player bars, item 4): same fix (~12 fps steps).
+   - TinySpin (PlayerUi.kt ~571): only while something is loading: OK.
 Also check: the progress/position state: if it updates every frame and is read high in the tree, the whole screen recomposes; read it
 only in the seek bar (lambda / derivedStateOf), update 4-10x a second. Tool to confirm: Layout Inspector recomposition counts, or
 `adb shell dumpsys gfxinfo app.flacie framestats` before/after each fix (target: idle playing list < 5% CPU, < 5% janky frames).

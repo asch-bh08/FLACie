@@ -63,6 +63,15 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
     }
 
     public LiveRadio.Station? Known(string id) => known.GetValueOrDefault(id);
+    /// <summary>A station this account may play: one the directory gave since the start, or one it saved or has played before (after a restart
+    /// the directory has not been asked again yet: owner, 16 Dec, "radio not playing").</summary>
+    public LiveRadio.Station? Find(string user, string id)
+    {
+        if (Known(id) is { } k) return k;
+        var st = (Saved?.For(user) ?? []).FirstOrDefault(x => x.Id == id) ?? (Plays?.Top(user, 200) ?? []).FirstOrDefault(x => x.Id == id);
+        if (st is not null) known.TryAdd(st.Id, st);
+        return st;
+    }
 
     /// <summary>Each account's saved live stations (data/radio-saved). Set once at start.</summary>
     public SavedStations? Saved { get; set; }
@@ -317,7 +326,7 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
         app.MapPost("/api/radio/saved/{id}", async (HttpContext ctx, string id, bool on, SessionStore store, JellyfinClient jf, RadioService radio) =>
         {
             if (await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } s) return Results.Unauthorized();
-            var st = radio.Known(id) ?? radio.SavedFor(s).FirstOrDefault(x => x.Id == id);
+            var st = radio.Find(s.Id, id);
             if (st is null) return Results.NotFound();
             radio.SetSaved(s, st, on);
             return Results.NoContent();
@@ -333,7 +342,7 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
         {
             if (await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } who) { ctx.Response.StatusCode = 401; return; }
             // only an address the directory gave: this is never a way to fetch any page through the server
-            if (radio.Known(id) is not { } st) { ctx.Response.StatusCode = 404; return; }
+            if (radio.Find(who.Id, id) is not { } st) { ctx.Response.StatusCode = 404; return; }
             // a play, for Frequently played (a reconnect within half an hour is the same listen)
             try { radio.Plays?.Played(who.Id, st, DateTime.UtcNow); } catch (IOException) { }
             try

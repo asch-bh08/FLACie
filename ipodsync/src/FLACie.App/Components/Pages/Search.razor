@@ -597,6 +597,7 @@ else
         var asked = q;
         _ = Task.Delay(2500, cts.Token).ContinueWith(t => { if (!t.IsCanceled && q == asked) { Session.AddRecentSearch(asked); SaveProfile(); } }, TaskScheduler.Default);
         webBusy = true;
+        webSongs = WithComing(q, []);
         _ = SearchWeb(q, cts.Token);
         _ = LoadLists(q, cts.Token);
         _ = LoadStations(q, cts.Token);
@@ -658,6 +659,11 @@ else
         return [same, .. songs.Where(w => !ReferenceEquals(w, same) && SearchLayout.CopyKey(w.Title, w.Artist) != key)];
     }
 
+    /// <summary>[found] with the songs being fetched right now that the search names first: they are there at once, and play as they arrive.</summary>
+    List<CatalogSong> WithComing(string query, List<CatalogSong> found) =>
+        SearchLayout.OnTheirWay(query, Downloads.JobsOf(Session).Where(j => !j.IsAlbum && j.Title.Length > 0 && j.Stage != DownloadStage.Failed && Lib.Find(j.Title, j.Artist) is null)
+            .Select(j => new CatalogSong(j.Artist, j.Title, j.Album, j.ArtUrl, j.DurationMs, 0, 0)), found);
+
     async Task SearchWeb(string query, CancellationToken ct)
     {
         try
@@ -667,7 +673,7 @@ else
             var songs = await Catalog.SongsAsync(query, 20, ct);
             // what the library already has isn't offered again
             // (the library's own match index, not every song's key worked out again on each search)
-            webSongs = LinkFirst(songs.Where(s => Lib.Find(s.Title, s.Artist) is null).ToList());
+            webSongs = LinkFirst(WithComing(query, songs.Where(s => Lib.Find(s.Title, s.Artist) is null).ToList()));
             ResolveAhead(webSongs);
             askedSong = SearchLayout.AskedSong(query, Lib.Search(query, Session.SearchBoost()).Songs.FirstOrDefault()?.Title);
             var songsMs = t0.ElapsedMilliseconds;

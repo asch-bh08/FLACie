@@ -60,3 +60,12 @@ only in the seek bar (lambda / derivedStateOf), update 4-10x a second. Tool to c
   (serve pre-sized webp with long cache headers; the phone already asks for 240px webp), DJ asks 1-2 s (and wrong 4 of 6).
 - Next deeper step: server-side timing logs per request (ASP.NET request duration + Jellyfin call time) for one day, to split
   "FLACie slow" from "Jellyfin slow" from "network slow".
+
+## AFTER the first phone fix (commit "Phone: stop asking for 60 frames a second", 16 Dec ~11:50; same emulator + mock, same steps)
+| State | before: app CPU | after: app CPU | before: frames late (90th / 99th) | after |
+|---|---|---|---|---|
+| Now Playing, playing | 100, 7, 44, 4, 11% | **7, 4, 4, 10, 4%** | 97% (133 / 600 ms) | 94% of far fewer frames (200 / 500 ms) |
+| list, playing, nobody touching | 53, 38, 25, 93% | **118 (just after going back), 4, 7, 30, 4%** | 90% (65 / 400 ms) | 93% of fewer frames |
+| scrolling the list | | | **85% late** (117 / 300 ms) | **26% late (53 / 101 ms)** |
+So: idle CPU mostly down from 25-100% to ~4-10%, scrolling 3x smoother. Still to do: the remaining late frames at rest (AliveClock 30x/s,
+InfoPanel graphs, the 30% spike), scroll still above 16 ms, then confirm on the owner's real phone. Not released: needs smoke 29/29 + a beta.

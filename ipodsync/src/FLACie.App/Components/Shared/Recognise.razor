@@ -1,9 +1,10 @@
 @* "What's this song?" on the web (owner, 6 Dec; mockups L2 + R3, https://claude.ai/artifact/5xENjf1ffVs61A5UHisBAi): a button that listens for
    10 s (the mic, or a browser tab's sound), the level drawn live, then the answer full screen in the cover's colours: the exact song in the
-   library and where it was ("Carry on from 1:42"), the best guesses when nothing is sure, or, big and clear, "Not in your library". The
+   library opens in Now Playing, carried on from where the music was; the best guesses when nothing is sure; a word when nothing was found. The
    phone app has the same (player/Recognise). The server matches against the library's fingerprints (RecogniseService). *@
 @inherits UserComponent
 @inject IJSRuntime Js
+@inject Toasts Toast
 <button type="button" class="@Class" aria-label="What's this song?" title="What's this song?" @onclick="() => Open(false)"><Icon Name="wave" Size="@Size" /></button>
 @if (open)
 {
@@ -45,16 +46,6 @@
         }
         else if (error is { } e) { <p class="rec-big">@e</p><button type="button" class="k-btn primary" @onclick="() => Open(tab)">Try again</button> }
         else if (!ready) { <p class="rec-big">Still learning your library</p><p class="rec-sub">@done of @total songs so far. It does this once, in the background.</p> }
-        else if (Found is { } song)
-        {
-            <Cover ArtKey="@song.ArtKey" Class="rec-cover" Full="true" />
-            <h2 class="rec-title">@song.Title</h2><p class="rec-sub">@song.Artist</p>
-            <p class="rec-chip">From your library · heard at @Clock(at)</p>
-            <div class="rec-actions">
-                <button type="button" class="k-btn primary" @onclick="() => PlayAt(song, at)"><Icon Name="play" Size="20" /> Carry on from @Clock(at)</button>
-                <button type="button" class="k-btn" @onclick="() => PlayAt(song, 0)">Play from the start</button>
-            </div>
-        }
         else if (guesses.Count > 0)
         {
             <h2 class="rec-title">Best <i>guesses</i></h2>
@@ -105,7 +96,7 @@
     readonly List<RecogniseRounds.Go> goes = [];
     async Task Open(bool fromTab)
     {
-        open = true; focusBox = true; tab = fromTab; state = "listen"; hummed = null; humError = null; error = null; Found = null; outside = null; guesses.Clear(); levels.Clear(); ready = true; round = 1; goes.Clear();
+        open = true; focusBox = true; tab = fromTab; state = "listen"; hummed = null; humError = null; error = null; Found = null; outside = null; guesses.Clear(); levels.Clear(); ready = true; round = 1; heardFrom = null; goes.Clear();
         StateHasChanged();
         me ??= DotNetObjectReference.Create(this);
         // quick checks (owner, 7 Dec: "speed it up"): the browser keeps recording and asks every 2.5 s with what it has heard so far; each answer
@@ -125,10 +116,24 @@
         foreach (var g in a.Guesses) if (Session.FindByPath(g.Path) is { } gt) guesses.Add((gt, g.Sure, g.At));
         // "still learning" only when nothing at all came of it
         ready = a.Ready || Found is not null || guesses.Count > 0 || outside is not null;
-        if (Found is not null) outside = null;
+        // sure: straight into Now Playing, carrying on from where the music had got to; nothing at all: it just closes, with a word on why
+        // (owner, 15 Dec, 1q3: "just open a nowplaying if found it 100% ... if nothing just cancel")
+        if (Found is { } sure) { await CarryOn(sure, at + (heardFrom is { } hf ? (DateTime.UtcNow - hf).TotalSeconds : 0)); return; }
+        if (ready && guesses.Count == 0 && outside is null) { open = false; StateHasChanged(); Toast.Show("No song found: not one of yours, or too quiet to hear."); return; }
         // Shazam's name stopped the listening: it is the answer, not an earlier weak guess (review, 8 Dec)
-        else if (outside is not null) guesses.Clear();
+        if (outside is not null) guesses.Clear();
         StateHasChanged();
+    }
+
+    DateTime? heardFrom;   // when the recording began: a check's answer is where the song was then
+    async Task CarryOn(Track t, double seconds)
+    {
+        if (t.DurationMs > 0) seconds = Math.Min(seconds, Math.Max(0, t.DurationMs / 1000.0 - 5));
+        open = false; StateHasChanged();
+        Player.CarriedOn = (t.Path, seconds);
+        var start = PlayAt(t, seconds);
+        Player.RequestFullScreen();
+        await start;
     }
 
     List<(Track, int)>? hummed;
@@ -189,7 +194,7 @@
     /// <summary>Whether the listening was closed (the browser stops recording).</summary>
     [JSInvokable] public bool Stopped() => !open;
 
-    [JSInvokable] public Task Level(double v) { if (state == "hum") humTicks++; levels.Add(v); if (levels.Count > 40) levels.RemoveAt(0); if (levels.Count == 100) state = "check"; StateHasChanged(); return Task.CompletedTask; }
+    [JSInvokable] public Task Level(double v) { heardFrom ??= DateTime.UtcNow; if (state == "hum") humTicks++; levels.Add(v); if (levels.Count > 40) levels.RemoveAt(0); if (levels.Count == 100) state = "check"; StateHasChanged(); return Task.CompletedTask; }
 
     async Task PlayAt(Track t, double seconds)
     {

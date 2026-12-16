@@ -1451,13 +1451,15 @@ window.flacie = (() => {
         };
         hook(box, ringFrac); if (fcv && fbox) hook(fbox, frameFrac);
         const size = (c, dpr) => { const w = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } return [w, h]; };
+        // the place Listen carried the song on from (data-mark on the ring and the frame): three full-height gold bars
+        const marked = (el, i, n) => { const m = parseFloat(el?.dataset.mark); return m >= 0 && Math.abs(i - Math.min(n - 1, Math.floor(m * n))) <= 1; };
         const drawRing = (played, on, dpr) => {
             const [w, h] = size(cv, dpr), g = cv.getContext('2d'); if (!w || !h) return;
             const R = Math.min(w, h) / 2, n = 80, bw = Math.max(2 * dpr, R * .048), maxL = R * .27, minL = R * .05;
             g.clearRect(0, 0, w, h); g.save(); g.translate(w / 2, h / 2);
             for (let i = 0; i < n; i++) {
-                g.fillStyle = (i + .5) / n <= played ? on : 'rgba(244,239,230,.25)';
-                g.beginPath(); g.roundRect(-bw / 2, -R, bw, Math.max(minL, levelAt(i, n) * maxL), bw / 2); g.fill();
+                const mk = marked(box, i, n); g.fillStyle = mk ? '#ffc94d' : (i + .5) / n <= played ? on : 'rgba(244,239,230,.25)';
+                g.beginPath(); g.roundRect(-bw / 2, -R, bw, mk ? maxL : Math.max(minL, levelAt(i, n) * maxL), bw / 2); g.fill();
                 g.rotate(2 * Math.PI / n);
             }
             g.restore();
@@ -1467,15 +1469,15 @@ window.flacie = (() => {
             const G = frameGeo(), bw = 3, n = Math.max(60, Math.round(G.P / (bw * 3.4)));   // (owner, 10 Dec: the ring was busy: fewer bars with more air between them, the unplayed part quieter)
             g.clearRect(0, 0, w, h); g.save(); g.scale(dpr, dpr); g.translate(G.W / 2, G.W / 2); g.lineCap = 'round'; g.lineWidth = bw;
             for (let i = 0; i < n; i++) {
-                const [x, y, nx, ny] = G.walk((i + .5) / n), L = Math.max(4.5, levelAt(i, n) * G.L);   // (at least 4.5, so a silent song's bars are short dashes: from 1.5 to L - 1.5 a bar of 3 would be a zero-length line, which draws nothing)
-                g.strokeStyle = (i + .5) / n <= played ? on : 'rgba(244,239,230,.13)';
+                const mk = marked(fbox, i, n), [x, y, nx, ny] = G.walk((i + .5) / n), L = mk ? G.L : Math.max(4.5, levelAt(i, n) * G.L);   // (at least 4.5, so a silent song's bars are short dashes: from 1.5 to L - 1.5 a bar of 3 would be a zero-length line, which draws nothing)
+                g.strokeStyle = mk ? '#ffc94d' : (i + .5) / n <= played ? on : 'rgba(244,239,230,.13)';
                 g.beginPath(); g.moveTo(x + nx * 1.5, y + ny * 1.5); g.lineTo(x + nx * (L - 1.5), y + ny * (L - 1.5)); g.stroke();
             }
             g.restore();
         };
         const draw = (now) => {
             npWaveRaf = requestAnimationFrame(draw);
-            const frame = !!(fcv && fcv.offsetParent), key = (frame ? 'f' : 'r') + (frame ? fcv.clientWidth : cv.clientWidth);
+            const frame = !!(fcv && fcv.offsetParent), key = (frame ? 'f' : 'r') + (frame ? fcv.clientWidth : cv.clientWidth) + '|' + ((frame ? fbox : box)?.dataset.mark ?? '');
             if (document.hidden || drag === null && now - last < 250 && key === lastKey) return; last = now;
             const c = flacie.clock(), played = drag ?? (c[1] > 0 ? c[0] / c[1] : 0), dpr = devicePixelRatio || 1;
             if (key !== lastKey) { lastKey = key; lastPlayed = -1; }

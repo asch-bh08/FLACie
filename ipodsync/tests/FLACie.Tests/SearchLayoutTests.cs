@@ -152,4 +152,17 @@ public class SearchLayoutTests
     [InlineData("Heads Will Roll", "Heads Will Roll - Radio Edit")]
     public void A_different_version_is_its_own_song(string a, string b) =>
         Assert.NotEqual(SearchLayout.CopyKey(a, "Florence + The Machine"), SearchLayout.CopyKey(b, "Florence + The Machine"));
+
+    // owner, 15 Dec: a past search "luxury (my honest reaction) [slowed & reverb] forest" said "Nothing in your library matches" while that very song was being fetched
+    [Fact]
+    public void A_song_being_fetched_is_found_before_anything_else()
+    {
+        CatalogSong S(string artist, string title) => new(artist, title, "", null, 0, 0, 0);
+        var luxury = S("Forest", "Luxury (My Honest Reaction) [Slowed & Reverb]"); var other = S("Azealia Banks", "Luxury");
+        Assert.Equal([luxury], SearchLayout.OnTheirWay("luxury (my honest reaction) [slowed & reverb] forest", [other, luxury], []));
+        Assert.Equal([luxury, other], SearchLayout.OnTheirWay("luxury hon", [luxury], [other]));
+        Assert.Equal([other], SearchLayout.OnTheirWay("luxury", [other], [other]));                 // once, not twice
+        Assert.Equal([other], SearchLayout.OnTheirWay("banks", [luxury], [other]));
+        Assert.Empty(SearchLayout.OnTheirWay("", [luxury], []));
+    }
 }

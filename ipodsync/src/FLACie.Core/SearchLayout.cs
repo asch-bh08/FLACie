@@ -170,4 +170,17 @@ public static class SearchLayout
     /// aspect ratios or phone make the top result first"). Narrower than this, and on the phone, the Top result comes first, full width, then the rest.</summary>
     public const int SideBySideMinWidth = 900;
     public static bool SideBySide(int width) => width >= SideBySideMinWidth;
+
+    /// <summary>A search's outside songs with those already on their way to the library ([coming]) that it names put first, each song once: a song being
+    /// fetched is never "nothing found" (owner, 15 Dec).</summary>
+    public static List<CatalogSong> OnTheirWay(string query, IEnumerable<CatalogSong> coming, IReadOnlyList<CatalogSong> found)
+    {
+        static string[] Words(string s) => System.Text.RegularExpressions.Regex.Split(s.ToLowerInvariant().Replace("'", "").Replace("’", ""), @"[^\p{L}\p{N}]+").Where(w => w.Length > 0).ToArray();
+        var asked = Words(query);
+        if (asked.Length == 0) return found.ToList();
+        var mine = coming.Where(c => Words(c.Title + " " + c.Artist) is var have && asked.All(a => have.Any(h => h.StartsWith(a, StringComparison.Ordinal))))
+            .DistinctBy(c => CopyKey(c.Title, c.Artist)).ToList();
+        var keys = mine.Select(c => CopyKey(c.Title, c.Artist)).ToHashSet();
+        return [.. mine, .. found.Where(f => !keys.Contains(CopyKey(f.Title, f.Artist)))];
+    }
 }

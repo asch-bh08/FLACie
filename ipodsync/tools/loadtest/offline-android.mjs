@@ -1,0 +1,88 @@
+// Download quality (owner, 16 Dec, 1q9), on the emulator: "Space saver" picked in Settings, a song saved offline is fetched as a small Opus copy from the
+// mock's conversion, says so in Offline music, and plays from the phone with the server gone.
+// Started by run-android.ps1 -Driver offline-android.mjs (its sign-in is smoke-android.mjs's).
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession } from './adbui.mjs';
+import { requireMock } from './require-mock.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
+const PORT = Number(arg('port', 8296)), SHOTS = arg('shots', 'C:/wt/android-shots/offline');
+setAdb(arg('adb', ''));
+fs.mkdirSync(SHOTS, { recursive: true });
+const PKG = 'app.flacie', MOCK = `http://127.0.0.1:${PORT}`, DEVICE_MOCK = `http://10.0.2.2:${PORT}`;
+const mock = spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200'], { stdio: 'ignore', windowsHide: true });
+process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
+for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
+await fetch(`${MOCK}/__profile?name=fast`); await fetch(`${MOCK}/__reset`);
+
+const results = [];
+const check = (name, ok, info = '') => { results.push([name, ok]); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? '  (' + info + ')' : ''}`); };
+const done = () => { const f = results.filter((r) => !r[1]).length; console.log(`offline: ${results.length - f} passed, ${f} failed`); process.exit(f ? 1 : 0); };
+
+requireEmulator(); await requireMock(MOCK); sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`);
+sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
+sh(`pm revoke ${PKG} android.permission.READ_MEDIA_AUDIO`, { quiet: true });
+sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
+
+// sign in (smoke-android.mjs's steps)
+let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000);
+if (!ui) { check('login screen', false); shot(path.join(SHOTS, '0-nologin.png')); done(); }
+tapNode(find(ui, 'Sign in with Jellyfin'));
+ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 30000, 1000);
+const field = ui?.find((n) => /EditText/.test(n.cls));
+for (let i = 0; i < 4; i++) {
+  tapAt(field.cx, field.cy); await sleep(600); key('KEYCODE_MOVE_END'); key('--longpress KEYCODE_DEL'); await sleep(300);
+  for (let k = 0; k < 3; k++) key('KEYCODE_DEL ' + 'KEYCODE_DEL '.repeat(12));
+  typeText(DEVICE_MOCK); await sleep(1000);
+  if ((dump() || []).some((n) => /EditText/.test(n.cls) && n.text === DEVICE_MOCK)) break;
+}
+key('KEYCODE_BACK'); await sleep(800);
+ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000);
+tapNode(find(ui, 'Sign in with Quick Connect'));
+check('signed in', !!await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Jellyfin server') && !has(n, 'Signing in'), 60000, 1500));
+await sleep(5000);
+{ const u = dump(); const g = u && find(u, 'Got it'); if (g) { tapNode(g); await sleep(800); } }
+
+// a screen read now and then comes back empty on the emulator: read again until it has something
+const dumpSure = async () => { for (let i = 0; i < 5; i++) { const u = dump(); if (u && u.length > 5) return u; await sleep(800); } return dump() || []; };
+const tapNav = (name) => { const u = dump(); const n = u && u.find((x) => label(x).toLowerCase() === name.toLowerCase() && x.cy >= 2000); if (n) { tapNode(n); return true; } return false; };
+const isNp = (u) => !!u && (has(u, 'Lyrics') || has(u, 'Up next') || u.some((x) => /Close Now Playing|Collapse|Close player/.test(label(x))));
+const cover = (u) => u?.find((x) => /Open Now Playing\. Hold/.test(label(x)) || /Open Now Playing\. Hold/.test(x.desc || ''));
+// the bar (its Next button at the bottom), and putting it away: a swipe off the screen (owner, 7 Dec: the ✕ became a swipe)
+const hideBtn = (u) => u?.find((x) => label(x) === 'Next' && x.cy > 1500);
+const swipeAway = (b) => sh(`input swipe 250 ${b.cy} 1000 ${b.cy} 140`);
+async function playSong(nth) {
+  tapNav('Library'); await sleep(1800);
+  { const u = dump(); const chip = u && find(u, /^Songs$/); if (chip) { tapNode(chip); await sleep(2500); } }
+  for (let i = 0; i < 10; i++) { const u = dump(); const rows = (u || []).filter((n) => /^Song \d+$/.test(label(n)) && n.cy > 700 && n.cy < 1900); if (rows.length > nth) { tapAt(500, rows[nth].cy); break; } await sleep(1500); }
+  for (let i = 0; i < 80; i++) { if (mediaSession().state === 3) break; await sleep(150); }
+  await sleep(1500);
+}
+
+const snapAt = (name) => shot(path.join(SHOTS, name + '.png'));
+const scrollTo = async (re) => { for (let i = 0; i < 14; i++) { const u = await dumpSure(); const n = u.find((x) => re.test(label(x)) && x.cy > 300 && x.cy < 1950); if (n) return n; sh('input swipe 540 1600 540 900 300'); await sleep(900); } return null; };
+tapNav('Settings'); await sleep(2500);
+let row = await scrollTo(/^Download quality/);
+check('Settings has Download quality', !!row); snapAt('1-settings'); if (!row) done();
+tapNode(row); await sleep(1500); snapAt('2-choices');
+{ const u = await dumpSure(); const c = u.find((x) => label(x) === 'Space saver'); check('the choices, smallest first', !!c && has(u, 'Ultra space saver')); if (c) tapNode(c); await sleep(1500); snapAt('3-picked'); }
+tapNav('Library'); await sleep(1800);
+{ const u = await dumpSure(); const chip = find(u, /^Songs$/); if (chip) { tapNode(chip); await sleep(2500); } }
+{ const u = await dumpSure(); const more = u.find((x) => /^More/.test(x.desc || '') && x.cy > 1100 && x.cy < 1900); check('a song has a More', !!more); if (more) tapNode(more); await sleep(1500); }
+{ const s = await scrollTo(/^Save offline/); check('Save offline', !!s); if (s) tapNode(s); await sleep(6000); }
+const files = sh(`ls -l /sdcard/Android/data/${PKG}/files/offline`, { quiet: true }) || '';
+console.log('FLACieDiag files: ' + files.replace(/\s+/g, ' '));
+const size = Math.max(0, ...files.split('\n').map((l) => Number(l.trim().split(/\s+/)[4]) || 0));
+check('a small copy is on the phone', size > 300_000 && size < 4_000_000, size + ' bytes');
+tapNav('Settings'); await sleep(2000);
+row = await scrollTo(/^Offline music/); if (row) tapNode(row); await sleep(2500);
+{ let u = await dumpSure(); if (!u.some((x) => /Opus 64/.test(label(x)))) { await scrollTo(/Opus 64/); u = await dumpSure(); }
+  const r = u.find((x) => /Opus 64/.test(label(x))); check('its row says Opus 64', !!r); snapAt('4-offline-music');
+  mock.kill('SIGKILL'); await sleep(1500);
+  if (r) { tapAt(400, r.cy); for (let i = 0; i < 40; i++) { if (mediaSession().state === 3) break; await sleep(250); }
+    check('it plays with the server gone', mediaSession().state === 3); await sleep(1500); snapAt('5-playing'); } }
+done();

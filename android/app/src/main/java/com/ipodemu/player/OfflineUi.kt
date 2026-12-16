@@ -81,6 +81,12 @@ fun OfflineScreen(nav: PlayerNav) {
                     Card {
                         OfflineRow("Pause downloads", toggle = prefs.offlinePaused) { prefs.offlinePaused = !prefs.offlinePaused; tick++; if (!prefs.offlinePaused) m.kick() }
                         OfflineRow("Wi-Fi only", toggle = prefs.offlineWifiOnly) { prefs.offlineWifiOnly = !prefs.offlineWifiOnly; tick++; m.kick() }
+                        val quality = com.ipodemu.library.offline.OfflineQuality.of(prefs.offlineKbps)
+                        OfflineRow("Download quality", value = quality.label) {
+                            nav.sheet = SheetSpec("Download quality", "For songs saved from now on. Songs already on the phone stay as they are, even if the file on your server changes.",
+                                com.ipodemu.library.offline.OfflineQuality.entries.map { q -> SheetItem(q.label, if (q == quality) Glyph.CHECK else Glyph.DOWNLOAD, selected = q == quality, detail = "${q.says}, ${q.size}") {
+                                    prefs.offlineKbps = q.kbps; tick++; app.offlineSyncSoon() } })
+                        }
                         OfflineRow("Keep favourites offline", toggle = prefs.offlineAutoFavorites) { prefs.offlineAutoFavorites = !prefs.offlineAutoFavorites; tick++; app.offlineSyncSoon() }
                         FavouritesReadyLine()
                         OfflineRow("Favourites limit", value = if (prefs.offlineLimitGb == 0) "No limit" else "${prefs.offlineLimitGb} GB") {
@@ -307,7 +313,7 @@ private fun OfflineEntryRow(e: OfflineEntry, onPlay: () -> Unit, onRemove: () ->
         leading = { ArtImage(e.artKey, Modifier.size(44.dp), thumb = true, corner = 6.dp) },
         trailing = {
             val label = when (e.state) {
-                OfflineState.DONE -> OfflineMath.formatBytes(e.bytes)
+                OfflineState.DONE -> listOfNotNull(com.ipodemu.library.offline.OfflineQuality.mark(e.kbps), OfflineMath.formatBytes(e.bytes)).joinToString(" · ")
                 OfflineState.DOWNLOADING -> "${(e.progress * 100).toInt()} %"
                 OfflineState.QUEUED -> "Waiting"
                 OfflineState.FAILED -> "Failed"

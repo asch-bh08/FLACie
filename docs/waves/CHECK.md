@@ -14,11 +14,13 @@ Where: do (only the owner can), web, phone. Tick with [x] when the owner says it
 - [ ] **1s7** web | Radio shows the song you hear | The name should change when the song does, not early. Adverts say "Ad break".
 - [ ] **1t0** web | DJ at a radio ad break | It speaks first and uses a short station name.
 - [ ] **1q8** web | Stations in Search | Search a station name: stations sit right under the top result.
-- [ ] **1w1** web (live 21:49, reload) and phone (next beta) | Tap the chip, pull Now Playing down | The chip opens Now Playing; pulled down it lands as the bar. Dragging the chip does nothing.
+- [ ] **1w1** web (live 21:49, reload) and phone (b149.85) | Tap the chip, pull Now Playing down | The chip opens Now Playing; pulled down it lands as the bar. Dragging the chip does nothing.
 - [ ] **1o6** phone | Beta b149.84 | Less heat and battery use while playing, and the Dust visualiser. Say what feels slow.
 - [ ] **1n9** phone | Home greeting | Same font and size as "Pick up where you left off".
 - [ ] **1n7** phone | Lyrics use the whole space | They fade at the top and bottom with no empty band.
-- [ ] **PC disk** pc | C: is nearly full (about 2 GB free) | Say yes and the old release builds (about 4 GB in C:\FLACie-handoff) and leftover temp folders (about 6 GB) go.
+- [ ] **1q9** phone | Download quality, b149.85 | Settings, Playback, Download quality: pick a small one and save a song. Offline music says e.g. "Opus 64" and it plays with no signal.
+- [ ] **1p3** phone | Info with no signal, b149.85 | A song saved offline shows all its Info rows in aeroplane mode.
+- [ ] **1p8** phone | Fold open, b149.85 | Leave Now Playing on Lyrics, close it, open it: still on Lyrics.
 - [ ] **1t0** phone | Radio ad break, b149.84 | It says "Ad break", the DJ speaks first, one of your songs plays, the station comes back.
 - [ ] **1u3** phone | Pull Now Playing down, b149.84 | It shrinks into the bar with your finger; let go early and it springs back.
 - [ ] **1u1** phone | Menus and Search, b149.84 | Menus unroll from their button. Artists are round, albums square, playlists a little stack.

@@ -125,9 +125,9 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
             return NowOn(id) is { } n ? new(n.Artist, n.Title, NowArt(id), "song", null, null, false) : null;
         var ev = m.Url.Length > 0 && events.TryGetValue(m.Url, out var e) ? e : null;
         var kind = m.Ad ? "ad" : LiveTimeline.Kind(ev?.Type ?? "");
-        if (m.Raw.Length == 0 || kind is "ad" or "jingle" or "talk") return new("", "", null, m.Raw.Length == 0 && kind == "song" ? "" : kind, null, m.QuietFrom ?? m.Start, l.Said.AdNext);
+        if (m.Raw.Length == 0 || kind is "ad" or "jingle" or "talk") return new("", "", null, m.Raw.Length == 0 && kind == "song" ? "" : kind, null, m.QuietFrom ?? m.Start, l.Said.AdNext, l.Said.NextAfter(pos));
         var (artist, title, art) = Song(m.Raw);
-        return new(artist, title, art is { Length: > 0 } u ? Art.ExternalKey(u) : null, "song", m.Start ?? Start(id, l, ev), null, l.Said.AdNext);
+        return new(artist, title, art is { Length: > 0 } u ? Art.ExternalKey(u) : null, "song", m.Start ?? Start(id, l, ev), null, l.Said.AdNext, l.Said.NextAfter(pos));
     }
     // a name the stream sent as a song: the right way round and with its cover once either is known
     (string Artist, string Title, string? Art) Song(string raw)
@@ -376,8 +376,17 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
             // asked with the player's own name (p) and position: what it hears. on: song, ad, jingle, talk; songAt / quietAt: the second of its stream the song
             // began / the naming stopped
             if (pos is { } at && radio.Heard(who, id, p ?? "", at) is { } h)
-                return Results.Json(new { artist = h.Artist, title = h.Title, art = h.Art is { } hk ? "/art/" + hk : null, artUrl = h.Art is { } hu ? Art.ExternalUrl(hu) : null, on = h.On, songAt = h.SongAt, quietAt = h.QuietFrom });
+                return Results.Json(new { artist = h.Artist, title = h.Title, art = h.Art is { } hk ? "/art/" + hk : null, artUrl = h.Art is { } hu ? Art.ExternalUrl(hu) : null, on = h.On, songAt = h.SongAt, quietAt = h.QuietFrom, adNext = h.AdNext, nextAt = h.NextAt });
             return radio.NowOn(id) is { } n ? Results.Json(new { artist = n.Artist, title = n.Title, art = radio.NowArt(id) is { } k ? "/art/" + k : null, artUrl = radio.NowArtUrl(id) }) : Results.NoContent();
+        });
+        // the phone's ad break: the DJ's words over it and for the way back, with their clips (asked for now, so they are ready when the break is heard)
+        app.MapGet("/api/radio/live/{id}/break", async (HttpContext ctx, string id, string? title, string? artist, SessionStore store, JellyfinClient jf, RadioService radio) =>
+        {
+            if (await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } who) return Results.Unauthorized();
+            if (radio.Find(who.Id, id) is not { } st) return Results.NotFound();
+            if (title is not { Length: > 0 and <= 200 } || artist is not { Length: > 0 and <= 200 }) return Results.BadRequest();
+            string text = LiveRadio.BreakLine(st.Name, title, artist), back = LiveRadio.BackLine(st.Name);
+            return Results.Json(new { text, clip = AppHost.DjLine?.Invoke(text), back, backClip = AppHost.DjLine?.Invoke(back) });
         });
         app.MapGet("/api/radio/live/{id}", async (HttpContext ctx, string id, string? p, SessionStore store, JellyfinClient jf, RadioService radio, IHttpClientFactory hf, ILogger<RadioService> log) =>
         {

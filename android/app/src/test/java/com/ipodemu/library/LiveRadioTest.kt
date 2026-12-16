@@ -2,6 +2,7 @@ package com.ipodemu.library
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -138,6 +139,28 @@ class LiveRadioTest {
         assertEquals("Non-stop hits", s.title); assertEquals(t.artKey, s.artKey)
         assertEquals(t, LiveRadio.display(t, null))
         assertEquals("Capital London", LiveRadio.stationName(t))
+    }
+
+    @Test fun what_is_heard_comes_with_its_place_in_the_stream() {
+        val n = LiveRadio.parseNow("""{"artist":"MK","title":"Choice","on":"song","songAt":-12.5,"quietAt":null,"adNext":true,"nextAt":88.0}""")!!
+        assertEquals(-12.5, n.songAt!!, 0.0); assertNull(n.quietAt); assertTrue(n.adNext); assertEquals(88.0, n.nextAt!!, 0.0)
+    }
+
+    @Test fun adverts_are_said_as_an_ad_break_not_the_last_song() {
+        val t = LiveRadio.asTrack(LiveRadio.parse(json)[0], "https://web.example")
+        val n = LiveRadio.parseNow("""{"artist":"","title":"","on":"ad","quietAt":0.0}""")!!
+        val d = LiveRadio.display(t, n)
+        assertEquals("Ad break", d.title); assertEquals(t.artist, d.artist); assertEquals(t.artKey, d.artKey); assertEquals("Capital London", LiveRadio.stationName(d))
+        assertEquals("Presenter talking", n.copy(on = "talk").says); assertNull(n.copy(on = "").says)
+        assertEquals("nothing sure to say: the station", t, LiveRadio.display(t, n.copy(on = "")))
+        assertNull(LiveRadio.parseNow("""{"artist":"","title":""}"""))
+    }
+
+    @Test fun each_players_stream_has_its_own_name() {
+        val t = LiveRadio.asTrack(LiveRadio.parse(json)[0], "https://web.example")
+        assertEquals(t.path + "?p=ab12", LiveRadio.streamUrl(t.path, "ab12"))
+        assertEquals(LiveRadio.idOf(t.path), LiveRadio.idOf(LiveRadio.streamUrl(t.path, "ab12")))
+        assertEquals("straight from the station: as it is", "https://x.test/k", LiveRadio.streamUrl("https://x.test/k", "ab12"))
     }
 
     @Test fun a_song_on_air_you_have_shows_your_own_copys_cover() {

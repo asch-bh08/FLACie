@@ -848,7 +848,14 @@ internal fun thumbsDown(app: App, t: Track) {
     app.ui.say("“${t.title}” won't be picked for you again")
 }
 
-internal fun playlistPicker(app: App, nav: PlayerNav, t: Track): SheetSpec {
+internal fun playlistPicker(app: App, nav: PlayerNav, t0: Track): SheetSpec {
+    // on live radio it is the song on air that goes in (your copy, else it is fetched), never the station (owner, 16 Dec, 1t9; as the web)
+    var t = t0
+    if (com.ipodemu.library.LiveRadio.isLive(t0)) {
+        val on = app.player.onAir?.takeIf { app.player.onAirPath == t0.path && it.title.isNotBlank() && it.artist.isNotBlank() }
+            ?: return SheetSpec("Add to playlist", "The station hasn't named a song, so there's nothing to add yet.", emptyList())
+        t = app.library.findSong(on.title, on.artist) ?: catalogStub(app, on.artist, on.title, "", 0).also { app.library.requestDownload(on.artist, on.title, "", 0) }
+    }
     val ud = app.userData
     val items = ArrayList<SheetItem>()
     // on the kit (owner, 26 Nov: the old list was outdated): New playlist first, then each playlist as a list row with its cover and its size;

@@ -18,6 +18,13 @@ class LyricsTimingTest {
         assertEquals(-1500L, LyricsTiming.shift(l(compilation), l(single)))
     }
 
+    @Test fun aRadioSongJoinedPartWayThroughIsAtItsRightLine() {
+        // the song began 6 s before this phone tuned in: 1 s of listening is the song's 7th second, "Gold dust"
+        val on = LyricsTiming.onAir(LyricsProvider.parse(single, "LRCLIB")!!, -6_000L)
+        assertEquals("Gold dust", on.lines.last { it.timeMs <= 1_000L }.text)
+        assertEquals("Light it up", on.lines.last { it.timeMs <= 2_100L }.text)
+    }
+
     @Test fun tooFewLinesInCommonIsNoAnswer() {
         assertNull(LyricsTiming.shift(l(single), l("[00:01.00]Something else\n[00:02.00]Entirely\n[00:03.00]It's like gold dust")))
     }

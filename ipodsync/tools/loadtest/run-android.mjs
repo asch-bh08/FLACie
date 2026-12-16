@@ -366,12 +366,33 @@ async function scenarioNpMemory() {
   log(`np-memory: ${result.scenarios['np-memory'].pssMb} MB (first song ${sp.ms} ms)`);
 }
 
+// what the app costs when nobody touches it: its processor time over 12 s, in per cent of one core (1q4, "lighter")
+async function scenarioIdle() {
+  const out = {}; result.scenarios.idle = out;
+  const pid = () => sh(`pidof ${PKG}`, { quiet: true }).trim();
+  const ticks = () => { const p = sh(`cat /proc/${pid()}/stat`, { quiet: true }).replace(/^.*\) /, '').split(' '); return Number(p[11]) + Number(p[12]); };
+  const cost = async (name) => {
+    await sleep(6000); sh(`dumpsys gfxinfo ${PKG} reset`, { quiet: true });
+    const a = ticks(); await sleep(12000); const b = ticks();
+    out[name] = { cpuPct: +((b - a) / 12).toFixed(1), frames: Number(/Total frames rendered:\s*(\d+)/.exec(sh(`dumpsys gfxinfo ${PKG}`, { quiet: true }))?.[1] ?? -1), playing: mediaSession().state === 3 };
+    shot(path.join(SHOTS, `idle-${name}.png`)); log(`idle ${name}: ${JSON.stringify(out[name])}`);
+  };
+  const sp = await startSong(); out.started = sp.ok;
+  await cost('list-playing');
+  const bar = (dump() || []).filter((n) => /^(Pause|Play)$/.test(label(n))).sort((a, b) => b.cy - a.cy)[0];
+  tapAt(300, bar.cy); await cost('np-playing');
+  const info = find(dump() || [], /^(Visualisers?|Song info|Info)$/i);   // the moving graph: the Visualisers button
+  if (info) { tapNode(info); await cost('info-playing'); }
+  key('KEYCODE_MEDIA_PAUSE'); await cost(info ? 'info-paused' : 'np-paused');
+  key('KEYCODE_HOME'); await cost('background-paused');
+}
+
 async function main() {
   fs.mkdirSync(SHOTS, { recursive: true });
   try { result.versionName = /versionName=(\S+)/.exec(sh(`dumpsys package ${PKG}`, { quiet: true }))?.[1]; } catch { }
   sh('logcat -G 16M', { quiet: true });   // the gate logs a lot: keep a whole scenario in the buffer
   await startMock();
-  const table = { 'first-sync': scenarioFirstSync, scrolling: scenarioScrolling, 'skip-burst': scenarioSkipBurst, 'warm-start': scenarioWarmStart, 'kill-restore': scenarioKillRestore, covers: scenarioCovers, 'cold-start': scenarioColdStart, 'np-memory': scenarioNpMemory };
+  const table = { 'first-sync': scenarioFirstSync, scrolling: scenarioScrolling, idle: scenarioIdle, 'skip-burst': scenarioSkipBurst, 'warm-start': scenarioWarmStart, 'kill-restore': scenarioKillRestore, covers: scenarioCovers, 'cold-start': scenarioColdStart, 'np-memory': scenarioNpMemory };
   for (const name of SCEN) {
     if (!table[name]) continue;
     try { await table[name](); }

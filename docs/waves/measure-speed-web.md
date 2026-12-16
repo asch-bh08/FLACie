@@ -33,3 +33,17 @@ emulator (cold start, open song, skip). Then fix only what is over ~300 ms (page
 So on the web only Search and Radio are slow on the server side: fix those two first (cache the search index / station list, render then fill).
 The owner says the PHONE is the slowest: measure it next on the emulator (cold start, open song list, play, skip, search, Now Playing),
 with `adb shell am start -W` for cold start and logcat timings; that is prep step 2b for the next account.
+
+## Real site, small actions, 16 Dec ~10:55 UTC (owner's account, sound muted; the 8 test plays removed from their listen log after, backup /root/listen-backup-1216.jsonl on frank)
+| Action | ms |
+|---|---|
+| switch page in the app: Home, Library, Songs, Favourites, Playlists | 80-290 (fine) |
+| switch to Settings | 345 |
+| switch to Radio | 694 (slow) |
+| switch to Search with a query | 964 first time, 32 the second (slow first time) |
+| back to Home after Settings | 844 once (slow: Home rebuilds) |
+| covers (213 loaded) | median 374, 90% under 932, worst 1329 (slow) |
+| tap a song -> sound | 409 |
+| skip -> sound | 487, 487, 1700, 3103 (some songs slow: find which; likely big FLAC/Hi-Res start or a transcode) |
+SLOW LIST (web, to fix): covers (aim <150 ms: smaller sizes, cache headers, preload next), skips that take 1.7-3 s, first Search, Radio page,
+Home rebuild after some pages.

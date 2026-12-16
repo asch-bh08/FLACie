@@ -144,3 +144,9 @@ Never two accounts in C:\FLACie at once; hand off through the queue + newest HAN
 5. Agents that only read or run tests use Sonnet; planning and design stay on Opus. Never Haiku.
 6. Plan or mockup before building big items: rework is the costliest thing.
 7. While working run only the specs/tests for what changed; one full round before a beta or deploy. Small screenshots (scale 0.5).
+8. MEASURE FIRST (owner, 16 Dec): before any big item (1q4 speed, 1p7 animations, 1r1 recommendations, 1r0 search, 1l9 parity), a short measuring pass
+   writes docs/waves/measure-<item>.md: what is actually slow / missing / wrong, with numbers, and the list to build. Build only that list.
+   The measuring passes are cheap: run them on Sonnet, low effort, scripts doing the timing.
+9. MODEL + EFFORT per job: Opus (high effort) for planning, design, mockups and hard logic (DJ, recommendations, speed fixes). Sonnet for routine,
+   well-specified work that tests check (bug fixes with a failing test, scripts, phone/web matching, betas, measuring). Low effort for small fixes and
+   chores; set the session's effort to match the job. Never Haiku. One account at a time (owner: running two burns the weekly limits anyway).

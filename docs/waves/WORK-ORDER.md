@@ -5,9 +5,9 @@ Model: O = Opus, S = Sonnet. Size = % of a week, a guess (reviewed on a Pro acco
 
 | # | Item (old number, queue ids) | Watch for | Model | Size |
 |---|---|---|---|---|
-| 1 | Radio timing + "what's on" + drops, web (1, 2, 5; 1s7, 1u8, 1h4) | Keep a list of (seconds, name, kind) per connection, not just the latest name; adverts with an empty name are lost today; one 30 min listen covers all three, then fix the drops. Matching lyrics by sound (joining mid-song) is its own step | O | 9.5% |
-| 2 | Ad break: short name, DJ first (3; 1t0) | Starts on item 1's event | S | 1.5% |
-| 3 | Radio Info + half lyric line (4; 1s7b, 1u4) | Use the heard song | S | 1% |
+| 1 | Radio timing + "what's on" + drops, web (1, 2, 5; 1s7, 1u8, 1h4) | Keep a list of (seconds, name, kind) per connection, not just the latest name; adverts with an empty name are lost today; one 30 min listen covers all three, then fix the drops. Matching lyrics by sound (joining mid-song) is its own step. **16 Dec 15:10: timing + what's on DONE, LIVE (ab034c04); left: the 30 min listen + drops, lyrics by sound** | O | 9.5% (used about 1% so far) |
+| 2 | Ad break: short name, DJ first (3; 1t0) | **DONE with item 1, LIVE 15:10; not yet heard on a real ad break** | S | 1.5% (inside item 1's) |
+| 3 | Radio Info + half lyric line (4; 1s7b, 1u4) | **DONE 15:10, committed; ships as label radio-info** | S | 1% (used under 0.5%) |
 | 4 | Beta b149.83 with the phone CPU fix already committed (8) | First real ship-beta run: read its log; smoke 29/29 | S | 1.5% |
 | 5 | Small bugs: KISS DANCE unreachable + "no results" while fetching (1q8, 1q3); the 4 failed DJ asks (13a); offline favourites dropping (1q9a) | Tests first | O | 4% |
 | 6 | Web speed: Radio directory + first Search, covers, slow skips (9; 1q4) | Covers are ALREADY small webp and cached: find the real cause first | O | 3.5% |

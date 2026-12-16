@@ -349,4 +349,9 @@ test('tuning in during adverts says Ad break, then the song when it is heard', a
   await page.screenshot({ path: 'test-results/radio-ad-break.png' });
   await expect(page.locator('.np-live-song')).toHaveText('Velvet 2', { timeout: 60_000 });
   await page.screenshot({ path: 'test-results/radio-after-break.png' });
+  // Info: the song on air, then the station (owner, 16 Dec)
+  await page.getByRole('tab', { name: /^Info/ }).first().click();
+  await expect(page.locator('.kv-sec h4')).toHaveText(['Song on air', 'Station']);
+  await expect(page.locator('.kv-sec').first()).toContainText('Velvet 2');
+  await page.screenshot({ path: 'test-results/radio-info.png' });
 });

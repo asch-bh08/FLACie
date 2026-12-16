@@ -1514,3 +1514,10 @@ body.np-open .dj-bar { display: none; }
   .ls.panel-open .ls-side { overflow: hidden; }
   .ls.panel-open .ls-side > .ls-side-foot.ls-side-foot.ls-side-foot { flex: none; }
 }
+
+/* a line leaving the top of the lyrics fades away whole: the panel's own fade left half a line showing (owner, 16 Dec: "half a lyric line at the
+   top of lyrics left over") */
+@supports (animation-timeline: view()) {
+  .ls .ls-lyrics li { animation: ls-line-out linear both; animation-timeline: view(block 12% 0%); animation-range: exit 0% exit 45%; }
+  @keyframes ls-line-out { from { opacity: 1; } to { opacity: 0; } }
+}

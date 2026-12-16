@@ -25,6 +25,24 @@ else
             <div><b>@(stn is null ? "Live radio" : stn.Quality.Length > 0 ? stn.Quality : stn.Codec)</b><small>Live radio · on air now, the same moment on every device</small></div>
         </div>
         </div>
+        @* the song on air too, with what your own copy knows of it (owner, 16 Dec: "gimme the song info as well as the radio info") *@
+        @if (OnAir is { Title.Length: > 0 } air)
+        {
+            var own = Session?.Library.Find(air.Title, air.Artist);
+            <section class="kv-sec">
+                <h4>Song on air</h4>
+                <dl class="kv">
+                    <dt>Title</dt><dd>@(own?.Title ?? air.Title)</dd>
+                    @if ((own?.Artist ?? air.Artist) is { Length: > 0 } who) { <dt>Artist</dt><dd>@who</dd> }
+                    @if (own is { Album.Length: > 0 }) { <dt>Album</dt><dd>@own.Album</dd> }
+                    @if (own is { Year: > 0 }) { <dt>Year</dt><dd>@own.Year</dd> }
+                    @if (own is { Genre.Length: > 0 }) { <dt>Genre</dt><dd>@own.Genre</dd> }
+                    @if (own is { DurationMs: > 0 }) { <dt>Length</dt><dd>@Clock(own.DurationMs)</dd> }
+                    <dt>In your library</dt><dd>@(own is null ? "No" : "Yes")</dd>
+                    @if (LyricsSource is { Length: > 0 } airWords) { <dt>Lyrics</dt><dd>@airWords</dd> }
+                </dl>
+            </section>
+        }
         <section class="kv-sec">
             <h4>Station</h4>
             <dl class="kv">
@@ -161,6 +179,8 @@ else
 }
 @code {
     [Inject] Toasts Toast { get; set; } = default!;
+    /// <summary>On a live station: the song heard now (null while none is named).</summary>
+    [Parameter] public (string Artist, string Title)? OnAir { get; set; }
     [Parameter] public Track Track { get; set; } = default!;
     [Parameter] public MediaInfo? Info { get; set; }
     [Parameter] public bool Loading { get; set; }

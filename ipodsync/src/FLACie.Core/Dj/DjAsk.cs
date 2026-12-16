@@ -1,7 +1,7 @@
 namespace FLACie.Core;
 
 /// <summary>What the player does about something said to the DJ (docs/dj-ask-report.md). The server works it out; the players only carry it out.</summary>
-public enum DjAskDo { None, Play, UpNext, Next, Pause, Resume, VolumeUp, VolumeDown, DjOn, DjOff, AddToPlaylist, RemoveFromPlaylist, CreatePlaylist, Ask, Shuffle, RenamePlaylist, Reshuffle }
+public enum DjAskDo { None, Play, UpNext, Next, Pause, Resume, VolumeUp, VolumeDown, DjOn, DjOff, AddToPlaylist, RemoveFromPlaylist, CreatePlaylist, Ask, Shuffle, RenamePlaylist, Reshuffle, Favourite, Unfavourite, Repeat }
 
 /// <summary>
 /// One step of an answer (F9). [Paths] are the songs it is about; [Playlist] the playlist's name for the playlist steps; [Say] the question for
@@ -58,6 +58,10 @@ public interface IDjAskPlayer
     /// <summary>"Shuffle again": a new order for what comes after the song playing (it keeps playing); [fromStart]: a new order from the first song.</summary>
     Task ReshuffleAsync(bool fromStart) => ShuffleAsync(true);
     Task RenamePlaylistAsync(string playlist, string name) => Task.CompletedTask;
+    /// <summary>The songs get their heart ([on]) or lose it; one already so stays as it is.</summary>
+    Task FavouriteAsync(IReadOnlyList<string> paths, bool on) => Task.CompletedTask;
+    /// <summary>"all", "one" or "off".</summary>
+    Task RepeatAsync(string mode) => Task.CompletedTask;
 }
 
 public static class DjAskRunner
@@ -86,6 +90,8 @@ public static class DjAskRunner
             case DjAskDo.Shuffle: await p.ShuffleAsync(a.Shuffle); return true;
             case DjAskDo.Reshuffle: await p.ReshuffleAsync(a.Replace); return true;
             case DjAskDo.RenamePlaylist when a.Playlist is { Length: > 0 } pl && a.Title is { Length: > 0 } name: await p.RenamePlaylistAsync(pl, name); return true;
+            case DjAskDo.Favourite or DjAskDo.Unfavourite when a.Paths is { Count: > 0 } hearts: await p.FavouriteAsync(hearts, a.Do == DjAskDo.Favourite); return true;
+            case DjAskDo.Repeat: await p.RepeatAsync(a.Title ?? "all"); return true;
             case DjAskDo.Next: await p.NextAsync(); return true;
             case DjAskDo.Pause: await p.PauseAsync(); return true;
             case DjAskDo.Resume: await p.ResumeAsync(); return true;

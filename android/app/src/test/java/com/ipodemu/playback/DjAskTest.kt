@@ -20,6 +20,15 @@ class DjAskTest {
         override fun resume() { log += "resume" }
         override fun nudgeVolume(delta: Float) { volume = (volume + delta).coerceIn(0f, 1f) }
         override fun setDj(on: Boolean) { dj = on }
+        override fun favourite(list: List<String>, on: Boolean) { log += "fav $on $list" }
+        override fun setRepeat(mode: String) { log += "repeat $mode" }
+    }
+
+    @Test fun aWholeListIsHeartedThenPlayedOnRepeat() {
+        val p = Fake()
+        val a = DjAskAnswer.parse("""{"do":"play","say":"","intent":"Chain","steps":[{"do":"favourite","paths":["/a","/b","/zzz"]},{"do":"play","paths":["/a","/b"],"title":"Mix","shuffle":true},{"do":"repeat","title":"all"},{"do":"unfavourite","paths":["/a"]}]}""")
+        assertTrue(DjAskRunner.run(p, a))
+        assertEquals(listOf("fav true [/a, /b]", "play Mix 2 true", "repeat all", "fav false [/a]"), p.log)
     }
 
     @Test fun answersAreReadAndCarriedOut() {

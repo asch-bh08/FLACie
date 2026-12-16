@@ -493,6 +493,12 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
             ShuffleBook.Set(u.Account, changed.Rules);
             return changed.ShuffleOn is { } on ? new(DjAskDo.Shuffle, changed.Say, Shuffle: on, Intent: "ShuffleRule") : DjAskAnswer.Said(changed.Say, "ShuffleRule");
         }
+        // several things in one go: "... but not my favs, then fav them all, make a playlist and play it shuffled on repeat" (DjChain.cs)
+        if (await ChainAsync(u, text ?? "", current, recent, ct) is { } chain)
+        {
+            Contexts.For(u.Account).Asked(text ?? "", chain.Say, now());
+            return chain;
+        }
         if (ShuffleTailRx().Match(said) is { Success: true } tail && tail.Groups[1].Value.Trim() is { Length: > 0 } rest)
             return await Shuffled(rest);
         if (ShuffleHeadRx().Match(said) is { Success: true } head && head.Groups[1].Value.Trim() is { Length: > 0 } what && !Regex.IsMatch(what, @"^(?:my |the )?(?:library|everything|all|it|them|this)$"))

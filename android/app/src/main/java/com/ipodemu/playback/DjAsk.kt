@@ -11,7 +11,9 @@ enum class DjAskDo { NONE, SEARCH, PLAY, UPNEXT, NEXT, PAUSE, RESUME, VOLUMEUP, 
     /** The F9 steps: playlist edits (by the playlist's name), a question back, shuffle on or off. */
     ADDTOPLAYLIST, REMOVEFROMPLAYLIST, CREATEPLAYLIST, ASK, SHUFFLE, RENAMEPLAYLIST,
     /** "Shuffle again" (9 Dec): the same songs in a new order after the one playing; [replace]: from the first song. */
-    RESHUFFLE }
+    RESHUFFLE,
+    /** Several things in one go (16 Dec, 1r2): hearts for a whole list, and repeat ([DjAskStep.title] is "all", "one" or "off"). */
+    FAVOURITE, UNFAVOURITE, REPEAT }
 
 /** A song in an answer: the server's path, and its file, title, artist and album so this library can find its own copy (the album tells the live
  *  "Out of Space" from the album one, owner 9 Nov). */
@@ -97,6 +99,10 @@ interface DjAskPlayer<T> {
     /** Says [question] if the answer's own line did not (the mic then listens for the reply). */
     fun ask(question: String) {}
     fun setShuffle(on: Boolean) {}
+    /** The songs get their heart ([on]) or lose it; one already so stays as it is. */
+    fun favourite(list: List<T>, on: Boolean) {}
+    /** "all", "one" or "off". */
+    fun setRepeat(mode: String) {}
     fun reshuffle(fromStart: Boolean) { setShuffle(true) }
 }
 
@@ -126,6 +132,8 @@ object DjAskRunner {
             DjAskDo.ASK -> if (a.say.isBlank()) false else { p.ask(a.say); true }
             DjAskDo.SHUFFLE -> { p.setShuffle(a.shuffle); true }
             DjAskDo.RESHUFFLE -> { p.reshuffle(a.replace); true }
+            DjAskDo.FAVOURITE, DjAskDo.UNFAVOURITE -> found().takeIf { it.isNotEmpty() }?.let { p.favourite(it, a.doThis == DjAskDo.FAVOURITE); true } ?: false
+            DjAskDo.REPEAT -> { p.setRepeat(a.title); true }
             DjAskDo.NEXT -> { p.next(); true }
             DjAskDo.PAUSE -> { p.pause(); true }
             DjAskDo.RESUME -> { p.resume(); true }

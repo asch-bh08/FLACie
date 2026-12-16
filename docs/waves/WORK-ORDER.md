@@ -19,7 +19,7 @@ Model: O = Opus, S = Sonnet. Size = % of a week, a guess (reviewed on a Pro acco
 | 12 | Phone CPU round 2 (7) | Stop graphs when paused; don't cap them at 30 fps | S | 2% |
 | 13 | Phone motion + search look (11d, 12b) | Same as web | O | 6% |
 | 14 | Second phone beta | Smoke 29/29 | S | 0.75% |
-| 15 | DJ chained asks (13b; 1r2) | Agree 15-20 example sentences with the owner as the finish line | O | 7% |
+| 15 | DJ chained asks (13b; 1r2) | **16 Dec 19:25: DONE on web, ships as chain (DjChain.cs, 20 sentences as the finish line; favourite, unfavourite and repeat are new steps); the phone has the same steps, in b149.84 (used under 2%)** | O | 7% |
 | 16 | Frequently played, then recommendations, then imports (14; 1r1) | Measure + spec first; imports need the owner's sign-ins | O | 9% |
 | 17 | The rest, one at a time (15): phone Info (1p3), offline quality (1q9b), Dust + graphs (1r4, 1r5: mockup first), Make a version (1r6), phone/web gaps, 1p8 phone | Not the Jam on phone: its own project | S/O | 16% |
 | 18 | Hub (1r7) + setup guide (1q2) | **16 Dec 19:30: hub DONE, /hub.html on FLACie Web (server admins), ships as hub; left: setup guide (used under 1%)** | S | 3% |

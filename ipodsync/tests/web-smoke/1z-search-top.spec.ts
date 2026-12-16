@@ -204,8 +204,11 @@ test.describe.serial('the song asked for is the Top result', () => {
     const lists = page.getByRole('region', { name: 'Playlists' });
     await expect(lists.locator('.card', { hasText: '2026' })).toBeVisible();
     // owner, 11 Dec "hierarchy": the playlists come under the Top result (no halves), the first kind for a playlist's name
-    const tb = (await top.boundingBox())!, cb = (await lists.locator('.card').first().boundingBox())!;
-    expect(cb.y).toBeGreaterThanOrEqual(tb.y + tb.height - 2);
+    // (measured again if the page is just being taken over by its live copy, on a busy PC)
+    await expect(async () => {
+      const tb = (await top.boundingBox())!, cb = (await lists.locator('.card').first().boundingBox())!;
+      expect(cb.y).toBeGreaterThanOrEqual(tb.y + tb.height - 2);
+    }).toPass({ timeout: 10_000 });
     // narrow: the same Top result, first
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(400);

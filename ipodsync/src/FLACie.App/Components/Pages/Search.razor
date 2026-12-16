@@ -154,7 +154,7 @@ else
                 <div class="row-scroll">
                     @foreach (var a in webAlbums)
                     {
-                        <div class="card">
+                        <div class="card kind-album">
                             @* a tap on the cover or the names opens the album full screen first (its songs, Download album), as on the phone *@
                             <button type="button" class="card-open" aria-label="Open @a.CleanTitle" @onclick="() => { preSong = null; preAlbum = a; }"><Cover ArtKey="@(a.ArtUrl is null ? null : Art.ExternalKey(a.ArtUrl))" Class="square" /></button>
                             <span class="card-title">@a.CleanTitle</span>

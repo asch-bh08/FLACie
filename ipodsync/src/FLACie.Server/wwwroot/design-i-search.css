@@ -163,3 +163,21 @@
    step into its ⋯ menu instead of squeezing the words to a letter a line */
 .sr-mixed { container-type: inline-size; }
 @container (max-width: 440px) { .cat-row .cat-heart, .cat-row .k-plus, .cat-row .track-time { display: none; } }
+
+/* Each kind of result has its own shape (owner, 16 Dec, pick A: "make it pick pictures for playlists, albums and artists, each slightly different"):
+   an artist is a circle, an album a crisp square like its sleeve, a playlist its covers on a little stack of sheets */
+.row-scroll .card.kind-album .cover.square, .row-scroll .card.kind-album .cover.square img { border-radius: 6px; }
+.sr-listpic { position: relative; display: block; width: 100%; aspect-ratio: 1; padding-top: 10px; box-sizing: border-box; isolation: isolate; }
+.sr-listpic::before, .sr-listpic::after { content: ""; position: absolute; z-index: -1; height: 40px; border-radius: 14px 14px 0 0; background: color-mix(in srgb, var(--ink) 34%, var(--bg)); }
+.sr-listpic::before { top: 0; left: 16%; right: 16%; background: color-mix(in srgb, var(--ink) 18%, var(--bg)); }
+.sr-listpic::after { top: 5px; left: 8%; right: 8%; }
+.sr-listpic .cover.square { width: 100% !important; height: 100% !important; aspect-ratio: auto; border-radius: 18px; }
+.sr-listpic .cover.square img { border-radius: 18px; }
+.sr-listpic.four { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+.sr-listpic.four .cover.square, .sr-listpic.four .cover.square img { border-radius: 0; box-shadow: none; transform: none !important; }
+.sr-listpic.four .cover:nth-child(1), .sr-listpic.four .cover:nth-child(1) img { border-top-left-radius: 18px; }
+.sr-listpic.four .cover:nth-child(2), .sr-listpic.four .cover:nth-child(2) img { border-top-right-radius: 18px; }
+.sr-listpic.four .cover:nth-child(3), .sr-listpic.four .cover:nth-child(3) img { border-bottom-left-radius: 18px; }
+.sr-listpic.four .cover:nth-child(4), .sr-listpic.four .cover:nth-child(4) img { border-bottom-right-radius: 18px; }
+/* on the narrowest phones the songs lose their "Song" tag (the heading says it): it ran under the FLAC badge */
+@media (max-width: 380px) { .sr-section[aria-label="Songs"] .track .kind-tag { display: none; } }

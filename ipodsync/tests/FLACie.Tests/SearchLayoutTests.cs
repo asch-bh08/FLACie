@@ -165,4 +165,12 @@ public class SearchLayoutTests
         Assert.Equal([other], SearchLayout.OnTheirWay("banks", [luxury], [other]));
         Assert.Empty(SearchLayout.OnTheirWay("", [luxury], []));
     }
+
+    // owner, 16 Dec: playlists have a picture of their own in search: four of their covers as one, never the same one twice
+    [Fact] public void A_playlists_picture_is_four_different_covers_or_just_the_first()
+    {
+        Assert.Equal(new[] { "a", "b", "c", "d" }, SearchLayout.ListArt(["a", null, "a", "b", "c", "d", "e"]));
+        Assert.Equal(new[] { "a" }, SearchLayout.ListArt([null, "a", "b", "b"]));
+        Assert.Equal(new string?[] { null }, SearchLayout.ListArt([]));
+    }
 }

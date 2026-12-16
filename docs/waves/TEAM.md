@@ -150,3 +150,5 @@ Never two accounts in C:\FLACie at once; hand off through the queue + newest HAN
 9. MODEL + EFFORT per job: Opus (high effort) for planning, design, mockups and hard logic (DJ, recommendations, speed fixes). Sonnet for routine,
    well-specified work that tests check (bug fixes with a failing test, scripts, phone/web matching, betas, measuring). Low effort for small fixes and
    chores; set the session's effort to match the job. Never Haiku. One account at a time (owner: running two burns the weekly limits anyway).
+10. START HERE (16 Dec): `bash C:/FLACie-handoff/pickup.sh`, then docs/waves/WORK-ORDER.md top to bottom. Each item already names its files,
+    cause, first test, model (O/S) and effort: don't re-investigate. Set the session model/effort per item before starting it.

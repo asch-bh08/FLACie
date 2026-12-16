@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chip to Now Playing</title>
+<meta name="claude:search" content="A picker page for a music app's design: three ways to pull the full player open from the small song chip at the top right, and to push it back up into the chip. Each demo is a phone you can drag with a finger or mouse, or play with a button. Dark teal with orange.">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter+Tight:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#102a2e;--deep:#0b1f22;--card:#16383d;--line:#235057;--ink:#eef3f1;--dim:#a9c1be;--acc:#e8693c;--teal:#1f5d63}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Inter Tight",system-ui,sans-serif;overflow-x:clip}
+h1{font:400 clamp(34px,6vw,52px)/1.05 "Instrument Serif",serif;margin:0 0 10px}
+.wrap{max-width:1240px;margin:0 auto;padding:28px 18px 40px}
+.lead{color:var(--dim);max-width:66ch;margin:0 0 24px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:18px}
+.opt{background:var(--card);border-radius:22px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.opt h2{margin:0;font-size:20px;line-height:1.2}.opt p{margin:0;color:var(--dim);flex:1}
+.phone{position:relative;width:100%;max-width:340px;height:620px;margin:0 auto;border-radius:34px;background:var(--deep);overflow:hidden;border:1px solid var(--line);user-select:none}
+.home{padding:64px 16px 0;transform-origin:50% 40%}
+.home b{font:400 30px "Instrument Serif",serif;display:block;margin-bottom:10px}
+.row{display:flex;gap:12px;align-items:center;padding:8px 0}.row i{width:44px;height:44px;border-radius:10px;flex:none}
+.row span{line-height:1.25}.row small,.bar small{color:var(--dim);display:block}
+.chip{position:absolute;right:14px;top:14px;height:42px;width:148px;touch-action:none;cursor:grab;z-index:3}
+.bar{position:absolute;left:10px;right:10px;bottom:12px;height:62px;border-radius:18px;background:var(--teal);z-index:2;padding:8px 8px 8px 64px;line-height:1.3;display:none}
+.np{position:absolute;z-index:4;overflow:hidden;background:linear-gradient(170deg,#2a6c73,#0d2326 75%);touch-action:none;cursor:grab}
+.art{position:absolute;background:radial-gradient(circle at 70% 25%,#ffd9a8 0 12%,transparent 13%),linear-gradient(160deg,#e8693c 0 48%,#7d2c4a 49%);z-index:1}
+.small{position:absolute;left:48px;top:0;line-height:42px;white-space:nowrap;font-size:14px;font-weight:600}
+.big{position:absolute;left:0;right:0;bottom:0;padding:0 24px 26px;pointer-events:none}
+.big b{font:400 36px/1.05 "Instrument Serif",serif;display:block}.big span{color:var(--dim)}
+.track{height:4px;border-radius:2px;background:#ffffff2e;margin:18px 0}.track i{display:block;width:34%;height:4px;border-radius:2px;background:var(--acc)}
+.keys{display:flex;justify-content:center;gap:12px}.keys i{width:64px;height:52px;border-radius:16px;background:#ffffff1c;display:grid;place-items:center}
+.keys i:nth-child(2){width:84px;background:var(--acc)}.keys svg{width:22px;fill:#fff}
+button{font:600 16px "Inter Tight",system-ui,sans-serif;min-height:46px;border:0;border-radius:14px;background:var(--acc);color:#1b0d06;padding:0 16px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.pick{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}.pick input{width:22px;height:22px;accent-color:var(--acc)}
+.state{min-height:24px;text-align:center;color:var(--dim);font-size:15px}
+.say{background:var(--card);border-radius:18px;padding:14px;margin-top:20px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}.say output{flex:1;font-weight:600}
+</style></head><body><div class="wrap">
+<h1>Pull Now Playing out of the chip</h1>
+<p class="lead">The song's chip sits at the top right when the bar is tucked away. Drag the chip in each phone, then drag the big player up to send it back. Or press Play it. A sample song, not your library.</p>
+<div class="grid" id="opts"></div>
+<div class="say"><output id="out">No pick yet</output><button id="copy">Copy pick</button></div>
+</div>
+<script>{
+const O=[['A','One pull, two stops','A short pull brings the bar back, as it does now. Keep pulling and the bar carries on growing into Now Playing. Nothing you use today changes.'],
+['B','Straight to Now Playing','Any pull opens Now Playing, growing out of the chip with your finger. The bar then comes back from More, not from a pull.'],
+['C','Two directions','Straight down brings the bar back, as it does now. Pull down and to the left, toward the middle, and Now Playing opens.']];
+const C=['#2f8f83','#c9a227','#5a4fcf','#d24d7a','#3d7bd9','#8fbf4f'],S=[['Golden Hour','Nora Field'],['Night Bus','The Lanterns'],['Saltwater','Iris Cole'],['Paper Planes','June and Co'],['Slow Motion','Halden'],['Afterglow','Mira Stone']];
+const ic=p=>`<i><svg viewBox="0 0 24 24"><path d="${p}"/></svg></i>`;
+opts.innerHTML=O.map(([k,t,d])=>`<div class="opt"><h2>${k}. ${t}</h2><p>${d}</p><div class="phone" data-k="${k}"><div class="home"><b>Good evening</b>${S.map((s,i)=>`<div class="row"><i style="background:linear-gradient(135deg,${C[i]},${C[(i+2)%6]})"></i><span>${s[0]}<small>${s[1]}</small></span></div>`).join('')}</div><div class="bar"><b>Choice</b><small>MK ft. Kareen Lomax</small></div><div class="np"><div class="art"></div><div class="small">Choice · MK</div><div class="big"><b>Choice</b><span>MK ft. Kareen Lomax</span><div class="track"><i></i></div><div class="keys">${ic('M6 5h2v14H6zM19 5v14l-10-7z')}${ic('M7 5h4v14H7zM13 5h4v14h-4z')}${ic('M16 5h2v14h-2zM5 5v14l10-7z')}</div></div></div><div class="chip" aria-hidden="true"></div></div><div class="state" aria-live="polite">The chip is at the top right</div><button data-play="${k}">Play it</button><label class="pick"><input type="radio" name="p" value="${k}" id="pick${k}"> Pick ${k}</label></div>`).join('');
+const mix=(a,b,t)=>a+(b-a)*t,cl=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const bounce=k=>1+2.2*(k-1)**3+1.2*(k-1)**2;
+const run={};
+for(const ph of document.querySelectorAll('.phone')){
+ const k=ph.dataset.k,q=s=>ph.querySelector(s),np=q('.np'),art=q('.art'),sm=q('.small'),big=q('.big'),bar=q('.bar'),chip=q('.chip'),home=q('.home'),say=ph.parentNode.querySelector('.state');
+ // where things are: 0 chip, 1 bar, 2 the whole screen. The player is drawn between any two of them
+ let at=0,raf=0;
+ const box=()=>{const W=ph.clientWidth,H=ph.clientHeight,a=W-64;return [{x:W-162,y:14,w:148,h:42,r:21,ax:6,ay:6,a:30,ar:15,s:1,b:0,d:0},{x:10,y:H-74,w:W-20,h:62,r:18,ax:8,ay:8,a:46,ar:11,s:0,b:0,d:0},{x:0,y:0,w:W,h:H,r:34,ax:32,ay:70,a:a,ar:20,s:0,b:1,d:1}]};
+ const draw=(f,t,p)=>{const B=box(),a=B[f],b=B[t],m=n=>mix(a[n],b[n],p);
+  np.style.cssText=`left:${m('x')}px;top:${m('y')}px;width:${m('w')}px;height:${Math.max(30,m('h'))}px;border-radius:${Math.max(0,m('r'))}px`;
+  art.style.cssText=`left:${m('ax')}px;top:${m('ay')}px;width:${m('a')}px;height:${m('a')}px;border-radius:${m('ar')}px`;
+  sm.style.opacity=cl(m('s')*2.5-1.5);big.style.opacity=cl(m('b')*2-1);
+  const d=cl(m('d'));home.style.transform=`scale(${1-.08*d})`;home.style.opacity=1-.6*d;
+  const inBar=(f===1?1-p:0)+(t===1?p:0);bar.style.display='none';sm.textContent='Choice · MK';
+  if(inBar>.6){sm.style.opacity=cl(inBar*2.5-1.5);sm.style.left='64px';sm.style.lineHeight='62px'}else{sm.style.left='48px';sm.style.lineHeight='42px'}};
+ const words=['The chip is at the top right','It is the bar at the bottom','Now Playing is open'];
+ const go=(f,t,from,to,done)=>{cancelAnimationFrame(raf);const t0=performance.now(),ms=still?1:440;const end=to===1?t:f;
+  (function step(n){const x=cl((n-t0)/ms);draw(f,t,mix(from,to,bounce(x)));if(x<1)raf=requestAnimationFrame(step);else{at=end;draw(at,at,0);chip.style.display=at===0?'block':'none';say.textContent=words[at];done&&done()}})(t0)};
+ // a finger at (dx, dy) from where it went down, starting in place [at]: which two places it is between, and how far
+ const aim=(dx,dy)=>{const H=ph.clientHeight;
+  if(at===2)return [2,0,cl(-dy/(H*.6))];
+  if(at===1)return [1,dy>0||dx>40?0:2,cl(Math.abs(dy)/(H*.55))];
+  const p=cl(dy/(H*.7));
+  if(k==='B')return [0,2,p];
+  if(k==='C')return -dx>dy*.35?[0,2,cl(Math.hypot(dx,dy)/(H*.6))]:[0,1,p];
+  return p<.5?[0,1,p*2]:[1,2,(p-.5)*2]};
+ let d=null;
+ const down=e=>{cancelAnimationFrame(raf);d={x:e.clientX,y:e.clientY};ph.setPointerCapture(e.pointerId)};
+ const move=e=>{if(!d)return;const [f,t,p]=aim(e.clientX-d.x,e.clientY-d.y);d.l=[f,t,p];draw(f,t,p);say.textContent=at===0?(t===1?(p>1/3?'Let go: the bar':'Keep pulling'):p>1/3?'Let go: Now Playing':k==='A'?'Let go: the bar. Further: Now Playing':'Keep pulling'):'Let go: '+(p>1/3?(t===0?'the chip':'Now Playing'):'it springs back')};
+ const up=()=>{if(!d)return;const l=d.l;d=null;if(!l)return;go(l[0],l[1],l[2],l[2]>1/3?1:0)};
+ np.addEventListener('pointerdown',down);chip.addEventListener('pointerdown',down);ph.addEventListener('pointermove',move);ph.addEventListener('pointerup',up);ph.addEventListener('pointercancel',up);
+ draw(0,0,0);new ResizeObserver(()=>{if(!d)draw(at,at,0)}).observe(ph);
+ // the same pull played by itself: slowly out, a rest, then back up into the chip
+ const pull=(f,t,ms)=>new Promise(r=>{const t0=performance.now();(function s(n){const x=cl((n-t0)/(still?1:ms));draw(f,t,x*x*(3-2*x));if(x<1)raf=requestAnimationFrame(s);else{at=t;draw(t,t,0);chip.style.display=t?'none':'block';say.textContent=words[t];r()}})(t0)});
+ const rest=ms=>new Promise(r=>setTimeout(r,ms));let busy=false;
+ run[k]=async()=>{if(busy)return;busy=true;cancelAnimationFrame(raf);at=0;draw(0,0,0);if(k!=='B'){await pull(0,1,700);await rest(500);if(k==='C'){await pull(1,0,450);await rest(350)}}await pull(k==='A'?1:0,2,900);await rest(900);await pull(2,0,650);busy=false};
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-play]');if(b)run[b.dataset.play]()});
+document.addEventListener('change',e=>{if(e.target.name==='p')out.textContent='Chip pull: '+e.target.value});
+copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(out.textContent);copy.textContent='Copied'}catch{copy.textContent='Select the text and copy'}});
+}</script></body></html>

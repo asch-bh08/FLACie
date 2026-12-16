@@ -157,23 +157,22 @@
 :is(.detail-head ~ .tracks, .detail-head ~ * .tracks):not(.virtual) > .track:nth-child(11) { animation-delay: 1000ms; }
 :is(.detail-head ~ .tracks, .detail-head ~ * .tracks):not(.virtual) > .track:nth-child(12) { animation-delay: 1070ms; }
 
-/* 3B: a menu unfolds out of the button that opened it, with a bounce, and its choices slide in one after another */
-@keyframes m-pop { 0% { opacity: 0; transform: scale(.15); } 55% { opacity: 1; transform: scale(1.03); } 80% { transform: scale(.99); } 100% { opacity: 1; transform: none; } }
-:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu) { animation: m-pop .45s var(--m-pick) backwards; }
-@keyframes m-item { from { opacity: 0; transform: translateX(18px); } }
-:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid):not(.np *) > * { animation: m-item .4s var(--m-pick-bounce) backwards; }
-:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid):not(.np *) > :nth-child(1) { animation-delay: 120ms; }
-:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid):not(.np *) > :nth-child(2) { animation-delay: 170ms; }
-:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid):not(.np *) > :nth-child(3) { animation-delay: 220ms; }
-:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid):not(.np *) > :nth-child(4) { animation-delay: 270ms; }
-:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid):not(.np *) > :nth-child(5) { animation-delay: 320ms; }
-:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid):not(.np *) > :nth-child(6) { animation-delay: 370ms; }
-:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid):not(.np *) > :nth-child(7) { animation-delay: 420ms; }
-:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid):not(.np *) > :nth-child(8) { animation-delay: 470ms; }
-:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid):not(.np *) > :nth-child(9) { animation-delay: 520ms; }
-:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid):not(.np *) > :nth-child(10) { animation-delay: 570ms; }
-:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid):not(.np *) > :nth-child(11) { animation-delay: 620ms; }
-:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid):not(.np *) > :nth-child(12) { animation-delay: 670ms; }
+/* Menus and pop-ups unfold from the button that opened them (owner, 16 Dec, pick B): unrolled from the button's side, the rows sliding in one after
+   another close behind the edge, and rolled back up as they close. All the rows are in by 0.4 s: a long menu must not open half empty (owner, 15 Dec).
+   .m-up (motion.js): the button is below the menu, or it is a sheet at the foot of a phone, so it unrolls upwards. The wide negative edges leave the
+   shadow whole */
+@keyframes m-unfold { from { clip-path: inset(-60px -60px 100% -60px round 16px); } to { clip-path: inset(-60px round 16px); } }
+@keyframes m-unfold-up { from { clip-path: inset(100% -60px -60px -60px round 16px); } to { clip-path: inset(-60px round 16px); } }
+@keyframes m-item { from { opacity: 0; transform: translateY(-10px); } }
+@keyframes m-item-up { from { opacity: 0; transform: translateY(10px); } }
+:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu) { animation: m-unfold .38s cubic-bezier(.2, .8, .2, 1) backwards; }
+:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu).m-up { animation-name: m-unfold-up; }
+:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid):not(.np *) > * { animation: m-item .18s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: calc(min(var(--mi, 8), 8) * 22ms + 30ms); }
+:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu).m-up:not(.np *) > * { animation-name: m-item-up; }
+:root body .m-ghost:is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu) { animation: m-fold .2s cubic-bezier(.5, 0, .9, .4) forwards; }
+:root body .m-ghost.m-up:is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu) { animation-name: m-fold-up; }
+@keyframes m-fold { from { clip-path: inset(0 0 0 0 round 16px); } to { clip-path: inset(0 0 100% 0 round 16px); } }
+@keyframes m-fold-up { from { clip-path: inset(0 0 0 0 round 16px); } to { clip-path: inset(100% 0 0 0 round 16px); } }
 
 /* 1B: Now Playing grows out of the bar (or whatever was pressed) to the whole screen, a little past and back; the page behind sinks back and blurs */
 @keyframes np-grow { from { clip-path: inset(var(--np-t, 40%) var(--np-r, 40%) var(--np-b, 40%) var(--np-l, 40%) round 18px); } to { clip-path: inset(0 0 0 0 round 0); } }

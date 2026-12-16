@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FLACie motion and search picker</title>
+<meta name="claude:search" content="A picker page for a music app's design: live demos of how the Now Playing screen opens from a small chip and closes back into it, how dragging it down turns it into the chip, how menus open from the tapped button, and three layouts for search results. Tap each demo to play it and choose a favourite.">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter+Tight:wght@400;600;700&family=DM+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#102a2e;--deep:#0b1f22;--card:#16383d;--line:#235057;--ink:#eef3f1;--dim:#9fb9b6;--acc:#e8693c;--teal:#1f5d63}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Inter Tight",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Instrument Serif",serif;font-weight:400;line-height:1.05;margin:0 0 8px}
+h1{font-size:clamp(34px,6vw,52px)}h2{font-size:34px}
+.wrap{max-width:1240px;margin:0 auto;padding:28px 18px 60px}
+.lead{color:var(--dim);max-width:68ch;margin:0 0 26px}
+section{margin:40px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:18px}
+.opt{background:var(--card);border-radius:22px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.opt h3{margin:0;font-size:18px}.opt p{margin:0;color:var(--dim);font-size:15px}
+.tag{font:500 13px "DM Mono",monospace;color:var(--acc)}
+.phone{position:relative;height:420px;border-radius:26px;background:var(--deep);overflow:hidden;border:1px solid var(--line)}
+.rows{padding:14px}.row{display:flex;gap:10px;align-items:center;padding:7px 0}
+.cv{width:40px;height:40px;border-radius:9px;flex:none}.ln{height:10px;border-radius:5px;background:#2b5a60}
+.chip{position:absolute;left:50%;bottom:14px;translate:-50% 0;display:flex;gap:8px;align-items:center;background:var(--teal);border-radius:16px;padding:6px 12px 6px 6px;cursor:pointer;touch-action:none;user-select:none;z-index:3}
+.chip .cv{width:30px;height:30px;border-radius:8px}
+.np{position:absolute;inset:0;background:linear-gradient(160deg,#245c63,#0d2326 70%);z-index:4;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px}
+.np .art{width:62%;aspect-ratio:1;border-radius:18px;background:linear-gradient(135deg,#e8693c,#7d2c4a)}
+.np b{font:28px "Instrument Serif",serif}
+button.go{font:600 15px "Inter Tight";min-height:44px;border:0;border-radius:14px;background:var(--acc);color:#fff;padding:0 16px;cursor:pointer}
+button.go.alt{background:var(--teal)}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.pick{display:flex;gap:8px;align-items:center;font-size:15px;cursor:pointer}
+.pick input{width:20px;height:20px;accent-color:var(--acc)}
+.menu{position:absolute;background:#1c4449;border-radius:16px;padding:8px;width:190px;z-index:5;display:none;box-shadow:0 14px 40px #0008}
+.menu div{padding:9px 10px;border-radius:10px}.menu div:hover{background:#255760}
+.dots{position:absolute;width:44px;height:44px;border-radius:13px;background:var(--teal);display:grid;place-items:center;cursor:pointer;font-weight:700}
+/* search mockups */
+.s{padding:14px;display:flex;flex-direction:column;gap:10px;height:100%;overflow:auto}
+.sbox{background:#1c4449;border-radius:14px;padding:10px 14px;color:var(--dim)}
+.hero{display:flex;gap:12px;align-items:center;background:var(--teal);border-radius:18px;padding:12px}
+.hero .cv{width:70px;height:70px;border-radius:14px}
+.lab{font-size:13px;color:var(--dim)}
+.strip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px}
+.strip>*{flex:none;scroll-snap-align:start;width:88px}.strip .cv{width:88px;height:88px;border-radius:14px}
+.pills{display:flex;gap:6px;flex-wrap:wrap}.pills span{background:#1c4449;border-radius:12px;padding:5px 11px;font-size:13px}.pills .on{background:var(--acc)}
+.say{position:sticky;bottom:0;background:var(--card);border-radius:18px;padding:14px;margin-top:20px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.say output{font:500 15px "DM Mono",monospace;flex:1}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body><div class="wrap">
+<h1>Motion and search: pick one of each</h1>
+<p class="lead">Tap the buttons to play each demo. Tick one choice per section; your picks show at the bottom with a Copy button, ready to paste back to Claude. Sample songs and colours, not your library.</p>
+
+<section><h2>1. Opening and closing Now Playing</h2>
+<p class="lead">Opens out of the chip and closes back into it, with the same care both ways.</p>
+<div class="grid" id="npopts"></div></section>
+
+<section><h2>2. Dragging Now Playing down</h2>
+<p class="lead">Grab the big panel and pull down: it turns into the chip under your finger at once, follows it, and snaps into place at the bottom when you let go.</p>
+<div class="grid" id="dragopts"></div></section>
+
+<section><h2>3. Menus and pop-ups</h2>
+<p class="lead">Every menu grows out of the button you tapped and folds back into it.</p>
+<div class="grid" id="menuopts"></div></section>
+
+<section><h2>4. Search results</h2>
+<p class="lead">Searching "love": more than a list of songs.</p>
+<div class="grid" id="sopts"></div></section>
+
+<div class="say"><output id="out">No picks yet</output><button class="go" id="copy">Copy picks</button></div>
+</div>
+<script>{
+const C=['#e8693c','#7d2c4a','#2f8f83','#c9a227','#5a4fcf','#d24d7a','#3d7bd9','#8fbf4f'];
+const cv=i=>`<span class="cv" style="background:linear-gradient(135deg,${C[i%8]},${C[(i+3)%8]})"></span>`;
+const rows=n=>Array.from({length:n},(_,i)=>`<div class="row">${cv(i)}<div style="flex:1"><div class="ln" style="width:${60+i*7%30}%"></div><div class="ln" style="width:35%;margin-top:6px;opacity:.6"></div></div></div>`).join('');
+const phone=(id,extra='')=>`<div class="phone" id="${id}"><div class="rows">${rows(8)}</div><div class="chip">${cv(0)}<span>Choice · MK</span></div><div class="np"><span class="art"></span><b>Choice</b><span>MK ft. Kareen Lomax</span></div>${extra}</div>`;
+const card=(sec,k,title,desc,body,btns='')=>`<div class="opt"><span class="tag">${sec} ${k}</span><h3>${title}</h3><p>${desc}</p>${body}<div class="btns">${btns}</div><label class="pick"><input type="radio" name="${sec}" value="${k}"> Pick ${sec} ${k}</label></div>`;
+// 1: open/close styles
+const NP=[['A','Balloon','Grows out of the chip with a soft overshoot, like a balloon blowing up; shrinks back into it.'],
+ ['B','Circle reveal','A circle spreads out from the chip until it fills the screen; closing pulls it back into the chip.'],
+ ['C','Morph','The chip itself stretches into the full screen (corners, cover and title move with it); closing reverses it.']];
+npopts.innerHTML=NP.map(([k,t,d])=>card('Open',k,t,d,phone('np'+k),`<button class="go" data-np="${k}">Open</button><button class="go alt" data-npc="${k}">Close</button>`)).join('');
+dragopts.innerHTML=[['A','Chip follows, spring snap','Turns into the chip at once; the chip follows your finger; letting go springs it into its place.'],
+ ['B','Chip follows, glide snap','Same, but it glides home in a smooth curve with no bounce.']].map(([k,t,d])=>card('Drag',k,t,d,phone('dr'+k),`<button class="go" data-dro="${k}">Open it first</button>`)).join('');
+menuopts.innerHTML=[['A','Pop from the button','Scales out from the tapped button with a small bounce; folds back in.'],
+ ['B','Unfold from the button','Unrolls downward from the button, rows sliding in one after another; rolls back up.']].map(([k,t,d])=>card('Menu',k,t,d,`<div class="phone" id="mn${k}"><div class="rows">${rows(8)}</div><div class="dots" style="right:16px;top:70px" data-mn="${k}">⋯</div><div class="menu">${['Play next','Add to queue','Favourite','Go to album','Share'].map(x=>`<div>${x}</div>`).join('')}</div></div>`,`<button class="go" data-mnb="${k}">Tap ⋯</button>`)).join('');
+// 4: search
+const S1=`<div class="s"><div class="sbox">love</div><div class="lab">Top result</div><div class="hero">${cv(1)}<div><b>Love Story</b><div class="lab">Song · Taylor Swift</div></div></div><div class="lab">Songs</div>${rows(3)}<div class="lab">Artists</div><div class="strip">${[2,3,4,5].map(i=>`<div>${cv(i).replace('class="cv"','class="cv" style="border-radius:50%;background:linear-gradient(135deg,'+C[i]+','+C[(i+2)%8]+')"')}</div>`).join('')}</div><div class="lab">Albums</div><div class="strip">${[5,6,7,0].map(i=>`<div>${cv(i)}</div>`).join('')}</div></div>`;
+const S2=`<div class="s"><div class="sbox">love</div><div class="pills"><span class="on">All</span><span>Songs</span><span>Artists</span><span>Albums</span><span>Playlists</span><span>Radio</span><span>Lyrics</span></div>${['Songs','Albums','Playlists','Radio stations'].map((h,j)=>`<div class="lab">${h}</div><div class="strip">${[0,1,2,3].map(i=>`<div>${cv(i+j*2)}</div>`).join('')}</div>`).join('')}</div>`;
+const S3=`<div class="s"><div class="sbox">love</div><div class="hero" style="flex-wrap:wrap">${cv(3)}<div style="flex:1"><b>Love songs from your library</b><div class="lab">42 songs · play, shuffle or make a playlist</div></div><div class="btns"><button class="go">Play</button><button class="go alt">Shuffle</button></div></div><div class="pills"><span>Songs with "love" in the lyrics</span><span>Love radio</span><span>Your favourites</span></div>${rows(5)}</div>`;
+sopts.innerHTML=[['A','Top result first','One big best match, then songs, artists and albums in their own rows.',S1],
+ ['B','Filters and shelves','Filter pills at the top, then a sideways shelf for each kind of result.',S2],
+ ['C','Smart answer','An answer you can act on straight away (play, shuffle, make a playlist), ideas, then the songs.',S3]].map(([k,t,d,b])=>card('Search',k,t,d,`<div class="phone">${b}</div>`)).join('');
+// motion
+const ease={A:'cubic-bezier(.34,1.56,.64,1)',B:'cubic-bezier(.2,.8,.2,1)',C:'cubic-bezier(.3,1,.4,1)'};
+function from(ph){const p=ph.getBoundingClientRect(),c=ph.querySelector('.chip').getBoundingClientRect();return {x:c.left-p.left+c.width/2,y:c.top-p.top+c.height/2,w:c.width/p.width,h:c.height/p.height,dx:c.left+c.width/2-(p.left+p.width/2),dy:c.top+c.height/2-(p.top+p.height/2),p}}
+function open(k,ph,close){const np=ph.querySelector('.np'),chip=ph.querySelector('.chip'),f=from(ph);np.style.display='flex';let kf;
+ if(k==='B'){const r=Math.hypot(f.p.width,f.p.height);kf=[{clipPath:`circle(20px at ${f.x}px ${f.y}px)`},{clipPath:`circle(${r}px at ${f.x}px ${f.y}px)`}]}
+ else if(k==='C'){kf=[{transform:`translate(${f.dx}px,${f.dy}px) scale(${f.w},${f.h})`,borderRadius:'60px',opacity:.6},{transform:'none',borderRadius:'26px',opacity:1}]}
+ else{kf=[{transform:`translate(${f.dx}px,${f.dy}px) scale(.08)`,borderRadius:'50%',opacity:.4},{transform:'none',borderRadius:'26px',opacity:1}]}
+ if(close)kf.reverse();chip.style.opacity=close?1:0;
+ const a=np.animate(kf,{duration:close?380:(k==='A'?560:480),easing:close?'cubic-bezier(.5,0,.75,0)':ease[k],fill:'forwards'});
+ a.onfinish=()=>{if(close){np.style.display='none';a.cancel()}};}
+document.addEventListener('click',e=>{const b=e.target.closest('button,.dots');if(!b)return;const d=b.dataset;
+ if(d.np)open(d.np,document.getElementById('np'+d.np));
+ if(d.npc)open(d.npc,document.getElementById('np'+d.npc),true);
+ if(d.dro){const ph=document.getElementById('dr'+d.dro);ph.querySelector('.np').style.display='flex';ph.querySelector('.chip').style.opacity=0}
+ const m=d.mnb||d.mn;if(m)menu(m)});
+function menu(k){const ph=document.getElementById('mn'+k),mu=ph.querySelector('.menu'),dt=ph.querySelector('.dots');const on=mu.style.display==='block';
+ mu.style.right='16px';mu.style.top='120px';mu.style.transformOrigin='top right';mu.style.display='block';
+ const kf=k==='A'?[{transform:'scale(.15)',opacity:0},{transform:'scale(1)',opacity:1}]:[{clipPath:'inset(0 0 100% 0 round 16px)'},{clipPath:'inset(0 0 0 0 round 16px)'}];
+ if(on)kf.reverse();const a=mu.animate(kf,{duration:on?220:(k==='A'?340:380),easing:on?'ease-in':(k==='A'?'cubic-bezier(.34,1.56,.64,1)':'cubic-bezier(.2,.8,.2,1)'),fill:'forwards'});
+ if(!on&&k==='B')[...mu.children].forEach((r,i)=>r.animate([{opacity:0,transform:'translateY(-8px)'},{opacity:1,transform:'none'}],{duration:240,delay:60+i*45,fill:'backwards'}));
+ a.onfinish=()=>{if(on){mu.style.display='none';a.cancel()}}}
+// drag: panel becomes the chip under the finger, follows, snaps home
+for(const k of['A','B']){const ph=document.getElementById('dr'+k),np=ph.querySelector('.np'),chip=ph.querySelector('.chip');let drag=null;
+ np.addEventListener('pointerdown',e=>{np.setPointerCapture(e.pointerId);const p=ph.getBoundingClientRect();drag={x0:e.clientX,y0:e.clientY,p,s:false}});
+ np.addEventListener('pointermove',e=>{if(!drag)return;const dy=e.clientY-drag.y0;if(!drag.s&&dy>12){drag.s=true;np.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(.2)'}],{duration:180,fill:'forwards'}).onfinish=()=>np.style.display='none';chip.style.opacity=1;chip.style.transition='none'}
+  if(drag.s){const c=chip.getBoundingClientRect();chip.style.left=(e.clientX-drag.p.left)+'px';chip.style.bottom='auto';chip.style.top=(e.clientY-drag.p.top-c.height/2)+'px'}});
+ np.addEventListener('pointerup',()=>{if(!drag)return;const s=drag.s;drag=null;if(!s)return;const c=chip.getBoundingClientRect(),p=ph.getBoundingClientRect();
+  const fx=c.left-p.left+c.width/2,fy=c.top-p.top;chip.style.left='50%';chip.style.top='auto';chip.style.bottom='14px';const n=chip.getBoundingClientRect();
+  chip.animate([{transform:`translate(${(fx-(n.left-p.left+n.width/2))}px,${fy-(n.top-p.top)}px)`},{transform:'none'}],{duration:k==='A'?520:420,easing:k==='A'?'cubic-bezier(.34,1.56,.64,1)':'cubic-bezier(.2,.8,.2,1)'});
+  setTimeout(()=>{np.getAnimations().forEach(a=>a.cancel())},10)});}
+// picks
+const sum=()=>{const v=['Open','Drag','Menu','Search'].map(s=>{const r=document.querySelector(`input[name=${s}]:checked`);return r?`${s} ${r.value}`:null}).filter(Boolean);out.textContent=v.length?'Picks: '+v.join(', '):'No picks yet'};
+document.addEventListener('change',sum);
+copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(out.textContent);copy.textContent='Copied'}catch{copy.textContent='Select the text and copy'}});
+}</script></body></html>

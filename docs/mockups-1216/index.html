@@ -19,9 +19,10 @@ section{margin:40px 0}
 .phone{position:relative;height:420px;border-radius:26px;background:var(--deep);overflow:hidden;border:1px solid var(--line)}
 .rows{padding:14px}.row{display:flex;gap:10px;align-items:center;padding:7px 0}
 .cv{width:40px;height:40px;border-radius:9px;flex:none}.ln{height:10px;border-radius:5px;background:#2b5a60}
-.chip{position:absolute;left:50%;bottom:14px;translate:-50% 0;display:flex;gap:8px;align-items:center;background:var(--teal);border-radius:16px;padding:6px 12px 6px 6px;cursor:pointer;touch-action:none;user-select:none;z-index:3}
+.chip{position:absolute;left:50%;top:12px;translate:-50% 0;display:flex;gap:8px;align-items:center;background:var(--teal);border-radius:16px;padding:6px 12px 6px 6px;cursor:pointer;touch-action:none;user-select:none;z-index:3}
 .chip .cv{width:30px;height:30px;border-radius:8px}
-.np{position:absolute;inset:0;background:linear-gradient(160deg,#245c63,#0d2326 70%);z-index:4;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px}
+.bar{position:absolute;left:10px;right:10px;bottom:10px;height:58px;background:var(--teal);border-radius:16px;display:flex;align-items:center;gap:10px;padding:8px;z-index:3;cursor:pointer;touch-action:none}
+.np{touch-action:none;position:absolute;inset:0;background:linear-gradient(160deg,#245c63,#0d2326 70%);z-index:4;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px}
 .np .art{width:62%;aspect-ratio:1;border-radius:18px;background:linear-gradient(135deg,#e8693c,#7d2c4a)}
 .np b{font:28px "Instrument Serif",serif}
 button.go{font:600 15px "Inter Tight";min-height:44px;border:0;border-radius:14px;background:var(--acc);color:#fff;padding:0 16px;cursor:pointer}
@@ -49,11 +50,11 @@ button.go.alt{background:var(--teal)}
 <p class="lead">Tap the buttons to play each demo. Tick one choice per section; your picks show at the bottom with a Copy button, ready to paste back to Claude. Sample songs and colours, not your library.</p>
 
 <section><h2>1. Opening and closing Now Playing</h2>
-<p class="lead">Opens out of the chip and closes back into it, with the same care both ways.</p>
+<p class="lead">Opens out of what you tapped (the player bar at the bottom, or the chip at the top when the bar is folded away) and closes back into it, with the same care both ways.</p>
 <div class="grid" id="npopts"></div></section>
 
 <section><h2>2. Dragging Now Playing down</h2>
-<p class="lead">Grab the big panel and pull down: it turns into the chip under your finger at once, follows it, and snaps into place at the bottom when you let go.</p>
+<p class="lead">Tap Open, then grab the big panel and pull down: it turns into the player bar under your finger at once, follows it, and snaps into place at the bottom when you let go.</p>
 <div class="grid" id="dragopts"></div></section>
 
 <section><h2>3. Menus and pop-ups</h2>
@@ -70,15 +71,15 @@ button.go.alt{background:var(--teal)}
 const C=['#e8693c','#7d2c4a','#2f8f83','#c9a227','#5a4fcf','#d24d7a','#3d7bd9','#8fbf4f'];
 const cv=i=>`<span class="cv" style="background:linear-gradient(135deg,${C[i%8]},${C[(i+3)%8]})"></span>`;
 const rows=n=>Array.from({length:n},(_,i)=>`<div class="row">${cv(i)}<div style="flex:1"><div class="ln" style="width:${60+i*7%30}%"></div><div class="ln" style="width:35%;margin-top:6px;opacity:.6"></div></div></div>`).join('');
-const phone=(id,extra='')=>`<div class="phone" id="${id}"><div class="rows">${rows(8)}</div><div class="chip">${cv(0)}<span>Choice · MK</span></div><div class="np"><span class="art"></span><b>Choice</b><span>MK ft. Kareen Lomax</span></div>${extra}</div>`;
+const phone=(id,extra='')=>`<div class="phone" id="${id}"><div class="rows">${rows(8)}</div><div class="chip">${cv(0)}<span>Choice · MK</span></div><div class="bar">${cv(0)}<span><b>Choice</b><br><small>MK ft. Kareen Lomax</small></span></div><div class="np"><span class="art"></span><b>Choice</b><span>MK ft. Kareen Lomax</span></div>${extra}</div>`;
 const card=(sec,k,title,desc,body,btns='')=>`<div class="opt"><span class="tag">${sec} ${k}</span><h3>${title}</h3><p>${desc}</p>${body}<div class="btns">${btns}</div><label class="pick"><input type="radio" name="${sec}" value="${k}"> Pick ${sec} ${k}</label></div>`;
 // 1: open/close styles
-const NP=[['A','Balloon','Grows out of the chip with a soft overshoot, like a balloon blowing up; shrinks back into it.'],
- ['B','Circle reveal','A circle spreads out from the chip until it fills the screen; closing pulls it back into the chip.'],
- ['C','Morph','The chip itself stretches into the full screen (corners, cover and title move with it); closing reverses it.']];
-npopts.innerHTML=NP.map(([k,t,d])=>card('Open',k,t,d,phone('np'+k),`<button class="go" data-np="${k}">Open</button><button class="go alt" data-npc="${k}">Close</button>`)).join('');
-dragopts.innerHTML=[['A','Chip follows, spring snap','Turns into the chip at once; the chip follows your finger; letting go springs it into its place.'],
- ['B','Chip follows, glide snap','Same, but it glides home in a smooth curve with no bounce.']].map(([k,t,d])=>card('Drag',k,t,d,phone('dr'+k),`<button class="go" data-dro="${k}">Open it first</button>`)).join('');
+const NP=[['A','Balloon','Grows out of the bar or chip with a soft overshoot, like a balloon blowing up; shrinks back into it.'],
+ ['B','Circle reveal','A circle spreads out from the bar or chip until it fills the screen; closing pulls it back in.'],
+ ['C','Morph','The bar or chip itself stretches into the full screen (corners, cover and title move with it); closing reverses it.']];
+npopts.innerHTML=NP.map(([k,t,d])=>card('Open',k,t,d,phone('np'+k),`<button class="go" data-np="${k}" data-from="bar">Open from the bar</button><button class="go" data-np="${k}" data-from="chip">Open from the chip</button><button class="go alt" data-npc="${k}">Close</button>`)).join('');
+dragopts.innerHTML=[['A','Bar follows, spring snap','Turns into the player bar at once; the bar follows your finger; letting go springs it into its place.'],
+ ['B','Bar follows, glide snap','Same, but it glides home in a smooth curve with no bounce.']].map(([k,t,d])=>card('Drag',k,t,d,phone('dr'+k),`<button class="go" data-dro="${k}">Open it, then drag it down</button>`)).join('');
 menuopts.innerHTML=[['A','Pop from the button','Scales out from the tapped button with a small bounce; folds back in.'],
  ['B','Unfold from the button','Unrolls downward from the button, rows sliding in one after another; rolls back up.']].map(([k,t,d])=>card('Menu',k,t,d,`<div class="phone" id="mn${k}"><div class="rows">${rows(8)}</div><div class="dots" style="right:16px;top:70px" data-mn="${k}">⋯</div><div class="menu">${['Play next','Add to queue','Favourite','Go to album','Share'].map(x=>`<div>${x}</div>`).join('')}</div></div>`,`<button class="go" data-mnb="${k}">Tap ⋯</button>`)).join('');
 // 4: search
@@ -90,8 +91,8 @@ sopts.innerHTML=[['A','Top result first','One big best match, then songs, artist
  ['C','Smart answer','An answer you can act on straight away (play, shuffle, make a playlist), ideas, then the songs.',S3]].map(([k,t,d,b])=>card('Search',k,t,d,`<div class="phone">${b}</div>`)).join('');
 // motion
 const ease={A:'cubic-bezier(.34,1.56,.64,1)',B:'cubic-bezier(.2,.8,.2,1)',C:'cubic-bezier(.3,1,.4,1)'};
-function from(ph){const p=ph.getBoundingClientRect(),c=ph.querySelector('.chip').getBoundingClientRect();return {x:c.left-p.left+c.width/2,y:c.top-p.top+c.height/2,w:c.width/p.width,h:c.height/p.height,dx:c.left+c.width/2-(p.left+p.width/2),dy:c.top+c.height/2-(p.top+p.height/2),p}}
-function open(k,ph,close){const np=ph.querySelector('.np'),chip=ph.querySelector('.chip'),f=from(ph);np.style.display='flex';let kf;
+function from(ph,src){const p=ph.getBoundingClientRect(),c=ph.querySelector(src||ph.dataset.src||'.bar').getBoundingClientRect();return {x:c.left-p.left+c.width/2,y:c.top-p.top+c.height/2,w:c.width/p.width,h:c.height/p.height,dx:c.left+c.width/2-(p.left+p.width/2),dy:c.top+c.height/2-(p.top+p.height/2),p}}
+function open(k,ph,close,src){if(src)ph.dataset.src='.'+src;const np=ph.querySelector('.np'),chip=ph.querySelector(ph.dataset.src||'.bar'),f=from(ph);np.style.display='flex';let kf;
  if(k==='B'){const r=Math.hypot(f.p.width,f.p.height);kf=[{clipPath:`circle(20px at ${f.x}px ${f.y}px)`},{clipPath:`circle(${r}px at ${f.x}px ${f.y}px)`}]}
  else if(k==='C'){kf=[{transform:`translate(${f.dx}px,${f.dy}px) scale(${f.w},${f.h})`,borderRadius:'60px',opacity:.6},{transform:'none',borderRadius:'26px',opacity:1}]}
  else{kf=[{transform:`translate(${f.dx}px,${f.dy}px) scale(.08)`,borderRadius:'50%',opacity:.4},{transform:'none',borderRadius:'26px',opacity:1}]}
@@ -99,9 +100,9 @@ function open(k,ph,close){const np=ph.querySelector('.np'),chip=ph.querySelector
  const a=np.animate(kf,{duration:close?380:(k==='A'?560:480),easing:close?'cubic-bezier(.5,0,.75,0)':ease[k],fill:'forwards'});
  a.onfinish=()=>{if(close){np.style.display='none';a.cancel()}};}
 document.addEventListener('click',e=>{const b=e.target.closest('button,.dots');if(!b)return;const d=b.dataset;
- if(d.np)open(d.np,document.getElementById('np'+d.np));
+ if(d.np)open(d.np,document.getElementById('np'+d.np),false,d.from);
  if(d.npc)open(d.npc,document.getElementById('np'+d.npc),true);
- if(d.dro){const ph=document.getElementById('dr'+d.dro);ph.querySelector('.np').style.display='flex';ph.querySelector('.chip').style.opacity=0}
+ if(d.dro){const ph=document.getElementById('dr'+d.dro);const n=ph.querySelector('.np');n.getAnimations().forEach(a=>a.cancel());n.style.display='flex';n.style.opacity=1;ph.querySelector('.bar').style.opacity=0}
  const m=d.mnb||d.mn;if(m)menu(m)});
 function menu(k){const ph=document.getElementById('mn'+k),mu=ph.querySelector('.menu'),dt=ph.querySelector('.dots');const on=mu.style.display==='block';
  mu.style.right='16px';mu.style.top='120px';mu.style.transformOrigin='top right';mu.style.display='block';
@@ -109,15 +110,17 @@ function menu(k){const ph=document.getElementById('mn'+k),mu=ph.querySelector('.
  if(on)kf.reverse();const a=mu.animate(kf,{duration:on?220:(k==='A'?340:380),easing:on?'ease-in':(k==='A'?'cubic-bezier(.34,1.56,.64,1)':'cubic-bezier(.2,.8,.2,1)'),fill:'forwards'});
  if(!on&&k==='B')[...mu.children].forEach((r,i)=>r.animate([{opacity:0,transform:'translateY(-8px)'},{opacity:1,transform:'none'}],{duration:240,delay:60+i*45,fill:'backwards'}));
  a.onfinish=()=>{if(on){mu.style.display='none';a.cancel()}}}
-// drag: panel becomes the chip under the finger, follows, snaps home
-for(const k of['A','B']){const ph=document.getElementById('dr'+k),np=ph.querySelector('.np'),chip=ph.querySelector('.chip');let drag=null;
- np.addEventListener('pointerdown',e=>{np.setPointerCapture(e.pointerId);const p=ph.getBoundingClientRect();drag={x0:e.clientX,y0:e.clientY,p,s:false}});
- np.addEventListener('pointermove',e=>{if(!drag)return;const dy=e.clientY-drag.y0;if(!drag.s&&dy>12){drag.s=true;np.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(.2)'}],{duration:180,fill:'forwards'}).onfinish=()=>np.style.display='none';chip.style.opacity=1;chip.style.transition='none'}
-  if(drag.s){const c=chip.getBoundingClientRect();chip.style.left=(e.clientX-drag.p.left)+'px';chip.style.bottom='auto';chip.style.top=(e.clientY-drag.p.top-c.height/2)+'px'}});
- np.addEventListener('pointerup',()=>{if(!drag)return;const s=drag.s;drag=null;if(!s)return;const c=chip.getBoundingClientRect(),p=ph.getBoundingClientRect();
-  const fx=c.left-p.left+c.width/2,fy=c.top-p.top;chip.style.left='50%';chip.style.top='auto';chip.style.bottom='14px';const n=chip.getBoundingClientRect();
-  chip.animate([{transform:`translate(${(fx-(n.left-p.left+n.width/2))}px,${fy-(n.top-p.top)}px)`},{transform:'none'}],{duration:k==='A'?520:420,easing:k==='A'?'cubic-bezier(.34,1.56,.64,1)':'cubic-bezier(.2,.8,.2,1)'});
-  setTimeout(()=>{np.getAnimations().forEach(a=>a.cancel())},10)});}
+// drag: the panel becomes the player bar under the finger, follows it, and snaps home at the bottom
+for(const k of['A','B']){const ph=document.getElementById('dr'+k),np=ph.querySelector('.np'),bar=ph.querySelector('.bar');let drag=null;
+ np.addEventListener('pointerdown',e=>{np.setPointerCapture(e.pointerId);drag={y0:e.clientY,x0:e.clientX,s:false}});
+ const home=()=>{const p=ph.getBoundingClientRect(),b=bar.getBoundingClientRect();return {p,b}};
+ np.addEventListener('pointermove',e=>{if(!drag)return;const dy=e.clientY-drag.y0;
+  if(!drag.s&&dy>10){drag.s=true;np.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(.3) translateY(40%)'}],{duration:160,fill:'forwards'}).onfinish=()=>{np.style.display='none'};bar.style.opacity=1}
+  if(drag.s){const {p,b}=home();const tx=e.clientX-(b.left+b.width/2),ty=e.clientY-(b.top+b.height/2);bar.style.transform=`translate(${tx+parseFloat(bar.dataset.tx||0)}px,${ty+parseFloat(bar.dataset.ty||0)}px)`;bar.dataset.tx=tx+parseFloat(bar.dataset.tx||0);bar.dataset.ty=ty+parseFloat(bar.dataset.ty||0)}});
+ const end=()=>{if(!drag)return;const s=drag.s;drag=null;if(!s)return;const from=bar.style.transform;bar.style.transform='';bar.dataset.tx=0;bar.dataset.ty=0;
+  bar.animate([{transform:from},{transform:'none'}],{duration:k==='A'?520:420,easing:k==='A'?'cubic-bezier(.34,1.56,.64,1)':'cubic-bezier(.2,.8,.2,1)'});
+  setTimeout(()=>np.getAnimations().forEach(a=>a.cancel()),10)};
+ np.addEventListener('pointerup',end);np.addEventListener('pointercancel',end);}
 // picks
 const sum=()=>{const v=['Open','Drag','Menu','Search'].map(s=>{const r=document.querySelector(`input[name=${s}]:checked`);return r?`${s} ${r.value}`:null}).filter(Boolean);out.textContent=v.length?'Picks: '+v.join(', '):'No picks yet'};
 document.addEventListener('change',sum);

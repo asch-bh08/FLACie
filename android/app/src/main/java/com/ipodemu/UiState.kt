@@ -33,8 +33,6 @@ class UiState(private val prefs: Prefs) {
     var miniTuckedOnce = false
         private set
     fun tuckMini(v: Boolean) { if (v) miniTuckedOnce = true; miniTucked = v }
-    /** While the chip at the top is pulled down: how far, 0 at the chip to 1 at the bar's own place; the bar itself is out under the finger. */
-    var miniPull by mutableStateOf<Float?>(null)
     /** Settings: the cover in the tabs always, the bar never (see [Prefs.miniCoverOnly]). */
     var miniCoverOnly by mutableStateOf(prefs.miniCoverOnly)
         private set

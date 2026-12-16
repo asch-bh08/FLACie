@@ -11,3 +11,13 @@ Run 1 (10:52):
 | memory | 169 MB after sync, 74 MB warm |
 HARNESS BROKEN (fix before trusting the rest): "songs shown" reads 0 (the Songs count label it looks for changed), and skip-burst / kill-restore
 say "playback never started" though the media session shows the song (state 2 = paused): the driver's tap-to-play no longer starts playback.
+
+Run 2 (10:59):
+| Measure | Result |
+|---|---|
+| cold start to first frame (Android's own count) | 1.16 s, 1.25 s, 1.07 s (ok; aim < 0.8 s) |
+| tap a song -> playing | **1.26 s** (web: 0.4 s) |
+| Now Playing open, memory | 137 MB |
+| covers on a cold start | not read: the app's FLACieProbe cover lines are gone (harness reads "undefined"); 46 cover requests per start |
+PHONE SLOW LIST (to fix, biggest first): scroll jank (1 in 10 frames > 0.5 s), covers ~0.6 s each, tap-to-play 1.3 s, sign-in 7.6 s,
+whole-library load 29 s. Also fix the harness (songs count, tap-to-play, cover probe) so after-fix numbers can be compared.

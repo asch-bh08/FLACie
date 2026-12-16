@@ -115,7 +115,7 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
 
     /** The finished file of a song, or null when it is not (yet) offline. */
     fun localFile(t: Track): File? {
-        val e = synchronized(lock) { index[OfflineMath.keyOf(t.path)] } ?: return null
+        val e = synchronized(lock) { index.learn(listOf(t)); index[OfflineMath.keyOf(t.path)] } ?: return null
         if (e.state != OfflineState.DONE) return null
         return fileFor(e).takeIf { it.exists() && it.length() > 0 }
     }
@@ -195,11 +195,11 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
     }
 
     /** How many of these songs are on the phone, for the Download button of an album or a playlist. */
-    fun keepStatus(tracks: List<Track>): KeepStatus { rev; return synchronized(lock) { KeepStatus.of(tracks) { index[OfflineMath.keyOf(it)] } } }
+    fun keepStatus(tracks: List<Track>): KeepStatus { rev; return synchronized(lock) { index.learn(tracks); KeepStatus.of(tracks) { index[OfflineMath.keyOf(it)] } } }
 
     /** Queues the songs of an album, a playlist or a pick that are not offline yet. Returns how many were queued. */
     fun keep(tracks: List<Track>, reason: OfflineReason): Int {
-        val add = synchronized(lock) { KeepPlan.toEnqueue(tracks) { index[OfflineMath.keyOf(it)] } }
+        val add = synchronized(lock) { index.learn(tracks); KeepPlan.toEnqueue(tracks) { index[OfflineMath.keyOf(it)] } }
         return if (add.isEmpty()) 0 else enqueue(add, reason)
     }
 

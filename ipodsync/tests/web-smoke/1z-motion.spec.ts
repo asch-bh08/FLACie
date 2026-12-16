@@ -103,7 +103,8 @@ test('Up next: moving a song down glides the rows, and the order is right', asyn
   expect(moved).toBe(true);
   await expect.poll(titles).toEqual([was[1], was[0], ...was.slice(2)]);
   await page.waitForTimeout(600);
-  expect(await leftovers(page)).toEqual([]);
+  // (settled, not at one instant: the test songs last 3 s, so the next one can begin just then and Up next comes in afresh)
+  await expect.poll(() => leftovers(page), { timeout: 3000 }).toEqual([]);
 });
 
 test('with Animations off nothing moves: no view transition, the menu is instant', async ({ page }) => {

@@ -176,3 +176,31 @@ def test_best_bits_runs_and_stays_clean(song, tmp_path):
     audio, sr = sf.read(out["path"], always_2d=True)
     assert 8 <= audio.shape[0] / sr <= DUR + 0.5
     assert remix.true_peak_db(audio.T, sr) <= -1.0 + 0.05
+
+
+def test_a_second_preview_of_a_song_splits_nothing(song, tmp_path, monkeypatch):
+    calls = []
+
+    def fake(audio, progress=None, *a, **k):
+        calls.append(audio.shape[1])
+        return {s: audio * 0.25 for s in remix.STEMS}
+    monkeypatch.setattr(remix, "separate_audio", fake)
+    for style in ("bass", "slowed", "sped"):
+        r = remix.make(song["src"], style, out_dir=str(tmp_path), preview=True, cache_dir=str(tmp_path / "c"))
+        assert abs(sf.info(r["path"]).duration - 10.0) < 0.1, style
+    assert len(calls) == 1
+
+
+def test_parts_are_worked_on_side_by_side():
+    import time
+    t = time.time()
+    assert remix.together(lambda x: (time.sleep(0.4), x * 2)[1], 1, 2, 3) == [2, 4, 6]
+    assert time.time() - t < 0.9
+
+
+def test_the_limiter_with_its_peaks_given_is_the_same_limiter(song):
+    x, k = song["mix"], np.float32(1.9)
+    peak = remix.oversampled_peaks(x)
+    assert np.allclose(remix.tp_limit(x * k, SR), remix.tp_limit(x * k, SR, peak=peak * k), atol=1e-5)
+    one = np.concatenate([remix.oversampled_peaks(x[:, a:a + SR * 10])[64:-64] for a in (0, SR * 10)])
+    assert len(peak) == x.shape[1] and np.allclose(one[: SR * 10 - 128], peak[64: SR * 10 - 64], atol=1e-5)

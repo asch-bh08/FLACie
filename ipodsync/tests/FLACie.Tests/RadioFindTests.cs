@@ -54,4 +54,35 @@ public class RadioFindTests
         var h = radio.Heard("me", "k", "", 1)!;
         Assert.Equal(("Ad break", null), (h.Says, h.Song?.Title));
     }
+
+    sealed class StationList(Func<string> answer) : HttpMessageHandler, IHttpClientFactory
+    {
+        public int Asked;
+        public HttpClient CreateClient(string name) => new(this, disposeHandler: false);
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
+        {
+            Interlocked.Increment(ref Asked);
+            return Task.FromResult(new HttpResponseMessage { Content = new StringContent(answer()) });
+        }
+    }
+
+    // the Radio page waited about a second for the directory once an hour (16 Dec, queue 1q4)
+    [Fact]
+    public async Task An_hour_old_station_list_shows_at_once_and_is_read_again_behind()
+    {
+        string One(string id) => $$"""[{"stationuuid":"{{id}}","name":"Lab {{id}}","url_resolved":"http://s.test/{{id}}","url":"http://s.test/{{id}}","codec":"MP3","bitrate":128,"countrycode":"GB","country":"United Kingdom","tags":"pop","votes":5,"lastcheckok":1}]""";
+        var at = new DateTime(2026, 12, 16, 12, 0, 0, DateTimeKind.Utc); var id = "first";
+        var dir = new StationList(() => One(id));
+        var radio = new RadioService(dir, new ConfigurationBuilder().Build(), NullLogger<RadioService>.Instance) { Now = () => at };
+        Assert.Equal("first", Assert.Single(await radio.Live("GB", "", "", default)).Id);
+        id = "second"; at = at.AddMinutes(30);
+        Assert.Equal("first", Assert.Single(await radio.Live("GB", "", "", default)).Id);
+        Assert.Equal(1, dir.Asked);
+        at = at.AddHours(2);
+        Assert.Equal("first", Assert.Single(await radio.Live("GB", "", "", default)).Id);       // at once, the kept one
+        for (var i = 0; i < 100 && dir.Asked < 2; i++) await Task.Delay(20);
+        for (var i = 0; i < 100 && (await radio.Live("GB", "", "", default))[0].Id != "second"; i++) await Task.Delay(20);
+        Assert.Equal("second", Assert.Single(await radio.Live("GB", "", "", default)).Id);
+        Assert.Equal(2, dir.Asked);
+    }
 }

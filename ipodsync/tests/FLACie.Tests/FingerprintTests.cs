@@ -102,4 +102,40 @@ public class FingerprintTests
         var q = Fingerprint.Query(Clip(Song(31, 60), 20.05, 5, 0.1, 2));
         Assert.Equal(FingerprintStore.Build(songs).Top(q), FingerprintStore.Build(() => songs).Top(q));
     }
+
+    // the whole library's index is 857 MB on the server: read where it is needed, never held whole (16 Dec, work order 9)
+    [Fact]
+    public void A_saved_index_answers_the_same_from_disk_without_being_held_in_memory()
+    {
+        var rnd = new Random(5);
+        List<Fingerprint.Hash> Song() => Enumerable.Range(0, 4000).Select(i => new Fingerprint.Hash((uint)rnd.Next(1 << 24), i)).ToList();
+        var songs = Enumerable.Range(0, 20).Select(i => ($"song {i}", (IReadOnlyList<Fingerprint.Hash>)Song())).ToList();
+        var clip = songs[7].Item2.Skip(1000).Take(300).Select(h => new Fingerprint.Hash(h.Key, h.At - 1000)).ToList();
+        var built = FingerprintStore.Build(songs);
+        var file = Path.GetTempFileName();
+        try
+        {
+            built.Save(file);
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            using var ix = FingerprintStore.Load(file)!;
+            Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 4_000_000);   // (the table of hashes alone is 64 MB)
+            Assert.Equal("song 7", ix.Top(clip)[0].Id);
+            Assert.Equal(built.Top(clip), ix.Top(clip));
+            Assert.Equal(songs.Select(x => x.Item1), ix.Ids);
+        }
+        finally { File.Delete(file); }
+    }
+
+    [Fact]
+    public void A_cut_short_index_file_is_not_used()
+    {
+        var file = Path.GetTempFileName();
+        try
+        {
+            FingerprintStore.Build([("a", [new Fingerprint.Hash(5, 1), new Fingerprint.Hash(6, 2)])]).Save(file);
+            using (var f = File.OpenWrite(file)) f.SetLength(f.Length - 4);
+            Assert.Null(FingerprintStore.Load(file));
+        }
+        finally { File.Delete(file); }
+    }
 }

@@ -7,7 +7,7 @@ namespace FLACie.Server;
 /// "What's this song?" against the owner's own library (owner, 6 Dec: "like Shazam: listen to songs playing and identify them, then play that song,
 /// the same remix version"). Every library song is fingerprinted once (<see cref="Fingerprint"/>), slowly in the background (one song at a time, a pause
 /// between, ffmpeg at low priority: frank also runs Jellyfin), each kept in data/fingerprints/songs so a restart carries on; the packed index
-/// (<see cref="FingerprintStore"/>, ~280 MB for 14,400 songs) is rebuilt as songs are added. A clip (any format ffmpeg reads: the phone's and the
+/// (<see cref="FingerprintStore"/>, ~860 MB on disk for 14,400 songs, read where needed) is rebuilt as songs are added. A clip (any format ffmpeg reads: the phone's and the
 /// browser's recordings) is matched against it: the song and where in it, or, when no match is sure, the best guesses.
 /// </summary>
 public sealed class RecogniseService(JellyfinClient jf, IHttpClientFactory hf, DataPaths paths, ILogger<RecogniseService> log)
@@ -126,7 +126,7 @@ public sealed class RecogniseService(JellyfinClient jf, IHttpClientFactory hf, D
         {
             var built = FingerprintStore.Build(Songs);
             built.Save(IndexFile);
-            store = built;
+            store = FingerprintStore.Load(IndexFile) ?? built;   // from the file, so the hundreds of MB just built are let go
         }
         finally { rebuilding = false; GC.Collect(); }
     }

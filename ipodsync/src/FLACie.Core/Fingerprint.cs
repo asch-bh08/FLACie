@@ -298,18 +298,46 @@ public sealed class FingerprintIndex
 /// <summary>
 /// The whole library's fingerprints packed for lookup (14,400 songs in a few hundred MB): a table of where each of the 2^24 possible hashes starts,
 /// then every (song, time) entry as one 32-bit number (15 bits of song, 17 of time: songs up to 70 minutes). Built from each song's own hash list,
-/// saved and loaded as one file.
+/// saved as one file. Loaded from that file it stays there: looking up a clip reads only the few entries of the clip's own hashes (the owner's library
+/// is 857 MB of them, held in memory until 16 Dec), and the system keeps the parts just read in its spare memory.
 /// </summary>
-public sealed class FingerprintStore
+public sealed class FingerprintStore : IDisposable
 {
     const int Keys = 1 << 24, SongBits = 15, TimeBits = 17;
     const uint Empty = uint.MaxValue;
     public const int MaxSongs = 1 << SongBits;
-    readonly uint[] start;      // Keys + 1
-    readonly uint[] entries;
+    readonly uint[] start = [];      // Keys + 1 (just built: held; loaded: in the file)
+    readonly uint[] entries = [];
+    readonly Microsoft.Win32.SafeHandles.SafeFileHandle? disk;
+    readonly long startAt, entriesAt;
     public IReadOnlyList<string> Ids { get; }
 
     FingerprintStore(uint[] start, uint[] entries, IReadOnlyList<string> ids) { this.start = start; this.entries = entries; Ids = ids; }
+    FingerprintStore(Microsoft.Win32.SafeHandles.SafeFileHandle disk, long startAt, IReadOnlyList<string> ids) { this.disk = disk; this.startAt = startAt; entriesAt = startAt + (Keys + 1) * 4L; Ids = ids; }
+    public void Dispose() => disk?.Dispose();
+
+    /// <summary>Where a hash's entries start, and the entries themselves.</summary>
+    (uint From, uint[] Found) At(uint key)
+    {
+        if (disk is null) return (start[key], entries[(int)start[key]..(int)start[key + 1]]);
+        Span<uint> ends = stackalloc uint[2];
+        Read(startAt + key * 4L, ends);
+        if (ends[1] <= ends[0]) return (ends[0], []);
+        var found = new uint[ends[1] - ends[0]];
+        Read(entriesAt + ends[0] * 4L, found);
+        return (ends[0], found);
+    }
+
+    void Read(long at, Span<uint> into)
+    {
+        var b = System.Runtime.InteropServices.MemoryMarshal.AsBytes(into);
+        while (b.Length > 0)
+        {
+            var n = RandomAccess.Read(disk!, b, at);
+            if (n <= 0) throw new EndOfStreamException();
+            b = b[n..]; at += n;
+        }
+    }
 
     /// <summary>Packs [songs] (an id each, and its hashes); songs past <see cref="MaxSongs"/> are left out.</summary>
     public static FingerprintStore Build(IReadOnlyList<(string Id, IReadOnlyList<Fingerprint.Hash> Hashes)> songs) => Build(() => songs);
@@ -354,9 +382,11 @@ public sealed class FingerprintStore
         foreach (var h in clip)
         {
             var k = h.Key & (Keys - 1);
-            for (var i = start[k]; i < start[k + 1]; i++)
+            var (from, found) = At(k);
+            for (var j = 0; j < found.Length; j++)
             {
-                var e = entries[i]; if (e == Empty) continue;
+                var e = found[j]; if (e == Empty) continue;
+                var i = from + (uint)j;
                 long song = e >> TimeBits; var t = (int)(e & ((1 << TimeBits) - 1));
                 var d = (uint)((t - h.At) & 0x1FFFFF);
                 if (!seen.Add((long)i << 21 | d)) continue;
@@ -381,6 +411,7 @@ public sealed class FingerprintStore
 
     public void Save(string file)
     {
+        if (disk is not null) throw new InvalidOperationException("A loaded index is already a file");
         var tmp = file + ".tmp";
         using (var w = new BinaryWriter(File.Create(tmp)))
         {
@@ -396,13 +427,16 @@ public sealed class FingerprintStore
     {
         try
         {
-            using var r = new BinaryReader(File.OpenRead(file));
-            if (r.ReadInt32() != 0x46504631) return null;
-            var ids = new string[r.ReadInt32()]; for (var i = 0; i < ids.Length; i++) ids[i] = r.ReadString();
-            var entries = new uint[r.ReadInt32()];
-            var start = new uint[Keys + 1]; for (var i = 0; i <= Keys; i++) start[i] = r.ReadUInt32();
-            for (var i = 0; i < entries.Length; i++) entries[i] = r.ReadUInt32();
-            return new FingerprintStore(start, entries, ids);
+            string[] ids; long startAt, count;
+            using (var r = new BinaryReader(File.OpenRead(file)))
+            {
+                if (r.ReadInt32() != 0x46504631) return null;
+                ids = new string[r.ReadInt32()]; for (var i = 0; i < ids.Length; i++) ids[i] = r.ReadString();
+                count = r.ReadInt32(); startAt = r.BaseStream.Position;
+                if (r.BaseStream.Length != startAt + (Keys + 1 + count) * 4L) return null;   // cut short (a full disk): made again instead
+            }
+            // (a newer index may take the file's place while this one is open: its own copy stays readable until it is let go)
+            return new FingerprintStore(File.OpenHandle(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, FileOptions.RandomAccess), startAt, ids);
         }
         catch (Exception e) when (e is IOException or EndOfStreamException) { return null; }
     }

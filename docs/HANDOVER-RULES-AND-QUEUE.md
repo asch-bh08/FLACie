@@ -75,6 +75,7 @@ Read this first in every session, on either account. It is the one list. The det
 - Never invent owner quotes.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **1u7** (owner, 16 Dec ~13:11): "A". So: [DECISION] picker 2b (the chip dragged down snaps into the bar at the bottom) = A, spring with a small bounce. Section 2 (pulling Now Playing down into the bar, gradual) still unpicked: builder uses A (spring) too, to match, unless the owner says otherwise
 - [ ] **1u6** (owner, 16 Dec ~13:10): "no now palying pull up jiust mockup with chip - nowpalying bar at the bottok". So: picker 2b redo again: no full Now Playing and no pull-up; just the CHIP (top right) dragged down following the finger, snapping into the Now Playing BAR at the bottom (the chip turns back into the bar)
 - [ ] **1u5** (owner, 16 Dec ~13:09): "no 2b like dragging follwoiung finger like it does with nowpayinfg bar wipe left to right but down and snaps". So: picker 2b redo: the CHIP itself moves with the finger as you pull it down (the way the Now Playing bar follows a left/right swipe), and when let go it snaps (open into Now Playing past the point, else back to its corner); not Now Playing growing out of it
 - [ ] **1u4** (owner, 16 Dec ~13:05): "radio not palying and theres like half a lyric line at the top of lyrics left over". So: BUG (urgent, after today's 12:12/12:41 deploys?): live radio won't play; and the Lyrics tab shows half a lyric line cut off at the top

@@ -121,6 +121,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import kotlinx.coroutines.flow.drop
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
@@ -198,13 +199,20 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
     val app = LocalApp.current
     // the + in the bottom row: the same playlist picker as the More sheet's "Add to playlist"
     val addToPlaylist: () -> Unit = { nav.sheet = playlistPicker(app, nav, t) }
-    var tab by rememberSaveable { mutableStateOf("queue") }
+    // a tablet or an open fold comes back to the page it was left on; a phone opens on the cover as before (owner, 15 Dec, 1p8; the web does the same)
+    val smallest = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp
+    val lastPage = remember { NowPlayingPages.reopen(app.prefs.npPage, smallest) }
+    var tab by rememberSaveable { mutableStateOf(if (lastPage == "art") "queue" else lastPage) }
     // which More sheet is up: "all" (the ⋯ button) or "playback" (the top bar's Options: rating, speed, sleep timer, sound); null when none
     var moreMode by remember { mutableStateOf<String?>(null) }
     // the player draws every menu it opens in design I itself
     androidx.compose.runtime.DisposableEffect(nav) { nav.designSheets = true; onDispose { nav.designSheets = false } }
     // the phone's panes, as in the old player: Lyrics, the cover, Info, Up next side by side; swipe sideways between them, or use the row at the bottom
-    var pane by rememberSaveable { mutableStateOf("art") }
+    var pane by rememberSaveable { mutableStateOf(lastPage) }
+    LaunchedEffect(smallest) { if (smallest >= NowPlayingPages.REMEMBERS) {
+        launch { androidx.compose.runtime.snapshotFlow { tab }.drop(1).collect { app.prefs.npPage = it } }
+        launch { androidx.compose.runtime.snapshotFlow { pane }.drop(1).collect { app.prefs.npPage = it } }
+    } }
     val toggle: (String) -> Unit = { id -> pane = if (pane == id) "art" else id }
     // the player is laid out from under the status bar down, so the strip above it showed the app's own colour (grey on the owner's phone,
     // 26 Nov): the stage's top colour is carried up through it, so the screen reads as one from the very top

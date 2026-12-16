@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dust visualiser picker</title>
+<meta name="claude:search" content="A picker page for a music app's visualiser called Dust: three moving designs where glowing gold and teal specks form a song's waveform, shown wide and in a phone. Pause them, tap along one to jump through the song, and choose a favourite. Near black with gold and teal light.">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter+Tight:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a0f10;--ink:#f3efe4;--dim:#a9b5b0;--gold:#f2b84b;--teal:#3fc1b0}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Inter Tight",system-ui,sans-serif;overflow-x:clip}
+header,.foot{padding:26px max(5vw,16px)}h1{font:400 clamp(36px,6vw,52px)/1.05 "Instrument Serif",serif;margin:0 0 8px}
+p{margin:0;color:var(--dim);max-width:66ch}
+section{padding:0 0 34px}.say{padding:0 max(5vw,16px) 14px;display:flex;gap:8px 24px;flex-wrap:wrap;align-items:center}.say div{flex:1 1 320px}
+h2{font-size:22px;line-height:1.2;margin:0 0 4px}
+.show{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:16px;padding:0 max(5vw,16px)}
+canvas{display:block;width:100%;height:400px;border-radius:20px;background:#060a0b;cursor:pointer;touch-action:pan-y}
+label{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:600;cursor:pointer}input{width:22px;height:22px;accent-color:var(--gold)}
+.foot{position:sticky;bottom:0;background:#0f1718;display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding-block:12px}.foot output{flex:1;font-weight:600}
+button{font:600 16px "Inter Tight",system-ui,sans-serif;min-height:44px;border:0;border-radius:14px;padding:0 18px;background:var(--gold);color:#1c1303;cursor:pointer}button.b{background:#213032;color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media(max-width:700px){.show{grid-template-columns:minmax(0,1fr)}canvas{height:300px}canvas.p{width:230px;height:380px;margin:auto}}
+</style></head><body>
+<header><h1>Dust, drawn again</h1><p>Specks of light that make up the song's shape. Each is shown wide, as on a computer, and as it fits a phone. Tap anywhere along one to jump there. A made-up song, with no sound.</p></header>
+<main id="m"></main>
+<div class="foot"><output id="out">No pick yet</output><button class="b" id="stop">Pause</button><button id="copy">Copy pick</button></div>
+<script>{
+const O=[['A','Glowing cloud','The last few seconds as a cloud of light: thick and gold where the song is loud, thin teal mist where it is quiet. It flows to the left as the song plays.'],
+['B','Every speck a beep','Each note is its own speck: high notes sit high, bass sits low. They light up as they sound, then drift and fade, so you see the tune itself.'],
+['C','The whole song','The entire song as one still cloud. What has played glows, what is to come waits in the dark, and specks leap where it is now.']];
+m.innerHTML=O.map(([k,t,d])=>`<section><div class="say"><div><h2>${k}. ${t}</h2><p>${d}</p></div><label><input type="radio" name="p" id="p${k}" value="${k}">Pick ${k}</label></div><div class="show"><canvas data-k="${k}" aria-label="${t}, wide"></canvas><canvas class="p" data-k="${k}" aria-label="${t}, on a phone"></canvas></div></section>`).join('');
+const LEN=96,BEAT=.5,rnd=n=>{const x=Math.sin(n*127.1)*43758.5453;return x-Math.floor(x)},cl=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+// the made-up song: how full each part is, its kick, and its notes as [time, pitch 0..1, strength, length]
+const part=t=>t<12?.35:t<36?.7:t<44?.3:t<72?1:t<80?.45:t<90?.9:.9*(96-t)/6;
+const level=t=>{if(t<0||t>LEN)return 0;const b=t%BEAT;return cl(part(t)*(.42+.5*Math.exp(-b*9)+.16*Math.sin(t*1.7)*Math.sin(t*.61)))};
+const tune=[0,3,5,7,10,7,5,3,0,5,7,12,10,7,3,5],notes=[];
+for(let i=0;i<LEN/BEAT*2;i++){const t=i*BEAT/2,e=part(t),bar=Math.floor(t/2)%4,root=[0,-4,3,-2][bar];
+ if(i%2===0)notes.push([t,.1+rnd(i)*.03,e,.3]);if(i%4===0)notes.push([t,.2+(root+4)/40,e*.9,.8]);
+ if(rnd(i+9)<.35+e*.6)notes.push([t,.5+(tune[i%16]+root)/34,e*(.5+rnd(i+3)*.5),.5]);if(e>.6&&rnd(i+50)<.7)notes.push([t,.86+rnd(i+70)*.1,e*.4,.12]);
+ if(i%8===0)for(const c of[0,4,7])notes.push([t,.36+(root+c)/40,e*.6,1.6])}
+// one soft glow per colour, drawn small or large: cheap enough for a phone
+const glow=c=>{const s=document.createElement('canvas');s.width=s.height=48;const g=s.getContext('2d'),r=g.createRadialGradient(24,24,0,24,24,24);r.addColorStop(0,'rgba(255,255,255,.95)');r.addColorStop(.14,`rgba(${c},.9)`);r.addColorStop(.4,`rgba(${c},.18)`);r.addColorStop(1,`rgba(${c},0)`);g.fillStyle=r;g.fillRect(0,0,48,48);return s};
+const G=[glow('242,184,75'),glow('255,226,160'),glow('63,193,176'),glow('120,225,214')];
+const dot=(c,s,x,y,r,a)=>{c.globalAlpha=cl(a);c.drawImage(G[s],x-r,y-r,r*2,r*2)};
+const gauss=n=>(rnd(n)+rnd(n+.37)+rnd(n+.71)-1.5)/1.5;
+const A=(c,w,h,t)=>{const span=w>400?7:4,cols=Math.round(w/3.2),per=w>400?15:13,step=span/cols,base=Math.floor(t/step);
+ for(let i=0;i<cols;i++){const id=base-i,ts=id*step,l=level(ts);if(l<.02)continue;const x=w-(t-ts)/span*w,age=i/cols;
+  for(let k=0;k<per;k++){const n=id*31+k,g=gauss(n),far=Math.abs(g),y=h/2+g*l*h*.5+Math.sin(t*.9+n)*3*(1+age*4),gold=far<.42*l+.12;
+   dot(c,gold?(k%3?0:1):(k%2?2:3),x+Math.sin(t*.6+n*2)*4*age,y,(1.6+rnd(n+5)*3.4)*(gold?1.5:1.05)*(i<5?1.5:1),(.85-far*.6)*(1-age*.55))}}};
+const B=(c,w,h,t)=>{const span=w>400?8:5,now=w*.82;
+ for(const [s,p,e,len] of notes){const age=t-s;if(age<-.02||age>span*.82)continue;const x=now-age/span*w,y=h*(.95-p*.88),ring=cl(1-age/len),many=w>400?11:8;
+  dot(c,p>.45?1:p<.3?2:3,x,y,(5+e*11)*(1+ring*1.1),(.35+ring*.65)*(1-age/span*.9));
+  for(let k=0;k<many;k++){const n=s*97+p*991+k,a=rnd(n)*6.283,d=(4+rnd(n+1)*26)*(1-Math.exp(-age*1.6))*(.5+e);dot(c,p>.45?(k%3?0:1):(k%2?2:3),x+Math.cos(a)*d,y+Math.sin(a)*d*.8-age*2,1.6+rnd(n+2)*3,(.85-age/span)*e)}}
+ c.globalAlpha=.25;c.fillStyle='#f3efe4';c.fillRect(now,h*.06,1,h*.88)};
+const C=(c,w,h,t)=>{const cols=Math.round(w/3),per=w>400?13:12,at=t/LEN*w;
+ for(let i=0;i<cols;i++){const x=i/cols*w,ts=i/cols*LEN,l=cl(part(ts)*(.55+rnd(i)*.45)),near=Math.exp(-(((x-at)/(w*.025))**2)),past=x<=at,live=near*level(t);
+  for(let k=0;k<per;k++){const n=i*31+k,g=gauss(n),y=h/2+g*l*h*.46*(1+live*.55)+Math.sin(t+n)*1.5,gold=Math.abs(g)<.4;
+   dot(c,gold?(k%3?0:1):(k%2?2:3),x+rnd(n+8)*3,y,(1.5+rnd(n+5)*2.8)*(1+live*1.6)*(gold?1.35:1),past||near>.2?.85-Math.abs(g)*.4:.17)}}
+ c.globalAlpha=.6;c.fillStyle='#f3efe4';c.fillRect(at,h*.08,1.5,h*.84)};
+const draw={A,B,C},cs=[...document.querySelectorAll('canvas')],seen=new Set();let t=47,last=0,on=!matchMedia('(prefers-reduced-motion:reduce)').matches;
+const paint=cv=>{const w=cv.clientWidth,h=cv.clientHeight,r=Math.min(2,devicePixelRatio||1);if(cv.width!==Math.round(w*r)||cv.height!==Math.round(h*r)){cv.width=Math.round(w*r);cv.height=Math.round(h*r)}const c=cv.getContext('2d');c.setTransform(r,0,0,r,0,0);c.globalCompositeOperation='source-over';c.globalAlpha=1;c.clearRect(0,0,w,h);c.globalCompositeOperation='lighter';draw[cv.dataset.k](c,w,h,t);
+ c.globalCompositeOperation='source-over';c.globalAlpha=1;c.fillStyle='#f3efe4';c.font=`400 ${w>400?28:24}px "Instrument Serif",serif`;c.fillText('Paper Lanterns',18,h>340?38:34)};
+const io=new IntersectionObserver(es=>es.forEach(e=>{e.isIntersecting?seen.add(e.target):seen.delete(e.target);if(e.isIntersecting)paint(e.target)}));cs.forEach(x=>io.observe(x));
+const ro=new ResizeObserver(()=>cs.forEach(paint));cs.forEach(x=>ro.observe(x));cs.forEach(paint);
+const tick=n=>{if(!on)return;if(n-last>30){t=(t+Math.min(.1,(n-last)/1000))%LEN;last=n;seen.forEach(paint)}requestAnimationFrame(tick)};
+const play=v=>{on=v;stop.textContent=v?'Pause':'Play';if(v){last=performance.now();requestAnimationFrame(tick)}};play(on);
+stop.onclick=()=>play(!on);
+cs.forEach(cv=>cv.addEventListener('click',e=>{const x=e.offsetX/cv.clientWidth;t=cv.dataset.k==='C'?x*LEN:cl(t-(1-x)*6,0,LEN);cs.forEach(paint)}));
+document.addEventListener('change',e=>{if(e.target.name==='p')out.textContent='Dust: '+e.target.value});
+copy.onclick=async()=>{try{await navigator.clipboard.writeText(out.textContent);copy.textContent='Copied'}catch{copy.textContent='Select the text and copy'}};
+}</script></body></html>

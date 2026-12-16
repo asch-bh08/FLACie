@@ -8,6 +8,13 @@ namespace FLACie.Core;
 /// </summary>
 public static class SearchLayout
 {
+    /// <summary>The covers a playlist's picture is made of: four different ones as one square, else just its first (or none).</summary>
+    public static IReadOnlyList<string?> ListArt(IEnumerable<string?> songs)
+    {
+        var all = songs.OfType<string>().Distinct().Take(4).ToList();
+        return all.Count == 4 ? all : [all.FirstOrDefault()];
+    }
+
     /// <summary>The song whatever the version and whoever sings it: "Heads Will Roll", "Heads Will Roll (A-Trak Remix)" and
     /// "Heads Will Roll - Live" are one.</summary>
     public static string TitleCore(string title) => Matching.SongKey(title, "").Split('|')[0];

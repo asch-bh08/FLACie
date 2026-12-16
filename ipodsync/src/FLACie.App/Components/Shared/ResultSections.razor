@@ -99,11 +99,11 @@
         <h2 class="section k-section"><i>Playlists</i>@(X.Genre.Length > 0 ? " · " + X.Genre : "")@(X.Decade.Length > 0 ? " · " + X.Decade : "")</h2>
         @if (AllLists.Count + plays.Count == 0) { <p class="status">No playlists for this yet.</p> }
         <div class="grid">
-            @foreach (var m in AllLists) { <a class="card" href="/made/@Uri.EscapeDataString(m.Id)"><Cover ArtKey="@m.ArtKey" Class="square" /><span class="card-title">@m.Name</span><span class="card-sub"><span class="kind-tag">Playlist</span>@m.Subtitle</span></a> }
+            @foreach (var m in AllLists) { <a class="card" href="/made/@Uri.EscapeDataString(m.Id)">@ListPic([m.ArtKey])<span class="card-title">@m.Name</span><span class="card-sub"><span class="kind-tag">Playlist</span>@m.Subtitle</span></a> }
             @foreach (var p in plays)
             {
-                var art = Session.Resolve(p.Entries.Take(8)).Select(t => t.ArtKey).FirstOrDefault(k => k is not null);
-                <a class="card" href="/playlist/@p.Id"><Cover ArtKey="@(art)" Class="square" /><span class="card-title">@p.Name</span><span class="card-sub"><span class="kind-tag">Playlist</span>@PlaylistSub(p)</span></a>
+                var art = FLACie.Core.SearchLayout.ListArt(Session.Resolve(p.Entries.Take(40)).Select(t => t.ArtKey));
+                <a class="card" href="/playlist/@p.Id">@ListPic(art)<span class="card-title">@p.Name</span><span class="card-sub"><span class="kind-tag">Playlist</span>@PlaylistSub(p)</span></a>
             }
         </div>
     </section>
@@ -135,7 +135,7 @@
                 @foreach (var g in artistPage.Albums)
                 {
                     var gy = g.Tracks.Max(t => t.Year);
-                    <a class="card" href="@AlbumLink(g)"><Cover ArtKey="@(g.ArtKey)" Class="square" /><span class="card-title">@g.Name</span><span class="card-sub"><span class="kind-tag">Album</span>@(gy > 0 ? gy.ToString() : "")</span></a>
+                    <a class="card kind-album" href="@AlbumLink(g)"><Cover ArtKey="@(g.ArtKey)" Class="square" /><span class="card-title">@g.Name</span><span class="card-sub"><span class="kind-tag">Album</span>@(gy > 0 ? gy.ToString() : "")</span></a>
                 }
             </div>
         </section>
@@ -149,7 +149,7 @@
                 @foreach (var g in artistPage.Singles)
                 {
                     var gy = g.Tracks.Max(t => t.Year);
-                    <a class="card" href="@AlbumLink(g)"><Cover ArtKey="@(g.ArtKey)" Class="square" /><span class="card-title">@g.Name</span><span class="card-sub">@(gy > 0 ? gy.ToString() : "")@(gy > 0 ? " · " : "")@(FLACie.Core.ArtistPage.IsSingle(g) ? (g.Tracks.Count == 1 ? "Single" : "EP") : "Album")</span></a>
+                    <a class="card kind-album" href="@AlbumLink(g)"><Cover ArtKey="@(g.ArtKey)" Class="square" /><span class="card-title">@g.Name</span><span class="card-sub">@(gy > 0 ? gy.ToString() : "")@(gy > 0 ? " · " : "")@(FLACie.Core.ArtistPage.IsSingle(g) ? (g.Tracks.Count == 1 ? "Single" : "EP") : "Album")</span></a>
                 }
             </div>
         </section>
@@ -205,10 +205,10 @@ var listSongs = only == "" && heroSong is not null && hasHero ? songs.Where(t =>
         }
         else if (heroPlaylist && topPlaylist is not null)
         {
-            var pl = topPlaylist; var pArt = Session.Resolve(pl.Entries.Take(8)).Select(t => t.ArtKey).FirstOrDefault(k => k is not null);
+            var pl = topPlaylist; var pArt = FLACie.Core.SearchLayout.ListArt(Session.Resolve(pl.Entries.Take(40)).Select(t => t.ArtKey));
             var pTracks = Session.Resolve(pl.Entries).Where(X.Allows).ToList();
             <div class="sr-hero" @onclick="() => PlayFull(pTracks, pl.Name)">
-                <a class="sr-art" href="/playlist/@pl.Id" aria-label="Open playlist @pl.Name" @onclick="Noop" @onclick:stopPropagation><Cover ArtKey="@(pArt)" Size="188" Class="square" /></a>
+                <a class="sr-art" href="/playlist/@pl.Id" aria-label="Open playlist @pl.Name" @onclick="Noop" @onclick:stopPropagation>@ListPic(pArt)</a>
                 <div class="sr-hero-text">
                     <a class="sr-hero-title" href="/playlist/@pl.Id" @onclick="Noop" @onclick:stopPropagation>@pl.Name</a>
                     <span class="sr-hero-sub">Playlist · Yours</span>
@@ -353,7 +353,7 @@ else
                 @foreach (var g in albums)
                 {
                     var gy = g.Tracks.Max(t => t.Year); var ga = g.Tracks[0].AlbumArtist.Length > 0 ? g.Tracks[0].AlbumArtist : g.Tracks[0].Artist;
-                    <a class="card" href="@AlbumLink(g)"><Cover ArtKey="@(g.ArtKey)" Class="square" /><span class="card-title">@g.Name</span><span class="card-sub"><span class="kind-tag">Album</span>@ga@(gy > 0 ? " · " + gy : "")</span></a>
+                    <a class="card kind-album" href="@AlbumLink(g)"><Cover ArtKey="@(g.ArtKey)" Class="square" /><span class="card-title">@g.Name</span><span class="card-sub"><span class="kind-tag">Album</span>@ga@(gy > 0 ? " · " + gy : "")</span></a>
                 }
             </div>
         </section>));
@@ -369,10 +369,10 @@ else
             <div class="row-scroll">
                 @foreach (var p in plays)
                 {
-                    var art = Session.Resolve(p.Entries.Take(8)).Select(t => t.ArtKey).FirstOrDefault(k => k is not null);
-                    <a class="card" href="/playlist/@p.Id"><Cover ArtKey="@(art)" Class="square" /><span class="card-title">@p.Name</span><span class="card-sub"><span class="kind-tag">Playlist</span>@PlaylistSub(p)</span></a>
+                    var art = FLACie.Core.SearchLayout.ListArt(Session.Resolve(p.Entries.Take(40)).Select(t => t.ArtKey));
+                    <a class="card" href="/playlist/@p.Id">@ListPic(art)<span class="card-title">@p.Name</span><span class="card-sub"><span class="kind-tag">Playlist</span>@PlaylistSub(p)</span></a>
                 }
-                @foreach (var m in made) { <a class="card" href="/made/@Uri.EscapeDataString(m.Id)"><Cover ArtKey="@m.ArtKey" Class="square" /><span class="card-title">@m.Name</span><span class="card-sub"><span class="kind-tag">Playlist</span>@m.Subtitle</span></a> }
+                @foreach (var m in made) { <a class="card" href="/made/@Uri.EscapeDataString(m.Id)">@ListPic([m.ArtKey])<span class="card-title">@m.Name</span><span class="card-sub"><span class="kind-tag">Playlist</span>@m.Subtitle</span></a> }
             </div>
         </section>));
     };
@@ -466,9 +466,13 @@ else
     RenderFragment MadeRow => @<section class="made-row sr-section" aria-label="Playlists for you">
         <h2 class="section k-section">Playlists <i>for you</i></h2>
         <div class="row-scroll">
-            @foreach (var m in Made) { <a class="card" href="/made/@Uri.EscapeDataString(m.Id)"><Cover ArtKey="@m.ArtKey" Class="square" /><span class="card-title">@m.Name</span><span class="card-sub"><span class="kind-tag">Playlist</span>@m.Subtitle</span></a> }
+            @foreach (var m in Made) { <a class="card" href="/made/@Uri.EscapeDataString(m.Id)">@ListPic([m.ArtKey])<span class="card-title">@m.Name</span><span class="card-sub"><span class="kind-tag">Playlist</span>@m.Subtitle</span></a> }
         </div>
     </section>;
+
+    /// <summary>A playlist's picture (owner, 16 Dec: each kind a slightly different shape): its covers, four as one, on a little stack of sheets.
+    /// An artist is a circle and an album a crisp square, so what a result is can be seen before it is read.</summary>
+    RenderFragment ListPic(IReadOnlyList<string?> art) => @<span class="sr-listpic @(art.Count == 4 ? "four" : "")">@foreach (var k in art) { <Cover ArtKey="@k" Class="square" /> }</span>;
 
     RenderFragment ArtistsRow(IReadOnlyList<Group> artists) => @<text>@if (artists.Count > 0 && Shows("artists"))
     {

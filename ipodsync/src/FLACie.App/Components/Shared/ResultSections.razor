@@ -278,6 +278,7 @@ var listSongs = only == "" && heroSong is not null && hasHero ? songs.Where(t =>
     }
     </div>
 }
+@UnderTop
 @* owner, 11 Dec 10:40, "hierarchy": a search is the Top result, then the most relevant other kinds for what was typed (an artist's albums, a song's
    versions, a mood's playlists: SearchLayout.KindOrder), then ONE songs list (never Songs + More songs). Browsing (nothing typed) keeps its order. *@
 @if (ranked)
@@ -378,6 +379,8 @@ else
 
     /// <summary>The page's own rows after the library's albums (Search: the catalog's albums), so every album sits above the songs.</summary>
     [Parameter] public RenderFragment? KindsExtra { get; set; }
+    /// <summary>Shown right under the top result, above every other kind (Search's radio stations).</summary>
+    [Parameter] public RenderFragment? UnderTop { get; set; }
 
     /// <summary>The one kind of result shown (the "Show only" chips): "" for all of them.</summary>
     string only = "";

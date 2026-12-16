@@ -246,6 +246,13 @@ test.describe('radio in Search', () => {
     await page.goto('/search?q=Lab');
     const sec = page.getByRole('region', { name: 'Radio stations' });
     await expect(sec).toContainText('Lab FM London', { timeout: 20_000 });
+    // right under the top result: the songs go on as they are scrolled, so a station under them could never be reached (owner, 16 Dec)
+    await expect(page.locator('.sr-top-pair')).toBeVisible({ timeout: 20_000 });
+    expect(await page.locator('.sr-section').evaluateAll((els) => {
+      const at = els.findIndex((e) => e.classList.contains('sr-stations'));
+      return els.slice(0, at).filter((e) => !e.closest('.sr-top-pair')).length;
+    })).toBe(0);
+    await page.screenshot({ path: 'test-results/search-stations.png' });
     await sec.getByRole('button', { name: 'Play Lab FM London' }).click();
     await expect(page.locator('.player .live-heart > button').first()).toBeVisible({ timeout: 15_000 });
   });

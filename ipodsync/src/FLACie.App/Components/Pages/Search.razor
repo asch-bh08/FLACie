@@ -89,7 +89,7 @@ else
     @* a search naming a version ("fancy hoodtrap"): SoundCloud's remixes lead (owner, 6 Dec) *@
     @if (Remixes.AskedFor(SQ) && kind is "" or "songs" or "downloadable") { <RemixSection Query="@q" /> }
     <ResultSections Query="@SQ" Rev="@X.Version" Context="Search" Made="@lists" ListsKind="true" AllLists="@filterLists" OnKind="KindPicked" ShowEmpty="@(!(webBusy || webSongs.Count > 0 || webAlbums.Count > 0))" OnQuery="Suggest" Downloadable="@(webSongs.Count + webAlbums.Count)"
-                   CatalogTitles="@(webSongs.Select(s => s.Title).ToList())" CatalogArtists="@(webSongs.Select(s => s.Artist).ToList())" CatalogSongs="webSongs" CatalogTop="CatalogHero" SongsList="@(kind == "downloadable" ? null : MixedSongs)" KindsExtra="CatalogAlbums" />
+                   CatalogTitles="@(webSongs.Select(s => s.Title).ToList())" CatalogArtists="@(webSongs.Select(s => s.Artist).ToList())" CatalogSongs="webSongs" CatalogTop="CatalogHero" SongsList="@(kind == "downloadable" ? null : MixedSongs)" KindsExtra="CatalogAlbums" UnderTop="StationsRow" />
     @if (webPaused) { <p class="hint" role="status">Online results are paused for a moment: that was a lot of searches in one minute. Your library's results are still here.</p> }
     }
     @* music to download is songs and albums: not shown while Playlists or Artists is picked (F26.3). It comes last and quieter than the library's
@@ -99,15 +99,6 @@ else
     @* one list (owner, 10 Dec: "the WHOLE search results should just be the whole list of every song on these platforms, not a list from them"): after
        the library's songs, the catalog's songs and then SoundCloud's carry on the same list with no heading of their own, each song once, and it goes on
        as it is scrolled. The catalog's albums sit above them as a row of cards. *@
-    @* live radio in the results (owner, 14 Dec: "include radios in search"): your own stations first, then ones near you; another country's only on
-       the Radio page with that country picked ("dont add united states radio in the recommendations or search unless that country is filtered") *@
-    @if (stations.Count > 0 && kind == "" && !linkMode)
-    {
-        <section class="sr-section sr-stations" aria-label="Radio stations">
-            <h2 class="section k-section">Radio <i>stations</i></h2>
-            <div class="radio-pop radio-pop-row">@foreach (var st in stations) { <LiveStationCard Station="st" From="stations" /> }</div>
-        </section>
-    }
     @if (q.Trim().Length >= 2 && kind is "" or "songs" or "albums" or "downloadable")
     {
         @* a song the library has is its own row above: never a second time here (it leaves the moment it arrives) *@
@@ -142,6 +133,17 @@ else
         keptArt[key] = now;
         return now;
     }
+
+    /// <summary>Radio stations, right under the top result: the songs list goes on as it is scrolled, so nothing under it can ever be reached (owner, 16 Dec: "i search for kiss dance its like so far down ... more results keep loading"). Stations are your own first, then ones
+    /// near you; another country's only on the Radio page with that country picked (owner, 14 Dec).</summary>
+    RenderFragment StationsRow => __b =>
+    {
+        if (stations.Count > 0 && kind == "")
+            __b.AddContent(0, (RenderFragment)(@<section class="sr-section sr-stations" aria-label="Radio stations">
+                <h2 class="section k-section">Radio <i>stations</i></h2>
+                <div class="radio-pop radio-pop-row">@foreach (var st in stations) { <LiveStationCard Station="st" From="stations" /> }</div>
+            </section>));
+    };
 
     /// <summary>The catalog's albums, right after the library's (owner, 11 Dec: every other kind sits above the one songs list).</summary>
     RenderFragment CatalogAlbums => __b =>

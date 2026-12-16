@@ -587,6 +587,14 @@ private fun playbackLine(ctx: android.content.Context, info: AudioInfo): String 
 @Composable
 private fun LiveInfo(t: Track, tone: Color) {
     val st = com.ipodemu.library.LiveRadio.stationOf(t)
+    val player = LocalApp.current.player
+    // the song on air first, with what your own copy knows of it (owner, 16 Dec: "gimme the song info as well as the radio info"; as the web)
+    val air = player.onAir?.takeIf { player.onAirPath == t.path && it.title.isNotBlank() }
+    if (air != null) {
+        val own = remember(air.title, air.artist) { player.ownCopy(air.title, air.artist) }
+        Detail(listOf("Title" to (own?.title ?: air.title), "Artist" to (own?.artist ?: air.artist), "Album" to own?.album, "Year" to own?.year?.takeIf { it > 0 }?.toString(),
+            "Genre" to own?.genre, "Length" to own?.durationMs?.takeIf { it > 0 }?.let { "%d:%02d".format(it / 60_000, it / 1000 % 60) }, "In your library" to if (own == null) "No" else "Yes"), "Song on air", tone)
+    }
     val viaServer = com.ipodemu.library.LiveRadio.idOf(t.path) != null
     Column(Modifier.softCard(tone).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -600,8 +608,6 @@ private fun LiveInfo(t: Track, tone: Color) {
         }
     }
     val station = com.ipodemu.library.LiveRadio.stationName(t)
-    // the song on air once the station names it ([LiveRadio.display] put it in the title)
-    if (t.origTitle.isNotEmpty()) Detail(listOf("Title" to t.title, "Artist" to t.artist.takeIf { !it.startsWith("Live radio") }), "On air", tone)
     Detail(listOf(
         "Station" to station, "Country" to st?.country, "Tags" to st?.tags?.take(6)?.joinToString(", "), "Language" to st?.language,
         "Quality" to st?.quality, "Source" to if (viaServer) "Live internet radio through your server" else "Live internet radio, straight from the station",
@@ -685,6 +691,12 @@ internal fun spectrogramLut(ground: Int, tone: Int, accent: Int): IntArray {
     }
 }
 
+/** When Info's graphs move: while the song plays, and after a pause until the slowest of them (the peaks) has come to rest. */
+internal object GraphClock {
+    const val SETTLE_MS = 5_000L
+    fun runs(playing: Boolean, sinceChangeMs: Long) = playing || sinceChangeMs < SETTLE_MS
+}
+
 /** A frequency label as the web writes it: "0", "5K", "20K". */
 internal fun hzLabel(hz: Float): String = if (hz == 0f) "0" else "${(hz / 1000).toInt()}K"
 
@@ -698,13 +710,16 @@ internal fun LiveGraph(mode: String, analysis: LiveAnalysis, playing: Boolean, h
     // the analysis (a 2048-point transform and 1,024 logarithms) runs on a background thread: on the main thread, once per frame (120 a second on the Fold),
     // it took frames from the screen, and waiting for the audio thread's lock after each new song made it stutter. About 70 times a second (it was 40, so at
     // 60 frames a second every third frame showed the same picture again: owner, 25 Nov, "the waveform graph is very laggy")
-    LaunchedEffect(analysis) {
+    // paused, both go on until the bars and peaks have come down, then stop: a still graph cost as much as a moving one
+    LaunchedEffect(analysis, playing) {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            while (true) { analysis.update(); kotlinx.coroutines.delay(14) }
+            val from = android.os.SystemClock.elapsedRealtime()
+            while (GraphClock.runs(playing, android.os.SystemClock.elapsedRealtime() - from)) { analysis.update(); kotlinx.coroutines.delay(14) }
         }
     }
-    LaunchedEffect(mode) {
-        while (true) androidx.compose.runtime.withFrameNanos { ns -> frameNs = ns }
+    LaunchedEffect(mode, playing) {
+        val from = android.os.SystemClock.elapsedRealtime()
+        while (GraphClock.runs(playing, android.os.SystemClock.elapsedRealtime() - from)) androidx.compose.runtime.withFrameNanos { ns -> frameNs = ns }
     }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val paint = remember {

@@ -47,6 +47,22 @@ public class RadioFindTests
     }
 
     [Fact]
+    public void A_player_is_told_when_the_next_name_will_be_heard()
+    {
+        var radio = Service(); var c = new object();
+        radio.Tuned("me", "k", "p", c); radio.Said("me", "k", "p", c, "StreamTitle='A - Old';", 0); radio.Said("me", "k", "p", c, "StreamTitle='B - New';", 30);
+        Assert.Equal(30, radio.Heard("me", "k", "p", 28)!.NextAt); Assert.Null(radio.Heard("me", "k", "p", 31)!.NextAt);
+    }
+
+    // the break's words, the same on the web and the phone, with the station's short name
+    [Fact]
+    public void The_break_is_announced_with_the_short_name()
+    {
+        Assert.Equal("Kiss Dance UK is on an ad break, so here's Choice by MK. Back to the station after this.", LiveRadio.BreakLine("KISS DANCE UK: The biggest dance anthems 24/7 - Londres", "Choice", "MK"));
+        Assert.Equal("Back to Kiss Dance UK.", LiveRadio.BackLine("KISS DANCE UK: The biggest dance anthems 24/7 - Londres"));
+    }
+
+    [Fact]
     public void Adverts_are_said_as_an_ad_break()
     {
         var radio = Service(); var c = new object();

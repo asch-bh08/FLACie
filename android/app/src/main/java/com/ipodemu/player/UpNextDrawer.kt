@@ -132,7 +132,7 @@ fun QueuePanel(snap: PlayerSnap, modifier: Modifier = Modifier) {
             item { KitTxt("On air now", KitStyle.SMALL, ipod = 12f, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp), color = sc.onBgDim) }
             item {
                 val oa = app.player.onAir.takeIf { app.player.onAirPath == cur.path }
-                StationQueueRow(cur, true, oa?.let { (if (it.artist.isNotEmpty()) it.artist + " – " else "") + it.title } ?: cur.artist) {}
+                StationQueueRow(cur, true, oa?.let { it.says ?: if (it.title.isBlank()) null else (if (it.artist.isNotEmpty()) it.artist + " – " else "") + it.title } ?: cur.artist) {}
             }
             if (next.isEmpty()) item { KitTxt("More stations are on the Radio page.", KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(4.dp), color = sc.onBgDim) }
             else item { KitTxt("Radio stations · ${next.size}", KitStyle.SMALL, ipod = 12f, modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 6.dp), color = sc.onBgDim) }

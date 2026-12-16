@@ -17,6 +17,10 @@ object LyricsTiming {
     /** Another version timed closer than this is the same timing. */
     const val SAME_MS = 300L
 
+    /** A live station's song: its lines on the phone's own clock, [shiftMs] later. Joined part way through, the lines already sung fall before 0 and keep their
+     *  order there, so the one being sung now is still the right one. */
+    fun onAir(l: Lyrics, shiftMs: Long) = Lyrics(l.lines.map { LyricLine(if (it.timeMs >= 0) it.timeMs + shiftMs else Long.MIN_VALUE, it.text) }, l.synced, l.source)
+
     /**
      * How much later [other] has the same words than [chosen] (negative: earlier): the middle value over the lines both have, matched by their words
      * (the n-th "It's like gold dust" with the n-th). Null with fewer than three lines in common (a different song or translation).

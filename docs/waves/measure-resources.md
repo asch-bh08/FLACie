@@ -73,3 +73,14 @@ InfoPanel graphs, the 30% spike), scroll still above 16 ms, then confirm on the 
 ## AFTER the server memory fix (commit "Web server: lean memory mode", LIVE 11:55 d0424c50)
 flacie-web 2 minutes after start: 1.39 GB (was 3.37 GB in docker stats / 4.2 GB RSS). Re-check after a day of use; next step is the
 857 MB recognition index (memory-map it or load on demand).
+
+## 16 Dec, 20:30: phone measured again (emulator, 10,000 songs, animations on; % of one core over 12 s, nobody touching it)
+The four causes above were already fixed by b149.83 except the Info graphs. New test: `run-android ... -Motion -Scenarios first-sync,idle`.
+
+| State | b149.83 | for b149.84 |
+|---|---|---|
+| songs list, playing | 31 % | 29 % |
+| Now Playing, playing | 27 % | 27-30 % |
+| moving graph open, playing | 66 % | 75 % (same within noise; kept smooth on purpose) |
+| **moving graph open, paused** | **54 %, 46 frames a second** | **4 %, at rest** (it settles for 5 s, then stops) |
+| app behind others, paused | 7 % | 3-4 % |

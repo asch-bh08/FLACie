@@ -54,6 +54,26 @@ public sealed class LiveTimeline
         }
     }
 
+    /// <summary>The second of sound after [pos] at which what is heard changes next, null when nothing more has been said yet.</summary>
+    public double? NextAfter(double pos)
+    {
+        lock (list)
+        {
+            for (var i = 0; i < list.Count; i++)
+            {
+                var (at, _, m) = list[i];
+                // a name left out: the song before stays for a moment, so the change is heard at its end, unless a name comes first (Heard)
+                if (m.Raw.Length == 0 && !m.Ad && i > 0 && m.QuietFrom is { } q)
+                {
+                    at = Math.Max(at, q + ShortGapSecs);
+                    if (i + 1 < list.Count && list[i + 1].At <= at) continue;
+                }
+                if (at > pos) return at;
+            }
+            return null;
+        }
+    }
+
     /// <summary>A name that marks an advert, not a song (Greatest Hits Radio: "AD 6", "STOP ADBREAK 1").</summary>
     public static bool IsAd(string name) => System.Text.RegularExpressions.Regex.IsMatch(name, @"^(AD \d+|(START|STOP|END) AD ?BREAK( \d+)?)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 

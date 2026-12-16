@@ -59,7 +59,16 @@ object LiveRadio {
         if (code == "GB") "United Kingdom" else java.util.Locale("", code).getDisplayCountry(java.util.Locale.ENGLISH).ifEmpty { code }
 
     /** The song on air, as the server's /now says it (owner, 13 Dec: "make it incorporate with the cover art and songs title and lyrics"). */
-    data class OnAir(val artist: String, val title: String, val artUrl: String = "")
+    data class OnAir(val artist: String, val title: String, val artUrl: String = "",
+                     /** "song", "ad", "jingle", "talk", or "" (nothing named, not known why). */
+                     val on: String = "",
+                     /** Seconds of this phone's own stream: where the song began (null: not known), where the naming stopped, where what is heard changes next. */
+                     val songAt: Double? = null, val quietAt: Double? = null, val nextAt: Double? = null,
+                     /** An advert is on, or about to be heard. */
+                     val adNext: Boolean = false) {
+        /** Said in place of a song's name (owner, 16 Dec: "can we make it clear if i join when an ads on"); null while a song is on, or with nothing sure to say. */
+        val says: String? get() = if (title.isNotBlank()) null else when (on) { "ad" -> "Ad break"; "jingle" -> "Jingle"; "talk" -> "Presenter talking"; else -> null }
+    }
 
     /** "Artist - Song" as a station sends it, split at the first " - "; no artist when it has none (a slogan or the station's name). */
     fun splitOnAir(on: String): OnAir? {
@@ -72,7 +81,10 @@ object LiveRadio {
     fun parseNow(json: String): OnAir? = try {
         val o = org.json.JSONObject(json)
         val a = o.optString("artist").trim(); val t = o.optString("title").trim()
-        if (t.isEmpty()) null else OnAir(a, t, o.optString("artUrl").trim().takeIf { it.startsWith("https://") } ?: "")
+        fun secs(k: String) = if (o.isNull(k)) null else o.optDouble(k).takeIf { !it.isNaN() }
+        val on = o.optString("on"); val quiet = secs("quietAt")
+        if (t.isEmpty() && on.isEmpty() && quiet == null) null
+        else OnAir(a, t, o.optString("artUrl").trim().takeIf { it.startsWith("https://") } ?: "", on, secs("songAt"), quiet, secs("nextAt"), o.optBoolean("adNext"))
     } catch (_: Exception) { null }
 
     /** "AAC 127 kbps" back into codec and bitrate (the server's listing says quality in words). */
@@ -113,6 +125,9 @@ object LiveRadio {
         return java.net.URLDecoder.decode(path.substring(i + SERVER_PREFIX.length).substringBefore('/').substringBefore('?'), "UTF-8").ifEmpty { null }
     }
 
+    /** The address played: this player's own name ([key]) goes with it, so the server can say what this phone hears, not what another device of the account does. */
+    fun streamUrl(path: String, key: String): String = if (idOf(path) == null || '?' in path) path else "$path?p=$key"
+
     /** Stations the phone has listed this run, by id: the Info tab's Station section, and a station's own address when the server has forgotten it. */
     val known = java.util.concurrent.ConcurrentHashMap<String, Station>()
     fun remember(list: List<Station>) { for (x in list) known[x.id] = x }
@@ -121,8 +136,9 @@ object LiveRadio {
 
     /** What Now Playing shows for a live track: the song on air as the title and artist, its catalog cover; the station's name and logo when none. */
     fun display(t: Track, on: OnAir?, mine: ((String, String) -> Track?)? = null): Track {
-        if (on == null || on.title.isBlank()) return t
         val station = stationName(t)
+        on?.says?.let { return t.copy(title = it, origTitle = station) }
+        if (on == null || on.title.isBlank()) return t
         if (on.artist.isBlank()) return t.copy(title = on.title, origTitle = station)
         // your own copy's cover first, when the library has the song: the cover lookup can find none (queue 1g2, as the web)
         val own = mine?.invoke(on.title, on.artist)?.artKey

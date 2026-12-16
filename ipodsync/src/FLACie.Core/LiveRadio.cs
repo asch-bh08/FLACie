@@ -213,6 +213,9 @@ public static class LiveRadio
         // a word in capitals is said as a word (KISS), but two or three letters are an abbreviation (UK, FM, BBC)
         return s.Length == 0 ? name.Trim() : string.Join(' ', s.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(w => w.Length > 3 && w.All(char.IsUpper) ? w[0] + w[1..].ToLowerInvariant() : w));
     }
+    /// <summary>What the DJ says over an ad break as it is covered by a song, and as the station comes back.</summary>
+    public static string BreakLine(string station, string title, string artist) => $"{SpokenName(station)} is on an ad break, so here's {title} by {artist}. Back to the station after this.";
+    public static string BackLine(string station) => $"Back to {SpokenName(station)}.";
     /// <summary>An ad break's one song has ended and something other than the station started (Autoplay, the queue): time to go back to the
     /// station, so a break always ends (owner, 16 Dec).</summary>
     public static bool BreakOver(Track started, Track? previous, Track? cover, Track? station) =>

@@ -31,6 +31,26 @@ public class LiveTimelineTests
         Assert.Equal("C - Three", t.Heard(40)!.Raw);
     }
 
+    // the phone asks now and then, so it is told when what it hears changes next
+    [Fact]
+    public void When_the_next_change_is_heard_is_known_ahead()
+    {
+        var t = new LiveTimeline();
+        t.Add(Song("A - One"), 0); t.Add(Song("B - Two"), 30); t.Add(Ad, 90);
+        Assert.Equal(30, t.NextAfter(10)); Assert.Equal(90, t.NextAfter(30)); Assert.Null(t.NextAfter(95));
+    }
+
+    // a name left out is shown as the song before for a moment first: the change is heard when that moment is over
+    [Fact]
+    public void A_gap_in_the_names_changes_what_is_heard_only_once_it_lasts()
+    {
+        var t = new LiveTimeline();
+        t.Add(Song("A - One"), 0); t.Add(Song(""), 30);
+        Assert.Equal(30 + LiveTimeline.ShortGapSecs, t.NextAfter(10)); Assert.Equal(30 + LiveTimeline.ShortGapSecs, t.NextAfter(32)); Assert.Null(t.NextAfter(40));
+        t.Add(Song("B - Two"), 33);
+        Assert.Equal(33, t.NextAfter(10));
+    }
+
     [Fact]
     public void A_name_said_again_is_the_same_song()
     {

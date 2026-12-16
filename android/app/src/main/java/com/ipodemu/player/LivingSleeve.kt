@@ -1226,7 +1226,8 @@ private sealed interface LyricsState {
 @Composable
 private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
     val app = LocalApp.current
-    // live radio: the on-air song's lyrics, untimed (a station's song has no known start); none until the station names the song (owner, 13 Dec)
+    // live radio: the on-air song's lyrics, timed by the second of this phone's stream it began at; plain when that isn't known (joined part way through and the
+    // station doesn't say; owner, 16 Dec: "the lyrics start from the start of the song no matter when you join"); none until the station names the song
     val live = com.ipodemu.library.LiveRadio.isLive(t0)
     if (live && (t0.origTitle.isEmpty() || t0.artist.startsWith("Live radio"))) {
         KitTxt("Lyrics show when the station names the song.", KitStyle.BODY, ipod = 16f, modifier = Modifier.padding(4.dp), color = InkDim, maxLines = 3); return
@@ -1237,19 +1238,23 @@ private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
         LyricsState.None -> KitTxt("No lyrics for this song.", KitStyle.BODY, ipod = 16f, modifier = Modifier.padding(4.dp), color = InkDim)
         is LyricsState.Ready -> {
             // the song's own nudge ("Lyrics early / late", kept per song): every line moved by it, the highlight and a tap on a line too
-            var nudge by remember(t.path) { androidx.compose.runtime.mutableLongStateOf(app.lyrics.nudge(t)) }
+            var nudge by remember(t.path) { androidx.compose.runtime.mutableLongStateOf(app.lyrics.nudge(if (live) t0 else t)) }   // a station's own lag is the nudge, kept for the station
             // lined up with this recording by FLACie Web (it listened to the song once), for the few songs whose lyric sources disagree; looked at again
             // a minute later while the lyrics are open, as the server may still be listening
             var auto by remember(t.path) { androidx.compose.runtime.mutableLongStateOf(0L) }
             LaunchedEffect(t.path, s.lyrics) {
-                if (s.lyrics.alts.isEmpty()) return@LaunchedEffect
+                if (live || s.lyrics.alts.isEmpty()) return@LaunchedEffect
                 repeat(3) { n ->
                     val o = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.lyrics.serverOffset(t, s.lyrics) }
                     if (o != null) { auto = o; return@LaunchedEffect }
                     kotlinx.coroutines.delay(60_000L * (n + 1))
                 }
             }
-            val l = remember(s.lyrics, nudge, auto) { s.lyrics.shifted(auto + nudge).let { if (live) com.ipodemu.library.Lyrics(it.lines, false, it.source) else it } }
+            val songAt = if (live) rememberSongAt(app.player) else null
+            val l = remember(s.lyrics, nudge, auto, songAt) {
+                if (!live) s.lyrics.shifted(auto + nudge) else if (songAt == null) com.ipodemu.library.Lyrics(s.lyrics.lines, false, s.lyrics.source)
+                else com.ipodemu.library.LyricsTiming.onAir(s.lyrics, (songAt * 1000).toLong() + nudge)
+            }
             val pos = rememberPosition(app.player, playing && l.synced)
             // the current line is a derived number: the list is only touched when the song moves on to the next line
             val current by remember(l) { derivedStateOf { if (!l.synced) -1 else l.lines.indexOfLast { it.timeMs <= pos.value + 250 } } }
@@ -1297,7 +1302,7 @@ private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
                         AnnotatedString(text),
                         Modifier.fillMaxWidth().heightIn(min = 48.dp)
                             .then(if (soft > .05f && android.os.Build.VERSION.SDK_INT >= 31) Modifier.blur(soft.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded) else Modifier)
-                            .then(if (l.synced) Modifier.clickable(onClickLabel = "Play from this line") { app.player.seekTo(line.timeMs) } else Modifier)
+                            .then(if (l.synced && !live) Modifier.clickable(onClickLabel = "Play from this line") { app.player.seekTo(line.timeMs) } else Modifier)
                             .semantics { if (cur) stateDescription = "Now singing" }
                             .padding(vertical = 8.dp),
                         // kept under 40 / 32 sp as drawn at big text, so a line is more than eight letters (LyricsFit)
@@ -1308,7 +1313,7 @@ private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
                 // the timing check (owner, 6 Dec: Gold Dust "slightly out of sync, can we add a check for this"): nudge them half a second at a time,
                 // or take another version's timing (LyricsTiming); as on the web
                 if (l.synced) item {
-                    fun set(ms: Long) { nudge = ms; app.lyrics.setNudge(t, ms) }
+                    fun set(ms: Long) { nudge = ms; app.lyrics.setNudge(if (live) t0 else t, ms) }
                     Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             LyricsSyncButton("Lyrics early", "The words come before the singing: show them later") { set(com.ipodemu.library.LyricsTiming.step(nudge, lyricsEarly = true)) }
@@ -1328,6 +1333,14 @@ private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
             }
         }
     }
+}
+
+/** The second of the phone's own stream the song on air began at, as it becomes known. */
+@Composable
+private fun rememberSongAt(player: com.ipodemu.playback.PlayerController): Double? {
+    var at by remember { mutableStateOf(player.onAir?.songAt) }
+    androidx.compose.runtime.DisposableEffect(player) { val stop = player.observe { at = player.onAir?.songAt }; onDispose { stop() } }
+    return at
 }
 
 /**

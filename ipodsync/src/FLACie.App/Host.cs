@@ -69,8 +69,8 @@ public interface IPlayerClients
 /// <summary>Radio (owner, 12 Dec, queue 0s): themed stations made from the playlists found for anything, and real live stations from radio-browser.info.</summary>
 /// <summary>What is heard on a live station. Title "" with no song named; On: "song", "ad", "jingle", "talk", or "" (nothing named, not known why).
 /// SongAt: the second of the player's stream the song began at (null: not known); QuietFrom: the second the naming stopped at; AdNext: an advert is on or
-/// about to be.</summary>
-public sealed record LiveHeard(string Artist, string Title, string? Art, string On, double? SongAt, double? QuietFrom, bool AdNext)
+/// about to be; NextAt: the second what is heard changes next, when the station has said it already.</summary>
+public sealed record LiveHeard(string Artist, string Title, string? Art, string On, double? SongAt, double? QuietFrom, bool AdNext, double? NextAt = null)
 {
     public (string Artist, string Title)? Song => Title.Length > 0 ? (Artist, Title) : null;
     /// <summary>What to say in place of a song's name; null while a song is on, or when there is nothing sure to say.</summary>

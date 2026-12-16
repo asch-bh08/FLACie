@@ -405,5 +405,14 @@ class FlacieWebClient(private val prefs: Prefs) {
     /** The account's most played live stations, most first (owner, 14 Dec: "have a frequently played radios"). */
     fun radioFrequent(): List<LiveRadio.Station> = LiveRadio.parseStations(send("/api/radio/frequent", "GET"))
     fun setRadioSaved(id: String, on: Boolean) { once("/api/radio/saved/" + java.net.URLEncoder.encode(id, "UTF-8") + "?on=$on", "POST", "") }
-    fun radioNow(id: String): LiveRadio.OnAir? = LiveRadio.parseNow(once("/api/radio/live/" + java.net.URLEncoder.encode(id, "UTF-8") + "/now", "GET", null))
+    /** What the player named [key] hears [pos] seconds into its stream. */
+    fun radioNow(id: String, key: String, pos: Double): LiveRadio.OnAir? =
+        LiveRadio.parseNow(once("/api/radio/live/" + java.net.URLEncoder.encode(id, "UTF-8") + "/now?p=$key&pos=" + String.format(java.util.Locale.ROOT, "%.2f", pos), "GET", null))
+    /** The DJ's lines for an ad break covered by [title]: over the adverts, then for the way back. */
+    fun radioBreak(id: String, title: String, artist: String): Pair<com.ipodemu.playback.DjCue, com.ipodemu.playback.DjCue> {
+        fun e(s: String) = java.net.URLEncoder.encode(s, "UTF-8")
+        val o = JSONObject(once("/api/radio/live/${e(id)}/break?title=${e(title)}&artist=${e(artist)}", "GET", null))
+        fun cue(k: String, c: String) = o.optString(k).let { com.ipodemu.playback.DjCue(it, it, if (o.isNull(c)) null else o.optString(c).ifEmpty { null }, false) }
+        return cue("text", "clip") to cue("back", "backClip")
+    }
 }

@@ -254,7 +254,7 @@
         if (coverReturn is { } back && cur?.Path == back.Path && Player.Playing)
         {
             coverReturn = null; coverSong = null;
-            Say($"Back to {LiveRadio.SpokenName(back.Title)}.");
+            Say(LiveRadio.BackLine(back.Title));
         }
         if (cur is null || h is null) return;
         if (h.Song is { } n)
@@ -283,7 +283,7 @@
                 coverReturn = cur; coverSong = plan.Song;
                 Player.PlayNext(cur);
                 Player.PlayNext(plan.Song);
-                AppHost.DjLine?.Invoke($"Back to {LiveRadio.SpokenName(cur.Title)}.");
+                AppHost.DjLine?.Invoke(LiveRadio.BackLine(cur.Title));
                 Player.Next();
             });
         });
@@ -297,7 +297,7 @@
             && (t.Artist.StartsWith(a.Artist, StringComparison.OrdinalIgnoreCase) || a.Artist.StartsWith(t.Artist, StringComparison.OrdinalIgnoreCase)) && t.Artist.Length > 1)).ToList();
         if (pool.Count == 0) return;
         var song = pool[Random.Shared.Next(pool.Count)];
-        var text = $"{LiveRadio.SpokenName(cur.Title)} is on an ad break, so here's {song.Title} by {song.Artist}. Back to the station after this.";
+        var text = LiveRadio.BreakLine(cur.Title, song.Title, song.Artist);
         coverPlan = (song, text, AppHost.DjLine?.Invoke(text));
     }
     void Say(string text)

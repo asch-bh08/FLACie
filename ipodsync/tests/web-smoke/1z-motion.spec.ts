@@ -73,7 +73,7 @@ test('a menu springs open, and settles with no transform left', async ({ page })
   const menu = page.locator('.player .bar-menu');
   await expect(menu).toBeVisible();
   const anim = await menu.evaluate((m) => m.getAnimations().map((a) => (a as CSSAnimation).animationName));
-  expect(anim).toContain('m-pop');
+  expect(anim).toContain('m-unfold-up');
   await page.waitForTimeout(500);
   expect(await menu.evaluate((m) => getComputedStyle(m).transform)).toBe('none');
   expect(await leftovers(page)).toEqual([]);

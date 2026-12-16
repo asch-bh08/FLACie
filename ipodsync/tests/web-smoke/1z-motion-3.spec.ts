@@ -50,7 +50,7 @@ test('2B: an album page\'s songs rise in under the cover, 70 ms apart, from .3 s
   expect(d).toEqual([300, 370, 440, 510]);
 });
 
-test('3B: a menu unfolds from its button and its choices slide in 50 ms apart', async ({ page }) => {
+test('a menu unfolds from its button and its choices slide in one after another (owner, 16 Dec, pick B)', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
   await openAlbum(page);
@@ -58,9 +58,9 @@ test('3B: a menu unfolds from its button and its choices slide in 50 ms apart', 
   await page.getByRole('button', { name: 'More player options' }).click();
   const menu = page.locator('.player .bar-menu');
   await expect(menu).toBeVisible();
-  expect(await menu.evaluate((m) => [getComputedStyle(m).animationName, getComputedStyle(m).animationDuration])).toEqual(['m-pop', '0.45s']);
+  expect(await menu.evaluate((m) => [getComputedStyle(m).animationName, getComputedStyle(m).animationDuration])).toEqual(['m-unfold-up', '0.38s']);
   const d = await menu.evaluate((m) => [...m.children].slice(0, 3).map((c) => parseFloat(getComputedStyle(c).animationDelay) * 1000));
-  expect(d.map(Math.round)).toEqual([120, 170, 220]);
+  expect(d.map(Math.round)).toEqual([30, 52, 74]);
   await page.waitForTimeout(1000);
   expect(await menu.evaluate((m) => [...m.children].filter((c) => getComputedStyle(c).transform !== 'none' || getComputedStyle(c).opacity !== '1').length)).toBe(0);
 });

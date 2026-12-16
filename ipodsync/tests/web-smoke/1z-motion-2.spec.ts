@@ -98,7 +98,7 @@ test("a menu's items cascade in after it, each a little after the last, and sett
   const menu = page.locator('.player .bar-menu');
   await expect(menu).toBeVisible();
   // (read from the styles, which hold after the cascade is over)
-  const delays = await menu.evaluate((m) => [...m.children].filter((c) => getComputedStyle(c).display !== 'none').slice(0, 4).map((c) => getComputedStyle(c).animationName === 'm-item' ? parseFloat(getComputedStyle(c).animationDelay) : -1));
+  const delays = await menu.evaluate((m) => [...m.children].filter((c) => getComputedStyle(c).display !== 'none').slice(0, 4).map((c) => getComputedStyle(c).animationName === 'm-item-up' ? parseFloat(getComputedStyle(c).animationDelay) : -1));
   expect(delays.every((d) => d >= 0)).toBe(true);
   for (let i = 1; i < delays.length; i++) expect(delays[i]).toBeGreaterThan(delays[i - 1]);
   await page.waitForTimeout(800);

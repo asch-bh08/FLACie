@@ -140,8 +140,25 @@
   addEventListener("popstate", () => { if (location.pathname !== path) { const was = path; path = location.pathname; pageMove(was); } });
 
   // ---- Now Playing: the pressed cover flies into the big one. [data-np] marks what opens the player (the player bar's song, the current row, Home's picks) ----
-  const npCover = () => [...document.querySelectorAll(".np .ls-cover .cover, .np .ls-hero .cover")].find(visible) || null;
+  const npCover = () => [...document.querySelectorAll(".np .np-cover")].find(visible) || [...document.querySelectorAll(".np .ls-cover .cover, .np .ls-hero .cover")].find(visible) || null;
   const barCover = () => document.querySelector(".player .bar-song .cover");
+  const barTitle = () => { const t = document.querySelector(".player .bar-song .cover ~ * b, .player .bar-song .cover ~ * strong, .player .bar-song .cover ~ *"); return visible(t) ? t : null; };
+  // owner, 16 Dec, pick C "morph": closing is the opening backwards. The player folds down into the bar (or its chip), its cover flying to the bar's own
+  // place, and the bar is there as it lands. No bar on screen: the old slide down
+  const npFold = () => {
+    if (!on()) return;
+    const bar = document.querySelector(".player .bar") || document.querySelector(".player");
+    if (!visible(bar)) return;
+    const r = bar.getBoundingClientRect(), st = root.style;
+    st.setProperty("--np-t", Math.max(0, r.top) + "px"); st.setProperty("--np-l", Math.max(0, r.left) + "px");
+    st.setProperty("--np-r", Math.max(0, innerWidth - r.right) + "px"); st.setProperty("--np-b", Math.max(0, innerHeight - r.bottom) + "px");
+    root.classList.add("np-into"); setTimeout(() => root.classList.remove("np-into"), 600);
+    const big = npCover(), to = barCover();
+    if (!big || !visible(to)) return;
+    const a = big.getBoundingClientRect(), b = to.getBoundingClientRect();
+    big.animate([{ transform: "none" }, { transform: `translate(${b.left + b.width / 2 - a.left - a.width / 2}px, ${b.top + b.height / 2 - a.top - a.height / 2}px) scale(${b.width / a.width}, ${b.height / a.height})` }],
+      { duration: 340, easing: "cubic-bezier(.4, 0, .2, 1)", fill: "forwards" });
+  };
   // the player grows out of what was pressed (owner, 10 Dec: from Home's "Playing now" it came up from the bottom): its box is the start of the
   // player's own opening (clip-path from that box to the whole screen, app.css np-grow); a cover there also flies into the big one below
   // owner, 13 Dec, motion pick 1B: the player bar itself is a start too (the whole bar grows into Now Playing), and the page behind sinks back and blurs
@@ -171,13 +188,15 @@
     if (!vtOK()) return;
     let from = src.querySelector(".cover") || (src.closest(".player") ? barCover() : null);
     if (!visible(from)) from = null;
-    name(from, "m-cover");
+    const said = from ? barTitle() : null;
+    name(from, "m-cover"); name(said, "m-title");
     root.classList.add("np-morph");
     run("np", async () => {
       await until(() => !!document.querySelector(".np"), 900);
-      unname(from);
-      const to = npCover();
+      unname(from); unname(said);
+      const to = npCover(), big = document.querySelector(".np .ls-title h1, .np .ls-title h2, .np .ls-title");
       if (from && to) name(to, "m-cover");
+      if (said && visible(big)) name(big, "m-title");
     });
   };
   // flacie.js calls this as the player starts to close (Back, Esc, the ⌄): the big cover flies back to the player bar
@@ -185,6 +204,8 @@
   // The player's own slide-down plays instead.)
   // (13 Dec, 1B: the page behind comes forward again as the player goes)
   M.npClosing = () => {
+    // (a frame later: on a phone the bar is out of the page until the player starts to go)
+    if (document.querySelector(".np")) requestAnimationFrame(npFold);
     if (!root.classList.contains("np-sink")) return;
     root.classList.add("np-unsink"); root.classList.remove("np-sink");
     setTimeout(() => root.classList.remove("np-unsink"), 700);

@@ -134,3 +134,13 @@ Three Claude Code accounts on this PC, weekly limits reset at different times:
 - B: Fri 18 Dec 03:00. Picks up from A's handoff: 1q9 offline favourites + quality, radio (1h4/1i0 end-to-end test on the owner's account, plays kept out of recommendations), phone 1m2/1m1, 1r4/1r5 Dust + graphs.
 - C (the account that wrote this): Sun 20 Dec 06:00. Big planned pieces: 1q4 speed + lighter (measure first), 1r1 recommendations, 1r2 DJ, 1p7 animations (mockup first), 1r0 search.
 Never two accounts in C:\FLACie at once; hand off through the queue + newest HANDOFF "Update" + NOW.md.
+
+## Saving usage (owner, 16 Dec: "how can we optimize the usage", then "so etu")
+1. One fresh session per big job (speed, DJ, recommendations, animations...): a long session re-reads 150-300k tokens every message even with
+   auto-compaction. Hand off through the queue + HANDOFF, then start the next job in a new session.
+2. Status lives in the hub page (reads the repo for free): answer "what's left" by pointing at it, not by re-reading the queue each time.
+3. The owner batches asks; Claude batches too: log a batch of asks in one queue commit, not one commit per message.
+4. Night watchdog only on unattended nights, every 2 hours (e.g. "17 */2 * * *"), and deleted when the owner is back.
+5. Agents that only read or run tests use Sonnet; planning and design stay on Opus. Never Haiku.
+6. Plan or mockup before building big items: rework is the costliest thing.
+7. While working run only the specs/tests for what changed; one full round before a beta or deploy. Small screenshots (scale 0.5).

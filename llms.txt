@@ -1,0 +1,94 @@
+# FLACie
+
+> FLACie is a self-hosted music app: a web player (one Docker container) and an Android app that play music from the person's own Jellyfin server or NAS. No account with anyone else is needed. This file is for an AI assistant (or a person) setting it up on someone's own server.
+
+## How to use this guide
+
+- Work through the steps in order and run the check at the end of each before the next.
+- Ask the person for: the machine FLACie will run on, their Jellyfin address (or NAS share), and whether people will use it from outside their home.
+- Never ask them to paste a password, key or token into a chat. Tell them which file or page to type it into.
+- Do not switch on downloads or any helper they have not asked for. Do not open a port to the internet.
+- The full reference is docs/SELF-HOSTING.md. If this file and that one disagree, that one is right.
+
+## What is needed
+
+- A machine that is always on, with Docker and Compose, amd64 or arm64. FLACie Web alone runs on a Raspberry Pi 4. Check: `docker compose version`.
+- Jellyfin 10.10 or newer with a music library, or an SMB share with music on it. Check: the Jellyfin page opens from that machine.
+
+## Step 1: get the image
+
+The published image `ghcr.io/asch-bh08/flacie-web:latest` follows the `main` branch, which can be well behind. For the newest version build it:
+
+    git clone --branch ui/living-sleeve https://github.com/asch-bh08/FLACie.git
+    cd FLACie/ipodsync/src
+    docker build -f FLACie.Server/Dockerfile -t flacie-web .
+
+Check: `docker image inspect flacie-web` answers.
+
+## Step 2: run it
+
+In a new folder, save as `docker-compose.yml`. Put the person's own Jellyfin address in, one that this machine can reach; never `localhost`, which inside a container is the container.
+
+    services:
+      flacie:
+        image: flacie-web
+        container_name: flacie
+        restart: unless-stopped
+        ports:
+          - "8080:8080"
+        volumes:
+          - ./flacie-data:/data
+        environment:
+          FLACIE_JELLYFIN_URL: "http://192.168.1.20:8096"
+
+Then `docker compose up -d`. Check: `curl http://localhost:8080/healthz` answers `ok`.
+
+- `FLACIE_JELLYFIN_URL` also stops strangers pointing this server at other addresses. Always set it.
+- No Jellyfin, only a NAS: set `FLACIE_ALLOW_NAS_LOGIN: "true"` instead, and `FLACIE_ADMINS` to the person's sign-in name. Private networks only.
+
+## Step 3: sign in
+
+Open `http://<the machine>:8080` and sign in with a Jellyfin name and password, or Quick Connect. The first look at a big library takes a few minutes. Check: songs show in Library and one plays. Jellyfin's administrators are FLACie's administrators.
+
+## Step 4: the phone
+
+Install the APK from the newest entry on https://github.com/asch-bh08/FLACie/releases (pre-releases included). Sign in with the Jellyfin address as the phone reaches it, then give it the FLACie Web address in Settings. Check: the phone's Home shows the same picks as the web.
+
+## Step 5: from outside the home (only if wanted)
+
+Use a VPN such as Tailscale, or a reverse proxy with HTTPS that passes WebSockets. Never forward port 8080 itself. Proxy examples are in docs/SELF-HOSTING.md. Check: the page opens away from home and does not say "Reconnecting".
+
+## Optional helpers
+
+FLACie works without any of these. Each is a small container with its own folder in `ipodsync/tools`; build it there with `docker build -t <name>:local .`. They must never be reachable from the internet.
+
+| Helper | What it adds | Folder | Port | How FLACie finds it | Needs |
+|---|---|---|---|---|---|
+| Kokoro | The DJ's own voice, no daily limit | kokoro | 8092 | `FLACIE_KOKORO_URL` | a few CPU cores |
+| Remix | Make a version of a song (bass, slowed, acoustic) | remix | 8093 | `FLACIE_REMIX_URL` | 4 GB of memory |
+| Hum | Find a song by humming it | hum | 8094 | `FLACIE_HUM_URL` (`off` turns it off) | 1.5 GB of memory |
+| Whisper | Times lyrics that have none | any Whisper web service | yours | `FLACIE_WHISPER_URL` | 2 GB of memory or more |
+| File mover | Files new songs into the library | filemove | 8090 | Server admin, Download services | write access to the music folder |
+
+- From inside FLACie's container `127.0.0.1` is FLACie itself. Put the helpers in the same compose file and use their service names, for example `FLACIE_KOKORO_URL: "http://kokoro:8092"`, with no `ports` on them.
+- Remix, Hum and the file mover mount the music folder at `/data`, and share one key that the person makes up. The file mover reads it from the `API_KEY` setting; the other two from a file mounted read-only at `/key`.
+- The DJ can also use a free Cloudflare account. The person types its account id and token in Server admin, DJ.
+- The run commands at the top of each helper's Dockerfile or README are examples from one server: change the folders.
+
+## Downloads
+
+Off on a new install, and this guide leaves them off. An administrator can turn them on in Server admin. Only music the person owns or has permission to download.
+
+## If something is wrong
+
+- "Reconnecting" for ever: the proxy is not passing WebSockets.
+- "Couldn't reach" at sign-in: the container cannot reach that Jellyfin address. Set `FLACIE_JELLYFIN_INTERNAL_URL` to its address on the home network.
+- Signed in, no songs: that Jellyfin user cannot see the music library.
+- Anything else: `docker compose logs flacie`.
+
+## More
+
+- [Self-hosting in full](docs/SELF-HOSTING.md): every setting, proxies, limits, backups, upgrading
+- [Security](SECURITY.md) and [privacy](PRIVACY.md)
+- [Alexa](docs/ALEXA.md)
+- [Third-party notices](THIRD-PARTY-NOTICES.md)

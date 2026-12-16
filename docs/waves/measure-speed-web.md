@@ -21,3 +21,15 @@ First read: nothing here is badly slow on the test server; Settings, Favourites 
 The owner's slowness is likely real-server work (Jellyfin calls, covers, the 13k library, Tailscale): NEXT measure the same actions in the
 browser pane on the real site (owner's account, read-only actions only), and time play/skip/seek/cover/preview there; plus the phone on the
 emulator (cold start, open song, skip). Then fix only what is over ~300 ms (pages) / ~150 ms (taps).
+
+## Real site, 16 Dec ~11:30 (owner's signed-in browser pane, server page render only, warm)
+| Page | ms |
+|---|---|
+| /search?q=love | 1125 (slow: search work on the 13k library at render) |
+| /radio | 1084 (slow: station list / directory call at render) |
+| /, /settings, /library | 120-170 |
+| songs, favourites, playlists, artist, album | 13-60 |
+| first full load of a tab | ~1240 |
+So on the web only Search and Radio are slow on the server side: fix those two first (cache the search index / station list, render then fill).
+The owner says the PHONE is the slowest: measure it next on the emulator (cold start, open song list, play, skip, search, Now Playing),
+with `adb shell am start -W` for cold start and logcat timings; that is prep step 2b for the next account.

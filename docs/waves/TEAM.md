@@ -130,7 +130,7 @@ For a night: add "I'm AFK overnight: follow 'Unattended nights' too, no question
 
 ## Accounts and resets (owner, 16 Dec)
 Three Claude Code accounts on this PC, weekly limits reset at different times:
-- A: Wed 16 Dec 18:00 (then weekly). Starts first: history wipe (1q8, approved), the hub (1r7), then 1q3, 1p3 (phone Info from tags + Jellyfin, no FLACie Web), beta b149.83.
+- A: Wed 16 Dec 18:00 (then weekly). Starts first: ship-web / ship-beta scripts (1s5), history wipe (1q8, approved), the hub (1r7), then 1q3, 1p3 (phone Info from tags + Jellyfin, no FLACie Web), beta b149.83.
 - B: Fri 18 Dec 03:00. Picks up from A's handoff: 1q9 offline favourites + quality, radio (1h4/1i0 end-to-end test on the owner's account, plays kept out of recommendations), phone 1m2/1m1, 1r4/1r5 Dust + graphs.
 - C (the account that wrote this): Sun 20 Dec 06:00. Big planned pieces: 1q4 speed + lighter (measure first), 1r1 recommendations, 1r2 DJ, 1p7 animations (mockup first), 1r0 search.
 Never two accounts in C:\FLACie at once; hand off through the queue + newest HANDOFF "Update" + NOW.md.

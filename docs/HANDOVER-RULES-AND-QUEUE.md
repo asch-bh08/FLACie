@@ -75,6 +75,7 @@ Read this first in every session, on either account. It is the one list. The det
 - Never invent owner quotes.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **1w0** (owner, 16 Dec ~21:34): "No actually does it then go back to a now paying bar ?". So: [QUESTION on 1v9, B not final] answered 16 Dec: in mockup B it goes back to the chip, the bar only from More; suggested B with a change: drag Now Playing down = the bar, push it up = the chip. WAIT for the owner's yes before building the chip part
 - [ ] **1v9** (owner, 16 Dec ~21:34): "B". So: [DECISION, 1u3 chip mockup] B, Straight to Now Playing: any pull down on the top-right chip opens Now Playing growing with the finger; dragging Now Playing up tucks it back into the chip; the bar then comes back from More, not from a pull (replaces the chip-pulled-into-the-bar of 1u7). Web first, then phone
 - [ ] **1v8** (owner, 16 Dec ~21:32): "Yes okay to delete show me the mockups". So: [DECISION] OK to delete the old release builds in C:\FLACie-handoff (about 4 GB) and the leftover temp folders (about 6 GB); and show the chip mockup (sent 16 Dec)
 - [ ] **1v7** (owner, 16 Dec ~19:00): "im afk indefnaitly no qeusuton dont stop". So: the owner is away indefinitely: no questions, keep going through the work order without ending the turn; hub (1r7) first, then DJ.

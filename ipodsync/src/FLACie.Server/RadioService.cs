@@ -16,10 +16,26 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
     readonly ConcurrentDictionary<string, (DateTime At, Task<IReadOnlyList<RadioStations.Station>> T)> themed = new();
     string Directory => (conf["FLACIE_RADIO_DIRECTORY"] is { Length: > 0 } d ? d : "https://all.api.radio-browser.info").TrimEnd('/');
 
-    public async Task<IReadOnlyList<LiveRadio.Station>> Live(string? country, string? tag, string? name, CancellationToken ct)
+    public Task<IReadOnlyList<LiveRadio.Station>> Live(string? country, string? tag, string? name, CancellationToken ct) => Live(country, tag, name, refresh: false, ct);
+
+    /// <summary>A list asked for before shows at once, however old (a day at most); past an hour it is read again behind it for the next time. The
+    /// directory takes about a second to answer, and the Radio page waited for it every hour (16 Dec, queue 1q4).</summary>
+    IReadOnlyList<LiveRadio.Station>? Kept(string key, Func<Task> again)
+    {
+        if (!live.TryGetValue(key, out var c) || c.List.Count == 0 || Now() - c.At > TimeSpan.FromDays(1)) return null;
+        if (Now() - c.At > TimeSpan.FromHours(1) && refreshing.TryAdd(key, true))
+            _ = Task.Run(async () => { try { await again(); } catch (Exception e) { log.LogInformation("Radio: the station directory did not answer ({Msg})", e.Message); } finally { refreshing.TryRemove(key, out _); } });
+        return c.List;
+    }
+    readonly ConcurrentDictionary<string, bool> refreshing = new();
+    /// <summary>The clock, so a test can move it.</summary>
+    public Func<DateTime> Now { get; init; } = () => DateTime.UtcNow;
+
+    async Task<IReadOnlyList<LiveRadio.Station>> Live(string? country, string? tag, string? name, bool refresh, CancellationToken ct)
     {
         var key = $"{country}|{tag}|{name}".ToLowerInvariant();
-        if (live.TryGetValue(key, out var c) && DateTime.UtcNow - c.At < TimeSpan.FromHours(1)) return c.List;
+        if (!refresh && Kept(key, () => Live(country, tag, name, refresh: true, CancellationToken.None)) is { } kept) return kept;
+        live.TryGetValue(key, out var c);
         try
         {
             var http = hf.CreateClient("radio");
@@ -29,7 +45,7 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
                 found = [.. found, .. LiveRadio.Parse(await http.GetStringAsync(Directory + LiveRadio.SearchPath(null, tag, name, limit: 80), ct)).Where(x => found.All(f => f.Id != x.Id))];
             var list = LiveRadio.Order(found, country);
             foreach (var st in list) known[st.Id] = st;
-            live[key] = (DateTime.UtcNow, list);
+            live[key] = (Now(), list);
             return list;
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
@@ -45,21 +61,24 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
     {
         if (LiveRadio.Region(country, region) is not { } area) return [];
         var key = $"{country}|*all*".ToLowerInvariant();
-        if (!(live.TryGetValue(key, out var c) && DateTime.UtcNow - c.At < TimeSpan.FromHours(1)))
+        async Task<IReadOnlyList<LiveRadio.Station>> Read(CancellationToken t)
         {
-            try
-            {
-                var all = LiveRadio.Parse(await hf.CreateClient("radio").GetStringAsync(Directory + LiveRadio.SearchPath(country, limit: 1500), ct));
-                foreach (var st in all) known[st.Id] = st;
-                live[key] = c = (DateTime.UtcNow, all);
-            }
+            var all = LiveRadio.Parse(await hf.CreateClient("radio").GetStringAsync(Directory + LiveRadio.SearchPath(country, limit: 1500), t));
+            foreach (var st in all) known[st.Id] = st;
+            live[key] = (Now(), all);
+            return all;
+        }
+        var list = Kept(key, () => Read(CancellationToken.None));
+        if (list is null)
+        {
+            try { list = await Read(ct); }
             catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
             {
                 log.LogInformation("Radio: the station directory did not answer ({Msg})", e.Message);
-                if (c.List is null) return [];
+                return [];
             }
         }
-        return [.. c.List.Where(st => LiveRadio.InRegion(st, area)).OrderByDescending(st => st.Votes)];
+        return [.. list.Where(st => LiveRadio.InRegion(st, area)).OrderByDescending(st => st.Votes)];
     }
 
     public LiveRadio.Station? Known(string id) => known.GetValueOrDefault(id);

@@ -67,6 +67,9 @@
         await base.OnInitializedAsync();
         Nav.LocationChanged += OnLocation;
         SyncFromUrl();
+        // the first search worked the library's names out while the person waited (about a second with 13,000 songs): ready before they type
+        var lib = Lib;
+        _ = Task.Run(lib.WarmSearch);
     }
 
     void OnLocation(object? s, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) { open = false; SyncFromUrl(); InvokeAsync(StateHasChanged); }

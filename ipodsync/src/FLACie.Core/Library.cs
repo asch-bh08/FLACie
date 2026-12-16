@@ -80,6 +80,9 @@ public sealed class Library
     }
     SearchRank.Doc[]? songDocs, albumDocs, artistDocs;
 
+    /// <summary>Everything the first search would otherwise stop to work out (about a second for 13,000 songs on the server), done ahead in the background.</summary>
+    public void WarmSearch() { _ = SearchOnce("a"); if (Songs.Count > 0) _ = OtherVersions(Songs[0]); }
+
     /// <summary>Every other copy and version of the song (same song whatever the mix or edit, same lead artist: <see cref="Matching.SongKey"/>)
     /// besides [t]: "Dreamer - Re-Original 7-inch Mix" and "Dreamer (Janice Robinson Vocal)" are versions of "Dreamer".</summary>
     public IReadOnlyList<Track> OtherVersions(Track t)

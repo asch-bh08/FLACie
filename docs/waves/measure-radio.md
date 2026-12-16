@@ -34,3 +34,13 @@ then the station block. Phone InfoPanel the same.
 device). Next: an end-to-end test on the owner's signed-in account (owner OK, 16 Dec): play the relay for 30 min in the browser pane and log
 stalls (audio "waiting"/"stalled" events, buffered ahead) against server relay timings. Keep the test plays out of the owner's
 recommendations: remove those entries from their listen log after (data/listen/<account>.jsonl lines with the test's time span) and say so.
+
+## Title + cover switch early (1u8, owner 16 Dec ~13:20) and "what's on" (ads/talk)
+Same root as the lyrics: the switch follows the stream's metadata (the station names the next song as the last one ends, and FLACie shows it
+at once) and ignores the player's delay behind live (LiveLagMs 3 s + Player.LiveBehind). Fix: hold the new title/cover until the player has
+reached that point in its own stream (IcyMetaReader already records AudioBytes at each name change: convert to seconds of sound, compare
+with the player's position: RadioService.Named(...) has the seconds; NowPlaying/PlayerBar show "now" = the latest name whose seconds <= the
+player's position). The same "heard position" drives lyrics, the ad break start (1t0) and the Info song.
+"What's on" label: RadioService keeps each station's network event (Song / advert / jingle / talk) and the quiet span: show a clear state
+in the title area and bar: "Ad break" (with the cover song when FLACie covers it), "Presenter talking", "Jingle", else the song. Tuning in
+mid-advert shows "Ad break" straight away, not the last song.

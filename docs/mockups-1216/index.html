@@ -58,7 +58,7 @@ button.go.alt{background:var(--teal)}
 <div class="grid" id="dragopts"></div></section>
 
 <section><h2>2b. From the chip at the top right</h2>
-<p class="lead">When the bar is folded away, the chip sits top right. Pull the chip down: Now Playing grows out of it with your finger. Let go past a third and it opens; less and it tucks back. Pull Now Playing up to tuck it back into the chip.</p>
+<p class="lead">When the bar is folded away, the chip sits top right. Pull the chip down: the chip itself follows your finger, the way the bar follows a sideways swipe. Let go far enough down and it snaps open into Now Playing; not far enough and it springs back to its corner. Pull Now Playing up to tuck it back into the chip.</p>
 <div class="grid" id="chipopts"></div></section>
 
 <section><h2>3. Menus and pop-ups</h2>
@@ -129,10 +129,17 @@ for(const k of['A','B']){const ph=document.getElementById('dr'+k),np=ph.querySel
  const g=dragger(ph,np,()=>bar,1,k==='A',goal=>{if(goal===1){np.style.display='none';bar.style.opacity=1}else bar.style.opacity=0});
  np.addEventListener('pointerdown',e=>g.start(e,0));np.addEventListener('pointermove',g.move);np.addEventListener('pointerup',g.end);np.addEventListener('pointercancel',g.end);}
 chipopts.innerHTML=[['A','Spring','Opens and tucks back with a small bounce.'],['B','Glide','Opens and tucks back in a smooth curve, no bounce.']].map(([k,t,d])=>card('Chip',k,t,d,phone('ch'+k).replace('<div class="bar">','<div class="bar" style="display:none">'),'<span class="lab">Pull the chip down; pull Now Playing up</span>')).join('');
-for(const k of['A','B']){const ph=document.getElementById('ch'+k),np=ph.querySelector('.np'),chip=ph.querySelector('.chip');let open=false;
+for(const k of['A','B']){const ph=document.getElementById('ch'+k),np=ph.querySelector('.np'),chip=ph.querySelector('.chip');let d=null,open=false;
+ const spring=k==='A'?'cubic-bezier(.34,1.56,.64,1)':'cubic-bezier(.2,.8,.2,1)';
+ // the chip itself follows the finger down (as the bar follows a sideways swipe); let go far enough and it snaps open into Now Playing
+ chip.addEventListener('pointerdown',e=>{if(open)return;chip.setPointerCapture(e.pointerId);d={x0:e.clientX,y0:e.clientY}});
+ chip.addEventListener('pointermove',e=>{if(!d)return;const dy=Math.max(0,e.clientY-d.y0),dx=(e.clientX-d.x0)*.35;d.dy=dy;chip.style.transform=`translate(${dx}px,${dy}px) scale(${1+Math.min(dy,240)/600})`});
+ const end=()=>{if(!d)return;const dy=d.dy||0;d=null;const from=chip.style.transform;
+  if(dy>110){const t=rectIn(ph,chip);np.style.display='flex';chip.style.opacity=0;place(np,t,1);settle(np,t,1,0,k==='A',()=>{open=true});chip.style.transform='';}
+  else{chip.style.transform='';chip.animate([{transform:from},{transform:'none'}],{duration:420,easing:spring})}};
+ chip.addEventListener('pointerup',end);chip.addEventListener('pointercancel',end);
+ // pull Now Playing up to tuck it back into the chip
  const g=dragger(ph,np,()=>chip,-1,k==='A',goal=>{open=goal===0;np.style.display=open?'flex':'none';chip.style.opacity=open?0:1});
- chip.addEventListener('pointerdown',e=>{if(open)return;chip.style.opacity=0;np.style.display='flex';place(np,rectIn(ph,chip),1);g.start(e,1);chip.setPointerCapture(e.pointerId)});
- chip.addEventListener('pointermove',g.move);chip.addEventListener('pointerup',g.end);chip.addEventListener('pointercancel',g.end);
  np.addEventListener('pointerdown',e=>{if(open)g.start(e,0)});np.addEventListener('pointermove',g.move);np.addEventListener('pointerup',g.end);np.addEventListener('pointercancel',g.end);}
 // picks
 const sum=()=>{const v=['Open','Drag','Chip','Menu','Search'].map(s=>{const r=document.querySelector(`input[name=${s}]:checked`);return r?`${s} ${r.value}`:null}).filter(Boolean);out.textContent=v.length?'Picks: '+v.join(', '):'No picks yet'};

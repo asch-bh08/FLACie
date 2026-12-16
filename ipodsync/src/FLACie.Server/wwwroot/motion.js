@@ -214,14 +214,22 @@
     for (const c of np.children) c.style.opacity = String(Math.max(0, 1 - p * 1.4));
     np.style.opacity = p > .85 ? String(Math.max(0, 1 - (p - .85) * 6)) : "";
   };
+  // the bar tucked away in the chip: out in its own place, under the player, for as long as the pull lasts (owner, 16 Dec: "pull it down to move it
+  // back to a now playing bar"). With "Player at the top" on there is no bar: the player shrinks into the chip instead
+  const barOut = () => {
+    const el = document.querySelector(".player.docked:not([data-bar=off])"); if (!el) return null;
+    Object.assign(el.style, { transition: "none", scale: "1", translate: "0 0", opacity: "1" });
+    return el;
+  };
+  const barUntuck = me => { const el = me.tucked; if (el) for (const k of ["transition", "scale", "translate", "opacity"]) el.style.removeProperty(k); };
   const pullClear = () => {
-    const { np } = pull; pull = null;
+    const { np } = pull; barUntuck(pull); pull = null;
     np.style.transform = np.style.borderRadius = np.style.overflow = np.style.opacity = np.style.animation = "";
     for (const c of np.children) c.style.opacity = "";
   };
   const pullStart = (t, x, y) => {
     const np = t.closest?.(".np.ls:not(.closing)");
-    if (!np || !on() || pull || t.closest(NO_PULL) || document.querySelector(".player.docked")) return;
+    if (!np || !on() || pull || t.closest(NO_PULL)) return;
     pull = { np, x, y, p: 0, live: false, at: performance.now() };
   };
   const pullMove = (x, y, e) => {
@@ -232,8 +240,9 @@
       if (dy <= 0 || dy < Math.abs(dx) * 1.3) { pull = null; return; }
       // (on a phone the bar is out of the page while the player is open: back in, under it, for as long as this lasts)
       document.body.classList.remove("np-open");
-      const bar = document.querySelector(".player .bar");
-      if (!visible(bar)) { document.body.classList.add("np-open"); pull = null; return; }
+      pull.tucked = barOut();
+      const bar = pull.tucked?.querySelector(".bar") ?? npHome();
+      if (!visible(bar)) { document.body.classList.add("np-open"); barUntuck(pull); pull = null; return; }
       Object.assign(pull, { live: true, bar: bar.getBoundingClientRect(), W: innerWidth, H: innerHeight, y });
       pull.np.style.animation = "none"; root.classList.add("np-unsink"); root.classList.remove("np-sink");
     }
@@ -256,6 +265,8 @@
       // in the bar: the player closes without playing its own fold again
       root.classList.add("np-gone"); setTimeout(() => root.classList.remove("np-gone"), 900);
       root.classList.remove("np-unsink"); pull = null;
+      // (the bar it landed in is out for good; its own class catches up before the pull's hold on it goes)
+      if (me.tucked) { window.flacie?.untuck?.(); setTimeout(() => barUntuck(me), 700); }
       window.flacie?.npBack?.();
     };
     requestAnimationFrame(step);

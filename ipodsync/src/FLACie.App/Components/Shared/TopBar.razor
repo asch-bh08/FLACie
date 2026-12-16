@@ -92,9 +92,12 @@
     bool open;
     ElementReference chipEl;
     DateTime chipDownAt;
-    void ChipDown(PointerEventArgs e) => chipDownAt = DateTime.UtcNow;
+    double chipX, chipY;
+    void ChipDown(PointerEventArgs e) => (chipDownAt, chipX, chipY) = (DateTime.UtcNow, e.ClientX, e.ClientY);
     async Task ChipUp(PointerEventArgs e)
     {
+        // only a tap or a hold: a finger that slid is neither (owner, 16 Dec: "Only tap the chip")
+        if (Math.Abs(e.ClientX - chipX) > 12 || Math.Abs(e.ClientY - chipY) > 12) return;
         // held: play / pause (the phone's chip does the same); a tap: Now Playing
         if ((DateTime.UtcNow - chipDownAt).TotalMilliseconds >= 450) await Player.Toggle(); else Player.RequestFullScreen();
     }
@@ -108,16 +111,16 @@
         {
             rolledFor = key;
             try { await PageJs.InvokeVoidAsync("flacie.chipRoll", chipEl); } catch (Exception) { }
-            // pull the chip down and the bar comes back out after the finger (owner, 13 Dec: "I also want to be able to drag the now playing back")
+            // Now Playing pulled down lands as the bar, also when it was opened from the chip (owner, 16 Dec)
             chipRef ??= DotNetObjectReference.Create(this);
-            try { await PageJs.InvokeVoidAsync("flacie.chipDrag", chipEl, chipRef); } catch (Exception) { }
+            try { await PageJs.InvokeVoidAsync("flacie.chipHome", chipRef); } catch (Exception) { }
         }
         else if (key is null) rolledFor = null;
     }
     void ChipKey(KeyboardEventArgs e) { if (e.Key is "Enter" or " ") Player.RequestFullScreen(); else if (e.Key == "ArrowDown") Player.TuckBar(false); }
     DotNetObjectReference<TopBar>? chipRef;
-    /// <summary>The chip was dragged down far enough (flacie.chipDrag): the bar comes back.</summary>
-    [JSInvokable] public void UntuckFromDrag() => InvokeAsync(() => Player.TuckBar(false));
+    /// <summary>Now Playing was pulled down into the bar's place (motion.js): the bar is out again.</summary>
+    [JSInvokable] public void UntuckFromPull() => InvokeAsync(() => Player.TuckBar(false));
     async Task ToggleCoverOnly()
     {
         Player.SetBarCoverOnly(!Player.BarCoverOnly);

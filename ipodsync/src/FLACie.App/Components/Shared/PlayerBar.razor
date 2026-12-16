@@ -5,7 +5,7 @@
     @if (Player.DjPanelOpen && Player.Dj is not null) { <DjPanel /> }
     @if (open) { var g = openGen; <NowPlaying @key="g" OnClosing="() => closingGen = g" OnClose="() => { if (g == openGen) open = false; }" /> }
     @* data-pip-*: what the mini player (flacie-pip.js) shows beside the song: the next song and the seek bar's loudness shape *@
-    <section class="player @(Player.BarDocked ? "docked" : "")" aria-label="Player" @ref="barEl" inert="@Player.BarDocked" data-pip-path="@t.Path" data-pip-next="@NextLine()">
+    <section class="player @(Player.BarDocked ? "docked" : "")" aria-label="Player" @ref="barEl" inert="@Player.BarDocked" data-bar="@(Player.BarCoverOnly ? "off" : null)" data-pip-path="@t.Path" data-pip-next="@NextLine()">
         @if (!LiveRadio.IsLive(t)) {
         <input class="bar-progress" type="range" min="0" max="@Math.Max(1, Player.Duration)" step="1" value="@hold.Value(Player.Position)" aria-label="Seek" aria-valuetext="@Spoken(Player.Position, Player.Duration)" style="@Fill(hold.Value(Player.Position), Player.Duration)" @onpointerdown="hold.Press" @onpointerup="hold.Release" @onpointercancel="hold.Release" @oninput="hold.Input" @onchange="OnSeek" />
         @* a phone: the progress goes all the way round the floating bar's edge from the top middle, as the frame round Now Playing's cover and the
@@ -75,7 +75,7 @@
             </div>
         </div>
         @* no ✕ (owner, 7 Dec: "just a swipe mechanic"; again 14 Dec: "remove it / keep swiping"): the bar is swiped off into the song's chip at the
-           top (flacie.barSwipe), and pulling the chip down brings it back under the finger (flacie.chipDrag). The keyboard and a screen reader get
+           top (flacie.barSwipe), and pulling Now Playing down brings it back (motion.js pullStart). The keyboard and a screen reader get
            this button instead, unseen until it has the focus *@
         <button type="button" class="bar-tuck-key" @onclick="() => Player.TuckBar(true)">Tuck the bar away</button>
     </section>

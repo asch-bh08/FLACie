@@ -121,8 +121,8 @@ test('a tap on the bar still opens Now Playing, and its buttons still work', asy
 });
 
 for (const [name, w, h] of [['phone', 390, 844], ['PC', 1440, 900]] as const) {
-  // (owner, 13 Dec: "I also want to be able to drag the now playing back"; 14 Dec: "drag back all the way not just drag and snap (make it snap but)")
-  test(`the chip follows a pull all the way down, and snaps into the bar when let go (${name})`, async ({ page }) => {
+  // owner, 16 Dec: "Only tap the chip to open the nowplayong nice animation , then pull it down to move it back to a now playing bar"
+  test(`the chip is only tapped; Now Playing pulled down is the bar again (${name})`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: w, height: h });
     await signIn(page);
@@ -135,42 +135,42 @@ for (const [name, w, h] of [['phone', 390, 844], ['PC', 1440, 900]] as const) {
     const chip = page.locator('.top-chip');
     await expect(chip).toBeVisible();
     await page.waitForTimeout(600);
-    // a short pull springs back: still tucked, and Now Playing not opened
-    const c = (await chip.boundingBox())!;
-    const x = c.x + c.width / 2, y = c.y + c.height / 2;
-    await page.mouse.move(x, y); await page.mouse.down();
-    for (let i = 1; i <= 6; i++) { await page.mouse.move(x, y + 5 * i); await page.waitForTimeout(16); }
-    await page.waitForTimeout(200); await page.mouse.up();
-    await page.waitForTimeout(600);
+    // dragging the chip does nothing: no bar, no Now Playing
+    const c = (await chip.boundingBox())!, x = c.x + c.width / 2, y = c.y + c.height / 2;
+    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y + h * 0.5, { steps: 10 });
+    expect(await page.locator('.player').evaluate((e) => getComputedStyle(e).opacity)).toBe('0');
+    await page.mouse.up(); await page.waitForTimeout(600);
     await expect(page.locator('.player')).toHaveClass(/docked/);
     await expect(page.locator('.np')).toHaveCount(0);
-    // pulled well down: the bar comes back, and the drag doesn't open Now Playing or pause
-    const playing = await page.locator('.player .play').getAttribute('aria-label');
-    // held part way down, far past the old 120 px stop: the chip is still under the pointer
-    const far = Math.round((home.y - y) * 0.6);
-    await page.mouse.move(x, y); await page.mouse.down();
-    for (let i = 1; i <= 20; i++) { await page.mouse.move(x, y + (far * i) / 20); await page.waitForTimeout(16); }
-    await page.waitForTimeout(100);
-    // (owner, 15 Dec: "nah it isnt bro it snaps ike down one side wierdlry"): the BAR itself is out under the pointer, its top at the pointer,
-    // in the middle where it lives, not the chip sliding down the side
-    const bar = await page.locator('.player').evaluate((el) => { const r = el.getBoundingClientRect(); return { top: r.top, mid: (r.left + r.right) / 2, w: r.width, op: Number(getComputedStyle(el).opacity) }; });
-    expect(bar.op).toBeGreaterThan(0.5);
-    expect(Math.abs(bar.top - (y + far))).toBeLessThan(40);
-    expect(Math.abs(bar.mid - (home.x + home.width / 2))).toBeLessThan(home.width * 0.1);
-    expect(bar.w).toBeGreaterThan(home.width * 0.6);
+    // a tap opens it
+    await chip.click();
+    const np = page.locator('.np.ls');
+    await expect(np).toBeVisible();
+    await np.getByRole('button', { name: 'Pause' }).first().click();   // the test songs last 3 s
+    await page.waitForTimeout(1000);
+    const k = (await page.locator('.np .np-cover').first().boundingBox())!, px = k.x + k.width / 2, py = k.y + 60;
+    // a short pull springs back, and the bar is still tucked away
+    await page.mouse.move(px, py); await page.mouse.down(); await page.mouse.move(px, py + 30); await page.mouse.move(px, py + 130, { steps: 5 });
+    await page.mouse.up(); await page.waitForTimeout(800);
+    await expect(np).toBeVisible();
+    await expect(page.locator('.player')).toHaveClass(/docked/);
+    // a long one: the bar is there underneath, the player goes into it, and it stays out
+    await page.mouse.move(px, py); await page.mouse.down(); await page.mouse.move(px, py + 30); await page.mouse.move(px, py + 330, { steps: 8 });
+    expect(await page.locator('.player').evaluate((e) => getComputedStyle(e).opacity)).toBe('1');
+    // it is on its way down to the bar, not up to the chip
+    const on = (await np.boundingBox())!, bar = (await page.locator('.player .bar').boundingBox())!;
+    expect(on.y).toBeGreaterThan(h * 0.15);
+    expect(Math.abs(on.x + on.width / 2 - (bar.x + bar.width / 2))).toBeLessThan(w * 0.05);
+    await page.screenshot({ path: `test-results/shots/np-to-bar-${name}.png` });
     await page.mouse.up();
-    // let go: it settles into its own place, no jump in from a side
-    await page.waitForTimeout(120);
-    const mid = (await page.locator('.player').boundingBox())!;
-    expect(Math.abs(mid.x + mid.width / 2 - (home.x + home.width / 2))).toBeLessThan(home.width * 0.1);
-    await expect(page.locator('.player')).not.toHaveClass(/docked/, { timeout: 5000 });
-    await page.waitForTimeout(600);
+    await expect(np).toHaveCount(0);
+    await expect(page.locator('.player')).not.toHaveClass(/docked/);
+    await expect(chip).toHaveCount(0);
+    await page.waitForTimeout(900);
     const back = (await page.locator('.player').boundingBox())!;
     expect(Math.abs(back.y - home.y)).toBeLessThan(3);
-    await expect(page.locator('.top-chip')).toHaveCount(0);
-    await expect(page.locator('.np')).toHaveCount(0);
-    expect(await page.locator('.player .play').getAttribute('aria-label')).toBe(playing);
-    await page.screenshot({ path: `test-results/shots/bar-dragged-back-${name}.png` });
+    expect(Math.abs(back.x - home.x)).toBeLessThan(3);
+    await page.screenshot({ path: `test-results/shots/np-to-bar-${name}-after.png` });
   });
 }
 

@@ -3483,69 +3483,10 @@ window.flacie.recogniseLive = async (net, tab) => {
   soon();
 })();
 
-// Drag the bar back out of the song's chip at the top (owner, 13 Dec: "I also want to be able to drag the now playing back"). The bar itself comes out
-// under the finger or the mouse, in the middle where it lives, growing to its full size as it comes down to its place (owner, 15 Dec: the chip sliding
-// down one side then the bar springing out of the corner was "snaps ike down one side wierdlry"); let go past a third of the way (or with a flick)
-// and it settles into its place (TopBar.UntuckFromDrag), else it folds back up into the chip. A tap and a hold stay the chip's own (Now Playing,
-// play / pause): a drag never reaches them.
-window.flacie.chipDrag = (chip, ref) => {
-  if (!chip || chip.dataset.drag) return;
-  chip.dataset.drag = "1";
-  let g = null;
-  const bar = () => document.querySelector(".player");
-  const props = ["translate", "scale", "opacity", "transition", "transform-origin", "pointer-events"];
-  const clear = el => { if (el) for (const p of props) el.style.removeProperty(p); };
-  // where the bar sits when it's out: its own layout box, without the docked scale and shift
-  const home = el => { el.style.transition = "none"; el.style.scale = "1"; el.style.translate = "0 0"; const r = el.getBoundingClientRect(); return { top: r.top }; };
-  const place = (el, top, p) => {
-    el.style.transformOrigin = "50% 0";
-    el.style.translate = "0 " + (top - g.home.top) + "px";
-    el.style.scale = String(.55 + .45 * p);
-    el.style.opacity = String(Math.min(1, .25 + p * 2));
-  };
-  chip.addEventListener("pointerdown", e => { if (e.button === 0) g = { x: e.clientX, y: e.clientY, t: performance.now(), on: false, id: e.pointerId }; });
-  // moves and the release are heard from the whole page: a quick mouse pull leaves the 38 px chip before the drag has begun (a finger is held by it)
-  addEventListener("pointermove", e => {
-    if (!g || e.pointerId !== g.id) return;
-    const dy = e.clientY - g.y, dx = e.clientX - g.x;
-    if (!g.on && dy > 10 && dy > Math.abs(dx)) {
-      const el = bar(); if (!el) { g = null; return; }
-      g.on = true; g.el = el; g.home = home(el);
-      try { chip.setPointerCapture(e.pointerId); } catch { }
-      chip.style.transition = "opacity .15s"; chip.style.opacity = "0";
-    }
-    if (!g.on) return;
-    // the bar's top stays at the finger, from the chip down to its own place (never past it)
-    const top = Math.min(g.home.top, Math.max(g.y, e.clientY));
-    g.room = Math.max(60, g.home.top - g.y);
-    place(g.el, top, Math.max(0, Math.min(1, (top - g.y) / g.room)));
-  });
-  const end = e => {
-    if (!g || e.pointerId !== g.id) return;
-    const was = g; g = null;
-    if (!was.on) return;
-    // a drag is not a tap or a hold: the chip's own handlers (Blazor's, on the page) never hear this release
-    e.stopPropagation();
-    const el = was.el, dy = e.clientY - was.y, fast = dy / Math.max(1, performance.now() - was.t) > .6;
-    const ease = "translate .3s cubic-bezier(.2,.9,.3,1), scale .3s cubic-bezier(.2,.9,.3,1), opacity .2s";
-    if (dy > (was.room ?? 120) / 3 || (fast && dy > 24)) {
-      // settles straight down into its place, at full size, then is out for real
-      // it snaps in with a small bounce (owner, 16 Dec, 1u7, pick A)
-      const spring = "cubic-bezier(.34,1.56,.64,1)";
-      el.style.transition = document.documentElement.classList.contains("pref-calm") ? "none" : `translate .42s ${spring}, scale .42s ${spring}, opacity .2s`; el.style.translate = "0 0"; el.style.scale = "1"; el.style.opacity = "1";
-      ref.invokeMethodAsync("UntuckFromDrag").catch(() => { });
-      setTimeout(() => { clear(el); chip.style.opacity = ""; chip.style.transition = ""; }, 460);
-      return;
-    }
-    // not far enough: it folds back up into the chip
-    el.style.transition = ease; el.style.translate = "0 " + (was.y - was.home.top) + "px"; el.style.scale = ".4"; el.style.opacity = "0";
-    chip.style.transition = "opacity .25s .1s"; chip.style.opacity = "";
-    setTimeout(() => { clear(el); chip.style.transition = ""; }, 380);
-  };
-  addEventListener("pointerup", end, true);
-  chip.addEventListener("pointercancel", e => { if (g && g.on) { e.stopPropagation(); clear(g.el); chip.style.opacity = ""; } g = null; });
-  chip.style.touchAction = "none";
-};
+// The song's chip at the top is only tapped (Now Playing grows out of it) or held (play / pause); Now Playing pulled down is what brings the bar back
+// (owner, 16 Dec: "Only tap the chip to open the nowplayong nice animation , then pull it down to move it back to a now playing bar"). Pulling the
+// chip itself did that before. motion.js calls untuck as the pulled player lands in the bar's place
+window.flacie.chipHome = ref => { window.flacie.untuck = () => ref.invokeMethodAsync("UntuckFromPull").catch(() => { }); };
 
 /* ---- a song menu opens by the button that opened it (owner, 15 Dec: "whjy does that open there"): pinned beside the ⋯ or + with the menu open,
    below it, or above when there is no room, kept on screen, and it grows out of that button ---- */

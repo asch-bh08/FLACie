@@ -2,7 +2,7 @@
 
 python remix.py <file> <style> [--out DIR] [--preview]      styles: bass, slowed, deeper, sped (and best, the best bits)
 
-1. Stems: Demucs htdemucs_ft splits the song into drums / bass / vocals / other, in 30 s pieces (so the memory stays flat), kept per song in the cache.
+1. Stems: Demucs htdemucs splits the song into drums / bass / vocals / other, in 30 s pieces (so the memory stays flat), kept per song in the cache.
 2. Bass boosted: the bass stem's notes tracked a beat at a time, a clean sine an octave under each one (the note itself when the octave would be below
    30 Hz) shaped to the note's own envelope, the kick's low end lifted only on its hits, the bass ducked under the kick, then a three-band glue.
 3. Slowed + reverb: Rubber Band R3 (the "fine" engine) to 0.85x; the voice keeps its pitch and formants. A plate (2.5 s) on the vocals and other
@@ -30,6 +30,8 @@ from scipy.ndimage import minimum_filter1d, uniform_filter1d
 SR = 44100
 ROOT = "/data"
 CEILING_DB = -1.0
+# one model, not the four of htdemucs_ft: a quarter of the work for very nearly the same stems (owner, 16 Dec: "make make a version so much quicker")
+MODEL = os.environ.get("REMIX_MODEL", "htdemucs")
 AUDIO_EXT = {".flac", ".mp3", ".m4a", ".aac", ".ogg", ".opus", ".wav", ".aiff", ".aif", ".wma", ".alac", ".ape", ".wv"}
 LOSSLESS = {"flac", "alac", "wavpack", "ape", "tta"}
 
@@ -160,13 +162,18 @@ def oversampled_peaks(x, block=SR * 10, pad=64):
     x = np.atleast_2d(np.asarray(x, dtype=np.float32))
     n = x.shape[1]
     out = np.zeros(n, dtype=np.float32)
-    for a in range(0, n, block):
+
+    def one(a):
         lo, hi = max(0, a - pad), min(n, a + block + pad)
         up = np.abs(signal.resample_poly(x[:, lo:hi], 4, 1, axis=-1)).max(axis=0)
         up = up[: (len(up) // 4) * 4].reshape(-1, 4).max(axis=1)
         b = min(n, a + block)
         seg = up[a - lo: a - lo + (b - a)]
         out[a: a + len(seg)] = seg
+    if n:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(4) as pool:  # the blocks are separate sums: four at once, with the same answer
+            list(pool.map(one, range(0, n, block)))
     return out
 
 
@@ -248,11 +255,11 @@ def highpass(x, sr, hz, order=4):
     return signal.sosfiltfilt(signal.butter(order, hz, "highpass", fs=sr, output="sos"), x, axis=-1)
 
 
-def tp_limit(x, sr, ceiling_db=CEILING_DB - 0.2, look_ms=3.0):
+def tp_limit(x, sr, ceiling_db=CEILING_DB - 0.2, look_ms=3.0, peak=None):
     """A look-ahead true-peak limiter: the gain each moment needs (from the 4x oversampled peaks), held over the look-ahead and smoothed so it is
-    never above what any sample near it needs."""
+    never above what any sample near it needs. `peak`: x's oversampled peaks, when they are known."""
     x = np.asarray(x, dtype=np.float32)
-    peak = oversampled_peaks(x)
+    peak = oversampled_peaks(x) if peak is None else peak
     ceil = 10 ** (ceiling_db / 20)
     need = np.minimum(1.0, ceil / np.maximum(peak, 1e-9)).astype(np.float32)
     L = max(1, int(sr * look_ms / 1000))
@@ -272,9 +279,11 @@ def finish(x, sr, target_lufs):
     # -6.9 LUFS at +2.3 dBTP) needs 3-4 dB of limiting to get there under -1 dBTP, and each dB in gives only a fraction of a dB out
     lo, hi = target_lufs - now - 1.0, target_lufs - now + 12.0
     best = None
+    peak = oversampled_peaks(src)  # louder by a gain, its peaks are higher by just that: measured once, not every round
     for _ in range(9):
         g = (lo + hi) / 2
-        y = tp_limit(src * np.float32(10 ** (g / 20)), sr)
+        k = np.float32(10 ** (g / 20))
+        y = tp_limit(src * k, sr, peak=peak * k)
         err = target_lufs - lufs(y, sr)
         if best is None or abs(err) < abs(best[0]):
             best = (err, y)
@@ -312,6 +321,13 @@ def stretch(x, sr, tempo, semis=None, formant=True, crisp=False):
         shutil.rmtree(d, ignore_errors=True)
 
 
+def together(f, *xs):
+    """f on each of xs side by side: Rubber Band is a program of its own with one thread, so three parts take as long as the longest, not all three."""
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(len(xs)) as pool:
+        return list(pool.map(f, xs))
+
+
 def fit(x, n):
     return x[:, :n] if x.shape[1] >= n else np.pad(x, ((0, 0), (0, n - x.shape[1])))
 
@@ -340,7 +356,7 @@ def _model():
         import torch
         from demucs.pretrained import get_model
         torch.set_num_threads(int(os.environ.get("REMIX_THREADS", "4")))
-        _MODEL = get_model(os.environ.get("REMIX_MODEL", "htdemucs_ft"))
+        _MODEL = get_model(MODEL)
         _MODEL.eval()
     return _MODEL
 
@@ -363,7 +379,7 @@ def separate_audio(audio, progress=None, lo=0, hi=60, piece=30.0, overlap=2.0):
         e = min(n, s + size)
         chunk = torch.from_numpy((audio[:, s:e] - mean) / std)
         with torch.no_grad():
-            y = apply_model(model, chunk[None], shifts=0, split=True, overlap=0.25, progress=False, num_workers=0)[0].numpy()
+            y = apply_model(model, chunk[None], shifts=0, split=True, overlap=0.1, progress=False, num_workers=0)[0].numpy()
         y = y * std + mean
         w = np.ones(e - s, dtype=np.float32)
         if s > 0:
@@ -377,6 +393,37 @@ def separate_audio(audio, progress=None, lo=0, hi=60, piece=30.0, overlap=2.0):
             break
     out /= np.maximum(weight, 1e-6)
     return {name: out[i] for i, name in enumerate(model.sources)}
+
+
+def all_stems(d):
+    return all(os.path.exists(os.path.join(d, s + ".flac")) for s in STEMS)
+
+
+def stems_dir(path, cache_dir):
+    return os.path.join(cache_dir, "stems", cache_key(path))
+
+
+def preview_part(src, whole, cache_dir, preview_secs, progress=None):
+    """The loudest part of the song and its stems: cut from the whole song's when it is split already, else split on its own and kept, so a second style
+    tried on the same song has nothing to split. One length for every style (the fastest one's), so they all share it."""
+    need = preview_secs * max(s["tempo"] for s in STYLES.values()) + 4.0
+    start = loudest_window(whole, SR, need)
+    a, b = int(start * SR), int(min(whole.shape[1], (start + need) * SR))
+    part = whole[:, a:b]
+    if all_stems(stems_dir(src, cache_dir)):
+        return part, {k: v[:, a:b] for k, v in separate(src, cache_dir, progress).items()}
+    f = os.path.join(cache_dir, "parts", f"{cache_key(src)}-{preview_secs:g}.npz")
+    if os.path.exists(f):
+        os.utime(f)
+        with np.load(f) as z:
+            return part, {k: z[k] for k in STEMS}
+    stems = separate_audio(part, progress, 5, 70)
+    release_model()
+    os.makedirs(os.path.dirname(f), exist_ok=True)
+    np.savez(f + ".part.npz", **stems)
+    os.replace(f + ".part.npz", f)
+    prune(os.path.dirname(f), 10)
+    return part, stems
 
 
 def release_model():
@@ -394,8 +441,8 @@ def cache_key(path):
 
 def separate(path, cache_dir="/cache", progress=None, keep=40):
     """The song's four stems, from the cache when it was split before (24-bit FLAC at half level, so nothing clips)."""
-    d = os.path.join(cache_dir, "stems", cache_key(path))
-    if all(os.path.exists(os.path.join(d, s + ".flac")) for s in STEMS):
+    d = stems_dir(path, cache_dir)
+    if all_stems(d):
         os.utime(d)
         say(progress, "stems", 60)
         return {s: sf.read(os.path.join(d, s + ".flac"), dtype="float32", always_2d=True)[0].T * 2 for s in STEMS}
@@ -424,7 +471,7 @@ def prune(folder, keep):
     try:
         dirs = sorted((os.path.join(folder, x) for x in os.listdir(folder)), key=os.path.getmtime, reverse=True)
         for old in dirs[keep:]:
-            shutil.rmtree(old, ignore_errors=True)
+            shutil.rmtree(old, ignore_errors=True) if os.path.isdir(old) else os.remove(old)
     except OSError:
         pass
 
@@ -542,9 +589,7 @@ def style_slowed(st, sr, target, tempo, semis, edges=True):
     drums, bass, vocals, other = (st[k] for k in STEMS)
     formant = semis is None
     _, bpm = beats(drums, sr)
-    d = stretch(drums, sr, tempo, semis, formant=formant)
-    b = stretch(bass, sr, tempo, semis, formant=formant)
-    m = stretch(vocals + other, sr, tempo, semis, formant=formant)
+    d, b, m = together(lambda x: stretch(x, sr, tempo, semis, formant=formant), drums, bass, vocals + other)
     n = min(d.shape[1], b.shape[1], m.shape[1])
     d, b, m = d[:, :n], b[:, :n], m[:, :n]
     beat = 60.0 / (bpm * tempo)
@@ -566,8 +611,8 @@ def transient_shape(x, sr, amount=0.6):
 def style_sped(st, sr, target, tempo):
     import pedalboard as pb
     drums, bass, vocals, other = (st[k] for k in STEMS)
-    d = transient_shape(stretch(drums, sr, tempo, crisp=True), sr)
-    rest = stretch(bass + vocals + other, sr, tempo)
+    d, rest = together(lambda a: stretch(a[0], sr, tempo, crisp=a[1]), (drums, True), (bass + vocals + other, False))
+    d = transient_shape(d, sr)
     n = min(d.shape[1], rest.shape[1])
     mix = d[:, :n] + rest[:, :n]
     mix = pb.Pedalboard([pb.HighShelfFilter(cutoff_frequency_hz=9000, gain_db=2.5)])(mix.astype(np.float32), sr)
@@ -676,12 +721,7 @@ def make(src, style, out_dir=None, stems=None, preview=False, progress=None, cac
     if preview:
         whole = decode(src)
         if stems is None and style != "best":
-            need = preview_secs * tempo + 4.0
-            start = max(0.0, loudest_window(whole, SR, need) - 0.0)
-            a, b = int(start * SR), int(min(whole.shape[1], (start + need) * SR))
-            part = whole[:, a:b]
-            stems = separate_audio(part, progress, 5, 70)
-            release_model()
+            part, stems = preview_part(src, whole, cache_dir, preview_secs, progress)
         else:
             if stems is None:
                 stems = separate(src, cache_dir, progress)

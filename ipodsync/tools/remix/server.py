@@ -5,6 +5,7 @@ POST /remix {"path": "music/Artist/Album/01 Song.flac", "style": "bass", "previe
 GET  /remix/<id>        -> {"id", "state": queued|running|done|failed, "stage", "percent", "path" (once done; relative), "lufs", "truePeak", "error"}
 GET  /remix/<id>/audio  -> a preview's 10 s FLAC
 GET  /health            -> {"ok": true}
+After a preview the whole song is split quietly while nothing else waits: the version made next has its longest step behind it.
 One job at a time (previews before made versions: they are short and someone is listening), and only while frank has the memory for it.
 """
 import http.server
@@ -32,6 +33,7 @@ KEEP_JOBS = 300
 jobs = OrderedDict()
 lock = threading.Lock()
 wake = threading.Condition(lock)
+prep = None  # the song to split ahead, of the last preview
 
 
 def free_mb():
@@ -77,19 +79,63 @@ def submit(rel, style, preview):
         return j
 
 
+def ahead_command(full):
+    return ["nice", "-n", "19", sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "remix.py"), full, "--split", "--cache", CACHE]
+
+
+def split_ahead(full, poll=0.5):
+    """Splits a song before its version is asked for. Someone asking for that very version waits for this split (it is the work they need, partly done);
+    any other ask stops it at once. True when it ran to its end."""
+    p = subprocess.Popen(ahead_command(full), stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    said = {"percent": 0}
+
+    def listen():
+        for line in p.stderr:
+            m = re.fullmatch(r"(\w[\w ]*) (\d+)%", line.strip())
+            if m:
+                said["percent"] = int(m.group(2))
+    threading.Thread(target=listen, daemon=True).start()
+    while p.poll() is None:
+        with lock:
+            waiting = [j for j in jobs.values() if j["state"] == "queued"]
+            for j in waiting:
+                if j["src"] == full and not j["preview"]:
+                    j["stage"], j["percent"] = "stems", said["percent"]
+        if any(j["src"] != full or j["preview"] for j in waiting) or free_mb() < MIN_FREE_MB // 3:
+            p.kill()
+            p.wait()
+            return False
+        time.sleep(poll)
+    return p.returncode == 0
+
+
 def next_job():
+    """The next job, or None when there is only a song to split ahead."""
     with lock:
         while True:
             waiting = [j for j in jobs.values() if j["state"] == "queued"]
             if waiting:
                 waiting.sort(key=lambda j: (not j["preview"], j["queued"]))
                 return waiting[0]
+            if prep:
+                return None
             wake.wait(30)
 
 
 def work():
+    global prep
     while True:
         j = next_job()
+        if j is None:
+            full = prep
+            if free_mb() < MIN_FREE_MB:
+                time.sleep(5)
+                continue
+            stopped = os.path.exists(full) and not remix.all_stems(remix.stems_dir(full, CACHE)) and not split_ahead(full)
+            with lock:  # stopped for someone else's ask: once more after it, unless another song was previewed since; failed on its own: left
+                if prep == full and not (stopped and any(x["state"] == "queued" for x in jobs.values())):
+                    prep = None
+            continue
         while free_mb() < MIN_FREE_MB:  # frank is short of memory (Whisper, a deploy): the job waits rather than risk it
             j["stage"] = "waiting for memory"
             time.sleep(15)
@@ -100,6 +146,8 @@ def work():
             j.update(r)
             j["path"] = r["path"] if j["preview"] else os.path.relpath(r["path"], ROOT)
             j["state"], j["stage"], j["percent"] = "done", "done", 100
+            if j["preview"]:
+                prep = j["src"]
             print(f"made {j['style']}{' preview' if j['preview'] else ''} of {os.path.basename(j['src'])} in {r['seconds']} s, "
                   f"{r['lufs']} LUFS (was {r['sourceLufs']}), {r['truePeak']} dBTP", flush=True)
         except Exception as e:  # noqa: BLE001 - the job says why; the worker carries on

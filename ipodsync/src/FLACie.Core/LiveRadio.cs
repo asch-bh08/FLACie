@@ -204,6 +204,12 @@ public static class LiveRadio
             s.Favicon.Length > 0 ? Art.ExternalKey(s.Favicon) : null, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), TrackSource.Cloud, Genre: s.Tags.FirstOrDefault() ?? "");
 
     public static bool IsLive(Track t) => t.Path.StartsWith(Prefix, StringComparison.Ordinal);
+    /// <summary>The song a menu acts on: for a station, the song on air (the library's copy, else a stand-in Search would keep, the same key, so one
+    /// favourite or playlist entry either way), null when nothing is named; for anything else, itself. Never the station (owner, 16 Dec).</summary>
+    public static Track? SongOf(Track t, (string Artist, string Title)? onAir, Library lib) => !IsLive(t) ? t
+        : onAir is { Artist.Length: > 0, Title.Length: > 0 } a
+            ? lib.Find(a.Title, a.Artist) ?? new Track("catalog:" + Matching.MatchKey(a.Title, a.Artist), a.Title, a.Artist, "", a.Artist, 0, 0, 0, 0, null, 0, TrackSource.Cloud)
+            : null;
     /// <summary>The song on air as a song, for its lyrics (no file, no length: its words are shown plain).</summary>
     public static Track OnAirSong((string Artist, string Title) a) => new("live:" + a.Artist + "|" + a.Title, a.Title, a.Artist, "", a.Artist, 0, 0, 0, 0, null, 0, TrackSource.Cloud);
     /// <summary>Whose lyrics Now Playing shows: on live radio the song on air's (once its artist is known), else the track's own. Compared with the

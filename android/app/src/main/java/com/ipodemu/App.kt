@@ -159,6 +159,8 @@ class App : Application() {
         try {
             val ctx = context ?: if (kind != com.ipodemu.library.ListenKind.PLAY) null else if (autoplay.isAutoplay(t)) "autoplay"
                 else player.contextName?.let { n -> userData.playlists.firstOrNull { it.name == n }?.let { it.jfId ?: it.id } } ?: player.listenFrom
+                    // Favourites, an album, a queue from the car: two thirds of the car's plays said nothing, so Autoplay learnt nothing from them (16 Dec)
+                    ?: player.contextName?.takeIf { it.isNotBlank() }?.let { "list:$it" }
             val e = com.ipodemu.library.ListenEventJson.of(kind, t, heard, ctx, surface = if (player.carControllers > 0) "car" else "phone")
             val owner = prefs.accountUserId
             if (owner.isBlank()) return

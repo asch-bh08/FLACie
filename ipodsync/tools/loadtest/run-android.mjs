@@ -72,7 +72,8 @@ function freshApp() {
   sh(`pm revoke ${PKG} android.permission.READ_MEDIA_AUDIO`, { quiet: true });
   sh(`pm revoke ${PKG} android.permission.READ_EXTERNAL_STORAGE`, { quiet: true });
 }
-const songsCount = (nodes) => { if (!nodes) return -1; for (const n of nodes) { const m = /^([\d,]+) songs?\b/i.exec(label(n).trim()); if (m) return Number(m[1].replace(/,/g, '')); } return -1; };
+// the biggest count on the screen: Library's Favourites and Offline tiles say "0 songs" first (the test read 0 for two weeks), Jellyfin's tile says them all
+const songsCount = (nodes) => { let most = -1; for (const n of nodes ?? []) { const m = /^([\d,]+) songs?\b/i.exec(label(n).trim()); if (m) most = Math.max(most, Number(m[1].replace(/,/g, ''))); } return most > 0 ? most : -1; };
 const navY = () => 2000;   // the bottom navigation of the phone layout lives below this line (screen is 2400 px tall)
 function gotoExploreSongs(nodes) {
   // design I has no Explore tab: the song list is Search's Songs chip (as in smoke-android.mjs). Called again and again until songs show:
@@ -180,6 +181,7 @@ async function scenarioScrolling() {
   await sleep(2000);
   await reset();
   sh('logcat -c', { quiet: true });
+  if (process.argv.includes('--stacks')) { sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity --ez bootstacks true`, { quiet: true }); await sleep(500); }
   const t0 = Date.now();
   sh(`dumpsys gfxinfo ${PKG} reset`, { quiet: true });   // frame times from here on only
   const out = sh(`end=$(( $(date +%s) + ${SCROLL_SECONDS} )); n=0; while [ $(date +%s) -lt $end ]; do cmd input swipe 500 1900 500 600 100; n=$((n+1)); done; echo swipes=$n`, { timeout: (SCROLL_SECONDS + 90) * 1000 });
@@ -192,6 +194,7 @@ async function scenarioScrolling() {
   const num = (re) => { const m = re.exec(gfx); return m ? Number(m[1]) : null; };
   const frames = { total: num(/Total frames rendered:\s*(\d+)/), jankyPct: num(/Janky frames:\s*\d+\s*\(([\d.]+)%\)/), p50Ms: num(/50th percentile:\s*(\d+)ms/), p90Ms: num(/90th percentile:\s*(\d+)ms/), p99Ms: num(/99th percentile:\s*(\d+)ms/) };
   result.scenarios.scrolling = { swipes, ms, swipesPerSecond: +(swipes / (ms / 1000)).toFixed(1), frames, ...st };
+  if (process.argv.includes('--stacks')) fs.writeFileSync(path.join(SHOTS, 'scrolling-stacks.txt'), sh('logcat -d -s FLACieStack', { quiet: true }));
   shot(path.join(SHOTS, 'scrolling-end.png'));
   log(`scrolling: ${swipes} swipes in ${ms} ms, image requests ${st.images} (${st.imageUrls} distinct, ${st.imageRepeats} repeats), peak ${st.peakInFlight}, total ${st.total}`);
 }

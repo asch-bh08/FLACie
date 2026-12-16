@@ -1,6 +1,10 @@
 package com.ipodemu.library
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** What the sync needs from the server (the real one is [JellyfinDirectClient]; tests use a fake). */
@@ -137,13 +141,17 @@ class JellyfinSync(
         sink.facts(facts, emptyList()); sink.coverTags(tags)
     }
 
-    private suspend fun full() {
+    private suspend fun full() = coroutineScope {
         val keepShowing = index.size > 0   // an older list (before this version) stays on screen until the new one is complete
         val seen = LinkedHashMap<String, JellyfinDirectClient.Item>()
-        var start = 0; var maxSaved = ""; var lastPublish = 0L; var pages = 0
+        var start = 0; var maxSaved = ""; var lastPublish = 0L; var gap = publishGapMs; var pages = 0
+        // the next page, asked for while this one is sorted out and shown (still one request at a time): the wait for the server and the phone's own work overlap
+        var ahead: Pair<Int, Deferred<JellyfinDirectClient.Page>>? = null
         while (true) {
-            val p = api.page(start, pageSize, null)
+            val p = ahead?.takeIf { it.first == start }?.second?.await() ?: api.page(start, pageSize, null)
             pages++
+            val next = start + p.items.size
+            ahead = if (p.items.size == pageSize && next < p.total) next to async(start = CoroutineStart.UNDISPATCHED) { api.page(next, pageSize, null) } else null
             for (it in p.items) { seen[it.id.lowercase()] = it; if (it.savedAt > maxSaved) maxSaved = it.savedAt }
             report(p.items)
             start += p.items.size
@@ -151,9 +159,11 @@ class JellyfinSync(
             // a page that came back empty before the server's own total: a glitch, not the end of the library (the list kept from before stays)
             if (p.items.isEmpty() && start < p.total) throw java.io.IOException("The song list came back short ($start of ${p.total})")
             val done = p.items.isEmpty() || start >= p.total
-            if (!done && !keepShowing && (pages <= 2 || clock() - lastPublish >= publishGapMs)) {
-                lastPublish = clock()
+            if (!done && !keepShowing && (pages <= 2 || clock() - lastPublish >= gap)) {
+                val from = clock()
                 sink.publish(sink.clean(seen.values.map { it.track }, true), false)
+                // showing goes over every song so far, so the longer it takes the less often it is done: at most about a fifth of the time
+                lastPublish = clock(); gap = maxOf(publishGapMs, (lastPublish - from) * 5)
             }
             if (done) break
         }

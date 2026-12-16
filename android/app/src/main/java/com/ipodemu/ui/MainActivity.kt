@@ -98,6 +98,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (intent.getBooleanExtra("bootstacks", false)) Boot.sampleMain(45_000, 20)   // the speed test, while it scrolls
         handleIntent(intent)
     }
 

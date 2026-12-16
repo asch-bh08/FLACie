@@ -172,6 +172,25 @@ class JellyfinSyncTest {
         assertEquals(2, sink.removedFacts.size)
     }
 
+    @Test fun theNextPageIsOnItsWayWhileThisOneIsPutOnScreen() = runBlocking {
+        val s = server(35); val asked = ArrayList<Int>(); val all = Sink()
+        val sink = object : JfSink by all { override fun publish(tracks: List<Track>, complete: Boolean) { asked += s.pages.size; all.publish(tracks, complete) } }
+        JellyfinSync(s, JellyfinIndex(), sink, pageSize = 10, publishGapMs = 0).sync()
+        assertEquals("page 2 was asked for before page 1 was shown", 2, asked.first())
+        assertEquals("each page once", listOf(0, 10, 20, 30), s.pages.map { it.first })
+        assertEquals(35, all.last.size)
+    }
+
+    @Test fun showingTheListSoFarTakesASmallPartOfTheLoading() = runBlocking {
+        // each showing goes over every song so far: on a big library that took most of the loading (16 Dec, 1q4)
+        val s = server(300); var t = 0L; var showing = 0L; val all = Sink()
+        val api = object : JfApi by s { override suspend fun page(startIndex: Int, limit: Int, minSaved: String?) = s.page(startIndex, limit, minSaved).also { t += 1000 } }
+        val sink = object : JfSink by all { override fun publish(tracks: List<Track>, complete: Boolean) { t += 900; if (!complete) showing += 900; all.publish(tracks, complete) } }
+        JellyfinSync(api, JellyfinIndex(), sink, pageSize = 10, clock = { t }).sync()
+        assertTrue("$showing ms of $t", showing < t / 4)
+        assertEquals(300, all.last.size)
+    }
+
     @Test fun callsWhileAPassRunsMakeOneMorePassNotMany() = runBlocking {
         val s = server(3); val sink = Sink()
         val hold = CompletableDeferred<Unit>()

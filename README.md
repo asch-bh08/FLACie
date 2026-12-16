@@ -53,7 +53,7 @@ services:
 
 Then `docker compose up -d` and open `http://<host>:8080`.
 
-**Everything you need to host it** (Jellyfin only, NAS only, HTTPS, upgrading, backups, every setting) is in [docs/SELF-HOSTING.md](docs/SELF-HOSTING.md); security notes are in [SECURITY.md](SECURITY.md).
+**Everything you need to host it** (Jellyfin only, NAS only, HTTPS, upgrading, backups, every setting) is in [docs/SELF-HOSTING.md](docs/SELF-HOSTING.md); security notes are in [SECURITY.md](SECURITY.md). Setting it up with an AI assistant? Give it [llms.txt](llms.txt).
 
 **Behind a reverse proxy or Tailscale Funnel.** The app reads `X-Forwarded-For/Proto/Host` from proxies on a private network (or the ones in `FLACIE_TRUSTED_PROXIES`), so it works behind Caddy, Nginx, Traefik or a Funnel on the same machine or network: proxy a hostname (not a sub-path) to port 8080 and make sure WebSockets are passed through (Blazor needs them). Caddy needs only
 `flacie.example.com { reverse_proxy flacie:8080 }`. With Tailscale Funnel on a host that already uses port 443, give it its own HTTPS port:

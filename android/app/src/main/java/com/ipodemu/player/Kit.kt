@@ -632,15 +632,14 @@ fun Sheet(
     LaunchedEffect(spec) { if (spec != null) drag.snapTo(0f) }
     AnimatedVisibility(
         shown, Modifier.fillMaxSize(),
-        // unfolds from the ⋯ button that was tapped (owner, 13 Dec, motion pick 3B: it was a rise from the bottom edge): it grows from 15% at the
-        // button to its place, with a little bounce, and its rows then slide in one after another (cascadeIn); it folds back there quickly as it
+        // unrolls from the ⋯ button's side (owner, 16 Dec, pick B), its rows coming in close behind the edge (cascadeIn), and rolls back up as it
         // closes. Where it ends up is where it always was. All of it is [unfolded] (Modifier.unfold), so nothing of its own moves in or out here
         enter = EnterTransition.None,
         exit = ExitTransition.None,
     ) {
         val unfolded = transition.animateFloat({
             if (!Tweaks.motion) androidx.compose.animation.core.snap()
-            else if (targetState == androidx.compose.animation.EnterExitState.Visible) unfoldSpring() else tween(Moves.EXIT_MS, easing = MoveEase)
+            else if (targetState == androidx.compose.animation.EnterExitState.Visible) unfoldOpen() else unfoldClose()
         }, label = "unfold") { if (it == androidx.compose.animation.EnterExitState.Visible) 1f else 0f }
         val s = last ?: return@AnimatedVisibility
         if (focusFirst) LaunchedEffect(s) { try { first.requestFocus() } catch (_: Exception) {} }

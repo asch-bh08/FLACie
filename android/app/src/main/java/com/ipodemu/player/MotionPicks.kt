@@ -4,7 +4,9 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -77,17 +79,32 @@ private class RevealShape(private val e: Edges, private val r: Float) : Shape {
  * and back as it closes (owner, 13 Dec, motion pick 1B). At rest open nothing is clipped, so the open player costs what it always did.
  */
 @Composable
-fun Modifier.npReveal(p: State<Float>, bar: () -> Rect?): Modifier {
+fun Modifier.npReveal(p: State<Float>, pull: () -> Float = { 0f }, bar: () -> Rect?): Modifier {
     if (!Tweaks.motion) return this
     val me = remember { Spot() }
     val density = LocalDensity.current
     val bandPx = remember(density) { with(density) { 88.dp.toPx() } }
     val cornerPx = remember(density) { with(density) { 18.dp.toPx() } }
+    // the player's colours reach past its own box, under the status bar and the gesture bar
+    val over = androidx.compose.foundation.layout.WindowInsets.statusBars.getTop(density).toFloat()
+    val under = androidx.compose.foundation.layout.WindowInsets.navigationBars.getBottom(density).toFloat()
     return this.spot(me).graphicsLayer {
-        val v = p.value
-        if (v == 1f) return@graphicsLayer
+        val v = p.value; val q = pull()
+        if (v == 1f && q == 0f) return@graphicsLayer
         val o = me.coords?.takeIf { it.isAttached }?.localToRoot(Offset.Zero) ?: Offset.Zero
         val b = bar()?.let { Edges(it.left - o.x, it.top - o.y, it.right - o.x, it.bottom - o.y) }
+        if (q > 0f) {
+            // under a finger (NpPull): the whole player, squeezed toward the bar
+            val e = NpReveal.edges(b, Edges(0f, 0f, size.width, size.height), 1f - q, bandPx)
+            transformOrigin = TransformOrigin(0f, 0f)
+            translationX = e.left; translationY = e.top
+            scaleX = e.width / size.width; scaleY = e.height / size.height
+            val left = (1f - q).coerceIn(0f, 1f)
+            shape = RevealShape(Edges(0f, -over * left, size.width, size.height + under * left), cornerPx * 2 * q.coerceIn(0f, 1f)); clip = true
+            // (faded as one picture, or the words under its ground would show through it)
+            alpha = NpPull.alpha(q); compositingStrategy = CompositingStrategy.Auto
+            return@graphicsLayer
+        }
         val e = NpReveal.edges(b, Edges(0f, 0f, size.width, size.height), v, bandPx)
         shape = RevealShape(e, NpReveal.corner(v, cornerPx)); clip = true
         // it takes over from the bar in the first few frames, rather than its bottom simply appearing over the bar
@@ -232,25 +249,25 @@ fun Modifier.recordTaps(): Modifier {
 }
 
 /**
- * A menu unfolding from the button that opened it (owner, 13 Dec, motion pick 3B): it grows from 15% with the tapped button as its transform
- * origin to full size, with a little bounce, as [u] goes 0 -> 1 (and folds back that way, quickly, as it closes). Opened with no tap (a D-pad)
- * it unfolds from its own bottom middle. Fresh for each [menu].
+ * A menu unrolling from the button that opened it (owner, 16 Dec, pick B; it grew from a dot before): a clean edge runs from the button's side as [u]
+ * goes 0 -> 1, and back as it closes ([Unfold]). [up] says which way when the menu has a window of its own (the account menu). Fresh for each [menu].
  */
 @Composable
-fun Modifier.unfold(menu: Any?, u: State<Float>): Modifier {
+fun Modifier.unfold(menu: Any?, u: State<Float>, up: Boolean? = null): Modifier {
     if (!Tweaks.motion) return this
     val tap = remember(menu) { TapSpot.fresh() }
     val me = remember { Spot() }
+    val footPx = with(LocalDensity.current) { 64.dp.toPx() }
+    val screenH = androidx.compose.ui.platform.LocalView.current.rootView.height.toFloat()
     return this.spot(me).graphicsLayer {
         val v = u.value
-        if (v == 1f) return@graphicsLayer
-        val k = Unfold.scale(v); scaleX = k; scaleY = k
-        alpha = (v * 3f).coerceIn(0f, 1f)
-        val o = me.coords?.takeIf { it.isAttached }?.localToRoot(Offset.Zero)
-        val (px, py) = Unfold.pivot(tap?.x, tap?.y, o?.x ?: 0f, o?.y ?: 0f, if (o == null) 0f else size.width, size.height)
-        transformOrigin = TransformOrigin(px, py)
+        if (v >= 1f) return@graphicsLayer
+        val top = me.coords?.takeIf { it.isAttached }?.localToRoot(Offset.Zero)?.y ?: 0f
+        shape = RevealShape(Unfold.window(v, up ?: Unfold.up(tap?.y, top, size.height, screenH, footPx), size.width, size.height), 16.dp.toPx()); clip = true
+        if (v <= 0f) alpha = 0f
     }
 }
 
-/** The unfold's spring: about 450 ms with a little bounce (pick 3B); a close folds back quickly. */
-fun <T> unfoldSpring() = androidx.compose.animation.core.spring<T>(dampingRatio = 0.6f, stiffness = 300f)
+/** A menu opening or closing: quick and smooth out, quicker back. */
+fun <T> unfoldOpen() = tween<T>(Unfold.OPEN_MS, easing = MoveEase)
+fun <T> unfoldClose() = tween<T>(Unfold.CLOSE_MS, easing = androidx.compose.animation.core.CubicBezierEasing(.5f, 0f, .9f, .4f))

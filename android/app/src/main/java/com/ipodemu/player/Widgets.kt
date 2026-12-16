@@ -868,7 +868,7 @@ fun ActionSheet(title: String, subtitle: String?, items: List<SheetItem>, spec: 
         ) {
         val unfolded = transition.animateFloat({
             if (!Tweaks.motion) androidx.compose.animation.core.snap()
-            else if (targetState == androidx.compose.animation.EnterExitState.Visible) unfoldSpring() else androidx.compose.animation.core.tween(Moves.EXIT_MS, easing = MoveEase)
+            else if (targetState == androidx.compose.animation.EnterExitState.Visible) unfoldOpen() else unfoldClose()
         }, label = "unfold") { if (it == androidx.compose.animation.EnterExitState.Visible) 1f else 0f }
         // capped to the screen and scrollable, so long lists (EQ presets, landscape phones) never run off the bottom
         Column(

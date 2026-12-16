@@ -178,9 +178,9 @@
 @keyframes np-grow { from { clip-path: inset(var(--np-t, 40%) var(--np-r, 40%) var(--np-b, 40%) var(--np-l, 40%) round 18px); } to { clip-path: inset(0 0 0 0 round 0); } }
 .np-from .np:not(.closing) { animation: np-grow .6s var(--m-pick) backwards; }
 /* ... and folds back into the bar as it closes (owner, 16 Dec, pick C: "the bar or chip itself stretches into the full screen; closing reverses it") */
-@keyframes np-fold { 0% { clip-path: inset(0 0 0 0 round 0); opacity: 1; } 75% { opacity: 1; }
-  100% { clip-path: inset(var(--np-t, 40%) var(--np-r, 40%) var(--np-b, 40%) var(--np-l, 40%) round 18px); opacity: 0; } }
-:root.np-into .np.closing { animation: np-fold .34s cubic-bezier(.4, 0, .2, 1) forwards; visibility: visible; }
+:root.np-into .np.closing { animation: none; visibility: visible; overflow: hidden; }
+/* pulled down into the bar by hand (motion.js): already there, so nothing more to play */
+:root.np-gone .np { animation: none !important; opacity: 0 !important; pointer-events: none; }
 ::view-transition-group(m-title) { animation-duration: .46s; animation-timing-function: var(--m-spring); z-index: 2; }
 ::view-transition-old(m-title), ::view-transition-new(m-title) { animation-duration: .3s; height: 100%; width: auto; }
 :root.np-sink main.content, :root.np-unsink main.content { transform-origin: 50% 40%; transition: transform .6s var(--m-pick), filter .6s ease, opacity .6s ease; }

@@ -143,21 +143,18 @@
   const npCover = () => [...document.querySelectorAll(".np .np-cover")].find(visible) || [...document.querySelectorAll(".np .ls-cover .cover, .np .ls-hero .cover")].find(visible) || null;
   const barCover = () => document.querySelector(".player .bar-song .cover");
   const barTitle = () => { const t = document.querySelector(".player .bar-song .cover ~ * b, .player .bar-song .cover ~ * strong, .player .bar-song .cover ~ *"); return visible(t) ? t : null; };
-  // owner, 16 Dec, pick C "morph": closing is the opening backwards. The player folds down into the bar (or its chip), its cover flying to the bar's own
-  // place, and the bar is there as it lands. No bar on screen: the old slide down
+  // owner, 16 Dec, pick C "morph": closing is the opening backwards. The player folds down into the bar (or its chip), cover, title and all, and
+  // the bar is there as it lands. No bar on screen: the old slide down
+  // the player's own box drawn [p] of the way to the bar's: 0 the whole screen, 1 the bar
+  const into = (b, W, H, p) => `translate(${(b.left + b.width / 2 - W / 2) * p}px, ${(b.top + b.height / 2 - H / 2) * p}px) scale(${1 + (b.width / W - 1) * p}, ${1 + (b.height / H - 1) * p})`;
   const npFold = () => {
     if (!on()) return;
     const bar = document.querySelector(".player .bar") || document.querySelector(".player");
     if (!visible(bar)) return;
-    const r = bar.getBoundingClientRect(), st = root.style;
-    st.setProperty("--np-t", Math.max(0, r.top) + "px"); st.setProperty("--np-l", Math.max(0, r.left) + "px");
-    st.setProperty("--np-r", Math.max(0, innerWidth - r.right) + "px"); st.setProperty("--np-b", Math.max(0, innerHeight - r.bottom) + "px");
+    const np = document.querySelector(".np"), r = bar.getBoundingClientRect();
     root.classList.add("np-into"); setTimeout(() => root.classList.remove("np-into"), 600);
-    const big = npCover(), to = barCover();
-    if (!big || !visible(to)) return;
-    const a = big.getBoundingClientRect(), b = to.getBoundingClientRect();
-    big.animate([{ transform: "none" }, { transform: `translate(${b.left + b.width / 2 - a.left - a.width / 2}px, ${b.top + b.height / 2 - a.top - a.height / 2}px) scale(${b.width / a.width}, ${b.height / a.height})` }],
-      { duration: 340, easing: "cubic-bezier(.4, 0, .2, 1)", fill: "forwards" });
+    np.animate([{ transform: "none", borderRadius: "0px", opacity: 1 }, { opacity: 1, offset: .6 }, { transform: into(r, innerWidth, innerHeight, 1), borderRadius: "60px", opacity: 0 }],
+      { duration: 360, easing: "cubic-bezier(.4, 0, .6, 1)", fill: "forwards" });
   };
   // the player grows out of what was pressed (owner, 10 Dec: from Home's "Playing now" it came up from the bottom): its box is the start of the
   // player's own opening (clip-path from that box to the whole screen, app.css np-grow); a cover there also flies into the big one below
@@ -203,9 +200,74 @@
   // (no page-wide transition on close any more: its picture covered the page and ate the next click on the bar, owner 25 Nov: "it needs 2 clicks".
   // The player's own slide-down plays instead.)
   // (13 Dec, 1B: the page behind comes forward again as the player goes)
+  // Pulling Now Playing down (owner, 16 Dec, 1u3: "make it less like as soon as i drag it turns to the bar"): it shrinks into the bar with the finger,
+  // little by little; let go past a third of the way and it goes on into the bar with a small bounce, sooner and it springs back open. A finger
+  // anywhere that does not scroll, a mouse from the cover's side of the page; buttons and sliders keep their own presses
+  const NO_PULL = "input, select, textarea, [contenteditable], .seek, .vol, .menu, .ls-panel, .np-panel, .np [role=dialog], canvas.viz-full";
+  let pull = null;
+  const pullPlace = p => {
+    const { np, bar, W, H } = pull;
+    np.style.transform = into(bar, W, H, p);
+    np.style.borderRadius = 60 * Math.min(1, Math.max(0, p)) + "px"; np.style.overflow = "hidden";
+    for (const c of np.children) c.style.opacity = String(Math.max(0, 1 - p * 1.4));
+    np.style.opacity = p > .85 ? String(Math.max(0, 1 - (p - .85) * 6)) : "";
+  };
+  const pullClear = () => {
+    const { np } = pull; pull = null;
+    np.style.transform = np.style.borderRadius = np.style.overflow = np.style.opacity = np.style.animation = "";
+    for (const c of np.children) c.style.opacity = "";
+  };
+  const pullStart = (t, x, y) => {
+    const np = t.closest?.(".np.ls:not(.closing)");
+    if (!np || !on() || pull || t.closest(NO_PULL)) return;
+    pull = { np, x, y, p: 0, live: false, at: performance.now() };
+  };
+  const pullMove = (x, y, e) => {
+    if (!pull || pull.ending) return;
+    const dx = x - pull.x, dy = y - pull.y;
+    if (!pull.live) {
+      if (Math.hypot(dx, dy) < 12) return;
+      if (dy <= 0 || dy < Math.abs(dx) * 1.3) { pull = null; return; }
+      // (on a phone the bar is out of the page while the player is open: back in, under it, for as long as this lasts)
+      document.body.classList.remove("np-open");
+      const bar = document.querySelector(".player .bar");
+      if (!visible(bar)) { document.body.classList.add("np-open"); pull = null; return; }
+      Object.assign(pull, { live: true, bar: bar.getBoundingClientRect(), W: innerWidth, H: innerHeight, y });
+      pull.np.style.animation = "none"; root.classList.add("np-unsink"); root.classList.remove("np-sink");
+    }
+    if (e.cancelable) e.preventDefault();
+    pull.p = Math.max(0, Math.min(1, (y - pull.y) / (pull.H * .7)));
+    pullPlace(pull.p);
+  };
+  const pullEnd = () => {
+    if (!pull || pull.ending) return;
+    if (!pull.live) { pull = null; return; }
+    const me = pull, from = me.p, goal = from > 1 / 3 ? 1 : 0, t0 = performance.now(); me.ending = true;
+    const eat = c => { c.stopPropagation(); c.preventDefault(); };   // the click that ends a pull is not a press on the cover
+    addEventListener("click", eat, { capture: true, once: true }); setTimeout(() => removeEventListener("click", eat, { capture: true }), 60);
+    const step = now => {
+      if (pull !== me) return;
+      const k = Math.min(1, Math.max(0, now - t0) / 420), b = 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2);
+      pullPlace(from + (goal - from) * b);
+      if (k < 1) { requestAnimationFrame(step); return; }
+      if (goal === 0) { document.body.classList.add("np-open"); root.classList.add("np-sink"); root.classList.remove("np-unsink"); pullClear(); return; }
+      // in the bar: the player closes without playing its own fold again
+      root.classList.add("np-gone"); setTimeout(() => root.classList.remove("np-gone"), 900);
+      root.classList.remove("np-unsink"); pull = null;
+      window.flacie?.npBack?.();
+    };
+    requestAnimationFrame(step);
+  };
+  addEventListener("touchstart", e => { if (e.touches.length === 1) pullStart(e.target, e.touches[0].clientX, e.touches[0].clientY); else if (pull && !pull.live) pull = null; }, { passive: true });
+  addEventListener("touchmove", e => { if (pull) pullMove(e.touches[0].clientX, e.touches[0].clientY, e); }, { passive: false });
+  addEventListener("touchend", pullEnd); addEventListener("touchcancel", pullEnd);
+  addEventListener("pointerdown", e => { if (e.pointerType === "mouse" && e.button === 0) pullStart(e.target, e.clientX, e.clientY); });
+  addEventListener("pointermove", e => { if (pull && e.pointerType === "mouse") pullMove(e.clientX, e.clientY, e); });
+  addEventListener("pointerup", e => { if (e.pointerType === "mouse") pullEnd(); });
+
   M.npClosing = () => {
     // (a frame later: on a phone the bar is out of the page until the player starts to go)
-    if (document.querySelector(".np")) requestAnimationFrame(npFold);
+    if (document.querySelector(".np") && !root.classList.contains("np-gone")) requestAnimationFrame(npFold);
     if (!root.classList.contains("np-sink")) return;
     root.classList.add("np-unsink"); root.classList.remove("np-sink");
     setTimeout(() => root.classList.remove("np-unsink"), 700);

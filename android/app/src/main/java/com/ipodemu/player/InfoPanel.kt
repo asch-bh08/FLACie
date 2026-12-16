@@ -303,10 +303,13 @@ fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? 
             // the song's own tags (when it came out, who wrote and produced it, the label) and what its title says (the version, who is featured)
             val tags = rememberSongTags(t)
             val ver = remember(t.path) { SongVersion.of(t.origTitle.ifEmpty { t.title }, t.artist) }
+            val own by androidx.compose.runtime.produceState<String?>(null, t.path, tags) { value = com.ipodemu.library.SongTagsStore.album(app, t) }
+            // the web's rows in the web's order (owner, 16 Dec, 1p3: "Make it have all that web does")
             Detail(listOf(
                 "Title" to t.title, "Artist" to (tags?.artists?.takeIf { it.size > 1 }?.joinToString(", ") ?: t.artist),
                 "Featuring" to ver.featuring.takeIf { it.isNotEmpty() }, "Version" to ver.version.takeIf { it.isNotEmpty() },
-                "Album" to t.album, "Album artist" to t.albumArtist.takeIf { it != t.artist },
+                "Album" to (own ?: t.album),
+                "Filed under" to t.album.takeIf { own != null && own != it }?.let { a -> a + (t.albumArtist.takeIf { it.isNotEmpty() && it != t.artist }?.let { " ($it)" } ?: "") },
                 (if ((tags?.released?.length ?: 0) > 4) "Released" else "Year") to ((tags?.released?.takeIf { it.length > 4 }) ?: t.year.takeIf { it > 0 }?.toString() ?: tags?.released?.takeIf { it.isNotEmpty() }),
                 "Genre" to t.genre,
                 "Track" to t.trackNo.takeIf { it > 0 }?.let { (if (t.discNo > 1) "${t.discNo}-" else "") + it }, "Length" to t.durationMs.takeIf { it > 0 }?.let { fmtTime(it) },
@@ -314,14 +317,20 @@ fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? 
                 "Lyrics by" to tags?.lyricists?.takeIf { it.isNotEmpty() && it != tags.composers }?.joinToString(", "),
                 "Produced by" to tags?.producers?.takeIf { it.isNotEmpty() }?.joinToString(", "),
                 "Label" to tags?.labels?.takeIf { it.isNotEmpty() }?.joinToString(", "),
+                "Album artist" to t.albumArtist.takeIf { it != t.artist },
                 "Tagged as" to t.origTitle.takeIf { it.isNotEmpty() && it != t.title },
+                // (a file on the phone itself has the day it was last changed, not the day it was added)
+                "Added" to (if (t.source == com.ipodemu.library.TrackSource.JELLYFIN) com.ipodemu.library.InfoLines.added(t.mtime) else null),
                 "Played" to played,
+                "Loudness" to com.ipodemu.library.InfoLines.loudness(AudioFacts.of(t)?.gainDb),
                 "Lyrics" to lyricsSource,
             ), "Song", toneC)
             // where the file came from, asked of FLACie Web (the web's "Came from"; parity list, 15 Dec)
             val cameFrom by androidx.compose.runtime.produceState<String?>(null, t.path) {
+                // as last heard first, so it is there with no signal
+                value = com.ipodemu.library.SongTagsStore.from(app, t)
                 val web = com.ipodemu.library.FlacieWebClient(app.prefs)
-                if (web.available) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { web.origin(t.path) }
+                if (web.available) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { web.origin(t.path) }?.let { value = it; com.ipodemu.library.SongTagsStore.keepFrom(app, t, it) }
             }
             Detail(listOf(
                 "Source" to com.ipodemu.library.SourceLabel.line(t.source), "Came from" to cameFrom, "Codec" to info.codec.takeIf { it.isNotEmpty() },
@@ -609,7 +618,7 @@ private fun LiveInfo(t: Track, tone: Color) {
     }
     val station = com.ipodemu.library.LiveRadio.stationName(t)
     Detail(listOf(
-        "Station" to station, "Country" to st?.country, "Tags" to st?.tags?.take(6)?.joinToString(", "), "Language" to st?.language,
+        "Name" to station, "Country" to st?.country, "Plays" to st?.tags?.take(5)?.joinToString(", "), "Language" to st?.language,
         "Quality" to st?.quality, "Source" to if (viaServer) "Live internet radio through your server" else "Live internet radio, straight from the station",
     ), "Station", tone)
 }

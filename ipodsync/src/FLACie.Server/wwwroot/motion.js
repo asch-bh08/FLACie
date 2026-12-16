@@ -237,6 +237,8 @@
       if (!r.width) continue;
       const x = Math.max(0, Math.min(r.width, o.left + o.width / 2 - r.left)), y = Math.max(0, Math.min(r.height, o.top + o.height / 2 - r.top));
       p.style.setProperty("--m-o", `${Math.round(x)}px ${Math.round(y)}px`);
+      // it unrolls from the button's side: upwards when the button is under it, and for a sheet at the foot of the screen
+      p.classList.toggle("m-up", o.top + o.height / 2 > r.top + r.height / 2 || innerWidth <= 760 && r.bottom > innerHeight - 24);
     }
   };
   // a pop-up taken out of the page: a copy stays a moment in its place and fades (inert, hidden from screen readers, no ids or test ids)

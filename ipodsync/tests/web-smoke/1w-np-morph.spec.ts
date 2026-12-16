@@ -24,7 +24,7 @@ for (const [name, w, h] of [['PC', 1440, 900], ['phone', 390, 844]] as const) {
       let anim = '', least = 9999; const t0 = performance.now();
       const look = () => {
         const np = document.querySelector('.np.closing');
-        if (np) { anim = getComputedStyle(np).animationName; const c = np.querySelector('.np-cover'); if (c) { const r = c.getBoundingClientRect(); if (r.width) least = Math.min(least, r.width); } }
+        if (np) { if (document.documentElement.classList.contains('np-into')) anim = 'fold'; const c = np.querySelector('.np-cover'); if (c) { const r = c.getBoundingClientRect(); if (r.height) least = Math.min(least, r.height); } }
         if (performance.now() - t0 > 1500) res({ anim, w: least }); else requestAnimationFrame(look);
       };
       look();
@@ -33,7 +33,7 @@ for (const [name, w, h] of [['PC', 1440, 900], ['phone', 390, 844]] as const) {
     await page.waitForTimeout(220);
     await page.screenshot({ path: `test-results/morph-${name}-mid.png` });
     const s = await seen;
-    expect(s.anim).toBe('np-fold');
+    expect(s.anim).toBe('fold');
     expect(s.w).toBeLessThan(260);   // (from 461 on a PC, 303 on a phone: well on its way at the last frame this page drew)
     await expect(page.locator('.np.ls')).toHaveCount(0);
     // and the bar opens it again at the first press

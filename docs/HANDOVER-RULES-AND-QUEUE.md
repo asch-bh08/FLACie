@@ -75,6 +75,7 @@ Read this first in every session, on either account. It is the one list. The det
 - Never invent owner quotes.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **1v5** (owner, 16 Dec ~18:59): "5 hour limit rest back to nroiaml still 95% etu?". So: the 5-hour limit has reset, so back to normal pace (one item at a time); read as: run each 5-hour window to about 95%, then wait for the reset. Weekly stop stays 90% (their earlier words) unless they say 95% was meant for weekly; asked in the reply.
 - [ ] **1v4** (owner, 16 Dec ~14:42): "It's okay to use 100% weekly till it resets". So: [DECISION] account A may use its weekly limit to 100% until the reset at 18:00 today; after the reset the 90% weekly stop applies again
 - [ ] **1v3** (owner, 16 Dec ~14:19): "doe it have a watch dog becaues ill be afk indefiantly". So: no: the watchdog dies with its session, so account A's prompt must make it create its own recurring watchdog at the start (owner AFK indefinitely)
 - [ ] **1v2** (owner, 16 Dec ~14:17): "gimme a prompt for it to go at 601pm (its 5 hour limit resets at 650 ish so tell it to go crazy and hiot that 5 hour limit then form then on work as normal)". So: prompt for account A at 18:01: work flat out to use its current 5-hour window before it resets ~18:50, then carry on at a normal pace through the work order

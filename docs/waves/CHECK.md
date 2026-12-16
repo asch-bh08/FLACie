@@ -14,7 +14,8 @@ Where: do (only the owner can), web, phone. Tick with [x] when the owner says it
 - [ ] **1s7** web | Radio shows the song you hear | The name should change when the song does, not early. Adverts say "Ad break".
 - [ ] **1t0** web | DJ at a radio ad break | It speaks first and uses a short station name.
 - [ ] **1q8** web | Stations in Search | Search a station name: stations sit right under the top result.
-- [ ] **1o6** phone | Beta b149.83 | Less heat and battery use while playing, and the Dust visualiser. Say what feels slow.
+- [ ] **1w1** web (live 21:49, reload) and phone (next beta) | Tap the chip, pull Now Playing down | The chip opens Now Playing; pulled down it lands as the bar. Dragging the chip does nothing.
+- [ ] **1o6** phone | Beta b149.84 | Less heat and battery use while playing, and the Dust visualiser. Say what feels slow.
 - [ ] **1n9** phone | Home greeting | Same font and size as "Pick up where you left off".
 - [ ] **1n7** phone | Lyrics use the whole space | They fade at the top and bottom with no empty band.
 - [ ] **PC disk** pc | C: is nearly full (about 2 GB free) | Say yes and the old release builds (about 4 GB in C:\FLACie-handoff) and leftover temp folders (about 6 GB) go.

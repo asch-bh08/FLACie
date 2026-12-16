@@ -24,7 +24,7 @@ for (const [name, w, h] of [['PC', 1440, 900], ['phone', 390, 844]] as const) {
       let anim = '', least = 9999; const t0 = performance.now();
       const look = () => {
         const np = document.querySelector('.np.closing');
-        if (np) { if (document.documentElement.classList.contains('np-into')) anim = 'fold'; const c = np.querySelector('.np-cover'); if (c) { const r = c.getBoundingClientRect(); if (r.height) least = Math.min(least, r.height); } }
+        if (np) { if (document.documentElement.classList.contains('np-into')) anim = 'fold'; const fold = np.getAnimations().find((x) => !(x instanceof CSSAnimation)); if (fold) { fold.pause(); fold.currentTime = 359; } const c = np.querySelector('.np-cover'); if (c) { const r = c.getBoundingClientRect(); if (r.height) least = Math.min(least, r.height); } }
         if (performance.now() - t0 > 1500) res({ anim, w: least }); else requestAnimationFrame(look);
       };
       look();
@@ -34,7 +34,7 @@ for (const [name, w, h] of [['PC', 1440, 900], ['phone', 390, 844]] as const) {
     await page.screenshot({ path: `test-results/morph-${name}-mid.png` });
     const s = await seen;
     expect(s.anim).toBe('fold');
-    expect(s.w).toBeLessThan(w > 1000 ? 345 : 260);   // (from 461 on a PC, 303 on a phone: well on its way at the last frame a busy PC drew)
+    expect(s.w).toBeLessThan(160);   // (from 461 on a PC, 303 on a phone; the fold is set to its end by hand, as a busy PC draws only a few frames)
     await expect(page.locator('.np.ls')).toHaveCount(0);
     // and the bar opens it again at the first press
     await bar.click();
@@ -68,7 +68,8 @@ for (const [name, w, h] of [['PC', 1440, 900], ['phone', 390, 844]] as const) {
       while (performance.now() - t0 < 2500) {
         await new Promise((r) => requestAnimationFrame(r));
         const np = document.querySelector('.np.closing'); if (!np) { if (last) break; continue; }
-        const r = np.getBoundingClientRect(); if (r.height) last = { y: r.top + r.height / 2, h: r.height };
+        const fold = np.getAnimations().find((x) => !(x instanceof CSSAnimation)); if (!fold) continue;   // set to its end by hand: a busy PC draws only a few frames
+        fold.pause(); fold.currentTime = 359; const r = np.getBoundingClientRect(); return { y: r.top + r.height / 2, h: r.height };
       }
       return last;
     });

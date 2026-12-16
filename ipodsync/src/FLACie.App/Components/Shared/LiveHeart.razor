@@ -31,9 +31,7 @@
 
     string Id => Uri.UnescapeDataString(Station.Path[LiveRadio.Prefix.Length..]);
     // the song on air as the library's song when there, else as Search keeps a song you haven't got (the same key, so one favourite either way)
-    Track? Song => OnAir is { Artist.Length: > 0, Title.Length: > 0 } a
-        ? Lib.Find(a.Title, a.Artist) ?? new Track("catalog:" + Matching.MatchKey(a.Title, a.Artist), a.Title, a.Artist, "", a.Artist, 0, 0, 0, 0, null, 0, TrackSource.Cloud)
-        : null;
+    Track? Song => LiveRadio.SongOf(Station, OnAir, Lib);
     bool StationSaved => AppHost.Radio?.SavedFor(Session).Any(x => x.Id == Id) == true;
     bool On => StationSaved || Song is { } s && Session.IsFavorite(s);
 

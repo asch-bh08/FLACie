@@ -240,4 +240,19 @@ public class LiveRadioTests
         Assert.False(LiveRadio.SameSong(("A", "B"), ("A", "C")));
         Assert.False(LiveRadio.SameSong(("A", "B"), null));
     }
+
+    // owner, 16 Dec: "add to playlist on radio doesn't add the song ... it adds the radio station": the menu's song is the one on air
+    [Fact]
+    public void The_song_on_air_is_the_librarys_copy_else_a_stand_in_and_never_the_station()
+    {
+        var mine = new Track("/music/choice.flac", "Choice", "MK", "Choice", "MK", 1, 1, 1000, 0, null, 0, TrackSource.Nas);
+        var lib = new Library([mine]);
+        var station = new Track(LiveRadio.Prefix + "kiss", "KISS DANCE UK", "", "", "", 0, 0, 0, 0, null, 0, TrackSource.Cloud);
+        Assert.Same(mine, LiveRadio.SongOf(station, ("MK", "Choice"), lib));
+        var other = LiveRadio.SongOf(station, ("Calvin Harris", "How Deep Is Your Love"), lib)!;
+        Assert.Equal("How Deep Is Your Love", other.Title);
+        Assert.False(LiveRadio.IsLive(other));
+        Assert.Null(LiveRadio.SongOf(station, null, lib));                       // nothing named on air: no song to add
+        Assert.Same(mine, LiveRadio.SongOf(mine, null, lib));                     // not radio: the song itself
+    }
 }

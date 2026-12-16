@@ -1,6 +1,12 @@
 # Team log (newest at the top; see TEAM.md)
 
 
+## 16 Dec 14:11 (account A, Opus, 96% weekly, resets today 18:00): review only, nothing built or deployed
+- WORK-ORDER.md re-ordered after a check against the code: 20 items, about 95% of a week (was 55%). Why: docs/waves/review-WORK-ORDER.md.
+- New owner ask 1v1, FLACie's own live stations: LAST in the order; all rules so far are in the queue, mockup first.
+- Rules missed and put right at the end: no claim in NOW.md at the start, TEAM.md only skimmed.
+- Removed the 13 Dec claim from NOW.md (stale: that night's work was handed off long ago).
+
 ## 13 Dec 22:15 (Local, Opus, 91% weekly)
 - Squad set up (queue 1c5): docs/waves/TEAM.md is now every account's Pickup / Handoff / Never clash / Unattended nights; docs/waves/NOW.md = who's working.
 - Deploy script on frank takes a lock (/tmp/flacie-deploy.lock): a second deploy from any account refuses. Backup C:\FLACie-handoff\deploy-archive.sh.bak-20261213.

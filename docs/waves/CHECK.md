@@ -17,3 +17,8 @@ Where: do (only the owner can), web, phone. Tick with [x] when the owner says it
 - [ ] **1o6** phone | Beta b149.83 | Less heat and battery use while playing, and the Dust visualiser. Say what feels slow.
 - [ ] **1n9** phone | Home greeting | Same font and size as "Pick up where you left off".
 - [ ] **1n7** phone | Lyrics use the whole space | They fade at the top and bottom with no empty band.
+- [ ] **PC disk** pc | C: is nearly full (about 2 GB free) | Say yes and the old release builds (about 4 GB in C:\FLACie-handoff) and leftover temp folders (about 6 GB) go.
+- [ ] **1t0** phone | Radio ad break, b149.84 | It says "Ad break", the DJ speaks first, one of your songs plays, the station comes back.
+- [ ] **1u3** phone | Pull Now Playing down, b149.84 | It shrinks into the bar with your finger; let go early and it springs back.
+- [ ] **1u1** phone | Menus and Search, b149.84 | Menus unroll from their button. Artists are round, albums square, playlists a little stack.
+- [ ] **1r2** web | A long DJ ask | Try "shuffle my Frequently played without my favourites, favourite them all and make a playlist".

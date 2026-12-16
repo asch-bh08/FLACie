@@ -152,3 +152,8 @@ Never two accounts in C:\FLACie at once; hand off through the queue + newest HAN
    chores; set the session's effort to match the job. Never Haiku. One account at a time (owner: running two burns the weekly limits anyway).
 10. START HERE (16 Dec): `bash C:/FLACie-handoff/pickup.sh`, then docs/waves/WORK-ORDER.md top to bottom. Each item already names its files,
     cause, first test, model (O/S) and effort: don't re-investigate. Set the session model/effort per item before starting it.
+
+## The hub (owner, 1r7)
+/hub.html on FLACie Web shows NOW.md, WORK-ORDER.md, the queue, CHECK.md and the last commits, read from the pushed branch. So keep it true by pushing:
+NOW.md says what you are on; a work-order row says DONE / LIVE / RELEASED in bold and "left:" when something remains; anything the owner must check or do goes in
+`docs/waves/CHECK.md` (one line, with what to look for).

@@ -1,0 +1,16 @@
+# For the owner to check or do
+Read by the hub (/hub.html on FLACie Web, server admins). One line each, newest first: `- [ ] **id** where | title | what to look for`.
+Where: do (only the owner can), web, phone. Tick with [x] when the owner says it's fine; take old lines out.
+
+- [ ] **signin** do | Sign in to FLACie in the app's browser pane | Opens the 30-minute radio listen, real cover speed, slow skips and Home's loading. Say "signed in" when done.
+- [ ] **1q3** web | Listen goes straight into Now Playing | Tap the wave button near music. Sure: Now Playing opens where the song had got to, with gold marks on the seek bar. Nothing found: it closes with a short message.
+- [ ] **1u3** web | Pull Now Playing down | It should shrink little by little with your finger, spring back if you let go early, and go into the bar past a third. Please try it in a real phone browser.
+- [ ] **1u7** web | Pull the chip down into the bar | Put the player at the top, then drag the chip down: it snaps into the bar with a small bounce.
+- [ ] **1u1** web | Menus unfold, Now Playing folds away | Menus unroll from the button you pressed. Closing Now Playing shrinks it into the bar, or into the chip when that's where the player is.
+- [ ] **1r0** web | Search shapes | Artists are circles, albums crisp squares, playlists four covers on a little stack.
+- [ ] **1s7** web | Radio shows the song you hear | The name should change when the song does, not early. Adverts say "Ad break".
+- [ ] **1t0** web | DJ at a radio ad break | It speaks first and uses a short station name.
+- [ ] **1q8** web | Stations in Search | Search a station name: stations sit right under the top result.
+- [ ] **1o6** phone | Beta b149.83 | Less heat and battery use while playing, and the Dust visualiser. Say what feels slow.
+- [ ] **1n9** phone | Home greeting | Same font and size as "Pick up where you left off".
+- [ ] **1n7** phone | Lyrics use the whole space | They fade at the top and bottom with no empty band.

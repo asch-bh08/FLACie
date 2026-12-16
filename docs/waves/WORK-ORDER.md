@@ -22,7 +22,7 @@ Model: O = Opus, S = Sonnet. Size = % of a week, a guess (reviewed on a Pro acco
 | 15 | DJ chained asks (13b; 1r2) | Agree 15-20 example sentences with the owner as the finish line | O | 7% |
 | 16 | Frequently played, then recommendations, then imports (14; 1r1) | Measure + spec first; imports need the owner's sign-ins | O | 9% |
 | 17 | The rest, one at a time (15): phone Info (1p3), offline quality (1q9b), Dust + graphs (1r4, 1r5: mockup first), Make a version (1r6), phone/web gaps, 1p8 phone | Not the Jam on phone: its own project | S/O | 16% |
-| 18 | Hub (1r7) + setup guide (1q2) | The owner asked for the hub FIRST (1r7, 15 Dec): ask before leaving it here | S | 3% |
+| 18 | Hub (1r7) + setup guide (1q2) | **16 Dec 19:30: hub DONE, /hub.html on FLACie Web (server admins), ships as hub; left: setup guide (used under 1%)** | S | 3% |
 | 19 | History wipe (1q8) | Force-push: full backup, no other account working, check releases and C:\wt worktrees | O | 1% |
 | 20 | FLACie's own live stations (1v1): LAST, owner 16 Dec | All rules are in queue 1v1. Mockup first; two stations on web to prove the sync; then DJ, ~50 stations, phone | O | 10% |
 

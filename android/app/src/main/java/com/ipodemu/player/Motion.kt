@@ -83,15 +83,15 @@ fun Modifier.springIn(delayMs: Int, key: Any? = Unit, riseDp: Float = 14f, from:
     }
 }
 
-/** A menu's rows cascading in once it has unfolded: [index] down the menu, each sliding in from 18 dp to the side and from see-through, 50 ms
- *  apart from 120 ms (owner, 13 Dec, motion pick 3B); fresh for each [menu]. */
+/** A menu's rows coming in close behind its unrolling edge ([Cascade.MENU]): [index] down the menu, each from 10 dp toward that edge and from see-through;
+ *  [down] for a menu unrolling downwards. Fresh for each [menu]. */
 @Composable
-fun Modifier.cascadeIn(index: Int, menu: Any?): Modifier {
+fun Modifier.cascadeIn(index: Int, menu: Any?, down: Boolean = false): Modifier {
     if (!Tweaks.motion) return this
     val c = Cascade.MENU
     val a = remember(menu) { Animatable(0f) }
-    LaunchedEffect(menu) { kotlinx.coroutines.delay(c.delay(index).toLong()); a.animateTo(1f, moveSpring()) }
-    return this.graphicsLayer { val v = a.value; translationX = (1f - v) * c.slideDp * density; alpha = (v * 1.6f).coerceIn(0f, 1f) }
+    LaunchedEffect(menu) { kotlinx.coroutines.delay(c.delay(index).toLong()); a.animateTo(1f, tween(Unfold.ROW_MS, easing = MoveEase)) }
+    return this.graphicsLayer { val v = a.value; translationY = (1f - v) * (if (down) -c.riseDp else c.riseDp) * density; alpha = v.coerceIn(0f, 1f) }
 }
 
 

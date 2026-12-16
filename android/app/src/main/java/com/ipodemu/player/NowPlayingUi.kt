@@ -153,23 +153,36 @@ fun NowPlayingScreen(snap: PlayerSnap, nav: PlayerNav) {
     val app = LocalApp.current
     val sc = LocalScheme.current
     val t = snap.track
-    var dragY by remember { mutableFloatStateOf(0f) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     Box(
         Modifier.fillMaxSize()
-            .graphicsLayer { translationY = dragY }
             .drawBehind { drawRect(Brush.verticalGradient(listOf(sc.top, sc.bottom))) }
             .pointerInput(Unit) {
-                fun back() { scope.launch { androidx.compose.animation.core.animate(dragY, 0f) { v, _ -> dragY = v } } }
+                // pulled down, it shrinks into the bar with the finger ([NpPull]; npReveal draws it), the bar already there under it
+                var dragged = 0f
+                val speed = androidx.compose.ui.input.pointer.util.VelocityTracker()
+                fun letGo(v: Float) {
+                    val from = NpPull.at(dragged, size.height.toFloat()); dragged = 0f
+                    val into = NpPull.goes(from, v)
+                    if (!Tweaks.motion) { if (into) nav.nowPlaying = false; return }
+                    if (!nav.npPulling) return
+                    scope.launch {
+                        androidx.compose.animation.core.animate(from, if (into) 1f else 0f, animationSpec = tween(NpPull.MS, easing = { NpPull.bounce(it) })) { p, _ -> nav.npPull = p.coerceAtLeast(0f) }
+                        // (in the bar: the player goes without playing its own close again, and the pull is cleared once it has gone, AppRoot)
+                        if (into) nav.nowPlaying = false else { nav.npPull = 0f; nav.npPulling = false }
+                    }
+                }
                 detectVerticalDragGestures(
-                    onDragEnd = {
-                        if (dragY > size.height * 0.16f) scope.launch {
-                            androidx.compose.animation.core.animate(dragY, size.height.toFloat(), animationSpec = tween(200)) { v, _ -> dragY = v }
-                            nav.nowPlaying = false
-                        } else back()
-                    },
-                    onDragCancel = { back() },
-                ) { c, dy -> if (dy > 0f || dragY > 0f) { c.consume(); dragY = (dragY + dy).coerceAtLeast(0f) } }
+                    onDragStart = { speed.resetTracking(); dragged = 0f },
+                    onDragEnd = { letGo(speed.calculateVelocity().y) },
+                    onDragCancel = { letGo(0f) },
+                ) { c, dy ->
+                    speed.addPosition(c.uptimeMillis, c.position)
+                    if (dy > 0f || dragged > 0f) {
+                        c.consume(); dragged = (dragged + dy).coerceAtLeast(0f)
+                        if (Tweaks.motion) { nav.npPulling = true; nav.npPull = NpPull.at(dragged, size.height.toFloat()) }
+                    }
+                }
             }
             .pointerInput(Unit) { detectTapGestures { } },
     ) {
@@ -463,7 +476,7 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
     ) {
         Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             // (no ✕: owner, 7 Dec and again 14 Dec "remove it / keep swiping"; TalkBack gets "Tuck the bar away" as an action of the bar instead)
-            ArtImage(t.artKey, Modifier.size(if (fit.compact) 40.dp else if (short) 44.dp else 50.dp).sharedCover(nav.coverFrom == null).popIn(t.path, 0.7f), thumb = true, corner = 10.dp)
+            ArtImage(t.artKey, Modifier.size(if (fit.compact) 40.dp else if (short) 44.dp else 50.dp).sharedCover(nav.coverFrom == null && !nav.npPulling).popIn(t.path, 0.7f), thumb = true, corner = 10.dp)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 SerifTitle(t.title, size = fit.titleSp)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {

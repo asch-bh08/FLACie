@@ -67,30 +67,52 @@ class MotionPicksTest {
     @Test fun the_flight_takes_650_ms() = assertEquals(650, CoverFly.MS)
 
     // ---- 3B menus unfold from their button ----
-    @Test fun a_menu_grows_from_015() {
-        assertEquals(0.15f, Unfold.scale(0f), 1e-4f); assertEquals(1f, Unfold.scale(1f), 1e-4f)
+    // owner, 16 Dec, pick B: unrolled from the button's side with a clean edge, not grown from a dot (the web's m-unfold)
+    @Test fun a_menu_unrolls_down_from_a_button_above_it() {
+        assertEquals(Edges(0f, 0f, 300f, 0f), Unfold.window(0f, up = false, 300f, 400f))
+        assertEquals(Edges(0f, 0f, 300f, 100f), Unfold.window(.25f, up = false, 300f, 400f))
     }
-    @Test fun the_pivot_is_the_tapped_button() {
-        // a sheet 1000 x 800 at (40, 1600); the button was tapped at (990, 400), above the sheet
-        val (x, y) = Unfold.pivot(990f, 400f, 40f, 1600f, 1000f, 800f)
-        assertEquals(0.95f, x, 1e-4f); assertEquals(-1.5f, y, 1e-4f)
+    @Test fun a_sheet_at_the_foot_unrolls_upwards() {
+        assertEquals(Edges(0f, 400f, 300f, 400f), Unfold.window(0f, up = true, 300f, 400f))
+        assertEquals(Edges(0f, 300f, 300f, 400f), Unfold.window(.25f, up = true, 300f, 400f))
     }
-    @Test fun with_no_tap_it_unfolds_from_its_bottom_middle() {
-        val (x, y) = Unfold.pivot(null, null, 40f, 1600f, 1000f, 800f)
-        assertEquals(0.5f, x, 0f); assertEquals(1f, y, 0f)
-    }
-    @Test fun an_empty_sheet_does_not_divide_by_zero() {
-        val (x, y) = Unfold.pivot(10f, 10f, 0f, 0f, 0f, 0f)
-        assertEquals(0.5f, x, 0f); assertEquals(1f, y, 0f)
+    @Test fun which_way_a_menu_unrolls() {
+        assertTrue("at the foot of the screen, wherever the button is", Unfold.up(tapY = 100f, top = 1600f, h = 800f, screenH = 2400f, foot = 60f))
+        assertTrue("the button is under it", Unfold.up(tapY = 900f, top = 200f, h = 600f, screenH = 2400f, foot = 60f))
+        assertTrue("the button is over it", !Unfold.up(tapY = 150f, top = 200f, h = 600f, screenH = 2400f, foot = 60f))
+        assertTrue("no button: from the top", !Unfold.up(tapY = null, top = 200f, h = 600f, screenH = 2400f, foot = 60f))
     }
     @Test fun only_a_fresh_tap_counts() {
         assertTrue(Unfold.fresh(tapAt = 1000L, now = 1300L))
         assertTrue(!Unfold.fresh(tapAt = 1000L, now = 1000L + Unfold.FRESH_MS + 1))
         assertTrue(!Unfold.fresh(tapAt = 0L, now = 300L))      // never tapped (a D-pad or a keyboard)
     }
-    @Test fun menu_items_slide_in_50_ms_apart_from_120_ms() {
+    // a long menu must not open half empty (owner, 15 Dec)
+    @Test fun every_row_of_a_long_menu_is_in_by_400_ms() {
         val c = Cascade.MENU
-        assertEquals(120, c.delay(0)); assertEquals(170, c.delay(1)); assertEquals(18f, c.slideDp, 0f); assertEquals(0f, c.riseDp, 0f)
+        assertEquals(30, c.delay(0)); assertEquals(52, c.delay(1)); assertEquals(10f, c.riseDp, 0f); assertEquals(0f, c.slideDp, 0f)
+        assertTrue(c.delay(40) + Unfold.ROW_MS <= 400)
+    }
+
+    // ---- Now Playing pulled down into the bar (owner, 16 Dec, 1u3: "make it less like as soon as i drag it turns to the bar") ----
+    @Test fun the_pull_follows_the_finger_little_by_little() {
+        assertEquals(0f, NpPull.at(-50f, 2000f), 0f)
+        assertEquals(0.1f, NpPull.at(140f, 2000f), 1e-4f)
+        assertEquals(1f, NpPull.at(1900f, 2000f), 0f)
+    }
+    @Test fun a_third_of_the_way_lets_it_go_on_into_the_bar() {
+        assertTrue(!NpPull.goes(.3f, 0f)); assertTrue(NpPull.goes(.35f, 0f))
+        assertTrue("a flick goes too", NpPull.goes(.06f, 2000f)); assertTrue("not a flick back up", !NpPull.goes(.3f, -2000f))
+        assertTrue("nor a brush", !NpPull.goes(.01f, 2000f))
+    }
+    @Test fun letting_go_ends_with_a_small_bounce() {
+        assertEquals(0f, NpPull.bounce(0f), 1e-4f); assertEquals(1f, NpPull.bounce(1f), 1e-4f)
+        val top = (0..100).maxOf { NpPull.bounce(it / 100f) }
+        assertTrue("a small one: $top", top > 1.02f && top < 1.15f)
+    }
+    @Test fun its_words_are_gone_before_it_is_the_bar_and_it_fades_only_at_the_end() {
+        assertEquals(0f, NpPull.cover(0f), 0f); assertEquals(1f, NpPull.cover(.75f), 0f)
+        assertEquals(1f, NpPull.alpha(.5f), 0f); assertEquals(1f, NpPull.alpha(.85f), 0f); assertEquals(0f, NpPull.alpha(1.05f), 0f)
     }
 
     // ---- 4A lists ----

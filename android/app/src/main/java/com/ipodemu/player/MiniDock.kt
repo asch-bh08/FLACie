@@ -251,8 +251,8 @@ fun NowChip(snap: PlayerSnap, nav: PlayerNav?, modifier: Modifier = Modifier) {
                 onDragEnd = {
                     val back = pull.value > room / 3 || (tracker.calculateVelocity().y > 1200f && pull.value > 24.dp.toPx())
                     if (back) scope.launch {
-                        // straight down into its place at full size, then it's out for real
-                        pull.animateTo(room, androidx.compose.animation.core.tween(240, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) { app.ui.miniPull = value / room }
+                        // down into its place with a small bounce (owner, 16 Dec, 1u7, pick A), then it's out for real
+                        pull.animateTo(room, androidx.compose.animation.core.tween(420, easing = androidx.compose.animation.core.CubicBezierEasing(.34f, 1.56f, .64f, 1f))) { app.ui.miniPull = value / room }
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress); app.ui.tuckMini(false); app.ui.miniPull = null; pull.snapTo(0f)
                     } else scope.launch {
                         // back up into the chip

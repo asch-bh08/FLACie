@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.animateColorAsState
@@ -213,6 +214,11 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
         drawRect(palette.ground.value)
         drawRect(palette.tone.value, topLeft = androidx.compose.ui.geometry.Offset(0f, -statusPx - 1f), size = androidx.compose.ui.geometry.Size(size.width, statusPx + 2f))
         drawRect(palette.ground.value, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - 1f), size = androidx.compose.ui.geometry.Size(size.width, navPx + 2f))
+    }.drawWithContent {
+        drawContent()
+        // pulled down into the bar: its own ground comes over everything on it as it gets small ([NpPull])
+        val c = NpPull.cover(nav.npPull)
+        if (c > 0f) drawRect(palette.ground.value, androidx.compose.ui.geometry.Offset(0f, -statusPx), androidx.compose.ui.geometry.Size(size.width, size.height + statusPx + navPx), alpha = c)
     }) {
         // how the player fits this screen with nothing to scroll (owner, 10 Nov: his dad had to scroll down to the controls and the graphs): the cover
         // shrinks first, then the band of bars round it, then the secondary things go behind More (NowPlayingFit, unit tested)
@@ -939,7 +945,7 @@ private fun CoverFrame(
         ArtImage(
             artKey,
             // the cover that opened the player (the mini player's, or a row's) flies into this one and back (SharedCover.kt)
-            Modifier.size(cover).then(if (shared) Modifier.sharedCover() else Modifier).shadow(24.dp, RoundedCornerShape(corner), clip = false, ambientColor = Color.Black, spotColor = Color.Black)
+            Modifier.size(cover).then(if (shared) Modifier.sharedCover(LocalPlayerNav.current?.npPulling != true) else Modifier).shadow(24.dp, RoundedCornerShape(corner), clip = false, ambientColor = Color.Black, spotColor = Color.Black)
                 .semantics { contentDescription = if (playing) "Pause" else "Play"; role = Role.Button },
             corner = corner, full = true,
         )
@@ -1516,10 +1522,12 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     LaunchedEffect(open) { if (open) drag.snapTo(0f) }
     AnimatedVisibility(
-        open, Modifier.fillMaxSize(),
-        enter = if (Tweaks.motion) slideInVertically(androidx.compose.animation.core.spring(.86f, 420f)) { it } else EnterTransition.None,
-        exit = if (Tweaks.motion) slideOutVertically(tween(220)) { it } else ExitTransition.None,
+        open, Modifier.fillMaxSize(), enter = EnterTransition.None, exit = ExitTransition.None,
     ) {
+        // it unrolls up from the foot and rolls back down, as every other menu (owner, 16 Dec, pick B)
+        val unrolled = transition.animateFloat({
+            if (!Tweaks.motion) androidx.compose.animation.core.snap() else if (targetState == androidx.compose.animation.EnterExitState.Visible) unfoldOpen() else unfoldClose()
+        }, label = "unfold") { if (it == androidx.compose.animation.EnterExitState.Visible) 1f else 0f }
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)), contentAlignment = Alignment.BottomCenter) {
             val fav by app.userData.favState(t)
             app.userData.rev
@@ -1607,6 +1615,7 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
             val rise = rememberSheetRise(playbackOnly, maxHeight, .92f, onDismiss)
             Column(
                 Modifier.fillMaxWidth().widthIn(max = 640.dp).heightIn(max = rise.capDp)
+                    .unfold(playbackOnly, unrolled)
                     .graphicsLayer { translationY = drag.value + rise.pull }
                     .nestedScroll(rise.connection)
                     .clip(shape).drawBehind { drawRect(Brush.verticalGradient(listOf(p.tone.value, p.ground.value), endY = 420.dp.toPx())) }
@@ -1626,7 +1635,7 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
                     contentAlignment = Alignment.Center,
                 ) { Box(Modifier.size(40.dp, 4.dp).clip(CircleShape).background(InkFaint)) }
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 12.dp)) {
-                    Row(rise.row(-1).fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Row(rise.row(-1).cascadeIn(0, Unit).fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         ArtImage(t.artKey, Modifier.size(56.dp), thumb = true, corner = 10.dp)
                         Column(Modifier.weight(1f)) {
                             SText(remember(t.title) { serifTitle(t.title) }, family = SleeveFonts.serif, size = 24f, weight = FontWeight.Normal)
@@ -1635,7 +1644,7 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
                     }
                     Spacer(Modifier.height(16.dp))
                     // all four the same height, the tallest's: "Add to playlist" takes two lines (owner, 15 Dec: "the add to playist button is slightly bigger?")
-                    Row(rise.row(-2).fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Max).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(rise.row(-2).cascadeIn(1, Unit).fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Max).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         // the web's words under the icons (owner, 12 Dec: "make them the same ... text on buttons maybe doesn't fit on mobile?": they fit in two lines)
                         MoreTile("Play next", Glyph.NEXT, p, false, Modifier.weight(1f).fillMaxHeight(), word = "Play next", onClick = close { app.player.addNext(t); app.ui.say("“${t.title}” plays next") })
                         MoreTile("Add to queue", Glyph.QUEUE, p, false, Modifier.weight(1f).fillMaxHeight(), word = "Add to queue", onClick = close { app.player.addToQueue(t); app.ui.say("Added “${t.title}” to the queue") })
@@ -1684,7 +1693,7 @@ private fun MoreGroup(name: String, rows: List<MoreRow>, rise: SheetRise, at: In
     val valueMax = SheetFit.valueMax(minOf(cfg.screenWidthDp, 640).toFloat(), cfg.fontScale).dp
     rows.forEachIndexed { i, r ->
         Row(
-            rise.row(at + i).fillMaxWidth().heightIn(min = 56.dp).semantics(mergeDescendants = true) { role = Role.Button }.clickable(onClick = r.onClick).padding(horizontal = 24.dp, vertical = 8.dp),
+            rise.row(at + i).cascadeIn(at + i + 2, Unit).fillMaxWidth().heightIn(min = 56.dp).semantics(mergeDescendants = true) { role = Role.Button }.clickable(onClick = r.onClick).padding(horizontal = 24.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { r.icon(Ink) }

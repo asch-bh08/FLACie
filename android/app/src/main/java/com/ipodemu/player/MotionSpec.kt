@@ -93,8 +93,9 @@ data class Cascade(val startMs: Int, val stepMs: Int, val cap: Int, val riseDp: 
         val LIST = Cascade(0, 40, 12, riseDp = 14f)
         /** An album page's songs once its cover has flown in (pick 2B): +26 dp, 70 ms apart from 300 ms. */
         val AFTER_FLIGHT = Cascade(300, 70, 12, riseDp = 26f)
-        /** A menu's items once it has unfolded (pick 3B): 18 dp sideways, 50 ms apart from 120 ms. */
-        val MENU = Cascade(120, 50, 12, slideDp = 18f)
+        /** A menu's rows close behind its unrolling edge (owner, 16 Dec, pick B): 10 dp from that edge, 22 ms apart, all in by 0.4 s however long the menu
+         *  (owner, 15 Dec: it must not open half empty). As the web's m-item. */
+        val MENU = Cascade(30, 22, 9, riseDp = 10f)
 
         /** When a page's rows count from: now on a page opened, none on one come Back to (pick 4A: only on its first appearance). */
         fun since(back: Boolean, now: Long): Long? = if (back) null else now
@@ -137,14 +138,36 @@ object CoverFly {
     const val GIVE_UP_MS = 500L
 }
 
-/** A menu unfolding from the button that opened it (owner, 13 Dec, motion pick 3B): from 15% at the button to full size, then its items slide in. */
+/**
+ * A menu unrolling from the button that opened it (owner, 16 Dec, pick B, as the web's m-unfold): its edge runs from the button's side to its far end and
+ * back as it closes. Upwards for a sheet at the foot of the screen, or when the button is below it.
+ */
 object Unfold {
-    const val FROM = 0.15f
-    /** A tap this recent opened the menu; an older one (or none: a D-pad) did not, and the menu unfolds from its own bottom middle. */
+    const val OPEN_MS = 380
+    const val CLOSE_MS = 200
+    const val ROW_MS = 180
+    /** A tap this recent opened the menu; an older one (or none: a D-pad) did not. */
     const val FRESH_MS = 700L
-    fun scale(u: Float) = FROM + (1f - FROM) * u
     fun fresh(tapAt: Long, now: Long) = tapAt > 0L && now - tapAt in 0..FRESH_MS
-    /** The transform origin, as fractions of the menu's own size (outside 0..1 when the button is outside it, as a ⋯ above a bottom sheet). */
-    fun pivot(tapX: Float?, tapY: Float?, left: Float, top: Float, w: Float, h: Float): Pair<Float, Float> =
-        if (tapX == null || tapY == null || w <= 0f || h <= 0f) 0.5f to 1f else (tapX - left) / w to (tapY - top) / h
+    /** What shows of a menu [w] by [h] when it is [u] of the way out. */
+    fun window(u: Float, up: Boolean, w: Float, h: Float): Edges = h.times(u.coerceIn(0f, 1f)).let { if (up) Edges(0f, h - it, w, h) else Edges(0f, 0f, w, it) }
+    fun up(tapY: Float?, top: Float, h: Float, screenH: Float, foot: Float): Boolean = top + h > screenH - foot || (tapY != null && tapY > top + h / 2)
+}
+
+/**
+ * Now Playing pulled down by a finger (owner, 16 Dec, 1u3: "make it less like as soon as i drag it turns to the bar"): it shrinks into the bar little by
+ * little; let go past a third of the way (or flicked) it goes on into the bar with a small bounce, sooner and it springs back open. As the web's pull.
+ */
+object NpPull {
+    const val MS = 420
+    /** How far into the bar a pull of [dy] is, on a screen [h] tall. */
+    fun at(dy: Float, h: Float) = if (h <= 0f) 0f else (dy / (h * .7f)).coerceIn(0f, 1f)
+    /** Let go at [p] with the finger going down at [v] px a second: into the bar, or back open. */
+    fun goes(p: Float, v: Float) = p > 1f / 3 && v > -1200f || p > .04f && v > 1200f
+    /** The let-go's curve: a little past the end, then rest. */
+    fun bounce(k: Float): Float { val m = k - 1f; return 1f + 2.2f * m * m * m + 1.2f * m * m }
+    /** How much of the player's own ground has come over its words, so what is squashed into the bar is only its colour. */
+    fun cover(p: Float) = (p * 1.4f).coerceIn(0f, 1f)
+    /** The player itself fades into the bar over the last of the way. */
+    fun alpha(p: Float) = (1f - (p - .85f) * 6f).coerceIn(0f, 1f)
 }

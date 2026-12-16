@@ -200,6 +200,9 @@ class PlayerNav {
     /** Where the bar (or the chip, or Home's card) that opened Now Playing was, in the root: the player grows out of it and shrinks back into it
      *  (owner, 13 Dec, motion pick 1B; openNowPlayingFrom). Kept between openings: the bar comes back to the same place. */
     var npFrom: androidx.compose.ui.geometry.Rect? = null
+    /** A finger pulling Now Playing down: how far into the bar it is (0 open, 1 in the bar), and whether it is being pulled at all ([NpPull]). */
+    var npPull by mutableFloatStateOf(0f)
+    var npPulling by mutableStateOf(false)
     /** Which cover opened Now Playing (a row's or a card's id, see sharedCoverFrom); null = the mini player's. */
     var coverFrom by mutableStateOf<String?>(null)
     /** The list the screen on top is showing (a playlist, an album...): what a play from it reports as "Playing from". */
@@ -381,8 +384,11 @@ fun PlayerHost(nav: PlayerNav) {
     // and dims; closing is the reverse. One transition, so the player stays until it has shrunk back into the bar. Instant with Animations off
     val npT = androidx.compose.animation.core.updateTransition(nav.nowPlaying, label = "nowPlaying")
     val npP = npT.animateFloat({
-        if (!Tweaks.motion) androidx.compose.animation.core.snap() else tween(if (targetState) NpReveal.OPEN_MS else NpReveal.CLOSE_MS, easing = OpenEase)
+        if (!Tweaks.motion || nav.npPulling) androidx.compose.animation.core.snap() else tween(if (targetState) NpReveal.OPEN_MS else NpReveal.CLOSE_MS, easing = OpenEase)
     }, label = "npOpen") { if (it) 1f else 0f }
+    // pulled down by hand the page behind comes back with the finger; the pull is over once the player has gone
+    val npOpen = remember(npP) { androidx.compose.runtime.derivedStateOf { npP.value * (1f - nav.npPull).coerceIn(0f, 1f) } }
+    LaunchedEffect(npT.currentState, npT.targetState) { if (!npT.currentState && !npT.targetState) { nav.npPull = 0f; nav.npPulling = false } }
     Box(
         // every touch-down is noted, so a menu opened by a ⋯ unfolds from that button (pick 3B)
         Modifier.fillMaxSize().recordTaps().edgeSwipeBack(backEnabled, swipeZone, { backDrag = it }) { if (nav.nowPlaying) nav.nowPlaying = false else nav.pop() },
@@ -402,7 +408,7 @@ fun PlayerHost(nav: PlayerNav) {
         val rail = modern && NavRailRule.useRail(maxWidth.value, maxHeight.value)
         // under the full player the pages and the tab bar are hidden from screen readers too (TalkBack reached the covered tab bar, the walk saw it
         // as five unnamed buttons under Now Playing's slots, 2 Dec)
-        Row(Modifier.fillMaxSize().npSink(npP) { npT.currentState != npT.targetState }.then(if (nav.nowPlaying) Modifier.clearAndSetSemantics { } else Modifier)) {
+        Row(Modifier.fillMaxSize().npSink(npOpen) { npT.currentState != npT.targetState }.then(if (nav.nowPlaying) Modifier.clearAndSetSemantics { } else Modifier)) {
         if (rail) NavRail(nav)
         Column(Modifier.weight(1f).fillMaxHeight().graphicsLayer { translationX = if (nav.nowPlaying) 0f else backDrag }) {
             Box(Modifier.weight(1f)) {
@@ -455,7 +461,7 @@ fun PlayerHost(nav: PlayerNav) {
                 val docked = modern && MiniDock.docked(app.ui.miniTucked, app.ui.miniCoverOnly)
                 // (while the chip is pulled down the bar is out under the finger, docked or not)
                 val pulling = app.ui.miniPull
-                val showMini = snap.track != null && !nav.nowPlaying && (modern || nav.top != Screen.Home) && !LocalHardware.current && (!docked || pulling != null)
+                val showMini = snap.track != null && (!nav.nowPlaying || nav.npPulling) && (modern || nav.top != Screen.Home) && !LocalHardware.current && (!docked || pulling != null)
                 val cfgMini = androidx.compose.ui.platform.LocalConfiguration.current
                 val miniState = remember { androidx.compose.animation.core.MutableTransitionState(false) }
                 // the bar folds down into the cover in the tabs (its ✕) and grows back out of it; otherwise it slides up and fades as before
@@ -469,7 +475,7 @@ fun PlayerHost(nav: PlayerNav) {
                 }
                 // toward the chip at the top right (it was the tab bar's middle)
                 val toDock = androidx.compose.ui.graphics.TransformOrigin(0.94f, -9f)
-                val enter = if (pulling != null) androidx.compose.animation.EnterTransition.None
+                val enter = if (pulling != null || nav.npPulling) androidx.compose.animation.EnterTransition.None
                     else if (npMove.value) androidx.compose.animation.fadeIn(tween(200, NpReveal.CLOSE_MS - 200))
                     else if (dockMove.value && Tweaks.motion) androidx.compose.animation.scaleIn(androidx.compose.animation.core.spring(0.62f, 420f), initialScale = .12f, transformOrigin = toDock) + androidx.compose.animation.fadeIn(tween(140))
                     else slideInVertically(androidx.compose.animation.core.spring(0.8f, 380f)) { it } + androidx.compose.animation.fadeIn(tween(160))
@@ -495,14 +501,14 @@ fun PlayerHost(nav: PlayerNav) {
         }
         // a cover flying from its card to the album page it opened, or home again (pick 2B)
         CoverFlightLayer()
-        NpScrim(npP)
+        NpScrim(npOpen)
         // the full player grows out of the bar that was tapped (pick 1B: npReveal; it was a slide up from the bottom) and its cover flies into the
         // big one (sharedCover); closing shrinks it back into the bar. Nothing of its own moves in or out: npP is the whole of it
         npT.AnimatedVisibility(
             { it },
             enter = androidx.compose.animation.EnterTransition.None,
             exit = androidx.compose.animation.ExitTransition.None,
-        ) { Box(Modifier.npReveal(npP) { nav.npFrom }.graphicsLayer { translationX = backDrag }.focusProperties { canFocus = nav.sheet == null && nav.nameDialog == null }) {
+        ) { Box(Modifier.npReveal(npP, { nav.npPull }) { nav.npFrom }.graphicsLayer { translationX = backDrag }.focusProperties { canFocus = nav.sheet == null && nav.nameDialog == null }) {
             androidx.compose.runtime.CompositionLocalProvider(LocalPlayerNav provides nav, LocalSharedCover provides SharedCoverScope(sharedLayout, this@AnimatedVisibility)) { NowPlayingScreen(snap, nav) }
         } }
         // the full-screen player draws its menus in design I itself (LivingSleeve.DesignSheet)
@@ -4158,11 +4164,16 @@ private fun AccountMenu(name: String, onClose: () -> Unit, onPick: (AccountPick)
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
     val narrow = cfg.screenWidthDp < 600
     val djPop = if (Looks.on("popups")) popupColours() else null
-    androidx.compose.ui.window.Popup(alignment = if (narrow) Alignment.TopCenter else Alignment.TopEnd, offset = androidx.compose.ui.unit.IntOffset(0, 140), onDismissRequest = onClose,
+    // it unrolls from under its button and rolls back up into it, as the other menus (owner, 16 Dec, pick B)
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val out = remember { androidx.compose.animation.core.Animatable(if (Tweaks.motion) 0f else 1f) }
+    LaunchedEffect(Unit) { out.animateTo(1f, unfoldOpen()) }
+    val roll: () -> Unit = { scope.launch { if (Tweaks.motion) out.animateTo(0f, unfoldClose()); onClose() } }
+    androidx.compose.ui.window.Popup(alignment = if (narrow) Alignment.TopCenter else Alignment.TopEnd, offset = androidx.compose.ui.unit.IntOffset(0, 140), onDismissRequest = roll,
         properties = androidx.compose.ui.window.PopupProperties(focusable = true)) {
         // at most the screen less a margin, scrolling: on a phone on its side at big text Sign out was below the screen (SheetFit)
         Column((if (narrow) Modifier.padding(horizontal = 8.dp).width((cfg.screenWidthDp - 16).dp) else Modifier.padding(end = 8.dp).widthIn(min = 300.dp, max = 340.dp))
-            .heightIn(max = SheetFit.popupMaxHeight(cfg.screenHeightDp.toFloat()).dp)
+            .heightIn(max = SheetFit.popupMaxHeight(cfg.screenHeightDp.toFloat()).dp).unfold(Unit, out.asState(), up = false)
             // the "popups" look: the DJ panel's card (the playing song's ground, 22 dp corners, an accent rim); off: as it was
             .then(if (djPop != null) Modifier.clip(RoundedCornerShape(22.dp)).background(Brush.verticalGradient(listOf(djPop.top(), djPop.bottom())))
                 .border(1.dp, djPop.accent().copy(alpha = .24f), RoundedCornerShape(22.dp))

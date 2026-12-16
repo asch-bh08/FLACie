@@ -219,8 +219,17 @@
     [Inject] ActivityLog Activity { get; set; } = default!;
     // a repeat-one round is another play, so the repeat line in Now Playing counts it (12 Dec)
     void OnLooped(Track t) { if (Session.RecordPlay(t, again: true)) SaveProfile(); }
+    Track? lastStarted, coverSong;
     void OnStarted(Track t)
     {
+        // an ad break's song is over and Autoplay (or the queue) started something else: back to the station, so the break ends (owner, 16 Dec)
+        if (LiveRadio.BreakOver(t, lastStarted, coverSong, coverReturn) && coverReturn is { } station)
+        {
+            coverSong = null; lastStarted = station;
+            _ = InvokeAsync(() => { Player.PlayNext(station); Player.Next(); });
+            return;
+        }
+        lastStarted = t;
         Activity.Add("play", Session.DisplayName, $"Started {t.Title} by {t.Artist} in the web player"); if (Session.RecordPlay(t)) SaveProfile();
         // the next two songs' seek-bar shapes are made ready now, so each is drawn the moment it starts (flacie.npWavePrefetch; not on mobile data)
         var next = Player.UpNext(2).Select(u => u.Track).Concat(Player.AutoplayNext).Take(2).Select(u => u.Path).ToArray();
@@ -240,7 +249,7 @@
     {
         if (coverReturn is { } back && cur?.Path == back.Path && Player.Playing)
         {
-            coverReturn = null;
+            coverReturn = null; coverSong = null;
             Say($"Back to {back.Title}.");
         }
         if (cur is null || id is null) return;
@@ -255,7 +264,7 @@
         if (pool.Count == 0) return;
         var song = pool[Random.Shared.Next(pool.Count)];
         covered.Add(song.Path);
-        coverReturn = cur;
+        coverReturn = cur; coverSong = song;
         Player.PlayNext(cur);
         Player.PlayNext(song);
         _ = Task.Run(async () =>

@@ -204,6 +204,10 @@ public static class LiveRadio
             s.Favicon.Length > 0 ? Art.ExternalKey(s.Favicon) : null, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), TrackSource.Cloud, Genre: s.Tags.FirstOrDefault() ?? "");
 
     public static bool IsLive(Track t) => t.Path.StartsWith(Prefix, StringComparison.Ordinal);
+    /// <summary>An ad break's one song has ended and something other than the station started (Autoplay, the queue): time to go back to the
+    /// station, so a break always ends (owner, 16 Dec).</summary>
+    public static bool BreakOver(Track started, Track? previous, Track? cover, Track? station) =>
+        cover is not null && station is not null && previous?.Path == cover.Path && started.Path != cover.Path && started.Path != station.Path;
     /// <summary>The song a menu acts on: for a station, the song on air (the library's copy, else a stand-in Search would keep, the same key, so one
     /// favourite or playlist entry either way), null when nothing is named; for anything else, itself. Never the station (owner, 16 Dec).</summary>
     public static Track? SongOf(Track t, (string Artist, string Title)? onAir, Library lib) => !IsLive(t) ? t

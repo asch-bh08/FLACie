@@ -255,4 +255,17 @@ public class LiveRadioTests
         Assert.Null(LiveRadio.SongOf(station, null, lib));                       // nothing named on air: no song to add
         Assert.Same(mine, LiveRadio.SongOf(mine, null, lib));                     // not radio: the song itself
     }
+
+    // owner, 16 Dec: "the radio ad break gets confused and just starts autoplaying songs not the radio and ad breaks never end"
+    [Fact]
+    public void After_the_ad_break_song_the_station_comes_back_whatever_starts_next()
+    {
+        var station = new Track(LiveRadio.Prefix + "kiss", "KISS DANCE UK", "", "", "", 0, 0, 0, 0, null, 0, TrackSource.Cloud);
+        var cover = new Track("/music/choice.flac", "Choice", "MK", "Choice", "MK", 1, 1, 1000, 0, null, 0, TrackSource.Nas);
+        var autoplay = new Track("/music/other.flac", "Other", "X", "Y", "X", 1, 1, 1000, 0, null, 0, TrackSource.Nas);
+        Assert.True(LiveRadio.BreakOver(started: autoplay, previous: cover, cover: cover, station: station));    // autoplay after the cover: go back
+        Assert.False(LiveRadio.BreakOver(started: station, previous: cover, cover: cover, station: station));    // already back
+        Assert.False(LiveRadio.BreakOver(started: cover, previous: station, cover: cover, station: station));    // the cover itself starting
+        Assert.False(LiveRadio.BreakOver(started: autoplay, previous: cover, cover: null, station: station));    // no break on
+    }
 }

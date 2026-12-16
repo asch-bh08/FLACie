@@ -75,6 +75,7 @@ Read this first in every session, on either account. It is the one list. The det
 - Never invent owner quotes.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **1w1** (owner, 16 Dec ~21:34): "Only tap the chip to open the nowplayong nice animation , then pull it down to move it back to a now playing bar". So: [DECISION, replaces 1v9 and 1w0] the chip is only TAPPED to open Now Playing (growing out of it); Now Playing pulled down shrinks with the finger into the BAR at the bottom, even when it was opened from the chip (the bar is out again after). Web first, then phone
 - [ ] **1w0** (owner, 16 Dec ~21:34): "No actually does it then go back to a now paying bar ?". So: [QUESTION on 1v9, B not final] answered 16 Dec: in mockup B it goes back to the chip, the bar only from More; suggested B with a change: drag Now Playing down = the bar, push it up = the chip. WAIT for the owner's yes before building the chip part
 - [ ] **1v9** (owner, 16 Dec ~21:34): "B". So: [DECISION, 1u3 chip mockup] B, Straight to Now Playing: any pull down on the top-right chip opens Now Playing growing with the finger; dragging Now Playing up tucks it back into the chip; the bar then comes back from More, not from a pull (replaces the chip-pulled-into-the-bar of 1u7). Web first, then phone
 - [ ] **1v8** (owner, 16 Dec ~21:32): "Yes okay to delete show me the mockups". So: [DECISION] OK to delete the old release builds in C:\FLACie-handoff (about 4 GB) and the leftover temp folders (about 6 GB); and show the chip mockup (sent 16 Dec)

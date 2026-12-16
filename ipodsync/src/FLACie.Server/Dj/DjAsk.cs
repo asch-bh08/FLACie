@@ -116,7 +116,8 @@ public static partial class DjAskRules
     // "play 80s 90s playlist starting with my favs", "play my rally playlist with my favourites first", "... favs first"
     [GeneratedRegex(@"^(?:play |put on |shuffle )?(.+?),? (?:starting with|start with|beginning with|with) (?:my |the )?(?:favourite|favorite|fave|fav)s?(?: songs| ones)?(?: first)?$|^(?:play |put on |shuffle )?(.+?),? (?:my )?(?:favourite|favorite|fave|fav)s? first$")] private static partial Regex FavsFirstRx();
     [GeneratedRegex(@"^(?:remove|take|delete|get rid of) (.+?) (?:from|off|out of) (?:my |the |this )?(.+?)(?: playlist)?$")] private static partial Regex RemoveRx();
-    [GeneratedRegex(@"^(?:make|create|start|build)(?: me)? (?:a |an |my )?(?:new )?(?:playlist (?:called |named |for )?(.+)|(.+?) playlist)$")] private static partial Regex CreateRx();
+    [GeneratedRegex(@"^(?:play |find me |give me |queue )?(?:(?:more|some|something|anything|stuff|songs|music|tracks|tunes) )*(?:like|similar to) (?:this|that|it)(?: one| song| track)? (?:but |only |just |and )+(?:a (?:bit|little|lot) |much |way )?(?:more )?(faster|slower|calmer|calm|chill|softer|quieter|mellow|upbeat|livelier|harder|louder|energetic)$")] private static partial Regex LikeThisButRx();
+    [GeneratedRegex(@"^(?:make|create|start|build)(?: me)? (?:a |an |my )?(?:new )?(?:playlist (?:called |named |for |of |with |from )?(.+)|(.+?) playlist)$")] private static partial Regex CreateRx();
     [GeneratedRegex(@"^add (.+?) to (?:my |the )?(.+?)(?: playlist)?( (?:and |then )+(?:play it|put it on|play|queue it)(?: next| after this)?)?$")] private static partial Regex AddRx();
     [GeneratedRegex(@"^(?:play |put on |give me |i want |i need |id like |i would like )?(?:me |us )?(?:some|a bit of)\s")] private static partial Regex SomeOf();
     static readonly HashSet<string> VagueRest = ["new", "different", "else", "good", "other", "more", "random", "nice", "decent", "fresh", "old", "classic", "classics", "of it", "of that", "of this", "of them"];
@@ -163,6 +164,8 @@ public static partial class DjAskRules
             var song = rm.Groups[1].Value.Trim(); var pl = rm.Groups[2].Value.Trim();
             return new(AskIntent.RemoveFromPlaylist, song is "it" or "this" or "that" or "this song" or "this one" ? null : song, Playlist: pl is "playlist" or "list" or "it" ? null : pl);
         }
+        // "songs like this one but faster"
+        if (LikeThisButRx().Match(s) is { Success: true } lb) return new(AskIntent.MoreLike, lb.Groups[1].Value);
         if (CreateRx().Match(s) is { Success: true } cr) return new(AskIntent.CreatePlaylist, (cr.Groups[1].Success ? cr.Groups[1].Value : cr.Groups[2].Value).Trim());
         if (PlayFromRx().Match(s) is { Success: true } pf)
             return new(AskIntent.PlayFrom, pf.Groups[1].Value.Trim(), Playlist: (pf.Groups[2].Success ? pf.Groups[2].Value : pf.Groups[3].Value).Trim());
@@ -494,14 +497,33 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
             return await Shuffled(rest);
         if (ShuffleHeadRx().Match(said) is { Success: true } head && head.Groups[1].Value.Trim() is { Length: > 0 } what && !Regex.IsMatch(what, @"^(?:my |the )?(?:library|everything|all|it|them|this)$"))
             return await Shuffled("play " + Regex.Replace(what, @"^(?:(?:the )?(?:songs|tracks|tunes|music) )?(?:from |off |out of |in )(?=(?:my |the )?\S)", ""));
-        var answer = await AnswerCoreAsync(u, text ?? "", current, recent, ct, localHour);
+        var answer = await Listed(text ?? "", said);
         return Ruled(u, rules, answer, answer.Intent == nameof(AskIntent.ShuffleLibrary));
 
         async Task<DjAskAnswer> Shuffled(string ask)
         {
-            var a = await AnswerCoreAsync(u, ask, current, recent, ct, localHour);
-            a = a.Do == DjAskDo.Play && a.Paths is { Count: > 0 } ps ? a with { Shuffle = true, Paths = ps.OrderBy(_ => Random.Shared.Next()).ToList() } : a;
+            var a = await Listed(ask, ask);
+            a = a.Do is DjAskDo.Play or DjAskDo.UpNext && a.Paths is { Count: > 0 } ps ? a with { Shuffle = true, Paths = ps.OrderBy(_ => Random.Shared.Next()).ToList() } : a;
             return Ruled(u, rules, a, true);
+        }
+
+        // "my most played but not my favourites" leaves those out; "queue my most played" puts the list after this song instead of over it
+        async Task<DjAskAnswer> Listed(string ask, string plain)
+        {
+            if (NotFavouritesRx().Match(plain) is { Success: true } nf)
+            {
+                var all = await Listed(nf.Groups[1].Value.Trim(), nf.Groups[1].Value.Trim());
+                if (all.Paths is not { Count: > 0 } ps || all.Do is not (DjAskDo.Play or DjAskDo.UpNext)) return all;
+                var mine = u.Favourites.Select(t => t.Path).ToHashSet(StringComparer.Ordinal);
+                var left = ps.Where(x => !mine.Contains(x)).ToList();
+                return left.Count == 0 ? DjAskAnswer.Said("Those are all in your favourites, so there's nothing left to play.") : all with { Paths = left };
+            }
+            if (QueueListRx().Match(plain) is { Success: true } ql && DjAskRules.Parse("play " + ql.Groups[1].Value) is { Intent: AskIntent.Favourites or AskIntent.Loved or AskIntent.MostPlayed or AskIntent.Unheard })
+            {
+                var list = await AnswerCoreAsync(u, "play " + ql.Groups[1].Value, current, recent, ct, localHour);
+                return list.Do == DjAskDo.Play ? list with { Do = DjAskDo.UpNext } : list;
+            }
+            return await AnswerCoreAsync(u, ask, current, recent, ct, localHour);
         }
     }
 
@@ -531,7 +553,9 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
     }
 
     [GeneratedRegex(@"^(?:i (?:dont|don't|do not) like (?:this|the) (?:queue|order|mix),? )?(?:re)?shuffle(?: it| them| this| the queue| everything| these| those)?(?= again| from the (?:start|beginning|top))(?: again)?( from the (?:start|beginning|top))?$")] private static partial Regex ReshuffleRx();
-    [GeneratedRegex(@"^(.+?),?\s+(?:and |then )?shuffle(?: (?:them|it|that|those|these|the lot))?(?: up)?$")] private static partial Regex ShuffleTailRx();
+    [GeneratedRegex(@"^(.+?),?\s+(?:but not|not|without|except(?: for)?|apart from|minus|leaving out)(?: any of)? (?:my |the )?(?:favourites|favorites|favs|faves|hearted|liked)(?: songs| ones)?$")] private static partial Regex NotFavouritesRx();
+    [GeneratedRegex(@"^(?:queue|queue up|line up) (.+)$")] private static partial Regex QueueListRx();
+    [GeneratedRegex(@"^(.+?),?\s+(?:and |then )*(?:shuffle(?: (?:them|it|that|those|these|the lot))?(?: up)?|(?<=^(?:play|put on|queue|start|give me)\s.*)(?:all )?(?:shuffled|on shuffle))$")] private static partial Regex ShuffleTailRx();
     [GeneratedRegex(@"^shuffle (?:me )?(?:some )?(.+)$")] private static partial Regex ShuffleHeadRx();
 
     async Task<DjAskAnswer> AnswerCoreAsync(IDjAskUser u, string text, string? current, IReadOnlyList<string> recent, CancellationToken ct = default, int? localHour = null)
@@ -1160,7 +1184,7 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
     {
         var name = string.Join(' ', what.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(Capital));
         if (name.Length == 0) return DjAskAnswer.Said(DidntCatch);
-        var ask = DjAskRules.Parse($"play some {what} music") ?? new(AskIntent.Mood, what);
+        var ask = DjAskRules.Parse($"play some {Regex.Replace(what, @"\s+(?:songs|music|tunes|tracks)$", "")} music") ?? new(AskIntent.Mood, what);
         var fill = ask.Intent is AskIntent.Mood or AskIntent.Situation ? (await RunAsync(u, ask, cur, recent, ct, text)).Paths ?? [] : [];
         if (fill.Count == 0) fill = Picks(u, cur, recent, 30).Where(Playable).Select(t => t.Path).ToList();
         if (fill.Count == 0) fill = u.Songs.Where(Playable).OrderBy(_ => Random.Shared.Next()).Take(30).Select(t => t.Path).ToList();

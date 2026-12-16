@@ -9,7 +9,7 @@ Model: O = Opus, S = Sonnet. Size = % of a week, a guess (reviewed on a Pro acco
 | 2 | Ad break: short name, DJ first (3; 1t0) | **DONE with item 1, LIVE 15:10; not yet heard on a real ad break** | S | 1.5% (inside item 1's) |
 | 3 | Radio Info + half lyric line (4; 1s7b, 1u4) | **DONE 15:10, committed; ships as label radio-info** | S | 1% (used under 0.5%) |
 | 4 | Beta b149.83 with the phone CPU fix already committed (8) | First real ship-beta run: read its log; smoke 29/29 | S | 1.5% |
-| 5 | Small bugs: KISS DANCE unreachable + "no results" while fetching (1q8, 1q3); the 4 failed DJ asks (13a); offline favourites dropping (1q9a) | Tests first | O | 4% |
+| 5 | Small bugs: KISS DANCE unreachable + "no results" while fetching (1q8, 1q3); the 4 failed DJ asks (13a); offline favourites dropping (1q9a) | Tests first. **16 Dec 15:35: web stations under the top result + the 4 DJ asks DONE (ships as small-fixes); left: 1q3, 1q9a, phone stations** | O | 4% |
 | 6 | Web speed: Radio directory + first Search, covers, slow skips (9; 1q4) | Covers are ALREADY small webp and cached: find the real cause first | O | 3.5% |
 | 7 | Web motion + Now Playing open speed (11, 9d; 1u1, 1u3, 1u7) | 1w-menu-place fails on the new browser: look first. Picks in docs/mockups-1216/index.html | O | 5.5% |
 | 8 | Web search, the picked look (12b; 1r0, 1u1) | Top result + shapes per kind | O | 3% |

@@ -64,8 +64,8 @@ public static class IcyStream
 }
 
 /// <summary>The sound of a stream with the station's song names taken out: every [metaInt] bytes of sound the station puts one length byte
-/// (times 16) and that much text ("StreamTitle='Artist - Song';"); each new title is handed to [onTitle].</summary>
-public sealed class IcyMetaReader(Stream inner, int metaInt, Action<string> onTitle) : Stream
+/// (times 16) and that much text ("StreamTitle='Artist - Song';"); each new title is handed to [onTitle], and all the text, every time, to [onMeta].</summary>
+public sealed class IcyMetaReader(Stream inner, int metaInt, Action<string> onTitle, Action<string>? onMeta = null) : Stream
 {
     int left = metaInt;
     string lastTitle = "";
@@ -88,6 +88,7 @@ public sealed class IcyMetaReader(Stream inner, int metaInt, Action<string> onTi
                 if (await ReadFully(meta, ct) < len) return 0;
                 var text = Encoding.UTF8.GetString(meta).TrimEnd('\0');
                 LastUrl = Url(text);
+                onMeta?.Invoke(text);
                 // a song's name every time; an empty one once, right after a song (a long one is an ad break)
                 var t = Title(text);
                 if (t.Length > 0 || lastTitle.Length > 0) onTitle(t);
@@ -112,7 +113,7 @@ public sealed class IcyMetaReader(Stream inner, int metaInt, Action<string> onTi
     public static string Title(string meta) => Field(meta, "StreamTitle='");
     /// <summary>StreamUrl='...'; -> the address the station gives with the song (KISS: its network's event for it); "" when none.</summary>
     public static string Url(string meta) => Field(meta, "StreamUrl='");
-    static string Field(string meta, string key)
+    internal static string Field(string meta, string key)
     {
         var i = meta.IndexOf(key, StringComparison.OrdinalIgnoreCase);
         if (i < 0) return "";

@@ -23,3 +23,34 @@ touches it (playing + list idle = 25-93% CPU). Likely: something animating/recom
 blur/backdrop, cover glow) even off screen. FIX FIRST: find what recomposes every frame while idle (Compose recomposition counts /
 Layout Inspector), stop animations that are off screen, tick the progress at most a few times a second, cheaper blur.
 Battery / thermal / real GPU: need the owner's phone (Fold7 in adb) for true numbers.
+
+## WHY (causes found in the code, 16 Dec ~11:30; owner: "why its low, server side or in phone app (heavy cpu)")
+### Phone: what keeps redrawing with nobody touching it
+Rule: a `withFrameNanos`/`withFrameMillis` loop or an infinite transition asks for a NEW FRAME every 16 ms while it runs, so the whole
+screen layer redraws 60x a second even if its value changes 20x a second. Found:
+1. **SleeveAura** (LivingSleeve.kt ~1366): while a song plays, a `withFrameNanos` loop runs every frame (it only moves `time` 20x/s, but asks
+   for 60 frames/s). Shown on Now Playing's living sleeve. Fix: `delay(50)` between steps instead of a frame loop, or drive it from the
+   shared AliveClock's slow tick; stop when off screen.
+2. **AliveMotion / AliveClock.drive** (AliveMotion.kt ~90): the app-wide "alive" clock wakes ~30x a second whenever any alive animation is
+   on screen and not resting; every frame while a "ring" shows. Fix: tick at 10x/s or less for slow drift, only when the item is visible.
+3. **InfoPanel graphs** (InfoPanel.kt ~701): `analysis.update()` every 14 ms on a background thread PLUS a frame loop every frame while a
+   graph is shown. Fix: 30 fps cap, stop when its tab isn't showing (check it stops when Info is closed).
+4. **PlayingBars** in the mini player (MiniDock.kt ~316): an infinite transition while playing: on screen on EVERY page, so the whole app
+   redraws 60x/s during playback (the "list idle, playing = 25-93% CPU" result). Fix: draw the bars at ~12 fps (a step animation),
+   or let the bars move only on the screen's own layer with graphicsLayer so the list doesn't recompose.
+5. Carousel sway (Carousel.kt ~83), DJ mic pulse, Widgets eq (Widgets.kt ~737), TinySpin: infinite while visible: check each stops off screen.
+Also check: the progress/position state: if it updates every frame and is read high in the tree, the whole screen recomposes; read it
+only in the seek bar (lambda / derivedStateOf), update 4-10x a second. Tool to confirm: Layout Inspector recomposition counts, or
+`adb shell dumpsys gfxinfo app.flacie framestats` before/after each fix (target: idle playing list < 5% CPU, < 5% janky frames).
+### Server: 4.2 GB in memory (RSS), 33 threads
+1. **Song-recognition index** data/fingerprints/index3.fp = **857 MB**, held in memory (RecogniseService) + 1.6 GB per-song files on disk.
+   Fix: memory-map the index (MemoryMappedFile) instead of loading it, or load it only while recognising and drop it after a quiet hour.
+2. **.NET server GC** with no memory limit (container memory.max = "max"): server GC keeps big heaps per core. Fix: in the csproj
+   `<ServerGarbageCollector>false</ServerGarbageCollector>` + `<ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>`, or
+   `DOTNET_GCHeapHardLimit`/`DOTNET_GCConserveMemory=5` in the container env (persistent change on frank: owner's OK).
+3. Then re-measure with `docker stats` + `/proc/1/status` VmRSS.
+### Server: slow requests (from measure-speed-web.md)
+- Search first time ~1 s, Radio page 0.7 s (live directory 0.5 s: cache it), Now Playing open 0.8 s, covers median 0.37 s / worst 1.3 s
+  (serve pre-sized webp with long cache headers; the phone already asks for 240px webp), DJ asks 1-2 s (and wrong 4 of 6).
+- Next deeper step: server-side timing logs per request (ASP.NET request duration + Jellyfin call time) for one day, to split
+  "FLACie slow" from "Jellyfin slow" from "network slow".

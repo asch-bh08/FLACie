@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FLACie live stations</title>
+<meta name="claude:search" content="A working mock-up of always-on radio stations inside a music app. Pick one of fifty station tiles, see what is on now and next, pause and rejoin live, and try the vote to skip with one, two or three listeners. Deep teal with orange and bold coloured station tiles. Also a picker for two tile layouts.">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#102a2e;--deep:#0b1f22;--card:#17393e;--ink:#eef3f1;--dim:#a9c1be;--acc:#e8693c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Inter Tight",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Instrument Serif",serif;font-weight:400;line-height:1.05;margin:0}h1{font-size:clamp(36px,6vw,52px)}h2{font-size:30px}
+p{margin:0}.dim,small{color:var(--dim)}small{font-size:14px}
+.in{max-width:1240px;margin:0 auto;padding:26px 18px}
+.air{background:var(--s,#7d2c4a);transition:background .5s}.air .in{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:28px;align-items:center}
+.cover{aspect-ratio:1;border-radius:22px;position:relative;overflow:hidden;box-shadow:0 22px 50px #0007}
+.cover b{position:absolute;left:18px;right:18px;bottom:14px;font:400 38px/1 "Instrument Serif",serif}
+.live{display:inline-flex;gap:8px;align-items:center;font-weight:700;background:#0006;border-radius:10px;padding:5px 12px}.live::before{content:"";width:10px;height:10px;border-radius:50%;background:#ff5a45}.live.off::before{background:#9aa}
+.track{height:6px;border-radius:3px;background:#fff3;overflow:hidden;margin:16px 0 6px}.track i{display:block;height:6px;background:#fff}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button{font:600 16px "Inter Tight",system-ui,sans-serif;min-height:46px;border:0;border-radius:14px;padding:0 18px;background:#0000004d;color:#fff;cursor:pointer}button.go{background:#fff;color:#17191a}button.on{background:var(--acc);color:#1b0d06}
+button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}button:disabled{opacity:.5;cursor:default}
+.say{margin-top:16px;min-height:52px;background:#0000004d;border-radius:14px;padding:12px 16px}
+input[type=text]{flex:1 1 220px;min-height:46px;border:0;border-radius:14px;background:#0000004d;color:#fff;font:16px "Inter Tight",system-ui,sans-serif;padding:0 14px}input::placeholder{color:#ffffffb8}
+.who{background:var(--deep)}.who .in{padding-block:16px;display:flex;gap:10px 18px;flex-wrap:wrap;align-items:center}
+.ask{background:var(--card);border-radius:16px;padding:12px 16px;flex:1 1 320px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}.ask span{flex:1 1 180px}
+.sets{margin:22px 0 10px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:end}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.tiles button{padding:0;background:none;text-align:left;border-radius:18px;font-weight:400;line-height:1.3}
+.tiles .art{display:block;aspect-ratio:1;border-radius:18px;position:relative;overflow:hidden;margin-bottom:8px}.tiles .art b{position:absolute;left:12px;right:10px;bottom:10px;font:400 27px/1 "Instrument Serif",serif;color:#fff}
+.tiles small{display:block}
+.tiles.list{grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:8px}.tiles.list button{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:center;background:var(--card);padding:8px}.tiles.list .art{width:64px;margin:0;border-radius:12px}.tiles.list .art b{display:none}.tiles .nm{display:none}.tiles.list .nm{display:block;font-size:17px;font-weight:600}
+.pick{position:sticky;bottom:0;background:#0b1f22;z-index:2}.pick .in{padding-block:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}.pick output{flex:1 1 160px;font-weight:600}
+@media(max-width:640px){.air .in{grid-template-columns:minmax(0,1fr)}.cover{width:min(62vw,240px)}.tiles:not(.list){grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style></head><body>
+<div class="air" id="air"><div class="in"><div class="cover" id="cover"></div><div>
+<p class="row"><span class="live" id="live">On air</span><span id="count"></span></p>
+<h1 id="title" style="margin-top:12px"></h1><p id="artist"></p>
+<div class="track"><i id="bar"></i></div><p class="row" style="justify-content:space-between"><small style="color:#ffffffd0" id="left"></small><small style="color:#ffffffd0" id="next"></small></p>
+<div class="row" style="margin-top:14px"><button class="go" id="pause">Pause</button><button id="skip">Skip</button></div>
+<div class="say" id="say" aria-live="polite"></div>
+<form class="row" id="dj" style="margin-top:10px"><input type="text" id="djtext" aria-label="Ask the DJ" placeholder="Ask the DJ: skip, more 80s, add a song"><button>Ask</button></form>
+</div></div></div>
+<div class="who"><div class="in"><span>Try it with</span><span class="row" id="people"></span><div class="ask" id="ask" hidden></div></div></div>
+<div class="in"><h2>Stations, always on</h2><p class="dim" style="margin-top:6px;max-width:68ch">Everyone on a station hears the same second of the same song. There is no seeking. Pausing stops your sound, not the station. Fifty shown here with sample songs; the real ones come from your library.</p>
+<div id="wall"></div></div>
+<div class="pick"><div class="in"><span>Station layout</span><span class="row" id="lay"><button data-l="A" class="on">A. Big tiles</button><button data-l="B">B. List, on now</button></span><output id="out">Stations: A</output><button id="copy" class="on">Copy pick</button></div></div>
+<script>{
+const W={'Turn it up':['Pop Non Stop','Floor Fillers','Big Room','Gym Floor','Guilty Pleasures','Hands Up','Two Step','Sing It Back','Friday 5pm','Encore'],'On the road':['Backroads','Motorway Miles','Windows Down','Night Drive','Coast Road','Sunday Driver','Tunnel Vision','Long Way Home','Petrol Station Coffee','Last Exit'],'Back then':['Eighties Forever','Nineties Kid','Y2K','School Disco','Dad Rock','Old Soul','Mixtape','First Dance','Vinyl Hour','Number Ones'],'Slow down':['Rainy Window','Sunday Morning','Low Light','Soft Focus','Kitchen Radio','After Hours','Deep Breath','Lamp On','Quiet Coach','Sleep Timer'],'Only here':['Your Most Played','Never Skipped','Lossless Only','Covers and Versions','Film Night','Game Over','Hidden Tracks','Long Songs Club','New This Month','Nobody Knows This One']};
+const C=[['#b3303f','#f08a4b'],['#1f5d8c','#63c7d6'],['#5b3a9e','#e07ac0'],['#96570f','#f2bd4d'],['#1d6b52','#8fd19a'],['#7d2c4a','#e8693c'],['#2b3f8f','#8fa4ff'],['#8a2f7d','#ff9fb0'],['#37515a','#b9d3cf'],['#6d3b1f','#e6b07a']];
+const A='Golden Hour|Night Bus|Saltwater|Paper Planes|Slow Motion|Afterglow|Neon Rain|Two Suns|Hold the Line|Wildfire|Postcards|Satellite|Heartlines|Glass House|Summer Static|Northbound'.split('|'),B='Nora Field|The Lanterns|Iris Cole|June and Co|Halden|Mira Stone|Kites|Otto Vale|Sister Moon|The Arcades'.split('|');
+const all=Object.values(W).flat(),art=i=>{const [a,b]=C[i%10],k=i%5,s=k===0?`<circle cx="74" cy="26" r="30" fill="${b}"/>`:k===1?`<path d="M-5 70Q25 30 50 55T105 35V-5H-5Z" fill="${b}"/>`:k===2?`<path d="M0 0H100L0 78Z" fill="${b}"/>`:k===3?[8,30,52,74].map((x,n)=>`<rect x="${x}" y="${30-n%3*11}" width="15" height="${28+n%3*11}" rx="4" fill="${b}"/>`).join(''):`<g fill="none" stroke="${b}" stroke-width="7"><circle cx="50" cy="20" r="14"/><circle cx="50" cy="20" r="30"/><circle cx="50" cy="20" r="46"/></g>`;return `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" style="position:absolute;width:100%;height:100%;background:${a}" aria-hidden="true">${s}<rect y="55" width="100" height="45" fill="${a}" opacity=".86"/></svg>`};
+// the timetable: a station's songs go round for ever from midnight 1970, so any device with a clock knows the song and the second
+const list=Array.from({length:50},(_,s)=>Array.from({length:16},(_,i)=>({t:A[(i*5+s*3)%16],a:B[(i*3+s)%10],d:150+(i*37+s*11)%90}))),moved=Array(50).fill(0);
+const now=s=>{const L=list[s],sum=L.reduce((a,x)=>a+x.d,0);let p=(Date.now()/1000+moved[s]+s*71)%sum,i=0;while(p>=L[i].d)p-=L[i++].d;return {i,p,x:L[i],n:L[(i+1)%16]}};
+const mm=v=>Math.floor(v/60)+':'+String(Math.floor(v%60)).padStart(2,'0'),$=i=>document.getElementById(i);
+let s=0,people=1,paused=false,vote=null,lay='A',last='';
+const lines=n=>[`That was ${list[s][(n.i+15)%16].a}. You are on ${all[s]}, and this is ${n.x.t}.`,`${all[s]}. Up next, ${n.n.a}.`,`Still with you on ${all[s]}. ${n.x.a} now.`];
+const talk=x=>{$('say').textContent='DJ: '+x};
+const skip=why=>{const n=now(s);moved[s]+=n.x.d-n.p+.05;vote=null;last='';draw();talk(why+' '+now(s).x.t+' by '+now(s).x.a+'.')};
+const askSkip=()=>{if(vote)return;if(people===1)return skip('Skipped. Here is');vote={at:Date.now(),yes:1};talk(people===2?'You want to skip. I have asked Sam.':'You want to skip. I have asked Sam and Alex: two of three will do it.');draw()};
+const askHtml=()=>{const left=Math.max(0,20-Math.floor((Date.now()-vote.at)/1000));return people===2?`<span><b>On Sam's screen:</b> skip this song?</span><button data-v="y" class="on">Skip it</button><button data-v="n">Keep it</button><button data-v="o" ${left?'disabled':''}>${left?'You can override in '+left+' s':'Skip anyway'}</button>`:`<span><b>On Sam's and Alex's screens:</b> skip this song?</span><button data-v="y" class="on">One says skip</button><button data-v="n">Both keep it</button>`};
+const draw=()=>{const n=now(s),key=s+'-'+n.i;$('air').style.setProperty('--s',C[s%10][0]);
+ if(key!==last){last=key;$('cover').innerHTML=art(s)+`<b></b>`;$('cover').lastChild.textContent=all[s];$('title').textContent=n.x.t;$('artist').textContent=n.x.a;if(!vote)talk(lines(n)[n.i%3]);if(vote){vote=null;talk('That song ended by itself, so the vote is off.')}}
+ $('bar').style.width=n.p/n.x.d*100+'%';$('left').textContent=mm(n.x.d-n.p)+' left';$('next').textContent='Next: '+n.n.t;
+ $('live').textContent=paused?'Paused, the station plays on':'On air';$('live').classList.toggle('off',paused);$('count').textContent=people===1?'Just you listening':people===2?'You and Sam listening':'You, Sam and Alex listening';
+ $('pause').textContent=paused?'Rejoin live':'Pause';$('skip').textContent=vote?'Waiting for a vote':people===1?'Skip':'Ask to skip';$('skip').disabled=!!vote;
+ $('ask').hidden=!vote;if(vote){const h=askHtml();if($('ask').dataset.h!==h){$('ask').dataset.h=h;$('ask').innerHTML=h}}};
+const wall=()=>{let i=0;$('wall').innerHTML=Object.entries(W).map(([h,v])=>`<div class="sets"><h2 style="font-size:25px">${h}</h2></div><div class="tiles ${lay==='B'?'list':''}">${v.map(x=>{const k=i++,n=now(k);return `<button data-s="${k}" aria-label="${x}"><span class="art">${art(k)}<b>${x}</b></span><span><span class="nm">${x}</span><small>${lay==='B'?'On now: ':''}${n.x.t}, ${n.x.a}</small></span></button>`}).join('')}</div>`).join('')};
+$('people').innerHTML=['Just me','Two of us','Three of us'].map((x,i)=>`<button data-p="${i+1}" class="${i?'':'on'}">${x}</button>`).join('');
+const only=(box,b)=>box.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.s){s=+d.s;vote=null;paused=false;last='';draw();scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
+ if(d.p){people=+d.p;vote=null;only($('people'),b);draw()}
+ if(d.l){lay=d.l;only($('lay'),b);$('out').textContent='Stations: '+lay;wall()}
+ if(d.v==='y')skip('Voted through. Here is');if(d.v==='o')skip('No answer from Sam, so on we go. Here is');if(d.v==='n'){vote=null;talk('It stays. Back to the music.');draw()}});
+$('pause').onclick=()=>{paused=!paused;talk(paused?'Your sound is off. The station carries on without you.':'You are back, right where everyone else is.');draw()};
+$('skip').onclick=askSkip;
+$('dj').onsubmit=e=>{e.preventDefault();const q=$('djtext').value.trim();if(!q)return;$('djtext').value='';if(/skip|next/i.test(q))return askSkip();talk(people===1?`"${q}". Done, from the next song on.`:`"${q}". I have asked the others; it changes if they agree.`)};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('out').textContent);$('copy').textContent='Copied'}catch{$('copy').textContent='Select the text and copy'}};
+wall();draw();setInterval(draw,500);setInterval(wall,30000);
+}</script></body></html>

@@ -41,13 +41,30 @@ class OfflineIndex {
 
     val entries: List<OfflineEntry> get() = map.values.toList()
     val size: Int get() = map.size
-    operator fun get(key: String): OfflineEntry? = map[key]
-    fun has(key: String): Boolean = key in map
+    operator fun get(key: String): OfflineEntry? = map[key] ?: sameAs[key]?.let { map[it] }?.takeIf { it.state == OfflineState.DONE }
+    fun has(key: String): Boolean = get(key) != null
+
+    // a song whose file changed on the server (a FLAC in place of an MP3) comes back with a new address. The copy saved here is still that song: its
+    // new key -> the saved one's. Without it the copy was deleted and fetched again, and favourites ready offline dropped from 59 to 19 (owner, 16 Dec:
+    // "why now do I have less favs downloaded")
+    private val sameAs = HashMap<String, String>()
+    private var named: Map<String, List<OfflineEntry>> = emptyMap(); private var namedFor = -1 to -1
+
+    /** Looks for a finished copy of each of [songs] kept under an earlier address: the same title and artist, and the same length within 3 s. */
+    fun learn(songs: List<Track>) {
+        val missing = songs.filter { it.source == TrackSource.JELLYFIN && it.durationMs > 0 && !has(OfflineMath.keyOf(it.path)) }
+        if (missing.isEmpty() || map.isEmpty()) return
+        val now = map.size to doneCount   // the names are worked out again only when the saved songs change
+        if (now != namedFor) { named = map.values.filter { it.state == OfflineState.DONE }.groupBy { com.ipodemu.library.matchKey(it.title, it.artist) }; namedFor = now }
+        for (t in missing) named[com.ipodemu.library.matchKey(t.title, t.artist)]
+            ?.filter { it.title.equals(t.title, ignoreCase = true) && kotlin.math.abs(it.durationMs - t.durationMs) <= 3_000 }
+            ?.minByOrNull { kotlin.math.abs(it.durationMs - t.durationMs) }?.let { sameAs[OfflineMath.keyOf(t.path)] = it.key }
+    }
 
     /** Adds a song to download (or, when it is already there, upgrades FAVORITE to MANUAL or PLAYLIST and re-queues a failed one). Returns the entry. */
     fun add(t: Track, reason: OfflineReason, nowMs: Long): OfflineEntry {
         val key = OfflineMath.keyOf(t.path)
-        val have = map[key]
+        val have = get(key)
         if (have != null) {
             if (reason == OfflineReason.MANUAL) have.reason = OfflineReason.MANUAL
             else if (reason == OfflineReason.PLAYLIST && have.reason == OfflineReason.FAVORITE) have.reason = OfflineReason.PLAYLIST
@@ -59,8 +76,8 @@ class OfflineIndex {
         return e
     }
 
-    fun remove(key: String): OfflineEntry? = map.remove(key)
-    fun clear() = map.clear()
+    fun remove(key: String): OfflineEntry? = map.remove(get(key)?.key ?: key)
+    fun clear() { map.clear(); sameAs.clear() }
 
     /** The next song to download: queued ones in the order they were added; a song left "downloading" by a crash counts as queued. */
     fun next(): OfflineEntry? = map.values.firstOrNull { it.state == OfflineState.QUEUED || it.state == OfflineState.DOWNLOADING }
@@ -254,7 +271,8 @@ object AutoDownloadPlan {
      * (a MANUAL one never is). [freeBytes]: the space free on the phone now (null: not known); downloads stop [RESERVE_BYTES] short of filling it.
      */
     fun plan(favorites: List<Track>, index: OfflineIndex, limitBytes: Long, freeBytes: Long? = null): Plan {
-        val favKeys = favorites.mapTo(HashSet()) { OfflineMath.keyOf(it.path) }
+        index.learn(favorites)
+        val favKeys = favorites.mapTo(HashSet()) { t -> OfflineMath.keyOf(t.path).let { index[it]?.key ?: it } }
         val remove = index.entries.filter { it.reason == OfflineReason.FAVORITE && it.key !in favKeys }.map { it.key }
         // the favourites limit counts favourites only: the playlists kept offline filled it and no favourite came down for a week (owner, 14 Dec)
         var used = index.entries.filter { it.key !in remove && (it.reason == OfflineReason.FAVORITE || it.key in favKeys) }.sumOf { if (it.total > 0) it.total else if (it.bytes > 0) it.bytes else OfflineMath.estimateBytes(it.toTrack()) }
@@ -277,6 +295,7 @@ object AutoDownloadPlan {
     data class Ready(val ready: Int, val total: Int, val waiting: Int)
 
     fun ready(favorites: List<Track>, index: OfflineIndex): Ready {
+        index.learn(favorites)
         val list = favorites.distinctBy { it.path }
         var ready = 0; var waiting = 0
         for (t in list) {

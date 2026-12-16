@@ -45,10 +45,11 @@ object PlaylistKeepPlan {
 
     /** [lists]: the songs of each kept playlist now. [favoriteKeys]: the favourites that are kept offline (empty when that setting is off). */
     fun plan(lists: List<List<Track>>, favoriteKeys: Set<String>, index: OfflineIndex): Plan {
-        val wanted = lists.flatten().filter { it.source == TrackSource.JELLYFIN }.associateBy { OfflineMath.keyOf(it.path) }
+        val wanted = lists.flatten().filter { it.source == TrackSource.JELLYFIN }.also(index::learn).associateBy { t -> OfflineMath.keyOf(t.path).let { index[it]?.key ?: it } }
         val add = wanted.values.filter { !index.has(OfflineMath.keyOf(it.path)) }
         val gone = index.entries.filter { it.reason == OfflineReason.PLAYLIST && it.key !in wanted }
-        return Plan(add, gone.filter { it.key !in favoriteKeys }.map { it.key }, gone.filter { it.key in favoriteKeys }.map { it.key })
+        val favs = favoriteKeys.mapTo(HashSet()) { index[it]?.key ?: it }
+        return Plan(add, gone.filter { it.key !in favs }.map { it.key }, gone.filter { it.key in favs }.map { it.key })
     }
 }
 

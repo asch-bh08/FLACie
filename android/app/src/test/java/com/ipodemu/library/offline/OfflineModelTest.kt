@@ -237,4 +237,21 @@ class OfflineModelTest {
         assertTrue(OfflineMath.passing("Jellyfin is not answering right now"))
         assertTrue(!OfflineMath.passing("http 404"))
     }
+
+    // owner, 16 Dec: "why now do I have less favs downloaded? ... maybe flac upgrades changing the files"
+    @Test fun a_song_upgraded_on_the_server_keeps_its_saved_copy() {
+        val ix = OfflineIndex(); val old = t(1)
+        ix.add(old, OfflineReason.FAVORITE, 1L).state = OfflineState.DONE
+        val better = old.copy(path = t(99).path, durationMs = old.durationMs + 900)
+        assertEquals(1, AutoDownloadPlan.ready(listOf(better), ix).ready)
+        val p = AutoDownloadPlan.plan(listOf(better), ix, 0)
+        assertTrue(p.removeKeys.isEmpty()); assertTrue(p.add.isEmpty())
+        val k = PlaylistKeepPlan.plan(listOf(listOf(better)), emptySet(), ix)
+        assertTrue(k.add.isEmpty()); assertTrue(k.removeKeys.isEmpty())
+        // another version of it (a longer mix) is another song
+        assertEquals(0, AutoDownloadPlan.ready(listOf(old.copy(path = t(98).path, durationMs = old.durationMs + 60_000)), ix).ready)
+        // and asking for it to go takes the saved copy
+        assertEquals(OfflineMath.keyOf(old.path), ix.remove(OfflineMath.keyOf(better.path))?.key)
+        assertEquals(0, ix.size)
+    }
 }

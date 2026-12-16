@@ -3313,7 +3313,28 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
             if (artistMode && artistTop != null && artistPage != null) ArtistResults(artistTop, artistPage, made, similarArtists, nav, snap, featuring) { searchFocus.clearFocus() }
             // a search naming the version ("fancy hoodtrap"): the remixes lead
             if (rmx?.asked == true) remixSection(this)
-            for (sec in order) when (sec) {
+            // live radio in the results (owner, 14 Dec: "include radios in search"): your own stations first, then ones in your country; another country's
+            // only on Radio with that country picked ("dont add united states radio in the recommendations or search unless that country is filtered")
+            // Right under the top result (owner, 16 Dec: "i scroll down but more results keep loading ... so i can never reach it"), as on the web
+            val stationsRow: () -> Unit = {
+                if (only == "" && stationHits.isNotEmpty()) {
+                    item(key = "stations-h") { SectionHeader("Radio stations") }
+                    item(key = "stations") {
+                        androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            items(stationHits.size, key = { "st-" + stationHits[it].id }) { i ->
+                                PopularStationCard(stationHits[i], snap, Modifier.width(140.dp)) {
+                                    searchFocus.clearFocus()
+                                    val url = if (com.ipodemu.library.FlacieWebClient(app.prefs).available) app.prefs.flacieWebUrl else ""
+                                    app.player.play(stationHits.map { com.ipodemu.library.LiveRadio.asTrack(it, url) }, i, context = "Live radio")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            val lead = com.ipodemu.library.SearchLayout.Section.TOP
+            if (order.firstOrNull() != lead) stationsRow()
+            for (sec in order) { if (sec != lead && order.indexOf(sec) == 1 && order.first() == lead) stationsRow(); when (sec) {
                 com.ipodemu.library.SearchLayout.Section.TOP -> if (topKind == com.ipodemu.library.SearchLayout.TopKind.PLAYLIST && topList != null) {
                     item(key = "toplist${topList.list.id}") {
                         val pl = topList.list
@@ -3474,23 +3495,8 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                     // (no "Searching for more…": the rest slots in as it comes; owner, 10 Dec night)
                     if (!webLoading && w.songs.isEmpty() && !app.ui.guest) item { DownloadRequestBar(app, q) }
                 }
-            }
-            // live radio in the results (owner, 14 Dec: "include radios in search"): your own stations first, then ones in your country; another country's
-            // only on Radio with that country picked ("dont add united states radio in the recommendations or search unless that country is filtered")
-            if (only == "" && stationHits.isNotEmpty()) {
-                item(key = "stations-h") { SectionHeader("Radio stations") }
-                item(key = "stations") {
-                    androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        items(stationHits.size, key = { "st-" + stationHits[it].id }) { i ->
-                            PopularStationCard(stationHits[i], snap, Modifier.width(140.dp)) {
-                                searchFocus.clearFocus()
-                                val url = if (com.ipodemu.library.FlacieWebClient(app.prefs).available) app.prefs.flacieWebUrl else ""
-                                app.player.play(stationHits.map { com.ipodemu.library.LiveRadio.asTrack(it, url) }, i, context = "Live radio")
-                            }
-                        }
-                    }
-                }
-            }
+            } }
+            if (order.size == 1 && order.first() == lead) stationsRow()
         }
         picks?.let { p ->
             SearchSelectBar(p.count, p.allOf(allIds), Modifier.align(Alignment.BottomCenter), onCancel = { picks = null }, onAll = { picks = p.selectAllOrNone(allIds) }) {

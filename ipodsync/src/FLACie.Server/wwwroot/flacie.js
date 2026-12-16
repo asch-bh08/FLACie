@@ -3528,9 +3528,11 @@ window.flacie.chipDrag = (chip, ref) => {
     const ease = "translate .3s cubic-bezier(.2,.9,.3,1), scale .3s cubic-bezier(.2,.9,.3,1), opacity .2s";
     if (dy > (was.room ?? 120) / 3 || (fast && dy > 24)) {
       // settles straight down into its place, at full size, then is out for real
-      el.style.transition = ease; el.style.translate = "0 0"; el.style.scale = "1"; el.style.opacity = "1";
+      // it snaps in with a small bounce (owner, 16 Dec, 1u7, pick A)
+      const spring = "cubic-bezier(.34,1.56,.64,1)";
+      el.style.transition = document.documentElement.classList.contains("pref-calm") ? "none" : `translate .42s ${spring}, scale .42s ${spring}, opacity .2s`; el.style.translate = "0 0"; el.style.scale = "1"; el.style.opacity = "1";
       ref.invokeMethodAsync("UntuckFromDrag").catch(() => { });
-      setTimeout(() => { clear(el); chip.style.opacity = ""; chip.style.transition = ""; }, 420);
+      setTimeout(() => { clear(el); chip.style.opacity = ""; chip.style.transition = ""; }, 460);
       return;
     }
     // not far enough: it folds back up into the chip

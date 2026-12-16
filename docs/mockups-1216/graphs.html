@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Phone visualisers picker</title>
+<meta name="claude:search" content="A picker page for a music app's visualisers on a phone: three moving phone screens show a graph filling its card, a graph behind the whole player, and a wall of small live graphs to choose from. Swipe or tap to change graph, then pick one. Deep teal with orange.">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=Inter+Tight:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0c1d20;--ink:#f3efe6;--dim:#a9c1be;--acc:#e9794f}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Inter Tight",system-ui,sans-serif;overflow-x:clip}
+header{padding:26px 18px 6px;max-width:1240px;margin:auto}h1,h2,h3{font-family:"Instrument Serif",serif;font-style:italic;font-weight:400;line-height:1.05;margin:0}h1{font-size:clamp(36px,6vw,50px)}h2{font-size:28px}h3{font-size:30px}
+p{margin:6px 0 0;color:var(--dim);max-width:68ch}
+main{max-width:1240px;margin:auto;padding:20px 18px 30px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:30px}
+.note{min-height:122px}label{display:flex;gap:10px;align-items:center;min-height:46px;font-weight:600;cursor:pointer}input{width:22px;height:22px;accent-color:var(--acc)}
+.ph{width:100%;max-width:360px;height:760px;margin:auto;border-radius:38px;background:linear-gradient(#24555c,#17393f 40%,#16353b);position:relative;overflow:hidden;display:flex;flex-direction:column;padding:16px 12px;gap:10px}
+.top,.ctl,.tabs{display:flex;gap:8px;position:relative;z-index:1}.top{justify-content:space-between}
+.k{height:46px;width:46px;border-radius:15px;background:#0d262a99;display:grid;place-items:center}.k svg,.ctl svg,.tabs svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.card{flex:1;border-radius:26px;background:#102c31;position:relative;overflow:hidden;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:pointer;touch-action:pan-y}
+.name{position:absolute;left:18px;top:14px;pointer-events:none;text-shadow:0 1px 12px #0c1d20}.full{position:absolute;right:10px;top:10px}
+.dots{position:absolute;left:0;right:0;bottom:12px;display:flex;gap:6px;justify-content:center;pointer-events:none}.dots i{width:7px;height:7px;border-radius:4px;background:#f3efe655;transition:width .3s}.dots i.on{width:22px;background:var(--acc)}
+.song{padding:2px 8px;position:relative;z-index:1}.song b{display:block}.song span{color:var(--dim);font-size:14px}
+.seek{height:5px;border-radius:3px;background:#ffffff33;margin:2px 8px 6px;position:relative;z-index:1}.seek i{display:block;width:38%;height:5px;border-radius:3px;background:var(--ink)}
+.ctl>*{flex:1;height:48px;border-radius:16px;background:#24555cdd;display:grid;place-items:center}.ctl>:nth-child(3){flex:1.4;height:58px;margin-top:-5px;background:var(--acc);color:#1b0d06}
+.tabs>*{flex:1;height:46px;border-radius:15px;background:#ffffff1c;display:grid;place-items:center}.tabs>:nth-child(2){background:var(--ink);color:#17191a}
+.wall{display:grid;grid-template-columns:1fr 1fr;gap:8px;height:100%}.wall button{position:relative;border:0;border-radius:18px;background:#102c31;color:var(--ink);font:600 15px "Inter Tight",system-ui,sans-serif;overflow:hidden;cursor:pointer;padding:0}.wall canvas{pointer-events:none}.wall span{position:absolute;left:12px;bottom:8px;text-shadow:0 1px 8px #0c1d20}
+button:focus-visible,input:focus-visible,canvas:focus-visible{outline:3px solid #fff;outline-offset:-3px}
+.pick{position:sticky;bottom:0;background:#091719;padding:12px 18px;display:flex;gap:12px;justify-content:center;align-items:center;flex-wrap:wrap;z-index:3}.pick output{font-weight:600}.pick button{min-height:46px;border:0;border-radius:14px;padding:0 18px;font:600 16px "Inter Tight",system-ui,sans-serif;background:#21464c;color:var(--ink);cursor:pointer}.pick #copy{background:var(--acc);color:#1b0d06}
+</style></head><body>
+<header><h1>Visualisers on the phone</h1><p>One title instead of two, no sliced glow, no half-cut names and no block of text. Swipe or tap a graph for the next one. The colours and buttons stay as they are now. It moves to a made-up song.</p></header>
+<main id="m"></main>
+<div class="pick"><output id="out">No pick yet</output><button id="stop">Pause</button><button id="copy">Copy pick</button></div>
+<script>{
+const $=i=>document.getElementById(i),ic=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const top=`<div class="top"><span class="k">${ic('M6 9l6 6 6-6')}</span><span class="k">${ic('M4 7h9m4 0h3M4 17h3m4 0h9M15 5v4M9 15v4')}</span></div>`,
+foot=`<div class="song"><b>Paper Lanterns</b><span>The Arcades</span></div><div class="seek"><i></i></div><div class="ctl"><span>${ic('M4 7h3l9 10h4M4 17h3l2-2m5-6l2-2h4')}</span><span>${ic('M7 6v12M18 6l-8 6 8 6z')}</span><span>${ic('M9 6v12M15 6v12')}</span><span>${ic('M17 6v12M6 6l8 6-8 6z')}</span><span>${ic('M5 11V8h13l-3-3M19 13v3H6l3 3')}</span></div><div class="tabs"><span>${ic('M5 5h14v10H10l-5 4z')}</span><span>${ic('M5 10v4M9 6v12M13 8v8M17 4v16')}</span><span>${ic('M12 3a9 9 0 100 18 9 9 0 000-18M12 11v5M12 8h.01')}</span><span>${ic('M6 12h.01M12 12h.01M18 12h.01')}</span></div>`;
+const full=`<span class="k full">${ic('M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5')}</span>`,N=['Spectrum','Visualizer','Circle','Waveform','Skyline','Loudness'];
+const name=`<div class="name"><h3></h3></div>`,dots=`<div class="dots">${N.map(()=>'<i></i>').join('')}</div>`,cv=(k,g)=>`<canvas data-k="${k}" ${g==null?'tabindex="0" role="button" aria-label="Next graph"':`data-g="${g}"`}></canvas>`;
+const O=[['A','Fills its card','The graph takes the whole card, edge to edge, with its name in the corner and dots for the others.',`${top}<div class="card">${cv('A')}${name}${full}${dots}</div>${foot}`],
+['B','Behind everything','No card at all: the graph runs the full height of the screen, with the player sitting on top of it.',`${cv('B')}<div class="top">${top.slice(17,-6)}</div><div style="flex:1;position:relative;pointer-events:none"><div class="name" style="top:4px;left:8px"><h3></h3></div>${dots}</div>${foot}`],
+['C','Live wall','Every graph small and moving at once, so you choose by looking. Tap one and it fills the card as in A; tap again to go back.',`${top}<div class="card" id="wc" style="background:none"></div>${foot}`]];
+$('m').innerHTML=O.map(([k,t,d,h])=>`<section><div class="note"><h2>${k}. ${t}</h2><p>${d}</p></div><label><input type="radio" name="p" value="${k}">Pick ${k}</label><div class="ph">${h}</div></section>`).join('');
+const st={A:0,B:2,C:null};let t=20,on=!matchMedia('(prefers-reduced-motion:reduce)').matches,last=0;
+const beat=x=>Math.exp(-(x%.5)*8),band=(i,n,x)=>{const f=i/n;return Math.max(.03,Math.min(1,(1-f*.65)*(.34+.3*Math.sin(x*2.1+i*.55)*Math.sin(x*1.3+i*.21)+.16*Math.sin(x*5+i*1.7))+(f<.3?beat(x)*.42*(1-f*3):0)+.08))},loud=x=>Math.min(1,.42+.4*beat(x)+.14*Math.sin(x*1.4));
+const AC='#e9794f',IN='#f3efe6';
+// drawn to the room it is given: r is the clear part, inside the name and dots, while the fill always reaches the edges
+const G=[(c,w,h,r)=>{const n=48,y=i=>r.b-band(i,n,t)*(r.b-r.t);c.beginPath();c.moveTo(0,h);c.lineTo(0,y(0));for(let i=0;i<n;i++){const a=i/(n-1)*w,b=(i+1)/(n-1)*w;c.quadraticCurveTo(a,y(i),(a+b)/2,(y(i)+y(Math.min(n-1,i+1)))/2)}c.lineTo(w,h);const g=c.createLinearGradient(0,r.t,0,h);g.addColorStop(0,'#e9794fcc');g.addColorStop(1,'#e9794f10');c.fillStyle=g;c.fill();c.strokeStyle=AC;c.lineWidth=2.5;c.stroke()},
+(c,w,h,r)=>{const n=w<200?12:20,g=w/n;for(let i=0;i<n;i++){const v=band(i,n,t),m=w<200?9:22,s=(r.b-r.t)/m;for(let k=0;k<m;k++){c.fillStyle=k<v*m?(k>m*.75?IN:AC):'#ffffff0e';c.beginPath();c.roundRect(i*g+g*.14,r.b-(k+1)*s+1,g*.72,s-3,2);c.fill()}}},
+(c,w,h,r)=>{const x=w/2,y=(r.t+r.b)/2,R=Math.min(w,r.b-r.t)*.27*(1+loud(t)*.12),n=90;c.lineCap='round';c.lineWidth=Math.max(2,R*.045);for(let i=0;i<n;i++){const a=i/n*6.283-1.57,v=band(Math.abs(i-n/2)/(n/2)*40,40,t)*R*.75;c.strokeStyle=i%3?AC:IN;c.beginPath();c.moveTo(x+Math.cos(a)*R,y+Math.sin(a)*R);c.lineTo(x+Math.cos(a)*(R+v),y+Math.sin(a)*(R+v));c.stroke()}},
+(c,w,h,r)=>{const y=(r.t+r.b)/2,H=(r.b-r.t)*.42;for(const [a,o,l] of[[1.25,.25,6],[1,1,2.5]]){c.globalAlpha=o;c.strokeStyle=AC;c.lineWidth=l;c.beginPath();for(let x=0;x<=w;x+=2){const p=x/w*14;c.lineTo(x,y+(Math.sin(p+t*7)*.5+Math.sin(p*2.3-t*5)*.3+Math.sin(p*5+t*11)*.2)*H*a*loud(t))}c.stroke()}c.globalAlpha=1},
+(c,w,h,r)=>{for(let z=7;z>=0;z--){const n=18,b=r.b-(z/8)*(r.b-r.t)*.55,s=1-z*.06,v=t-z*.12;c.beginPath();c.moveTo(0,h);for(let i=0;i<=n;i++)c.lineTo(w/2+(i/n-.5)*w*1.5*s,b-band(i,n,v)*(r.b-r.t)*.42*s);c.lineTo(w,h);c.fillStyle=`rgb(${16+z*2},${44+z*4},${49+z*4})`;c.fill();c.strokeStyle=z?`rgba(233,121,79,${.9-z*.1})`:IN;c.lineWidth=2;c.stroke()}},
+(c,w,h,r)=>{const n=Math.round(w/7);for(let i=0;i<n;i++){const v=loud(t-(n-i)*.09),H=v*(r.b-r.t);c.fillStyle=i>n-3?IN:AC;c.globalAlpha=.25+.75*i/n;c.beginPath();c.roundRect(i*7+1,r.b-H,5,H+(h-r.b)*.0,2.5);c.fill()}c.globalAlpha=1}];
+const paint=e=>{const w=e.clientWidth,h=e.clientHeight,q=Math.min(2,devicePixelRatio||1);if(!w)return;if(e.width!==Math.round(w*q)||e.height!==Math.round(h*q)){e.width=Math.round(w*q);e.height=Math.round(h*q)}const c=e.getContext('2d');c.setTransform(q,0,0,q,0,0);c.clearRect(0,0,w,h);const small=e.dataset.g!=null,g=small?+e.dataset.g:st[e.dataset.k]??0,B=e.dataset.k==='B';
+ if(B)c.globalAlpha=1;G[g](c,w,h,small?{t:14,b:h-34}:B?{t:130,b:h-262}:{t:74,b:h-44});
+ if(B){const s=c.createLinearGradient(0,h-290,0,h-190);s.addColorStop(0,'#16353b00');s.addColorStop(1,'#16353bd9');c.fillStyle=s;c.fillRect(0,h-290,w,290)}};
+const wallDraw=()=>{$('wc').innerHTML=st.C===null?`<div class="wall">${N.map((x,i)=>`<button data-w="${i}">${cv('W',i)}<span>${x}</span></button>`).join('')}</div>`:`<div class="card" style="height:100%">${cv('C')}${name}${full}${dots}</div>`;label()};
+const label=()=>{document.querySelectorAll('canvas[data-k]').forEach(e=>{if(e.dataset.g!=null)return;const p=e.closest('.ph'),g=st[e.dataset.k];p.querySelector('h3').textContent=N[g];p.querySelectorAll('.dots i').forEach((d,i)=>d.classList.toggle('on',i===g))});all()};
+const all=()=>document.querySelectorAll('canvas').forEach(paint);
+const go=(k,by)=>{if(k==='C'&&!by){st.C=null;return wallDraw()}st[k]=(st[k]+(by||1)+N.length)%N.length;label()};
+let x0=null;$('m').addEventListener('pointerdown',e=>{x0=e.clientX});
+$('m').addEventListener('pointerup',e=>{const b=e.target.closest('[data-w]');if(b){st.C=+b.dataset.w;wallDraw();return}const c=e.target.closest('canvas[data-k]');if(!c||x0===null)return;const d=e.clientX-x0;go(c.dataset.k,Math.abs(d)>30?(d<0?1:-1):0);x0=null});
+$('m').addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const b=e.target.closest('[data-w]'),c=e.target.closest('canvas[data-k]');if(b){st.C=+b.dataset.w;wallDraw()}else if(c)go(c.dataset.k,0);else return;e.preventDefault()});
+document.addEventListener('change',e=>{if(e.target.name==='p')$('out').textContent='Phone visualisers: '+e.target.value});
+const tick=n=>{if(!on)return;if(n-last>32){t+=Math.min(.1,(n-last)/1000);last=n;all()}requestAnimationFrame(tick)},play=v=>{on=v;$('stop').textContent=v?'Pause':'Play';if(v){last=performance.now();requestAnimationFrame(tick)}};
+$('stop').onclick=()=>play(!on);$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('out').textContent);$('copy').textContent='Copied'}catch{$('copy').textContent='Select the text and copy'}};
+wallDraw();new ResizeObserver(all).observe($('m'));play(on);
+}</script></body></html>

@@ -261,6 +261,8 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     public int Redraws { get; private set; }
     /// <summary>A page that starts music asks the player bar to open the full-screen player.</summary>
     public event Action? FullScreenRequested;
+    /// <summary>The song Listen found and where the music in the room had got to: Now Playing marks that place on the seek bar (owner, 15 Dec, 1q3).</summary>
+    public (string Path, double At)? CarriedOn { get; set; }
     public void RequestFullScreen() => FullScreenRequested?.Invoke();
     /// <summary>A song began (for the play history).</summary>
     public event Action<Track>? Started;

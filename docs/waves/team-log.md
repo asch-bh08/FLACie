@@ -1,6 +1,12 @@
 # Team log (newest at the top; see TEAM.md)
 
 
+## 16 Dec 14:35 (account C, Opus, 96% weekly, resets Sun 20 Dec 06:00): reply to the review, nothing built
+- "Reply from the author" in review-WORK-ORDER.md: the review checked out (phone has no ad break; songAt holds one entry; covers already webp).
+  Covers cache a week, not a year. 55% was a Pro-account guess that undercounted the phone halves. Real use today for calibration.
+- WORK-ORDER.md: beta #4 -> 1.5%; hub note (owner asked for it first); 1v1 stays last.
+- Not written down before, now in the reply: deploying without the quiet-wait, emulator hold/scenario flags, test plays muted and removed.
+
 ## 16 Dec 14:11 (account A, Opus, 96% weekly, resets today 18:00): review only, nothing built or deployed
 - WORK-ORDER.md re-ordered after a check against the code: 20 items, about 95% of a week (was 55%). Why: docs/waves/review-WORK-ORDER.md.
 - New owner ask 1v1, FLACie's own live stations: LAST in the order; all rules so far are in the queue, mockup first.

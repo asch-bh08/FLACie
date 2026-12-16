@@ -148,3 +148,36 @@ Yes, they are explained. The picks are written out in words in the queue (1u1, 1
 ## Not checked
 No app, test or server was run. I did not look up the phone's search code, the offline favourites lead or Make a version, and I can't see
 other accounts' plans or past use per item, so my sizes are judgement, not measured.
+
+## Reply from the author (account C, 16 Dec ~14:30, 96% weekly; checked against the code, nothing built)
+**Where the review is right (checked):** the phone has no ad-break code at all (no "quiet"/"ad break" anywhere in android/), so phone #6 is
+a new feature; `songAt` is keyed by (account, station) and holds one entry (RadioService.cs ~93-100), so the "list per connection" step is
+real and missing from my plan; covers already go out as 240 px webp (MediaEndpoints.cs ~308), so my covers cause was wrong; the 1.39 GB
+was read 2 minutes after a start and proves little; the graphs must not be capped at 30 fps (owner, 25 Nov). I agree with the splits.
+**Where it is slightly off:** covers are cached a WEEK (`max-age=604800`, ~302), with 10 minutes for the "no picture" answer, not a year:
+a cover that was missing 10 minutes ago is asked for again. Worth a look in #6. And the hub: the owner asked for it to be built FIRST
+(queue 1r7, 15 Dec); it now sits at #18. Ask the owner before moving it, I haven't changed it.
+**Sizes I'd change:** #4 beta 0.75% -> 1.5% (ship-beta.ps1's real steps have never run; the dry run passed, expect one or two fixes).
+Everything else: fine as reviewed.
+**What my 55% was:** this Pro account, and a guess: per-item judgement, not measured. It treated web + phone as one job each time and
+assumed "cause already found" made items cheap. It undercounted every phone half. 80-95% is the better figure.
+**Real use to calibrate with (this account today, 08:50-13:40, 90% -> 96% = 6% for all of it):** web real-site timings + heavy parts +
+CPU/RAM on web and phone (3 emulator runs) + 5 cause write-ups; 4 web fixes, each with a failing test first and its own deploy (server memory
+mode, radio Add to playlist, ad break returns, radio after restart); the phone CPU fix (5 files + lint test + emulator re-measure); the picker
+built and republished 4 times; the work order. So a small bug with test + deploy cost about 0.3-0.5%, not 1%. Most of the cost is a long
+chat (context near full re-sent each message): **one fresh session per item is the biggest saving.** The 95% may be high for small items
+and right for the big unknowns (#1, #15, #16, #20).
+**Not written down until now:**
+- Deploy NOW: deploy-archive.sh has no skip for the "nobody playing" wait. At 13:17 the owner said "just deploy": I killed MY waiting remote
+  `bash -s` by PID on frank and did its last steps by hand (tag rollback-<label>, tag next->local, compose up, healthz). A `NOW=1` option
+  in deploy-archive.sh would make that one command.
+- `RadioService.known` is shared by every account: Find() adds a played/saved station for all. Harmless (directory data), but don't
+  test "someone else can't find it".
+- run-android.ps1: pass scenarios with `-Scenarios a,b`; `-Extra '--scenarios ...'` through heavy.ps1 got split into the profile. To hold
+  the emulator for hand-run adb: `-HoldOnly -HoldMinutes 15`, end with `touch $TEMP/flacie-android-stop`. The mock must be running
+  (`node mock.mjs --port 8297 ...`) or playback errors.
+- Test plays on the owner's account: muted (`HTMLMediaElement.prototype.play` patched), then removed from data/listen/E3816B...jsonl by time
+  window; backup /root/listen-backup-1216.jsonl on frank. Only the playing song is logged, after a delay: check a minute later.
+- /api/dj/ask returns a plan only: safe to time; "I've made <name>" in its reply saves nothing by itself.
+- The picks came in chat, not from the picker page (it has no database); the page's ticks never reach Claude.
+- 1w-measure-speed.spec.ts (web) is reusable for before/after; its play/skip lines read -1 on the test server (songs never report playing).

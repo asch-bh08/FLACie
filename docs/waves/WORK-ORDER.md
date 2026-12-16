@@ -8,7 +8,7 @@ Model: O = Opus, S = Sonnet. Size = % of a week, a guess (reviewed on a Pro acco
 | 1 | Radio timing + "what's on" + drops, web (1, 2, 5; 1s7, 1u8, 1h4) | Keep a list of (seconds, name, kind) per connection, not just the latest name; adverts with an empty name are lost today; one 30 min listen covers all three, then fix the drops. Matching lyrics by sound (joining mid-song) is its own step | O | 9.5% |
 | 2 | Ad break: short name, DJ first (3; 1t0) | Starts on item 1's event | S | 1.5% |
 | 3 | Radio Info + half lyric line (4; 1s7b, 1u4) | Use the heard song | S | 1% |
-| 4 | Beta b149.83 with the phone CPU fix already committed (8) | First real ship-beta run: read its log; smoke 29/29 | S | 0.75% |
+| 4 | Beta b149.83 with the phone CPU fix already committed (8) | First real ship-beta run: read its log; smoke 29/29 | S | 1.5% |
 | 5 | Small bugs: KISS DANCE unreachable + "no results" while fetching (1q8, 1q3); the 4 failed DJ asks (13a); offline favourites dropping (1q9a) | Tests first | O | 4% |
 | 6 | Web speed: Radio directory + first Search, covers, slow skips (9; 1q4) | Covers are ALREADY small webp and cached: find the real cause first | O | 3.5% |
 | 7 | Web motion + Now Playing open speed (11, 9d; 1u1, 1u3, 1u7) | 1w-menu-place fails on the new browser: look first. Picks in docs/mockups-1216/index.html | O | 5.5% |
@@ -22,10 +22,10 @@ Model: O = Opus, S = Sonnet. Size = % of a week, a guess (reviewed on a Pro acco
 | 15 | DJ chained asks (13b; 1r2) | Agree 15-20 example sentences with the owner as the finish line | O | 7% |
 | 16 | Frequently played, then recommendations, then imports (14; 1r1) | Measure + spec first; imports need the owner's sign-ins | O | 9% |
 | 17 | The rest, one at a time (15): phone Info (1p3), offline quality (1q9b), Dust + graphs (1r4, 1r5: mockup first), Make a version (1r6), phone/web gaps, 1p8 phone | Not the Jam on phone: its own project | S/O | 16% |
-| 18 | Hub (1r7) + setup guide (1q2) | | S | 3% |
+| 18 | Hub (1r7) + setup guide (1q2) | The owner asked for the hub FIRST (1r7, 15 Dec): ask before leaving it here | S | 3% |
 | 19 | History wipe (1q8) | Force-push: full backup, no other account working, check releases and C:\wt worktrees | O | 1% |
 | 20 | FLACie's own live stations (1v1): LAST, owner 16 Dec | All rules are in queue 1v1. Mockup first; two stations on web to prove the sync; then DJ, ~50 stations, phone | O | 10% |
 
-Total about 95% of a week. Not sized: animations everywhere (1p7), phone testing to the web's level (1q8), smaller app/page size (1q4).
+Total about 96% of a week. One fresh session per item (not one long chat) is the biggest saving: see "Reply from the author". Not sized: animations everywhere (1p7), phone testing to the web's level (1q8), smaller app/page size (1q4).
 Quick look when passing: FLAC upgrade still swapping (1l7). Never b150.
 Standing rule until 18 Dec: web first, phone last (item 4 is a release of work already done).

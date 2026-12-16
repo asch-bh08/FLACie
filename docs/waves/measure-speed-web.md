@@ -47,3 +47,21 @@ with `adb shell am start -W` for cold start and logcat timings; that is prep ste
 | skip -> sound | 487, 487, 1700, 3103 (some songs slow: find which; likely big FLAC/Hi-Res start or a transcode) |
 SLOW LIST (web, to fix): covers (aim <150 ms: smaller sizes, cache headers, preload next), skips that take 1.7-3 s, first Search, Radio page,
 Home rebuild after some pages.
+
+## Heavy parts, real site, 16 Dec ~11:10 UTC (owner's account; DJ asks via /api/dj/ask return a plan only, nothing was played or saved)
+| Action | ms | Note |
+|---|---|---|
+| DJ ask "play some coldplay" | 2036 | slow |
+| DJ ask "play something chill" | 1079 | |
+| DJ ask "play my favourites shuffled" | 807 | WRONG: "I can't find shuffled in your library." |
+| DJ ask "make a playlist of upbeat 80s songs" | 1802 | WRONG: says "I've made Of Upbeat 80s Songs" (bad name; and the reply alone saves nothing) |
+| DJ ask "play songs like this one but faster" | 1579 | WRONG: "Sorry, I didn't catch that." |
+| DJ ask "queue my most played songs but not my favourites then shuffle" | 1000 | WRONG: "Can't find that one anywhere" (1r2) |
+| recommendations for Home (/api/recommend/home) | 318 | ok |
+| next-song recommendation | 181 | ok |
+| live radio directory (/api/radio/live) | 499 | slowish (feeds the Radio page's 0.7 s) |
+| scroll Songs / Favourites (frames) | 17 / 17 typical, worst 42 | smooth on the web (the phone is the janky one) |
+| open Now Playing (song playing) | 810 | slow (aim < 400) |
+| Now Playing tabs (Lyrics, Visualiser, Info, Up next) frames | 17 typical, worst 59 | smooth |
+| Make a version (remix) | not run | it makes a real file on frank; time it on the test server next |
+SLOW/BROKEN ADDS: DJ 1-2 s per ask and 4 of 6 everyday requests misunderstood (feeds 1r2); opening Now Playing 0.8 s; radio directory 0.5 s.

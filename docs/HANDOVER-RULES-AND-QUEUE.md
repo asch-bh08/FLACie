@@ -75,6 +75,7 @@ Read this first in every session, on either account. It is the one list. The det
 - Never invent owner quotes.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **1v8** (owner, 16 Dec ~21:32): "Yes okay to delete show me the mockups". So: [DECISION] OK to delete the old release builds in C:\FLACie-handoff (about 4 GB) and the leftover temp folders (about 6 GB); and show the chip mockup (sent 16 Dec)
 - [ ] **1v7** (owner, 16 Dec ~19:00): "im afk indefnaitly no qeusuton dont stop". So: the owner is away indefinitely: no questions, keep going through the work order without ending the turn; hub (1r7) first, then DJ.
 - [x] **1v6** [answered: it was not; built straight after, 19:30] (owner, 16 Dec ~18:59): "is the hbu been buitl?". So: has the hub (1r7) been built? They asked for it first on 15 Dec; it sat at row 18 of the work order.
 - [ ] **1v5** (owner, 16 Dec ~18:59): "5 hour limit rest back to nroiaml still 95% etu?". So: the 5-hour limit has reset, so back to normal pace (one item at a time); read as: run each 5-hour window to about 95%, then wait for the reset. Weekly stop stays 90% (their earlier words) unless they say 95% was meant for weekly; asked in the reply.

@@ -75,6 +75,7 @@ Read this first in every session, on either account. It is the one list. The det
 - Never invent owner quotes.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **1t6** (owner, 16 Dec ~11:15): "no i men acpu gpu ram etc usage". So: measure how heavy the app is on the device: CPU, GPU, RAM (and battery-ish) use, web (browser + server) and phone, idle / playing / Now Playing graphs / scrolling; add to the lighter-app list (1q4)
 - [ ] **1t5** (owner, 16 Dec ~11:09): "cant you test the heavy parts of the app aswwell". So: measure the heavy features too (DJ asks, making playlists/stations, big lists, Make a version, recommendations, Now Playing graphs), web and phone, and add them to the slow list
 - [ ] **1t4** (owner, 16 Dec ~11:07): "whats left that u can do". So: answered in chat: what this account (92% weekly, stop at 98%) can still do
 - [ ] **1t3** (owner, 16 Dec ~10:50): "yeah i mean like small thigns liek watictj pages or skippin songs or loading a song or laoding covers etc and yes test mobile". So: measure the small everyday actions on the real site: switching pages, skipping songs, loading a song, loading covers etc, and measure the phone app too

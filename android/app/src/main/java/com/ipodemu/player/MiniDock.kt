@@ -313,8 +313,9 @@ private fun PlayingBars(playing: Boolean, colour: Color, modifier: Modifier) {
     val still = !playing || !Tweaks.motion
     if (still) { StillBars(colour, modifier); return }
     // the bars only tick while they move: a paused song asked for a new frame sixty times a second for nothing
-    val tr = androidx.compose.animation.core.rememberInfiniteTransition(label = "bars")
-    val k by tr.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(1000, easing = androidx.compose.animation.core.LinearEasing)), label = "k")
+    // 12 steps a second by a timer: an infinite transition here redrew every page 60 times a second while a song played (owner, 16 Dec)
+    var k by remember { mutableStateOf(0f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { val t0 = System.nanoTime(); while (true) { k = ((System.nanoTime() - t0) / 1e9f) % 1f; kotlinx.coroutines.delay(83) } }
     Canvas(modifier) {
         val w = size.width / 5f
         for (i in 0 until 3) {

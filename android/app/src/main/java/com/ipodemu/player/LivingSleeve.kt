@@ -1368,13 +1368,12 @@ internal fun SleeveAura(p: SleevePalette, playing: Boolean, modifier: Modifier =
     val moving = playing && Tweaks.motion
     LaunchedEffect(moving) {
         if (!moving) return@LaunchedEffect
-        var last = 0L
+        // 20 steps a second by a timer: a frame loop here asked for 60 frames a second the whole time a song played (owner, 16 Dec)
+        var last = System.nanoTime()
         while (true) {
-            androidx.compose.runtime.withFrameNanos { now ->
-                if (last == 0L) last = now
-                val dt = (now - last) / 1e9f
-                if (dt >= 1f / 20f) { time.floatValue += minOf(dt, .1f) * 6f; last = now }
-            }
+            kotlinx.coroutines.delay(50)
+            val now = System.nanoTime()
+            time.floatValue += minOf((now - last) / 1e9f, .1f) * 6f; last = now
         }
     }
     Box(modifier.drawBehind {

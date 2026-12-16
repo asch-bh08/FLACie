@@ -734,10 +734,13 @@ fun EqualizerBars(modifier: Modifier = Modifier, playing: Boolean, color: Color)
         }
         return
     }
-    val t = rememberInfiniteTransition(label = "eq")
-    val a by t.animateFloat(0.25f, 1f, infiniteRepeatable(tween(520, easing = LinearEasing), RepeatMode.Reverse), label = "a")
-    val b by t.animateFloat(1f, 0.3f, infiniteRepeatable(tween(430, easing = LinearEasing), RepeatMode.Reverse), label = "b")
-    val c by t.animateFloat(0.4f, 0.95f, infiniteRepeatable(tween(610, easing = LinearEasing), RepeatMode.Reverse), label = "c")
+    // 12 steps a second by a timer (an infinite transition asked for 60 frames a second while playing: owner, 16 Dec, "heavy cpu")
+    var ph by remember { mutableStateOf(0f) }
+    LaunchedEffect(Unit) { val t0 = System.nanoTime(); while (true) { ph = (System.nanoTime() - t0) / 1e9f; kotlinx.coroutines.delay(83) } }
+    fun tri(p: Float, ms: Float) = (p * 1000f / ms % 2f).let { if (it > 1f) 2f - it else it }
+    val a = .25f + .75f * tri(ph, 520f)
+    val b = 1f - .7f * tri(ph, 430f)
+    val c = .4f + .55f * tri(ph, 610f)
     Canvas(modifier) {
         val bw = size.width / 5f
         val hs = if (playing) listOf(a, b, c) else listOf(.3f, .3f, .3f)

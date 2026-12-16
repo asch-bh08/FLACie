@@ -222,11 +222,12 @@ fun DjMicButton(size: Dp = 44.dp, tint: Color = Color.White, glass: Color = Colo
         onDismiss = { explaining = false },
     )
 
-    val pulse = rememberInfiniteTransition(label = "mic").animateFloat(1f, 1.12f, infiniteRepeatable(tween(600), RepeatMode.Reverse), label = "mic-pulse")
     val on = state == MicState.LISTENING
+    // the pulse exists only while listening (made always, it asked for a frame 60 times a second on every mic button: owner, 16 Dec)
+    val pulse: Float = if (on) rememberInfiniteTransition(label = "mic").animateFloat(1f, 1.12f, infiniteRepeatable(tween(600), RepeatMode.Reverse), label = "mic-pulse").value else 1f
     // lit (without the pulse) between turns of a conversation
     val lit2 = on || conversing
-    val visual = Modifier.size(size).scale(if (on) pulse.value else 1f).clip(CircleShape).background(if (lit2) lit.copy(alpha = .35f) else glass)
+    val visual = Modifier.size(size).scale(pulse).clip(CircleShape).background(if (lit2) lit.copy(alpha = .35f) else glass)
         .then(if (lit2) Modifier.border(2.dp, lit, CircleShape) else Modifier).focusRing(CircleShape)
     val action = Modifier
         .semantics {

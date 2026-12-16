@@ -80,8 +80,19 @@ fun CoverCarousel(items: List<CarouselItem>, label: String, right: Boolean = fal
         turn.animateTo(-(now + d).let { kotlin.math.round(it) } * step, androidx.compose.animation.core.spring(dampingRatio = .8f, stiffness = 300f))
     }
     // life while nobody touches it (owner: "feels very dead"): a slow sway of a few degrees
-    val sway by androidx.compose.animation.core.rememberInfiniteTransition(label = "sway").animateFloat(-3f, 3f,
-        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(4000, easing = androidx.compose.animation.core.FastOutSlowInEasing), androidx.compose.animation.core.RepeatMode.Reverse), label = "sway")
+    // stepped 15 times a second, and only while it can be seen with motion on (an infinite transition redrew Home 60 times a second for ever,
+    // even under Now Playing: owner, 16 Dec, "heavy cpu")
+    val swayNav = LocalPlayerNav.current
+    val swayLife = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
+    var sway by remember { mutableStateOf(0f) }
+    LaunchedEffect(Unit) {
+        val t0 = System.nanoTime()
+        while (true) {
+            val resting = !Tweaks.motion || swayNav?.nowPlaying == true || !swayLife.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
+            if (!resting) sway = 3f * kotlin.math.sin((System.nanoTime() - t0) / 1e9 * Math.PI / 4).toFloat()
+            kotlinx.coroutines.delay(if (resting) 400 else 66)
+        }
+    }
     var held by remember { mutableStateOf(false) }
     // sized from its own room, not the screen (an unfolded Fold laid Home out wider and half the covers fell outside)
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().semantics { contentDescription = label }) {

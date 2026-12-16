@@ -20,7 +20,7 @@ Model: O = Opus, S = Sonnet. Size = % of a week, a guess (reviewed on a Pro acco
 | 13 | Phone motion + search look (11d, 12b) | Same as web | O | 6% |
 | 14 | Second phone beta | Smoke 29/29 | S | 0.75% |
 | 15 | DJ chained asks (13b; 1r2) | **16 Dec 19:25: DONE on web, ships as chain (DjChain.cs, 20 sentences as the finish line; favourite, unfavourite and repeat are new steps); the phone has the same steps, in b149.84 (used under 2%)** | O | 7% |
-| 16 | Frequently played, then recommendations, then imports (14; 1r1) | Measure + spec first; imports need the owner's sign-ins | O | 9% |
+| 16 | Frequently played, then recommendations, then imports (14; 1r1) | **16 Dec 19:50: Frequently played + listening history work with the DJ, recommendations measured (measure-recommendations.md) and the queue engine fixed, DONE on web, ships as recs; left: the car sends no context (phone), taste imports (owner picks services), measure again after a week (used about 2%)** | O | 9% |
 | 17 | The rest, one at a time (15): phone Info (1p3), offline quality (1q9b), Dust + graphs (1r4, 1r5: mockup first), Make a version (1r6), phone/web gaps, 1p8 phone | Not the Jam on phone: its own project | S/O | 16% |
 | 18 | Hub (1r7) + setup guide (1q2) | **16 Dec 19:30: hub DONE, /hub.html on FLACie Web (server admins), ships as hub; left: setup guide (used under 1%)** | S | 3% |
 | 19 | History wipe (1q8) | Force-push: full backup, no other account working, check releases and C:\wt worktrees | O | 1% |

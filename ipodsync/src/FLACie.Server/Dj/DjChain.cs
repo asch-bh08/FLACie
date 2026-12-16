@@ -35,7 +35,7 @@ public sealed partial class DjAskEngine
     [GeneratedRegex(@"^(?:stop (?:repeating|looping)|(?:dont|do not|no) (?:repeat|loop)\w*|(?:turn )?(?:off )?repeat off|turn off repeat)(?: (?:it|this|them|the song))?$")] private static partial Regex RepeatOffRx();
     [GeneratedRegex(@"(?:\s+(?:and\s+)?(?:(?:all\s+)?shuffled|shuffling|on shuffle|on repeat|on a loop|on loop|repeating|looped|looping))+$")] private static partial Regex ModeTailRx();
     [GeneratedRegex(@"^(?:(half an?|an?|\d+|\w+)\s+(hours?|minutes?|mins?)(?:\s+worth)? of|(?:the |my )?(?:first |top |best )?(\d+|two|three|five|ten|fifteen|twenty|thirty|forty|fifty|a hundred)(?:\s+(?:songs|tracks))?(?:\s+(?:of|from|by))?)\s+(.+)$")] private static partial Regex HowManyRx();
-    [GeneratedRegex(@"^(?:(?:songs|tracks|music|stuff|the ones|ones|everything|anything) )?(?:(?:that )?ive|(?:that )?i(?: have)?) (?:just )?(?:played|listened to|heard|been playing|been listening to)(?: (today|yesterday|this week|recently|lately))?$|^(?:recently played|played recently|recent(?: songs)?|(?:listening )?history|last played)(?: songs| tracks)?$")] private static partial Regex HistoryRx();
+    [GeneratedRegex(@"^(?:(?:songs|tracks|music|stuff|the ones|ones|everything|anything|what) )?(?:(?:that )?ive|(?:that )?i(?: have)?) (?:just )?(?:played|listened to|heard|been playing|been listening to)(?: (today|yesterday|this week|recently|lately))?$|^(?:recently played|played recently|recent(?: songs)?|(?:listening )?history|last played)(?: songs| tracks)?$")] private static partial Regex HistoryRx();
 
     /// <summary>The songs the last chain was about, so "unfav" while one of them plays also takes it out of the playlist it went into, and "them" still means them.</summary>
     sealed record ChainSet(List<string> Paths, string Title, string? Playlist, DateTime At);
@@ -96,13 +96,15 @@ public sealed partial class DjAskEngine
             List<string> Of(IEnumerable<Track> ts) => ts.Where(Playable).Select(t => t.Path).Distinct().Take(500).ToList();
             var bare = Regex.Replace(w, @"^(?:my|the|our) ", "");
             if (Regex.IsMatch(bare, "^" + Favs + "$")) return (Of(u.Favourites), "Favourites");
-            if (Regex.IsMatch(bare, @"^(?:most|frequently|often) (?:played|listened(?: to)?)(?: songs| tracks| music| ones)?$|^top (?:songs|tracks)$|^(?:songs )?(?:that )?i play (?:the )?most$")) return (Of(u.MostPlayed(100)), "Most played");
+            if (Regex.IsMatch(bare, @"^(?:frequently|often) (?:played|listened(?: to)?)(?: songs| tracks| music| ones)?$")) return (Of(u.FrequentlyPlayed(100)), "Frequently played");
+            if (Regex.IsMatch(bare, @"^most (?:played|listened(?: to)?)(?: songs| tracks| music| ones)?$|^top (?:songs|tracks)$|^(?:songs )?(?:that )?i play (?:the )?most$")) return (Of(u.MostPlayed(100)), "Most played");
             if (Regex.IsMatch(bare, @"^(?:loved songs|songs i (?:like|love))$")) return (Of(Loved(u)), "Songs you love");
             if (Regex.IsMatch(bare, @"^(?:recently added|newest|latest|new)(?: songs| tracks| music| ones| downloads)?$|^(?:latest |recent |new )?downloads$")) return (Of(u.Songs.OrderByDescending(t => t.AddedMs).Take(50)), "Recently added");
             if (Regex.IsMatch(bare, @"^(?:never played|unplayed|unheard)(?: songs| tracks| ones)?$|^(?:songs|ones|music) ive never (?:played|heard)$|^(?:songs|ones|music) i havent (?:played|heard)(?: yet| before)?$"))
                 return (Of(u.Songs.Where(t => !u.Heard(t)).OrderBy(_ => Random.Shared.Next()).Take(100)), "Something new to you");
             if (HistoryRx().Match(bare) is { Success: true } hi)
             {
+                changed = true;   // only known here, so even on its own it is answered here
                 var day = now().Date; var from = hi.Groups[1].Value switch { "today" => day, "yesterday" => day.AddDays(-1), "this week" => day.AddDays(-7), _ => day.AddDays(-14) };
                 var until = hi.Groups[1].Value == "yesterday" ? day : DateTime.MaxValue;
                 return (Of(u.Listens.Where(e => e.Kind == ListenKind.Play && DateTimeOffset.FromUnixTimeMilliseconds(e.At).UtcDateTime is var at && at >= from && at < until)

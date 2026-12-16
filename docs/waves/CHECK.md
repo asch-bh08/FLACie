@@ -3,6 +3,8 @@ Read by the hub (/hub.html on FLACie Web, server admins). One line each, newest 
 Where: do (only the owner can), web, phone. Tick with [x] when the owner says it's fine; take old lines out.
 
 - [ ] **signin** do | Sign in to FLACie in the app's browser pane | Opens the 30-minute radio listen, real cover speed, slow skips and Home's loading. Say "signed in" when done.
+- [ ] **1r1** do | Which music services to take your taste from? | Spotify, YouTube Music, Last.fm or Apple Music. Write which ones; a file you export from them works too, with no sign-in.
+- [ ] **1r1b** web | Autoplay skips less | It now goes by songs you really play, not any song by an artist you play. Say if it still picks duds.
 - [ ] **1r2** web | Ask the DJ for several things at once | Try: "make a queue of my frequently played but not my favs, fav them all, make a playlist, auto name it, then play it shuffled on repeat". While one plays, say "unfav": it leaves your favourites and that playlist.
 - [ ] **1q3** web | Listen goes straight into Now Playing | Tap the wave button near music. Sure: Now Playing opens where the song had got to, with gold marks on the seek bar. Nothing found: it closes with a short message.
 - [ ] **1u3** web | Pull Now Playing down | It should shrink little by little with your finger, spring back if you let go early, and go into the bar past a third. Please try it in a real phone browser.

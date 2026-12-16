@@ -394,6 +394,8 @@ public interface IDjAskUser
     IReadOnlyList<Track> Favourites { get; }
     /// <summary>The songs played most, most first (only those played at all).</summary>
     IReadOnlyList<Track> MostPlayed(int take);
+    /// <summary>Home's "Frequently played": what they keep coming back to lately, most first.</summary>
+    IReadOnlyList<Track> FrequentlyPlayed(int take) => MostPlayed(take);
     /// <summary>Played (or skipped) at least once on this account.</summary>
     bool Heard(Track t);
     IReadOnlyList<Track> RecommendNext(IReadOnlyList<string> session, int n);
@@ -777,8 +779,9 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
             }
             case AskIntent.MostPlayed:
             {
-                var top = u.MostPlayed(100).Where(Playable).Select(t => t.Path).ToList();
-                return top.Count == 0 ? DjAskAnswer.Said("I don't know what you play most yet.") : new(DjAskDo.Play, "Your most played, coming up.", top, "Most played", Shuffle: true);
+                var often = text.Contains("frequent", StringComparison.OrdinalIgnoreCase);   // the row on Home by that name, not the count over the years
+                var top = (often ? u.FrequentlyPlayed(100) : u.MostPlayed(100)).Where(Playable).Select(t => t.Path).ToList();
+                return top.Count == 0 ? DjAskAnswer.Said("I don't know what you play most yet.") : new(DjAskDo.Play, "Your most played, coming up.", top, often ? "Frequently played" : "Most played", Shuffle: true);
             }
             case AskIntent.Unheard:
             {

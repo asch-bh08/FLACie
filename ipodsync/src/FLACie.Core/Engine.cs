@@ -9,18 +9,20 @@ public sealed record Pick(Track? Track, CatalogSong? New, double Score, string W
 public sealed record EngineOptions(int Take = 10, bool Explicit = true, double NewShare = 0.5, long Seed = 0, double RecentHours = 4, EngineWeights? Weights = null);
 
 /// <summary>How much each part of a song's score counts (see Engine). The defaults are the ones the real-listening replay (tools/receval) chose.
-/// [Heat] counts only for Home (nothing playing): what the person plays lately, so a month of the same songs shows first (owner, 12 Dec, queue 0y).</summary>
-public sealed record EngineWeights(double Fit = 0.35, double Love = 0.3, double Together = 0.9, double Scene = 0.1, double Era = 0.1, double Heat = 0.5);
+/// [Heat] is what the person plays lately, so on Home a month of the same songs shows first (owner, 12 Dec, queue 0y); [Stand] how far playing its artist
+/// and genre stands in for liking the song itself.</summary>
+public sealed record EngineWeights(double Fit = 0.35, double Love = 0.3, double Together = 0.9, double Scene = 0.1, double Era = 0.1, double Heat = 0.5, double Stand = 1);
 
 /// <summary>
 /// What plays next, and what fills Home. Each candidate gets
 ///   0.35 x fit (how close it feels to the last three songs, by vibe; its genre's scene and artist only stand in when there is no vibe to go on)
-/// + 0.30 x taste (how much this person loves the song or plays its artist; a best-known song of a played artist a little more)
+/// + 0.30 x taste (how much this person loves the song or plays its artist; a best-known song of a played artist a little more); in a queue 0.50 x how
+///   much they play the song itself, its artist not counting (see QueueWeights)
 /// + 0.90 x together (fans of the song playing also play it, or this person plays it near those songs themselves; raised from 0.25 on 9 Dec: replaying
 ///   the owner's own listening, the song really played next was in the top ten 41 times in 400 against 19, and 86 in 800 against 67 with no new-song share)
 /// + 0.10 x scene (the same genre tag, or a tag of the same scene: Indie Rock and Dance-Punk) + 0.10 x era (released near the songs playing)
 /// - 0.60 x penalty (skips, "less like this") - a little for a song heard in the last day.
-/// On Home (nothing playing) + 0.50 x heat (finished again and again lately, halving every 14 days) and a tenth of that for its artist's heat.
+/// + heat (finished again and again lately, halving every 14 days): 0.50 x on Home with a tenth of that for its artist's heat, 0.30 x in a queue.
 /// A song must feel close enough (fit 0.6 or more): a liked song may then cross genres (The Prodigy into David Guetta), but a song never heard also
 /// needs a tie to what is playing (its artist, a related artist, its scene, or this person playing it with those songs), so a stranger only comes in
 /// through something familiar. Then the rails: never a thumbs-down, never an explicit song when explicit is off, never a song heard in the last four
@@ -36,6 +38,10 @@ public static class Engine
     const double Gate = 0.6;
     /// <summary>The score's weights when the ask gives none.</summary>
     public static readonly EngineWeights Weights = new();
+    /// <summary>The same for a queue (something playing). Replaying how the owner's plays ended (16 Dec, queue 1r1: 1206 plays, 259 of them Autoplay's own
+    /// picks): having played the song itself told a finish from a skip best, and playing its artist or genre a lot told nothing, or the opposite, because
+    /// Autoplay then reached for songs of those artists the person had never wanted. So only the song's own plays count as liking it, and for more.</summary>
+    public static readonly EngineWeights QueueWeights = new(Love: 0.5, Heat: 0.3, Stand: 0);
     /// <summary>The soft costs of an artist again (see Blend; no hard caps since 5 Dec): per song by them already picked, and for coming right after
     /// them; an earned song (one the person loves or plays a lot that fits) pays only <see cref="EarnedShare"/> of each. Scores run about 0 to 1.</summary>
     public const double Repeat = 0.08, BackToBack = 0.12, EarnedShare = 0.15, ShareLift = 0.04;
@@ -62,7 +68,7 @@ public static class Engine
         DateTime utcNow, EngineOptions o)
     {
         var seed = session.Count > 0 ? session[^1] : null;
-        var w = o.Weights ?? Weights;
+        var w = o.Weights ?? (seed is null ? Weights : QueueWeights);
         var last = session.TakeLast(3).ToList();
         var lastKeys = last.Select(Matching.MatchKey).ToList();
         var lastArtists = last.Select(t => Matching.PrimaryArtist(t.Artist)).Where(a => a.Length > 0).Distinct().ToList();
@@ -119,13 +125,13 @@ public static class Engine
             var liked = taste.Likes(key); var heard = taste.Known(key) > 0;
             if (seed is not null && (fit < Gate || (!heard && !liked && !link))) continue;
             // one of the best-known songs of an artist this person plays gets a little more
-            var love = (liked ? 1 : Math.Max(taste.Love(key), tasteFit)) + (taste.IsHit(key) ? 0.2 : 0);
+            var love = (liked ? 1 : Math.Max(taste.Love(key), w.Stand * tasteFit)) + (taste.IsHit(key) ? 0.2 : 0);
             // fans of what is playing play it, this person plays it near those songs, or it sits on a playlist they play from with one of the last three
             var onList = false; foreach (var s in last) if (taste.SharesPlayedPlaylist(s, t)) { onList = true; break; }
             var together = relatedSongs.Contains(key) || onList ? 1
                 : Math.Max(coSong, Math.Max(relatedArtists.Contains(artist) ? 0.5 : 0, 0.6 * coArtist));
-            // on Home, played lately: the song itself, and its artist a little (a queue keeps the weights the replay chose)
-            var hot = seed is null ? w.Heat * (taste.Heat(key) + 0.2 * taste.ArtistHeat(artist)) : 0;
+            // played lately: the song itself, and on Home its artist a little
+            var hot = w.Heat * (taste.Heat(key) + (seed is null ? 0.2 * taste.ArtistHeat(artist) : 0));
             var score = w.Fit * fit + w.Love * love + w.Together * together + w.Scene * scene + w.Era * Era(t.Year) + (version ? 0.3 : 0) + hot
                 - 0.6 * taste.Penalty(key, artist) - (taste.PlayedWithin(key, nowMs, 24) ? 0.05 : 0) + rnd.NextDouble() * 0.01;
             cands.Add(new(t, null, artist, score, new(t.Artist, fit, love, liked, taste.ArtistFit(t) >= 0.5, together), !heard && !liked,

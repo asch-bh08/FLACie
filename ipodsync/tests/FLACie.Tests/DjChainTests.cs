@@ -111,6 +111,28 @@ public class DjChainTests
         Assert.Contains("flurble them into soup", a.Say);
     }
 
+    [Theory]
+    [InlineData("play my frequently played")]
+    [InlineData("play my frequently played songs and repeat it")]
+    public async Task Frequently_played_is_the_row_on_Home_not_the_all_time_count(string said)
+    {
+        var u = Person(); u.Often.AddRange(u.Library.Skip(20).Take(3));
+        var a = await new DjAskEngine().AnswerAsync(u, said, null, []);
+        Assert.Equal(u.Often.Select(t => t.Path), a.Paths);
+    }
+
+    [Fact]
+    public async Task What_they_listened_to_yesterday_can_be_played_again()
+    {
+        var u = Person(); var now = new DateTime(2026, 12, 16, 12, 0, 0, DateTimeKind.Utc);
+        void Heard(int song, double hoursAgo) => u.Log.Add(ListenEvent.Of(ListenKind.Play, u.Library[song], 200, 200) with { At = new DateTimeOffset(now.AddHours(-hoursAgo)).ToUnixTimeMilliseconds() });
+        Heard(1, 2); Heard(2, 20); Heard(3, 22); Heard(4, 60);
+        var e = new DjAskEngine(clock: () => now);
+        Assert.Equal(["/p/2", "/p/3"], (await e.AnswerAsync(u, "play what i listened to yesterday", null, [])).Paths);
+        Assert.Equal(["/p/1"], (await e.AnswerAsync(u, "shuffle the songs I played today", null, [])).Paths);
+        Assert.Equal(["/p/1", "/p/2", "/p/3", "/p/4"], (await e.AnswerAsync(u, "play my listening history without Queen", null, [])).Paths!.Concat(["/p/3"]).Order());
+    }
+
     [Fact]
     public async Task The_player_is_told_to_favourite_and_repeat()
     {

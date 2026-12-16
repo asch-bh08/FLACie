@@ -200,6 +200,8 @@ class PlayerNav {
     /** Where the bar (or the chip, or Home's card) that opened Now Playing was, in the root: the player grows out of it and shrinks back into it
      *  (owner, 13 Dec, motion pick 1B; openNowPlayingFrom). Kept between openings: the bar comes back to the same place. */
     var npFrom: androidx.compose.ui.geometry.Rect? = null
+    /** The bar itself, while it is on screen: where Now Playing goes when it is pulled down, wherever it was opened from. */
+    val npBar = Spot()
     /** A finger pulling Now Playing down: how far into the bar it is (0 open, 1 in the bar), and whether it is being pulled at all ([NpPull]). */
     var npPull by mutableFloatStateOf(0f)
     var npPulling by mutableStateOf(false)
@@ -459,10 +461,7 @@ fun PlayerHost(nav: PlayerNav) {
                 val firstPlays = remember { snap.plays }
                 LaunchedEffect(snap.plays) { if (snap.plays != firstPlays) app.ui.tuckMini(false) }
                 val docked = modern && MiniDock.docked(app.ui.miniTucked, app.ui.miniCoverOnly)
-                // (while the chip is pulled down the bar is out under the finger, docked or not)
-                val pulling = app.ui.miniPull
-                val showMini = snap.track != null && (!nav.nowPlaying || nav.npPulling) && (modern || nav.top != Screen.Home) && !LocalHardware.current && (!docked || pulling != null)
-                val cfgMini = androidx.compose.ui.platform.LocalConfiguration.current
+                val showMini = snap.track != null && (!nav.nowPlaying || nav.npPulling) && (modern || nav.top != Screen.Home) && !LocalHardware.current && (!modern || MiniDock.barShows(app.ui.miniTucked, app.ui.miniCoverOnly, nav.npPulling))
                 val miniState = remember { androidx.compose.animation.core.MutableTransitionState(false) }
                 // the bar folds down into the cover in the tabs (its ✕) and grows back out of it; otherwise it slides up and fades as before
                 val dockMove = remember { androidx.compose.runtime.mutableStateOf(false) }
@@ -475,7 +474,7 @@ fun PlayerHost(nav: PlayerNav) {
                 }
                 // toward the chip at the top right (it was the tab bar's middle)
                 val toDock = androidx.compose.ui.graphics.TransformOrigin(0.94f, -9f)
-                val enter = if (pulling != null || nav.npPulling) androidx.compose.animation.EnterTransition.None
+                val enter = if (nav.npPulling) androidx.compose.animation.EnterTransition.None
                     else if (npMove.value) androidx.compose.animation.fadeIn(tween(200, NpReveal.CLOSE_MS - 200))
                     else if (dockMove.value && Tweaks.motion) androidx.compose.animation.scaleIn(androidx.compose.animation.core.spring(0.62f, 420f), initialScale = .12f, transformOrigin = toDock) + androidx.compose.animation.fadeIn(tween(140))
                     else slideInVertically(androidx.compose.animation.core.spring(0.8f, 380f)) { it } + androidx.compose.animation.fadeIn(tween(160))
@@ -483,15 +482,7 @@ fun PlayerHost(nav: PlayerNav) {
                     else if (dockMove.value && Tweaks.motion) androidx.compose.animation.scaleOut(tween(260, easing = androidx.compose.animation.core.FastOutLinearInEasing), targetScale = .1f, transformOrigin = toDock) + fadeOut(tween(220, 60))
                     else fadeOut(tween(160))
                 // the bar slides up from the bottom the first time a song starts (and when coming back from the full player); it fades out as the full player opens, the cover flies on
-                AnimatedVisibility(miniState, enter = enter, exit = if (pulling != null) fadeOut(tween(1)) else exit, modifier = Modifier.graphicsLayer {
-                    // pulled out of the chip: its top under the finger, in the middle, growing to its full size as it comes down to its place
-                    val p = app.ui.miniPull ?: return@graphicsLayer
-                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 0f)
-                    val far = with(density) { (cfgMini.screenHeightDp.dp - 220.dp).coerceAtLeast(160.dp).toPx() }
-                    translationY = -far * (1f - p)
-                    val g = .55f + .45f * p; scaleX = g; scaleY = g
-                    alpha = (.25f + p * 2f).coerceAtMost(1f)
-                }) {
+                AnimatedVisibility(miniState, enter = enter, exit = exit) {
                     androidx.compose.runtime.CompositionLocalProvider(LocalSharedCover provides SharedCoverScope(sharedLayout, this)) { snap.track?.let { MiniPlayer(snap, nav) } }
                 }
             }
@@ -508,7 +499,7 @@ fun PlayerHost(nav: PlayerNav) {
             { it },
             enter = androidx.compose.animation.EnterTransition.None,
             exit = androidx.compose.animation.ExitTransition.None,
-        ) { Box(Modifier.npReveal(npP, { nav.npPull }) { nav.npFrom }.graphicsLayer { translationX = backDrag }.focusProperties { canFocus = nav.sheet == null && nav.nameDialog == null }) {
+        ) { Box(Modifier.npReveal(npP, { nav.npPull }) { if (nav.npPulling) nav.npBar.rect() ?: nav.npFrom else nav.npFrom }.graphicsLayer { translationX = backDrag }.focusProperties { canFocus = nav.sheet == null && nav.nameDialog == null }) {
             androidx.compose.runtime.CompositionLocalProvider(LocalPlayerNav provides nav, LocalSharedCover provides SharedCoverScope(sharedLayout, this@AnimatedVisibility)) { NowPlayingScreen(snap, nav) }
         } }
         // the full-screen player draws its menus in design I itself (LivingSleeve.DesignSheet)

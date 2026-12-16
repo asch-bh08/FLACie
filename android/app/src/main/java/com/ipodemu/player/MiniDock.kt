@@ -35,7 +35,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -59,6 +58,9 @@ import kotlinx.coroutines.launch
  *  is picked or the app starts again; Settings can keep it the cover always. */
 object MiniDock {
     fun docked(tucked: Boolean, coverOnly: Boolean): Boolean = tucked || coverOnly
+
+    /** Whether the bar is out: a tucked one comes out under Now Playing while that is pulled down, which then lands in it (owner, 16 Dec). */
+    fun barShows(tucked: Boolean, coverOnly: Boolean, pulling: Boolean): Boolean = !docked(tucked, coverOnly) || (pulling && !coverOnly)
 
     /** What a drag on the cover in the tabs does, from how far it went (dp): sideways skips, up brings the bar back. */
     enum class Fling { NONE, NEXT, PREVIOUS, BAR }
@@ -232,36 +234,8 @@ fun NowChip(snap: PlayerSnap, nav: PlayerNav?, modifier: Modifier = Modifier) {
     val frac = if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
     // Now Playing grows out of the chip too (owner, 13 Dec, motion pick 1B)
     val here = rememberSpot()
-    // pull the chip down and the bar itself comes out under the finger (owner, 13 Dec: "I also want to be able to drag the now playing back";
-    // 15 Dec, the chip sliding down one side then the bar springing out of the corner: "it snaps ike down one side wierdlry"): the chip fades,
-    // the bar (PlayerUi, [UiState.miniPull]) follows the finger down in the middle, growing to its size; let go past a third of the way, or
-    // flick, and it settles into its place, else it goes back up into the chip. A tap and a hold stay the chip's own
-    val pull = remember { androidx.compose.animation.core.Animatable(0f) }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    // how far the bar sits below the chip: the screen less the chip's row at the top and the bar with the tabs under it
-    val room = with(density) { (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp - 220.dp).coerceAtLeast(160.dp).toPx() }
+    // only tapped or held: Now Playing pulled down is what brings the bar back (owner, 16 Dec: "Only tap the chip"; it was the chip that was pulled)
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.height(40.dp)
-        .graphicsLayer { alpha = 1f - (pull.value / 40.dp.toPx()).coerceIn(0f, 1f) }
-        .pointerInput(Unit) {
-            val tracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
-            detectVerticalDragGestures(
-                onDragStart = { tracker.resetTracking() },
-                onVerticalDrag = { ch, dy -> tracker.addPosition(ch.uptimeMillis, ch.position); ch.consume(); scope.launch { pull.snapTo((pull.value + dy).coerceIn(0f, room)); app.ui.miniPull = pull.value / room } },
-                onDragEnd = {
-                    val back = pull.value > room / 3 || (tracker.calculateVelocity().y > 1200f && pull.value > 24.dp.toPx())
-                    if (back) scope.launch {
-                        // down into its place with a small bounce (owner, 16 Dec, 1u7, pick A), then it's out for real
-                        pull.animateTo(room, androidx.compose.animation.core.tween(420, easing = androidx.compose.animation.core.CubicBezierEasing(.34f, 1.56f, .64f, 1f))) { app.ui.miniPull = value / room }
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress); app.ui.tuckMini(false); app.ui.miniPull = null; pull.snapTo(0f)
-                    } else scope.launch {
-                        // back up into the chip
-                        pull.animateTo(0f, androidx.compose.animation.core.tween(220)) { app.ui.miniPull = value / room }
-                        app.ui.miniPull = null
-                    }
-                },
-                onDragCancel = { scope.launch { pull.animateTo(0f); app.ui.miniPull = null } })
-        }
         .spot(here).clip(RoundedCornerShape(20.dp))
         .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(tone, Palette.surface)))
         .drawWithContent { drawContent(); drawRoundRect(main, cornerRadius = androidx.compose.ui.geometry.CornerRadius(20.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx())) }

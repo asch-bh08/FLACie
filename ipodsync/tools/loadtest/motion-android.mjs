@@ -88,6 +88,21 @@ finger('MOVE', 540, 2101); finger('UP', 540, 2101); await sleep(2500);
 tapAt(420, bar.cy); check('it opens again', !!await waitUi(isNp, 8000, 700)); await sleep(1500); snapAt('7-open-again');
 key('KEYCODE_BACK'); await sleep(2500);
 
+// the bar tucked away: the chip is only tapped, and Now Playing pulled down is the bar again (owner, 16 Dec, 1w1)
+swipeAway(bar); await sleep(2500);
+{ const u = await dumpSure(); const chip = cover(u);
+  check('swiped away: the chip', !!chip && !hideBtn(u)); snapAt('7b-the-chip');
+  if (chip) {
+    finger('DOWN', chip.cx, chip.cy); for (const d of [60, 200, 500, 900]) finger('MOVE', chip.cx, chip.cy + d);
+    await sleep(400); snapAt('7c-chip-dragged'); finger('UP', chip.cx, chip.cy + 900); await sleep(1500);
+    const v = await dumpSure(); check('dragging the chip does nothing', !isNp(v) && !hideBtn(v) && !!cover(v));
+    tapAt(chip.cx, chip.cy); check('a tap on the chip opens Now Playing', !!await waitUi(isNp, 8000, 700)); await sleep(1500);
+    finger('DOWN', 540, 700); for (const y of [760, 900, 1100, 1300, 1500]) finger('MOVE', 540, y);
+    await sleep(500); snapAt('7d-pulled-from-the-chip');
+    for (const y of [1700, 1900, 2001]) finger('MOVE', 540, y); finger('UP', 540, 2001); await sleep(2500);
+    const w = await dumpSure(); check('pulled down: the bar is back', !isNp(w) && !!hideBtn(w) && !cover(w)); snapAt('7e-the-bar-again');
+  } }
+
 // menus, slowed down so they can be caught half out
 sh('settings put global animator_duration_scale 10'); await sleep(1500);
 const half = async (name, open) => { open(); await sleep(300); for (const k of ['a', 'b', 'c']) snapAt(`${name}-half-${k}`); await sleep(5500); snapAt(name + '-out'); key('KEYCODE_BACK'); await sleep(900); snapAt(name + '-rolling-up'); await sleep(3500); };

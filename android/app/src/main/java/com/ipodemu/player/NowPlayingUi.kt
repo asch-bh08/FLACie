@@ -74,7 +74,7 @@ fun MiniPlayer(snap: PlayerSnap, nav: PlayerNav) {
     // Now Playing grows out of this bar (owner, 13 Dec, motion pick 1B)
     val here = rememberSpot()
     Box(
-        Modifier.fillMaxWidth().navigationBarsPadding().height(fit.height.dp).spot(here)
+        Modifier.fillMaxWidth().navigationBarsPadding().height(fit.height.dp).spot(here).spot(nav.npBar)
             .background(Brush.verticalGradient(listOf(Color(0x40FFFFFF), Color(0x1AFFFFFF))))
             .trackSwipe({ app.player.prev() }, { app.player.next() })
             .clickable { nav.openNowPlayingFrom(here) }
@@ -164,12 +164,13 @@ fun NowPlayingScreen(snap: PlayerSnap, nav: PlayerNav) {
                 fun letGo(v: Float) {
                     val from = NpPull.at(dragged, size.height.toFloat()); dragged = 0f
                     val into = NpPull.goes(from, v)
-                    if (!Tweaks.motion) { if (into) nav.nowPlaying = false; return }
+                    // it lands as the bar, also when the bar was tucked away in the chip (owner, 16 Dec)
+                    if (!Tweaks.motion) { if (into) { app.ui.tuckMini(false); nav.nowPlaying = false }; return }
                     if (!nav.npPulling) return
                     scope.launch {
                         androidx.compose.animation.core.animate(from, if (into) 1f else 0f, animationSpec = tween(NpPull.MS, easing = { NpPull.bounce(it) })) { p, _ -> nav.npPull = p.coerceAtLeast(0f) }
                         // (in the bar: the player goes without playing its own close again, and the pull is cleared once it has gone, AppRoot)
-                        if (into) nav.nowPlaying = false else { nav.npPull = 0f; nav.npPulling = false }
+                        if (into) { app.ui.tuckMini(false); nav.nowPlaying = false } else { nav.npPull = 0f; nav.npPulling = false }
                     }
                 }
                 detectVerticalDragGestures(
@@ -430,7 +431,7 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
     // Now Playing grows out of this bar (owner, 13 Dec, motion pick 1B)
     val here = rememberSpot()
     Box(
-        Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = if (short) 4.dp else 6.dp, bottom = if (short) 4.dp else 10.dp).height(fit.height.dp).spot(here)
+        Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = if (short) 4.dp else 6.dp, bottom = if (short) 4.dp else 10.dp).height(fit.height.dp).spot(here).spot(nav.npBar)
             .graphicsLayer {
                 translationX = swipeX.value
                 val f = (kotlin.math.abs(swipeX.value) / barW).coerceIn(0f, 1f)

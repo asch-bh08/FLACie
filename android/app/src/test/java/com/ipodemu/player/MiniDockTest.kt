@@ -44,4 +44,13 @@ class ChipFitTest {
         org.junit.Assert.assertEquals(ChipFit.MIN, ChipFit.chipWidth(300f, 290f), .01f)
         org.junit.Assert.assertTrue(ChipFit.chipWidth(300f, 200f) >= ChipFit.WORDS)
     }
+
+    // owner, 16 Dec: "Only tap the chip to open the nowplayong nice animation , then pull it down to move it back to a now playing bar"
+    @Test fun the_tucked_bar_is_out_again_while_Now_Playing_is_pulled_down() {
+        org.junit.Assert.assertTrue(MiniDock.barShows(tucked = true, coverOnly = false, pulling = true))
+        org.junit.Assert.assertFalse(MiniDock.barShows(tucked = true, coverOnly = false, pulling = false))
+        org.junit.Assert.assertTrue(MiniDock.barShows(tucked = false, coverOnly = false, pulling = false))
+        // "Player at the top" is on: there is no bar, the player goes back into the chip
+        org.junit.Assert.assertFalse(MiniDock.barShows(tucked = true, coverOnly = true, pulling = true))
+    }
 }

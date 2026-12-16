@@ -147,9 +147,11 @@
   // the bar is there as it lands. No bar on screen: the old slide down
   // the player's own box drawn [p] of the way to the bar's: 0 the whole screen, 1 the bar
   const into = (b, W, H, p) => `translate(${(b.left + b.width / 2 - W / 2) * p}px, ${(b.top + b.height / 2 - H / 2) * p}px) scale(${1 + (b.width / W - 1) * p}, ${1 + (b.height / H - 1) * p})`;
+  // (the bar tucked away at the top: the song's chip there is where the player came from and goes back to)
+  const npHome = () => document.querySelector(".player.docked") ? document.querySelector(".top-chip") : document.querySelector(".player .bar") || document.querySelector(".player");
   const npFold = () => {
     if (!on()) return;
-    const bar = document.querySelector(".player .bar") || document.querySelector(".player");
+    const bar = npHome();
     if (!visible(bar)) return;
     const np = document.querySelector(".np"), r = bar.getBoundingClientRect();
     root.classList.add("np-into"); setTimeout(() => root.classList.remove("np-into"), 600);
@@ -219,7 +221,7 @@
   };
   const pullStart = (t, x, y) => {
     const np = t.closest?.(".np.ls:not(.closing)");
-    if (!np || !on() || pull || t.closest(NO_PULL)) return;
+    if (!np || !on() || pull || t.closest(NO_PULL) || document.querySelector(".player.docked")) return;
     pull = { np, x, y, p: 0, live: false, at: performance.now() };
   };
   const pullMove = (x, y, e) => {

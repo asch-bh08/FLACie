@@ -650,6 +650,12 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         override fun createPlaylist(name: String, list: List<Track>) = edits().create(name, list.map { it.path })
         override fun renamePlaylist(name: String, to: String) = edits().rename(name, to)
         override fun ask(question: String) { askedQuestion = question }
+        // by path, so a hundred hearts don't bring up a hundred messages: the DJ says it once
+        override fun favourite(list: List<Track>, on: Boolean) {
+            val ud = App.of(ctx).userData
+            for (t in list) if (ud.isFavorite(t) != on) ud.flipFavoriteQuietly(t)
+        }
+        override fun setRepeat(mode: String) { prefs.repeat = when (mode) { "one" -> RepeatCycle.ONE; "off" -> RepeatCycle.OFF; else -> RepeatCycle.ALL }; applyModes() }
         override fun setShuffle(on: Boolean) { if (prefs.shuffle != on) { prefs.shuffle = on; applyModes() } }
         override fun reshuffle(fromStart: Boolean) = this@PlayerController.reshuffle(fromStart)
     }

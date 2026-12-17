@@ -1,0 +1,29 @@
+@inherits UserComponent
+@implements IDisposable
+@using FLACie.Core
+@* On a live station (owner, queue 1w2: "now playing normal song ... but obvs with twh skip request and who's listing"): under the song's name, who is
+   listening, and private or with everyone; while a request of yours waits, who it waits for and when you may go ahead *@
+@if (St.Now is { } n)
+{
+    <div class="st-strip" data-testid="station-strip">
+        <span class="st-who"><Icon Name="@(n.Private ? "shield" : "jam")" Size="18" />@Who(n)</span>
+        <button type="button" class="k-btn-sm" @onclick="() => St.SetPrivateAsync(!n.Private)" title="@(n.Private ? "Go back to the station everyone shares" : "Your own copy: nobody sees you, and your skips only move yours")">@(n.Private ? "Join everyone" : "Go private")</button>
+        @if (n.Ask is { } a && St.Mine(a))
+        {
+            <span class="st-wait" role="status">@(a.Waiting.Count > 0 ? "Waiting for " + Names(a.Waiting) : "Asked") · @a.Yes of @a.Needed</span>
+            @if (St.OverrideIn is var left and >= 0)
+            {
+                <button type="button" class="k-btn-sm primary" disabled="@(left > 0)" @onclick="St.Override">@(left > 0 ? $"{(a.Kind == "skip" ? "Skip" : "Do it")} anyway in {left} s" : a.Kind == "skip" ? "Skip anyway" : "Do it anyway")</button>
+            }
+        }
+    </div>
+}
+@code {
+    protected override bool FollowsTime => true;
+    StationPlayer St => StationPlayer.For(Player);
+    void Again() => InvokeAsync(StateHasChanged);
+    protected override async Task OnInitializedAsync() { await base.OnInitializedAsync(); St.Changed += Again; }
+    public override void Dispose() { St.Changed -= Again; base.Dispose(); }
+    public static string Names(IReadOnlyList<string> p) => p.Count <= 1 ? p.FirstOrDefault() ?? "" : string.Join(", ", p.Take(p.Count - 1)) + " and " + p[^1];
+    string Who(StationNow n) => n.Private ? "Private, just you" : St.Paused ? "Paused. The station plays on" : n.People.Count <= 1 ? "Just you listening" : Names(n.People) + " listening";
+}

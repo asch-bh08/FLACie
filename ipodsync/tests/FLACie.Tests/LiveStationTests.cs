@@ -48,7 +48,8 @@ public class LiveStationTests
         var s = Station(); s.Beat("a", "Ash", T0); s.Beat("b", "Sam", T0);
         var ask = s.Skip("a", "Ash", T0 + 1_000).Ask!;
         Assert.False(ask.CanOverride); Assert.Equal(-1, ask.OverrideInS);   // not reached yet: no countdown
-        s.Beat("b", "Sam", T0 + 6_000);                                      // reached now
+        s.Beat("b", "Sam", T0 + 5_000); Assert.Equal(-1, s.Look("a", T0 + 5_000).Ask!.OverrideInS);   // heard from, but the request is not on its screen
+        s.Beat("b", "Sam", T0 + 6_000, ask.Id);                              // it is now
         Assert.Equal(20, s.Beat("a", "Ash", T0 + 6_000).Ask!.OverrideInS);
         s.Beat("b", "Sam", T0 + 16_000);
         var still = s.Override("a", ask.Id, T0 + 25_000); Assert.NotNull(still.Ask);
@@ -109,5 +110,14 @@ public class LiveStationTests
         Assert.All(songs, t => Assert.Equal("Country", t.Genre)); Assert.Equal(songs, StationSongs.Songs(back, Enumerable.Reverse(lib).ToList()));
         for (var i = 1; i < songs.Count / 2; i++) Assert.NotEqual(songs[i - 1].Artist, songs[i].Artist);
         Assert.Empty(StationSongs.For(Lib(5)));
+    }
+
+    [Fact]
+    public void Everyone_is_told_at_once_when_a_vote_moves_the_station()
+    {
+        var s = Station(); s.Beat("a", "Ash", T0); s.Beat("b", "Sam", T0); var told = 0; s.Moved += () => told++;
+        s.Beat("a", "Ash", T0 + 500); Assert.Equal(0, told);
+        var ask = s.Skip("a", "Ash", T0 + 1_000).Ask!; Assert.Equal(1, told);
+        s.Answer("b", ask.Id, true, T0 + 2_000); Assert.Equal(2, told);
     }
 }

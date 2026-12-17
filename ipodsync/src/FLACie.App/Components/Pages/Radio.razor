@@ -43,6 +43,15 @@
     }
     else
     {
+        @* FLACie's own live stations (owner, 16 Dec, 1v1): the ones people are on first, then the first of the fifty *@
+        @if (own is { Count: > 0 })
+        {
+            <section class="radio-sec" aria-label="Live stations">
+                <div class="radio-sec-head"><h2 class="k-h2 radio-up">Live stations</h2><a class="k-btn-sm" href="/stations">See all @own.Count</a></div>
+                <p class="radio-sub">Your library, always on. Everyone hears the same second.</p>
+                <div class="st-row">@foreach (var d in own.Take(12)) { <StationTile @key="d.Id" Def="d" /> }</div>
+            </section>
+        }
         @* (owner, 13 Dec: "like a radio ... change station, have saved ones") *@
         @if (saved.Count > 0)
         {
@@ -129,6 +138,14 @@
 @code {
     [Inject] IJSRuntime Js { get; set; } = default!;
     [Inject] NavigationManager Nav { get; set; } = default!;
+    IReadOnlyList<StationDef>? own; int ownFor = -1;
+    async Task FindOwnAsync()
+    {
+        if (Session is null || Session.Loading || !AppHost.Server || ownFor == Lib.Songs.Count) return;
+        ownFor = Lib.Songs.Count; var (server, lib) = (StationPlayer.ServerOf(Session), Lib);
+        own = await Task.Run(() => { var all = StationPlayer.Stations.All(server, lib); return all.OrderByDescending(d => StationPlayer.Stations.Get(server, lib, d.Id, StationPlayer.Clock())?.Listening(StationPlayer.Clock()) ?? 0).ToList(); });
+        StateHasChanged();
+    }
     string country = "", tag = "", find = "";
     IReadOnlyList<LiveRadio.Station>? live;
     int shown = 30;
@@ -161,6 +178,7 @@
 
     protected override async Task OnAfterRenderAsync(bool first)
     {
+        await FindOwnAsync();
         if (!first || located) return;
         located = true;
         try { AppHost.Radio?.Warm(Session, Lib, Seeds().Select(x => x.Query)); } catch (Exception) { }

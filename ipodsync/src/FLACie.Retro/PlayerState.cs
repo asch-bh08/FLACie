@@ -270,6 +270,9 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     public event Action<Track>? Looped;
     public IPlayInterceptor? Interceptor { get; set; }
     public Action? OnAutoAdvance { get; set; }
+    /// <summary>A live station is on (StationPlayer): it has its own DJ, and no songs are added after it.</summary>
+    public bool OnStation { get; set; }
+    public void NameContext(string name) { Context = name; Changed?.Invoke(); }
     DotNetObjectReference<PlayerState>? self;
     List<int> order = [];
     /// <summary>The play order (play position → queue position): the queue as it will actually play, shuffle included.</summary>
@@ -920,7 +923,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     public string? ContextId { get; private set; }
     /// <summary>The DJ speaks on this queue, by the switches in their order (this queue, the playlist, On/Off with this device's tick).</summary>
     // live radio has its own presenters: the DJ never talks over a station (owner, 13 Dec: "fix it all")
-    public bool DjOn => !(Current is { } liveNow && FLACie.Core.LiveRadio.IsLive(liveNow)) && dj is not null && session is not null && DjRules.EffectiveOn(dj.Settings(session), DjSurface, ContextId, QueueDj);
+    public bool DjOn => !OnStation && !(Current is { } liveNow && FLACie.Core.LiveRadio.IsLive(liveNow)) && dj is not null && session is not null && DjRules.EffectiveOn(dj.Settings(session), DjSurface, ContextId, QueueDj);
 
     /// <summary>The DJ panel is showing (the DJ button in the player bar and Now Playing opens it; it holds the on/off switch and every DJ setting).</summary>
     /// <summary>The player bar was closed with its ✕: the song is a cover in the tab bar until another song is picked or the page is opened again (not saved).</summary>

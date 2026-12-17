@@ -1,0 +1,21 @@
+@* A live station's own picture (owner's pick, 16 Dec: "A. Big tiles"): two colours and a shape of its own, its name big at the foot *@
+<span class="st-face" style="--st-a:@Colours[Look % 10].A">
+    <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        @{ var b = Colours[Look % 10].B; }
+        @switch (Look % 5)
+        {
+            case 0: <circle cx="74" cy="26" r="30" fill="@b" /> break;
+            case 1: <path d="M-5 70Q25 30 50 55T105 35V-5H-5Z" fill="@b" /> break;
+            case 2: <path d="M0 0H100L0 78Z" fill="@b" /> break;
+            case 3: @for (var i = 0; i < 4; i++) { var up = i % 3 * 11; <rect x="@(8 + i * 22)" y="@(30 - up)" width="15" height="@(28 + up)" rx="4" fill="@b" /> } break;
+            default: <g fill="none" stroke="@b" stroke-width="7"><circle cx="50" cy="20" r="14" /><circle cx="50" cy="20" r="30" /><circle cx="50" cy="20" r="46" /></g> break;
+        }
+        <rect y="55" width="100" height="45" fill="@Colours[Look % 10].A" opacity=".86" />
+    </svg>
+    <b>@Name</b>
+</span>
+@code {
+    [Parameter] public int Look { get; set; }
+    [Parameter] public string Name { get; set; } = "";
+    static readonly (string A, string B)[] Colours = [("#b3303f", "#f08a4b"), ("#1f5d8c", "#63c7d6"), ("#5b3a9e", "#e07ac0"), ("#96570f", "#f2bd4d"), ("#1d6b52", "#8fd19a"), ("#7d2c4a", "#e8693c"), ("#2b3f8f", "#8fa4ff"), ("#8a2f7d", "#ff9fb0"), ("#37515a", "#b9d3cf"), ("#6d3b1f", "#e6b07a")];
+}

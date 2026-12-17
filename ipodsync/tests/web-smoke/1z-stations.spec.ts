@@ -75,3 +75,25 @@ test('two listeners: the same second, a vote to skip, then a private copy', asyn
   // playing a song leaves the station
   await a.goto('/songs'); await a.waitForTimeout(1500); await a.locator('.track-main').first().click(); await expect(a.locator('.player .bar-live')).toHaveCount(0);
 });
+
+test('the phone joins the same station over the server: same song, held beat answered by a vote, private copy', async ({ request }) => {
+  const h = { 'X-Emby-Token': 'mock-token' }, at = (id: string, act: string, q: Record<string, string>) => request.post(`/api/stations/${id}/${act}?${new URLSearchParams(q)}`, { headers: h }).then((r) => { expect(r.status()).toBe(200); return r.json(); });
+  expect((await request.get('/api/stations')).status()).toBe(401);
+  let all: any[] = []; await expect.poll(async () => (all = await (await request.get('/api/stations', { headers: h })).json()).length, { timeout: 30_000 }).toBeGreaterThan(5);
+  const id = all[2].id; expect(all[2]).toMatchObject({ name: expect.any(String), shelf: expect.any(String), title: expect.any(String) });
+  const a = await at(id, 'beat', { p: 'one' }), b = await at(id, 'beat', { p: 'two' });
+  expect(b.song.id).toBe(a.song.id); expect(b.people.length).toBe(2); expect(b.next.length).toBeGreaterThan(3);
+  // the second phone waits for news; the first asks to skip: the wait ends at once with the request, which then counts as having reached it
+  const t0 = Date.now(), held = at(id, 'beat', { p: 'two', turn: String(b.turn), shown: '0' });
+  await new Promise((r) => setTimeout(r, 500)); const asked = await at(id, 'skip', { p: 'one' }); expect(asked.ask).toMatchObject({ mine: true, needed: 2, overrideIn: -1 });
+  const news = await held; expect(Date.now() - t0).toBeLessThan(2500); expect(news.ask).toMatchObject({ mine: false, kind: 'skip' });
+  const seen = at(id, 'beat', { p: 'two', turn: String(b.turn), shown: String(news.ask.id) }); await new Promise((r) => setTimeout(r, 300));
+  expect((await at(id, 'beat', { p: 'one', turn: String(a.turn), shown: '0' })).ask.overrideIn).toBe(20);
+  const after = await at(id, 'answer', { p: 'two', ask: String(news.ask.id), yes: 'true' }); await seen;
+  expect(after.turn).toBe(a.turn + 1); expect(after.song.id).toBe(a.next[0].id);
+  const mine = await at(id, 'beat', { p: 'two', alone: 'true' }); expect(mine).toMatchObject({ alone: true, people: ['You'], song: { id: after.song.id } });
+  const skipped = await at(id, 'skip', { p: 'two', alone: 'true' }); expect(skipped.song.id).not.toBe(after.song.id);
+  expect((await at(id, 'look', { p: 'three' })).song.id).toBe(after.song.id);
+  expect((await at(id, 'ask', { p: 'one', words: 'add Nothing Like This' })).say).toContain("can't find");
+  expect(await at(id, 'ask', { p: 'one', words: 'what is the weather' })).toMatchObject({ understood: false });
+});

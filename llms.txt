@@ -45,7 +45,7 @@ Beside it, save as `docker-compose.yml`:
         environment:
           FLACIE_JELLYFIN_URL: "${JELLYFIN_URL:?write JELLYFIN_URL=http://your-jellyfin:8096 in a file named .env beside this one}"
 
-Then `docker compose up -d`. Check: `curl http://localhost:8080/healthz` answers `ok`.
+Then `docker compose up -d`. Give it up to a minute, then check: `curl http://localhost:8080/healthz` answers `"ok"`.
 
 - It refuses to start until the address is in `.env`: without one, strangers could point this server at any address.
 - No Jellyfin, only a NAS: take the `FLACIE_JELLYFIN_URL` line out and set `FLACIE_ALLOW_NAS_LOGIN: "true"` instead, and `FLACIE_ADMINS` to the person's sign-in name. Private networks only.

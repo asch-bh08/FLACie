@@ -77,6 +77,7 @@ Read this first in every session, on either account. It is the one list. The det
 Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check, `[x]` done or answered. Only `[ ]` and `[~]` are open work. Tick answers and decisions at once.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **2b5** (owner, 17 Dec ~16:06): "trim , also the main drive where media is stored is a hdd so". So: OK given to trim the server's SSD (run on the Proxmox host for CT 100). The media drive is a hard disk: a trim does nothing there, so find which disk is the overloaded one.
 - [ ] **2b4** (owner, 17 Dec ~16:06): "carry on and yes run the disk trim / wait what does itdo". So: Carry on with the work. The trim of the server's disk is ON HOLD: explained what it does; run it only when they say trim it.
 - [ ] **2b3** (owner, 17 Dec ~16:01): "whats left on the mega list". So: Answered in running text: now / next web / phone / clean-up / needs them.
 - [ ] **2b2** (owner, 17 Dec ~15:55): "make this button no make the volume max maybe a slider or increments 0% 15% 30% 50% 65% 80% and then like double clikc to max or soemthing lalong the lines of that". So: The speaker button in the small pop-out window must not jump to full volume. A tap steps 0, 15, 30, 50, 65, 80% (and round), the number shown on it; double click = 100%; the mouse wheel goes finer.

@@ -128,6 +128,17 @@ object Recognise {
         return ((db + 50) / 50).toFloat().coerceIn(0f, 1f)
     }
 
+    /** When the phone's own sound is listened to instead of the mic (Settings > Playback): with headphones in, always, or never. */
+    const val OWN_HEADPHONES = 0
+    const val OWN_ALWAYS = 1
+    const val OWN_NEVER = 2
+
+    /** Another app is playing here and the mic can't hear it (or the person always wants this way): Android asks first, each time. */
+    fun ownSound(choice: Int, playing: Boolean, headphones: Boolean): Boolean = playing && (choice == OWN_ALWAYS || (choice == OWN_HEADPHONES && headphones))
+
+    /** Nothing at all after three seconds: the app playing it keeps its sound to itself (some do), so the mic has a go instead. */
+    fun hushed(loudest: Int, elapsedMs: Long): Boolean = elapsedMs >= 3_000 && loudest < 8
+
     /** What the meter under the bars says (L2): the last second or so of [levels] decides. */
     fun hears(levels: List<Float>): Boolean = levels.takeLast(12).any { it >= HEARS_SOMETHING }
 

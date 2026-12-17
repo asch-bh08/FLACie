@@ -160,4 +160,19 @@ class RecogniseTest {
         assertEquals("Found it · 98% sure", Recognise.foundLine(98))
         assertEquals("Found it", Recognise.foundLine(0))
     }
+
+    // a song in another app on the phone (owner, 13 Dec, 1b5): with headphones in, the mic hears nothing, so the phone's own sound is listened to
+    @Test fun thePhonesOwnSoundIsUsedWhenTheMicCantHearIt() {
+        assertTrue(Recognise.ownSound(Recognise.OWN_HEADPHONES, playing = true, headphones = true))
+        assertFalse("the speaker: the mic hears it, with no question asked", Recognise.ownSound(Recognise.OWN_HEADPHONES, playing = true, headphones = false))
+        assertFalse("nothing playing here: it is in the room", Recognise.ownSound(Recognise.OWN_ALWAYS, playing = false, headphones = true))
+        assertTrue(Recognise.ownSound(Recognise.OWN_ALWAYS, playing = true, headphones = false))
+        assertFalse(Recognise.ownSound(Recognise.OWN_NEVER, playing = true, headphones = true))
+    }
+
+    @Test fun anAppThatKeepsItsSoundToItselfIsNoticed() {
+        assertFalse("too early to say", Recognise.hushed(0, 1_500))
+        assertTrue(Recognise.hushed(0, 3_000))
+        assertFalse("a quiet start is still sound", Recognise.hushed(40, 3_000))
+    }
 }

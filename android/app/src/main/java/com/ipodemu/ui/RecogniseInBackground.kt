@@ -51,7 +51,11 @@ class RecogniseTrampoline : Activity() {
                 try { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { }
             }
             try {
-                startForegroundService(Intent(this, RecogniseListenService::class.java))
+                // a song in another app with headphones in: the mic can't hear it, so Android is asked for the phone's own sound (RecogniseOwnSound)
+                val am = getSystemService(android.media.AudioManager::class.java)
+                if (Recognise.ownSound(app.prefs.recogniseOwn, am.isMusicActive && !app.player.isPlaying, RecogniseOwnSound.headphones(am)))
+                    startActivity(Intent(this, RecogniseOwnSound::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                else startForegroundService(Intent(this, RecogniseListenService::class.java))
             } catch (e: Exception) {
                 android.util.Log.w("FLACie", "recognise in background: ${e.message}")
                 openScreen()
@@ -62,6 +66,39 @@ class RecogniseTrampoline : Activity() {
     }
 
     private fun openScreen() = startActivity(Intent(this, MainActivity::class.java).setAction(AppShortcuts.RECOGNISE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+}
+
+/**
+ * Asks Android for the phone's own sound (its "Start recording or casting?" question, which it puts every time), then starts the listening with it: a song
+ * playing in another app is heard even through headphones (owner, 13 Dec, queue 1b5). Shows nothing of its own, so the other app stays in view and plays
+ * on. A no is the mic instead. Only the sound is taken, never the picture, and only while it listens.
+ */
+class RecogniseOwnSound : Activity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (savedInstanceState != null) return
+        try {
+            @Suppress("DEPRECATION") startActivityForResult(getSystemService(android.media.projection.MediaProjectionManager::class.java).createScreenCaptureIntent(), 1)
+        } catch (e: Exception) { android.util.Log.w("FLACie", "recognise: no own sound here: ${e.message}"); listen(null) }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) = listen(data.takeIf { resultCode == RESULT_OK })
+
+    private fun listen(allowed: Intent?) {
+        try { startForegroundService(Intent(this, RecogniseListenService::class.java).putExtra(RecogniseListenService.OWN, allowed)) }
+        catch (e: Exception) { android.util.Log.w("FLACie", "recognise: ${e.message}") }
+        finish()
+        @Suppress("DEPRECATION") overridePendingTransition(0, 0)
+    }
+
+    companion object {
+        /** The sound goes to headphones (or a Bluetooth speaker, which looks the same from here). */
+        fun headphones(am: android.media.AudioManager): Boolean = am.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS).any {
+            it.type in setOf(android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET, android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES, android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+                android.media.AudioDeviceInfo.TYPE_USB_HEADSET, android.media.AudioDeviceInfo.TYPE_HEARING_AID, 26 /* TYPE_BLE_HEADSET, Android 12 */)
+        }
+    }
 }
 
 class RecogniseListenService : Service() {
@@ -84,9 +121,10 @@ class RecogniseListenService : Service() {
         // the listening notification's Stop
         if (intent?.action == STOP) { job?.cancel(); return START_NOT_STICKY }
         resumeAfter = resumeAfter || intent?.getBooleanExtra("resume", false) == true
+        @Suppress("DEPRECATION") val allowed = intent?.getParcelableExtra<Intent>(OWN)
         try {
             val n = listening(0, 0)
-            if (Build.VERSION.SDK_INT >= 30) startForeground(LISTEN_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE) else startForeground(LISTEN_ID, n)
+            if (Build.VERSION.SDK_INT >= 30) startForeground(LISTEN_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or (if (allowed != null) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else 0)) else startForeground(LISTEN_ID, n)
         } catch (e: Exception) {
             // the mic can't be used from here (Android refused the start): the listen screen instead
             android.util.Log.w("FLACie", "recognise service: ${e.message}")
@@ -94,7 +132,10 @@ class RecogniseListenService : Service() {
             stopSelf(); return START_NOT_STICKY
         }
         // a new listen while the last answer's card is up: the card goes, the new listen starts
-        if (!listeningNow) { listeningNow = true; overlay?.close(); job = scope.launch { listen() } }
+        if (!listeningNow) { listeningNow = true; overlay?.close()
+            // asked for only once the service is in the foreground, as Android wants it
+            val own = allowed?.let { try { getSystemService(android.media.projection.MediaProjectionManager::class.java).getMediaProjection(Activity.RESULT_OK, it) } catch (e: Exception) { android.util.Log.w("FLACie", "recognise: ${e.message}"); null } }
+            job = scope.launch { try { listen(own) } finally { own?.stop() } } }
         return START_NOT_STICKY
     }
 
@@ -107,7 +148,7 @@ class RecogniseListenService : Service() {
         .addAction(0, "Stop", PendingIntent.getService(this, 6, Intent(this, RecogniseListenService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         .build()
 
-    private suspend fun listen() {
+    private suspend fun listen(own: android.media.projection.MediaProjection?) {
         val app = App.of(this)
         // FLACie's own song would only be heard back: paused while it listens, carried on after unless a song was picked
         if (resumeAfter) { pausedByUs = true; resumeAfter = false }
@@ -128,9 +169,12 @@ class RecogniseListenService : Service() {
                     overlay.tick(Recognise.listenSub(round, ms), level)
                     val sec = ms / 1000 + round * 100; if (sec != lastShown) { lastShown = sec; nm.notify(LISTEN_ID, listening(round, ms)) }
                 },
-                onChecking = { update("Checking your library…"); overlay.tick("Checking your library…", 0f) })
+                onChecking = { update("Checking your library…"); overlay.tick("Checking your library…", 0f) }, own = own)
+            own?.stop()   // Android's "recording" sign goes the moment the listening does, not with the answer's card
             libraryReady.await()
-            text = if (res.reply == null) Answer("Couldn't check it", res.problem ?: "Try again.")
+            text = if (res.hushed && (res.reply == null || Recognise.view(res.reply, ::have) == Recognise.View.NOT_FOUND && res.reply.found == null))
+                Answer("That app keeps its sound private", "Play it out loud instead of through headphones, then ask again.")
+            else if (res.reply == null) Answer("Couldn't check it", res.problem ?: "Try again.")
             else {
                 com.ipodemu.player.RecogniseListen.Last.keep(res.reply, res.clipStart)
                 answer(app, res.reply, res.clipStart)
@@ -229,6 +273,8 @@ class RecogniseListenService : Service() {
         const val PLAY = "app.flacie.action.RECOGNISED_PLAY"
         /** The answer notification's tap: MainActivity opens "What's this song?" on that answer. */
         const val SHOW = "app.flacie.action.RECOGNISED_SHOW"
+        /** Android's yes to the phone's own sound ([RecogniseOwnSound]). */
+        const val OWN = "own"
         /** The listening notification's Stop. */
         const val STOP = "app.flacie.action.RECOGNISE_STOP"
 

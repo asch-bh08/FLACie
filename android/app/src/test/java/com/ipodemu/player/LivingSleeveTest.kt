@@ -67,6 +67,18 @@ class LivingSleeveTest {
         assertTrue("blue leads", b(c.main) > r(c.main) + 40 && b(c.main) > g(c.main))
     }
 
+    // "the colour is green for pass out but like 0.1 is green" (owner, 15 Dec): the Play button was the cover's red and the menus its speck of green
+    @Test fun aSmallSecondColourNeverColoursThePageOrTheMenus() {
+        val c = SleeveColours.extract(IntArray(24 * 24) { i -> if (i % 5 == 0) argb(20, 200, 60) else argb(200, 30, 30) })
+        assertTrue("main is red", r(c.main) > g(c.main) + 40)
+        assertTrue("the ground is the same red", r(c.ground) > g(c.ground) + 10)
+        assertTrue("and the tone", r(c.tone) > g(c.tone) + 10)
+        assertTrue("the glow keeps the green", g(c.second) > r(c.second))
+        // a cover that really is half and half keeps its second colour behind the first
+        val half = SleeveColours.extract(IntArray(24 * 24) { i -> if (i % 9 < 4) argb(20, 200, 60) else argb(200, 30, 30) })
+        assertTrue("half green: green ground", g(half.ground) > r(half.ground))
+    }
+
     @Test fun oneHueOnlyUsesItForBothFields() {
         val c = SleeveColours.extract(IntArray(50) { argb(30, 40, 230) })
         assertTrue(b(c.main) > r(c.main) && b(c.second) > r(c.second))

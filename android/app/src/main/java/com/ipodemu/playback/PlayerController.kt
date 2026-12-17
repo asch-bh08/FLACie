@@ -1851,7 +1851,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             if (!web.available) { handler.postDelayed(this, 8_000L); return }
             val pos = exo.currentPosition / 1000.0
             onAirExec.execute {
-                val now = try { web.radioNow(id, liveKey, pos) } catch (_: Exception) { null }
+                val now = try { web.radioNow(id, liveKey, pos, words = liveWords) } catch (_: Exception) { null }
                 handler.post {
                     if (current?.path != t.path) return@post
                     val was = onAir; onAir = now
@@ -1863,13 +1863,15 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                         AdBreak.Act.COVER -> adBreak.plan?.let { breakWords(it); coverBreak(it, android.os.SystemClock.uptimeMillis()) }
                         AdBreak.Act.NONE -> {}
                     }
-                    handler.removeCallbacks(this); handler.postDelayed(this, AdBreak.lookAgainMs(now, exo.currentPosition / 1000.0))
+                    handler.removeCallbacks(this); handler.postDelayed(this, AdBreak.lookAgainMs(now, exo.currentPosition / 1000.0).let { if (liveWords && now?.songAt == null) minOf(it, 3_000L) else it })
                 }
             }
             // an answer that never comes: asked again
             handler.postDelayed(this, 15_000L)
         }
     }
+    /** A live station's lyrics are on show: the server then works out by ear where in the song it is (owner, 16 Dec, queue 1s7). */
+    @Volatile var liveWords = false
     /** The song Listen found and where the music in the room had got to: Now Playing marks that place on the seek bar (owner, 15 Dec, 1q3; as the web). */
     var carriedOn: Pair<String, Long>? = null
 

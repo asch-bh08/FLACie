@@ -16,7 +16,7 @@ import kotlinx.coroutines.withContext
  */
 object RecogniseListen {
     /** What came of it: the answer ([reply] null with [problem] when nothing could be checked), and when the listening began (for "Carry on from"). */
-    class Result(val reply: Recognise.Reply?, val clipStart: Long, val problem: String?)
+    class Result(val reply: Recognise.Reply?, val clipStart: Long, val problem: String?, /** the app playing it kept its sound to itself */ val hushed: Boolean = false)
 
     /** The mic as plain 16-bit samples at this rate (mono): read as it comes, so a check can go out at any moment (an MP4 can't be read until it ends). */
     private const val RATE = 16_000
@@ -29,8 +29,9 @@ object RecogniseListen {
      * check after the listening has stopped.
      */
     suspend fun run(ctx: Context, prefs: com.ipodemu.Prefs, have: (Recognise.Hit) -> Boolean, onTick: (unsure: Int, elapsedMs: Long, level: Float) -> Unit,
-        onChecking: () -> Unit = {}): Result = coroutineScope {
-        val rec = openMic() ?: return@coroutineScope Result(null, 0, "The mic is busy. Close the other app using it and try again.")
+        onChecking: () -> Unit = {}, own: android.media.projection.MediaProjection? = null): Result = coroutineScope {
+        var fromPhone = own != null
+        var rec = own?.let { openOwn(it) } ?: openMic()?.also { fromPhone = false } ?: return@coroutineScope Result(null, 0, "The mic is busy. Close the other app using it and try again.")
         val pcm = java.io.ByteArrayOutputStream(RATE * 2 * 30)
         val replies = mutableListOf<Recognise.Reply>()
         var pending: Deferred<Any>? = null
@@ -41,6 +42,7 @@ object RecogniseListen {
         fun sure() = replies.isNotEmpty() && Recognise.settle(replies).let { it.found != null || Recognise.view(it, have) == Recognise.View.FOUND }
         val start = SystemClock.elapsedRealtime()
         val buf = ShortArray(RATE / 10)
+        var loudest = 0; var hushed = false
         try {
             rec.startRecording()
             if (rec.recordingState != android.media.AudioRecord.RECORDSTATE_RECORDING) return@coroutineScope Result(null, 0, "The mic is busy. Close the other app using it and try again.")
@@ -50,11 +52,21 @@ object RecogniseListen {
                 var peak = 0
                 for (i in 0 until n) { val v = buf[i].toInt(); pcm.write(v and 0xff); pcm.write((v shr 8) and 0xff); val a = kotlin.math.abs(v); if (a > peak) peak = a }
                 val elapsed = SystemClock.elapsedRealtime() - start
+                loudest = maxOf(loudest, peak)
+                // the app keeps its sound to itself: the mic, from here on
+                if (fromPhone && Recognise.hushed(loudest, elapsed)) {
+                    fromPhone = false; hushed = true
+                    val mic = openMic() ?: break
+                    try { rec.stop() } catch (_: Exception) { }; rec.release()
+                    rec = mic; pcm.reset(); rec.startRecording()
+                    nextAt = elapsed + Recognise.FIRST_CHECK_MS
+                    continue
+                }
                 onTick(replies.size, elapsed, Recognise.level(peak))
                 // a check came back: sure, then stop now
                 pending?.let { p -> if (p.isCompleted) { take(p.await()); pending = null; if (sure()) return@coroutineScope Result(Recognise.settle(replies), start, null) } }
                 if (elapsed >= Recognise.MAX_LISTEN_MS) break
-                if (pending == null && elapsed >= nextAt) {
+                if (pending == null && elapsed >= nextAt && !(fromPhone && loudest < 8)) {
                     val wav = wav(pcm.toByteArray(), Recognise.WINDOW_MS)
                     pending = async(Dispatchers.IO) { try { RecogniseWeb.send(prefs, wav, "audio/wav") } catch (e: RecogniseWeb.Failed) { Recognise.problem(e.code) } }
                     nextAt = elapsed + Recognise.CHECK_EVERY_MS
@@ -62,7 +74,7 @@ object RecogniseListen {
             }
         } finally { try { rec.stop() } catch (_: Exception) { }; rec.release() }
         pending?.let { onChecking(); take(it.await()) }
-        if (replies.isEmpty()) Result(null, start, problem ?: "Couldn't check it. Try again.") else Result(Recognise.settle(replies), start, null)
+        if (replies.isEmpty()) Result(null, start, problem ?: "Couldn't check it. Try again.", hushed) else Result(Recognise.settle(replies), start, null, hushed)
     }.also { r -> r.reply?.found?.let { h -> if (h.outside && !have(h)) fetch(ctx, h) } }
 
     /**
@@ -125,6 +137,16 @@ object RecogniseListen {
                 android.media.AudioFormat.ENCODING_PCM_16BIT, maxOf(min, RATE)).takeIf { it.state == android.media.AudioRecord.STATE_INITIALIZED }
         } catch (e: Exception) { android.util.Log.w("FLACie", "recognise: mic didn't start: ${e.message}"); null }
     }
+
+    /** What other apps on this phone are playing (FLACie's own song is paused first); null when Android won't give it. */
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun openOwn(p: android.media.projection.MediaProjection): android.media.AudioRecord? = try {
+        val what = android.media.AudioPlaybackCaptureConfiguration.Builder(p).addMatchingUsage(android.media.AudioAttributes.USAGE_MEDIA)
+            .addMatchingUsage(android.media.AudioAttributes.USAGE_GAME).addMatchingUsage(android.media.AudioAttributes.USAGE_UNKNOWN).build()
+        android.media.AudioRecord.Builder().setAudioPlaybackCaptureConfig(what).setBufferSizeInBytes(RATE * 2).setAudioFormat(android.media.AudioFormat.Builder()
+            .setSampleRate(RATE).setChannelMask(android.media.AudioFormat.CHANNEL_IN_MONO).setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT).build())
+            .build().takeIf { it.state == android.media.AudioRecord.STATE_INITIALIZED }
+    } catch (e: Exception) { android.util.Log.w("FLACie", "recognise: the phone's own sound didn't start: ${e.message}"); null }
 
     /** The last [windowMs] of 16-bit mono [pcm] as a WAV file. */
     internal fun wav(pcm: ByteArray, windowMs: Long): ByteArray {

@@ -425,6 +425,10 @@ class Prefs(ctx: Context) {
     var overlayAsked: Boolean
         get() = sp.getBoolean("overlayAsked", false)
         set(v) = sp.edit().putBoolean("overlayAsked", v).apply()
+    /** What's this song? from the tile: when it listens to the phone's own sound instead of the mic (Recognise.OWN_HEADPHONES, OWN_ALWAYS, OWN_NEVER). */
+    var recogniseOwn: Int
+        get() = sp.getInt("recogniseOwn", 0)
+        set(v) = sp.edit().putInt("recogniseOwn", v).apply()
     /** Now Playing's page when it was last left, for a tablet or an open fold (NowPlayingPages.reopen). */
     var npPage: String?
         get() = sp.getString("npPage", null)

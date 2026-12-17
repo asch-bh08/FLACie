@@ -1296,6 +1296,7 @@ private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
                 }
             }
             val songAt = if (live) rememberSongAt(app.player) else null
+            if (live) androidx.compose.runtime.DisposableEffect(app.player) { app.player.liveWords = true; onDispose { app.player.liveWords = false } }
             val l = remember(s.lyrics, nudge, auto, songAt) {
                 if (!live) s.lyrics.shifted(auto + nudge) else if (songAt == null) com.ipodemu.library.Lyrics(s.lyrics.lines, false, s.lyrics.source)
                 else com.ipodemu.library.LyricsTiming.onAir(s.lyrics, (songAt * 1000).toLong() + nudge)

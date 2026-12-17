@@ -229,8 +229,9 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                             SettingRow("First song", if (dj.firstSong) "On" else "Off", toggle = true, desc = "When you start a playlist or queue, the DJ says its name and the first song, like “Shuffling Pop, starting with Lovegame”.") {
                                 save(org.json.JSONObject().put("firstSong", !dj.firstSong), dj.copy(firstSong = !dj.firstSong))
                             }
-                            MonoLabel("Where", Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
-                            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class) androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {   // wraps, never runs off the edge
+                            // while searching, only what matches shows (17 Dec: "import" showed the DJ's places and sliders)
+                            if (query.isBlank()) MonoLabel("Where", Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
+                            if (setFound("Where the DJ talks", "Everywhere Only in the car Only on web")) @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class) androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {   // wraps, never runs off the edge
                                 val all = dj.phone && dj.auto && dj.web && dj.windows
                                 DesignChip("Everywhere", dj.enabled && all, { where(true, true, true, true) })
                                 DesignChip("Only in the car", dj.enabled && dj.auto && !dj.phone && !dj.web && !dj.windows, { where(false, true, false, false) })
@@ -240,7 +241,7 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                             SettingRow("Android Auto", if (dj.auto) "On" else "Off", toggle = true) { save(org.json.JSONObject().put("auto", !dj.auto), dj.copy(auto = !dj.auto)) }
                             SettingRow("Web", if (dj.web) "On" else "Off", toggle = true) { save(org.json.JSONObject().put("web", !dj.web), dj.copy(web = !dj.web)) }
                             SettingRow("Windows", if (dj.windows) "On" else "Off", toggle = true) { save(org.json.JSONObject().put("windows", !dj.windows), dj.copy(windows = !dj.windows)) }
-                            MonoLabel("Sound", Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
+                            if (query.isBlank()) MonoLabel("Sound", Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
                             DjLevelRow("DJ volume", "How loud the DJ's voice is", dj.volume) { v -> save(org.json.JSONObject().put("volume", v), dj.copy(volume = v)) }
                             DjLevelRow("Music under the DJ", "How loud the song stays while the DJ talks", dj.duck) { v -> save(org.json.JSONObject().put("duck", v), dj.copy(duck = v)) }
                             SettingRow("Cue sound", if (dj.cue) "On" else "Off", toggle = true, desc = "A short soft swoosh just before the DJ speaks.") {
@@ -255,9 +256,9 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                             SettingRow("Device voice", if (dj.deviceVoice) "On" else "Off", toggle = true, desc = "Use this phone's own voice for the DJ instead of the DJ's voice. Off: if the DJ's voice can't be made, the DJ stays quiet.") {
                                 save(org.json.JSONObject().put("deviceVoice", !dj.deviceVoice), dj.copy(deviceVoice = !dj.deviceVoice))
                             }
-                            if (loaded && !dj.voiceReady) Small("Cloudflare isn't set up yet; until it is, the DJ stays quiet unless Device voice is on.", Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = sc.onBgDim, maxLines = 4)
+                            if (query.isBlank() && loaded && !dj.voiceReady) Small("Cloudflare isn't set up yet; until it is, the DJ stays quiet unless Device voice is on.", Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = sc.onBgDim, maxLines = 4)
                         }
-                        djMsg?.let { Small(it, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = sc.onBgDim, maxLines = 4) }
+                        if (query.isBlank()) djMsg?.let { Small(it, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = sc.onBgDim, maxLines = 4) }
                     }
                 }
                 at["sources"] = 3
@@ -538,6 +539,15 @@ internal fun setMatches(q: String, vararg text: String?): Boolean {
     return words.all { hay.contains(it) }
 }
 
+/** Whether something in Settings that isn't a [SettingRow] (a slider, a row of chips) shows for this search; counted as a hit when it does. */
+@Composable
+internal fun setFound(title: String, vararg more: String?): Boolean {
+    val q = LocalSetQuery.current
+    if (q.isBlank()) return true
+    if (!setMatches(q, title, *more)) return false
+    LocalSetHits.current?.add(title); return true
+}
+
 @Composable
 internal fun SetPanel(title: String, hint: String?, content: @Composable () -> Unit) {
     if (LocalSetQuery.current.isNotBlank()) { Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) { content() }; return }
@@ -594,6 +604,7 @@ fun SwitchPill(on: Boolean) = Switch(on)
 @Composable
 /** [side]: the row's side margin, the same as the rows around it (16 in Settings, 24 in the DJ sheet: it sat 8 dp left of them there, 3 Dec). */
 internal fun DjLevelRow(title: String, desc: String, value: Int, ink: Color? = null, dim: Color? = null, accent: Color? = null, side: androidx.compose.ui.unit.Dp = 16.dp, onSet: (Int) -> Unit) {
+    if (!setFound(title, desc)) return   // Find a setting (no search anywhere else, so the DJ sheet always shows it)
     val sc = LocalScheme.current
     val inkC = ink ?: sc.onBg; val dimC = dim ?: sc.onBgDim; val accentC = accent ?: sc.accent
     var dragging by remember { mutableStateOf(false) }

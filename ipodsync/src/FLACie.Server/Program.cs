@@ -76,7 +76,7 @@ builder.Services.AddHostedService<CacheJanitor>();
 // F1.3: every song's catalog cover fetched and saved once, one lookup every FLACIE_COVER_FILL_PACE_MS (default 1.5 s)
 builder.Services.AddSingleton(sp => new CoverFill(sp.GetRequiredService<CoverStore>(),
     (a, al, t, ct) => MediaEndpoints.CatalogCover(sp.GetRequiredService<IHttpClientFactory>().CreateClient("media"), a, al, t, ct),
-    TimeSpan.FromMilliseconds(builder.Configuration.GetValue("FLACIE_COVER_FILL_PACE_MS", 1500))));
+    TimeSpan.FromMilliseconds(builder.Configuration.GetValue("FLACIE_COVER_FILL_PACE_MS", 1500)), noneFile: Path.Combine(dataDir, "cover-none.json")));
 builder.Services.AddHostedService<CoverFillService>();
 builder.Services.AddHostedService<LyricsRetimeService>();   // queue item 9: the by-ear lyric timings come back for saved lyrics, once a day
 // the real names of a song's other versions ("Voodoo People (05 Edit)"), from the catalog, by album (owner, 13 Nov)

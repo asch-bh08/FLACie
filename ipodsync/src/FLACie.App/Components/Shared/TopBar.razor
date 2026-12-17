@@ -120,7 +120,8 @@
     void ChipKey(KeyboardEventArgs e) { if (e.Key is "Enter" or " ") Player.RequestFullScreen(); else if (e.Key == "ArrowDown") Player.TuckBar(false); }
     DotNetObjectReference<TopBar>? chipRef;
     /// <summary>Now Playing was pulled down into the bar's place (motion.js): the bar is out again.</summary>
-    [JSInvokable] public void UntuckFromPull() => InvokeAsync(() => Player.TuckBar(false));
+    /// <remarks>Dragged down with "Player at the top" on, it is wanted at the foot again: that setting goes off too.</remarks>
+    [JSInvokable] public void UntuckFromPull() => InvokeAsync(async () => { if (Player.BarCoverOnly) await ToggleCoverOnly(); Player.TuckBar(false); });
     async Task ToggleCoverOnly()
     {
         Player.SetBarCoverOnly(!Player.BarCoverOnly);

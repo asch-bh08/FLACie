@@ -86,7 +86,7 @@ async function main() {
   // 1. sign in
   let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000);
   check('first-launch screen shows Sign in with Jellyfin', !!ui);
-  if (!ui) throw new Error('no login screen');
+  if (!ui) { fs.writeFileSync('C:/wt/android-shots/no-login-logcat.txt', sh('logcat -d', { quiet: true }) || ''); throw new Error('no login screen (the phone\'s log: C:/wt/android-shots/no-login-logcat.txt)'); }   // 17 Dec: it once sat at Android's home page, with nothing kept to say why
   tapNode(find(ui, 'Sign in with Jellyfin'));
   ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 30000, 1000);
   const field = ui?.find((n) => /EditText/.test(n.cls));

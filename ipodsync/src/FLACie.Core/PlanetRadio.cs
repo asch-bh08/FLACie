@@ -22,6 +22,9 @@ public static class PlanetRadio
         Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps && u.Host == "listenapi.planetradio.co.uk"
         && System.Text.RegularExpressions.Regex.IsMatch(u.AbsolutePath, @"^/api[\d.]+/eventdata/\d+$");
 
+    /// <summary>Any address of the network's in the stream, also the one with no event (".../eventdata/-1"): this station marks its adverts.</summary>
+    public static bool IsNetwork(string? url) => Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Host == "listenapi.planetradio.co.uk";
+
     public static Event? ParseEvent(string json)
     {
         try

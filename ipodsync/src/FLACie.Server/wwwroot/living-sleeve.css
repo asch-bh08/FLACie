@@ -1219,7 +1219,7 @@ body.np-open .dj-bar { display: none; }
 .ls-volpill .vol { gap: 2px; }
 .ls-volpill .vol input { width: 72px; accent-color: var(--a, #f4efe6); }
 /* the bar's own widths where it shows its slider (design-i-bar.css: 80 px, 96 px from 1600) */
-@media (min-width: 1440px) { .ls-volpill .vol input { width: 80px; } }
+@media (min-width: 1440px) { .ls-volpill .vol input { width: 74px; } }
 @media (min-width: 1600px) { .ls-volpill .vol input { width: 96px; } }
 .ls-volpill .vol input::-webkit-slider-runnable-track { background: linear-gradient(to right, #f4efe6 var(--fill, 0%), rgba(244, 239, 230, .25) var(--fill, 0%)); }
 .ls-volpill .ls-volpill-more { background: var(--tone); color: var(--tonefg); border-radius: var(--k-r-btn); }
@@ -1465,7 +1465,10 @@ body.np-open .dj-bar { display: none; }
 .bar-live { display: inline-flex; align-items: center; gap: 5px; margin-right: 4px; padding: 2px 6px; border-radius: 5px; background: #e5484d; color: #fff; font: 700 10px/1.2 'DM Mono', monospace; letter-spacing: .14em; vertical-align: 1px; }
 .bar-live i { width: 6px; height: 6px; border-radius: 50%; background: #fff; }
 .bar-live-l { display: inline-flex; align-items: center; gap: 6px; color: #e5484d; font-weight: 700; letter-spacing: .12em; }
-.bar-live-seek input[disabled] { opacity: .55; cursor: default; }
+/* anything live: the same two lines as a song's, in the same colours, only nothing to drag */
+.player input[type=range][disabled] { opacity: 1; cursor: default; pointer-events: none; }
+.player input[type=range][disabled]::-webkit-slider-thumb { opacity: 0; }
+.player input[type=range][disabled]::-moz-range-thumb { opacity: 0; }
 /* Now Playing's Up next on live radio: a list of stations (owner, 13 Dec) */
 .radio-q .radio-q-row { display: flex; align-items: center; gap: 14px; }
 .radio-q .radio-q-logo { flex: none; width: 52px; height: 52px; border-radius: 12px; overflow: hidden; background: #ffffff14; display: grid; place-items: center; }
@@ -1558,3 +1561,33 @@ body.np-open .dj-bar { display: none; }
 .ls-side-song .ls-side-logo, .ls-peek .ls-peek-logo { display: grid; place-items: center; position: relative; flex: none; width: 44px; height: 44px; border-radius: 8px; overflow: hidden; background: hsl(var(--rt-h, 200) 45% 28%); }
 .ls-peek .ls-peek-logo { width: 36px; height: 36px; } .ls-side-logo > *, .ls-peek-logo > * { grid-area: 1 / 1; } .ls-side-logo > img, .ls-peek-logo > img { width: 100%; height: 100%; object-fit: cover; background: #fff; }
 .ls-side-song > span:nth-child(2) { flex: 1; } .ls-side-song .bar-live { display: inline-flex; flex: none; align-self: center; }
+
+/* a live station as a cover: its letter on its colour, its logo over it */
+.cover-station { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, hsl(var(--rt-h, 200) 55% 32%), hsl(var(--rt-h, 200) 50% 14%)); color: #fff; }
+.cover-station b { font-family: Archivo, system-ui, sans-serif; font-weight: 800; line-height: 1; }
+.cover img.cover-logo { object-fit: contain; background: #fff; }
+
+/* ---- The visualisers' wall (owner, 17 Dec, 2a5: "like the phones with a grid and then click into one"): every graph moving in its own rounded tile,
+   four across on a PC, three or two where it is narrow; twelve fill the rows and the bit rate takes the last one whole. ---- */
+.viz-wall { container-type: inline-size; min-height: 0; }
+.ls.viz-tab .viz-wall { flex: 1 1 0; display: flex; flex-direction: column; }
+.viz-tiles { flex: 1 1 auto; min-height: 0; display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(112px, 1fr); }
+@container (min-width: 460px) { .viz-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (min-width: 680px) { .viz-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.viz-tile { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 0; border: 0; border-radius: 18px; overflow: hidden; cursor: pointer; color: #fff; text-align: left;
+  font: inherit; background: rgba(0,0,0,.26); animation: viz-in .5s cubic-bezier(.2,1.2,.3,1) calc(var(--i) * 32ms) backwards;
+  transition: transform .28s cubic-bezier(.2,1.4,.3,1), background .25s, box-shadow .25s; }
+.viz-tile canvas { flex: 1 1 0; min-height: 0; width: 100%; display: block; }
+.viz-name { flex: none; padding: 4px 12px 9px; font-size: 14px; font-weight: 600; line-height: 1.25; }
+.viz-tile.rate { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 14px; min-height: 48px; align-self: start; height: 52px; padding: 0 14px; }
+.viz-tile.rate .viz-name { padding: 0; }
+.viz-tile.rate b { font: 500 13px/1 var(--ls-mono, "DM Mono", ui-monospace, monospace); color: rgba(255,255,255,.78); white-space: nowrap; }
+.viz-rate { flex: 1 1 0; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--np-accent, #f0963c) var(--w), rgba(255,255,255,.12) var(--w)); }
+@media (hover: hover) { .viz-tile:hover { transform: translateY(-4px) scale(1.025); background: rgba(0,0,0,.36); box-shadow: 0 14px 30px -14px #000a; z-index: 1; } }
+.viz-tile:active { transform: scale(.955); transition-duration: .09s; }
+.viz-tile:focus-visible { outline: 2px solid var(--np-accent, #fff); outline-offset: 2px; }
+.graph-box.gs .gs-all { flex: none; width: 44px; height: 44px; border-radius: 14px; margin-right: 4px; }
+@keyframes viz-in { from { opacity: 0; transform: translateY(26px) scale(.9); } }
+@media (prefers-reduced-motion: reduce) { .viz-tile { animation: np-fade .15s ease both; transition: none; } .viz-tile:hover, .viz-tile:active { transform: none; } }
+/* (the words under an opened graph end clear of the panel's faded bottom edge: 17 Dec, 2a5) */
+.ls.viz-tab .ls-panel { -webkit-mask-image: linear-gradient(180deg, transparent, #000 20px, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(180deg, transparent, #000 20px, #000 calc(100% - 22px), transparent); }

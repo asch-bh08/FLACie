@@ -104,30 +104,33 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
     public StationPlays? Plays { get; set; }
     // each player's latest connection to each station, and what the station said along it (owner, 14 Dec: "the lyrics are slightly out of time"; 16 Dec:
     // the next song's name and cover came up while the old one still played: the stream is ahead of the player, so it is asked by the player's position)
-    sealed class Line(object conn) { public readonly object Conn = conn; public readonly LiveTimeline Said = new(); public readonly LiveSound Sound = new(); public int Matching; public double Secs; public DateTime At = DateTime.UtcNow; }
+    sealed class Line(object conn) { public readonly object Conn = conn; public readonly LiveTimeline Said = new(); public readonly LiveSound Sound = new(); public readonly LiveEar Ear = new(); public int Matching; public double Secs; public DateTime At = DateTime.UtcNow; }
     readonly ConcurrentDictionary<(string User, string Id, string Player), Line> lines = new();
     // each player's recording of its station (LiveTape), so a break can be covered and the station come back to at its next song
     readonly ConcurrentDictionary<(string User, string Id, string Player), (LiveTape Tape, double Began)> tapes = new();
     // how long each station's last breaks were, so the song over the next one can be about that long
     readonly ConcurrentDictionary<string, List<double>> breaks = new();
-    string KindOf(LiveTimeline.Moment m) => m.Ad ? "ad" : m.Url.Length > 0 && events.TryGetValue(m.Url, out var e) ? LiveTimeline.Kind(e?.Type ?? "") : "";
-    LiveTape Record(string user, string id, string player, IcyStream.Opened o, LiveRadio.Station st)
+    string KindOf(string id, LiveTimeline.Moment m)
+    {
+        var k = m.Ad ? "ad" : m.Url.Length > 0 && events.TryGetValue(m.Url, out var e) ? LiveTimeline.Kind(e?.Type ?? "") : "";
+        return m.Raw.Length == 0 && k is "" or "song" && m.Raw.Length == 0 && Marks(id, m.Url) ? "talk" : k;
+    }
+    bool Marks(string id, string url) => marks.ContainsKey(id) || PlanetRadio.IsNetwork(url) || Known(id)?.Url is { } su && su.Contains("sharp-stream.com", StringComparison.OrdinalIgnoreCase);
+    LiveTape Record(string user, string id, string player, IcyStream.Opened o, LiveRadio.Station st, Uri url, ILogger log)
     {
         var type = o.ContentType is { } mt && mt.StartsWith("audio", StringComparison.OrdinalIgnoreCase) ? mt.Split(';')[0]
             : st.Codec.Contains("AAC", StringComparison.OrdinalIgnoreCase) ? "audio/aac" : st.Codec.Contains("OGG", StringComparison.OrdinalIgnoreCase) ? "audio/ogg" : "audio/mpeg";
-        var tape = new LiveTape((o.Kbps > 0 ? o.Kbps : st.Bitrate > 0 ? st.Bitrate : 128) * 125.0, type, KindOf);
+        var tape = new LiveTape((o.Kbps > 0 ? o.Kbps : st.Bitrate > 0 ? st.Bitrate : 128) * 125.0, type, m => KindOf(id, m));
         foreach (var (k, v) in tapes) if (v.Tape.Done && v.Tape.Unwanted(DateTime.UtcNow)) tapes.TryRemove(new(k, v));
         tapes[(user, id, player)] = (tape, 0);
         _ = Task.Run(async () =>
         {
-            using var owner = o.Owner; using var stop = new CancellationTokenSource(); IcyMetaReader? body = null;
+            using var stop = new CancellationTokenSource();
             // taken in until nobody listens and nobody is coming back
             using var watch = new Timer(_ => { if (tape.Unwanted(DateTime.UtcNow) || !tapes.Values.Any(x => x.Tape == tape)) try { stop.Cancel(); } catch (ObjectDisposedException) { } }, null, 2000, 2000);
             try
             {
-                body = new IcyMetaReader(o.Body, o.MetaInt, t => OnAir(id, t, body!.LastUrl), tape.Say);
-                var buf = new byte[16 * 1024];
-                while (await body.ReadAsync(buf, stop.Token) is > 0 and var n) tape.Add(buf.AsSpan(0, n));
+                await LiveFeed.RunAsync(tape, o, ct => IcyStream.OpenAsync(url, ct), (t, u) => OnAir(id, t, u), s => log.LogInformation("Radio: {Name} {What}", st.Name, s), stop.Token);
             }
             catch (Exception e) when (e is OperationCanceledException or IOException or SocketException or ObjectDisposedException) { }
             finally
@@ -165,6 +168,13 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
         && t.Tape.BreakAt(left) is var b && (b.Over || !t.Tape.Done && b.Length < 720) ? b : null;
     /// <summary>The seconds a break usually lasts on this station (the middle one of its last few); about three and a half minutes until one is known.</summary>
     public double UsualBreak(string id) { if (!breaks.TryGetValue(id, out var l)) return 210; lock (l) return l.Count == 0 ? 210 : l.Order().ElementAt(l.Count / 2); }
+    // stations that mark their adverts (KISS and the rest of its network always do): on those, no song named and no advert marked is the presenter, a
+    // jingle or the next songs being announced, which is the radio and never covered (owner, 17 Dec, 2a0)
+    readonly ConcurrentDictionary<string, bool> marks = new();
+    readonly ConcurrentDictionary<(string Server, string Id), BreakShare> shares = new();
+    BreakShare Share(UserSession s, string id) => shares.GetOrAdd((s.Jellyfin?.Server ?? s.Id, id), _ => new());
+    public (string Title, string Artist) BreakSongFor(UserSession s, string id, Track mine, (string Title, string Artist)? after) => Share(s, id).Choose(mine.Title, mine.Artist, mine.DurationMs / 1000.0, after, DateTime.UtcNow);
+    public double BreakSongAt(UserSession s, string id, string title, string artist) => Share(s, id).Begin(title, artist, DateTime.UtcNow);
     public void Tuned(string user, string id, string player, object conn)
     {
         foreach (var (k, v) in lines) if (DateTime.UtcNow - v.At > TimeSpan.FromHours(6)) lines.TryRemove(k, out _);
@@ -175,6 +185,7 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
         if (!lines.TryGetValue((user, id, player), out var l) || l.Conn != conn) return;
         l.Secs = secs; l.At = DateTime.UtcNow;
         l.Said.Add(meta, secs);
+        if (l.Said.AdNext) marks[id] = true;
     }
     /// <summary>The sound that goes to one player, kept for a few seconds so its place in the song can be heard (LiveSound).</summary>
     public void Sounded(string user, string id, string player, object conn, ReadOnlySpan<byte> b, double perSec, double endSecs)
@@ -182,12 +193,35 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
         if (lines.TryGetValue((user, id, player), out var l) && l.Conn == conn) l.Sound.Keep(b, perSec, endSecs);
     }
     /// <summary>Matches a few seconds of sound to a song: its names and how far into it the clip begins. Set once at start; null: no matching.</summary>
-    public Func<UserSession, byte[], Task<(string Artist, string Title, double At)?>>? Matcher { get; set; }
+    public Func<UserSession, byte[], Task<(string Artist, string Title, double At, string? Art)?>>? Matcher { get; set; }
     /// <summary>What is heard; with [words], while its lyrics are on show, the song's start is found by its sound (owner, 16 Dec, queue 1s7).</summary>
     public LiveHeard? Heard(UserSession s, string id, string player, double pos, bool words = false)
     {
         var h = Heard(s.Id, id, player, pos);
-        if (!words || Matcher is not { } match || !lines.TryGetValue((s.Id, id, player), out var l)) return h;
+        if (Matcher is not { } match || !lines.TryGetValue((s.Id, id, player), out var l)) return h;
+        // a song on and no name sent for it: what it is, by its sound (owner, 17 Dec, 2a9: "theres a song playing thoughhh"). Any station, also one that never names any
+        var said = l.Said.Heard(l.Secs);
+        if ((said is { Raw.Length: 0, Ad: false } ? said.QuietFrom : said is null && h is null ? 0 : null) is { } quiet && l.Ear.Due(quiet, l.Secs, DateTime.UtcNow)
+            && l.Sound.Clip() is { } bit && Interlocked.Exchange(ref l.Matching, 1) == 0)
+        {
+            l.Ear.Trying(DateTime.UtcNow);
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    if (await match(s, bit.Sound) is { } got)
+                    {
+                        l.Ear.Placed(got.Artist, got.Title, got.Art, bit.From, got.At);
+                        log.LogInformation("Radio: a song the station didn't name, known by its sound, {Secs:0} s into it", got.At);
+                    }
+                }
+                catch (Exception e) when (e is IOException or HttpRequestException or OperationCanceledException) { }
+                finally { l.Ear.Tried(); Interlocked.Exchange(ref l.Matching, 0); }
+            });
+        }
+        if ((h is null || h.Title.Length == 0 && h.On is "" or "talk" or "live") && l.Ear.At(pos) is { } by)
+            return new(by.Artist, by.Title, by.Art, "song", by.Start, null, l.Said.AdNext, l.Said.NextAfter(pos));
+        if (!words) return h;
         // the sound is a little ahead of the player, so the song there is matched: usually the same one, else the one about to be heard
         if (l.Said.Heard(l.Secs) is { Raw.Length: > 0 } edge && l.Sound.Due(edge.Raw, l.Secs, DateTime.UtcNow) && l.Sound.Clip() is { } clip
             && l.Said.Heard(clip.From + 1)?.Raw == edge.Raw && Interlocked.Exchange(ref l.Matching, 1) == 0)
@@ -218,7 +252,8 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
             return NowOn(id) is { } n ? new(n.Artist, n.Title, NowArt(id), "song", null, null, false) : null;
         var ev = m.Url.Length > 0 && events.TryGetValue(m.Url, out var e) ? e : null;
         var kind = m.Ad ? "ad" : LiveTimeline.Kind(ev?.Type ?? "");
-        if (m.Raw.Length == 0 || kind is "ad" or "jingle" or "talk") return new("", "", null, m.Raw.Length == 0 && kind == "song" ? "" : kind, null, m.QuietFrom ?? m.Start, l.Said.AdNext, l.Said.NextAfter(pos));
+        if (m.Raw.Length == 0 && kind is "" or "song" && Marks(id, m.Url)) kind = "live";
+        if (m.Raw.Length == 0 || kind is "ad" or "jingle" or "talk" or "live") return new("", "", null, m.Raw.Length == 0 && kind == "song" ? "" : kind, null, m.QuietFrom ?? m.Start, l.Said.AdNext, l.Said.NextAfter(pos));
         var (artist, title, art) = Song(m.Raw);
         return new(artist, title, art is { Length: > 0 } u ? Art.ExternalKey(u) : null, "song", m.Start ?? Start(id, l, ev), null, l.Said.AdNext, l.Said.NextAfter(pos));
     }
@@ -469,7 +504,7 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
             // asked with the player's own name (p) and position: what it hears. on: song, ad, jingle, talk; songAt / quietAt: the second of its stream the song
             // began / the naming stopped
             if (pos is { } at && radio.Heard(who, id, p ?? "", at, words == 1) is { } h)
-                return Results.Json(new { artist = h.Artist, title = h.Title, art = h.Art is { } hk ? "/art/" + hk : null, artUrl = h.Art is { } hu ? Art.ExternalUrl(hu) : null, on = h.On, songAt = h.SongAt, quietAt = h.QuietFrom, adNext = h.AdNext, nextAt = h.NextAt });
+                return Results.Json(new { artist = h.Artist, title = h.Title, art = h.Art is { } hk ? "/art/" + hk : null, artUrl = h.Art is { } hu ? Art.ExternalUrl(hu) : null, on = h.On == "live" ? "talk" : h.On, songAt = h.SongAt, quietAt = h.QuietFrom, adNext = h.AdNext, nextAt = h.NextAt });
             return radio.NowOn(id) is { } n ? Results.Json(new { artist = n.Artist, title = n.Title, art = radio.NowArt(id) is { } k ? "/art/" + k : null, artUrl = radio.NowArtUrl(id) }) : Results.NoContent();
         });
         // the phone's ad break: the DJ's words over it and for the way back, with their clips (asked for now, so they are ready when the break is heard)
@@ -484,6 +519,16 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
         // the phone's: the station is left for a song over the adverts ([pos]: where the player was), how that break stands, and how long they last there
         app.MapPost("/api/radio/live/{id}/leave", async (HttpContext ctx, string id, string? p, double pos, SessionStore store, JellyfinClient jf, RadioService radio) =>
             await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } who ? Results.Unauthorized() : Results.Json(new { kept = radio.Leave(who, id, p ?? "", pos), usual = radio.UsualBreak(id) }));
+        // the phone's song over the adverts, shared with everyone on the station: it names its own pick and is told which to play; then, as it starts, how far in
+        app.MapPost("/api/radio/live/{id}/cover", async (HttpContext ctx, string id, string title, string artist, double secs, string? afterTitle, string? afterArtist, SessionStore store, JellyfinClient jf, RadioService radio) =>
+        {
+            if (await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } who) return Results.Unauthorized();
+            if (title.Length is 0 or > 300 || artist.Length > 300 || secs is < 30 or > 900 || radio.Known(id) is null) return Results.BadRequest();
+            var r = radio.Share(who, id).Choose(title, artist, secs, afterTitle is null ? null : (afterTitle, afterArtist ?? ""), DateTime.UtcNow);
+            return Results.Json(new { title = r.Title, artist = r.Artist });
+        });
+        app.MapPost("/api/radio/live/{id}/cover/began", async (HttpContext ctx, string id, string title, string artist, SessionStore store, JellyfinClient jf, RadioService radio) =>
+            await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } who ? Results.Unauthorized() : Results.Json(new { at = radio.BreakSongAt(who, id, title, artist) }));
         app.MapGet("/api/radio/live/{id}/waiting", async (HttpContext ctx, string id, string? p, SessionStore store, JellyfinClient jf, RadioService radio) =>
             await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } who ? Results.Unauthorized() : radio.BreakNow(who, id, p ?? "") is { } b ? Results.Json(new { over = b.Over, length = b.Length, waiting = b.Waiting }) : Results.NoContent());
         app.MapGet("/api/radio/live/{id}", async (HttpContext ctx, string id, string? p, SessionStore store, JellyfinClient jf, RadioService radio, IHttpClientFactory hf, ILogger<RadioService> log) =>
@@ -515,7 +560,7 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
                 {
                     var o = await IcyStream.OpenAsync(url, ctx.RequestAborted);
                     if (o is null) { log.LogInformation("Radio: {Name} did not answer with sound", st.Name); ctx.Response.StatusCode = 502; return; }
-                    tape = radio.Record(who.Id, id, player, o, st);
+                    tape = radio.Record(who.Id, id, player, o, st, url, log);
                     body = tape.Open(Say)!;
                 }
                 perSec = tape.PerSec; using var reading = body!;

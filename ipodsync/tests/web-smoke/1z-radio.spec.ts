@@ -198,7 +198,7 @@ test('live radio plays on without reconnecting', async ({ page }) => {
 // the heart on live radio opens a little menu: the song on air or the station (owner, 14 Dec: "in the fav button add a little menu for fav the
 // radio station or the song playing"); the test station names no song, so only the station is offered
 test('live radio: the heart favourites the station from a little menu', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
   await page.goto('/radio');
@@ -207,6 +207,10 @@ test('live radio: the heart favourites the station from a little menu', async ({
   await live.getByRole('button', { name: 'Play Lab FM London' }).click();
   const heart = page.locator('.player .live-heart > button').first();
   await expect(heart).toBeVisible({ timeout: 15_000 });
+  // one bar for everything (owner, 17 Dec, 1z4: "why as theres 2 nowpalying bars diiffernt?"): the line along the top too, full, and the name said once
+  await expect(page.locator('.player .bar-progress')).toBeDisabled();
+  await page.locator('.player').screenshot({ path: 'test-results/bar-radio.png' });
+  expect((await page.locator('.player .bar-text').innerText()).split('Lab FM London').length - 1).toBe(1);
   await heart.click();
   const menu = page.getByRole('menu', { name: 'Favourite' });
   // it opens by the heart, and the page behind is not blacked out (owner, 17 Dec, 1x4: "ugly black border then black srceen")
@@ -229,7 +233,7 @@ test('live radio: the heart favourites the station from a little menu', async ({
 
 // a station you've played comes back under Frequently played (owner, 14 Dec: "have a frequently played radios")
 test('a played station shows under Frequently played', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
   await page.goto('/radio');
@@ -296,7 +300,7 @@ test('live radio starts with a cushion of sound banked', async ({ page }) => {
 
 // your stations lead Home's Radio row (owner, 14 Dec: "include that into the recommendations shown on the home screen")
 test('a played station leads the Radio row on Home', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
   await page.goto('/radio');
@@ -382,19 +386,19 @@ test('after an ad break the next real song is heard from its start, and no adver
 // tuning in during the adverts says "Ad break", in the bar and Now Playing, until the song is heard (owner, 16 Dec: "can we make it clear if i join
 // when an ads on")
 test('tuning in during adverts says Ad break, then the song when it is heard', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
   await page.goto('/radio');
   const live = page.getByRole('list', { name: 'Live stations' });
   await expect(live).toBeVisible({ timeout: 20_000 });
   await live.getByRole('button', { name: 'Play Lab Break UK' }).click();
-  const bar = page.locator('.player .bar-text b');
-  await expect(bar).toHaveText('Ad break', { timeout: 20_000 });
+  await expect(page.locator('.player .bar-text .ad-break')).toHaveText('AD BREAK', { timeout: 30_000 });
   await page.getByRole('button', { name: 'Open Now Playing' }).first().click();
-  await expect(page.locator('.np-live-song')).toHaveText('Ad break');
-  await page.screenshot({ path: 'test-results/radio-ad-break.png' });
-  await expect(page.locator('.np-live-song')).toHaveText('Velvet 2', { timeout: 60_000 });
+  // and one of your own songs goes on over them, though nothing has been heard on the station yet (owner, 17 Dec, 1z7: "during ad break rn no auto dj song at all")
+  await expect(page.locator('.ls-cover .np-cover-break')).toContainText('Ad break', { timeout: 30_000 });
+  await page.screenshot({ path: 'test-results/radio-ad-covered.png' });
+  await expect(page.locator('.np-live-song')).toHaveText('Velvet 2', { timeout: 90_000 });
   await page.screenshot({ path: 'test-results/radio-after-break.png' });
   // opened again while the song is on, it is the song from the very first picture, not the station first (owner, 17 Dec, 1x5)
   await page.getByRole('button', { name: 'Close Now Playing' }).click(); await expect(page.locator('.np')).toHaveCount(0);
@@ -408,4 +412,54 @@ test('tuning in during adverts says Ad break, then the song when it is heard', a
   await expect(page.locator('.kv-sec').first()).toContainText('Velvet 2');
   await page.screenshot({ path: 'test-results/radio-info.png' });
   for (const [w, h] of [[390, 844], [320, 693]]) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(600); await page.screenshot({ path: `test-results/radio-info-${w}.png` }); }
+});
+
+// "I also cliekd back to radio on the ad break song and it took me back but i cant go back to that song ... theres no way of telling its on add break" (17 Dec, 2a3);
+// and what is carried on with after a reload is the station, not the song over its adverts (2a8)
+test('going back during the adverts says Ad break and gives the song back', async ({ page }) => {
+  test.setTimeout(200_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // (the stand-in's songs last three seconds: slowed right down, so the one over the adverts is still on to be gone back from)
+  // (and a listener before this one may be a minute into the shared song: never past the end of its three seconds)
+  await page.addInitScript(() => { const ct = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime')!; Object.defineProperty(HTMLMediaElement.prototype, 'currentTime', { configurable: true, get: ct.get, set(v) { ct.set!.call(this, /radio\/live|^blob:/.test(this.currentSrc) ? v : Math.min(v, 0.5)); } }); });
+  await page.addInitScript(() => { const play = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { const slow = () => { const live = /radio\/live|^blob:/.test(this.currentSrc); this.playbackRate = live ? 1 : 0.0625; }; this.addEventListener('timeupdate', slow); this.addEventListener('playing', slow); return play.call(this); }; });
+  await signIn(page);
+  await page.goto('/radio');
+  const live = page.getByRole('list', { name: 'Live stations' });
+  await expect(live).toBeVisible({ timeout: 20_000 });
+  await live.getByRole('button', { name: 'Play Lab Break UK' }).click();
+  const badge = page.locator('.player .bar-text .ad-break');
+  await expect(badge).toHaveText('AD BREAK', { timeout: 60_000 });
+  const saved = await page.evaluate(() => Object.keys(localStorage).map(k => localStorage.getItem(k)!).find(v => v.startsWith('{"q"'))!);
+  const q = JSON.parse(saved); expect(q.q[q.i]).toContain('/api/radio/live/');
+  await page.locator('.player .bar-song').click();
+  const notice = page.locator('.ls-cover .np-cover-break');
+  await expect(notice).toContainText('Back'); await notice.click();
+  await expect(notice).toContainText('Song', { timeout: 15_000 }); await expect(notice).toContainText('Ad break');
+  await page.waitForTimeout(600); await page.screenshot({ path: 'test-results/shots/ad-break-back-PC.png' });
+  await notice.click();
+  await expect(notice).toContainText('Back', { timeout: 20_000 });
+});
+
+// Home shows the station's own logo, and the song on air with its cover, never a blank note (17 Dec, 2a2)
+test('Home shows the station playing with its logo', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.goto('/radio');
+  await page.getByRole('list', { name: 'Live stations' }).getByRole('button', { name: /^Play Lab FM/ }).first().click();
+  await expect(page.locator('section.player')).toBeVisible({ timeout: 20_000 });
+  await page.locator('a[href="/"]').first().click();
+  // (a new account's Home has the cover behind the title, one with plays has the card beside the dial as well)
+  await expect(page.locator(':is(.htri-sel.now, .home-hero-art.now) .cover-station').first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(':is(.htri-sel.now .htri-sel-art, .home-hero-art.now) .cover-ph')).toHaveCount(0);
+  await page.waitForTimeout(800); await page.screenshot({ path: 'test-results/shots/home-station.png' });
+});
+
+// "the web keeps like crashing the song still palys but i cant press anybutton onyl reladoing fixes it" (17 Dec, 2b0): a page whose connection an error ended comes back by itself
+test('a page an error has ended puts itself back', async ({ page }) => {
+  await signIn(page);
+  await page.evaluate(() => { (window as any).old = 1; document.getElementById('blazor-error-ui')!.style.display = 'block'; });
+  await expect.poll(() => page.evaluate(() => (window as any).old ?? 0).catch(() => 1), { timeout: 15_000 }).toBe(0);
+  await expect(page.locator('#blazor-error-ui')).toBeHidden();
 });

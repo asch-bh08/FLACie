@@ -180,6 +180,7 @@ for (const [w, h] of [[1280, 720], [1440, 900]]) {
       await expect(page.locator('.ls-info .graph-box')).toHaveCount(0);
       await expect(page.locator('.info-stats .stat', { hasText: 'kHz rate' })).toBeVisible();
       await page.getByRole('tab', { name: 'Visualisers', exact: true }).click();
+      await page.locator('.viz-tile[data-viz="curve"]').click();   // the wall of every graph first (17 Dec, 2a5)
       await expect(page.locator('.ls-viz .graph-box')).toBeVisible({ timeout: 20_000 });
       const tabs = (await page.locator('.graph-tabs [role=tab]').allInnerTexts()).map((t) => t.trim());
       expect(tabs.slice(0, 3)).toEqual(['Spectrum', 'Visualizer', 'Spectrogram']);
@@ -347,6 +348,7 @@ test.describe('the full-screen player bar on a PC', () => {
     expect(await page.locator('.ls-transport .ls-dj, .ls-transport .dj-mic').evaluateAll((els) => els.filter((e) => (e as HTMLElement).offsetParent).length)).toBe(0);
     // the even dock (owner, 27 Nov: "make it even"): the left (4 slots) and the right (2 slots and the volume, two slots wide) are the same width
     // (measured over the buttons themselves: the groups' boxes can be a few px wider than what is drawn in them)
+    await page.mouse.move(2, 2); await page.waitForTimeout(600);   // (a button under the mouse steps forward a little: 17 Dec, 1y4 11B)
     const extent = (sel: string) => page.evaluate((s) => { const rs = [...document.querySelectorAll(s)].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0);
       return { l: Math.min(...rs.map((r) => r.left)), r: Math.max(...rs.map((r) => r.right)) }; }, sel);
     const lg = await extent('.ls-dock-l > *, .ls-dock-l .devpick, .ls-dock-l .ls-dock-mic button'), rg = await extent('.ls-tiles > *, .ls-tiles .eq-menu');

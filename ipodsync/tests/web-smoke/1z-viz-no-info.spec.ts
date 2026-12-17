@@ -18,8 +18,8 @@ async function signIn(page: Page) {
 
 test.afterEach(async ({ request }) => { await request.get(`${MOCK}/__item-hang`); });
 
-test('with no file details the Visualisers draw, and Info stops waiting', async ({ page, request }) => {
-  test.setTimeout(90_000);
+test('with no file details the Visualisers draw, and Info shows the song and fills in by itself', async ({ page, request }) => {
+  test.setTimeout(150_000);
   await request.get(`${MOCK}/__item-hang?id=s1`);
   await signIn(page);
   // song s1 of the mock library, from search's Top result (as 1-pages.spec.ts plays it)
@@ -33,11 +33,22 @@ test('with no file details the Visualisers draw, and Info stops waiting', async 
   await page.getByRole('button', { name: 'Pause', exact: true }).locator('visible=true').first().click();
   await expect(page.getByText('Velvet 1').first()).toBeVisible();
   await page.getByRole('tab', { name: 'Visualisers' }).click();
-  // the graph, well before the read could have ended
+  // the wall of them all, then one, well before the read could have ended
+  await expect(page.locator('.viz-tile')).toHaveCount(13, { timeout: 8_000 });
+  await page.locator('.viz-tile[data-viz="curve"]').click();
   await expect(page.locator('canvas#viz')).toBeVisible({ timeout: 8_000 });
   await expect(page.getByText('Reading the file…')).toHaveCount(0);
-  // the Info tab: reading for now, then a true sentence once the read has been given up (20 s)
+  // the bit rate is one of them, read or not (owner, 17 Dec, 1z3: "there used to be 12 before dust so whats missing")
+  await expect(page.locator('.gs-count')).toHaveText('1 of 13');
+  // the Info tab: what the library knows of the song is there from the start (owner, 17 Dec, 1z2: "why no info?"), only the file's part waits
   await page.getByRole('tab', { name: 'Info' }).click();
-  await expect(page.getByText(/No details for this song's file yet|No details available/)).toBeVisible({ timeout: 35_000 });
-  await expect(page.getByText('Reading the file…')).toHaveCount(0);
+  const info = page.locator('.np .info');
+  await expect(info).toContainText('Velvet 1'); await expect(info).toContainText('Artist');
+  await expect(page.getByText(/No details/)).toHaveCount(0);
+  // past the first read's 20 seconds the song is still there, and the file's details come by themselves once the server answers
+  await page.waitForTimeout(23_000);
+  await expect(info).toContainText('Velvet 1');
+  await page.screenshot({ path: 'test-results/info-waiting.png' });
+  await request.get(`${MOCK}/__item-hang`);
+  await expect(page.locator('.np .info .fmt-big')).toBeVisible({ timeout: 40_000 });
 });

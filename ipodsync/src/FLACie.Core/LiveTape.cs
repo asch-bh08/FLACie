@@ -42,6 +42,13 @@ public sealed class LiveTape(double perSec, string contentType, Func<LiveTimelin
             Wake();
         }
     }
+    /// <summary>Where in [b], the start of a new connection to the same station, this recording left off: every connection is sent the same bytes. Null when it isn't in there.</summary>
+    public int? Follows(byte[] b)
+    {
+        byte[] key; lock (gate) key = end < 600 ? [] : Slice(Math.Max(0, end - 600), 600);
+        if (key.Length < 600 || key.AsSpan().IndexOfAnyExcept(key[0]) < 0) return null;
+        var i = b.AsSpan().IndexOf(key); return i < 0 ? null : i + key.Length;
+    }
     public void Say(string meta) { lock (gate) { metas.Add((end, meta)); said.Add(meta, end / perSec); if (metas.Count > 2000) metas.RemoveRange(0, 500); } }
     public void Finish() { lock (gate) { done = true; Wake(); } }
 
@@ -49,7 +56,7 @@ public sealed class LiveTape(double perSec, string contentType, Func<LiveTimelin
     public LiveBreak BreakAt(double from)
     {
         var now = Secs;
-        return said.BackAfter(from, kind) is { } b && now - b.Named >= SureSecs ? new(true, Math.Max(0, b.At - from), Math.Max(0, now - b.At)) : new(false, Math.Max(0, now - from), 0);
+        return said.BackAfter(from, kind, now) is { } b && now - b.Named >= SureSecs ? new(true, Math.Max(0, b.At - from), Math.Max(0, now - b.At)) : new(false, Math.Max(0, now - from), 0);
     }
 
     /// <summary>From the start on, or, after a break, from the first song after it (a presenter talking into it is kept). Null when the break isn't
@@ -59,7 +66,7 @@ public sealed class LiveTape(double perSec, string contentType, Func<LiveTimelin
         lock (gate)
         {
             if (leftAt is not { } from) { seen++; return new(this, 0, [], onMeta); }
-            if (said.BackAfter(from, kind) is not { } b || end / perSec - b.Named < SureSecs) return null;
+            if (said.BackAfter(from, kind, end / perSec) is not { } b || end / perSec - b.Named < SureSecs) return null;
             var at = (long)(b.At * perSec);
             if (sound.Count == 0 || at < sound[0].At) return null;
             if (head.Length > 0) at = Math.Max(44, at - (at - 44) % 4);
@@ -126,6 +133,40 @@ public sealed class LiveTape(double perSec, string contentType, Func<LiveTimelin
     public bool Unwanted(DateTime now) { lock (gate) return seen <= 0 && now - Idle > (LeftAt is null ? TimeSpan.FromSeconds(3) : TimeSpan.FromMinutes(20)); }
 }
 
+/// <summary>
+/// The songs played over one station's adverts, shared by everyone on it (owner, 17 Dec, 2a4: "anyone tuning in to kiss dance at this time during an ad brea
+/// lkthey get the same song"). The first listener to reach the break names a song; whoever comes after hears that one, at the same place. Nothing to vote
+/// on and nobody listed: it is just the radio.
+/// </summary>
+public sealed class BreakShare
+{
+    sealed class One { public string Title = "", Artist = ""; public double Secs; public DateTime Named; public DateTime? Began; }
+    readonly List<One> list = [];
+    static bool Alive(One o, DateTime now) => o.Began is { } b ? (now - b).TotalSeconds < o.Secs - 20 : (now - o.Named).TotalSeconds < 150;
+
+    /// <summary>The song to play: the one the others have, else [title] by [artist], [secs] long. [after]: the song this listener has had already in this break.</summary>
+    public (string Title, string Artist) Choose(string title, string artist, double secs, (string Title, string Artist)? after, DateTime now)
+    {
+        lock (list)
+        {
+            list.RemoveAll(o => (now - (o.Began ?? o.Named)).TotalSeconds > o.Secs + 300);
+            var from = after is { } a ? list.FindLastIndex(o => (o.Title, o.Artist) == a) + 1 : 0;
+            if (list.Skip(from).FirstOrDefault(o => Alive(o, now)) is { } one) return (one.Title, one.Artist);
+            list.Add(new() { Title = title, Artist = artist, Secs = secs, Named = now }); return (title, artist);
+        }
+    }
+    /// <summary>It starts for a listener now: how many seconds in the others are. A few seconds are nothing, so its start is heard.</summary>
+    public double Begin(string title, string artist, DateTime now)
+    {
+        lock (list)
+        {
+            if (list.LastOrDefault(o => o.Title == title && o.Artist == artist) is not { } o) return 0;
+            o.Began ??= now; var at = (now - o.Began.Value).TotalSeconds;
+            return at < 6 || at > o.Secs - 15 ? 0 : at;
+        }
+    }
+}
+
 /// <summary>Which song covers a break, and how it ends with the break (owner, 17 Dec, 1x7).</summary>
 public static class BreakSong
 {
@@ -134,8 +175,10 @@ public static class BreakSong
     /// <summary>Shorter than this in, it just gives way to the station.</summary>
     public const double BarelyBegunSecs = 35;
 
-    /// <summary>The song to play: by the artists heard on the station or like them, never one played or heard lately, the nearest in length to the break.</summary>
-    public static Track? Pick(Library lib, IReadOnlyList<(string Artist, string Title)> heard, ISet<string> lately, double secs, Random? dice = null)
+    /// <summary>The song to play: by the artists heard on the station or like them, never one played or heard lately, the nearest in length to the break.
+    /// <paramref name="kind"/>: the station's name and tags. With nothing heard yet, or nothing of yours like it (tuned in a minute ago), the kind of music it
+    /// plays, then songs you play (<paramref name="played"/>, their paths), then any song: a break is never left to its adverts (owner, 17 Dec, 1z7).</summary>
+    public static Track? Pick(Library lib, IReadOnlyList<(string Artist, string Title)> heard, ISet<string> lately, double secs, Random? dice = null, string? kind = null, ISet<string>? played = null)
     {
         var not = new HashSet<string>(lately.Concat(heard.Select(h => Matching.MatchKey(h.Title, h.Artist))));
         bool Free(Track t) => t.DurationMs is > 90_000 and < 480_000 && !not.Contains(Matching.MatchKey(t.Title, t.Artist));
@@ -147,10 +190,26 @@ public static class BreakSong
             var genres = heard.Select(h => lib.Find(h.Title, h.Artist)?.Genre ?? "").Where(g => g.Length > 0).ToHashSet(StringComparer.OrdinalIgnoreCase);
             pool.AddRange(lib.Songs.Where(t => genres.Contains(t.Genre) && Free(t)).Take(2000));
         }
+        if (pool.Count == 0 && kind is not null)
+        {
+            var kinds = Kinds(kind);
+            pool = lib.Songs.Where(t => kinds.Any(k => t.Genre.Contains(k, StringComparison.OrdinalIgnoreCase)) && Free(t)).ToList();
+            if (pool.Count == 0 && played is not null) pool = lib.Songs.Where(t => played.Contains(t.Path) && Free(t)).ToList();
+            if (pool.Count == 0) pool = lib.Songs.Where(Free).ToList();
+        }
         // one of the few that fit best, not always the same one
         var near = pool.DistinctBy(t => Matching.MatchKey(t.Title, t.Artist)).OrderBy(t => Math.Abs(t.DurationMs / 1000.0 - secs)).Take(8).ToList();
         return near.Count == 0 ? null : near[(dice ?? Random.Shared).Next(near.Count)];
     }
+
+    static readonly (string Word, string[] Genres)[] kindWords =
+    [
+        ("dance", ["dance", "house", "edm", "electro"]), ("house", ["house"]), ("trance", ["trance"]), ("techno", ["techno"]), ("electronic", ["electro", "dance"]), ("hip hop", ["hip hop", "hip-hop", "rap"]), ("hiphop", ["hip hop", "hip-hop", "rap"]),
+        ("rap", ["rap", "hip hop", "hip-hop"]), ("r&b", ["r&b", "soul"]), ("rnb", ["r&b", "soul"]), ("soul", ["soul"]), ("jazz", ["jazz"]), ("classic rock", ["rock"]), ("classical", ["classical"]), ("rock", ["rock"]), ("metal", ["metal"]),
+        ("indie", ["indie", "alternative"]), ("country", ["country"]), ("reggae", ["reggae"]), ("folk", ["folk"]), ("chill", ["chill", "ambient"]), ("pop", ["pop"]), ("hits", ["pop"]), ("top 40", ["pop"]), ("charts", ["pop"]),
+    ];
+    /// <summary>The genres a station's name and tags point to ("KISS DANCE UK", "top 40").</summary>
+    public static List<string> Kinds(string words) => [.. kindWords.Where(k => System.Text.RegularExpressions.Regex.IsMatch(words, @"(?<!\w)" + System.Text.RegularExpressions.Regex.Escape(k.Word) + @"(?!\w)", System.Text.RegularExpressions.RegexOptions.IgnoreCase)).SelectMany(k => k.Genres).Distinct()];
 
     /// <summary>The break is over with your song [at] seconds in: null, it may play out; else the second to go on from, a whole number of bars further so the
     /// beat runs on (a middle verse and chorus left out, the ending kept). [toStation]: it had barely begun, so straight to the station.</summary>

@@ -44,6 +44,7 @@
     <link rel="stylesheet" href="@Assets["design-k-motion.css"]" />
     @* option C pages (queue 1b1): last, so it wins on the pages that opt in with .page-c *@
     <link rel="stylesheet" href="@Assets["page-c.css"]" />
+    <link rel="stylesheet" href="@Assets["moves.css"]" />
     <HeadOutlet @rendermode="PageMode" />
 </head>
 <body>
@@ -62,9 +63,12 @@
     <script src="@Assets["flacie-pip.js"]"></script>
     <script src="@Assets["flacie.js"]"></script>
     <script src="@Assets["motion.js"]"></script>
+    <script src="@Assets["moves.js"]"></script>
     <script src="@Assets["headphones.js"]"></script>
     @if (Retro) { <script src="@Assets["desk.js"]"></script> }
     @if (Retro) { <script src="@Assets["retro.js"]"></script> }
+    @* Blazor shows this when an error has ended the page's live connection; flacie.js sees it and puts the page back (autoRecover) *@
+    <div id="blazor-error-ui" hidden style="display:none"></div>
     <script src="_framework/blazor.web.js" autostart="false"></script>
     <script>
       // patient reconnecting (a lost signal, a phone asleep): retry for a long time, and when the server was restarted (the old page can no longer continue) reload by itself once it is back

@@ -102,12 +102,26 @@ public class RadioFindTests
         Assert.Equal(2, dir.Asked);
     }
 
+    // "theres a song playing thoughhh" (owner, 17 Dec, 2a9): the station names nothing, and the song is known by its sound, at its place, lyrics open or not
+    [Fact]
+    public async Task A_song_the_station_never_names_is_known_by_its_sound()
+    {
+        var radio = Service();
+        radio.Matcher = (_, clip) => Task.FromResult<(string, string, double, string?)?>(("MK", "Choice", 95, null));
+        var s = new UserSession("jellyfin", new JellyfinAccount("http://jf", "u1", "ash", "T"), null); var conn = new object();
+        radio.Tuned(s.Id, "st", "p", conn);
+        for (var i = 1; i <= 20; i++) { radio.Said(s.Id, "st", "p", conn, "StreamTitle='';", i); radio.Sounded(s.Id, "st", "p", conn, new byte[1000], 1000, i); }
+        LiveHeard? h = null;
+        for (var i = 0; i < 100 && h?.SongAt is null; i++) { await Task.Delay(20); h = radio.Heard(s, "st", "p", 18); }
+        Assert.Equal(("MK", "Choice"), h!.Song); Assert.Equal(-85, h.SongAt!.Value, 0);
+    }
+
     // joined part way through a song, with its lyrics open (owner, 16 Dec, queue 1s7): the station's sound says where in the song it is
     [Fact]
     public async Task A_song_joined_part_way_through_is_lined_up_by_its_sound_while_its_lyrics_are_open()
     {
         var radio = Service(); var asked = 0;
-        radio.Matcher = (_, clip) => { asked++; return Task.FromResult<(string, string, double)?>(("MK", "Choice", 95)); };
+        radio.Matcher = (_, clip) => { asked++; return Task.FromResult<(string, string, double, string?)?>(("MK", "Choice", 95, null)); };
         var s = new UserSession("jellyfin", new JellyfinAccount("http://jf", "u1", "ash", "T"), null);
         var conn = new object();
         radio.Tuned(s.Id, "st", "p", conn);

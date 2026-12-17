@@ -10,8 +10,7 @@
 @* The Visualisers tab needs no file details: every graph but the bit rate listens to the song as it plays. So it shows at once, and a read that
    ends with nothing (a file the server has not scanned yet, 10 Dec: the library fixer's rewritten files) never leaves it on "Reading the file…". *@
 @{ var showDetails = Part != "viz"; var showViz = Part != "details" && Track is not null && (Info is not null || vizEver || Part == "viz"); }
-@if (!showViz && (!showDetails || Info is null) && !OnRadio && !FLACie.Core.LiveRadio.IsLive(Track)) { <p class="hint">@(Loading ? "Reading the file…" : "No details available for this song.")</p> }
-else
+@if (Track is not null)
 {
     <div class="info @(showDetails ? "" : "viz-only")">
     @if (!showDetails) { }
@@ -39,8 +38,16 @@ else
     }
     @* a song on the radio you have no copy of: no file, so just the song *@
     else if (OnRadio && Info is null) { @SongRows }
-    else if (Loading) { <p class="hint reading">Reading the file…</p> }
-    else if (Info is null) { <p class="hint reading">No details for this song's file yet: the server hasn't read it. They show once your library is scanned again.</p> }
+    @* the file isn't read yet (a busy server): the song is shown all the same, with everything the library knows of it, and the file's part fills in by
+       itself (owner, 17 Dec, 1z2: "why no info?"; the whole tab said "No details available" when one read took over 20 seconds) *@
+    else if (Info is null)
+    {
+        @SongRows
+        <section class="kv-sec">
+            <h4>File</h4>
+            <dl class="kv"><dt>Quality</dt><dd class="dim">@(Loading ? "Reading the file…" : "Your server is slow to read this file just now. This fills in by itself.")</dd></dl>
+        </section>
+    }
     else
     {
         @* the file at a glance, in one card: what it is and how good, then its numbers *@
@@ -84,8 +91,29 @@ else
         @* the graphs page, a whole new design (owner, 10 Dec: "have it like a whole new thing fitting the space, doesn't look blocky, make it easy
            to switch graphs"): the graph fills the panel; its name big with ‹ › to step through them, a quiet strip of every graph's name under it
            (scrolled or swiped, the one shown in the middle), ←/→ while the graphs have focus and a swipe across the graph also step *@
+        @* the wall of every graph, all moving (owner, 17 Dec, 2a5: "make the webs info graphs visualisers like the phones with a grid and then click into
+           one"): a click opens that one as before, growing out of its tile; the grid button or Esc goes back to the wall *@
+        @if (wall && (unavailable || !onData || allowData))
+        {
+            <div class="viz-wall">
+                <div class="viz-tiles">
+                    @foreach (var (id, name) in Picks())
+                    {
+                        var m = id; var at = n++;
+                        <button type="button" class="viz-tile @(m == "rate" ? "rate" : "")" style="--i:@at" data-viz="@m" aria-label="@name" title="@name" @onclick="() => Open(m)" @key="m">
+                            @if (m == "rate") { <span class="viz-name">@name</span><i class="viz-rate" style="--w:@(Pct((Info ?? vizInfo)?.BitrateKbps ?? 0, RateMax))%" aria-hidden="true"></i><b>@((Info ?? vizInfo)?.BitrateKbps is > 0 and var kb ? kb + " kbps" : "not known yet")</b> }
+                            else { @if (!unavailable) { <canvas aria-hidden="true"></canvas> } <span class="viz-name">@name</span> }
+                        </button>
+                    }
+                </div>
+            </div>
+            n = 0;
+        }
+        else
+        {
         <div class="graph-box gs" tabindex="-1" onkeydown="if ((event.key === 'ArrowRight' || event.key === 'ArrowLeft') && !event.target.closest('input')) { event.preventDefault(); this.querySelector('.gs-step.' + (event.key === 'ArrowRight' ? 'next' : 'prev'))?.click(); }">
             <div class="graph-head">
+                <button type="button" class="icon-btn gs-all" aria-label="All the visualisers" title="All the visualisers" @onclick="() => { wall = true; shown = null; }"><Icon Name="grid" Size="20" /></button>
                 <button type="button" class="gs-step prev" aria-label="Previous graph" title="Previous graph" @onclick="() => Step(-1)"><Icon Name="chevron-left" Size="22" /></button>
                 <span class="gs-name"><h4>@Title</h4><small class="gs-count">@(PickIndex() + 1) of @Picks().Count()</small></span>
                 <button type="button" class="gs-step next" aria-label="Next graph" title="Next graph" @onclick="() => Step(1)"><Icon Name="chevron-right" Size="22" /></button>
@@ -102,7 +130,7 @@ else
                 <div class="bars" role="img" aria-label="Bit rate against common formats">
                     @foreach (var (name, v, me) in RateBars())
                     {
-                        <div class="bar-row @(me ? "me" : "")"><span>@name</span><div class="bar-track"><i style="width:@Pct(v, RateMax)%"></i></div><b>@v kbps</b></div>
+                        <div class="bar-row @(me ? "me" : "")"><span>@name</span><div class="bar-track"><i style="width:@Pct(v, RateMax)%"></i></div><b>@(v > 0 ? v + " kbps" : "not known yet")</b></div>
                     }
                 </div>
             }
@@ -136,6 +164,7 @@ else
             </div>
             <p class="graph-hint">@Hint</p>
         </div>
+        }
 
         </section>
     }
@@ -226,6 +255,8 @@ else
 
     // curve = live spectrum, leds = bars, wall = scrolling spectrogram, loud = loudness meter, stereo = phase scope and L/R meters, rate = bit rate
     string mode = "curve";
+    bool wall = true; int n;
+    void Open(string m) { wall = false; Pick(m); }
     string? shown; bool unavailable;
     // mobile data (or Data Saver): the live graphs wait until asked, because they stream a second copy of the song; on Wi-Fi and desktops they start at once
     bool? metered; bool onData => metered == true; bool allowData;
@@ -267,7 +298,8 @@ else
         // (while the next song's file is read Info is null and the tabs keep the last song's: the visualisers stay, 10 Dec)
         var i = Info ?? vizInfo;
         yield return ("stereo", i?.Channels == 1 ? "Mono" : "Stereo");
-        if (i?.BitrateKbps > 0) yield return ("rate", "Bit rate");
+        // always there, so the list is the same for every song (owner, 17 Dec, 1z3: "there used to be 12 before dust so whats missing")
+        yield return ("rate", "Bit rate");
     }
 
     string Title => mode switch { "rate" => "Bit rate", "curve" => "Spectrum", "leds" => "Visualizer", "wall" => "Spectrogram", "loud" => "Loudness", "ring" => "Circle", "scope" => "Waveform", "orbit" => "Orbit", "skyline" => "Skyline", "dust" => "Dust", "bars" => "Bars", "aura" => "Aura", _ => "Stereo" };
@@ -330,12 +362,13 @@ else
             if (Part == "viz" && (Loading || info is null)) info = Loading ? vizInfo : null;
             await Safe(() => Js.InvokeVoidAsync("flacie.times").AsTask());
             if (outRate < 0) { try { outRate = await Js.InvokeAsync<double>("flacie.outputRate"); } catch (Exception) { outRate = 0; } StateHasChanged(); }
-            if (mode == "rate") { if (shown != "rate") { shown = "rate"; await Safe(() => Js.InvokeVoidAsync("flacie.centreStrip").AsTask()); await Safe(() => Js.InvokeVoidAsync("flacie.vizStop").AsTask()); } return; }
-            var key = mode + "|" + track.Path + "|" + (info?.SampleRateHz ?? 0);   // a new song can run at another rate, which needs a new graph
+            if (mode == "rate" && !wall) { if (shown != "rate") { shown = "rate"; await Safe(() => Js.InvokeVoidAsync("flacie.centreStrip").AsTask()); await Safe(() => Js.InvokeVoidAsync("flacie.vizStop").AsTask()); } return; }
+            var key = (wall ? "wall" : mode) + "|" + track.Path + "|" + (info?.SampleRateHz ?? 0);   // a new song can run at another rate, which needs a new graph
             if (shown == key || unavailable) return;
             if (metered is null) { try { metered = await Js.InvokeAsync<bool>("flacie.metered"); } catch (Exception) { metered = false; } if (onData) { StateHasChanged(); return; } }
             if (onData && !allowData) return;
             shown = key;
+            if (wall) { try { if (!await Js.InvokeAsync<bool>("flacie.vizWall", info?.SampleRateHz ?? 0)) { unavailable = true; StateHasChanged(); } } catch (Exception) { } return; }
             try { if (!await Js.InvokeAsync<bool>("flacie.viz", "viz", mode, info?.SampleRateHz ?? 0, CutHz, CutLabel)) { unavailable = true; StateHasChanged(); } } catch (Exception) { }
         }
         catch (Exception) { shown = null; }

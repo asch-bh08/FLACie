@@ -91,6 +91,8 @@ public sealed class LiveSound
         static string K(string x) => string.Join(' ', SearchRank.Words(x.Replace("&", " and ")));
         static bool Like(string a, string b) => a.Length > 0 && b.Length > 0 && (a == b || a.StartsWith(b + " ", StringComparison.Ordinal) || b.StartsWith(a + " ", StringComparison.Ordinal));
         string a = K(named.Artist), t = K(named.Title), ga = K(got.Artist), gt = K(got.Title);
-        return Like(t, gt) && (a.Length == 0 || Like(a, ga) || a.Contains(ga, StringComparison.Ordinal) || ga.Contains(a, StringComparison.Ordinal)) || Like(t, ga) && Like(a, gt);
+        // one artist in common is enough with the title the same and the sound agreeing ("Dom Dolla, Solomun and Skepta" is Shazam's "Dom Dolla & Solomun")
+        HashSet<string> Each(string x) => [.. System.Text.RegularExpressions.Regex.Split(x, @"\s*(?:,|&|\+|/|\band\b|\bx\b|\bvs\b\.?|\bwith\b|\bfeat\b\.?|\bft\b\.?|\bfeaturing\b)\s*", System.Text.RegularExpressions.RegexOptions.IgnoreCase).Select(K).Where(y => y.Length > 1)];
+        return Like(t, gt) && Each(named.Artist).Overlaps(Each(got.Artist)) || Like(t, gt) && (a.Length == 0 || Like(a, ga) || a.Contains(ga, StringComparison.Ordinal) || ga.Contains(a, StringComparison.Ordinal)) || Like(t, ga) && Like(a, gt);
     }
 }

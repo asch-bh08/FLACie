@@ -84,4 +84,14 @@ public class LiveTapeTests
         Assert.InRange(240 - to, 14, 24);
         var bars = (to - 90) / (240 / 128.0); Assert.Equal(Math.Round(bars), bars, 6);
     }
+
+    // owner, 17 Dec, 1z7: "during ad break rn no auto dj song at all": they had only just tuned in, so no song had been heard to choose by
+    [Fact] public void A_break_has_a_song_even_when_nothing_was_heard_yet()
+    {
+        var loud = T("Band", "Loud", 200, "Rock");
+        var lib = Library.Merge([T("Choir", "Slow", 200, "Classical"), T("DJ", "Beat", 200, "Dance & House"), loud], []);
+        Assert.Equal("Beat", BreakSong.Pick(lib, [], new HashSet<string>(), 210, kind: "KISS DANCE (UK) 24/7")!.Title);
+        Assert.Equal("Loud", BreakSong.Pick(lib, [], new HashSet<string>(), 210, kind: "Some FM", played: new HashSet<string> { loud.Path })!.Title);
+        Assert.NotNull(BreakSong.Pick(lib, [], new HashSet<string>(), 210, kind: "Some FM"));
+    }
 }

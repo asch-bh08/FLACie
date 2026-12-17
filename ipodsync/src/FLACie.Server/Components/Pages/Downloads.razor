@@ -31,8 +31,9 @@ else
     @if (running.Count == 0) { <p class="hint">Nothing is downloading.</p> }
     @foreach (var j in running)
     {
-        <div class="dl-row running">
-            <Cover ArtKey="@(j.ArtKey)" Size="44" />
+        <div class="dl-row running" @key="j">
+            @* the cover starts grey and fills up with its colour as the song comes (owner, 17 Dec, 1y4 6B) *@
+            <span class="dl-art" style="--p:@Come(j)"><Cover ArtKey="@(j.ArtKey)" Size="44" /><span class="full" aria-hidden="true"><Cover ArtKey="@(j.ArtKey)" Size="44" /></span></span>
             <div class="dl-main">
                 <b>@j.Label</b>
                 <small>@j.Message</small>
@@ -53,6 +54,8 @@ else
 @code {
     // drawn again on each tick of the player's clock: "so far" counts up
     protected override bool FollowsTime => true;
+    // how far a download has come, 0 to 1
+    static string Come(DownloadJob j) => (j.Stage switch { DownloadStage.Requested => 0.08, DownloadStage.Searching => 0.25, DownloadStage.Downloading => 0.6, DownloadStage.Importing => 0.85, _ => 1 }).ToString(System.Globalization.CultureInfo.InvariantCulture);
     string filter = "";
     bool everyone;
     bool admin => AdminAccess.Is(Session, Conf);

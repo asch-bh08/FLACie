@@ -50,7 +50,7 @@
                         @if (LiveRadio.IsLive(t))
                         {
                             @* the station's logo on its colour, its first letter under it when there is none or it won't load (owner, 13 Dec: "no cover") *@
-                            <span class="np-cover np-station" style="--rt-h:@(Math.Abs(t.Title.GetHashCode()) % 360)"><span class="np-station-initial" aria-hidden="true">@(t.Title.TrimStart().FirstOrDefault(char.IsLetterOrDigit).ToString().ToUpperInvariant())</span>@if (LiveRadio.Logo(t) is { } logo) { <img src="@logo" alt="" referrerpolicy="no-referrer" onerror="this.remove()" /> }</span>
+                            <span class="np-cover np-station" style="--rt-h:@(Math.Abs(t.Title.GetHashCode()) % 360)"><span class="np-station-initial" aria-hidden="true">@(t.Title.TrimStart().FirstOrDefault(char.IsLetterOrDigit).ToString().ToUpperInvariant())</span>@if (LiveRadio.Logo(t) is { } logo) { <img src="@logo" alt="" referrerpolicy="no-referrer" onload="this.style.display=''" onerror="this.style.display='none'" /> }</span>
                             @* the song's own cover over the logo; a picture that won't load leaves the logo showing, not a blank note (1a5) *@
                             @if (OnAirArt(t) is { } oa) { <Cover @key="oa" ArtKey="@oa" Class="np-cover np-onair" Full="true" /> }
                         }
@@ -66,7 +66,17 @@
                                 <span class="cb-go"><Icon Name="radio" Size="18" /><span>Back</span></span>
                             </span></span>
                         }
+                        @* back on the station by your own choice while its adverts are still on: it says so, and a tap puts the song back (owner, 17 Dec, 2a3) *@
+                        @if (Player.AdvertsOn is { } ao)
+                        {
+                            <span class="np-cover-break" aria-hidden="true" title="Play a song instead" @onclick="Player.AskCover" @onclick:stopPropagation="true"><span class="cb-in">
+                                <span class="cb-logo">@StationLogo(ao)</span>
+                                <span class="cb-words"><b>Ad break</b><small>@LiveRadio.SpokenName(ao.Title) is back soon</small></span>
+                                <span class="cb-go"><Icon Name="note" Size="18" /><span>Song</span></span>
+                            </span></span>
+                        }
                     </button>
+                    @if (Player.AdvertsOn is not null) { <button type="button" class="sr-only" @onclick="Player.AskCover">Ad break: play a song instead</button> }
                     <DjCaption Text="@Player.DjCaption" Class="np-dj-caption" />
                 </div>
                 <div class="ls-title">
@@ -362,7 +372,7 @@
                         @* on live radio the song on air, with the station's logo under its cover, and no clock: there is nothing to seek (17 Dec recheck, 1y1) *@
                         @if (LiveRadio.IsLive(t))
                         {
-                            <div class="ls-side-song"><span class="radio-q-logo ls-side-logo">@StationLogo(t)@if (onAirArt is { Length: > 0 } sa) { <img src="@sa" alt="" onerror="this.remove()" /> }</span><span><b>@(onAir is { Title.Length: > 0 } sn3 ? sn3.Title : LiveRadio.SpokenName(t.Title))</b><small>@(onAir is { Title.Length: > 0 } sn4 ? sn4.Artist + " · " + LiveRadio.SpokenName(t.Title) : "Live radio")</small></span><span class="bar-live">LIVE</span></div>
+                            <div class="ls-side-song"><span class="radio-q-logo ls-side-logo">@StationLogo(t)@if (onAirArt is { Length: > 0 } sa) { <img src="@sa" alt="" onload="this.style.display=''" onerror="this.style.display='none'" /> }</span><span><b>@(onAir is { Title.Length: > 0 } sn3 ? sn3.Title : LiveRadio.SpokenName(t.Title))</b><small>@(onAir is { Title.Length: > 0 } sn4 ? sn4.Artist + " · " + LiveRadio.SpokenName(t.Title) : "Live radio")</small></span><span class="bar-live">LIVE</span></div>
                         }
                         else
                         {
@@ -610,7 +620,7 @@
     RenderFragment StationLogo(Track st) => __builder =>
     {
         <span class="radio-q-initial" style="--rt-h:@(Math.Abs(st.Title.GetHashCode()) % 360)" aria-hidden="true">@(st.Title.TrimStart().FirstOrDefault(char.IsLetterOrDigit).ToString().ToUpperInvariant())</span>
-        @if (LiveRadio.Logo(st) is { } lg) { <img src="@lg" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" /> }
+        @if (LiveRadio.Logo(st) is { } lg) { <img src="@lg" alt="" loading="lazy" referrerpolicy="no-referrer" onload="this.style.display=''" onerror="this.style.display='none'" /> }
     };
     string? onAirArt;
     /// <summary>Up next's line at the foot: a station is its logo and its short name, never a blank cover and a cut-off "Live radio · United K".</summary>
@@ -853,15 +863,18 @@
             // a burst of skips must not ask Jellyfin about every song it passes: a song whose facts are not known yet waits a moment, and is dropped if the queue moved on
             if (!Infos.IsCached(t)) { await Task.Delay(300, ct); if (infoFor != t.Path) return; }
             // a busy Jellyfin can hold the read at its gate for ever: after 20 s the panels stop saying "Reading the file…" (10 Dec)
-            MediaInfo got;
-            using (var limit = CancellationTokenSource.CreateLinkedTokenSource(ct))
+            // and it is asked again while the song is on, so its details come as soon as the server can give them (owner, 17 Dec, 1z2)
+            MediaInfo? got = null;
+            while (got is null)
             {
+                using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 limit.CancelAfter(TimeSpan.FromSeconds(20));
                 try { got = await Infos.GetAsync(Session, t, ct: limit.Token); }
-                catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                catch (Exception) when (!ct.IsCancellationRequested)
                 {
-                    if (infoFor == t.Path) { infoLoading = false; await InvokeAsync(StateHasChanged); }
-                    return;
+                    if (infoFor != t.Path) return;
+                    infoLoading = false; await InvokeAsync(StateHasChanged);
+                    await Task.Delay(5000, ct);
                 }
             }
             if (infoFor == t.Path) { info = got; infoLoading = false; }

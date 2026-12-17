@@ -48,7 +48,7 @@
     M.runs++; M.last = kind; M.active = true; M.vt = vt;
     const clean = () => {
       if (M.vt === vt) M.vt = null;
-      root.classList.remove("vt-" + kind);
+      root.classList.remove("vt-" + kind, "vt-slide");
       for (const el of [...named]) unname(el);
       M.active = false;
     };
@@ -77,6 +77,7 @@
     if (!on()) return;
     const main = document.querySelector("main.content");
     if (!main || retro(location.pathname) || main.querySelector(":scope > .home-hero, :scope > .home")) return;
+    if (M.land?.(main)) { M.arrivals++; return; }   // (a page with a big cover: moves.js lands its name, buttons and songs)
     const units = [], walked = [];
     const walk = (el, depth) => {
       const kids = [...el.children].filter(c => !c.matches("script, style, template, link, .m-ghost, .m-pill"));
@@ -97,7 +98,7 @@
     let t = 0;
     for (const [el, item] of shown) {
       quiet(el);
-      el.animate(item ? ITEM : PART, { duration: item ? 560 : 520, delay: Math.min(t, 350), easing: ease, fill: "backwards" }).id = "m-in";
+      el.animate(M.dir && item ? [{ transform: `translateX(${M.dir * Math.min(innerWidth * .5, 90 + t * 1.6)}px)` }, { transform: "none" }] : item ? ITEM : PART, { duration: item ? 560 : 520, delay: Math.min(t, 350), easing: ease, fill: "backwards" }).id = "m-in";
       t += item ? 18 : 60;
     }
     M.arrivals++; M.units = shown.map(([el]) => el);
@@ -116,6 +117,7 @@
     heroFrom = null; firstUntil = 0;
     if (document.querySelector(".np")) return;
     // no view transitions in this browser: the page's parts arrive as soon as the new page is put in (before it is drawn)
+    M.slideFrom?.(from);
     if (!vtOK()) { if (on()) arriveAt = performance.now(); return; }
     name(hero, "m-hero");
     run("page", async () => {
@@ -411,7 +413,7 @@
   };
 
   // ---- the chosen pill slides from the old choice to the new one ----
-  const SEG = ".seg, .ls-seg, .mood-chips, .sr-kinds, .hp-tabs, .graph-tabs, .tabs, .dock-seg, .subnav";
+  const SEG = ".rail-main, .seg, .ls-seg, .mood-chips, .sr-kinds, .hp-tabs, .graph-tabs, .tabs, .dock-seg, .subnav";
   const selNow = el => el.getAttribute("aria-selected") === "true" || el.getAttribute("aria-pressed") === "true" || el.getAttribute("aria-checked") === "true" || /\b(on|sel|active)\b/.test(el.className || "");
   const selWas = (el, attr, old) => {
     const v = a => a === attr ? old : el.getAttribute(a);
@@ -430,7 +432,9 @@
     if (live) group.classList.add("m-seg-live");
     to.classList.add("m-pill-to");
     group.appendChild(pill);
-    const an = pill.animate([{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width}, ${a.height / b.height})` }, { transform: "none" }], { duration: 340, easing: spring });
+    const an = pill.animate([{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width}, ${a.height / b.height})` },
+      // it stretches from the old one to the new as it goes (owner, 17 Dec, 1y4 3A)
+      { transform: `translate(${Math.min(0, a.left - b.left)}px, ${Math.min(0, a.top - b.top)}px) scale(${1 + Math.abs(a.left - b.left) / b.width * .8}, ${1 + Math.abs(a.top - b.top) / b.height * .8})`, offset: .4 }, { transform: "none" }], { duration: 480, easing: ease });
     const done = () => { pill.remove(); to.classList.remove("m-pill-to"); if (live) group.classList.remove("m-seg-live"); };
     an.finished.then(done, done);
   };
@@ -509,7 +513,7 @@
     if (firstUntil && performance.now() > firstUntil) firstUntil = 0;
     if (listTouched && snap && performance.now() - snap.at < 2500) flip();
     for (const el of morphs) morph(el);
-    for (const h of hearts) burst(h);
+    if (!M.slideFrom) for (const h of hearts) burst(h);   // (moves.js throws the sparks as it is pressed)
     if (pops.length) popIn(pops);
     for (const [g, e] of segs) if (e.to && e.from && e.to !== e.from) slide(g, e.from, e.to);
     // (an icon's first drawing is not a change: only later ones pop)

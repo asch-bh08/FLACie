@@ -27,8 +27,10 @@ async function playAndOpenInfo(page: Page) {
   await page.locator('.track', { has: page.locator('.track-title', { hasText: /^Velvet 1$|^Paper 2$|^Lantern \d+$/ }) }).first().locator('button.track-main').click();
   await page.getByRole('button', { name: 'Open Now Playing' }).click();
   await page.getByRole('tab', { name: 'Visualisers' }).click();   // the graphs have their own tab since 10 Dec (owner)
-  await expect(page.locator('.info .graph-box')).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('.info .viz-sec')).toBeVisible({ timeout: 20_000 });
 }
+// the wall of every graph comes first (17 Dec, 2a5)
+const openOne = (page: Page) => page.locator('.viz-tile[data-viz="curve"]').click();
 
 test('on mobile data the Info tab\'s live graphs wait for "Show anyway"', async ({ page }) => {
   await onMobileData(page, true);
@@ -39,6 +41,7 @@ test('on mobile data the Info tab\'s live graphs wait for "Show anyway"', async 
   await page.waitForTimeout(1000);
   expect(await page.evaluate(() => (window as any).twins)).toBe(0);
   await page.getByRole('button', { name: 'Show anyway' }).click();
+  await openOne(page);
   await expect(page.locator('canvas#viz')).toBeVisible();
   await expect.poll(() => page.evaluate(() => (window as any).twins)).toBe(1);
 });
@@ -47,6 +50,7 @@ test('on Wi-Fi the Info tab\'s live graphs start at once', async ({ page }) => {
   await onMobileData(page, false);
   await signIn(page);
   await playAndOpenInfo(page);
+  await openOne(page);
   await expect(page.locator('canvas#viz')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Show anyway' })).toHaveCount(0);
   // this song's copy, and the next song's loaded ahead (12 Nov: the graph started late on each new song). The test songs are 3 s long, so a new next

@@ -203,6 +203,8 @@ public static class LiveRadio
         new(Prefix + Uri.EscapeDataString(s.Id), s.Name, "Live radio" + (s.Country.Length > 0 ? " · " + s.Country : ""), "Live radio", "Live radio", 0, 0, 0, 0,
             s.Favicon.Length > 0 ? Art.ExternalKey(s.Favicon) : null, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), TrackSource.Cloud, Genre: s.Tags.FirstOrDefault() ?? "");
 
+    /// <summary>The name to draw a station's picture by; null for a song.</summary>
+    public static string? NameOf(Track t) => IsLive(t) ? t.Title : null;
     public static bool IsLive(Track t) => t.Path.StartsWith(Prefix, StringComparison.Ordinal);
     /// <summary>A station's name as a presenter says it: without its slogan, its town or "24/7", and not shouted (owner, 16 Dec: "the dj says the
     /// whole radio station name which is like 10 words"). "KISS DANCE UK: The biggest dance anthems 24/7 - Londres" is "Kiss Dance UK".</summary>
@@ -239,7 +241,12 @@ public static class LiveRadio
     /// (owner, 13 Dec: "no cover"). Null for anything that isn't live radio or has no logo.</summary>
     public static string? Logo(Track t)
     {
-        if (!IsLive(t) || t.ArtKey is not { Length: > 2 } k || !k.StartsWith("ex", StringComparison.Ordinal)) return null;
+        return IsLive(t) ? LogoOf(t.ArtKey) : null;
+    }
+    /// <summary>The address in a station's picture key; null when it isn't an https one.</summary>
+    public static string? LogoOf(string? key)
+    {
+        if (key is not { Length: > 2 } k || !k.StartsWith("ex", StringComparison.Ordinal)) return null;
         var b = k[2..].Replace('-', '+').Replace('_', '/'); b = b.PadRight(b.Length + (4 - b.Length % 4) % 4, '=');
         try { return Uri.TryCreate(System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(b)), UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps ? u.ToString() : null; }
         catch (FormatException) { return null; }

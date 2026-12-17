@@ -67,7 +67,8 @@ public interface IPlayerClients
 /// <summary>Small hooks into the host and what it offers.</summary>
 /// <summary>F23: playlists from outside (Spotify, Deezer, SoundCloud) and FLACie's own, for Search, and their songs downloaded as interest shows.</summary>
 /// <summary>Radio (owner, 12 Dec, queue 0s): themed stations made from the playlists found for anything, and real live stations from radio-browser.info.</summary>
-/// <summary>What is heard on a live station. Title "" with no song named; On: "song", "ad", "jingle", "talk", or "" (nothing named, not known why).
+/// <summary>What is heard on a live station. Title "" with no song named; On: "song", "ad", "jingle", "talk", "live" (no name and no advert on a station
+/// that marks its adverts: the presenter or a song it doesn't name, so never covered), or "" (nothing named, not known why).
 /// SongAt: the second of the player's stream the song began at (null: not known); QuietFrom: the second the naming stopped at; AdNext: an advert is on or
 /// about to be; NextAt: the second what is heard changes next, when the station has said it already.</summary>
 public sealed record LiveHeard(string Artist, string Title, string? Art, string On, double? SongAt, double? QuietFrom, bool AdNext, double? NextAt = null)
@@ -102,6 +103,10 @@ public interface IRadio
     /// <summary>How the break [player] left is going; null when it isn't recorded.</summary>
     LiveBreak? BreakNow(UserSession s, string id, string player) => null;
     double UsualBreak(string id) => 210;
+    /// <summary>The song everyone on the station has over its adverts: [mine] when nobody has named one. [after]: the one this listener just had.</summary>
+    (string Title, string Artist) BreakSongFor(UserSession s, string id, Track mine, (string Title, string Artist)? after) => (mine.Title, mine.Artist);
+    /// <summary>It starts here now: how many seconds into it the others are.</summary>
+    double BreakSongAt(UserSession s, string id, string title, string artist) => 0;
     /// <summary>The stations for a search: the search's own first, then its themes; from the library alone where no outside lists are found.</summary>
     Task<IReadOnlyList<RadioStations.Station>> Themed(UserSession s, Library lib, string query, CancellationToken ct);
     /// <summary>A station already made (instant); null when it isn't yet.</summary>

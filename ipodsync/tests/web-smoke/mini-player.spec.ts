@@ -54,6 +54,12 @@ test('the mini player has the seek bar with times, shuffle, repeat, heart, DJ an
   await mp.locator('[data-do="heart"]').click();
   await expect(page.locator('section.player [data-pip="heart"]')).toHaveClass(/\bon\b/);
   await expect(mp.locator('[data-do="heart"]')).toHaveAttribute('aria-pressed', 'true');
+  // the speaker: a tap is the next level, a double click is full (owner, 17 Dec, 2b2)
+  const spk = mp.locator('[data-do="max"]'), vol = page.locator('section.player input[aria-label="Volume"]');
+  await vol.evaluate((e: HTMLInputElement) => { e.value = '30'; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.waitForTimeout(1200);
+  for (const n of ['50%', '65%', '80%', '0%', '15%']) { await spk.click(); await expect(spk).toHaveText(n); await page.waitForTimeout(700); await expect(spk).toHaveText(n); }
+  await spk.dblclick(); await expect(spk).toHaveText('100%'); await page.waitForTimeout(800); await expect(vol).toHaveValue('100');
   await page.locator('#mp-frame').screenshot({ path: 'test-results/shots/mini-player-tall.png' });
 });
 

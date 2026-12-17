@@ -178,11 +178,17 @@ window.flacie = (() => {
     if (audio.readyState >= 1) slow(); else audio.addEventListener("loadedmetadata", slow, { once: true });
     if (audio.paused) audio.play().catch(() => { });
     const src = audio.src, t0 = performance.now();
+    let most = 0, mostAt = t0;
     const check = () => {
       if (!liveHolding) return;
       if (audio.src !== src) { liveHoldOff(); return; }
       // the cushion banked, or as much as the browser will hold ahead (it stops loading once it thinks it has enough)
       if (liveAhead() >= LIVE_CUSHION || audio.readyState === 4 && audio.networkState === 1 && liveAhead() >= 1) { liveHoldOff(); return; }
+      // Edge and Chrome never say more than about 2.2 s of an AAC station (KISS) is banked, however much has come: waiting for 4 was 15 s of silence at every
+      // start, every way back from an ad break and every small gap (owner, 17 Dec, 1z8 + 1z9: "it keeps cutting out stilLL!", "when go back to kiss dance
+      // it takes 30s"). So once what it says stops growing, that is all it will ever say, and the sound goes on
+      if (liveAhead() > most + 0.15) { most = liveAhead(); mostAt = performance.now(); }
+      if (most >= 1 && performance.now() - mostAt > 700) { liveHoldOff(); return; }
       // not started after 25 s (some stations take a while), or started but nothing more for 15 s: open it again; some, but slowly: play what there is
       const waited = performance.now() - t0;
       if (audio.readyState < 1 ? waited > 25000 : waited > 15000 && performance.now() - liveSlowAt > 15000) {
@@ -216,7 +222,7 @@ window.flacie = (() => {
   audio.addEventListener("waiting", () => {
     if (!isLive(audio.src)) return;
     // ran dry once playing: bank a cushion again rather than stutter back in on every scrap
-    if (livePlayed && !audio.paused) { liveHold(); return; }
+    if (livePlayed && !audio.paused) { if (!liveHolding) send("OnLiveDry", audio.currentTime); liveHold(); return; }
     clearTimeout(liveStall);
     // stuck means the sound has stopped moving: 8 s once a station has played, 25 s for its first start (some take a while to fill up)
     const at = audio.currentTime, src = audio.src;
@@ -912,6 +918,63 @@ window.flacie = (() => {
     vizF.g = vizCtx; vizF.w = w; vizF.h = h; vizF.dpr = dpr; vizF.ts = ts; vizF.playing = !audio.paused; vizF.c = vizCol;
     views[vizStyle](vizF);
   };
+  // ---- the wall (owner, 17 Dec, 2a5): every graph at once, small, each in its own canvas. The drawings keep what they remember (peaks, the trail) in the
+  // variables above, so each tile's own are put in their place while it draws. Half the tiles are drawn each frame: thirty times a second each ----
+  let wallOn = false, wallTiles = [], wallTurn = 0, wallCol = null, wallColAt = 0, vizFromBox = null, vizFromId = "";
+  const wallF = { small: true };
+  const wallDraw = (ts) => {
+    if (!wallOn) return;
+    requestAnimationFrame(wallDraw);
+    if (!an && !buildGraph(vizRate)) return;
+    if (ts - lastSync > 200) { lastSync = ts; syncTwin(); wallFind(); }
+    if (!wallTiles.length) return;
+    if (!wallCol || ts - wallColAt > 500 || ts < wallColAt) {
+      wallColAt = ts; const css = getComputedStyle(wallTiles[0].cv), v = (n, d) => css.getPropertyValue(n).trim() || d;
+      wallCol = { accent: v("--accent", "#ff4d8d"), dim: v("--ink-2", "") || v("--faint", "#8a8a94"), ink: v("--ink", "#f4f3f7"), tone: v("--tone", "#2a2a33"), ground: v("--ground", "#0b0b0e") };
+    }
+    wallTurn ^= 1;
+    const keep = [vs, vh, vp, cp, dustL, dustId, dustAcc, dustT, vizCut], dpr = Math.min(window.devicePixelRatio || 1, 2);
+    vizCut = 0;
+    wallTiles.forEach((t, i) => {
+      if ((i & 1) !== wallTurn || !t.seen || !t.box[0] || !t.box[1]) return;
+      const w = Math.round(t.box[0] * dpr), h = Math.round(t.box[1] * dpr);
+      if (t.cv.width !== w || t.cv.height !== h) { t.cv.width = w; t.cv.height = h; t.mem = null; }
+      [vs, vh, vp, cp, dustL, dustId, dustAcc, dustT] = t.mem || [{}, null, null, null, null, 0, 0, performance.now()];
+      wallF.g = t.g; wallF.w = w; wallF.h = h; wallF.dpr = dpr; wallF.ts = ts; wallF.playing = !audio.paused; wallF.c = wallCol;
+      try { views[t.id](wallF); } catch { }
+      t.mem = [vs, vh, vp, cp, dustL, dustId, dustAcc, dustT];
+    });
+    [vs, vh, vp, cp, dustL, dustId, dustAcc, dustT, vizCut] = keep;
+  };
+  let wallRo = null, wallIo = null;
+  const wallDrop = () => { if (wallRo) wallRo.disconnect(); if (wallIo) wallIo.disconnect(); wallRo = wallIo = null; wallTiles = []; };
+  // the tiles on the page now (looked at again five times a second: the page may have drawn them anew)
+  const wallFind = () => {
+    const cvs = [...document.querySelectorAll(".viz-tile canvas")];
+    if (cvs.length === wallTiles.length && cvs.every((c, i) => wallTiles[i].cv === c)) return;
+    wallDrop();
+    wallTiles = cvs.map(cv => {
+      const g = cv.getContext("2d"); g.fillText = () => { };   // no tiny scale labels in a tile: its name is under it
+      return { cv, g, id: cv.parentElement.dataset.viz, box: [cv.clientWidth, cv.clientHeight], seen: true, mem: null };
+    }).filter(t => views[t.id]);
+    const of = el => wallTiles.find(t => t.cv === el);
+    wallRo = new ResizeObserver(es => es.forEach(e => { const t = of(e.target); if (t) t.box = [e.target.clientWidth, e.target.clientHeight]; }));
+    wallIo = new IntersectionObserver(es => es.forEach(e => { const t = of(e.target); if (t) t.seen = e.isIntersecting; }));
+    wallTiles.forEach(t => { wallRo.observe(t.cv); wallIo.observe(t.cv); });
+  };
+  const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // one box grows out of (or shrinks into) another
+  const growFrom = (el, from, ms) => {
+    if (!el || !from || still()) return;
+    const to = el.getBoundingClientRect(); if (!to.width || !to.height) return;
+    el.animate([{ transformOrigin: "0 0", transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`, opacity: .35, zIndex: 3 },
+      { opacity: 1, offset: .45 }, { transformOrigin: "0 0", transform: "none", opacity: 1, zIndex: 3 }], { duration: ms, easing: "cubic-bezier(.2,.9,.25,1)" });
+  };
+  // a tile pressed, or the way back to the wall: where it is now is where the other grows out of (before the page is drawn again)
+  document.addEventListener("click", e => {
+    const t = e.target.closest?.(".viz-tile, .gs-all"); if (!t) return;
+    if (t.matches(".viz-tile")) window.flacie.vizFrom(t); else window.flacie.vizBack(t);
+  }, true);
   let vizCv = null, vizBox = null, vizSeen = true, vizRo = null, vizIo = null, vizCol = null, vizColAt = 0, vizCtx = null, vizBoxAt = 0;
   // opening or closing the full-screen graph measures the canvas again at once (it was drawn at the small size for a moment and looked blurry, 26 Nov)
   window.flacieVizDirty = () => { vizBox = null; };
@@ -1322,11 +1385,29 @@ window.flacie = (() => {
       window.flacie.centreStrip();
       vizCut = cutHz | 0; vizCutLabel = cutLabel || "";
       vizStyle = views[style] ? style : "curve"; vs = {}; vizRate = rate | 0;
+      wallOn = false; wallDrop();
       if (!buildGraph(vizRate) || !an) return false;
+      if (vizFromBox) { growFrom(document.querySelector(".graph-box.gs .gs-graph"), vizFromBox, 460); vizFromBox = null; }
       if (!vizOn) { vizOn = true; requestAnimationFrame(vizDraw); }
       return true;
     },
-    vizStop() { vizOn = false; closeGraph(); },
+    vizStop() { vizOn = wallOn = false; wallDrop(); vizFromBox = null; closeGraph(); },
+    // the wall of every graph; false when this browser can't do it
+    vizWall(rate) {
+      vizOn = false; vizRate = rate | 0;
+      if (!buildGraph(vizRate) || !an) return false;
+      wallFind();
+      if (vizFromBox) { growFrom(document.querySelector('.viz-tile[data-viz="' + vizFromId + '"]'), vizFromBox, 420); vizFromBox = null; }
+      if (!wallOn) { wallOn = true; requestAnimationFrame(wallDraw); }
+      return true;
+    },
+    // where the tile pressed is, so the graph can grow out of it; and where the graph is, so it can shrink back into its tile
+    vizFrom(tile) { vizFromBox = tile.getBoundingClientRect(); vizFromId = tile.dataset.viz; },
+    vizBack(btn) {
+      const box = btn.closest(".graph-box"); if (box.classList.contains("full") || document.fullscreenElement === box) window.flacie.graphFull(box);
+      const g = box.querySelector(".gs-graph, .bars"), v = box.querySelector("canvas.viz"); vizFromBox = g ? g.getBoundingClientRect() : null;
+      vizFromId = v ? Object.keys(views).find(k => v.classList.contains(k)) || "" : "rate";
+    },
     // the iPod desk's earbuds: one frame of the same analyser (the graph is built on first use and follows the song); null where it can't run.
     // Called every frame: the same buffer each time, and the silent twin is put back in step twice a second (play, pause and seek do it at once anyway).
     vizFrame() {
@@ -1807,6 +1888,16 @@ window.flacie = (() => {
       const m = document.getElementById("components-reconnect-modal");
       if (m) new MutationObserver(check).observe(m, { attributes: true, attributeFilter: ["class"] });
       document.addEventListener("components-reconnect-state-changed", check);
+      // an error ended the page's live connection: the sound played on and no button did anything until a reload (owner, 17 Dec, 2b0). The page is put back
+      // by itself, the music on from the same place; not over and over, if the page can't be drawn at all
+      const dead = document.getElementById("blazor-error-ui");
+      if (dead) new MutationObserver(() => {
+        if (dead.style.display !== "block" || polling) return;
+        let times = []; try { times = JSON.parse(sessionStorage.getItem("flacie.died") || "[]").filter(t => Date.now() - t < 120000); } catch { }
+        if (times.length >= 3) return;
+        try { sessionStorage.setItem("flacie.died", JSON.stringify([...times, Date.now()])); } catch { }
+        polling = true; poll();
+      }).observe(dead, { attributes: true, attributeFilter: ["style"] });
     },
     // iPod mode: fit the device to the window, focus it for the keys, and run the wheel: a drag around the ring becomes degrees (sent a few times a second; the page turns them into
     // list rows), a tap is a zone (MENU, next, previous, play/pause, the middle button), a press held on next/previous seeks and held on MENU goes home, and a flick coasts on.

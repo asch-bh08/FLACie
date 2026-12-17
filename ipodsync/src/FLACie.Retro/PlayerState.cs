@@ -300,18 +300,21 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         // the songs in the order they will be reached (so a move or a removal in Up next, and a shuffle, come back as they were), a few before the current one and many after
         var seq = order.Count == Queue.Count ? order.Select(i => Queue[i]).ToList() : Queue;
         var at = Math.Max(0, order.Count == Queue.Count ? order.IndexOf(Index) : Index);
+        // one of your songs over a station's adverts: what is carried on with later is the station, not that song (owner, 17 Dec, 2a8)
+        var place = Position;
+        if (BreakOn is { } over && seq.FindIndex(at, t => t.Path == over.Path) is > 0 and var st) { seq = [.. seq.Take(at), .. seq.Skip(st)]; place = 0; }
         var from = Math.Max(0, at - 50);
         // x: the playlist the queue came from, so its DJ switch still counts after the reload
         var rest = System.Text.Json.JsonSerializer.Serialize(new { q = seq.Skip(from).Take(300).Select(t => t.Path), i = at - from, s = Shuffle, r = Repeat, x = ContextId });
         // while one song plays only the second it has reached changes: just that is sent, not the 300 songs again every 5 s (up to 30 KB each time)
         if (rest == stashedRest)
         {
-            _ = js.InvokeAsync<bool>("flacie.stashPlace", stashKey, Position, at - from, seq[at].Path).AsTask()
+            _ = js.InvokeAsync<bool>("flacie.stashPlace", stashKey, place, at - from, seq[at].Path).AsTask()
                 .ContinueWith(t => { if (!t.IsCompletedSuccessfully || !t.Result) stashedRest = null; });
             return;
         }
         stashedRest = rest;
-        var json = System.Text.Json.JsonSerializer.Serialize(new { q = seq.Skip(from).Take(300).Select(t => t.Path), i = at - from, p = Position, s = Shuffle, r = Repeat, x = ContextId });
+        var json = System.Text.Json.JsonSerializer.Serialize(new { q = seq.Skip(from).Take(300).Select(t => t.Path), i = at - from, p = place, s = Shuffle, r = Repeat, x = ContextId });
         _ = js.InvokeVoidAsync("flacie.stash", stashKey, json).AsTask().ContinueWith(_ => { });
     }
 
@@ -683,8 +686,19 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     public void SetBreak(Track? station, bool ending = false)
     {
         if (station?.Path == BreakOn?.Path && ending == BreakEnding) return;
-        (BreakOn, BreakEnding) = (station, ending); Changed?.Invoke();
+        var other = station?.Path != BreakOn?.Path; (BreakOn, BreakEnding) = (station, ending); if (other) Stash(true); Changed?.Invoke();
     }
+    /// <summary>The station heard now is on adverts and one of your songs can go over them (you went back to it early; owner, 17 Dec, 2a3); null otherwise.</summary>
+    public Track? AdvertsOn { get; private set; }
+    public void SetAdverts(Track? station) { if (station?.Path == AdvertsOn?.Path) return; AdvertsOn = station; Changed?.Invoke(); }
+    /// <summary>"Play a song instead" was pressed: the bar puts the break's song on again.</summary>
+    public event Action? CoverAsked;
+    public void AskCover() => CoverAsked?.Invoke();
+    /// <summary>The song on air on the live station playing, with its cover, for the pages to show in place of the station; null when none is named.</summary>
+    public Track? Air { get; private set; }
+    public void SetAir(Track? song) { if (song?.Title == Air?.Title && song?.Artist == Air?.Artist && song?.ArtKey == Air?.ArtKey) return; Air = song; Changed?.Invoke(); }
+    /// <summary>The browser ran out of live sound: written to the server's log, so a drop can be told from a station that stopped (owner, 17 Dec, 1z8).</summary>
+    [JSInvokable] public void OnLiveDry(double at) => RetroHost.LiveDry?.Invoke(Current?.Title ?? "", at, LiveBehind);
     [JSInvokable] public void OnLiveBehind(double secs) => LiveBehind = secs is >= 0 and < 600 ? secs : 0;
     [JSInvokable] public void OnState(bool playing) { Playing = playing; PlayTick(); Changed?.Invoke(); }
     [JSInvokable] public async Task OnEnded()

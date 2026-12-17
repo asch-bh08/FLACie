@@ -296,7 +296,8 @@ var app = builder.Build();
     if (!string.Equals(app.Configuration["FLACIE_WEB_PLAYLISTS"], "off", StringComparison.OrdinalIgnoreCase)) AppHost.WebPlaylists = app.Services.GetRequiredService<SpotifyPlaylists>();
     { var rs = app.Services.GetRequiredService<RadioService>(); var ear = app.Services.GetRequiredService<RecogniseService>();
       // live lyrics lined up by the station's sound (LiveSound): the library's own match, else the one "What's this song?" falls back to
-      rs.Matcher = async (who, clip) => await ear.Recognise(who, clip) is var r && r.Found is { } f ? (f.Song.Artist, f.Song.Title, f.From) : r.Elsewhere is { } o ? (o.Artist, o.Title, o.AtSeconds) : null;
+      RetroHost.LiveDry = (name, at, behind) => app.Services.GetRequiredService<ILogger<RadioService>>().LogInformation("Radio: {Name} ran dry in the browser, {At:0} s in, {Behind:0.0} s behind", name, at, behind);
+      rs.Matcher = async (who, clip) => await ear.Recognise(who, clip, 25) is var r && r.Found is { } f ? (f.Song.Artist, f.Song.Title, f.From, FLACie.Core.Art.KeyFor(f.Song)) : r.Elsewhere is { } o ? (o.Artist, o.Title, o.AtSeconds, o.Cover.Length > 0 ? FLACie.Core.Art.ExternalKey(o.Cover) : null) : null;
       rs.Made = new StationCache(Path.Combine(dataDir, "radio-stations.json")); rs.Saved = new SavedStations(Path.Combine(dataDir, "radio-saved")); rs.Plays = new StationPlays(Path.Combine(dataDir, "radio-plays")); rs.Catalog = app.Services.GetRequiredService<WebCatalog>(); AppHost.Radio = rs; }
     { var clips = app.Services.GetService<FLACie.Server.Dj.DjClips>(); if (clips is not null) AppHost.DjLine = text => clips.Request(text) is { } id ? FLACie.Server.Dj.DjClips.UrlOf(id) : null; }
     var related = app.Services.GetRequiredService<RelatedCache>();

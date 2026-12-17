@@ -11,11 +11,17 @@ window.flaciePip = (() => {
   };
   const ICON = {
     prev: I('prev', 22), next: I('next', 22), play: I('play', 26), pause: I('pause', 26),
-    shuffle: I('shuffle'), repeat: I('repeat'), repeatOne: I('repeat-one'), heart: I('heart'), heartOn: I('heart-fill'), dj: I('dj'), mic: I('mic'), max: I('volume-2'),
+    shuffle: I('shuffle'), repeat: I('repeat'), repeatOne: I('repeat-one'), heart: I('heart'), heartOn: I('heart-fill'), dj: I('dj'), mic: I('mic'), max: I('volume-2'), vol1: I('volume-1'), vol0: I('volume-0'),
   };
   const fmt = (s) => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   const bar = () => document.querySelector('section.player');
   const ctl = (name) => bar()?.querySelector(name === 'mic' ? '.dj-mic' : `[data-pip="${name}"]`);
+
+  // the bar's own volume slider is the level: moving it is the same as dragging it there
+  const STEPS = [0, 15, 30, 50, 65, 80];
+  const slider = () => bar()?.querySelector('input[aria-label="Volume"]');
+  const level = () => +(slider()?.value ?? 100);
+  const setLevel = (n) => { const s = slider(); if (!s) return; s.value = Math.min(100, Math.max(0, n)); s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); };
 
   /** Builds the window's content; [audio] is the page's player, [onPrev]/[onNext] go to the .NET player. Returns the view, painted by paint(). */
   function build(win, audio, css, onPrev, onNext) {
@@ -40,15 +46,21 @@ window.flaciePip = (() => {
           <button class="mp-b mp-slot" data-do="heart" aria-label="Add to favourites">${ICON.heart}</button>
           <button class="mp-b mp-slot" data-do="dj" aria-label="DJ">${ICON.dj}</button>
           <button class="mp-b mp-slot" data-do="mic" aria-label="Talk to the DJ">${ICON.mic}</button>
-          <button class="mp-b mp-slot" data-do="max" aria-label="Volume to max">${ICON.max}</button>
+          <button class="mp-b mp-slot" data-do="max" aria-label="Volume" title="Tap: next level. Double click: full. Wheel: finer">${ICON.max}</button>
         </div>
         <p class="mp-next"></p>
       </div></main>`;
     const q = (s) => d.querySelector(s);
     const v = { d, img: q('.mp-art img'), title: q('.mp-title'), artist: q('.mp-artist'), lyric: q('.mp-lyric'), pos: q('.mp-pos'), dur: q('.mp-dur'),
       seek: q('.mp-seek input'), wave: q('.mp-wave'), ring: q('.mp-ring'), frame: q('.mp-frame'), play: q('.mp-play'), next: q('.mp-next'), shape: null, shapeFor: '', lyrics: null, art: '' };
+    // the speaker steps through levels, its number on it; a double click is full, the wheel goes 5 at a time (owner, 17 Dec, 2b2: "increments 0% 15% 30%
+    // 50% 65% 80% and then like double clikc to max")
+    const spk = q('[data-do="max"]');
+    spk.addEventListener('dblclick', () => { setLevel(100); paint(v, audio); });
+    spk.addEventListener('wheel', (e) => { e.preventDefault(); setLevel(level() + (e.deltaY < 0 ? 5 : -5)); paint(v, audio); }, { passive: false });
     d.querySelectorAll('[data-do]').forEach((b) => b.addEventListener('click', () => {
       const what = b.dataset.do;
+      if (what === 'max') { const now = level(); setLevel(STEPS.find((x) => x > now + 2) ?? 0); paint(v, audio); return; }
       if (what === 'prev') onPrev(); else if (what === 'next') onNext();
       else if (what === 'play') { if (audio.paused) audio.play().catch(() => { }); else audio.pause(); }
       else ctl(what)?.click();
@@ -141,6 +153,7 @@ window.flaciePip = (() => {
       if (!mine) continue;
       mine.hidden = !src;
       if (!src) continue;
+      if (name === 'max') { const n = level(); mine.classList.toggle('on', n === 100); mine.setAttribute('aria-label', `Volume ${n}%`); const h = (n === 0 ? ICON.vol0 : n < 50 ? ICON.vol1 : ICON.max) + `<span class="mp-lvl">${n}%</span>`; if (mine.dataset.l !== String(n)) { mine.dataset.l = n; mine.innerHTML = h; } continue; }
       const on = src.classList.contains('on') || src.getAttribute('aria-pressed') === 'true';
       mine.classList.toggle('on', on); mine.setAttribute('aria-pressed', on ? 'true' : 'false');
       if (name !== 'mic') mine.setAttribute('aria-label', src.getAttribute('aria-label') || name);

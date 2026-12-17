@@ -1,7 +1,14 @@
 @* A cover from /art, or a quiet placeholder when there's none. *@
 <div class="cover @Class" style="@(Size > 0 ? $"width:{Size}px;height:{Size}px" : "")">
-    <span class="cover-ph" aria-hidden="true"><Icon Name="note" Size="@(Size > 0 ? Math.Max(14, Size / 3) : 40)" /></span>
-    @if (ArtKey is not null)
+    @if (Station is { Length: > 0 })
+    {
+        @* a live station: its letter on its colour, and its own logo over that (owner, 17 Dec, 2a2: "fix the cover not showing here"). The logo is fetched
+           by the browser itself: the server's cover proxy only fetches from music catalogs *@
+        <span class="cover-station" style="--rt-h:@(Math.Abs(Station.GetHashCode()) % 360)" aria-hidden="true"><b style="font-size:@(Size > 0 ? Math.Max(13, Size * 2 / 5) + "px" : "72px")">@Station.TrimStart().FirstOrDefault(char.IsLetterOrDigit).ToString().ToUpperInvariant()</b></span>
+    }
+    else { <span class="cover-ph" aria-hidden="true"><Icon Name="note" Size="@(Size > 0 ? Math.Max(14, Size / 3) : 40)" /></span> }
+    @if (Station is { Length: > 0 }) { if (FLACie.Core.LiveRadio.LogoOf(ArtKey) is { } logo) { <img class="cover-logo" src="@logo" alt="" loading="@(Eager || Full ? "eager" : "lazy")" referrerpolicy="no-referrer" onload="this.style.display=''" onerror="this.style.display='none'" /> } }
+    else if (ArtKey is not null)
     {
         var src = $"/art/{Uri.EscapeDataString(CoverOverrides.Map(ArtKey)!)}?v=3";
         @* a cover always on screen (the player, Now Playing) is asked for at once, not when lazy loading gets round to it; the big one shows the small cover
@@ -17,6 +24,8 @@
 </div>
 @code {
     [Parameter] public string? ArtKey { get; set; }
+    /// <summary>The name of a live station whose logo this is.</summary>
+    [Parameter] public string? Station { get; set; }
     [Parameter] public int Size { get; set; }
     /// <summary>The original picture instead of the small row size (only the big Now Playing cover).</summary>
     [Parameter] public bool Full { get; set; }

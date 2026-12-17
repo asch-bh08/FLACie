@@ -24,10 +24,10 @@ var lastTrack = LastPlayed;
        recommended or frequently played"): up to five covers from what you play most, Quick picks and your playlists, crossfading one into the next *@
     @* the song playing now is the backdrop, slowly panning (owner, 12 Nov: "the now playing album art should be the backdrop, alive"); with nothing
        playing the covers you play most take turns *@
-    @{ var nowArt = Player.Current?.ArtKey; }
+    @{ var nowArt = Player.Current is { } cn ? Shown(cn).ArtKey ?? (LiveRadio.IsLive(cn) ? cn.Path : null) : null; }
     @if (nowArt is not null)
     {
-        <div class="home-hero-art now" aria-hidden="true"><Cover @key="@nowArt" ArtKey="@nowArt" Full="true" Class="hero-now" /></div>
+        <div class="home-hero-art now" aria-hidden="true"><Cover @key="@nowArt" ArtKey="@nowArt" Station="@(Player.Current is { } cs ? LiveRadio.NameOf(Shown(cs)) : null)" Full="true" Class="hero-now" /></div>
     }
     else if (HeroArt is { Count: > 0 } heroArt)
     {
@@ -44,8 +44,8 @@ var lastTrack = LastPlayed;
                 @* what's playing gets the hero's room, its words on its own cover (owner, 30 Nov: "give what's playing more room, blend it to the album
                    art"); a press opens Now Playing *@
                 <p class="home-greet"><span class="eq on" aria-hidden="true"><i></i><i></i><i></i></span>PLAYING NOW</p>
-                <h1 class="hero-now-title"><button class="hero-now-open" data-np @onclick="Player.RequestFullScreen" aria-label="@("Open Now Playing: " + heroNow.Title)">@Lead(heroNow.Title)<i>@Last(heroNow.Title)</i></button></h1>
-                <p class="hero-now-by">@heroNow.Artist@(heroNow.Album.Length > 0 ? " · " + heroNow.Album : "")</p>
+                <h1 class="hero-now-title"><button class="hero-now-open" data-np @onclick="Player.RequestFullScreen" aria-label="@("Open Now Playing: " + Shown(heroNow).Title)">@Lead(Shown(heroNow).Title)<i>@Last(Shown(heroNow).Title)</i></button></h1>
+                <p class="hero-now-by">@NowLine(heroNow)</p>
             }
             else
             {
@@ -61,8 +61,8 @@ var lastTrack = LastPlayed;
             @if (Player.Playing && Player.Current is { } now)
             {
                 <button class="home-now" data-np @onclick="Player.RequestFullScreen" aria-label="@("Playing now: " + now.Title + " by " + now.Artist + ". Open the player")">
-                    <Cover ArtKey="@(now.ArtKey)" Size="56" />
-                    <span class="home-now-text"><small><span class="eq on" aria-hidden="true"><i></i><i></i><i></i></span>Playing now</small><b>@now.Title</b><span>@now.Artist</span></span>
+                    <Cover ArtKey="@(Shown(now).ArtKey)" Station="@LiveRadio.NameOf(Shown(now))" Size="56" />
+                    <span class="home-now-text"><small><span class="eq on" aria-hidden="true"><i></i><i></i><i></i></span>Playing now</small><b>@Shown(now).Title</b><span>@Shown(now).Artist</span></span>
                 </button>
             }
             @* (no Shuffle all here: owner, 3 Dec, "what can I shuffle, playlists?": unclear next to the selector; Shuffle stays on Library and lists) *@
@@ -444,11 +444,11 @@ else
     RenderFragment NowView(Track t) => @<div class="htri-sel now" @key="@("now")">
         @{ var inPlayer = Player.Current is not null; }
         <div class="htri-sel-head">
-            <button type="button" class="htri-sel-art" data-np @onclick="() => inPlayer ? OpenPlayer() : CarryOn(t)" aria-label="@(inPlayer ? "Open Now Playing" : "Play " + t.Title)"><Cover ArtKey="@t.ArtKey" Full="true" /></button>
+            <button type="button" class="htri-sel-art" data-np @onclick="() => inPlayer ? OpenPlayer() : CarryOn(t)" aria-label="@(inPlayer ? "Open Now Playing" : "Play " + t.Title)"><Cover ArtKey="@Shown(t).ArtKey" Station="@LiveRadio.NameOf(Shown(t))" Full="true" /></button>
             <div class="htri-sel-text">
                 <span class="htri-kind">@(Player.Playing ? "Playing now" : inPlayer ? "Paused" : "Played last")</span>
-                <h2 class="htri-title">@Lib.DisplayTitle(t)</h2>
-                <small>@t.Artist@(t.Album.Length > 0 ? " · " + t.Album : "")</small>
+                <h2 class="htri-title">@Lib.DisplayTitle(Shown(t))</h2>
+                <small>@NowLine(t)</small>
                 <div class="htri-acts">
                     <button type="button" class="ocap-act primary" @onclick="() => CarryOn(t)"><Icon Name="@(Player.Playing ? "pause" : "play")" Size="18" /><span>@(Player.Playing ? "Pause" : "Play")</span></button>
                     @if (inPlayer) { <button type="button" class="ocap-act" data-np @onclick="OpenPlayer"><Icon Name="expand" Size="18" /><span>Open player</span></button> }
@@ -467,7 +467,7 @@ else
                     @foreach (var (qi, u) in up)
                     {
                         var at = qi;
-                        <li class="track" @key="@(at + ":" + u.Path)"><button type="button" class="track-main" @onclick="() => Player.SkipTo(at)" aria-label="@("Play " + u.Title + " by " + u.Artist)"><Cover ArtKey="@u.ArtKey" Size="40" /><span class="track-text"><span class="track-title">@Lib.DisplayTitle(u)</span><span class="track-sub">@u.Artist</span></span></button></li>
+                        <li class="track" @key="@(at + ":" + u.Path)"><button type="button" class="track-main" @onclick="() => Player.SkipTo(at)" aria-label="@("Play " + u.Title + " by " + u.Artist)"><Cover ArtKey="@u.ArtKey" Station="@LiveRadio.NameOf(u)" Size="40" /><span class="track-text"><span class="track-title">@Lib.DisplayTitle(u)</span><span class="track-sub">@u.Artist</span></span></button></li>
                     }
                 </ol>
             }
@@ -488,6 +488,11 @@ else
             <TrackList Tracks="@al.Tracks" PlayContext="@al.Name" ThumbSize="40" />
         }
     </div>;
+    // on live radio the song on air is what is playing, with its cover, and the station under it; until one is named (or its cover is found), the station
+    // with its logo (owner, 17 Dec, 2a2)
+    Track Shown(Track t) => LiveRadio.IsLive(t) && Player.Current?.Path == t.Path && Player.Air is { ArtKey: not null } a ? a : t;
+    string NowLine(Track t) => LiveRadio.IsLive(t) ? Shown(t) is { } s && s.Path != t.Path ? (s.Artist.Length > 0 ? s.Artist + " · " : "") + LiveRadio.SpokenName(t.Title) + ", live" : t.Artist
+        : Player.BreakOn is { } st && Player.Current?.Path == t.Path ? $"{t.Artist} · {LiveRadio.SpokenName(st.Title)} is on an ad break" : t.Artist + (t.Album.Length > 0 ? " · " + t.Album : "");
     Task OpenPlayer() { Player.RequestFullScreen(); return Task.CompletedTask; }
 
     RenderFragment SelView(Sel m, bool canSpin) => @<div class="htri-sel" @key="m.Key">

@@ -37,6 +37,8 @@ public interface ITrackInfo
 /// <summary>Small hooks into the host that plain code reaches without injection.</summary>
 public static class RetroHost
 {
+    /// <summary>A browser ran out of a live station's sound: the station, how long it had played, and how far behind it was.</summary>
+    public static Action<string, double, double>? LiveDry { get; set; }
     /// <summary>The codec a song is known to be ("alac"...), when the host has read it; null when unknown.</summary>
     public static Func<Track, string?>? KnownCodec { get; set; }
     /// <summary>This build's version, for the iPods' About screens.</summary>

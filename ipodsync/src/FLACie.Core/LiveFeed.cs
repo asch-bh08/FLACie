@@ -1,0 +1,77 @@
+using System.Net.Sockets;
+
+namespace FLACie.Core;
+
+/// <summary>
+/// Keeps a station coming in when its connection freezes or drops (owner, 17 Dec, 1z8: "also it keeps cutting out stilLL!"). KISS's servers sometimes just
+/// stop sending, with the line still open: nothing noticed until the listener's own cushion had run out, and then the station was joined again after a
+/// silence. Here [Silence] without sound is enough: the station is asked again at once, and as it hands every new listener the last ten seconds or so, the
+/// very place the old connection stopped is found in them and the sound goes on from there, with nothing missing and nothing heard twice.
+/// </summary>
+public static class LiveFeed
+{
+    /// <summary>Stations send a piece every 0.4 to 1.6 s; the listener has at least 5 s banked.</summary>
+    public static readonly TimeSpan Silence = TimeSpan.FromSeconds(2.6);
+
+    /// <summary>Takes [first] into [tape] until [ct] ends it or the station can't be had again for a minute. [again] asks the station once more.</summary>
+    public static async Task RunAsync(LiveTape tape, IcyStream.Opened first, Func<CancellationToken, Task<IcyStream.Opened?>> again, Action<string, string> onTitle, Action<string>? log, CancellationToken ct,
+        TimeSpan? silence = null)
+    {
+        var limit = silence ?? Silence; IcyStream.Opened? now = first; DateTime? lost = null; var tries = 0; var buf = new byte[16 * 1024];
+        while (!ct.IsCancellationRequested)
+        {
+            if (now is null)
+            {
+                lost ??= DateTime.UtcNow;
+                if (DateTime.UtcNow - lost > TimeSpan.FromSeconds(60)) return;
+                using var slow = CancellationTokenSource.CreateLinkedTokenSource(ct); slow.CancelAfter(TimeSpan.FromSeconds(6));
+                try { now = await again(slow.Token); }
+                catch (Exception e) when (!ct.IsCancellationRequested && e is OperationCanceledException or IOException or SocketException or System.Security.Authentication.AuthenticationException) { }
+                if (now is null) { await Task.Delay(Math.Min(4000, 250 << Math.Min(4, tries++)), ct); continue; }
+            }
+            using (now.Owner)
+            {
+                IcyMetaReader? body = null; List<(long At, string Meta)>? early = lost is null ? null : []; var held = new MemoryStream();
+                body = new IcyMetaReader(now.Body, now.MetaInt, t => onTitle(t, body!.LastUrl), m => { if (early is not null) early.Add((body!.AudioBytes, m)); else tape.Say(m); });
+                try
+                {
+                    while (true)
+                    {
+                        var read = body.ReadAsync(buf, ct).AsTask();
+                        // while the old stretch comes in, a short pause says it is all here
+                        if (await Task.WhenAny(read, Task.Delay(early is null || held.Length == 0 ? limit : LiveEdge.Quiet, ct)) != read)
+                        {
+                            _ = read.ContinueWith(x => _ = x.Exception, TaskScheduler.Default);
+                            ct.ThrowIfCancellationRequested();
+                            if (early is null || held.Length == 0) break;
+                            Join(held, early); early = null;
+                            var n0 = await Within(read, limit); if (n0 <= 0) break;
+                            tape.Add(buf.AsSpan(0, n0)); continue;
+                        }
+                        var n = await read;
+                        if (n <= 0) break;
+                        if (early is null) { tape.Add(buf.AsSpan(0, n)); continue; }
+                        held.Write(buf, 0, n);
+                        if (held.Length > 25 * tape.PerSec) { Join(held, early); early = null; }
+                    }
+                    if (early is not null && held.Length > 0) Join(held, early);
+                }
+                catch (Exception e) when (!ct.IsCancellationRequested && e is IOException or SocketException or ObjectDisposedException) { }
+                void Join(MemoryStream sound, List<(long At, string Meta)> words)
+                {
+                    var all = sound.ToArray(); var gap = (DateTime.UtcNow - lost!.Value).TotalSeconds; var at = tape.Follows(all);
+                    var from = at ?? LiveEdge.Cut(all, (int)Math.Min(all.Length, (gap + limit.TotalSeconds) * tape.PerSec));
+                    log?.Invoke($"stopped sending; taken up again after {gap + limit.TotalSeconds:0.0} s, " + (at is null ? "as near as could be" : "at the very place"));
+                    // the words said before that place were said already; the last of them still holds
+                    var i = words.FindLastIndex(w => w.At <= from); var p = from;
+                    foreach (var (wa, m) in words.Skip(Math.Max(0, i))) { if (wa > p) { tape.Add(all.AsSpan(p, (int)wa - p)); p = (int)wa; } tape.Say(m); }
+                    tape.Add(all.AsSpan(p)); lost = null; tries = 0;
+                }
+            }
+            now = null; lost ??= DateTime.UtcNow;
+            // (a kind of sound that can't be taken up in the middle ends here, and the player joins the station again)
+            if (tape.ContentType.Contains("ogg", StringComparison.OrdinalIgnoreCase)) return;
+        }
+    }
+    static async Task<int> Within(Task<int> read, TimeSpan limit) => await Task.WhenAny(read, Task.Delay(limit)) == read ? await read : 0;
+}

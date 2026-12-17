@@ -7,8 +7,13 @@
     @if (open) { var g = openGen; <NowPlaying @key="g" OnClosing="() => closingGen = g" OnClose="() => { if (g == openGen) open = false; }" /> }
     @* data-pip-*: what the mini player (flacie-pip.js) shows beside the song: the next song and the seek bar's loudness shape *@
     <section class="player @(Player.BarDocked ? "docked" : "")" aria-label="Player" @ref="barEl" inert="@Player.BarDocked" data-bar="@(Player.BarCoverOnly ? "off" : null)" data-pip-path="@t.Path" data-pip-next="@NextLine()">
-        @if (!LiveRadio.IsLive(t)) {
-        <input class="bar-progress" type="range" min="0" max="@Math.Max(1, Player.Duration)" step="1" value="@hold.Value(Player.Position)" aria-label="Seek" aria-valuetext="@Spoken(Player.Position, Player.Duration)" style="@Fill(hold.Value(Player.Position), Player.Duration)" @onpointerdown="hold.Press" @onpointerup="hold.Release" @onpointercancel="hold.Release" @oninput="hold.Input" @onchange="OnSeek" />
+        @* one bar for a song, FLACie's own stations and real radio (owner, 17 Dec, 1z4: "why as theres 2 nowpalying bars diiffernt?"): the same line along the
+           top; on anything live it can't be dragged, and on real radio it is simply full *@
+        @if (LiveRadio.IsLive(t)) {
+        <input class="bar-progress" type="range" min="0" max="1" value="1" disabled tabindex="-1" aria-hidden="true" style="--fill:100%" />
+        <svg class="bar-ring" aria-hidden="true"><path class="bar-ring-track" pathLength="100" /><path class="bar-ring-fill" pathLength="100" stroke-dasharray="100 100" /></svg>
+        } else {
+        <input class="bar-progress" disabled="@OnStation" type="range" min="0" max="@Math.Max(1, Player.Duration)" step="1" value="@hold.Value(Player.Position)" aria-label="Seek" aria-valuetext="@Spoken(Player.Position, Player.Duration)" style="@Fill(hold.Value(Player.Position), Player.Duration)" @onpointerdown="hold.Press" @onpointerup="hold.Release" @onpointercancel="hold.Release" @oninput="hold.Input" @onchange="OnSeek" />
         @* a phone: the progress goes all the way round the floating bar's edge from the top middle, as the frame round Now Playing's cover and the
            phone app's mini player (owner, 29 Nov); flacie.barRing draws the edge, the dash is how far the song is *@
         <svg class="bar-ring" aria-hidden="true"><path class="bar-ring-track" pathLength="100" /><path class="bar-ring-fill" pathLength="100" stroke-dasharray="@RingDash(hold.Value(Player.Position), Player.Duration)" /></svg>
@@ -18,8 +23,8 @@
                 @if (LiveRadio.IsLive(t))
                 {
                     @* live radio (owner, 13 Dec: "redo this for live radio"): the song on air with its cover, a LIVE badge, the station under it *@
-                    <Cover @key="@(liveArt ?? Art.KeyFor(t))" ArtKey="@(liveArt ?? Art.KeyFor(t))" Size="52" Eager="true" />
-                    <span class="bar-text"><b>@(liveNow is { } ln ? ln.Title : liveSays ?? t.Title)</b><small><span class="bar-live"><i></i>LIVE</span> @(liveNow is { Artist.Length: > 0 } la ? la.Artist + " · " : "")@t.Title</small></span>
+                    <Cover @key="@(liveArt ?? Art.KeyFor(t))" ArtKey="@(liveArt ?? Art.KeyFor(t))" Station="@(liveArt is null ? LiveRadio.NameOf(t) : null)" Size="52" Eager="true" />
+                    <span class="bar-text"><b>@(liveNow is { } ln ? ln.Title : liveSays ?? t.Title)</b><small><span class="bar-live"><i></i>LIVE</span> @(liveNow is { Artist.Length: > 0 } la ? la.Artist + " · " + t.Title : liveNow is null && liveSays is null ? "On air" : t.Title)</small></span>
                 }
                 else {
                 <Cover ArtKey="@(Art.KeyFor(t))" Size="52" Eager="true" />
@@ -39,7 +44,7 @@
                 else {
                 <div class="seek" @onclick:stopPropagation="true">
                     <button type="button" class="time-restart" aria-label="Back to the start of the song" title="Back to the start" @onclick="() => Player.Seek(0)">@Time(Player.Position)</button>
-                    <input type="range" min="0" max="@Math.Max(1, Player.Duration)" step="1" value="@hold.Value(Player.Position)" aria-label="Seek" aria-valuetext="@Spoken(Player.Position, Player.Duration)" style="@Fill(hold.Value(Player.Position), Player.Duration)" @onpointerdown="hold.Press" @onpointerup="hold.Release" @onpointercancel="hold.Release" @oninput="hold.Input" @onchange="OnSeek" />
+                    <input disabled="@OnStation" type="range" min="0" max="@Math.Max(1, Player.Duration)" step="1" value="@hold.Value(Player.Position)" aria-label="Seek" aria-valuetext="@Spoken(Player.Position, Player.Duration)" style="@Fill(hold.Value(Player.Position), Player.Duration)" @onpointerdown="hold.Press" @onpointerup="hold.Release" @onpointercancel="hold.Release" @oninput="hold.Input" @onchange="OnSeek" />
                     <span>@Time(Player.Duration)</span>
                 </div>
                 }
@@ -197,6 +202,7 @@
         Player.FullScreenRequested += OnFullScreen;
         Player.DjAskSaid += OnDjSaid;
         Player.Problem += OnProblem;
+        Player.CoverAsked += OnCoverAsked;
     }
     [Inject] Toasts DjToast { get; set; } = default!;
     // a song asked for through the mic has landed and is playing
@@ -252,6 +258,7 @@
     // (17 Dec, 1x7: "played the same song back to back", "came back when the ad was still  playing", "came back to halfway through a real song":) the station
     // is recorded while the song plays (LiveTape). It is come back to at the start of its next real song, a presenter talking into it included: your
     // song is cut short on the beat when that song has begun, and another follows when the adverts outlast it. No song twice, nor one the station played
+    bool OnStation => StationPlayer.For(Player).On;
     readonly List<(string Artist, string Title)> airSongs = [];
     readonly HashSet<string> covered = [];
     bool breakCovered, shortened;
@@ -265,11 +272,16 @@
             coverReturn = null; coverSong = coverNext = null;
             // (its song is named in a moment: until then this is not another break)
             breakCovered = true;
-            Say(LiveRadio.BackLine(back.Title));
+            // gone back to while its adverts are still on (Back pressed): it says so, and the song can be had again (owner, 17 Dec, 2a3)
+            if (musicBack) { stillOn = false; Say(LiveRadio.BackLine(back.Title)); } else stillOn = true;
         }
         if (coverReturn is { } station && cur is not null && cur.Path == coverSong?.Path) { CoverTick(station, cur); return; }
         Player.SetBreak(null);
-        if (cur is null || h is null) return;
+        if (cur is null || !LiveRadio.IsLive(cur)) { stillOn = false; Player.SetAdverts(null); Player.SetAir(null); return; }
+        if (h?.Song is not null || h?.On is "talk" or "live") stillOn = false;
+        Player.SetAdverts(Player.Playing && (stillOn || h?.On == "ad" && breakCovered) ? cur : null);
+        Player.SetAir(h?.Song is { } a1 ? LiveRadio.OnAirSong(a1) with { ArtKey = liveArt } : null);
+        if (h is null) return;
         if (h.Song is { } n)
         {
             breakCovered = false;
@@ -278,37 +290,55 @@
             return;
         }
         // a presenter talking or a jingle is the station, not a break
-        if (breakCovered || !Player.Playing || h.QuietFrom is not { } quiet || h.On is "talk" or "jingle") return;
+        if (breakCovered || !Player.Playing || h.QuietFrom is not { } quiet || h.On is "talk" or "jingle" or "live") return;
         PlanCover(cur);
-        if (h.On != "ad" && Player.Position < quiet + 8) return;
+        // (a station that doesn't mark its adverts: the presenter between two songs is over by then, and a song it plays without naming is known by its sound by then, so twenty-five seconds; owner, 17 Dec, 2a0, 2a9)
+        if (h.On != "ad" && Player.Position < quiet + 25) return;
         breakCovered = true;
-        var kept = AppHost.Radio?.Leave(Session, IdOf(cur), Player.LiveKey, quiet) == true;
+        Cover(cur, quiet);
+    }
+    // the song goes on over the adverts that began at [quiet]
+    void Cover(Track cur, double quiet)
+    {
+        var id = IdOf(cur); musicBack = false;
+        var kept = AppHost.Radio?.Leave(Session, id, Player.LiveKey, quiet) == true;
         // a little behind the station already (the last break's song ran over it): these adverts may be past, and its next song waiting
-        if (kept && AppHost.Radio?.BreakNow(Session, IdOf(cur), Player.LiveKey) is { Over: true }) { coverPlan = null; coverReturn = cur; _ = Reload(cur); return; }
+        if (kept && AppHost.Radio?.BreakNow(Session, id, Player.LiveKey) is { Over: true }) { coverPlan = null; coverReturn = cur; musicBack = true; _ = Reload(cur); return; }
         if (coverPlan is not { } plan) return;
-        coverPlan = null;
+        coverPlan = null; stillOn = false;
         covered.Add(Matching.MatchKey(plan.Song));
         _ = Task.Run(async () =>
         {
             // over the adverts, the DJ first; the song as the line ends (at once when the voice can't be had)
             DjToast.Show(plan.Text);
             try { if (plan.Url is { } url) await PageJs.InvokeAsync<bool>("flacie.djLine", TimeSpan.FromSeconds(30), url, 6000); } catch (Exception) { }
-            await InvokeAsync(() =>
+            await InvokeAsync(async () =>
             {
                 if (Player.Current?.Path != cur.Path || !Player.Playing) return;
                 coverReturn = cur; coverSong = plan.Song; coverNext = null; shortened = false; breakContext = Player.Context;
                 Player.PlayNext(cur);
                 Player.PlayNext(plan.Song);
                 AppHost.DjLine?.Invoke(LiveRadio.BackLine(cur.Title));
-                Player.Next();
+                // the same song at the same place as everyone else on the station (owner, 17 Dec, 2a4)
+                var at = AppHost.Radio?.BreakSongAt(Session, id, plan.Song.Title, plan.Song.Artist) ?? 0;
+                await Player.Next();
+                if (at > 0 && Player.Current?.Path == plan.Song.Path) await Player.Seek(at);
             });
         });
     }
+    bool musicBack, stillOn;
+    // "Play a song instead", on the station while its adverts are on
+    void OnCoverAsked() => _ = InvokeAsync(() =>
+    {
+        if (Player.AdvertsOn is not { } st || Player.Current?.Path != st.Path) return;
+        PlanCover(st, again: true); Player.SetAdverts(null); Cover(st, Player.Position);
+    });
     async Task Reload(Track station) { Player.PlayNext(station); await Player.Next(); }
     // your song over the adverts, each second: has the station's next song begun, or are the adverts still on as yours ends?
     void CoverTick(Track station, Track song)
     {
         var now0 = AppHost.Radio?.BreakNow(Session, IdOf(station), Player.LiveKey);
+        if (now0?.Over == true) musicBack = true;
         Player.SetBreak(station, now0?.Over == true);
         if (!Player.Playing || Player.Duration <= 0 || now0 is not { } b) return;
         double at = Player.Position, left = Player.Duration - at;
@@ -319,24 +349,38 @@
             if (now) _ = Player.Next();
             else if (to is { } t) _ = InvokeAsync(async () => { try { await PageJs.InvokeVoidAsync("flacie.cutTo", t); } catch (Exception) { } });
         }
-        else if (!b.Over && left < 6 && coverNext is null && PickCover(station, 90) is { } more)
+        else if (!b.Over && left < 6 && coverNext is null && Shared(station, PickCover(station, 90), song) is { } more)
         {
             coverNext = more; covered.Add(Matching.MatchKey(more));
             Player.PlayNext(more);
             // (no pop-up: the cover, the bar and Up next say it, and it lay over the buttons)
         }
     }
+    Track? lastCover;
+    // what everyone on the station has over this break, when your library has it too
+    Track? Shared(Track station, Track? mine, Track? after)
+    {
+        if (mine is null || AppHost.Radio is not { } radio) return mine;
+        var (title, artist) = radio.BreakSongFor(Session, IdOf(station), mine, after is null ? null : (after.Title, after.Artist));
+        return title == mine.Title && artist == mine.Artist ? mine : Lib.Find(title, artist) ?? mine;
+    }
     Track? PickCover(Track station, double secs)
     {
         // nothing you have played in the last three hours either
         var since = DateTimeOffset.UtcNow.AddHours(-3).ToUnixTimeMilliseconds(); var lately = new HashSet<string>(covered);
-        foreach (var e in AppHost.ListenLog(Session) ?? []) if (e.At > since && Lib.ByPath(e.Path) is { } t) lately.Add(Matching.MatchKey(t));
-        return BreakSong.Pick(Lib, airSongs, lately, secs);
+        var played = new HashSet<string>();
+        foreach (var e in AppHost.ListenLog(Session) ?? []) { played.Add(e.Path); if (e.At > since && Lib.ByPath(e.Path) is { } t) lately.Add(Matching.MatchKey(t)); }
+        var tags = AppHost.Radio?.Known(IdOf(station))?.Tags;
+        return BreakSong.Pick(Lib, airSongs, lately, secs, kind: station.Title + ", " + string.Join(", ", tags ?? []), played: played);
     }
     // the break's song and the DJ's words for it, with the voice asked for now so it is ready when the break is heard
-    void PlanCover(Track cur)
+    void PlanCover(Track cur, bool again = false)
     {
-        if (coverPlan is not null || PickCover(cur, AppHost.Radio?.UsualBreak(IdOf(cur)) ?? 210) is not { } song) return;
+        if (coverPlan is not null) return;
+        // (asked for again: the one that was on goes on, not another)
+        var mine = again && lastCover is { } was ? was : PickCover(cur, AppHost.Radio?.UsualBreak(IdOf(cur)) ?? 210);
+        if (Shared(cur, mine, null) is not { } song) return;
+        lastCover = song;
         var text = LiveRadio.BreakLine(cur.Title, song.Title, song.Artist);
         coverPlan = (song, text, AppHost.DjLine?.Invoke(text));
     }
@@ -345,7 +389,7 @@
         var url = AppHost.DjLine?.Invoke(text);
         _ = InvokeAsync(async () => { DjToast.Show(text); try { await PageJs.InvokeVoidAsync("flacie.djPlay", url, text, url is null, 0, 0); } catch (Exception) { } });
     }
-    public override void Dispose() { liveTimer?.Dispose(); barRef?.Dispose(); if (clientId is not null) Registry.Remove(clientId); Nav.LocationChanged -= OnNavigated; Player.Started -= OnStarted; Player.Looped -= OnLooped; Player.FullScreenRequested -= OnFullScreen; Player.DjAskSaid -= OnDjSaid; Player.Problem -= OnProblem; base.Dispose(); }
+    public override void Dispose() { liveTimer?.Dispose(); barRef?.Dispose(); if (clientId is not null) Registry.Remove(clientId); Nav.LocationChanged -= OnNavigated; Player.Started -= OnStarted; Player.Looped -= OnLooped; Player.FullScreenRequested -= OnFullScreen; Player.DjAskSaid -= OnDjSaid; Player.Problem -= OnProblem; Player.CoverAsked -= OnCoverAsked; base.Dispose(); }
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (Player.Current is { } cur)

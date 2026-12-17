@@ -1,7 +1,9 @@
 @* What a list looks like while it loads: grey shapes where the covers or rows will be, so the page keeps its shape and the wait looks shorter than a bare
-   "Loading…" line. They stay still (no shimmer: nothing on the page may animate for ever), and the words are there for a screen reader and as a small label. *@
+   "Loading…" line. Over them a circle of covers spins and, as the songs come, throws them into their places (owner, 17 Dec, 1y4 1F; moves.css, moves.js).
+   The words are there for a screen reader and as a small label. *@
 <div class="skel skel-@Kind" role="status" aria-live="polite">
     <p class="skel-label">@Label</p>
+    <div class="skel-dial" aria-hidden="true">@for (var i = 0; i < Dots.Length; i++) { <i style="--a:@(i * 60)deg;--c:@Dots[i]"></i> }</div>
     <div class="skel-shapes" aria-hidden="true">
         @for (var i = 0; i < Count; i++)
         {
@@ -17,6 +19,7 @@
     </div>
 </div>
 @code {
+    static readonly string[] Dots = ["linear-gradient(140deg,#ff8a5c,#b3234e)", "linear-gradient(160deg,#1c9ca6,#0c2e4a)", "linear-gradient(135deg,#8a5ff0,#2a1463)", "linear-gradient(150deg,#f2c14e,#d65a2e)", "linear-gradient(150deg,#2f9e6b,#0d3b33)", "linear-gradient(140deg,#e85d9a,#5b1c66)"];
     /// <summary>What is loading, in words ("Loading your library…").</summary>
     [Parameter] public string Label { get; set; } = "Loading…";
     /// <summary>"rows" (song lists, one under another) or "cards" (covers side by side, like Home's shelves).</summary>

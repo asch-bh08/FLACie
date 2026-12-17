@@ -280,7 +280,7 @@
         return @<li class="radio-row @(on ? "on" : "")">
             <button class="radio-row-btn" @onclick="() => PlayLive(st, from)" aria-label="Play @st.Name">
                 <span class="radio-logo" style="--rt-h:@Hue(st.Name)">
-                    @if (st.Favicon.Length > 0) { <img src="@st.Favicon" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" /> }
+                    @if (st.Favicon.Length > 0) { <img src="@st.Favicon" alt="" loading="lazy" referrerpolicy="no-referrer" onload="this.style.display=''" onerror="this.style.display='none'" /> }
                     <span aria-hidden="true">@Initial(st.Name)</span>
                 </span>
                 <span class="radio-row-text">

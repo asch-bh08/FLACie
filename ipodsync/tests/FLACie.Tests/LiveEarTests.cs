@@ -1,0 +1,98 @@
+using System.Text;
+using FLACie.Core;
+using Xunit;
+
+namespace FLACie.Tests;
+
+/// <summary>Real radio (owner, 17 Dec, 1z8 to 2a9): a station that freezes, songs it doesn't name, adverts against talk, one break song for everyone.</summary>
+public class LiveEarTests
+{
+    static readonly DateTime T0 = new(2026, 12, 17, 16, 0, 0, DateTimeKind.Utc);
+
+    [Fact]
+    public void A_song_the_station_does_not_name_is_shown_until_it_is_heard_no_more()
+    {
+        var e = new LiveEar();
+        Assert.False(e.Due(100, 105, T0));   // the song before is still in the clip
+        Assert.True(e.Due(100, 111, T0)); e.Trying(T0); Assert.False(e.Due(100, 112, T0.AddSeconds(1)));
+        e.Placed("Dom Dolla", "Danger Danger", null, from: 101, at: 40); e.Tried();   // began at 61, before the naming stopped
+        Assert.Null(e.At(99));
+        Assert.Equal(("Danger Danger", 61.0), (e.At(112)!.Title, e.At(112)!.Start));
+        Assert.Null(e.At(152));
+        Assert.True(e.Due(100, 135, T0.AddSeconds(25))); e.Placed("Dom Dolla", "Danger Danger", null, 125, 64.4);
+        Assert.Equal(61, e.At(170)!.Start);   // the same playing, held longer
+        e.Placed("Becky Hill", "Disconnect", null, from: 150, at: 20);
+        Assert.Equal("Danger Danger", e.At(129)!.Title); Assert.Equal("Disconnect", e.At(131)!.Title);
+    }
+
+    [Theory]
+    [InlineData("Danger Danger", "Dom Dolla, Solomun and Skepta", "Danger Danger (feat. Skepta)", "Dom Dolla & Solomun", true)]
+    [InlineData("Danger Danger", "Dom Dolla, Solomun and Skepta", "DANGER DANGER", "Skepta", true)]
+    [InlineData("Danger Danger", "Dom Dolla", "Danger Danger", "Somebody Else", false)]
+    public void One_artist_in_common_is_the_same_song(string t, string a, string gt, string ga, bool same) => Assert.Equal(same, LiveSound.Same((a, t), (ga, gt)));
+
+    [Fact]
+    public void Everyone_on_the_station_has_the_same_song_over_its_adverts_at_the_same_place()
+    {
+        var b = new BreakShare();
+        Assert.Equal(("One", "A"), b.Choose("One", "A", 200, null, T0)); Assert.Equal(0, b.Begin("One", "A", T0.AddSeconds(10)));
+        Assert.Equal(("One", "A"), b.Choose("Other", "B", 180, null, T0.AddSeconds(40)));   // a second listener, 30 s later
+        Assert.Equal(30, b.Begin("One", "A", T0.AddSeconds(40)), 1);
+        Assert.Equal(("Two", "C"), b.Choose("Two", "C", 90, ("One", "A"), T0.AddSeconds(205)));   // a long break: the next one is shared too
+        Assert.Equal(("Two", "C"), b.Choose("Three", "D", 90, ("One", "A"), T0.AddSeconds(207)));
+        Assert.Equal(("Four", "E"), b.Choose("Four", "E", 200, null, T0.AddMinutes(30)));   // the next break has its own
+    }
+
+    static string Talk(LiveTimeline.Moment m) => m.Ad ? "ad" : m.Raw.Length == 0 ? "talk" : "";
+    [Fact]
+    public void Adverts_followed_by_songs_the_station_does_not_name_are_over_too()
+    {
+        var t = new LiveTape(1000, "audio/mpeg", Talk);
+        void Run(int secs) { for (var i = 0; i < secs; i++) t.Add(new byte[1000]); }
+        t.Say("StreamTitle='A - One';"); Run(60); t.Say("StreamTitle='AD 1';"); Run(30); t.Say("StreamTitle='';"); Run(5); t.Say("StreamTitle='AD 2';"); Run(30);
+        Assert.False(t.BreakAt(60).Over);
+        t.Say("StreamTitle='';"); Run(10); Assert.False(t.BreakAt(60).Over);
+        Run(15); Assert.True(t.BreakAt(60).Over); Assert.Equal(65, t.BreakAt(60).Length, 0);
+    }
+
+    // a picture the page took out of itself when it wouldn't load left the app's next update nothing to take out, and every button dead (owner, 17 Dec, 2b0)
+    [Fact]
+    public void No_page_takes_out_a_piece_the_app_put_there()
+    {
+        var src = AppContext.BaseDirectory; while (!Directory.Exists(Path.Combine(src, "src", "FLACie.App"))) src = Path.GetDirectoryName(src)!;
+        Assert.Empty(new[] { "FLACie.App", "FLACie.Retro", "FLACie.Server", "IpodSync.Shared" }.SelectMany(d => Directory.GetFiles(Path.Combine(src, "src", d), "*.razor", SearchOption.AllDirectories)).Where(f => File.ReadAllText(f).Contains("this.remove()")));
+    }
+
+    // ---- a frozen station ----
+    sealed class Source(byte[] all, int upTo) : Stream
+    {
+        int at;
+        public override async ValueTask<int> ReadAsync(Memory<byte> to, CancellationToken ct = default)
+        {
+            if (at >= upTo) await Task.Delay(Timeout.Infinite, ct);   // the line stays open and nothing more comes
+            var n = Math.Min(Math.Min(to.Length, 1000), upTo - at); all.AsMemory(at, n).CopyTo(to); at += n; return n;
+        }
+        public override bool CanRead => true; public override bool CanSeek => false; public override bool CanWrite => false; public override long Length => 0; public override long Position { get; set; }
+        public override void Flush() { } public override int Read(byte[] b, int o, int c) => throw new NotSupportedException(); public override long Seek(long o, SeekOrigin s) => 0; public override void SetLength(long v) { } public override void Write(byte[] b, int o, int c) { }
+    }
+    [Fact]
+    public async Task A_station_that_freezes_is_taken_up_again_at_the_very_place()
+    {
+        var all = new byte[60_000]; new Random(5).NextBytes(all);
+        var tape = new LiveTape(1000, "audio/mpeg", _ => ""); var said = new List<string>();
+        using var stop = new CancellationTokenSource();
+        var asked = 0;
+        var run = LiveFeed.RunAsync(tape, new(new Source(all, 20_000), "audio/mpeg", 0, new MemoryStream()), _ =>
+        {
+            asked++;   // the station hands a new listener its last ten seconds, then what comes next
+            return Task.FromResult<IcyStream.Opened?>(new(new Source(all[12_000..], 18_000), "audio/mpeg", 0, new MemoryStream()));
+        }, (_, _) => { }, said.Add, stop.Token, TimeSpan.FromMilliseconds(300));
+        for (var i = 0; i < 100 && tape.Secs < 30; i++) await Task.Delay(50);
+        stop.Cancel(); try { await run; } catch (OperationCanceledException) { }
+        Assert.True(asked >= 1);
+        using var r = tape.Open((_, _) => { })!; var got = new MemoryStream(); var buf = new byte[4096];
+        while (got.Length < 30_000) got.Write(buf, 0, await r.ReadAsync(buf));
+        Assert.Equal(all[..30_000], got.ToArray()[..30_000]);   // nothing missing, nothing twice
+        Assert.Contains(said, x => x.Contains("at the very place"));
+    }
+}

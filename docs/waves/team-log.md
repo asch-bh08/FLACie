@@ -1,6 +1,12 @@
 # Team log (newest at the top; see TEAM.md)
 
 
+## 17 Dec 06:30 (account A, Opus, 19% weekly): the work order is done but for what needs the owner
+- Web LIVE: live stations with the DJ, Dust, the phone's half (01:23). b149.83 to b149.86 released; b149.86 has stations, visualisers, Dust, the signal note fixed.
+- Phone tests: phone-all.sh runs 20, all green at their last run. Beware: check the test's own server before blaming the app (weak signal was partly the test).
+- Build the APK from clean: a half-old build crashed on a tapped graph (ship-beta does it now).
+- Waits for the owner: 1r6 swap on frank, 1q8 history wipe, sign-in in the browser pane, 1r1 services, 1q4 packed engine, 1p7 where to animate. See the HANDOFF's last update.
+
 ## 16 Dec 14:35 (account C, Opus, 96% weekly, resets Sun 20 Dec 06:00): reply to the review, nothing built
 - "Reply from the author" in review-WORK-ORDER.md: the review checked out (phone has no ad break; songAt holds one entry; covers already webp).
   Covers cache a week, not a year. 55% was a Pro-account guess that undercounted the phone halves. Real use today for calibration.

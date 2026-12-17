@@ -1,4 +1,6 @@
-# FLACie Web, self-hosted. Copy to docker-compose.yml, adjust, then: docker compose up -d
+# FLACie Web, self-hosted. Copy to docker-compose.yml; in a file named .env beside it write your Jellyfin's address:
+#   JELLYFIN_URL=http://192.168.1.20:8096
+# (as people reach it, never localhost: inside a container that is the container). Then: docker compose up -d
 services:
   flacie:
     image: ghcr.io/asch-bh08/flacie-web:latest
@@ -12,7 +14,7 @@ services:
       # Optional: run as your own user, so files in ./flacie-data belong to you (find yours with `id`).
       # PUID: "1000"
       # PGID: "1000"
-      # Optional: lock sign-in to one Jellyfin server (the login page then only asks for a username).
-      # FLACIE_JELLYFIN_URL: "https://jellyfin.example.com"
-      # Optional: turn off NAS sign-in (Jellyfin only).
-      # FLACIE_ALLOW_NAS_LOGIN: "false"
+      # Required: the one Jellyfin people sign in with. Without it a visitor could point this server at any address they type, so it won't start
+      # until the address is in .env. Only a NAS and no Jellyfin: take this line out and use the one below, on a private network only.
+      FLACIE_JELLYFIN_URL: "${JELLYFIN_URL:?write JELLYFIN_URL=http://your-jellyfin:8096 in a file named .env beside this one}"
+      # FLACIE_ALLOW_NAS_LOGIN: "true"

@@ -27,7 +27,11 @@ Check: `docker image inspect flacie-web` answers.
 
 ## Step 2: run it
 
-In a new folder, save as `docker-compose.yml`. Put the person's own Jellyfin address in, one that this machine can reach; never `localhost`, which inside a container is the container.
+In a new folder, write a file named `.env` with the person's own Jellyfin address, one that this machine can reach; never `localhost`, which inside a container is the container:
+
+    JELLYFIN_URL=http://192.168.1.20:8096
+
+Beside it, save as `docker-compose.yml`:
 
     services:
       flacie:
@@ -39,12 +43,12 @@ In a new folder, save as `docker-compose.yml`. Put the person's own Jellyfin add
         volumes:
           - ./flacie-data:/data
         environment:
-          FLACIE_JELLYFIN_URL: "http://192.168.1.20:8096"
+          FLACIE_JELLYFIN_URL: "${JELLYFIN_URL:?write JELLYFIN_URL=http://your-jellyfin:8096 in a file named .env beside this one}"
 
 Then `docker compose up -d`. Check: `curl http://localhost:8080/healthz` answers `ok`.
 
-- `FLACIE_JELLYFIN_URL` also stops strangers pointing this server at other addresses. Always set it.
-- No Jellyfin, only a NAS: set `FLACIE_ALLOW_NAS_LOGIN: "true"` instead, and `FLACIE_ADMINS` to the person's sign-in name. Private networks only.
+- It refuses to start until the address is in `.env`: without one, strangers could point this server at any address.
+- No Jellyfin, only a NAS: take the `FLACIE_JELLYFIN_URL` line out and set `FLACIE_ALLOW_NAS_LOGIN: "true"` instead, and `FLACIE_ADMINS` to the person's sign-in name. Private networks only.
 
 ## Step 3: sign in
 

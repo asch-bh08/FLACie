@@ -27,17 +27,23 @@ You need Docker (with Compose) on any machine that can reach your Jellyfin or NA
        volumes:
          - ./flacie-data:/data
        environment:
-         FLACIE_JELLYFIN_URL: "https://jellyfin.example.com"   # your Jellyfin, as people reach it
+         FLACIE_JELLYFIN_URL: "${JELLYFIN_URL:?write JELLYFIN_URL=http://your-jellyfin:8096 in a file named .env beside this one}"
    ```
 
-   Use an address the **container** can reach: the Docker host's LAN address or name (for example `http://192.168.1.20:8096`), not `localhost` or `127.0.0.1`, which inside the container is the container itself.
+   In a file named `.env` beside it, write your Jellyfin's address, as people reach it:
+
+   ```
+   JELLYFIN_URL=https://jellyfin.example.com
+   ```
+
+   It won't start without one. Use an address the **container** can reach: the Docker host's LAN address or name (for example `http://192.168.1.20:8096`), not `localhost` or `127.0.0.1`, which inside the container is the container itself.
 
 2. `docker compose up -d`, then open `http://<this-machine>:8080`.
 3. Sign in with a Jellyfin username and password, or press **Sign in with Quick Connect** and approve the code in any Jellyfin app
    (Settings > Quick Connect). Your Jellyfin music library appears; playlists and favourites are saved in your Jellyfin user settings.
 
 Notes
-- **`FLACIE_JELLYFIN_URL` is strongly recommended.** It locks the login to your Jellyfin. Without it the login page asks for a server address, so a
+- **`FLACIE_JELLYFIN_URL` is required here.** It locks the login to your Jellyfin. Without it the login page asks for a server address, so a
   visitor can make your FLACie server contact any address they type. Leave it out only on a private network.
 - If FLACie can't reach Jellyfin at that address from inside Docker (for example the address is a public name your router won't loop back to),
   also set `FLACIE_JELLYFIN_INTERNAL_URL: "http://<jellyfin-lan-address>:8096"`. People still use the public address; only the server uses the internal one.

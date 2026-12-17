@@ -783,37 +783,42 @@ window.flacie = (() => {
     labelFont(f); g.textAlign = "left"; g.fillText("HIGHS", 7 * dpr, h - 3 * dpr); g.textAlign = "center"; g.fillText("BASS", w / 2, h - 3 * dpr); g.textAlign = "right"; g.fillText("HIGHS", w - 7 * dpr, h - 3 * dpr);
   };
 
-  // ---- dust (owner, 15 Dec, a TikTok's particle waveform: "cool vizukizer idea ... jsu tfiot it to the fizxler optionbs"): the last few seconds as
-  // a cloud of specks, newest on the right; each column spreads with how loud it was, its specks in the main colour (deep) or the second (high). The phone's the same ----
-  let dustL = null, dustH = null, dustAcc = 0, dustT = 0;
+  // ---- dust (owner's pick A "Glowing cloud", 16 Dec, 1r4; after a TikTok's particle waveform): the last few seconds as a cloud of light flowing left,
+  // thick and gold where the song is loud, thin teal mist where it is quiet. A speck keeps its place in the cloud and drifts as it ages. The phone's is the same ----
+  let dustL = null, dustId = 0, dustAcc = 0, dustT = 0, dustGlow = null;
+  const dustRnd = (n) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
+  // one soft glow per colour, drawn once and stamped small or large: thousands of blurred dots would be far too slow
+  const dustGlows = () => dustGlow ??= ['242,184,75', '255,226,160', '63,193,176', '120,225,214'].map((rgb) => {
+    const s = document.createElement('canvas'); s.width = s.height = 48; const x = s.getContext('2d'), r = x.createRadialGradient(24, 24, 0, 24, 24, 24);
+    r.addColorStop(0, 'rgba(255,255,255,.95)'); r.addColorStop(.14, `rgba(${rgb},.9)`); r.addColorStop(.4, `rgba(${rgb},.18)`); r.addColorStop(1, `rgba(${rgb},0)`);
+    x.fillStyle = r; x.fillRect(0, 0, 48, 48); return s;
+  });
   const drawDust = (f) => {
-    const { g, w, h, dpr, c } = f, data = freqData(), nyq = actx.sampleRate / 2, bins = data.length;
-    const cols = Math.max(40, Math.floor(w / (3.5 * dpr)));
-    if (!dustL || dustL.length !== cols) { dustL = new Float32Array(cols); dustH = new Float32Array(cols); dustT = performance.now(); }
+    const { g, w, h, dpr } = f, wide = w / dpr > 600, glows = dustGlows();
+    // at most 280 columns however wide the screen is: full screen on a big monitor stays smooth
+    const cols = Math.max(60, Math.min(280, Math.round(w / dpr / 3.2))), per = wide ? 15 : 13, big = Math.max(1, Math.min(1.8, w / dpr / cols / 3.2));
+    if (!dustL || dustL.length !== cols) { dustL = new Float32Array(cols); dustT = performance.now(); }
     const n = an.fftSize, d = vs.wave && vs.wave.length === n ? vs.wave : (vs.wave = new Uint8Array(n)); an.getByteTimeDomainData(d);
     let sq = 0; for (let i = 0; i < n; i++) { const x = (d[i] - 128) / 128; sq += x * x; }
-    const level = Math.min(1, Math.sqrt(sq / n) * 3.2);
-    const split = Math.max(2, Math.floor(2000 / nyq * bins)); let lo = 0, hi = 0;
-    for (let k = 0; k < bins; k++) { if (k < split) lo += data[k]; else hi += data[k] * 0.8; }
-    const high = lo + hi > 0 ? hi / (lo + hi) : 0;
-    const now = performance.now(), dt = Math.min(100, now - dustT); dustT = now;
-    if (!audio.paused) dustAcc += dt / 4000 * cols;
-    while (dustAcc >= 1) { dustAcc -= 1; dustL.copyWithin(0, 1); dustH.copyWithin(0, 1); dustL[cols - 1] = level; dustH[cols - 1] = high; }
+    const level = Math.min(1, Math.pow(Math.sqrt(sq / n) * 2.6, 1.25));
+    const now = performance.now(), dt = Math.min(100, now - dustT), t = now / 1000; dustT = now;
+    if (!audio.paused) dustAcc += dt / (wide ? 7000 : 4000) * cols;
+    while (dustAcc >= 1) { dustAcc -= 1; dustId++; dustL.copyWithin(0, 1); dustL[cols - 1] = level; }
     g.clearRect(0, 0, w, h);
-    const mid = (h - 16 * dpr) / 2, amp = mid - 6 * dpr, tick = Math.floor(now / 90);
-    const rnd = (i, j, t) => { let x = (i * 73856093) ^ (j * 19349663) ^ (t * 83492791); x ^= x >>> 13; x = Math.imul(x, 1274126177); return ((x >>> 8) & 0xFFFF) / 65535; };
-    const lowC = rgba(c.accent, .75), topC = 'rgba(214, 238, 240, .8)', coreC = 'rgba(255, 255, 255, .55)';
+    const mid = h / 2;
+    g.globalCompositeOperation = 'lighter';
     for (let col = 0; col < cols; col++) {
-      const lv = dustL[col]; if (lv <= .01) continue;
-      const x = (col + 1 - dustAcc) / cols * w, m = 3 + Math.floor(lv * 14);
-      for (let j = 0; j < m; j++) {
-        const u = rnd(col, j, tick) * 2 - 1, y = mid + u * u * u * amp * lv, px = x + (rnd(col, j + 99, tick) - .5) * 3 * dpr;
-        const core = Math.abs(u) < .1 && lv > .5 && rnd(col, j + 3, 0) < .5, top = !core && rnd(col, j + 7, 0) < dustH[col];
-        g.fillStyle = core ? coreC : top ? topC : lowC;
-        g.beginPath(); g.arc(px, y, (core ? 1.3 : top ? .9 : 1.1) * dpr, 0, Math.PI * 2); g.fill();
+      const l = dustL[col]; if (l < .02) continue;
+      const x = (col + 1 - dustAcc) / cols * w, back = cols - 1 - col, age = back / cols, id = (dustId - back) % 9973;
+      for (let k = 0; k < per; k++) {
+        const s = id * 31 + k, u = (dustRnd(s) + dustRnd(s + .37) + dustRnd(s + .71) - 1.5) / 1.5, far = Math.abs(u), gold = far < .42 * l + .12;
+        const y = mid + u * l * h * .5 + Math.sin(t * .9 + s) * 3 * dpr * (1 + age * 4), px = x + Math.sin(t * .6 + s * 2) * 4 * dpr * age;
+        const r = (1.6 + dustRnd(s + 5) * 3.4) * (gold ? 1.5 : 1.05) * (back < 5 ? 1.5 : 1) * big * dpr;
+        g.globalAlpha = Math.max(0, (.85 - far * .6) * (1 - age * .55));
+        g.drawImage(glows[gold ? (k % 3 ? 0 : 1) : (k % 2 ? 2 : 3)], px - r, y - r, r * 2, r * 2);
       }
     }
-    labelFont(f); g.textAlign = "left"; g.fillText("THE LAST FEW SECONDS", 7 * dpr, h - 3 * dpr);
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   };
 
   // ---- bars (owner, 12 Nov: "make more graphs"): the classic analyser, bars standing up from the floor, bass on the left, a cap that falls slowly ----

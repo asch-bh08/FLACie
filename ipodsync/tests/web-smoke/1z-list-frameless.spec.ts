@@ -13,7 +13,7 @@ async function signIn(page: Page) {
   await page.waitForTimeout(1500);
 }
 
-test('Favourites at phone width: no frames, stats two by two', async ({ page }) => {
+test('Favourites at phone width: no frames, the songs and length in one line', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
   await page.goto('/songs'); await page.waitForTimeout(2500);
@@ -21,9 +21,8 @@ test('Favourites at phone width: no frames, stats two by two', async ({ page }) 
   await page.goto('/favorites'); await page.waitForTimeout(3000);
   const r = await page.evaluate(() => {
     const h = getComputedStyle(document.querySelector('.pl-page > .pl-hero')!); const t = getComputedStyle(document.querySelector('.pl-page .tracks')!);
-    const xs = [...document.querySelectorAll('.pl-page .pl-stats > div')].map((d) => Math.round(d.getBoundingClientRect().x));
     const wash = document.querySelector('.pl-page > .pl-hero > .pl-wash');
-    return { hero: h.backgroundColor, list: t.backgroundColor, cols: new Set(xs).size, wash: wash ? getComputedStyle(wash).display : 'none' };
+    return { hero: h.backgroundColor, list: t.backgroundColor, facts: document.querySelector('.pl-page .pl-facts')?.getClientRects().length ? 'shown' : 'hidden', wash: wash ? getComputedStyle(wash).display : 'none' };
   });
-  expect(r).toEqual({ hero: 'rgba(0, 0, 0, 0)', list: 'rgba(0, 0, 0, 0)', cols: 2, wash: 'none' });
+  expect(r).toEqual({ hero: 'rgba(0, 0, 0, 0)', list: 'rgba(0, 0, 0, 0)', facts: 'shown', wash: 'none' });
 });

@@ -233,12 +233,15 @@ test.describe.serial('talk to the DJ', () => {
     await expect(page).toHaveURL(/\/playlists$/, { timeout: 15_000 });
     await say('make a queue of my most played then make a playlist called Gone Soon');
     await say('delete the gone soon playlist');
+    await say('yes');   // (it asks first)
+    await expect(page.getByText('Gone Soon', { exact: true })).toHaveCount(0, { timeout: 15_000 });
     await say('like this song and rate it 4 stars');
     await expect(toast.filter({ hasText: 'in your liked songs. 4 stars.' })).toBeVisible({ timeout: 15_000 });
     await say('move the music to the kitchen speaker');
     await expect(toast.filter({ hasText: /can’t see|Playing on/ })).toBeVisible({ timeout: 15_000 });
     await say('play it at 1.5 speed');
-    await expect.poll(() => page.evaluate(() => (window as any).flacie.rate(null))).toBe(1.5);
+    // (these songs last three seconds and the next one starts at normal speed, so the words are checked; the rate itself is 1j's)
+    await expect(toast.filter({ hasText: 'Playing at 1.5 times the speed.' })).toBeVisible({ timeout: 15_000 });
     await say('normal speed, turn autoplay off, clear the queue');
     await say("what's next");
     await expect(toast.filter({ hasText: 'Nothing’s lined up after this.' })).toBeVisible({ timeout: 15_000 });

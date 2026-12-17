@@ -77,6 +77,7 @@ Read this first in every session, on either account. It is the one list. The det
 Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check, `[x]` done or answered. Only `[ ]` and `[~]` are open work. Tick answers and decisions at once.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **2a4** (owner, 17 Dec ~15:41): "also the ad break songs make like our live sogns so anyone tuning in to kiss dance at this time during an ad brea lkthey get the same song I do no skips or whows lsitening becuase its jsut a normal radio station". So: One shared ad-break song per station: everyone on that station in that break hears the same song at the same place. No skip votes, no list of listeners.
 - [ ] **2a3** (owner, 17 Dec ~15:41): "I also cliekd back to radio on the ad break song and it took me back but i cant go back to that song or and also theres no way of telling its on add break". So: After Back to radio while the adverts are still on: say it is an ad break, and a button to go back to the song.
 - [ ] **2a2** (owner, 17 Dec ~15:41): "and fix the cover not showing here". So: Shot of web Home 'Playing now' with KISS DANCE (UK): an empty square with a note, and notes for every station in Up next. Show the station's logo, or the song on air's cover.
 - [ ] **2a1** (owner, 17 Dec ~15:41): "can we add anaitmons to home screen and all the buttons etc wvery page everywhere". So: The picked animations (1y4 + the 1A-11B set) go on Home, every button and every page, web and phone. Big and obvious, smooth.

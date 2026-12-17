@@ -77,6 +77,7 @@ Read this first in every session, on either account. It is the one list. The det
 Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check, `[x]` done or answered. Only `[ ]` and `[~]` are open work. Tick answers and decisions at once.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **1z1** (owner, 17 Dec ~14:51): "My pick: hold the bar, because it stays clean. ... / yeah hold". So: [DECISION] Phone bar: press and hold opens Shuffle, Repeat and Mini player, unrolling from the bar with big buttons like the song menu. Show a mockup of that look first, then build.
 - [ ] **1z0** (owner, 17 Dec ~14:50): "Can I download Google's Android build kit and Microsoft's .NET kit ... to rebuild the iPod engine smaller? / yes". So: [DECISION] OK to download the Android NDK and the .NET 9 SDK from their official sites into this PC's Linux (WSL), for 1y6.
 - [ ] **1y9** (owner, 17 Dec ~14:50): "The 134 duplicate TV files are untouched ... / if theyre real dupes delete them". So: [DECISION] Delete the 134 TV files in /media/Movies/downloads (95.5 GB), each one only after a full byte-for-byte match with its copy in Series/Films.
 - [ ] **1y8** (owner, 17 Dec ~14:49): "i want the app still to be usabel all fearutes and offline , / flacie pod lite fin etc will have editons this is full". So: [RULE for 1y6] The smaller phone app must keep EVERY feature (iPod sync, network drive, retro) and work offline: this is the full edition. Cut only code nothing uses. FLACiePod/Lite/Fin (1q1) are separate editions for later.

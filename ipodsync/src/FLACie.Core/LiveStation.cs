@@ -1,0 +1,256 @@
+namespace FLACie.Core;
+
+/// <summary>One of FLACie's own stations: its name, the shelf it stands on and which songs of the library belong on it.</summary>
+public sealed record StationDef(string Id, string Name, string Shelf, int Look, Func<Track, bool> Fits);
+
+/// <summary>Someone asked the others on a station for something: the next song, or a change to what plays. <paramref name="Waiting"/>: the people still to answer.</summary>
+public sealed record StationAsk(long Id, string Kind, string What, string ById, string ByName, int Yes, int Needed, IReadOnlyList<string> Waiting, bool CanOverride, int OverrideInS);
+
+/// <summary>What a station is doing at one moment, as one listener sees it.</summary>
+public sealed record StationNow(string Id, string Name, int Look, bool Private, Track Song, long PositionMs, int Turn, IReadOnlyList<Track> Next, IReadOnlyList<string> People, StationAsk? Ask);
+
+/// <summary>
+/// One always-on station (owner, 16 Dec, queue 1v1 and 1w2). Its songs go round for ever and the clock says where it is, so a station nobody listens to
+/// costs nothing; a skip moves that place for everyone, so whoever joins next hears exactly what the others hear. Alone, a skip or a change happens at
+/// once. Together it is a vote: more than half of the people who can be reached, or the one who asked may go ahead once the request has been on every
+/// other device for 20 seconds. Nobody seeks; pausing is each person's own. A private copy is the same thing with nobody else let in.
+/// </summary>
+public sealed class LiveStation
+{
+    /// <summary>The asker may go ahead this long after the request reached the others' devices (owner: "overide after 20s form the reuest reaching the other user not sent").</summary>
+    public const long OverrideMs = 20_000;
+    /// <summary>A device not heard from for this long has lost its signal: it does not count ("if they have no signal they wouldn't be able to listen, like DAB").</summary>
+    public const long LostMs = 15_000;
+
+    sealed class Person { public string Name = ""; public long Seen; }
+    sealed class Request { public long Id; public string Kind = "", What = "", By = ""; public Action? Do; public int Turn; public HashSet<string> Yes = []; public Dictionary<string, long> Reached = []; }
+
+    readonly object gate = new();
+    readonly Dictionary<string, Person> people = [];
+    List<Track> songs;
+    int index, turn;
+    long startedMs;
+    Request? ask;
+    long askIds;
+
+    public StationDef Def { get; }
+    public bool Private { get; }
+
+    public LiveStation(StationDef def, IReadOnlyList<Track> list, long nowMs, bool isPrivate = false)
+    {
+        if (list.Count == 0) throw new ArgumentException("a station needs songs");
+        Def = def; songs = [.. list]; Private = isPrivate;
+        // from the clock: any time the server starts, the station has been on all along
+        var total = songs.Sum(Length); var at = (nowMs + StationSongs.Seed(def.Id) % total) % total;
+        while (at >= Length(songs[index])) at -= Length(songs[index++]);
+        startedMs = nowMs - at;
+    }
+
+    /// <summary>A private copy starts where the station is now, and goes its own way from there.</summary>
+    public LiveStation PrivateCopy(long nowMs)
+    {
+        lock (gate) { Roll(nowMs); return new LiveStation(Def, songs, nowMs, true) { index = index, startedMs = startedMs }; }
+    }
+
+    static long Length(Track t) => Math.Max(30_000, t.DurationMs);
+
+    void Roll(long now)
+    {
+        while (now - startedMs >= Length(songs[index])) { startedMs += Length(songs[index]); Step(); }
+    }
+
+    void Step() { index = (index + 1) % songs.Count; turn++; ask = null; }
+
+    /// <summary>The people who count now. Someone who lost their signal is left out, and comes back by being heard from again.</summary>
+    List<KeyValuePair<string, Person>> Here(long now) => [.. people.Where(p => now - p.Value.Seen < LostMs)];
+
+    public int Listening(long now) { lock (gate) return Here(now).Count; }
+    public Track SongAt(long now) { lock (gate) { Roll(now); return songs[index]; } }
+
+    /// <summary>Joins, or says "still here", and returns what plays. Being told of a request counts as it having reached this device.</summary>
+    public StationNow Beat(string id, string name, long now)
+    {
+        lock (gate)
+        {
+            Roll(now);
+            foreach (var gone in people.Where(p => now - p.Value.Seen > 10 * 60_000).Select(p => p.Key).ToList()) people.Remove(gone);
+            people[id] = new Person { Name = name, Seen = now };
+            if (ask is { } a && id != a.By) a.Reached.TryAdd(id, now);
+            Settle(now);
+            return View(id, now);
+        }
+    }
+
+    public void Leave(string id, long now) { lock (gate) { people.Remove(id); if (ask?.By == id) ask = null; Roll(now); Settle(now); } }
+
+    /// <summary>The next song: at once when alone, else a vote.</summary>
+    public StationNow Skip(string id, string name, long now) => Request_(id, name, "skip", "Skip this song?", null, now);
+
+    /// <summary>A change to what plays (a song added or taken off, a new flow): at once when alone, else a vote.</summary>
+    public StationNow Change(string id, string name, string what, Action<StationEditor> change, long now) => Request_(id, name, "change", what, () => change(new StationEditor(this)), now);
+
+    StationNow Request_(string id, string name, string kind, string what, Action? act, long now)
+    {
+        lock (gate)
+        {
+            Roll(now);
+            people[id] = new Person { Name = name, Seen = now };
+            if (ask is { } old && old.Kind == kind && old.What == what) old.Yes.Add(id);   // two people asking for the same thing agree
+            else if (ask is null) ask = new Request { Id = ++askIds, Kind = kind, What = what, By = id, Do = act, Turn = turn, Yes = [id] };
+            Settle(now);
+            return View(id, now);
+        }
+    }
+
+    public StationNow Answer(string id, long askId, bool yes, long now)
+    {
+        lock (gate)
+        {
+            Roll(now);
+            if (people.TryGetValue(id, out var p)) p.Seen = now;
+            if (ask is { } a && a.Id == askId && id != a.By)
+            {
+                a.Reached.TryAdd(id, now);
+                if (yes) a.Yes.Add(id);
+                else { a.Yes.Remove(id); a.Reached[id] = long.MinValue; }   // said no
+                Settle(now);
+            }
+            return View(id, now);
+        }
+    }
+
+    /// <summary>The one who asked goes ahead without an answer, once 20 seconds have passed on every device still to answer. A no is an answer.</summary>
+    public StationNow Override(string id, long askId, long now)
+    {
+        lock (gate)
+        {
+            Roll(now);
+            if (ask is { } a && a.Id == askId && a.By == id && OverrideIn(a, now) == 0) Go(now);
+            return View(id, now);
+        }
+    }
+
+    static bool SaidNo(Request a, string id) => a.Reached.TryGetValue(id, out var r) && r == long.MinValue;
+    List<string> Waiting(Request a, long now) => [.. Here(now).Where(p => !a.Yes.Contains(p.Key) && !SaidNo(a, p.Key)).Select(p => p.Key)];
+
+    /// <summary>Milliseconds until the asker may go ahead; null when it never can (someone said no, or a device has not had the request yet).</summary>
+    long? OverrideIn(Request a, long now)
+    {
+        if (Here(now).Any(p => SaidNo(a, p.Key))) return null;
+        long left = 0;
+        foreach (var w in Waiting(a, now)) { if (!a.Reached.TryGetValue(w, out var r)) return null; left = Math.Max(left, r + OverrideMs - now); }
+        return left;
+    }
+
+    static int Needed(int here) => here / 2 + 1;
+
+    void Settle(long now)
+    {
+        if (ask is not { } a) return;
+        var here = Here(now); var need = Needed(here.Count);
+        if (here.Count(p => a.Yes.Contains(p.Key)) >= need) Go(now);
+        // enough have said no that it cannot pass
+        else if (here.Count(p => SaidNo(a, p.Key)) > here.Count - need) ask = null;
+    }
+
+    void Go(long now)
+    {
+        var a = ask!; ask = null;
+        if (a.Kind == "skip") { startedMs = now; Step(); } else a.Do?.Invoke();
+    }
+
+    StationNow View(string id, long now)
+    {
+        var here = Here(now); StationAsk? shown = null;
+        if (ask is { } a)
+        {
+            var left = a.By == id ? OverrideIn(a, now) : null;
+            shown = new(a.Id, a.Kind, a.What, a.By, people.TryGetValue(a.By, out var by) ? by.Name : "Someone", here.Count(p => a.Yes.Contains(p.Key)), Needed(here.Count),
+                [.. Waiting(a, now).Select(w => people[w].Name)], left == 0, left is { } l ? (int)((l + 999) / 1000) : -1);
+        }
+        return new(Def.Id, Def.Name, Def.Look, Private, songs[index], Math.Max(0, now - startedMs), turn, [.. Enumerable.Range(1, Math.Min(8, songs.Count - 1)).Select(i => songs[(index + i) % songs.Count])],
+            [.. here.OrderBy(p => p.Key != id).ThenBy(p => p.Value.Name).Select(p => p.Key == id ? "You" : p.Value.Name)], shown);
+    }
+
+    /// <summary>What a passed change may do. The song playing is never cut off by one.</summary>
+    public sealed class StationEditor(LiveStation s)
+    {
+        public void AddNext(IReadOnlyList<Track> t) => s.songs.InsertRange(s.index + 1, t);
+        public void Remove(Func<Track, bool> which)
+        {
+            var now = s.songs[s.index]; var left = s.songs.Where(t => ReferenceEquals(t, now) || !which(t)).ToList();
+            if (left.Count < 2) return;
+            s.songs = left; s.index = left.IndexOf(now);
+        }
+        /// <summary>A new flow: these from the next song on.</summary>
+        public void Follow(IReadOnlyList<Track> t) { if (t.Count == 0) return; var now = s.songs[s.index]; s.songs = [now, .. t.Where(x => x.Path != now.Path)]; s.index = 0; }
+    }
+}
+
+/// <summary>Which stations a library can fill, and each one's songs: the same for everyone, in the same order, whatever device asks.</summary>
+public static class StationSongs
+{
+    public const int Least = 12, Most = 300, Show = 50;
+    public static readonly string[] Shelves = ["Turn it up", "On the road", "Back then", "Slow down", "Only here"];
+
+    public static long Seed(string s) { unchecked { ulong h = 14695981039346656037; foreach (var c in s) h = (h ^ c) * 1099511628211; return (long)(h & 0x7FFFFFFFFFFF); } }
+
+    static Func<Track, bool> G(params string[] words) => t => t.Genre.Length > 0 && words.Any(w => t.Genre.Contains(w, StringComparison.OrdinalIgnoreCase));
+    static Func<Track, bool> Y(int from, int to) => t => t.Year >= from && t.Year <= to;
+    static Func<Track, bool> And(Func<Track, bool> a, Func<Track, bool> b) => t => a(t) && b(t);
+
+    static readonly (string Name, int Shelf, Func<Track, bool> Fits)[] Ideas =
+    [
+        ("Pop Non Stop", 0, G("pop")), ("Floor Fillers", 0, G("dance", "disco", "house")), ("Big Room", 0, G("house", "edm", "electro", "techno", "trance")),
+        ("Gym Floor", 0, G("hip hop", "hip-hop", "rap", "edm", "drum", "grime")), ("Guilty Pleasures", 0, And(G("pop", "dance"), Y(1975, 2009))),
+        ("Hands Up", 0, And(G("dance", "trance", "electro", "house"), Y(1990, 2012))), ("Two Step", 0, G("garage", "r&b", "drum", "bass", "grime")),
+        ("Sing It Back", 0, And(G("pop", "rock"), Y(1980, 2015))), ("Friday 5pm", 0, And(G("pop", "dance", "hip hop", "r&b"), Y(2005, 2100))), ("Encore", 0, t => t.Title.Contains("live", StringComparison.OrdinalIgnoreCase) && t.Title.Contains('(')),
+        ("Backroads", 1, G("country", "folk", "americana", "bluegrass")), ("Motorway Miles", 1, G("rock")), ("Windows Down", 1, And(G("pop", "rock", "indie"), Y(2000, 2100))),
+        ("Night Drive", 1, G("synth", "electro", "wave", "ambient")), ("Coast Road", 1, G("reggae", "indie", "soul", "surf")), ("Sunday Driver", 1, And(G("rock", "pop", "soul"), Y(1960, 1989))),
+        ("Tunnel Vision", 1, G("techno", "drum", "trance", "metal")), ("Long Way Home", 1, t => t.DurationMs is > 270_000 and < 420_000), ("Indie Lane", 1, G("indie", "alternative")), ("Last Exit", 1, G("alternative", "grunge", "punk", "emo")),
+        ("Sixties Sound", 2, Y(1960, 1969)), ("Seventies Gold", 2, Y(1970, 1979)), ("Eighties Forever", 2, Y(1980, 1989)), ("Nineties Kid", 2, Y(1990, 1999)), ("Y2K", 2, Y(1999, 2004)), ("Noughties", 2, Y(2000, 2009)),
+        ("School Disco", 2, And(G("pop", "dance"), Y(1995, 2009))), ("Dad Rock", 2, And(G("rock"), Y(1965, 1999))), ("Old Soul", 2, G("soul", "motown", "funk", "blues")), ("Twenty Tens", 2, Y(2010, 2019)),
+        ("Rainy Window", 3, G("acoustic", "singer", "folk", "indie")), ("Sunday Morning", 3, G("soul", "jazz", "acoustic", "folk")), ("Low Light", 3, G("r&b", "soul", "trip")), ("Soft Focus", 3, G("ambient", "chill", "lo-fi", "lofi", "downtempo")),
+        ("After Hours", 3, G("jazz", "blues", "lounge", "trip")), ("Deep Breath", 3, G("classical", "ambient", "piano", "new age")), ("Lamp On", 3, G("classical", "score", "instrumental")), ("Slow Dance", 3, G("ballad", "r&b", "soul")),
+        ("Film Night", 4, G("soundtrack", "film", "score", "musical")), ("Long Songs Club", 4, t => t.DurationMs is > 360_000 and < 1_200_000), ("Short and Sweet", 4, t => t.DurationMs is > 60_000 and < 150_000),
+        ("Covers and Versions", 4, t => Remixes.IsRemix(t.Title)), ("Deep Cuts", 4, t => t.TrackNo >= 9), ("Side One, Track One", 4, t => t.TrackNo == 1 && t.DiscNo <= 1), ("Fresh In", 4, t => t.AddedMs > 0),
+        ("The Whole Library", 4, _ => true), ("Rap Sheet", 4, G("hip hop", "hip-hop", "rap")), ("Heavy", 4, G("metal", "hard rock", "hardcore")), ("This Decade", 4, Y(2020, 2100)),
+    ];
+
+    public static string IdOf(string name) => string.Concat(name.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '-')).Trim('-');
+
+    static bool Playable(Track t) => t.JellyfinId is { Length: > 0 } && t.DurationMs is >= 45_000 and <= 1_200_000;
+
+    /// <summary>The stations this library has enough songs for (<see cref="Least"/>), topped up to <see cref="Show"/> with one for each of its biggest artists.</summary>
+    public static List<StationDef> For(IReadOnlyList<Track> library)
+    {
+        var lib = library.Where(Playable).ToList(); var res = new List<StationDef>();
+        foreach (var (name, shelf, fits) in Ideas)
+            if (lib.Where(fits).Take(Least).Count() == Least) res.Add(new(IdOf(name), name, Shelves[shelf], res.Count, fits));
+        foreach (var a in lib.GroupBy(t => Matching.PrimaryArtist(t.Artist), StringComparer.OrdinalIgnoreCase).Where(g => g.Key.Length > 0 && g.Count() >= Least && !g.Key.Contains("various", StringComparison.OrdinalIgnoreCase))
+                     .OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).Take(Math.Max(0, Show - res.Count)).ToList())
+        {
+            var who = a.Key; res.Add(new(IdOf("nonstop " + who), "Nonstop " + who, Shelves[4], res.Count, t => Matching.PrimaryArtist(t.Artist).Equals(who, StringComparison.OrdinalIgnoreCase)));
+        }
+        return res;
+    }
+
+    /// <summary>A station's songs in its own shuffled order, each once, the same artist kept three songs apart where the library allows it.</summary>
+    public static List<Track> Songs(StationDef def, IReadOnlyList<Track> library, long day = 0)
+    {
+        var fits = library.Where(t => Playable(t) && def.Fits(t));
+        if (def.Name == "Fresh In") fits = library.Where(Playable).OrderByDescending(t => t.AddedMs).Take(120);
+        // versions stay on the station for them
+        if (def.Name != "Covers and Versions") { var plain = fits.Where(t => !Remixes.IsRemix(t.Title)).ToList(); if (plain.Count >= Least) fits = plain; }
+        var pool = fits.GroupBy(Matching.MatchKey).Select(g => g.First()).OrderBy(t => Seed(def.Id + day + t.JellyfinId)).ThenBy(t => t.JellyfinId, StringComparer.Ordinal).Take(Most).ToList();
+        var res = new List<Track>(pool.Count); var left = new LinkedList<Track>(pool);
+        while (left.Count > 0)
+        {
+            var near = res.TakeLast(3).Select(t => t.Artist).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var n = left.First!; while (n.Next is not null && near.Contains(n.Value.Artist)) n = n.Next;
+            if (near.Contains(n.Value.Artist)) n = left.First!;
+            res.Add(n.Value); left.Remove(n);
+        }
+        return res;
+    }
+}

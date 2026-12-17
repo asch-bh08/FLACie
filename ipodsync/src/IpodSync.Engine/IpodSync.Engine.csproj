@@ -15,12 +15,24 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <!-- the change-set / library JSON is plain POCOs; keep reflection-based System.Text.Json working under AOT -->
     <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
-    <TrimMode>partial</TrimMode>
+    <TrimMode>full</TrimMode>
+    <!-- smaller, with nothing dropped (owner, 17 Dec, 1y6: "how can it be smaller what are we missing?"): built for size, no debugger or event
+         hooks, and only the parts of BouncyCastle the iPod signing uses (it was 4 MB of every cipher there is, kept whole) -->
+    <OptimizationPreference>Size</OptimizationPreference>
+    <DebuggerSupport>false</DebuggerSupport>
+    <EventSourceSupport>false</EventSourceSupport>
+    <MetadataUpdaterSupport>false</MetadataUpdaterSupport>
     <AssemblyName>ipodsync</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\IpodSync.Core\IpodSync.Core.csproj" />
     <PackageReference Include="BouncyCastle.Cryptography" Version="2.4.0" />
     <TrimmerRootAssembly Include="IpodSync.Core" />
+    <!-- these find their own parts by name, so they stay whole; everything else is cut to what is used -->
+    <TrimmerRootAssembly Include="TagLibSharp" />
+    <TrimmerRootAssembly Include="Microsoft.Data.Sqlite" />
+    <TrimmerRootAssembly Include="SQLitePCLRaw.core" />
+    <TrimmerRootAssembly Include="SQLitePCLRaw.provider.e_sqlite3" />
+    <TrimmerRootAssembly Include="SQLitePCLRaw.batteries_v2" />
   </ItemGroup>
 </Project>

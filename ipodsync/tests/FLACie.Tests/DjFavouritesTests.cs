@@ -44,6 +44,31 @@ public class DjFavouritesTests
         Assert.Equal(DjFavourites.Fill, titles.Count);
     }
 
+    // owner, 17 Dec (2c3): "play my liked Prodigy songs", "my fav or favourite prodiy songs": the hearted ones first, then the ones played most, then the hits
+    [Theory]
+    [InlineData("play my liked prodigy songs")]
+    [InlineData("play my fav prodiy songs")]
+    [InlineData("play my favourite songs by the prodigy")]
+    [InlineData("play my faves by prodgy")]
+    public async Task Liked_songs_of_an_artist_come_first_and_the_dj_says_so(string said)
+    {
+        var (u, p) = Library();
+        u.Hearts.AddRange([p[14], p[16]]);
+        u.Log.AddRange([Play(p[5], 200), Play(p[5], 190), Play(p[5], 180)]);
+        var a = await Ask(u, said);
+        var titles = a.Paths!.Select(x => u.Find(x)!.Title).ToList();
+        Assert.Equal(["Track 14", "Track 16"], titles.Take(2).Order());
+        Assert.Equal("Track 05", titles[2]);
+        Assert.StartsWith("Your 2 liked The Prodigy songs first, then the ones you play most, then their biggest hits", a.Say);
+    }
+
+    [Fact]
+    public async Task A_name_too_far_from_any_artist_is_not_guessed()
+    {
+        var (u, _) = Library();
+        Assert.Contains("can't find", (await Ask(u, "play my favourite zzprodigyzz songs")).Say);
+    }
+
     [Fact]
     public async Task With_few_plays_it_fills_to_15_with_the_most_popular()
     {

@@ -1162,6 +1162,15 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
         try { return gathering.Value ? null : await u.RequestDownloadAsync(words, ct); } catch (OperationCanceledException) { throw; } catch (Exception) { return null; }
     }
 
+    static string? NearArtist(List<Track> songs, string said)
+    {
+        if (said.Length < 4) return null;
+        var max = said.Length >= 9 ? 2 : 1;
+        var near = songs.Select(t => { var n = Matching.NormTitle(Matching.PrimaryArtist(t.Artist)); return n.StartsWith("the ") ? n[4..] : n; }).Distinct()
+            .Where(a => a.Length >= 4 && a[0] == said[0] && SearchRank.Distance(a, said, max) <= max).Take(2).ToList();
+        return near.Count == 1 ? near[0] : null;
+    }
+
     /// <summary>F22: "play my favourite prodigy songs": their real favourites among an artist's, an album's, a genre's or a decade's songs (DjFavourites).</summary>
     async Task<DjAskAnswer> FavouritesOfAsync(IDjAskUser u, string what, CancellationToken ct)
     {
@@ -1180,6 +1189,9 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
         else if (DjFavourites.Decade(what) is { } y) { scope = songs.Where(t => t.Year >= y && t.Year <= y + 9).ToList(); name = $"{y % 100:00}s"; }
         else if (songs.Where(t => Key(Matching.PrimaryArtist(t.Artist)) == Key(what) || Key(t.AlbumArtist) == Key(what)).ToList() is { Count: > 0 } byArtist)
         { scope = byArtist; name = byArtist.GroupBy(t => t.AlbumArtist.Length > 0 ? t.AlbumArtist : t.Artist).OrderByDescending(g => g.Count()).First().Key; }
+        // a letter or two out ("prodiy", "prodgy"), typed or misheard: the nearest artist of theirs, when only one is that near (owner, 17 Dec, 2c3)
+        else if (NearArtist(songs, Key(what)) is { } near && songs.Where(t => Key(Matching.PrimaryArtist(t.Artist)) == near || Key(t.AlbumArtist) == near).ToList() is { Count: > 0 } byNear)
+        { scope = byNear; name = byNear.GroupBy(t => t.AlbumArtist.Length > 0 ? t.AlbumArtist : t.Artist).OrderByDescending(g => g.Count()).First().Key; }
         else if (songs.Where(t => Key(t.Album) == Key(what)).ToList() is { Count: > 0 } byAlbum) { scope = byAlbum; name = byAlbum[0].Album; }
         else if (songs.Where(t => t.Genre.Equals(what, StringComparison.OrdinalIgnoreCase) || (what is "hip hop" or "hip-hop" or "rap" && t.Genre.Contains("hip", StringComparison.OrdinalIgnoreCase))).ToList() is { Count: > 0 } byGenre)
         { scope = byGenre; name = Capital(what); }

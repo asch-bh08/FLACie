@@ -12,7 +12,7 @@ public static partial class DjFavourites
     public const int Fill = 15;
 
     /// <summary>The favourites and how many of them come from the person's own listening (the rest are hits filling up to <see cref="Fill"/>).</summary>
-    public sealed record Picked(List<Track> Songs, int Played);
+    public sealed record Picked(List<Track> Songs, int Played, int Liked = 0);
 
     public static List<Track> Rank(IDjAskUser u, IEnumerable<Track> scope, DateTime nowUtc) => Pick(u, scope, nowUtc).Songs;
 
@@ -41,7 +41,7 @@ public static partial class DjFavourites
             .Select(x => x.Track).ToList();
         var hits = songs.Where(x => x.Tier == 2).OrderByDescending(x => x.Pop).ThenByDescending(x => x.Albums).ThenByDescending(x => x.Track.Year)
             .Select(x => x.Track).Take(Math.Max(0, Fill - loved.Count));
-        return new([.. loved, .. hits], loved.Count);
+        return new([.. loved, .. hits], loved.Count, songs.Count(x => x.Heart));
     }
 
     /// <summary>What the DJ says it did: "You've played 6 of their songs a lot; then their biggest hits."</summary>
@@ -49,6 +49,13 @@ public static partial class DjFavourites
     {
         var whose = byArtist ? "their" : name;
         var filled = p.Songs.Count > p.Played;
+        // hearted ones first, and said so (owner, 17 Dec, 2c3: "play my liked Prodigy songs")
+        if (p.Liked > 0)
+        {
+            var liked = p.Liked == 1 ? $"Your liked {name} song" : $"Your {p.Liked} liked {name} songs";
+            var more = p.Played > p.Liked ? ", then the ones you play most" : "";
+            return filled ? $"{liked} first{more}, then {whose} biggest hits." : $"{liked} first{more}.";
+        }
         return p.Played switch
         {
             0 => byArtist ? $"You haven't played much {name} yet, so here are their biggest hits." : $"You haven't played much {name} yet, so here are the biggest hits.",

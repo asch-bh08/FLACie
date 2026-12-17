@@ -184,9 +184,10 @@ http
       let pending = Buffer.from(head), sec = 0;
       const meta = (t) => { const b = Buffer.from(`StreamTitle='${t}';${inAd && !t ? "adw_ad='true';" : ''}`); const n = Math.ceil(b.length / 16); const m = Buffer.alloc(1 + n * 16); m[0] = n; b.copy(m, 1); return m; };
       const t = setInterval(() => {
-        if (sec++ > 150 || res.destroyed) { clearInterval(t); res.end(); return; }
-        pending = Buffer.concat([pending, Buffer.alloc(16000)]);
-        while (pending.length >= metaInt) { res.write(pending.subarray(0, metaInt)); res.write(meta(brk ? (sec < 5 ? 'Aurora Vale - Velvet 1' : sec < 10 ? 'Brass Monkeys - Velvet 9' : sec < 40 ? '' : 'Aurora Vale - Velvet 2') : inAd ? (sec < 25 ? '' : 'Aurora Vale - Velvet 2') : sec < 6 ? 'Aurora Vale - Velvet 1' : '')); pending = pending.subarray(metaInt); }
+        if (sec++ > (inAd && !brk ? 400 : 150) || res.destroyed) { clearInterval(t); res.end(); return; }
+        // (a real station hands over a few seconds at once; the advert one does too, so the player has its cushion)
+        pending = Buffer.concat([pending, Buffer.alloc(inAd && !brk && sec === 1 ? 96000 : 16000)]);
+        while (pending.length >= metaInt) { res.write(pending.subarray(0, metaInt)); res.write(meta(brk ? (sec < 5 ? 'Aurora Vale - Velvet 1' : sec < 10 ? 'Brass Monkeys - Velvet 9' : sec < 40 ? '' : 'Aurora Vale - Velvet 2') : inAd ? (sec % 90 < 45 ? '' : 'Aurora Vale - Velvet 2') : sec < 6 ? 'Aurora Vale - Velvet 1' : '')); pending = pending.subarray(metaInt); }
       }, 1000);
       req.on('close', () => clearInterval(t));
       return;

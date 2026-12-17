@@ -134,6 +134,7 @@ for (const [name, w, h, dpr] of sizes) {
       // upright, the cover sits alone in its row: centred on the play button like everything else (it sat 14 px left on phones; owner, 1 Dec)
       // and so are Play, the times and the slot row (each piece's middle on the window's middle; the slots equal widths)
       if (upright && cover) {
+        await page.mouse.move(2, 2); await page.waitForTimeout(600);   // (a button under the mouse steps forward a little: 17 Dec, 1y4 11B)
         const mid = await page.evaluate(() => {
           const c = (s: string) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r ? r.left + r.width / 2 : null; };
           const slots = [...document.querySelectorAll('.ls-actions > *')].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0);
@@ -166,6 +167,7 @@ for (const [name, w, h, dpr] of sizes) {
       // the graphs have their own button and tab (owner, 10 Dec)
       if (phone) await page.locator('.ls-actions').getByRole('button', { name: 'Visualisers', exact: true }).click();
       else await page.getByRole('tab', { name: 'Visualisers' }).click();   // (the switch is icons now: F, 15 Dec)
+      await page.locator('.viz-tile[data-viz="curve"]').click();   // the wall of every graph first (17 Dec, 2a5)
       await expect(page.locator('.info .graph-box')).toBeAttached({ timeout: 20_000 });
       // the visualisers sit under the details since 9 Dec (owner): scrolled to, as you would, then they must fit whole
       await page.locator('.info .viz-sec').evaluate((e) => (e.querySelector('canvas, .bars') ?? e).scrollIntoView({ block: 'center' }));

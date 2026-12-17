@@ -16,6 +16,8 @@ public sealed class LiveTimeline
 
     /// <summary>Stations leave the name out for a moment between two songs (KISS: about 3 s): the song before stays shown that long.</summary>
     public const double ShortGapSecs = 5;
+    /// <summary>After the adverts, this long with nothing named and no advert is the radio again.</summary>
+    public const double UnnamedSecs = 20;
     const int Keep = 200;
     readonly List<(double At, string Key, Moment M)> list = [];
 
@@ -76,7 +78,7 @@ public sealed class LiveTimeline
 
     /// <summary>Where to come back to after the break heard at second [from]: the first song named after it, or the presenter talking into it, and when it was
     /// named. [kind] says what a moment is ("ad", "jingle", "talk", "song", "" not known). Null: nothing but the break so far, or adverts again since.</summary>
-    public (double At, double Named)? BackAfter(double from, Func<Moment, string> kind)
+    public (double At, double Named)? BackAfter(double from, Func<Moment, string> kind, double now = 0)
     {
         lock (list)
         {
@@ -95,7 +97,9 @@ public sealed class LiveTimeline
                 else if (i > 0 && !list[i - 1].M.Ad && kind(list[i - 1].M) == "") at = Math.Max(from, at - 2);
                 return (Math.Max(0, at), named);
             }
-            return null;
+            // the adverts are over and no song is named: the presenter, or songs the station doesn't name (KISS, for minutes on end; 17 Dec, 2a9). The radio
+            // all the same, so it is gone back to rather than waiting for a name
+            return begins >= 0 && now - list[begins].At >= UnnamedSecs ? (list[begins].At, list[begins].At) : null;
         }
     }
 

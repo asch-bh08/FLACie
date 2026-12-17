@@ -35,6 +35,8 @@ test('two listeners: the same second, a vote to skip, then a private copy', asyn
   await a.goto('/stations'); await expect(a.locator('.st-tile').first()).toBeVisible({ timeout: 30_000 }); await a.waitForTimeout(800); await a.screenshot({ path: 'test-results/st-wall.png' });
   await join(a);
   await expect(a.getByTestId('station-strip')).toContainText('Just you listening');
+  // no seeking on a station: the bar is the same bar, its line just can't be dragged
+  await expect(a.locator('.player .seek input[type=range]')).toBeDisabled(); await expect(a.locator('.player .bar-progress')).toBeDisabled(); await a.keyboard.press('Escape'); await expect(a.locator('.np')).toHaveCount(0); await a.waitForTimeout(800); await a.locator('.player').screenshot({ path: 'test-results/bar-station.png' }); await a.getByRole('button', { name: 'Open Now Playing' }).click(); await expect(a.getByTestId('station-strip')).toBeVisible();
   // alone: a skip is at once
   const first = await song(a); await a.locator('.np .ls-next').click();
   await expect.poll(() => song(a), { timeout: 10_000 }).not.toBe(first);

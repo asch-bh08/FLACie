@@ -98,8 +98,7 @@ async function main() {
   check('a moment says how long ago and where in the song', seen.some((l) => /at 1:05 in Road trip/.test(l)));
 
   // 6. carry on from the tablet's moment: the phone plays that song
-  const tabMoment = (dump() ?? []).find((n) => label(n) === item?.Name);
-  const btns = (dump() ?? []).filter((n) => label(n) === 'Carry on' && (!tabMoment || n.cy > tabMoment.cy)).sort((a, b) => a.cy - b.cy);
+  const btns = (dump() ?? []).filter((n) => n.desc === `Carry on from ${item?.Name}`);
   if (btns[0]) tapNode(btns[0]);
   for (let i = 0; i < 30; i++) { if ((mediaSession().description ?? '').includes(item?.Name ?? '@@')) break; await sleep(500); }
   check('Carry on plays the tablet\'s song here', (mediaSession().description ?? '').includes(item?.Name ?? '@@'), mediaSession().description);

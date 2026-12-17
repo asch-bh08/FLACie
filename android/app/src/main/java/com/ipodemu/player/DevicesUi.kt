@@ -169,8 +169,11 @@ fun DevicesScreen() {
                         Glass {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 KindBadge(d.kind, 28.dp)
-                                Body(named(app, d), weight = FontWeight.Bold, color = Color.White)
-                                MonoLabel("${d.moments.size} ${if (d.moments.size == 1) "moment" else "moments"} · last ${WhereYouWere.ago(d.lastSeen, now)}", size = 10.5f, color = dim)
+                                // beside the name when both fit, under it when the name is long: squeezed in it showed "1 momen"
+                                FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Body(named(app, d), weight = FontWeight.Bold, color = Color.White)
+                                    MonoLabel("${d.moments.size} ${if (d.moments.size == 1) "moment" else "moments"} · last ${WhereYouWere.ago(d.lastSeen, now)}", size = 10.5f, color = dim)
+                                }
                             }
                             for (m in if (open) d.moments else d.moments.take(5)) MomentRow(m, artOf(app, m), now) { carryOn(m) }
                             if (d.moments.size > 5) GlossPill(if (open) "Show fewer" else "Show all ${d.moments.size}", { if (!expanded.remove(d.deviceId)) expanded.add(d.deviceId) }, height = 36.dp)

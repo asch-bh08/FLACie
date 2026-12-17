@@ -24,7 +24,7 @@ const S = (n) => path.join(SHOTS, n + '.png');
 
 let mock = null;
 async function startMock() {
-  mock = spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', String(ITEMS), '--streamms', '1500'], { stdio: 'ignore', windowsHide: true });
+  mock = spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', String(ITEMS), '--wavsec', '180'], { stdio: 'ignore', windowsHide: true });
   for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
   await fetch(`${MOCK}/__profile?name=fast`); await fetch(`${MOCK}/__reset`);
 }
@@ -110,8 +110,9 @@ async function main() {
     // then the line gets worse: answers come slower than the 12 s read timeout, so loads fail as they do in a dead spot
     await fetch(`${MOCK}/__config?latency=13000`);
     for (let i = 0; i < 2; i++) { await skipLands(15000); }
-    const w = await waitSignal(/^Weak signal/, 90000);
-    check('a weak line says "Weak signal" under the song', !!w, w ?? 'no note in 90 s');
+    // (nothing at all through for half a minute is "No signal", and says so)
+    const w = await waitSignal(/^(Weak|No) signal/, 90000);
+    check('a weak line says so under the song', !!w, w ?? 'no note in 90 s');
     shot(S('02-weak-line'));
   } finally { lineNormal(); await fetch(`${MOCK}/__profile?name=fast`).catch(() => { }); }
 
@@ -125,7 +126,17 @@ async function main() {
   } finally { airplane(false); }
 
   // the line back: the note goes (a failure counts against the line for a minute)
-  const back = await waitSignal(null, 150000);
+  const offAt = Date.now(), seen = [];
+  let back = null;
+  while (Date.now() - offAt < 150000 && !back) {
+    const t = signalText(dump()), s = Math.round((Date.now() - offAt) / 1000);
+    const net = /NetworkAgentInfo.*?(WIFI|CELLULAR|MOBILE)[^]*?Capabilities: ([A-Z_&]+)/.exec(sh('dumpsys connectivity', { quiet: true }) ?? '');
+    const line = `${t ?? 'none'} / ${net ? net[1] + (net[2].includes('VALIDATED') ? ' checked' : ' unchecked') : 'no network'}`;
+    if (seen.at(-1)?.line !== line) seen.push({ s, line });
+    if (!t) back = `gone after ${s} s`; else await sleep(2000);
+  }
+  const diag = (sh('logcat -d -v time -s FLACieDiag', { quiet: true }) ?? '').split('\n').filter((l) => /signal|stall|error|fail/i.test(l)).slice(-25).map((l) => l.trim().slice(0, 170)).join('\n    ');
+  console.error('[weak] after the line came back: ' + seen.map((x) => `${x.s}s ${x.line}`).join(', ') + '\n    ' + diag);
   check('the note goes once the line is back', !!back, back ?? `still "${signalText(dump())}" after 150 s`);
   await sleep(2000);
   const ms = await skipLands(20000);

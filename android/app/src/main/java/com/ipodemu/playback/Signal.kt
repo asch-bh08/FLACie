@@ -24,12 +24,17 @@ class SignalMeter(private val clock: () -> Long) {
     private val failures = ArrayDeque<Long>()
     @Volatile private var lastBytesAt = Long.MIN_VALUE / 2
 
+    /** Why the line was last called weak or gone ("" on a good one), for the app's own log. */
+    @Volatile var why = ""; private set
+    private fun because(s: SignalState, reason: String): SignalState { why = reason; return s }
+
     /** A read, a connection or a request failed or timed out. */
     fun failed() { val now = clock(); synchronized(failures) { failures.addLast(now); trim(now) } }
     /** Bytes came in from the network. */
     fun bytes() { lastBytesAt = clock() }
 
     private fun trim(now: Long) { while (failures.isNotEmpty() && now - failures.first() > WINDOW_MS) failures.removeFirst() }
+    private fun failuresSince(t: Long): Int = synchronized(failures) { failures.count { it > t } }
     private fun recentFailures(now: Long): Int = synchronized(failures) { trim(now); failures.size }
 
     /** [bps]: the measured line (bits per second), [measured]: enough has been downloaded for that to be a measurement, not the meter's guess.
@@ -45,13 +50,15 @@ class SignalMeter(private val clock: () -> Long) {
         // the player's speed estimate comes from small reads (covers, a song's first seconds) and runs low: on Wi-Fi only a really slow one is weak
         val slowBps = if (wifi) WIFI_SLOW_BPS else StreamQuality.LOW_BPS
         return when {
-            !hasNetwork -> SignalState.OFFLINE
-            fails >= DEAD_FAILURES && now - lastBytesAt > DEAD_MS -> SignalState.OFFLINE
-            !checked || fails > 0 -> SignalState.WEAK
-            measured && bps in 1 until slowBps -> SignalState.WEAK
-            bars in 0..WEAK_BARS -> SignalState.WEAK
-            !vpn && linkKbps in 1 until WEAK_LINK_KBPS -> SignalState.WEAK
-            else -> SignalState.ONLINE
+            !hasNetwork -> because(SignalState.OFFLINE, "no network")
+            // only tries since the last bytes: with the song all in nothing is asked for, and older failures say nothing of the line now
+            failuresSince(lastBytesAt) >= DEAD_FAILURES && now - lastBytesAt > DEAD_MS -> because(SignalState.OFFLINE, "nothing gets through")
+            !checked -> because(SignalState.WEAK, "network not checked")
+            fails > 0 -> because(SignalState.WEAK, "failed lately")
+            measured && bps in 1 until slowBps -> because(SignalState.WEAK, "slow, ${bps / 1000} kbps")
+            bars in 0..WEAK_BARS -> because(SignalState.WEAK, "$bars bars")
+            !vpn && linkKbps in 1 until WEAK_LINK_KBPS -> because(SignalState.WEAK, "slow link, $linkKbps kbps")
+            else -> because(SignalState.ONLINE, "")
         }
     }
 

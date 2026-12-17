@@ -22,6 +22,17 @@ class SignalTest {
         assertNull(news.tell(SignalState.OFFLINE))
     }
 
+    @Test fun failuresFromBeforeTheLastBytesAreNotNoSignal() {
+        // the weak walk, 17 Dec: the line was back and the song all in, so nothing more was asked for; half a minute later it said "No signal"
+        val m = meter(); fun s() = m.state(hasNetwork = true, validated = true, bps = 20_000_000, measured = true)
+        repeat(SignalMeter.DEAD_FAILURES) { m.failed() }
+        now += 1_000; m.bytes()
+        now += SignalMeter.DEAD_MS + 1_000
+        assertEquals(SignalState.WEAK, s())
+        repeat(SignalMeter.DEAD_FAILURES) { m.failed() }
+        assertEquals(SignalState.OFFLINE, s())   // tries since then that all failed do say it
+    }
+
     @Test fun noNetworkIsOffline() {
         assertEquals(SignalState.OFFLINE, meter().state(hasNetwork = false, validated = false, bps = 0, measured = false))
     }

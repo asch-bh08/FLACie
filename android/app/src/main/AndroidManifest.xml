@@ -10,6 +10,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />
@@ -142,7 +143,14 @@
             android:noHistory="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
-        <service android:name=".ui.RecogniseListenService" android:exported="false" android:foregroundServiceType="microphone" />
+        <!-- asks for the phone's own sound, so a song in another app is heard through headphones too -->
+        <activity
+            android:name=".ui.RecogniseOwnSound"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <service android:name=".ui.RecogniseListenService" android:exported="false" android:foregroundServiceType="microphone|mediaProjection" />
         <service
             android:name=".ui.RecogniseTile"
             android:exported="true"

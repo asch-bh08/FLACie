@@ -842,10 +842,11 @@ fun ActionSheet(title: String, subtitle: String?, items: List<SheetItem>, spec: 
         androidx.compose.runtime.key(items) {
             var open by remember { androidx.compose.runtime.mutableStateOf(true) }
             val kit = remember { spec ?: SheetSpec(title, subtitle, items) }
+            val nav = LocalPlayerNav.current
             val scope = androidx.compose.runtime.rememberCoroutineScope()
             // a close slides down first; a row closes at once, as before, so a sheet it opens is not closed after it
             Sheet(if (open) kit else null, { if (open) { open = false; scope.launch { kotlinx.coroutines.delay(230L); onDismiss() } } }, focusFirst = true,
-                onPick = { onDismiss(); it.onClick() })
+                onPick = { onDismiss(); it.onClick(); nav?.sheet?.let { next -> if (next.colourOf == null) next.colourOf = kit.colourOf } }, colours = popupColours(kit.colourOf))
         }
         return
     }

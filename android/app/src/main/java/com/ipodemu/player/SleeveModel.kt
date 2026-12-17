@@ -23,7 +23,7 @@ import kotlin.math.sqrt
  */
 data class SleeveColours(
     val main: Int, val second: Int, val fromCover: Boolean,
-    // design I: the ground (the dark colour the cover fades into), the tone (tinted buttons and chips) and the text on the tone, all from the second colour
+    // design I: the ground (the dark colour the cover fades into), the tone (tinted buttons and chips) and the text on the tone, from the second colour where the cover has plenty of it, else the main one
     val ground: Int = argb(22, 58, 63), val tone: Int = argb(36, 82, 90), val toneFg: Int = argb(231, 243, 240),
 ) {
     companion object {
@@ -68,7 +68,10 @@ data class SleeveColours(
             }.sortedByDescending { it.w }
             val one = fams[0]
             val two = fams.firstOrNull { f -> f.w > one.w * .15 && min(abs(f.h - one.h), 360 - abs(f.h - one.h)) >= 45 } ?: one
-            return of(one.h, one.s, two.h, two.s)
+            // the second colour stands behind the page and its menus only when the cover has plenty of it (at least half as much as the first), so a red
+            // cover with a speck of green is red all over, not red buttons on green (owner, 15 Dec)
+            val back = if (two.w >= one.w * .5) two else one
+            return of(one.h, one.s, two.h, two.s, back.h, back.s)
         }
 
         /**
@@ -121,13 +124,13 @@ data class SleeveColours(
         }
 
         // the two colours at the lightnesses the screen uses (s 0: a grey)
-        private fun of(h1: Double, s1: Double, h2: Double, s2: Double): SleeveColours {
+        private fun of(h1: Double, s1: Double, h2: Double, s2: Double, h3: Double = h2, s3: Double = s2): SleeveColours {
             fun col(h: Double, s0: Double, l: Double, smax: Double = .85): Int {
                 val s = min(smax, s0); val a = s * min(l, 1 - l)
                 fun f(m: Int): Int { val kk = (m + h / 30) % 12; return (255 * (l - a * max(-1.0, min(min(kk - 3, 9 - kk), 1.0)))).roundToInt() }
                 return argb(f(0), f(8), f(4))
             }
-            return SleeveColours(col(h1, s1, .66), col(h2, s2, .32), true, col(h2, s2, .16, .5), col(h2, s2, .26, .45), col(h2, s2, .92, .4))
+            return SleeveColours(col(h1, s1, .66), col(h2, s2, .32), true, col(h3, s3, .16, .5), col(h3, s3, .26, .45), col(h3, s3, .92, .4))
         }
     }
 }

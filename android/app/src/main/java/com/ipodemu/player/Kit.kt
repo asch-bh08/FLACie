@@ -510,10 +510,10 @@ class SheetColours(
  * accent, as Now Playing's sheets have always had. Off: [plainSheetColours], as before.
  */
 @Composable
-fun popupColours(): SheetColours {
+fun popupColours(of: String? = null): SheetColours {
     if (!Looks.on("popups")) return plainSheetColours()
     val app = LocalApp.current
-    val art = remember { app.player.current?.artKey ?: app.userData.recents.firstOrNull()?.let { k -> app.library.byPath()[k]?.artKey } }
+    val art = of ?: remember { app.player.current?.artKey ?: app.userData.recents.firstOrNull()?.let { k -> app.library.byPath()[k]?.artKey } }
     if (art == null) return plainSheetColours()
     val p = rememberSleevePalette(art)
     return remember(p) { SheetColours({ popGround(p.ground.value) }, { popGround(p.ground.value) }, { p.main.value }, Ink, InkDim, InkFaint, Line) }

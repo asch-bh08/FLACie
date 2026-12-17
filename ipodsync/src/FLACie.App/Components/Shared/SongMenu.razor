@@ -5,7 +5,7 @@
    "Remove download" is the phone's: a browser keeps nothing offline, so the web only ever has Download. *@
 @* one menu for a song everywhere (owner, 28 Nov: "ONE APP"): the phone's sheet, the same as Now Playing's More: the song at the top, four tiles for
    what is done most, then the rest as rows, an icon and its word each (More… is listed flat now: the sheet has the room) *@
-<div class="menu nps song-sheet" role="menu" aria-label="@("More for " + Song.Title)">
+<div class="menu nps song-sheet" @ref="menuEl" role="menu" aria-label="@("More for " + Song.Title)">
     <div class="nps-head"><Cover ArtKey="@(Art.KeyFor(Song))" Size="56" /><span><b>@Lead(Song.Title)<i>@Last(Song.Title)</i></b><small>@(string.Join(" · ", new[] { Song.Artist, Song.Album }.Where(x => x.Length > 0)))</small></span></div>
     <div class="nps-tiles">
         <button role="menuitem" class="nps-tile" @onclick='() => { Player.PlayNext(Song); Toast.Show($"“{Song.Title}” plays next"); Close(); }' aria-label="Play next" title="Play next"><Icon Name="next" Size="22" /><span>Play next</span></button>
@@ -99,6 +99,14 @@
     /// <summary>The sub-menu to open with (the row's "+": "pl", add to a playlist).</summary>
     [Parameter] public string StartSub { get; set; } = "";
     protected override void OnInitialized() { base.OnInitialized(); sub = StartSub; }
+    ElementReference menuEl;
+    // the menu wears its own song's cover colours, not those of the song playing (owner, 15 Dec, 1o1)
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+        if (!firstRender || Art.KeyFor(Song) is not { Length: > 0 } key) return;
+        try { await Js.InvokeVoidAsync("flacie.npAccent", menuEl, "/art/" + Uri.EscapeDataString(CoverOverrides.Map(key) ?? key) + "?v=3"); } catch (Exception) { }
+    }
     [Inject] IDownloads Downloads { get; set; } = default!;
     [Inject] Toasts Toast { get; set; } = default!;
     [Inject] Sharing Sharing { get; set; } = default!;

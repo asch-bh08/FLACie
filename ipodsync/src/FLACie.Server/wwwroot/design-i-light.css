@@ -60,3 +60,11 @@
 :root[data-theme="light"] .sp .switch-row, :root[data-theme="light"] .sp .panel.set .switch-row, :root[data-theme="light"] .sp .set-row.sound-fade, :root[data-theme="light"] .sp .dj-level { background: #1a17140a; }
 :root[data-theme="light"] .sp .switch { background: #1a171438; }
 :root[data-theme="light"] .card .cover.square, :root[data-theme="light"] .pl-grid .card .cover.square { box-shadow: 0 12px 26px #1a171433; }
+
+/* the quality labels (Hi-Res, FLAC, MP3) are written in their own colour on a wash of it: pale gold and mint can't be read on paper, so here they are the
+   dark twins; the player keeps the bright ones on its dark ground (found by the contrast check, 17 Dec) */
+:root[data-theme="light"] { --k-fmt-hires: #6d4c00; --k-fmt-lossless: #17603b; --k-fmt-lossy: #1c4c8c; }
+:root[data-theme="light"] .ls, :root[data-theme="light"] .player { --k-fmt-hires: #ffc857; --k-fmt-lossless: #4ee0a1; --k-fmt-lossy: #5aa9ff; }
+/* a full page's small heading and the words under its buttons, on paper */
+:root[data-theme="light"] body .pl-page.page-c .pl-hero .eyebrow { color: var(--accent-text); }
+:root[data-theme="light"] .pb-sq > i { color: var(--dim); }

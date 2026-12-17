@@ -8,6 +8,17 @@ package com.ipodemu.playback
  */
 enum class SignalState { ONLINE, WEAK, OFFLINE }
 
+/** The signal as last looked at ([now]) and as last told to the screens ([tell]). Kept apart, because anything may look: when a look was also what the next
+ *  refresh compared with, the change was swallowed and the note under the song stayed as it was (the weak walk, 17 Dec). Pure, unit-tested. */
+class SignalNews {
+    @Volatile var now = SignalState.ONLINE
+    @Volatile private var told = SignalState.ONLINE
+    /** A look found a change nobody has been told of yet. */
+    val untold: Boolean get() = now != told
+    /** The state is [s]: what was told before when that is news, null when it isn't. */
+    fun tell(s: SignalState): SignalState? { now = s; val was = told; told = s; return was.takeIf { it != s } }
+}
+
 /** Counts the line's failures and its last bytes ([clock]: elapsed ms). Thread-safe; pure apart from the clock, unit-tested. */
 class SignalMeter(private val clock: () -> Long) {
     private val failures = ArrayDeque<Long>()

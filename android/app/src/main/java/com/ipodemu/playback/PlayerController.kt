@@ -255,7 +255,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     }
     @OptIn(UnstableApi::class)
     private val prefetcher = Prefetcher(ctx) { prefetchSource.createDataSource() as CacheDataSource }
-    private val netWatch = NetworkWatch(ctx, { Handler(Looper.getMainLooper()).post { nudge() } }, { Handler(Looper.getMainLooper()).post { refreshSignal() } })
+    private val netWatch = NetworkWatch(ctx, { Handler(Looper.getMainLooper()).post { nudge() } }, { Handler(Looper.getMainLooper()).post { lineAt = 0L; refreshSignal() } })
 
     var onChange: (() -> Unit)? = null
     private val observers = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
@@ -2269,12 +2269,15 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
 
     /** The line's failures and its last bytes ([SignalState]). */
     private val signalMeter = SignalMeter { android.os.SystemClock.elapsedRealtime() }
-    @Volatile private var signalNow = SignalState.ONLINE
+    private val signalNews = SignalNews()
     @Volatile private var signalAt = 0L
     /** How good the line is now (looked at again at most every 2 s: every queue item asks). */
     fun signal(): SignalState {
-        if (android.os.SystemClock.elapsedRealtime() - signalAt > 2_000L) signalNow = readSignal()
-        return signalNow
+        if (android.os.SystemClock.elapsedRealtime() - signalAt > 2_000L) {
+            signalNews.now = readSignal()
+            if (signalNews.untold) handler.post { refreshSignal() }   // whoever asked first, the screens still hear of it
+        }
+        return signalNews.now
     }
     private fun readSignal(): SignalState {
         signalAt = android.os.SystemClock.elapsedRealtime()
@@ -2308,9 +2311,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     fun currentLowQuality(): Boolean = exo.currentMediaItem?.localConfiguration?.let { StreamQuality.isOpusUri(it.uri.toString()) || isHls(exo.currentMediaItem!!) } == true
     /** Looks at the line now (main thread): a change is logged, shown (Now Playing, the mini bar, the car) and the next songs follow it (quality, source). */
     internal fun refreshSignal() {
-        val was = signalNow
-        val now = readSignal(); signalNow = now
-        if (now == was) return
+        val now = readSignal()
+        val was = signalNews.tell(now) ?: return
         goodSince = if (now == SignalState.ONLINE) android.os.SystemClock.elapsedRealtime() else 0L
         Diag.add("signal", "${was.name.lowercase()} -> ${now.name.lowercase()}")
         // the bank and the next original follow the line (a good line fetches the playing song's original, so it can go back to lossless)

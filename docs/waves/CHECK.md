@@ -25,3 +25,5 @@ Where: do (only the owner can), web, phone. Tick with [x] when the owner says it
 - [ ] **1u3** phone | Pull Now Playing down, b149.84 | It shrinks into the bar with your finger; let go early and it springs back.
 - [ ] **1u1** phone | Menus and Search, b149.84 | Menus unroll from their button. Artists are round, albums square, playlists a little stack.
 - [ ] **1r2** web | A long DJ ask | Try "shuffle my Frequently played without my favourites, favourite them all and make a playlist".
+- [ ] **1v1** web + phone | Live stations (Radio, then Live stations), b149.86 | Put the same station on two devices: same second, Next asks, 20 s, Go private. Listen for the presenter's voice with the DJ on.
+- [ ] **1r4 1r5** phone | Visualisers, b149.86 | The wall of graphs, a tapped one behind the player, and Dust with real music.

@@ -8,6 +8,7 @@ same everywhere. Retro mode plays it all on a classic iPod, a hi-fi or a Discman
 **What it does**
 - One look on all three: a full-screen player that takes its colours from the cover, with the song's own waveform round the cover as the seek bar, lyrics, Up next and a file-info tab (format, bit depth, sample rate, live graphs).
 - Search your whole library at once, with recent searches and Show only.
+- Live stations made from your own library, always on: everyone on one hears the same second of the same song, and a skip is a request the others can answer.
 - Playlists and favourites that follow you between devices; choose several songs at once; save the queue as a playlist; Undo for removals.
 - Share a song or playlist as a link: whoever opens it signs in to FLACie and plays it from their own library.
 - Android: offline downloads (pause, Wi-Fi only, space per album), Android Auto, the lock screen, a Jam with friends, and syncing a real iPod over USB.

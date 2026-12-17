@@ -3,6 +3,7 @@ package com.ipodemu.library.mb
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import androidx.compose.ui.graphics.asImageBitmap
 import com.ipodemu.Prefs
 import com.ipodemu.library.ArtCache
 import com.ipodemu.library.Track
@@ -41,16 +42,28 @@ class MbService(private val ctx: Context, private val prefs: Prefs, private val 
         }
     }
 
-    /** Fetches the front picture of the chosen release and pins it as the cover of [t]; [done] on the main thread: 1 = replaced, 0 = no picture, -1 = no answer. */
-    fun useFrontCover(t: Track, c: MbChoice, done: (Int) -> Unit) {
+    /** The pictures of the chosen release (up to 12) with a small copy of each, on the main thread; null when the archive did not answer. */
+    fun covers(c: MbChoice, done: (List<Pair<CaaImage, androidx.compose.ui.graphics.ImageBitmap>>?) -> Unit) {
+        scope.launch {
+            val r = try {
+                caa.list(c.releaseMbid, c.releaseGroupMbid).take(12).mapNotNull { img ->
+                    val b = fetchBytes(img.thumb) ?: return@mapNotNull null
+                    val o = android.graphics.BitmapFactory.Options().apply { inSampleSize = if (b.size > 400_000) 4 else 1 }
+                    android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size, o)?.let { img to it.asImageBitmap() }
+                }
+            } catch (_: Exception) { null }
+            main.post { done(r) }
+        }
+    }
+
+    /** Fetches [img] whole and pins it as the cover of [t]; [done] on the main thread says whether it worked. */
+    fun useCover(t: Track, img: CaaImage, done: (Boolean) -> Unit) {
         val key = t.artKey
         scope.launch {
-            val code = try {
-                val img = caa.list(c.releaseMbid, c.releaseGroupMbid).firstOrNull()
-                val bytes = img?.let { fetchBytes(it.full) ?: fetchBytes(it.thumb) }
-                if (key != null && bytes != null && pins.set(key, bytes)) { art.pinChanged(key); 1 } else 0
-            } catch (_: Exception) { -1 }
-            main.post { done(code) }
+            val bytes = fetchBytes(img.full) ?: fetchBytes(img.thumb)
+            val ok = key != null && bytes != null && pins.set(key, bytes)
+            if (ok) art.pinChanged(key!!)
+            main.post { done(ok) }
         }
     }
 

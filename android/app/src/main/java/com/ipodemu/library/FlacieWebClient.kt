@@ -12,7 +12,13 @@ import java.net.URL
  * account profile (FLACie Web writes it there when you open it in a browser).
  */
 class FlacieWebClient(private val prefs: Prefs) {
-    class Job(val id: String, val file: String, val state: String, val total: Int, val done: Int, val failed: Int, val note: String?, val createdMs: Long = 0L)
+    class Job(val id: String, val file: String, val state: String, val total: Int, val done: Int, val failed: Int, val note: String?, val createdMs: Long = 0L,
+        /** The playlists it made (their ids), so a playlist's page knows its import. */
+        val playlists: List<String> = emptyList())
+
+    /** One import's songs and how far each got, as its page on the web: [group] is coming, failed or have. */
+    class ImportSong(val title: String, val artist: String, val album: String, val group: String, val says: String, val why: String?, val source: String?)
+    class ImportSongs(val name: String, val playlist: String?, val songs: List<ImportSong>) { fun of(group: String) = songs.filter { it.group == group } }
 
     val available: Boolean get() = prefs.flacieWebUrl.isNotBlank() && prefs.hasJellyfinAccount
 
@@ -24,7 +30,8 @@ class FlacieWebClient(private val prefs: Prefs) {
         return c
     }
 
-    private fun parse(o: JSONObject) = Job(o.optString("id"), o.optString("file"), o.optString("state"), o.optInt("total"), o.optInt("done"), o.optInt("failed"), o.optString("note").takeIf { it.isNotBlank() && it != "null" }, LinkImport.createdMs(o.optString("created")))
+    private fun parse(o: JSONObject) = Job(o.optString("id"), o.optString("file"), o.optString("state"), o.optInt("total"), o.optInt("done"), o.optInt("failed"), o.optString("note").takeIf { it.isNotBlank() && it != "null" }, LinkImport.createdMs(o.optString("created")),
+        o.optJSONArray("lists")?.let { l -> List(l.length()) { l.getJSONObject(it).let { x -> if (x.isNull("playlist")) "" else x.optString("playlist") } }.filter { it.isNotBlank() } } ?: emptyList())
 
     /** Sends the file; returns the new job, or throws with the server's message. */
     fun submit(name: String, bytes: ByteArray, replace: Boolean = false): Job {
@@ -61,6 +68,11 @@ class FlacieWebClient(private val prefs: Prefs) {
                 o.optBoolean("downloads", true), o.optBoolean("bulk", true),
                 o.optJSONObject("forYou")?.optBoolean("enabled", true) ?: true, o.optJSONObject("forYou")?.optInt("perDay", 10) ?: 10,
                 o.optJSONObject("forYou")?.optString("lastNote")?.takeIf { it != "null" } ?: "")
+        }
+        fun parseImportSongs(t: String): ImportSongs {
+            val o = JSONObject(t); val a = o.optJSONArray("songs") ?: JSONArray()
+            return ImportSongs(o.optString("name"), text(o, "playlist"), List(a.length()) { a.getJSONObject(it).let { x ->
+                ImportSong(x.optString("title"), x.optString("artist"), text(x, "album") ?: "", x.optString("group"), x.optString("says"), text(x, "why"), text(x, "source")) } })
         }
         private fun text(o: JSONObject, k: String): String? = if (o.isNull(k)) null else o.optString(k).takeIf { it.isNotBlank() }
         fun parseStarted(t: String): String = text(JSONObject(t), "id") ?: throw java.io.IOException("FLACie Web did not start the download")
@@ -379,6 +391,14 @@ class FlacieWebClient(private val prefs: Prefs) {
         val a = JSONArray(send("/api/import", "GET"))
         return List(a.length()) { parse(a.getJSONObject(it)) }
     }
+
+    /** One import's songs (its downloads page); null when the server no longer has it. */
+    fun importSongs(id: String): ImportSongs? = try { parseImportSongs(send("/api/import/" + java.net.URLEncoder.encode(id, "UTF-8"), "GET")) }
+        catch (e: WebRetry.HttpStatus) { if (e.code == 404) null else throw e }
+
+    /** A one-time code to link an Echo ("my code is ..."), or null while Alexa is off on the server. */
+    fun alexaCode(): String? = try { text(JSONObject(send("/api/alexa/phone-code", "POST", "{}")), "code") }
+        catch (e: WebRetry.HttpStatus) { if (e.code == 404) null else throw e }
 
     /** The themed radio stations for a search (owner, 12 Dec, queue 0s): FLACie Web makes them from the playlists it finds. */
     fun radioStations(q: String): List<RadioStations.Station> = RadioStations.parse(send("/api/radio/stations?q=" + java.net.URLEncoder.encode(q, "UTF-8"), "GET"))

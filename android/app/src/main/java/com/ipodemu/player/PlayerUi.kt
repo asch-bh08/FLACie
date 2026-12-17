@@ -177,6 +177,8 @@ sealed interface Screen {
     data object DownloadLog : Screen
     data object Headphones : Screen
     data object Import : Screen
+    /** One import's songs and how far each got (the web's "This playlist's downloads"). */
+    data class ImportSongs(val id: String) : Screen
     /** Radio (owner, 12 Dec, queue 0s): themed stations and live radio; one station made for a search. */
     data object Radio : Screen
     data class RadioStation(val query: String) : Screen
@@ -541,6 +543,7 @@ private fun ScreenContent(screen: Screen, nav: PlayerNav, snap: PlayerSnap) {
         Screen.DownloadLog -> DownloadsScreen()
         Screen.Headphones -> HeadphoneTestScreen()
         Screen.Import -> ImportScreen()
+        is Screen.ImportSongs -> ImportSongsScreen(screen.id)
         Screen.Radio -> RadioScreen(nav, snap)
         is Screen.RadioStation -> RadioStationScreen(screen, nav, snap)
         Screen.Stations -> StationsScreen(nav)
@@ -2304,6 +2307,12 @@ private fun DetailFullPage(
     val listId = userId ?: "folder:$title"
     val keep = app.offline.keepStatus(tracks)   // reads the downloads' revision: the download button follows them
     val canKeep = keep.kind != com.ipodemu.library.offline.KeepStatus.Kind.UNAVAILABLE
+    // the import that made this playlist, when one did (FLACie Web knows)
+    val importId by androidx.compose.runtime.produceState<String?>(null, userId) {
+        val web = com.ipodemu.library.FlacieWebClient(app.prefs)
+        value = if (kind != DetailKind.USER || userId == null || !web.available) null
+            else try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { web.jobs() }.sortedByDescending { it.createdMs }.firstOrNull { userId in it.playlists }?.id } catch (_: Exception) { null }
+    }
     val actions = buildList {
         // Play is the list in order and Shuffle is shuffled, whatever the shuffle switch was (two buttons, two meanings)
         add(PageAction("Shuffle", Glyph.SHUFFLE) { app.player.play(tracks, tracks.indices.random(), true, title, djKey) })
@@ -2320,6 +2329,8 @@ private fun DetailFullPage(
         // its own page, so it is plain you are editing (owner, 26 Nov)
         if (kind == DetailKind.USER && userId != null) add(PageAction("Edit", Glyph.PENCIL) { nav.push(Screen.EditPlaylist(userId)) })
         add(PageAction("Share", Glyph.SHARE) { shareSongs(app, "playlist", title, tracks) })
+        // an imported playlist: what came in and what is still to come, as the web's button
+        importId?.let { id -> add(PageAction("This playlist's downloads", Glyph.IMPORT) { nav.push(Screen.ImportSongs(id)) }) }
         // in More, as the web's card: Play next and Add to queue for the whole page
         if (tracks.isNotEmpty()) {
             add(PageAction("Play next", Glyph.NEXT) { tracks.asReversed().forEach { app.player.addNext(it) }; app.ui.say("${tracks.size} songs play next") })
@@ -4349,6 +4360,21 @@ private fun SearchIdle(nav: PlayerNav) {
             GlossPill("Albums", { nav.push(Screen.Lib(LibKind.ALBUMS)) }, icon = Glyph.ALBUM, height = 36.dp)
             GlossPill("Artists", { nav.push(Screen.Lib(LibKind.ARTISTS)) }, icon = Glyph.ARTIST, height = 36.dp)
         }
+        // as the web's Search page before anything is typed
+        val newSongs = remember(LocalLibRev.current) { lib.songs().sortedByDescending { it.mtime }.take(5) }
+        if (newSongs.isNotEmpty()) {
+            SectionHeader("Recently added songs")
+            val snap = rememberSnap(app.player, app.prefs)
+            newSongs.forEachIndexed { i, t -> TrackRow(t, nav, snap, { app.player.play(newSongs, i, null, "Recently added") }) }
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { SmallButton("See all songs", { nav.push(Screen.Lib(LibKind.SONGS)) }) }
+        }
+        val newAlbums = remember(LocalLibRev.current) { lib.recentAlbums(12) }
+        if (newAlbums.isNotEmpty()) {
+            SectionHeader("Recently added albums")
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                items(newAlbums, key = { it.tracks.first().albumKey }) { g -> AlbumCard(g, Modifier.width(150.dp)) { nav.push(Screen.Detail(DetailKind.ALBUM, g.tracks.first().albumKey)) } }
+            }
+        }
         if (genres.isNotEmpty()) {
             SectionHeader("Browse by genre")
             androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -4365,13 +4391,38 @@ fun musicBrainzSheet(app: App, nav: PlayerNav, t: Track) {
     if (chosen == null) { mbSearch(app, nav, t); return }
     val items = ArrayList<SheetItem>()
     items += SheetItem("Find a different match", Glyph.SEARCH) { mbSearch(app, nav, t) }
-    if (chosen.releaseMbid != null || chosen.releaseGroupMbid != null) items += SheetItem("Use the cover from the Cover Art Archive", Glyph.ALBUM) {
-        app.ui.say("Looking for a cover…")
-        mb.useFrontCover(t, chosen) { r -> app.ui.say(when (r) { 1 -> "Cover replaced. It shows from the next screen you open."; 0 -> "The Cover Art Archive has no picture for this release."; else -> "The Cover Art Archive did not answer." }) }
+    if (chosen.releaseMbid != null || chosen.releaseGroupMbid != null) items += SheetItem("Choose a cover", Glyph.ALBUM) { mbCovers(app, nav, t, chosen) }
+    items += SheetItem("View on MusicBrainz", Glyph.SHARE) {
+        try { app.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://musicbrainz.org/recording/${chosen.mbid}")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        catch (_: android.content.ActivityNotFoundException) { app.ui.say("No browser on this phone to open it with", warn = true) }
     }
     if (t.artKey != null && mb.pins.has(t.artKey!!)) items += SheetItem("Use the original cover", Glyph.CLOSE) { mb.originalCover(t); app.ui.say("Original cover back. It shows from the next screen you open.") }
     items += SheetItem("Forget this match", Glyph.CLOSE) { mb.overlay.clear(key); app.ui.say("Match forgotten") }
     nav.sheet = SheetSpec("MusicBrainz", chosen.title + " - " + chosen.artist + (if (chosen.album.isNotEmpty()) " (" + chosen.album + ")" else ""), items)
+}
+
+/** The pictures the Cover Art Archive has for the match, to pick one, as on the web. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+private fun mbCovers(app: App, nav: PlayerNav, t: Track, chosen: com.ipodemu.library.mb.MbChoice) {
+    nav.sheet = SheetSpec("Choose a cover", "Looking for pictures…", emptyList())
+    app.mb.covers(chosen) { found ->
+        if (nav.sheet?.title != "Choose a cover") return@covers   // closed meanwhile
+        nav.sheet = if (found.isNullOrEmpty()) SheetSpec("Choose a cover", null, listOf(SheetItem(if (found == null) "The Cover Art Archive did not answer. Try again in a minute." else "The Cover Art Archive has no pictures for this release.", Glyph.CLOSE) { }))
+        else SheetSpec("Choose a cover", "From the Cover Art Archive. It changes the cover in FLACie only, never your files.", emptyList(), body = { c ->
+            androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                found.forEach { (img, small) ->
+                    val kind = img.types.joinToString(", ").ifEmpty { "Cover" }
+                    Column(Modifier.width(96.dp).clip(RoundedCornerShape(10.dp)).clickable {
+                        nav.sheet = null; app.ui.say("Getting that cover…")
+                        app.mb.useCover(t, img) { ok -> app.ui.say(if (ok) "Cover replaced. It shows from the next screen you open." else "That picture could not be fetched.", warn = !ok) }
+                    }.semantics(mergeDescendants = true) { contentDescription = "Use this cover: $kind" }, horizontalAlignment = Alignment.CenterHorizontally) {
+                        androidx.compose.foundation.Image(small, null, Modifier.size(96.dp).clip(RoundedCornerShape(10.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                        KitTxt(kind, KitStyle.SMALL, ipod = 12f, color = c.dim, maxLines = 3, modifier = Modifier.padding(top = 4.dp))
+                    }
+                }
+            }
+        })
+    }
 }
 
 private fun mbSearch(app: App, nav: PlayerNav, t: Track) {
@@ -4383,7 +4434,7 @@ private fun mbSearch(app: App, nav: PlayerNav, t: Track) {
         else for ((c, score) in ranked) items += SheetItem("${score.toInt()}%  ${c.title} - ${c.artist}" + (if (c.album.isNotEmpty()) " (${c.album})" else "") + (c.year?.let { "  $it" } ?: ""), Glyph.NOTE) {
             app.mb.overlay.set(app.mb.keyOf(t), c); app.ui.say("Matched: ${c.title}")
         }
-        nav.sheet = SheetSpec("MusicBrainz match", "Pick the right one; nothing is changed in your files", items)
+        nav.sheet = SheetSpec("MusicBrainz match", "How well each fits this song. FLACie asks MusicBrainz only when you press this, and never changes your files or your library.", items)
     }
 }
 

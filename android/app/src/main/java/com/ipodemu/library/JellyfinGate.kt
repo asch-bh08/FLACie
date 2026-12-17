@@ -44,7 +44,7 @@ class GateResponse(val code: Int, val body: ByteArray, val headers: Map<String, 
 class GateOpenException : IOException("Jellyfin is not answering right now")
 
 class GateConfig(
-    val initialLimit: Int = 5, val minLimit: Int = 1, val maxLimit: Int = 8,
+    val initialLimit: Int = 8, val minLimit: Int = 1, val maxLimit: Int = 8,
     /** Playing work may run this many above the limit, so the song that plays never queues behind covers. */
     val playingReserve: Int = 2,
     /** Rows on screen may always run this many at once, whatever the limit has dropped to: a slow answer to one heavy request must not leave the visible covers waiting one at a time. */

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -106,7 +107,8 @@ fun ImportScreen() {
                 // as the web: recent imports, then the finished ones from over a week ago folded under Older (N)
                 val now = System.currentTimeMillis()
                 val (old, recent) = jobs.partition { com.ipodemu.library.LinkImport.isOld(it.state, it.createdMs, now) }
-                @Composable fun JobRow(j: FlacieWebClient.Job) = Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(sc.card).padding(horizontal = 16.dp, vertical = 12.dp)) {
+                @Composable fun JobRow(j: FlacieWebClient.Job) = Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(sc.card)
+                    .clickable { nav?.push(Screen.ImportSongs(j.id)) }.semantics(mergeDescendants = true) { contentDescription = "${j.file}, ${importJobLabel(j.state, j.total, j.done, j.failed)}. Opens its songs" }.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     KitTxt(j.file, KitStyle.BODY, ipod = 15f, weight = FontWeight.SemiBold, maxLines = 3)
                     KitTxt(importJobLabel(j.state, j.total, j.done, j.failed), KitStyle.SMALL, ipod = 13f, color = sc.onBgDim)
                 }
@@ -128,6 +130,63 @@ fun ImportScreen() {
         }
     }
 }
+
+/**
+ * One import's songs (the web's "Downloads for ..." page): how many are in, a bar, then what is still coming, what couldn't be found (with Retry) and what
+ * is in the library. Looks again every four seconds while something is still coming.
+ */
+@Composable
+fun ImportSongsScreen(id: String) {
+    val app = LocalApp.current
+    val sc = LocalScheme.current
+    val nav = LocalPlayerNav.current
+    val web = remember { FlacieWebClient(app.prefs) }
+    var im by remember(id) { mutableStateOf<FlacieWebClient.ImportSongs?>(null) }
+    var gone by remember(id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(id) {
+        while (true) {
+            try { val r = withContext(Dispatchers.IO) { web.importSongs(id) }; if (r == null) { gone = "This import isn't there any more."; return@LaunchedEffect }; im = r; gone = null }
+            catch (e: java.io.IOException) { if (im == null) gone = e.message ?: "Couldn't reach FLACie Web" }
+            if (im?.of("coming")?.isEmpty() == true) return@LaunchedEffect
+            kotlinx.coroutines.delay(4_000)
+        }
+    }
+    FramePage(nav, im?.name?.let { "Downloads for $it" } ?: "Downloads") {
+        val it0 = im
+        if (it0 == null) { gone?.let { EmptyState(it) }; return@FramePage }
+        val coming = it0.of("coming"); val failed = it0.of("failed"); val have = it0.of("have")
+        androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    KitTxt(importSummary(have.size, coming.size, failed.size), KitStyle.BODY, ipod = 15f, color = sc.onBgDim, maxLines = 3)
+                    Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(sc.card)) {
+                        if (it0.songs.isNotEmpty()) Box(Modifier.fillMaxWidth(have.size / it0.songs.size.toFloat()).height(6.dp).background(sc.accent))
+                    }
+                    it0.playlist?.takeIf { p -> app.userData.playlists.any { it.id == p } }?.let { p -> SmallButton("Open the playlist", { nav?.push(Screen.Detail(DetailKind.USER, p)) }) }
+                }
+            }
+            for ((title, group) in listOf("Still coming" to coming, "Couldn't find" to failed, "In your library" to have)) {
+                if (group.isEmpty()) continue
+                item(key = title) { KitTxt(title, KitStyle.SECTION, ipod = 20f, weight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp)) }
+                items(group.size, key = { i -> "$title$i" }) { i ->
+                    val s = group[i]
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(sc.card).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            KitTxt(s.title, KitStyle.BODY, ipod = 15f, weight = FontWeight.SemiBold, maxLines = 3)
+                            KitTxt(listOfNotNull(s.artist, s.source).joinToString(" · "), KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 3)
+                            KitTxt(s.why ?: s.says, KitStyle.SMALL, ipod = 12f, color = if (s.group == "have") sc.accent else sc.onBgDim, maxLines = 4)
+                        }
+                        if (s.group == "failed") SmallButton("Retry", { app.library.requestDownload(s.artist, s.title, s.album, 0); app.ui.say("Looking for “${s.title}” again") })
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** "12 of 40 in your library · 20 still coming · 8 couldn't be found". Pure, unit-tested. */
+fun importSummary(have: Int, coming: Int, failed: Int): String = "$have of ${have + coming + failed} in your library" +
+    (if (coming > 0) " · $coming still coming" else "") + (if (failed > 0) " · $failed couldn't be found" else "")
 
 /** One import's line: how far it got, in words. Pure, unit-tested. */
 fun importJobLabel(state: String, total: Int, done: Int, failed: Int): String = when (state) {

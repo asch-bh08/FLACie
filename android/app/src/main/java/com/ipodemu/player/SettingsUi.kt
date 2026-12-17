@@ -162,6 +162,19 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                     SetPanel("Playback", "How this phone plays and what comes after the last song.") {
                         SettingRow("Autoplay", if (prefs.autoplay) "On" else "Off", toggle = true, desc = "When the queue ends, carry on with different songs that go with what was playing") { prefs.autoplay = !prefs.autoplay }
                         SettingRow("Fetch ahead", if (prefs.autoplayFetch) "On" else "Off", toggle = true, desc = "Download the next few Autoplay songs you don't have yet, so they are ready when needed") { prefs.autoplayFetch = !prefs.autoplayFetch }
+                        // everyone's own switch, in the same place as the web's (it sat with the administrator's server settings until 17 Dec)
+                        val forYouWeb = remember { com.ipodemu.library.FlacieWebClient(prefs) }
+                        val forYouScope = androidx.compose.runtime.rememberCoroutineScope()
+                        var mine by remember { mutableStateOf<com.ipodemu.library.FlacieWebClient.ServerSettings?>(null) }
+                        androidx.compose.runtime.LaunchedEffect(forYouWeb.available) {
+                            if (forYouWeb.available) mine = try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { forYouWeb.settings() } } catch (_: Exception) { null }
+                        }
+                        mine?.takeIf { it.downloads }?.let { m ->
+                            SettingRow("Fetch songs for you", if (m.forYouOn) "On" else "Off", toggle = true,
+                                desc = "Each day, download up to ${m.forYouPerDay} of the songs Home recommends that you don't have yet, while there is room" + (if (m.forYouNote.isNotBlank()) " · Last: ${m.forYouNote}" else "")) {
+                                forYouScope.launch(kotlinx.coroutines.Dispatchers.IO) { try { mine = forYouWeb.saveSettings(forYou = !m.forYouOn) } catch (e: Exception) { ui.say(e.message ?: "Couldn't reach FLACie Web", warn = true) } }
+                            }
+                        }
                         SettingRow("Download on this phone when FLACie Web can't", if (prefs.downloadOnPhone) "On" else "Off", toggle = true, desc = "FLACie Web does your downloads when it is set up and reachable. With this on, this phone downloads the song itself when it isn't") { prefs.downloadOnPhone = !prefs.downloadOnPhone }
                         SettingRow("Offline music", if (app.offline.doneCount > 0) "${com.ipodemu.library.offline.OfflineMath.songs(app.offline.doneCount)}, ${com.ipodemu.library.offline.OfflineMath.formatBytes(app.offline.usedBytes)}" else "None", chevron = true) { nav.push(Screen.Offline) }
                         // was only inside Offline music settings, where the owner couldn't find it
@@ -268,10 +281,8 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                         }
                         if (!ui.guest) SettingRow("Download log", "Open", chevron = true) { ui.downloadsOpen = true }
                         SettingRow("Audio test", "Tones, test tunes, speakers", chevron = true) { ui.headphonesOpen = true }
-                        // Alexa is linked on FLACie Web (parity, 7 Nov: the phone had no way there): the row opens that part of its Settings
-                        if (!ui.guest && prefs.flacieWebUrl.isNotBlank()) SettingRow("Alexa", "Set up on FLACie Web", desc = "Play your music on an Echo by voice", chevron = true) {
-                            ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(prefs.flacieWebUrl.trimEnd('/') + "/settings#alexa")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-                        }
+                        // linking an Echo, the same one-time code as the web's Settings makes
+                        if (!ui.guest && prefs.flacieWebUrl.isNotBlank()) SettingRow("Alexa", "Link an Echo", desc = "Play your music on an Echo by voice", chevron = true) { alexaSheet(app, nav) }
                         SettingRow("iPod sync", lib.syncDeviceLabel ?: "Off", chevron = true) { ui.syncSetupOpen = true }
                     }
                 }
@@ -420,8 +431,6 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                         srv?.takeIf { it.admin && it.downloads }?.let { s ->
                             val gbs = listOf(5, 10, 25, 50, 100, 200)
                             SettingRow("Keep free space", "${s.minFreeGb} GB") { val n = gbs.firstOrNull { it > s.minFreeGb } ?: gbs[0]; change { web.saveSettings(minFreeGb = n) } }
-                            // the songs Home recommends, fetched on their own a few a day while there is room (owner, 1 Dec)
-                            SettingRow("Fetch songs for you", if (s.forYouOn) "On · up to ${s.forYouPerDay} a day" else "Off") { change { web.saveSettings(forYou = !s.forYouOn) } }
                             SettingRow("Daily charts", if (s.chartsOn) "On" else "Off") { change { web.saveSettings(chartsOn = !s.chartsOn) } }
                             if (s.chartsOn) {
                                 val per = listOf(5, 10, 15, 25)
@@ -650,3 +659,21 @@ private fun SectionLink(label: String, onClick: () -> Unit) {
     KitTxt(label, KitStyle.BODY, ipod = 13f, color = LocalScheme.current.onBg.copy(alpha = .72f), weight = androidx.compose.ui.text.font.FontWeight.SemiBold,
         modifier = Modifier.clickable(onClick = onClick).heightIn(min = 48.dp).padding(vertical = 16.dp))
 }
+
+/** Links an Echo: what to say, with a fresh one-time code. */
+private fun alexaSheet(app: com.ipodemu.App, nav: PlayerNav) {
+    val web = com.ipodemu.library.FlacieWebClient(app.prefs)
+    val more = SheetItem("Alexa settings on FLACie Web", Glyph.SHARE) {
+        try { app.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(app.prefs.flacieWebUrl.trimEnd('/') + "/settings#alexa")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        catch (_: android.content.ActivityNotFoundException) { app.ui.say("No browser on this phone to open it with", warn = true) }
+    }
+    nav.sheet = SheetSpec("Link an Echo", "Making a one-time code…", listOf(more))
+    val main = android.os.Handler(android.os.Looper.getMainLooper())
+    Thread {
+        val said = try { web.alexaCode()?.let { alexaSays(it) } ?: "Alexa is off on this server. An administrator can turn it on in FLACie Web's Settings." } catch (e: Exception) { e.message ?: "Couldn't reach FLACie Web" }
+        main.post { if (nav.sheet?.title == "Link an Echo") nav.sheet = SheetSpec("Link an Echo", said, listOf(more)) }
+    }.start()
+}
+
+/** What to say to the Echo, the code read out digit by digit. Pure, unit-tested. */
+fun alexaSays(code: String): String = "Say “Alexa, ask FLACie to link”, then answer “my code is ${code.toCharArray().joinToString(" ")}”. The code works once, for ten minutes."

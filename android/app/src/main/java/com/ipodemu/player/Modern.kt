@@ -365,7 +365,7 @@ object PageTypes {
         Screen.Home, Screen.Radio, is Screen.RadioStation, Screen.Stations -> Tab.HOME
         Screen.Search, Screen.Library -> Tab.SEARCH
         Screen.Devices, Screen.Jam -> Tab.DEVICES
-        Screen.Settings, Screen.Dashboard, is Screen.Legal, Screen.Offline, Screen.Account, Screen.DownloadLog, Screen.Headphones, Screen.Import -> Tab.SETTINGS
+        Screen.Settings, Screen.Dashboard, is Screen.Legal, Screen.Offline, Screen.Account, Screen.DownloadLog, Screen.Headphones, Screen.Import, is Screen.ImportSongs -> Tab.SETTINGS
         else -> Tab.LIBRARY
     }
 

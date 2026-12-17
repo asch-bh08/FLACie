@@ -75,6 +75,14 @@
             </intent-filter>
         </activity>
         <!-- Retro: the iPods, the desk and the listening scenes, from the app's own files (ui/RetroActivity.kt) -->
+        <!-- "FLACie hit an error": in a process of its own, so it shows when the app has gone down -->
+        <activity
+            android:name=".ui.CrashActivity"
+            android:exported="false"
+            android:process=":crash"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Material.NoActionBar" />
         <activity
             android:name=".ui.RetroActivity"
             android:exported="false"

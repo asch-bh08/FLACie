@@ -17,6 +17,8 @@ public static class LiveFeed
     public static async Task RunAsync(LiveTape tape, IcyStream.Opened first, Func<CancellationToken, Task<IcyStream.Opened?>> again, Action<string, string> onTitle, Action<string>? log, CancellationToken ct,
         TimeSpan? silence = null)
     {
+        tape.OnName = t => onTitle(t, "");
+        var ogg = tape.ContentType.Contains("ogg", StringComparison.OrdinalIgnoreCase); var over = false;
         var limit = silence ?? Silence; IcyStream.Opened? now = first; DateTime? lost = null; var tries = 0; var buf = new byte[16 * 1024];
         while (!ct.IsCancellationRequested)
         {
@@ -44,7 +46,7 @@ public static class LiveFeed
                             _ = read.ContinueWith(x => _ = x.Exception, TaskScheduler.Default);
                             ct.ThrowIfCancellationRequested();
                             if (early is null || held.Length == 0) break;
-                            Join(held, early); early = null;
+                            Join(held, early); early = null; if (over) return;
                             var n0 = await Within(read, limit); if (n0 <= 0) break;
                             tape.Add(buf.AsSpan(0, n0)); continue;
                         }
@@ -52,7 +54,7 @@ public static class LiveFeed
                         if (n <= 0) break;
                         if (early is null) { tape.Add(buf.AsSpan(0, n)); continue; }
                         held.Write(buf, 0, n);
-                        if (held.Length > 25 * tape.PerSec) { Join(held, early); early = null; }
+                        if (held.Length > 25 * tape.PerSec) { Join(held, early); early = null; if (over) return; }
                     }
                     if (early is not null && held.Length > 0) Join(held, early);
                 }
@@ -60,6 +62,8 @@ public static class LiveFeed
                 void Join(MemoryStream sound, List<(long At, string Meta)> words)
                 {
                     var all = sound.ToArray(); var gap = (DateTime.UtcNow - lost!.Value).TotalSeconds; var at = tape.Follows(all);
+                    // (Ogg goes on only from the very place: else it ends here, and the player joins the station again)
+                    if (ogg && at is null) { over = true; return; }
                     var from = at ?? LiveEdge.Cut(all, (int)Math.Min(all.Length, (gap + limit.TotalSeconds) * tape.PerSec));
                     log?.Invoke($"stopped sending; taken up again after {gap + limit.TotalSeconds:0.0} s, " + (at is null ? "as near as could be" : "at the very place"));
                     // the words said before that place were said already; the last of them still holds
@@ -68,9 +72,8 @@ public static class LiveFeed
                     tape.Add(all.AsSpan(p)); lost = null; tries = 0;
                 }
             }
+            if (over) return;
             now = null; lost ??= DateTime.UtcNow;
-            // (a kind of sound that can't be taken up in the middle ends here, and the player joins the station again)
-            if (tape.ContentType.Contains("ogg", StringComparison.OrdinalIgnoreCase)) return;
         }
     }
     static async Task<int> Within(Task<int> read, TimeSpan limit) => await Task.WhenAny(read, Task.Delay(limit)) == read ? await read : 0;

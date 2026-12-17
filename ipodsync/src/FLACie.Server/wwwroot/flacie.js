@@ -1904,6 +1904,8 @@ window.flacie = (() => {
       const dead = document.getElementById("blazor-error-ui");
       if (dead) new MutationObserver(() => {
         if (dead.style.display !== "block" || polling) return;
+        // told to the server first, so the next one can be read there: which page, and how long it had been open
+        try { navigator.sendBeacon("/api/diag", new Blob([JSON.stringify({ events: [{ at: Date.now(), kind: "page-died", text: location.pathname + " after " + Math.round(performance.now() / 1000) + " s" }] })], { type: "application/json" })); } catch { }
         let times = []; try { times = JSON.parse(sessionStorage.getItem("flacie.died") || "[]").filter(t => Date.now() - t < 120000); } catch { }
         if (times.length >= 3) return;
         try { sessionStorage.setItem("flacie.died", JSON.stringify([...times, Date.now()])); } catch { }
@@ -2642,7 +2644,7 @@ window.flacieDl = (() => {
 // Personal look-and-feel tweaks (Settings > Look and feel), kept in this browser and applied on every page load
 window.flacieUi = (() => {
   const KEY = "flacie.ui";
-  const defaults = { accent: "", compact: false, badges: true, motion: true, artbg: true, theme: "dark", curve: false };
+  const defaults = { accent: "", compact: false, badges: true, motion: true, artbg: true, theme: "dark", curve: false, swipeR: 0, swipeL: 0 };
   // the theme: dark (the default), light, or system (follows the computer, and changes with it); App.razor's <head> sets it first, before the page is drawn
   const dark = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
   const themeOf = p => p.theme === "light" ? "light" : p.theme === "system" ? (dark && !dark.matches ? "light" : "dark") : "dark";
@@ -2657,6 +2659,7 @@ window.flacieUi = (() => {
     r.classList.toggle("pref-calm", p.motion === false);
     r.classList.toggle("pref-noartbg", p.artbg === false);
     r.classList.toggle("pref-curve", p.curve === true);
+    r.classList.toggle("pref-rowswipe", p.swipeR > 0 || p.swipeL > 0);
     r.dataset.theme = themeOf(p);
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", r.dataset.theme === "light" ? "#f6f3ee" : "#0b0b0e");
   };
@@ -3630,4 +3633,54 @@ window.flacie.chipHome = ref => { window.flacie.untuck = () => ref.invokeMethodA
   const seen = (root) => { if (!(root instanceof Element)) return; if (root.matches(".menu.nps")) place(root); root.querySelectorAll?.(".menu.nps").forEach(place); };
   try { new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) seen(n); }).observe(document.documentElement, { childList: true, subtree: true }); } catch { }
   addEventListener("resize", () => document.querySelectorAll(".menu.nps").forEach(place));
+})();
+
+// A song swiped right or left with a finger (owner, 17 Dec, 1y4), as the phone's rows (Gestures.kt SwipeRow): off until Settings says what each way does.
+// The row follows the finger, what it will do shows in the room it leaves, and past 88 px it is done when let go; else it springs back. A mouse keeps
+// its drag for the rows that scroll, up and down is the page's scroll, and the screen's very edge is the browser's own Back.
+(() => {
+  const FAR = 88, MOST = 132, EDGE = 24;
+  const WHAT = { 1: ["Play next", "queue", "#2a5fb0"], 2: ["", "heart", "#d9427a"], 3: ["Add to queue", "plus", "#2a5fb0"] };
+  let ref = null, g = null, eat = false;
+  window.flacie.rowSwipe = (r) => { ref = r; };
+  const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("pref-calm");
+  const does = () => { try { const p = JSON.parse(window.flacieUi.get()); return { r: +p.swipeR || 0, l: +p.swipeL || 0 }; } catch { return { r: 0, l: 0 }; } };
+  const panel = (s, act) => {
+    s.panel?.remove(); s.act = act; const [label, icon, colour] = WHAT[act]; const heart = s.row.querySelector('button[aria-label$="liked songs"]');
+    const b = document.createElement("span"); b.className = "row-act"; b.setAttribute("aria-hidden", "true"); b.style.background = colour;
+    b.innerHTML = window.flacieIcons?.svg?.[icon] ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${window.flacieIcons.svg[icon]}</svg>` : ""; const w = document.createElement("b"); w.textContent = label || heart?.getAttribute("aria-label") || "Add to liked songs"; b.append(w);
+    s.row.append(b); s.panel = b;
+  };
+  addEventListener("pointerdown", (e) => {
+    if (g || e.pointerType !== "touch" || !e.isPrimary || !ref || !document.documentElement.classList.contains("pref-rowswipe")) return;
+    const row = e.target.closest?.(".track[data-song]"); if (!row || e.target.closest("input, .menu, [role=menu]") || e.clientX < EDGE || e.clientX > innerWidth - EDGE) return;
+    g = { row, id: e.pointerId, x0: e.clientX, y0: e.clientY, x: 0, on: false, act: 0, does: does() };
+  }, true);
+  addEventListener("pointermove", (e) => {
+    if (!g || e.pointerId !== g.id) return;
+    const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
+    if (!g.on) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) { g = null; return; }
+      if (Math.abs(dx) < 10) return;
+      if (!(dx > 0 ? g.does.r : g.does.l)) { g = null; return; }
+      g.on = true; g.row.classList.add("row-swiping"); g.row.style.transition = "none";
+      try { g.row.setPointerCapture(e.pointerId); } catch { }
+    }
+    const act = dx > 0 ? g.does.r : g.does.l; g.x = act ? Math.max(-MOST, Math.min(MOST, dx * .9)) : 0;
+    if (act && (act !== g.act || (g.x > 0) !== g.right)) { panel(g, act); g.right = g.x > 0; g.panel.classList.toggle("left", !g.right); }
+    g.row.style.translate = g.x + "px 0";
+    if (g.panel) { g.panel.style.width = Math.abs(g.x) + "px"; g.panel.classList.toggle("armed", Math.abs(g.x) >= FAR); }
+    e.preventDefault();
+  }, true);
+  const end = (e) => {
+    if (!g || e.pointerId !== g.id) return;
+    const s = g; g = null; if (!s.on) return;
+    eat = true; setTimeout(() => { eat = false; }, 350);   // the click that ends a swipe plays nothing
+    if (e.type === "pointerup" && Math.abs(s.x) >= FAR) ref?.invokeMethodAsync("RowSwiped", s.row.dataset.song, s.act).catch(() => { });
+    const calm = still(); const t = calm ? "none" : ".34s cubic-bezier(.3, 1.2, .5, 1)";
+    s.row.style.transition = calm ? "none" : "translate " + t; s.row.style.translate = "0 0"; if (s.panel) { s.panel.style.transition = calm ? "none" : "width " + t; s.panel.style.width = "0"; }
+    setTimeout(() => { s.panel?.remove(); if (g?.row === s.row) return; s.row.classList.remove("row-swiping"); s.row.style.transition = ""; s.row.style.translate = ""; }, calm ? 0 : 360);
+  };
+  addEventListener("pointerup", end, true); addEventListener("pointercancel", end, true);
+  addEventListener("click", (e) => { if (eat) { eat = false; e.stopPropagation(); e.preventDefault(); } }, true);
 })();

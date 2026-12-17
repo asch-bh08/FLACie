@@ -18,6 +18,10 @@ public sealed class LiveTape(double perSec, string contentType, Func<LiveTimelin
     readonly List<(long At, string Meta)> metas = [];
     readonly LiveTimeline said = new();
     byte[] head = [];
+    // an Ogg station: its pages, and whether the names come with the stream as on other stations (then those in the sound are the same ones)
+    readonly OggPages? ogg = contentType.Contains("ogg", StringComparison.OrdinalIgnoreCase) ? new() : null; bool named;
+    /// <summary>Told each song an Ogg station names inside its sound.</summary>
+    public Action<string>? OnName { get; set; }
     long end; bool done; int seen;
     TaskCompletionSource more = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -39,6 +43,13 @@ public sealed class LiveTape(double perSec, string contentType, Func<LiveTimelin
             if (end == 0 && b.Length >= 44 && b[..4].SequenceEqual("RIFF"u8)) head = b[..44].ToArray();
             sound.Add((end, b.ToArray())); end += b.Length;
             while (sound.Count > 1 && end - sound[0].At > most) sound.RemoveAt(0);
+            foreach (var s in ogg?.Feed(b) ?? [])
+            {
+                if (named) break;
+                var name = s.Artist.Length > 0 ? $"{s.Artist} - {s.Title}" : s.Title; var meta = $"StreamTitle='{name}';";
+                var at = Math.Max(s.At, metas.Count > 0 ? metas[^1].At : 0);
+                metas.Add((at, meta)); said.Add(meta, at / perSec); OnName?.Invoke(name);
+            }
             Wake();
         }
     }
@@ -49,7 +60,7 @@ public sealed class LiveTape(double perSec, string contentType, Func<LiveTimelin
         if (key.Length < 600 || key.AsSpan().IndexOfAnyExcept(key[0]) < 0) return null;
         var i = b.AsSpan().IndexOf(key); return i < 0 ? null : i + key.Length;
     }
-    public void Say(string meta) { lock (gate) { metas.Add((end, meta)); said.Add(meta, end / perSec); if (metas.Count > 2000) metas.RemoveRange(0, 500); } }
+    public void Say(string meta) { lock (gate) { if (IcyMetaReader.Title(meta).Length > 0) named = true; metas.Add((end, meta)); said.Add(meta, end / perSec); if (metas.Count > 2000) metas.RemoveRange(0, 500); } }
     public void Finish() { lock (gate) { done = true; Wake(); } }
 
     /// <summary>The break heard at second [from]: over once a song has been on for a little, and then how much of the station waits from its start.</summary>
@@ -60,7 +71,7 @@ public sealed class LiveTape(double perSec, string contentType, Func<LiveTimelin
     }
 
     /// <summary>From the start on, or, after a break, from the first song after it (a presenter talking into it is kept). Null when the break isn't
-    /// over, or this kind of sound can't be begun in the middle (Ogg).</summary>
+    /// over, or this kind of sound can't be begun in the middle.</summary>
     public Reader? Open(Action<string, double> onMeta, double? leftAt = null)
     {
         lock (gate)
@@ -69,11 +80,13 @@ public sealed class LiveTape(double perSec, string contentType, Func<LiveTimelin
             if (said.BackAfter(from, kind, end / perSec) is not { } b || end / perSec - b.Named < SureSecs) return null;
             var at = (long)(b.At * perSec);
             if (sound.Count == 0 || at < sound[0].At) return null;
-            if (head.Length > 0) at = Math.Max(44, at - (at - 44) % 4);
+            var lead = head;
+            if (ogg is not null) { if (ogg.From(at) is not { } o) return null; (at, lead) = o; }
+            else if (head.Length > 0) at = Math.Max(44, at - (at - 44) % 4);
             else if (LiveEdge.FrameFrom(Slice(at, 16384)) is >= 0 and var skip) at += skip;
             else return null;
             seen++;
-            return new(this, at, head, onMeta);
+            return new(this, at, lead, onMeta);
         }
     }
     byte[] Slice(long at, int n)

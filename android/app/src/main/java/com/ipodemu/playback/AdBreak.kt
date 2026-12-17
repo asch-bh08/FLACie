@@ -57,7 +57,7 @@ class AdBreak(private val find: (title: String, artist: String) -> Track?, priva
         // a presenter talking or a jingle is the station, not a break
         val quiet = on.quietAt
         if (done || quiet == null || on.on == "talk" || on.on == "jingle" || !choose(station)) return Act.NONE
-        if (on.on != "ad" && pos < quiet + QUIET_SECS) return Act.READY
+        if (on.on != "ad" && pos < quiet + on.wait) return Act.READY
         done = true
         return Act.COVER
     }
@@ -128,7 +128,6 @@ class AdBreak(private val find: (title: String, artist: String) -> Track?, priva
     fun cancel() { cover = null; back = null; plan = null; more = null; settled = false; ending = false }
 
     companion object {
-        const val QUIET_SECS = 25.0
         private const val KEEP = 60
         private val kindWords = listOf("dance" to listOf("dance", "house", "edm", "electro"), "house" to listOf("house"), "trance" to listOf("trance"), "techno" to listOf("techno"), "electronic" to listOf("electro", "dance"),
             "hip hop" to listOf("hip hop", "hip-hop", "rap"), "hiphop" to listOf("hip hop", "hip-hop", "rap"), "rap" to listOf("rap", "hip hop", "hip-hop"), "r&b" to listOf("r&b", "soul"), "rnb" to listOf("r&b", "soul"), "soul" to listOf("soul"),
@@ -144,7 +143,7 @@ class AdBreak(private val find: (title: String, artist: String) -> Track?, priva
 
         /** When to ask again what is heard: every few seconds, or just as it changes when the station has said that already. */
         fun lookAgainMs(on: LiveRadio.OnAir?, pos: Double): Long {
-            val at = listOfNotNull(on?.nextAt, on?.quietAt?.takeIf { on.title.isBlank() && on.on.isEmpty() }?.plus(QUIET_SECS)?.takeIf { it > pos }).minOrNull() ?: return LOOK_MS
+            val at = listOfNotNull(on?.nextAt, on?.quietAt?.takeIf { on.title.isBlank() && on.on.isEmpty() }?.plus(on.wait)?.takeIf { it > pos }).minOrNull() ?: return LOOK_MS
             return (((at - pos) * 1000).toLong() + 150L).coerceIn(400L, LOOK_MS)
         }
     }

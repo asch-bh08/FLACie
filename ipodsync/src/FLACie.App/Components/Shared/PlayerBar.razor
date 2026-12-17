@@ -279,6 +279,14 @@
     [JSInvokable] public void ReopenFull() => InvokeAsync(() => { Open(); StateHasChanged(); });
     /// <summary>The bar was swiped off the screen (flacie.barSwipe): it tucks into the song's chip at the top, as its hidden button does.</summary>
     [JSInvokable] public void TuckFromSwipe() => InvokeAsync(() => Player.TuckBar(true));
+    /// <summary>A song in a list was swiped (flacie.rowSwipe; owner, 17 Dec, 1y4): what Settings says that does, as on the phone.</summary>
+    [JSInvokable] public void RowSwiped(string path, int does) => InvokeAsync(() =>
+    {
+        if (Session.FindByPath(path) is not { } t) return;
+        if (does == 1) { Player.PlayNext(t); DjToast.Show($"“{t.Title}” plays next"); }
+        else if (does == 2) DjToast.Hearted(Session, t, SaveProfile);
+        else if (does == 3) { Player.AddToQueue(t); DjToast.Show($"Added “{t.Title}” to the queue"); }
+    });
     bool swipeOn;
     void OnNavigated(object? s, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
     {
@@ -355,8 +363,8 @@
         // a presenter talking or a jingle is the station, not a break
         if (breakCovered || !Player.Playing || h.QuietFrom is not { } quiet || h.On is "talk" or "jingle" or "live") return;
         PlanCover(cur);
-        // (a station that doesn't mark its adverts: the presenter between two songs is over by then, and a song it plays without naming is known by its sound by then, so twenty-five seconds; owner, 17 Dec, 2a0, 2a9)
-        if (h.On != "ad" && Player.Position < quiet + 25) return;
+        // (a station that doesn't mark its adverts: the presenter between two songs is over by then, and a song it plays without naming is known by its sound by then, so twenty-five seconds, or sooner where this station's quiets have nearly always been breaks; owner, 17 Dec, 2a0, 2a9)
+        if (h.On != "ad" && Player.Position < quiet + (AppHost.Radio?.AdWait(IdOf(cur)) ?? 25)) return;
         breakCovered = true;
         Cover(cur, quiet);
     }
@@ -476,7 +484,7 @@
             _ = Player.RestoreAsync(Session);
             _ = RegisterClient();
             try { pipOk = await PageJs.InvokeAsync<bool>("flacie.pipSupported"); StateHasChanged(); } catch (Exception) { }
-            barRef = DotNetObjectReference.Create(this); try { await PageJs.InvokeVoidAsync("flacie.setBarRef", barRef); } catch (Exception) { }
+            barRef = DotNetObjectReference.Create(this); try { await PageJs.InvokeVoidAsync("flacie.setBarRef", barRef); await PageJs.InvokeVoidAsync("flacie.rowSwipe", barRef); } catch (Exception) { }
         }
         // the swipe that tucks the bar away, and its one-time hint, once the bar is first on screen
         if (!swipeOn && Player.Current is not null && barRef is not null)

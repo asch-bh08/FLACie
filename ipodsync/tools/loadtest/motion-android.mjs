@@ -88,14 +88,19 @@ finger('MOVE', 540, 2101); finger('UP', 540, 2101); await sleep(2500);
 tapAt(420, bar.cy); check('it opens again', !!await waitUi(isNp, 8000, 700)); await sleep(1500); snapAt('7-open-again');
 key('KEYCODE_BACK'); await sleep(2500);
 
-// the bar tucked away: the chip is only tapped, and Now Playing pulled down is the bar again (owner, 16 Dec, 1w1)
+// the bar tucked away: the chip is tapped open or pulled down into the bar, and Now Playing pulled down is the bar again (owner, 16 Dec, 1w1)
 swipeAway(bar); await sleep(2500);
 { const u = await dumpSure(); const chip = cover(u);
   check('swiped away: the chip', !!chip && !hideBtn(u)); snapAt('7b-the-chip');
   if (chip) {
-    finger('DOWN', chip.cx, chip.cy); for (const d of [60, 200, 500, 900]) finger('MOVE', chip.cx, chip.cy + d);
-    await sleep(400); snapAt('7c-chip-dragged'); finger('UP', chip.cx, chip.cy + 900); await sleep(1500);
-    const v = await dumpSure(); check('dragging the chip does nothing', !isNp(v) && !hideBtn(v) && !!cover(v));
+    // (owner, 17 Dec: "pull it down to move it back to a now playing bar", "why cant i drag the chip back to the bottom")
+    finger('DOWN', chip.cx, chip.cy); for (const d of [40, 90, 150, 200]) { finger('MOVE', chip.cx, chip.cy + d); await sleep(120); }
+    await sleep(400); snapAt('7c-chip-pulled-a-little'); finger('UP', chip.cx, chip.cy + 200); await sleep(1500);
+    const v = await dumpSure(); check('the chip pulled a little springs back', !isNp(v) && !hideBtn(v) && !!cover(v));
+    finger('DOWN', chip.cx, chip.cy); for (const d of [60, 200, 500, 800, 1100]) { finger('MOVE', chip.cx, chip.cy + d); await sleep(80); }
+    snapAt('7c-chip-pulled-far'); finger('UP', chip.cx, chip.cy + 1100); await sleep(2000);
+    const b2 = await dumpSure(); check('the chip pulled down is the bar again', !isNp(b2) && !!hideBtn(b2));
+    swipeAway(bar); await sleep(2500);
     tapAt(chip.cx, chip.cy); check('a tap on the chip opens Now Playing', !!await waitUi(isNp, 8000, 700)); await sleep(1500);
     finger('DOWN', 540, 700); for (const y of [760, 900, 1100, 1300, 1500]) finger('MOVE', 540, y);
     await sleep(500); snapAt('7d-pulled-from-the-chip');

@@ -52,7 +52,7 @@ public static partial class DjFavourites
         return p.Played switch
         {
             0 => byArtist ? $"You haven't played much {name} yet, so here are their biggest hits." : $"You haven't played much {name} yet, so here are the biggest hits.",
-            1 => filled ? $"Your favourite {name} song first, then {whose} biggest hits." : $"Your favourite {name} song.",
+            1 => filled ? $"Your most played {name} song first, then {whose} biggest hits." : $"Your most played {name} song.",
             var n => filled ? $"You've played {n} of {whose} songs a lot; then {whose} biggest hits." : $"The {n} {name} songs you play most.",
         };
     }

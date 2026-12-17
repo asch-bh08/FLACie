@@ -59,6 +59,16 @@ class AdBreakTest {
         assertEquals(AdBreak.Act.COVER, b.heard(station, quiet, 125.0))
     }
 
+    @Test fun a_station_whose_quiets_are_always_breaks_is_waited_for_less() {
+        val b = breaks(); b.heard(station, on("Choice"), 50.0)
+        val quiet = LiveRadio.OnAir("", "", on = "", quietAt = 100.0, wait = 8.0)
+        assertEquals(AdBreak.Act.READY, b.heard(station, quiet, 107.0))
+        assertEquals(AdBreak.Act.COVER, b.heard(station, quiet, 108.0))
+        assertEquals(1150L, AdBreak.lookAgainMs(quiet, 107.0))
+        assertEquals(8.0, LiveRadio.parseNow("""{"artist":"","title":"","on":"ad","quietAt":0.0,"wait":8}""")!!.wait, 0.0)
+        assertEquals(25.0, LiveRadio.parseNow("""{"artist":"","title":"","on":"ad","quietAt":0.0}""")!!.wait, 0.0)
+    }
+
     @Test fun a_presenter_or_a_jingle_is_the_station_not_a_break() {
         val b = breaks(); b.heard(station, on("Choice"), 50.0)
         for (k in listOf("talk", "jingle")) assertEquals(AdBreak.Act.NONE, b.heard(station, LiveRadio.OnAir("", "", on = k, quietAt = 100.0), 130.0))

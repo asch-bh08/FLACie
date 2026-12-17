@@ -1192,7 +1192,7 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
         var pick = DjFavourites.Pick(u, scope, now());
         if (pick.Songs.Count == 0) return DjAskAnswer.Said($"I couldn't find {name} songs you'd want to hear.");
         return new(DjAskDo.Play, DjFavourites.Say(pick, name, byArtist: scope.Count > 0 && scope.All(t => Key(Matching.PrimaryArtist(t.Artist)) == Key(Matching.PrimaryArtist(scope[0].Artist)))),
-            pick.Songs.Select(t => t.Path).ToList(), $"Your favourite {name}");
+            pick.Songs.Select(t => t.Path).ToList(), $"Your most played {name}");
     }
 
     /// <summary>F12: "remove this from the playlist" asks first; the removal is done on a yes within a minute.</summary>

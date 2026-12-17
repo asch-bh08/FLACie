@@ -211,7 +211,7 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
                 {
                     if (await match(s, bit.Sound) is { } got)
                     {
-                        l.Ear.Placed(got.Artist, got.Title, got.Art, bit.From, got.At);
+                        l.Ear.Placed(got.Artist, got.Title, got.Art, bit.From, got.At); songInQuiet[id] = DateTime.UtcNow;
                         log.LogInformation("Radio: a song the station didn't name, known by its sound, {Secs:0} s into it", got.At);
                     }
                 }
@@ -281,6 +281,10 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
     readonly ConcurrentDictionary<string, PlanetRadio.Event?> events = new();
     // when each station went quiet (an empty song name after a song): a long quiet is an ad break (queue 1h2)
     readonly ConcurrentDictionary<string, DateTime> quietSince = new();
+    /// <summary>What each station's quiets turned out to be, and so how long to wait before one is taken for adverts. Set once at start.</summary>
+    public QuietHabit Quiets { get; set; } = new();
+    readonly ConcurrentDictionary<string, DateTime> songInQuiet = new();
+    public double AdWait(string id) => Quiets.Wait(id);
     /// <summary>Since when the station has named no song (null while one is on).</summary>
     public DateTime? QuietSince(string id) => quietSince.TryGetValue(id, out var t) ? t : null;
     public void OnAir(string id, string raw, string url = "")
@@ -292,7 +296,7 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
             if (PlanetRadio.IsEventUrl(url) && !events.ContainsKey(url)) _ = Task.Run(() => EventAsync(url));
             return;
         }
-        quietSince.TryRemove(id, out _);
+        if (quietSince.TryRemove(id, out var since)) Quiets.Ended(id, (DateTime.UtcNow - since).TotalSeconds, songInQuiet.TryGetValue(id, out var by) && by >= since);
         if (onAir.TryGetValue(id, out var was) && was.Raw == raw) { onAir[id] = was with { At = DateTime.UtcNow }; return; }
         // a new song only when the one before was heard here moments ago: the first name at tuning in is a song already playing
         var named = DateTime.UtcNow; var changed = was.Raw is not null && named - was.At < TimeSpan.FromSeconds(60);
@@ -504,7 +508,7 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
             // asked with the player's own name (p) and position: what it hears. on: song, ad, jingle, talk; songAt / quietAt: the second of its stream the song
             // began / the naming stopped
             if (pos is { } at && radio.Heard(who, id, p ?? "", at, words == 1) is { } h)
-                return Results.Json(new { artist = h.Artist, title = h.Title, art = h.Art is { } hk ? "/art/" + hk : null, artUrl = h.Art is { } hu ? Art.ExternalUrl(hu) : null, on = h.On == "live" ? "talk" : h.On, songAt = h.SongAt, quietAt = h.QuietFrom, adNext = h.AdNext, nextAt = h.NextAt });
+                return Results.Json(new { artist = h.Artist, title = h.Title, art = h.Art is { } hk ? "/art/" + hk : null, artUrl = h.Art is { } hu ? Art.ExternalUrl(hu) : null, on = h.On == "live" ? "talk" : h.On, songAt = h.SongAt, quietAt = h.QuietFrom, adNext = h.AdNext, nextAt = h.NextAt, wait = radio.AdWait(id) });
             return radio.NowOn(id) is { } n ? Results.Json(new { artist = n.Artist, title = n.Title, art = radio.NowArt(id) is { } k ? "/art/" + k : null, artUrl = radio.NowArtUrl(id) }) : Results.NoContent();
         });
         // the phone's ad break: the DJ's words over it and for the way back, with their clips (asked for now, so they are ready when the break is heard)

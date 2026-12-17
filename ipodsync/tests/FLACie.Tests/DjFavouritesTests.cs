@@ -54,7 +54,7 @@ public class DjFavouritesTests
         Assert.Equal(15, titles.Count);
         Assert.Equal("Track 12", titles[0]);
         Assert.Equal(["Track 00", "Track 01", "Track 02"], titles.Skip(1).Take(3));     // then the best known
-        Assert.StartsWith("Your favourite The Prodigy song first, then their biggest hits", a.Say);
+        Assert.StartsWith("Your most played The Prodigy song first, then their biggest hits", a.Say);
     }
 
     [Fact]

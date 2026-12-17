@@ -65,7 +65,9 @@ object LiveRadio {
                      /** Seconds of this phone's own stream: where the song began (null: not known), where the naming stopped, where what is heard changes next. */
                      val songAt: Double? = null, val quietAt: Double? = null, val nextAt: Double? = null,
                      /** An advert is on, or about to be heard. */
-                     val adNext: Boolean = false) {
+                     val adNext: Boolean = false,
+                     /** Seconds with no song named before it is an ad break, on a station that doesn't mark them (the server learns each station's habit). */
+                     val wait: Double = 25.0) {
         /** Said in place of a song's name (owner, 16 Dec: "can we make it clear if i join when an ads on"); null while a song is on, or with nothing sure to say. */
         val says: String? get() = if (title.isNotBlank()) null else when (on) { "ad" -> "Ad break"; "jingle" -> "Jingle"; "talk" -> "Presenter talking"; else -> null }
     }
@@ -84,7 +86,7 @@ object LiveRadio {
         fun secs(k: String) = if (o.isNull(k)) null else o.optDouble(k).takeIf { !it.isNaN() }
         val on = o.optString("on"); val quiet = secs("quietAt")
         if (t.isEmpty() && on.isEmpty() && quiet == null) null
-        else OnAir(a, t, o.optString("artUrl").trim().takeIf { it.startsWith("https://") } ?: "", on, secs("songAt"), quiet, secs("nextAt"), o.optBoolean("adNext"))
+        else OnAir(a, t, o.optString("artUrl").trim().takeIf { it.startsWith("https://") } ?: "", on, secs("songAt"), quiet, secs("nextAt"), o.optBoolean("adNext"), secs("wait")?.coerceIn(5.0, 60.0) ?: 25.0)
     } catch (_: Exception) { null }
 
     /** "AAC 127 kbps" back into codec and bitrate (the server's listing says quality in words). */

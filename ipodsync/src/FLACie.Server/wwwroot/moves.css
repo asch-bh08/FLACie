@@ -81,3 +81,12 @@
 .dl-art .full { position: absolute; inset: 0; clip-path: inset(calc(100% - var(--p) * 100%) 0 0 0); }
 /* the light that slides over a cover under the mouse (10A; moves.js puts it there) */
 .mv-shine { position: fixed; z-index: 30; pointer-events: none; overflow: hidden; opacity: 0; transition: opacity .25s; background: radial-gradient(circle at var(--x, 50%) var(--y, 50%), #ffffff52, #fff0 52%); mix-blend-mode: screen; }
+/* a song swiped with a finger: what it will do fills the room the row leaves behind it (flacie.rowSwipe) */
+:root.pref-rowswipe .track[data-song] { touch-action: pan-y; }
+.tracks:has(> .row-swiping) { overflow: clip; overflow-clip-margin: 0px; }
+.track.row-swiping { z-index: 1; }
+.row-act { position: absolute; top: 0; bottom: 0; right: 100%; width: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 6px; flex-direction: column; color: #fff; opacity: .78; border-radius: 14px; }
+.row-act.left { right: auto; left: 100%; }
+.row-act b { width: 80px; flex: none; text-align: center; font-size: 11px; line-height: 1.15; font-weight: 600; }
+.row-act svg { width: 20px; height: 20px; flex: none; transition: scale .2s; }
+.row-act.armed { opacity: 1; } .row-act.armed svg { scale: 1.25; }

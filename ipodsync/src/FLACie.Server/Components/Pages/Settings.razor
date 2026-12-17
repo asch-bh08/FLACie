@@ -154,6 +154,21 @@
         <input type="checkbox" role="switch" checked="@look.Curve" @onchange="e => SetLook(curve: (bool)(e.Value ?? false))" data-testid="pref-curve" />
         <i class="switch" aria-hidden="true"></i>
     </label>
+    @* the phone's two choices (Settings, Controls), the same words and off until chosen (owner, 17 Dec, 1y4) *@
+    @foreach (var (side, right) in new[] { ("right", true), ("left", false) })
+    {
+        var r = right; var does = r ? look.SwipeRight : look.SwipeLeft;
+        <div class="set-row sound-fade">
+            <span><b>Swipe a song @side</b><small>With a finger, on a song in any list.</small></span>
+            <div class="seg words" role="radiogroup" aria-label="Swipe a song @side">
+                @for (var k = 0; k < Swipes.Length; k++)
+                {
+                    var n = k;
+                    <button type="button" role="radio" class="@(does == n ? "sel" : "")" aria-checked="@(does == n ? "true" : "false")" @onclick="() => { if (r) SetLook(swipeRight: n); else SetLook(swipeLeft: n); }">@Swipes[n]</button>
+                }
+            </div>
+        </div>
+    }
     <label class="switch-row">
         <span><b>Compact lists</b><small>Tighter rows in song lists, so more fit on the screen.</small></span>
         <input type="checkbox" role="switch" checked="@look.Compact" @onchange="e => SetLook(compact: (bool)(e.Value ?? false))" />
@@ -231,7 +246,8 @@
     [Inject] IJSRuntime Js { get; set; } = default!;
     int volLimit = 100;
     async Task SetLimit(int p) { try { volLimit = await Js.InvokeAsync<int>("flacie.volumeLimit", p); } catch (Exception) { volLimit = p; } }
-    sealed record Look(string Accent, bool Compact, bool Badges, bool Motion, bool ArtBg, string Theme = "dark", bool Curve = false);
+    sealed record Look(string Accent, bool Compact, bool Badges, bool Motion, bool ArtBg, string Theme = "dark", bool Curve = false, int SwipeRight = 0, int SwipeLeft = 0);
+    static readonly string[] Swipes = ["Off", "Play next", "Add to liked songs", "Add to queue"];
     Look look = new("", false, true, true, true);
     static readonly (string Id, string Name)[] Themes = [("dark", "Dark"), ("light", "Light"), ("system", "System")];
     static readonly (string Name, string Hex)[] Accents = [("Pink", ""), ("Red", "#ff4d4d"), ("Orange", "#ff8a3d"), ("Yellow", "#ffd23d"), ("Green", "#3ddc84"), ("Teal", "#2dd4bf"), ("Blue", "#4d9bff"), ("Purple", "#a566ff")];
@@ -247,17 +263,17 @@
         {
             if (System.Text.Json.Nodes.JsonNode.Parse(await Js.InvokeAsync<string>("flacieUi.get")) is { } j)
             {
-                look = new(j["accent"]?.GetValue<string>() ?? "", j["compact"]?.GetValue<bool>() ?? false, j["badges"]?.GetValue<bool>() ?? true, j["motion"]?.GetValue<bool>() ?? true, j["artbg"]?.GetValue<bool>() ?? true, j["theme"]?.GetValue<string>() is "light" or "system" ? j["theme"]!.GetValue<string>() : "dark", j["curve"]?.GetValue<bool>() ?? false);
+                look = new(j["accent"]?.GetValue<string>() ?? "", j["compact"]?.GetValue<bool>() ?? false, j["badges"]?.GetValue<bool>() ?? true, j["motion"]?.GetValue<bool>() ?? true, j["artbg"]?.GetValue<bool>() ?? true, j["theme"]?.GetValue<string>() is "light" or "system" ? j["theme"]!.GetValue<string>() : "dark", j["curve"]?.GetValue<bool>() ?? false, Math.Clamp(j["swipeR"]?.GetValue<int>() ?? 0, 0, 3), Math.Clamp(j["swipeL"]?.GetValue<int>() ?? 0, 0, 3));
                 StateHasChanged();
             }
         }
         catch (Exception) { }
     }
 
-    void SetLook(string? accent = null, bool? compact = null, bool? badges = null, bool? motion = null, bool? artBg = null, string? theme = null, bool? curve = null)
+    void SetLook(string? accent = null, bool? compact = null, bool? badges = null, bool? motion = null, bool? artBg = null, string? theme = null, bool? curve = null, int? swipeRight = null, int? swipeLeft = null)
     {
-        look = new(accent ?? look.Accent, compact ?? look.Compact, badges ?? look.Badges, motion ?? look.Motion, artBg ?? look.ArtBg, theme ?? look.Theme, curve ?? look.Curve);
-        _ = Js.InvokeVoidAsync("flacieUi.set", System.Text.Json.JsonSerializer.Serialize(new { accent = look.Accent, compact = look.Compact, badges = look.Badges, motion = look.Motion, artbg = look.ArtBg, theme = look.Theme, curve = look.Curve }));
+        look = new(accent ?? look.Accent, compact ?? look.Compact, badges ?? look.Badges, motion ?? look.Motion, artBg ?? look.ArtBg, theme ?? look.Theme, curve ?? look.Curve, swipeRight ?? look.SwipeRight, swipeLeft ?? look.SwipeLeft);
+        _ = Js.InvokeVoidAsync("flacieUi.set", System.Text.Json.JsonSerializer.Serialize(new { accent = look.Accent, compact = look.Compact, badges = look.Badges, motion = look.Motion, artbg = look.ArtBg, theme = look.Theme, curve = look.Curve, swipeR = look.SwipeRight, swipeL = look.SwipeLeft }));
     }
 
     void ResetLook() { look = new("", false, true, true, true); _ = Js.InvokeVoidAsync("flacieUi.set", "{}"); }

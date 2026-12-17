@@ -77,6 +77,7 @@ Read this first in every session, on either account. It is the one list. The det
 Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check, `[x]` done or answered. Only `[ ]` and `[~]` are open work. Tick answers and decisions at once.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **1z9** (owner, 17 Dec ~15:33): "when go back to kiss dance it takes 30s". So: Real radio on the web: after an ad break's song (or going back to the station) the sound takes about 30 s to come. Must be quick.
 - [ ] **1z8** (owner, 17 Dec ~15:28): "also it keeps cutting out stilLL!". So: Real radio on the web (PC, Edge, KISS DANCE UK, 17 Dec ~15:30): the sound keeps dropping out. Find the cause from the server's log and the player, and fix it for good.
 - [ ] **1z7** (owner, 17 Dec ~15:25): "during ad break rn no auto dj song at all". So: Real radio on the web, 17 Dec ~15:2x, likely KISS DANCE UK: an advert was on and none of their songs came over it. Find out why from the live server, fix, web and phone.
 - [ ] **1z6** (owner, 17 Dec ~15:18): "whats left for me to pick". So: List only the choices still open, checked against the queue.

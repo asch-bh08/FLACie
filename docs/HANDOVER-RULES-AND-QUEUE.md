@@ -77,6 +77,7 @@ Read this first in every session, on either account. It is the one list. The det
 Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check, `[x]` done or answered. Only `[ ]` and `[~]` are open work. Tick answers and decisions at once.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **1z4** (owner, 17 Dec ~15:12): "aslo why as theres 2 nowpalying bars diiffernt?". So: Two shots of the PC bar: real live radio (grey, no cover, line under the buttons, 'on air') and our station Pop Non Stop (full-width line on top AND a line under the buttons). Make them one bar.
 - [ ] **1z3** (owner, 17 Dec ~15:12): "And still theres 12 there used to be 12 before dust so whats missing". So: Visualisers say '1 OF 12' with Dust among them; before Dust it was 12 too. Find in git which one was taken out, and put it back.
 - [ ] **1z2** (owner, 17 Dec ~15:12): "why no info?". So: 17 Dec 15:1x, shot of Lovegame by Lady Gaga, PC Now Playing: the Info tab says 'No details available for this song.' Find why and fix; a library song must always show something.
 - [ ] **1z1** (owner, 17 Dec ~14:51): "My pick: hold the bar, because it stays clean. ... / yeah hold". So: [DECISION] Phone bar: press and hold opens Shuffle, Repeat and Mini player, unrolling from the bar with big buttons like the song menu. Show a mockup of that look first, then build.

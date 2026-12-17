@@ -58,6 +58,10 @@ Install the APK from the newest entry on https://github.com/asch-bh08/FLACie/rel
 
 Use a VPN such as Tailscale, or a reverse proxy with HTTPS that passes WebSockets. Never forward port 8080 itself. Proxy examples are in docs/SELF-HOSTING.md. Check: the page opens away from home and does not say "Reconnecting".
 
+## Live stations
+
+Nothing to set up. Under Radio, FLACie makes stations from the library on its own; a station needs at least 12 songs that go together, so a small library has few or none. Check: Radio shows Live stations and one plays.
+
 ## Optional helpers
 
 FLACie works without any of these. Each is a small container with its own folder in `ipodsync/tools`; build it there with `docker build -t <name>:local .`. They must never be reachable from the internet.

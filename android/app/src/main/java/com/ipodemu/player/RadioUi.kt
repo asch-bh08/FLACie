@@ -188,6 +188,7 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
     // the stations you go back to most (owner, 14 Dec: "have a frequently played radios"), from the server
     LaunchedEffect(Unit) { FrequentStations.load(app) }
     val frequent = FrequentStations.list
+    val own = rememberStations()
     // a station plays like a radio: the list it is in becomes the queue, so Next and Previous change station (owner, 13 Dec)
     fun playStation(list: List<LiveRadio.Station>, st: LiveRadio.Station) {
         val url = if (web.available) app.prefs.flacieWebUrl else ""
@@ -254,6 +255,17 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
                     }
                 }
                 return@LazyColumn
+            }
+            // FLACie's own live stations (owner, 16 Dec, 1v1): the ones people are on first
+            if (!own.isNullOrEmpty()) {
+                item("own-h") { Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        KitTxt("Live stations", KitStyle.SECTION, ipod = 20f, weight = FontWeight.Bold)
+                        KitTxt("Your library, always on. Everyone hears the same second.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 3)
+                    }
+                    SmallButton("See all ${own.size}", { nav.push(Screen.Stations) })
+                } }
+                item("own") { StationRow(own, nav) }
             }
             val saved = SavedStations.list
             if (saved.isNotEmpty()) {

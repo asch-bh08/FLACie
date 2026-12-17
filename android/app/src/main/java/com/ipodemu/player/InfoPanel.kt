@@ -49,6 +49,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -206,7 +207,7 @@ private fun hint(mode: String, sampleRate: Int = 0) = when (mode) {
     "scope" -> "The sound wave itself, live: tall swings are loud, tight wiggles are high notes."
     "orbit" -> "Three rings: the bass in the middle, the mids, the highs outside. Each swells and glows with its part of the song, and its dots circle faster the louder it is."
     "skyline" -> "The song as a city at night: the bass in the middle, the highs out to both sides, mirrored in the water below."
-    "dust" -> "The last few seconds as a cloud of specks, newest on the right: louder spreads wider, deep sounds in the cover's main colour, high ones in its second."
+    "dust" -> "The last few seconds as a cloud of light, newest on the right: thick and gold where the song is loud, thin teal mist where it is quiet."
     "bars" -> "The classic analyser: a bar for each pitch, deep on the left and high on the right, with a cap that falls slowly from the last peak."
     "aura" -> "The song as light: the bass glows up from the bottom, the mids drift on the left, the highs sparkle on the right."
     else -> "The dots show what left and right do together: a thin vertical line is the same sound in both, a wide cloud is a wide stereo picture. The bars are the level of each side."
@@ -247,17 +248,21 @@ fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? 
     cutLabel = if (info.codec.equals("MP3", true) && info.kbps > 0) "${info.kbps} kbps MP3 usually ends here" else "MP3 usually ends here"
     val graphs = infoGraphs(info.kbps, info.channels)
     if (graphs.none { it.first == mode }) mode = "curve"
+    if (part == "viz") {
+        // the page of their own: the wall, then the chosen one (full screen opens on the same one, and the page follows where it is left)
+        val own = remember { VizPick(null, false) }; val pick = LocalVizPick.current ?: own
+        Box(modifier) { VizPage(graphs, pick, { mode = pick.graph ?: mode; full = true }, info, analysis, snap.playing, accent, toneC, groundC) }
+        if (full) FullGraph(graphs.filter { it.first != "rate" }, mode, { mode = it; pick.graph = it }, { full = false }, analysis, snap.playing, accent, toneC, groundC, info.sampleRate, t, nav)
+        return
+    }
     androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
         // a third of the panel (150-230 dp, 280 for Hi-Res) when the graph's card fits; in a short panel (the Info card on a small phone) shorter, not
         // under 96 dp, so the tabs, its name and the whole graph are on screen together (NowPlayingFit). The graph draws the same detail at any height
-        // the Visualisers button's page: the graph takes the room left over by its name, the strip of names and the words (owner, 10 Dec night:
-        // "have it like a whole new thing fitting the space")
-        val graphH = if (part == "viz") (maxHeight.value - 230f).coerceIn(180f, 640f).dp
-            else NowPlayingFit.infoGraphHeight(maxHeight.value, androidx.compose.ui.platform.LocalDensity.current.fontScale, info.hiRes).dp
+        val graphH = NowPlayingFit.infoGraphHeight(maxHeight.value, androidx.compose.ui.platform.LocalDensity.current.fontScale, info.hiRes).dp
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // live radio: what the station is and how it sounds, never "Quality unknown" or a file's wording (owner, 13 Dec: "unknown quality yet?")
-            if (part != "viz" && com.ipodemu.library.LiveRadio.isLive(t)) LiveInfo(t, toneC)
-            else if (part != "viz") {
+            if (com.ipodemu.library.LiveRadio.isLive(t)) LiveInfo(t, toneC)
+            else {
             // why Autoplay chose this song, on its own card at the top (the web's "Why this song?", NowPlaying.razor)
             app.autoplay.why(t)?.takeIf { it.isNotBlank() }?.let { why ->
                 Column(Modifier.softCard(toneC).padding(16.dp).semantics(mergeDescendants = true) { }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -341,10 +346,8 @@ fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? 
             }
             // 4. the visualisers: their own button (owner, 10 Dec), or under the details when both are shown; picked from outlined tabs (the chosen one filled)
             if (part != "details") {
-            if (part != "viz") MonoLabel("Visualisers", size = 11f, color = InfoDim, modifier = Modifier.padding(start = 4.dp, top = 8.dp).semantics { heading() })
-            // the Visualisers button's page: no card, the graph on the moving ground (owner, 10 Dec evening, as on the web); under the details a card
-            if (part == "viz") GraphsPage(graphs, mode, { mode = it }, { full = true }, graphH, info, analysis, snap.playing, accent, toneC, groundC)
-            else Column(Modifier.softCard(toneC).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            MonoLabel("Visualisers", size = 11f, color = InfoDim, modifier = Modifier.padding(start = 4.dp, top = 8.dp).semantics { heading() })
+            Column(Modifier.softCard(toneC).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for ((id, label) in graphs) {
                         val on = mode == id
@@ -384,7 +387,6 @@ fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? 
                     }) { c, d -> c.consume(); dx += d }
                 }) {
                     if (mode == "rate") RateBars(info.kbps, accent)
-                    else if (part == "viz") Box(Modifier.unboxed(accent)) { LiveGraph(mode, analysis, snap.playing, graphH, accent, toneC, groundC) }
                     else LiveGraph(mode, analysis, snap.playing, graphH, accent, toneC, groundC)
                 }
                 KitTxt(hint(mode, info.sampleRate), KitStyle.SMALL, ipod = 12.5f, color = InfoDim, maxLines = 8)
@@ -396,59 +398,86 @@ fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? 
 }
 
 /**
- * The graphs page, a whole new design (owner, 10 Dec night: "don't just remove the border, have it like a whole new thing fitting the space,
- * doesn't look blocky, make it easy to switch graphs"), as the web's: the graph's name big with ‹ › either side and "3 of 14", the graph filling
- * the room, a quiet strip of every graph's name under it (the one shown in the middle with the panel tabs' bar), a swipe across the graph steps.
+ * Which graph the visualisers' page shows: null = the wall of them all, moving at once (owner's picks, 16 Dec, 1r5: "Live wall" to choose, and the
+ * chosen one "Behind everything"). On an upright phone the player draws the chosen one itself, under the whole page ([GraphBehind]); elsewhere
+ * (an open fold's panel) it fills the panel.
  */
+internal class VizPick(graph: String?, val behind: Boolean) {
+    var graph by mutableStateOf(graph)
+    /** The foot of the room the graph has, from the top of the window, in pixels (0 = not laid out yet). */
+    var foot by androidx.compose.runtime.mutableFloatStateOf(0f)
+}
+internal val LocalVizPick = androidx.compose.runtime.compositionLocalOf<VizPick?> { null }
+
+/** The graph [by] steps on from [mode], round from the last to the first. */
+internal fun stepGraph(graphs: List<String>, mode: String, by: Int): String = if (graphs.isEmpty()) mode else graphs[Math.floorMod(graphs.indexOf(mode).coerceAtLeast(0) + by, graphs.size)]
+
+/** The chosen graph under the whole player, edge to edge, from the top of the screen down to the song's name; it grows out of the wall as it opens. */
 @Composable
-private fun GraphsPage(graphs: List<Pair<String, String>>, mode: String, onMode: (String) -> Unit, onFull: () -> Unit, graphH: androidx.compose.ui.unit.Dp,
-    info: AudioInfo, analysis: LiveAnalysis, playing: Boolean, accent: Color, toneC: Color, groundC: Color) {
-    val i = graphs.indexOfFirst { it.first == mode }.coerceAtLeast(0)
-    fun step(by: Int) { if (graphs.isNotEmpty()) onMode(graphs[((i + by) % graphs.size + graphs.size) % graphs.size].first) }
-    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            GraphStep(false) { step(-1) }
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                SerifTitle(graphTitle(mode), size = 30f, color = InfoInk)
-                MonoLabel("${i + 1} of ${graphs.size}" + if (mode == "rate") " · from the file" else " · live", size = 10.5f, color = InfoDim)
-            }
-            GraphStep(true) { step(1) }
-            if (mode != "rate") Box(Modifier.size(44.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = "Full screen"; role = androidx.compose.ui.semantics.Role.Button }
-                .clickable(onClick = onFull), contentAlignment = Alignment.Center) { ExpandIcon(InfoInk) }
-        }
-        Box(Modifier.fillMaxWidth().clickable(enabled = mode != "rate", onClickLabel = "Full screen", onClick = onFull).pointerInput(mode) {
-            var dx = 0f
-            detectHorizontalDragGestures(onDragStart = { dx = 0f }, onDragEnd = { if (dx < -60f) step(1) else if (dx > 60f) step(-1) }) { c, d -> c.consume(); dx += d }
-        }) {
-            if (mode == "rate") RateBars(info.kbps, accent)
-            else Box(Modifier.unboxed(accent)) { LiveGraph(mode, analysis, playing, graphH, accent, toneC, groundC) }
-        }
-        // the strip of names: scrolled sideways, the one shown slides to the middle
-        val strip = rememberScrollState()
-        val pos = remember { mutableMapOf<String, Pair<Int, Int>>() }
-        var width by remember { mutableIntStateOf(0) }
-        LaunchedEffect(mode, width) { pos[mode]?.let { (x, w) -> strip.animateScrollTo((x - (width - w) / 2).coerceAtLeast(0)) } }
-        Row(Modifier.fillMaxWidth().onSizeChanged { width = it.width }.horizontalScroll(strip).padding(horizontal = 120.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            for ((id, label) in graphs) {
-                val on = mode == id
-                Box(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp))
-                    .onGloballyPositioned { c -> pos[id] = c.positionInParent().x.toInt() to c.size.width }
-                    .semantics { contentDescription = label; role = androidx.compose.ui.semantics.Role.Tab; selected = on }
-                    .clickable { onMode(id) }.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-                    KitTxt(label, KitStyle.SMALL, ipod = 14f, color = if (on) InfoInk else InfoInk.copy(alpha = .45f), weight = if (on) FontWeight.Bold else FontWeight.Medium)
-                    if (on) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp).fillMaxWidth().height(2.dp).clip(RoundedCornerShape(1.dp)).background(accent))
-                }
-            }
-        }
-        KitTxt(hint(mode, info.sampleRate), KitStyle.SMALL, ipod = 12.5f, color = InfoDim, maxLines = 8, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp), align = TextAlign.Center)
+internal fun GraphBehind(pick: VizPick, analysis: LiveAnalysis, playing: Boolean, accent: Color, tone: Color, ground: Color, modifier: Modifier) {
+    val mode = pick.graph ?: return
+    if (mode == "rate") return
+    val grow = remember { androidx.compose.animation.core.Animatable(if (Tweaks.motion) .72f else 1f) }
+    LaunchedEffect(Unit) { grow.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = .72f, stiffness = 260f)) }
+    var top by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    Box(modifier.onGloballyPositioned { top = it.positionInRoot().y }) {
+        val h = with(androidx.compose.ui.platform.LocalDensity.current) { (pick.foot - top).toDp() }
+        if (h > 80.dp) Box(Modifier.fillMaxWidth().height(h).graphicsLayer { scaleX = grow.value; scaleY = grow.value; alpha = ((grow.value - .72f) / .28f).coerceIn(0f, 1f) }
+            .padding(top = if (mode == "dust" || mode == "aura") 0.dp else 120.dp)) { LiveGraph(mode, analysis, playing, h - if (mode == "dust" || mode == "aura") 0.dp else 120.dp, accent, tone, ground) }
     }
 }
 
+/** The visualisers' page: the wall of every graph, live; a tapped one takes the page, with its name, a swipe to the next, and a tap (or Back) to the wall. */
 @Composable
-private fun GraphStep(next: Boolean, onClick: () -> Unit) {
-    Box(Modifier.size(44.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = if (next) "Next graph" else "Previous graph"; role = androidx.compose.ui.semantics.Role.Button }
-        .clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        GlyphIcon(Glyph.CHEVRON, Modifier.size(20.dp).graphicsLayer { rotationZ = if (next) 0f else 180f }, InfoInk)
+private fun VizPage(graphs: List<Pair<String, String>>, pick: VizPick, onFull: () -> Unit, info: AudioInfo, analysis: LiveAnalysis, playing: Boolean, accent: Color, toneC: Color, groundC: Color) {
+    val mode = pick.graph?.takeIf { g -> graphs.any { it.first == g } }
+    androidx.activity.compose.BackHandler(enabled = mode != null) { pick.graph = null }
+    if (mode == null) {
+        DriveAnalysis(analysis, playing)
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+            // three rows on screen, the rest a scroll away; three across where there is room
+            val across = if (maxWidth > 560.dp) 3 else 2
+            val tileH = ((maxHeight - 24.dp) / 3).coerceIn(96.dp, 200.dp)
+            androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Fixed(across), Modifier.fillMaxSize(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 8.dp, bottom = 28.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(graphs.size, key = { graphs[it].first }) { i ->
+                    val (id, label) = graphs[i]
+                    val shape = RoundedCornerShape(18.dp)
+                    Box(Modifier.fillMaxWidth().height(tileH).clip(shape).background(groundC.copy(alpha = .55f))
+                        .semantics(mergeDescendants = true) { contentDescription = label; role = androidx.compose.ui.semantics.Role.Button }.clickable { pick.graph = id }) {
+                        if (id == "rate") KitTxt("${info.kbps}", KitStyle.TITLE, ipod = 30f, color = accent, modifier = Modifier.align(Alignment.Center))
+                        else Box(Modifier.padding(bottom = 22.dp)) { LiveGraph(id, analysis, playing, tileH - 22.dp, accent, toneC, groundC, small = true) }
+                        KitTxt(label, KitStyle.SMALL, ipod = 14f, color = InfoInk, weight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 7.dp))
+                    }
+                }
+            }
+        }
+        return
+    }
+    val i = graphs.indexOfFirst { it.first == mode }
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
+    Box(Modifier.fillMaxSize().onGloballyPositioned { c -> pick.foot = c.positionInRoot().y + c.size.height - 26 * density }
+        .semantics { contentDescription = "${graphTitle(mode)}. ${hint(mode, info.sampleRate)} Tap for all the graphs"; role = androidx.compose.ui.semantics.Role.Button }
+        .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { pick.graph = null }
+        .pointerInput(mode, graphs.size) {
+            var dx = 0f
+            detectHorizontalDragGestures(onDragStart = { dx = 0f }, onDragEnd = { if (kotlin.math.abs(dx) > 60f) pick.graph = stepGraph(graphs.map { it.first }, mode, if (dx < 0) 1 else -1) }) { ch, d -> ch.consume(); dx += d }
+        }) {
+        if (mode == "rate") Box(Modifier.align(Alignment.Center)) { RateBars(info.kbps, accent) }
+        else if (!pick.behind) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(top = 52.dp, bottom = 28.dp)) { LiveGraph(mode, analysis, playing, maxHeight, accent, toneC, groundC) }
+        Row(Modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            SerifTitle(graphTitle(mode), Modifier.weight(1f), size = 32f, color = InfoInk)
+            if (mode != "rate") Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(InfoInk.copy(alpha = .12f)).semantics { contentDescription = "Full screen"; role = androidx.compose.ui.semantics.Role.Button }
+                .clickable(onClick = onFull), contentAlignment = Alignment.Center) { ExpandIcon(InfoInk) }
+        }
+        // where this one is among them: the long one is it
+        Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (k in graphs.indices) {
+                val wide by androidx.compose.animation.core.animateDpAsState(if (k == i) 22.dp else 7.dp, label = "dot")
+                Box(Modifier.size(wide, 7.dp).clip(RoundedCornerShape(4.dp)).background(if (k == i) accent else InfoInk.copy(alpha = .33f)))
+            }
+        }
     }
 }
 
@@ -662,12 +691,18 @@ private fun RateBars(kbps: Int, accent: Color) {
 
 // ---- live graphs: the web's design I views (flacie.js drawCurve, drawLeds, drawWall, drawLoud, drawStereo) -----------------------------------------
 
+// dust's colours (gold, pale gold, teal, pale teal), the web's: their glow and their bright middle; and the three rounds a speck is drawn with
+private val DUST_GLOW = intArrayOf(0xFFF2B84B.toInt(), 0xFFFFE2A0.toInt(), 0xFF3FC1B0.toInt(), 0xFF78E1D6.toInt())
+private val DUST_CORE = intArrayOf(0xFFFFD98A.toInt(), 0xFFFFF6DC.toInt(), 0xFF8FE6DA.toInt(), 0xFFD2FBF5.toInt())
+private val DUST_WIDTH = floatArrayOf(.8f, .45f, .2f); private val DUST_ALPHA = floatArrayOf(.08f, .22f, .95f)
+
 private class GraphState {
     // the waveform's line, kept and refilled each frame (a new Path every frame, 120 a second on the Fold, was garbage mid-animation)
     val scopePath = Path()
-    // dust: the level and brightness of each column, newest last, and the specks drawn (kept, refilled every frame)
-    var dustLevel = FloatArray(0); var dustHigh = FloatArray(0); var dustAcc = 0f; var dustNs = 0L
-    val dustLow = ArrayList<Offset>(); val dustTop = ArrayList<Offset>(); val dustCore = ArrayList<Offset>()
+    // dust: each column's level, newest last, and the specks by colour, size and age (kept, refilled every frame)
+    var dustLevel = FloatArray(0); var dustAcc = 0f; var dustNs = 0L; var dustId = 0
+    val dustPts = Array(36) { FloatArray(64) }; val dustN = IntArray(36)
+    val dustPaint = android.graphics.Paint().apply { isAntiAlias = true; strokeCap = android.graphics.Paint.Cap.ROUND; xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.ADD) }
     // spectrum / visualizer
     var peaks = FloatArray(0); var holds = FloatArray(0); var heights = FloatArray(0); var bass = 0f
     // orbit: each ring's level and where its dots are
@@ -709,11 +744,9 @@ internal object GraphClock {
 /** A frequency label as the web writes it: "0", "5K", "20K". */
 internal fun hzLabel(hz: Float): String = if (hz == 0f) "0" else "${(hz / 1000).toInt()}K"
 
-@OptIn(UnstableApi::class)
+/** Reads the sound for the graphs on screen: once, however many there are (each graph on its own, or the wall for all of its). */
 @Composable
-internal fun LiveGraph(mode: String, analysis: LiveAnalysis, playing: Boolean, height: androidx.compose.ui.unit.Dp, accent: Color, tone: Color, ground: Color) {
-    val state = remember(mode) { GraphState() }
-    var frameNs by remember { mutableLongStateOf(0L) }
+private fun DriveAnalysis(analysis: LiveAnalysis, playing: Boolean) {
     // the tap on the sound is only on while a graph is shown
     androidx.compose.runtime.DisposableEffect(analysis) { analysis.watch(true); onDispose { analysis.watch(false) } }
     // the analysis (a 2048-point transform and 1,024 logarithms) runs on a background thread: on the main thread, once per frame (120 a second on the Fold),
@@ -726,9 +759,17 @@ internal fun LiveGraph(mode: String, analysis: LiveAnalysis, playing: Boolean, h
             while (GraphClock.runs(playing, android.os.SystemClock.elapsedRealtime() - from)) { analysis.update(); kotlinx.coroutines.delay(14) }
         }
     }
+}
+
+@OptIn(UnstableApi::class)
+@Composable
+internal fun LiveGraph(mode: String, analysis: LiveAnalysis, playing: Boolean, height: androidx.compose.ui.unit.Dp, accent: Color, tone: Color, ground: Color, small: Boolean = false) {
+    val state = remember(mode) { GraphState() }
+    var frameNs by remember { mutableLongStateOf(0L) }
+    if (!small) DriveAnalysis(analysis, playing)
     LaunchedEffect(mode, playing) {
         val from = android.os.SystemClock.elapsedRealtime()
-        while (GraphClock.runs(playing, android.os.SystemClock.elapsedRealtime() - from)) androidx.compose.runtime.withFrameNanos { ns -> frameNs = ns }
+        while (GraphClock.runs(playing, android.os.SystemClock.elapsedRealtime() - from)) androidx.compose.runtime.withFrameNanos { ns -> if (!small || ns - frameNs > 30_000_000L) frameNs = ns }   // (the wall's: 30 a second)
     }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val paint = remember {
@@ -736,7 +777,7 @@ internal fun LiveGraph(mode: String, analysis: LiveAnalysis, playing: Boolean, h
     }
     Canvas(Modifier.fillMaxWidth().height(height)) {
         @Suppress("UNUSED_EXPRESSION") frameNs
-        val g = Gfx(this, paint, accent, tone, ground, analysis, state, frameNs, playing && analysis.active)
+        val g = Gfx(this, paint, accent, tone, ground, analysis, state, frameNs, playing && analysis.active, small)
         when (mode) {
             "curve" -> g.curve(); "leds" -> g.leds(); "wall" -> g.wall(); "loud" -> g.loud(); "ring" -> g.ring(); "scope" -> g.scope(); "orbit" -> g.orbit(); "skyline" -> g.skyline(); "dust" -> g.dust(); "bars" -> g.bars(); "aura" -> g.aura(); else -> g.stereo()
         }
@@ -745,7 +786,7 @@ internal fun LiveGraph(mode: String, analysis: LiveAnalysis, playing: Boolean, h
 
 @OptIn(UnstableApi::class)
 private class Gfx(
-    val d: DrawScope, val paint: Paint, val accent: Color, val tone: Color, val ground: Color, val a: LiveAnalysis, val st: GraphState, val ns: Long, val playing: Boolean,
+    val d: DrawScope, val paint: Paint, val accent: Color, val tone: Color, val ground: Color, val a: LiveAnalysis, val st: GraphState, val ns: Long, val playing: Boolean, val small: Boolean = false,
 ) {
     val ink = InfoInk; val dim = InfoDim
     val w = d.size.width; val h = d.size.height
@@ -753,6 +794,7 @@ private class Gfx(
     val nyq get() = a.sampleRate / 2f
 
     fun text(s: String, x: Float, y: Float, color: Color = dim, size: Float = 10.5f, align: Paint.Align = Paint.Align.LEFT) {
+        if (small) return
         paint.color = color.toArgb(); paint.textSize = size * dp; paint.textAlign = align; paint.isFakeBoldText = false; paint.letterSpacing = .04f
         d.drawContext.canvas.nativeCanvas.drawText(s, x, y, paint)
     }
@@ -961,49 +1003,52 @@ private class Gfx(
         }
     }
 
-    // waveform: the sound itself, an oscilloscope trace that holds still on the beat (each frame starts where the wave crosses upwards); as on the web
-    // dust (owner, 15 Dec, a TikTok's particle waveform: "cool vizukizer idea ... jsu tfiot it to the fizxler optionbs"): the last few seconds as a
-    // cloud of specks, the newest on the right; each column spreads with how loud it was, its specks in the main colour (deep) or the second (high)
+    // dust (owner's pick A "Glowing cloud", 16 Dec, 1r4; after a TikTok's particle waveform): the last few seconds as a cloud of light flowing left, thick
+    // and gold where the song is loud, thin teal mist where it is quiet; a speck keeps its place and drifts as it ages. As the web's drawDust. Every
+    // speck of one colour, size and age goes in one batch, drawn three times (a wide faint round, a closer one, the bright middle): that is the glow
     fun dust() {
-        val cols = max(40, (w / (3.5f * dp)).toInt())
-        if (st.dustLevel.size != cols) { st.dustLevel = FloatArray(cols); st.dustHigh = FloatArray(cols); st.dustNs = ns }
-        // the level now: the wave's loudness, and how much of it is high
+        val wide = w / dp > 600; val cols = (w / dp / 3.2f).toInt().coerceIn(60, 280); val per = if (wide) 15 else 13
+        val big = (w / dp / cols / 3.2f).coerceIn(1f, 1.8f)
+        if (st.dustLevel.size != cols) { st.dustLevel = FloatArray(cols); st.dustNs = ns }
         var sq = 0f; for (x in a.left) sq += x * x
-        val level = kotlin.math.sqrt(sq / max(1, a.left.size)).let { (it * 3.2f).coerceIn(0f, 1f) }
-        var lo = 0f; var hi = 0f; val split = max(2, (2000f / nyq * a.bins).toInt())
-        for (k in 0 until a.bins) { val v = a.freq[k].toFloat(); if (k < split) lo += v else hi += v * .8f }
-        val high = if (lo + hi > 0f) hi / (lo + hi) else 0f
-        // scroll at a steady pace: about four seconds across
+        val level = (kotlin.math.sqrt(sq / max(1, a.left.size)) * 2.6f).pow(1.25f).coerceIn(0f, 1f)
         val dt = min(100f, (ns - st.dustNs) / 1_000_000f); st.dustNs = ns
-        if (playing) st.dustAcc += dt / 4000f * cols
+        if (playing) st.dustAcc += dt / (if (wide) 7000f else 4000f) * cols
         while (st.dustAcc >= 1f) {
-            st.dustAcc -= 1f
-            System.arraycopy(st.dustLevel, 1, st.dustLevel, 0, cols - 1); System.arraycopy(st.dustHigh, 1, st.dustHigh, 0, cols - 1)
-            st.dustLevel[cols - 1] = level; st.dustHigh[cols - 1] = high
+            st.dustAcc -= 1f; st.dustId++
+            System.arraycopy(st.dustLevel, 1, st.dustLevel, 0, cols - 1); st.dustLevel[cols - 1] = level
         }
-        val mid = (h - 16 * dp) / 2; val amp = mid - 6 * dp
-        st.dustLow.clear(); st.dustTop.clear(); st.dustCore.clear()
-        // the specks shimmer: a cheap hash of the column, the speck and a slow clock, so they drift instead of jumping every frame
-        val tick = (ns / 90_000_000L).toInt()
-        fun rnd(i: Int, j: Int, t: Int): Float { var x = i * 73856093 xor j * 19349663 xor t * 83492791; x = x xor (x ushr 13); x *= 1274126177; return ((x ushr 8) and 0xFFFF) / 65535f }
+        val mid = h / 2; val t = (ns / 1_000_000L % 10_000_000L) / 1000f
+        fun rnd(n: Int, j: Int): Float { var x = n * 73856093 xor j * 19349663; x = x xor (x ushr 13); x *= 1274126177; x = x xor (x ushr 16); return ((x ushr 8) and 0xFFFF) / 65535f }
+        st.dustN.fill(0)
         for (c in 0 until cols) {
-            val lv = st.dustLevel[c]; if (lv <= .01f) continue
+            val l = st.dustLevel[c]; if (l < .02f) continue
+            val back = cols - 1 - c; val age = back / cols.toFloat(); val id = Math.floorMod(st.dustId - back, 997)
             val x = (c + 1 - st.dustAcc) / cols * w
-            val n = 3 + (lv * 14).toInt()
-            for (j in 0 until n) {
-                // more specks near the middle line, fewer out at the edge
-                val u = rnd(c, j, tick) * 2f - 1f; val y = mid + u * u * u * amp * lv
-                val o = Offset(x + (rnd(c, j + 99, tick) - .5f) * 3f * dp, y)
-                when { kotlin.math.abs(u) < .1f && lv > .5f && rnd(c, j + 3, 0) < .5f -> st.dustCore.add(o); rnd(c, j + 7, 0) < st.dustHigh[c] -> st.dustTop.add(o); else -> st.dustLow.add(o) }
+            for (k in 0 until per) {
+                val q = id * 31 + k; val s = q.toFloat()
+                val u = (rnd(q, 1) + rnd(q, 2) + rnd(q, 3) - 1.5f) / 1.5f; val far = kotlin.math.abs(u); val gold = far < .42f * l + .12f
+                val size = rnd(q, 4)
+                val b = (if (gold) (if (k % 3 == 0) 1 else 0) else (if (k % 2 == 0) 3 else 2)) * 9 + (size * 2.99f).toInt() * 3 + (age * 2.99f).toInt()
+                val at = st.dustN[b]; val pts = st.dustPts[b].let { if (at + 2 > it.size) it.copyOf(it.size * 2).also { n -> st.dustPts[b] = n } else it }
+                pts[at] = x + kotlin.math.sin(t * .6f + s * 2) * 4 * dp * age
+                pts[at + 1] = mid + u * l * h * .5f + kotlin.math.sin(t * .9f + s) * 3 * dp * (1 + age * 4)
+                st.dustN[b] = at + 2
             }
         }
-        val pm = androidx.compose.ui.graphics.PointMode.Points
-        d.drawPoints(st.dustLow, pm, accent.copy(alpha = .75f), 2.2f * dp, StrokeCap.Round)
-        d.drawPoints(st.dustTop, pm, androidx.compose.ui.graphics.lerp(tone, Color.White, .45f).copy(alpha = .8f), 1.8f * dp, StrokeCap.Round)
-        d.drawPoints(st.dustCore, pm, Color.White.copy(alpha = .55f), 2.6f * dp, StrokeCap.Round)
-        text("THE LAST FEW SECONDS", 7 * dp, h - 3 * dp)
+        val paint = st.dustPaint; val canvas = d.drawContext.canvas.nativeCanvas
+        for (b in st.dustPts.indices) {
+            val n = st.dustN[b]; if (n == 0) continue
+            val col = b / 9; val r = (2.2f + (b / 3 % 3) * 1.2f) * (if (col < 2) 1.5f else 1.05f) * big * dp; val fade = .8f - (b % 3) * .17f
+            for (layer in 0..2) {
+                paint.color = if (layer == 2) DUST_CORE[col] else DUST_GLOW[col]
+                paint.alpha = (255 * fade * DUST_ALPHA[layer]).toInt(); paint.strokeWidth = 2 * r * DUST_WIDTH[layer]
+                canvas.drawPoints(st.dustPts[b], 0, n, paint)
+            }
+        }
     }
 
+    // waveform: the sound itself, an oscilloscope trace that holds still on the beat (each frame starts where the wave crosses upwards); as on the web
     fun scope() {
         val s = a.left; val n = s.size
         val mid = (h - 16 * dp) / 2; val amp = mid - 8 * dp
@@ -1031,7 +1076,7 @@ private class Gfx(
         val key = (accent.toArgb().toLong() shl 32) xor (tone.toArgb().toLong() * 31) xor ground.toArgb().toLong()
         if (st.lutKey != key || st.lut.isEmpty()) { st.lut = spectrogramLut(ground.toArgb(), tone.toArgb(), accent.toArgb()); st.lutKey = key }
         val lut = st.lut
-        val x0 = 40 * dp; val x1 = w; val y0 = 2 * dp; val y1 = h - 20 * dp
+        val x0 = if (small) 0f else 40 * dp; val x1 = w; val y0 = 2 * dp; val y1 = if (small) h - 6 * dp else h - 20 * dp
         val pw = (x1 - x0).toInt().coerceAtLeast(2); val ph = (y1 - y0).toInt().coerceAtLeast(2); val speed = 60 * dp
         if (st.pw != pw || st.ph != ph) { st.pw = pw; st.ph = ph; st.pix = IntArray(pw * ph) { lut[0] }; st.bmp = Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888); st.lastNs = ns; st.acc = 0f }
         val maxHz = nyq; val use = (a.bins * maxHz / nyq).toInt().coerceAtLeast(2)
@@ -1177,19 +1222,3 @@ internal object SongListens {
         return when { min < 2 -> "just now"; min < 60 -> "$min min ago"; min < 24 * 60 -> "${min / 60} h ago"; min < 48 * 60 -> "yesterday"; else -> "${min / (24 * 60)} days ago" }
     }
 }
-
-/**
- * The Visualisers page's graph with no box (owner's finished look, 10 Dec night; the web's .ls-viz canvas): a soft glow in the cover's colour
- * under it, its left and right edges fading out, and one thin line along the bottom in place of a frame. It holds still.
- */
-private fun Modifier.unboxed(glow: Color): Modifier = this
-    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
-    .drawBehind {
-        drawOval(Brush.radialGradient(listOf(glow.copy(alpha = .26f), glow.copy(alpha = 0f)), center = center, radius = size.maxDimension * .55f),
-            topLeft = androidx.compose.ui.geometry.Offset(-size.width * .05f, -size.height * .05f), size = androidx.compose.ui.geometry.Size(size.width * 1.1f, size.height * 1.1f))
-    }
-    .drawWithContent {
-        drawContent()
-        drawLine(InfoInk.copy(alpha = .12f), androidx.compose.ui.geometry.Offset(0f, size.height - .5f), androidx.compose.ui.geometry.Offset(size.width, size.height - .5f), strokeWidth = 1f)
-        drawRect(Brush.horizontalGradient(0f to Color.Transparent, .06f to Color.Black, .94f to Color.Black, 1f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
-    }

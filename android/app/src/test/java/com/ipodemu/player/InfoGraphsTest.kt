@@ -11,4 +11,11 @@ class InfoGraphsTest {
     )
 
     @Test fun noBitRateWhenTheFileDoesNotSay() = assertEquals("stereo", infoGraphs(0, 2).last().first)
+
+    // a swipe on the chosen graph goes round (owner's pick B and C, 16 Dec, 1r5)
+    @Test fun aSwipeStepsRoundTheGraphs() {
+        val g = listOf("curve", "leds", "dust")
+        assertEquals("leds", stepGraph(g, "curve", 1)); assertEquals("curve", stepGraph(g, "dust", 1)); assertEquals("dust", stepGraph(g, "curve", -1))
+        assertEquals("leds", stepGraph(g, "gone", 1)); assertEquals("curve", stepGraph(emptyList(), "curve", 1))
+    }
 }

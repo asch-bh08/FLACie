@@ -532,6 +532,7 @@ internal object MiniRing {
 /** The Repeat button (Now Playing, the sleeve): the next of off, all, one, and a short note of what that means, as the glyph alone did not say it
  *  (the owner heard Autoplay's picks after a playlist in the car and asked for a repeat all, 30 Oct). */
 internal fun repeatTap(app: com.ipodemu.App) {
+    if (app.stations.on) { app.ui.say("The station picks the order"); return }
     val r = RepeatCycle.next(app.prefs.repeat)
     // no pop-up any more: the icon (lit, with a 1 for repeat one) says it, as in other players (owner, 26 Nov)
     app.prefs.repeat = r; app.player.applyModes()

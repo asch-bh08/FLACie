@@ -180,6 +180,8 @@ sealed interface Screen {
     /** Radio (owner, 12 Dec, queue 0s): themed stations and live radio; one station made for a search. */
     data object Radio : Screen
     data class RadioStation(val query: String) : Screen
+    /** FLACie's own live stations (owner, 16 Dec, 1v1). */
+    data object Stations : Screen
 }
 
 /** A sheet: its title, a line under it and its rows. A song's sheet (owner, 28 Nov: one More on both apps) also has [art], its cover beside the
@@ -541,6 +543,7 @@ private fun ScreenContent(screen: Screen, nav: PlayerNav, snap: PlayerSnap) {
         Screen.Import -> ImportScreen()
         Screen.Radio -> RadioScreen(nav, snap)
         is Screen.RadioStation -> RadioStationScreen(screen, nav, snap)
+        Screen.Stations -> StationsScreen(nav)
     }
 }
 

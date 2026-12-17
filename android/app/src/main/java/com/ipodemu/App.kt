@@ -15,7 +15,7 @@ class App : Application() {
     lateinit var player: PlayerController; private set
     lateinit var ui: UiState; private set
     /** Every Shuffle button: flips it. No message: the lit icon says it, as in other players (owner, 26 Nov). */
-    fun shuffleTap() = player.pressShuffle()
+    fun shuffleTap() { if (stations.on) ui.say("The station picks the order") else player.pressShuffle() }
     /** Home's shelves as the last run left them (see HomeSnapshot): what the first frame draws before the library has loaded. */
     @Volatile var homeSnapshot: com.ipodemu.library.HomeSnapshot.Data? = null; private set
     lateinit var userData: com.ipodemu.library.UserData; private set
@@ -24,6 +24,7 @@ class App : Application() {
     lateinit var account: com.ipodemu.library.AccountSync; private set
     lateinit var connect: com.ipodemu.library.JellyfinConnect; private set
     lateinit var jam: com.ipodemu.library.Jam; private set
+    lateinit var stations: com.ipodemu.library.StationPlayer; private set
     lateinit var lyrics: com.ipodemu.library.LyricsProvider; private set
     lateinit var autoplay: com.ipodemu.library.Autoplay; private set
     lateinit var plays: com.ipodemu.library.PlaysReporter; private set
@@ -103,6 +104,7 @@ class App : Application() {
         library.socketUp = { connect.connected }
         connect.listeners.add { type, data -> library.onServerMessage(type, data) }
         jam = com.ipodemu.library.Jam(this)
+        stations = com.ipodemu.library.StationPlayer(this)
         userData.onChanged = { account.schedulePush(); offlineSyncSoon() }
         library.onServicesChanged = { account.schedulePush() }
         autoplay = com.ipodemu.library.Autoplay(this)

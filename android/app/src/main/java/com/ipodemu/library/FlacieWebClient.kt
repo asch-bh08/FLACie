@@ -401,6 +401,10 @@ class FlacieWebClient(private val prefs: Prefs) {
         val a = o.optJSONArray("regions")
         return (0 until (a?.length() ?: 0)).map { a!!.getString(it) } to o.optString("near").takeIf { it.isNotEmpty() && !o.isNull("near") }
     }
+    /** FLACie's own live stations (owner, 16 Dec, 1v1): every one with what is on, and one act on one ([Stations], StationPlayer). */
+    fun stations(): List<Stations.Tile> = Stations.parseTiles(send("/api/stations", "GET"))
+    fun station(id: String, act: String, query: String): Stations.View =
+        once("/api/stations/" + java.net.URLEncoder.encode(id, "UTF-8") + "/$act?$query", "POST", "").let { Stations.parseView(it.ifEmpty { "{\"song\":{}}" }) }
     fun radioSaved(): List<LiveRadio.Station> = LiveRadio.parseStations(send("/api/radio/saved", "GET"))
     /** The account's most played live stations, most first (owner, 14 Dec: "have a frequently played radios"). */
     fun radioFrequent(): List<LiveRadio.Station> = LiveRadio.parseStations(send("/api/radio/frequent", "GET"))

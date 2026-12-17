@@ -523,6 +523,12 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     fun cancelAsk() { askGate.cancel() }
 
     fun askDj(text: String, search: Boolean = false, done: (DjAskAnswer) -> Unit = {}) {
+        // on a live station its presenter takes requests: a skip, a song, more or less of something; anything else is the DJ's as ever
+        if (onStation && !search) App.of(ctx).stations.ask(text) { said ->
+            if (said == null) askOwnDj(text, false, done) else { djSay(said); done(DjAskAnswer(DjAskDo.NONE, said)) }
+        } else askOwnDj(text, search, done)
+    }
+    private fun askOwnDj(text: String, search: Boolean, done: (DjAskAnswer) -> Unit) {
         val cur = current
         // the songs played lately, oldest first, so "more like this" and moods go by more than the one song (as the web sends)
         val recent = App.of(ctx).userData.recents.take(20).reversed()
@@ -1207,12 +1213,28 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         } catch (_: Exception) {}
     }
 
+    /** On a live station its own order plays: shuffle and repeat rest until it is left, and Autoplay adds nothing. */
+    @Volatile var onStation = false; private set
+    fun stationPlay(list: List<Track>, atMs: Long, name: String) {
+        if (!onStation) { onStation = true; applyModes() }
+        playFrom(list, 0, atMs); contextName = name; plays++; fire()
+    }
+    /** The station's next songs changed: only what follows the song playing is replaced. */
+    fun stationUpNext(list: List<Track>) {
+        val at = exo.currentMediaItemIndex
+        if (at < 0) return
+        if (exo.mediaItemCount > at + 1) exo.removeMediaItems(at + 1, exo.mediaItemCount)
+        exo.addMediaItems(list.map(::item)); queueChanged()
+    }
+    fun stationSays(cue: DjCue) { try { voice().say(cue, exo.currentPosition) } catch (_: Exception) { } }
+    fun stationLeft() { if (onStation) { onStation = false; applyModes(); fire() } }
+
     fun applyModes() {
         // turning shuffle on mid-song: the songs up to this one stay in place and the rest are shuffled (QueueShuffle); turning it off goes back to the queue order
         // (the player's old shuffle order could have put the song near the end, leaving only a few songs before playback stopped)
-        if (prefs.shuffle && !exo.shuffleModeEnabled && exo.mediaItemCount > 1) setShuffleOrderQuiet(ruled(QueueShuffle.on(exo.mediaItemCount, exo.currentMediaItemIndex, weight = lean(::trackAt)), exo.currentMediaItemIndex + 1, ::trackAt))
-        exo.shuffleModeEnabled = prefs.shuffle
-        exo.repeatMode = RepeatCycle.toPlayer(prefs.repeat)
+        if (prefs.shuffle && !onStation && !exo.shuffleModeEnabled && exo.mediaItemCount > 1) setShuffleOrderQuiet(ruled(QueueShuffle.on(exo.mediaItemCount, exo.currentMediaItemIndex, weight = lean(::trackAt)), exo.currentMediaItemIndex + 1, ::trackAt))
+        exo.shuffleModeEnabled = prefs.shuffle && !onStation
+        exo.repeatMode = if (onStation) Player.REPEAT_MODE_OFF else RepeatCycle.toPlayer(prefs.repeat)
         // the song after the last may be the first one now (or Autoplay's again): what is fetched ahead follows
         if (hasQueue) schedulePrefetch()
         // shuffle or repeat may have changed which song comes next
@@ -1295,7 +1317,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         queueChanged()
     }
     /** Autoplay fills the queue when at most one more song follows the current one in play order (never with Repeat on: see [RepeatCycle]). */
-    fun checkQueueLow() { if (RepeatCycle.autoplayMayAdd(prefs.repeat) && exo.mediaItemCount > 0 && QueueEdit.nearEnd(playOrderNow(), exo.currentMediaItemIndex)) onQueueLow?.invoke() }
+    fun checkQueueLow() { if (!onStation && RepeatCycle.autoplayMayAdd(prefs.repeat) && exo.mediaItemCount > 0 && QueueEdit.nearEnd(playOrderNow(), exo.currentMediaItemIndex)) onQueueLow?.invoke() }
     /** Called as a song starts when at most one more is queued after it (Autoplay fills the queue). */
     var onQueueLow: (() -> Unit)? = null
 

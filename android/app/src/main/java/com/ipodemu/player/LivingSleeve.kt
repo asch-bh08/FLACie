@@ -214,6 +214,8 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
         launch { androidx.compose.runtime.snapshotFlow { pane }.drop(1).collect { app.prefs.npPage = it } }
     } }
     val toggle: (String) -> Unit = { id -> pane = if (pane == id) "art" else id }
+    // which graph the visualisers' page is on (none = the wall), kept while the player is open
+    val viz = rememberSaveable(saver = androidx.compose.runtime.saveable.Saver<VizPick, String>({ it.graph ?: "" }, { VizPick(it.ifEmpty { null }, true) })) { VizPick(null, true) }
     // the player is laid out from under the status bar down, so the strip above it showed the app's own colour (grey on the owner's phone,
     // 26 Nov): the stage's top colour is carried up through it, so the screen reads as one from the very top
     val statusPx = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toFloat() }
@@ -258,7 +260,13 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
             BackHandler(enabled = pane != "art" && moreMode == null && nav.sheet == null) { pane = "art" }
             // Lyrics: the cover washed across the whole screen, top bar to the buttons at the foot, its colours moving with the song (owner, 10 Dec)
             if (pane == "lyrics") SleeveLyricsGround(t, palette, snap.playing, Modifier.matchParentSize())
-            Column(Modifier.fillMaxSize()) {
+            // Visualisers: the chosen graph behind everything, the player on top of it (owner's pick B, 16 Dec, 1r5); none chosen = the wall, on the page
+            if (pane == "viz") {
+                Box(Modifier.matchParentSize().drawBehind { drawRect(Brush.verticalGradient(listOf(palette.tone.value, palette.ground.value), endY = size.height * .7f)) })
+                val analysis = remember { com.ipodemu.playback.LiveAnalysis(app.player.live) }
+                GraphBehind(viz, analysis, snap.playing, palette.main.value, palette.tone.value, palette.ground.value, Modifier.matchParentSize())
+            }
+            androidx.compose.runtime.CompositionLocalProvider(LocalVizPick provides viz) { Column(Modifier.fillMaxSize()) {
                 // how much taller the row at the foot is while the cover's page has no Up next line (repeat one, the queue's end)
                 var footGrow by remember { mutableFloatStateOf(1f) }
                 PanePager(PaneNav(pane, toggle, { pane = it }), Modifier.weight(1f).fillMaxWidth()) { id ->
@@ -288,7 +296,7 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
                             onOpen = toggle, onAdd = addToPlaylist, actions = fit.actions, fill = Color(0x14FFFFFF)) { moreMode = "all" }
                     }
                 }
-            }
+            } }
         }
         // the DJ's words while it talks, over the top of the cover (faded in and out)
         DjCaptionCard(snap.djCaption, Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 72.dp, start = 24.dp, end = 24.dp))
@@ -397,7 +405,7 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
         // the cover's tone at the top sinking into the ground, as on the web player; in the 50/50 view the whole screen has the one fade
         // (each half painting its own, starting under the top bar, made hard edges of colour: owner, 4 Dec)
         // Lyrics: the whole screen is the lyrics' ground, drawn under the pages by LivingSleeveBody (owner, 10 Dec: "no box, just lyrics on the background")
-        if (topBar && card != "lyrics") drawRect(Brush.verticalGradient(listOf(p.tone.value, p.ground.value), endY = size.height * .7f))
+        if (topBar && card != "lyrics" && card != "viz") drawRect(Brush.verticalGradient(listOf(p.tone.value, p.ground.value), endY = size.height * .7f))
     }) {
         // the wide view's left half has no page under it: its own ground
         if (card == "lyrics" && wide) SleeveLyricsGround(t, p, snap.playing, Modifier.matchParentSize())
@@ -622,6 +630,9 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // live radio: the red LIVE RADIO line with the station's name, the song on air as the title under it (owner, 13 Dec)
             if (live) LiveRadioLine(t, size = 13.5f)
+            // one of FLACie's own live stations: the song as ever, LIVE and the station over it, who is listening under it (owner, 1w2)
+            val station = app.stations.view
+            if (station != null) StationLine(station.name)
             val (lead, last) = remember(t.title) { SleeveText.split(t.title) }
             val title = remember(lead, last) { buildAnnotatedString { append(lead); withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(last) } } }
             // on a short screen the title is smaller, then one line (NowPlayingFit), so the controls below stay on screen
@@ -641,7 +652,7 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
                 if (live) com.ipodemu.library.LiveRadio.stationOf(t)?.quality?.takeIf { it.isNotEmpty() }?.let { q ->
                     Row(Modifier.align(Alignment.CenterVertically)) { SleeveChip(q, p.tone.value, p.toneFg.value) }
                 }
-                if (!live && (fit.chips || wideRow)) Row(Modifier.align(Alignment.CenterVertically), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!live && (fit.chips && station == null || wideRow)) Row(Modifier.align(Alignment.CenterVertically), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     // the web's chips: Streaming in blue for a cloud song, the format with its sampling dimmed, and where a library song plays from
                     val cloud = t.source == com.ipodemu.library.TrackSource.CLOUD
                     if (cloud) SleeveChip(com.ipodemu.library.TapToEar.label(t), Color(0xCC12233B), Color(0xFF6DB3FF))
@@ -653,13 +664,14 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
                     if (!cloud) SleeveChip(com.ipodemu.library.SourceLabel.line(t.source), Color(0x3D000000), Ink)
                 }
             }
-            if (fit.chips && !live) DownloadTagLine(t, size = 13f, showNew = false)
+            if (station != null) StationStrip(Ink)
+            if (fit.chips && !live && station == null) DownloadTagLine(t, size = 13f, showNew = false)
             SignalLine(snap, size = 13f)
         }
         val heartShape = RoundedCornerShape(Kit.rButtonSmall)
         // live: the heart opens a little sheet, the song on air or the station (owner, 14 Dec), as on the web
-        val station = if (live) com.ipodemu.library.LiveRadio.stationOf(t) else null
-        if (station != null) LiveHeart(station, app.player.onAir?.takeIf { app.player.onAirPath == t.path }, p.toneFg.value, p.main.value,
+        val liveStation = if (live) com.ipodemu.library.LiveRadio.stationOf(t) else null
+        if (liveStation != null) LiveHeart(liveStation, app.player.onAir?.takeIf { app.player.onAirPath == t.path }, p.toneFg.value, p.main.value,
             Modifier.clip(heartShape).drawBehind { drawRect(p.tone.value) })
         else if (!live) Box(
             Modifier.size(Kit.sizes(false).icon).clip(heartShape).drawBehind { drawRect(p.tone.value) }.focusRing(heartShape)
@@ -702,6 +714,8 @@ private fun SleeveControls(snap: PlayerSnap, p: SleevePalette, modifier: Modifie
     val app = LocalApp.current
     // shuffle | previous | play | next | repeat, big (owner, 26 Nov: car mode's feel), play the biggest.
     // NowPlayingFit says big or a step down; only a very narrow screen shrinks them further, gaps too, so the three always fit
+    // a live station has its own order and only goes forwards; Next asks the others (owner, 1v1)
+    val onStation = app.stations.on
     BoxWithConstraints(modifier.fillMaxWidth().widthIn(max = 520.dp)) {
         // fixed sizes from design/tokens.json, the web's too (owner, 29 Nov: the phone's shuffle was a stretched bar, the web's a square: "ONE APP");
         // only a screen too narrow for the five shrinks them all together
@@ -719,12 +733,12 @@ private fun SleeveControls(snap: PlayerSnap, p: SleevePalette, modifier: Modifie
             else base
         val k = if (tall > 1f || fill > 1.01f) 1f else kw
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(ts.toggleW * k, ts.toggleH * k)) { SleeveToggleFill(Glyph.SHUFFLE, if (snap.shuffle) "Shuffle on" else "Shuffle off", snap.shuffle, p, ts.toggleH.value * k, ts.icon) { app.shuffleTap() } }
-            SleevePillButton(Glyph.PREV, "Previous", p, sized = ts, k = k) { app.player.prev() }
+            Box(Modifier.size(ts.toggleW * k, ts.toggleH * k)) { SleeveToggleFill(Glyph.SHUFFLE, if (snap.shuffle) "Shuffle on" else "Shuffle off", snap.shuffle && !onStation, p, ts.toggleH.value * k, ts.icon) { app.shuffleTap() } }
+            Box(if (onStation) Modifier.graphicsLayer { alpha = .4f } else Modifier) { SleevePillButton(Glyph.PREV, "Previous", p, sized = ts, k = k) { app.player.prev() } }
             SleevePlay(snap.playing, p, focus = true, sized = ts, k = k) { app.player.toggle() }
-            SleevePillButton(Glyph.NEXT, "Next", p, sized = ts, k = k) { app.player.next() }
+            SleevePillButton(Glyph.NEXT, if (onStation) "Ask to skip" else "Next", p, sized = ts, k = k) { app.player.next() }
             Box(Modifier.size(ts.toggleW * k, ts.toggleH * k)) {
-                SleeveToggleFill(if (snap.repeat == RepeatCycle.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, RepeatCycle.label(snap.repeat), snap.repeat != RepeatCycle.OFF, p, ts.toggleH.value * k, ts.icon) { repeatTap(app) }
+                SleeveToggleFill(if (snap.repeat == RepeatCycle.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, RepeatCycle.label(snap.repeat), snap.repeat != RepeatCycle.OFF && !onStation, p, ts.toggleH.value * k, ts.icon) { repeatTap(app) }
             }
         }
     }
@@ -740,10 +754,10 @@ private fun SleeveTimeRow(snap: PlayerSnap, p: SleevePalette, modifier: Modifier
     // layout B (1g-2): Shuffle and Repeat are in the slot row, so the time or the seek line has the whole width (it was squashed between them)
     if (!toggles) { Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { middle() }; return }
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        SleeveToggle(Glyph.SHUFFLE, if (snap.shuffle) "Shuffle on" else "Shuffle off", snap.shuffle, p) { app.shuffleTap() }
+        SleeveToggle(Glyph.SHUFFLE, if (snap.shuffle) "Shuffle on" else "Shuffle off", snap.shuffle && !app.stations.on, p) { app.shuffleTap() }
         Box(Modifier.weight(1f).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) { middle() }
         // off, all (the queue starts again at its end, Autoplay adds nothing), one; a short note says which, as the glyph alone did not
-        SleeveToggle(if (snap.repeat == RepeatCycle.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, RepeatCycle.label(snap.repeat), snap.repeat != RepeatCycle.OFF, p) { repeatTap(app) }
+        SleeveToggle(if (snap.repeat == RepeatCycle.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, RepeatCycle.label(snap.repeat), snap.repeat != RepeatCycle.OFF && !app.stations.on, p) { repeatTap(app) }
     }
 }
 
@@ -1016,7 +1030,7 @@ private fun SleeveTime(pos: State<Long>, dur: State<Long>, scrub: State<Float>) 
 @Composable
 private fun SleeveCard(id: String, snap: PlayerSnap, t: Track, p: SleevePalette, size: Modifier, nav: PlayerNav, onTab: (String) -> Unit = {}, onClose: () -> Unit) {
     val shape = RoundedCornerShape(28.dp)
-    val open = id == "lyrics"   // the lyrics sit straight on the page's ground: no box round them
+    val open = id == "lyrics" || id == "viz"   // the lyrics and the graphs sit straight on the page's ground: no box round them
     Column(if (open) size.padding(start = 8.dp, top = 4.dp) else size.clip(shape).background(Color(0x38000000)).border(1.dp, Color(0x1FF4EFE6), shape).padding(start = 16.dp, end = 8.dp, top = 8.dp)) {
         // F (owner, 15 Dec, queue 1l6): no tabs at the top, the foot buttons switch the pages ("the bottom buttons are mostly dupes") and the
         // lit one goes back to the cover; the Up next line stays under the controls as on the cover

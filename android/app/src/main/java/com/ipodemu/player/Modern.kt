@@ -362,7 +362,7 @@ object PageTypes {
     fun isTabRoot(s: Screen): Boolean = Tab.entries.any { it.root == s }
 
     fun tabFor(s: Screen): Tab = when (s) {
-        Screen.Home, Screen.Radio, is Screen.RadioStation -> Tab.HOME
+        Screen.Home, Screen.Radio, is Screen.RadioStation, Screen.Stations -> Tab.HOME
         Screen.Search, Screen.Library -> Tab.SEARCH
         Screen.Devices, Screen.Jam -> Tab.DEVICES
         Screen.Settings, Screen.Dashboard, is Screen.Legal, Screen.Offline, Screen.Account, Screen.DownloadLog, Screen.Headphones, Screen.Import -> Tab.SETTINGS

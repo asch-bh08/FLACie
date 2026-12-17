@@ -48,7 +48,7 @@ class CarTextTest {
     @Test fun aStationLineSaysWhereItIsFromAndItsGenre() {
         assertEquals("United Kingdom · Pop", CarText.stationLine("United Kingdom", listOf("pop", "top 40")))
         assertEquals("Hip Hop", CarText.stationLine("", listOf("hip hop")))
-        assertEquals("Live radio", CarText.stationLine("", emptyList()))
+        assertEquals("DAB radio", CarText.stationLine("", emptyList()))
     }
 
     @Test fun aMixIsNamedLikeThePhonesRadioPage() {
@@ -59,8 +59,8 @@ class CarTextTest {
     // live radio in the car: the song on air and the station, never "Live radio · FLACie"
     @Test fun theLiveLineIsTheSongsArtistAndTheStation() {
         assertEquals("Blur · Capital", CarText.liveLine("Blur", "Capital"))
-        assertEquals("Live radio · Capital", CarText.liveLine("", "Capital"))
-        assertEquals("Live radio · Capital", CarText.liveLine(null, "Capital"))
+        assertEquals("DAB radio · Capital", CarText.liveLine("", "Capital"))
+        assertEquals("DAB radio · Capital", CarText.liveLine(null, "Capital"))
     }
 
     @Test fun aWebCoverGetsAnAddressWithNoSlashesAndComesBack() {

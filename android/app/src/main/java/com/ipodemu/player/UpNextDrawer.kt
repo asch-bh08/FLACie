@@ -126,6 +126,20 @@ fun QueuePanel(snap: PlayerSnap, modifier: Modifier = Modifier) {
     // the song playing and what is next come first; the played songs are at the end, the latest first (owner, 10 Dec: "make the now playing and
     // next more relevant, not what's been played; still keep what's been played")
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    // your song over a station's adverts: the way back first, then the other stations (the web's the same; owner, 17 Dec, 1y0)
+    val off = snap.breakOn
+    if (cur != null && off != null) {
+        val others = next.filter { com.ipodemu.library.LiveRadio.isLive(it.second) && it.second.path != off.path }
+        LazyColumn(modifier.clip(RoundedCornerShape(18.dp)).background(Color(0x14FFFFFF)), state = listState, contentPadding = PaddingValues(12.dp)) {
+            item { KitTxt("Your song during the adverts", KitStyle.SMALL, ipod = 12f, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp), color = sc.onBgDim) }
+            item { DrawerRow(cur, current = true, onClick = {}) }
+            item { KitTxt("Then back to", KitStyle.SMALL, ipod = 12f, modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 6.dp), color = sc.onBgDim) }
+            item { StationQueueRow(off, false, if (snap.breakEnding) "Ad break over: its music is back" else "Ad break: when its music is back") { app.player.backToRadio() } }
+            if (others.isNotEmpty()) item { KitTxt("Radio stations · ${others.size}", KitStyle.SMALL, ipod = 12f, modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 6.dp), color = sc.onBgDim) }
+            items(others, key = { "br-" + it.second.path }) { p -> StationQueueRow(p.second, false, p.second.artist.removePrefix("DAB radio · ")) { app.player.skipTo(p.first) } }
+        }
+        return
+    }
     // live radio: Up next is a list of stations, made for them (owner, 13 Dec: "make it say radio stations and look like it's made for them")
     if (cur != null && com.ipodemu.library.LiveRadio.isLive(cur)) {
         LazyColumn(modifier.clip(RoundedCornerShape(18.dp)).background(Color(0x14FFFFFF)), state = listState, contentPadding = PaddingValues(12.dp)) {
@@ -136,7 +150,7 @@ fun QueuePanel(snap: PlayerSnap, modifier: Modifier = Modifier) {
             }
             if (next.isEmpty()) item { KitTxt("More stations are on the Radio page.", KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(4.dp), color = sc.onBgDim) }
             else item { KitTxt("Radio stations · ${next.size}", KitStyle.SMALL, ipod = 12f, modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 6.dp), color = sc.onBgDim) }
-            items(next, key = { "st-" + it.second.path }) { p -> StationQueueRow(p.second, false, p.second.artist.removePrefix("Live radio · ") + (if (p.second.genre.isNotEmpty()) " · " + p.second.genre else "")) { app.player.skipTo(p.first) } }
+            items(next, key = { "st-" + it.second.path }) { p -> StationQueueRow(p.second, false, p.second.artist.removePrefix("DAB radio · ") + (if (p.second.genre.isNotEmpty()) " · " + p.second.genre else "")) { app.player.skipTo(p.first) } }
         }
         return
     }

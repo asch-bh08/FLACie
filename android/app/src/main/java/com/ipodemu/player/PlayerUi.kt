@@ -250,7 +250,9 @@ data class PlayerSnap(val track: Track?, val playing: Boolean, val shuffle: Bool
                       /** [PlayerController.plays]: a new pick brings a closed mini bar back. */
                       val plays: Int = 0,
                       /** The line now: weak or none is shown on Now Playing and the mini bar ([SignalLine]). */
-                      val signal: com.ipodemu.playback.SignalState = com.ipodemu.playback.SignalState.ONLINE)
+                      val signal: com.ipodemu.playback.SignalState = com.ipodemu.playback.SignalState.ONLINE,
+                      /** The station whose adverts the playing song covers ([PlayerController.breakOn]), whether its music is back, and the station heard while still on adverts. */
+                      val breakOn: Track? = null, val breakEnding: Boolean = false, val advertsOn: Track? = null)
 
 @Composable
 fun rememberSnap(player: PlayerController, prefs: Prefs): PlayerSnap {
@@ -262,7 +264,7 @@ fun rememberSnap(player: PlayerController, prefs: Prefs): PlayerSnap {
     val cur = player.current
     val shown = if (cur != null && com.ipodemu.library.LiveRadio.isLive(cur) && player.onAirPath == cur.path) com.ipodemu.library.LiveRadio.display(cur, player.onAir) { ti, ar -> lib.findSong(ti, ar) } else cur
     return PlayerSnap(shown, player.wantsToPlay, prefs.shuffle, prefs.repeat, player.queueIndex, player.queue.size, player.queueRev, player.speed, player.sleepMode,
-        if (player.djAvailable) player.djOn else null, player.djCaption, player.plays, player.signal())
+        if (player.djAvailable) player.djOn else null, player.djCaption, player.plays, player.signal(), player.breakOn, player.breakEnding, player.advertsOn)
 }
 
 @Composable
@@ -680,7 +682,7 @@ fun TrackRow(
                 // on the phone for listening without signal (a dim mark while it is still on its way)
                 DownloadedMark(t.path, 15.dp)
                 // the heart and the small rounded "+" on every row, as the web's (owner, 12 Dec, 0r: mark, time, heart, +, ⋯)
-                if (!LocalNoHearts.current && showMenu) Box(Modifier.size(tapDp).clip(CircleShape).semantics { contentDescription = if (fav) "Remove from favourites" else "Add to favourites" }
+                if (!LocalNoHearts.current && showMenu) Box(Modifier.size(tapDp).clip(CircleShape).semantics { contentDescription = if (fav) "Remove from liked songs" else "Add to liked songs" }
                     .clickable { app.userData.toggleFavorite(t) }, contentAlignment = Alignment.Center) {
                     GlyphIcon(if (fav) Glyph.HEART_FILLED else Glyph.HEART, Modifier.size(iconDp), if (fav) sc.accent else rowDim())
                 } else if (fav && !LocalNoHearts.current) GlyphIcon(Glyph.HEART_FILLED, Modifier.size(18.dp), sc.accent)
@@ -765,7 +767,7 @@ private fun SourceBadge(source: com.ipodemu.library.TrackSource, compact: Boolea
 
 private fun swipeAction(code: Int, app: App, t: Track, fav: Boolean, ctx: android.content.Context): SwipeAction? = when (code) {
     1 -> SwipeAction("Play next", Glyph.QUEUE, { Color(0xFF2A5FB0) }) { app.player.addNext(t); android.widget.Toast.makeText(ctx, "“${t.title}” plays next", android.widget.Toast.LENGTH_SHORT).show() }
-    2 -> SwipeAction(if (fav) "Remove from favourites" else "Add to favourites", if (fav) Glyph.CLOSE else Glyph.HEART_FILLED, { Color(0xFFD9427A) }) { app.userData.toggleFavorite(t) }
+    2 -> SwipeAction(if (fav) "Remove from liked songs" else "Add to liked songs", if (fav) Glyph.CLOSE else Glyph.HEART_FILLED, { Color(0xFFD9427A) }) { app.userData.toggleFavorite(t) }
     3 -> SwipeAction("Add to queue", Glyph.PLUS, { Color(0xFF2A5FB0) }) { app.player.addToQueue(t); android.widget.Toast.makeText(ctx, "Added “${t.title}” to the queue", android.widget.Toast.LENGTH_SHORT).show() }
     else -> null
 }
@@ -778,7 +780,7 @@ fun openTrackSheet(app: App, nav: PlayerNav, t: Track, extra: List<SheetItem> = 
     tiles += SheetItem("Play next", Glyph.NEXT) { app.player.addNext(t); app.ui.say("“${t.title}” plays next") }
     tiles += SheetItem("Add to queue", Glyph.QUEUE) { app.player.addToQueue(t); app.ui.say("Added “${t.title}” to the queue") }
     val items = ArrayList<SheetItem>()
-    tiles += SheetItem(if (ud.isFavorite(t)) "Remove from favourites" else "Add to favourites", if (ud.isFavorite(t)) Glyph.HEART_FILLED else Glyph.HEART, selected = ud.isFavorite(t)) { val was = ud.isFavorite(t); ud.toggleFavorite(t); app.ui.say(if (was) "Removed “${t.title}” from favourites" else "Added “${t.title}” to favourites") }
+    tiles += SheetItem(if (ud.isFavorite(t)) "Remove from liked songs" else "Add to liked songs", if (ud.isFavorite(t)) Glyph.HEART_FILLED else Glyph.HEART, selected = ud.isFavorite(t)) { val was = ud.isFavorite(t); ud.toggleFavorite(t); app.ui.say(if (was) "Removed “${t.title}” from liked songs" else "Added “${t.title}” to liked songs") }
     tiles += SheetItem("Add to playlist…", Glyph.PLUS) { nav.sheet = playlistPicker(app, nav, t) }
     // under the web's labels (GO TO, SHARE AND SAVE, FOR YOU AND THE DJ, MORE), so the long list reads in parts
     val G = SongMenuGroups
@@ -1171,14 +1173,14 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
                         items(mine.size, key = { "mine-" + mine[it].id }) { i ->
                             PopularStationCard(mine[i], snap, Modifier.width(140.dp)) {
                                 val url = if (com.ipodemu.library.FlacieWebClient(app.prefs).available) app.prefs.flacieWebUrl else ""
-                                app.player.play(mine.map { com.ipodemu.library.LiveRadio.asTrack(it, url) }, i, context = "Live radio")
+                                app.player.play(mine.map { com.ipodemu.library.LiveRadio.asTrack(it, url) }, i, context = "DAB radio")
                             }
                         }
                         items(seeds.size, key = { "radio-" + seeds[it].first }) { i ->
                             val (q, name, _) = seeds[i]
                             RadioCover(name, Modifier.width(140.dp).clip(RoundedCornerShape(16.dp)).semantics { contentDescription = name }.clickable { nav.push(Screen.RadioStation(q)) }, covers = rememberStationCovers(q))
                         }
-                        item(key = "radio-live") { RadioCover("Live radio", Modifier.width(140.dp).clip(RoundedCornerShape(16.dp)).semantics { contentDescription = "Live radio" }.clickable { nav.push(Screen.Radio) }) }
+                        item(key = "radio-live") { RadioCover("DAB radio", Modifier.width(140.dp).clip(RoundedCornerShape(16.dp)).semantics { contentDescription = "DAB radio" }.clickable { nav.push(Screen.Radio) }) }
                     }
                 }
             }
@@ -1186,7 +1188,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
             if (modern) item {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).entranceRise(entrance, 1), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for ((label, glyph, go) in listOfNotNull<Triple<String, Glyph, () -> Unit>>(
-                        Triple("Favourites", Glyph.HEART) { nav.push(Screen.Detail(DetailKind.FAVORITES)) },
+                        Triple("Liked songs", Glyph.HEART) { nav.push(Screen.Detail(DetailKind.FAVORITES)) },
                         Triple("Recent", Glyph.CLOCK) { nav.push(Screen.Detail(DetailKind.RECENT)) },
                         if (app.ui.isAdmin) Triple("Offline music", Glyph.DOWNLOADED) { nav.push(Screen.Downloads) } else null,   // admins only (0v)
                         // car mode one tap from Home (owner, 12 Nov: "easy on/off")
@@ -1201,7 +1203,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
                     GlossPill("Shuffle All", { val s = lib.songs(); if (s.isNotEmpty()) { app.player.shuffleAll(s) } }, icon = Glyph.SHUFFLE, height = 32.dp)
                     // shuffles what is queued after the song playing; off puts the queue back in order (Shuffle All starts a new shuffled queue)
                     GlossPill(if (snap.shuffle) "Shuffle on" else "Shuffle off", { app.shuffleTap() }, icon = Glyph.SHUFFLE, height = 32.dp, primary = snap.shuffle)
-                    GlossPill("Favourites", { nav.push(Screen.Detail(DetailKind.FAVORITES)) }, icon = Glyph.HEART, height = 32.dp)
+                    GlossPill("Liked songs", { nav.push(Screen.Detail(DetailKind.FAVORITES)) }, icon = Glyph.HEART, height = 32.dp)
                     GlossPill("Recent", { nav.push(Screen.Detail(DetailKind.RECENT)) }, icon = Glyph.CLOCK, height = 32.dp)
                     if (app.ui.isAdmin) GlossPill("Offline music", { nav.push(Screen.Downloads) }, icon = Glyph.DOWNLOADED, height = 32.dp)   // admins only (0v)
                     GlossPill("Recently added", { nav.push(Screen.Detail(DetailKind.DOWNLOADS)) }, icon = Glyph.PLUS, height = 32.dp)
@@ -2038,7 +2040,7 @@ private fun PlaylistsGrid(nav: PlayerNav) {
             verticalArrangement = Arrangement.spacedBy(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             item(key = "new", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { Box(Modifier.entranceRise(entrance, 0)) { NewPlaylistTile() } }
             item(key = "favs") {
-                PlaylistCard("Favourites", songCount(ud.favorites.size), null, Modifier.entranceRise(entrance, 1), heart = true) { nav.push(Screen.Detail(DetailKind.FAVORITES)) }
+                PlaylistCard("Liked songs", songCount(ud.favorites.size), null, Modifier.entranceRise(entrance, 1), heart = true) { nav.push(Screen.Detail(DetailKind.FAVORITES)) }
             }
             // none of the person's own yet: the web's words (Playlists.razor's EmptyState)
             if (shownPlaylists(app).isEmpty() && shownFolderPlaylists(app).isEmpty()) item(key = "empty", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
@@ -2080,7 +2082,7 @@ private fun PlaylistsList(nav: PlayerNav) {
             val favs = ud.favorites.size
             IpodRow({ nav.push(Screen.Detail(DetailKind.FAVORITES)) }, height = 56.dp, leading = { IconTile(Glyph.HEART_FILLED, size = 44.dp, tint = Color(0xFFE5486B)) },
                 trailing = { CountChevron(favs) }) { hi ->
-                KitTxt("Favourites", KitStyle.BODY, ipod = 17f, color = if (hi) Color.White else sc.onBg, weight = FontWeight.Medium)
+                KitTxt("Liked songs", KitStyle.BODY, ipod = 17f, color = if (hi) Color.White else sc.onBg, weight = FontWeight.Medium)
             }
         }
         items(shownPlaylists(app), key = { it.id }) { p ->
@@ -2180,7 +2182,7 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
         DetailKind.GENRE -> lib.genres().firstOrNull { it.name == d.id }?.let { title = it.name; tracks = it.tracks; art = it.artKey }
         DetailKind.FOLDER -> lib.playlists().firstOrNull { it.name == d.id }?.let { title = it.name; tracks = it.tracks; art = it.artKey }
         DetailKind.USER -> ud.playlists.firstOrNull { it.id == d.id }?.let { title = it.name; tracks = userSongs.first; art = tracks.firstNotNullOfOrNull { t -> t.artKey }; userId = it.id }
-        DetailKind.FAVORITES -> { title = "Favourites"; tracks = ud.favorites.mapNotNull { lib.resolve(it, ud.meta[it]) }.distinctBy { it.path }; art = tracks.firstNotNullOfOrNull { it.artKey } }
+        DetailKind.FAVORITES -> { title = "Liked songs"; tracks = ud.favorites.mapNotNull { lib.resolve(it, ud.meta[it]) }.distinctBy { it.path }; art = tracks.firstNotNullOfOrNull { it.artKey } }
         DetailKind.RECENT -> { title = "Recently Played"; tracks = ud.recents.mapNotNull { by[it] ?: lib.resolve(it, ud.meta[it]) }; art = tracks.firstNotNullOfOrNull { it.artKey } }
         DetailKind.DOWNLOADS -> { title = "Recently Added"; tracks = recentDownloads(app); art = tracks.firstNotNullOfOrNull { it.artKey } }
         DetailKind.MIX -> mix?.let { title = it.title; subtitle = it.subtitle; tracks = it.tracks; art = it.artKey }
@@ -2189,7 +2191,7 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
     // the small mono label over the serif title (design I), saying what kind of page this is
     val kindLabel = when (d.kind) {
         DetailKind.ALBUM -> "Album"; DetailKind.ARTIST -> "Artist"; DetailKind.GENRE -> "Genre"; DetailKind.FOLDER, DetailKind.USER -> "Playlist"
-        DetailKind.FAVORITES -> "Your favourites"; DetailKind.RECENT -> "History"; DetailKind.DOWNLOADS -> "New in your library"; DetailKind.MIX -> "Mix"
+        DetailKind.FAVORITES -> "Your liked songs"; DetailKind.RECENT -> "History"; DetailKind.DOWNLOADS -> "New in your library"; DetailKind.MIX -> "Mix"
     }
     val total = tracks.sumOf { it.durationMs }
     // the web's facts line: the year (an album's), how many songs, how long, and the file formats in it ("2020 · 8 songs · 16 min · FLAC / MP3")
@@ -2251,7 +2253,7 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
             // the web's words and buttons (parity list 1j: the phone's were one flat line)
             val songsPage = { nav.push(Screen.Lib(LibKind.SONGS)) }
             Box(Modifier.weight(1f).fillMaxWidth()) { when (d.kind) {
-                DetailKind.FAVORITES -> EmptyState("No favourites yet.", glyph = Glyph.HEART, detail = "Tap the heart beside any song and it waits for you here.", action = "Browse songs", onAction = songsPage)
+                DetailKind.FAVORITES -> EmptyState("No liked songs yet.", glyph = Glyph.HEART, detail = "Tap the heart beside any song and it waits for you here.", action = "Browse songs", onAction = songsPage)
                 DetailKind.RECENT -> EmptyState("Nothing played yet.", detail = "Songs you play show up here.", action = "Browse songs", onAction = songsPage)
                 DetailKind.DOWNLOADS -> EmptyState("Nothing new yet.", detail = "Search for something you don't have and it shows up here once it's in your library.", action = "Search", onAction = { nav.push(Screen.Search) })
                 DetailKind.ARTIST -> EmptyState("This artist isn't in your library.", action = "All artists", onAction = { nav.push(Screen.Lib(LibKind.ARTISTS)) })
@@ -2341,10 +2343,10 @@ private fun DetailFullPage(
         }
         // favourites: Clear all, asked first, with Undo, as the old page and the web's ✕ (1b7: favourites as the new playlist page)
         if (kind == DetailKind.FAVORITES && tracks.isNotEmpty()) add(PageAction("Clear all", Glyph.CLOSE) {
-            nav.sheet = SheetSpec("Clear all favourites?", "${tracks.size} songs. Every device you're signed in on follows.", listOf(
+            nav.sheet = SheetSpec("Clear all liked songs?", "${tracks.size} songs. Every device you're signed in on follows.", listOf(
                 SheetItem("Clear all", Glyph.CLOSE) {
                     val was = app.userData.clearFavorites()
-                    app.ui.say("Cleared ${was.size} favourites", "Undo") { app.userData.restoreFavorites(was) }
+                    app.ui.say("Cleared ${was.size} liked songs", "Undo") { app.userData.restoreFavorites(was) }
                 },
                 SheetItem("Keep them", Glyph.CHECK) { },
             ))
@@ -2627,14 +2629,14 @@ private fun DetailHeader(art: String?, title: String, line1: String, line2: Stri
     // an album or a playlist can be kept on the phone as a whole; a playlist then also keeps itself up to date
     if ((kind == "Album" && !LocalStyle.current.modern || kind == "Playlist") && tracks.isNotEmpty()) KeepOfflineChip(tracks, nav, if (kind == "Playlist") (playlistId ?: "folder:$title") else null, title)
     // Favourites: Clear all, asked first, with Undo (other devices follow: each removal is recorded)
-    if (kind == "Your favourites" && tracks.isNotEmpty()) {
+    if (kind == "Your liked songs" && tracks.isNotEmpty()) {
         val app = LocalApp.current
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DesignChip("Clear all", false, {
-                nav.sheet = SheetSpec("Clear all favourites?", "${tracks.size} songs. Every device you're signed in on follows.", listOf(
+                nav.sheet = SheetSpec("Clear all liked songs?", "${tracks.size} songs. Every device you're signed in on follows.", listOf(
                     SheetItem("Clear all", Glyph.CLOSE) {
                         val was = app.userData.clearFavorites()
-                        app.ui.say("Cleared ${was.size} favourites", "Undo") { app.userData.restoreFavorites(was) }
+                        app.ui.say("Cleared ${was.size} liked songs", "Undo") { app.userData.restoreFavorites(was) }
                     },
                     SheetItem("Keep them", Glyph.CHECK) { },
                 ))
@@ -2737,7 +2739,7 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PlTool("Shuffle") { IconMain(Glyph.SHUFFLE, "Shuffle", toolBg, toolFg, { app.player.play(tracks, tracks.indices.random(), true, title, djKey) }, it) }
                     // Favourites gets Share too (13 Dec plan D2, as the web)
-                    if (isList || kind == "Your favourites") PlTool("Share") { IconMain(Glyph.SHARE, "Share", toolBg, toolFg, { shareSongs(app, if (isList) "playlist" else "songs", title, tracks) }, it) }
+                    if (isList || kind == "Your liked songs") PlTool("Share") { IconMain(Glyph.SHARE, "Share", toolBg, toolFg, { shareSongs(app, if (isList) "playlist" else "songs", title, tracks) }, it) }
                     if (kind == "Playlist" && playlistId != null) PlTool("Edit") { IconMain(Glyph.PENCIL, "Edit", toolBg, toolFg, { nav.push(Screen.EditPlaylist(playlistId)) }, it) }
                     // the download options behind ⋯ as "Keep on this phone" (13 Dec plan D2: one ⋯ menu, as the web's)
                     if (isList) PlTool("More") { IconMain(Glyph.MORE, "More", toolBg, toolFg, { nav.sheet = SheetSpec(title, "Playlist", listOfNotNull(
@@ -2801,15 +2803,15 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
             if (playlistId != null && !(kind == "Playlist" && tracks.isNotEmpty())) ToolSlot("More", Glyph.MORE, { nav.sheet = playlistMoreSheet(app, nav, title, playlistId, tracks, withShare = false) }, Modifier.weight(1f))
             // Favourites: Clear all, asked first, with Undo (other devices follow: each removal is recorded)
             // a quiet word, apart from the icons (owner, 30 Nov: Clear all looked like one of them); still asks first
-            if (kind == "Your favourites" && tracks.isNotEmpty()) Box(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(8.dp)).clickable {
-                nav.sheet = SheetSpec("Clear all favourites?", "${tracks.size} songs. Every device you're signed in on follows.", listOf(
+            if (kind == "Your liked songs" && tracks.isNotEmpty()) Box(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(8.dp)).clickable {
+                nav.sheet = SheetSpec("Clear all liked songs?", "${tracks.size} songs. Every device you're signed in on follows.", listOf(
                     SheetItem("Clear all", Glyph.CLOSE) {
                         val was = app.userData.clearFavorites()
-                        app.ui.say("Cleared ${was.size} favourites", "Undo") { app.userData.restoreFavorites(was) }
+                        app.ui.say("Cleared ${was.size} liked songs", "Undo") { app.userData.restoreFavorites(was) }
                     },
                     SheetItem("Keep them", Glyph.CHECK) { },
                 ))
-            }.semantics { contentDescription = "Clear all favourites" }.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+            }.semantics { contentDescription = "Clear all liked songs" }.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
                 KitTxt("Clear all", KitStyle.SMALL, ipod = 13f, color = LocalScheme.current.onBgDim)
             }
         }
@@ -3349,7 +3351,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                                 PopularStationCard(stationHits[i], snap, Modifier.width(140.dp)) {
                                     searchFocus.clearFocus()
                                     val url = if (com.ipodemu.library.FlacieWebClient(app.prefs).available) app.prefs.flacieWebUrl else ""
-                                    app.player.play(stationHits.map { com.ipodemu.library.LiveRadio.asTrack(it, url) }, i, context = "Live radio")
+                                    app.player.play(stationHits.map { com.ipodemu.library.LiveRadio.asTrack(it, url) }, i, context = "DAB radio")
                                 }
                             }
                         }
@@ -3763,7 +3765,7 @@ internal fun catalogSongSheet(app: App, nav: PlayerNav, artist: String, title: S
     val stub = app.library.findSong(title, artist) ?: Track(path = "catalog:" + com.ipodemu.library.matchKey(title, artist), title = title, artist = artist, album = album,
         albumArtist = artist, genre = "", trackNo = 0, discNo = 0, durationMs = durationMs, year = 0, isMusic = true, artKey = null, mtime = 0, size = 0, source = com.ipodemu.library.TrackSource.JELLYFIN)
     // the library row's options here too (owner, 13 Dec, 1d3)
-    items += SheetItem(if (app.userData.isFavorite(stub)) "Remove from favourites" else "Add to favourites", Glyph.HEART, tile = true) { heartCatalog(app, artist, title, album, durationMs) }
+    items += SheetItem(if (app.userData.isFavorite(stub)) "Remove from liked songs" else "Add to liked songs", Glyph.HEART, tile = true) { heartCatalog(app, artist, title, album, durationMs) }
     items += SheetItem("Add to playlist…", Glyph.PLUS, tile = true) { addCatalogTo(app, nav, artist, title, album, durationMs) }
     // (no Download: a tap plays it and saves it as it plays; owner, 10 Dec night)
     if (app.ui.isAdmin && app.prefs.slskdUrl.isNotBlank() && app.prefs.slskdApiKey.isNotBlank() && app.prefs.fileMoverUrl.isNotBlank()) items += SheetItem("✦ Hi-Res version…", Glyph.DOWN) {
@@ -3820,7 +3822,7 @@ internal fun WebRow(title: String, subtitle: String, imageUrl: String?, owned: T
                 // the one sign a tapped song is still being found: a small ring where Play is (owner, 10 Dec night)
                 busy -> Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { TinySpin(Modifier.size(18.dp).semantics { contentDescription = "Starting $title" }, sc.accent) }
                 else -> Row(Modifier.onFingerDown(onPress), horizontalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (!compact && onHeart != null) IconAction(if (hearted) Glyph.HEART_FILLED else Glyph.HEART, if (hearted) "Remove from favourites" else "Add to favourites", onHeart, tint = if (hearted) sc.accent else sc.onBgDim, size = 40.dp)
+                    if (!compact && onHeart != null) IconAction(if (hearted) Glyph.HEART_FILLED else Glyph.HEART, if (hearted) "Remove from liked songs" else "Add to liked songs", onHeart, tint = if (hearted) sc.accent else sc.onBgDim, size = 40.dp)
                     if (!compact && onAdd != null) IconAction(Glyph.PLUS, "Add $title to a playlist", onAdd, tint = sc.onBgDim, size = 40.dp)
                     if (onHiRes != null) IconAction(Glyph.MORE, "More options for $title", onHiRes, size = 44.dp)
                     if (compact) IconAction(Glyph.PLAY, "Play $title", onDownload, tint = sc.accent)
@@ -4356,7 +4358,7 @@ private fun SearchIdle(nav: PlayerNav) {
         }
         SectionHeader("Jump to")
         androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            GlossPill("Favourites", { nav.push(Screen.Detail(DetailKind.FAVORITES)) }, icon = Glyph.HEART, height = 36.dp)
+            GlossPill("Liked songs", { nav.push(Screen.Detail(DetailKind.FAVORITES)) }, icon = Glyph.HEART, height = 36.dp)
             GlossPill("Recent", { nav.push(Screen.Detail(DetailKind.RECENT)) }, icon = Glyph.CLOCK, height = 36.dp)
             if (app.ui.isAdmin) GlossPill("Offline music", { nav.push(Screen.Downloads) }, icon = Glyph.DOWNLOADED, height = 36.dp)   // admins only (0v)
             GlossPill("Recently added", { nav.push(Screen.Detail(DetailKind.DOWNLOADS)) }, icon = Glyph.PLUS, height = 36.dp)

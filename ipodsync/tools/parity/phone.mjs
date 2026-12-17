@@ -181,7 +181,7 @@ const steps = {
   artist: async () => { await lib(/^Artists$/); await tapRe(/^Artist \d+$/, 0.25); },
   playlist: () => lib(/Late Night Drive/),
   'playlist-edit': async () => { await lib(/Late Night Drive/); await tapRe(/^Edit$/, 0.1); },
-  favourites: () => lib(/^Favourites/),
+  favourites: () => lib(/^(Liked songs|Favourites)/),
   downloads: () => lib(/^Offline/),
   // the owner's crash (14 Dec, 1f0): Radio's search, then tap a station; the crash log goes to radio-crash.txt next to the shots
   'radio-search': async () => {

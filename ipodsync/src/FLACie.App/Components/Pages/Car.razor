@@ -44,7 +44,7 @@
         @if (t is not null)
         {
             var fav = Session.IsFavorite(t);
-            <button type="button" class="car-btn small @(fav ? "on" : "")" @onclick="() => { Toast.Hearted(Session, t, SaveProfile); }" aria-label="@(fav ? "Remove from favourites" : "Add to favourites")" title="@(fav ? "Remove from favourites" : "Add to favourites")"><Icon Name="@(fav ? "heart-fill" : "heart")" Size="30" /></button>
+            <button type="button" class="car-btn small @(fav ? "on" : "")" @onclick="() => { Toast.Hearted(Session, t, SaveProfile); }" aria-label="@(fav ? "Remove from liked songs" : "Add to liked songs")" title="@(fav ? "Remove from liked songs" : "Add to liked songs")"><Icon Name="@(fav ? "heart-fill" : "heart")" Size="30" /></button>
         }
         @if (Player.Dj is not null)
         {

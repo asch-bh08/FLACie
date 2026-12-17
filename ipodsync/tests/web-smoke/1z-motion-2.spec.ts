@@ -42,7 +42,8 @@ async function openAlbum(page: Page) {
 }
 const go = async (page: Page, href: string) => { await page.evaluate((h) => (window as any).Blazor.navigateTo(h), href); await page.waitForURL((u) => u.pathname + u.search === href || decodeURIComponent(u.pathname) === decodeURIComponent(href)); };
 
-for (const href of ['/albums', '/artist/Hires%20Lab', '/settings', '/library']) {
+// (a page with a big cover, an artist's say, lands its name, buttons and songs instead: 1z-moves)
+for (const href of ['/albums', '/settings', '/library']) {
   test(`opening ${href}: its parts arrive one after another and settle with nothing left moved`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await signIn(page);
@@ -150,7 +151,7 @@ test('liking a song bursts out of its heart', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
   await openAlbum(page);
-  const heart = page.locator('.tracks [aria-label="Add to favourites"]').first();
+  const heart = page.locator('.tracks [aria-label="Add to liked songs"]').first();
   await expect(heart).toBeVisible();
   const seen = page.evaluate(() => new Promise<boolean>((res) => { const mo = new MutationObserver(() => { if (document.querySelector('.m-burst')) { mo.disconnect(); res(true); } }); mo.observe(document.body, { childList: true }); setTimeout(() => res(false), 4000); }));
   await heart.click();
@@ -158,7 +159,7 @@ test('liking a song bursts out of its heart', async ({ page }) => {
   await page.waitForTimeout(800);
   await expect(page.locator('.m-burst')).toHaveCount(0);
   // (un-liked again, so the account is as it was)
-  await page.locator('.tracks [aria-label="Remove from favourites"]').first().click();
+  await page.locator('.tracks [aria-label="Remove from liked songs"]').first().click();
 });
 
 test('with Animations off: no page arrives moving, menu items are instant, the Download button just changes', async ({ page }) => {

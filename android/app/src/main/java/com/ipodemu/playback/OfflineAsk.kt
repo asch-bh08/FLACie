@@ -79,11 +79,11 @@ object OfflineAsk {
         // the favourites, everything, the downloads
         if (favourites.matches(s)) {
             val f = can(lib.favourites())
-            return if (f.isEmpty()) said(DjAskDo.NONE, if (offline) "No signal, and none of your favourites are downloaded." else "I couldn't reach the server, and you have no favourites on this phone.")
-            else play(localFirst(f.shuffled()), "Favourites", true, when {
-                offline -> "No signal: shuffling your favourites from your downloads."
-                weak -> "Weak signal: shuffling your favourites, downloaded ones first."
-                else -> "I couldn't reach the server: shuffling your favourites." })
+            return if (f.isEmpty()) said(DjAskDo.NONE, if (offline) "No signal, and none of your liked songs are downloaded." else "I couldn't reach the server, and you have no liked songs on this phone.")
+            else play(localFirst(f.shuffled()), "Liked songs", true, when {
+                offline -> "No signal: shuffling your liked songs from your downloads."
+                weak -> "Weak signal: shuffling your liked songs, downloaded ones first."
+                else -> "I couldn't reach the server: shuffling your liked songs." })
         }
         if (downloads.matches(s) || (shuffle && s.isEmpty()) || everything.matches(s)) {
             val list = if (downloads.matches(s)) all.filter { lib.isDownloaded(it.path) } else pool

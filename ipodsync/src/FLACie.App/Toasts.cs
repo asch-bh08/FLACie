@@ -45,7 +45,7 @@ public sealed class Toasts
     public void Hearted(UserSession s, Track t, Action save)
     {
         Feedback.Heart(s, t); save();
-        Show(s.IsFavorite(t) ? $"Added “{t.Title}” to favourites" : $"Removed “{t.Title}” from favourites");
+        Show(s.IsFavorite(t) ? $"Added “{t.Title}” to liked songs" : $"Removed “{t.Title}” from liked songs");
     }
 
 }

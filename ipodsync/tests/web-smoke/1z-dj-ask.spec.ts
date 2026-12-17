@@ -175,6 +175,76 @@ test.describe.serial('talk to the DJ', () => {
     expect(new URL(page.url()).searchParams.get('q')).toBe('delta hum');
   });
 
+  // owner, 17 Dec (2b6, 2b8): "create a live radio station with my favourite songs", and the DJ knows a live station, a radio station and DAB radio apart
+  test('the DJ makes a live station of the liked songs and joins it, and plays a DAB station by name', async ({ page }) => {
+    test.setTimeout(150_000);
+    await page.addInitScript(fakeRecogniser);
+    await signIn(page);
+    await live(page, '/songs');
+    const add = page.locator('.track button[aria-label="Add to liked songs"]');
+    for (let i = 0; i < 6 && await add.count(); i++) { await add.first().click(); await page.waitForTimeout(250); }
+    const mic = page.locator('.top-search [data-testid="dj-mic"]');
+    await page.evaluate(() => { (window as any).__said = 'create a live radio station called Sunday Best with my favourite songs'; });
+    await mic.click();
+    const bar = page.locator('section.player');
+    await expect(page.getByText('Sunday Best').first()).toBeVisible({ timeout: 25_000 });
+    await page.screenshot({ path: 'test-results/shots/dj-made-station.png' });
+    await live(page, '/stations');
+    await expect(page.getByRole('region', { name: 'Made by you' }).getByRole('button', { name: /^Sunday Best/ })).toBeVisible({ timeout: 25_000 });
+    await page.screenshot({ path: 'test-results/shots/dj-made-stations-page.png' });
+    await page.evaluate(() => { (window as any).__said = 'play Lab FM London on DAB'; });
+    await mic.click();
+    await expect(bar.locator('.bar-text')).toContainText('Lab FM London', { timeout: 25_000 });
+    await page.evaluate(() => { (window as any).__said = 'delete my live station Sunday Best'; });
+    await mic.click();
+    await page.waitForTimeout(2500); await live(page, '/stations');
+    await expect(page.getByRole('button', { name: /^Sunday Best/ })).toHaveCount(0);
+  });
+
+  // owner, 16 Dec (1r2) "every possible combination and feature in FLACie", reopened 17 Dec: each control said to the mic really happens on the page
+  test('the DJ works the player: sound, speed, sleep, the queue, pages, and several at once', async ({ page }) => {
+    test.setTimeout(240_000);
+    await page.addInitScript(fakeRecogniser);
+    await signIn(page);
+    await newQueue(page);
+    const toast = page.locator('.toast');
+    const say = async (text: string) => {
+      await page.evaluate((x) => { (window as any).__said = x; }, text);
+      // whichever mic is on the screen: the player's own, or the bar's
+      const mic = page.locator('.np [data-testid="dj-mic"]:visible, section.player [data-testid="dj-mic"]:visible').first();
+      await expect(mic).toBeEnabled({ timeout: 20_000 }); await mic.click(); await page.waitForTimeout(1500);
+    };
+    await say('set the volume to 40 and turn the bass up');
+    await expect(toast.filter({ hasText: 'Volume 40. More bass.' })).toBeVisible({ timeout: 15_000 });
+    expect(await page.evaluate(async () => (window as any).flacie.eqGet())).toEqual([4, 2, 0, 0, 0]);
+    await expect.poll(() => page.evaluate(async () => Math.round((await (window as any).flacie.volume(null)) * 100))).toBe(40);
+    await say("what's next");
+    await expect(toast.filter({ hasText: /Next is .+, by .+/ })).toBeVisible({ timeout: 15_000 });
+    await say('stop in an hour and show me the lyrics');
+    await expect(page.locator('.np.lyrics-tab')).toBeVisible({ timeout: 15_000 });
+    await page.screenshot({ path: 'test-results/shots/dj-control-lyrics.png' });
+    await say('show me the visualisers');
+    await expect(page.locator('.np.viz-tab')).toBeVisible({ timeout: 15_000 });
+    await say('open the equaliser');
+    await expect(page.locator('.np .eq-presets')).toBeVisible({ timeout: 15_000 });
+    await page.screenshot({ path: 'test-results/shots/dj-control-eq.png' });
+    await page.keyboard.press('Escape');
+    await say('go to my playlists');
+    await expect(page).toHaveURL(/\/playlists$/, { timeout: 15_000 });
+    await say('make a queue of my most played then make a playlist called Gone Soon');
+    await say('delete the gone soon playlist');
+    await say('like this song and rate it 4 stars');
+    await expect(toast.filter({ hasText: 'in your liked songs. 4 stars.' })).toBeVisible({ timeout: 15_000 });
+    await say('move the music to the kitchen speaker');
+    await expect(toast.filter({ hasText: /can’t see|Playing on/ })).toBeVisible({ timeout: 15_000 });
+    await say('play it at 1.5 speed');
+    await expect.poll(() => page.evaluate(() => (window as any).flacie.rate(null))).toBe(1.5);
+    await say('normal speed, turn autoplay off, clear the queue');
+    await say("what's next");
+    await expect(toast.filter({ hasText: 'Nothing’s lined up after this.' })).toBeVisible({ timeout: 15_000 });
+    await say('turn autoplay on and cancel the sleep timer');
+  });
+
   // a browser with no recogniser records instead (Brave, Firefox: /api/dj/hear); only one that can do neither has no mic
   test('no recogniser and no recorder in this browser: no mic anywhere', async ({ page }) => {
     test.setTimeout(120_000);

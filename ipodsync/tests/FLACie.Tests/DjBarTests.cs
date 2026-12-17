@@ -9,8 +9,8 @@ namespace FLACie.Tests;
 public class DjBarTests
 {
     [Theory]
-    [InlineData("play my favourite prodigy songs", "Finding your favourites…")]
-    [InlineData("Play my faves.", "Finding your favourites…")]
+    [InlineData("play my favourite prodigy songs", "Finding your liked songs…")]
+    [InlineData("Play my faves.", "Finding your liked songs…")]
     [InlineData("make a backroads playlist", "Making your playlist…")]
     [InlineData("play Firestarter", "Looking for Firestarter…")]
     [InlineData("play something chill", "Thinking…")]
@@ -28,8 +28,8 @@ public class DjBarTests
     {
         var p = new PlayerState(new Js()); var changes = 0; p.Changed += () => changes++;
         p.SetDjState(DjBarState.Listening);
-        p.SetDjState(DjBarState.Thinking, heard: "play my favourite prodigy songs", doing: "Finding your favourites…");
-        Assert.Equal(("play my favourite prodigy songs", "Finding your favourites…"), (p.DjHeard, p.DjDoing));
+        p.SetDjState(DjBarState.Thinking, heard: "play my favourite prodigy songs", doing: "Finding your liked songs…");
+        Assert.Equal(("play my favourite prodigy songs", "Finding your liked songs…"), (p.DjHeard, p.DjDoing));
         p.SetDjState(DjBarState.Downloading, doing: "Downloading Breathe…");
         Assert.Equal("play my favourite prodigy songs", p.DjHeard);                 // still what it heard
         p.SetDjState(DjBarState.None);

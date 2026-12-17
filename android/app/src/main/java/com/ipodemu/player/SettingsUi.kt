@@ -181,7 +181,7 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                         SettingRow("Download on this phone when FLACie Web can't", if (prefs.downloadOnPhone) "On" else "Off", toggle = true, desc = "FLACie Web does your downloads when it is set up and reachable. With this on, this phone downloads the song itself when it isn't") { prefs.downloadOnPhone = !prefs.downloadOnPhone }
                         SettingRow("Offline music", if (app.offline.doneCount > 0) "${com.ipodemu.library.offline.OfflineMath.songs(app.offline.doneCount)}, ${com.ipodemu.library.offline.OfflineMath.formatBytes(app.offline.usedBytes)}" else "None", chevron = true) { nav.push(Screen.Offline) }
                         // was only inside Offline music settings, where the owner couldn't find it
-                        SettingRow("Download favourites automatically", if (prefs.offlineAutoFavorites) "On" else "Off", toggle = true, desc = "Every song you heart is kept on this phone so it plays with no signal") { prefs.offlineAutoFavorites = !prefs.offlineAutoFavorites; app.offlineSyncSoon() }
+                        SettingRow("Download liked songs automatically", if (prefs.offlineAutoFavorites) "On" else "Off", toggle = true, desc = "Every song you heart is kept on this phone so it plays with no signal") { prefs.offlineAutoFavorites = !prefs.offlineAutoFavorites; app.offlineSyncSoon() }
                         SettingRow("Download quality", desc = "How small songs saved on this phone are kept: ${com.ipodemu.library.offline.OfflineQuality.of(prefs.offlineKbps).size}. Songs already saved stay as they are, even if the file on your server changes.",
                             choices = com.ipodemu.library.offline.OfflineQuality.entries.map { it.label }, picked = com.ipodemu.library.offline.OfflineQuality.of(prefs.offlineKbps).ordinal,
                             onPick = { prefs.offlineKbps = com.ipodemu.library.offline.OfflineQuality.entries[it].kbps; app.offlineSyncSoon() })
@@ -280,7 +280,7 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                         if (plumbing) SettingRow("NAS", if (lib.nasConnected) "Connected" else "Not connected", chevron = true) { ui.nasSetupOpen = true }
                         SettingRow("Reload library", if (lib.scanning) "Scanning ${lib.scanCount}…" else null, desc = "Reads this phone's music and the servers' song lists again", action = "Reload") { lib.rescan() }
                         // on by default (owner, 29 Nov); off, the Jellyfin copies of this account's playlists are its own; synced in the profile
-                        if (!ui.guest) SettingRow("Share my playlists", if (prefs.sharePlaylists) "On" else "Off", toggle = true, desc = "Everyone on this server can see and play your playlists. Your favourites are always yours alone.") {
+                        if (!ui.guest) SettingRow("Share my playlists", if (prefs.sharePlaylists) "On" else "Off", toggle = true, desc = "Everyone on this server can see and play your playlists. Your liked songs are always yours alone.") {
                             prefs.sharePlaylists = !prefs.sharePlaylists; app.account.schedulePush()
                         }
                         if (!ui.guest) SettingRow("Download log", "Open", chevron = true) { ui.downloadsOpen = true }
@@ -580,7 +580,7 @@ internal fun Card(content: @Composable () -> Unit) {
     val sc = LocalScheme.current
     Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(14.dp)).background(Palette.surface).border(1.dp, Palette.line, RoundedCornerShape(14.dp))) { content() }
 }
-val SWIPE_ACTIONS = listOf("Off", "Play next", "Add to favourites", "Add to queue")
+val SWIPE_ACTIONS = listOf("Off", "Play next", "Add to liked songs", "Add to queue")
 
 /** "0 KB", "812 KB", "12.4 MB", "1.3 GB": the Cache line of Settings. */
 fun cacheSizeLabel(bytes: Long): String = when {

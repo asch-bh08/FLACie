@@ -188,11 +188,11 @@ internal fun rememberAudioInfo(app: com.ipodemu.App, t: Track): AudioInfo {
 private var cutHz = 0
 private var cutLabel = ""
 
-/** The graphs in the web's order (TrackInfoPanel.razor Picks); the bit rate only when the file says it. */
+/** The graphs in the web's order (TrackInfoPanel.razor Picks), the same for every song. */
 internal fun infoGraphs(kbps: Int, channels: Int): List<Pair<String, String>> = buildList {
     add("curve" to "Spectrum"); add("leds" to "Visualizer"); add("wall" to "Spectrogram"); add("loud" to "Loudness"); add("ring" to "Circle"); add("scope" to "Waveform"); add("orbit" to "Orbit"); add("skyline" to "Skyline"); add("dust" to "Dust"); add("bars" to "Bars"); add("aura" to "Aura")
     add("stereo" to if (channels == 1) "Mono" else "Stereo")
-    if (kbps > 0) add("rate" to "Bit rate")
+    add("rate" to "Bit rate")
 }
 
 private fun graphTitle(mode: String) = when (mode) { "rate" -> "Bit rate"; "curve" -> "Spectrum"; "leds" -> "Visualizer"; "wall" -> "Spectrogram"; "loud" -> "Loudness"; "ring" -> "Circle"; "scope" -> "Waveform"; "orbit" -> "Orbit"; "skyline" -> "Skyline"; "dust" -> "Dust"; "bars" -> "Bars"; "aura" -> "Aura"; else -> "Stereo" }
@@ -446,7 +446,7 @@ private fun VizPage(graphs: List<Pair<String, String>>, pick: VizPick, onFull: (
                     val shape = RoundedCornerShape(18.dp)
                     Box(Modifier.fillMaxWidth().height(tileH).clip(shape).background(groundC.copy(alpha = .55f))
                         .semantics(mergeDescendants = true) { contentDescription = label; role = androidx.compose.ui.semantics.Role.Button }.clickable { pick.graph = id }) {
-                        if (id == "rate") KitTxt("${info.kbps}", KitStyle.TITLE, ipod = 30f, color = accent, modifier = Modifier.align(Alignment.Center))
+                        if (id == "rate") KitTxt(if (info.kbps > 0) "${info.kbps}" else "–", KitStyle.TITLE, ipod = 30f, color = accent, modifier = Modifier.align(Alignment.Center))
                         else Box(Modifier.padding(bottom = 22.dp)) { LiveGraph(id, analysis, playing, tileH - 22.dp, accent, toneC, groundC, small = true) }
                         KitTxt(label, KitStyle.SMALL, ipod = 14f, color = InfoInk, weight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 7.dp))
                     }
@@ -552,7 +552,7 @@ private fun FullGraph(graphs: List<Pair<String, String>>, mode: String, onMode: 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     app.userData.rev
                     val fav = app.userData.isFavorite(t)
-                    FgPlain(if (fav) Glyph.HEART_FILLED else Glyph.HEART, if (fav) "Remove from favourites" else "Add to favourites", fav, accent) { app.userData.toggleFavorite(t) }
+                    FgPlain(if (fav) Glyph.HEART_FILLED else Glyph.HEART, if (fav) "Remove from liked songs" else "Add to liked songs", fav, accent) { app.userData.toggleFavorite(t) }
                     snap.dj?.let { dj ->
                         FgPlain(Glyph.DJ, djLabel(dj), dj, accent) { if (nav != null) nav.sheet = djPanelSheet(app, nav) else djTap(app) }
                         DjMicButton(44.dp, tint = InfoInk, glass = InfoInk.copy(alpha = .1f), lit = accent)
@@ -671,7 +671,7 @@ private fun Detail(rows: List<Pair<String, String?>>, title: String, tone: Color
 
 @Composable
 private fun RateBars(kbps: Int, accent: Color) {
-    if (kbps <= 0) { KitTxt("This file doesn't say its bit rate.", KitStyle.SMALL, ipod = 14f, color = InfoDim); return }
+    if (kbps <= 0) { KitTxt("This file hasn't said its bit rate yet.", KitStyle.SMALL, ipod = 14f, color = InfoDim); return }
     val max = max(1411, kbps).toFloat()
     val rows = listOf("MP3, low" to 128, "MP3, high" to 320, "CD, uncompressed" to 1411, "This file" to kbps).sortedBy { it.second }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

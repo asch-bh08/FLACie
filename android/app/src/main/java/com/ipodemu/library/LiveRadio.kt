@@ -16,7 +16,7 @@ object LiveRadio {
         val quality: String get() = (if (codec.isNotEmpty()) codec.uppercase() else "") + (if (bitrate > 0) (if (codec.isNotEmpty()) " " else "") + "$bitrate kbps" else "")
     }
 
-    const val ALBUM = "Live radio"
+    const val ALBUM = "DAB radio"
     val genres = listOf("pop", "rock", "dance", "hip hop", "jazz", "classical", "indie", "electronic", "chill", "country", "news", "talk")
 
     fun parse(json: String): List<Station> {
@@ -147,6 +147,8 @@ object LiveRadio {
 
     /** The station's own name, also while [display] shows the song on air. */
     fun stationName(t: Track): String = t.origTitle.ifEmpty { t.title }
+    /** As it is said: "KISS" of "KISS | The Beat Of The UK" ([com.ipodemu.playback.CarText.station]). */
+    fun shortName(t: Track): String = com.ipodemu.playback.CarText.station(stationName(t))
 
     private fun words(x: String) = x.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
 
@@ -173,7 +175,7 @@ object LiveRadio {
      * A station as a song for the player: no length (it never ends), "Live radio" as the album. Through the server when there is one (owner, 13 Dec:
      * the server reads the song on air out of the stream for /now, and old Shoutcast servers the phone's player refuses play), else its own address.
      */
-    fun asTrack(s: Station, webUrl: String = ""): Track = Track(path = if (webUrl.isBlank()) s.url else webUrl.trimEnd('/') + SERVER_PREFIX + URLEncoder.encode(s.id, "UTF-8"), title = s.name, artist = "Live radio" + (if (s.country.isNotEmpty()) " · ${s.country}" else ""), album = ALBUM,
+    fun asTrack(s: Station, webUrl: String = ""): Track = Track(path = if (webUrl.isBlank()) s.url else webUrl.trimEnd('/') + SERVER_PREFIX + URLEncoder.encode(s.id, "UTF-8"), title = s.name, artist = "DAB radio" + (if (s.country.isNotEmpty()) " · ${s.country}" else ""), album = ALBUM,
         albumArtist = ALBUM, genre = s.tags.firstOrNull() ?: "", trackNo = 0, discNo = 0, durationMs = 0, year = 0, isMusic = true,
         artKey = if (s.favicon.isNotEmpty()) s.favicon else null, mtime = System.currentTimeMillis(), size = 0, source = TrackSource.CLOUD)
 

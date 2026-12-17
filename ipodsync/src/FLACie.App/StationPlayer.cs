@@ -57,6 +57,23 @@ public sealed class StationPlayer : IPlayInterceptor
         _ = Task.Run(() => LoopAsync(to, cts.Token));
     }
 
+    /// <summary>The station the DJ was asked for: one of these, an endless mix, or DAB radio (owner, 17 Dec, 2b8).</summary>
+    public static async Task Tune(PlayerState p, UserSession s, string kind, string id)
+    {
+        if (kind == "live") { await For(p).JoinAsync(s, id); return; }
+        if (AppHost.Radio is not { } radio) return;
+        if (kind == "dab")
+        {
+            if (radio.Known(id) is not { } st) return;
+            // your other stations after it, so Next changes station as it does from the Radio page
+            await p.Play([LiveRadio.AsTrack(st), .. radio.SavedFor(s).Concat(radio.FrequentFor(s, 10)).DistinctBy(x => x.Id).Where(x => x.Id != id).Take(30).Select(LiveRadio.AsTrack)], 0, "DAB radio");
+            return;
+        }
+        var made = radio.Peek(id) is { Count: > 0 } kept ? kept : await radio.Themed(s, s.Library, id, CancellationToken.None);
+        var q = made.Count > 0 ? RadioStations.Queue(made[0].Songs, (t, a) => s.Library.Find(t, a), false) : [];
+        if (q.Count > 0) await p.Play(q, 0, made[0].Name); else For(p).Notice?.Invoke($"No songs found for {id}");
+    }
+
     /// <summary>Your own copy from here on, or back to everyone's.</summary>
     public async Task SetPrivateAsync(bool alone)
     {

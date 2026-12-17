@@ -364,7 +364,7 @@ else
                     @if (inLib is not null) { <button class="btn sr-go sr-go-ic" aria-label="Play @s.Title" title="Play" @onclick='async () => await Player.Play([inLib], 0, "Search")'><Icon Name="play" Size="24" /></button> }
                     else { <button class="btn sr-go sr-go-ic @(Busy(s) ? "busy" : "")" aria-label="Play @s.Title" title="Play" @onpointerdown="() => Ahead.Down(AheadKey(s))" @onclick="() => GetSong(s)"><Icon Name="play" Size="24" /></button> }
                     <button class="btn" @onclick="() => { preAlbum = null; preSong = s; }">Open</button>
-                    <button class="icon-btn cat-heart @(Session.IsFavorite(Stub(s)) ? "on" : "")" aria-label="@(Session.IsFavorite(Stub(s)) ? "Remove from favourites" : "Add to favourites")" title="@(Session.IsFavorite(Stub(s)) ? "Remove from favourites" : "Add to favourites")" @onclick="() => Heart(s)"><Icon Name="@(Session.IsFavorite(Stub(s)) ? "heart-fill" : "heart")" /></button>
+                    <button class="icon-btn cat-heart @(Session.IsFavorite(Stub(s)) ? "on" : "")" aria-label="@(Session.IsFavorite(Stub(s)) ? "Remove from liked songs" : "Add to liked songs")" title="@(Session.IsFavorite(Stub(s)) ? "Remove from liked songs" : "Add to liked songs")" @onclick="() => Heart(s)"><Icon Name="@(Session.IsFavorite(Stub(s)) ? "heart-fill" : "heart")" /></button>
                     @SongMenus(s)
                 </span>
                 @SongAsk(s)
@@ -422,7 +422,7 @@ else
                     <button class="scrim" aria-label="Close" @onclick="() => dlMenu = null"></button>
                     <div class="dl-menu" role="menu">
                         @* the heart and + here too: a narrow list hides them from the row *@
-                        <button role="menuitem" @onclick="() => { dlMenu = null; Heart(s); }">@(Session.IsFavorite(Stub(s)) ? "Remove from favourites" : "Add to favourites")</button>
+                        <button role="menuitem" @onclick="() => { dlMenu = null; Heart(s); }">@(Session.IsFavorite(Stub(s)) ? "Remove from liked songs" : "Add to liked songs")</button>
                         <button role="menuitem" @onclick="() => { dlMenu = null; plMenu = hiKey; }">Add to playlist…</button>
                         @* (no Download here: a tap plays it and saves it to the library as it plays; owner, 10 Dec night: "not 'download'") *@
                         @if (isAdmin && Downloads.Allowed && Session.Services.SoulseekReady) { <button role="menuitem" class="hi" disabled="@(jb is { Finished: false } || inLib)" @onclick="() => { dlMenu = null; hiAsk = hiKey; }"><span aria-hidden="true">✦</span> ✦ Hi-Res version…</button> }
@@ -451,7 +451,7 @@ else
             </span>
             @* every song row has the library row's options (owner, 13 Dec: "add all the options for songs in libary to the ones not"): ♡, the time,
                + to a playlist and ⋯; a song you haven't got is saved as it is hearted or added, and joins the list when it arrives *@
-            <button class="icon-btn cat-heart @(Session.IsFavorite(Stub(s)) ? "on" : "")" aria-label="@(Session.IsFavorite(Stub(s)) ? "Remove from favourites" : "Add to favourites")" title="@(Session.IsFavorite(Stub(s)) ? "Remove from favourites" : "Add to favourites")" @onclick="() => Heart(s)"><Icon Name="@(Session.IsFavorite(Stub(s)) ? "heart-fill" : "heart")" /></button>
+            <button class="icon-btn cat-heart @(Session.IsFavorite(Stub(s)) ? "on" : "")" aria-label="@(Session.IsFavorite(Stub(s)) ? "Remove from liked songs" : "Add to liked songs")" title="@(Session.IsFavorite(Stub(s)) ? "Remove from liked songs" : "Add to liked songs")" @onclick="() => Heart(s)"><Icon Name="@(Session.IsFavorite(Stub(s)) ? "heart-fill" : "heart")" /></button>
             <span class="track-time">@Time(s.DurationMs / 1000.0)</span>
             <span class="track-actions">
             @* a clearer play button (owner, 13 Dec: "add a bvtter paly button"): a FLACie rounded square in the accent *@

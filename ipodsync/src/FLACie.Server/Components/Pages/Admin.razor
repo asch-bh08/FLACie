@@ -128,7 +128,7 @@ else
                             }
                             <dt>Quality</dt><dd>@lossless.ToString("N0") lossless · @((Lib.Songs.Count - lossless - unknownFmt).ToString("N0")) lossy@(unknownFmt > 0 ? " · " + unknownFmt.ToString("N0") + " unknown" : "")</dd>
                             <dt>Playlists</dt><dd>@Session.Playlists.Count</dd>
-                            <dt>Favourites</dt><dd>@Session.Favorites.Count</dd>
+                            <dt>Liked songs</dt><dd>@Session.Favorites.Count</dd>
                             <dt>Last read</dt><dd>@(Session.LoadedAt == default ? "not yet" : Ago(Session.LoadedAt))</dd>
                         </dl>
                         <div class="row-actions"><a class="btn" href="/songs">Explore</a></div>
@@ -240,8 +240,8 @@ else
 
     @* before b148 one account's hearts were copied into another's (the owner's into his dad's): an administrator takes theirs back out, the other
        account's own hearts kept (owner, 30 Nov: "keep his favourites, delete mine from his"); both profiles are saved first *@
-    <section class="admin-block" aria-label="Favourites copied between accounts">
-        <div class="shelf-head"><div><h2>Favourites copied between accounts</h2><small>Before b148 one account's hearts could be copied into another's. This takes your hearts back out of an account and keeps its own. Both are saved to backups first; a song they heart again later stays.</small></div></div>
+    <section class="admin-block" aria-label="Liked songs copied between accounts">
+        <div class="shelf-head"><div><h2>Liked songs copied between accounts</h2><small>Before b148 one account's hearts could be copied into another's. This takes your hearts back out of an account and keeps its own. Both are saved to backups first; a song they heart again later stays.</small></div></div>
         <div class="fav-fix">
             <input class="k-input" @bind="favFrom" @bind:event="oninput" placeholder="The other account's name" aria-label="The other account's name" />
             <button class="k-btn-sm" @onclick="FixFavourites" disabled="@(favBusy || string.IsNullOrWhiteSpace(favFrom))">@(favBusy ? "Working…" : "Take my hearts out")</button>
@@ -749,8 +749,8 @@ else
             var (cleaned, removed) = FLACie.Core.FavouriteCopies.RemoveCopied(mine, theirs, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             if (removed > 0) await JfStats.PushProfileAsync(them, cleaned);
             var kept = FLACie.Core.FavouriteCopies.Count(cleaned);
-            favResult = removed == 0 ? $"None of your hearts were in {name}'s favourites ({kept} of their own)." : $"Took {removed} of your hearts out of {name}'s favourites; {kept} of their own kept. Both profiles are saved in backups.";
-            Log.Add("admin", me.UserName, $"took {removed} copied favourites out of {name}'s");
+            favResult = removed == 0 ? $"None of your hearts were in {name}'s liked songs ({kept} of their own)." : $"Took {removed} of your hearts out of {name}'s liked songs; {kept} of their own kept. Both profiles are saved in backups.";
+            Log.Add("admin", me.UserName, $"took {removed} copied liked songs out of {name}'s");
         }
         catch (Exception e) { favResult = "Couldn't: " + e.Message; }
         finally { favBusy = false; }

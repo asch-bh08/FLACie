@@ -43,7 +43,7 @@ object CarActions {
     // the names say the state (the car reads them out and shows them on a long press), the icons change with it
     fun shuffleName(on: Boolean) = if (on) "Shuffle: on" else "Shuffle: off"
     fun repeatName(setting: Int) = "Repeat: " + when (setting) { RepeatCycle.ALL -> "all"; RepeatCycle.ONE -> "one"; else -> "off" }
-    fun favouriteName(on: Boolean) = if (on) "Favourite: on" else "Favourite: off"
+    fun favouriteName(on: Boolean) = if (on) "Liked: on" else "Liked: off"
     fun djName(on: Boolean) = if (on) "DJ: on" else "DJ: off"
     fun shuffleIcon(on: Boolean) = if (on) "ic_car_shuffle_on" else "ic_car_shuffle_off"
     fun repeatIcon(setting: Int) = when (setting) { RepeatCycle.ALL -> "ic_car_repeat"; RepeatCycle.ONE -> "ic_car_repeat_one"; else -> "ic_car_repeat_off" }

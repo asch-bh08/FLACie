@@ -13,7 +13,11 @@ enum class DjAskDo { NONE, SEARCH, PLAY, UPNEXT, NEXT, PAUSE, RESUME, VOLUMEUP, 
     /** "Shuffle again" (9 Dec): the same songs in a new order after the one playing; [replace]: from the first song. */
     RESHUFFLE,
     /** Several things in one go (16 Dec, 1r2): hearts for a whole list, and repeat ([DjAskStep.title] is "all", "one" or "off"). */
-    FAVOURITE, UNFAVOURITE, REPEAT }
+    FAVOURITE, UNFAVOURITE, REPEAT,
+    /** Tunes in to a station (17 Dec, 2b8): [DjAskStep.title] is "live" (one of FLACie's own), "mix" (an endless one for anything) or "dab" (a real one, its name in [DjAskStep.say]). */
+    STATION,
+    /** Works one of the player's controls (17 Dec, 1r2): [DjAskStep.title] is which ("sleep", "speed", "open"...), [DjAskStep.playlist] how (FLACie.Core's DjControls). */
+    CONTROL }
 
 /** A song in an answer: the server's path, and its file, title, artist and album so this library can find its own copy (the album tells the live
  *  "Out of Space" from the album one, owner 9 Nov). */
@@ -52,7 +56,7 @@ data class DjAskAnswer(
     val allSteps: List<DjAskStep> get() = steps ?: if (doThis == DjAskDo.NONE || doThis == DjAskDo.SEARCH) emptyList() else listOf(DjAskStep(doThis, songs, title, shuffle, replace))
 
     companion object {
-        private val MUSIC = setOf(DjAskDo.PLAY, DjAskDo.NEXT, DjAskDo.RESUME, DjAskDo.PAUSE)
+        private val MUSIC = setOf(DjAskDo.PLAY, DjAskDo.STATION, DjAskDo.NEXT, DjAskDo.RESUME, DjAskDo.PAUSE)
 
         /** The songs of an answer or a step: the full "songs", else the bare "paths". */
         fun songsOf(o: JSONObject): List<DjAskSong> =
@@ -101,6 +105,9 @@ interface DjAskPlayer<T> {
     fun setShuffle(on: Boolean) {}
     /** The songs get their heart ([on]) or lose it; one already so stays as it is. */
     fun favourite(list: List<T>, on: Boolean) {}
+    fun station(kind: String, id: String, name: String) {}
+    /** One of the player's controls; the answer is what to say besides the DJ's own line (the next song, a device it can't see), or null. */
+    fun control(what: String, arg: String): String? = null
     /** "all", "one" or "off". */
     fun setRepeat(mode: String) {}
     fun reshuffle(fromStart: Boolean) { setShuffle(true) }
@@ -134,6 +141,8 @@ object DjAskRunner {
             DjAskDo.RESHUFFLE -> { p.reshuffle(a.replace); true }
             DjAskDo.FAVOURITE, DjAskDo.UNFAVOURITE -> found().takeIf { it.isNotEmpty() }?.let { p.favourite(it, a.doThis == DjAskDo.FAVOURITE); true } ?: false
             DjAskDo.REPEAT -> { p.setRepeat(a.title); true }
+            DjAskDo.STATION -> if (a.title.isBlank() || a.playlist.isBlank()) false else { p.station(a.title, a.playlist, a.say); true }
+            DjAskDo.CONTROL -> if (a.title.isBlank()) false else { p.control(a.title, a.playlist)?.takeIf { it.isNotBlank() }?.let(p::ask); true }
             DjAskDo.NEXT -> { p.next(); true }
             DjAskDo.PAUSE -> { p.pause(); true }
             DjAskDo.RESUME -> { p.resume(); true }

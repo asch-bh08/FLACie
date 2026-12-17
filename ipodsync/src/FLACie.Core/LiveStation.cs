@@ -260,7 +260,7 @@ public static class StationSongs
         var fits = library.Where(t => Playable(t) && def.Fits(t));
         if (def.Name == "Fresh In") fits = library.Where(Playable).OrderByDescending(t => t.AddedMs).Take(120);
         // versions stay on the station for them
-        if (def.Name != "Covers and Versions") { var plain = fits.Where(t => !Remixes.IsRemix(t.Title)).ToList(); if (plain.Count >= Least) fits = plain; }
+        if (def.Name != "Covers and Versions" && def.Shelf != MadeStations.Shelf) { var plain = fits.Where(t => !Remixes.IsRemix(t.Title)).ToList(); if (plain.Count >= Least) fits = plain; }
         var pool = fits.OrderBy(t => Seed(def.Id + day + t.JellyfinId)).ThenBy(t => t.JellyfinId, StringComparer.Ordinal).Take(Most * 3).DistinctBy(Matching.MatchKey).Take(Most).ToList();
         var res = new List<Track>(pool.Count); var left = new LinkedList<Track>(pool);
         while (left.Count > 0)
@@ -288,16 +288,22 @@ public sealed class LiveStations
         return s;
     }
 
-    public IReadOnlyList<StationDef> All(string server, Library lib) { lock (shelves) return [.. ShelfOf(server, lib).Defs]; }
+    /// <summary>The ones people made through the DJ, first in the list (2b6).</summary>
+    public MadeStations Made { get; set; } = new();
+
+    public IReadOnlyList<StationDef> All(string server, Library lib) { var made = Made.For(server); lock (shelves) return [.. made.Where(d => lib.Songs.Any(d.Fits)), .. ShelfOf(server, lib).Defs]; }
 
     /// <summary>The station everyone on this server shares; null when the library has no such station. Its songs are shuffled afresh each day it is empty.</summary>
     public LiveStation? Get(string server, Library lib, string id, long now)
     {
+        var made = Made.For(server).FirstOrDefault(d => d.Id == id);
         lock (shelves)
         {
-            var shelf = ShelfOf(server, lib);
-            if (shelf.On.TryGetValue(id, out var on) && (on.Day == Day(now) || on.S.Listening(now) > 0)) return on.S;
-            if (shelf.Defs.FirstOrDefault(d => d.Id == id) is not { } def) return on.S;
+            var shelf = ShelfOf(server, lib); var has = shelf.On.TryGetValue(id, out var on);
+            // one of the made ones that was taken down or given new songs: it goes on for who is on it, and is gone or new for the next
+            if (id.StartsWith("made-", StringComparison.Ordinal) && (!has || !ReferenceEquals(on.S.Def, made)) && !(has && on.S.Listening(now) > 0)) { shelf.On.Remove(id); has = false; on = default; if (made is null) return null; }
+            if (has && (on.Day == Day(now) || on.S.Listening(now) > 0)) return on.S;
+            if ((made ?? shelf.Defs.FirstOrDefault(d => d.Id == id)) is not { } def) return on.S;
             var songs = StationSongs.Songs(def, lib.Songs, Day(now));
             if (songs.Count == 0) return on.S;
             var s = new LiveStation(def, songs, now); shelf.On[id] = (s, Day(now)); return s;

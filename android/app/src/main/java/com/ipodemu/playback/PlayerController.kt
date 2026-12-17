@@ -661,9 +661,97 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             val ud = App.of(ctx).userData
             for (t in list) if (ud.isFavorite(t) != on) ud.flipFavoriteQuietly(t)
         }
+        override fun station(kind: String, id: String, name: String) {
+            val app = App.of(ctx)
+            if (kind == "live") { app.stations.join(id); return }
+            Thread({
+                val web = com.ipodemu.library.FlacieWebClient(app.prefs)
+                val (list, title) = if (kind == "dab") {
+                    // your stations after it, so Next changes station as it does from the Radio page
+                    val mine = try { web.radioSaved() } catch (_: Exception) { emptyList() }
+                    val st = mine.firstOrNull { it.id == id } ?: try { web.radioLive(null, null, name).let { f -> f.firstOrNull { it.id == id } ?: f.firstOrNull { it.name.equals(name, true) } } } catch (_: Exception) { null }
+                    (if (st == null) emptyList() else listOf(st) + mine.filter { it.id != st.id }).map { LiveRadio.asTrack(it, app.prefs.flacieWebUrl) } to "DAB radio"
+                } else CarRadio.mixTracks(app, id) to CarText.mixName(id)
+                handler.post { if (list.isEmpty()) app.ui.say("Couldn't start ${name.ifBlank { id }}. Try again in a minute.", warn = true) else this@PlayerController.play(list, 0, context = title) }
+            }, "dj-station").apply { isDaemon = true }.start()
+        }
+        override fun control(what: String, arg: String): String? = djControl(what, arg)
         override fun setRepeat(mode: String) { prefs.repeat = when (mode) { "one" -> RepeatCycle.ONE; "off" -> RepeatCycle.OFF; else -> RepeatCycle.ALL }; applyModes() }
         override fun setShuffle(on: Boolean) { if (prefs.shuffle != on) { prefs.shuffle = on; applyModes() } }
         override fun reshuffle(fromStart: Boolean) = this@PlayerController.reshuffle(fromStart)
+    }
+
+    /** Works one of the controls for the DJ (FLACie.Core's DjControls; the web's is PlayerState.ControlAsync): what to say besides the DJ's own line, or null. */
+    private fun djControl(what: String, arg: String): String? {
+        val app = App.of(ctx); val n = arg.toFloatOrNull() ?: 0f; val cur = current; val live = liveNow || onStation
+        fun later(work: () -> Unit) { Thread({ try { work() } catch (_: Exception) { handler.post { djSay("I couldn't reach the server for that.") } } }, "dj-control").apply { isDaemon = true }.start() }
+        when (what) {
+            "sleep" -> when (arg) { "off" -> setSleepTimer(0); "song" -> setSleepEndOfTrack(); "album" -> setSleepEndOfAlbum(); else -> setSleepTimer(n.toInt()) }
+            "speed" -> if (live) return "That only works on a song: this is live." else setSpeed(when (arg) { "+" -> speed + .25f; "-" -> speed - .25f; else -> n })
+            "volume" -> if (arg == "back") { if (volume <= 0f) volume = djVolumeWas.takeIf { it > 0f } ?: .5f } else { if (volume > 0f) djVolumeWas = volume; volume = (n / 100f).coerceIn(0f, 1f) }
+            "seek", "skip" -> if (live) return "This is live, so it can't be moved along." else if (cur == null) return "Nothing's playing." else if (what == "seek") seekTo((n * 1000).toLong()) else skipBy((n * 1000).toLong())
+            "previous" -> { if (!live && exo.hasPreviousMediaItem() && interceptor == null) exo.seekToPreviousMediaItem() else prev() }
+            "whatsnext" -> return if (cur == null) "Nothing's playing." else upNext(1).firstOrNull()?.second?.let { "Next is ${it.title}, by ${it.artist}." } ?: "Nothing's lined up after this."
+            "clearqueue" -> clearUpNext()
+            "autoplay" -> { prefs.autoplay = arg == "on"; fire() }
+            "level" -> { prefs.levelVolume = arg == "on"; applyLeveling() }
+            "eq" -> { val b = DjEq.bands(arg, SharedEq.read(prefs.eqBands)); prefs.eqBands = SharedEq.write(b); prefs.eq = SharedEq.nameOf(b); applyEq() }
+            "captions" -> later { val s = djWeb.saveDjSettings(org.json.JSONObject().put("captions", arg == "on")); handler.post { djSettingsChanged(s) } }
+            "deleteplaylist" -> app.userData.playlists.firstOrNull { it.name.equals(arg, true) }?.let { app.userData.deletePlaylist(it.id) }
+            "rate" -> if (cur == null || live) return "Stars are for songs, not the radio." else app.userData.setRating(cur, arg.toIntOrNull() ?: 0)
+            "offline" -> {
+                val (songs, name) = if (arg == "song") listOfNotNull(cur?.takeIf { !live }) to (cur?.title ?: "") else app.userData.playlists.firstOrNull { it.name.equals(arg, true) }
+                    ?.let { pl -> val by = app.library.byPath(); pl.paths.mapNotNull { by[it] } to pl.name } ?: (emptyList<Track>() to arg)
+                if (songs.isEmpty()) return if (arg == "song") "Play a song first." else "I couldn't find $arg."
+                val added = app.offline.keep(songs, com.ipodemu.library.offline.OfflineReason.MANUAL)
+                return if (added == 0) "$name is on your phone already." else if (songs.size == 1) "Keeping $name on your phone." else "Keeping $name on your phone: $added ${if (added == 1) "song" else "songs"} to fetch."
+            }
+            "savestation" -> {
+                val id = cur?.takeIf { liveNow }?.let { LiveRadio.idOf(it.path) } ?: return "That's for DAB radio: play a station first."
+                later { djWeb.setRadioSaved(id, true); handler.post { djSay("${cur.title} is in your stations.") } }
+            }
+            "jam" -> if (arg == "leave") app.jam.leave() else { app.jam.start(); app.ui.djPage = "jam" }
+            "device" -> moveForDj(app, arg)
+            "open" -> when {
+                cur == null && arg in DJ_NEEDS_SONG -> return "Nothing's playing yet."
+                live && arg in listOf("artist", "album", "share", "remix") -> return "That needs one of your songs, not the radio."
+                arg == "mini" -> return "The phone's mini player is its notification and its widget."
+                else -> app.ui.djPage = arg
+            }
+            else -> return "I can't do that one here."
+        }
+        return null
+    }
+    private val DJ_NEEDS_SONG = setOf("lyrics", "visualisers", "queue", "info", "player", "artist", "album", "share", "remix")
+    private var djVolumeWas = 0f
+
+    /** "Play this on the kitchen speaker" / "play it here": asks Jellyfin which devices are on, then moves the song and says where it went. */
+    private fun moveForDj(app: App, arg: String) {
+        app.connect.loadSessions().invokeOnCompletion { handler.post {
+            val others = app.connect.sessions.filter { !it.isSelf }
+            if (arg == "here") { others.firstOrNull { it.itemId != null && !it.paused }?.let { app.connect.takeOver(it) } ?: resume(); return@post }
+            val can = others.filter { it.controllable }
+            val to = DjEq.device(can, arg) { it.device + " " + it.client }
+            when {
+                to == null && can.isEmpty() -> djSay("I can't see any other devices just now. Open FLACie on it first.")
+                to == null -> djSay("I can't see $arg. There's ${can.map { it.device }.distinct().take(3).joinToString(" and ")}.")
+                current == null || liveNow || onStation -> djSay("Play one of your songs first, then I can move it.")
+                else -> { app.connect.sendTo(to); djSay("Playing on ${to.device}.") }
+            }
+        } }
+    }
+
+    /** Takes everything after the song playing out of the queue; the song plays on (the web's ClearUpNext). */
+    fun clearUpNext() {
+        val cur = exo.currentMediaItemIndex
+        if (cur < 0 || !canEditQueue) return
+        quietTransition = true
+        try {
+            if (cur + 1 < exo.mediaItemCount) exo.removeMediaItems(cur + 1, exo.mediaItemCount)
+            // shuffled, the songs before it in the list can still be ahead of it in the order
+            if (exo.shuffleModeEnabled && cur > 0) exo.removeMediaItems(0, cur)
+        } finally { quietTransition = false }
+        edited()
     }
 
     /**
@@ -1017,7 +1105,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 // looked at once the change is complete: this runs inside setMediaItems, before play() puts in the shuffle order, and the player's own
                 // order then often looked nearly over, so Autoplay added its songs to a playlist that had just started (owner, 6 Nov)
                 handler.post { checkQueueLow() }
-                (mediaItem?.localConfiguration?.tag as? Track)?.let { startedItem(it); if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) breakStarted(it)
+                (mediaItem?.localConfiguration?.tag as? Track)?.let { StreamSupport.live = LiveRadio.isLive(it); if (!LiveRadio.isLive(it)) playedAt[com.ipodemu.library.matchKey(it.title, it.artist)] = System.currentTimeMillis()
+                    startedItem(it); if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) breakStarted(it)
                     // a station read ahead is ready already, so no READY comes to start asking what is on
                     if (LiveRadio.isLive(it)) handler.post(onAirPoll) }
                 if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && (sleepMode == SleepMode.END_OF_TRACK || sleepMode == SleepMode.END_OF_ALBUM)) sleepFired()
@@ -1163,11 +1252,15 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         val now = android.os.SystemClock.elapsedRealtime()
         if (onlyIfChanged && mark == savedMark && now - savedMarkAt < POSITION_EVERY_MS) return
         savedMark = mark; savedMarkAt = now
-        val tracks = queueTracks(); if (tracks.isEmpty()) return
-        val idx = exo.currentMediaItemIndex.coerceIn(0, tracks.lastIndex); val pos = exo.currentPosition
+        var tracks = queueTracks(); if (tracks.isEmpty()) return
+        var idx = exo.currentMediaItemIndex.coerceIn(0, tracks.lastIndex); var pos = exo.currentPosition
+        // a song over a station's adverts: what is carried on with later is the station (owner, 17 Dec, 2a7: "when an ad break sing plays then i got off and
+        // come back the contuine oalkyisn is that songnot the radio statio n")
+        val radio = breakOn
+        if (radio != null) { val after = tracks.drop(idx + 1).filter { it.path != radio.path }; val before = tracks.take(idx).filter { it.path != radio.path && LiveRadio.isLive(it) }; tracks = before + radio + after; idx = before.size; pos = 0L }
         rememberPlace(tracks[idx], pos)
         // a shuffled queue keeps its play order (a reordered Up next must come back as it was left)
-        val order = if (exo.shuffleModeEnabled && tracks.size == exo.mediaItemCount) playOrderNow() else null
+        val order = if (radio == null && exo.shuffleModeEnabled && tracks.size == exo.mediaItemCount) playOrderNow() else null
         writer.execute {
             try {
                 val tmp = File(queueFile.path + ".tmp")
@@ -1879,7 +1972,10 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
     private val liveKey = java.util.UUID.randomUUID().toString().take(8)
 
     // ---- a station's ad breaks: what to do is [AdBreak]'s, the words and the voice the server's ----
-    private val adBreak = AdBreak({ ti, ar -> ownCopy(ti, ar) }, { App.of(ctx).library.songs() })
+    private val adBreak = AdBreak({ ti, ar -> ownCopy(ti, ar) }, { App.of(ctx).library.songs() }, { playedLately() }, { val ud = App.of(ctx).userData; synchronized(ud.plays) { ud.plays.filterValues { it >= 2 }.keys.toSet() } })
+    /** The songs played in the last three hours: an ad break never brings one of them round again (owner, 17 Dec, 1x7). */
+    private val playedAt = LinkedHashMap<String, Long>()
+    private fun playedLately(): Set<String> { val since = System.currentTimeMillis() - 3 * 3_600_000L; return playedAt.filterValues { it > since }.keys }
     private var adBreakGen = -1
     /** The DJ's lines for the planned break, asked for once, as soon as it is planned. */
     private var adWords: Pair<AdBreak.Plan, Pair<DjCue, DjCue>?>? = null
@@ -1887,11 +1983,23 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         if (adWords?.first === plan) return
         adWords = plan to null
         val id = LiveRadio.idOf(plan.station.path) ?: return
+        val mine = plan.song
         onAirExec.execute {
+            // what everyone on the station has over this break, when your library has it too
+            val ours = shared(id, mine, null)
+            if (ours.path != mine.path) plan.song = ours
             val w = try { com.ipodemu.library.FlacieWebClient(prefs).radioBreak(id, plan.song.title, plan.song.artist) } catch (_: Exception) { null }
             if (w != null) handler.post { if (adWords?.first === plan) { adWords = plan to w; if (w.first.clip != null && current?.path == plan.station.path) voice().ready(w.first.clip, false) } }
         }
     }
+    private fun shared(id: String, mine: Track, after: Track?): Track = try {
+        val (ti, ar) = com.ipodemu.library.FlacieWebClient(prefs).radioCover(id, mine.title, mine.artist, mine.durationMs / 1000.0, after?.let { it.title to it.artist })
+        if (ti.isBlank() || ti == mine.title && ar == mine.artist) mine else ownCopy(ti, ar) ?: mine
+    } catch (_: Exception) { mine }
+    /** "Play a song instead", on the station while its adverts are on. */
+    fun askCover() { val st = advertsOn ?: return; adBreak.again(st)?.let { breakWords(it); coverBreak(it, android.os.SystemClock.uptimeMillis()) }; fire() }
+    /** The station heard now is on adverts and was gone back to early ([AdBreak.advertsOn]). */
+    val advertsOn: Track? get() = adBreak.advertsOn?.takeIf { it.path == current?.path }
     /** Over the adverts, the DJ first; the song as the line ends (at once when the voice can't be had within six seconds). */
     private fun coverBreak(plan: AdBreak.Plan, since: Long) {
         fun still() = current?.path == plan.station.path && exo.playWhenReady
@@ -1905,11 +2013,63 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             if (!still()) return
             if (djVoice?.speaking == true && android.os.SystemClock.uptimeMillis() - from < 30_000L) { handler.postDelayed({ go() }, 150L); return }
             val at = exo.currentMediaItemIndex
-            adBreak.covering(); adBreakGen = queueGen
-            exo.addMediaItems(at + 1, listOf(item(plan.song), item(plan.station))); queueChanged()
+            adBreak.covering(); adBreakGen = queueGen; adCoverFails = 0
+            // only the song: the player reads on into what comes next, and the station must not be read before its adverts are over (that would use up what
+            // FLACie Web recorded of it). It is put next when they are ([coverPoll])
+            exo.addMediaItem(at + 1, item(plan.song)); queueChanged()
             exo.seekTo(at + 1, 0L)
+            handler.removeCallbacks(coverPoll); handler.postDelayed(coverPoll, 1_000L)
+            // the same song at the same place as everyone else on the station (owner, 17 Dec, 2a4)
+            val sid = LiveRadio.idOf(plan.station.path); val song = plan.song
+            if (sid != null) onAirExec.execute {
+                val since0 = android.os.SystemClock.uptimeMillis()
+                val ago = try { com.ipodemu.library.FlacieWebClient(prefs).radioCoverBegan(sid, song.title, song.artist) } catch (_: Exception) { 0.0 }
+                if (ago > 1.5) handler.post { if (current?.path == song.path && breakOn != null) exo.seekTo((ago * 1000).toLong() + android.os.SystemClock.uptimeMillis() - since0) }
+            }
         }
         handler.postDelayed({ go() }, 150L)
+        // FLACie Web records the station from the first advert on
+        val id = LiveRadio.idOf(plan.station.path) ?: return
+        val from0 = onAir?.quietAt ?: (exo.currentPosition / 1000.0)
+        onAirExec.execute { try { com.ipodemu.library.FlacieWebClient(prefs).radioLeave(id, liveKey, from0).let { (_, usual) -> handler.post { adBreak.usualSecs = usual } } } catch (_: Exception) {} }
+    }
+    /** The station whose adverts the playing song covers, while it does: every screen says so (owner, 17 Dec, 1y0: "is this during an ad break? IDK make it more
+     *  clear"); [breakEnding]: its music is back. */
+    val breakOn: Track? get() = adBreak.back?.takeIf { adBreakGen == queueGen && current?.let(LiveRadio::isLive) != true }
+    val breakEnding: Boolean get() = adBreak.ending
+    /** Back to the station now, adverts or not. */
+    fun backToRadio() { val st = breakOn ?: return; stationNext(st); exo.seekTo(exo.currentMediaItemIndex + 1, 0L); exo.playWhenReady = true }
+    private fun stationNext(station: Track) {
+        val at = exo.currentMediaItemIndex
+        if (trackAt(at + 1)?.path != station.path) { exo.addMediaItem(at + 1, item(station)); queueChanged() }
+    }
+    private var adCoverFails = 0
+    /** While your song covers the adverts: has the station's next song begun? */
+    private val coverPoll = object : Runnable {
+        override fun run() {
+            handler.removeCallbacks(this)
+            val station = breakOn ?: return
+            val id = LiveRadio.idOf(station.path) ?: return
+            onAirExec.execute {
+                var failed = false
+                val over = try { com.ipodemu.library.FlacieWebClient(prefs).radioWaiting(id, liveKey) } catch (_: Exception) { failed = true; null }
+                handler.post {
+                    if (breakOn?.path != station.path) return@post
+                    // the server has lost the station, or can't be reached: the song plays out, then the station as it is
+                    adCoverFails = if (over == null) adCoverFails + 1 else 0
+                    val at = exo.currentPosition / 1000.0; val len = exo.duration.takeIf { it > 0 }?.div(1000.0) ?: 0.0
+                    when (val k = if (exo.isPlaying) adBreak.tick(at, len, over) else AdBreak.Tick.None) {
+                        AdBreak.Tick.None -> if (adCoverFails >= 3 && len > 0 && len - at < 8) stationNext(station)
+                        AdBreak.Tick.StationNext -> { stationNext(station); fire() }
+                        AdBreak.Tick.Station -> { stationNext(station); exo.seekTo(exo.currentMediaItemIndex + 1, 0L) }
+                        is AdBreak.Tick.Cut -> { stationNext(station); exo.seekTo((k.toSecs * 1000).toLong()); fire() }
+                        is AdBreak.Tick.More -> { val on = current; onAirExec.execute { val t = shared(id, k.song, on); handler.post { if (current?.path == on?.path && breakOn != null) { adBreak.moreIs(t); exo.addMediaItem(exo.currentMediaItemIndex + 1, item(t)); queueChanged() } } } }
+                    }
+                    if (failed) Diag.add("radio", "the server didn't say whether the break is over")
+                    handler.removeCallbacks(this); handler.postDelayed(this, 1_500L)
+                }
+            }
+        }
     }
     /** A song or station started while a break is covered: back to the station when it is not it, and the DJ says so when it is. */
     private fun breakStarted(t: Track) {
@@ -1923,11 +2083,9 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                 exo.addMediaItem(at + 1, item(station)); queueChanged(); exo.seekTo(at + 1, 0L)
             }
             AdBreak.Then.IS_BACK -> handler.post {
-                // the station is in the queue once again: the one before the break and the break's song go
+                // the station is in the queue once again: the one before the break and the break's songs go
                 val at = exo.currentMediaItemIndex
-                if (at >= 2 && trackAt(at - 2)?.path == station.path) { exo.removeMediaItems(at - 2, at); queueChanged() }
-                // opened afresh: the player had read the station ahead while the song played, so it would have gone on with the adverts just skipped
-                rejoinLive(exo.currentMediaItemIndex)
+                (at - 1 downTo maxOf(0, at - 8)).firstOrNull { trackAt(it)?.path == station.path }?.let { exo.removeMediaItems(it, at); queueChanged() }
                 adWords?.second?.second?.let { if (it.clip != null) voice().say(it) else App.of(ctx).ui.say(it.text) }
             }
         }
@@ -2443,7 +2601,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             ?: (0 until exo.mediaItemCount).firstOrNull { exo.getMediaItemAt(it).localConfiguration?.tag === t } ?: return
         val old = exo.getMediaItemAt(n)
         val md = if (now == null || now.title.isBlank()) metadataOf(t).let { m -> now?.says?.let { m.buildUpon().setTitle(it).setArtist(t.title).build() } ?: m } else MediaMetadata.Builder().setTitle(now.title)
-            .setArtist(listOf(now.artist, t.title).filter { it.isNotEmpty() }.joinToString(" · ")).setAlbumTitle("Live radio")
+            .setArtist(listOf(now.artist, t.title).filter { it.isNotEmpty() }.joinToString(" · ")).setAlbumTitle("DAB radio")
             .also { b -> if (now.artUrl.isNotEmpty()) b.setArtworkUri(Uri.parse(now.artUrl))
                 // else your own copy's cover (queue 1g2), else the station's logo
                 else ((if (now.artist.isNotBlank()) ownCopy(now.title, now.artist)?.let { metadataOf(it).artworkUri } else null) ?: metadataOf(t).artworkUri)?.let { b.setArtworkUri(it) } }.build()

@@ -3,17 +3,17 @@
    for fav the radio station or the song playing"): a tap opens a little menu, the song on air (into Favourites like any song, fetched as Search's
    heart does) or the station (Favourite stations). Lit when either is a favourite. *@
 <span class="live-heart">
-    <button class="@Class @(On ? "on" : "")" data-pip="@Pip" aria-haspopup="menu" aria-expanded="@(open ? "true" : "false")" aria-label="Favourite" title="Favourite"
-            @onclick="() => open = !open" @onclick:stopPropagation="true"><Icon Name="@(On ? "heart-fill" : "heart")" Size="@Size" />@if (Word) { <span>Favourite</span> }</button>
+    <button class="@Class @(On ? "on" : "")" data-pip="@Pip" aria-haspopup="menu" aria-expanded="@(open ? "true" : "false")" aria-label="Like" title="Like"
+            @onclick="() => open = !open" @onclick:stopPropagation="true"><Icon Name="@(On ? "heart-fill" : "heart")" Size="@Size" />@if (Word) { <span>Like</span> }</button>
     @if (open)
     {
         <button class="scrim" aria-label="Close" @onclick="() => open = false" @onclick:stopPropagation="true"></button>
-        <div class="menu np-menu live-heart-menu" role="menu" aria-label="Favourite" @onclick:stopPropagation="true">
+        <div class="menu np-menu live-heart-menu" role="menu" aria-label="Like" @onclick:stopPropagation="true">
             @if (Song is { } so)
             {
-                <button role="menuitem" @onclick="HeartSong"><Icon Name="@(Session.IsFavorite(so) ? "heart-fill" : "heart")" Size="18" /><span>@(Session.IsFavorite(so) ? "Remove the song from favourites" : "Favourite this song")<small>@so.Title · @so.Artist</small></span></button>
+                <button role="menuitem" @onclick="HeartSong"><Icon Name="@(Session.IsFavorite(so) ? "heart-fill" : "heart")" Size="18" /><span>@(Session.IsFavorite(so) ? "Remove the song from liked songs" : "Add the song to liked songs")<small>@so.Title · @so.Artist</small></span></button>
             }
-            <button role="menuitem" @onclick="HeartStation"><Icon Name="@(StationSaved ? "heart-fill" : "radio")" Size="18" /><span>@(StationSaved ? "Remove the station from favourites" : "Favourite this station")<small>@Station.Title</small></span></button>
+            <button role="menuitem" @onclick="HeartStation"><Icon Name="@(StationSaved ? "heart-fill" : "radio")" Size="18" /><span>@(StationSaved ? "Remove from your stations" : "Add to your stations")<small>@Station.Title</small></span></button>
         </div>
     }
 </span>
@@ -53,6 +53,6 @@
         if (st is null) { Toast.Show("Can't save this station right now"); return; }
         var on = !StationSaved;
         r.SetSaved(Session, st, on);
-        Toast.Show(on ? $"Added “{Station.Title}” to favourite stations" : $"Removed “{Station.Title}” from favourite stations");
+        Toast.Show(on ? $"Added “{Station.Title}” to your stations" : $"Removed “{Station.Title}” from your stations");
     }
 }

@@ -193,7 +193,7 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
     fun playStation(list: List<LiveRadio.Station>, st: LiveRadio.Station) {
         val url = if (web.available) app.prefs.flacieWebUrl else ""
         val tracks = list.map { LiveRadio.asTrack(it, url) }
-        app.player.play(tracks, list.indexOfFirst { it.id == st.id }.coerceAtLeast(0), context = "Live radio")
+        app.player.play(tracks, list.indexOfFirst { it.id == st.id }.coerceAtLeast(0), context = "DAB radio")
     }
     // the country's most listened stations, kept apart from Browse all so a genre picked there doesn't change them
     var popular by remember { mutableStateOf<List<LiveRadio.Station>?>(null) }

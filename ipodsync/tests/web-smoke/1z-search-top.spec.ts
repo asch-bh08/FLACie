@@ -246,7 +246,7 @@ test('a song Top result has the heart, + and ⋯ of every song row', async ({ pa
   await page.goto('/search?q=blitz');
   const card = page.getByRole('region', { name: 'Top result' }).locator('.sr-hero-dl');
   await expect(card).toBeVisible({ timeout: 45_000 });
-  await expect(card.getByRole('button', { name: /favourites/ })).toBeVisible();
+  await expect(card.getByRole('button', { name: /liked songs/ })).toBeVisible();
   await expect(card.getByRole('button', { name: /to a playlist/ })).toBeVisible();
   const more = card.getByRole('button', { name: /^More/ });
   await more.click();

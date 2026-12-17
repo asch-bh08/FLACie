@@ -27,6 +27,6 @@
         if (OnPlay.HasDelegate) { await OnPlay.InvokeAsync(); return; }
         var list = (From ?? [Station]).Take(60).ToList();
         var at = Math.Max(0, list.FindIndex(x => x.Id == Station.Id));
-        await Player.Play(list.Select(LiveRadio.AsTrack).ToList(), at, "Live radio");
+        await Player.Play(list.Select(LiveRadio.AsTrack).ToList(), at, "DAB radio");
     }
 }

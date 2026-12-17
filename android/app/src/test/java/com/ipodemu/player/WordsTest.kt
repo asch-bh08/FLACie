@@ -100,7 +100,7 @@ class WordsTest {
 
     @Test fun theScannerCatchesTheBannedSpellings() {
         assertEquals(1, found("val a = \"Add to Favorites\"").size)
-        assertEquals(1, found("val a = if (x) \"Unfavorite\" else \"Add to favourites\"").size)
+        assertEquals(1, found("val a = if (x) \"Unfavorite\" else \"Add to liked songs\"").size)
         assertEquals(1, found("val a = \"Syncing...\"").size)
         assertEquals(1, found("val a = \"Delete \\\"x\\\"?\"").size)
         assertEquals(1, found("val a = \"Saving 3 songs for offline\"").size)
@@ -113,6 +113,6 @@ class WordsTest {
         assertEquals(0, found("/* Favorite \"...\" */ val b = isFavorite(t)").size)
         assertEquals(0, found("val route = \"favorites\"").size)
         assertEquals(0, found("""Log.w("FLACie", "Home shelves failed...")""").size)
-        assertEquals(0, found("val ok = \"Added “x” to favourites…\"").size)
+        assertEquals(0, found("val ok = \"Added “x” to liked songs…\"").size)
     }
 }

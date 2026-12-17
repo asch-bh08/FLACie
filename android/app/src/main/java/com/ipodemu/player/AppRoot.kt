@@ -58,6 +58,7 @@ fun AppRoot(activity: MainActivity) {
     val ui = app.ui
     ui.rev
     val nav = remember { PlayerNav() }
+    LaunchedEffect(ui.djPage) { ui.djPage?.let { p -> ui.djPage = null; openForDj(app, nav, p) } }
     val model = Themes.model(ui.model)
     val wheel = ui.wheelActive
     CompositionLocalProvider(LocalApp provides app) {

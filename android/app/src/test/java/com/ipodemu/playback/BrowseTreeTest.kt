@@ -55,7 +55,7 @@ class BrowseTreeTest {
         // Shuffle all leads the Quick picks
         val picks = home.filter { it.group == "Quick picks" }
         assertEquals(listOf("Shuffle all", "Song 4"), picks.map { it.title }); assertTrue(picks[0].playable && !picks[0].browsable)
-        assertEquals(listOf("Offline music", "Favourites"), home.filter { it.group == "Your music" }.map { it.title })
+        assertEquals(listOf("Offline music", "Liked songs"), home.filter { it.group == "Your music" }.map { it.title })
         assertTrue(home.filter { it.group == "Your music" }.all { it.browsable && it.icon != null })
         val recent = home.filter { it.group == "Recently played" }
         assertEquals(BrowseTree.HOME_RECENT, recent.size); assertEquals("Song 1", recent[0].title); assertTrue(recent.all { it.playable })
@@ -113,7 +113,7 @@ class BrowseTreeTest {
         assertTrue(home.filter { it.group == "Recently played" }.all { it.cover })
         val pls = home.filter { it.group == "Your playlists" }
         assertEquals(listOf("Playlist p1", "Playlist p2"), pls.map { it.title }); assertTrue(pls.all { it.cover && it.browsable })
-        assertFalse(home.first { it.title == "Favourites" }.cover)
+        assertFalse(home.first { it.title == "Liked songs" }.cover)
     }
 
     @Test fun Car_home_shows_the_engines_quick_picks() {
@@ -134,7 +134,7 @@ class BrowseTreeTest {
         val home = BrowseTree.children(BrowseTree.HOME, 0, 100, src)
         val pls = home.filter { it.group == "Your playlists" }
         assertEquals(10, pls.size)   // "pop" was the 7th and Home stopped at 6
-        assertTrue(home.indexOf(pls.last()) < home.indexOfFirst { it.title == "Favourites" })
+        assertTrue(home.indexOf(pls.last()) < home.indexOfFirst { it.title == "Liked songs" })
     }
 
     @Test fun oneArtistHowEverTheyAreSpelt() {

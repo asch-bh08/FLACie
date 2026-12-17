@@ -214,7 +214,7 @@ object BrowseTree {
     private fun library(src: BrowseSource): List<BrowseNode> = listOf(
         BrowseNode(SHUFFLE, "Shuffle all", "Your whole library", browsable = false, playable = true, artKey = null, icon = "ic_car_shuffle"),
         folder(ALBUMS, "Albums", "ic_car_albums", grid = true), folder(ARTISTS, "Artists", "ic_car_artists", grid = true),
-        folder(FAVORITES, "Favourites", "ic_car_favourites"), folder(RECENT, "Recently played", "ic_car_recent"),
+        folder(FAVORITES, "Liked songs", "ic_car_favourites"), folder(RECENT, "Recently played", "ic_car_recent"),
         downloadsFolder(src, null),
     )
 
@@ -231,7 +231,7 @@ object BrowseTree {
             src.quickPicks().take(HOME_QUICK).map { asCover(songNode(src, QUICK, it), picks) } +
             playlistNodes(src).take(HOME_PLAYLISTS).map { BrowseNode(it.id, it.title, it.subtitle, true, true, it.artKey, group = lists, icon = "ic_car_playlists", cover = true, offline = it.offline) } +
             src.recent().take(HOME_RECENT).map { asCover(songNode(src, RECENT, it), lately) } +
-            downloadsFolder(src, mine) + folder(FAVORITES, "Favourites", "ic_car_favourites", group = mine)
+            downloadsFolder(src, mine) + folder(FAVORITES, "Liked songs", "ic_car_favourites", group = mine)
     }
 
     /** The Downloads folder, saying how many songs are on the phone (nothing in the subtitle when none are). */

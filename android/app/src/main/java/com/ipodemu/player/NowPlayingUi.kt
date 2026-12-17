@@ -326,7 +326,7 @@ private fun NpExtras(snap: PlayerSnap, nav: PlayerNav, size: Float = 44f) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             // one size for the row (ClassicFit.extrasSize): six of them fit a phone on its side; the favourite was 40 dp, now as big as the rest
             val b = size.dp; val ic = (size * .5f).dp
-            GlossButton({ app.userData.toggleFavorite(t) }, label = if (fav) "Remove from favourites" else "Add to favourites", size = b, primary = fav) { GlyphIcon(if (fav) Glyph.HEART_FILLED else Glyph.HEART, Modifier.size(ic), Color.White) }
+            GlossButton({ app.userData.toggleFavorite(t) }, label = if (fav) "Remove from liked songs" else "Add to liked songs", size = b, primary = fav) { GlyphIcon(if (fav) Glyph.HEART_FILLED else Glyph.HEART, Modifier.size(ic), Color.White) }
             GlossButton({ nav.sheet = eqSheet(app) }, label = "Equalizer", size = b) { GlyphIcon(Glyph.EQ, Modifier.size(ic), Color.White) }
             GlossButton({ nav.sheet = sleepSheet(app) }, label = "Sleep timer", size = b, primary = app.player.sleepMode != com.ipodemu.playback.SleepMode.OFF) { GlyphIcon(Glyph.MOON, Modifier.size(ic), Color.White) }
             // the AI DJ for this queue (lit when on); a long press opens its settings. Not there without FLACie Web
@@ -481,7 +481,7 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 SerifTitle(t.title, size = fit.titleSp)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                    DjCaptionOr(snap.djCaption, Modifier.weight(1f, fill = false)) { Txt(t.artist.ifEmpty { t.album }, size = 12.5f, weight = FontWeight.SemiBold, color = sc.onBgDim) }
+                    DjCaptionOr(snap.djCaption, Modifier.weight(1f, fill = false)) { Txt(snap.breakOn?.let { (if (snap.breakEnding) "Music's back · " else "Ad break · ") + com.ipodemu.library.LiveRadio.shortName(it) + (if (snap.breakEnding) "" else " back soon") } ?: t.artist.ifEmpty { t.album }, size = 12.5f, weight = FontWeight.SemiBold, color = sc.onBgDim) }
                     if (fit.chip) FormatChip(remember(t.path) { trackExt(t) })
                 }
                 if (fit.tag) { if (signalShown(snap)) SignalLine(snap, size = 11f) else DownloadTagLine(t, size = 11f) }

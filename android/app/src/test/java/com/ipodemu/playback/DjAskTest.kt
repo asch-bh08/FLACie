@@ -21,7 +21,40 @@ class DjAskTest {
         override fun nudgeVolume(delta: Float) { volume = (volume + delta).coerceIn(0f, 1f) }
         override fun setDj(on: Boolean) { dj = on }
         override fun favourite(list: List<String>, on: Boolean) { log += "fav $on $list" }
+        override fun control(what: String, arg: String): String? { log += "control $what $arg"; return if (what == "whatsnext") "Next is Song 2, by Blur." else null }
+        override fun station(kind: String, id: String, name: String) { log += "station $kind $id $name" }
         override fun setRepeat(mode: String) { log += "repeat $mode" }
+    }
+
+    // owner, 17 Dec (2b6, 2b8): "create a live radio station with my favourite songs", and DAB radio by name
+    // owner, 16 Dec (1r2), reopened 17 Dec: "every possible combination and feature in FLACie": the server's controls are carried out here too, several in one go
+    @Test fun the_controls_are_carried_out_in_order() {
+        val p = Fake()
+        val a = DjAskAnswer.parse("""{"do":"Control","say":"Volume 40. More bass.","intent":"Control","steps":[{"do":"Control","title":"volume","playlist":"40"},{"do":"Control","title":"eq","playlist":"bass+"},{"do":"Control","title":"whatsnext"}]}""")
+        org.junit.Assert.assertTrue(DjAskRunner.run(p, a))
+        org.junit.Assert.assertEquals(listOf("control volume 40", "control eq bass+", "control whatsnext "), p.log.take(3))
+        org.junit.Assert.assertEquals(DjAskDo.CONTROL, a.mainDo)
+    }
+    @Test fun the_equaliser_moves_as_on_the_web() {
+        org.junit.Assert.assertArrayEquals(intArrayOf(4, 2, 0, 0, 0), DjEq.bands("bass+", null))
+        org.junit.Assert.assertArrayEquals(intArrayOf(12, 5, 0, 0, 0), DjEq.bands("bass+", intArrayOf(8, 3, 0, 0, 0)))
+        org.junit.Assert.assertArrayEquals(intArrayOf(8, 3, 0, 0, 0), DjEq.bands("BASS", null))
+        org.junit.Assert.assertArrayEquals(intArrayOf(2, 0, -1, 1, 3), DjEq.bands("CLASSIC", null))
+        org.junit.Assert.assertArrayEquals(intArrayOf(0, 0, 0, 0, 0), DjEq.bands("FLAT", intArrayOf(8, 3, 0, 0, 0)))
+    }
+    @Test fun a_device_is_found_by_what_people_call_it() {
+        val all = listOf("Galaxy Z Fold7 FLACie", "Living Room Speaker FLACie", "Windows Edge FLACie Web")
+        org.junit.Assert.assertEquals(all[0], DjEq.device(all, "my phone") { it })
+        org.junit.Assert.assertEquals(all[1], DjEq.device(all, "the living room speaker") { it })
+        org.junit.Assert.assertEquals(all[2], DjEq.device(all, "my computer") { it })
+        org.junit.Assert.assertNull(DjEq.device(all, "the kitchen") { it })
+    }
+
+    @Test fun aStationIsTunedInTo() {
+        val p = Fake()
+        assertTrue(DjAskRunner.run(p, DjAskAnswer.parse("""{"do":"none","say":"KISS, on DAB.","intent":"Station","steps":[{"do":"station","title":"dab","playlist":"abc","say":"KISS"}]}""")))
+        assertEquals(listOf("station dab abc KISS"), p.log)
+        assertEquals(DjAskDo.STATION, DjAskAnswer.parse("""{"do":"none","say":"","steps":[{"do":"station","title":"live","playlist":"made-1"}]}""").mainDo)
     }
 
     @Test fun aWholeListIsHeartedThenPlayedOnRepeat() {

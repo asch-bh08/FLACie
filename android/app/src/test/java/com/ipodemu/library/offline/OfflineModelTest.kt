@@ -181,9 +181,9 @@ class OfflineModelTest {
         val r = AutoDownloadPlan.ready(favs, ix)
         // a song already on the phone (its own music) counts as ready
         assertEquals(2, r.ready); assertEquals(4, r.total); assertEquals(1, r.waiting)
-        assertEquals("2 of 4 favourites ready offline, 1 downloading", AutoDownloadPlan.readyLine(r))
-        assertEquals("All 2 favourites ready offline", AutoDownloadPlan.readyLine(AutoDownloadPlan.Ready(2, 2, 0)))
-        assertEquals("No favourites yet", AutoDownloadPlan.readyLine(AutoDownloadPlan.Ready(0, 0, 0)))
+        assertEquals("2 of 4 liked songs ready offline, 1 downloading", AutoDownloadPlan.readyLine(r))
+        assertEquals("All 2 liked songs ready offline", AutoDownloadPlan.readyLine(AutoDownloadPlan.Ready(2, 2, 0)))
+        assertEquals("No liked songs yet", AutoDownloadPlan.readyLine(AutoDownloadPlan.Ready(0, 0, 0)))
     }
 
     @Test fun onlyJellyfinSongsAreDownloaded() {

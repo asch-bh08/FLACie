@@ -477,7 +477,7 @@
     setTimeout(() => b.remove(), 600);
   };
   const morphLive = document.getElementsByClassName("dl-morph");
-  const LIKED = /^Remove from favourites/, UNLIKED = /^Add to favourites/;
+  const LIKED = /^Remove from liked songs/, UNLIKED = /^Add to liked songs/;
 
   // one watcher for all of it; each change list is gone through once, reads before writes
   new MutationObserver(muts => {

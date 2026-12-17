@@ -25,7 +25,7 @@
         <section class="radio-sec" aria-label="Search results" data-testid="live-radio">
             <h2 class="k-h2 radio-up">Stations for “@find.Trim()”</h2>
             @if (live is null) { <Skeleton Label="Finding stations…" /> }
-            else if (live.Count == 0) { <p class="radio-none" role="status">No live stations called “@find.Trim()”@(country.Length > 0 ? " here. Try Everywhere." : ".")</p> }
+            else if (live.Count == 0) { <p class="radio-none" role="status">No DAB stations called “@find.Trim()”@(country.Length > 0 ? " here. Try Everywhere." : ".")</p> }
             else
             {
                 <div class="radio-pop radio-found" aria-label="Stations found">@foreach (var st in live.Take(shown)) { @Card(st, live) }</div>
@@ -111,9 +111,9 @@
             </div>
         </section>
 
-        <section class="radio-sec" aria-label="Browse all live radio" data-testid="live-radio">
+        <section class="radio-sec" aria-label="Browse all DAB radio" data-testid="live-radio">
             <h2 class="k-h2">Browse all</h2>
-            <p class="radio-sub">Real stations, on air now@(country.Length > 0 ? ", near you first" : "").</p>
+            <p class="radio-sub">DAB radio: the real stations, on air now@(country.Length > 0 ? ", near you first" : "").</p>
             <div class="radio-filters">
                 @* the app's own drop-down, not the browser's grey list (owner, 13 Dec: "look at the drop down on the country/ region") *@
                 <Dropdown Class="radio-country" Label="Country" AnyText="Everywhere" Options="@(Countries.Select(c => new DropOption(c.Code, c.Name)).ToList())" Value="@country" ValueChanged="CountryChanged" />
@@ -129,7 +129,7 @@
             else if (live.Count == 0) { <p class="radio-none" role="status">No stations found@(tag.Length > 0 ? " for " + Cap(tag) : "")@(country.Length > 0 ? " here. Try Everywhere." : ".")</p> }
             else
             {
-                <ul class="radio-live" aria-label="Live stations">@foreach (var st in live.Take(shown)) { @Row(st, live) }</ul>
+                <ul class="radio-live" aria-label="DAB stations">@foreach (var st in live.Take(shown)) { @Row(st, live) }</ul>
                 @if (live.Count > shown) { var step = ListSteps.Next(shown, live.Count); <button class="btn radio-more" @onclick="() => shown = step.Count">@step.Label</button> }
             }
         </section>
@@ -264,7 +264,7 @@
             try { list = [.. list, .. (await r.Live(country, "", "", CancellationToken.None)).Where(x => list.All(y => y.Id != x.Id)).Take(30 - list.Count)]; } catch (Exception) { }
         var at = Math.Max(0, list.FindIndex(x => x.Id == st.Id));
         if (list.Count == 0) { list = [st]; at = 0; }
-        await Player.Play(list.Select(LiveRadio.AsTrack).ToList(), at, "Live radio");
+        await Player.Play(list.Select(LiveRadio.AsTrack).ToList(), at, "DAB radio");
     }
     IReadOnlyList<LiveRadio.Station> saved = [], frequent = [];
     void Star(LiveRadio.Station st)

@@ -149,8 +149,8 @@ class CarPlaylistTest {
 
     @Test fun favourites_on_home_play_the_favourites_and_recent_plays_what_was_played() {
         val home = children(BrowseTree.HOME)
-        val fav = home.firstOrNull { it.mediaMetadata.title.toString() == "Favourites" }
-        assertNotNull("Home has Favourites", fav)
+        val fav = home.firstOrNull { it.mediaMetadata.title.toString() == "Liked songs" }
+        assertNotNull("Home has Liked songs", fav)
         val favSongs = children(fav!!.mediaId).filter { it.mediaId.startsWith("s:") }.map { it.mediaMetadata.title.toString() }
         assertEquals("the five favourites (songs 21-25)", listOf("Song 21", "Song 22", "Song 23", "Song 24", "Song 25").sorted(), favSongs.sorted())
         val (now, queue) = press("all:${fav.mediaId}")

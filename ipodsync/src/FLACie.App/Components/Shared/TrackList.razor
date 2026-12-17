@@ -42,7 +42,7 @@
             }
             <span class="track-time">@(t.DurationMs > 0 ? Time(t.DurationMs / 1000.0) : "")</span>
             @if (Hearts) {
-            <button class="icon-btn @(Session.IsFavorite(t) ? "on" : "")" @onclick="() => { Toast.Hearted(Session, t, SaveProfile); }" aria-label="@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")" title="@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")"><Icon Name="@(Session.IsFavorite(t) ? "heart-fill" : "heart")" /></button>
+            <button class="icon-btn @(Session.IsFavorite(t) ? "on" : "")" @onclick="() => { Toast.Hearted(Session, t, SaveProfile); }" aria-label="@(Session.IsFavorite(t) ? "Remove from liked songs" : "Add to liked songs")" title="@(Session.IsFavorite(t) ? "Remove from liked songs" : "Add to liked songs")"><Icon Name="@(Session.IsFavorite(t) ? "heart-fill" : "heart")" /></button>
             }
             @* the small rounded "+" (owner, 12 Dec: "add a + in FLACie rounded box mini style"): add to a playlist *@
             <button class="k-plus" @onclick="() => { plusMenu = menu != idx || !plusMenu; menu = plusMenu ? idx : -1; }" aria-label="Add @t.Title to a playlist" title="Add to a playlist"><Icon Name="plus" Size="14" /></button>

@@ -40,7 +40,7 @@ for (const [w, h] of [[1440, 900], [390, 844]] as const)
     await page.screenshot({ path: `test-results/shots/moves-album-${w}.png` });
     // 5A: the heart throws its sparks
     const was = (await M(page, 'bursts')) ?? 0;
-    await page.locator('.track button[aria-label="Add to favourites"]').first().click();
+    await page.locator('.track button[aria-label="Add to liked songs"]').first().click();
     expect(await M(page, 'bursts')).toBe(was + 1);
     await page.waitForTimeout(800); await expect(page.locator('.m-burst')).toHaveCount(0);
     // 11B: a button gives under a press and is as it was after
@@ -60,6 +60,6 @@ test('less motion: none of it moves', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1440, height: 900 }); await signIn(page);
   await page.locator('.rail-main a', { hasText: 'Library' }).click(); await page.waitForTimeout(800);
-  await page.goto('/songs'); await page.locator('.track button[aria-label="Add to favourites"]').first().click();
+  await page.goto('/songs'); await page.locator('.track button[aria-label="Add to liked songs"]').first().click();
   expect(await M(page, 'bursts')).toBeUndefined(); expect(await M(page, 'runs')).toBe(0);
 });

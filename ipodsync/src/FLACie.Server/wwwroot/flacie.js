@@ -1831,6 +1831,17 @@ window.flacie = (() => {
       }
       return !!w.lock;
     },
+    // the DJ was asked for something in Now Playing's More menu: the menu is opened and that line pressed, as a finger would
+    async npMenu(word) {
+        const seen = (e) => e && e.getClientRects().length > 0;
+        const find = async (look) => { for (let i = 0; i < 40; i++) { const e = look(); if (e) return e; await new Promise((r) => setTimeout(r, 50)); } return null; };
+        const item = () => [...document.querySelectorAll('.np [role="menuitem"]')].find((e) => seen(e) && e.textContent.trim().startsWith(word));
+        if (!item()) (await find(() => [...document.querySelectorAll('.np .ls-more-btn')].find(seen)))?.click();
+        const line = await find(item);
+        if (!line) return;
+        if (line.getAttribute('aria-expanded') !== 'true') line.click();
+        setTimeout(() => line.scrollIntoView({ block: 'start', behavior: 'smooth' }), 150);
+    },
     npGo(url) {
       const go = () => window.Blazor ? Blazor.navigateTo(url) : (location.href = url);
       if (!npPushed) { go(); return; }

@@ -13,15 +13,35 @@ class AdBreakTest {
         durationMs = 200_000, year = 2000, isMusic = true, artKey = null, mtime = 0, size = 1, source = TrackSource.JELLYFIN)
     private val station = LiveRadio.asTrack(LiveRadio.Station("k", "KISS DANCE UK: The biggest anthems", "https://x.test/k", "", listOf("dance"), "United Kingdom", "GB", "english", "AAC", 128, 1), "https://web.example")
     private val choice = song("Choice", "MK"); private val other = song("17", "MK"); private val stranger = song("Hello", "Adele")
-    private val lib = listOf(choice, other, stranger)
-    private fun breaks() = AdBreak(find = { t, a -> lib.firstOrNull { it.title == t && it.artist == a } }, all = { lib }, pick = { 0 })
+    private val lib = listOf(choice, other, stranger, song("Body 2 Body", "MK"))
+    private fun breaks(lately: Set<String> = emptySet()) = AdBreak(find = { t, a -> lib.firstOrNull { it.title == t && it.artist == a } }, all = { lib }, lately = { lately }, pick = { 0 })
     private fun on(title: String, artist: String = "MK", adNext: Boolean = false) = LiveRadio.OnAir(artist, title, on = "song", adNext = adNext)
     private val ad = LiveRadio.OnAir("", "", on = "ad", quietAt = 100.0)
 
-    @Test fun an_advert_is_covered_at_once_by_a_song_the_station_played() {
+    @Test fun an_advert_is_covered_at_once_by_another_song_of_an_artist_the_station_played() {
         val b = breaks(); b.heard(station, on("Choice"), 50.0)
         assertEquals(AdBreak.Act.COVER, b.heard(station, ad, 100.2))
-        assertEquals(choice, b.plan!!.song)
+        assertEquals("never the song the station just played", other, b.plan!!.song)
+    }
+
+    // owner, 17 Dec (2a4): "anyone tuning in to kiss dance at this time during an ad break they get the same song I do"
+    @Test fun the_song_everyone_else_has_takes_the_place_of_mine() {
+        val b = breaks(); b.heard(station, on("Choice"), 50.0); b.heard(station, ad, 100.2)
+        b.plan!!.song = stranger; b.covering()
+        assertEquals(stranger, b.cover); assertEquals("its own song starting is not the end of the break", AdBreak.Then.NONE, b.started(stranger))
+        val more = (b.tick(190.0, 200.0, false) as AdBreak.Tick.More).song; b.moreIs(other)
+        assertEquals(AdBreak.Then.NONE, b.started(other)); assertEquals(other, b.cover); assert(more != stranger)
+    }
+
+    // owner, 17 Dec (2a3): "I also cliekd back to radio on the ad break song and it took me back but i cant go back to that song"
+    @Test fun gone_back_too_soon_the_same_song_can_be_had_again() {
+        val b = covering(); val was = b.cover
+        assertEquals(AdBreak.Then.IS_BACK, b.started(station)); assertEquals(station, b.advertsOn)
+        assertEquals(AdBreak.Act.NONE, b.heard(station, ad, 130.0)); assertEquals(station, b.advertsOn)
+        assertEquals(was, b.again(station)!!.song)
+        b.covering(); b.started(was!!); assertNull(b.advertsOn)
+        val c = covering(); c.started(station); c.heard(station, on("Choice 2"), 160.0); assertNull("its music is back", c.advertsOn)
+        val d = covering(); d.tick(185.0, 200.0, true); d.started(station); assertNull("gone back to at the end of the break", d.advertsOn)
     }
 
     @Test fun the_song_is_chosen_while_the_advert_is_still_on_its_way() {
@@ -49,26 +69,52 @@ class AdBreakTest {
         assertEquals(AdBreak.Act.COVER, b.heard(station, ad, 100.2)); b.covering()
         assertEquals("the same break", AdBreak.Act.NONE, b.heard(station, ad, 130.0))
         b.heard(station, on("Choice"), 150.0)
-        assertEquals(AdBreak.Act.COVER, b.heard(station, ad, 200.0)); assertEquals("not the same song twice", other, b.plan!!.song)
+        assertEquals(AdBreak.Act.COVER, b.heard(station, ad, 200.0)); assertEquals("not the same song twice", "Body 2 Body", b.plan!!.song.title)
     }
 
-    @Test fun nothing_of_yours_by_those_artists_leaves_the_adverts_on() {
-        val b = breaks(); b.heard(station, on("Unknown", "Nobody"), 50.0)
-        assertEquals(AdBreak.Act.NONE, b.heard(station, ad, 100.2)); assertNull(b.plan)
+    @Test fun nothing_heard_yet_or_nothing_like_it_still_has_a_song() {
+        val b = breaks(); assertEquals("tuned in to adverts", AdBreak.Act.COVER, b.heard(station, ad, 3.0))
+        val beat = song("Beat", "Someone").copy(genre = "Dance & House")
+        val c = AdBreak(find = { _, _ -> null }, all = { lib + beat }, pick = { 0 }); c.heard(station, ad, 3.0)
+        assertEquals("a dance station", beat, c.plan!!.song)
+        val d = AdBreak(find = { _, _ -> null }, all = { lib }, played = { setOf(stranger.path) }, pick = { 0 }); d.heard(station, on("Unknown", "Nobody"), 50.0); d.heard(station, ad, 100.2)
+        assertEquals("one this person plays", stranger, d.plan!!.song)
+        val none = AdBreak(find = { _, _ -> null }, all = { emptyList() }); assertEquals(AdBreak.Act.NONE, none.heard(station, ad, 3.0)); assertNull(none.plan)
     }
 
     @Test fun the_break_always_ends_at_the_station() {
         val b = breaks(); b.heard(station, on("Choice"), 50.0); b.heard(station, ad, 100.2); b.covering()
-        assertEquals(AdBreak.Then.NONE, b.started(choice))
+        assertEquals(AdBreak.Then.NONE, b.started(other))
         assertEquals("Autoplay or the queue came next: back to the station", AdBreak.Then.GO_BACK, b.started(stranger))
         assertEquals(AdBreak.Then.IS_BACK, b.started(station))
         assertEquals("over", AdBreak.Then.NONE, b.started(stranger))
     }
 
     @Test fun something_else_chosen_by_the_person_is_left_alone() {
-        val b = breaks(); b.heard(station, on("Choice"), 50.0); b.heard(station, ad, 100.2); b.covering(); b.started(choice)
+        val b = breaks(); b.heard(station, on("Choice"), 50.0); b.heard(station, ad, 100.2); b.covering(); b.started(other)
         b.cancel()
         assertEquals(AdBreak.Then.NONE, b.started(stranger))
+    }
+
+    private fun covering() = breaks().also { it.heard(station, on("Choice"), 50.0); it.heard(station, ad, 100.2); it.covering() }
+
+    @Test fun a_song_played_in_the_last_hours_is_not_played_again() {
+        val b = breaks(setOf(com.ipodemu.library.matchKey("17", "MK"))); b.heard(station, on("Choice"), 50.0); b.heard(station, ad, 100.2)
+        assertEquals("Body 2 Body", b.plan!!.song.title)
+    }
+
+    @Test fun adverts_still_on_as_the_song_ends_bring_another_song_not_the_station() {
+        val b = covering()
+        assertEquals(AdBreak.Tick.None, b.tick(100.0, 200.0, false))
+        val more = (b.tick(190.0, 200.0, false) as AdBreak.Tick.More).song
+        assertEquals("Body 2 Body", more.title); assertEquals("asked once", AdBreak.Tick.None, b.tick(191.0, 200.0, false))
+        assertEquals(AdBreak.Then.NONE, b.started(more)); assertEquals(more, b.cover)
+    }
+
+    @Test fun the_music_is_back_a_long_rest_is_cut_short_a_short_one_plays_out_and_a_song_just_begun_gives_way() {
+        assertEquals(182.0, (covering().tick(100.0, 200.0, true) as AdBreak.Tick.Cut).toSecs, .01)
+        val b = covering(); assertEquals(AdBreak.Tick.StationNext, b.tick(185.0, 200.0, true)); assertEquals(true, b.ending)
+        assertEquals(AdBreak.Tick.Station, covering().tick(10.0, 200.0, true))
     }
 
     @Test fun the_next_look_comes_when_what_is_heard_changes() {

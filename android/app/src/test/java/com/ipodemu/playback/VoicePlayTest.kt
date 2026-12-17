@@ -14,7 +14,7 @@ class VoicePlayTest {
 
     @Test fun aSearchIsAskedOfTheDjAsAPlay() {
         assertEquals("play Bad Romance", VoicePlay.words("Bad Romance", null, null, null, null))
-        assertEquals("play my favourites", VoicePlay.words("my favourites", null, null, null, null))
+        assertEquals("play my liked songs", VoicePlay.words("my liked songs", null, null, null, null))
         assertEquals("already a play: left alone", "play something chill", VoicePlay.words("play something chill", null, null, null, null))
     }
 

@@ -1243,12 +1243,15 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     public async Task<DjAskAnswer?> AskDjAsync(string text, CancellationToken ct = default)
     {
         if (RetroHost.DjAsk is not { } ask || session is not { } s || string.IsNullOrWhiteSpace(text)) return null;
-        if (OnStation && StationAsk?.Invoke(text) is { } said) { var sa = DjAskAnswer.Said(said); await DjAnswerAsync(s, sa); return sa; }
+        if (OnStation && StationAsks.Read(text) is null && DjControls.Read(text) is null && StationAsk?.Invoke(text) is { } said) { var sa = DjAskAnswer.Said(said); await DjAnswerAsync(s, sa); return sa; }
         // the listener's hour and this player, as the phone sends them: "good evening", night-time requests and car requests read the same on both
         int? hour = null;
         try { hour = DjSwitches.LocalTime(DateTime.UtcNow, await BrowserOffsetAsync()).Hour; } catch (Exception) { }
         var a = await ask(s, text, Current?.Path, recent.ToList(), new DjAskPlace(hour, DjSurface), ct);
-        await DjAskRunner.RunAsync(new AskPlayer(this, s), a);
+        var hands = new AskPlayer(this, s); MovedAway = false;
+        await DjAskRunner.RunAsync(hands, a);
+        // what only this player knows (the next song, the speaker it found) is said with the rest
+        if (hands.Said.Count > 0) { a = a with { Say = string.Join(" ", hands.Said.Prepend(a.Say).Where(x => x.Length > 0)) }; a = RetroHost.DjVoice?.Invoke(s, a) ?? a; }
         await DjAnswerAsync(s, a);
         // a question in the steps that the answer's own line did not say: shown, as the phone says it in its own voice
         if (a.AllSteps.FirstOrDefault(x => x.Do == DjAskDo.Ask)?.Say is { Length: > 0 } q && !q.Trim().Equals(a.Say.Trim(), StringComparison.OrdinalIgnoreCase)) DjAskSaid?.Invoke(q);
@@ -1343,6 +1346,53 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         RefreshSuggestions(); Stash(true); DjAhead(); Changed?.Invoke();
     }
 
+    /// <summary>The controls that live on the page rather than in the player: its pages, devices, Jams, sharing (PlayerBar sets it).</summary>
+    public Func<string, string, Task<string?>>? PageControl { get; set; }
+    /// <summary>The DJ just moved the music to another device: the song the mic paused stays paused here.</summary>
+    public bool MovedAway { get; set; }
+
+    /// <summary>Works one of the player's controls for the DJ (<see cref="DjControls"/>); the answer is what to say besides the DJ's own line, or null.</summary>
+    public async Task<string?> ControlAsync(UserSession s, string what, string arg)
+    {
+        double.TryParse(arg, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var n);
+        var live = Current is { } on && (LiveRadio.IsLive(on) || OnStation);
+        switch (what)
+        {
+            case "sleep": await SetSleepAsync(arg switch { "off" => SleepMode.Off, "song" => SleepMode.EndOfTrack, "album" => SleepMode.EndOfAlbum, _ => SleepMode.Minutes }, (int)n); return null;
+            case "speed" when live: return "That only works on a song: this is live.";
+            case "speed": await SetSpeedAsync(arg switch { "+" => Speed + 0.25, "-" => Speed - 0.25, _ => n }); return null;
+            case "volume": await SetUserVolumeAsync(arg == "back" ? (Volume > 0 ? Volume : lastVolume) : n / 100); return null;
+            case "seek" or "skip" when live: return "This is live, so it can’t be moved along.";
+            case "seek" or "skip" or "rate" or "whatsnext" when Current is null: return "Nothing’s playing.";
+            case "seek": await Seek(Math.Clamp(n, 0, Math.Max(0, Duration > 1 ? Duration - 1 : n))); return null;
+            case "skip": await SkipByAsync(n); return null;
+            case "previous": if (Position > 3) Position = 0; await Prev(); return null;
+            case "whatsnext": return UpNext(1).Select(x => x.Track).Concat(AutoplayNext).FirstOrDefault() is { } nx ? $"Next is {nx.Title}, by {nx.Artist}." : "Nothing’s lined up after this.";
+            case "clearqueue": ClearUpNext(); return null;
+            case "autoplay": await SetAutoplayAsync(arg == "on"); return null;
+            case "level": await SetLevelVolumeAsync(arg == "on"); return null;
+            case "eq":
+                int[]? now = null; try { now = await js.InvokeAsync<int[]>("flacie.eqGet"); } catch (Exception) { }
+                try { await js.InvokeAsync<int[]>("flacie.eq", DjControls.Bands(arg, now)); } catch (Exception) { return "The equaliser isn’t working in this browser."; }
+                return null;
+            case "captions" when dj is { } d:
+                var c = DjSwitches.Copy(d.Settings(s)); c.Captions = arg == "on"; d.Save(s, c); await DjRefreshAsync(); return null;
+            case "deleteplaylist":
+                if (s.Playlists.FirstOrDefault(x => x.Name.Equals(arg, StringComparison.OrdinalIgnoreCase)) is { } gone) s.DeletePlaylist(gone.Id);
+                return null;
+            default: return PageControl is { } page ? await page(what, arg) : "I can’t do that one here.";
+        }
+    }
+
+    /// <summary>Takes everything after the song playing out of the queue (it plays on; Autoplay then carries on as it is set).</summary>
+    public void ClearUpNext()
+    {
+        if (Current is null) return;
+        if (order.Count != Queue.Count) Reorder();
+        Queue = order.Take(Math.Max(0, order.IndexOf(Index)) + 1).Select(i => Queue[i]).ToList(); order = Enumerable.Range(0, Queue.Count).ToList(); Index = Queue.Count - 1; AutoplayFrom = -1;
+        RefreshSuggestions(); Stash(true); DjAhead(); Changed?.Invoke();
+    }
+
     sealed class AskPlayer(PlayerState p, UserSession s) : IDjAskPlayer
     {
         List<Track> Tracks(IReadOnlyList<string> paths) => paths.Select(s.FindByPath).OfType<Track>().ToList();
@@ -1371,8 +1421,16 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         public Task AskAsync(string question) => Task.CompletedTask;
         public Task ShuffleAsync(bool on) { if (p.Shuffle != on) p.ToggleShuffle(); return Task.CompletedTask; }
         public Task FavouriteAsync(IReadOnlyList<string> paths, bool on) { foreach (var t in Tracks(paths)) if (s.IsFavorite(t) != on) s.ToggleFavorite(t); p.Changed?.Invoke(); return Task.CompletedTask; }
+        public Task StationAsync(string kind, string id) => RetroHost.Station?.Invoke(p, s, kind, id) ?? Task.CompletedTask;
         public Task RepeatAsync(string mode) { p.Repeat = mode switch { "one" => 2, "off" => 0, _ => 1 }; p.DjAhead(); p.Changed?.Invoke(); return Task.CompletedTask; }
         public Task ReshuffleAsync(bool fromStart) { p.Reshuffle(fromStart); return Task.CompletedTask; }
+        public List<string> Said { get; } = [];
+        public async Task<string?> ControlAsync(string what, string arg)
+        {
+            var say = await p.ControlAsync(s, what, arg);
+            if (say is { Length: > 0 }) Said.Add(say);
+            return say;
+        }
         public Task RenamePlaylistAsync(string playlist, string name)
         {
             if (s.Playlists.FirstOrDefault(x => x.Name.Equals(playlist, StringComparison.OrdinalIgnoreCase)) is { } pl) s.RenamePlaylist(pl.Id, name);

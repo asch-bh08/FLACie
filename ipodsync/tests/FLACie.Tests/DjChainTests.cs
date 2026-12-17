@@ -56,7 +56,7 @@ public class DjChainTests
         var name = a.Steps!.First(s => s.Do == DjAskDo.CreatePlaylist).Playlist!;
         Assert.Contains("Queen", name);
         Assert.Contains(name, a.Say);
-        Assert.Contains("favourites", a.Say);
+        Assert.Contains("liked songs", a.Say);
         Assert.DoesNotContain("Frequently", name);
     }
 

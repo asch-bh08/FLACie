@@ -2,28 +2,51 @@ package com.ipodemu.playback
 
 import com.ipodemu.library.LiveRadio
 import com.ipodemu.library.Track
+import com.ipodemu.library.matchKey
+import com.ipodemu.library.primaryArtist
 
 /**
  * A station's ad breaks (owner, 14 Dec: "in the ads can we just cut the stream and play a song based on the others played that radio listen session, announce
- * the change with the DJ and then come back"), as the web's (PlayerBar.AdBreak): an advert the station marks is a break at once, else eight seconds with no
- * song named. One of the songs it played this listen (your copy), else another of yours by those artists, plays, and the station always comes back after it.
- * What to do only; [PlayerController] does it. Pure, unit-tested.
+ * the change with the DJ and then come back"), by the web's rules (PlayerBar.AdBreak, BreakSong): an advert the station marks is a break at once, else eight
+ * seconds with no song named. A song of yours by the artists heard, never one heard or played lately, covers it. FLACie Web records the station meanwhile
+ * ([tick] asks it), so the station is gone back to only when its music is, at the start of its next song (owner, 17 Dec, 1x7: "make it so a real radio song
+ * never gets vutoff"). What to do only; [PlayerController] does it. Pure, unit-tested.
+ * [lately]: the [matchKey]s of songs played in the last hours. [played]: the paths of songs this person plays.
  */
-class AdBreak(private val find: (title: String, artist: String) -> Track?, private val all: () -> List<Track>, private val pick: (Int) -> Int = { kotlin.random.Random.nextInt(it) }) {
-    class Plan(val song: Track, val station: Track)
+class AdBreak(private val find: (title: String, artist: String) -> Track?, private val all: () -> List<Track>, private val lately: () -> Set<String> = { emptySet() }, private val played: () -> Set<String> = { emptySet() },
+              private val pick: (Int) -> Int = { kotlin.random.Random.nextInt(it) }) {
+    class Plan(/** Yours, until the one everyone on the station has is known ([PlayerController.breakWords]). */ var song: Track, val station: Track)
     enum class Act { NONE, /** [plan] is chosen: its words can be made ready. */ READY, /** Now: the DJ's line, then [plan]'s song. */ COVER }
     enum class Then { NONE, GO_BACK, IS_BACK }
+    /** What to do with the song over the adverts: nothing, let the station in, go on from [Cut.toSecs] (bars left out), or have [More.song] after it. */
+    sealed interface Tick { object None : Tick; /** The station goes next, in its own time. */ object StationNext : Tick; /** Now. */ object Station : Tick
+        class Cut(val toSecs: Double) : Tick; class More(val song: Track) : Tick }
 
     private val songs = ArrayList<Pair<String, String>>()
     private val used = HashSet<String>()
     private var done = false
+    private var settled = false
+    private var more: Track? = null
+    /** How long this station's breaks usually are, in seconds (the server's word, once it has one). */
+    var usualSecs = 210.0
     var plan: Plan? = null; private set
     /** The break being covered: its song, until it ends, and the station to go back to. */
     var cover: Track? = null; private set
     var back: Track? = null; private set
+    /** The station's music is back, and it is gone back to in a moment. */
+    var ending = false; private set
+
+    /** The station heard now is still on adverts, gone back to early by choice: your song can be had again (owner, 17 Dec, 2a3). */
+    var advertsOn: Track? = null; private set
+    private var lastCover: Track? = null
+    /** "Play a song instead": the one that was on goes on again. */
+    fun again(station: Track): Plan? { advertsOn = null; done = true; return (lastCover?.let { Plan(it, station) } ?: song(usualSecs, station)?.let { Plan(it, station) }).also { plan = it } }
+    /** The second song over the adverts is the one everyone has. */
+    fun moreIs(t: Track) { if (more != null) { used += matchKey(t.title, t.artist); more = t } }
 
     /** What is heard on [station] now, [pos] seconds into its stream. */
     fun heard(station: Track, on: LiveRadio.OnAir, pos: Double): Act {
+        if (on.title.isNotBlank() || on.on == "talk" || advertsOn?.path != station.path) advertsOn = null
         if (on.title.isNotBlank()) {
             done = false
             val s = on.title to on.artist
@@ -41,27 +64,81 @@ class AdBreak(private val find: (title: String, artist: String) -> Track?, priva
 
     private fun choose(station: Track): Boolean {
         if (plan?.station?.path == station.path) return true
-        val own = songs.mapNotNull { (t, a) -> find(t, a) }.filter { it.path !in used }
-        val pool = own.ifEmpty { all().filter { t -> t.path !in used && t.artist.length > 1 && songs.any { (_, a) -> a.isNotEmpty() && (t.artist.startsWith(a, true) || a.startsWith(t.artist, true)) } } }
-        plan = if (pool.isEmpty()) null else Plan(pool[pick(pool.size)], station)
+        plan = song(usualSecs, station)?.let { Plan(it, station) }
         return plan != null
     }
 
+    /** By the artists heard, else the same kind of music as your copies of what was heard; the nearest in length to [secs], one of the few that fit best. */
+    private fun song(secs: Double, where: Track?): Track? {
+        val not = HashSet(lately()).apply { addAll(used); songs.forEach { (t, a) -> add(matchKey(t, a)) } }
+        fun free(t: Track) = t.durationMs in 90_001..479_999 && !LiveRadio.isLive(t) && matchKey(t.title, t.artist) !in not
+        val artists = songs.map { primaryArtist(it.second) }.filter { it.length > 1 }.toSet()
+        val lib = all()
+        var pool = lib.filter { primaryArtist(it.artist) in artists && free(it) }
+        if (pool.size < 3) {
+            val genres = songs.mapNotNull { (t, a) -> find(t, a)?.genre?.lowercase()?.ifEmpty { null } }.toSet()
+            if (genres.isNotEmpty()) pool = pool + lib.asSequence().filter { it.genre.lowercase() in genres && free(it) }.take(2000)
+        }
+        // nothing heard yet (tuned in a minute ago), or nothing of yours like it: the station's kind of music, then songs you play, then any song (owner, 17 Dec,
+        // 1z7: "during ad break rn no auto dj song at all")
+        if (pool.isEmpty()) {
+            val kinds = kinds(listOfNotNull(where?.title, where?.genre).joinToString(", "))
+            pool = lib.filter { t -> kinds.any { t.genre.contains(it, true) } && free(t) }
+            if (pool.isEmpty()) { val p = played(); if (p.isNotEmpty()) pool = lib.filter { it.path in p && free(it) } }
+            if (pool.isEmpty()) pool = lib.filter(::free)
+        }
+        val near = pool.distinctBy { matchKey(it.title, it.artist) }.sortedBy { Math.abs(it.durationMs / 1000.0 - secs) }.take(8)
+        return if (near.isEmpty()) null else near[pick(near.size)]
+    }
+
     /** The planned song goes on now. */
-    fun covering() { plan?.let { used += it.song.path; cover = it.song; back = it.station }; plan = null }
+    fun covering() { plan?.let { used += matchKey(it.song.title, it.song.artist); cover = it.song; lastCover = it.song; back = it.station }; advertsOn = null; plan = null; settled = false; more = null; ending = false }
+
+    /** The song over the adverts, [at] seconds into its [length]; [over]: the station's next song has begun (null: the server doesn't know). */
+    fun tick(at: Double, length: Double, over: Boolean?): Tick {
+        if (back == null || length <= 0) return Tick.None
+        val left = length - at
+        if (over == true && !settled) {
+            settled = true; ending = true
+            if (left <= PLAYS_OUT) return Tick.StationNext
+            if (at < BARELY) return Tick.Station
+            val to = length - PLAYS_OUT + 4
+            return if (to - at < 8) Tick.StationNext else Tick.Cut(to)
+        }
+        if (!settled && over == false && left < 12 && more == null) song(90.0, back)?.let { used += matchKey(it.title, it.artist); more = it; return Tick.More(it) }
+        return Tick.None
+    }
+    /** Cut or not, the station is next once this is true. */
+    val stationNext: Boolean get() = settled
 
     /** Something started: whether the break is over, or the station has to be put back on (the queue or Autoplay came after the song). */
     fun started(t: Track): Then {
         val b = back ?: return Then.NONE
-        return when (t.path) { cover?.path -> Then.NONE; b.path -> { cancel(); Then.IS_BACK }; else -> Then.GO_BACK }
+        val m = more
+        return when {
+            t.path == cover?.path -> Then.NONE
+            t.path == b.path -> { val early = !settled; cancel(); done = true; if (early) advertsOn = t; Then.IS_BACK }
+            m != null && t.path == m.path -> { cover = m; lastCover = m; more = null; Then.NONE }
+            else -> Then.GO_BACK
+        }
     }
 
     /** The person chose something else to play: nothing to go back to. */
-    fun cancel() { cover = null; back = null; plan = null }
+    fun cancel() { cover = null; back = null; plan = null; more = null; settled = false; ending = false }
 
     companion object {
         const val QUIET_SECS = 8.0
         private const val KEEP = 60
+        private val kindWords = listOf("dance" to listOf("dance", "house", "edm", "electro"), "house" to listOf("house"), "trance" to listOf("trance"), "techno" to listOf("techno"), "electronic" to listOf("electro", "dance"),
+            "hip hop" to listOf("hip hop", "hip-hop", "rap"), "hiphop" to listOf("hip hop", "hip-hop", "rap"), "rap" to listOf("rap", "hip hop", "hip-hop"), "r&b" to listOf("r&b", "soul"), "rnb" to listOf("r&b", "soul"), "soul" to listOf("soul"),
+            "jazz" to listOf("jazz"), "classical" to listOf("classical"), "rock" to listOf("rock"), "metal" to listOf("metal"), "indie" to listOf("indie", "alternative"), "country" to listOf("country"), "reggae" to listOf("reggae"),
+            "folk" to listOf("folk"), "chill" to listOf("chill", "ambient"), "pop" to listOf("pop"), "hits" to listOf("pop"), "top 40" to listOf("pop"), "charts" to listOf("pop"))
+        /** The genres a station's name and tags point to ("KISS DANCE UK", "top 40"), as the web's BreakSong.Kinds. */
+        internal fun kinds(words: String): List<String> = kindWords.filter { Regex("(?<!\\w)" + Regex.escape(it.first) + "(?!\\w)", RegexOption.IGNORE_CASE).containsMatchIn(words) }.flatMap { it.second }.distinct()
+        /** Your song may play out when this little is left of it as the break ends (the web's BreakSong). */
+        const val PLAYS_OUT = 22.0
+        /** Less than this in, it just gives way to the station. */
+        const val BARELY = 35.0
         private const val LOOK_MS = 4_000L
 
         /** When to ask again what is heard: every few seconds, or just as it changes when the station has said that already. */

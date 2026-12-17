@@ -9,7 +9,7 @@ using FLACie.Server.Alexa;
 namespace FLACie.Server.Dj;
 
 /// <summary>What a request to the DJ is about. The names (snake case) are also what the text model may answer with.</summary>
-public enum AskIntent { Play, Playlist, Favourites, Loved, MostPlayed, Unheard, ShuffleLibrary, Mood, Next, Pause, Resume, VolumeUp, VolumeDown, WhatsThis, WhoSings, MoreLike, LessLike, ThumbsDown, DjOn, DjOff, Situation, PlayFrom, AddToPlaylist, OtherOne, RemoveFromPlaylist, CreatePlaylist, FavouritesOf, PlaylistFavsFirst }
+public enum AskIntent { Play, Playlist, Favourites, Loved, MostPlayed, Unheard, ShuffleLibrary, Mood, Next, Pause, Resume, VolumeUp, VolumeDown, WhatsThis, WhoSings, MoreLike, LessLike, ThumbsDown, DjOn, DjOff, Situation, PlayFrom, AddToPlaylist, OtherOne, RemoveFromPlaylist, CreatePlaylist, FavouritesOf, PlaylistFavsFirst, LiveStation, MakeLiveStation, RadioStation, DabRadio }
 
 /// <summary>A request understood: the intent, and what it is about (the song, artist or album for Play, the playlist's name, the mood's words, the
 /// situation: car, night, morning, workout, chill or none). [Key]: a learned request's phrase; [Vibe]: "high" or "low" when the words say.</summary>
@@ -103,7 +103,7 @@ public static partial class DjAskRules
     // "play rhythm of the night (and) add it to my pop playlist", "add rhythm of the night to pop and play it next", "add this to my pop playlist"
     [GeneratedRegex(@"^(play|put on) (.+?) (?:and )?(?:then )?add (?:it|that|this) to (?:my |the )?(.+?)(?: playlist)?$")] private static partial Regex PlayAddRx();
     // F22: "play my favourite prodigy songs", "my favourite 90s songs", "my favorite fat of the land tracks"
-    [GeneratedRegex(@"^(?:play |put on |shuffle |give me )?(?:some of )?my (?:favourite|favorite|fave|fav)s? (.+?)(?: songs| tracks| tunes| music| ones)?$")] private static partial Regex FavouritesOfRx();
+    [GeneratedRegex(@"^(?:play |put on |shuffle |give me )?(?:some of )?my (?:favourite|favorite|fave|fav|liked)s? (.+?)(?: songs| tracks| tunes| music| ones)?$")] private static partial Regex FavouritesOfRx();
     // the answer to "who's it by?": "corona", "it's by corona", "by corona", "the one by corona"
     [GeneratedRegex(@"^(?:(?:it s|its|it is|that s|thats|the one|the version)\s+)?(?:by\s+)?(.+?)(?:\s+(?:please|one|version))?$")] internal static partial Regex WhoByRx();
 
@@ -270,12 +270,15 @@ public static partial class DjAskAi
         "Reply with JSON only, no other words, in one of three forms. " +
         "1) To do something: {\"action\": \"...\", \"query\": \"...\"}. Actions: play (query: the song, artist or album named, spelt properly even when they described it), playlist (query: the playlist's name), " +
         "loved (the songs they love: what they play through and come back to, and their hearted songs; use it for \"songs I love\", \"stuff I love\"), " +
-        "favourites (their Favourites list, the songs they hearted; use it for \"my favourites\", \"my favs\", \"my faves\", hearted, liked), most_played, unheard, shuffle_library, mood (query: the mood or genre in a few words, like \"chill\" or \"upbeat gym\" or \"jazz\"), " +
+        "favourites (their Liked songs, the ones they hearted; always call them liked songs when you speak; use it for \"my liked songs\", \"my favourites\", \"my favs\", \"my faves\", hearted, liked), most_played, unheard, shuffle_library, mood (query: the mood or genre in a few words, like \"chill\" or \"upbeat gym\" or \"jazz\"), " +
         "next, pause, resume, volume_up, volume_down, whats_this, who_sings, more_like (query, optional: \"slower\" or \"faster\"), less_like, thumbs_down, dj_on, dj_off, " +
         "play_from (query: the song; add \"playlist\": the playlist's name; plays the song, then the rest of that playlist), " +
         "add_to_playlist (query: the song, or \"this\" for the one playing; add \"playlist\": the name; add \"play\": true when they also want it played next), " +
         "favourites_of (query: the artist, album, genre or decade they want their favourites of, like \"the prodigy\" or \"90s\"), " +
         "remove_from_playlist (query: the song, or \"this\"; add \"playlist\": the name when said), create_playlist (query: the new playlist's name, like \"backroads\"), " +
+        "There are three kinds of station, never mixed up: live_station (query: the name of one of FLACie's own live stations to join, where everyone hears the same second), " +
+        "make_live_station (query: which songs, like \"my liked songs\" or \"80s soul\"; add \"name\" when they gave one), radio_station (query: what it is about, like \"GTA 6\", \"film soundtracks\" or an artist: an endless mix), " +
+        "dab_radio (query: the real broadcaster's name, like \"KISS\", \"Radio 1\" or \"Capital\"), " +
         "situation (music for a place, time or activity of their own, like driving, the school run or sunday cleaning: query is car, night, morning, workout, chill or none; " +
         "add \"key\": the request in one to three words, reusing a phrase they have used before when it means the same; add \"vibe\": \"high\" or \"low\" when the words suggest an energy). " +
         "Use mood for any feeling, activity or genre. When they say them, him, her or this artist, use the artist the conversation is about. " +
@@ -287,7 +290,7 @@ public static partial class DjAskAi
 
     static string NameOf(AskIntent i) => Regex.Replace(i.ToString(), "(?<=[a-z])([A-Z])", "_$1").ToLowerInvariant();
     static readonly Dictionary<string, AskIntent> Names = Enum.GetValues<AskIntent>().ToDictionary(NameOf);
-    static readonly HashSet<AskIntent> NeedsQuery = [AskIntent.Play, AskIntent.Playlist, AskIntent.Mood, AskIntent.CreatePlaylist, AskIntent.FavouritesOf];
+    static readonly HashSet<AskIntent> NeedsQuery = [AskIntent.Play, AskIntent.Playlist, AskIntent.Mood, AskIntent.CreatePlaylist, AskIntent.FavouritesOf, AskIntent.LiveStation, AskIntent.MakeLiveStation, AskIntent.RadioStation, AskIntent.DabRadio];
 
     /// <summary>A question rather than a command: it is given the longer time.</summary>
     public static bool LooksLikeQuestion(string text)
@@ -329,6 +332,8 @@ public static partial class DjAskAi
             var play = o["play"] is JsonValue bv && bv.TryGetValue<bool>(out var bp) && bp;
             return new(new(intent, query is { Length: > 0 } && query.ToLowerInvariant() is not ("this" or "it") ? query : null, Playlist: pl, AndPlay: play), null);
         }
+        if (intent == AskIntent.MakeLiveStation && query is { Length: > 0 })
+            return new(new(intent, query, Playlist: o["name"] is JsonValue nv && nv.TryGetValue<string>(out var nn) && nn.Trim() is { Length: > 0 and <= 60 } nt && !nt.Any(char.IsControl) ? nt : null), null);
         if (NeedsQuery.Contains(intent)) return query is { Length: > 0 } ? new(new(intent, query), null) : none;
         return new(new(intent, query is { Length: > 0 } ? query : null), null);
     }
@@ -386,6 +391,16 @@ public interface IDjAskUser
 {
     /// <summary>The account (the shared <see cref="DjContext"/> and the conversation are kept per account).</summary>
     string Account { get; }
+    /// <summary>What they are called ("" when not known), for the name of a station made for them.</summary>
+    string Name => "";
+    /// <summary>Puts a live station of these songs on air and gives its id; null where there are none.</summary>
+    string? MakeStation(string name, IReadOnlyList<Track> songs) => null;
+    /// <summary>Takes down a live station of theirs; false when they made none of that name.</summary>
+    bool RemoveStation(string name) => false;
+    /// <summary>One of FLACie's own live stations by name.</summary>
+    (string Id, string Name)? LiveStation(string name) => null;
+    /// <summary>A DAB station by name; [loose]: part of its name will do.</summary>
+    Task<(string Id, string Name)?> DabStationAsync(string name, bool loose, CancellationToken ct) => Task.FromResult<(string Id, string Name)?>(null);
     bool Ready { get; }
     IReadOnlyList<Track> Songs { get; }
     IReadOnlyList<Playlist> Playlists { get; }
@@ -437,7 +452,7 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
         "Sorry, I didn't catch that.", "Here's what you love.", "I don't know what you love yet. Play a few, or tap the heart on a song you love.", "I'm here. I'll say a word between songs.", "Okay, I'll keep quiet.", "Nothing's playing right now.",
         "Sorry, I couldn't save that.", "Fair enough. I won't play that as much.", "Play something first, and I'll find more like it.",
         "Something like this, a bit slower.", "Something like this, with more pace.", "More like this, coming up.", "I couldn't find anything like this yet.",
-        "Okay, moving on.", "Got it. Something different.", "You haven't got any favourites yet. Tap the heart on a song you love.", "Here are your favourites.",
+        "Okay, moving on.", "Got it. Something different.", "You haven't got any liked songs yet. Tap the heart on a song you love.", "Here are your liked songs.",
         "I don't know what you play most yet.", "Your most played, coming up.", "You've heard everything in your library. Impressive.",
         "Here's something you haven't heard yet.", "There's nothing in your library yet.", "Shuffling your library.",
         "I'm still loading your library. Try again in a moment.", "Can't find that one anywhere, sorry.", "Can't find that one, getting it now.",
@@ -486,6 +501,9 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
         // lower case, no punctuation, every word kept (Normalise drops a trailing "again", the word that matters here)
         var said = Regex.Replace(Regex.Replace(DjAskRules.Uncensor(text ?? "").ToLowerInvariant().Replace("’", "'").Replace("'", ""), @"[^\p{L}\p{N}&\- ]+", " "), @"\s+", " ").Trim();
         said = Regex.Replace(said, @"^(?:hey |ok |okay )?(?:dj )?(?:please |can you |could you )*", "").Trim();
+        // a control ("stop in half an hour", "more bass", "show me the lyrics"), alone or mixed into a longer ask (DjMixed.cs)
+        if (await MixedAsync(u, text ?? "", current, recent, ct, localHour) is { } mixed) { Contexts.For(u.Account).Asked(text ?? "", mixed.Say, now()); return mixed; }
+        if (StationAsks.Read(text) is { } station && await StationAsync(u, station, current, recent, ct, localHour) is { } tuned) { Contexts.For(u.Account).Asked(text ?? "", tuned.Say, now()); return tuned; }
         if (ReshuffleRx().Match(said) is { Success: true } rs)
             return rs.Groups[1].Success ? new(DjAskDo.Reshuffle, "Shuffled from the start.", Replace: true) : new(DjAskDo.Reshuffle, "Shuffled what's coming up.");
         // a shuffle rule the DJ keeps: "no shuffle", "don't repeat artists back to back", "shuffle but favourites first" (PLAN-2026-12-09 section 5)
@@ -524,7 +542,7 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
                 if (all.Paths is not { Count: > 0 } ps || all.Do is not (DjAskDo.Play or DjAskDo.UpNext)) return all;
                 var mine = u.Favourites.Select(t => t.Path).ToHashSet(StringComparer.Ordinal);
                 var left = ps.Where(x => !mine.Contains(x)).ToList();
-                return left.Count == 0 ? DjAskAnswer.Said("Those are all in your favourites, so there's nothing left to play.") : all with { Paths = left };
+                return left.Count == 0 ? DjAskAnswer.Said("Those are all in your liked songs, so there's nothing left to play.") : all with { Paths = left };
             }
             if (QueueListRx().Match(plain) is { Success: true } ql && DjAskRules.Parse("play " + ql.Groups[1].Value) is { Intent: AskIntent.Favourites or AskIntent.Loved or AskIntent.MostPlayed or AskIntent.Unheard })
             {
@@ -727,6 +745,9 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
             return Playlist(u, ownList.Name);
         switch (p.Intent)
         {
+            case AskIntent.LiveStation or AskIntent.MakeLiveStation or AskIntent.RadioStation or AskIntent.DabRadio:
+                return await StationAsync(u, new(p.Intent == AskIntent.MakeLiveStation, p.Intent switch { AskIntent.RadioStation => StationKind.Mix, AskIntent.DabRadio => StationKind.Dab, _ => StationKind.Live }, (p.What ?? "").ToLowerInvariant(), p.Playlist),
+                    cur?.Path, recent, ct, null) ?? DjAskAnswer.Said(DidntCatch);
             case AskIntent.PlaylistFavsFirst: return FavsFirst(u, p.What ?? "", text);
             case AskIntent.Next: return new(DjAskDo.Next, "");
             case AskIntent.Pause: return new(DjAskDo.Pause, "");
@@ -775,7 +796,7 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
             case AskIntent.Favourites:
             {
                 var fav = u.Favourites.Where(Playable).Select(t => t.Path).Distinct().Take(500).ToList();
-                return fav.Count == 0 ? DjAskAnswer.Said("You haven't got any favourites yet. Tap the heart on a song you love.") : new(DjAskDo.Play, "Here are your favourites.", fav, "Favourites", Shuffle: true);
+                return fav.Count == 0 ? DjAskAnswer.Said("You haven't got any liked songs yet. Tap the heart on a song you love.") : new(DjAskDo.Play, "Here are your liked songs.", fav, "Liked songs", Shuffle: true);
             }
             case AskIntent.MostPlayed:
             {
@@ -1003,7 +1024,7 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
         if (shuffle) favs = favs.OrderBy(_ => Random.Shared.Next()).ToList();
         var rest = songs.Where(t => !favs.Contains(t)).ToList();
         if (shuffle) rest = rest.OrderBy(_ => Random.Shared.Next()).ToList();
-        var say = favs.Count == 0 ? $"None of {pl.Name} is in your favourites yet, so here it is." : $"Your favourites from {pl.Name} first, then the rest.";
+        var say = favs.Count == 0 ? $"None of {pl.Name} is in your liked songs yet, so here it is." : $"Your liked songs from {pl.Name} first, then the rest.";
         return new(DjAskDo.Play, say, [.. favs.Select(t => t.Path), .. rest.Select(t => t.Path)], pl.Name);
     }
 
@@ -1138,7 +1159,7 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
         var q = VoiceParser.FromRaw("play " + what);
         var words = q.Title is { Length: > 0 } ti ? (q.Artist is { Length: > 0 } ar ? $"{ti} {ar}" : ti) : q.Album ?? q.Raw ?? q.Artist ?? what;
         if (words.Trim().Length < 2) return null;
-        try { return await u.RequestDownloadAsync(words, ct); } catch (OperationCanceledException) { throw; } catch (Exception) { return null; }
+        try { return gathering.Value ? null : await u.RequestDownloadAsync(words, ct); } catch (OperationCanceledException) { throw; } catch (Exception) { return null; }
     }
 
     /// <summary>F22: "play my favourite prodigy songs": their real favourites among an artist's, an album's, a genre's or a decade's songs (DjFavourites).</summary>
@@ -1153,7 +1174,7 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
         if (LoosePlaylist(u, what) is { } pl && PathsOf(u, pl).Select(u.Find).OfType<Track>().ToList() is { Count: > 0 } inList)
         {
             var favs = FavouritesIn(u, inList);
-            if (favs.Count > 0) return new(DjAskDo.Play, $"Your favourites from {pl.Name}.", favs.Select(t => t.Path).ToList(), $"Your favourites from {pl.Name}");
+            if (favs.Count > 0) return new(DjAskDo.Play, $"Your liked songs from {pl.Name}.", favs.Select(t => t.Path).ToList(), $"Your liked songs from {pl.Name}");
             scope = inList; name = pl.Name;
         }
         else if (DjFavourites.Decade(what) is { } y) { scope = songs.Where(t => t.Year >= y && t.Year <= y + 9).ToList(); name = $"{y % 100:00}s"; }
@@ -1300,7 +1321,7 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
         var words = query.Title is { Length: > 0 } ti ? (query.Artist is { Length: > 0 } ar ? $"{ti} {ar}" : ti) : query.Album ?? query.Raw ?? query.Artist ?? what;
         if (words.Trim().Length < 2) return DjAskAnswer.Said(DidntCatch);
         AlexaRequested? req;
-        try { req = await u.RequestDownloadAsync(words, ct); } catch (OperationCanceledException) { throw; } catch (Exception) { req = null; }
+        try { req = gathering.Value ? null : await u.RequestDownloadAsync(words, ct); } catch (OperationCanceledException) { throw; } catch (Exception) { req = null; }
         if (req is null) return DjAskAnswer.Said("Can't find that one anywhere, sorry.");
         if (req.InLibrary && u.FindSong(req.Artist, req.Title) is { } have && Playable(have))
             return new(DjAskDo.Play, $"{T(have.Title)}, by {have.Artist}.", [have.Path], T(have.Title));

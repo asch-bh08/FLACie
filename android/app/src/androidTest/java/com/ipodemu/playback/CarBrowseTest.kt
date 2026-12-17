@@ -67,7 +67,7 @@ class CarBrowseTest {
     @Test fun home_starts_with_shuffle_all_and_your_music() {
         val home = children(BrowseTree.HOME)
         assertEquals("Shuffle all", home[0].mediaMetadata.title.toString()); assertEquals(true, home[0].mediaMetadata.isPlayable)
-        assertTrue(home.any { it.mediaMetadata.title.toString() == "Favourites" && it.mediaMetadata.extras?.getString("android.media.browse.CONTENT_STYLE_GROUP_TITLE_HINT") == "Your music" })
+        assertTrue(home.any { it.mediaMetadata.title.toString() == "Liked songs" && it.mediaMetadata.extras?.getString("android.media.browse.CONTENT_STYLE_GROUP_TITLE_HINT") == "Your music" })
     }
 
     @Test fun a_search_is_answered() {

@@ -19,7 +19,7 @@ public sealed partial class DjAskEngine
     [GeneratedRegex(@"\s*\bunless i (?:say|tell you|ask).*?(?=,|\s+(?:and )?then\b|$)")] private static partial Regex UnlessRx();
     [GeneratedRegex(@"\s*,\s*(?:(?:and|then|but|also|plus)\s+)*|\s+(?:and\s+)?(?:then|after that|afterwards)\s+(?:(?:and|also)\s+)*|\s+(?:and|but)\s+(?:also\s+)?(?=(?:" + Verbs + @")\b)")] private static partial Regex CutRx();
     [GeneratedRegex(@"^(?:but )?(?:not(?: including| any(?: of)?)?|without|except(?: for)?|excluding|minus|apart from|leav(?:e|ing) out|take out|skip(?:ping)?|remove|no)\s+(.+?)(?:\s+(?:from|out of) (?:it|them|that|the queue))?$")] private static partial Regex LessRx();
-    [GeneratedRegex(@"^(.+?)\s+(?:but )?(?:not(?: including| any(?: of)?)?|without|except(?: for)?|excluding|minus|apart from|leaving out)\s+(.+)$")] private static partial Regex InlineLessRx();
+    [GeneratedRegex(@"^(.+?)\s+(?:(?:but )?(?:not(?: including| any(?: of)?)?|without|except(?: for)?|excluding|minus|apart from|leaving out)|(?:but|with) no)\s+(.+)$")] private static partial Regex InlineLessRx();
     [GeneratedRegex(@"^(?:unfav\w*|unheart|unlike)(?:\s+(.+))?$|^(?:remove|take|delete)\s+(.+?)\s+(?:from|out of|off)\s+(?:my |the )?" + Favs + "$")] private static partial Regex UnfavRx();
     [GeneratedRegex(@"^(?:fav|fave|favou?rite|heart)(?:\s+(.+))?$|^(?:like|love)\s+(" + Them + @")$|^(?:add|put|save)\s+(.+?)\s+(?:to|in|into)\s+(?:my |the )?" + Favs + "$")] private static partial Regex FavRx();
     [GeneratedRegex(@"^(?:(?:auto ?|automatically )(?:name|title)\b.*|(?:name|title|call|rename)(?: (?:it|them|that|the playlist))?(?: (?:yourself|automatically|from .+|after .+|based on .+|something.*))?)$")] private static partial Regex AutoNameRx();
@@ -35,7 +35,7 @@ public sealed partial class DjAskEngine
     [GeneratedRegex(@"^(?:stop (?:repeating|looping)|(?:dont|do not|no) (?:repeat|loop)\w*|(?:turn )?(?:off )?repeat off|turn off repeat)(?: (?:it|this|them|the song))?$")] private static partial Regex RepeatOffRx();
     [GeneratedRegex(@"(?:\s+(?:and\s+)?(?:(?:all\s+)?shuffled|shuffling|on shuffle|on repeat|on a loop|on loop|repeating|looped|looping))+$")] private static partial Regex ModeTailRx();
     [GeneratedRegex(@"^(?:(half an?|an?|\d+|\w+)\s+(hours?|minutes?|mins?)(?:\s+worth)? of|(?:the |my )?(?:first |top |best )?(\d+|two|three|five|ten|fifteen|twenty|thirty|forty|fifty|a hundred)(?:\s+(?:songs|tracks))?(?:\s+(?:of|from|by))?)\s+(.+)$")] private static partial Regex HowManyRx();
-    [GeneratedRegex(@"^(?:(?:songs|tracks|music|stuff|the ones|ones|everything|anything|what) )?(?:(?:that )?ive|(?:that )?i(?: have)?) (?:just )?(?:played|listened to|heard|been playing|been listening to)(?: (today|yesterday|this week|recently|lately))?$|^(?:recently played|played recently|recent(?: songs)?|(?:listening )?history|last played)(?: songs| tracks)?$")] private static partial Regex HistoryRx();
+    [GeneratedRegex(@"^(?:(?:songs|tracks|music|stuff|the ones|ones|everything|anything|what) )?(?:(?:that )?ive|(?:that )?i(?: have| was)?) (?:just )?(?:played|listened to|heard|been playing|been listening to|listening to|playing)(?: (today|yesterday|this week|last week|this month|last month|this year|recently|lately))?$|^(?:recently played|played recently|recent(?: songs)?|(?:listening )?history|last played)(?: songs| tracks)?$")] private static partial Regex HistoryRx();
 
     /// <summary>The songs the last chain was about, so "unfav" while one of them plays also takes it out of the playlist it went into, and "them" still means them.</summary>
     sealed record ChainSet(List<string> Paths, string Title, string? Playlist, DateTime At);
@@ -93,9 +93,16 @@ public sealed partial class DjAskEngine
                     return (many.Paths.TakeWhile(p => { var go = sum < ms; sum += Math.Max(60_000, u.Find(p)?.DurationMs ?? 0); return go; }).ToList(), many.Title);
                 }
             }
+            // "the rally playlist starting with my liked songs"
+            if (Regex.Match(w, @"^(.+?) (?:starting|beginning) with (.+)$") is { Success: true } sw && await Songs(sw.Groups[1].Value) is { Paths.Count: > 0 } whole && await Songs(sw.Groups[2].Value) is { } lead1)
+            { changed = true; var up = lead1.Paths.ToHashSet(StringComparer.Ordinal); return (whole.Paths.OrderByDescending(up.Contains).ToList(), whole.Title); }
+            if (cur is not null && Regex.IsMatch(w, @"^(?:(?:the rest of |all of )?(?:this|the|its) (?:whole )?album|the album this is (?:on|from))$"))
+            { changed = true; return (Of(u.Songs.Where(t => t.AlbumKey == cur.AlbumKey).OrderBy(t => t.DiscNo).ThenBy(t => t.TrackNo)), cur.Album); }
+            if (cur is not null && Regex.IsMatch(w, @"^(?:more |more (?:songs|music|stuff) |everything |songs |anything )?(?:by |from |of )?(?:this|the same|that) (?:artist|singer|band)$"))
+            { changed = true; return (Of(u.Songs.Where(t => t.Artist == cur.Artist || t.AlbumArtist == cur.AlbumArtist).OrderBy(_ => Random.Shared.Next())), cur.Artist); }
             List<string> Of(IEnumerable<Track> ts) => ts.Where(Playable).Select(t => t.Path).Distinct().Take(500).ToList();
             var bare = Regex.Replace(w, @"^(?:my|the|our) ", "");
-            if (Regex.IsMatch(bare, "^" + Favs + "$")) return (Of(u.Favourites), "Favourites");
+            if (Regex.IsMatch(bare, "^" + Favs + "$")) return (Of(u.Favourites), "Liked songs");
             if (Regex.IsMatch(bare, @"^(?:frequently|often) (?:played|listened(?: to)?)(?: songs| tracks| music| ones)?$")) return (Of(u.FrequentlyPlayed(100)), "Frequently played");
             if (Regex.IsMatch(bare, @"^most (?:played|listened(?: to)?)(?: songs| tracks| music| ones)?$|^top (?:songs|tracks)$|^(?:songs )?(?:that )?i play (?:the )?most$")) return (Of(u.MostPlayed(100)), "Most played");
             if (Regex.IsMatch(bare, @"^(?:loved songs|songs i (?:like|love))$")) return (Of(Loved(u)), "Songs you love");
@@ -105,10 +112,7 @@ public sealed partial class DjAskEngine
             if (HistoryRx().Match(bare) is { Success: true } hi)
             {
                 changed = true;   // only known here, so even on its own it is answered here
-                var day = now().Date; var from = hi.Groups[1].Value switch { "today" => day, "yesterday" => day.AddDays(-1), "this week" => day.AddDays(-7), _ => day.AddDays(-14) };
-                var until = hi.Groups[1].Value == "yesterday" ? day : DateTime.MaxValue;
-                return (Of(u.Listens.Where(e => e.Kind == ListenKind.Play && DateTimeOffset.FromUnixTimeMilliseconds(e.At).UtcDateTime is var at && at >= from && at < until)
-                    .OrderByDescending(e => e.At).Select(e => u.Find(e.Path)).OfType<Track>()), "Recently played");
+return (Of(PlaysIn(u, hi.Groups[1].Value, now()).OrderByDescending(e => e.At).Select(e => u.Find(e.Path)).OfType<Track>()), "Recently played");
             }
             var name = Regex.Replace(bare, @"(?: playlist| list)$", "");
             var pl = u.Playlists.FirstOrDefault(p => Matching.NormTitle(p.Name) == Matching.NormTitle(name)) ?? (bare.EndsWith("playlist", StringComparison.Ordinal) ? LoosePlaylist(u, name) : null);
@@ -147,7 +151,7 @@ public sealed partial class DjAskEngine
                 if (await Songs(what) is { Paths.Count: > 0 } off)
                 {
                     edits.Add(new(DjAskDo.Unfavourite, off.Paths)); changed = true;
-                    did.Add($"{(off.Paths.Count == 1 ? off.Title : Many(off.Paths.Count))} out of your favourites");
+                    did.Add($"{(off.Paths.Count == 1 ? off.Title : Many(off.Paths.Count))} out of your liked songs");
                     if (kept is { Playlist: { } kp } && off.Paths.Where(kept.Paths.Contains).ToList() is { Count: > 0 } also)
                     { edits.Add(DjAskStep.RemoveFrom(kp, also)); did.Add($"and out of {kp}"); lastSet[u.Account] = kept = kept with { Paths = kept.Paths.Except(also).ToList() }; }
                     continue;
@@ -182,7 +186,7 @@ public sealed partial class DjAskEngine
                 {
                     if (them is null && on.Paths.Count > 1) { them = on.Paths; title = on.Title; }
                     edits.Add(new(DjAskDo.Favourite, on.Paths)); changed = true;
-                    did.Add($"{(on.Paths.Count == 1 ? on.Title : "all " + on.Paths.Count)} in your favourites");
+                    did.Add($"{(on.Paths.Count == 1 ? on.Title : "all " + on.Paths.Count)} in your liked songs");
                     continue;
                 }
             }
@@ -258,7 +262,7 @@ public sealed partial class DjAskEngine
         }
         // a list and perhaps shuffle, or one button: a plain ask, which the rules already answer
         if (!changed && (controls.Count == 0 || them is null)) return null;
-        if (parts.Count == 1 && edits.Count == 0 && !create && repeat is null && leftOut is ["Favourites"]) return null;
+        if (parts.Count == 1 && edits.Count == 0 && !create && repeat is null && leftOut is ["Liked songs"]) return null;
         if (them is { Count: 0 } && (sourced || create)) return DjAskAnswer.Said(leftOut.Count > 0 ? $"Without {string.Join(" and ", leftOut)} there's nothing left." : $"There's nothing in {title} yet.", "Chain");
 
         if (create && them is not null)
@@ -281,7 +285,7 @@ public sealed partial class DjAskEngine
         if (them is { Count: > 1 }) lastSet[u.Account] = new(them, title, made ?? (kept is not null && them.SequenceEqual(kept.Paths) ? kept.Playlist : null), now());
 
         var say = new List<string>(); var lead = music.FirstOrDefault(s => s.Do is DjAskDo.Play or DjAskDo.UpNext);
-        var without = leftOut.Count > 0 ? ", leaving out " + string.Join(" and ", leftOut.Distinct().Select(x => x == "Favourites" ? "your favourites" : x)) : "";
+        var without = leftOut.Count > 0 ? ", leaving out " + string.Join(" and ", leftOut.Distinct().Select(x => x == "Liked songs" ? "your liked songs" : x)) : "";
         if (lead is not null)
             say.Add($"{(lead.Do == DjAskDo.Play ? "Playing" : "Queued")} {Many(lead.Paths!.Count)}{without}{(lead.Do == DjAskDo.Play && shuffle ? ", shuffled" : "")}{(repeat is "all" ? ", on repeat" : "")}.");
         else if (repeat is not null) say.Add(repeat switch { "one" => "Repeating this song.", "off" => "Repeat is off.", _ => "On repeat." });
@@ -300,8 +304,8 @@ public sealed partial class DjAskEngine
         var genre = ts.Where(t => t.Genre.Length > 0).GroupBy(t => t.Genre.Split([';', ',', '/'])[0].Trim(), StringComparer.OrdinalIgnoreCase).MaxBy(g => g.Count());
         var era = decade is not null && decade.Count() >= ts.Count * 0.6 ? (decade.Key >= 2000 ? decade.Key : decade.Key % 100) + "s" : "";
         var kind = genre is not null && genre.Count() >= ts.Count * 0.4 ? genre.Key : "";
-        if (era.Length > 0 && kind.Length > 0) return $"{era} {kind} Favourites";
+        if (era.Length > 0 && kind.Length > 0) return $"{era} {kind} Mix";
         if (artists.Count == 2) return $"{artists[0].Key} and {artists[1].Key}";
-        return kind.Length > 0 ? $"{kind} Favourites" : era.Length > 0 ? $"{era} Favourites" : $"{artists[0].Key}, {artists[1].Key} and More";
+        return kind.Length > 0 ? $"{kind} Mix" : era.Length > 0 ? $"{era} Mix" : $"{artists[0].Key}, {artists[1].Key} and More";
     }
 }

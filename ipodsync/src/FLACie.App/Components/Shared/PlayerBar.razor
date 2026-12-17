@@ -4,7 +4,7 @@
     <StationAskCard />
     @* the DJ panel: one for the bar and Now Playing, drawn above both *@
     @if (Player.DjPanelOpen && Player.Dj is not null) { <DjPanel /> }
-    @if (open) { var g = openGen; <NowPlaying @key="g" OnClosing="() => closingGen = g" OnClose="() => { if (g == openGen) open = false; }" /> }
+    @if (open) { var g = openGen; <NowPlaying @key="g" @ref="full" OnClosing="() => closingGen = g" OnClose="() => { if (g == openGen) open = false; }" /> }
     @* data-pip-*: what the mini player (flacie-pip.js) shows beside the song: the next song and the seek bar's loudness shape *@
     <section class="player @(Player.BarDocked ? "docked" : "")" aria-label="Player" @ref="barEl" inert="@Player.BarDocked" data-bar="@(Player.BarCoverOnly ? "off" : null)" data-pip-path="@t.Path" data-pip-next="@NextLine()">
         @* one bar for a song, FLACie's own stations and real radio (owner, 17 Dec, 1z4: "why as theres 2 nowpalying bars diiffernt?"): the same line along the
@@ -59,7 +59,7 @@
                 }
                 <DjMic Class="icon-btn" Size="20" />
                 @if (LiveRadio.IsLive(t)) { <LiveHeart Station="t" OnAir="liveNow" Class="icon-btn fav" Pip="heart" /> }
-                else { <button class="icon-btn fav @(Session.IsFavorite(t) ? "on" : "")" data-pip="heart" @onclick="() => { DjToast.Hearted(Session, t, SaveProfile); }" aria-label="@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")" title="@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")"><Icon Name="@(Session.IsFavorite(t) ? "heart-fill" : "heart")" /></button> }
+                else { <button class="icon-btn fav @(Session.IsFavorite(t) ? "on" : "")" data-pip="heart" @onclick="() => { DjToast.Hearted(Session, t, SaveProfile); }" aria-label="@(Session.IsFavorite(t) ? "Remove from liked songs" : "Add to liked songs")" title="@(Session.IsFavorite(t) ? "Remove from liked songs" : "Add to liked songs")"><Icon Name="@(Session.IsFavorite(t) ? "heart-fill" : "heart")" /></button> }
                 @if (AppHost.DevicePicker is { } picker) { <DynamicComponent Type="picker" /> }
                 @* Retro and the mini player, in words behind one More (owner, 7 Nov: "icons nobody understands") *@
                 <div class="bar-more">
@@ -200,6 +200,7 @@
         Player.Started += OnStarted;
         Player.Looped += OnLooped;
         Player.FullScreenRequested += OnFullScreen;
+        Player.PageControl = async (what, arg) => { string? say = null; await InvokeAsync(async () => say = await PageControlAsync(what, arg)); return say; };
         Player.DjAskSaid += OnDjSaid;
         Player.Problem += OnProblem;
         Player.CoverAsked += OnCoverAsked;
@@ -209,6 +210,68 @@
     void OnDjSaid(string line) => _ = InvokeAsync(() => DjToast.Show(line));
     // the music itself failed (Jellyfin did not answer a song): said as a warning, long enough to read
     void OnProblem(string line) => _ = InvokeAsync(() => DjToast.Show(line, warn: true, seconds: 8));
+    NowPlaying? full;
+    [Inject] Sharing DjShare { get; set; } = default!;
+    [Inject] JellyfinClient DjRateJf { get; set; } = default!;
+    /// <summary>What the DJ was asked to do that lives on the page: its pages, the parts of Now Playing, devices, Jams, stars, sharing (DjControls).</summary>
+    async Task<string?> PageControlAsync(string what, string arg)
+    {
+        var cur = Player.Current; var live = cur is not null && LiveRadio.IsLive(cur); var song = live ? Player.Air : cur;
+        void To(string url) { open = false; StateHasChanged(); Nav.NavigateTo(url); }
+        async Task Part(string part)
+        {
+            if (!open) { open = true; StateHasChanged(); }
+            for (var i = 0; i < 40 && full is null; i++) await Task.Delay(50);
+            await Task.Delay(120);
+            if (full is { } f && part != "player") await f.ShowPart(part);
+        }
+        switch (what)
+        {
+            case "open" when arg is "lyrics" or "visualisers" or "queue" or "info" or "player" or "eq" or "remix":
+                if (cur is null) return "Nothing’s playing yet.";
+                if (arg == "remix" && live) return "That needs one of your songs, not the radio.";
+                await Part(arg == "visualisers" ? "viz" : arg); return null;
+            case "open" when arg is "artist" or "album" or "share":
+                if (song is null) return live ? "The station hasn’t named this song." : "Nothing’s playing yet.";
+                if (arg == "share") { await DjShare.ShareAsync(Session, "song", song.Title, [song]); return null; }
+                To(arg == "album" ? "/album/" + Uri.EscapeDataString(song.AlbumKey) : "/artist/" + Uri.EscapeDataString(song.AlbumArtist.Length > 0 ? song.AlbumArtist : song.Artist)); return null;
+            case "open" when arg == "mini":
+                if (!pipOk) return "This browser can’t show the mini player.";
+                await TogglePip(); return pipOn ? null : "Press the mini player button for that: browsers only open it from a press.";
+            case "open":
+                To(arg switch { "home" => "/", "liked" => "/favorites", "dj" => "/settings#dj", _ => "/" + arg }); return null;
+            case "rate" when song is not null && !live:
+                var stars = int.TryParse(arg, out var st) ? st : 0; Session.SetRating(song, stars); SaveProfile();
+                if (song.JellyfinId is { Length: > 0 } id && Session.Jellyfin is { } a) _ = Task.Run(async () => { try { await DjRateJf.SetRatingAsync(a, id, stars); } catch { } });
+                return null;
+            case "rate": return "Stars are for songs, not the radio.";
+            case "offline": return "Keeping music for no signal is done in the phone app. Here, every song is ready to play.";
+            case "savestation":
+                if (cur is null || !live || AppHost.Radio is not { } r) return "That’s for DAB radio: play a station first.";
+                var sid = Uri.UnescapeDataString(cur.Path[LiveRadio.Prefix.Length..]);
+                if (r.SavedFor(Session).Any(x => x.Id == sid)) return $"{cur.Title} is in your stations already.";
+                if (r.Known(sid) is not { } known) return "I couldn’t find that station to save.";
+                r.SetSaved(Session, known, true); return $"{cur.Title} is in your stations.";
+            case "jam":
+                if (Live is not { } l) return "Jams need a Jellyfin account.";
+                if (arg == "leave") { await l.Jam.LeaveAsync(); return null; }
+                await l.Jam.StartAsync(); To("/jam"); return null;
+            case "device":
+                if (Live is not { } lv) return "That needs a Jellyfin account.";
+                await lv.Connect.LoadSessionsAsync(); var others = lv.Connect.Sessions.Where(x => !x.IsSelf).ToList();
+                if (arg == "here")
+                {
+                    if (others.FirstOrDefault(x => x.ItemId is not null && !x.Paused) is not { } away) { if (cur is not null && !Player.Playing) await Player.ResumeAsync(); return null; }
+                    await lv.Connect.TakeOverAsync(away); return null;
+                }
+                var can = others.Where(x => x.Controllable).ToList();
+                if (DjControls.Device(can, x => x.Device + " " + x.Client, arg) is not { } to)
+                    return can.Count == 0 ? "I can’t see any other devices just now. Open FLACie on it first." : $"I can’t see {arg}. There’s {string.Join(" and ", can.Select(x => x.Device).Distinct().Take(3))}.";
+                if (cur is null || live) return "Play one of your songs first, then I can move it.";
+                await lv.Connect.SendToAsync(to); Player.MovedAway = true; return $"Playing on {to.Device}.";
+        }
+        return "I can’t do that one here.";
+    }
     void OnFullScreen() => InvokeAsync(() => { open = true; StateHasChanged(); });
     string? lastPath;
     DotNetObjectReference<PlayerBar>? barRef;

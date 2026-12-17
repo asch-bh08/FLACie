@@ -51,7 +51,7 @@ object Recommender {
             val repeat = ud.plays.entries.filter { it.value >= 2 }.sortedByDescending { it.value }.mapNotNull { by[it.key] }.take(25)
             if (repeat.size >= 3) out += Mix("repeat", "On Repeat", "Your most played", repeat)
             val old = (ud.favorites.toList() + ud.plays.filterValues { it >= 2 }.keys).distinct().filter { it !in recentSet }.mapNotNull { by[it] }.pick(25)
-            if (old.size >= 3) out += Mix("rediscover", "Rediscover", "Favourites you haven't heard lately", old)
+            if (old.size >= 3) out += Mix("rediscover", "Rediscover", "Liked songs you haven't heard lately", old)
         }
         // Discover: never played
         val unplayed = music.filter { (ud.plays[it.path] ?: 0) == 0 && it.path !in ud.favorites }.pick(Int.MAX_VALUE).let { HomeShelves.spread(it, 2, 30) }

@@ -42,14 +42,14 @@ object CarText {
 
     /** The line under a station: where it is from and its first genre ("United Kingdom · Pop"). */
     fun stationLine(country: String, tags: List<String>): String =
-        listOf(country.trim(), tags.firstOrNull { it.trim().lowercase() in genres }?.let(::cap).orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { "Live radio" }
+        listOf(country.trim(), tags.firstOrNull { it.trim().lowercase() in genres }?.let(::cap).orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { "DAB radio" }
 
     /** A mix's name, as the phone's Radio page names it ("blur" is "Blur Radio"). */
     fun mixName(query: String): String = cap(query) + " Radio"
 
     /** The line under live radio: the artist on air and the station ("Blur · Capital"), or "Live radio · Capital" while the station hasn't said. */
     fun liveLine(artist: String?, station: String): String =
-        if (artist.isNullOrBlank()) "Live radio · $station" else "${artist.trim()} · $station"
+        if (artist.isNullOrBlank()) "DAB radio · $station" else "${artist.trim()} · $station"
 }
 
 /**

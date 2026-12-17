@@ -79,6 +79,6 @@ public class DjFourAsksTests
         var u = Person(); u.Top = u.Hearts.ToList();
         var a = await Ask(u, "play my most played but not my favourites");
         Assert.Equal(DjAskDo.None, a.Do);
-        Assert.Contains("favourites", a.Say);
+        Assert.Contains("liked songs", a.Say);
     }
 }

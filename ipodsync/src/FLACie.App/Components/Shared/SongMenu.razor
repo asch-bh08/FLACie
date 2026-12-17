@@ -1,6 +1,6 @@
 @inherits UserComponent
 @* The song menu, the one every song list uses (TrackList, Songs). Items and words are the phone's (openTrackSheet) and docs/plans/one-app-words.md:
-   Play next · Add to queue · Add to playlist… · Add to / Remove from favourites · Go to artist · Go to album · Share · Download ·
+   Play next · Add to queue · Add to playlist… · Add to / Remove from liked songs · Go to artist · Go to album · Share · Download ·
    (on a playlist: Move up, Move down, Remove from playlist) · Not for me… · Rate… · The DJ and this song… · ✦ Hi-Res version… · Fix the match….
    "Remove download" is the phone's: a browser keeps nothing offline, so the web only ever has Download. *@
 @* one menu for a song everywhere (owner, 28 Nov: "ONE APP"): the phone's sheet, the same as Now Playing's More: the song at the top, four tiles for
@@ -10,7 +10,7 @@
     <div class="nps-tiles">
         <button role="menuitem" class="nps-tile" @onclick='() => { Player.PlayNext(Song); Toast.Show($"“{Song.Title}” plays next"); Close(); }' aria-label="Play next" title="Play next"><Icon Name="next" Size="22" /><span>Play next</span></button>
         <button role="menuitem" class="nps-tile" @onclick='() => { Player.AddToQueue(Song); Toast.Show($"Added “{Song.Title}” to the queue"); Close(); }' aria-label="Add to queue" title="Add to queue"><Icon Name="queue" Size="22" /><span>Add to queue</span></button>
-        <button role="menuitem" class="nps-tile @(Session.IsFavorite(Song) ? "on" : "")" @onclick="() => { Toast.Hearted(Session, Song, SaveProfile); Close(); }" aria-label="@(Session.IsFavorite(Song) ? "Remove from favourites" : "Add to favourites")" title="@(Session.IsFavorite(Song) ? "Remove from favourites" : "Add to favourites")"><Icon Name="@(Session.IsFavorite(Song) ? "heart-fill" : "heart")" Size="22" /><span>Favourite</span></button>
+        <button role="menuitem" class="nps-tile @(Session.IsFavorite(Song) ? "on" : "")" @onclick="() => { Toast.Hearted(Session, Song, SaveProfile); Close(); }" aria-label="@(Session.IsFavorite(Song) ? "Remove from liked songs" : "Add to liked songs")" title="@(Session.IsFavorite(Song) ? "Remove from liked songs" : "Add to liked songs")"><Icon Name="@(Session.IsFavorite(Song) ? "heart-fill" : "heart")" Size="22" /><span>Like</span></button>
         <button role="menuitem" class="nps-tile has-sub @(sub == "pl" ? "on" : "")" aria-expanded="@(sub == "pl" ? "true" : "false")" @onclick='() => Sub("pl")' aria-label="Add to playlist…" title="Add to playlist…"><Icon Name="plus" Size="22" /><span>Add to playlist</span></button>
     </div>
     @if (sub == "pl")

@@ -168,7 +168,7 @@ else
 @if (Lib.Songs.Count > 0)
 {
     <section class="shelf radio-shelf" aria-label="Radio">
-        <div class="shelf-head"><div><h2><i>Radio</i></h2><small>Endless stations, and live radio near you</small></div><a class="k-btn-sm" href="/radio">See all</a></div>
+        <div class="shelf-head"><div><h2><i>Radio</i></h2><small>Endless stations, and DAB radio near you</small></div><a class="k-btn-sm" href="/radio">See all</a></div>
         <div class="row-scroll radio-row-tiles" role="group" aria-label="Radio stations">
             @* your favourite live stations, then your most played, first in the row (owner, 14 Dec: "have a frequently played radios and favs and
                include that into the recommendations shown on the home screen") *@
@@ -179,7 +179,7 @@ else
                     <StationArt Query="@seed" Name="@((seed.Length > 0 ? char.ToUpperInvariant(seed[0]) + seed[1..] : seed) + " Radio")" />
                 </a>
             }
-            <a class="radio-tile" href="/radio" style="--rt-h:200"><span class="radio-cover"><span class="radio-tag">Live</span><span class="radio-cover-name">Live radio</span></span></a>
+            <a class="radio-tile" href="/radio" style="--rt-h:200"><span class="radio-cover"><span class="radio-tag">Live</span><span class="radio-cover-name">DAB radio</span></span></a>
         </div>
     </section>
 }

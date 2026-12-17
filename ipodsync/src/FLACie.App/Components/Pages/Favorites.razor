@@ -1,11 +1,11 @@
 @page "/favorites"
 @attribute [Authorize]
 @inherits UserComponent
-<PageTitle>Favourites · FLACie</PageTitle>
+<PageTitle>Liked songs · FLACie</PageTitle>
 @{ var tracks = Session.Resolve(Session.Favorites); }
 @* design I: like a playlist, a hero with the first song's cover in its own colours, a serif title with the last word in italics, mono facts, a big Play and a tinted Shuffle *@
 @* the colours are set on the whole page, so the playing row takes them too (as on a playlist) *@
-<Frame Title="Favourites" Hero="true"><Actions><PageCBar ArtKey="@(tracks.Select(t => t.ArtKey).FirstOrDefault(k => k is not null))" /></Actions></Frame>
+<Frame Title="Liked songs" Hero="true"><Actions><PageCBar ArtKey="@(tracks.Select(t => t.ArtKey).FirstOrDefault(k => k is not null))" /></Actions></Frame>
 @* the same page as a playlist (owner, 7 Dec: "just make favs like playlists"): the card across the top with four covers, the name, Play, the
    buttons and the four numbers, the songs under it *@
 @* the new playlist page (owner, 13 Dec, 1b7: "favs / it should be the new playlsit page"): option C, page-c.css *@
@@ -16,8 +16,8 @@
     <Cover ArtKey="@(tracks.Select(t => t.ArtKey).FirstOrDefault(k => k is not null))" Class="pl-cover" />
     @if (tracks.Select(t => t.ArtKey).FirstOrDefault(k => k is not null) is { } washKey) { <div class="pl-wash" aria-hidden="true"><Cover ArtKey="@washKey" /></div> }
     <div class="pl-hero-text">
-        <p class="eyebrow">Your favourites</p>
-        <h1><i>Favourites</i></h1>
+        <p class="eyebrow">Your liked songs</p>
+        <h1><i>Liked songs</i></h1>
         <p class="sub pl-facts">@tracks.Count @(tracks.Count == 1 ? "song" : "songs")@(Length(tracks) is { Length: > 0 } len ? " · " + len : "")</p>
         @if (tracks.Count > 0)
         {
@@ -30,17 +30,17 @@
         }
         @{
             // clearing every favourite stays a quiet choice that asks first (owner, 30 Nov), now at the bottom of More
-            var favAfter = Session.Favorites.Count == 0 ? new List<PageButtons.Item>() : new List<PageButtons.Item> { new("-", "-", () => Task.CompletedTask), new("x", "Clear all favourites", () => { Clear(); return Task.CompletedTask; }, Danger: true, Ask: "Clear all favourites?") };
+            var favAfter = Session.Favorites.Count == 0 ? new List<PageButtons.Item>() : new List<PageButtons.Item> { new("-", "-", () => Task.CompletedTask), new("x", "Clear all liked songs", () => { Clear(); return Task.CompletedTask; }, Danger: true, Ask: "Clear all liked songs?") };
         }
-        <PageButtons Songs="tracks" Context="Favourites" RadioFrom="@(tracks.FirstOrDefault()?.Artist ?? "")" Have="tracks.Count" Of="tracks.Count" After="favAfter" />
+        <PageButtons Songs="tracks" Context="Liked songs" RadioFrom="@(tracks.FirstOrDefault()?.Artist ?? "")" Have="tracks.Count" Of="tracks.Count" After="favAfter" />
     </div>
 </header>
 <div class="pl-main">
 @if (tracks.Count == 0)
 {
-    <EmptyState Glyph="heart" Line="No favourites yet." Sub="Tap the heart beside any song and it waits for you here."><a class="btn" href="/songs">Browse songs</a></EmptyState>
+    <EmptyState Glyph="heart" Line="No liked songs yet." Sub="Tap the heart beside any song and it waits for you here."><a class="btn" href="/songs">Browse songs</a></EmptyState>
 }
-<TrackList Tracks="tracks" PlayContext="Favourites" Hearts="false" />
+<TrackList Tracks="tracks" PlayContext="Liked songs" Hearts="false" />
 </div>
 </div>
 @code {
@@ -54,7 +54,7 @@
         confirmClear = false;
         var was = Session.ClearFavorites();
         SaveProfile();
-        Toast.Show($"Cleared {was.Count} favourites", "Undo", () => { Session.RestoreFavorites(was); SaveProfile(); InvokeAsync(StateHasChanged); Toast.Dismiss(); }, seconds: 10);
+        Toast.Show($"Cleared {was.Count} liked songs", "Undo", () => { Session.RestoreFavorites(was); SaveProfile(); InvokeAsync(StateHasChanged); Toast.Dismiss(); }, seconds: 10);
     }
     [Inject] IJSRuntime Js { get; set; } = default!;
     static string Length(IReadOnlyList<Track> ts) { var m = (int)(ts.Sum(t => t.DurationMs) / 60000); return m <= 0 ? "" : m >= 60 ? $"{m / 60} h {m % 60} min" : $"{m} min"; }

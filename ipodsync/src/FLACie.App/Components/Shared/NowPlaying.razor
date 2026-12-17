@@ -88,20 +88,20 @@
                             @* (owner, 13 Dec: "when no song title the 'on air now' should be 'kiss dance ...' and on air should be next to live radio small") *@
                             @if (onAir is { Title.Length: > 0 } oa2)
                             {
-                                <p class="np-live-line" role="status"><i class="np-live-dot" aria-hidden="true"></i><b>LIVE RADIO</b><span>@t.Title</span></p>
+                                <p class="np-live-line" role="status"><i class="np-live-dot" aria-hidden="true"></i><b>DAB RADIO</b><span>@t.Title</span></p>
                                 <h2 class="np-live-song">@oa2.Title</h2>
                                 <p class="ls-artist">@(oa2.Artist.Length > 0 ? oa2.Artist : t.Artist)</p>
                             }
                             else if (onAirSays is { } says)
                             {
                                 @* adverts, a jingle or talk is said as that (owner, 16 Dec: "can we make it clear if i join when an ads on") *@
-                                <p class="np-live-line" role="status"><i class="np-live-dot" aria-hidden="true"></i><b>LIVE RADIO</b><span>@t.Title</span></p>
+                                <p class="np-live-line" role="status"><i class="np-live-dot" aria-hidden="true"></i><b>DAB RADIO</b><span>@t.Title</span></p>
                                 <h2 class="np-live-song">@says</h2>
                                 <p class="ls-artist">@t.Artist</p>
                             }
                             else
                             {
-                                <p class="np-live-line" role="status"><i class="np-live-dot" aria-hidden="true"></i><b>LIVE RADIO</b><span>On air</span></p>
+                                <p class="np-live-line" role="status"><i class="np-live-dot" aria-hidden="true"></i><b>DAB RADIO</b><span>On air</span></p>
                                 <h2 class="np-live-song">@t.Title</h2>
                                 <p class="ls-artist">@t.Artist</p>
                             }
@@ -128,7 +128,7 @@
                     </div>
                     @MoreMenu("w", t)
                     @if (LiveRadio.IsLive(t)) { <LiveHeart Station="t" OnAir="onAir" Class="ls-heart" Size="24" /> }
-                    else { <button class="ls-heart @(Session.IsFavorite(t) ? "on" : "")" @onclick="() => { Toast.Hearted(Session, t, SaveProfile); }" aria-label="@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")" title="@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")"><Icon Name="@(Session.IsFavorite(t) ? "heart-fill" : "heart")" Size="24" /></button> }
+                    else { <button class="ls-heart @(Session.IsFavorite(t) ? "on" : "")" @onclick="() => { Toast.Hearted(Session, t, SaveProfile); }" aria-label="@(Session.IsFavorite(t) ? "Remove from liked songs" : "Add to liked songs")" title="@(Session.IsFavorite(t) ? "Remove from liked songs" : "Add to liked songs")"><Icon Name="@(Session.IsFavorite(t) ? "heart-fill" : "heart")" Size="24" /></button> }
                 </div>
                 <div class="ls-bar">
                     @if (LiveRadio.IsLive(t)) { <div class="ls-times np-live-time"><i class="np-live-dot" aria-hidden="true"></i>LIVE</div> }
@@ -372,7 +372,7 @@
                         @* on live radio the song on air, with the station's logo under its cover, and no clock: there is nothing to seek (17 Dec recheck, 1y1) *@
                         @if (LiveRadio.IsLive(t))
                         {
-                            <div class="ls-side-song"><span class="radio-q-logo ls-side-logo">@StationLogo(t)@if (onAirArt is { Length: > 0 } sa) { <img src="@sa" alt="" onload="this.style.display=''" onerror="this.style.display='none'" /> }</span><span><b>@(onAir is { Title.Length: > 0 } sn3 ? sn3.Title : LiveRadio.SpokenName(t.Title))</b><small>@(onAir is { Title.Length: > 0 } sn4 ? sn4.Artist + " · " + LiveRadio.SpokenName(t.Title) : "Live radio")</small></span><span class="bar-live">LIVE</span></div>
+                            <div class="ls-side-song"><span class="radio-q-logo ls-side-logo">@StationLogo(t)@if (onAirArt is { Length: > 0 } sa) { <img src="@sa" alt="" onload="this.style.display=''" onerror="this.style.display='none'" /> }</span><span><b>@(onAir is { Title.Length: > 0 } sn3 ? sn3.Title : LiveRadio.SpokenName(t.Title))</b><small>@(onAir is { Title.Length: > 0 } sn4 ? sn4.Artist + " · " + LiveRadio.SpokenName(t.Title) : "DAB radio")</small></span><span class="bar-live">LIVE</span></div>
                         }
                         else
                         {
@@ -435,7 +435,7 @@
                 @* the phone's Options pop-up (on a PC these sit in More and the tiles) *@
                 <div class="ls-tiles">
                 @if (LiveRadio.IsLive(t)) { <LiveHeart Station="t" OnAir="onAir" Class="ls-dbtn ls-dock-heart" Size="22" Word="true" /> }
-                else { <button class="ls-dbtn ls-dock-heart @(Session.IsFavorite(t) ? "on" : "")" @onclick="() => { Toast.Hearted(Session, t, SaveProfile); }" aria-label="@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")" title="Favourite"><Icon Name="@(Session.IsFavorite(t) ? "heart-fill" : "heart")" Size="22" /><span>Favourite</span></button> }
+                else { <button class="ls-dbtn ls-dock-heart @(Session.IsFavorite(t) ? "on" : "")" @onclick="() => { Toast.Hearted(Session, t, SaveProfile); }" aria-label="@(Session.IsFavorite(t) ? "Remove from liked songs" : "Add to liked songs")" title="Favourite"><Icon Name="@(Session.IsFavorite(t) ? "heart-fill" : "heart")" Size="22" /><span>Like</span></button> }
                 <div class="ls-tile-eq ls-dbtn-wrap"><EqMenu /></div>
                 <SoundTile />
                 </div>
@@ -655,7 +655,7 @@
                 <div class="nps-tiles">
                     <button role="menuitem" class="nps-tile" @onclick='() => Plain(() => Player.PlayNext(t), $"“{t.Title}” plays next")' aria-label="Play next" title="Play next"><Icon Name="next" Size="22" /><span>Play next</span></button>
                     <button role="menuitem" class="nps-tile" @onclick='() => Plain(() => Player.AddToQueue(t), $"Added “{t.Title}” to the queue")' aria-label="Add to queue" title="Add to queue"><Icon Name="queue" Size="22" /><span>Add to queue</span></button>
-                    <button role="menuitem" class="nps-tile @(Session.IsFavorite(t) ? "on" : "")" @onclick="() => { Toast.Hearted(Session, t, SaveProfile); CloseMore(); }" aria-label="@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")" title="@(Session.IsFavorite(t) ? "Remove from favourites" : "Add to favourites")"><Icon Name="@(Session.IsFavorite(t) ? "heart-fill" : "heart")" Size="22" /><span>Favourite</span></button>
+                    <button role="menuitem" class="nps-tile @(Session.IsFavorite(t) ? "on" : "")" @onclick="() => { Toast.Hearted(Session, t, SaveProfile); CloseMore(); }" aria-label="@(Session.IsFavorite(t) ? "Remove from liked songs" : "Add to liked songs")" title="@(Session.IsFavorite(t) ? "Remove from liked songs" : "Add to liked songs")"><Icon Name="@(Session.IsFavorite(t) ? "heart-fill" : "heart")" Size="22" /><span>Like</span></button>
                     @{ var plSong = LiveRadio.SongOf(t, onAir, Lib); }
                     @if (plSong is not null) {
                     <button role="menuitem" class="nps-tile has-sub @(plOpen ? "on" : "")" aria-expanded="@(plOpen ? "true" : "false")" @onclick="() => Sub(ref plOpen)" aria-label="Add to playlist…" title="Add to playlist…"><Icon Name="plus" Size="22" /><span>Add to playlist</span></button>
@@ -800,6 +800,12 @@
     {
         swapped = !swapped;
         try { await Js.InvokeVoidAsync("flacie.stash", "flacie.npswap", swapped ? "1" : "0"); } catch (Exception) { }
+    }
+    /// <summary>A part of the player the DJ was asked for: a tab, or a menu of its More button (flacie.npMenu presses them as a finger would).</summary>
+    public async Task ShowPart(string part)
+    {
+        if (part is "lyrics" or "queue" or "info" or "viz") { Show(part); StateHasChanged(); return; }
+        try { await Js.InvokeVoidAsync("flacie.npMenu", part == "eq" ? "Equaliser" : "Make a version"); } catch (Exception) { }
     }
     void Show(string t) { tab = t; panelOpen = true; if (t == "lyrics") _ = LoadLyrics(); }
     void Open(string t) { if (tab == t && panelOpen) { panelOpen = false; return; } tab = t; panelOpen = true; if (t == "lyrics") _ = LoadLyrics(); }

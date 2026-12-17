@@ -123,10 +123,10 @@ class OfflineAskTest {
     }
 
     @Test fun shuffleMyFavourites() {
-        val a = OfflineAsk.answer("shuffle my favourites", OfflineAsk.Why.NO_SIGNAL, lib(heads, maps, favs = listOf(heads, maps, firestarter)))
+        val a = OfflineAsk.answer("shuffle my liked songs", OfflineAsk.Why.NO_SIGNAL, lib(heads, maps, favs = listOf(heads, maps, firestarter)))
         assertEquals(DjAskDo.PLAY, a.doThis); assertTrue(a.shuffle)
         assertEquals(setOf(heads.path, maps.path), a.songs.map { it.path }.toSet())
-        assertEquals("No signal: shuffling your favourites from your downloads.", a.say)
+        assertEquals("No signal: shuffling your liked songs from your downloads.", a.say)
     }
 
     // owner, 5 Dec: "play my favs" in the car with no signal
@@ -153,14 +153,14 @@ class OfflineAskTest {
             assertEquals(DjAskDo.PLAY, a.doThis)
             assertEquals(5, a.songs.size)
             assertEquals(setOf("Heads Will Roll", "Maps"), a.songs.take(2).map { it.title }.toSet())
-            assertEquals("Weak signal: shuffling your favourites, downloaded ones first.", a.say)
+            assertEquals("Weak signal: shuffling your liked songs, downloaded ones first.", a.say)
         }
     }
 
     @Test fun nothingDownloadedSaysSo() {
-        val a = OfflineAsk.answer("shuffle my favourites", OfflineAsk.Why.NO_SIGNAL, lib(favs = listOf(heads)))
+        val a = OfflineAsk.answer("shuffle my liked songs", OfflineAsk.Why.NO_SIGNAL, lib(favs = listOf(heads)))
         assertEquals(DjAskDo.NONE, a.doThis)
-        assertEquals("No signal, and none of your favourites are downloaded.", a.say)
+        assertEquals("No signal, and none of your liked songs are downloaded.", a.say)
     }
 
     @Test fun plainControlsWorkWithoutTheServer() {

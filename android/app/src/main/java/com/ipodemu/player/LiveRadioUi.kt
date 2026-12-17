@@ -120,17 +120,17 @@ internal fun LiveHeart(st: LiveRadio.Station, onAir: LiveRadio.OnAir?, tint: Col
     val songFav = song != null && app.userData.isFavorite(app.library.findSong(song.title, song.artist) ?: catalogStub(app, song.artist, song.title, "", 0))
     val stationFav = SavedStations.isSaved(st.id)
     val on = songFav || stationFav
-    Box(modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).semantics { contentDescription = "Favourite"; role = Role.Button }
+    Box(modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).semantics { contentDescription = "Like"; role = Role.Button }
         .clickable { open = true }, contentAlignment = Alignment.Center) {
         GlyphIcon(if (on) Glyph.HEART_FILLED else Glyph.HEART, Modifier.size(24.dp), if (on) lit else tint)
     }
     if (open) {
         val items = ArrayList<SheetItem>()
-        if (song != null) items += SheetItem(if (songFav) "Remove the song from favourites" else "Favourite this song", if (songFav) Glyph.HEART_FILLED else Glyph.HEART,
+        if (song != null) items += SheetItem(if (songFav) "Remove the song from liked songs" else "Add the song to liked songs", if (songFav) Glyph.HEART_FILLED else Glyph.HEART,
             tile = true, detail = song.title + " · " + song.artist) { heartCatalog(app, song.artist, song.title, "", 0) }
-        items += SheetItem(if (stationFav) "Remove the station from favourites" else "Favourite this station", if (stationFav) Glyph.HEART_FILLED else Glyph.RADIO,
+        items += SheetItem(if (stationFav) "Remove from your stations" else "Add to your stations", if (stationFav) Glyph.HEART_FILLED else Glyph.RADIO,
             tile = true, detail = st.name) { SavedStations.toggle(app, st) }
-        ActionSheet("Favourite", null, items) { open = false }
+        ActionSheet("Like", null, items) { open = false }
     }
 }
 
@@ -148,11 +148,32 @@ internal fun LiveRadioLine(t: Track, modifier: Modifier = Modifier, size: Float 
         if (!Tweaks.motion) return@LaunchedEffect
         repeat(4) { dot.animateTo(.25f, tween(450)); dot.animateTo(1f, tween(450)) }
     }
-    Row(modifier.semantics(mergeDescendants = true) { contentDescription = "Live radio, ${LiveRadio.stationName(t)}" }, verticalAlignment = Alignment.CenterVertically,
+    Row(modifier.semantics(mergeDescendants = true) { contentDescription = "DAB radio, ${LiveRadio.stationName(t)}" }, verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.size((size * .62f).dp).alpha(dot.value).clip(CircleShape).background(LiveRed))
-        androidx.compose.foundation.text.BasicText("LIVE RADIO · " + LiveRadio.stationName(t), style = TextStyle(color = LiveRed, fontSize = size.sp, fontWeight = FontWeight.Bold, letterSpacing = .06.sp),
+        androidx.compose.foundation.text.BasicText("DAB RADIO · " + LiveRadio.stationName(t), style = TextStyle(color = LiveRed, fontSize = size.sp, fontWeight = FontWeight.Bold, letterSpacing = .06.sp),
             maxLines = 2)
+    }
+}
+
+/** The strip in the cover over a station's ad break: its logo, "Ad break", and what a tap does: back to the station ([song] playing), or your song again. */
+@Composable
+internal fun CoverBreak(station: Track, ending: Boolean, song: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val name = LiveRadio.shortName(station)
+    Row(modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xD9101214)).clickable(onClickLabel = if (song) "Back to the radio" else "Play a song instead", onClick = onClick)
+        .semantics(mergeDescendants = true) {}.padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)).background(Color.hsl(radioHue(station.title), .55f, .26f)), contentAlignment = Alignment.Center) {
+            GlyphIcon(Glyph.RADIO, Modifier.size(18.dp), Color.White.copy(alpha = .7f))
+            if (!station.artKey.isNullOrEmpty()) RemoteArtImage(station.artKey, Modifier.size(36.dp), corner = 8.dp)
+        }
+        androidx.compose.foundation.layout.Column(Modifier.weight(1f, fill = false)) {
+            KitTxt(if (ending) "Music's back" else "Ad break", KitStyle.BODY, ipod = 15f, weight = FontWeight.Bold, color = Color.White)
+            KitTxt(name + if (ending) ", going back now" else " is back soon", KitStyle.SMALL, ipod = 12.5f, color = Color.White.copy(alpha = .8f), maxLines = 2)
+        }
+        Row(Modifier.clip(RoundedCornerShape(10.dp)).background(Color.White).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            GlyphIcon(if (song) Glyph.RADIO else Glyph.NOTE, Modifier.size(16.dp), Color.Black)
+            KitTxt(if (song) "Back" else "Song", KitStyle.SMALL, ipod = 13f, weight = FontWeight.Bold, color = Color.Black)
+        }
     }
 }
 
@@ -168,7 +189,7 @@ internal fun LiveTag(modifier: Modifier = Modifier) {
  *  played is, a full line where the seek bar is (nothing to seek to), "on air" where the length is. The web's player bar does the same. */
 @Composable
 internal fun LiveTimeNote(color: Color, modifier: Modifier = Modifier) {
-    androidx.compose.foundation.layout.Row(modifier.fillMaxWidth().padding(vertical = 10.dp).semantics { contentDescription = "Live radio, on air now" }, verticalAlignment = Alignment.CenterVertically) {
+    androidx.compose.foundation.layout.Row(modifier.fillMaxWidth().padding(vertical = 10.dp).semantics { contentDescription = "DAB radio, on air now" }, verticalAlignment = Alignment.CenterVertically) {
         androidx.compose.foundation.text.BasicText("● LIVE", style = TextStyle(color = color, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp))
         Box(Modifier.weight(1f).padding(horizontal = 12.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(color.copy(alpha = .55f)))
         androidx.compose.foundation.text.BasicText("on air", style = TextStyle(color = color.copy(alpha = .8f), fontSize = 13.sp, fontWeight = FontWeight.Medium))

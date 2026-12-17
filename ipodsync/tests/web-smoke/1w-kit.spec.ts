@@ -116,7 +116,7 @@ for (const size of [
 test('a toast goes after 2.5 s, and a tap dismisses it', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, '/songs');
-  const heart = page.locator('.track').first().locator('button[aria-label$="favourites"]');
+  const heart = page.locator('.track').first().locator('button[aria-label$="liked songs"]');
   await heart.click();
   const toast = page.locator('.toast');
   await expect(toast).toBeVisible();

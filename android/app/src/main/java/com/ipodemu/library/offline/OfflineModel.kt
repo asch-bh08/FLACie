@@ -321,8 +321,8 @@ object AutoDownloadPlan {
 
     /** "120 of 140 favourites ready offline, 12 downloading"; no "..." and nothing cut (owner's rule). */
     fun readyLine(r: Ready): String = when {
-        r.total == 0 -> "No favourites yet"
-        r.ready >= r.total -> "All ${r.total} favourites ready offline"
-        else -> "${r.ready} of ${r.total} favourites ready offline" + if (r.waiting > 0) ", ${r.waiting} downloading" else ""
+        r.total == 0 -> "No liked songs yet"
+        r.ready >= r.total -> "All ${r.total} liked songs ready offline"
+        else -> "${r.ready} of ${r.total} liked songs ready offline" + if (r.waiting > 0) ", ${r.waiting} downloading" else ""
     }
 }

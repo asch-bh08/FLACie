@@ -21,7 +21,7 @@ for (const [w, h] of [[1440, 900], [390, 844]] as const) {
     await page.setViewportSize({ width: w, height: h });
     await signIn(page);
     await page.goto('/radio');
-    const live = page.getByRole('list', { name: 'Live stations' });
+    const live = page.getByRole('list', { name: 'DAB stations' });
     await expect(live).toBeVisible({ timeout: 20_000 });
     await expect(page.locator('.radio-country:not(.radio-area) .dd-val')).toHaveText('United Kingdom');
     const names = () => live.locator('.radio-row-name').allTextContents();
@@ -89,7 +89,7 @@ test('live radio: search shows big cards, the app own drop-downs, Near me finds 
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
   await page.goto('/radio');
-  await expect(page.getByRole('list', { name: 'Live stations' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('list', { name: 'DAB stations' })).toBeVisible({ timeout: 20_000 });
   // the area list is the app's menu (readable), not the browser's grey one
   await expect(page.locator('.radio-filters select')).toHaveCount(0);
   await page.locator('.radio-area .dd-btn').click();
@@ -101,7 +101,7 @@ test('live radio: search shows big cards, the app own drop-downs, Near me finds 
   await page.getByRole('searchbox', { name: 'Find a station' }).fill('lab');
   const found = page.locator('.radio-found .radio-pop-card');
   await expect(found.first()).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByRole('list', { name: 'Live stations' })).toHaveCount(0);
+  await expect(page.getByRole('list', { name: 'DAB stations' })).toHaveCount(0);
   // the results come first under their own heading; local radio steps aside while searching (owner, 13 Dec: "show the search results hierarchy!")
   await expect(page.getByRole('heading', { name: 'Stations for “lab”' })).toBeVisible();
   await expect(page.locator('[aria-label^="Local stations"]')).toHaveCount(0);
@@ -125,7 +125,7 @@ test('live Now Playing: the station big when no song is named, "On air" small, s
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
   await page.goto('/radio');
-  const live = page.getByRole('list', { name: 'Live stations' });
+  const live = page.getByRole('list', { name: 'DAB stations' });
   await expect(live).toBeVisible({ timeout: 20_000 });
   await live.getByRole('button', { name: 'Play Lab FM London' }).click();
   await page.getByRole('button', { name: 'Open Now Playing' }).click();
@@ -151,7 +151,7 @@ test('Radio rework: one search box, sections in order, a search offers a live st
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
   await page.goto('/radio');
-  await expect(page.getByRole('list', { name: 'Live stations' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('list', { name: 'DAB stations' })).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('.radio-page').getByRole('searchbox')).toHaveCount(1);
   const heads = (await page.locator('.radio-page h2').allTextContents()).map((x) => x.trim());
   const at = (h: string) => heads.findIndex((x) => x.startsWith(h));
@@ -185,7 +185,7 @@ test('live radio plays on without reconnecting', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
   await page.goto('/radio');
-  const live = page.getByRole('list', { name: 'Live stations' });
+  const live = page.getByRole('list', { name: 'DAB stations' });
   await expect(live).toBeVisible({ timeout: 20_000 });
   await live.getByRole('button', { name: 'Play Lab FM London' }).click();
   await page.getByRole('button', { name: 'Open Now Playing' }).click();
@@ -202,7 +202,7 @@ test('live radio: the heart favourites the station from a little menu', async ({
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
   await page.goto('/radio');
-  const live = page.getByRole('list', { name: 'Live stations' });
+  const live = page.getByRole('list', { name: 'DAB stations' });
   await expect(live).toBeVisible({ timeout: 20_000 });
   await live.getByRole('button', { name: 'Play Lab FM London' }).click();
   const heart = page.locator('.player .live-heart > button').first();
@@ -212,7 +212,7 @@ test('live radio: the heart favourites the station from a little menu', async ({
   await page.locator('.player').screenshot({ path: 'test-results/bar-radio.png' });
   expect((await page.locator('.player .bar-text').innerText()).split('Lab FM London').length - 1).toBe(1);
   await heart.click();
-  const menu = page.getByRole('menu', { name: 'Favourite' });
+  const menu = page.getByRole('menu', { name: 'Like' });
   // it opens by the heart, and the page behind is not blacked out (owner, 17 Dec, 1x4: "ugly black border then black srceen")
   await page.waitForTimeout(600);
   await page.waitForTimeout(400); await page.screenshot({ path: 'test-results/shots/heart.png' });
@@ -220,12 +220,12 @@ test('live radio: the heart favourites the station from a little menu', async ({
   expect(hb.y - (mb.y + mb.height)).toBeGreaterThan(0); expect(hb.y - (mb.y + mb.height)).toBeLessThan(24); expect(Math.abs(mb.x + mb.width - hb.x - hb.width)).toBeLessThan(40);
   expect(await menu.evaluate((e) => getComputedStyle(e).boxShadow)).not.toMatch(/(1[0-9]{3}|[2-9][0-9]{2,3})(\.\d+)?px/);
   // the test server keeps favourites between runs: start from not saved
-  const off = menu.getByRole('menuitem', { name: /Remove the station/ });
+  const off = menu.getByRole('menuitem', { name: /Remove from your stations/ });
   await expect(menu.getByRole('menuitem').first()).toBeVisible();   // drawn first: asked too soon, a station kept from the last run looked not kept
   if (await off.isVisible()) { await off.click(); await expect(heart).not.toHaveClass(/(^|\s)on(\s|$)/); await heart.click(); }
-  await expect(menu.getByRole('menuitem', { name: /Favourite this station/ })).toBeVisible();
-  await expect(menu.getByRole('menuitem', { name: /this song/ })).toHaveCount(0);
-  await menu.getByRole('menuitem', { name: /Favourite this station/ }).click();
+  await expect(menu.getByRole('menuitem', { name: /Add to your stations/ })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: /the song/ })).toHaveCount(0);
+  await menu.getByRole('menuitem', { name: /Add to your stations/ }).click();
   await expect(heart).toHaveClass(/(^|\s)on(\s|$)/);
   await page.goto('/radio');
   await expect(page.getByRole('region', { name: 'Your stations' })).toContainText('Lab FM London', { timeout: 20_000 });
@@ -237,7 +237,7 @@ test('a played station shows under Frequently played', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
   await page.goto('/radio');
-  const live = page.getByRole('list', { name: 'Live stations' });
+  const live = page.getByRole('list', { name: 'DAB stations' });
   await expect(live).toBeVisible({ timeout: 20_000 });
   await live.getByRole('button', { name: 'Play Lab Jazz UK' }).click();
   await expect(page.locator('.player .live-heart > button').first()).toBeVisible({ timeout: 15_000 });
@@ -289,7 +289,7 @@ test('live radio starts with a cushion of sound banked', async ({ page }) => {
     });
   });
   await page.goto('/radio');
-  const live = page.getByRole('list', { name: 'Live stations' });
+  const live = page.getByRole('list', { name: 'DAB stations' });
   await expect(live).toBeVisible({ timeout: 20_000 });
   await live.getByRole('button', { name: 'Play Lab FM London' }).click();
   await expect.poll(() => page.evaluate(() => (window as any).__firstAhead), { timeout: 50_000 }).toBeGreaterThanOrEqual(1);
@@ -304,7 +304,7 @@ test('a played station leads the Radio row on Home', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
   await page.goto('/radio');
-  const live = page.getByRole('list', { name: 'Live stations' });
+  const live = page.getByRole('list', { name: 'DAB stations' });
   await expect(live).toBeVisible({ timeout: 20_000 });
   await live.getByRole('button', { name: 'Play Lab Jazz UK' }).click();
   await page.waitForTimeout(3000);
@@ -323,7 +323,7 @@ test('the server lists your most played stations for the phone', async ({ page }
   test.setTimeout(90_000);
   await signIn(page);
   await page.goto('/radio');
-  const live = page.getByRole('list', { name: 'Live stations' });
+  const live = page.getByRole('list', { name: 'DAB stations' });
   await expect(live).toBeVisible({ timeout: 20_000 });
   await live.getByRole('button', { name: 'Play Lab Jazz UK' }).click();
   await page.waitForTimeout(3000);
@@ -340,7 +340,7 @@ test('a radio ad break plays one of its songs from the library, then the station
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
   await page.goto('/radio');
-  const live = page.getByRole('list', { name: 'Live stations' });
+  const live = page.getByRole('list', { name: 'DAB stations' });
   await expect(live).toBeVisible({ timeout: 20_000 });
   await live.getByRole('button', { name: 'Play Lab Ads UK' }).click();
   await expect(page.locator('.toast')).toContainText('Lab Ads UK is on an ad break', { timeout: 150_000 });
@@ -358,7 +358,7 @@ test('after an ad break the next real song is heard from its start, and no adver
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
   await page.goto('/radio');
-  const live = page.getByRole('list', { name: 'Live stations' });
+  const live = page.getByRole('list', { name: 'DAB stations' });
   await expect(live).toBeVisible({ timeout: 20_000 });
   await live.getByRole('button', { name: 'Play Lab Two Songs UK' }).click();
   await expect(page.locator('.toast')).toContainText('Lab Two Songs UK is on an ad break', { timeout: 60_000 });
@@ -390,7 +390,7 @@ test('tuning in during adverts says Ad break, then the song when it is heard', a
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
   await page.goto('/radio');
-  const live = page.getByRole('list', { name: 'Live stations' });
+  const live = page.getByRole('list', { name: 'DAB stations' });
   await expect(live).toBeVisible({ timeout: 20_000 });
   await live.getByRole('button', { name: 'Play Lab Break UK' }).click();
   await expect(page.locator('.player .bar-text .ad-break')).toHaveText('AD BREAK', { timeout: 30_000 });
@@ -425,7 +425,7 @@ test('going back during the adverts says Ad break and gives the song back', asyn
   await page.addInitScript(() => { const play = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { const slow = () => { const live = /radio\/live|^blob:/.test(this.currentSrc); this.playbackRate = live ? 1 : 0.0625; }; this.addEventListener('timeupdate', slow); this.addEventListener('playing', slow); return play.call(this); }; });
   await signIn(page);
   await page.goto('/radio');
-  const live = page.getByRole('list', { name: 'Live stations' });
+  const live = page.getByRole('list', { name: 'DAB stations' });
   await expect(live).toBeVisible({ timeout: 20_000 });
   await live.getByRole('button', { name: 'Play Lab Break UK' }).click();
   const badge = page.locator('.player .bar-text .ad-break');
@@ -447,7 +447,7 @@ test('Home shows the station playing with its logo', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
   await page.goto('/radio');
-  await page.getByRole('list', { name: 'Live stations' }).getByRole('button', { name: /^Play Lab FM/ }).first().click();
+  await page.getByRole('list', { name: 'DAB stations' }).getByRole('button', { name: /^Play Lab FM/ }).first().click();
   await expect(page.locator('section.player')).toBeVisible({ timeout: 20_000 });
   await page.locator('a[href="/"]').first().click();
   // (a new account's Home has the cover behind the title, one with plays has the card beside the dial as well)

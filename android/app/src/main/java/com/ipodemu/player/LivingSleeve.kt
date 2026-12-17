@@ -214,6 +214,8 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
         launch { androidx.compose.runtime.snapshotFlow { pane }.drop(1).collect { app.prefs.npPage = it } }
     } }
     val toggle: (String) -> Unit = { id -> pane = if (pane == id) "art" else id }
+    // the DJ was asked for one of these pages ("show me the lyrics"): the side panel of a wide screen or the pane of a phone
+    LaunchedEffect(app.ui.djPart) { app.ui.djPart?.let { p -> tab = p; pane = p; app.ui.djPart = null } }
     // which graph the visualisers' page is on (none = the wall), kept while the player is open
     val viz = rememberSaveable(saver = androidx.compose.runtime.saveable.Saver<VizPick, String>({ it.graph ?: "" }, { VizPick(it.ifEmpty { null }, true) })) { VizPick(null, true) }
     // the player is laid out from under the status bar down, so the strip above it showed the app's own colour (grey on the owner's phone,
@@ -675,7 +677,7 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
             Modifier.clip(heartShape).drawBehind { drawRect(p.tone.value) })
         else if (!live) Box(
             Modifier.size(Kit.sizes(false).icon).clip(heartShape).drawBehind { drawRect(p.tone.value) }.focusRing(heartShape)
-                .semantics { contentDescription = if (fav) "Remove from favourites" else "Add to favourites"; role = Role.Button }.clickable { app.userData.toggleFavorite(t) },
+                .semantics { contentDescription = if (fav) "Remove from liked songs" else "Add to liked songs"; role = Role.Button }.clickable { app.userData.toggleFavorite(t) },
             contentAlignment = Alignment.Center,
         ) { GlyphIcon(if (fav) Glyph.HEART_FILLED else Glyph.HEART, Modifier.size(24.dp), if (fav) p.main.value else p.toneFg.value) }
         // the shortest screens have no row of slots: More sits here, beside the heart, at no extra height
@@ -829,8 +831,11 @@ private fun SleeveFrame(snap: PlayerSnap, t: Track, p: SleevePalette, side: Dp, 
             onSeek = { app.player.seekTo(it) }, onToggle = { app.player.toggle() }, onSkip = { app.player.skipBy(it) }, onFast = { app.player.holdFast(it) })
         // live radio: a LIVE tag on the cover (owner, 13 Dec)
         if (com.ipodemu.library.LiveRadio.isLive(t)) LiveTag(Modifier.align(Alignment.TopCenter).padding(top = 10.dp))
+        // an ad break, said in the picture itself, as on the web (owner, 17 Dec, 1y2): back to the station, or on its adverts your song again
+        val foot = Modifier.align(Alignment.BottomCenter).padding(horizontal = 14.dp).padding(bottom = (if (compact) NowPlayingFit.COMPACT_BAND.dp else NowPlayingFit.normalBand(side.value).dp) + 10.dp).widthIn(max = side - 24.dp)
+        snap.breakOn?.let { CoverBreak(it, snap.breakEnding, true, foot) { app.player.backToRadio() } } ?: snap.advertsOn?.let { CoverBreak(it, false, false, foot) { app.player.askCover() } }
         // where Listen picked the song up: said in words on the cover's foot (no height of its own, so nothing below moves); a press goes back there
-        if (carried != null) Row(
+        if (carried != null && snap.breakOn == null) Row(
             Modifier.align(Alignment.BottomCenter).padding(bottom = (if (compact) NowPlayingFit.COMPACT_BAND.dp else NowPlayingFit.normalBand(side.value).dp) + 12.dp)
                 .clip(RoundedCornerShape(10.dp)).background(Color(0xCC000000)).clickable(onClickLabel = "Go back there") { app.player.seekTo(carried) }
                 .heightIn(min = 40.dp).padding(horizontal = 12.dp, vertical = 4.dp),
@@ -1274,7 +1279,7 @@ private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
     // live radio: the on-air song's lyrics, timed by the second of this phone's stream it began at; plain when that isn't known (joined part way through and the
     // station doesn't say; owner, 16 Dec: "the lyrics start from the start of the song no matter when you join"); none until the station names the song
     val live = com.ipodemu.library.LiveRadio.isLive(t0)
-    if (live && (t0.origTitle.isEmpty() || t0.artist.startsWith("Live radio"))) {
+    if (live && (t0.origTitle.isEmpty() || t0.artist.startsWith("DAB radio"))) {
         KitTxt("Lyrics show when the station names the song.", KitStyle.BODY, ipod = 16f, modifier = Modifier.padding(4.dp), color = InkDim, maxLines = 3); return
     }
     val t = if (live) t0.copy(path = "radio-on-air:" + t0.artist + "|" + t0.title) else t0
@@ -1671,7 +1676,7 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
                         // the web's words under the icons (owner, 12 Dec: "make them the same ... text on buttons maybe doesn't fit on mobile?": they fit in two lines)
                         MoreTile("Play next", Glyph.NEXT, p, false, Modifier.weight(1f).fillMaxHeight(), word = "Play next", onClick = close { app.player.addNext(t); app.ui.say("“${t.title}” plays next") })
                         MoreTile("Add to queue", Glyph.QUEUE, p, false, Modifier.weight(1f).fillMaxHeight(), word = "Add to queue", onClick = close { app.player.addToQueue(t); app.ui.say("Added “${t.title}” to the queue") })
-                        MoreTile(if (fav) "Remove from favourites" else "Add to favourites", if (fav) Glyph.HEART_FILLED else Glyph.HEART, p, fav, Modifier.weight(1f).fillMaxHeight(), word = "Favourite") { app.userData.toggleFavorite(t) }
+                        MoreTile(if (fav) "Remove from liked songs" else "Add to liked songs", if (fav) Glyph.HEART_FILLED else Glyph.HEART, p, fav, Modifier.weight(1f).fillMaxHeight(), word = "Like") { app.userData.toggleFavorite(t) }
                         MoreTile("Add to playlist…", Glyph.PLUS, p, false, Modifier.weight(1f).fillMaxHeight(), word = "Add to playlist", onClick = close { nav.sheet = playlistPicker(app, nav, t) })
                     }
                     // each group's rows keyed apart (100 a group), so the opening height can stop under a whole row

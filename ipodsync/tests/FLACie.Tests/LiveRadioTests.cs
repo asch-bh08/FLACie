@@ -76,7 +76,7 @@ public class LiveRadioTests
         var t = LiveRadio.AsTrack(st);
         Assert.Equal("/api/radio/live/a1", t.Path);
         Assert.Equal("Capital London", t.Title);
-        Assert.Equal("Live radio · United Kingdom", t.Artist);
+        Assert.Equal("DAB radio · United Kingdom", t.Artist);
         Assert.Equal(0, t.DurationMs);
         Assert.True(LiveRadio.IsLive(t));
         Assert.False(LiveRadio.IsLive(t with { Path = "/api/stream?x" }));

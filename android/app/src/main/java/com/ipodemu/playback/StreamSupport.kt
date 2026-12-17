@@ -54,13 +54,16 @@ object StreamSupport {
 
     /** Buffers 3-10 minutes ahead (a FLAC is about 7 MB a minute), starts after 1.5 s of audio, and after running dry waits for 12 s so it doesn't stutter in
      *  and out (6 s was not enough on a weak signal in the car: it played a moment, stopped, played a moment; owner, 30 Oct). */
-    fun loadControl(): LoadControl = DefaultLoadControl.Builder()
-        .setAllocator(androidx.media3.exoplayer.upstream.DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE))
-        .setBufferDurationsMs(180_000, 600_000, 1_500, 12_000)
-        .setTargetBufferBytes(64 * 1024 * 1024)
-        .setPrioritizeTimeOverSizeThresholds(false)
-        .setBackBuffer(30_000, true)
-        .build()
+    /** The playing item is a live station ([PlayerController] sets it). */
+    @Volatile var live = false
+    /** A song waits for 12 s of sound after running dry; a live station for 4: every second waited is a second further behind the real radio (owner, 17 Dec, 1w7:
+     *  "mine was like 15s behind"). */
+    fun loadControl(): LoadControl = object : DefaultLoadControl(androidx.media3.exoplayer.upstream.DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE),
+        180_000, 600_000, 1_500, 12_000, 64 * 1024 * 1024, false, 30_000, true) {
+        override fun shouldStartPlayback(p: LoadControl.Parameters): Boolean =
+            if (live && p.rebuffering) p.bufferedDurationUs >= LIVE_AGAIN_US else super.shouldStartPlayback(p)
+    }
+    const val LIVE_AGAIN_US = 4_000_000L
 
     /** A song that is cached when it is a streamed file (not a local file, and not a transcoded HLS stream, whose pieces are one-offs: a song played
      *  through the conversion is fetched from the network again on every retry and every replay, one more reason it is no longer the weak-signal choice). */

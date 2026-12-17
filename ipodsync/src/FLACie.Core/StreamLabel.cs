@@ -14,7 +14,7 @@ public static class StreamLabel
 
     public static string Of(Track t)
     {
-        if (LiveRadio.IsLive(t)) return "Live radio · on air";
+        if (LiveRadio.IsLive(t)) return "DAB radio · on air";
         if (!IsStream(t)) return SourceLabel.NewDownload;
         var q = System.Web.HttpUtility.ParseQueryString(t.Path[Prefix.Length..]);
         var src = (q["src"] ?? "").ToLowerInvariant() switch { "youtube" => "YouTube", "soundcloud" => "SoundCloud", "" => null, var s => s };

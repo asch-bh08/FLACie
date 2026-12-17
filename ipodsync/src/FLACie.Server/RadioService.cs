@@ -528,7 +528,13 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
             return Results.Json(new { title = r.Title, artist = r.Artist });
         });
         app.MapPost("/api/radio/live/{id}/cover/began", async (HttpContext ctx, string id, string title, string artist, SessionStore store, JellyfinClient jf, RadioService radio) =>
-            await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } who ? Results.Unauthorized() : Results.Json(new { at = radio.BreakSongAt(who, id, title, artist) }));
+            await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } who ? Results.Unauthorized() : // (its beat, so a player that leaves part of it out leaves out whole bars: the phone has no measure of its own)
+                Results.Json(new { at = radio.BreakSongAt(who, id, title, artist), bpm = who.Library.Songs.FirstOrDefault(t => Matching.MatchKey(t) == Matching.MatchKey(title, artist)) is { } mine ? AppHost.Vibe?.Invoke(mine)?.Bpm ?? 0 : 0 }));
+        // the catalog's facts of a song on air, for the phone's Info (the web asks SongFacts itself)
+        app.MapGet("/api/radio/song", async (HttpContext ctx, string title, string artist, SessionStore store, JellyfinClient jf) =>
+            await ApiEndpoints.CallerAsync(ctx, store, jf) is null ? Results.Unauthorized() : artist.Length > 0 && AppHost.SongFacts is { } ask && await ask(artist, title) is { } f
+                ? Results.Json(new { album = f.Song.Album, albumArtist = f.Song.AlbumArtist, genre = f.Song.Genre, trackNo = f.Song.TrackNo, discNo = f.Song.DiscNo, durationMs = f.Song.DurationMs, year = f.Song.Year,
+                    released = f.Tags.Released, composers = f.Tags.Composers, lyricists = f.Tags.Lyricists, producers = f.Tags.Producers, labels = f.Tags.Labels, artists = f.Tags.Artists }) : Results.NoContent());
         app.MapGet("/api/radio/live/{id}/waiting", async (HttpContext ctx, string id, string? p, SessionStore store, JellyfinClient jf, RadioService radio) =>
             await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } who ? Results.Unauthorized() : radio.BreakNow(who, id, p ?? "") is { } b ? Results.Json(new { over = b.Over, length = b.Length, waiting = b.Waiting }) : Results.NoContent());
         app.MapGet("/api/radio/live/{id}", async (HttpContext ctx, string id, string? p, SessionStore store, JellyfinClient jf, RadioService radio, IHttpClientFactory hf, ILogger<RadioService> log) =>

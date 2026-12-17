@@ -98,7 +98,7 @@ fun HeadphoneTestScreen() {
     @Composable fun Test(id: String, title: String, listen: String, mode: Mode) {
         val on = active == id && running
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) sc.accent.copy(alpha = 0.16f) else Color.Transparent).clickable { toggle(id, mode) }.padding(horizontal = 8.dp, vertical = 12.dp),
+            Modifier.lively().fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) sc.accent.copy(alpha = 0.16f) else Color.Transparent).clickable { toggle(id, mode) }.padding(horizontal = 8.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(46.dp).clip(CircleShape).background(if (on) sc.accent else Color(0x22FFFFFF)), contentAlignment = Alignment.Center) {

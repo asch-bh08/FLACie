@@ -58,7 +58,7 @@ private fun EqPanel(app: com.ipodemu.App, cols: SheetColours) {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for ((name, b) in SharedEq.PRESETS) {
                 val on = picked == name
-                Box(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(20.dp)).background(if (on) cols.accent() else cols.line)
+                Box(Modifier.lively().heightIn(min = 40.dp).clip(RoundedCornerShape(20.dp)).background(if (on) cols.accent() else cols.line)
                     .semantics { contentDescription = name; stateDescription = if (on) "On" else "Off" }
                     .clickable { bands = b.copyOf(); setBands(app, bands) }.padding(horizontal = 16.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
                     KitTxt(name, KitStyle.BODY, ipod = 14f, weight = FontWeight.SemiBold, color = if (on) Color(DesignColour.readableOn(cols.accent().toArgbInt())) else cols.ink, maxLines = 1)

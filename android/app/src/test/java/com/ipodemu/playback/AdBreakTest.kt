@@ -52,11 +52,11 @@ class AdBreakTest {
         assertEquals(AdBreak.Act.COVER, b.heard(station, ad, 100.2)); assertEquals(planned, b.plan!!.song)
     }
 
-    @Test fun no_name_and_no_word_why_waits_eight_seconds() {
+    @Test fun no_name_and_no_word_why_is_talk_for_twenty_five_seconds_as_on_the_web() {
         val b = breaks(); b.heard(station, on("Choice"), 50.0)
         val quiet = LiveRadio.OnAir("", "", on = "", quietAt = 100.0)
-        assertEquals(AdBreak.Act.READY, b.heard(station, quiet, 106.0))
-        assertEquals(AdBreak.Act.COVER, b.heard(station, quiet, 108.0))
+        assertEquals(AdBreak.Act.READY, b.heard(station, quiet, 124.0))
+        assertEquals(AdBreak.Act.COVER, b.heard(station, quiet, 125.0))
     }
 
     @Test fun a_presenter_or_a_jingle_is_the_station_not_a_break() {
@@ -121,6 +121,14 @@ class AdBreakTest {
         assertEquals(4_000L, AdBreak.lookAgainMs(on("Choice"), 50.0))
         assertEquals(1_650L, AdBreak.lookAgainMs(on("Choice").copy(nextAt = 51.5), 50.0))
         assertEquals("never in a tight loop", 400L, AdBreak.lookAgainMs(on("Choice").copy(nextAt = 49.0), 50.0))
-        assertEquals("eight seconds of quiet", 1_150L, AdBreak.lookAgainMs(LiveRadio.OnAir("", "", on = "", quietAt = 43.0), 50.0))
+        assertEquals("twenty five seconds of quiet", 1_150L, AdBreak.lookAgainMs(LiveRadio.OnAir("", "", on = "", quietAt = 26.0), 50.0))
+    }
+
+    // owner, 17 Dec (1x7, 2c2): the cut lands on the beat, as the web's BreakSong.Shorten
+    @Test fun the_part_left_out_is_whole_bars_so_the_beat_runs_on() {
+        val to = (covering().tick(100.0, 200.0, true, bpm = 128.0) as AdBreak.Tick.Cut).toSecs
+        assertEquals("whole bars", 0.0, Math.abs((to - 100.0) / (240 / 128.0)).let { it - Math.rint(it) }, .0001)
+        assertEquals(182.0, to, 240 / 128.0)
+        assertEquals("no steady beat: as it was", 182.0, (covering().tick(100.0, 200.0, true, bpm = 0.0) as AdBreak.Tick.Cut).toSecs, .01)
     }
 }

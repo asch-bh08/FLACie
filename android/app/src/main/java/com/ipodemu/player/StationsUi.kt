@@ -107,7 +107,7 @@ internal fun StationTile(st: Stations.Tile, nav: PlayerNav, modifier: Modifier =
     val src = remember { MutableInteractionSource() }
     val down by src.collectIsPressedAsState()
     val scale by animateFloatAsState(if (down && Tweaks.motion) .94f else 1f, spring(dampingRatio = .5f, stiffness = 420f), label = "tile")
-    Column(modifier.graphicsLayer { scaleX = scale; scaleY = scale }.semantics(mergeDescendants = true) {
+    Column(modifier.lively().graphicsLayer { scaleX = scale; scaleY = scale }.semantics(mergeDescendants = true) {
         contentDescription = "${st.name}. ${if (here) "You are on it" else "Join"}. On now: ${st.title} by ${st.artist}"; role = Role.Button
     }.clickable(src, null) { if (!here) app.stations.join(st.id, privately); nav.nowPlaying = true }, verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Box {
@@ -157,7 +157,7 @@ fun StationsScreen(nav: PlayerNav) {
             item("intro", span = { GridItemSpan(maxLineSpan) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     KitTxt("Your library, always on. Everyone on a station hears the same second of the same song.", KitStyle.SMALL, ipod = 14f, color = sc.onBgDim, maxLines = 4)
-                    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { role = Role.Switch; contentDescription = "Join privately, ${if (privately) "on" else "off"}" }.clickable { privately = !privately }
+                    Row(Modifier.lively().fillMaxWidth().semantics(mergeDescendants = true) { role = Role.Switch; contentDescription = "Join privately, ${if (privately) "on" else "off"}" }.clickable { privately = !privately }
                         .padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(Modifier.weight(1f)) {
                             KitTxt("Join privately", KitStyle.BODY, ipod = 15f, weight = FontWeight.Bold)
@@ -226,7 +226,7 @@ internal fun StationAskCard(modifier: Modifier = Modifier) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 for ((yes, word) in listOf(true to if (skip) "Skip it" else "Yes", false to if (skip) "Keep it" else "No"))
-                    Box(Modifier.weight(1f).clip(RoundedCornerShape(KitTokens.rButtonSmall)).background(if (yes) LocalScheme.current.accent else Color.White.copy(alpha = .14f))
+                    Box(Modifier.weight(1f).lively().clip(RoundedCornerShape(KitTokens.rButtonSmall)).background(if (yes) LocalScheme.current.accent else Color.White.copy(alpha = .14f))
                         .semantics(mergeDescendants = true) { role = Role.Button }.clickable { st.answer(yes) }.padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
                         KitTxt(word, KitStyle.BODY, ipod = 15f, color = if (yes) Color(DesignColour.readableOn(LocalScheme.current.accent.toArgb())) else Color.White, weight = FontWeight.Bold)
                     }

@@ -90,7 +90,7 @@ fun ImportScreen() {
                 }, KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 6)
                 LinkImportBox(startWith = remember { pendingImportLink.also { pendingImportLink = null } }, showProgress = true, replace = replace, onStarted = { scope.launch { refresh() } })
                 // the web's "Replace playlists with the same name" (the server already takes replace)
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(sc.card).clickable { replace = !replace }
+                Row(Modifier.lively().fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(sc.card).clickable { replace = !replace }
                     .semantics { contentDescription = "Replace playlists with the same name" }.padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.weight(1f)) {
@@ -107,7 +107,7 @@ fun ImportScreen() {
                 // as the web: recent imports, then the finished ones from over a week ago folded under Older (N)
                 val now = System.currentTimeMillis()
                 val (old, recent) = jobs.partition { com.ipodemu.library.LinkImport.isOld(it.state, it.createdMs, now) }
-                @Composable fun JobRow(j: FlacieWebClient.Job) = Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(sc.card)
+                @Composable fun JobRow(j: FlacieWebClient.Job) = Column(Modifier.lively().fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(sc.card)
                     .clickable { nav?.push(Screen.ImportSongs(j.id)) }.semantics(mergeDescendants = true) { contentDescription = "${j.file}, ${importJobLabel(j.state, j.total, j.done, j.failed)}. Opens its songs" }.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     KitTxt(j.file, KitStyle.BODY, ipod = 15f, weight = FontWeight.SemiBold, maxLines = 3)
                     KitTxt(importJobLabel(j.state, j.total, j.done, j.failed), KitStyle.SMALL, ipod = 13f, color = sc.onBgDim)
@@ -118,7 +118,7 @@ fun ImportScreen() {
                     recent.forEach { JobRow(it) }
                 }
                 if (old.isNotEmpty()) {
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { showOld = !showOld }.semantics { contentDescription = if (showOld) "Hide older imports" else "Show older imports" }.padding(vertical = 8.dp),
+                    Row(Modifier.lively().fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { showOld = !showOld }.semantics { contentDescription = if (showOld) "Hide older imports" else "Show older imports" }.padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         KitTxt("Older", KitStyle.SECTION, ipod = 20f, weight = FontWeight.Bold)
                         KitTxt("(${old.size})", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim)

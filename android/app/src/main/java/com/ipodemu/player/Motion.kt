@@ -14,6 +14,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.drawscope.clipPath
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -162,7 +164,22 @@ object QueueKeys {
 @Composable
 fun Modifier.pressLift(src: androidx.compose.foundation.interaction.MutableInteractionSource, to: Float = 0.96f): Modifier {
     val pressed by src.collectIsPressedAsState()
-    return pressSpring(pressed, to)
+    if (!Lively.on) return pressSpring(pressed, to)
+    // it leans towards the finger, with a light sliding to where it is (owner's pick 10A, gentler, 17 Dec; the web's does it under the mouse)
+    var at by remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Offset.Unspecified) }
+    LaunchedEffect(src) { src.interactions.collect { if (it is androidx.compose.foundation.interaction.PressInteraction.Press) at = it.pressPosition } }
+    val k by animateFloatAsState(if (pressed) 1f else 0f, spring(dampingRatio = .45f, stiffness = 420f), label = "lean")
+    return this.graphicsLayer {
+        val s = 1f - (1f - to) * k; scaleX = s; scaleY = s
+        if (k != 0f && at != androidx.compose.ui.geometry.Offset.Unspecified && size.width > 0f) {
+            val (x, y) = LivelyRules.lean(at.x / size.width, at.y / size.height, size.width > 260 * density)
+            rotationX = x * k; rotationY = y * k; cameraDistance = 10f
+        }
+    }.drawWithContent {
+        drawContent()
+        if (k > .01f && at != androidx.compose.ui.geometry.Offset.Unspecified) drawRect(androidx.compose.ui.graphics.Brush.radialGradient(
+            listOf(androidx.compose.ui.graphics.Color(0x52FFFFFF), androidx.compose.ui.graphics.Color.Transparent), at, size.maxDimension * .52f), alpha = k.coerceIn(0f, 1f))
+    }
 }
 
 /** 0 -> 1 as something becomes the chosen one (a tab, a chip), springing; jumps straight there with Animations off. */
@@ -253,4 +270,35 @@ fun Modifier.panelEntrance(): Modifier {
     val e = LocalEntrance.current ?: return this
     val i = remember(e) { e.next() }
     return entranceRise(e.since, i)
+}
+
+/** The chosen tab's icon hops (owner's pick 3A, 17 Dec; the web's mv-hop). */
+@Composable
+fun Modifier.hopsOn(chosen: Boolean): Modifier {
+    if (!Lively.on) return bumpOnChange(chosen)
+    val a = remember { Animatable(0f) }
+    val was = remember { booleanArrayOf(chosen) }
+    LaunchedEffect(chosen) { if (chosen && !was[0]) { a.snapTo(0f); a.animateTo(1f, tween(500)) }; was[0] = chosen }
+    return this.graphicsLayer { val v = a.value; val up = if (v < .4f) v / .4f else (1f - v) / .6f; translationY = -9f * density * up; val s = 1f + .2f * up; scaleX = s; scaleY = s }
+}
+
+/** Two tabs sliding past each other (pick 3A): the page left, and how far along the change is. */
+internal class TabSlide {
+    class Move(val way: Int, val at: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>)
+    private var top: Screen? = null
+    private var now = Move(0, Animatable(1f))
+    var leaving by androidx.compose.runtime.mutableStateOf<Screen?>(null)
+        private set
+    private fun tab(s: Screen?) = Tab.entries.indexOfFirst { it.root != null && it.root == s }
+    /** Called as the page shows: the change to [to], the same one until the page changes again. */
+    fun to(to: Screen, slides: Boolean): Move {
+        val from = top
+        if (from != to) {
+            top = to
+            val way = if (slides && from != null) LivelyRules.tabWay(tab(from), tab(to)) else 0
+            now = Move(way, Animatable(if (way == 0) 1f else 0f)); leaving = from.takeIf { way != 0 }
+        }
+        return now
+    }
+    fun done(m: Move) { if (m === now) leaving = null }
 }

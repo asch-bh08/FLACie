@@ -576,7 +576,7 @@ fun IpodRow(
     val wheelFr = remember { androidx.compose.ui.focus.FocusRequester() }
     Row(
         // at least this tall, taller when big text needs it: a fixed height cut the second line of a row in half at font scale 1.5
-        modifier.fillMaxWidth().heightIn(min = if (Tweaks.compact) height * 0.84f else height)
+        modifier.lively().fillMaxWidth().heightIn(min = if (Tweaks.compact) height * 0.84f else height)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             // nothing is painted behind an idle row (it used to draw a transparent gradient shader per row, every frame)
             .then(if (hi && style.modern) Modifier.background(Palette.surface2) else if (hi) Modifier.background(Brush.verticalGradient(listOf(sc.accentLight, sc.accentDark))) else Modifier)
@@ -649,10 +649,25 @@ fun ArtImage(key: String?, modifier: Modifier = Modifier, thumb: Boolean = false
             Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
         else if (img != null) Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        else {
+        else com.ipodemu.library.LiveRadio.standIn(key)?.let { StationFace(it) } ?: run {
             Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(sc.onBg.copy(alpha = .16f), sc.onBg.copy(alpha = .05f)))))
             GlyphIcon(Glyph.NOTE, Modifier.fillMaxSize(0.42f), sc.onBg.copy(alpha = .35f))
         }
+    }
+}
+
+/** A live station where a cover would be: its letter on its colour, its logo over that when it has one that loads (the Radio page's card). */
+@Composable
+private fun StationFace(s: com.ipodemu.library.LiveRadio.StandIn) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var logo by remember(s.logo) { mutableStateOf(remoteArtCache.get(s.logo)) }
+    LaunchedEffect(s.logo) { if (s.logo.startsWith("http") && logo == null) logo = RemoteArt.load(ctx, s.logo) }
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()
+        .background(Brush.radialGradient(listOf(Color.hsl(radioHue(s.name), .7f, .5f), Color.hsl(radioHue(s.name), .5f, .14f)))), contentAlignment = Alignment.Center) {
+        val b = logo
+        if (b != null) Image(b.asImageBitmap(), null, Modifier.fillMaxSize(.72f).clip(RoundedCornerShape(12)), contentScale = ContentScale.Fit)
+        else Txt(s.name.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "", size = maxWidth.value * .4f / androidx.compose.ui.platform.LocalDensity.current.fontScale, weight = FontWeight.ExtraBold,
+            color = Color.White.copy(alpha = .8f), maxLines = 1)
     }
 }
 

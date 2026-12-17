@@ -142,7 +142,7 @@ private fun LoginChoice(title: String, detail: String, glyph: Glyph, primary: Bo
     if (focusFirst) LaunchedEffect(Unit) { try { fr.requestFocus() } catch (_: Exception) {} }
     val shape = RoundedCornerShape(16.dp)
     androidx.compose.foundation.layout.Row(
-        Modifier.fillMaxWidth().then(if (focusFirst) Modifier.focusRequester(fr) else Modifier).clip(shape)
+        Modifier.lively().fillMaxWidth().then(if (focusFirst) Modifier.focusRequester(fr) else Modifier).clip(shape)
             .background(if (primary) sc.accent.copy(alpha = 0.18f) else Color(0x14FFFFFF))
             .border(if (focused) 2.5.dp else if (primary) 1.dp else 0.dp, if (focused) Color.White else if (primary) sc.accent.copy(alpha = .7f) else Color.Transparent, shape)
             .clickable(interactionSource = src, indication = null, onClick = onClick)

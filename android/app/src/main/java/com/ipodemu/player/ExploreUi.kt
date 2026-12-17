@@ -150,7 +150,7 @@ fun ExploreScreen(nav: PlayerNav, snap: PlayerSnap) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             // (a 360 dp phone cut "Search so…": just "Search" there, 2 Dec walk)
             SearchPill(query, { query = it }, if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 380) "Search" else when (tab) { "Songs" -> "Search songs"; "Albums" -> "Search albums"; "Artists" -> "Search artists"; else -> "Search genres" }, Modifier.weight(1f), height = 46.dp, trailing = {
-                if (query.isNotEmpty()) Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).semantics { contentDescription = "Clear search" }.clickable { query = "" }, contentAlignment = Alignment.Center) { GlyphIcon(Glyph.CLOSE, Modifier.size(14.dp), sc.onBgDim) }
+                if (query.isNotEmpty()) Box(Modifier.lively().size(32.dp).clip(RoundedCornerShape(16.dp)).semantics { contentDescription = "Clear search" }.clickable { query = "" }, contentAlignment = Alignment.Center) { GlyphIcon(Glyph.CLOSE, Modifier.size(14.dp), sc.onBgDim) }
             })
             GlossPill(if (activeFilters > 0) "Filters · $activeFilters" else "Filters", { filtersOpen = !filtersOpen }, icon = if (filtersOpen) Glyph.CLOSE else Glyph.LIST, primary = activeFilters > 0 || filtersOpen, height = 46.dp)
             IconAction(Glyph.DOWN, "Sort: " + (sorts?.firstOrNull { it.first == sort }?.second ?: ""), {
@@ -185,7 +185,7 @@ fun ExploreScreen(nav: PlayerNav, snap: PlayerSnap) {
             else Column(Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
                 KitTxt("No exact match for “${query.trim()}”.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim)
                 KitTxt("Did you mean “$didYouMean”?", KitStyle.SMALL, ipod = 14f, color = sc.accent, weight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(top = 2.dp).clip(RoundedCornerShape(8.dp)).clickable { query = didYouMean }.padding(vertical = 6.dp))
+                    modifier = Modifier.lively().padding(top = 2.dp).clip(RoundedCornerShape(8.dp)).clickable { query = didYouMean }.padding(vertical = 6.dp))
             }
         }
         // what is on, each one tappable to turn off (only shown when something is)
@@ -212,7 +212,7 @@ fun ExploreScreen(nav: PlayerNav, snap: PlayerSnap) {
         ) {
             for (l in listOf("") + listOf("#") + ('A'..'Z').map { it.toString() }) {
                 val on = letter == l
-                Box(Modifier.weight(1f).fillMaxWidth().background(if (on) sc.accent else Color.Transparent, RoundedCornerShape(6.dp)).clickable { letter = if (on) "" else l }, contentAlignment = Alignment.Center) {
+                Box(Modifier.weight(1f).lively().fillMaxWidth().background(if (on) sc.accent else Color.Transparent, RoundedCornerShape(6.dp)).clickable { letter = if (on) "" else l }, contentAlignment = Alignment.Center) {
                     Txt(if (l.isEmpty()) "All" else l, size = if (l.isEmpty()) 8.5f else 10.5f, weight = FontWeight.ExtraBold, color = if (on) Color.White else sc.onBgDim)
                 }
             }

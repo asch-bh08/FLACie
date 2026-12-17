@@ -86,7 +86,7 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
         val shownValue = if (choices == null) value else null
         val stacked = !toggle && (shownValue != null || action != null) &&
             SettingsFit.stack(minOf(cfg.screenWidthDp, 620).toFloat(), cfg.fontScale, shownValue?.length ?: 0, action?.length ?: 0, chevron)
-        Column(Modifier.fillMaxWidth().then(if (tapRow) Modifier.clickable { onClick(); rev++ } else Modifier).padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Column(Modifier.fillMaxWidth().then(if (tapRow) Modifier.lively().clickable { onClick(); rev++ } else Modifier).padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).padding(end = 12.dp)) {
                     Body(title, weight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = sc.onBg, maxLines = 2)
@@ -671,7 +671,7 @@ fun showsSources(guest: Boolean, canAdmin: Boolean): Boolean = !guest && canAdmi
 @Composable
 private fun SectionLink(label: String, onClick: () -> Unit) {
     KitTxt(label, KitStyle.BODY, ipod = 13f, color = LocalScheme.current.onBg.copy(alpha = .72f), weight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-        modifier = Modifier.clickable(onClick = onClick).heightIn(min = 48.dp).padding(vertical = 16.dp))
+        modifier = Modifier.lively().clickable(onClick = onClick).heightIn(min = 48.dp).padding(vertical = 16.dp))
 }
 
 /** Links an Echo: what to say, with a fresh one-time code. */

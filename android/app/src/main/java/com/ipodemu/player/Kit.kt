@@ -237,7 +237,7 @@ fun KitTxt(
 private fun SheetTile(item: SheetItem, colours: SheetColours, accent: Color, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(Kit.rButton)
     Column(
-        modifier.heightIn(min = 60.dp).clip(shape).background(colours.ink.copy(alpha = .08f))
+        modifier.lively().heightIn(min = 60.dp).clip(shape).background(colours.ink.copy(alpha = .08f))
             .semantics(mergeDescendants = true) { role = Role.Button; contentDescription = item.label; if (item.selected) stateDescription = "On" }.clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
     ) {
@@ -264,7 +264,7 @@ fun MainButton(
     val fg = ink ?: Color(DesignColour.readableOn(bg.toArgbInt()))
     val shape = RoundedCornerShape(Kit.rButton)
     Row(
-        modifier.height(kitSizes().main).clip(shape).background(bg).graphicsLayer { alpha = if (enabled) 1f else .45f }
+        modifier.lively().height(kitSizes().main).clip(shape).background(bg).graphicsLayer { alpha = if (enabled) 1f else .45f }
             .semantics { role = Role.Button }.focusRing(shape).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 22.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
     ) {
@@ -289,7 +289,7 @@ fun SmallButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
     val fg = androidx.compose.ui.graphics.lerp(ink, Kit.bg, k)
     // (no press dip: with one per button, lists with button headers scrolled at half the frames on the emulator, 10 Nov)
     Row(
-        modifier.heightIn(min = Kit.touch).clip(shape)
+        modifier.lively().heightIn(min = Kit.touch).clip(shape)
             .semantics { role = Role.Button; this.selected = selected }
             .clickable(enabled = enabled, onClick = tick(onClick)).padding(vertical = (Kit.touch - h).coerceAtLeast(0.dp) / 2)
             .height(h).clip(shape).graphicsLayer { alpha = if (enabled) 1f else .45f }
@@ -320,7 +320,7 @@ fun Slot(
     val tick = rememberTick()
     val shape = RoundedCornerShape(Kit.rSlot)
     Column(
-        modifier.height(if (compact) 40.dp else kitSizes().slot).clip(shape).background(if (on) ink else fill)
+        modifier.lively().height(if (compact) 40.dp else kitSizes().slot).clip(shape).background(if (on) ink else fill)
             .then(if (rim && !on) Modifier.border(1.dp, Kit.glassRim, shape) else Modifier).focusRing(shape)
             .semantics(mergeDescendants = true) { contentDescription = description; role = if (tab) Role.Tab else Role.Button; if (on) stateDescription = "Selected" }
             .clickable(onClick = tick(onClick)).padding(horizontal = 4.dp),
@@ -346,7 +346,7 @@ fun IconButton(icon: Glyph, description: String, onClick: () -> Unit, modifier: 
     val accent = LocalScheme.current.accent
     val d = kitSizes().icon
     Box(
-        modifier.size(maxOf(d, Kit.touch)).clip(RoundedCornerShape(Kit.rButton)).semantics { contentDescription = description; role = Role.Button; if (on) stateDescription = "On" }
+        modifier.lively().size(maxOf(d, Kit.touch)).clip(RoundedCornerShape(Kit.rButton)).semantics { contentDescription = description; role = Role.Button; if (on) stateDescription = "On" }
             .clickable(onClick = tick(onClick)),
         contentAlignment = Alignment.Center,
     ) {
@@ -443,7 +443,7 @@ fun SongRow(
     val sc = LocalScheme.current
     val z = kitSizes()
     Row(
-        modifier.fillMaxWidth().heightIn(min = z.row).clickable(onClick = onClick).padding(horizontal = 16.dp),
+        modifier.lively().fillMaxWidth().heightIn(min = z.row).clickable(onClick = onClick).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (leading != null) leading() else ArtImage(artKey, Modifier.size(z.cover), thumb = true, corner = z.coverR)
@@ -453,7 +453,7 @@ fun SongRow(
         }
         if (time != null) Label(time)
         if (onMore != null) Box(
-            Modifier.size(Kit.touch).clip(RoundedCornerShape(Kit.rButton)).semantics { contentDescription = "More for $title"; role = Role.Button }.clickable(onClick = onMore),
+            Modifier.lively().size(Kit.touch).clip(RoundedCornerShape(Kit.rButton)).semantics { contentDescription = "More for $title"; role = Role.Button }.clickable(onClick = onMore),
             contentAlignment = Alignment.Center,
         ) { GlyphIcon(Glyph.MORE, Modifier.size(20.dp), sc.onBgDim) }
     }
@@ -490,7 +490,7 @@ fun Switch(on: Boolean, modifier: Modifier = Modifier, accent: Color? = null) {
     val track by androidx.compose.animation.animateColorAsState(if (on) accent ?: sc.accent else Color.Transparent, tween(Moves.ms(Moves.EASE_MS, Tweaks.motion), easing = MoveEase), label = "track")
     // clearly on or off (owner, 13 Dec, plan D8): on is the accent with a white knob; off is an outlined track with a dim knob
     val knob by androidx.compose.animation.animateColorAsState(if (on) Color.White else sc.onBgDim, tween(Moves.ms(Moves.EASE_MS, Tweaks.motion), easing = MoveEase), label = "knob-c")
-    Box(modifier.size(width = 44.dp, height = 26.dp).clip(RoundedCornerShape(13.dp)).background(track)
+    Box(modifier.sparksOn(on).size(width = 44.dp, height = 26.dp).clip(RoundedCornerShape(13.dp)).background(track)
         .border(2.dp, if (on) Color.Transparent else sc.onBgDim.copy(alpha = .6f), RoundedCornerShape(13.dp))) {
         Box(Modifier.padding(start = x, top = 2.dp).size(22.dp).padding(if (on) 0.dp else 3.dp).clip(CircleShape).background(knob))
     }
@@ -600,7 +600,7 @@ fun rememberSheetRise(key: Any?, maxHeight: androidx.compose.ui.unit.Dp, full: F
 @Composable
 fun CloseX(onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = LocalScheme.current.onBg, label: String = "Close") {
     val tick = rememberTick()
-    Box(modifier.size(44.dp).clip(RoundedCornerShape(Kit.rButton)).background(tint.copy(alpha = .14f))
+    Box(modifier.lively().size(44.dp).clip(RoundedCornerShape(Kit.rButton)).background(tint.copy(alpha = .14f))
         .semantics { contentDescription = label; role = Role.Button }.clickable(onClick = tick(onClick)), contentAlignment = Alignment.Center) {
         GlyphIcon(Glyph.CLOSE, Modifier.size(20.dp), tint)
     }
@@ -664,7 +664,7 @@ fun Sheet(
                 Box(Modifier.fillMaxWidth()) {
                     CloseX(onDismiss, Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 12.dp), tint = colours.ink)
                 Box(
-                    Modifier.fillMaxWidth().height(28.dp).semantics { contentDescription = "Drag to close"; role = Role.Button }.clickable(onClick = onDismiss)
+                    Modifier.lively().fillMaxWidth().height(28.dp).semantics { contentDescription = "Drag to close"; role = Role.Button }.clickable(onClick = onDismiss)
                         .pointerInput(Unit) {
                             detectVerticalDragGestures(
                                 onDragEnd = { scope.launch { if (drag.value > 120.dp.toPx()) onDismiss() else drag.animateTo(0f, spring(.8f, 500f)) } },
@@ -713,7 +713,7 @@ fun Sheet(
                         val on = item.selected
                         if (item.tile) SheetTileRow(item, colours, rise.row(i).cascadeIn(i + 2, s).then(if (i == 0 && focusFirst) Modifier.focusRequester(first) else Modifier)) { onPick(item) }
                         else Row(
-                            rise.row(i).cascadeIn(i + 2, s).fillMaxWidth()
+                            rise.row(i).cascadeIn(i + 2, s).lively().fillMaxWidth()
                                 .heightIn(min = 56.dp)
                                 .then(if (i == 0 && focusFirst) Modifier.focusRequester(first) else Modifier)
                                 .semantics(mergeDescendants = true) { role = Role.Button; if (on) stateDescription = "Selected" }
@@ -738,7 +738,7 @@ fun Sheet(
 private fun SheetTileRow(item: SheetItem, colours: SheetColours, modifier: Modifier, onClick: () -> Unit) {
     val z = kitSizes()
     Row(
-        modifier.fillMaxWidth().heightIn(min = z.row).semantics(mergeDescendants = true) { role = Role.Button }.clickable(onClick = onClick)
+        modifier.lively().fillMaxWidth().heightIn(min = z.row).semantics(mergeDescendants = true) { role = Role.Button }.clickable(onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {

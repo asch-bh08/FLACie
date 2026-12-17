@@ -111,7 +111,7 @@ fun CarScreen(onExit: () -> Unit) {
             // a Full screen page of the one frame (ONE APP 1k): its close top left, as on the web's /car; a swipe down closes it too
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(56.dp).clip(RoundedCornerShape(50)).background(ink.copy(alpha = .14f))
+                    Modifier.lively().size(56.dp).clip(RoundedCornerShape(50)).background(ink.copy(alpha = .14f))
                         .semantics { contentDescription = "Exit car mode"; role = Role.Button }.clickable(onClick = onExit),
                     contentAlignment = Alignment.Center,
                 ) { GlyphIcon(Glyph.CLOSE, Modifier.size(26.dp), ink) }   // the ✕ alone (owner, 28 Nov: no word on the obvious), as the web
@@ -134,7 +134,7 @@ fun CarScreen(onExit: () -> Unit) {
         val seek: @Composable () -> Unit = { CarSeek(pos.value, app.player.durationMs, accent, ink) { app.player.seekTo(it) } }
         val graph: @Composable (Modifier) -> Unit = { m ->
             BoxWithConstraints(
-                m.clip(RoundedCornerShape(24.dp)).background(ground.copy(alpha = .5f))
+                m.lively().clip(RoundedCornerShape(24.dp)).background(ground.copy(alpha = .5f))
                     .semantics { contentDescription = "Graph: " + (CarVisuals.firstOrNull { it.first == viz }?.second ?: "") + ". Tap or swipe for the next one"; role = Role.Button }
                     .clickable { viz = nextCarVisual(viz); app.prefs.carVisual = viz }
                     // a swipe on the graph changes the graph, never the song
@@ -149,7 +149,7 @@ fun CarScreen(onExit: () -> Unit) {
                 MonoLabel(CarVisuals.firstOrNull { it.first == viz }?.second ?: "", Modifier.align(Alignment.TopEnd), size = 12f, color = Color(0xA6F4EFE6))
                 // the web's arrows on the graph (plan D9, 13 Dec): the previous and the next graph, big enough to hit while driving
                 for ((label, back) in listOf("Previous graph" to true, "Next graph" to false)) {
-                    Box(Modifier.align(if (back) Alignment.CenterStart else Alignment.CenterEnd).size(56.dp).clip(RoundedCornerShape(50)).background(Color(0x55000000))
+                    Box(Modifier.align(if (back) Alignment.CenterStart else Alignment.CenterEnd).lively().size(56.dp).clip(RoundedCornerShape(50)).background(Color(0x55000000))
                         .semantics { contentDescription = label; role = Role.Button }
                         .clickable { viz = if (back) prevCarVisual(viz) else nextCarVisual(viz); app.prefs.carVisual = viz }, contentAlignment = Alignment.Center) {
                         GlyphIcon(if (back) Glyph.BACK else Glyph.CHEVRON, Modifier.size(26.dp), ink)
@@ -208,7 +208,7 @@ private fun CarButton(label: String, modifier: Modifier, height: Dp, bg: Color, 
     val pressed by src.collectIsPressedAsState()
     val s by animateFloatAsState(if (pressed) .93f else 1f, spring(.55f, 700f), label = "carBtn")
     Box(
-        modifier.height(height).graphicsLayer { scaleX = s; scaleY = s }.clip(RoundedCornerShape(28.dp)).background(bg)
+        modifier.lively().height(height).graphicsLayer { scaleX = s; scaleY = s }.clip(RoundedCornerShape(28.dp)).background(bg)
             .semantics { contentDescription = label; role = Role.Button; if (on != null) stateDescription = if (on) "On" else "Off" }
             .clickable(src, null, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -224,7 +224,7 @@ private fun CarSeek(posMs: Long, durMs: Long, accent: Color, ink: Color, onSeek:
     val frac = if (drag >= 0f) drag else (posMs.toFloat() / dur).coerceIn(0f, 1f)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         // tap the time to go back to the start of the song, as the web's (plan D9)
-        Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).semantics { contentDescription = "Back to the start of the song"; role = Role.Button }
+        Box(Modifier.lively().heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).semantics { contentDescription = "Back to the start of the song"; role = Role.Button }
             .clickable { onSeek(0L) }.padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
             MonoLabel(fmtTime((frac * dur).toLong()), size = 13f, color = ink.copy(alpha = .7f), upper = false)
         }

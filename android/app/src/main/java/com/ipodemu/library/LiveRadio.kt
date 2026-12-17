@@ -145,6 +145,19 @@ object LiveRadio {
         return t.copy(title = on.title, artist = on.artist, artKey = own ?: CoverLookup.key(on.artist, "", on.title) ?: t.artKey, origTitle = station)
     }
 
+    /** What is drawn where a live track's cover can't be found: the station's letter on its colour, with its [logo] over it (owner, 17 Dec, 2a2; as the web's Cover). */
+    data class StandIn(val name: String, val logo: String)
+    private val standIns = object : LinkedHashMap<String, StandIn>(32, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, StandIn>?) = size > 200 }
+    fun standIn(artKey: String?): StandIn? = if (artKey == null) null else synchronized(standIns) { standIns[artKey] }
+    /** [t] with a cover key that leads to its stand-in, also for a station with no logo of its own. Any other song as it is. [station]: the station's own track, whose cover is its logo. */
+    fun withStandIn(t: Track, station: Track = t): Track {
+        if (!isLive(t)) return t
+        val name = stationName(t); val key = t.artKey ?: "live:$name"
+        val logo = stationOf(t)?.favicon ?: station.artKey?.takeIf { it.startsWith("http") } ?: ""
+        synchronized(standIns) { standIns[key] = StandIn(name, logo) }
+        return if (t.artKey == null) t.copy(artKey = key) else t
+    }
+
     /** The station's own name, also while [display] shows the song on air. */
     fun stationName(t: Track): String = t.origTitle.ifEmpty { t.title }
     /** As it is said: "KISS" of "KISS | The Beat Of The UK" ([com.ipodemu.playback.CarText.station]). */

@@ -177,7 +177,7 @@ private fun SourceTag(id: String?, failed: Boolean = false) {
 @Composable
 private fun RunningCard(r: RunningLine, admin: Boolean) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Palette.surface).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        ArtImage(r.artKey, Modifier.size(44.dp), thumb = true, corner = 8.dp)
+        FillingCover(r.artKey, DownloadLogView.share(r.message), Modifier.size(44.dp), 8.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Body(r.label, weight = FontWeight.SemiBold, maxLines = 1)
             Small(DownloadLogView.runningMessage(r.message, admin), color = Color(0xCCFFFFFF), maxLines = 2)
@@ -189,7 +189,7 @@ private fun RunningCard(r: RunningLine, admin: Boolean) {
 
 @Composable
 private fun RecordCard(r: DownloadRecord, admin: Boolean, open: Boolean, toggle: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Palette.surface).clickable { toggle() }.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.lively().fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Palette.surface).clickable { toggle() }.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ArtImage(r.artKey, Modifier.size(44.dp), thumb = true, corner = 8.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -241,7 +241,7 @@ fun DownloadActivityBar(onOpenOffline: () -> Unit) {
     }
     val (text, fetching) = state ?: return
     Row(
-        Modifier.padding(horizontal = 12.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(sc.card)
+        Modifier.lively().padding(horizontal = 12.dp, vertical = 4.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(sc.card)
             .clickable { if (fetching) app.ui.downloadsOpen = true else onOpenOffline() }.padding(horizontal = 16.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

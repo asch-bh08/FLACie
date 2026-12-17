@@ -285,7 +285,7 @@ private fun BackupsTab(link: com.ipodemu.library.IpodLink) {
 private fun Stars(stars: Int, onSet: (Int) -> Unit) {
     val sc = LocalScheme.current
     Row {
-        for (i in 1..5) Box(Modifier.size(40.dp).semantics { contentDescription = "$i star${if (i == 1) "" else "s"}" }.clickable { onSet(if (stars == i) 0 else i) }, contentAlignment = Alignment.Center) {
+        for (i in 1..5) Box(Modifier.lively().size(40.dp).semantics { contentDescription = "$i star${if (i == 1) "" else "s"}" }.clickable { onSet(if (stars == i) 0 else i) }, contentAlignment = Alignment.Center) {
             GlyphIcon(Glyph.STAR, Modifier.size(18.dp), if (i <= stars) sc.accent else sc.onBg.copy(alpha = .22f))
         }
     }
@@ -336,10 +336,10 @@ private fun PlaylistEditor(st: SyncStaging, p: SyncStaging.WorkPlaylist, onChang
                 val t = st.tracks[id]
                 IpodRow({}, height = 58.dp, leading = { KitTxt("${i + 1}", KitStyle.SMALL, ipod = 13f, modifier = Modifier.widthIn(min = 24.dp), color = rowDim()) }, trailing = {
                     if (p.editable) Row {
-                        Box(Modifier.size(40.dp).semantics { contentDescription = "Move up" }.clickable { if (i > 0) { p.ids.add(i - 1, p.ids.removeAt(i)); changed() } }, contentAlignment = Alignment.Center) {
+                        Box(Modifier.lively().size(40.dp).semantics { contentDescription = "Move up" }.clickable { if (i > 0) { p.ids.add(i - 1, p.ids.removeAt(i)); changed() } }, contentAlignment = Alignment.Center) {
                             GlyphIcon(Glyph.DOWN, Modifier.size(20.dp).graphicsLayer { rotationZ = 180f }, if (i > 0) sc.onBg else sc.onBg.copy(alpha = .2f))
                         }
-                        Box(Modifier.size(40.dp).semantics { contentDescription = "Move down" }.clickable { if (i < p.ids.lastIndex) { p.ids.add(i + 1, p.ids.removeAt(i)); changed() } }, contentAlignment = Alignment.Center) {
+                        Box(Modifier.lively().size(40.dp).semantics { contentDescription = "Move down" }.clickable { if (i < p.ids.lastIndex) { p.ids.add(i + 1, p.ids.removeAt(i)); changed() } }, contentAlignment = Alignment.Center) {
                             GlyphIcon(Glyph.DOWN, Modifier.size(20.dp), if (i < p.ids.lastIndex) sc.onBg else sc.onBg.copy(alpha = .2f))
                         }
                         IconAction(Glyph.CLOSE, "Remove", { p.ids.removeAt(i); changed() }, size = 40.dp)

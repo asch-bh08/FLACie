@@ -65,7 +65,7 @@ fun PlaylistEditButtons(downloaded: Boolean, handle: Modifier, onDownload: () ->
     val sc = LocalScheme.current
     // 48 dp targets in the kit's rounded square, as the web's Edit page (owner, 27 Nov: bigger ✕ and ≡)
     @Composable fun b(icon: Glyph, desc: String, enabled: Boolean, tint: Color = sc.onBg, onClick: () -> Unit) {
-        Box(Modifier.size(Kit.touch).clip(RoundedCornerShape(Kit.rButtonSmall)).semantics { role = Role.Button; contentDescription = desc }
+        Box(Modifier.lively().size(Kit.touch).clip(RoundedCornerShape(Kit.rButtonSmall)).semantics { role = Role.Button; contentDescription = desc }
             .clickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center) {
             GlyphIcon(icon, Modifier.size(20.dp), tint)
         }

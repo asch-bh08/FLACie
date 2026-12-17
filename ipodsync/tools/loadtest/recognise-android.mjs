@@ -22,13 +22,13 @@ for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Publ
 await fetch(`${MOCK}/__profile?name=fast`); await fetch(`${MOCK}/__reset`);
 
 // the stand-in FLACie Web: go 1 a weak guess (24%, the owner's), go 2 the song, sure, while the server still says it is learning
-const WEB = PORT + 2; let goes = 0;
+const WEB = PORT + 2; let goes = 0, lastClip = null;
 const answer = (g) => JSON.stringify(g === 0
   ? { ready: true, found: null, guesses: [{ path: 'x:1', title: 'Song 99', artist: 'Artist 099', sure: 24, at: 3 }, { path: 'x:5', title: 'Song 5', artist: 'Artist 005', sure: 20, at: 30 }], progress: { done: 1, total: 1 } }
   : { ready: false, found: { path: 'x:5', title: 'Song 5', artist: 'Artist 005', sure: 88, at: 40 }, guesses: [], progress: { done: 1, total: 2 } });
 const web = http.createServer((req, res) => {
   const chunks = []; req.on('data', (c) => chunks.push(c)); req.on('end', () => {
-    if (req.url.startsWith('/api/recognise')) { const g = goes++; res.writeHead(200, { 'content-type': 'application/json' }); res.end(answer(g % 2)); return; }
+    if (req.url.startsWith('/api/recognise')) { lastClip = Buffer.concat(chunks); const g = goes++; res.writeHead(200, { 'content-type': 'application/json' }); res.end(answer(g % 2)); return; }
     if (req.url.startsWith('/healthz')) { res.writeHead(200); res.end('"ok"'); return; }
     res.writeHead(404); res.end();
   });
@@ -167,4 +167,61 @@ shot(path.join(SHOTS, '3-second-go.png'));
 check('after a weak first go it says it is still listening', ui.some((x) => /Not sure yet, still listening/.test(label(x))) || opened(ui));
 check('the screen ends on the song, playing', await waitFor(() => opened(dump() || []), 30000));
 shot(path.join(SHOTS, '4-found.png'));
+
+// 5. a song playing in another app (owner, 13 Dec, 1b5): with "Always", Android asks for the phone's own sound and a yes hears the app itself, not the
+// mic. The other app is whatever this phone opens a sound file with; it plays a plain 440 Hz tone, which the emulator's mic can't hear
+const RATE = 16000, SECS = 60, tone = Buffer.alloc(44 + RATE * 2 * SECS);
+tone.write('RIFF', 0); tone.writeUInt32LE(36 + RATE * 2 * SECS, 4); tone.write('WAVEfmt ', 8); tone.writeUInt32LE(16, 16); tone.writeUInt16LE(1, 20); tone.writeUInt16LE(1, 22);
+tone.writeUInt32LE(RATE, 24); tone.writeUInt32LE(RATE * 2, 28); tone.writeUInt16LE(2, 32); tone.writeUInt16LE(16, 34); tone.write('data', 36); tone.writeUInt32LE(RATE * 2 * SECS, 40);
+for (let i = 0; i < RATE * SECS; i++) tone.writeInt16LE(Math.round(Math.sin(i * 2 * Math.PI * 440 / RATE) * 12000), 44 + i * 2);
+/** How much of a WAV's loudness is the 440 Hz tone (1 = all of it), and how loud it is. */
+const toneIn = (b) => {
+  const at = b ? b.indexOf('RIFF') : -1; if (at < 0) return { share: 0, rms: 0 };
+  const rate = b.readUInt32LE(at + 24), d = at + 44, n = Math.min((b.length - d) >> 1, rate * 4), from = d + Math.max(0, ((b.length - d) >> 1) - n) * 2;
+  let re = 0, im = 0, sq = 0;
+  for (let i = 0; i < n; i++) { const v = b.readInt16LE(from + i * 2), w = i * 2 * Math.PI * 440 / rate; re += v * Math.cos(w); im += v * Math.sin(w); sq += v * v; }
+  return { share: sq ? 2 * (re * re + im * im) / n / sq : 0, rms: Math.round(Math.sqrt(sq / n)) };
+};
+sh('input keyevent KEYCODE_MEDIA_PAUSE', { quiet: true });
+sh(`am force-stop ${PKG}`); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(6000);
+ui = await waitUi((n) => has(n, 'Settings'), 30000, 1000); tapNode(find(ui, 'Settings')); await sleep(2500);
+let row = null;
+for (let i = 0; i < 14; i++) {
+  ui = dump() || []; row = ui.find((x) => label(x) === 'Songs in other apps');
+  if (row && row.cy < 1900 && ui.some((x) => label(x) === 'Always' && x.cy > row.cy)) break;
+  sh('input swipe 500 1500 500 1000 400'); await sleep(900); row = null;
+}
+shot(path.join(SHOTS, '5-setting.png'));
+check('Settings, Playback has "Songs in other apps"', !!row);
+if (row) { tapNode(ui.filter((x) => label(x) === 'Always' && x.cy > row.cy).sort((a, b) => a.cy - b.cy)[0]); await sleep(1000); }
+const TONE = path.join(SHOTS, 'tone.wav'); fs.writeFileSync(TONE, tone);
+sh('mkdir -p /sdcard/Music', { quiet: true }); const { adb } = await import('./adbui.mjs'); adb(['push', TONE, '/sdcard/Music/flacie-tone.wav']);
+sh('cmd media_session volume --stream 3 --set 10', { quiet: true });
+sh('content call --uri content://media --method scan_volume --arg external_primary', { quiet: true }); await sleep(2500);
+const id = /_id=(\d+)/.exec(sh(`content query --uri content://media/external/audio/media --projection _id --where "_display_name='flacie-tone.wav'"`, { quiet: true }) || '')?.[1];
+sh('input keyevent KEYCODE_HOME'); await sleep(1000);
+sh(`am start -a android.intent.action.VIEW -d content://media/external/audio/media/${id} -t audio/x-wav --grant-read-uri-permission`, { quiet: true }); await sleep(5000);
+// (Android asks which app: the one that isn't FLACie, this once)
+{ const u = dump() || [], o = u.find((x) => /YouTube Music|Music|Files|Player/.test(label(x)) && !/FLACie/.test(label(x))); if (has(u, 'Open with') && o) { tapNode(o); await sleep(800); const j = find(dump() || [], 'Just once'); if (j) tapNode(j); await sleep(6000); } }
+for (let i = 0; i < 3; i++) { const b = (dump() || []).find((x) => /^(Allow|Got it|Skip|No thanks|Not now|OK)$/i.test(label(x))); if (!b) break; tapNode(b); await sleep(2500); }
+const active = () => /state:started/.test((sh('dumpsys audio', { quiet: true, timeout: 30000 }) || '').split('players:')[1]?.split('ducked')[0] || '');
+shot(path.join(SHOTS, '5-other-app.png'));
+check('another app is playing the tone', active(), `media id ${id}`);
+goes = 0; lastClip = null; sh('logcat -c', { quiet: true });
+sh(`am start -n ${PKG}/com.ipodemu.ui.RecogniseTrampoline`, { quiet: true }); await sleep(3000);
+ui = dump() || []; shot(path.join(SHOTS, '5-android-asks.png'));
+let yes = ui.find((x) => /^(Start now|Start|Next|Share screen)$/i.test(label(x)));
+check("Android asks for the phone's own sound", !!yes, ui.map(label).filter(Boolean).slice(0, 8).join(' | '));
+if (yes) {
+  tapNode(yes); await waitFor(() => !!lastClip, 30000);
+  const t = toneIn(lastClip); check('a yes hears the other app itself', t.share > 0.8 && t.rms > 100, `tone ${t.share.toFixed(2)}, loudness ${t.rms}`);
+  check('...and the answer comes', await waitFor(() => /Song 5/.test(answerNote()), 45000), `goes ${goes}`);
+  check('the phone stops giving its sound afterwards', await waitFor(() => !/app\.flacie/.test(sh('dumpsys media_projection', { quiet: true }) || ''), 15000));
+}
+// a no is the mic instead, not nothing
+sh(`am start -a android.intent.action.VIEW -d content://media/external/audio/media/${id} -t audio/x-wav --grant-read-uri-permission`, { quiet: true }); await sleep(4000);
+goes = 0; lastClip = null; sh(`am start -n ${PKG}/com.ipodemu.ui.RecogniseTrampoline`, { quiet: true }); await sleep(3000);
+key('KEYCODE_BACK');
+check('a no listens with the mic instead', await waitFor(() => !!lastClip, 30000) && toneIn(lastClip).share < 0.8, `goes ${goes}`);
+sh('rm -f /sdcard/Music/flacie-tone.wav', { quiet: true });
 done();

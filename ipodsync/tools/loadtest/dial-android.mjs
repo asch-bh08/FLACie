@@ -42,7 +42,7 @@ check('signed in', await signIn(DEVICE_MOCK));
 
 // ---- the dial on Home ----
 const midOf = (v) => v.find((x) => /^Play /.test(x.desc || '') && x.w > 200 && x.cy > 300 && x.cy < 1900);
-const countOf = (v) => { for (const x of v) { const m = /(quick picks|your playlists)\s+(\d+)\/(\d+)/i.exec(label(x)); if (m) return { set: m[1].toLowerCase(), k: Number(m[2]), n: Number(m[3]) }; } return null; };
+const countOf = (v) => { for (const x of v) { const m = /(quick picks|your playlists|playlists)\s+(\d+)\/(\d+)/i.exec(label(x)); if (m) return { set: m[1].toLowerCase().replace('your ', ''), k: Number(m[2]), n: Number(m[3]) }; } return null; };
 // the covers on the ring: buttons named "<title>, <sub>" round the big cover; the picked one is selected
 const ringOf = (v, mid) => v.filter((x) => x.clickable && /, /.test(x.desc || '') && !/^Play /.test(x.desc) && Math.hypot(x.cx - mid.cx, x.cy - mid.cy) > mid.w * 0.45 && Math.hypot(x.cx - mid.cx, x.cy - mid.cy) < mid.w * 1.6);
 const state = (v) => { const mid = midOf(v); const c = countOf(v); const top = mid && ringOf(v, mid).find((x) => x.selected); return { mid, c, top, key: c ? `${c.set} ${c.k}/${c.n}` : '?' }; };
@@ -55,9 +55,11 @@ for (let attempt = 0; attempt < 3 && !(st && st.mid); attempt++) {
   for (let i = 0; i < 4; i++) { h = await dumpSure(); st = state(h); if (st.mid) break; sh('input swipe 540 1500 540 1150 300'); await sleep(1000); }
 }
 shot(S('1-home'));
-check('the dial is on Home (Quick picks from the played history)', !!st.mid && !!st.c, st.mid ? st.key : 'no big cover: ' + (h || []).filter((x) => x.desc).map((x) => x.desc).slice(0, 10).join(' | '));
+check('the dial is on Home', !!st.mid && !!st.c, st.mid ? st.key : 'no big cover: ' + (h || []).filter((x) => x.desc).map((x) => x.desc).slice(0, 10).join(' | '));
 if (!st.mid) done();
-check('it opens on Quick picks', st.c?.set === 'quick picks', st.key);
+// (Home's own order since 13 Dec: playlists lead the dial, and Quick picks is there only when Home gives it any)
+check('it opens on the playlists', st.c?.set === 'playlists', st.key);
+const both = h.some((x) => label(x) === 'Quick picks');
 check('the picked cover sits at the top of the ring', !!st.top && Math.abs(st.top.cx - st.mid.cx) < 40 && st.top.cy < st.mid.cy, st.top ? `${st.top.cx},${st.top.cy} vs middle ${st.mid.cx},${st.mid.cy}` : 'no selected cover');
 // the ring's radius (to the covers' centres) and centre, from the picked cover at the top
 const C = { x: st.mid.cx, y: st.mid.cy }, R = st.top ? C.y - st.top.cy : Math.round(st.mid.w * 0.85);
@@ -127,13 +129,12 @@ const arc = (from, to, steps, hold = 0) => {
   sh(`input swipe ${C.x + 220} ${C.y} ${C.x - 220} ${C.y} 160`); await sleep(1800);
   let v = await dumpSure(); const a = state(v);
   shot(S('6-playlists'));
-  check('a sideways swipe on the middle swaps to Your playlists', a.c?.set === 'your playlists', a.key);
-  check('...the five playlists are on the ring', a.c?.n === 5, a.key);
+  check(both ? 'a sideways swipe on the middle swaps to Quick picks' : 'with one set, a sideways swipe on the middle leaves it', a.c?.set === (both ? 'quick picks' : 'playlists'), a.key);
   check('...and the page did not scroll', !!a.mid && Math.abs(a.mid.cy - C.y) < 30, `${C.y} -> ${a.mid?.cy}`);
   sh(`input swipe ${C.x - 220} ${C.y} ${C.x + 220} ${C.y} 160`); await sleep(1800);
   const b = state(await dumpSure());
   shot(S('7-back'));
-  check('swiped back: Quick picks again', b.c?.set === 'quick picks', b.key);
+  check('swiped back: the five playlists are on the ring', b.c?.set === 'playlists' && b.c?.n === 5, b.key);
 }
 
 // 6. the dial at the narrow phones: the whole ring, the count and the switch on screen

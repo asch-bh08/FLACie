@@ -2,7 +2,7 @@
 // 1 hour ago"): a mock Jellyfin whose shared profile names a local FLACie Web, the APK signed in with Quick Connect, a song played (the phone reports where it
 // is to /api/where), a second device's earlier moment added, then Devices opened, pictured, and that moment carried on here.
 // Started by run-android.ps1 -Driver devices-android.mjs (boots the emulator, installs the APK; its own mock takes --port, so this one uses the next port).
-// Needs FLACie Web published to .pub-devices first: dotnet publish ../../src/FLACie.Server -c Release -o .pub-devices
+// Needs FLACie Web published to .pub-dj first (phone-all.sh does it): dotnet publish ../../src/FLACie.Server -c Release -o .pub-dj
 //   node devices-android.mjs --port 8297 --shots <dir>
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -42,7 +42,7 @@ async function main() {
 
   // 2. FLACie Web, its own data folder
   const data = path.join(here, '.data-devices'); fs.rmSync(data, { recursive: true, force: true }); fs.mkdirSync(data, { recursive: true });
-  const web = spawn('dotnet', ['FLACie.Server.dll'], { cwd: path.join(here, '.pub-devices'), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env,
+  const web = spawn('dotnet', ['FLACie.Server.dll'], { cwd: path.join(here, '.pub-dj'), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env,
     ASPNETCORE_URLS: `http://0.0.0.0:${WEB}`, FLACIE_JELLYFIN_URL: MOCK, FLACIE_JELLYFIN_INTERNAL_URL: MOCK, FLACIE_DATA: data, FLACIE_WEB_PLAYLISTS: 'off', FLACIE_DOWNLOADS: 'off' } });
   kids.push(web);
   const webLog = []; web.stdout.on('data', (d) => webLog.push(String(d))); web.stderr.on('data', (d) => webLog.push(String(d)));

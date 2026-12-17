@@ -82,7 +82,9 @@ for (const dp of [412, 360, 320]) {
   {
     const u = await dumpSure();
     const bar = u.find((x) => /Open Now Playing/.test(x.desc || '') || (/^Smack That|^The Boy|^Everything Now|^Stop Making/.test(label(x)) && x.cy > 1700));
-    if (bar) { tapNode(bar); await sleep(2500); page('now-playing', dp, await dumpSure()); key('KEYCODE_BACK'); await sleep(1500); }
+    // (the bar itself has no name of its own: its song is left of the Next button)
+    const next = u.find((x) => label(x) === 'Next' && x.cy > 1500 * dp / 412);
+    if (bar || next) { bar ? tapNode(bar) : tapAt(Math.round(next.cx * 0.35), next.cy); await sleep(2500); page('now-playing', dp, await dumpSure()); key('KEYCODE_BACK'); await sleep(1500); }
     else check(`${dp} dp: the bar or chip to open Now Playing`, false);
   }
   // Settings, top and further down

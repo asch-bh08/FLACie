@@ -192,6 +192,15 @@ public sealed class LiveStation
             if (left.Count < 2) return;
             s.songs = left; s.index = left.IndexOf(now);
         }
+        /// <summary>More of something: one of these before each song still to come.</summary>
+        public void Mix(IReadOnlyList<Track> t)
+        {
+            var now = s.songs[s.index]; var set = t.Select(x => x.Path).ToHashSet();
+            var rest = s.songs.Skip(s.index + 1).Concat(s.songs.Take(s.index)).Where(x => !set.Contains(x.Path)).ToList(); var add = t.Where(x => x.Path != now.Path).ToList();
+            var res = new List<Track> { now };
+            for (var i = 0; i < Math.Max(rest.Count, add.Count); i++) { if (i < add.Count) res.Add(add[i]); if (i < rest.Count) res.Add(rest[i]); }
+            s.songs = res; s.index = 0;
+        }
         /// <summary>A new flow: these from the next song on.</summary>
         public void Follow(IReadOnlyList<Track> t) { if (t.Count == 0) return; var now = s.songs[s.index]; s.songs = [now, .. t.Where(x => x.Path != now.Path)]; s.index = 0; }
     }
@@ -240,7 +249,7 @@ public static class StationSongs
         foreach (var a in lib.GroupBy(t => Matching.PrimaryArtist(t.Artist), StringComparer.OrdinalIgnoreCase).Where(g => g.Key.Length > 0 && g.Count() >= Least && !g.Key.Contains("various", StringComparison.OrdinalIgnoreCase))
                      .OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).Take(Math.Max(0, Show - res.Count)).ToList())
         {
-            var who = a.Key; res.Add(new(IdOf("nonstop " + who), "Nonstop " + who, Shelves[4], res.Count, t => Matching.PrimaryArtist(t.Artist).Equals(who, StringComparison.OrdinalIgnoreCase)));
+            var (who, name) = (a.Key, StationTalk.Artist(a.OrderBy(t => t.Artist.Length).ThenBy(t => t.Artist, StringComparer.Ordinal).First())); res.Add(new(IdOf("nonstop " + who), "Nonstop " + name, Shelves[4], res.Count, t => Matching.PrimaryArtist(t.Artist).Equals(who, StringComparison.OrdinalIgnoreCase)));
         }
         return res;
     }

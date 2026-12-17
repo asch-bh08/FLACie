@@ -57,6 +57,11 @@ test('two listeners: the same second, a vote to skip, then a private copy', asyn
   await expect(a.getByTestId('station-strip')).not.toContainText('anyway in'); expect(await song(a)).toBe(was);
   await a.locator('.np .ls-next').click(); await b.getByRole('button', { name: 'Skip it', exact: true }).click();
   await expect.poll(() => song(a), { timeout: 10_000 }).not.toBe(was); await expect.poll(() => song(b), { timeout: 10_000 }).toBe(await song(a));
+  // the DJ asked in words: a change to the flow, so the other listener is asked first
+  await a.locator('.np .ls-dj:visible').first().click(); const pop = a.getByTestId('dj-pop'); await pop.getByPlaceholder(/more 80s/).fill('no more Prodigy'); await pop.getByRole('button', { name: 'Ask', exact: true }).click();
+  await expect(pop.locator('.st-answer')).toContainText("I've asked the others"); await a.screenshot({ path: 'test-results/st-dj.png' }); await pop.getByRole('button', { name: 'Close' }).click();
+  await expect(b.getByTestId('station-ask')).toContainText('No more', { timeout: 8000 }); await b.getByTestId('station-ask').getByRole('button', { name: 'Yes' }).click();
+  await expect.poll(() => a.locator('.np .upnext .q-item').allInnerTexts().then((t) => t.some((x) => /\bProdigy\b/.test(x) && !/The Prodigy/.test(x))), { timeout: 10_000 }).toBe(false);
   // b goes private: its skip stays its own
   await b.getByRole('button', { name: 'Go private' }).click();
   await expect(b.getByTestId('station-strip')).toContainText('Private, just you'); await expect(a.getByTestId('station-strip')).toContainText('Just you listening');

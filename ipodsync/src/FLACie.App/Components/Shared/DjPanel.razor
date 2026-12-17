@@ -18,6 +18,16 @@
             <input type="checkbox" role="switch" aria-label="DJ on for this queue" checked="@on" @onchange="e => Player.ToggleDjAsync()" />
             <i class="switch" aria-hidden="true"></i>
         </label>
+        @* a live station's DJ takes requests (owner, 1v1: ask it to skip, add or remove songs, or change the flow); the others on the station are asked first *@
+        @if (Player.OnStation)
+        {
+            <h3>Ask the station</h3>
+            <form class="radio-make st-askdj" @onsubmit="AskStation" @onsubmit:preventDefault>
+                <input type="text" @bind="wish" @bind:event="oninput" aria-label="Ask the station's DJ" placeholder="Skip, more 80s, add a song" />
+                <button type="submit" class="k-btn-sm primary">Ask</button>
+            </form>
+            @if (answer is { Length: > 0 }) { <p class="st-answer" role="status">@answer</p> }
+        }
         <h3>How often it talks</h3>
         <div class="seg dj-chatty" role="group" aria-label="How chatty">
             <button type="button" aria-pressed="@Pressed(s.Chatty == DjChatty.Rare)" @onclick="() => Change(x => x.Chatty = DjChatty.Rare)">Rare</button>
@@ -91,6 +101,14 @@
     </div>
 }
 @code {
+    string wish = ""; string? answer;
+    async Task AskStation()
+    {
+        if (wish.Trim() is not { Length: > 0 } w) return;
+        wish = "";
+        answer = Player.StationAsk?.Invoke(w) ?? "Try “skip”, “more 80s”, “no more” and an artist, or “add” and a song.";
+        await Task.CompletedTask;
+    }
     static string Pressed(bool on) => on ? "true" : "false";
     static int Pc(object? v, int was) => int.TryParse(v?.ToString(), out var n) ? Math.Clamp(n, 0, 100) : was;
 

@@ -272,6 +272,10 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     public Action? OnAutoAdvance { get; set; }
     /// <summary>A live station is on (StationPlayer): it has its own DJ, and no songs are added after it.</summary>
     public bool OnStation { get; set; }
+    /// <summary>The station's own presenter is heard (the DJ button turns it off for this player).</summary>
+    public bool StationTalks { get; private set; } = true;
+    /// <summary>On a station, what is asked of the DJ is asked of the station: the answer to say, or null when it is not about the station.</summary>
+    public Func<string, string?>? StationAsk { get; set; }
     public void NameContext(string name) { Context = name; Changed?.Invoke(); }
     DotNetObjectReference<PlayerState>? self;
     List<int> order = [];
@@ -667,7 +671,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
 
     // ---- from flacie.js ----
 
-    [JSInvokable] public void OnTime(double pos, double dur) { RetroHost.Heartbeat?.Invoke(); CountHeard(pos); Position = pos; if (dur > 0 && !double.IsInfinity(dur)) Duration = dur; Stash(false); RememberPlace(); SleepTick(); PlayTick(); if (djFor is null && DjOn && DjNearEnd()) DjAhead(); Ticking = true; try { Changed?.Invoke(); } finally { Ticking = false; } }
+    [JSInvokable] public void OnTime(double pos, double dur) { RetroHost.Heartbeat?.Invoke(); CountHeard(pos); Position = pos; if (dur > 0 && !double.IsInfinity(dur)) Duration = dur; Stash(false); RememberPlace(); SleepTick(); PlayTick(); if (djFor is null && OwnDj && DjNearEnd()) DjAhead(); Ticking = true; try { Changed?.Invoke(); } finally { Ticking = false; } }
     /// <summary>On live radio: how many seconds behind the station's live sound this player is (its cushion and any gaps); the live lyrics allow for it.</summary>
     public double LiveBehind { get; private set; }
     /// <summary>This player's own name on a live station's stream: two devices of one account on the same station are each at their own moment of it.</summary>
@@ -923,7 +927,9 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     public string? ContextId { get; private set; }
     /// <summary>The DJ speaks on this queue, by the switches in their order (this queue, the playlist, On/Off with this device's tick).</summary>
     // live radio has its own presenters: the DJ never talks over a station (owner, 13 Dec: "fix it all")
-    public bool DjOn => !OnStation && !(Current is { } liveNow && FLACie.Core.LiveRadio.IsLive(liveNow)) && dj is not null && session is not null && DjRules.EffectiveOn(dj.Settings(session), DjSurface, ContextId, QueueDj);
+    public bool DjOn => OnStation ? dj is not null && StationTalks : OwnDj;
+    /// <summary>The DJ's own lines between songs; a live station has its presenter instead.</summary>
+    bool OwnDj => !OnStation && !(Current is { } liveNow && FLACie.Core.LiveRadio.IsLive(liveNow)) && dj is not null && session is not null && DjRules.EffectiveOn(dj.Settings(session), DjSurface, ContextId, QueueDj);
 
     /// <summary>The DJ panel is showing (the DJ button in the player bar and Now Playing opens it; it holds the on/off switch and every DJ setting).</summary>
     /// <summary>The player bar was closed with its ✕: the song is a cover in the tab bar until another song is picked or the page is opened again (not saved).</summary>
@@ -942,7 +948,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     public async Task ToggleDjAsync()
     {
         if (dj is null) return;
-        QueueDj = !DjOn;
+        if (OnStation) StationTalks = !StationTalks; else QueueDj = !DjOn;
         await DjRefreshAsync();
         Changed?.Invoke();
     }
@@ -986,7 +992,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     {
         if (dj is not { } d || session is not { } s) return;
         var cur = Current; var next = cur is null ? null : DjNext();
-        if (cur is null || next is null || !DjOn) { djAsking?.Cancel(); djFor = null; djCue = null; return; }
+        if (cur is null || next is null || !OwnDj) { djAsking?.Cancel(); djFor = null; djCue = null; return; }
         if (djFor == next.Path) return;
         // not yet: asked in the song's last [DjAskLead] (OnTime), so a song skipped before then costs nothing (the owner's DJ used its daily share on
         // lines for songs that were skipped: 115 clips made, 40 said). An answer kept about a song no longer next goes.
@@ -1053,10 +1059,10 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         if (dj is not { } d) return;
         await DjStopAsync();
         var gen = djGen;
-        var talk = DjOn && (auto || (skipped && session is { } s0 && d.Settings(s0).TalkAfterSkips));
+        var talk = OwnDj && (auto || (skipped && session is { } s0 && d.Settings(s0).TalkAfterSkips));
         if (talk && cue is not null) await DjSayCueAsync(cue);
         else if (cue is not null && session is { } sq)
-            Note(d, sq, t, !DjOn ? "the DJ was turned off here" : skipped ? "the song was reached by a skip (Talk after skips is off)" : "the song was not reached by itself");
+            Note(d, sq, t, !OwnDj ? "the DJ was turned off here" : skipped ? "the song was reached by a skip (Talk after skips is off)" : "the song was not reached by itself");
         else if (talk && skipped && session is { } s) _ = DjAskNowAsync(d, s, t, before, gen);
         DjAhead();
     }
@@ -1111,7 +1117,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
             using var cts = new CancellationTokenSource(DjSkipWait);
             var cue = await d.PrepareAsync(s, req, cts.Token).WaitAsync(cts.Token);
             if (cue is null) return;
-            if (gen != djGen || Current?.Path != t.Path || !DjOn) { Note(d, s, t, "timing: the song moved on before the line came"); return; }
+            if (gen != djGen || Current?.Path != t.Path || !OwnDj) { Note(d, s, t, "timing: the song moved on before the line came"); return; }
             await DjSayCueAsync(cue);
         }
         catch (OperationCanceledException) { Note(d, s, t, $"timing: no line within {DjSkipWait.TotalSeconds:0} s of the skip"); }
@@ -1214,6 +1220,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     public async Task<DjAskAnswer?> AskDjAsync(string text, CancellationToken ct = default)
     {
         if (RetroHost.DjAsk is not { } ask || session is not { } s || string.IsNullOrWhiteSpace(text)) return null;
+        if (OnStation && StationAsk?.Invoke(text) is { } said) { var sa = DjAskAnswer.Said(said); await DjAnswerAsync(s, sa); return sa; }
         // the listener's hour and this player, as the phone sends them: "good evening", night-time requests and car requests read the same on both
         int? hour = null;
         try { hour = DjSwitches.LocalTime(DateTime.UtcNow, await BrowserOffsetAsync()).Hour; } catch (Exception) { }
@@ -1225,6 +1232,10 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         if (a.Wait is { } w) _ = WaitForDownloadAsync(s, w);
         return a;
     }
+
+    /// <summary>Says one ready line over the music at the person's own DJ volume (a live station's presenter).</summary>
+    public Task SayClipAsync(string text, string clip) => session is { } s ? DjAnswerAsync(s, DjAskAnswer.Said(text) with { Clip = clip }) : Task.CompletedTask;
+    public async Task PreloadClipAsync(string clip) { try { await audio.DjPreloadAsync(clip); } catch (Exception) { } }
 
     async Task DjAnswerAsync(UserSession s, DjAskAnswer a)
     {
@@ -1319,7 +1330,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         public Task PauseAsync() => p.PauseAsync();
         public Task ResumeAsync() => p.ResumeAsync();
         public Task NudgeVolumeAsync(double delta) => p.SetVolumeAsync(p.Volume + delta);
-        public async Task SetDjAsync(bool on) { if (p.dj is null) return; p.QueueDj = on; await p.DjRefreshAsync(); p.Changed?.Invoke(); }
+        public async Task SetDjAsync(bool on) { if (p.dj is null) return; if (p.OnStation) p.StationTalks = on; else p.QueueDj = on; await p.DjRefreshAsync(); p.Changed?.Invoke(); }
         public Task AddToPlaylistAsync(string playlist, IReadOnlyList<string> paths)
         {
             var id = s.PlaylistNamed(playlist).Id;

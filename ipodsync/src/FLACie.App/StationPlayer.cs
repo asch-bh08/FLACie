@@ -49,7 +49,7 @@ public sealed class StationPlayer : IPlayInterceptor
     {
         Leave(false);
         session = s; station = to; turn = -1; loaded = null; Paused = false; ended = rejoin = false;
-        player.Interceptor = this; player.OnAutoAdvance = () => { ended = true; Wake(); };
+        player.StationAsk = Asked; player.Interceptor = this; player.OnAutoAdvance = () => { ended = true; Wake(); };
         player.Changed += PlayerChanged; to.Moved += Wake;
         var cts = run = new CancellationTokenSource();
         Seen(to.Beat(Me, Name, Clock()));
@@ -72,7 +72,7 @@ public sealed class StationPlayer : IPlayInterceptor
         if (station is not { } st) return;
         station = null; Now = null; run?.Cancel(); st.Moved -= Wake; player.Changed -= PlayerChanged;
         if (ReferenceEquals(player.Interceptor, this)) { player.Interceptor = null; player.OnAutoAdvance = null; }
-        player.OnStation = false;
+        player.OnStation = false; player.StationAsk = null;
         st.Leave(Me, Clock());
         if (tell) Changed?.Invoke();
     }
@@ -121,6 +121,8 @@ public sealed class StationPlayer : IPlayInterceptor
                 if (await AnswersAsync(ct)) Seen(st.Beat(Me, Name, Clock(), shownAsk));
                 else Seen(st.Look(Me, Clock()));
                 if (Now!.Turn != turn || rejoin) await SyncAsync();
+                else ShowNext();
+                await PresenterAsync(st);
                 Changed?.Invoke();
                 // drawn on this device by its next answer, which is what starts the asker's 20 seconds
                 shownAsk = Now?.Ask?.Id ?? 0;
@@ -137,6 +139,33 @@ public sealed class StationPlayer : IPlayInterceptor
         catch (Exception) { return false; }
     }
 
+    /// <summary>A change the others agreed to is in Up next at once, not only when the next song starts.</summary>
+    void ShowNext()
+    {
+        if (Now is not { } n || session is not { } s || player.Current?.Path != n.Song.Path || player.UpNext(8).Select(x => x.Item2.Path).SequenceEqual(n.Next.Select(t => t.Path))) return;
+        foreach (var t in n.Next) if (s.FindByPath(t.Path) is null) s.Extra[t.Path] = t;
+        player.SetUpNext(n.Next, true); linedUp = null;
+    }
+
+    // the presenter's line over the next song, asked for while this one ends: only a station someone is on ever has one made, and the next person to hear
+    // these two songs together hears the same clip
+    (string Path, string Text, string Clip)? line; string? linedUp;
+    async Task PresenterAsync(LiveStation st)
+    {
+        if (!player.StationTalks || Now is not { } n || n.Next.Count == 0 || n.Song.DurationMs - n.PositionMs > 45_000 || linedUp == n.Song.Path + n.Next[0].Path) return;
+        linedUp = n.Song.Path + n.Next[0].Path; line = null;
+        if (StationTalk.Over(st.Def, n.Song, n.Next[0]) is { } text && AppHost.DjLine?.Invoke(text) is { } clip) { line = (n.Next[0].Path, text, clip); await player.PreloadClipAsync(clip); }
+    }
+
+    /// <summary>The DJ was asked for something in words: a skip, a song, more or less of something. Others on the station are asked first.</summary>
+    string? Asked(string words)
+    {
+        if (session is not { } s || StationWords.Read(words, s.Library.Songs) is not { } w) return null;
+        if (w.Sorry is { } sorry) return sorry;
+        if (w.Skip) AskSkip(); else Ask(w.What, w.Change!);
+        return Now?.Ask is null ? w.Skip ? "Skipped." : w.What + ". Done, from the next song on." : "I've asked the others. " + (w.Skip ? "We skip if they agree." : "It changes if they agree.");
+    }
+
     async Task SyncAsync()
     {
         if (Now is not { } n || session is not { } s) return;
@@ -150,6 +179,8 @@ public sealed class StationPlayer : IPlayInterceptor
         player.OnStation = true;
         await player.AdoptAsync(list, 0, at, false);
         player.NameContext(n.Name);
+        if (at == 0 && line is { } l && l.Path == n.Song.Path && player.StationTalks) _ = player.SayClipAsync(l.Text, l.Clip);
+        line = null;
         Changed?.Invoke();
     }
 

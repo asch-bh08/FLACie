@@ -20,6 +20,7 @@ public class DjControlTests
     [InlineData("cancel the sleep timer", "sleep", "off")]
     [InlineData("play it at 1.25 speed", "speed", "1.25")]
     [InlineData("set the speed to one and a half", "speed", "1.5")]
+    [InlineData("play it at 1.5 speed", "speed", "1.5")]
     [InlineData("play it faster", "speed", "+")]
     [InlineData("slow it down", "speed", "-")]
     [InlineData("normal speed", "speed", "1")]

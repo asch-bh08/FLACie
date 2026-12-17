@@ -132,7 +132,7 @@ public static class Engine
                 : Math.Max(coSong, Math.Max(relatedArtists.Contains(artist) ? 0.5 : 0, 0.6 * coArtist));
             // played lately: the song itself, and on Home its artist a little
             var hot = w.Heat * (taste.Heat(key) + (seed is null ? 0.2 * taste.ArtistHeat(artist) : 0));
-            var score = w.Fit * fit + w.Love * love + w.Together * together + w.Scene * scene + w.Era * Era(t.Year) + (version ? 0.3 : 0) + hot
+            var score = w.Fit * fit + w.Love * love + w.Together * together + w.Scene * scene + w.Era * Era(t.Year) + (version ? 0.5 : 0) + hot
                 - 0.6 * taste.Penalty(key, artist) - (taste.PlayedWithin(key, nowMs, 24) ? 0.05 : 0) + rnd.NextDouble() * 0.01;
             cands.Add(new(t, null, artist, score, new(t.Artist, fit, love, liked, taste.ArtistFit(t) >= 0.5, together), !heard && !liked,
                 o.RecentHours > 0 && taste.PlayedWithin(key, nowMs, o.RecentHours), artist == prevArtist && artist.Length > 0, seed is null || link || together > 0));

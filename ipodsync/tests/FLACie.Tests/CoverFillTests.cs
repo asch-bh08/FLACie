@@ -48,4 +48,19 @@ public sealed class CoverFillTests : IDisposable
         Assert.Equal(3, p.Done);
         Assert.All(songs, s => Assert.NotNull(store.Find(s.ArtKey!, CoverStore.Other)));
     }
+
+    /// <summary>17 Dec: every restart asked the catalog again for each song it has no cover for (some 1,600 searches).</summary>
+    [Fact]
+    public async Task A_real_nothing_is_remembered_for_a_week_also_after_a_restart()
+    {
+        var file = Path.Combine(dir, "none.json"); var asked = 0; var now = new DateTime(2026, 12, 17, 9, 0, 0, DateTimeKind.Utc);
+        CoverFill Fresh() => new(new CoverStore(dir), (a, al, t, ct) => { asked++; return Task.FromResult<(byte[]?, CatalogAnswer)>((null, CatalogAnswer.Nothing)); }, TimeSpan.FromSeconds(1), NoWait, file, () => now);
+        var songs = new[] { Song("Home Demo", "Nobody") };
+        Assert.Equal(1, (await Fresh().RunAsync(songs, default)).NoCover);
+        Assert.Equal(1, (await Fresh().RunAsync(songs, default)).NoCover);
+        Assert.Equal(1, asked);
+        now = now.AddDays(8);
+        await Fresh().RunAsync(songs, default);
+        Assert.Equal(2, asked);
+    }
 }

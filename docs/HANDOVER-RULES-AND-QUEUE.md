@@ -77,6 +77,7 @@ Read this first in every session, on either account. It is the one list. The det
 Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check, `[x]` done or answered. Only `[ ]` and `[~]` are open work. Tick answers and decisions at once.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **2a1** (owner, 17 Dec ~15:41): "can we add anaitmons to home screen and all the buttons etc wvery page everywhere". So: The picked animations (1y4 + the 1A-11B set) go on Home, every button and every page, web and phone. Big and obvious, smooth.
 - [ ] **2a0** (owner, 17 Dec ~15:33): "it needs to know the diffecne btween them talking and annoucne the next song(s) or section than an acutal ad break". So: Presenters talking, announcing the next songs or a section, are the station and are never covered; only a real advert break is. Web and phone. Check what KISS really sends for each.
 - [ ] **1z9** (owner, 17 Dec ~15:33): "when go back to kiss dance it takes 30s". So: Real radio on the web: after an ad break's song (or going back to the station) the sound takes about 30 s to come. Must be quick.
 - [ ] **1z8** (owner, 17 Dec ~15:28): "also it keeps cutting out stilLL!". So: Real radio on the web (PC, Edge, KISS DANCE UK, 17 Dec ~15:30): the sound keeps dropping out. Find the cause from the server's log and the player, and fix it for good.

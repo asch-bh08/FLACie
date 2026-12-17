@@ -1,0 +1,21 @@
+@inherits UserComponent
+@implements IDisposable
+@inject Toasts Toast
+@using FLACie.Core
+@* Someone else on your station asks to skip or change something: on top of whatever page you are on, with two answers *@
+@if (St.Now?.Ask is { } a && !St.Mine(a) && answered != a.Id && !St.Paused)
+{
+    <div class="st-ask" role="alertdialog" aria-label="A request on @St.Now.Name" data-testid="station-ask">
+        <p><b>@(a.Kind == "skip" ? $"{a.ByName} wants to skip this song" : $"{a.ByName} asks: {a.What}")</b><small>@St.Now.Name · @a.Yes of @a.Needed said yes</small></p>
+        <div><button type="button" class="k-btn primary" @onclick="() => Say(a, true)">@(a.Kind == "skip" ? "Skip it" : "Yes")</button><button type="button" class="k-btn" @onclick="() => Say(a, false)">@(a.Kind == "skip" ? "Keep it" : "No")</button></div>
+    </div>
+}
+@code {
+    long answered;
+    StationPlayer St => StationPlayer.For(Player);
+    void Again() => InvokeAsync(StateHasChanged);
+    void Tell(string s) => InvokeAsync(() => Toast.Show(s));
+    void Say(StationAsk a, bool yes) { answered = a.Id; St.Answer(yes); }
+    protected override async Task OnInitializedAsync() { await base.OnInitializedAsync(); St.Changed += Again; St.Notice += Tell; }
+    public override void Dispose() { St.Changed -= Again; St.Notice -= Tell; base.Dispose(); }
+}

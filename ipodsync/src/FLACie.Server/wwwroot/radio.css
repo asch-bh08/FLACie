@@ -109,3 +109,29 @@
 .radio-pop-art { width: 100%; }
 /* the big letter of a station with no logo ("font: 800 54px/1 inherit" was dropped as a whole, so it came out small) */
 .radio-pop-initial { font-size: 54px; font-weight: 800; line-height: 1; }
+
+/* FLACie's own live stations (owner's pick, 16 Dec: big tiles) */
+.st-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 20px 18px; }
+.st-tile { position: relative; display: flex; flex-direction: column; gap: 9px; padding: 0; border: 0; border-radius: 18px; background: none; color: inherit; font: inherit; text-align: left; min-width: 0; cursor: pointer; }
+.st-face { position: relative; display: block; aspect-ratio: 1; border-radius: 18px; overflow: hidden; background: var(--st-a); color: #fff; transition: transform .35s cubic-bezier(.2,.9,.25,1.25), box-shadow .35s; }
+.st-face svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.st-face b { position: absolute; left: 13px; right: 11px; bottom: 12px; font: 400 clamp(23px, 2vw, 29px)/1 'Instrument Serif', Georgia, serif; overflow-wrap: anywhere; }
+.st-tile:hover .st-face, .st-tile:focus-visible .st-face { transform: translateY(-6px) scale(1.03); box-shadow: 0 24px 44px -18px var(--st-a); }
+.st-tile:active .st-face { transform: scale(.97); }
+.st-tile:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
+.st-tile-live { position: absolute; top: 10px; left: 10px; display: inline-flex; align-items: center; gap: 7px; padding: 5px 9px; border-radius: 8px; background: #000000a6; color: #fff; font-weight: 700; font-size: 12.5px; }
+.st-tile-now { display: flex; flex-direction: column; min-width: 0; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+.st-tile-now small { font-size: 13px; opacity: .72; }
+.st-alone { max-width: 620px; }
+.st-row { display: flex; gap: 16px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; padding: 8px 2px 4px; margin-top: 4px; }
+.st-row .st-tile { flex: none; width: 168px; scroll-snap-align: start; }
+.st-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; font-size: 14px; }
+.st-who { display: inline-flex; align-items: center; gap: 7px; overflow-wrap: anywhere; }
+.st-wait { font-weight: 600; }
+.st-ask { position: fixed; z-index: 2000; top: max(16px, env(safe-area-inset-top)); left: 50%; width: min(460px, calc(100vw - 24px)); translate: -50% 0; padding: 16px; border-radius: 18px; background: #14272bf2; color: #fff; box-shadow: 0 24px 60px #000a; animation: st-ask-in .5s cubic-bezier(.2,.9,.25,1.2) both; }
+.st-ask p { margin: 0 0 12px; display: flex; flex-direction: column; gap: 3px; overflow-wrap: anywhere; } .st-ask small { opacity: .75; font-size: 13.5px; }
+.st-ask div { display: flex; gap: 10px; } .st-ask .k-btn { flex: 1; justify-content: center; }
+@keyframes st-ask-in { from { transform: translateY(-140%); } }
+@media (max-width: 720px) { .st-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 14px; } .st-row .st-tile { width: 146px; } }
+@media (prefers-reduced-motion: reduce) { .st-face { transition: none; } .st-ask { animation: none; } }
+.ls-transport button:disabled { opacity: .32; cursor: default; }

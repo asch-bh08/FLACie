@@ -1,0 +1,26 @@
+@inherits UserComponent
+@using FLACie.Core
+@* One live station: what is on now and who is listening; a tap joins everyone at the same second *@
+<button type="button" class="st-tile @(here ? "on" : "")" @onclick="Join" aria-label="@($"{Def.Name}. {(here ? "You are on it" : "Join")}{(now is null ? "" : ". On now: " + now.Song.Title + " by " + now.Song.Artist)}")" data-station="@Def.Id">
+    <StationFace Look="Def.Look" Name="@Def.Name" />
+    @if (here) { <span class="st-tile-live"><i class="np-live-dot" aria-hidden="true"></i>You're on</span> }
+    else if (now is { People.Count: > 0 }) { <span class="st-tile-live">@now.People.Count listening</span> }
+    @if (now is not null) { <span class="st-tile-now"><b>@now.Song.Title</b><small>@now.Song.Artist</small></span> }
+</button>
+@code {
+    [Parameter, EditorRequired] public StationDef Def { get; set; } = default!;
+    [Parameter] public bool Alone { get; set; }
+    StationNow? now;
+    StationPlayer St => StationPlayer.For(Player);
+    bool here => St.Now?.Id == Def.Id;
+    protected override void OnParametersSet()
+    {
+        if (Session is null) return;
+        now = StationPlayer.Stations.Get(StationPlayer.ServerOf(Session), Lib, Def.Id, StationPlayer.Clock())?.Look("", StationPlayer.Clock());
+    }
+    async Task Join()
+    {
+        if (!here) await St.JoinAsync(Session, Def.Id, Alone);
+        Player.RequestFullScreen();
+    }
+}

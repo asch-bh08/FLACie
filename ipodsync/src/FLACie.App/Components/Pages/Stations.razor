@@ -1,0 +1,43 @@
+@page "/stations"
+@attribute [Authorize]
+@inherits UserComponent
+@using FLACie.Core
+@* FLACie's own live stations (owner, 16 Dec, queue 1v1; layout A, big tiles): made from the library, always on, everyone at the same second *@
+<PageTitle>Live stations · FLACie</PageTitle>
+<Frame Title="Live stations" />
+<div class="radio-page">
+    <header class="radio-head">
+        <p class="eyebrow k-label">Radio</p>
+        <h1 class="k-title">Live stations</h1>
+        <p class="radio-sub">Your library, always on. Everyone on a station hears the same second of the same song.</p>
+        <label class="switch-row st-alone">
+            <span><b>Join privately</b><small>Your own copy of the station: nobody sees you, and your skips only move yours</small></span>
+            <input type="checkbox" role="switch" checked="@alone" @onchange="e => alone = (bool)(e.Value ?? false)" /><i class="switch" aria-hidden="true"></i>
+        </label>
+    </header>
+    @if (defs is null) { <Skeleton Label="Tuning in…" /> }
+    else if (defs.Count == 0) { <EmptyState Glyph="radio" Line="No stations yet" Sub="A station needs at least 12 songs that go together. They appear here as your library grows."><a class="btn" href="/radio">Back to Radio</a></EmptyState> }
+    else
+    {
+        @foreach (var shelf in defs.GroupBy(d => d.Shelf))
+        {
+            <section class="radio-sec" aria-label="@shelf.Key">
+                <h2 class="k-h2 radio-up">@shelf.Key</h2>
+                <div class="st-tiles">@foreach (var d in shelf) { <StationTile @key="d.Id" Def="d" Alone="alone" /> }</div>
+            </section>
+        }
+    }
+</div>
+@code {
+    IReadOnlyList<StationDef>? defs; bool alone; int songs = -1; System.Threading.Timer? tick;
+    protected override async Task OnInitializedAsync() { await base.OnInitializedAsync(); tick = new(_ => InvokeAsync(StateHasChanged), null, 15_000, 15_000); }
+    protected override async Task OnAfterRenderAsync(bool first)
+    {
+        if (Session is null || Session.Loading || songs == Lib.Songs.Count) return;
+        songs = Lib.Songs.Count; var (server, lib) = (StationPlayer.ServerOf(Session), Lib);
+        // worked out off the page's own thread: the first time, fifty stations are sorted out of the whole library
+        defs = await Task.Run(() => { var all = StationPlayer.Stations.All(server, lib); foreach (var d in all) StationPlayer.Stations.Get(server, lib, d.Id, StationPlayer.Clock()); return all; });
+        StateHasChanged();
+    }
+    public override void Dispose() { tick?.Dispose(); base.Dispose(); }
+}

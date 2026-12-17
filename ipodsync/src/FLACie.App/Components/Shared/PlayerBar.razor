@@ -1,6 +1,7 @@
 @inherits UserComponent
 @if (Player.Current is { } t)
 {
+    <StationAskCard />
     @* the DJ panel: one for the bar and Now Playing, drawn above both *@
     @if (Player.DjPanelOpen && Player.Dj is not null) { <DjPanel /> }
     @if (open) { var g = openGen; <NowPlaying @key="g" OnClosing="() => closingGen = g" OnClose="() => { if (g == openGen) open = false; }" /> }
@@ -22,7 +23,7 @@
                 }
                 else {
                 <Cover ArtKey="@(Art.KeyFor(t))" Size="52" Eager="true" />
-                <span class="bar-text"><b>@Title(Lib.DisplayTitle(t))</b><small>@t.Artist</small>@if (chip is { Length: > 0 }) { <span class="bar-chip @(chip.StartsWith("Hi-Res") ? "hires" : "")">@chip</span> }<DownloadTag Session="Session" Artist="@t.Artist" Title="@t.Title" Track="t" /></span>
+                <span class="bar-text"><b>@Title(Lib.DisplayTitle(t))</b><small>@if (StationPlayer.For(Player).Now is { } sn) { <span class="bar-live"><i></i>LIVE</span> @(sn.Name + " · ") }@t.Artist</small>@if (chip is { Length: > 0 }) { <span class="bar-chip @(chip.StartsWith("Hi-Res") ? "hires" : "")">@chip</span> }<DownloadTag Session="Session" Artist="@t.Artist" Title="@t.Title" Track="t" /></span>
                 }
             </button>
             <div class="bar-controls">

@@ -67,21 +67,31 @@ public sealed class LiveStation
     public int Listening(long now) { lock (gate) return Here(now).Count; }
     public Track SongAt(long now) { lock (gate) { Roll(now); return songs[index]; } }
 
-    /// <summary>Joins, or says "still here", and returns what plays. Being told of a request counts as it having reached this device.</summary>
-    public StationNow Beat(string id, string name, long now)
+    /// <summary>The song changed early or a request came, went or was answered: everyone listening should look again now rather than at their next beat.</summary>
+    public event Action? Moved;
+    void Tell(int wasTurn, long wasAsk, int wasYes) { bool moved; lock (gate) moved = wasTurn != turn || wasAsk != (ask?.Id ?? 0) || wasYes != (ask?.Yes.Count ?? 0); if (moved) Moved?.Invoke(); }
+    (int, long, int) Mark() => (turn, ask?.Id ?? 0, ask?.Yes.Count ?? 0);
+    T Locked<T>(Func<T> f) { (int T, long A, int Y) was; T res; lock (gate) { was = Mark(); res = f(); } Tell(was.T, was.A, was.Y); return res; }
+
+    /// <summary>What plays, without joining (a tile, or someone who paused).</summary>
+    public StationNow Look(string id, long now) { lock (gate) { Roll(now); return View(id, now); } }
+
+    /// <summary>Joins, or says "still here", and returns what plays. <paramref name="shownAsk"/>: the request this device has on its screen, so the asker's
+    /// 20 seconds start when it got there and not when it was sent.</summary>
+    public StationNow Beat(string id, string name, long now, long shownAsk = 0)
     {
-        lock (gate)
+        return Locked(() =>
         {
             Roll(now);
             foreach (var gone in people.Where(p => now - p.Value.Seen > 10 * 60_000).Select(p => p.Key).ToList()) people.Remove(gone);
             people[id] = new Person { Name = name, Seen = now };
-            if (ask is { } a && id != a.By) a.Reached.TryAdd(id, now);
+            if (ask is { } a && id != a.By && a.Id == shownAsk) a.Reached.TryAdd(id, now);
             Settle(now);
             return View(id, now);
-        }
+        });
     }
 
-    public void Leave(string id, long now) { lock (gate) { people.Remove(id); if (ask?.By == id) ask = null; Roll(now); Settle(now); } }
+    public void Leave(string id, long now) => Locked(() => { people.Remove(id); if (ask?.By == id) ask = null; Roll(now); Settle(now); return 0; });
 
     /// <summary>The next song: at once when alone, else a vote.</summary>
     public StationNow Skip(string id, string name, long now) => Request_(id, name, "skip", "Skip this song?", null, now);
@@ -91,7 +101,7 @@ public sealed class LiveStation
 
     StationNow Request_(string id, string name, string kind, string what, Action? act, long now)
     {
-        lock (gate)
+        return Locked(() =>
         {
             Roll(now);
             people[id] = new Person { Name = name, Seen = now };
@@ -99,12 +109,12 @@ public sealed class LiveStation
             else if (ask is null) ask = new Request { Id = ++askIds, Kind = kind, What = what, By = id, Do = act, Turn = turn, Yes = [id] };
             Settle(now);
             return View(id, now);
-        }
+        });
     }
 
     public StationNow Answer(string id, long askId, bool yes, long now)
     {
-        lock (gate)
+        return Locked(() =>
         {
             Roll(now);
             if (people.TryGetValue(id, out var p)) p.Seen = now;
@@ -116,18 +126,18 @@ public sealed class LiveStation
                 Settle(now);
             }
             return View(id, now);
-        }
+        });
     }
 
     /// <summary>The one who asked goes ahead without an answer, once 20 seconds have passed on every device still to answer. A no is an answer.</summary>
     public StationNow Override(string id, long askId, long now)
     {
-        lock (gate)
+        return Locked(() =>
         {
             Roll(now);
             if (ask is { } a && a.Id == askId && a.By == id && OverrideIn(a, now) == 0) Go(now);
             return View(id, now);
-        }
+        });
     }
 
     static bool SaidNo(Request a, string id) => a.Reached.TryGetValue(id, out var r) && r == long.MinValue;
@@ -242,7 +252,7 @@ public static class StationSongs
         if (def.Name == "Fresh In") fits = library.Where(Playable).OrderByDescending(t => t.AddedMs).Take(120);
         // versions stay on the station for them
         if (def.Name != "Covers and Versions") { var plain = fits.Where(t => !Remixes.IsRemix(t.Title)).ToList(); if (plain.Count >= Least) fits = plain; }
-        var pool = fits.GroupBy(Matching.MatchKey).Select(g => g.First()).OrderBy(t => Seed(def.Id + day + t.JellyfinId)).ThenBy(t => t.JellyfinId, StringComparer.Ordinal).Take(Most).ToList();
+        var pool = fits.OrderBy(t => Seed(def.Id + day + t.JellyfinId)).ThenBy(t => t.JellyfinId, StringComparer.Ordinal).Take(Most * 3).DistinctBy(Matching.MatchKey).Take(Most).ToList();
         var res = new List<Track>(pool.Count); var left = new LinkedList<Track>(pool);
         while (left.Count > 0)
         {
@@ -252,5 +262,36 @@ public static class StationSongs
             res.Add(n.Value); left.Remove(n);
         }
         return res;
+    }
+}
+
+/// <summary>The stations of each music server, kept while the server runs. Nothing here costs anything while nobody listens: a station is a list and a clock.</summary>
+public sealed class LiveStations
+{
+    sealed class Shelf { public List<StationDef> Defs = []; public int Songs = -1; public Dictionary<string, (LiveStation S, long Day)> On = []; }
+    readonly Dictionary<string, Shelf> shelves = [];
+    static long Day(long now) => now / 86_400_000;
+
+    Shelf ShelfOf(string server, Library lib)
+    {
+        if (!shelves.TryGetValue(server, out var s)) shelves[server] = s = new();
+        if (s.Songs != lib.Songs.Count) { s.Songs = lib.Songs.Count; s.Defs = StationSongs.For(lib.Songs); }
+        return s;
+    }
+
+    public IReadOnlyList<StationDef> All(string server, Library lib) { lock (shelves) return [.. ShelfOf(server, lib).Defs]; }
+
+    /// <summary>The station everyone on this server shares; null when the library has no such station. Its songs are shuffled afresh each day it is empty.</summary>
+    public LiveStation? Get(string server, Library lib, string id, long now)
+    {
+        lock (shelves)
+        {
+            var shelf = ShelfOf(server, lib);
+            if (shelf.On.TryGetValue(id, out var on) && (on.Day == Day(now) || on.S.Listening(now) > 0)) return on.S;
+            if (shelf.Defs.FirstOrDefault(d => d.Id == id) is not { } def) return on.S;
+            var songs = StationSongs.Songs(def, lib.Songs, Day(now));
+            if (songs.Count == 0) return on.S;
+            var s = new LiveStation(def, songs, now); shelf.On[id] = (s, Day(now)); return s;
+        }
     }
 }

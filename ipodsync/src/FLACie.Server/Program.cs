@@ -368,6 +368,7 @@ app.MapAuth();
 app.MapMedia(dataDir);
 StreamLinks.Map(app);
 RadioService.Map(app);
+StationsApi.Map(app);
 app.MapApi();
 app.MapRemix();
 HumService.Map(app);

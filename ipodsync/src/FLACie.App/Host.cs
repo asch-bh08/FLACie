@@ -124,7 +124,23 @@ public interface IWebPlaylists
 }
 
 /// <summary>F26.6: one song of an import, as the import knows it (State: pending, owned, done, requested, failed; Message: why it failed).</summary>
-public sealed record ImportSong(string Artist, string Title, string Album, string State, string? Message);
+public sealed record ImportSong(string Artist, string Title, string Album, string State, string? Message)
+{
+    /// <summary>Whether it couldn't be found: its download failed, or the import gave up and nothing is looking for it now.</summary>
+    public bool Failed(DownloadJob? j) => j is { Stage: DownloadStage.Failed } || (j is null or { Finished: true } && State == "failed" && j is not { Stage: DownloadStage.Done });
+    /// <summary>The list it stands in, on the import's page here and on the phone: coming, failed or have.</summary>
+    public string Group(DownloadJob? j) => Failed(j) ? "failed" : State is "owned" or "done" ? "have" : "coming";
+    /// <summary>How far it got, in words.</summary>
+    public string Says(DownloadJob? j) => State switch
+    {
+        "owned" => "In the library",
+        "done" => "Downloaded",
+        _ when j is { Finished: false } => j.Message,
+        "requested" => "Requested from Lidarr",
+        "failed" => "Couldn't find it",
+        _ => j?.Message ?? "Waiting",
+    } + (j is { Stage: DownloadStage.Done } ? j.HiRes ? " · Hi-Res" : " · FLAC" : "");
+}
 
 /// <summary>F26.6: the import behind a playlist (the server's import jobs), so its page lists every song with its live download state.</summary>
 public interface IImports

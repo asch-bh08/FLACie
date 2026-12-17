@@ -26,7 +26,7 @@ test.describe('anonymous callers', () => {
   const calls: [string, string][] = [
     ['GET', '/api/account'], ['GET', '/api/import'], ['POST', '/api/import'], ['GET', '/api/settings'], ['POST', '/api/settings'], ['POST', '/api/charts/run'],
     ['GET', '/api/charts/0'], ['POST', '/api/played'], ['GET', '/api/alac?id=00000000000000000000000000000000'], ['GET', '/api/audiofacts'], ['GET', '/api/downloads'], ['POST', '/api/downloaded'],
-    ['POST', '/api/import/abc/cancel'], ['POST', '/api/import/link'], ['POST', '/api/admin/lyrics/retime'],
+    ['POST', '/api/import/abc/cancel'], ['GET', '/api/import/abc'], ['POST', '/api/alexa/phone-code'], ['POST', '/api/import/link'], ['POST', '/api/admin/lyrics/retime'],
     // covers: the phone asks with its token, so a signed-out caller is told 401, not sent to the sign-in page (b108 drew that page as every cover)
     ['GET', '/art/jfs1'],
     // the AI DJ (docs/spec/ai-dj.md): settings are per person, and asking about the next song needs a caller too
@@ -162,6 +162,22 @@ test.describe('signed in', () => {
     test('very long titles, artists and device names are accepted and cut, not rejected', async () => {
       expect((await post({ event: 'start', key: 'k2', title: 'T'.repeat(5000), artist: 'A'.repeat(5000), via: 'direct', device: 'D'.repeat(5000) })).status()).toBe(204);
     });
+  });
+
+  test('/api/import/{id}: every song of an import with how far it got; an unknown one is 404', async () => {
+    const j = await (await web.post('/api/import?name=three.txt', { headers: { ...TOKEN, 'content-type': 'text/plain' }, data: 'Nobody Known - Nothing Here\n' })).json();
+    const r = await web.get('/api/import/' + j.id, { headers: TOKEN });
+    expect(r.status()).toBe(200);
+    const o = await r.json();
+    expect(o.songs).toHaveLength(1);
+    expect(o.songs[0]).toMatchObject({ title: 'Nothing Here', artist: 'Nobody Known' });
+    expect(['coming', 'failed', 'have']).toContain(o.songs[0].group);
+    expect(o.songs[0].says.length).toBeGreaterThan(0);
+    expect((await web.get('/api/import/nope', { headers: TOKEN })).status()).toBe(404);
+  });
+
+  test('/api/alexa/phone-code: only while Alexa is on, as on the Settings page', async () => {
+    expect((await web.post('/api/alexa/phone-code', { headers: TOKEN })).status()).toBe(404);
   });
 
   test('/api/import: a path in the name is reduced to the file name; empty and unreadable bodies are 400', async () => {

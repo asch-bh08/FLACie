@@ -77,6 +77,7 @@ Read this first in every session, on either account. It is the one list. The det
 Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check, `[x]` done or answered. Only `[ ]` and `[~]` are open work. Tick answers and decisions at once.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **2b4** (owner, 17 Dec ~16:06): "carry on and yes run the disk trim / wait what does itdo". So: Carry on with the work. The trim of the server's disk is ON HOLD: explained what it does; run it only when they say trim it.
 - [ ] **2b3** (owner, 17 Dec ~16:01): "whats left on the mega list". So: Answered in running text: now / next web / phone / clean-up / needs them.
 - [ ] **2b2** (owner, 17 Dec ~15:55): "make this button no make the volume max maybe a slider or increments 0% 15% 30% 50% 65% 80% and then like double clikc to max or soemthing lalong the lines of that". So: The speaker button in the small pop-out window must not jump to full volume. A tap steps 0, 15, 30, 50, 65, 80% (and round), the number shown on it; double click = 100%; the mouse wheel goes finer.
 - [ ] **2b1** (owner, 17 Dec ~15:54): "also goes without saying these fixes goes for everyradio station". So: All radio fixes (cut-outs, ad break vs talk, shared break song, lyrics, named by ear, covers) work on every station, not only KISS. Web and phone. Also asked the ETA of the animations: told web 1 h after the radio ships, phone 2 h more.

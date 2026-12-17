@@ -77,6 +77,7 @@ Read this first in every session, on either account. It is the one list. The det
 Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check, `[x]` done or answered. Only `[ ]` and `[~]` are open work. Tick answers and decisions at once.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **1y9** (owner, 17 Dec ~14:50): "The 134 duplicate TV files are untouched ... / if theyre real dupes delete them". So: [DECISION] Delete the 134 TV files in /media/Movies/downloads (95.5 GB), each one only after a full byte-for-byte match with its copy in Series/Films.
 - [ ] **1y8** (owner, 17 Dec ~14:49): "i want the app still to be usabel all fearutes and offline , / flacie pod lite fin etc will have editons this is full". So: [RULE for 1y6] The smaller phone app must keep EVERY feature (iPod sync, network drive, retro) and work offline: this is the full edition. Cut only code nothing uses. FLACiePod/Lite/Fin (1q1) are separate editions for later.
 - [ ] **1y7** (owner, 17 Dec ~14:26): "9 add ill i dont use any jsut an option innt,". So: [DECISION] Taste import: offer ALL the services (Spotify, YouTube Music, Last.fm, Apple Music) as an option deep in Settings; the owner uses none, so test with made-up export files.
 - [ ] **1y6** (owner, 17 Dec ~14:26): "8 , how can it be smaller what are we missing?". So: Find what makes the phone app 53 MB and cut it without losing features or making the install bigger.

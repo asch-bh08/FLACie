@@ -114,6 +114,10 @@ try {
     $p = Start-Process -FilePath $node -ArgumentList $qargs -NoNewWindow -Wait -PassThru -RedirectStandardOutput $o -RedirectStandardError $e
     Get-Content $o, $e -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_ }
     Log "driver exit code $($p.ExitCode)"
+    # a crash of the app during the run is said out loud, with where it was (the driver only sees that the screen has gone)
+    $crash = Join-Path $Shots 'crash.txt'; Remove-Item $crash -ErrorAction SilentlyContinue
+    $lines = @(& $adb logcat -b crash -d 2>$null | Where-Object { $_ -match 'AndroidRuntime' } | Select-Object -Last 40)
+    if ($lines.Count) { $lines | Set-Content $crash -Encoding utf8; Log "THE APP CRASHED: $crash" }
     $script:driverExit = $p.ExitCode
   }
 }

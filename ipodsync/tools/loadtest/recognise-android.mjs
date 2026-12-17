@@ -69,6 +69,7 @@ await sleep(5000);
 
 const notes = () => sh('dumpsys notification --noredact', { quiet: true, timeout: 30000 }) || '';
 const answerNote = () => { const d = notes(); const i = d.indexOf('id=4712'); return i < 0 ? '' : d.slice(i, i + 2500); };
+const opened = (u) => u.some((x) => /Close Now Playing/.test(label(x) || x.desc || '')) && /recognise: carry on with Song 5 from \d+ ms/.test(sh('logcat -d', { quiet: true, timeout: 60000 }) || '');
 const waitFor = async (f, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await f()) return true; await sleep(1500); } return false; };
 await sleep(4000);
 
@@ -76,7 +77,7 @@ await sleep(4000);
 // while it listens, then the song's card over the home screen; Carry on plays it without opening FLACie
 sh(`appops set ${PKG} SYSTEM_ALERT_WINDOW allow`, { quiet: true });
 const overlays = () => (sh('dumpsys window windows', { quiet: true, timeout: 30000 }) || '').split(/\n(?=  Window #)/).filter((w) => /ty=APPLICATION_OVERLAY|type=2038|TYPE_APPLICATION_OVERLAY/.test(w) && w.includes(PKG));
-goes = 0;
+goes = 0; sh('logcat -c', { quiet: true });
 sh('input keyevent KEYCODE_HOME'); await sleep(1500);
 sh(`am start -n ${PKG}/com.ipodemu.ui.RecogniseTrampoline`, { quiet: true });
 await sleep(2500);
@@ -121,7 +122,7 @@ sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity -a app.flacie.action.RECOGNIS
 sh(`appops set ${PKG} SYSTEM_ALERT_WINDOW deny`, { quiet: true });
 
 // 1. in the background, from the tile's trampoline: two goes, then the song
-goes = 0;
+goes = 0; sh('logcat -c', { quiet: true });
 sh('input keyevent KEYCODE_HOME'); await sleep(1500);
 sh(`am start -n ${PKG}/com.ipodemu.ui.RecogniseTrampoline`, { quiet: true });
 await sleep(3000);
@@ -136,23 +137,24 @@ sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity -a app.flacie.action.RECOGNIS
 await sleep(4000);
 ui = dump() || [];
 shot(path.join(SHOTS, '1-answer.png'));
-check('the notification opens the answer', ui.some((x) => /Carry on from/.test(label(x))));
+// a sure answer plays at once in Now Playing (owner, 14 and 15 Dec). The stand-in's songs last a few seconds, so another may be on by now: the app's own line says which it carried on with
+check('the notification opens the answer, playing', opened(ui));
 check('...and does not listen again', goes === before && !ui.some((x) => /^Listening/.test(label(x))), `goes ${goes}`);
 key('KEYCODE_BACK'); await sleep(1500);
 
 // 3. another background answer, then FLACie opened from the launcher: the answer, unseen, shows
-goes = 0;
+goes = 0; sh('logcat -c', { quiet: true });
 sh('input keyevent KEYCODE_HOME'); await sleep(1500);
 sh(`am start -n ${PKG}/com.ipodemu.ui.RecogniseTrampoline`, { quiet: true });
 await waitFor(() => /Song 5/.test(answerNote()), 45000);
 sh(`monkey -p ${PKG} -c android.intent.category.LAUNCHER 1`, { quiet: true });
 await sleep(4000);
 ui = dump() || [];
-check('opening FLACie after a background answer shows it', ui.some((x) => /Carry on from/.test(label(x))));
+check('opening FLACie after a background answer plays it', opened(ui));
 key('KEYCODE_BACK'); await sleep(1500);
 
 // 4. the listen screen: what it is doing, and what you can do
-goes = 0;
+goes = 0; sh('logcat -c', { quiet: true });
 sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity -a app.flacie.action.RECOGNISE`, { quiet: true });
 await sleep(3500);
 ui = dump() || [];
@@ -162,7 +164,7 @@ check('the screen offers Stop listening and In the background', ui.some((x) => l
 await sleep(9000);
 ui = dump() || [];
 shot(path.join(SHOTS, '3-second-go.png'));
-check('after a weak first go it says it is still listening', ui.some((x) => /Not sure yet, still listening/.test(label(x))) || ui.some((x) => /Carry on from/.test(label(x))));
-check('the screen ends on the song', await waitFor(() => (dump() || []).some((x) => /Carry on from/.test(label(x))), 30000));
+check('after a weak first go it says it is still listening', ui.some((x) => /Not sure yet, still listening/.test(label(x))) || opened(ui));
+check('the screen ends on the song, playing', await waitFor(() => opened(dump() || []), 30000));
 shot(path.join(SHOTS, '4-found.png'));
 done();

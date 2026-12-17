@@ -1,0 +1,98 @@
+// The visualisers on the phone (owner's picks B and C, 16 Dec, 1r5), on the emulator: the page opens on a wall of live graphs, a tapped one runs behind
+// the whole player with its name on top, a swipe goes to the next, a tap or Back returns to the wall; and Dust as a glowing cloud (1r4). With shots.
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession } from './adbui.mjs';
+import { requireMock } from './require-mock.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
+const PORT = Number(arg('port', 8296)), SHOTS = arg('shots', 'C:/wt/android-shots/motion');
+setAdb(arg('adb', ''));
+fs.mkdirSync(SHOTS, { recursive: true });
+const PKG = 'app.flacie', MOCK = `http://127.0.0.1:${PORT}`, DEVICE_MOCK = `http://10.0.2.2:${PORT}`;
+// two minutes with a beat, a tune and a quiet verse, so the graphs have something to show (the made-up library's own songs are silent)
+const MUSIC = path.join(SHOTS, 'music.wav');
+{ const R = 44100, n = R * 120, w = Buffer.alloc(44 + n * 4); w.write('RIFF', 0); w.writeUInt32LE(36 + n * 4, 4); w.write('WAVEfmt ', 8); w.writeUInt32LE(16, 16); w.writeUInt16LE(1, 20); w.writeUInt16LE(2, 22);
+  w.writeUInt32LE(R, 24); w.writeUInt32LE(R * 4, 28); w.writeUInt16LE(4, 32); w.writeUInt16LE(16, 34); w.write('data', 36); w.writeUInt32LE(n * 4, 40);
+  const notes = [220, 277, 330, 440, 370, 330, 277, 247]; let hiss = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / R, beat = t % .5, loud = .35 + .65 * Math.abs(Math.sin(t * .55)), f = notes[Math.floor(t * 4) % 8], e = Math.exp(-(t * 4 % 1) * 2.5); hiss = hiss * .6 + (Math.random() - .5) * .4;
+    const kick = Math.sin(2 * Math.PI * (50 * beat + 12 * (1 - Math.exp(-beat * 30)))) * Math.exp(-beat * 9), tune = (Math.sin(2 * Math.PI * f * t) + .5 * Math.sin(4 * Math.PI * f * t) + .25 * Math.sin(10 * Math.PI * f * t)) * e * .4;
+    const hat = hiss * Math.exp(-(t % .25) * 22) * 1.6, l = (kick * .55 + tune * .7 + hat) * loud, r = (kick * .55 + tune * .4 - hat) * loud;
+    w.writeInt16LE(Math.round(Math.max(-1, Math.min(1, l)) * 30000), 44 + i * 4); w.writeInt16LE(Math.round(Math.max(-1, Math.min(1, r)) * 30000), 46 + i * 4);
+  } fs.writeFileSync(MUSIC, w); }
+const mock = spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200', '--audio', MUSIC], { stdio: 'ignore', windowsHide: true });
+process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
+for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
+await fetch(`${MOCK}/__profile?name=fast`); await fetch(`${MOCK}/__reset`);
+
+const results = [];
+const check = (name, ok, info = '') => { results.push([name, ok]); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? '  (' + info + ')' : ''}`); };
+const done = () => { const f = results.filter((r) => !r[1]).length; console.log(`viz: ${results.length - f} passed, ${f} failed`); process.exit(f ? 1 : 0); };
+
+requireEmulator(); await requireMock(MOCK); sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`);
+sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
+sh(`pm revoke ${PKG} android.permission.READ_MEDIA_AUDIO`, { quiet: true });
+sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
+
+// sign in (smoke-android.mjs's steps)
+let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000);
+if (!ui) { check('login screen', false); shot(path.join(SHOTS, '0-nologin.png')); done(); }
+tapNode(find(ui, 'Sign in with Jellyfin'));
+ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 30000, 1000);
+const field = ui?.find((n) => /EditText/.test(n.cls));
+for (let i = 0; i < 4; i++) {
+  tapAt(field.cx, field.cy); await sleep(600); key('KEYCODE_MOVE_END'); key('--longpress KEYCODE_DEL'); await sleep(300);
+  for (let k = 0; k < 3; k++) key('KEYCODE_DEL ' + 'KEYCODE_DEL '.repeat(12));
+  typeText(DEVICE_MOCK); await sleep(1000);
+  if ((dump() || []).some((n) => /EditText/.test(n.cls) && n.text === DEVICE_MOCK)) break;
+}
+key('KEYCODE_BACK'); await sleep(800);
+ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000);
+tapNode(find(ui, 'Sign in with Quick Connect'));
+check('signed in', !!await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Jellyfin server') && !has(n, 'Signing in'), 60000, 1500));
+await sleep(5000);
+{ const u = dump(); const g = u && find(u, 'Got it'); if (g) { tapNode(g); await sleep(800); } }
+
+// a screen read now and then comes back empty on the emulator: read again until it has something
+const dumpSure = async () => { for (let i = 0; i < 5; i++) { const u = dump(); if (u && u.length > 5) return u; await sleep(800); } return dump() || []; };
+const tapNav = (name) => { const u = dump(); const n = u && u.find((x) => label(x).toLowerCase() === name.toLowerCase() && x.cy >= 2000); if (n) { tapNode(n); return true; } return false; };
+const isNp = (u) => !!u && (has(u, 'Lyrics') || has(u, 'Up next') || u.some((x) => /Close Now Playing|Collapse|Close player/.test(label(x))));
+const cover = (u) => u?.find((x) => /Open Now Playing\. Hold/.test(label(x)) || /Open Now Playing\. Hold/.test(x.desc || ''));
+// the bar (its Next button at the bottom), and putting it away: a swipe off the screen (owner, 7 Dec: the ✕ became a swipe)
+const hideBtn = (u) => u?.find((x) => label(x) === 'Next' && x.cy > 1500);
+const swipeAway = (b) => sh(`input swipe 250 ${b.cy} 1000 ${b.cy} 140`);
+async function playSong(nth) {
+  tapNav('Library'); await sleep(1800);
+  { const u = dump(); const chip = u && find(u, /^Songs$/); if (chip) { tapNode(chip); await sleep(2500); } }
+  for (let i = 0; i < 10; i++) { const u = dump(); const rows = (u || []).filter((n) => /^Song \d+$/.test(label(n)) && n.cy > 700 && n.cy < 1900); if (rows.length > nth) { tapAt(500, rows[nth].cy); break; } await sleep(1500); }
+  for (let i = 0; i < 80; i++) { if (mediaSession().state === 3) break; await sleep(150); }
+  await sleep(1500);
+}
+
+const snapAt = (name) => shot(path.join(SHOTS, name + '.png'));
+const finger = (what, x, y) => sh(`input motionevent ${what} ${x} ${y}`);
+await playSong(0);
+const bar = hideBtn(await dumpSure());
+check('the bar shows', !!bar); if (!bar) done();
+tapAt(420, bar.cy); check('Now Playing opens', !!await waitUi(isNp, 8000, 700)); await sleep(1500);
+{ const u = dump(); const ok = u && u.find((x) => label(x) === 'OK'); if (ok) { tapNode(ok); await sleep(600); } }
+const at = (u, name) => u.find((x) => (x.desc || '').startsWith(name + '.') || label(x).startsWith(name + '.'));
+const tile = (u, name) => u.find((x) => label(x) === name && x.cy > 250 && x.cy < 1500);
+{ const u = await dumpSure(); const b = u.find((x) => /^Visual/.test(label(x)) && x.cy > 1700); check('the Visuals button', !!b); if (!b) { snapAt('x-nobutton'); done(); } tapNode(b); }
+await sleep(2500); let u2 = await dumpSure(); snapAt('2-wall');
+check('the wall shows the graphs, live', ['Spectrum', 'Visualizer', 'Spectrogram', 'Loudness', 'Circle', 'Waveform'].every((n) => tile(u2, n)), u2.map(label).filter(Boolean).slice(0, 24).join(' | '));
+check('the player is still there', u2.some((x) => /^(Pause|Play)$/.test(label(x))));
+tapNode(tile(u2, 'Circle') || { cx: 300, cy: 900 }); await sleep(2000); u2 = await dumpSure(); snapAt('3-circle');
+check('a tapped graph takes the page', !!at(u2, 'Circle') && !tile(u2, 'Spectrum'));
+for (const [n, name] of [[4, 'Waveform'], [5, 'Orbit'], [6, 'Skyline'], [7, 'Dust']]) {
+  sh('input swipe 850 800 250 800 160'); await sleep(name === 'Dust' ? 7000 : 1800); u2 = await dumpSure(); snapAt(`${n}-${name.toLowerCase()}`); check(`a swipe goes on to ${name}`, !!at(u2, name));
+}
+key('KEYCODE_BACK'); await sleep(1500); u2 = await dumpSure(); check('Back returns to the wall', !!tile(u2, 'Spectrum'));
+tapNode(tile(u2, 'Spectrum') || { cx: 300, cy: 400 }); await sleep(2000); snapAt('8-spectrum'); u2 = await dumpSure();
+{ const f = find(u2, 'Full screen'); check('it has a full screen button', !!f); if (f) { tapNode(f); await sleep(2000); snapAt('9-full'); key('KEYCODE_BACK'); await sleep(1200); } }
+tapAt(540, 900); await sleep(1500); u2 = await dumpSure(); check('a tap returns to the wall', !!tile(u2, 'Spectrum'));
+done();

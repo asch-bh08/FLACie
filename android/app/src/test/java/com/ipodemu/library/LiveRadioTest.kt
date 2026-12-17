@@ -54,7 +54,7 @@ class LiveRadioTest {
     @Test fun a_station_plays_as_an_endless_track() {
         val t = LiveRadio.asTrack(LiveRadio.parse(json)[0])
         assertEquals("https://x/cap.mp3", t.path)
-        assertEquals("Live radio · United Kingdom", t.artist)
+        assertEquals("DAB radio · United Kingdom", t.artist)
         assertEquals(0L, t.durationMs)
         assertTrue(LiveRadio.isLive(t))
         assertFalse(LiveRadio.isLive(t.copy(album = "x")))

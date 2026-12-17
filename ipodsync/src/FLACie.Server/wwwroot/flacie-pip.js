@@ -43,7 +43,7 @@ window.flaciePip = (() => {
           <button class="mp-b mp-sm" data-do="repeat" aria-label="Repeat">${ICON.repeat}</button>
         </div>
         <div class="mp-extra">
-          <button class="mp-b mp-slot" data-do="heart" aria-label="Add to favourites">${ICON.heart}</button>
+          <button class="mp-b mp-slot" data-do="heart" aria-label="Add to liked songs">${ICON.heart}</button>
           <button class="mp-b mp-slot" data-do="dj" aria-label="DJ">${ICON.dj}</button>
           <button class="mp-b mp-slot" data-do="mic" aria-label="Talk to the DJ">${ICON.mic}</button>
           <button class="mp-b mp-slot" data-do="max" aria-label="Volume" title="Tap: next level. Double click: full. Wheel: finer">${ICON.max}</button>

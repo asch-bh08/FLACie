@@ -80,7 +80,7 @@ async function main() {
   const queue = line(first, /queue:/);
   check('the queue is headed Up next and has songs', /'Up next' [1-9]\d* items/.test(queue), queue);
   const before = line(first, /^.*buttons: /), after = line(first, /buttons after shuffle:/);
-  check('every button says its state', /Shuffle: (on|off)/.test(before) && /Repeat: (off|all|one)/.test(before) && /Favourite: (on|off)/.test(before), before);
+  check('every button says its state', /Shuffle: (on|off)/.test(before) && /Repeat: (off|all|one)/.test(before) && /Liked: (on|off)/.test(before), before);
   check('a tap on shuffle changes its name', !!after && after.replace(/^buttons after shuffle: /, '') !== before.replace(/^buttons: /, '') && /Shuffle: (on|off)/.test(after), after);
   check('tapping a queue item plays it', /after tapping queue item 2: '.+'/.test(first), line(first, /after tapping queue item/));
 

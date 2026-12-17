@@ -87,9 +87,9 @@ fun OfflineScreen(nav: PlayerNav) {
                                 com.ipodemu.library.offline.OfflineQuality.entries.map { q -> SheetItem(q.label, if (q == quality) Glyph.CHECK else Glyph.DOWNLOAD, selected = q == quality, detail = "${q.says}, ${q.size}") {
                                     prefs.offlineKbps = q.kbps; tick++; app.offlineSyncSoon() } })
                         }
-                        OfflineRow("Keep favourites offline", toggle = prefs.offlineAutoFavorites) { prefs.offlineAutoFavorites = !prefs.offlineAutoFavorites; tick++; app.offlineSyncSoon() }
+                        OfflineRow("Keep liked songs offline", toggle = prefs.offlineAutoFavorites) { prefs.offlineAutoFavorites = !prefs.offlineAutoFavorites; tick++; app.offlineSyncSoon() }
                         FavouritesReadyLine()
-                        OfflineRow("Favourites limit", value = if (prefs.offlineLimitGb == 0) "No limit" else "${prefs.offlineLimitGb} GB") {
+                        OfflineRow("Liked songs limit", value = if (prefs.offlineLimitGb == 0) "No limit" else "${prefs.offlineLimitGb} GB") {
                             prefs.offlineLimitGb = LIMITS[(LIMITS.indexOf(prefs.offlineLimitGb).coerceAtLeast(0) + 1) % LIMITS.size]; tick++; app.offlineSyncSoon()
                         }
                     }
@@ -114,7 +114,7 @@ fun OfflineScreen(nav: PlayerNav) {
                     }
                 }
                 item { SectionHeader("Offline music") }
-                if (entries.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(24.dp)) { Small("Nothing yet. Open a song's menu and choose Save offline, or switch on Keep favourites offline.", color = sc.onBgDim) } }
+                if (entries.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(24.dp)) { Small("Nothing yet. Open a song's menu and choose Save offline, or switch on Keep liked songs offline.", color = sc.onBgDim) } }
                 items(entries.sortedWith(compareBy({ it.state != OfflineState.DONE }, { -it.addedMs })), key = { it.key }) { e ->
                     Box(Modifier.fillMaxWidth().glide(this)) { OfflineEntryRow(e, onPlay = { play(app, entries, e) }, onRemove = { m.remove(e.path) }, onRetry = { m.enqueue(listOf(e.toTrack()), e.reason) }) }
                 }
@@ -261,7 +261,7 @@ fun DownloadsScreen(nav: PlayerNav) {
                 // on the Downloads screen itself too: the owner looked for it here, not in the gear's settings
                 item { var on by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(app.prefs.offlineAutoFavorites) }
                     Card {
-                        OfflineRow("Download favourites automatically", toggle = on) { app.prefs.offlineAutoFavorites = !on; on = !on; app.offlineSyncSoon() }
+                        OfflineRow("Download liked songs automatically", toggle = on) { app.prefs.offlineAutoFavorites = !on; on = !on; app.offlineSyncSoon() }
                         FavouritesReadyLine()
                     } }
                 if (entries.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(24.dp)) { Small("Open an album or a playlist and tap Download, or use a song's menu and choose Download.", color = sc.onBgDim, maxLines = 4) } }

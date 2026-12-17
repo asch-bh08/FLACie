@@ -102,7 +102,7 @@ fun AccountScreen() {
                                 "Playlists" -> Screen.Lib(LibKind.PLAYLISTS); else -> Screen.Detail(DetailKind.FAVORITES) })
                         }
                     }
-                    listOf("Songs" to st.songs, "Albums" to st.albums, "Artists" to st.artists, "Playlists" to st.playlists, "Favourites" to st.favourites).chunked(3).forEach { row ->
+                    listOf("Songs" to st.songs, "Albums" to st.albums, "Artists" to st.artists, "Playlists" to st.playlists, "Liked songs" to st.favourites).chunked(3).forEach { row ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             row.forEach { (label, n) ->
                                 Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(Color(0x14FFFFFF)).clickable { goTo(label) }
@@ -120,7 +120,7 @@ fun AccountScreen() {
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0x14FFFFFF)).padding(horizontal = 16.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 KitTxt("Connected", KitStyle.SECTION, ipod = 24f, color = Color.White)
-                Small("Where your music and profile live. Your playlists, favourites and services are kept in your Jellyfin account, so every FLACie you sign in to picks them up.",
+                Small("Where your music and profile live. Your playlists, liked songs and services are kept in your Jellyfin account, so every FLACie you sign in to picks them up.",
                     color = Color(0x99FFFFFF), maxLines = 5, modifier = Modifier.padding(bottom = 6.dp))
                 listOf(
                     Triple("Jellyfin", prefs.hasJellyfinAccount, if (prefs.hasJellyfinAccount) "${prefs.accountUserName} on ${prefs.accountServer.removePrefix("https://").removePrefix("http://")}" else "Not connected"),
@@ -156,7 +156,7 @@ fun AccountScreen() {
                     }
                 }
                 val kept = listOfNotNull("this NAS".takeIf { prefs.hasNasAccount }, "Jellyfin (${prefs.accountUserName})".takeIf { prefs.hasJellyfinAccount }).joinToString(" and ")
-                Small("Your connected services, playlists, favourites and preferences are kept in $kept, so signing in with either on another device brings them back. They include the services' passwords and API keys, which the server's admins can read.", color = Color(0xCCFFFFFF), maxLines = 7)
+                Small("Your connected services, playlists, liked songs and preferences are kept in $kept, so signing in with either on another device brings them back. They include the services' passwords and API keys, which the server's admins can read.", color = Color(0xCCFFFFFF), maxLines = 7)
                 Small(acct.status ?: syncedLabel(prefs.accountSyncedAt), color = Color(0xFF7CE0A0), maxLines = 3)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     GlossPill(if (acct.busy) "Syncing…" else "Sync now", { acct.sync() }, primary = true)

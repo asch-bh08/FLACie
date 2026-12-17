@@ -260,7 +260,7 @@ fun LibraryHome(nav: PlayerNav) {
                 val narrowLib = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 400
                 // the Offline tile opens Downloads: for administrators only (owner, 12 Dec, 0v); a phone with no server is its own administrator
                 LibTiles(since, 1, listOfNotNull(
-                    LibTile("Favourites", Glyph.HEART_FILLED, "${ud.favorites.size} songs") { nav.push(Screen.Detail(DetailKind.FAVORITES)) },
+                    LibTile("Liked songs", Glyph.HEART_FILLED, "${ud.favorites.size} songs") { nav.push(Screen.Detail(DetailKind.FAVORITES)) },
                     LibTile("Recent", Glyph.CLOCK, "${ud.recents.size} played") { nav.push(Screen.Detail(DetailKind.RECENT)) },
                     // the songs kept for listening without signal, apart from the new music fetched into the library ("Downloads", as the screen it opens)
                     // a narrow phone (an S22, 360) has ~94 dp for the words: "Offline / music" broke over two lines and its line ran to four (sweep 5 Dec)

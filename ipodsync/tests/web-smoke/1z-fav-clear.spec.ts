@@ -13,7 +13,7 @@ async function signIn(page: Page) {
   await page.waitForTimeout(1500);
 }
 
-test('Clear all favourites, then Undo', async ({ page }) => {
+test('Clear all liked songs, then Undo', async ({ page }) => {
   test.setTimeout(120_000);
   await signIn(page);
   await page.goto('/artist/Hires%20Lab');
@@ -21,7 +21,7 @@ test('Clear all favourites, then Undo', async ({ page }) => {
   await expect(page.locator('.tracks .track')).toHaveCount(8, { timeout: 20_000 });
   for (const n of [5, 6]) {
     const row = page.locator('.tracks .track').nth(n - 1);
-    const heart = row.getByRole('button', { name: 'Add to favourites' });
+    const heart = row.getByRole('button', { name: 'Add to liked songs' });
     if (await heart.count()) await heart.click();
   }
   await page.goto('/favorites');
@@ -32,11 +32,11 @@ test('Clear all favourites, then Undo', async ({ page }) => {
   // in the page's More card since 14 Dec (queue 1j7): it asks first, a second tap on the same words clears
   await page.getByRole('group', { name: 'Page buttons' }).getByRole('button', { name: 'More' }).click();
   const card = page.getByRole('menu', { name: 'More' });
-  await card.getByRole('menuitem', { name: 'Clear all favourites' }).click();
-  await expect(card.getByRole('alert')).toHaveText('Clear all favourites?');
-  await card.getByRole('menuitem', { name: 'Clear all favourites' }).click();
+  await card.getByRole('menuitem', { name: 'Clear all liked songs' }).click();
+  await expect(card.getByRole('alert')).toHaveText('Clear all liked songs?');
+  await card.getByRole('menuitem', { name: 'Clear all liked songs' }).click();
   await expect.poll(titles).toEqual([]);
-  await expect(page.locator('.toast')).toContainText(`Cleared ${before} favourites`);
+  await expect(page.locator('.toast')).toContainText(`Cleared ${before} liked songs`);
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
   await expect.poll(async () => (await titles()).length).toBe(before);
 });

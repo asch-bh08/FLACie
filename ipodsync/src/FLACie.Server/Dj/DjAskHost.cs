@@ -7,8 +7,24 @@ namespace FLACie.Server.Dj;
 
 /// <summary>One signed-in person's FLACie for the DJ's request reader: their library, playlists, favourites, plays and downloads (the same download path as Alexa's).</summary>
 public sealed class SessionAskUser(UserSession s, SessionAlexaUser alexa, Func<RecommendApi.Inputs?> inputs, Func<Track, Vibe?> vibe, MusicBrainzClient? mb = null, ListenLogStore? listens = null,
-    DjPickPopularity? popularity = null) : IDjAskUser
+    DjPickPopularity? popularity = null, RadioService? radio = null) : IDjAskUser
 {
+    public string Name => s.DisplayName ?? "";
+    string Server => StationPlayer.ServerOf(s);
+    public string? MakeStation(string name, IReadOnlyList<Track> songs) => StationPlayer.Stations.Made.Make(Server, s.Id, Name, name, songs);
+    public bool RemoveStation(string name) => StationPlayer.Stations.Made.Remove(Server, s.Id, name);
+    public (string Id, string Name)? LiveStation(string name) => StationAsks.Best(name, StationPlayer.Stations.All(Server, s.Library), d => d.Name, loose: false) is { } d ? (d.Id, d.Name) : null;
+    public async Task<(string Id, string Name)?> DabStationAsync(string name, bool loose, CancellationToken ct)
+    {
+        if (radio is null) return null;
+        // their own stations first, then the directory, where they listen most
+        List<LiveRadio.Station> mine = [.. radio.SavedFor(s), .. radio.FrequentFor(s, 20)];
+        if (StationAsks.Best(name, mine, x => x.Name, loose) is { } own) return (own.Id, LiveRadio.SpokenName(own.Name));
+        var country = mine.GroupBy(x => x.CountryCode).OrderByDescending(g => g.Count()).FirstOrDefault()?.Key;
+        try { if (StationAsks.Best(name, await radio.Live(country, null, name, ct), x => x.Name, loose) is { } st) return (st.Id, LiveRadio.SpokenName(st.Name)); }
+        catch (Exception e) when (e is HttpRequestException or IOException or TaskCanceledException) { }
+        return null;
+    }
     // F11: Deezer's rank, kept on frank (DjPickPopularity); capped to an int for the ranking
     public int Popularity(Track t) => (int)Math.Min(int.MaxValue, popularity?.Of(t) ?? 0);
     // F26.4: Jellyfin's own play count (every app), by the song's Jellyfin id
@@ -69,7 +85,7 @@ public sealed class SessionAskUser(UserSession s, SessionAlexaUser alexa, Func<R
         var lines = new List<string>();
         var plays = MostPlayed(500).ToList().FindIndex(x => x.Path == t.Path);
         lines.Add(plays >= 0 ? $"Among their most played songs (number {plays + 1})" : Heard(t) ? "They have played it before" : "They have never played it before");
-        if (s.Favorites.Any(f => f.Path == t.Path)) lines.Add("It is one of their favourites");
+        if (s.Favorites.Any(f => f.Path == t.Path)) lines.Add("It is one of their liked songs");
         try
         {
             if (DjFactsOf.Brainz(t, mb?.Peek(t)) is { } x)
@@ -96,7 +112,7 @@ public sealed class SessionAskUser(UserSession s, SessionAlexaUser alexa, Func<R
 /// once a song fetched for a request can be played. Only the recognised words come here, never sound; they are not kept (a short debug log line at most).
 /// </summary>
 public sealed class DjAskService(DjAskEngine engine, DjService dj, DjClips clips, JellyfinClient jf, DownloadManager downloads, WebCatalog catalog,
-    ListenLogStore log, VibeIndex vibes, RelatedCache related, ILogger<DjAskService> logger, MusicBrainzClient? mb = null, DjPickPopularity? popularity = null)
+    ListenLogStore log, VibeIndex vibes, RelatedCache related, ILogger<DjAskService> logger, MusicBrainzClient? mb = null, DjPickPopularity? popularity = null, RadioService? radio = null)
 {
     readonly ConditionalWeakTable<UserSession, SessionAskUser> users = new();
 
@@ -106,7 +122,7 @@ public sealed class DjAskService(DjAskEngine engine, DjService dj, DjClips clips
         {
             if (users.TryGetValue(s, out var have)) return have;
             var alexa = new SessionAlexaUser(s, jf, downloads, catalog, (_, _, _, _) => { });
-            var u = new SessionAskUser(s, alexa, () => RecommendApi.InputsOf(s, log, vibes, related), vibes.Of, mb, log, popularity);
+            var u = new SessionAskUser(s, alexa, () => RecommendApi.InputsOf(s, log, vibes, related), vibes.Of, mb, log, popularity, radio);
             users.Add(s, u);
             return u;
         }

@@ -17,7 +17,7 @@ test('Favourites at phone width: no frames, stats two by two', async ({ page }) 
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
   await page.goto('/songs'); await page.waitForTimeout(2500);
-  await page.locator('.track .icon-btn[aria-label="Add to favourites"]').first().click(); await page.waitForTimeout(500);
+  await page.locator('.track .icon-btn[aria-label="Add to liked songs"]').first().click(); await page.waitForTimeout(500);
   await page.goto('/favorites'); await page.waitForTimeout(3000);
   const r = await page.evaluate(() => {
     const h = getComputedStyle(document.querySelector('.pl-page > .pl-hero')!); const t = getComputedStyle(document.querySelector('.pl-page .tracks')!);

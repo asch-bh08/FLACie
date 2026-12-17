@@ -50,9 +50,9 @@ test('picture-only buttons have a tooltip; Shuffle and Repeat show it on the but
   await expect(toast).toHaveCount(0);
 
   const heart = page.locator('.bar [data-pip="heart"]');
-  const hearted = (await heart.getAttribute('aria-label')) === 'Remove from favourites';
+  const hearted = (await heart.getAttribute('aria-label')) === 'Remove from liked songs';
   await heart.click();
-  await expect(heart).toHaveAttribute('aria-label', hearted ? 'Add to favourites' : 'Remove from favourites');
-  await expect(toast).toContainText(hearted ? /^Removed .+ from favourites$/ : /^Added .+ to favourites$/);
+  await expect(heart).toHaveAttribute('aria-label', hearted ? 'Add to liked songs' : 'Remove from liked songs');
+  await expect(toast).toContainText(hearted ? /^Removed .+ from liked songs$/ : /^Added .+ to liked songs$/);
   await heart.click();   // leave it as it was
 });

@@ -55,7 +55,7 @@ class CarActionsTest {
     @Test fun every_button_name_says_its_state() {
         assertEquals("Shuffle: on", CarActions.shuffleName(true)); assertEquals("Shuffle: off", CarActions.shuffleName(false))
         assertEquals("Repeat: off", CarActions.repeatName(RepeatCycle.OFF)); assertEquals("Repeat: all", CarActions.repeatName(RepeatCycle.ALL)); assertEquals("Repeat: one", CarActions.repeatName(RepeatCycle.ONE))
-        assertEquals("Favourite: on", CarActions.favouriteName(true)); assertEquals("Favourite: off", CarActions.favouriteName(false))
+        assertEquals("Liked: on", CarActions.favouriteName(true)); assertEquals("Liked: off", CarActions.favouriteName(false))
         assertEquals("DJ: on", CarActions.djName(true)); assertEquals("DJ: off", CarActions.djName(false))
     }
 

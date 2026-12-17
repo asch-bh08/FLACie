@@ -479,7 +479,7 @@ public class DjAskTests
         var e = new DjAskEngine(); var p = new FakePlayer();
         async Task Say(string words) => await DjAskRunner.RunAsync(p, await e.AnswerAsync(u, words, u.Library[2].Path, []));
         await Say("play my pop playlist"); Assert.Equal("play Pop", p.Log[^1]); Assert.Equal(2, p.Queue.Count);
-        await Say("play my favourites"); Assert.Equal("play Favourites", p.Log[^1]);   // the Favourites list itself (owner, 5 Dec)
+        await Say("play my favourites"); Assert.Equal("play Liked songs", p.Log[^1]);   // the Favourites list itself (owner, 5 Dec)
         await Say("play songs i love"); Assert.Equal("play Songs you love", p.Log[^1]);
         await Say("play my most played"); Assert.Equal("play Most played", p.Log[^1]); Assert.Equal([u.Library[1].Path], p.Queue);
         await Say("next"); Assert.Equal("next", p.Log[^1]);

@@ -24,11 +24,11 @@
     <a class="stat" role="listitem" href="/albums"><b>@Lib.Albums.Count</b><span>Albums</span></a>
     <a class="stat" role="listitem" href="/artists"><b>@Lib.Artists.Count</b><span>Artists</span></a>
     <a class="stat" role="listitem" href="/playlists"><b>@Session.Playlists.Count</b><span>Playlists</span></a>
-    <a class="stat" role="listitem" href="/favorites"><b>@Session.Favorites.Count</b><span>Favourites</span></a>
+    <a class="stat" role="listitem" href="/favorites"><b>@Session.Favorites.Count</b><span>Liked songs</span></a>
 </div>
 
 <section class="panel set">
-    <div class="set-head"><h2>Connected</h2><p class="hint">Where your music and profile live. Your playlists, favourites and services are kept in @Where, so every FLACie you sign in to picks them up.</p></div>
+    <div class="set-head"><h2>Connected</h2><p class="hint">Where your music and profile live. Your playlists, liked songs and services are kept in @Where, so every FLACie you sign in to picks them up.</p></div>
     <ul class="links">
         @* ONE APP 1j: whoever runs the server sees the addresses and can add or manage the sources; someone invited just sees that they are signed in *@
         @if (AdminAccess.Is(Session, Conf))

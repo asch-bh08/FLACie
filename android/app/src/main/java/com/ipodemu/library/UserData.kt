@@ -79,7 +79,7 @@ class UserData(dir: File) {
     fun toggleFavorite(t: Track) {
         flipFavoriteQuietly(t)
         // with Undo, as the web's toast: the same heart again puts it back
-        say?.invoke(if (isFavorite(t)) "Added “${t.title}” to favourites" else "Removed “${t.title}” from favourites") { toggleFavorite(storedFavorite(t) ?: t.path) }
+        say?.invoke(if (isFavorite(t)) "Added “${t.title}” to liked songs" else "Removed “${t.title}” from liked songs") { toggleFavorite(storedFavorite(t) ?: t.path) }
     }
     /** The heart turned over without a message (a whole list at once, by the DJ). */
     fun flipFavoriteQuietly(t: Track) {

@@ -54,7 +54,7 @@ object AppShortcuts {
                 list += plain(ctx, "recognise", "What's this?", "What's this song?", R.drawable.ic_sc_recognise, RECOGNISE, 1)
                 list += plain(ctx, "dj", "Ask the DJ", "Ask the DJ", R.drawable.ic_sc_dj, DJ, 2)
                 list += plain(ctx, "search", "Search", "Search", R.drawable.ic_sc_search, SEARCH, 3)
-                list += plain(ctx, "favourites", "Favourites", "Favourites", R.drawable.ic_sc_favourites, FAVOURITES, 4)
+                list += plain(ctx, "favourites", "Liked songs", "Liked songs", R.drawable.ic_sc_favourites, FAVOURITES, 4)
                 // some launchers take only four: Favourites is the one that drops (S2's order)
                 val max = ShortcutManagerCompat.getMaxShortcutCountPerActivity(ctx).takeIf { it > 0 } ?: 4
                 if (ShortcutManagerCompat.setDynamicShortcuts(ctx, list.take(max))) shown = key

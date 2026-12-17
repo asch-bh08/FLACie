@@ -17,8 +17,8 @@ public sealed partial record ShuffleRules(bool NoShuffle = false, bool SpreadArt
     {
         var s = Regex.Replace(said.Replace("'", ""), @"\s+", " ").Trim();
         if (NoShuffleRx().IsMatch(s)) return (this with { NoShuffle = true }, "Shuffle's off, and I'll keep it off until you say shuffle.", false);
-        if (FavsFirstOffRx().IsMatch(s)) return (this with { FavouritesFirst = false }, "Okay, favourites go anywhere in the shuffle again.", null);
-        if (FavsFirstRx().IsMatch(s)) return (this with { FavouritesFirst = true, NoShuffle = false }, "Shuffling with your favourites first, from now on.", true);
+        if (FavsFirstOffRx().IsMatch(s)) return (this with { FavouritesFirst = false }, "Okay, liked songs go anywhere in the shuffle again.", null);
+        if (FavsFirstRx().IsMatch(s)) return (this with { FavouritesFirst = true, NoShuffle = false }, "Shuffling with your liked songs first, from now on.", true);
         if (SpreadOffRx().IsMatch(s)) return (this with { SpreadArtists = false }, "Okay, the same artist can come back to back again.", null);
         if (SpreadRx().IsMatch(s)) return (this with { SpreadArtists = true }, "Got it: never the same artist twice in a row when I shuffle.", null);
         if (ShuffleOnRx().IsMatch(s)) return (this with { NoShuffle = false }, "Shuffle's on.", true);

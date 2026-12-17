@@ -10,7 +10,7 @@ class InfoGraphsTest {
         infoGraphs(320, 2).map { it.first },
     )
 
-    @Test fun noBitRateWhenTheFileDoesNotSay() = assertEquals("stereo", infoGraphs(0, 2).last().first)
+    @Test fun theListIsTheSameWhenTheFileHasNotSaidItsBitRate() = assertEquals(infoGraphs(320, 2), infoGraphs(0, 2))
 
     // a swipe on the chosen graph goes round (owner's pick B and C, 16 Dec, 1r5)
     @Test fun aSwipeStepsRoundTheGraphs() {

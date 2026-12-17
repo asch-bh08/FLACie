@@ -200,7 +200,7 @@ public static class LiveRadio
 
     /// <summary>A station as a song for the player: endless (no length), played through this server (an http station on an https page would be blocked).</summary>
     public static Track AsTrack(Station s) =>
-        new(Prefix + Uri.EscapeDataString(s.Id), s.Name, "Live radio" + (s.Country.Length > 0 ? " · " + s.Country : ""), "Live radio", "Live radio", 0, 0, 0, 0,
+        new(Prefix + Uri.EscapeDataString(s.Id), s.Name, "DAB radio" + (s.Country.Length > 0 ? " · " + s.Country : ""), "DAB radio", "DAB radio", 0, 0, 0, 0,
             s.Favicon.Length > 0 ? Art.ExternalKey(s.Favicon) : null, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), TrackSource.Cloud, Genre: s.Tags.FirstOrDefault() ?? "");
 
     /// <summary>The name to draw a station's picture by; null for a song.</summary>

@@ -12,7 +12,7 @@ public static partial class DjBarWords
     public static string Doing(string heard)
     {
         var t = (heard ?? "").Trim().TrimEnd('.', '!', '?');
-        if (Favourites().IsMatch(t)) return "Finding your favourites…";
+        if (Favourites().IsMatch(t)) return "Finding your liked songs…";
         if (MakeList().IsMatch(t)) return "Making your playlist…";
         if (PlaySomething().Match(t) is { Success: true } m && !m.Groups[1].Value.StartsWith("some", StringComparison.OrdinalIgnoreCase)) return $"Looking for {m.Groups[1].Value}…";
         return "Thinking…";

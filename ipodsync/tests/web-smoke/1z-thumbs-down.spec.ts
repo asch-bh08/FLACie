@@ -56,7 +56,7 @@ test('The heart and a song that was played are logged', async ({ page }) => {
   await page.getByRole('link', { name: /Lab Album/ }).first().click();
   const rows = page.locator('.tracks .track');
   await expect(rows).toHaveCount(8, { timeout: 20_000 });
-  const heart = rows.nth(0).getByRole('button', { name: 'Add to favourites' });
+  const heart = rows.nth(0).getByRole('button', { name: 'Add to liked songs' });
   if (await heart.count()) await heart.click();
   await expect.poll(() => logged('Heart', 'Lab 1')).toBe(true);
   // a song heard for a few seconds is logged as a play when the next one starts

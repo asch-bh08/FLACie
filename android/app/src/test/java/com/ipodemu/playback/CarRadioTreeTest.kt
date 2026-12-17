@@ -80,7 +80,7 @@ class CarRadioTreeTest {
         assertEquals(3, r.tracks.size); assertEquals(1, r.index)
         assertTrue(r.tracks.all { LiveRadio.isLive(it) })
         assertEquals("https://flacie.test/api/radio/live/b", r.tracks[1].path)
-        assertEquals("Live radio", BrowseTree.listName(b.id, src))
+        assertEquals("DAB radio", BrowseTree.listName(b.id, src))
         // a station that has gone from its list since: nothing, not the wrong station
         assertNull(BrowseTree.resolve(BrowseTree.stationId(BrowseTree.SAVED, "gone"), src))
     }
@@ -99,7 +99,7 @@ class CarRadioTreeTest {
     // Library holds what used to be the Albums and Artists tabs, with the lists a driver reaches for
     @Test fun libraryListsItsFoldersWithIcons() {
         val lib = BrowseTree.children(BrowseTree.LIBRARY, 0, 100, Src())
-        assertEquals(listOf("Shuffle all", "Albums", "Artists", "Favourites", "Recently played", "Offline music"), lib.map { it.title })
+        assertEquals(listOf("Shuffle all", "Albums", "Artists", "Liked songs", "Recently played", "Offline music"), lib.map { it.title })
         assertTrue(lib.all { it.icon != null })
         assertTrue(lib.first { it.id == BrowseTree.ALBUMS }.grid && lib.first { it.id == BrowseTree.ARTISTS }.grid)
         assertTrue(BrowseTree.children(BrowseTree.RECENT, 0, 100, Src()).all { it.playable })

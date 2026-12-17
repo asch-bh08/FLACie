@@ -63,7 +63,7 @@ public static class StationsApi
                 case "override": view = st.Override(me, ask ?? 0, now); break;
                 case "leave": st.Leave(me, now); privates.TryRemove(me, out _); return Results.NoContent();
                 case "ask":
-                    if (StationWords.Read(words ?? "", s.Library.Songs) is not { } wish) { say = "Try “skip”, “more 80s”, “no more” and an artist, or “add” and a song."; understood = false; view = st.Look(me, now); break; }
+                    if (StationAsks.Read(words) is not null || DjControls.Read(words) is not null || StationWords.Read(words ?? "", s.Library.Songs) is not { } wish) { say = "Try “skip”, “more 80s”, “no more” and an artist, or “add” and a song."; understood = false; view = st.Look(me, now); break; }
                     if (wish.Sorry is { } sorry) { say = sorry; view = st.Look(me, now); break; }
                     view = wish.Skip ? st.Skip(me, name, now) : st.Change(me, name, wish.What, wish.Change!, now);
                     say = view.Ask is null ? wish.Skip ? "Skipped." : wish.What + ". Done, from the next song on." : "I've asked the others.";

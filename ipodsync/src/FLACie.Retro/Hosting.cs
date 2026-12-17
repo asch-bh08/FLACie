@@ -37,6 +37,8 @@ public interface ITrackInfo
 /// <summary>Small hooks into the host that plain code reaches without injection.</summary>
 public static class RetroHost
 {
+    /// <summary>Tunes a player in to a station the DJ was asked for: its kind ("live", "mix", "dab") and id (2b8).</summary>
+    public static Func<PlayerState, UserSession, string, string, Task>? Station { get; set; }
     /// <summary>A browser ran out of a live station's sound: the station, how long it had played, and how far behind it was.</summary>
     public static Action<string, double, double>? LiveDry { get; set; }
     /// <summary>The codec a song is known to be ("alac"...), when the host has read it; null when unknown.</summary>
@@ -62,6 +64,8 @@ public static class RetroHost
     /// <summary>"Talk to the DJ": the answer to the recognised words (the song playing, the last few played, and where the listener is: their hour and this
     /// player's surface, as the phone sends them); null when the host has no DJ.</summary>
     public static Func<UserSession, string, string?, IReadOnlyList<string>, DjAskPlace, CancellationToken, Task<DjAskAnswer>>? DjAsk { get; set; }
+    /// <summary>Puts an answer in the DJ's voice (its words changed after the server made it: which speaker it found, what is next).</summary>
+    public static Func<UserSession, DjAskAnswer, DjAskAnswer>? DjVoice { get; set; }
     /// <summary>The path of a song fetched for a request once it can be played (artist, title), else null.</summary>
     public static Func<UserSession, string, string, string?>? DjLanded { get; set; }
     /// <summary>Whether words heard by a mic are a request to the DJ ("play my pop playlist", "next") rather than something to search for.</summary>

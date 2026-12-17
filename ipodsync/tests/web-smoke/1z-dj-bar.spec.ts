@@ -1,6 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 
-// F26.5 (owner, 5 Nov): a small bar above the player shows what the DJ is doing: Listening…, what it heard, Thinking / Finding your favourites…,
+// F26.5 (owner, 5 Nov): a small bar above the player shows what the DJ is doing: Listening…, what it heard, Thinking / Finding your liked songs…,
 // then its words in time with its voice. Headless Chromium has no speech recogniser or voice: stand-ins "hear" one request and "speak" each line.
 
 async function signIn(page: Page) {
@@ -52,9 +52,9 @@ test('the DJ bar shows Listening, what it heard, what it is doing, then its word
   const bb = (await bar.boundingBox())!, pb = (await page.locator('section.player').boundingBox())!;
   expect(bb.y + bb.height).toBeLessThanOrEqual(pb.y + 1);
   await expect.poll(() => page.evaluate(() => (window as any).__bar as string[]), { timeout: 20_000 })
-    .toEqual(expect.arrayContaining([expect.stringContaining('Listening…'), expect.stringMatching(/Heard: “play my favourite aurora vale songs”\s*Finding your favourites…/)]));
+    .toEqual(expect.arrayContaining([expect.stringContaining('Listening…'), expect.stringMatching(/Heard: “play my favourite aurora vale songs”\s*Finding your liked songs…/)]));
   // then the DJ's answer, in its words, while its voice speaks
-  await expect(page.getByTestId('dj-bar-caption')).toContainText(/favourite|hits|Aurora/i, { timeout: 20_000 });
+  await expect(page.getByTestId('dj-bar-caption')).toContainText(/liked|favourite|hits|Aurora/i, { timeout: 20_000 });
   await page.screenshot({ path: 'test-results/shots/dj-bar.png' });
   expect((await page.request.post('/api/dj/settings', { data: { enabled: false, deviceVoice: false, chatty: 'often', cue: true } })).ok()).toBe(true);
 });

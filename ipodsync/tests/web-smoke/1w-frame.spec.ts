@@ -28,7 +28,7 @@ type P = [path: string, tab: string, title: string | null];
 const STANDARD: P[] = [
   ['/', 'Home', null], ['/search', 'Search', null], ['/library', 'Library', 'Your library'], ['/devices', 'Devices', 'Your devices'], ['/settings', 'Settings', 'Settings'],
   ['/songs', 'Library', 'Songs'], ['/albums', 'Library', 'Albums'], ['/artists', 'Library', 'Artists'], ['/genres', 'Library', 'Genres'],
-  ['/explore', 'Search', 'Explore'], ['/charts', 'Search', 'Charts'], ['/favorites', 'Library', 'Favourites'], ['/playlists', 'Library', 'Playlists'],
+  ['/explore', 'Search', 'Explore'], ['/charts', 'Search', 'Charts'], ['/favorites', 'Library', 'Liked songs'], ['/playlists', 'Library', 'Playlists'],
   ['/artist/Aurora%20Vale', 'Library', 'Aurora Vale'], ['/genre/Rock', 'Library', 'Rock'], ['/jam', 'Devices', 'Jam'], ['/account', 'Settings', 'Account'],
   ['/downloads', 'Settings', 'Downloads'], ['/dashboard', 'Settings', 'Server admin'], ['/headphones', 'Settings', 'Audio test'], ['/import', 'Library', 'Import music'],
 ];

@@ -432,6 +432,26 @@ class FlacieWebClient(private val prefs: Prefs) {
     /** What the player named [key] hears [pos] seconds into its stream; with [words] (its lyrics are on show) the server finds its place in the song by ear. */
     fun radioNow(id: String, key: String, pos: Double, words: Boolean = false): LiveRadio.OnAir? =
         LiveRadio.parseNow(once("/api/radio/live/" + java.net.URLEncoder.encode(id, "UTF-8") + "/now?p=$key&pos=" + String.format(java.util.Locale.ROOT, "%.2f", pos) + (if (words) "&words=1" else ""), "GET", null))
+    /** This player goes off to cover adverts that began at [pos] of its stream: the station is recorded for it. Whether it is, and how long its breaks usually are. */
+    fun radioLeave(id: String, key: String, pos: Double): Pair<Boolean, Double> {
+        val o = JSONObject(once("/api/radio/live/" + java.net.URLEncoder.encode(id, "UTF-8") + "/leave?p=$key&pos=" + String.format(java.util.Locale.ROOT, "%.2f", pos), "POST", ""))
+        return o.optBoolean("kept") to o.optDouble("usual", 210.0)
+    }
+    /** The song everyone on the station has over this break: [title] when nobody has one yet (owner, 17 Dec, 2a4). [after]: the one just played over it. */
+    fun radioCover(id: String, title: String, artist: String, secs: Double, after: Pair<String, String>? = null): Pair<String, String> {
+        fun e(s: String) = java.net.URLEncoder.encode(s, "UTF-8")
+        val o = JSONObject(once("/api/radio/live/" + e(id) + "/cover?title=${e(title)}&artist=${e(artist)}&secs=" + String.format(java.util.Locale.ROOT, "%.1f", secs) +
+            (after?.let { "&afterTitle=${e(it.first)}&afterArtist=${e(it.second)}" } ?: ""), "POST", ""))
+        return o.optString("title") to o.optString("artist")
+    }
+    /** It starts here: how many seconds in everyone else is (0: first). */
+    fun radioCoverBegan(id: String, title: String, artist: String): Double {
+        fun e(s: String) = java.net.URLEncoder.encode(s, "UTF-8")
+        return JSONObject(once("/api/radio/live/" + e(id) + "/cover/began?title=${e(title)}&artist=${e(artist)}", "POST", "")).optDouble("at", 0.0)
+    }
+    /** Whether the break this player left has ended (its next song waits from its start); null when the server has nothing for it. */
+    fun radioWaiting(id: String, key: String): Boolean? =
+        once("/api/radio/live/" + java.net.URLEncoder.encode(id, "UTF-8") + "/waiting?p=$key", "GET", null).let { if (it.isBlank()) null else JSONObject(it).optBoolean("over") }
     /** The DJ's lines for an ad break covered by [title]: over the adverts, then for the way back. */
     fun radioBreak(id: String, title: String, artist: String): Pair<com.ipodemu.playback.DjCue, com.ipodemu.playback.DjCue> {
         fun e(s: String) = java.net.URLEncoder.encode(s, "UTF-8")

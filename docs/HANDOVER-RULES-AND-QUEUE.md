@@ -77,6 +77,7 @@ Read this first in every session, on either account. It is the one list. The det
 Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check, `[x]` done or answered. Only `[ ]` and `[~]` are open work. Tick answers and decisions at once.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **2d5** (owner, 17 Dec ~23:13): "yes stop and satet it test thouhg". So: OK: stop qBittorrent, remove only the Black Clover S01 entry's two state files, start it again, and test it works after.
 - [ ] **2d4** (owner, 17 Dec ~23:12): "canmt you 3: The Black Clover torrent. Deldte it and remove it for mqbit?". So: Owner OK: remove the Black Clover torrent from qBittorrent AND delete its files (the ~93 GB download copy). Check the library copy exists first.
 - [ ] **2d3** (owner, 17 Dec ~23:11): "keep all feartures in this flacie app remebr just test the ipod shit". So: RULE for 1y6/1y8: the full FLACie app keeps every feature. The smaller 20 MB iPod engine: Claude tests iPod sync itself (no asking), then puts it in.
 - [ ] **2d2** (owner, 17 Dec ~23:10): "it is inst it if not yes". So: OK for 1r6: if frank isn't already running the faster remix helper (flacie-remix:fast), switch it over. Lasting change on frank, owner-approved.

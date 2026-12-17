@@ -68,7 +68,7 @@ public static class ApiEndpoints
         object Summary(ImportJob j) => new
         {
             id = j.Id, file = j.File, state = j.State, total = j.Total, done = j.Finished, failed = j.Failed, note = j.Note, created = j.Created,
-            lists = j.Lists.Select(l => new { name = l.Name, total = l.Items.Count, done = l.Items.Count(i => i.State != "pending") }),
+            lists = j.Lists.Select(l => new { name = l.Name, playlist = l.PlaylistId, total = l.Items.Count, done = l.Items.Count(i => i.State != "pending") }),
         };
 
         app.MapGet("/api/ping", () => Results.Ok(new { name = "FLACie Web", import = true })).RateLimited("public");
@@ -157,6 +157,25 @@ public static class ApiEndpoints
             return Results.Ok(states.For(s).Imports.Select(Summary));
         });
 
+        // one import's songs with how far each got, as its page on the web (the phone's "This playlist's downloads", parity list)
+        app.MapGet("/api/import/{id}", async (HttpContext ctx, string id, SessionStore store, JellyfinClient jf, DownloadManager downloads) =>
+        {
+            if (await Who(ctx, store, jf) is not { } s) return Results.Unauthorized();
+            if (AppHost.Imports?.ForJob(s, id) is not { } im) return Results.NotFound();
+            return Results.Json(new
+            {
+                name = im.Name, playlist = im.PlaylistId,
+                songs = im.Songs.Select(x => { var j = downloads.JobFor(s, x.Artist, x.Title); return new { title = x.Title, artist = x.Artist, album = x.Album, group = x.Group(j), says = x.Says(j), why = x.Failed(j) ? x.Message ?? j?.Message : null, source = j?.Source }; }),
+            });
+        });
+
+        // a one-time code to link an Echo, for the phone's Settings (the web's "Create a code")
+        app.MapPost("/api/alexa/phone-code", async (HttpContext ctx, SessionStore store, JellyfinClient jf, Alexa.AlexaStore alexa) =>
+        {
+            if (await Who(ctx, store, jf) is not { Jellyfin: { } account }) return Results.Unauthorized();
+            return alexa.Config.Enabled ? Results.Json(new { code = alexa.NewCode(account).Code }) : Results.NotFound();
+        }).DisableAntiforgery();
+
         // the server-side settings and storage the phone shows next to its own (the same numbers as the web Settings page)
         object SettingsOf(UserSession s, UserStateStore states, StorageService storage)
         {
@@ -179,11 +198,11 @@ public static class ApiEndpoints
         app.MapPost("/api/settings", async (HttpContext ctx, SessionStore store, JellyfinClient jf, UserStateStore states, StorageService storage) =>
         {
             if (await Who(ctx, store, jf) is not { } s) return Results.Unauthorized();
-            if (!AdminAccess.Is(s, app.Configuration)) return Results.StatusCode(403);
             // a body that is not a JSON object, or a field of the wrong type, is the caller's mistake (400), not a server error
             System.Text.Json.Nodes.JsonObject? body;
             try { body = await System.Text.Json.Nodes.JsonNode.ParseAsync(ctx.Request.Body) as System.Text.Json.Nodes.JsonObject; }
             catch (System.Text.Json.JsonException) { body = null; }
+            if (!AdminAccess.Is(s, app.Configuration) && !OwnSettings(body, app.Services.GetRequiredService<DownloadPolicy>().Allowed)) return Results.StatusCode(403);
             if (body is null) return Results.BadRequest(new { error = "Send a JSON object." });
             bool? Bool(string k) => body[k] is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<bool>(out var b) ? b : null;
             int? Int(string k) => body[k] is System.Text.Json.Nodes.JsonValue v && v.TryGetValue<int>(out var i) ? i : null;
@@ -449,6 +468,9 @@ public static class ApiEndpoints
             imports.Cancel(s, id); return Results.Ok();
         }).DisableAntiforgery();
     }
+
+    /// <summary>What anyone may set for themselves, as on the web's Settings page: the songs fetched for them, where the server downloads at all. The rest is an admin's.</summary>
+    public static bool OwnSettings(System.Text.Json.Nodes.JsonObject? body, bool downloads) => downloads && body is { Count: > 0 } && body.All(x => x.Key is "forYou" or "prefetch");
 }
 
 /// <summary>Rules for what the phone says in POST /api/downloaded.</summary>

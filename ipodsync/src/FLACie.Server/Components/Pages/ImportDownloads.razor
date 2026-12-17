@@ -16,8 +16,8 @@ else
 <div class="page-lede">@if (im.PlaylistId is { } pl) { <a class="btn ghost" href="/playlist/@pl">Open the playlist</a> }</div>
     var rows = im.Songs.Select(s => (Song: s, Job: Downloads.JobFor(Session, s.Artist, s.Title))).ToList();
     var have = rows.Count(r => r.Song.State is "owned" or "done");
-    var failedRows = rows.Where(r => Failed(r.Song, r.Job)).ToList();
-    var haveRows = rows.Where(r => r.Song.State is "owned" or "done" && !Failed(r.Song, r.Job)).ToList();
+    var failedRows = rows.Where(r => r.Song.Failed(r.Job)).ToList();
+    var haveRows = rows.Where(r => r.Song.State is "owned" or "done" && !r.Song.Failed(r.Job)).ToList();
     var comingRows = rows.Except(failedRows).Except(haveRows).ToList();
     @* item 24 (owner, 30 Nov: "hidden and ugly, a plain table of Downloaded"): how far the import got at a glance, then what is still coming, what
        couldn't be found (with Retry), and what is in the library, each song with its cover and its state as a chip *@
@@ -32,11 +32,11 @@ else
             <li class="imp-dl-head"><h2 class="k-section">@title</h2></li>
             @foreach (var (s, j) in group)
             {
-                var song = s; var failed = Failed(s, j); var t = Lib.Find(s.Title, s.Artist);
+                var song = s; var failed = s.Failed(j); var t = Lib.Find(s.Title, s.Artist);
                 <li class="imp-dl-row @(failed ? "failed" : "")" data-testid="import-download">
                     <Cover ArtKey="@(t?.ArtKey)" Size="48" />
                     <span class="imp-dl-song"><b>@s.Title</b><small>@s.Artist@(j?.Source is { Length: > 0 } src ? " · " + src : "")</small>@if (failed && (s.Message ?? j?.Message) is { } why) { <small class="imp-dl-why">@why</small> }</span>
-                    <span class="imp-dl-chip @(failed ? "bad" : s.State is "owned" or "done" ? "ok" : "")">@StateOf(s, j)@(j is { Stage: DownloadStage.Done } ? (j.HiRes ? " · Hi-Res" : " · FLAC") : "")</span>
+                    <span class="imp-dl-chip @(failed ? "bad" : s.State is "owned" or "done" ? "ok" : "")">@s.Says(j)</span>
                     @if (failed) { <button class="k-btn-sm" @onclick="() => Retry(song)">Retry</button> }
                 </li>
             }
@@ -49,16 +49,6 @@ else
     [Inject] IDownloads Downloads { get; set; } = default!;
     [Inject] ImportManager Imports { get; set; } = default!;
     Action<UserSession>? onChange;
-    static bool Failed(ImportSong s, DownloadJob? j) => j is { Stage: DownloadStage.Failed } || (j is null or { Finished: true } && s.State == "failed" && j is not { Stage: DownloadStage.Done });
-    static string StateOf(ImportSong s, DownloadJob? j) => s.State switch
-    {
-        "owned" => "In the library",
-        "done" => "Downloaded",
-        _ when j is { Finished: false } => j.Message,
-        "requested" => "Requested from Lidarr",
-        "failed" => "Couldn't find it",
-        _ => j?.Message ?? "Waiting",
-    };
     void Retry(ImportSong s) => Downloads.Song(Session, new CatalogSong(s.Artist, s.Title, s.Album, null, 0, 0, 0), kind: "Import");
     protected override async Task OnInitializedAsync()
     {

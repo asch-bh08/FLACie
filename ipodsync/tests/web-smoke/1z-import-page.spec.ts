@@ -75,9 +75,9 @@ test('a SoundCloud song link pasted into Search shows as one playable row', asyn
   await page.setViewportSize({ width: 1280, height: 900 });
   await signIn(page);
   await page.goto('/search?q=' + encodeURIComponent('https://soundcloud.com/someproducer/dreamer-remix?si=abc'));
-  const card = page.getByTestId('song-link');
-  await expect(card).toBeVisible({ timeout: 20_000 });
-  await expect(card).toContainText('Dreamer Remix');
+  // since queue item 3 a link is searched by the song's name: it is the top result, like any song
+  const card = page.getByRole('region', { name: 'Top result' }).first();
+  await expect(card).toContainText('Dreamer Remix', { timeout: 20_000 });
   // one catalog (owner, 11 Dec): no word of where it comes from
   await expect(card).not.toContainText('SoundCloud');
   await expect(card).not.toContainText('Get this song');

@@ -10,6 +10,18 @@ class SignalTest {
     private var now = 1_000_000L
     private fun meter() = SignalMeter { now }
 
+    @Test fun aLookInBetweenNeverSwallowsTheNews() {
+        // the weak walk, 17 Dec: aeroplane mode, and the bar still said "Weak signal" 30 s later. A queue item had asked for the signal first, so the next
+        // refresh compared the new state with itself, saw no change and told nobody
+        val news = SignalNews()
+        assertEquals(SignalState.ONLINE, news.tell(SignalState.WEAK))
+        news.now = SignalState.OFFLINE
+        assertTrue(news.untold)
+        assertEquals(SignalState.WEAK, news.tell(SignalState.OFFLINE))
+        assertTrue(!news.untold)
+        assertNull(news.tell(SignalState.OFFLINE))
+    }
+
     @Test fun noNetworkIsOffline() {
         assertEquals(SignalState.OFFLINE, meter().state(hasNetwork = false, validated = false, bps = 0, measured = false))
     }

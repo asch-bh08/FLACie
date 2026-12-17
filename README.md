@@ -47,7 +47,8 @@ services:
     environment:
       PUID: "1000"                         # optional: run as your own user (find yours with `id`)
       PGID: "1000"
-      FLACIE_JELLYFIN_URL: "https://jellyfin.example.com"   # optional: lock sign-in to one server (users then only type a username)
+      # required: your Jellyfin, the only one people can sign in with. Write JELLYFIN_URL=https://jellyfin.example.com in a file named .env beside this one
+      FLACIE_JELLYFIN_URL: "${JELLYFIN_URL:?write JELLYFIN_URL=http://your-jellyfin:8096 in a file named .env beside this one}"
       # FLACIE_JELLYFIN_INTERNAL_URL: "http://jellyfin:8096" # optional: where the server itself reaches Jellyfin, if that differs from the address above
       # FLACIE_ALLOW_NAS_LOGIN: "true"     # optional: also allow signing in with a NAS (SMB share). Off by default: it makes the server connect to any address typed in.
 ```

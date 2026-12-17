@@ -394,6 +394,7 @@ private fun RecogniseResult(r: Recognise.Reply, clipStart: Long, onAgain: () -> 
     fun carryOn(h: Recognise.Hit, t: Track) {
         val at = Recognise.carryOnMs(h.atSec, SystemClock.elapsedRealtime() - clipStart, t.durationMs)
         app.player.carriedOn = t.path to at
+        android.util.Log.i("FLACie", "recognise: carry on with ${t.title} from $at ms")
         app.player.playFrom(listOf(t), 0, at)
         app.ui.requestNowPlaying(); onClose(true)
     }

@@ -31,12 +31,14 @@ public static class LiveEdge
             n = await next;
         }
         if (n <= 0) next = Task.FromResult(0);
-        var all = held.ToArray(); var cut = Cut(all, (int)Math.Min(int.MaxValue, KeepSecs * perSec));
+        var all = held.ToArray();
+        if (all.AsSpan().StartsWith("OggS"u8)) { var (near, left) = OggPages.Near(all, (int)Math.Min(int.MaxValue, KeepSecs * perSec)); return new(near, left, next, buf); }
+        var cut = Cut(all, (int)Math.Min(int.MaxValue, KeepSecs * perSec));
         return new(all[cut..], cut, next, buf);
     }
 
     /// <summary>Where to start in [b] so that about [keep] bytes are left: at the beginning of a whole MP3 or AAC frame, or 0 when nothing can be left out
-    /// (too little sound, or another kind, such as Ogg, whose start the player needs).</summary>
+    /// (too little sound, or another kind; Ogg has its own way, OggPages.Near).</summary>
     public static int Cut(ReadOnlySpan<byte> b, int keep)
     {
         // (the very start must be such sound too: an ID3 tag or a half frame is at most a few hundred bytes)

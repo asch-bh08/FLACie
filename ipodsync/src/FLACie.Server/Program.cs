@@ -15,6 +15,7 @@ builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = MaxBody.Byte
 // Everything the server keeps (sign-in key ring, cover cache) lives in one folder: mount it as a volume in Docker.
 var dataDir = Directory.CreateDirectory(builder.Configuration["FLACIE_DATA"] ?? Path.Combine(AppContext.BaseDirectory, "data")).FullName;
 FLACie.Server.TapTimingLog.File = Path.Combine(dataDir, "tap-timing.log");
+builder.Logging.AddProvider(new FLACie.Server.PageErrorLog(Path.Combine(dataDir, "page-errors.log")));   // what ended a page, kept across deploys (2b0)
 // a signed-in person's download helpers are used only when they are an admin's (security review, queue 1q5)
 FLACie.Core.UserSession.Helpers = new FLACie.Core.HelperHosts(Path.Combine(dataDir, "helper-hosts.txt"));
 FLACie.Core.UserSession.AdminCheck = s => FLACie.Server.AdminAccess.Is(s, builder.Configuration);
@@ -298,7 +299,7 @@ var app = builder.Build();
       // live lyrics lined up by the station's sound (LiveSound): the library's own match, else the one "What's this song?" falls back to
       RetroHost.LiveDry = (name, at, behind) => app.Services.GetRequiredService<ILogger<RadioService>>().LogInformation("Radio: {Name} ran dry in the browser, {At:0} s in, {Behind:0.0} s behind", name, at, behind);
       rs.Matcher = async (who, clip) => await ear.Recognise(who, clip, 25) is var r && r.Found is { } f ? (f.Song.Artist, f.Song.Title, f.From, FLACie.Core.Art.KeyFor(f.Song)) : r.Elsewhere is { } o ? (o.Artist, o.Title, o.AtSeconds, o.Cover.Length > 0 ? FLACie.Core.Art.ExternalKey(o.Cover) : null) : null;
-      rs.Made = new StationCache(Path.Combine(dataDir, "radio-stations.json")); rs.Saved = new SavedStations(Path.Combine(dataDir, "radio-saved")); rs.Plays = new StationPlays(Path.Combine(dataDir, "radio-plays")); rs.Catalog = app.Services.GetRequiredService<WebCatalog>(); AppHost.Radio = rs; }
+      rs.Made = new StationCache(Path.Combine(dataDir, "radio-stations.json")); rs.Saved = new SavedStations(Path.Combine(dataDir, "radio-saved")); rs.Plays = new StationPlays(Path.Combine(dataDir, "radio-plays")); rs.Quiets = new FLACie.Core.QuietHabit(Path.Combine(dataDir, "radio-quiets.json")); rs.Catalog = app.Services.GetRequiredService<WebCatalog>(); AppHost.Radio = rs; }
     { var clips = app.Services.GetService<FLACie.Server.Dj.DjClips>(); if (clips is not null) AppHost.DjLine = text => clips.Request(text) is { } id ? FLACie.Server.Dj.DjClips.UrlOf(id) : null; }
     var related = app.Services.GetRequiredService<RelatedCache>();
     // what the person does in the web player goes into their listening log, started from what they have played and liked so far (as /api/listen does)

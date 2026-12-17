@@ -11,7 +11,7 @@ public static partial class ArtistGuess
 {
     static readonly HashSet<string> NoOne = new(StringComparer.OrdinalIgnoreCase)
     {
-        "unknown", "unknown artist", "unknown artists", "unknown album", "various", "various artists", "va", "singles", "single", "favourites", "favorites",
+        "unknown", "unknown artist", "unknown artists", "unknown album", "various", "various artists", "va", "singles", "single", "favourites", "favorites", "liked songs",
         "music", "my music", "media", "library", "downloads", "download", "mp3", "flac", "songs", "tracks", "albums", "compilations", "misc", "other", "new",
         "mnt", "home", "data", "srv", "volume1", "share", "storage", "itunes", "itunes media", "playlists",
     };

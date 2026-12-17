@@ -13,7 +13,7 @@
 @if (list.Count == 0 && Lib.Songs.Count > 0) { <EmptyState Glyph="search" Line="Nothing matches these filters." Sub="Try fewer, or start again with everything."><button class="btn" @onclick="ClearFilters">Clear filters</button></EmptyState> }
 <div class="tracks virtual">
     <Virtualize Items="rows" Context="row" ItemSize="60">
-        <div class="track @(Player.Current?.Path == row.T.Path ? "now" : "")">
+        <div class="track @(Player.Current?.Path == row.T.Path ? "now" : "")" data-song="@row.T.Path">
             <button class="track-main" @onclick='() => Player.Play(list, row.I, "Songs")' aria-label="Play @row.T.Title by @row.T.Artist">
                 <Cover ArtKey="@(row.T.ArtKey)" Size="44" />
                 <span class="track-text"><span class="track-title">@row.T.Title</span><span class="track-sub"><span class="track-src" aria-hidden="true">@SourceLabel.Short(row.T.Source)</span>@row.T.Artist@if (row.T.Album.Length > 0) { <span class="ts-album"> · @row.T.Album</span> }@if (row.T.Year > 0) { <span class="ts-year"> · @row.T.Year</span> }</span><DownloadTag Session="Session" Artist="@row.T.Artist" Title="@row.T.Title" Track="row.T" /></span>

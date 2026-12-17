@@ -9,7 +9,7 @@
         var now = Player.Current?.Path == t.Path;
         var fmt = QuickFormats.Of(t);
         var picked = selected.Contains(idx);
-        <li class="track @(now ? "now" : "") @(picked ? "picked" : "") @(Owned ? "owned" : "")">
+        <li class="track @(now ? "now" : "") @(picked ? "picked" : "") @(Owned ? "owned" : "")" data-song="@(selecting ? null : t.Path)">
             @if (selecting)
             {
                 <button class="track-pick" aria-pressed="@(picked ? "true" : "false")" aria-label="Select @t.Title" @onclick="() => Pick(idx)" title="Select @t.Title"><Icon Name="@(picked ? "check" : "plus")" Size="18" /></button>

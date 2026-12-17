@@ -203,7 +203,7 @@ private fun ColumnScope.VolumeDialBody(app: App, c: SheetColours) {
 
 @Composable
 private fun DialEnd(label: String, on: Boolean, accent: Color, c: SheetColours, modifier: Modifier, onClick: () -> Unit) {
-    Box(modifier.height(48.dp).clip(RoundedCornerShape(14.dp)).background(if (on) accent else c.ink.copy(alpha = .10f))
+    Box(modifier.lively().height(48.dp).clip(RoundedCornerShape(14.dp)).background(if (on) accent else c.ink.copy(alpha = .10f))
         .clickable(onClick = onClick).semantics { role = Role.Button; contentDescription = label }, contentAlignment = Alignment.Center) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             GlyphIcon(Glyph.VOLUME, Modifier.size(18.dp), if (on) Color(0xFF1A120C) else c.ink)

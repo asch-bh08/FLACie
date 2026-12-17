@@ -488,7 +488,7 @@ private fun OtherVersions(t: Track, onClose: (Boolean) -> Unit) {
         Label("Other versions you have")
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             for (v in versions) Column(
-                Modifier.width(112.dp).clip(RoundedCornerShape(12.dp)).semantics(mergeDescendants = true) { role = Role.Button; contentDescription = "Play ${v.title}, ${v.album}" }
+                Modifier.lively().width(112.dp).clip(RoundedCornerShape(12.dp)).semantics(mergeDescendants = true) { role = Role.Button; contentDescription = "Play ${v.title}, ${v.album}" }
                     .clickable { app.player.play(listOf(v), 0, null, from = "recognise"); app.ui.requestNowPlaying(); onClose(true) }.padding(bottom = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
@@ -538,7 +538,7 @@ private fun Guesses(guesses: List<Pair<Int, Track>>, onPick: (Int) -> Unit, onAg
         val (sure, t) = g
         val cover = if (i == 0) 88.dp else 56.dp
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(Kit.rCard)).background(if (i == 0) Color(0x1CFFFFFF) else Color(0x0DFFFFFF))
+            Modifier.lively().fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(Kit.rCard)).background(if (i == 0) Color(0x1CFFFFFF) else Color(0x0DFFFFFF))
                 .semantics(mergeDescendants = true) { role = Role.Button; contentDescription = "Play ${t.title} by ${t.artist}, $sure% sure" }
                 .clickable { onPick(i) }.padding(10.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,

@@ -70,7 +70,7 @@ fun PopSegmented(labels: List<String>, picked: Int, accent: Color, ink: Color, m
         labels.forEachIndexed { i, l ->
             val on = i == picked
             Box(
-                Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(14.dp)).background(if (on) accent else Color.Transparent)
+                Modifier.weight(1f).lively().heightIn(min = 44.dp).clip(RoundedCornerShape(14.dp)).background(if (on) accent else Color.Transparent)
                     .semantics { role = Role.RadioButton; selected = on; contentDescription = l }.clickable { onPick(i) }.padding(horizontal = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {

@@ -105,7 +105,7 @@ fun AccountScreen() {
                     listOf("Songs" to st.songs, "Albums" to st.albums, "Artists" to st.artists, "Playlists" to st.playlists, "Liked songs" to st.favourites).chunked(3).forEach { row ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             row.forEach { (label, n) ->
-                                Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(Color(0x14FFFFFF)).clickable { goTo(label) }
+                                Column(Modifier.weight(1f).lively().clip(RoundedCornerShape(18.dp)).background(Color(0x14FFFFFF)).clickable { goTo(label) }
                                     .semantics { contentDescription = "$n $label" }.padding(horizontal = 14.dp, vertical = 14.dp)) {
                                     KitTxt("$n", KitStyle.TITLE, ipod = 30f, color = Color.White, maxLines = 1)
                                     KitTxt(label.uppercase(), KitStyle.SMALL, ipod = 10f, color = Color(0x99FFFFFF), maxLines = 1)
@@ -146,7 +146,7 @@ fun AccountScreen() {
                     Triple("Playlists", "${st.playlists} playlists, kept in sync with FLACie Web", { frameNav?.let { nav -> close(); nav.nowPlaying = false; nav.push(Screen.Lib(LibKind.PLAYLISTS)) }; Unit }),
                     Triple("Jam", "Listen together, in sync", { close(); ui.jamOpen = true }),
                 ).forEach { (name, detail, go) ->
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x14FFFFFF)).clickable { go() }.semantics { contentDescription = "Open $name" }.padding(horizontal = 16.dp, vertical = 12.dp),
+                    Row(Modifier.lively().fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x14FFFFFF)).clickable { go() }.semantics { contentDescription = "Open $name" }.padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(Modifier.weight(1f)) {
                             Body(name, weight = FontWeight.SemiBold, color = Color.White, maxLines = 1)

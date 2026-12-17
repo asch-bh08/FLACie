@@ -122,7 +122,7 @@ fun LinkImportBox(startWith: String? = null, showProgress: Boolean = true, repla
         }
         val ready = text.isNotBlank() && !busy
         Box(
-            Modifier.height(48.dp).clip(RoundedCornerShape(14.dp)).background(if (ready) sc.accent else sc.accent.copy(alpha = .35f))
+            Modifier.lively().height(48.dp).clip(RoundedCornerShape(14.dp)).background(if (ready) sc.accent else sc.accent.copy(alpha = .35f))
                 .semantics { contentDescription = "Import" }.clickable(enabled = ready) { go() }.padding(horizontal = 24.dp),
             contentAlignment = Alignment.Center,
         ) { KitTxt(if (busy) "Reading…" else "Import", KitStyle.BODY, ipod = 15f, color = if (ready) sc.accent.readableInk() else sc.onBg.copy(alpha = .5f), weight = FontWeight.Bold) }

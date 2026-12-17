@@ -116,7 +116,7 @@ fun IconAction(g: Glyph, label: String, onClick: () -> Unit, tint: Color = Local
     Box(
         Modifier.size(size).pressSpring(pressed, 0.82f).clip(CircleShape).background(if (focused || pressed) Color(0x33FFFFFF) else Color.Transparent).ringWhen(focused, CircleShape)
             .semanticsLabel(label).wheelTracked()
-            .then(if (onLongClick != null) Modifier.combinedClickable(interactionSource = src, indication = null, onLongClick = onLongClick, onClick = tick(onClick)) else Modifier.clickable(src, null, onClick = tick(onClick))),
+            .then(if (onLongClick != null) Modifier.lively().combinedClickable(interactionSource = src, indication = null, onLongClick = onLongClick, onClick = tick(onClick)) else Modifier.lively().clickable(src, null, onClick = tick(onClick))),
         contentAlignment = Alignment.Center,
     ) {
         // a glyph that changes bounces; a heart has its own pop and burst (GlyphIcon), so it is not bounced twice
@@ -218,12 +218,12 @@ private fun NavItem(t: Tab, selected: Boolean, modifier: Modifier, dockRoom: Boo
     val col = if (selected) sc.accent else Palette.dim
     // the chosen tab is ONE rounded square round its icon and its word together (owner, 30 Nov: "the whole thing with the text is one button", not a
     // pill behind the icon); it grows in (a spring, transform and alpha only) and the icon gives a small bounce as it is chosen
-    Box(modifier.wheelTracked().clickable(src, null, onClick = onClick).padding(horizontal = 2.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+    Box(modifier.lively().wheelTracked().clickable(src, null, onClick = onClick).padding(horizontal = 2.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
         val k = chosenAmount(selected, "tab")
         Box(Modifier.matchParentSize().graphicsLayer { scaleX = .85f + .15f * k; scaleY = .85f + .15f * k; alpha = k }.clip(RoundedCornerShape(14.dp)).background(sc.accent.copy(alpha = .16f)))
         Box(Modifier.matchParentSize().clip(RoundedCornerShape(14.dp)).background(if (focused && !selected) Color(0x22FFFFFF) else Color.Transparent).ringWhen(focused, RoundedCornerShape(14.dp)))
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            GlyphIcon(t.glyph, Modifier.size(24.dp).bumpOnChange(selected), col)
+            GlyphIcon(t.glyph, Modifier.size(24.dp).hopsOn(selected), col)
             // the word whole on every phone (owner, 30 Nov: "SETTI…", "LIBRA…" cut on a 320 dp phone): where a tab is under 76 dp the caps lose
             // their tracking and step down to 10 sp, so "SETTINGS" needs ~48 dp
             val narrow = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - (if (dockRoom) 72 else 0)) / shownTabs().size < 76
@@ -272,7 +272,7 @@ fun LibraryHome(nav: PlayerNav) {
             val lists = shownPlaylists(app)
             val nLists = lists.size + shownFolderPlaylists(app).size
             item(key = "pl-head") {
-                Row(Modifier.fillMaxWidth().entranceRise(since, 5).clickable { nav.push(Screen.Lib(LibKind.PLAYLISTS)) }.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.lively().fillMaxWidth().entranceRise(since, 5).clickable { nav.push(Screen.Lib(LibKind.PLAYLISTS)) }.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Section("Your playlists", Modifier.weight(1f))
                     SmallButton(if (nLists > 0) "All $nLists" else "New playlist", { nav.push(Screen.Lib(LibKind.PLAYLISTS)) })
                 }
@@ -283,7 +283,7 @@ fun LibraryHome(nav: PlayerNav) {
             }
             if (lists.isNotEmpty()) item(key = "pl-row") {
                 val by0 = lib.byPath()
-                androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                SideRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(lists.take(12).size) { i ->
                         val pl = lists[i]
                         val ts = remember(pl.id, pl.paths.size) { pl.paths.asSequence().take(6).mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }.toList() }
@@ -332,7 +332,7 @@ private fun LibTiles(since: Long, first: Int, tiles: List<LibTile>) {
         for ((r, row) in tiles.chunked(2).withIndex()) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             for ((c, t) in row.withIndex()) Row(
                 // at least a row tall, taller rather than cut ("Favou…", "120 pla…" on a 360 dp S22, owner 29 Nov); a narrow phone a smaller icon square
-                Modifier.weight(1f).entranceRise(since, first + r * 2 + c).heightIn(min = rowH).clip(shape).background(Kit.glassFill).border(1.dp, Kit.glassRim, shape)
+                Modifier.weight(1f).lively().entranceRise(since, first + r * 2 + c).heightIn(min = rowH).clip(shape).background(Kit.glassFill).border(1.dp, Kit.glassRim, shape)
                     .semantics { contentDescription = t.title; stateDescription = t.sub; role = androidx.compose.ui.semantics.Role.Button }.clickable(onClick = t.onClick)
                     .padding(horizontal = if (narrow) 10.dp else 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,

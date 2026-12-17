@@ -86,7 +86,7 @@ fun RemoteMiniPlayer(id: String) {
     val tone = Color(cols.tone); val main = Color(cols.main)
     val shape = RoundedCornerShape(18.dp)
     Box(
-        Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = if (short) 4.dp else 6.dp, bottom = if (short) 4.dp else 10.dp).height(if (short) 58.dp else 66.dp)
+        Modifier.lively().fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = if (short) 4.dp else 6.dp, bottom = if (short) 4.dp else 10.dp).height(if (short) 58.dp else 66.dp)
             .coverShadow(18.dp, 8.dp).clip(shape)
             .background(Brush.horizontalGradient(listOf(tone, Palette.surface))).border(1.dp, Color(cols.toneFg).copy(alpha = .14f), shape)
             .focusRing(shape)

@@ -189,7 +189,7 @@ fun TonePill(text: String, icon: Glyph?, colours: SleeveColours, onClick: () -> 
 fun IconMain(icon: Glyph, description: String, fill: Color, ink: Color, onClick: () -> Unit, modifier: Modifier = Modifier, iconSize: Dp = 26.dp) {
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(Kit.rButton)
     androidx.compose.foundation.layout.Box(
-        modifier.height(kitSizes().main).clip(shape).background(fill).focusRing(shape)
+        modifier.lively().height(kitSizes().main).clip(shape).background(fill).focusRing(shape)
             .semantics { contentDescription = description; role = androidx.compose.ui.semantics.Role.Button }.clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { GlyphIcon(icon, Modifier.size(iconSize), ink) }

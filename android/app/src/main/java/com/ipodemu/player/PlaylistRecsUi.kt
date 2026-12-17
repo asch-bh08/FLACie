@@ -82,7 +82,7 @@ fun PlaylistRecsSection(playlistId: String, songs: List<Track>, title: String) {
                 trailing = {
                     // a round outlined "+" (the Devices buttons), green once added
                     val ring = if (done) androidx.compose.ui.graphics.Color(0x8C4EE0A1) else sc.onBg.copy(alpha = .35f)
-                    Box(Modifier.size(40.dp).clip(CircleShape).then(if (glass) Modifier.border(1.dp, ring, CircleShape) else Modifier).clickable(enabled = !done) {
+                    Box(Modifier.lively().size(40.dp).clip(CircleShape).then(if (glass) Modifier.border(1.dp, ring, CircleShape) else Modifier).clickable(enabled = !done) {
                         if (PlaylistRecs.add(ud, playlistId, t)) {
                             ticked.add(t.path)
                             app.ui.say("Added “${t.title}” to $title")

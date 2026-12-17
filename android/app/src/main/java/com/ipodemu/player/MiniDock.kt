@@ -111,7 +111,7 @@ private fun DockCoverFace(snap: PlayerSnap, t: com.ipodemu.library.Track, nav: P
     val here = rememberSpot()
     Box(Modifier.width(72.dp).fillMaxSize(), contentAlignment = Alignment.Center) {
         Box(
-            Modifier.offset(y = (-16).dp).size(58.dp).spot(here)
+            Modifier.offset(y = (-16).dp).lively().size(58.dp).spot(here)
                 .graphicsLayer {
                     translationX = dx.value; translationY = dy.value.coerceAtMost(0f)
                     rotationZ = dx.value / density / 4f
@@ -234,8 +234,17 @@ fun NowChip(snap: PlayerSnap, nav: PlayerNav?, modifier: Modifier = Modifier) {
     val frac = if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
     // Now Playing grows out of the chip too (owner, 13 Dec, motion pick 1B)
     val here = rememberSpot()
-    // only tapped or held: Now Playing pulled down is what brings the bar back (owner, 16 Dec: "Only tap the chip"; it was the chip that was pulled)
-    androidx.compose.foundation.layout.BoxWithConstraints(modifier.height(40.dp)
+    // tapped or held; pulled, it comes along with the finger, and let go a third of the way down (or flung) it is the bar again (owner, 17 Dec, 1x3: "why cant
+    // i drag the chip back to the bottom"; the web's motion.js). Sooner than that it springs back up
+    val drag = Modifier.graphicsLayer { alpha = if (ChipPull.from != null && nav != null) 0f else 1f }.pointerInput(Unit) {
+        val moves = ArrayDeque<Pair<Long, Float>>()
+        detectDragGestures(onDragStart = { moves.clear(); here.rect()?.let { ChipPull.start(it) } }, onDragCancel = { ChipPull.let(false) {} }, onDragEnd = {
+            val down = LivelyRules.chipLands(LivelyRules.chipDrag(ChipPull.by.y, ChipPull.way), LivelyRules.throwSpeed(moves, android.os.SystemClock.uptimeMillis()))
+            if (down) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            ChipPull.let(down) { app.ui.tuckMini(false) }
+        }) { ch, d -> ch.consume(); ChipPull.by += d; moves.addLast(ch.uptimeMillis to ChipPull.by.y); if (moves.size > 30) moves.removeFirst() }
+    }
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.then(drag).lively().height(40.dp)
         .spot(here).clip(RoundedCornerShape(20.dp))
         .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(tone, Palette.surface)))
         .drawWithContent { drawContent(); drawRoundRect(main, cornerRadius = androidx.compose.ui.geometry.CornerRadius(20.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx())) }
@@ -268,6 +277,46 @@ fun NowChip(snap: PlayerSnap, nav: PlayerNav?, modifier: Modifier = Modifier) {
         }
     }
 }
+
+/** The chip being pulled down the page towards where the bar lives. A copy of it is what moves, over everything ([ChipPullLayer]): its header would cut it off. */
+internal object ChipPull {
+    /** Where the chip sits, while it is pulled. */
+    var from by mutableStateOf<androidx.compose.ui.geometry.Rect?>(null); private set
+    var by by mutableStateOf(androidx.compose.ui.geometry.Offset.Zero)
+    /** Let go: true on its way to being the bar, false on its way home, null still held. */
+    var lands by mutableStateOf<Boolean?>(null); private set
+    internal var then: () -> Unit = {}
+    fun start(r: androidx.compose.ui.geometry.Rect) { from = r; by = androidx.compose.ui.geometry.Offset.Zero; lands = null }
+    fun let(down: Boolean, then: () -> Unit) { if (from == null) return; this.then = then; lands = down }
+    fun end() { from = null; lands = null }
+    /** From the chip's place down to the bar's, in px. */
+    val way: Float get() = ((Lively.foot - (from?.top ?: 0f)) * .9f).coerceAtLeast(200f)
+}
+
+/** The copy of the chip under the finger: it grows as it nears the foot; let go there it spreads into the bar, sooner it springs back up. */
+@Composable
+internal fun ChipPullLayer(snap: PlayerSnap) = OverPage(ChipPull.from != null) { ChipPull.from?.let { PulledChip(it, snap) } }
+
+@Composable
+private fun PulledChip(r: androidx.compose.ui.geometry.Rect, snap: PlayerSnap) {
+    val d = androidx.compose.ui.platform.LocalDensity.current
+    val end = remember(r) { Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(r, ChipPull.lands) {
+        val down = ChipPull.lands ?: return@LaunchedEffect
+        if (Tweaks.motion) { if (down) end.animateTo(1f, tween(260)) else end.animateTo(1f, spring(.62f, 380f)) }
+        if (down) ChipPull.then(); ChipPull.end()
+    }
+    Box(Modifier.size(with(d) { r.width.toDp() }, with(d) { r.height.toDp() }).graphicsLayer {
+        val by = ChipPull.by; val k = end.value; val grown = 1f + LivelyRules.chipDrag(by.y, ChipPull.way) * .25f
+        if (ChipPull.lands == true) {
+            // into the middle of the foot, spreading to the bar's width as it goes
+            val x = (ChipPullTarget.width - r.width) / 2 - r.left
+            translationX = r.left + by.x + (x - by.x) * k; translationY = r.top + by.y + (ChipPull.way / .9f - r.height - by.y) * k
+            scaleX = grown + (ChipPullTarget.width * .92f / r.width - grown) * k; scaleY = grown + .35f * k; alpha = 1f - k * .6f
+        } else { translationX = r.left + by.x * (1f - k); translationY = r.top + by.y * (1f - k); val s = grown + (1f - grown) * k; scaleX = s; scaleY = s }
+    }) { NowChip(snap, null, Modifier.fillMaxSize()) }
+}
+internal object ChipPullTarget { @Volatile var width = 1f }
 
 /** The header's chip, telling the pinned one whether it is on screen (scrolled off the top, or gone with its page: the pinned one shows). */
 @Composable

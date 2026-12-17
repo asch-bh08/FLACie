@@ -283,7 +283,7 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
                 // the first few times: say that the pages and the buttons below are there (owner, 1 Nov: his dad never knew about lyrics or swiping)
                 var tip by remember { mutableStateOf(app.prefs.playerTips < 3).also { if (it.value) app.prefs.playerTips = app.prefs.playerTips + 1 } }
                 if (tip && pane == "art" && fit.tip) Row(
-                    Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Glass).clickable { tip = false; app.prefs.playerTips = 3 }
+                    Modifier.lively().padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Glass).clickable { tip = false; app.prefs.playerTips = 3 }
                         .padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
                 ) {
                     SText("Swipe sideways for Lyrics, Info and Up next, or tap the buttons below", Modifier.weight(1f), size = 12.5f, color = Ink, maxLines = 2)
@@ -535,7 +535,7 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
 private fun GlassButton(label: String, onClick: () -> Unit, size: Dp = 44.dp, content: @Composable () -> Unit) {
     val shape = RoundedCornerShape(Kit.rButtonSmall)
     Box(
-        Modifier.size(size).clip(shape).background(Glass).focusRing(shape)
+        Modifier.lively().size(size).clip(shape).background(Glass).focusRing(shape)
             .semantics { contentDescription = label; role = Role.Button }.clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { content() }
@@ -591,7 +591,7 @@ private fun SleeveTopBar(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePa
         // a running sleep timer stays in sight: Options alone would hide it
         if (sleepLeft != null) SleepChip(sleepLeft) { nav.sheet = sleepSheet(app) }
         // the speed is shown when it is not normal, for the same reason
-        if (snap.speed != 1f) SText(com.ipodemu.playback.SpeedPolicy.label(snap.speed), Modifier.padding(end = 8.dp).clickable { nav.sheet = speedSheet(app) }, size = 13f, weight = FontWeight.Bold, color = p.main.value)
+        if (snap.speed != 1f) SText(com.ipodemu.playback.SpeedPolicy.label(snap.speed), Modifier.lively().padding(end = 8.dp).clickable { nav.sheet = speedSheet(app) }, size = 13f, weight = FontWeight.Bold, color = p.main.value)
         // the DJ and the mic, back up here and bigger than before b122 (owner, 8 Nov): white when off, the cover's colour when on
         snap.dj?.let { dj ->
             DjPlainButton(dj, { nav.sheet = djPanelSheet(app, nav) }, { openDjSettings(nav) }, p.main.value, big, glass = true)
@@ -644,7 +644,7 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
             // artist is here (the format is in Song info, the download in More)
             @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SText(t.artist.ifEmpty { "Unknown Artist" }, Modifier.align(Alignment.CenterVertically).clickable(enabled = t.artist.isNotEmpty()) {
+                SText(t.artist.ifEmpty { "Unknown Artist" }, Modifier.align(Alignment.CenterVertically).lively().clickable(enabled = t.artist.isNotEmpty()) {
                     nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ARTIST, t.albumArtist.ifEmpty { t.artist }))
                 }, size = 15.5f, weight = FontWeight.Bold)
                 // on a wide screen (the Fold open, a tablet) they sit on the artist's own line and cost no height: always shown there (owner, 3 Dec:
@@ -676,7 +676,7 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
         if (liveStation != null) LiveHeart(liveStation, app.player.onAir?.takeIf { app.player.onAirPath == t.path }, p.toneFg.value, p.main.value,
             Modifier.clip(heartShape).drawBehind { drawRect(p.tone.value) })
         else if (!live) Box(
-            Modifier.size(Kit.sizes(false).icon).clip(heartShape).drawBehind { drawRect(p.tone.value) }.focusRing(heartShape)
+            Modifier.lively(sparks = true).size(Kit.sizes(false).icon).clip(heartShape).drawBehind { drawRect(p.tone.value) }.focusRing(heartShape)
                 .semantics { contentDescription = if (fav) "Remove from liked songs" else "Add to liked songs"; role = Role.Button }.clickable { app.userData.toggleFavorite(t) },
             contentAlignment = Alignment.Center,
         ) { GlyphIcon(if (fav) Glyph.HEART_FILLED else Glyph.HEART, Modifier.size(24.dp), if (fav) p.main.value else p.toneFg.value) }
@@ -769,7 +769,7 @@ private fun SleeveTimeRow(snap: PlayerSnap, p: SleevePalette, modifier: Modifier
 private fun SleeveToggle(g: Glyph, label: String, on: Boolean, p: SleevePalette, onClick: () -> Unit) {
     val shape = RoundedCornerShape(Kit.rButtonSmall)
     Box(
-        Modifier.size(NowPlayingFit.ROUND.dp).clip(shape).drawBehind { drawRect(if (on) p.main.value.copy(alpha = .22f) else Glass) }.focusRing(shape)
+        Modifier.lively().size(NowPlayingFit.ROUND.dp).clip(shape).drawBehind { drawRect(if (on) p.main.value.copy(alpha = .22f) else Glass) }.focusRing(shape)
             .semantics { contentDescription = label; role = Role.Button }.clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { GlyphIcon(g, Modifier.size(22.dp), if (on) p.main.value else InkDim) }
@@ -780,7 +780,7 @@ private fun SleeveToggle(g: Glyph, label: String, on: Boolean, p: SleevePalette,
 private fun SleeveToggleFill(g: Glyph, label: String, on: Boolean, p: SleevePalette, h: Float, icon: Dp = 22.dp, onClick: () -> Unit) {
     val shape = RoundedCornerShape(KitTokens.rToggle)
     Box(
-        Modifier.fillMaxWidth().height(h.dp).clip(shape).drawBehind { drawRect(if (on) p.main.value.copy(alpha = KitTokens.ON_TINT) else Glass) }.focusRing(shape)
+        Modifier.lively().fillMaxWidth().height(h.dp).clip(shape).drawBehind { drawRect(if (on) p.main.value.copy(alpha = KitTokens.ON_TINT) else Glass) }.focusRing(shape)
             .semantics { contentDescription = label; role = Role.Button; stateDescription = if (on) "On" else "Off" }.clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { GlyphIcon(g, Modifier.size(icon), if (on) p.main.value else InkDim) }
@@ -792,7 +792,7 @@ private fun SleeveToggleFill(g: Glyph, label: String, on: Boolean, p: SleevePale
 private fun DjPlainButton(on: Boolean, onClick: () -> Unit, onLong: () -> Unit, accent: Color, size: Dp, glass: Boolean = false) {
     val shape = RoundedCornerShape(Kit.rButtonSmall)
     Box(
-        Modifier.size(size).clip(shape).background(if (glass) Glass else Color.Transparent).focusRing(shape)
+        Modifier.lively().size(size).clip(shape).background(if (glass) Glass else Color.Transparent).focusRing(shape)
             .semantics { contentDescription = djLabel(on); role = Role.Button; stateDescription = if (on) "On" else "Off" }
             .combinedClickable(onClick = onClick, onLongClick = onLong),
         contentAlignment = Alignment.Center,
@@ -809,7 +809,7 @@ private fun SleevePillButton(g: Glyph, label: String, p: SleevePalette, k: Float
     val w = sized?.skipW?.value ?: if (big) NowPlayingFit.PILL_W else NowPlayingFit.PILL_W_TIGHT
     val h = sized?.skipH?.value ?: if (big) NowPlayingFit.PILL_H else NowPlayingFit.PILL_H_TIGHT
     Box(
-        (if (fill) Modifier.fillMaxWidth().height(h.dp * k) else Modifier.size(w.dp * k, h.dp * k)).graphicsLayer { val s = if (pressed) .95f else 1f; scaleX = s; scaleY = s }
+        (if (fill) Modifier.fillMaxWidth().height(h.dp * k) else Modifier.size(w.dp * k, h.dp * k)).lively()
             .clip(shape).drawBehind { drawRect(p.tone.value) }.focusRing(shape)
             .semantics { contentDescription = label; role = Role.Button }.clickable(src, null, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -836,7 +836,7 @@ private fun SleeveFrame(snap: PlayerSnap, t: Track, p: SleevePalette, side: Dp, 
         snap.breakOn?.let { CoverBreak(it, snap.breakEnding, true, foot) { app.player.backToRadio() } } ?: snap.advertsOn?.let { CoverBreak(it, false, false, foot) { app.player.askCover() } }
         // where Listen picked the song up: said in words on the cover's foot (no height of its own, so nothing below moves); a press goes back there
         if (carried != null && snap.breakOn == null) Row(
-            Modifier.align(Alignment.BottomCenter).padding(bottom = (if (compact) NowPlayingFit.COMPACT_BAND.dp else NowPlayingFit.normalBand(side.value).dp) + 12.dp)
+            Modifier.align(Alignment.BottomCenter).lively().padding(bottom = (if (compact) NowPlayingFit.COMPACT_BAND.dp else NowPlayingFit.normalBand(side.value).dp) + 12.dp)
                 .clip(RoundedCornerShape(10.dp)).background(Color(0xCC000000)).clickable(onClickLabel = "Go back there") { app.player.seekTo(carried) }
                 .heightIn(min = 40.dp).padding(horizontal = 12.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -998,7 +998,7 @@ private fun SleevePlay(playing: Boolean, p: SleevePalette, k: Float = 1f, big: B
     val w = sized?.playW?.value ?: if (big) NowPlayingFit.PLAY_W else NowPlayingFit.PLAY_W_TIGHT
     val h = sized?.playH?.value ?: if (big) NowPlayingFit.PLAY_H else NowPlayingFit.PLAY_H_TIGHT
     Box(
-        (if (fill) Modifier.fillMaxWidth().height(h.dp * k) else Modifier.size(w.dp * k, h.dp * k)).graphicsLayer { val s = if (pressed) .95f else 1f; scaleX = s; scaleY = s }
+        (if (fill) Modifier.fillMaxWidth().height(h.dp * k) else Modifier.size(w.dp * k, h.dp * k)).lively(sparks = true)
             .clip(shape).drawBehind { drawRect(p.main.value) }
             // the ring only for a keyboard or remote: the player hands focus to play when it opens, and a finger should not see that
             .then(if (focused && keys) Modifier.border(3.dp, Ink, shape) else Modifier)
@@ -1026,7 +1026,7 @@ private fun SleeveTime(pos: State<Long>, dur: State<Long>, scrub: State<Float>) 
     // a tap on the time goes back to the start of the song, however near the end (owner, 3 Dec: "hard to go back to the beginning without pressing
     // skip back"); 48 dp tall to hit
     val app = LocalApp.current
-    SText(text, Modifier.padding(top = 2.dp).clip(RoundedCornerShape(10.dp)).clickable { app.player.seekTo(0L) }
+    SText(text, Modifier.lively().padding(top = 2.dp).clip(RoundedCornerShape(10.dp)).clickable { app.player.seekTo(0L) }
         .semantics { contentDescription = "Back to the start of the song"; role = androidx.compose.ui.semantics.Role.Button }.heightIn(min = 40.dp).padding(horizontal = 12.dp, vertical = 8.dp),
         family = SleeveFonts.mono, size = 15f, weight = FontWeight.Medium, align = TextAlign.Center)
 }
@@ -1168,7 +1168,7 @@ internal fun shareSongs(ctx: android.content.Context, kind: String, name: String
 private fun SleeveOutline(label: String, on: Boolean, glyph: Glyph? = null, onClick: () -> Unit) {
     val shape = RoundedCornerShape(Kit.rButtonSmall)
     Box(
-        Modifier.height(48.dp).then(if (glyph != null) Modifier.width(48.dp) else Modifier).clip(shape)
+        Modifier.lively().height(48.dp).then(if (glyph != null) Modifier.width(48.dp) else Modifier).clip(shape)
             .background(if (on) Ink else Color.Transparent).border(1.dp, if (on) Ink else Line, shape).focusRing(shape)
             .semantics { contentDescription = label; role = Role.Button }.clickable(onClick = onClick)
             .padding(horizontal = if (glyph != null) 0.dp else 16.dp),
@@ -1191,7 +1191,7 @@ private fun PageTabs(current: String, p: SleevePalette, onTab: (String) -> Unit)
         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
             for ((id, label) in NowPlayingPages.TABS) if (id != "art") SleeveTab(label, NowPlayingPages.selected(id, current), p) { onTab(id) }
         }
-        Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).semantics { contentDescription = "Back to the cover"; role = Role.Button }.clickable { onTab("art") },
+        Box(Modifier.lively().size(44.dp).clip(RoundedCornerShape(12.dp)).semantics { contentDescription = "Back to the cover"; role = Role.Button }.clickable { onTab("art") },
             contentAlignment = Alignment.Center) { GlyphIcon(Glyph.DOWN, Modifier.size(22.dp), Ink) }
     }
 }
@@ -1202,7 +1202,7 @@ private fun SleeveTab(label: String, on: Boolean, p: SleevePalette, onClick: () 
     val grow by animateFloatAsState(if (on) 1f else 0f, if (still) tween(150) else tween(260, easing = androidx.compose.animation.core.CubicBezierEasing(.2f, .8f, .2f, 1f)), label = "tab")
     val shape = RoundedCornerShape(12.dp)
     Box(
-        Modifier.height(48.dp).clip(shape).focusRing(shape)
+        Modifier.lively().height(48.dp).clip(shape).focusRing(shape)
             .clickable(onClick = onClick).semantics(mergeDescendants = true) { role = Role.Tab; selected = on }
             // the line under the open tab, drawn on the tab itself: a filling child had no width inside the scrolling row (12 Dec)
             .drawBehind {
@@ -1353,7 +1353,7 @@ private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
                         AnnotatedString(text),
                         Modifier.fillMaxWidth().heightIn(min = 48.dp)
                             .then(if (soft > .05f && android.os.Build.VERSION.SDK_INT >= 31) Modifier.blur(soft.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded) else Modifier)
-                            .then(if (l.synced && !live) Modifier.clickable(onClickLabel = "Play from this line") { app.player.seekTo(line.timeMs) } else Modifier)
+                            .then(if (l.synced && !live) Modifier.lively().clickable(onClickLabel = "Play from this line") { app.player.seekTo(line.timeMs) } else Modifier)
                             .semantics { if (cur) stateDescription = "Now singing" }
                             .padding(vertical = 8.dp),
                         // kept under 40 / 32 sp as drawn at big text, so a line is more than eight letters (LyricsFit)
@@ -1525,7 +1525,7 @@ internal fun SleeveLyricsGround(t: Track, p: SleevePalette, playing: Boolean, mo
 @Composable
 private fun LyricsSyncButton(word: String, description: String, onClick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
-    Box(Modifier.heightIn(min = 44.dp).clip(shape).background(Ink.copy(alpha = .10f)).focusRing(shape)
+    Box(Modifier.lively().heightIn(min = 44.dp).clip(shape).background(Ink.copy(alpha = .10f)).focusRing(shape)
         .semantics { contentDescription = "$word. $description"; role = Role.Button }.clickable(onClick = onClick).padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center) { KitTxt(word, KitStyle.SMALL, ipod = 12f, color = Ink) }
 }
@@ -1652,7 +1652,7 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
             ) {
                 // the handle: drag the sheet down to close it
                 Box(
-                    Modifier.fillMaxWidth().height(28.dp)
+                    Modifier.lively().fillMaxWidth().height(28.dp)
                         .semantics { contentDescription = "Close"; role = Role.Button }
                         .clickable(onClick = onDismiss)
                         .pointerInput(Unit) {
@@ -1698,7 +1698,7 @@ private fun MoreTile(label: String, g: Glyph, p: SleevePalette, on: Boolean, mod
     val pressed by src.collectIsPressedAsState()
     val s by animateFloatAsState(if (pressed) .94f else 1f, androidx.compose.animation.core.spring(.6f, 600f), label = "tile")
     Column(
-        modifier.heightIn(min = 60.dp).graphicsLayer { scaleX = s; scaleY = s }.clip(RoundedCornerShape(18.dp))
+        modifier.lively().heightIn(min = 60.dp).graphicsLayer { scaleX = s; scaleY = s }.clip(RoundedCornerShape(18.dp))
             .drawBehind { drawRect(if (on) p.main.value else p.tone.value) }
             .semantics(mergeDescendants = true) { role = Role.Button; contentDescription = label; if (g == Glyph.HEART || g == Glyph.HEART_FILLED) stateDescription = if (on) "On" else "Off" }
             .clickable(src, null, onClick = onClick).padding(8.dp),
@@ -1721,7 +1721,7 @@ private fun MoreGroup(name: String, rows: List<MoreRow>, rise: SheetRise, at: In
     val valueMax = SheetFit.valueMax(minOf(cfg.screenWidthDp, 640).toFloat(), cfg.fontScale).dp
     rows.forEachIndexed { i, r ->
         Row(
-            rise.row(at + i).cascadeIn(at + i + 2, Unit).fillMaxWidth().heightIn(min = 56.dp).semantics(mergeDescendants = true) { role = Role.Button }.clickable(onClick = r.onClick).padding(horizontal = 24.dp, vertical = 8.dp),
+            rise.row(at + i).cascadeIn(at + i + 2, Unit).lively().fillMaxWidth().heightIn(min = 56.dp).semantics(mergeDescendants = true) { role = Role.Button }.clickable(onClick = r.onClick).padding(horizontal = 24.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { r.icon(Ink) }
@@ -1891,7 +1891,7 @@ private fun RemotePlayHere(p: SleevePalette, onClick: () -> Unit) {
     val shape = RoundedCornerShape(18.dp)
     val fg = Color(DesignColour.readableOn(p.main.value.toArgb()))
     Row(
-        Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(58.dp).clip(shape).drawBehind { drawRect(p.main.value) }.focusRing(shape)
+        Modifier.lively().padding(horizontal = 16.dp).fillMaxWidth().height(58.dp).clip(shape).drawBehind { drawRect(p.main.value) }.focusRing(shape)
             .semantics(mergeDescendants = true) { role = Role.Button }.clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
     ) {
@@ -1939,7 +1939,7 @@ private fun SleeveRepeatLine(t: Track) {
 private fun SleeveUpNextPeek(next: Track, p: SleevePalette, slim: Boolean = false, onOpen: () -> Unit) {
     // [slim]: one line, about 32 dp, for the smaller gap a shorter phone has (an S22): no cover, "UP NEXT" and the song side by side
     if (slim) {
-        Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Ink.copy(alpha = .07f))
+        Row(Modifier.lively().padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Ink.copy(alpha = .07f))
             .clickable(onClick = onOpen).padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
             SText("UP NEXT", size = 10.5f, color = Ink.copy(alpha = .6f), maxLines = 1)
             SText("${next.title} · ${next.artist}", Modifier.weight(1f).padding(horizontal = 12.dp), size = 13.5f, color = Ink, maxLines = 1)
@@ -1948,7 +1948,7 @@ private fun SleeveUpNextPeek(next: Track, p: SleevePalette, slim: Boolean = fals
         return
     }
     // slim (about 52 dp) so it fits the room a tall phone has under the controls
-    Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Ink.copy(alpha = .07f))
+    Row(Modifier.lively().padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Ink.copy(alpha = .07f))
         .clickable(onClick = onOpen).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         ArtImage(next.artKey, Modifier.size(36.dp), corner = 7.dp, thumb = true)
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {

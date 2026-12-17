@@ -74,7 +74,7 @@ fun MiniPlayer(snap: PlayerSnap, nav: PlayerNav) {
     // Now Playing grows out of this bar (owner, 13 Dec, motion pick 1B)
     val here = rememberSpot()
     Box(
-        Modifier.fillMaxWidth().navigationBarsPadding().height(fit.height.dp).spot(here).spot(nav.npBar)
+        Modifier.lively().fillMaxWidth().navigationBarsPadding().height(fit.height.dp).spot(here).spot(nav.npBar)
             .background(Brush.verticalGradient(listOf(Color(0x40FFFFFF), Color(0x1AFFFFFF))))
             .trackSwipe({ app.player.prev() }, { app.player.next() })
             .clickable { nav.openNowPlayingFrom(here) }
@@ -117,7 +117,7 @@ fun NowPlayingCard(snap: PlayerSnap, nav: PlayerNav, onShuffleAll: () -> Unit) {
     val dur = app.player.durationMs
     val frac = if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
     Box(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp).spot(here).clip(shape)
+        Modifier.lively().fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp).spot(here).clip(shape)
             .background(Brush.verticalGradient(listOf(Color(0x40FFFFFF), Color(0x1AFFFFFF))))
             .border(1.dp, sc.cardBorder, shape)
             // Now Playing grows out of this card (pick 1B)
@@ -431,7 +431,7 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
     // Now Playing grows out of this bar (owner, 13 Dec, motion pick 1B)
     val here = rememberSpot()
     Box(
-        Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = if (short) 4.dp else 6.dp, bottom = if (short) 4.dp else 10.dp).height(fit.height.dp).spot(here).spot(nav.npBar)
+        Modifier.lively().fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = if (short) 4.dp else 6.dp, bottom = if (short) 4.dp else 10.dp).height(fit.height.dp).spot(here).spot(nav.npBar)
             .graphicsLayer {
                 translationX = swipeX.value
                 val f = (kotlin.math.abs(swipeX.value) / barW).coerceIn(0f, 1f)

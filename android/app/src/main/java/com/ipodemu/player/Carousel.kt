@@ -124,7 +124,7 @@ fun CoverCarousel(items: List<CarouselItem>, label: String, right: Boolean = fal
                     val front = i == chosen
                     val fade = (1f - (kotlin.math.abs(a) - 50f).coerceAtLeast(0f) / 30f).coerceIn(0f, 1f)
                     Box(
-                        Modifier.offset(x, y).size(coverD).graphicsLayer { val k = if (front) 1.15f else 1f; scaleX = k; scaleY = k; alpha = fade }
+                        Modifier.offset(x, y).lively().size(coverD).graphicsLayer { val k = if (front) 1.15f else 1f; scaleX = k; scaleY = k; alpha = fade }
                             .clip(CircleShape).background(sc.card)
                             .then(if (front) Modifier.border(2.dp, sc.accent, CircleShape) else Modifier)
                             .clickable { if (front) item.play() else bring(i) }
@@ -141,7 +141,7 @@ fun CoverCarousel(items: List<CarouselItem>, label: String, right: Boolean = fal
             }
             // the display beside the half circle: the chosen cover big, its words over its foot, Play
             Box(
-                Modifier.align(if (right) Alignment.CenterStart else Alignment.CenterEnd).padding(horizontal = w * .04f).size(displayD).clip(CircleShape).background(sc.card)
+                Modifier.align(if (right) Alignment.CenterStart else Alignment.CenterEnd).lively().padding(horizontal = w * .04f).size(displayD).clip(CircleShape).background(sc.card)
                     .clickable { cur.play() }.semantics { contentDescription = "Play ${cur.title}" },
             ) {
                 ArtImage(cur.artKey, Modifier.size(displayD), circle = true)
@@ -166,6 +166,6 @@ fun CoverCarousel(items: List<CarouselItem>, label: String, right: Boolean = fal
 @Composable
 fun AccentPlay(label: String, onClick: () -> Unit) {
     val sc = LocalScheme.current
-    Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(sc.accent).clickable(onClick = rememberTick()(onClick)).semantics { contentDescription = label },
+    Box(Modifier.lively(sparks = true).size(48.dp).clip(RoundedCornerShape(14.dp)).background(sc.accent).clickable(onClick = rememberTick()(onClick)).semantics { contentDescription = label },
         contentAlignment = Alignment.Center) { GlyphIcon(Glyph.PLAY, Modifier.size(22.dp), sc.accent.readableInk()) }
 }

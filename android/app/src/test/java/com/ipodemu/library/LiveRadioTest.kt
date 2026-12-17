@@ -127,6 +127,17 @@ class LiveRadioTest {
         assertEquals("a1", LiveRadio.idOf("https://web.example/api/radio/live/a1/now"))
     }
 
+    // owner, 17 Dec (2a2): "fix the cover not showing here": a song with no cover found, and a station with no logo, were an empty box
+    @Test fun a_station_always_has_something_to_stand_in_for_a_cover() {
+        val st = LiveRadio.parse(json)[0]
+        val on = LiveRadio.asTrack(st, "https://web.example"); val song = LiveRadio.withStandIn(LiveRadio.display(on, LiveRadio.OnAir("Nobody", "Unheard of")), on)
+        assertEquals("Capital London", LiveRadio.standIn(song.artKey)!!.name); assertEquals(st.favicon, LiveRadio.standIn(song.artKey)!!.logo)
+        val bare = LiveRadio.withStandIn(LiveRadio.asTrack(st.copy(favicon = ""), "https://web.example"))
+        assertEquals("Capital London", LiveRadio.standIn(bare.artKey)!!.name); assertEquals("", LiveRadio.standIn(bare.artKey)!!.logo)
+        assertEquals("a song of your own is left alone", null, LiveRadio.standIn("jfabc"))
+        val mine = LiveRadio.asTrack(st).copy(album = "A", durationMs = 1000L); assertEquals(mine, LiveRadio.withStandIn(mine))
+    }
+
     @Test fun the_song_on_air_shows_as_the_track() {
         val t = LiveRadio.asTrack(LiveRadio.parse(json)[0], "https://web.example")
         val d = LiveRadio.display(t, LiveRadio.OnAir("Madonna", "Angel"))

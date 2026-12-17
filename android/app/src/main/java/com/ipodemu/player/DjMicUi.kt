@@ -230,7 +230,7 @@ fun DjMicButton(size: Dp = 44.dp, tint: Color = Color.White, glass: Color = Colo
     val visual = Modifier.size(size).scale(pulse).clip(CircleShape).background(if (lit2) lit.copy(alpha = .35f) else glass)
         .then(if (lit2) Modifier.border(2.dp, lit, CircleShape) else Modifier).focusRing(CircleShape)
     val action = Modifier
-        .semantics {
+        .lively().semantics {
             contentDescription = when (state) { MicState.LISTENING -> "Listening. Press to stop"; MicState.THINKING -> "Working. Press to cancel"; else -> if (conversing) "Talking with the DJ. Press to stop" else "Talk to the DJ" }
             role = Role.Button; stateDescription = state.name.lowercase()
         }

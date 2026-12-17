@@ -46,6 +46,12 @@ object DownloadLogView {
         }
     }
 
+    /** How far a running download has come, 0 to 1, for its cover filling with colour (the web's Come): its own percentage when it says one, else by what it is doing. */
+    fun share(message: String): Float {
+        percent.find(message)?.let { p -> return .25f + .6f * (p.value.filter(Char::isDigit).toIntOrNull() ?: 0).coerceIn(0, 100) / 100f }
+        return when (runningMessage(message, admin = false)) { "Adding it to your library" -> .85f; "Downloading" -> .6f; else -> .25f }
+    }
+
     /** The source chip, each source's story, the source being tried and where the file went: admins only. */
     fun showsSources(admin: Boolean) = admin
 }

@@ -246,7 +246,7 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
                 head("make-h", "Make a mix")
                 item("make") {
                     val q = find.trim()
-                    Row(Modifier.fillMaxWidth().clickable { nav.push(Screen.RadioStation(q)) }.semantics { contentDescription = "$q Radio" }, horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.lively().fillMaxWidth().clickable { nav.push(Screen.RadioStation(q)) }.semantics { contentDescription = "$q Radio" }, horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         RadioCover("$q Radio", Modifier.size(96.dp), covers = rememberStationCovers(q))
                         Column(Modifier.weight(1f)) {
                             KitTxt("$q Radio", KitStyle.BODY, ipod = 15f, weight = FontWeight.Bold, maxLines = 2)
@@ -315,7 +315,7 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
                     for ((q, name, why) in pair) {
                         var pressed by remember { mutableStateOf(false) }
                         val sc2 by animateFloatAsState(if (pressed) .94f else 1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy), label = "tile")
-                        Column(Modifier.weight(1f).graphicsLayer { scaleX = sc2; scaleY = sc2 }
+                        Column(Modifier.weight(1f).lively().graphicsLayer { scaleX = sc2; scaleY = sc2 }
                             .semantics { contentDescription = name }.clickable { pressed = true; nav.push(Screen.RadioStation(q)) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             RadioCover(name, Modifier.fillMaxWidth(), covers = rememberStationCovers(q))
                             KitTxt(name, KitStyle.BODY, ipod = 14f, weight = FontWeight.Bold, maxLines = 2)
@@ -353,7 +353,7 @@ fun RadioScreen(nav: PlayerNav, snap: PlayerSnap) {
 internal fun PopularStationCard(st: LiveRadio.Station, snap: PlayerSnap, modifier: Modifier, onPlay: () -> Unit) {
     val sc = LocalScheme.current
     val on = snap.track?.let { LiveRadio.isLive(it) && (LiveRadio.idOf(it.path) == st.id || it.path == st.url) } == true
-    Column(modifier.semantics { contentDescription = "Play ${st.name}" }.clickable { onPlay() }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier.lively().semantics { contentDescription = "Play ${st.name}" }.clickable { onPlay() }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp))
             .background(Brush.radialGradient(listOf(Color.hsl(radioHue(st.name), .7f, .5f), Color.hsl(radioHue(st.name), .5f, .14f)))), contentAlignment = Alignment.Center) {
             RText(st.name.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "", color = Color.White.copy(alpha = .6f), size = 48f, weight = FontWeight.ExtraBold)
@@ -371,7 +371,7 @@ private fun LiveStationRow(st: LiveRadio.Station, snap: PlayerSnap, onPlay: () -
     val sc = LocalScheme.current
     // the station playing, whether it plays through the server or from its own address
     val on = snap.track?.let { LiveRadio.isLive(it) && (LiveRadio.idOf(it.path) == st.id || it.path == st.url) } == true
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) sc.accent.copy(alpha = .16f) else Color.Transparent)
+    Row(Modifier.lively().fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) sc.accent.copy(alpha = .16f) else Color.Transparent)
         .semantics { contentDescription = "Play ${st.name}" }.clickable { onPlay() }.padding(start = 8.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).background(Brush.radialGradient(listOf(Color.hsl(radioHue(st.name), .8f, .58f), Color.hsl(radioHue(st.name), .55f, .22f)))),

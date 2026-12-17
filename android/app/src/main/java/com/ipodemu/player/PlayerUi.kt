@@ -20,6 +20,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloat
@@ -262,7 +263,8 @@ fun rememberSnap(player: PlayerController, prefs: Prefs): PlayerSnap {
     @Suppress("UNUSED_EXPRESSION") tick
     // live radio: the song on air is the title, artist and cover everywhere the playing song shows (owner, 13 Dec); the station's name stays in origTitle
     val cur = player.current
-    val shown = if (cur != null && com.ipodemu.library.LiveRadio.isLive(cur) && player.onAirPath == cur.path) com.ipodemu.library.LiveRadio.display(cur, player.onAir) { ti, ar -> lib.findSong(ti, ar) } else cur
+    val shown = if (cur != null && com.ipodemu.library.LiveRadio.isLive(cur) && player.onAirPath == cur.path) com.ipodemu.library.LiveRadio.display(cur, player.onAir) { ti, ar -> lib.findSong(ti, ar) }.let { com.ipodemu.library.LiveRadio.withStandIn(it, cur) }
+        else cur?.let { com.ipodemu.library.LiveRadio.withStandIn(it) }
     return PlayerSnap(shown, player.wantsToPlay, prefs.shuffle, prefs.repeat, player.queueIndex, player.queue.size, player.queueRev, player.speed, player.sleepMode,
         if (player.djAvailable) player.djOn else null, player.djCaption, player.plays, player.signal(), player.breakOn, player.breakEnding, player.advertsOn)
 }
@@ -408,6 +410,7 @@ fun PlayerHost(nav: PlayerNav) {
         val sharedLayout = this
         androidx.compose.runtime.CompositionLocalProvider(LocalSharedRoot provides sharedLayout) {
         val modern = LocalStyle.current.modern
+        androidx.compose.runtime.SideEffect { Lively.modern = modern }
         // the iPod theme has no tabs: its stack must always start at Home (a Modern tab root like Settings would make Back exit)
         if (!modern && nav.stack.first() != Screen.Home) androidx.compose.runtime.SideEffect { if (nav.stack.first() != Screen.Home) nav.stack.add(0, Screen.Home) }
         // and the reverse on switching to Modern: a tab screen pushed on top of Home becomes its own tab root, so the nav highlights it
@@ -422,7 +425,9 @@ fun PlayerHost(nav: PlayerNav) {
         Row(Modifier.fillMaxSize().npSink(npOpen) { npT.currentState != npT.targetState }.then(if (nav.nowPlaying) Modifier.clearAndSetSemantics { } else Modifier)) {
         if (rail) NavRail(nav)
         Column(Modifier.weight(1f).fillMaxHeight().graphicsLayer { translationX = if (nav.nowPlaying) 0f else backDrag }) {
-            Box(Modifier.weight(1f)) {
+            Box(Modifier.weight(1f).onPlaced { Lively.foot = it.rootRect().bottom; ChipPullTarget.width = it.size.width.toFloat() }) {
+                // going from one tab to another the pages slide past each other, the way the tabs are laid out (owner, 17 Dec, pick 3A; the web's moves.js):
+                // the page left stays on screen until it has gone. Every other change as before:
                 // the incoming screen only moves (the old one is not kept composed, so it stays cheap): deeper slides in, a tab cross-fades
                 // with a small rise, Back fades in because the swipe-back drag already moved the page (PageMove, as the web's pages)
                 val depth = nav.stack.size
@@ -430,25 +435,29 @@ fun PlayerHost(nav: PlayerNav) {
                 val lastDepth = remember { androidx.compose.runtime.mutableIntStateOf(depth) }
                 val move = PageMove.of(Tweaks.motion, lastDepth.intValue, depth, sameTop = false)
                 androidx.compose.runtime.SideEffect { lastDepth.intValue = depth }
-                androidx.compose.runtime.key(nav.top) {
-                    val start = remember { move.start }
+                val tabs = remember { TabSlide() }
+                val slide = tabs.to(nav.top, modern && Lively.on && move == PageMove.TAB)
+                LaunchedEffect(slide) { if (slide.way != 0) { slide.at.animateTo(1f, tween(500, easing = OutEase)); tabs.done(slide) } }
+                for (shown in listOfNotNull(tabs.leaving, nav.top)) androidx.compose.runtime.key(shown) {
+                    val leaving = shown != nav.top
+                    val start = remember { if (slide.way != 0) PageMove.NONE.start else move.start }
                     // a page come back to keeps its rows still (pick 4A: they cascade only on its first appearance)
                     val back = remember { move == PageMove.BACK }
                     val p = remember { androidx.compose.animation.core.Animatable(if (start == PageMove.NONE.start) 1f else 0f) }
                     LaunchedEffect(Unit) { if (p.value < 1f) p.animateTo(1f, pageSpring()) }
                     Box(Modifier.fillMaxSize().graphicsLayer {
                         val left = 1f - p.value
-                        translationX = left * start.slide0 * size.width
+                        translationX = left * start.slide0 * size.width + (if (leaving) -slide.at.value else 1f - slide.at.value) * slide.way * size.width
                         translationY = left * start.rise0 * density
                         alpha = start.alpha0 + (1f - start.alpha0) * p.value
                         // fades each drawing as it is drawn instead of the whole page into a full-screen buffer first (the buffer cost ~48 MB, 10 Nov)
                         compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
                     }) {
                         // each screen on the back stack keeps its saved state (a list's scroll position), so Back returns to the same place in it
-                        val key = "${nav.stack.size}:${nav.top}"
-                        androidx.compose.runtime.CompositionLocalProvider(LocalPageBack provides back) { stateHolder.SaveableStateProvider(key) { ScreenContent(nav.top, nav, snap) } }
+                        val key = "${nav.stack.size}:$shown"
+                        androidx.compose.runtime.CompositionLocalProvider(LocalPageBack provides back) { stateHolder.SaveableStateProvider(key) { ScreenContent(shown, nav, snap) } }
                         // the song's chip at the top right while no header shows it (the page scrolled, or one without it, as Settings and Search)
-                        if (modern) PinnedChip(snap, nav, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 14.dp, end = 12.dp))
+                        if (modern && !leaving) PinnedChip(snap, nav, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 14.dp, end = 12.dp))
                     }
                 }
             }
@@ -501,6 +510,9 @@ fun PlayerHost(nav: PlayerNav) {
         }
         // a cover flying from its card to the album page it opened, or home again (pick 2B)
         CoverFlightLayer()
+        SparkLayer(LocalScheme.current.accent)
+        ChipPullLayer(snap)
+        SiftLayer()
         NpScrim(npOpen)
         // the full player grows out of the bar that was tapped (pick 1B: npReveal; it was a slide up from the bottom) and its cover flies into the
         // big one (sharedCover); closing shrinks it back into the bar. Nothing of its own moves in or out: npP is the whole of it
@@ -655,12 +667,14 @@ fun TrackRow(
         leading = {
             // choosing several songs: the cover stays, with a tick on it (an album's numbered list gets the tick alone)
             if (picked != null && showArt) Box(Modifier.size(42.dp)) {
-                ArtImage(t.artKey, Modifier.fillMaxSize(), thumb = true, corner = 8.dp)
+                LocalCoversSeen.current?.get(com.ipodemu.library.MixedResults.recordingKey(t.title, t.artist))?.let { RemoteArtImage(it, Modifier.fillMaxSize(), corner = 8.dp) } ?:
+                ArtImage(t.artKey, Modifier.fillMaxSize().flungIn(), thumb = true, corner = 8.dp)
                 PickTick(picked, Modifier.align(Alignment.BottomEnd))
             } else if (picked != null) Box(Modifier.size(42.dp).clip(CircleShape).background(if (picked) sc.accent else Color(0x22FFFFFF)).semantics { stateDescription = if (picked) "Selected" else "Not selected" }, contentAlignment = Alignment.Center) {
                 GlyphIcon(if (picked) Glyph.CHECK else Glyph.PLUS, Modifier.size(20.dp), if (picked) Color.Black else sc.onBg)
             } else if (showArt) Box(Modifier.size(42.dp)) {
-                ArtImage(t.artKey, Modifier.fillMaxSize().sharedCoverFrom("row:" + t.path, nav), thumb = true, corner = 8.dp)
+                LocalCoversSeen.current?.get(com.ipodemu.library.MixedResults.recordingKey(t.title, t.artist))?.let { RemoteArtImage(it, Modifier.fillMaxSize().sharedCoverFrom("row:" + t.path, nav), corner = 8.dp) } ?:
+                ArtImage(t.artKey, Modifier.fillMaxSize().flungIn().sharedCoverFrom("row:" + t.path, nav), thumb = true, corner = 8.dp)
                 if (isCurrent) Box(Modifier.fillMaxSize().background(Color(0x66000000)), contentAlignment = Alignment.Center) {
                     EqualizerBars(Modifier.size(22.dp), snap.playing, Color.White)
                 }
@@ -682,7 +696,7 @@ fun TrackRow(
                 // on the phone for listening without signal (a dim mark while it is still on its way)
                 DownloadedMark(t.path, 15.dp)
                 // the heart and the small rounded "+" on every row, as the web's (owner, 12 Dec, 0r: mark, time, heart, +, ⋯)
-                if (!LocalNoHearts.current && showMenu) Box(Modifier.size(tapDp).clip(CircleShape).semantics { contentDescription = if (fav) "Remove from liked songs" else "Add to liked songs" }
+                if (!LocalNoHearts.current && showMenu) Box(Modifier.lively(sparks = true).size(tapDp).clip(CircleShape).semantics { contentDescription = if (fav) "Remove from liked songs" else "Add to liked songs" }
                     .clickable { app.userData.toggleFavorite(t) }, contentAlignment = Alignment.Center) {
                     GlyphIcon(if (fav) Glyph.HEART_FILLED else Glyph.HEART, Modifier.size(iconDp), if (fav) sc.accent else rowDim())
                 } else if (fav && !LocalNoHearts.current) GlyphIcon(Glyph.HEART_FILLED, Modifier.size(18.dp), sc.accent)
@@ -697,17 +711,17 @@ fun TrackRow(
                 // times are DM Mono in design I, so the columns of digits line up
                 if (t.durationMs > 0 && showTime && timeRoom && showMenu) { val d = remember(t.durationMs) { fmtTime(t.durationMs) }; if (LocalStyle.current.modern) MonoLabel(d, size = 12.5f, color = rowDim(), upper = false) else KitTxt(d, KitStyle.SMALL, ipod = 13f, color = rowDim()) }
                 // FLACie's rounded box, as on the web and the narrow row (owner, 13 Dec, 1b9/1c0: "why are tje + button differnt?"), in a full-size tap area
-                if (showMenu && picked == null && full) Box(Modifier.size(tapDp).semantics { contentDescription = "Add ${t.title} to a playlist" }
+                if (showMenu && picked == null && full) Box(Modifier.lively().size(tapDp).semantics { contentDescription = "Add ${t.title} to a playlist" }
                     .clickable { nav.sheet = playlistPicker(app, nav, t) }, contentAlignment = Alignment.Center) {
                     Box(Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)).background(KitTokens.glassFill).border(1.dp, KitTokens.glassRim, RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
                         GlyphIcon(Glyph.PLUS, Modifier.size(16.dp), rowDim())
                     }
-                } else if (showMenu && picked == null) Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(KitTokens.glassFill).border(1.dp, KitTokens.glassRim, RoundedCornerShape(8.dp))
+                } else if (showMenu && picked == null) Box(Modifier.lively().size(28.dp).clip(RoundedCornerShape(8.dp)).background(KitTokens.glassFill).border(1.dp, KitTokens.glassRim, RoundedCornerShape(8.dp))
                     .semantics { contentDescription = "Add ${t.title} to a playlist" }.clickable { nav.sheet = playlistPicker(app, nav, t) }, contentAlignment = Alignment.Center) {
                     GlyphIcon(Glyph.PLUS, Modifier.size(14.dp), rowDim())
                 }
                 val moreLabel = remember(t.title) { "More options for ${t.title}" }
-                if (showMenu) Box(Modifier.size(if (full) tapDp else 44.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = moreLabel }.clickable { openTrackSheet(app, nav, t, sheetExtra + (sheetExtraFor?.invoke(t) ?: emptyList())) }, contentAlignment = Alignment.Center) {
+                if (showMenu) Box(Modifier.lively().size(if (full) tapDp else 44.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = moreLabel }.clickable { openTrackSheet(app, nav, t, sheetExtra + (sheetExtraFor?.invoke(t) ?: emptyList())) }, contentAlignment = Alignment.Center) {
                     GlyphIcon(Glyph.MORE, Modifier.size(if (full) iconDp else 22.dp), rowDim())
                 }
             }
@@ -1148,7 +1162,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
             if (modern && moodList.isNotEmpty()) {
                 item(key = "mood-head") { SectionHeader("Browse by mood") }
                 item(key = "mood-cards") {
-                    LazyRow(Modifier.entranceRise(entrance, 1), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SideRow(Modifier.entranceRise(entrance, 1), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(moodList.size, key = { moodList[it] }) { i ->
                             val m = moodList[i]
                             MoodTile(m, i, mood == m, moodCovers[m].orEmpty(), Modifier.width(190.dp)) { mood = if (mood == m) null else m }
@@ -1169,7 +1183,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
                     // your live stations first: saved, then most played (owner, 14 Dec: "include that into the recommendations shown on the home screen")
                     LaunchedEffect(Unit) { SavedStations.load(app); FrequentStations.load(app) }
                     val mine = (SavedStations.list + FrequentStations.list).distinctBy { it.id }.take(6)
-                    LazyRow(Modifier.entranceRise(entrance, 1), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SideRow(Modifier.entranceRise(entrance, 1), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(mine.size, key = { "mine-" + mine[it].id }) { i ->
                             PopularStationCard(mine[i], snap, Modifier.width(140.dp)) {
                                 val url = if (com.ipodemu.library.FlacieWebClient(app.prefs).available) app.prefs.flacieWebUrl else ""
@@ -1178,9 +1192,9 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
                         }
                         items(seeds.size, key = { "radio-" + seeds[it].first }) { i ->
                             val (q, name, _) = seeds[i]
-                            RadioCover(name, Modifier.width(140.dp).clip(RoundedCornerShape(16.dp)).semantics { contentDescription = name }.clickable { nav.push(Screen.RadioStation(q)) }, covers = rememberStationCovers(q))
+                            RadioCover(name, Modifier.lively().width(140.dp).clip(RoundedCornerShape(16.dp)).semantics { contentDescription = name }.clickable { nav.push(Screen.RadioStation(q)) }, covers = rememberStationCovers(q))
                         }
-                        item(key = "radio-live") { RadioCover("DAB radio", Modifier.width(140.dp).clip(RoundedCornerShape(16.dp)).semantics { contentDescription = "DAB radio" }.clickable { nav.push(Screen.Radio) }) }
+                        item(key = "radio-live") { RadioCover("DAB radio", Modifier.lively().width(140.dp).clip(RoundedCornerShape(16.dp)).semantics { contentDescription = "DAB radio" }.clickable { nav.push(Screen.Radio) }) }
                     }
                 }
             }
@@ -1227,7 +1241,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
                     }
                 }
                 item {
-                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    SideRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         itemsIndexed(ts) { i, t -> TrackCard(t, Modifier.width(130.dp)) { app.player.play(ts, i, null, mname, from = "home") } }
                     }
                 }
@@ -1237,12 +1251,12 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
                 if (reps.isNotEmpty()) {
                     item(key = "repeat-head") { SectionHeader("Artists on repeat") }
                     item(key = "repeat") {
-                        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        SideRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             items(reps.size) { i ->
                                 val (name, art) = reps[i]
                                 // the artist playing now has a ring that turns; they pop in one after another (owner, 12 Nov: "alive")
                                 val now = snap.track?.let { it.artist.contains(name, ignoreCase = true) || it.albumArtist.equals(name, ignoreCase = true) } == true
-                                Column(Modifier.width(84.dp).popIn(Unit).riseIn(delayMs = 120 + i * 60, riseDp = 14f).clickable { nav.push(Screen.Detail(DetailKind.ARTIST, name)) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                                Column(Modifier.lively().width(84.dp).popIn(Unit).riseIn(delayMs = 120 + i * 60, riseDp = 14f).clickable { nav.push(Screen.Detail(DetailKind.ARTIST, name)) }, horizontalAlignment = Alignment.CenterHorizontally) {
                                     Box(Modifier.size(76.dp).then(if (now) Modifier.turningRing(LocalScheme.current.accent, true) else Modifier.border(2.dp, LocalScheme.current.accent, CircleShape)).padding(4.dp).clip(CircleShape)) { ArtImage(art, Modifier.fillMaxSize(), corner = 38.dp) }
                                     KitTxt(name, KitStyle.SMALL, ipod = 12.5f, modifier = Modifier.padding(top = 8.dp), weight = FontWeight.SemiBold, maxLines = 1)
                                 }
@@ -1273,7 +1287,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
                             else GlossPill("Play all", { app.player.play(sh.tracks.filterNot { com.ipodemu.library.HomeShelves.isNew(it) }, 0, null, sh.title, from = "home") }, icon = Glyph.PLAY, height = 28.dp)
                         }
                     }
-                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    SideRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         // keyed by the song, so when the shelf is rebuilt a card stays with its own song and a press lands on the one drawn under the finger
                         if (sh.tracks.isNotEmpty()) items(sh.tracks.distinctBy { it.path }, key = { it.path }) { t -> TrackCard(t, Modifier.width(130.dp)) { playShelf(app, sh.tracks, t, sh.title) } }
                         else items(sh.albums, key = { it.tracks.first().albumKey }) { g -> AlbumCard(g, Modifier.width(150.dp)) { nav.push(Screen.Detail(DetailKind.ALBUM, g.tracks.first().albumKey)) } }
@@ -1378,7 +1392,7 @@ private fun HomeSearchField(nav: PlayerNav, modifier: Modifier = Modifier, focus
     // on the icon, or above or below the words, did nothing)
     val pillTap = remember { MutableInteractionSource() }
     Row(
-        modifier.height(48.dp).clip(RoundedCornerShape(50)).background(Color(0x59000000)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(50))
+        modifier.lively().height(48.dp).clip(RoundedCornerShape(50)).background(Color(0x59000000)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(50))
             .clickable(pillTap, indication = null) { try { fr.requestFocus() } catch (_: Exception) { }; keys?.show() }
             .padding(start = 16.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1489,7 +1503,7 @@ private fun HomeSearchDrop(nav: PlayerNav) {
 @Composable
 private fun DropRow(onClick: () -> Unit, desc: String, lead: @Composable () -> Unit, title: String, sub: String?) {
     val sc = LocalScheme.current
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).semantics { contentDescription = desc }.padding(horizontal = 10.dp, vertical = 6.dp),
+    Row(Modifier.lively().fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).semantics { contentDescription = desc }.padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         lead()
         Column(Modifier.weight(1f)) {
@@ -1508,7 +1522,7 @@ private fun HeroButtons(cols: SleeveColours, last: Track?, onShuffleAll: () -> U
     // playing needs to be the same size or the whole top"), as the web's Carry on card
     if (last == null) return
     val playingIt = app.player.current?.path == last.path && app.player.isPlaying
-    Row(Modifier.fillMaxWidth().heightIn(min = 76.dp).clip(RoundedCornerShape(20.dp)).background(Color(0x40000000)).border(1.dp, Color.White.copy(alpha = .14f), RoundedCornerShape(20.dp))
+    Row(Modifier.lively().fillMaxWidth().heightIn(min = 76.dp).clip(RoundedCornerShape(20.dp)).background(Color(0x40000000)).border(1.dp, Color.White.copy(alpha = .14f), RoundedCornerShape(20.dp))
         .clickable {
             // the song still loaded opens the player (resuming it); one from history starts again
             if (app.player.current?.path == last.path) { if (!app.player.isPlaying) app.player.toggle(); nav.coverFrom = null; nav.nowPlaying = true }
@@ -1553,9 +1567,9 @@ fun AlbumCard(g: Group, modifier: Modifier = Modifier, sub: String? = null, onCl
     val spoken = remember(g.name) { g.name + (g.tracks.firstOrNull()?.let { t -> t.albumArtist.ifEmpty { t.artist } }?.takeIf { it.isNotEmpty() }?.let { ", $it" } ?: "") }
     // the cover flies from here to the album page's big one, and home again on Back (owner, 13 Dec, motion pick 2B)
     val cover = rememberSpot()
-    Column(modifier.clip(RoundedCornerShape(14.dp)).semantics(mergeDescendants = true) { contentDescription = spoken }.clickable(src, null) { CoverFlights.launch(g.artKey, cover); onClick() }.padding(4.dp)) {
+    Column(modifier.lively().clip(RoundedCornerShape(14.dp)).semantics(mergeDescendants = true) { contentDescription = spoken }.clickable(src, null) { CoverFlights.launch(g.artKey, cover); onClick() }.padding(4.dp)) {
         // rounded covers with a soft shadow, as on the web's new look
-        ArtImage(g.artKey, Modifier.fillMaxWidth().aspectRatio(1f).spot(cover).coverFlightEnd(g.artKey, home = true).pressLift(src).coverShadow(12.dp, 8.dp).border(if (focused) 3.dp else 0.dp, if (focused) sc.accent else Color.Transparent, RoundedCornerShape(12.dp)), corner = 12.dp)
+        ArtImage(g.artKey, Modifier.fillMaxWidth().aspectRatio(1f).frontInRow().flungIn().spot(cover).coverFlightEnd(g.artKey, home = true).pressLift(src).coverShadow(12.dp, 8.dp).border(if (focused) 3.dp else 0.dp, if (focused) sc.accent else Color.Transparent, RoundedCornerShape(12.dp)), corner = 12.dp)
         KitTxt(g.name, KitStyle.SMALL, ipod = 14f, modifier = Modifier.padding(top = 8.dp), weight = FontWeight.SemiBold)
         KitTxt(sub ?: g.tracks.firstOrNull()?.artist ?: "", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim)
         // (cover cards keep the tag only when there are several sources: under every cover on a shelf it is noise)
@@ -1568,8 +1582,8 @@ private fun TrackCard(t: Track, modifier: Modifier = Modifier, onClick: () -> Un
     val sc = LocalScheme.current
     val src = remember { MutableInteractionSource() }
     val focused by src.collectIsFocusedAsState()
-    Column(modifier.clip(RoundedCornerShape(14.dp)).clickable(src, null, onClick = onClick).padding(4.dp)) {
-        ArtImage(t.artKey, Modifier.fillMaxWidth().aspectRatio(1f).pressLift(src).coverShadow(12.dp, 8.dp).border(if (focused) 3.dp else 0.dp, if (focused) sc.accent else Color.Transparent, RoundedCornerShape(12.dp)), thumb = true, corner = 12.dp)
+    Column(modifier.lively().clip(RoundedCornerShape(14.dp)).clickable(src, null, onClick = onClick).padding(4.dp)) {
+        ArtImage(t.artKey, Modifier.fillMaxWidth().aspectRatio(1f).frontInRow().flungIn().pressLift(src).coverShadow(12.dp, 8.dp).border(if (focused) 3.dp else 0.dp, if (focused) sc.accent else Color.Transparent, RoundedCornerShape(12.dp)), thumb = true, corner = 12.dp)
         KitTxt(t.title, KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(top = 8.dp), weight = FontWeight.SemiBold)
         KitTxt(t.artist, KitStyle.SMALL, ipod = 12f, color = sc.onBgDim)
         if (com.ipodemu.library.HomeShelves.isNew(t)) KitTxt("New", KitStyle.SMALL, ipod = 11f, color = sc.accent)
@@ -1666,7 +1680,7 @@ private fun SongsFilterCard(query: String, onQuery: (String) -> Unit, sortLabel:
                     textStyle = androidx.compose.ui.text.TextStyle(color = sc.onBg, fontSize = 15.sp, fontFamily = DesignFonts.sans),
                     modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Search songs" })
             }
-            if (query.isNotEmpty()) Box(Modifier.size(Kit.touch).clip(CircleShape).clickable { onQuery("") }.semantics { contentDescription = "Clear search" }, contentAlignment = Alignment.Center) {
+            if (query.isNotEmpty()) Box(Modifier.lively().size(Kit.touch).clip(CircleShape).clickable { onQuery("") }.semantics { contentDescription = "Clear search" }, contentAlignment = Alignment.Center) {
                 GlyphIcon(Glyph.CLOSE, Modifier.size(16.dp), sc.onBgDim)
             }
         }
@@ -1743,7 +1757,7 @@ fun SongList(
     val entrance = rememberEntrance()
     val row: @Composable (Int, Track) -> Unit = { i, t ->
         val c = chosen
-        Box(Modifier.entranceRise(entrance, i, cascade)) {
+        Box((if (LocalFullPage.current) Modifier.landsSong(entrance, i) else Modifier.entranceRise(entrance, i, cascade)).tipsIn(i)) {
         TrackRow(t, nav, snap, showArt = showArt, index = if (numbered) i + 1 else null, sheetExtra = sheetExtra + SheetItem("Select songs", Glyph.CHECK, group = SongMenuGroups.MORE) { chosen = setOf(i) }, sheetExtraFor = sheetExtraFor, onPlay = {
             app.player.play(tracks, i, null, nav.playContext, nav.playContextId?.takeIf { it.first == nav.playContext }?.second)
         }, picked = c?.contains(i), onPick = c?.let { cur -> { chosen = if (i in cur) cur - i else cur + i } })
@@ -1907,7 +1921,7 @@ private fun NewPlaylistRow(nav: PlayerNav, withField: Boolean = true) {
                 },
             )
             Box(
-                Modifier.height(52.dp).clip(RoundedCornerShape(14.dp)).background(if (name.isBlank()) sc.accent.copy(alpha = .35f) else sc.accent)
+                Modifier.lively().height(52.dp).clip(RoundedCornerShape(14.dp)).background(if (name.isBlank()) sc.accent.copy(alpha = .35f) else sc.accent)
                     .semantics { contentDescription = "Create" }.clickable(enabled = name.isNotBlank()) { create() }.padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center,
             ) { KitTxt("Create", KitStyle.BODY, ipod = 15f, color = if (name.isBlank()) sc.onBg.copy(alpha = .5f) else sc.accent.readableInk(), weight = FontWeight.Bold) }
@@ -1948,7 +1962,7 @@ private fun NewPlaylistTile() {
     fun create() { val n = name.trim(); if (n.isNotEmpty()) { app.userData.createPlaylist(n); app.ui.say("Made “$n”"); name = ""; open = false } }
     if (!open) {
         Row(
-            Modifier.padding(4.dp).height(44.dp).clip(RoundedCornerShape(50)).border(1.dp, sc.onBg.copy(alpha = .28f), RoundedCornerShape(50))
+            Modifier.lively().padding(4.dp).height(44.dp).clip(RoundedCornerShape(50)).border(1.dp, sc.onBg.copy(alpha = .28f), RoundedCornerShape(50))
                 .semantics { contentDescription = "New playlist"; role = androidx.compose.ui.semantics.Role.Button }.clickable { open = true }.padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) { GlyphIcon(Glyph.PLUS, Modifier.size(18.dp), sc.onBg); KitTxt("New playlist", KitStyle.SMALL, ipod = 14.5f, weight = FontWeight.SemiBold) }
@@ -1971,7 +1985,7 @@ private fun NewPlaylistTile() {
             },
         )
         Box(
-            Modifier.height(44.dp).clip(RoundedCornerShape(50)).background(if (name.isBlank()) sc.accent.copy(alpha = .35f) else sc.accent)
+            Modifier.lively().height(44.dp).clip(RoundedCornerShape(50)).background(if (name.isBlank()) sc.accent.copy(alpha = .35f) else sc.accent)
                 .semantics { contentDescription = "Create" }.clickable(enabled = name.isNotBlank()) { create() }.padding(horizontal = 16.dp),
             contentAlignment = Alignment.Center,
         ) { KitTxt("Create", KitStyle.SMALL, ipod = 14.5f, color = if (name.isBlank()) sc.onBg.copy(alpha = .5f) else sc.accent.readableInk(), weight = FontWeight.SemiBold) }
@@ -2134,6 +2148,11 @@ fun LoadingRows(text: String = "Loading your library…") {
     val shade = sc.onBg.copy(alpha = .09f)
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp).semantics(mergeDescendants = true) { contentDescription = text }, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         KitTxt(text.uppercase(), KitStyle.LABEL, ipod = 11f, color = sc.onBgDim)
+        // over the shapes a circle of covers spins and, as the songs come, throws them into their places (owner, 17 Dec, 1y4 1F)
+        if (LocalStyle.current.modern) {
+            WaitingDial(Modifier.align(Alignment.CenterHorizontally).size(130.dp))
+            androidx.compose.runtime.DisposableEffect(Unit) { onDispose { Flung.gone() } }
+        }
         repeat(8) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Box(Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(shade))
@@ -2366,7 +2385,7 @@ private fun DetailFullPage(
         actions, more, coverMod = if (kind == DetailKind.ALBUM) Modifier.albumHeaderCover(art, nav) else Modifier, mosaic = mosaic,
         under = {
             if (kind == DetailKind.ALBUM && subtitle.isNotEmpty()) Body(subtitle, weight = FontWeight.Bold, maxLines = 2,
-                modifier = if (artistName != null) Modifier.clip(RoundedCornerShape(6.dp)).clickable { nav.push(Screen.Detail(DetailKind.ARTIST, artistName)) } else Modifier)
+                modifier = if (artistName != null) Modifier.lively().clip(RoundedCornerShape(6.dp)).clickable { nav.push(Screen.Detail(DetailKind.ARTIST, artistName)) } else Modifier)
             if (facts.isNotEmpty()) MonoLabel(facts, size = 13f, upper = false, maxLines = 3)
             // the DJ on this playlist: a chip, its word says its state
             if (userId != null && djKey != null && app.player.djAvailable) PlaylistDjChip(djKey, full = true)
@@ -2598,7 +2617,7 @@ private fun DetailHeader(art: String?, title: String, line1: String, line2: Stri
             // an album's artist opens the artist page, as the web's link under the title (parity list 1j)
             val artistName = remember(tracks, kind) { if (kind == "Album") tracks.firstOrNull()?.let { it.albumArtist.ifEmpty { it.artist } }?.takeIf { n -> app.library.artists().any { it.name == n } } else null }
             if (line1.isNotEmpty()) Body(line1, weight = FontWeight.Bold, maxLines = 2,
-                modifier = if (artistName != null) Modifier.clip(RoundedCornerShape(6.dp)).clickable { nav.push(Screen.Detail(DetailKind.ARTIST, artistName)) } else Modifier)
+                modifier = if (artistName != null) Modifier.lively().clip(RoundedCornerShape(6.dp)).clickable { nav.push(Screen.Detail(DetailKind.ARTIST, artistName)) } else Modifier)
             if (line2.isNotEmpty()) Label(line2, Modifier.padding(top = 2.dp), maxLines = 2)
         }
         // Play is the list in order and Shuffle is shuffled, whatever the shuffle switch was (two buttons, two meanings). Icons only, in one row with
@@ -2803,7 +2822,7 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
             if (playlistId != null && !(kind == "Playlist" && tracks.isNotEmpty())) ToolSlot("More", Glyph.MORE, { nav.sheet = playlistMoreSheet(app, nav, title, playlistId, tracks, withShare = false) }, Modifier.weight(1f))
             // Favourites: Clear all, asked first, with Undo (other devices follow: each removal is recorded)
             // a quiet word, apart from the icons (owner, 30 Nov: Clear all looked like one of them); still asks first
-            if (kind == "Your liked songs" && tracks.isNotEmpty()) Box(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(8.dp)).clickable {
+            if (kind == "Your liked songs" && tracks.isNotEmpty()) Box(Modifier.lively().heightIn(min = 44.dp).clip(RoundedCornerShape(8.dp)).clickable {
                 nav.sheet = SheetSpec("Clear all liked songs?", "${tracks.size} songs. Every device you're signed in on follows.", listOf(
                     SheetItem("Clear all", Glyph.CLOSE) {
                         val was = app.userData.clearFavorites()
@@ -2924,7 +2943,7 @@ private fun LinkResult(url: String, nav: PlayerNav, snap: PlayerSnap) {
                 if (mine != null) { app.ui.searchQuery = ""; nav.push(Screen.Detail(DetailKind.ARTIST, mine.name)) } else app.ui.searchQuery = a.name
             }
             is com.ipodemu.library.LinkAnswers.Profile -> for ((name, link, n) in a.lists) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { app.ui.searchQuery = link }.padding(horizontal = 16.dp, vertical = 6.dp),
+                Row(Modifier.lively().fillMaxWidth().heightIn(min = 52.dp).clickable { app.ui.searchQuery = link }.padding(horizontal = 16.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Column(Modifier.weight(1f)) {
                         KitTxt(name, KitStyle.BODY, ipod = 17f, weight = FontWeight.Bold, maxLines = 3)
@@ -2939,10 +2958,15 @@ private fun LinkResult(url: String, nav: PlayerNav, snap: PlayerSnap) {
     }
 }
 
+/** The catalogue covers a search has shown, by recording: a row of one of those songs keeps it. Null outside a search. */
+private val LocalCoversSeen = androidx.compose.runtime.staticCompositionLocalOf<Map<String, String>?> { null }
+
 @Composable
 private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = false) {
     val appR = LocalApp.current
     // remembered once the person stops typing for a moment
+    // the results sift as the letters change (pick 4A)
+    androidx.compose.runtime.SideEffect { Sift.query(appR.ui.searchQuery) }
     LaunchedEffect(appR.ui.searchQuery) { val q = appR.ui.searchQuery.trim(); if (q.length >= 2) { delay(2500); appR.prefs.recentSearches = RecentSearches.add(appR.prefs.recentSearches, q); appR.account.schedulePush() } }
     val app = LocalApp.current
     val libRev = rememberLibRev(app.library)
@@ -3193,10 +3217,13 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         androidx.compose.runtime.DisposableEffect(Unit) { onDispose { app.library.streamStop() } }
         val allIds = remember(libSongs, w.songs, ownedSongs) { (w.songs.map { webId(it) } + libSongs.map { "L" + it.path }).distinct() }
         // one catalog song under "More music to download": open its page, Download, or Play once it is in the library; its menu has Hi-Res and Find on YouTube
+        // a song shown with the catalogue's cover keeps that cover for as long as this search is up, also once it is filed into the library (owner, 11 Dec, queue 2)
+        val coversSeen = remember(q) { HashMap<String, String>() }
         val webSongRow: @Composable (WebCatalog.Song) -> Unit = { s ->
             val owned = ownedSongs[com.ipodemu.library.matchKey(s.title, s.artist)]
             val status = dl[app.library.songKey(s.artist, s.title)]
             val more = w.versions[versionKey(s)].orEmpty()
+            s.artUrl?.let { coversSeen.putIfAbsent(com.ipodemu.library.MixedResults.recordingKey(s.title, s.artist), it) }
             // identical copies are folded silently (no "+N versions": owner, 11 Dec ~23:10)
             WebRow(s.title, "Song · ${s.artist}" + (if (s.album.isNotBlank()) " · ${s.album}" else ""), s.artUrl, owned, status,
                 onOpen = { searchFocus.clearFocus(); nav.push(Screen.CatalogSong(s, more)) },
@@ -3346,7 +3373,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                 if (only == "" && stationHits.isNotEmpty()) {
                     item(key = "stations-h") { SectionHeader("Radio stations") }
                     item(key = "stations") {
-                        androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SideRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             items(stationHits.size, key = { "st-" + stationHits[it].id }) { i ->
                                 PopularStationCard(stationHits[i], snap, Modifier.width(140.dp)) {
                                     searchFocus.clearFocus()
@@ -3407,12 +3434,12 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                             durationMs = { o -> if (o is Track) o.durationMs else (o as com.ipodemu.library.WebCatalog.Song).durationMs })
                         itemsIndexed(if (side) merged.take(com.ipodemu.library.SearchLayout.SIDE_ROWS) else merged, key = { i, r -> "m" + r.key }) { i, r ->
                             val o = r.item
-                            if (o is Track) Box(Modifier.riseFirstTime("s$i${o.path}", i)) { TrackRow(o, nav, snap, onPlay = { app.player.play(listOf(o), 0, null, from = "search") }, kind = "Song", owned = true) }
-                            else Box(Modifier.riseFirstTime("m${r.key}", i)) { webSongRow(o as com.ipodemu.library.WebCatalog.Song) }
+                            if (o is Track) SiftRow(i, Modifier.animateItem().riseFirstTime("s$i${o.path}", i)) { androidx.compose.runtime.CompositionLocalProvider(LocalCoversSeen provides coversSeen) { TrackRow(o, nav, snap, onPlay = { app.player.play(listOf(o), 0, null, from = "search") }, kind = "Song", owned = true) } }
+                            else SiftRow(i, Modifier.animateItem().riseFirstTime("m${r.key}", i)) { webSongRow(o as com.ipodemu.library.WebCatalog.Song) }
                         }
-                    } else itemsIndexed(shown, key = { i, t -> "s$i${t.path}" }) { i, t ->
+                    } else itemsIndexed(shown, key = { _, t -> "s${t.path}" }) { i, t ->
                         val id = "L" + t.path
-                        Box(Modifier.riseFirstTime("s$i${t.path}", i)) { TrackRow(t, nav, snap, onPlay = { app.player.play(listOf(t), 0, null, from = "search") }, sheetExtra = listOf(SheetItem("Select songs", Glyph.CHECK, group = SongMenuGroups.MORE) { picks = PickSet().toggle(id) }),
+                        SiftRow(i, Modifier.animateItem().riseFirstTime("s$i${t.path}", i)) { TrackRow(t, nav, snap, onPlay = { app.player.play(listOf(t), 0, null, from = "search") }, sheetExtra = listOf(SheetItem("Select songs", Glyph.CHECK, group = SongMenuGroups.MORE) { picks = PickSet().toggle(id) }),
                             picked = picks?.contains(id), onPick = { picks = (picks ?: PickSet()).toggle(id) }, kind = "Song", owned = true) }
                     }
                     if (side) item(key = "seeallsongs") { ShowMoreRow(0, label = "See all songs") { only = "songs" } }
@@ -3424,7 +3451,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                 com.ipodemu.library.SearchLayout.Section.ARTISTS -> {
                     item { SectionHeader("Artists") }
                     item(key = "artists") {
-                        androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SideRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             items(libArtists, key = { "ar" + it.name }) { a ->
                                 SearchCover(a.artKey, a.name, "Artist · ${a.tracks.size} ${if (a.tracks.size == 1) "song" else "songs"}", "Open artist ${a.name}", circle = true) {
                                     searchFocus.clearFocus(); nav.push(Screen.Detail(DetailKind.ARTIST, a.name))
@@ -3436,7 +3463,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                 com.ipodemu.library.SearchLayout.Section.ALBUMS -> {
                     item { SectionHeader("Albums") }
                     item(key = "libalbums") {
-                        androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SideRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             items(r.albums, key = { "b" + it.tracks.first().albumKey }) { g ->
                                 SearchCover(g.artKey, g.name, "Album · " + (g.tracks.firstOrNull()?.let { it.albumArtist.ifEmpty { it.artist } } ?: ""), "Open album ${g.name}", shape = ResultShape.ALBUM) {
                                     searchFocus.clearFocus(); nav.push(Screen.Detail(DetailKind.ALBUM, g.tracks.first().albumKey))
@@ -3449,7 +3476,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                 com.ipodemu.library.SearchLayout.Section.PLAYLISTS -> {
                     item { SectionHeader("Your playlists") }
                     item(key = "ownlists") {
-                        androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SideRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             items(ownLists, key = { "own" + it.list.id }) { h ->
                                 val pl = h.list
                                 val art = remember(pl.id, libRev) { com.ipodemu.library.SearchLayout.listArt(pl.paths.take(40).map { byPath[it]?.artKey }) }
@@ -3491,7 +3518,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                     if (com.ipodemu.library.SearchLayout.Section.ALBUMS !in order) item { SectionHeader("Albums") }
                     item(key = "walbums") {
                         // the row keeps its scroll offset by item key; it snaps back to the start whenever the first album changes (so no card is clipped)
-                        androidx.compose.foundation.lazy.LazyRow(state = albumRowState, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SideRow(state = albumRowState, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             items(w.albums, key = { it.id }) { a ->
                                 val owned = ownedAlbums[ownedAlbumKey(a.artist, a.cleanTitle)]
                                 AlbumCard(a, owned != null, dl[app.library.albumKey(a)],
@@ -3506,10 +3533,10 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                     // one list, as on the web: no heading or line between the library's songs and the rest (the catalog's albums are WEB_ALBUMS, above)
                     if (only != "albums") {
                         // mixed into the Songs list above when there is one (owner, 10 Dec)
-                        if (!mixing) itemsIndexed(webRows, key = { i, s -> com.ipodemu.library.aheadItemKey("ws$i", com.ipodemu.library.aheadKey(s.artist, s.title)) }) { i, s -> Box(Modifier.riseFirstTime("ws$i${s.artist}${s.title}", i)) { webSongRow(s) } }
+                        if (!mixing) itemsIndexed(webRows, key = { i, s -> com.ipodemu.library.aheadItemKey("ws$i", com.ipodemu.library.aheadKey(s.artist, s.title)) }) { i, s -> SiftRow(i, Modifier.animateItem().riseFirstTime("ws$i${s.artist}${s.title}", i)) { webSongRow(s) } }
                         if (webCopies.isNotEmpty()) {
                             item(key = "copies") {
-                                KitTxt((if (copiesOpen) "Hide other copies" else "Other versions (${webCopies.size})"), KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(start = 12.dp, top = 2.dp).heightIn(min = 48.dp)
+                                KitTxt((if (copiesOpen) "Hide other copies" else "Other versions (${webCopies.size})"), KitStyle.SMALL, ipod = 13f, modifier = Modifier.lively().padding(start = 12.dp, top = 2.dp).heightIn(min = 48.dp)
                                     .clip(RoundedCornerShape(12.dp)).clickable { copiesOpen = !copiesOpen }.padding(horizontal = 12.dp, vertical = 16.dp)
                                     .semantics { role = androidx.compose.ui.semantics.Role.Button }, color = sc.onBgDim, weight = FontWeight.SemiBold)
                             }
@@ -3565,7 +3592,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.ArtistResults(
     item(key = "artistTop") {
         val app = LocalApp.current
         val sc = LocalScheme.current
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(16.dp)).background(sc.accent.copy(alpha = 0.12f))
+        Row(Modifier.lively().fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(16.dp)).background(sc.accent.copy(alpha = 0.12f))
             .clickable { unfocus(); nav.push(Screen.Detail(DetailKind.ARTIST, artist.name)) }.padding(12.dp)
             .semantics { contentDescription = "Open artist ${artist.name}" }, verticalAlignment = Alignment.CenterVertically) {
             ArtImage(artist.artKey, Modifier.size(64.dp), thumb = true, circle = true)
@@ -3582,7 +3609,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.ArtistResults(
         if (rows.isEmpty()) continue
         item { SectionHeader(label) }
         item(key = "a$label") {
-            androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            SideRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(rows, key = { it.tracks.first().albumKey }) { g ->
                     val year = g.tracks.maxOf { it.year }
                     SearchCover(g.artKey, g.name, (if (year > 0) "$year · " else "") + com.ipodemu.library.ArtistPage.kind(g), "Open album ${g.name}", shape = ResultShape.ALBUM) { unfocus(); nav.push(Screen.Detail(DetailKind.ALBUM, g.tracks.first().albumKey)) }
@@ -3621,7 +3648,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.ArtistResults(
 @Composable
 private fun ListRow(lists: List<com.ipodemu.library.MadeLists.Summary>, nav: PlayerNav, unfocus: () -> Unit) {
     val app = LocalApp.current
-    androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    SideRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items(lists, key = { it.id }) { m -> ListCard(m, app, nav, unfocus) }
     }
 }
@@ -3660,7 +3687,7 @@ private fun ListPicture(art: List<String?>, picture: String?, size: androidx.com
 private fun SearchCover(artKey: String?, title: String, sub: String, description: String, picture: String? = null, circle: Boolean = false, shape: ResultShape = ResultShape.PLAIN,
                         four: List<String?>? = null, onClick: () -> Unit) {
     // 112 wide (was 132): three fit across a phone, so a shelf shows more than one and a half (owner, 29 Nov: wasted space)
-    Column(Modifier.width(112.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick).semantics { contentDescription = description }) {
+    Column(Modifier.lively().width(112.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick).semantics { contentDescription = description }) {
         // an outside list the phone has none of the songs of shows its own picture; an artist is round
         val corner = if (shape == ResultShape.ALBUM) 6.dp else 10.dp
         if (shape == ResultShape.LIST) ListPicture(four ?: listOf(artKey), picture, 112.dp)
@@ -3702,12 +3729,12 @@ private fun AlbumCard(a: WebCatalog.Album, owned: Boolean, status: DownloadStatu
     val busy = status != null && status.stage != DownloadStage.DONE && status.stage != DownloadStage.FAILED
     val failed = status?.stage == DownloadStage.FAILED
     // a tap opens the album (its page when the library lacks it); only the badge on the cover downloads (owner, 6 Nov: a tap downloaded it)
-    Column(Modifier.width(132.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onOpen)
+    Column(Modifier.lively().width(132.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onOpen)
         .semantics { contentDescription = "${a.cleanTitle}, ${a.kind} by ${a.artist}" + if (owned) ". In your library" else "" }) {
         Box {
             RemoteArtImage(a.artUrl, Modifier.size(132.dp), corner = 6.dp)
             // 40 dp (it was 32): the one place on the card that downloads, so easy to hit and hard to miss for the cover's own tap
-            Box(Modifier.align(Alignment.BottomEnd).padding(4.dp).height(40.dp).widthIn(min = 40.dp).clip(RoundedCornerShape(50))
+            Box(Modifier.align(Alignment.BottomEnd).lively().padding(4.dp).height(40.dp).widthIn(min = 40.dp).clip(RoundedCornerShape(50))
                 .background(if (owned) Color(0xCC000000) else sc.accent).clickable(onClick = { onOpen() })
                 .semantics { contentDescription = if (owned) "Open ${a.cleanTitle}" else "Play ${a.cleanTitle}" }.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
                 when {
@@ -3846,7 +3873,7 @@ private fun PlaylistResultCard(name: String, songs: Int, art: List<String?>, onO
     val cols = rememberCoverColours(artKey)
     val shape = RoundedCornerShape(24.dp)
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clip(shape)
+        Modifier.lively().fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clip(shape)
             .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(cols.main).copy(alpha = .30f), Color(cols.ground).copy(alpha = .55f))))
             .border(1.dp, sc.onBg.copy(alpha = .09f), shape)
             .clickable(onClick = onOpen).padding(16.dp)
@@ -3889,7 +3916,7 @@ private fun BestResultCard(t: Track, onPlay: () -> Unit, onMore: () -> Unit, sho
     val cover = if (cfg.fontScale >= 1.3f || cfg.screenWidthDp < 340) 96.dp else 124.dp
     val shape = RoundedCornerShape(Kit.rCard + 4.dp)
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(shape)
+        Modifier.lively().fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(shape)
             .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(cols.main).copy(alpha = .55f), Color(cols.ground).copy(alpha = .85f))))
             .border(1.dp, sc.onBg.copy(alpha = .12f), shape)
             .clickable(onClick = onPlay).padding(16.dp)
@@ -3910,7 +3937,7 @@ private fun BestResultCard(t: Track, onPlay: () -> Unit, onMore: () -> Unit, sho
             DownloadedMark(t.path, 15.dp)
             Spacer(Modifier.weight(1f))
             IconAction(Glyph.MORE, "More for ${t.title}", onMore, size = Kit.touch)
-            Box(Modifier.size(56.dp).clip(CircleShape).background(Color(cols.main)).clickable(onClick = onPlay)
+            Box(Modifier.lively().size(56.dp).clip(CircleShape).background(Color(cols.main)).clickable(onClick = onPlay)
                 .semantics { contentDescription = "Play ${t.title}"; role = androidx.compose.ui.semantics.Role.Button }, contentAlignment = Alignment.Center) {
                 GlyphIcon(Glyph.PLAY, Modifier.size(24.dp), Color(DesignColour.readableOn(cols.main)))
             }
@@ -3929,7 +3956,7 @@ private fun CatalogTopCard(title: String, artist: String, artUrl: String?, line:
     val cover = if (cfg.fontScale >= 1.3f || cfg.screenWidthDp < 340) 96.dp else 124.dp
     val shape = RoundedCornerShape(Kit.rCard + 4.dp)
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(shape)
+        Modifier.lively().fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(shape)
             .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(sc.accent.copy(alpha = .28f), Kit.surface2)))
             .border(1.dp, sc.onBg.copy(alpha = .12f), shape)
             .clickable(onClick = onOpen).padding(16.dp)
@@ -3948,7 +3975,7 @@ private fun CatalogTopCard(title: String, artist: String, artUrl: String?, line:
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             KitTxt(line, KitStyle.SMALL, ipod = 13f, color = sc.onBg.copy(alpha = .75f), maxLines = 2, modifier = Modifier.weight(1f))
             IconAction(Glyph.MORE, "More for $title", onMore, size = Kit.touch)
-            Box(Modifier.size(56.dp).clip(CircleShape).background(sc.accent).onFingerDown(onPress).clickable(onClick = onAct)
+            Box(Modifier.lively().size(56.dp).clip(CircleShape).background(sc.accent).onFingerDown(onPress).clickable(onClick = onAct)
                 .semantics { contentDescription = "Play $title"; role = androidx.compose.ui.semantics.Role.Button }, contentAlignment = Alignment.Center) {
                 GlyphIcon(Glyph.PLAY, Modifier.size(24.dp), Color(DesignColour.readableOn(sc.accent.toArgb())))
             }
@@ -3961,7 +3988,7 @@ private fun CatalogTopCard(title: String, artist: String, artUrl: String?, line:
 private fun ShowMoreRow(count: Int, label: String = "Show $count more", onClick: () -> Unit) {
     val sc = LocalScheme.current
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.lively().fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         KitTxt(label, KitStyle.SMALL, ipod = 14f, color = sc.accent, weight = FontWeight.Medium)
@@ -4023,8 +4050,8 @@ private fun QueueScreen(nav: PlayerNav, snap: PlayerSnap) {
                     trailing = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             DownloadedMark(t.path, 15.dp)
-                            Box(Modifier.size(44.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = "More for ${t.title}" }.clickable { nav.sheet = queueRowSheet(app, t, i, snap.index, q.size) }, contentAlignment = Alignment.Center) { GlyphIcon(Glyph.MORE, Modifier.size(18.dp), sc.onBgDim) }
-                            Box(Modifier.size(44.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = "Remove ${t.title}" }.clickable { removeFromQueueWithUndo(app, i) }, contentAlignment = Alignment.Center) { GlyphIcon(Glyph.CLOSE, Modifier.size(18.dp), sc.onBgDim) }
+                            Box(Modifier.lively().size(44.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = "More for ${t.title}" }.clickable { nav.sheet = queueRowSheet(app, t, i, snap.index, q.size) }, contentAlignment = Alignment.Center) { GlyphIcon(Glyph.MORE, Modifier.size(18.dp), sc.onBgDim) }
+                            Box(Modifier.lively().size(44.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = "Remove ${t.title}" }.clickable { removeFromQueueWithUndo(app, i) }, contentAlignment = Alignment.Center) { GlyphIcon(Glyph.CLOSE, Modifier.size(18.dp), sc.onBgDim) }
                         }
                     }) { hi ->
                     Column {
@@ -4124,7 +4151,7 @@ internal fun AccountAction() {
     Box {
         // as on the web: the account button opens a small menu (it opened the Account page); Settings is in it, so it is a tap away on every screen
         // bigger to press (owner, 13 Dec: "it's hard to press the profile button in the top right"): a 56 dp target, a 40 dp dot, drawn above the hero
-        Box(Modifier.zIndex(2f).size(56.dp).clip(CircleShape).semantics { contentDescription = if (name.isNotEmpty()) "Account: $name" else "Account"; stateDescription = if (open) "Menu open" else "" }
+        Box(Modifier.lively().zIndex(2f).size(56.dp).clip(CircleShape).semantics { contentDescription = if (name.isNotEmpty()) "Account: $name" else "Account"; stateDescription = if (open) "Menu open" else "" }
             .clickable { if (nav == null) app.ui.accountOpen = true else open = !open }, contentAlignment = Alignment.Center) {
             Box(Modifier.size(40.dp).clip(CircleShape).background(if (name.isNotEmpty()) sc.accent else Color(0x22FFFFFF)), contentAlignment = Alignment.Center) {
                 if (name.isNotEmpty()) KitTxt(name.take(1).uppercase(), KitStyle.BODY, ipod = 18f, color = Color.White, weight = FontWeight.Bold)
@@ -4231,7 +4258,7 @@ private fun AccountMenu(name: String, onClose: () -> Unit, onPick: (AccountPick)
                 // the player bar or the cover in the tabs, one tap here as well as in Settings (owner, 7 Dec)
                 if (!NavRailRule.useRail(cfg.screenWidthDp.toFloat(), cfg.screenHeightDp.toFloat())) {
                     val coverOnly = app.ui.miniCoverOnly
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(sc.onBg.copy(alpha = .06f))
+                    Row(Modifier.lively().fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(sc.onBg.copy(alpha = .06f))
                         .semantics(mergeDescendants = true) { contentDescription = "Player as a chip at the top, ${if (coverOnly) "on" else "off"}" }
                         .clickable { app.ui.changeMiniCoverOnly(!coverOnly); if (coverOnly) app.ui.tuckMini(false) }.padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically) {
@@ -4338,7 +4365,7 @@ private fun SearchIdle(nav: PlayerNav) {
                 // a serif heading like every other section (owner, 25 Nov: the search page should match the rest of the app)
                 SerifTitle("Recent searches", Modifier.weight(1f), size = 24f)
                 // a quiet word, not a chip (owner, 30 Nov: "clear all button looks like a result"), as the web's .rs-clear
-                Box(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(8.dp)).clickable { app.prefs.recentSearches = emptyList(); recent = emptyList() }
+                Box(Modifier.lively().heightIn(min = 44.dp).clip(RoundedCornerShape(8.dp)).clickable { app.prefs.recentSearches = emptyList(); recent = emptyList() }
                     .semantics { contentDescription = "Clear recent searches" }.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
                     KitTxt("Clear", KitStyle.SMALL, ipod = 13f, color = LocalScheme.current.onBgDim)
                 }
@@ -4376,7 +4403,7 @@ private fun SearchIdle(nav: PlayerNav) {
         val newAlbums = remember(LocalLibRev.current) { lib.recentAlbums(12) }
         if (newAlbums.isNotEmpty()) {
             SectionHeader("Recently added albums")
-            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            SideRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 items(newAlbums, key = { it.tracks.first().albumKey }) { g -> AlbumCard(g, Modifier.width(150.dp)) { nav.push(Screen.Detail(DetailKind.ALBUM, g.tracks.first().albumKey)) } }
             }
         }
@@ -4417,7 +4444,7 @@ private fun mbCovers(app: App, nav: PlayerNav, t: Track, chosen: com.ipodemu.lib
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 found.forEach { (img, small) ->
                     val kind = img.types.joinToString(", ").ifEmpty { "Cover" }
-                    Column(Modifier.width(96.dp).clip(RoundedCornerShape(10.dp)).clickable {
+                    Column(Modifier.lively().width(96.dp).clip(RoundedCornerShape(10.dp)).clickable {
                         nav.sheet = null; app.ui.say("Getting that cover…")
                         app.mb.useCover(t, img) { ok -> app.ui.say(if (ok) "Cover replaced. It shows from the next screen you open." else "That picture could not be fetched.", warn = !ok) }
                     }.semantics(mergeDescendants = true) { contentDescription = "Use this cover: $kind" }, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -4540,7 +4567,7 @@ private fun welcomed(app: com.ipodemu.App): androidx.compose.runtime.MutableStat
 private fun MoodTile(name: String, hue: Int, on: Boolean, covers: List<String>, modifier: Modifier, onClick: () -> Unit) {
     val h = (hue * 57 + 150) % 360f
     Box(
-        modifier.riseIn(delayMs = hue * 55, riseDp = 18f).height(112.dp).clip(RoundedCornerShape(20.dp))
+        modifier.lively().riseIn(delayMs = hue * 55, riseDp = 18f).height(112.dp).clip(RoundedCornerShape(20.dp))
             .background(Brush.linearGradient(listOf(Color.hsl(h, .30f, .11f), Color.hsl((h + 50) % 360f, .34f, .20f))))
             .blob(Color.hsl((h + 60) % 360f, .9f, .7f), hue).sheen(hue)
             .then(if (on) Modifier.border(3.dp, LocalScheme.current.onBg, RoundedCornerShape(20.dp)) else Modifier)

@@ -195,7 +195,14 @@ private fun NowView(t: Track, nav: PlayerNav, snap: PlayerSnap) {
         val up = remember(snap.track?.path, snap.index, snap.shuffle, snap.repeat, snap.count, snap.rev) { app.player.upNext(40) }
         // a few, then Show more / Show even more / Show all (owner, 14 Dec: "show more show even more show all" for every list; kept on the
         // phone, 15 Dec: "no bro" to it filling and scrolling like the web's)
-        if (up.isNotEmpty()) Stepped(up.size, "up", "Up next · ${up.size}") { i -> val (qi, u) = up[i]; TrackRow(u, nav, snap, onPlay = { app.player.skipTo(qi) }) }
+        // with Autoplay's own songs marked, and the ones it is still fetching under them, as the Up next page (1k1) and the web's Home
+        val plan = rememberUpNextPlan(up, snap.count, snap.rev, snap.track?.path)
+        if (up.isNotEmpty()) Stepped(up.size, "up", "Up next · ${up.size}") { i ->
+            val (qi, u) = up[i]
+            if (plan.dividerBefore == qi) AutoplayDivider()
+            TrackRow(u, nav, snap, onPlay = { app.player.skipTo(qi) })
+        }
+        if (plan.pending.isNotEmpty() && up.size < 6) { if (plan.dividerAtEnd) AutoplayDivider(); plan.pending.forEach { PendingDrawerRow(it) } }
     } else {
         val al = remember(t.path) { albumOf(app, t) }
         if (al.size > 1) Songs(al, nav, snap, "last:" + t.path, head = "From " + t.album) { i -> app.player.play(al, i, null, t.album, from = "home") }
@@ -237,7 +244,7 @@ private fun Stepped(total: Int, key: String, head: String?, row: @Composable (In
         for (i in 0 until shown) row(i)
         ListSteps.label(shown, total)?.let { word ->
             KitTxt(word, KitStyle.SMALL, ipod = 12f, color = sc.accent, weight = FontWeight.SemiBold,
-                modifier = Modifier.align(Alignment.CenterHorizontally).clip(RoundedCornerShape(12.dp)).clickable { picked = ListSteps.next(shown, total).first }
+                modifier = Modifier.align(Alignment.CenterHorizontally).lively().clip(RoundedCornerShape(12.dp)).clickable { picked = ListSteps.next(shown, total).first }
                     .padding(horizontal = 18.dp, vertical = 12.dp).semantics { role = Role.Button })
         }
     }
@@ -314,7 +321,7 @@ internal fun HomePicksGrid(shelves: List<HomeShelf>, moods: List<String>, artist
 private fun PickTile(p: HomeTop.Tile, art: String?, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val sc = LocalScheme.current
     val shape = RoundedCornerShape(14.dp)
-    Column(modifier.clickable(onClick = onClick)
+    Column(modifier.lively().clickable(onClick = onClick)
         .semantics { contentDescription = p.kind + ": " + p.title + if (p.sub.isNotBlank()) ", " + p.sub else ""; selected = on; role = Role.Button }) {
         ArtImage(art, Modifier.fillMaxWidth().aspectRatio(1f).border(if (on) 3.dp else 1.dp, if (on) sc.accent else Color.White.copy(alpha = .14f), shape).clip(shape),
             thumb = true, corner = 14.dp)

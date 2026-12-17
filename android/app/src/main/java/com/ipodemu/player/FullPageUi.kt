@@ -143,7 +143,7 @@ class PageAction(val label: String, val glyph: Glyph, val on: Boolean = false, v
 @Composable
 fun PlayPill(fill: Color, ink: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(FullPage.PLAY_H / 2)
-    Row(Modifier.size(FullPage.PLAY_W.dp, FullPage.PLAY_H.dp).then(modifier).clip(shape).background(fill).focusRing(shape)
+    Row(Modifier.lively(sparks = true).size(FullPage.PLAY_W.dp, FullPage.PLAY_H.dp).then(modifier).clip(shape).background(fill).focusRing(shape)
         .semantics(mergeDescendants = true) { role = Role.Button; contentDescription = "Play" }.clickable(onClick = onClick),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
         GlyphIcon(Glyph.PLAY, Modifier.size(20.dp), ink)
@@ -156,7 +156,7 @@ fun PlayPill(fill: Color, ink: Color, onClick: () -> Unit, modifier: Modifier = 
 fun RoundButton(icon: Glyph, description: String, onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean = false, fill: Color? = null, ink: Color? = null) {
     val sc = LocalScheme.current
     val shape = RoundedCornerShape(FullPage.ROUND_CORNER.dp)
-    Box(modifier.size(FullPage.ROUND.dp).clip(shape).background(fill ?: if (on) sc.accent.copy(alpha = .30f) else sc.onBg.copy(alpha = .12f)).focusRing(shape)
+    Box(modifier.lively().size(FullPage.ROUND.dp).clip(shape).background(fill ?: if (on) sc.accent.copy(alpha = .30f) else sc.onBg.copy(alpha = .12f)).focusRing(shape)
         .semantics { role = Role.Button; contentDescription = description; if (on) stateDescription = "On" }.clickable(onClick = onClick),
         contentAlignment = Alignment.Center) { GlyphIcon(icon, Modifier.size(FullPage.ROW_ICON.dp), ink ?: sc.onBg) }
 }
@@ -178,7 +178,7 @@ fun PageSquare(icon: Glyph, word: String, size: Float, on: Boolean, custom: (@Co
 fun PageChip(text: String, on: Boolean, onClick: () -> Unit, icon: Glyph? = null, modifier: Modifier = Modifier) {
     val sc = LocalScheme.current
     val shape = RoundedCornerShape(FullPage.CHIP_H / 2)
-    Box(modifier.heightIn(min = 48.dp).semantics(mergeDescendants = true) { role = Role.Button; if (on) stateDescription = "On" }.clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(modifier.lively().heightIn(min = 48.dp).semantics(mergeDescendants = true) { role = Role.Button; if (on) stateDescription = "On" }.clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         Row(Modifier.heightIn(min = FullPage.CHIP_H.dp).clip(shape).background(if (on) sc.accent.copy(alpha = .30f) else sc.onBg.copy(alpha = .12f)).padding(horizontal = 14.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) GlyphIcon(icon, Modifier.size(16.dp), sc.onBg)
@@ -224,7 +224,7 @@ internal fun FullPageScaffold(
                     } else ArtImage(art, drift.then(coverMod), corner = 0.dp, full = true)
                     // the cover fades into the page under the name
                     Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.Transparent, .45f to Color.Transparent, .92f to sc.bottom.copy(alpha = .93f), 1f to sc.bottom)))
-                    Column(Modifier.align(Alignment.BottomStart).padding(start = FullPage.SIDE.dp, end = FullPage.SIDE.dp, bottom = 10.dp).entranceRise(since, 1),
+                    Column(Modifier.align(Alignment.BottomStart).padding(start = FullPage.SIDE.dp, end = FullPage.SIDE.dp, bottom = 10.dp).landsName(since),
                         verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (kind.isNotEmpty()) MonoLabel(kind)
                         // wraps to three lines, never "…" (NoCutText shrinks a little last)
@@ -235,14 +235,14 @@ internal fun FullPageScaffold(
                 // the page buttons, as the web's (owner, 15 Dec, 1j7): Play, then Shuffle, Radio and Download as squares with their word under,
                 // and More with everything else (the page's own Edit, Share, Play next, Add to queue, Add to a playlist, Clear all...)
                 val pr = rowFit
-                Row(Modifier.fillMaxWidth().padding(start = FullPage.SIDE.dp, end = FullPage.SIDE.dp, top = 16.dp, bottom = 8.dp).entranceRise(since, 4),
+                Row(Modifier.fillMaxWidth().padding(start = FullPage.SIDE.dp, end = FullPage.SIDE.dp, top = 16.dp, bottom = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(FullPage.PAGE_GAP.dp), verticalAlignment = Alignment.Top) {
-                    PlayPill(playFill, playInk, onPlay, Modifier.width(pr.play.dp).height(pr.square.dp))
+                    PlayPill(playFill, playInk, onPlay, Modifier.landsButton(since, 0).width(pr.play.dp).height(pr.square.dp))
                     // Shuffle and Radio in the row, everything else (Save offline too) in More, as the web's (owner, 15 Dec: "remove it and keep it on
                     // mobile for offlien downadloes bnut make it in the submenu")
                     val (row, rest) = actions.partition { it.label in FullPage.ROW_ACTIONS }
-                    row.forEach { a -> PageSquare(a.glyph, a.label, pr.square, a.on, a.custom, a.onClick) }
-                    PageSquare(Glyph.MORE, "More", pr.square, false, null) { nav.sheet = SheetSpec(title, "", rest.map { a -> SheetItem(a.label, a.glyph) { a.onClick() } } + more) }
+                    row.forEachIndexed { i, a -> Box(Modifier.landsButton(since, i + 1)) { PageSquare(a.glyph, a.label, pr.square, a.on, a.custom, a.onClick) } }
+                    Box(Modifier.landsButton(since, row.size + 1)) { PageSquare(Glyph.MORE, "More", pr.square, false, null) { nav.sheet = SheetSpec(title, "", rest.map { a -> SheetItem(a.label, a.glyph) { a.onClick() } } + more) } }
                 }
                 if (after != null) Box(Modifier.padding(horizontal = FullPage.SIDE.dp)) { after() }
             }
@@ -277,7 +277,7 @@ private fun StickyBar(state: LazyListState, coverDp: Float, art: String?, title:
             }
             // Play grows in with the bar; it takes no taps while hidden
             Box(Modifier.size(FullPage.ROUND.dp).graphicsLayer { val s = .5f + .5f * p; scaleX = s; scaleY = s; alpha = p }.clip(CircleShape).background(playFill)
-                .then(if (shown) Modifier.semantics { role = Role.Button; contentDescription = "Play" }.clickable(onClick = onPlay) else Modifier.clearAndSetSemantics { }),
+                .then(if (shown) Modifier.lively(sparks = true).semantics { role = Role.Button; contentDescription = "Play" }.clickable(onClick = onPlay) else Modifier.clearAndSetSemantics { }),
                 contentAlignment = Alignment.Center) { GlyphIcon(Glyph.PLAY, Modifier.size(FullPage.ROW_ICON.dp), playInk) }
             if (more.isNotEmpty()) Box(scrim) { IconAction(Glyph.MORE, "More", { nav.sheet = SheetSpec(title, kind.ifEmpty { null }, more) }, size = FullPage.ROUND.dp) }
         }

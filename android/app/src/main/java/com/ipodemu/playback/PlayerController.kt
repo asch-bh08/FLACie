@@ -2013,7 +2013,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             if (!still()) return
             if (djVoice?.speaking == true && android.os.SystemClock.uptimeMillis() - from < 30_000L) { handler.postDelayed({ go() }, 150L); return }
             val at = exo.currentMediaItemIndex
-            adBreak.covering(); adBreakGen = queueGen; adCoverFails = 0
+            adBreak.covering(); adBreakGen = queueGen; adCoverFails = 0; adCoverBpm = 0.0
             // only the song: the player reads on into what comes next, and the station must not be read before its adverts are over (that would use up what
             // FLACie Web recorded of it). It is put next when they are ([coverPoll])
             exo.addMediaItem(at + 1, item(plan.song)); queueChanged()
@@ -2023,7 +2023,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             val sid = LiveRadio.idOf(plan.station.path); val song = plan.song
             if (sid != null) onAirExec.execute {
                 val since0 = android.os.SystemClock.uptimeMillis()
-                val ago = try { com.ipodemu.library.FlacieWebClient(prefs).radioCoverBegan(sid, song.title, song.artist) } catch (_: Exception) { 0.0 }
+                val (ago, beat) = try { com.ipodemu.library.FlacieWebClient(prefs).radioCoverBegan(sid, song.title, song.artist) } catch (_: Exception) { 0.0 to 0.0 }
+                adCoverBpm = beat
                 if (ago > 1.5) handler.post { if (current?.path == song.path && breakOn != null) exo.seekTo((ago * 1000).toLong() + android.os.SystemClock.uptimeMillis() - since0) }
             }
         }
@@ -2044,6 +2045,8 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
         if (trackAt(at + 1)?.path != station.path) { exo.addMediaItem(at + 1, item(station)); queueChanged() }
     }
     private var adCoverFails = 0
+    /** The beat of the song over the adverts (the server measured it), so the part left out of it is whole bars. */
+    @Volatile private var adCoverBpm = 0.0
     /** While your song covers the adverts: has the station's next song begun? */
     private val coverPoll = object : Runnable {
         override fun run() {
@@ -2058,7 +2061,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
                     // the server has lost the station, or can't be reached: the song plays out, then the station as it is
                     adCoverFails = if (over == null) adCoverFails + 1 else 0
                     val at = exo.currentPosition / 1000.0; val len = exo.duration.takeIf { it > 0 }?.div(1000.0) ?: 0.0
-                    when (val k = if (exo.isPlaying) adBreak.tick(at, len, over) else AdBreak.Tick.None) {
+                    when (val k = if (exo.isPlaying) adBreak.tick(at, len, over, adCoverBpm) else AdBreak.Tick.None) {
                         AdBreak.Tick.None -> if (adCoverFails >= 3 && len > 0 && len - at < 8) stationNext(station)
                         AdBreak.Tick.StationNext -> { stationNext(station); fire() }
                         AdBreak.Tick.Station -> { stationNext(station); exo.seekTo(exo.currentMediaItemIndex + 1, 0L) }

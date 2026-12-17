@@ -55,7 +55,7 @@ fun MixCard(mix: Mix, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val sc = LocalScheme.current
     val src = remember { MutableInteractionSource() }
     val focused by src.collectIsFocusedAsState()
-    Column(modifier.clip(RoundedCornerShape(14.dp)).clickable(src, null, onClick = onClick).padding(4.dp)) {
+    Column(modifier.lively().clip(RoundedCornerShape(14.dp)).clickable(src, null, onClick = onClick).padding(4.dp)) {
         Box {
             // the first song with a cover already here, so a mix opening on an uncovered song still has a picture
             val app = LocalApp.current
@@ -159,7 +159,7 @@ private fun PickRow(t: com.ipodemu.library.Track, idx: Int, nowPath: String?, na
     val tagged = isTagged(t)   // a download tag takes a third line
     Row(
         // at least that tall, taller when big text needs it (the third line ran out of the row at font scale 1.5)
-        Modifier.fillMaxWidth().heightIn(min = if (tagged) 78.dp else 64.dp).clip(RoundedCornerShape(10.dp))
+        Modifier.lively().fillMaxWidth().heightIn(min = if (tagged) 78.dp else 64.dp).clip(RoundedCornerShape(10.dp))
             // the song playing now is lit (owner, 12 Nov: "alive"; as the web's Quick picks)
             .then(if (nowPath == t.path) Modifier.background(sc.accent.copy(alpha = .14f)) else Modifier)
             .border(if (focused) 2.dp else 0.dp, if (focused) sc.accent else Color.Transparent, RoundedCornerShape(10.dp))
@@ -180,7 +180,7 @@ private fun PickRow(t: com.ipodemu.library.Track, idx: Int, nowPath: String?, na
             else if (com.ipodemu.library.HomeShelves.isNew(t)) KitTxt("New · tap to get it", KitStyle.SMALL, ipod = 11f, color = sc.accent, maxLines = 1)
         }
         // a song not in the library yet has no menu (nothing to queue, rate or share until it arrives)
-        if (!com.ipodemu.library.HomeShelves.isNew(t)) Box(Modifier.size(44.dp).clip(CircleShape).semantics { contentDescription = "More for ${t.title}" }.clickable { openTrackSheet(app, nav, t) }, contentAlignment = Alignment.Center) { GlyphIcon(Glyph.MORE, Modifier.size(20.dp), sc.onBgDim) }
+        if (!com.ipodemu.library.HomeShelves.isNew(t)) Box(Modifier.lively().size(44.dp).clip(CircleShape).semantics { contentDescription = "More for ${t.title}" }.clickable { openTrackSheet(app, nav, t) }, contentAlignment = Alignment.Center) { GlyphIcon(Glyph.MORE, Modifier.size(20.dp), sc.onBgDim) }
     }
 }
 
@@ -191,7 +191,7 @@ private fun QuickPicksFeature(tracks: List<com.ipodemu.library.Track>, nav: Play
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             tracks.take(2).forEachIndexed { i, t ->
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(Kit.rCard)).clickable { onPlay(i) }.semantics { contentDescription = "Play ${t.title} by ${t.artist}" }) {
+                Column(Modifier.weight(1f).lively().clip(RoundedCornerShape(Kit.rCard)).clickable { onPlay(i) }.semantics { contentDescription = "Play ${t.title} by ${t.artist}" }) {
                     ArtImage(t.artKey, Modifier.fillMaxWidth().aspectRatio(1f).then(if (nowPath == t.path) Modifier.border(2.dp, sc.accent, RoundedCornerShape(14.dp)) else Modifier), corner = 14.dp)
                     KitTxt(t.title, KitStyle.BODY, ipod = 16f, modifier = Modifier.padding(top = 8.dp), weight = FontWeight.Bold, maxLines = 1)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

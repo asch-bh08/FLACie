@@ -7,8 +7,8 @@ import com.ipodemu.library.primaryArtist
 
 /**
  * A station's ad breaks (owner, 14 Dec: "in the ads can we just cut the stream and play a song based on the others played that radio listen session, announce
- * the change with the DJ and then come back"), by the web's rules (PlayerBar.AdBreak, BreakSong): an advert the station marks is a break at once, else eight
- * seconds with no song named. A song of yours by the artists heard, never one heard or played lately, covers it. FLACie Web records the station meanwhile
+ * the change with the DJ and then come back"), by the web's rules (PlayerBar.AdBreak, BreakSong): an advert the station marks is a break at once, else twenty
+ * five seconds with no song named (less than that is a presenter: owner, 17 Dec, 2a0). A song of yours by the artists heard, never one heard or played lately, covers it. FLACie Web records the station meanwhile
  * ([tick] asks it), so the station is gone back to only when its music is, at the start of its next song (owner, 17 Dec, 1x7: "make it so a real radio song
  * never gets vutoff"). What to do only; [PlayerController] does it. Pure, unit-tested.
  * [lately]: the [matchKey]s of songs played in the last hours. [played]: the paths of songs this person plays.
@@ -94,16 +94,17 @@ class AdBreak(private val find: (title: String, artist: String) -> Track?, priva
     /** The planned song goes on now. */
     fun covering() { plan?.let { used += matchKey(it.song.title, it.song.artist); cover = it.song; lastCover = it.song; back = it.station }; advertsOn = null; plan = null; settled = false; more = null; ending = false }
 
-    /** The song over the adverts, [at] seconds into its [length]; [over]: the station's next song has begun (null: the server doesn't know). */
-    fun tick(at: Double, length: Double, over: Boolean?): Tick {
+    /** The song over the adverts, [at] seconds into its [length]; [over]: the station's next song has begun (null: the server doesn't know). [bpm]: its beat, so what is left out is whole bars (0: no steady one). */
+    fun tick(at: Double, length: Double, over: Boolean?, bpm: Double = 0.0): Tick {
         if (back == null || length <= 0) return Tick.None
         val left = length - at
         if (over == true && !settled) {
             settled = true; ending = true
             if (left <= PLAYS_OUT) return Tick.StationNext
             if (at < BARELY) return Tick.Station
-            val to = length - PLAYS_OUT + 4
-            return if (to - at < 8) Tick.StationNext else Tick.Cut(to)
+            var by = length - PLAYS_OUT + 4 - at
+            if (bpm > 50 && bpm < 220) { val bar = 240 / bpm; by = Math.rint(by / bar) * bar }
+            return if (by < 8) Tick.StationNext else Tick.Cut(at + by)
         }
         if (!settled && over == false && left < 12 && more == null) song(90.0, back)?.let { used += matchKey(it.title, it.artist); more = it; return Tick.More(it) }
         return Tick.None
@@ -127,7 +128,7 @@ class AdBreak(private val find: (title: String, artist: String) -> Track?, priva
     fun cancel() { cover = null; back = null; plan = null; more = null; settled = false; ending = false }
 
     companion object {
-        const val QUIET_SECS = 8.0
+        const val QUIET_SECS = 25.0
         private const val KEEP = 60
         private val kindWords = listOf("dance" to listOf("dance", "house", "edm", "electro"), "house" to listOf("house"), "trance" to listOf("trance"), "techno" to listOf("techno"), "electronic" to listOf("electro", "dance"),
             "hip hop" to listOf("hip hop", "hip-hop", "rap"), "hiphop" to listOf("hip hop", "hip-hop", "rap"), "rap" to listOf("rap", "hip hop", "hip-hop"), "r&b" to listOf("r&b", "soul"), "rnb" to listOf("r&b", "soul"), "soul" to listOf("soul"),

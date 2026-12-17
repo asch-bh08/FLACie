@@ -57,7 +57,14 @@ fun queuePlaylistName(context: String?, taken: List<String>): String {
 /** The queue as it will play (the current song first) becomes a new playlist. */
 fun saveQueueAsPlaylist(app: App) {
     val cur = app.player.current ?: return
-    val songs = listOf(cur) + app.player.upNext(10_000).map { it.second }
+    val (stations, songs) = QueueSave.split(listOf(cur) + app.player.upNext(10_000).map { it.second })
+    // stations go into Your stations, as on the web: a playlist of them was an empty one (owner, 13 Dec, 1a9)
+    if (QueueSave.asStations(cur, app.player.breakOn != null)) {
+        val new = stations.mapNotNull(com.ipodemu.library.LiveRadio::stationOf).distinctBy { it.id }
+        new.filter { !SavedStations.isSaved(it.id) }.forEach { SavedStations.toggle(app, it) }
+        app.ui.say(if (new.size == 1) "Saved 1 station to Your stations" else "Saved ${new.size} stations to Your stations")
+        return
+    }
     val name = queuePlaylistName(app.player.contextName, app.userData.playlists.toList().map { it.name })
     val pl = app.userData.createPlaylist(name)
     for (t in songs) app.userData.addToPlaylist(pl.id, t.path)
@@ -169,7 +176,7 @@ fun QueuePanel(snap: PlayerSnap, modifier: Modifier = Modifier) {
         }
         item {
             var on by remember { androidx.compose.runtime.mutableStateOf(app.prefs.autoplay) }
-            Row(Modifier.fillMaxWidth().clickable { on = !on; app.prefs.autoplay = on }.padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.lively().fillMaxWidth().clickable { on = !on; app.prefs.autoplay = on }.padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Txt("Autoplay", size = 15f, weight = FontWeight.SemiBold)
                     Txt("Add similar songs to the end of the queue", size = 12.5f, color = sc.onBgDim, maxLines = 3)
@@ -204,7 +211,7 @@ fun QueuePanel(snap: PlayerSnap, modifier: Modifier = Modifier) {
 @Composable
 private fun StationQueueRow(t: Track, current: Boolean, sub: String, onClick: () -> Unit) {
     val sc = LocalScheme.current
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (current) sc.accent.copy(alpha = .16f) else Color.Transparent)
+    Row(Modifier.lively().fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (current) sc.accent.copy(alpha = .16f) else Color.Transparent)
         .semantics { contentDescription = (if (current) "On air: " else "Switch to ") + t.title }.clickable(onClick = onClick).padding(8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)).background(Color.hsl(radioHue(t.title), .55f, .26f)), contentAlignment = Alignment.Center) {
@@ -269,7 +276,7 @@ private fun DrawerRow(t: Track, current: Boolean, onMore: (() -> Unit)? = null, 
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
     val narrow = maxWidth < 300.dp
     val roomW = maxWidth.value
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (current) sc.accent.copy(alpha = .14f) else Color.Transparent).clickable(onClick = onClick).then(if (current) Modifier.drawBehind { drawRect(sc.accent, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height)) } else Modifier).padding(horizontal = if (narrow) 8.dp else 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (narrow) 8.dp else 16.dp)) {
+    Row(Modifier.lively().fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (current) sc.accent.copy(alpha = .14f) else Color.Transparent).clickable(onClick = onClick).then(if (current) Modifier.drawBehind { drawRect(sc.accent, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height)) } else Modifier).padding(horizontal = if (narrow) 8.dp else 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (narrow) 8.dp else 16.dp)) {
         Box(Modifier.size(if (narrow) 40.dp else 46.dp)) {
             ArtImage(t.artKey, Modifier.fillMaxSize(), thumb = true, corner = 7.dp)
             if (current) Box(Modifier.fillMaxSize().clip(RoundedCornerShape(7.dp)).background(Color(0x77000000)), contentAlignment = Alignment.Center) { EqualizerBars(Modifier.size(20.dp), LocalApp.current.player.wantsToPlay, Color.White) }
@@ -291,14 +298,14 @@ private fun DrawerRow(t: Track, current: Boolean, onMore: (() -> Unit)? = null, 
         if (moves) {
             val ink = sc.onBgDim.copy(alpha = sc.onBgDim.alpha * .8f)
             for ((label, go, turn) in listOf(Triple("Move ${t.title} up", onUp, 180f), Triple("Move ${t.title} down", onDown, 0f))) {
-                Box(Modifier.size(36.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = label }.then(if (go != null) Modifier.clickable(onClick = go) else Modifier),
+                Box(Modifier.size(36.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = label }.then(if (go != null) Modifier.lively().clickable(onClick = go) else Modifier),
                     contentAlignment = Alignment.Center) { GlyphIcon(Glyph.DOWN, Modifier.size(16.dp).graphicsLayer { rotationZ = turn }, if (go != null) ink else ink.copy(alpha = ink.alpha * .35f)) }
             }
-            Box(Modifier.size(36.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = "Remove ${t.title}" }.clickable(onClick = onRemove!!),
+            Box(Modifier.lively().size(36.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = "Remove ${t.title}" }.clickable(onClick = onRemove!!),
                 contentAlignment = Alignment.Center) { GlyphIcon(Glyph.CLOSE, Modifier.size(16.dp), ink) }
         }
         if (onMore != null) Box(
-            Modifier.size(if (narrow) 40.dp else 48.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = "More for ${t.title}" }.clickable(onClick = onMore),
+            Modifier.lively().size(if (narrow) 40.dp else 48.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = "More for ${t.title}" }.clickable(onClick = onMore),
             contentAlignment = Alignment.Center,
         ) { GlyphIcon(Glyph.MORE, Modifier.size(18.dp), sc.onBgDim.copy(alpha = sc.onBgDim.alpha * .7f)) }   // quieter than the song itself (owner, 9 Nov: the row buttons were too loud)
     }

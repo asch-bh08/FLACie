@@ -444,14 +444,19 @@ class FlacieWebClient(private val prefs: Prefs) {
             (after?.let { "&afterTitle=${e(it.first)}&afterArtist=${e(it.second)}" } ?: ""), "POST", ""))
         return o.optString("title") to o.optString("artist")
     }
-    /** It starts here: how many seconds in everyone else is (0: first). */
-    fun radioCoverBegan(id: String, title: String, artist: String): Double {
+    /** It starts here: how many seconds in everyone else is (0: first), and its beats a minute (0: not known). */
+    fun radioCoverBegan(id: String, title: String, artist: String): Pair<Double, Double> {
         fun e(s: String) = java.net.URLEncoder.encode(s, "UTF-8")
-        return JSONObject(once("/api/radio/live/" + e(id) + "/cover/began?title=${e(title)}&artist=${e(artist)}", "POST", "")).optDouble("at", 0.0)
+        return JSONObject(once("/api/radio/live/" + e(id) + "/cover/began?title=${e(title)}&artist=${e(artist)}", "POST", "")).let { it.optDouble("at", 0.0) to it.optDouble("bpm", 0.0) }
     }
     /** Whether the break this player left has ended (its next song waits from its start); null when the server has nothing for it. */
     fun radioWaiting(id: String, key: String): Boolean? =
         once("/api/radio/live/" + java.net.URLEncoder.encode(id, "UTF-8") + "/waiting?p=$key", "GET", null).let { if (it.isBlank()) null else JSONObject(it).optBoolean("over") }
+    /** The catalogue's facts of a song on the radio (null: it doesn't have it). */
+    fun radioSong(title: String, artist: String): RadioSong? {
+        fun e(s: String) = java.net.URLEncoder.encode(s, "UTF-8")
+        return RadioSong.parse(once("/api/radio/song?title=${e(title)}&artist=${e(artist)}", "GET", null), title, artist)
+    }
     /** The DJ's lines for an ad break covered by [title]: over the adverts, then for the way back. */
     fun radioBreak(id: String, title: String, artist: String): Pair<com.ipodemu.playback.DjCue, com.ipodemu.playback.DjCue> {
         fun e(s: String) = java.net.URLEncoder.encode(s, "UTF-8")

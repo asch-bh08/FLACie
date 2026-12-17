@@ -104,7 +104,7 @@ private fun DjPanelBody(app: App, nav: PlayerNav, c: SheetColours) {
     val on = remember(dj, flips) { app.player.djOn }
     DjSwitchRow("DJ", if (on) "On for what's playing now" else "Off for what's playing now", on, c) { app.player.flipDj(); flips++ }
     // What's this song? from the DJ too (owner, 6 Dec: "the button beside the DJ"): the panel closes and the listen screen opens
-    if (RecogniseWeb.available(app.prefs)) Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics { role = Role.Button }.clickable { nav.sheet = null; app.ui.recogniseOpen = true }
+    if (RecogniseWeb.available(app.prefs)) Row(Modifier.lively().fillMaxWidth().heightIn(min = 56.dp).semantics { role = Role.Button }.clickable { nav.sheet = null; app.ui.recogniseOpen = true }
         .padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         GlyphIcon(Glyph.WAVE, Modifier.size(22.dp), c.accent())
         Column(Modifier.weight(1f)) {
@@ -140,7 +140,7 @@ private fun DjPanelBody(app: App, nav: PlayerNav, c: SheetColours) {
     DjSwitchRow("Windows", null, dj.windows, c) { ed.save(JSONObject().put("windows", !dj.windows), dj.copy(windows = !dj.windows)) }
     ed.message?.let { Small(it, Modifier.padding(horizontal = 24.dp, vertical = 8.dp), color = c.dim, maxLines = 4) }
     // the same place as the button's long press: Now Playing slides away and Settings opens at the DJ section
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics { role = Role.Button }.clickable { nav.sheet = null; openDjSettings(nav) }.padding(horizontal = 24.dp, vertical = 8.dp),
+    Row(Modifier.lively().fillMaxWidth().heightIn(min = 56.dp).semantics { role = Role.Button }.clickable { nav.sheet = null; openDjSettings(nav) }.padding(horizontal = 24.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Body("All DJ settings", Modifier.weight(1f), color = c.accent(), weight = FontWeight.SemiBold)
         GlyphIcon(Glyph.CHEVRON, Modifier.size(18.dp), c.accent())
@@ -154,7 +154,7 @@ private fun DjGroup(text: String, c: SheetColours) =
 
 @Composable
 private fun DjSwitchRow(title: String, desc: String?, on: Boolean, c: SheetColours, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics(mergeDescendants = true) { role = Role.Switch; stateDescription = if (on) "On" else "Off" }
+    Row(Modifier.lively().fillMaxWidth().heightIn(min = 56.dp).semantics(mergeDescendants = true) { role = Role.Switch; stateDescription = if (on) "On" else "Off" }
         .clickable(onClick = onClick).padding(horizontal = 24.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(Modifier.weight(1f)) {

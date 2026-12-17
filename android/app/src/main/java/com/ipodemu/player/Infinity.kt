@@ -236,7 +236,7 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onMore: (
                     if (lists.isNotEmpty()) DialChip("Your playlists", onList) { switchTo(true) }
                 }
             }
-            Box(Modifier.size(side.dp).graphicsLayer {
+            Box((if (listsFirst && !LocalPageBack.current) Modifier.dialOpens() else Modifier).size(side.dp).graphicsLayer {
                 alpha = .35f + .65f * swap.value
                 if (listsFirst) { rotationZ = (1f - swap.value) * (if (onList) 360f else -360f); val k = .72f + .28f * swap.value; scaleX = k; scaleY = k }
                 else rotationZ = (1f - swap.value) * -14f
@@ -334,7 +334,7 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onMore: (
                     val on = k == pick && centre == null
                     val shape = RoundedCornerShape((d * .22f).dp)
                     val it = all[k]
-                    ArtImage(it.artKey, Modifier.offset((x - d / 2).dp, (y - d / 2).dp).size(d.dp)
+                    ArtImage(it.artKey, Modifier.offset((x - d / 2).dp, (y - d / 2).dp).lively().size(d.dp)
                         .graphicsLayer { alpha = al; scaleX = s; scaleY = s }
                         .border(if (on) 3.dp else 1.dp, if (on) sc.accent else Color.White.copy(alpha = .14f), shape).clip(shape)
                         .clickable { choose(k) }
@@ -351,7 +351,7 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onMore: (
                 }
                 // the chosen one, big in the middle, a rounded square; a tap plays it
                 val centreShape = RoundedCornerShape((sz.middle * .18f).dp)
-                Box(Modifier.align(Alignment.Center).size(sz.middle.dp).border(5.dp, Palette.bg, centreShape).border(7.dp, sc.accent, centreShape).clip(centreShape)
+                Box(Modifier.align(Alignment.Center).lively(sparks = true).size(sz.middle.dp).border(5.dp, Palette.bg, centreShape).border(7.dp, sc.accent, centreShape).clip(centreShape)
                     .clickable(onClick = mid.play).semantics { contentDescription = "Play ${mid.title}"; role = Role.Button }) {
                     ArtImage(mid.artKey, Modifier.fillMaxSize(), corner = (sz.middle * .18f).dp)
                     // its name and a play button on the cover itself, as the web (owner, 6 Dec: "clearer text labels, tiles, play")
@@ -394,13 +394,13 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onMore: (
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp - pad), verticalAlignment = Alignment.CenterVertically) {
                     MonoLabel((if (onList) "In " else "From the album · ") + (if (onList) cur.title else rows.first().album.ifBlank { cur.title }), Modifier.weight(1f))
                     KitTxt("See all", KitStyle.SMALL, ipod = 12f, color = sc.accent, weight = FontWeight.SemiBold,
-                        modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = cur.open).padding(horizontal = 10.dp, vertical = 10.dp).semantics { role = Role.Button })
+                        modifier = Modifier.lively().clip(RoundedCornerShape(10.dp)).clickable(onClick = cur.open).padding(horizontal = 10.dp, vertical = 10.dp).semantics { role = Role.Button })
                 }
                 val app = LocalApp.current
                 val snap = if (nav != null) rememberSnap(app.player, app.prefs) else null
                 rows.forEachIndexed { i, t ->
                     if (nav != null && snap != null) TrackRow(t, nav, snap, onPlay = { app.player.play(allRows, i, null, cur.title, from = "home") })
-                    else Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(10.dp)).clickable { app.player.play(allRows, i, null, cur.title, from = "home") }
+                    else Row(Modifier.lively().fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(10.dp)).clickable { app.player.play(allRows, i, null, cur.title, from = "home") }
                         .semantics { contentDescription = "Play ${t.title} by ${t.artist}" }.padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         ArtImage(t.artKey, Modifier.size(40.dp), thumb = true, corner = 9.dp)
@@ -417,7 +417,7 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onMore: (
                     val next = (shown * 2).let { if (it >= allRows.size) allRows.size else it }
                     val word = if (next >= allRows.size) "Show all ${allRows.size}" else if (shown <= 3) "Show more" else "Show even more"
                     KitTxt(word, KitStyle.SMALL, ipod = 12f, color = sc.accent, weight = FontWeight.SemiBold,
-                        modifier = Modifier.align(Alignment.CenterHorizontally).clip(RoundedCornerShape(12.dp)).clickable { shown = next }
+                        modifier = Modifier.align(Alignment.CenterHorizontally).lively().clip(RoundedCornerShape(12.dp)).clickable { shown = next }
                             .padding(horizontal = 18.dp, vertical = 12.dp).semantics { role = Role.Button })
                 }
             }
@@ -433,7 +433,7 @@ internal fun DialAction(g: Glyph, word: String, primary: Boolean = false, onClic
     val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val k by androidx.compose.animation.core.animateFloatAsState(if (pressed) .92f else 1f, androidx.compose.animation.core.spring(.45f, 700f), label = "press")
-    Row(Modifier.graphicsLayer { scaleX = k; scaleY = k }.heightIn(min = 44.dp).clip(RoundedCornerShape(50)).background(if (primary) sc.accent else Color(0x33FFFFFF))
+    Row(Modifier.lively(sparks = primary).heightIn(min = 44.dp).clip(RoundedCornerShape(50)).background(if (primary) sc.accent else Color(0x33FFFFFF))
         .clickable(interactionSource = src, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick)
         .semantics { role = Role.Button; contentDescription = word }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -449,7 +449,7 @@ internal fun SquareAction(g: Glyph, word: String, primary: Boolean = false, onCl
     val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val k by androidx.compose.animation.core.animateFloatAsState(if (pressed) .9f else 1f, androidx.compose.animation.core.spring(.45f, 700f), label = "press")
-    Column(Modifier.width(66.dp).graphicsLayer { scaleX = k; scaleY = k }.clip(RoundedCornerShape(16.dp))
+    Column(Modifier.lively(sparks = primary || g == Glyph.SHUFFLE).width(66.dp).clip(RoundedCornerShape(16.dp))
         .clickable(interactionSource = src, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick)
         .semantics { role = Role.Button; contentDescription = word }.padding(vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -464,7 +464,7 @@ internal fun SquareAction(g: Glyph, word: String, primary: Boolean = false, onCl
 @Composable
 private fun DialChip(word: String, on: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
-    Box(Modifier.heightIn(min = 40.dp).clip(shape).then(if (on) Modifier.background(Color(0xFFF4EFE6), shape) else Modifier)
+    Box(Modifier.lively().heightIn(min = 40.dp).clip(shape).then(if (on) Modifier.background(Color(0xFFF4EFE6), shape) else Modifier)
         .clickable(onClick = onClick).semantics { role = Role.Tab; selected = on; contentDescription = word }.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
         KitTxt(word, KitStyle.SMALL, ipod = 13f, weight = FontWeight.SemiBold, color = if (on) Color(0xFF1A1714) else Color(0xC7F4EFE6))
     }

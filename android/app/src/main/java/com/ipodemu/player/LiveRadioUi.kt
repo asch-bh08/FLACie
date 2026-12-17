@@ -101,7 +101,7 @@ internal object FrequentStations {
 internal fun StationStar(st: LiveRadio.Station, tint: Color, modifier: Modifier = Modifier) {
     val app = LocalApp.current
     val on = SavedStations.isSaved(st.id)
-    Box(modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).semantics { contentDescription = if (on) "Take ${st.name} off Your stations" else "Save ${st.name} to Your stations"; role = Role.Button }
+    Box(modifier.lively().size(44.dp).clip(RoundedCornerShape(12.dp)).semantics { contentDescription = if (on) "Take ${st.name} off Your stations" else "Save ${st.name} to Your stations"; role = Role.Button }
         .clickable { SavedStations.toggle(app, st) }, contentAlignment = Alignment.Center) {
         androidx.compose.foundation.text.BasicText(if (on) "★" else "☆", style = TextStyle(color = if (on) LiveRed else tint, fontSize = 24.sp))
     }
@@ -115,23 +115,28 @@ internal fun StationStar(st: LiveRadio.Station, tint: Color, modifier: Modifier 
 @Composable
 internal fun LiveHeart(st: LiveRadio.Station, onAir: LiveRadio.OnAir?, tint: Color, lit: Color, modifier: Modifier = Modifier) {
     val app = LocalApp.current
-    var open by remember { mutableStateOf(false) }
+    var open by remember { mutableStateOf<SheetSpec?>(null) }
     val song = onAir?.takeIf { it.artist.isNotBlank() && it.title.isNotBlank() }
     val songFav = song != null && app.userData.isFavorite(app.library.findSong(song.title, song.artist) ?: catalogStub(app, song.artist, song.title, "", 0))
     val stationFav = SavedStations.isSaved(st.id)
     val on = songFav || stationFav
-    Box(modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).semantics { contentDescription = "Like"; role = Role.Button }
-        .clickable { open = true }, contentAlignment = Alignment.Center) {
-        GlyphIcon(if (on) Glyph.HEART_FILLED else Glyph.HEART, Modifier.size(24.dp), if (on) lit else tint)
-    }
-    if (open) {
+    val nav = LocalPlayerNav.current
+    // the app's own sheet, over everything and unfolding from the heart (owner, 17 Dec, 1x4: "that fav button popup open is ugly black border then black
+    // srceen": it was drawn inside the player's row of buttons)
+    val show = {
         val items = ArrayList<SheetItem>()
         if (song != null) items += SheetItem(if (songFav) "Remove the song from liked songs" else "Add the song to liked songs", if (songFav) Glyph.HEART_FILLED else Glyph.HEART,
             tile = true, detail = song.title + " · " + song.artist) { heartCatalog(app, song.artist, song.title, "", 0) }
         items += SheetItem(if (stationFav) "Remove from your stations" else "Add to your stations", if (stationFav) Glyph.HEART_FILLED else Glyph.RADIO,
             tile = true, detail = st.name) { SavedStations.toggle(app, st) }
-        ActionSheet("Like", null, items) { open = false }
+        val s = SheetSpec("Like", null, items)
+        if (nav != null) nav.sheet = s else open = s
     }
+    Box(modifier.lively(sparks = true).size(44.dp).clip(RoundedCornerShape(12.dp)).semantics { contentDescription = "Like"; role = Role.Button }
+        .clickable(onClick = show), contentAlignment = Alignment.Center) {
+        GlyphIcon(if (on) Glyph.HEART_FILLED else Glyph.HEART, Modifier.size(24.dp), if (on) lit else tint)
+    }
+    open?.let { ActionSheet(it.title, null, it.items) { open = null } }
 }
 
 /**
@@ -160,7 +165,7 @@ internal fun LiveRadioLine(t: Track, modifier: Modifier = Modifier, size: Float 
 @Composable
 internal fun CoverBreak(station: Track, ending: Boolean, song: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val name = LiveRadio.shortName(station)
-    Row(modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xD9101214)).clickable(onClickLabel = if (song) "Back to the radio" else "Play a song instead", onClick = onClick)
+    Row(modifier.lively().clip(RoundedCornerShape(14.dp)).background(Color(0xD9101214)).clickable(onClickLabel = if (song) "Back to the radio" else "Play a song instead", onClick = onClick)
         .semantics(mergeDescendants = true) {}.padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)).background(Color.hsl(radioHue(station.title), .55f, .26f)), contentAlignment = Alignment.Center) {
             GlyphIcon(Glyph.RADIO, Modifier.size(18.dp), Color.White.copy(alpha = .7f))

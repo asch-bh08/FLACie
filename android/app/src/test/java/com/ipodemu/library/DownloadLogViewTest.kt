@@ -13,6 +13,12 @@ class DownloadLogViewTest {
 
     private fun assertNoSources(s: String) = sourceWords.forEach { assertFalse("'$s' names $it", s.contains(it, ignoreCase = true)) }
 
+    // the cover fills with its colour as the song comes (owner, 17 Dec, pick 6B), never backwards from looking to downloading to adding
+    @Test fun theCoverFillsAsTheSongComes() {
+        val s = listOf("Searching Soulseek", "Downloading 10%", "Downloading 90%", "Importing into the library").map(DownloadLogView::share)
+        assertEquals(s.sorted(), s); assertTrue(s.first() > 0f && s.last() < 1f); assertEquals(.6f, DownloadLogView.share("Downloading from a peer"), .001f)
+    }
+
     // owner, 9 Dec (PLAN-2026-12-09-speed §4): non-admins see no source lines or addresses, on web and phone
     @Test fun nonAdminsSeeNoSourcesAnywhere() {
         assertNoSources(DownloadLogView.intro(admin = false, webAvailable = true))

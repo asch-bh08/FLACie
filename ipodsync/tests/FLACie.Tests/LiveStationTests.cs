@@ -105,7 +105,7 @@ public class LiveStationTests
         for (var i = 0; i < 2000; i++) lib.Add(Song(i, $"Band {i % 80}", g[i % 7], 1965 + i % 58, 100_000 + i % 9 * 50_000));
         var defs = StationSongs.For(lib);
         Assert.Equal(50, defs.Count); Assert.Equal(50, defs.Select(d => d.Id).Distinct().Count());
-        Assert.Contains(defs, d => d.Name == "Backroads"); Assert.DoesNotContain(defs, d => d.Name == "Heavy");
+        Assert.Contains(defs, d => d.Name == "Backroads"); Assert.DoesNotContain(defs, d => d.Name == "Heavy"); Assert.Contains(defs, d => d.Name.StartsWith("Nonstop Band "));
         var back = defs.Single(d => d.Name == "Backroads"); var songs = StationSongs.Songs(back, lib);
         Assert.All(songs, t => Assert.Equal("Country", t.Genre)); Assert.Equal(songs, StationSongs.Songs(back, Enumerable.Reverse(lib).ToList()));
         for (var i = 1; i < songs.Count / 2; i++) Assert.NotEqual(songs[i - 1].Artist, songs[i].Artist);
@@ -119,5 +119,44 @@ public class LiveStationTests
         s.Beat("a", "Ash", T0 + 500); Assert.Equal(0, told);
         var ask = s.Skip("a", "Ash", T0 + 1_000).Ask!; Assert.Equal(1, told);
         s.Answer("b", ask.Id, true, T0 + 2_000); Assert.Equal(2, told);
+    }
+
+    [Fact]
+    public void The_presenter_says_the_same_line_to_everyone_about_one_song_in_three()
+    {
+        var songs = Lib(300); var said = 0;
+        for (var i = 1; i < songs.Count; i++)
+        {
+            var line = StationTalk.Over(Pop, songs[i - 1], songs[i]); Assert.Equal(line, StationTalk.Over(Pop, songs[i - 1], songs[i]));
+            if (line is null) continue;
+            said++; Assert.DoesNotContain("{", line); Assert.Contains(songs[i].Artist, line);
+        }
+        Assert.InRange(said, 70, 130);
+    }
+
+    [Theory]
+    [InlineData("skip this song", "Skip this song")]
+    [InlineData("next please", "Skip this song")]
+    [InlineData("no more Artist 3", "No more Artist 3")]
+    [InlineData("take off rock music", "No more rock")]
+    [InlineData("can you play more 80s", "More 1980s")]
+    [InlineData("only jazz please", "Only jazz")]
+    [InlineData("play some rock", "More rock")]
+    [InlineData("add Song 12", "Play Song 12 by Artist 5")]
+    [InlineData("play Song 12 by Artist 5 next", "Play Song 12 by Artist 5")]
+    [InlineData("who sings this", null)]
+    public void The_DJ_is_asked_in_plain_words(string words, string? what)
+    {
+        var lib = Lib(40); lib.Add(Song(90, "Jazzer", "Jazz")); lib.Add(Song(91, "Rocker", "Rock")); lib.Add(Song(92, "Old", "Pop", 1984));
+        Assert.Equal(what, StationWords.Read(words, lib)?.What);
+    }
+
+    [Fact]
+    public void More_of_something_comes_before_each_song_and_a_song_not_in_the_library_is_said_so()
+    {
+        var lib = Lib(20); var jazz = Song(90, "Jazzer", "Jazz"); lib.Add(jazz);
+        var s = Station(); s.Beat("a", "Ash", T0);
+        Assert.Equal("p90", s.Change("a", "Ash", "More jazz", StationWords.Read("more jazz", lib)!.Change!, T0 + 1_000).Next[0].Path);
+        Assert.Contains("can't find", StationWords.Read("add Nothing Like It", lib)!.Sorry);
     }
 }

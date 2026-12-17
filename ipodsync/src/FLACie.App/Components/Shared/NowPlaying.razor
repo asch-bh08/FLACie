@@ -550,7 +550,7 @@
         onAirTimer = new Timer(_ => _ = InvokeAsync(() =>
         {
             var cur = Player.Current;
-            heard = cur is not null && LiveRadio.IsLive(cur) ? AppHost.Radio?.Heard(Session, Uri.UnescapeDataString(cur.Path[LiveRadio.Prefix.Length..]), Player.LiveKey, Player.Position) : null;
+            heard = cur is not null && LiveRadio.IsLive(cur) ? AppHost.Radio?.Heard(Session, Uri.UnescapeDataString(cur.Path[LiveRadio.Prefix.Length..]), Player.LiveKey, Player.Position, tab == "lyrics") : null;
             var now = heard?.Song; var art = heard?.Art;
             // no cover found for the song on air: your own copy's, when the library has it (owner, 14 Dec: "has the title no cover", queue 1g2)
             if (art is null && now is { } on && on.Title.Length > 0 && Lib.Find(on.Title, on.Artist) is { } mine) art = Art.KeyFor(mine);
@@ -565,8 +565,11 @@
             {
                 auto = sh; lyricsPushed = null; StateHasChanged();
             }
+            // the sound has said where in the song it is (joined part way through): the words shown plain until now follow it
+            else if (cur is not null && untimed && tab == "lyrics" && !lyricsLoading && LiveShift(cur) is not null) { untimed = false; _ = LoadLyrics(); }
         }), null, 300, 1000);
     }
+    bool untimed;
     Timer? onAirTimer; (string Artist, string Title)? onAir; string? onAirSays; LiveHeard? heard;
     // the song on air's cover, only when the server found a real one (the catalog's, or the station network's); else the station's own logo
     // (owner, 13 Dec, 1a5: "no cover": a lookup that found nothing drew the song's initials, "WA", where the KISS DANCE logo should be)
@@ -854,7 +857,7 @@
             var words = await LyricsSvc.GetAsync(song, Session.Jellyfin);
             // timed words follow the song from when it started on air (owner, 14 Dec: "can we sync the lyrics?"); without a start, plain
             var shift = LiveShift(t);
-            if (lyricsFor == song.Path) { lyrics = words is null ? null : words.Synced && shift is not null ? words : words with { Synced = false }; nudge = LyricsSvc.Nudge(t); auto = shift ?? 0; lyricsLoading = false; }
+            if (lyricsFor == song.Path) { lyrics = words is null ? null : words.Synced && shift is not null ? words : words with { Synced = false }; untimed = words is { Synced: true } && shift is null; nudge = LyricsSvc.Nudge(t); auto = shift ?? 0; lyricsLoading = false; }
             await InvokeAsync(StateHasChanged);
             return;
         }

@@ -44,9 +44,13 @@ const bgLuminance = (page: Page) => page.evaluate(() => {
   return 0.2126 * lin(m[0]) + 0.7152 * lin(m[1]) + 0.0722 * lin(m[2]);
 });
 
-const scan = async (page: Page) => {
+const scan = async (page: Page, behind?: string) => {
+  // cards further down fade in as they're scrolled to; judge them as they look once there
+  await page.evaluate(() => document.getAnimations().filter((a) => a.timeline && !(a.timeline instanceof DocumentTimeline)).forEach((a) => a.cancel()));
   await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity && a.timeline instanceof DocumentTimeline).map((a) => a.finished.catch(() => null))));
-  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  const axe = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
+  if (behind) axe.exclude(behind);   // covered by what is open on top, and dimmed under it
+  const r = await axe.analyze();
   return r.violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.length}× e.g. ${v.nodes[0]?.target.join(" ")}: ${v.nodes[0]?.any[0]?.message ?? ""}`);
 };
 
@@ -83,7 +87,7 @@ test('Settings → Appearance → Theme switches between Dark, Light and System,
 });
 
 const pages = ['/', '/search', '/search?q=Lab', '/songs', '/albums', '/artists', '/playlists', '/favorites', '/settings', '/artist/Hires%20Lab',
-  '/downloads', '/genres', '/genre/Rock', '/explore', '/headphones', '/account', '/devices', '/charts'];
+  '/downloads', '/genres', '/genre/Rock', '/explore', '/headphones', '/account', '/devices', '/charts', '/recent'];
 
 for (const size of [{ name: 'phone', width: 390, height: 844 }, { name: 'PC', width: 1440, height: 900 }]) {
   test.describe(`light theme on a ${size.name}`, () => {
@@ -131,7 +135,7 @@ for (const size of [{ name: 'phone', width: 390, height: 844 }, { name: 'PC', wi
     await page.getByRole('button', { name: 'Open Now Playing' }).click();
     await page.waitForTimeout(2500);
     if (size.name === 'PC') await page.screenshot({ path: 'test-results/light-player.png' });
-    expect(await scan(page)).toEqual([]);
+    expect(await scan(page, 'main.content')).toEqual([]);
   });
 }
 

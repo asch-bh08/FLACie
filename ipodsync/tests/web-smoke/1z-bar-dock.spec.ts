@@ -73,7 +73,7 @@ for (const [name, w, h] of [['phone', 390, 844], ['PC', 1440, 900]] as const) {
     await page.waitForTimeout(800);
     const again = (await page.locator('.player').boundingBox())!;
     expect(Math.abs(again.x - home.x)).toBeLessThanOrEqual(1);
-    expect(await page.locator('.player').evaluate((e) => getComputedStyle(e).opacity)).toBe('1');
+    await expect.poll(() => page.locator('.player').evaluate((e) => getComputedStyle(e).opacity)).toBe('1');   // (it fades in)
     // a quick flick to the left, far shorter than a third: away too (sent inside the page, so its speed is the finger's and not the test's
     // round trips: 60 px in 40 ms)
     await page.locator('.player .bar-text').evaluate(async (el) => {
@@ -153,10 +153,12 @@ for (const [name, w, h] of [['phone', 390, 844], ['PC', 1440, 900]] as const) {
     await page.mouse.move(px, py); await page.mouse.down(); await page.mouse.move(px, py + 30); await page.mouse.move(px, py + 130, { steps: 5 });
     await page.mouse.up(); await page.waitForTimeout(800);
     await expect(np).toBeVisible();
+    // and it is simply open again: its opening doesn't play a second time, which left the page behind taking the presses
+    expect(await np.evaluate((e) => e.getAnimations().map((a) => (a as CSSAnimation).animationName))).toEqual([]);
     await expect(page.locator('.player')).toHaveClass(/docked/);
     // a long one: the bar is there underneath, the player goes into it, and it stays out
     await page.mouse.move(px, py); await page.mouse.down(); await page.mouse.move(px, py + 30); await page.mouse.move(px, py + 330, { steps: 8 });
-    expect(await page.locator('.player').evaluate((e) => getComputedStyle(e).opacity)).toBe('1');
+    await expect.poll(() => page.locator('.player').evaluate((e) => getComputedStyle(e).opacity)).toBe('1');   // (it fades in)
     // it is on its way down to the bar, not up to the chip
     const on = (await np.boundingBox())!, bar = (await page.locator('.player .bar').boundingBox())!;
     expect(on.y).toBeGreaterThan(h * 0.15);

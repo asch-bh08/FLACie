@@ -101,4 +101,24 @@ public class RadioFindTests
         Assert.Equal("second", Assert.Single(await radio.Live("GB", "", "", default)).Id);
         Assert.Equal(2, dir.Asked);
     }
+
+    // joined part way through a song, with its lyrics open (owner, 16 Dec, queue 1s7): the station's sound says where in the song it is
+    [Fact]
+    public async Task A_song_joined_part_way_through_is_lined_up_by_its_sound_while_its_lyrics_are_open()
+    {
+        var radio = Service(); var asked = 0;
+        radio.Matcher = (_, clip) => { asked++; return Task.FromResult<(string, string, double)?>(("MK", "Choice", 95)); };
+        var s = new UserSession("jellyfin", new JellyfinAccount("http://jf", "u1", "ash", "T"), null);
+        var conn = new object();
+        radio.Tuned(s.Id, "st", "p", conn);
+        radio.Said(s.Id, "st", "p", conn, "StreamTitle='MK - Choice';", 0);
+        for (var i = 1; i <= 20; i++) { radio.Said(s.Id, "st", "p", conn, "StreamTitle='MK - Choice';", i); radio.Sounded(s.Id, "st", "p", conn, new byte[1000], 1000, i); }
+        radio.Heard(s, "st", "p", 8);
+        Assert.Equal(0, asked);   // nobody is reading the words: no work
+        Assert.Null(radio.Heard(s, "st", "p", 8, words: true)!.SongAt);
+        LiveHeard? h = null;
+        for (var i = 0; i < 100 && h?.SongAt is null; i++) { await Task.Delay(20); h = radio.Heard(s, "st", "p", 8, words: true); }
+        Assert.Equal(10 - 95, h!.SongAt!.Value, 3);   // the clip began 10 s into the stream and was 95 s into the song
+        Assert.Equal(1, asked);
+    }
 }

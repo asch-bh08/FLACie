@@ -21,6 +21,17 @@ async function accentOf(page: Page, regions: Region[]) {
   }, regions);
 }
 
+async function signIn(page: Page) {
+  await page.goto('/login');
+  await page.locator('#jf-form summary').click();
+  await page.locator('#user').fill('tester');
+  await page.locator('#password').fill('pw');
+  await page.locator('#jf-form button[type="submit"]').click();
+  await page.waitForURL((u) => !u.pathname.startsWith('/login'));
+  await page.waitForLoadState('load');
+  await page.waitForTimeout(1500);
+}
+
 test.beforeEach(async ({ page }) => { await page.goto('/login'); await page.waitForFunction(() => !!(window as any).flacie?.npAccent); });
 
 test('a black and green cover gets green, not orange, even with a small orange speck', async ({ page }) => {
@@ -93,4 +104,33 @@ test('a slow earlier cover never paints over the song playing now', async ({ pag
   const m = /rgb\((\d+), (\d+), (\d+)\)/.exec(now.a)!;
   const [h] = await page.evaluate((c) => (window as any).flacie.hsl(c[0], c[1], c[2]), [+m[1], +m[2], +m[3]]);
   expect(h).toBeGreaterThan(90); expect(h).toBeLessThan(170);
+});
+
+// "the colour is green for pass out but like 0.1 is green" (owner, 15 Dec): Play was the cover's red while the page and its menus took its speck of green
+test('a small second colour never colours the page or the menus; a big one still does', async ({ page }) => {
+  const hue = (regions: Region[]) => page.evaluate(async (regions) => {
+    const c = document.createElement('canvas'); c.width = c.height = 48;
+    const g = c.getContext('2d')!;
+    for (const [x, y, w, h, col] of regions) { g.fillStyle = col; g.fillRect(x, y, w, h); }
+    const el = document.createElement('div'); document.body.appendChild(el);
+    (window as any).flacie.npAccent(el, c.toDataURL('image/png'));
+    for (let i = 0; i < 50 && !el.dataset.accent; i++) await new Promise((r) => setTimeout(r, 50));
+    const of = (v: string) => { const m = /rgb\((\d+), (\d+), (\d+)\)/.exec(el.style.getPropertyValue(v))!; return (window as any).flacie.hsl(+m[1], +m[2], +m[3])[0]; };
+    const out = { ground: of('--ground'), tone: of('--tone'), second: of('--np-accent-2') }; el.remove(); return out;
+  }, regions);
+  const red = (h: number) => Math.min(h, 360 - h);
+  const small = await hue([[0, 0, 48, 48, 'rgb(200, 30, 30)'], [0, 0, 48, 10, 'rgb(20, 200, 60)']]);
+  expect(red(small.ground)).toBeLessThan(25); expect(red(small.tone)).toBeLessThan(25);
+  expect(small.second).toBeGreaterThan(90);   // the glow keeps it
+  const half = await hue([[0, 0, 48, 48, 'rgb(200, 30, 30)'], [0, 0, 48, 18, 'rgb(20, 200, 60)']]);
+  expect(half.ground).toBeGreaterThan(90); expect(half.ground).toBeLessThan(170);
+});
+
+test("a song's menu wears that song's own cover, not the playing song's", async ({ page }) => {
+  await signIn(page);
+  await page.goto('/songs');
+  await page.getByRole('button', { name: /^More for / }).first().click();
+  const menu = page.locator('.song-sheet');
+  await expect(menu).toBeVisible();
+  await expect.poll(() => menu.evaluate((e: any) => e._accUrl ?? '')).toMatch(/^\/art\//);
 });

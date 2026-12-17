@@ -167,7 +167,11 @@ public sealed class RecogniseService(JellyfinClient jf, IHttpClientFactory hf, D
     }
 
     /// <summary>One answer: the song and where in it the clip was, how sure (0-100), and the best guesses when no match is sure.</summary>
-    public sealed record Heard(Track Song, double AtSeconds, int Sure);
+    public sealed record Heard(Track Song, double AtSeconds, int Sure)
+    {
+        /// <summary>The same, below 0 when the clip began before the song did (the presenter over the start); for live lyrics.</summary>
+        public double From { get; init; } = AtSeconds;
+    }
     /// <summary>What Shazam's catalogue says a clip is, when the library had no sure answer and the song isn't in it.</summary>
     public sealed record Outside(string Title, string Artist, string Album, string Cover, double AtSeconds, string Url);
     public sealed record Answer(Heard? Found, IReadOnlyList<Heard> Guesses, bool Ready, Outside? Elsewhere = null);
@@ -191,7 +195,7 @@ public sealed class RecogniseService(JellyfinClient jf, IHttpClientFactory hf, D
         log.LogInformation("Recognise: {Secs:0.0}s clip, {Ms} ms: {Top}", pcm.Length / (double)Fingerprint.Rate, sw.ElapsedMilliseconds,
             string.Join(" | ", top.Select(m => $"{s.FindByPath(m.Id)?.Title ?? "?"} {m.Score}/{m.Next}@{m.AtSeconds:0}{(m.Sure ? " sure" : "")}")));
         var heard = top.Select(m => (m, t: s.FindByPath(m.Id))).Where(x => x.t is not null)
-            .Select(x => new Heard(x.t!, Math.Max(0, x.m.AtSeconds), Confidence(x.m, top))).ToList();
+            .Select(x => new Heard(x.t!, Math.Max(0, x.m.AtSeconds), Confidence(x.m, top)) { From = x.m.AtSeconds }).ToList();
         if (top.Count > 0 && top[0].Sure && heard.Count > 0 && heard[0].Song.Path == top[0].Id) return new(heard[0], [], true);
         // not sure from the library: Shazam's catalogue, through the helper on frank (owner, 7 Dec: "the whole reason I'd use it is because I don't know
         // the song"). A song it names that the library has is the library's answer after all (the copy plays); one it lacks comes back as Elsewhere.

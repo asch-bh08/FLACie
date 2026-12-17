@@ -89,7 +89,7 @@ test('on a phone the player covers the whole screen and its controls stay clear 
   // (no Up next slot since 26 Nov: Lyrics opens the same sheet; the Up next line at the foot opens it on the queue)
   await page.locator('.ls-actions').getByRole('button', { name: 'Lyrics', exact: true }).click();
   await expect(page.locator('.ls')).toHaveClass(/panel-open/);
-  await page.getByRole('button', { name: 'Back to the cover' }).click();
+  await page.locator('.ls-actions').getByRole('button', { name: 'Lyrics', exact: true }).last().click();   // (again: back to the cover; no row of its own up there since 15 Dec)
   await expect(page.locator('.ls')).not.toHaveClass(/panel-open/);
 });
 

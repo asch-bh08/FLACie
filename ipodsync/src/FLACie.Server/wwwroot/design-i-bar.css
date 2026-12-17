@@ -159,6 +159,7 @@ body.np-open .dl-activity { display: none; }
 .player .bar :is(.buttons, .seek, .bar-right) > * { pointer-events: auto; }   /* (direct children only: a deep rule made a song start restyle the whole bar) */
 /* a closing player lets clicks through to the bar under it at once (owner, 25 Nov: a click there right after closing was lost: "it needs 2 clicks") */
 .np.closing { pointer-events: none; }
+.np[data-pulled]:not(.closing) { animation: none !important; }   /* pulled a little and sprung back: the opening does not play twice */
 
 /* ==== The bar revamped (owner, 27 Nov: "I like the clean design", so it stays clean): one button family, the kit's rounded rectangle at one corner.
    Left the song with its format tag (the kit's filled mono tag, as on Now Playing); the transport in the true middle: shuffle and repeat as squares that

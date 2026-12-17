@@ -293,7 +293,10 @@ var app = builder.Build();
     AppHost.Imports = new ServerImports(app.Services.GetRequiredService<UserStateStore>());
     // FLACIE_WEB_PLAYLISTS=off: only FLACie's own lists (the web-smoke tests set it, so they never reach Spotify or Deezer)
     if (!string.Equals(app.Configuration["FLACIE_WEB_PLAYLISTS"], "off", StringComparison.OrdinalIgnoreCase)) AppHost.WebPlaylists = app.Services.GetRequiredService<SpotifyPlaylists>();
-    { var rs = app.Services.GetRequiredService<RadioService>(); rs.Made = new StationCache(Path.Combine(dataDir, "radio-stations.json")); rs.Saved = new SavedStations(Path.Combine(dataDir, "radio-saved")); rs.Plays = new StationPlays(Path.Combine(dataDir, "radio-plays")); rs.Catalog = app.Services.GetRequiredService<WebCatalog>(); AppHost.Radio = rs; }
+    { var rs = app.Services.GetRequiredService<RadioService>(); var ear = app.Services.GetRequiredService<RecogniseService>();
+      // live lyrics lined up by the station's sound (LiveSound): the library's own match, else the one "What's this song?" falls back to
+      rs.Matcher = async (who, clip) => await ear.Recognise(who, clip) is var r && r.Found is { } f ? (f.Song.Artist, f.Song.Title, f.From) : r.Elsewhere is { } o ? (o.Artist, o.Title, o.AtSeconds) : null;
+      rs.Made = new StationCache(Path.Combine(dataDir, "radio-stations.json")); rs.Saved = new SavedStations(Path.Combine(dataDir, "radio-saved")); rs.Plays = new StationPlays(Path.Combine(dataDir, "radio-plays")); rs.Catalog = app.Services.GetRequiredService<WebCatalog>(); AppHost.Radio = rs; }
     { var clips = app.Services.GetService<FLACie.Server.Dj.DjClips>(); if (clips is not null) AppHost.DjLine = text => clips.Request(text) is { } id ? FLACie.Server.Dj.DjClips.UrlOf(id) : null; }
     var related = app.Services.GetRequiredService<RelatedCache>();
     // what the person does in the web player goes into their listening log, started from what they have played and liked so far (as /api/listen does)

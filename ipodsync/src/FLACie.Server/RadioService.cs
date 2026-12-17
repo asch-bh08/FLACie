@@ -104,7 +104,7 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
     public StationPlays? Plays { get; set; }
     // each player's latest connection to each station, and what the station said along it (owner, 14 Dec: "the lyrics are slightly out of time"; 16 Dec:
     // the next song's name and cover came up while the old one still played: the stream is ahead of the player, so it is asked by the player's position)
-    sealed class Line(object conn) { public readonly object Conn = conn; public readonly LiveTimeline Said = new(); public double Secs; public DateTime At = DateTime.UtcNow; }
+    sealed class Line(object conn) { public readonly object Conn = conn; public readonly LiveTimeline Said = new(); public readonly LiveSound Sound = new(); public int Matching; public double Secs; public DateTime At = DateTime.UtcNow; }
     readonly ConcurrentDictionary<(string User, string Id, string Player), Line> lines = new();
     public void Tuned(string user, string id, string player, object conn)
     {
@@ -117,7 +117,41 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
         l.Secs = secs; l.At = DateTime.UtcNow;
         l.Said.Add(meta, secs);
     }
-    public LiveHeard? Heard(UserSession s, string id, string player, double pos) => Heard(s.Id, id, player, pos);
+    /// <summary>The sound that goes to one player, kept for a few seconds so its place in the song can be heard (LiveSound).</summary>
+    public void Sounded(string user, string id, string player, object conn, ReadOnlySpan<byte> b, double perSec, double endSecs)
+    {
+        if (lines.TryGetValue((user, id, player), out var l) && l.Conn == conn) l.Sound.Keep(b, perSec, endSecs);
+    }
+    /// <summary>Matches a few seconds of sound to a song: its names and how far into it the clip begins. Set once at start; null: no matching.</summary>
+    public Func<UserSession, byte[], Task<(string Artist, string Title, double At)?>>? Matcher { get; set; }
+    /// <summary>What is heard; with [words], while its lyrics are on show, the song's start is found by its sound (owner, 16 Dec, queue 1s7).</summary>
+    public LiveHeard? Heard(UserSession s, string id, string player, double pos, bool words = false)
+    {
+        var h = Heard(s.Id, id, player, pos);
+        if (!words || Matcher is not { } match || !lines.TryGetValue((s.Id, id, player), out var l)) return h;
+        // the sound is a little ahead of the player, so the song there is matched: usually the same one, else the one about to be heard
+        if (l.Said.Heard(l.Secs) is { Raw.Length: > 0 } edge && l.Sound.Due(edge.Raw, l.Secs, DateTime.UtcNow) && l.Sound.Clip() is { } clip
+            && l.Said.Heard(clip.From + 1)?.Raw == edge.Raw && Interlocked.Exchange(ref l.Matching, 1) == 0)
+        {
+            l.Sound.Trying(edge.Raw, DateTime.UtcNow);
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    var named = Song(edge.Raw);
+                    if (await match(s, clip.Sound) is { } got && LiveSound.Same((named.Artist, named.Title), (got.Artist, got.Title)))
+                    {
+                        l.Sound.Placed(edge.Raw, clip.From, got.At);
+                        log.LogInformation("Radio: lyrics lined up by sound, {Secs:0} s into the song", got.At);
+                    }
+                }
+                catch (Exception e) when (e is IOException or HttpRequestException or OperationCanceledException) { }
+                finally { Interlocked.Exchange(ref l.Matching, 0); }
+            });
+        }
+        if (h is not { On: "song", Title.Length: > 0 } || l.Said.Heard(pos) is not { Raw.Length: > 0 } now) return h;
+        return l.Sound.StartOf(now.Raw, pos) is { } start ? h with { SongAt = start } : l.Sound.Unsure(now.Raw) ? h with { SongAt = null } : h;
+    }
     public LiveHeard? Heard(string user, string id, string player, double pos)
     {
         if (!lines.TryGetValue((user, id, player), out var l) || l.Said.Heard(pos) is not { } m)
@@ -370,12 +404,12 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
             radio.SetSaved(s, st, on);
             return Results.NoContent();
         });
-        app.MapGet("/api/radio/live/{id}/now", async (HttpContext ctx, string id, string? p, double? pos, SessionStore store, JellyfinClient jf, RadioService radio) =>
+        app.MapGet("/api/radio/live/{id}/now", async (HttpContext ctx, string id, string? p, double? pos, int? words, SessionStore store, JellyfinClient jf, RadioService radio) =>
         {
             if (await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } who) return Results.Unauthorized();
             // asked with the player's own name (p) and position: what it hears. on: song, ad, jingle, talk; songAt / quietAt: the second of its stream the song
             // began / the naming stopped
-            if (pos is { } at && radio.Heard(who, id, p ?? "", at) is { } h)
+            if (pos is { } at && radio.Heard(who, id, p ?? "", at, words == 1) is { } h)
                 return Results.Json(new { artist = h.Artist, title = h.Title, art = h.Art is { } hk ? "/art/" + hk : null, artUrl = h.Art is { } hu ? Art.ExternalUrl(hu) : null, on = h.On, songAt = h.SongAt, quietAt = h.QuietFrom, adNext = h.AdNext, nextAt = h.NextAt });
             return radio.NowOn(id) is { } n ? Results.Json(new { artist = n.Artist, title = n.Title, art = radio.NowArt(id) is { } k ? "/art/" + k : null, artUrl = radio.NowArtUrl(id) }) : Results.NoContent();
         });
@@ -427,6 +461,7 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
                         if (n <= 0) break;
                         try { await ctx.Response.Body.WriteAsync(buf.AsMemory(0, n), ctx.RequestAborted); } catch { endedBy = "the listener"; throw; }
                         sent += n;
+                        radio.Sounded(who.Id, id, player, conn, buf.AsSpan(0, n), perSec, reader!.AudioBytes / perSec);
                     }
                 }
                 catch (OperationCanceledException) { endedBy = "the listener"; throw; }

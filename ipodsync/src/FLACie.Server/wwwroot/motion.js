@@ -224,6 +224,7 @@
   const barUntuck = me => { const el = me.tucked; if (el) for (const k of ["transition", "scale", "translate", "opacity"]) el.style.removeProperty(k); };
   const pullClear = () => {
     const { np } = pull; barUntuck(pull); pull = null;
+    np.dataset.pulled = "1";   // it is open already: its opening must not play again as the pull lets go (a press then went to the page behind, 17 Dec)
     np.style.transform = np.style.borderRadius = np.style.overflow = np.style.opacity = np.style.animation = "";
     for (const c of np.children) c.style.opacity = "";
   };

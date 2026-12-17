@@ -106,6 +106,29 @@ public class RecommendApiTests : IDisposable
         Assert.Contains(HomeBuilder.Build(lib, [], [], [], Now, events: events), s => s.Id == "discover");
     }
 
+    // "wtf WHY it should sync to account" (owner, 12 Dec, queue 0y): each person's own plays shape their own picks, from the log on the server
+    [Fact] public void Two_accounts_sharing_a_library_each_get_picks_from_their_own_plays()
+    {
+        var lib = Big(4_000); var log = new ListenLogStore(new DataPaths(dir));
+        var related = Related((_, _, _) => Task.FromResult(new List<CatalogSong>()));
+        UserSession With(string id, string genre)
+        {
+            var s = Person(id);
+            log.Append(s, lib.Songs.Where(t => t.Genre == genre).Take(60).Select((t, i) => new ListenEvent($"{id}{i}", ListenKind.Play,
+                new DateTimeOffset(Now.AddDays(-1 - i % 20)).ToUnixTimeMilliseconds(), t.Path, t.Title, t.Artist, 200, 200)).ToList());
+            return s;
+        }
+        double Share(UserSession s, string genre)
+        {
+            var i = new RecommendApi.Inputs(lib, [], [], [], [], log.Read(s), _ => null, related);
+            var picks = RecommendApi.Picks(i, [], 30, Now, 1).Where(p => p.Track is not null).ToList();
+            return picks.Count(p => p.Track!.Genre == genre) / (double)picks.Count;
+        }
+        var (one, two) = (With("one", "Jazz"), With("two", "House"));
+        Assert.True(Share(one, "Jazz") > Share(one, "House") + .2, $"one: {Share(one, "Jazz"):0.00} jazz, {Share(one, "House"):0.00} house");
+        Assert.True(Share(two, "House") > Share(two, "Jazz") + .2, $"two: {Share(two, "House"):0.00} house, {Share(two, "Jazz"):0.00} jazz");
+    }
+
     [Fact] public void A_play_in_both_the_history_and_the_log_counts_once()
     {
         var lib = Big(50); var t = lib.Songs[3];

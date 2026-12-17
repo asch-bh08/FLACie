@@ -28,7 +28,7 @@ window.flacie = (() => {
   const accentKnown = new Map(), accentWaiting = new Set(), accentBusy = new Set();
   const ACCENT_DEFAULT = { a: 'rgb(232, 119, 79)', b: 'rgb(47, 93, 98)', from: 'default', ground: 'rgb(22, 58, 63)', tone: 'rgb(36, 82, 90)', tonefg: 'rgb(231, 243, 240)', pal: null };
   // paints one element (null: no cover at all, the default). Design I adds the ground (the dark colour the cover fades into), the tone (tinted
-  // buttons and chips) and the text on the tone, all from the second colour
+  // buttons and chips) and the text on the tone, from the second colour where the cover has plenty of it, else the main one
   const accentPaint = (el, v) => {
     v = v || ACCENT_DEFAULT;
     const st = el.style;
@@ -63,9 +63,9 @@ window.flacie = (() => {
         const c = document.createElement('canvas'); c.width = c.height = 24;
         const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, 24, 24);
         const px = g.getImageData(0, 0, 24, 24).data;
-        const [one, two] = window.flacie.coverColours(px);
+        const [one, two, back] = window.flacie.coverColours(px);
         const col = (b, l, smax = .85) => { const [r, gg, bb] = window.flacie.rgbOf(b.h / 360, b.s ? Math.min(smax, b.s) : 0, l); return `rgb(${r}, ${gg}, ${bb})`; };
-        done({ a: col(one, .66), b: col(two, .32), from: 'cover', ground: col(two, .16, .5), tone: col(two, .26, .45), tonefg: col(two, .92, .4), pal: window.flacie.coverPalette(px) });
+        done({ a: col(one, .66), b: col(two, .32), from: 'cover', ground: col(back, .16, .5), tone: col(back, .26, .45), tonefg: col(back, .92, .4), pal: window.flacie.coverPalette(px) });
       } catch { done(null); }
     };
     img.src = url;
@@ -1594,7 +1594,7 @@ window.flacie = (() => {
         accentWaiting.add(el);
         accentRead(url, 0);
     },
-    // The cover's main colour and a second one, as [{ h, s }, { h, s }] (s 0: a plain neutral). The colour most of the cover is wins, helped
+    // The cover's main colour, a second one and the one behind everything, as three { h, s } (s 0: a plain neutral). The colour most of the cover is wins, helped
     // by how strong it is, so a small bright speck doesn't beat it (a black and green cover once got orange buttons). Hues are averaged round
     // the colour wheel (reds either side of 0° used to average into cyan). Deep colours count too: a very dark green cover used to find
     // nothing and keep the last song's colour. A cover with no real colour (black and white, greys) gets a neutral, not an invented hue.
@@ -1616,12 +1616,15 @@ window.flacie = (() => {
         const family = (k) => [k - 1, k, k + 1].map((j) => bins[(j + BINS) % BINS]).reduce((o, b) => ({ w: o.w + b.w, x: o.x + b.x, y: o.y + b.y, s: o.s + b.s, n: o.n + b.n }), { w: 0, x: 0, y: 0, s: 0, n: 0 });
         const hueOf = (f) => (Math.atan2(f.y, f.x) * 180 / Math.PI + 360) % 360;
         const neutral = { h: 0, s: 0 };
-        if (!all || coloured / all < .04) return [neutral, neutral];
+        if (!all || coloured / all < .04) return [neutral, neutral, neutral];
         const fams = bins.map((_, k) => family(k)).map((f) => ({ h: hueOf(f), s: Math.max(.3, Math.min(.85, f.s / Math.max(1, f.n))), w: f.w })).sort((p, q) => q.w - p.w);
         const one = fams[0];
         const far = (p) => Math.min(Math.abs(p.h - one.h), 360 - Math.abs(p.h - one.h)) >= 45;
         const next = fams.find((p) => p.w > one.w * .15 && far(p));
-        return [{ h: one.h, s: one.s }, next ? { h: next.h, s: next.s } : { h: one.h, s: one.s }];
+        // what the page and its menus stand on: the second colour only when the cover really has plenty of it (at least half as much as the first), so a
+        // red cover with a speck of green is red all over, not red buttons on green (owner, 15 Dec)
+        const back = next && next.w >= one.w * .5 ? next : one;
+        return [{ h: one.h, s: one.s }, next ? { h: next.h, s: next.s } : { h: one.h, s: one.s }, { h: back.h, s: back.s }];
     },
     /**
      * Every colour a cover has, for the player's background (10 Dec): up to six colour families, the biggest first, each at least 28° round the

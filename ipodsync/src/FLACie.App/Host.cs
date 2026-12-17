@@ -96,7 +96,7 @@ public interface IRadio
     /// <summary>This account's most played live stations (owner, 14 Dec: "have a frequently played radios").</summary>
     IReadOnlyList<LiveRadio.Station> FrequentFor(UserSession s, int n) => [];
     /// <summary>What [player] hears on the station now, [pos] seconds into its own stream: the song with its cover, or the break; null when not known.</summary>
-    LiveHeard? Heard(UserSession s, string id, string player, double pos) => null;
+    LiveHeard? Heard(UserSession s, string id, string player, double pos, bool words = false) => null;
     /// <summary>The stations for a search: the search's own first, then its themes; from the library alone where no outside lists are found.</summary>
     Task<IReadOnlyList<RadioStations.Station>> Themed(UserSession s, Library lib, string query, CancellationToken ct);
     /// <summary>A station already made (instant); null when it isn't yet.</summary>

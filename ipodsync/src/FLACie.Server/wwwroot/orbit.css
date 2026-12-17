@@ -555,6 +555,8 @@ body .sp.imp { max-width: 960px; margin-inline: auto; }
 
 /* Every pop-up in the DJ panel's look (owner, 3 Dec: "change all the popups to be in the style of the DJ one"): the sound, speed and sleep,
    equaliser, devices and song menus share its ground, 22 px corners, accent rim and shadow; their switches, segments and sliders are its */
+/* a song's menu is in that song's colours throughout (its ticks, hearts and lit tiles too), not the playing song's (owner, 15 Dec) */
+.song-sheet[data-accent="cover"] { --accent: var(--np-accent); --accent-fg: var(--np-accent-fg); }
 :is(.ls-volpill-pop, .chip-pop, .devpop, .menu.nps, .song-sheet) {
   background: color-mix(in srgb, var(--ground, #163a3f) 90%, #000) !important; color: var(--ink, #fff);
   border: 0 !important; border-radius: 22px !important;
@@ -978,7 +980,9 @@ html:not(.old-playlist) .pl-page :is(.pl-recs, .missing-list) .shelf-head h2 i {
 }
 /* the light theme: these cards keep the cover's dark ground, so what is on them is written in the dark theme's light inks (6 Dec: the title and
    facts were dark ink on the dark card, contrast 1.3:1, 1w-light) */
-html[data-theme="light"]:not(.old-playlist) .pl-page :is(.pl-hero, .pl-main > ol.tracks:has(> li), .pl-recs, .missing-list),
+/* (the full pages have no card behind the header and the songs, so there the words keep the page's own dark ink, 17 Dec) */
+html[data-theme="light"]:not(.old-playlist) .pl-page:not(.page-c) :is(.pl-hero, .pl-main > ol.tracks:has(> li)),
+html[data-theme="light"]:not(.old-playlist) .pl-page :is(.pl-recs, .missing-list),
 /* (and a song's menu, the DJ pop-up's dark sheet in either theme) */
 html[data-theme="light"] .menu.nps {
   --ink: #f4efe6; --dim: #f4efe6b8; --faint: #f4efe680; --line: #f4efe62a; --i-line: #f4efe62a; --surface-2: #ffffff14; --surface-3: #ffffff1f; --accent-text: var(--accent);

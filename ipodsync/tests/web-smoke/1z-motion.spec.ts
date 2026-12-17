@@ -44,18 +44,16 @@ test('a page change runs a view transition, and nothing is left named after it',
   expect(await leftovers(page)).toEqual([]);
 });
 
-test('the player bar cover flies into Now Playing: named only while it moves', async ({ page }) => {
+test('the player bar grows into Now Playing, with no picture of the page over it', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
   await playAlbum(page);
   await idle(page);
+  const before = await runs(page);
   await page.locator('.player .bar-song').click();
-  // during the move one cover carries the name (first the bar's, then the big one)
-  const during = await page.evaluate(() => [...document.querySelectorAll('.cover')].filter((e) => (e as HTMLElement).style.viewTransitionName === 'm-cover').length);
-  expect(during).toBe(1);
   await expect(page.locator('.np')).toBeVisible();
-  await idle(page);
-  expect(await page.evaluate(() => (window as any).flacieMotion.last)).toBe('np');
+  await expect(page.locator('html')).not.toHaveClass(/np-growing/);
+  expect(await runs(page)).toBe(before);   // (a page-wide transition ate presses; the opening itself: 1z-np-grow.spec.ts)
   expect(await leftovers(page)).toEqual([]);
   // and back: the player slides down (no page-wide transition: it ate the next click on the bar); afterwards nothing is named and the player is gone
   await page.getByRole('button', { name: 'Close Now Playing' }).click();
@@ -123,7 +121,7 @@ test('with Animations off nothing moves: no view transition, the menu is instant
   await page.getByRole('button', { name: 'More player options' }).click();
   const menu = page.locator('.player .bar-menu');
   await expect(menu).toBeVisible();
-  expect(await menu.evaluate((m) => m.getAnimations().length)).toBe(0);
+  expect(await menu.evaluate((m) => m.getAnimations().map((a) => (a as any).animationName ?? (a as any).transitionProperty ?? 'js'))).toEqual([]);
   expect(await menu.evaluate((m) => getComputedStyle(m).transform)).toBe('none');
   expect(await runs(page)).toBe(before);
 });

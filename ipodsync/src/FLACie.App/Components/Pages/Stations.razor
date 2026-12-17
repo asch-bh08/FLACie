@@ -33,7 +33,7 @@
     protected override async Task OnInitializedAsync() { await base.OnInitializedAsync(); tick = new(_ => InvokeAsync(StateHasChanged), null, 15_000, 15_000); }
     protected override async Task OnAfterRenderAsync(bool first)
     {
-        if (Session is null || Session.Loading || songs == Lib.Songs.Count) return;
+        if (Session is null || Session.FirstLoad || songs == Lib.Songs.Count) return;
         songs = Lib.Songs.Count; var (server, lib) = (StationPlayer.ServerOf(Session), Lib);
         // worked out off the page's own thread: the first time, fifty stations are sorted out of the whole library
         defs = await Task.Run(() => { var all = StationPlayer.Stations.All(server, lib); foreach (var d in all) StationPlayer.Stations.Get(server, lib, d.Id, StationPlayer.Clock()); return all; });

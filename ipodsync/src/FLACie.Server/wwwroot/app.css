@@ -647,7 +647,8 @@ button.stat.on { border-color: var(--accent); background: color-mix(in srgb, var
   .np { top: 0; bottom: 0; z-index: 70; padding-top: env(safe-area-inset-top, 0px); } .seek.big { display: flex; }
   .np-panel { display: none; position: absolute; left: 0; right: 0; top: 0; bottom: calc(46px + env(safe-area-inset-bottom, 0px)); z-index: 3; padding: 14px clamp(18px, 6vw, 40px) 20px; background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); overflow-y: auto; }
   .np.sheet .np-panel { display: block; }
-  body.np-open .player, body.np-open .rail, body.np-open .remote-now { display: none; }
+  /* (still there, under it, while it grows out of the bar) */
+  :root:not(.np-growing) body.np-open .player, :root:not(.np-growing) body.np-open .rail, :root:not(.np-growing) body.np-open .remote-now { display: none; }
 }
 
 /* ---- phone: the tab bar fits at any width, the mini player has previous and next ---- */
@@ -859,8 +860,6 @@ body.np-open .player .bar, body.np-open .player .bar:hover { cursor: default; }
 .np { animation: np-up .38s cubic-bezier(.2, .8, .2, 1) backwards; }
 .np.closing { animation: np-down .26s cubic-bezier(.5, 0, .9, .4) forwards; pointer-events: none; }
 /* opened from something on the page (Home's Playing now, a card): it grows out of that box instead of sliding up (motion.js npGrowFrom) */
-@keyframes np-grow { from { clip-path: inset(var(--np-t, 40%) var(--np-r, 40%) var(--np-b, 40%) var(--np-l, 40%) round 24px); opacity: .5; } to { clip-path: inset(0 0 0 0 round 0); opacity: 1; } }
-.np-from .np:not(.closing) { animation: np-grow .46s cubic-bezier(.2, .8, .2, 1) backwards; }
 .np .seek.big { animation: rise .45s cubic-bezier(.2, .8, .2, 1) .16s backwards; }
 .np-panel > * { animation: fade-in .22s ease-out backwards; }
 .player { animation: bar-up .34s cubic-bezier(.2, .8, .2, 1) backwards; }

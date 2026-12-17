@@ -51,8 +51,6 @@
       root.classList.remove("vt-" + kind);
       for (const el of [...named]) unname(el);
       M.active = false;
-      // a transition that ended without Now Playing open leaves nothing behind
-      if (!document.querySelector(".np")) root.classList.remove("np-morph", "np-hide");
     };
     vt.finished.then(clean, clean);
     vt.ready.catch(() => { }); vt.updateCallbackDone.catch(() => { });
@@ -158,44 +156,43 @@
     np.animate([{ transform: "none", borderRadius: "0px", opacity: 1 }, { opacity: 1, offset: .6 }, { transform: into(r, innerWidth, innerHeight, 1), borderRadius: "60px", opacity: 0 }],
       { duration: 360, easing: "cubic-bezier(.4, 0, .6, 1)", fill: "forwards" });
   };
-  // the player grows out of what was pressed (owner, 10 Dec: from Home's "Playing now" it came up from the bottom): its box is the start of the
-  // player's own opening (clip-path from that box to the whole screen, app.css np-grow); a cover there also flies into the big one below
-  // owner, 13 Dec, motion pick 1B: the player bar itself is a start too (the whole bar grows into Now Playing), and the page behind sinks back and blurs
-  const npGrowFrom = src => {
-    if (!on()) return;
-    const player = src.closest(".player");
-    const box = player ? (player.querySelector(".bar") || player) : src;
-    const r = box.getBoundingClientRect();
+  // Now Playing grows out of what opened it (owner, 10 and 13 Dec, and 17 Dec, 1x3: "why does the nowplaying open form the bar not up to fill but form
+  // the corner", "opeoing iyt form the chip oepn it form the bottom up"): the bar itself stretches up to fill the screen, the chip itself spreads out
+  // from the top, the cover and the title going from their small places to their big ones inside it. Before, the browser's page picture did the move,
+  // so only the small cover was seen to grow, out of the bar's left corner, and the chip had no opening of its own at all. The page behind sinks back
+  const npOpen = src => {
+    if (document.querySelector(".np") || !on()) return;
+    const player = src.closest(".player"), box = (player && player.querySelector(".bar")) || player || src, r = box.getBoundingClientRect();
     if (!r.width || !r.height) return;
-    const st = root.style;
-    st.setProperty("--np-t", Math.max(0, r.top) + "px"); st.setProperty("--np-l", Math.max(0, r.left) + "px");
-    st.setProperty("--np-r", Math.max(0, innerWidth - r.right) + "px"); st.setProperty("--np-b", Math.max(0, innerHeight - r.bottom) + "px");
-    root.classList.add("np-from");
-    root.classList.remove("np-unsink"); root.classList.add("np-sink");
-    setTimeout(() => root.classList.remove("np-from"), 900);
+    const rect = el => visible(el) ? el.getBoundingClientRect() : null;
+    const cover = rect(src.querySelector(".cover") || (player ? barCover() : null)), said = player ? barTitle() : null;
+    const title = rect(said), size = title ? parseFloat(getComputedStyle(said).fontSize) : 0;
+    root.classList.remove("np-unsink"); root.classList.add("np-sink", "np-growing");
     // never leave the page sunk without a player over it (it closed another way, or never opened): checked until it goes
     clearInterval(M.__sinkWatch);
     const t0 = performance.now(); let seen = false;
     M.__sinkWatch = setInterval(() => {
       if (document.querySelector(".np")) { seen = true; return; }
-      if (seen || performance.now() - t0 > 1500) { clearInterval(M.__sinkWatch); M.npClosing(); }
+      if (seen || performance.now() - t0 > 1500) { clearInterval(M.__sinkWatch); root.classList.remove("np-growing"); M.npClosing(); }
     }, 300);
-  };
-  const npOpen = src => {
-    if (document.querySelector(".np")) return;
-    npGrowFrom(src);
-    if (!vtOK()) return;
-    let from = src.querySelector(".cover") || (src.closest(".player") ? barCover() : null);
-    if (!visible(from)) from = null;
-    const said = from ? barTitle() : null;
-    name(from, "m-cover"); name(said, "m-title");
-    root.classList.add("np-morph");
-    run("np", async () => {
-      await until(() => !!document.querySelector(".np"), 900);
-      unname(from); unname(said);
-      const to = npCover(), big = document.querySelector(".np .ls-title h1, .np .ls-title h2, .np .ls-title");
-      if (from && to) name(to, "m-cover");
-      if (said && visible(big)) name(big, "m-title");
+    until(() => !!document.querySelector(".np"), 1500).then(ok => {
+      const np = document.querySelector(".np");
+      if (!ok || !np) { root.classList.remove("np-growing"); return; }
+      np.dataset.pulled = "1";   // (its own slide up stays off, also after this)
+      const n = np.getBoundingClientRect(), o = { duration: 560, easing: "cubic-bezier(.35, .05, .1, 1)", fill: "backwards" };
+      const px = v => Math.max(0, v).toFixed(1) + "px";
+      const grow = np.animate([{ clipPath: `inset(${px(r.top - n.top)} ${px(n.right - r.right)} ${px(n.bottom - r.bottom)} ${px(r.left - n.left)} round 20px)` }, { clipPath: "inset(0px 0px 0px 0px round 0px)" }], o);
+      np.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 110, easing: "ease-out", fill: "backwards" });
+      M.grown = { from: { x: r.left, y: r.top, w: r.width, h: r.height }, at: performance.now() };   // (the tests read it)
+      const fly = (el, from, k) => {
+        const b = el.getBoundingClientRect(); if (!b.width) return;
+        el.animate([{ transformOrigin: "0 0", transform: `translate(${from.left - b.left}px, ${from.top - b.top}px) scale(${k || from.width / b.width})` }, { transformOrigin: "0 0", transform: "none" }], o);
+      };
+      const to = npCover(), big = document.querySelector(".np .ls-title h1, .np .ls-title h2");
+      if (cover && to) fly(to.closest(".ls-cover") || to, cover);
+      if (title && visible(big)) fly(big, title, size / parseFloat(getComputedStyle(big).fontSize));
+      const done = () => root.classList.remove("np-growing");
+      grow.finished.then(done, done);
     });
   };
   // flacie.js calls this as the player starts to close (Back, Esc, the ⌄): the big cover flies back to the player bar
@@ -279,6 +276,49 @@
   addEventListener("pointermove", e => { if (pull && e.pointerType === "mouse") pullMove(e.clientX, e.clientY, e); });
   addEventListener("pointerup", e => { if (e.pointerType === "mouse") pullEnd(); });
 
+  // The chip dragged down to the foot of the page is the bar again (owner, 17 Dec, 1x3: "why cant i drag the chip back to the bottom"): it comes along
+  // with the finger or mouse while the bar rises where it belongs; let go a third of the way down and it is the bar, sooner and it goes back up
+  let drag = null;
+  const dragPlace = (dx, dy) => {
+    const { ghost, bar, way } = drag, p = drag.p = Math.max(0, Math.min(1, dy / way));
+    ghost.style.transform = `translate(${dx}px, ${dy}px) scale(${1 + p * .25})`;
+    Object.assign(bar.style, { transition: "none", scale: String(.1 + p * .75), translate: `0 ${48 * (1 - p)}px`, opacity: String(p * .8) });
+  };
+  const dragEnd = () => {
+    const me = drag; drag = null; if (!me?.live) return;
+    const eat = c => { c.stopPropagation(); c.preventDefault(); };
+    addEventListener("click", eat, { capture: true, once: true }); setTimeout(() => removeEventListener("click", eat, { capture: true }), 60);
+    const { ghost, bar, chip } = me, down = me.p > 1 / 3, ms = on() ? 380 : 0, b = me.foot, r = me.r;
+    const there = down ? `translate(${b.x - r.left - r.width / 2}px, ${b.y - r.top - r.height / 2}px) scale(2.4, 1.6)` : "none";
+    ghost.animate([{ transform: ghost.style.transform, opacity: 1 }, { transform: there, opacity: down ? 0 : 1 }], { duration: ms * (down ? .7 : 1), easing: ease, fill: "forwards" });
+    Object.assign(bar.style, { transition: ms ? `scale ${ms}ms ${down ? spring : ease}, translate ${ms}ms ${ease}, opacity ${ms}ms` : "none", scale: down ? "1" : ".1", translate: down ? "0 0" : "0 48px", opacity: down ? "1" : "0" });
+    setTimeout(() => {
+      ghost.remove();
+      if (down) { window.flacie?.untuck?.(); setTimeout(() => { barUntuck({ tucked: bar }); chip.style.visibility = ""; }, 700); }
+      else { barUntuck({ tucked: bar }); chip.style.visibility = ""; }
+    }, ms);
+  };
+  addEventListener("pointerdown", e => {
+    const chip = e.button === 0 && e.target.closest?.(".top-chip"); if (!chip || drag) return;
+    drag = { chip, x: e.clientX, y: e.clientY, id: e.pointerId, p: 0, live: false };
+  });
+  addEventListener("pointermove", e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.live) {
+      if (Math.hypot(dx, dy) < 12) return;
+      const { chip } = drag, bar = document.querySelector(".player.docked"); if (!bar || !chip.isConnected) { drag = null; return; }
+      const r = chip.getBoundingClientRect(), ghost = chip.cloneNode(true), foot = innerHeight - 60;
+      ghost.setAttribute("aria-hidden", "true"); ghost.inert = true; ghost.classList.add("chip-drag");
+      Object.assign(ghost.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
+      document.body.append(ghost); chip.style.visibility = "hidden";
+      Object.assign(drag, { live: true, r, ghost, bar, way: (foot - r.top) * .9, foot: { x: innerWidth / 2, y: foot } });
+    }
+    dragPlace(dx, dy);
+  });
+  addEventListener("pointerup", dragEnd); addEventListener("pointercancel", dragEnd);
+  addEventListener("dragstart", e => { if (e.target.closest?.(".top-chip")) e.preventDefault(); });
+
   M.npClosing = () => {
     // (a frame later: on a phone the bar is out of the page until the player starts to go)
     if (document.querySelector(".np") && !root.classList.contains("np-gone")) requestAnimationFrame(npFold);
@@ -317,6 +357,9 @@
     if (!snap || performance.now() - snap.at > 400) { const list = t.closest(LIST); if (list) snapList(list); }
     const np = t.closest("[data-np]");
     if (np) { npOpen(np); return; }
+    // the chip at the top: a tap opens Now Playing out of it (held, it is play / pause)
+    const chip = t.closest(".top-chip");
+    if (chip && performance.now() - pressedAt < 450) { npOpen(chip); return; }
     const a = t.closest("a[href]");
     if (a && /\/(album|artist|playlist)\//.test(a.getAttribute("href") || "")) {
       const c = (a.closest(".card") || a).querySelector(".cover");
@@ -434,7 +477,6 @@
 
   // one watcher for all of it; each change list is gone through once, reads before writes
   new MutationObserver(muts => {
-    if (root.classList.contains("np-morph") && !M.active && !document.querySelector(".np")) root.classList.remove("np-morph", "np-hide");
     if (!on()) { snap = null; arriveAt = 0; firstUntil = 0; return; }
     const pops = [], svgs = new Set(), segs = new Map(), morphs = new Set(), hearts = [];
     let listTouched = false, arrive = false;

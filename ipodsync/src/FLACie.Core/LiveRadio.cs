@@ -216,6 +216,8 @@ public static class LiveRadio
     /// <summary>What the DJ says over an ad break as it is covered by a song, and as the station comes back.</summary>
     public static string BreakLine(string station, string title, string artist) => $"{SpokenName(station)} is on an ad break, so here's {title} by {artist}. Back to the station after this.";
     public static string BackLine(string station) => $"Back to {SpokenName(station)}.";
+    /// <summary>What every screen says while a song of yours covers a station's adverts (owner, 17 Dec, 1y0).</summary>
+    public static string BreakWords(string station, bool ending) => ending ? $"The music is back on {SpokenName(station)}." : $"{SpokenName(station)} is on adverts.";
     /// <summary>An ad break's one song has ended and something other than the station started (Autoplay, the queue): time to go back to the
     /// station, so a break always ends (owner, 16 Dec).</summary>
     public static bool BreakOver(Track started, Track? previous, Track? cover, Track? station) =>

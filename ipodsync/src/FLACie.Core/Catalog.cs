@@ -184,6 +184,33 @@ public sealed class WebCatalog(HttpClient http)
             .Select(o => L(o, "rank")).DefaultIfEmpty(0).Max();
     }
 
+    /// <summary>What the catalog knows of one song, as Song info shows a song of the library: album, date, genre, label, place on the album, length, who sings
+    /// (owner, 17 Dec, 1x1: the song on live radio has "the same as a normal song info", also when you haven't got it). Null when it isn't there.</summary>
+    public async Task<(Track Song, SongTags Tags)?> FactsAsync(string artist, string title, CancellationToken ct = default)
+    {
+        var lead = Matching.PrimaryArtist(artist); var name = Matching.NormTitle(BaseTitle(title));
+        if (lead.Length == 0 || name.Length == 0) return null;
+        JsonObject? hit = null;
+        foreach (var q in new[] { $"artist:\"{artist}\" track:\"{BaseTitle(title)}\"", $"{lead} {BaseTitle(title)}" })
+        {
+            var found = (await Json($"https://api.deezer.com/search?q={Enc(q)}&limit=25", ct))?["data"] as JsonArray ?? [];
+            // the very title first (a radio edit for a radio edit), then the best known
+            hit = found.OfType<JsonObject>().Where(o => Matching.NormTitle(BaseTitle(S(o, "title"))) == name && Matching.PrimaryArtist(S(o["artist"], "name")) == lead)
+                .OrderByDescending(o => Matching.NormTitle(S(o, "title")) == Matching.NormTitle(title)).ThenByDescending(o => L(o, "rank")).FirstOrDefault();
+            if (hit is not null) break;
+        }
+        if (hit is null) return null;
+        var more = await Json($"https://api.deezer.com/track/{L(hit, "id")}", ct); var album = await Json($"https://api.deezer.com/album/{L(hit["album"], "id")}", ct);
+        string First(string key) => S(more, key) is { Length: > 0 } a ? a : S(album, key);
+        var date = First("release_date"); var when = DateOnly.TryParse(date, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : (DateOnly?)null;
+        var who = (more?["contributors"] as JsonArray ?? []).OfType<JsonObject>().Select(o => S(o, "name")).Where(n => n.Length > 0).Distinct().ToArray();
+        var genre = string.Join(", ", (album?["genres"]?["data"] as JsonArray ?? []).OfType<JsonObject>().Select(o => S(o, "name")).Where(n => n.Length > 0).Take(3));
+        var by = S(hit["artist"], "name");
+        var song = new Track("catalog:" + L(hit, "id"), S(hit, "title"), by, S(hit["album"], "title"), S(album?["artist"], "name") is { Length: > 0 } aa ? aa : by,
+            (int)L(more, "track_position"), (int)L(more, "disk_number"), L(hit, "duration") * 1000, when?.Year ?? 0, null, 0, TrackSource.Cloud, Genre: genre);
+        return (song, new(when?.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture) ?? "", [], [], [], S(album, "label") is { Length: > 0 } l ? [l] : [], who, "", ""));
+    }
+
     async Task<List<CatalogSong>?> DeezerSongs(string q, CancellationToken ct)
     {
         if (await Json($"https://api.deezer.com/search?q={Enc(q)}&limit=50", ct) is not { } j || j["data"] is not JsonArray arr) return null;

@@ -1,0 +1,87 @@
+using FLACie.Core;
+using Xunit;
+
+// owner, 17 Dec (1x7): the ad break's song "played the same song back to back", "came back when the ad was still  playing", "came back to halfway through a real song"
+public class LiveTapeTests
+{
+    const double PerSec = 4170;   // ten frames of 417 bytes a second
+    static byte[] Second(int s) { var o = new byte[4170]; for (var f = 0; f < 10; f++) { o[f * 417] = 0xFF; o[f * 417 + 1] = 0xFB; o[f * 417 + 2] = 0x90; o[f * 417 + 10] = (byte)(s >> 8); o[f * 417 + 11] = (byte)s; } return o; }
+    static string Kind(LiveTimeline.Moment m) => m.Ad ? "ad" : m.Url.StartsWith("talk") ? "talk" : "";
+    /// <summary>A station second by second: [at] when each thing begins, "" no name, "AD 1" an advert, "~" the presenter.</summary>
+    static LiveTape Station(int secs, params (int At, string Says)[] on)
+    {
+        var t = new LiveTape(PerSec, "audio/mpeg", Kind);
+        for (var s = 0; s < secs; s++) { foreach (var (at, says) in on) if (at == s) t.Say(says == "~" ? "StreamTitle='';StreamUrl='talk';" : $"StreamTitle='{says}';"); t.Add(Second(s)); }
+        return t;
+    }
+    static int SecondOf(byte[] b) => b[10] << 8 | b[11];
+
+    [Fact]
+    public async Task The_station_is_come_back_to_at_the_start_of_its_next_song()
+    {
+        var t = Station(200, (0, "A - One"), (60, "AD 1"), (90, "AD 2"), (120, "B - Two"));
+        Assert.Equal(new LiveBreak(true, 60, 80), t.BreakAt(60));
+        var said = new List<(string, double)>();
+        using var r = t.Open((m, s) => said.Add((m, s)), 60)!;
+        var buf = new byte[4170]; var n = 0; while (n < buf.Length) n += await r.ReadAsync(buf.AsMemory(n));
+        Assert.Equal(120, SecondOf(buf));   // its first second, not the adverts and not the middle
+        Assert.Contains(said, x => x.Item1.Contains("B - Two") && x.Item2 < 1);
+    }
+
+    [Fact]
+    public void Adverts_still_on_are_not_the_end_of_the_break()
+    {
+        Assert.False(Station(100, (0, "A - One"), (60, "AD 1"), (80, "AD 2")).BreakAt(60).Over);
+        Assert.Null(Station(100, (0, "A - One"), (60, "AD 1")).Open((_, _) => { }, 60));
+        // a song's name that flickers up between two adverts, and one only just named
+        Assert.False(Station(100, (0, "A - One"), (60, "AD 1"), (80, "B - Two"), (83, "AD 2")).BreakAt(60).Over);
+        Assert.False(Station(100, (0, "A - One"), (60, "AD 1"), (95, "B - Two")).BreakAt(60).Over);
+    }
+
+    [Fact]
+    public async Task The_presenter_talking_into_the_song_is_kept()
+    {
+        var t = Station(200, (0, "A - One"), (60, "AD 1"), (100, "~"), (115, "B - Two"));
+        using var r = t.Open((_, _) => { }, 60)!; var b = new byte[4170]; await r.ReadAsync(b);
+        Assert.Equal(100, SecondOf(b)); Assert.Equal(40, t.BreakAt(60).Length);
+    }
+
+    [Fact]
+    public async Task A_station_that_does_not_mark_its_adverts_gives_the_song_with_its_first_bar()
+    {
+        var t = Station(200, (0, "A - One"), (60, ""), (120, "B - Two"));
+        using var r = t.Open((_, _) => { }, 60)!; var b = new byte[4170]; await r.ReadAsync(b);
+        Assert.Equal(118, SecondOf(b));
+    }
+
+    [Fact]
+    public async Task What_comes_in_later_follows_on_and_the_end_ends_it()
+    {
+        var t = Station(3, (0, "A - One")); using var r = t.Open((_, _) => { })!; var b = new byte[4170];
+        for (var s = 0; s < 3; s++) { await r.ReadExactlyAsync(b); Assert.Equal(s, SecondOf(b)); }
+        var next = r.ReadAsync(b.AsMemory()).AsTask(); Assert.False(next.IsCompleted);
+        t.Add(Second(3)); await next; Assert.Equal(3, SecondOf(b));
+        t.Finish(); Assert.Equal(0, await r.ReadAsync(b));
+    }
+
+    static Track T(string artist, string title, double secs, string genre = "Dance") => new($"/p/{artist}/{title}/{secs}", title, artist, "X", artist, 1, 1, (long)(secs * 1000), 2000, null, 0, TrackSource.Jellyfin, Genre: genre);
+
+    [Fact]
+    public void No_song_is_played_twice_nor_one_the_station_played()
+    {
+        var lib = Library.Merge([T("A", "One", 200), T("A", "One", 201), T("A", "Two", 190), T("A", "Three", 400), T("A", "Four", 215), T("Z", "Other", 200, "Folk")], []);
+        var heard = new[] { ("A", "One") }; var lately = new HashSet<string>(); var got = new List<string>();
+        while (BreakSong.Pick(lib, heard, lately, 210, new Random(1)) is { } t) { got.Add(t.Title); lately.Add(Matching.MatchKey(t)); Assert.True(got.Count < 9); }
+        Assert.Equal(["Four", "Three", "Two"], got.Order());
+    }
+
+    [Fact]
+    public void A_song_is_made_shorter_by_whole_bars_when_the_break_is_over()
+    {
+        Assert.Null(BreakSong.Shorten(185, 200, 120, out var go)); Assert.False(go);   // nearly done: it plays out
+        Assert.Null(BreakSong.Shorten(20, 200, 120, out go)); Assert.True(go);          // barely begun: the station
+        var to = BreakSong.Shorten(90, 240, 128, out go)!.Value; Assert.False(go);
+        Assert.InRange(240 - to, 14, 24);
+        var bars = (to - 90) / (240 / 128.0); Assert.Equal(Math.Round(bars), bars, 6);
+    }
+}

@@ -8,7 +8,7 @@
     @if (open)
     {
         <button class="scrim" aria-label="Close" @onclick="() => open = false" @onclick:stopPropagation="true"></button>
-        <div class="menu live-heart-menu" role="menu" aria-label="Favourite" @onclick:stopPropagation="true">
+        <div class="menu np-menu live-heart-menu" role="menu" aria-label="Favourite" @onclick:stopPropagation="true">
             @if (Song is { } so)
             {
                 <button role="menuitem" @onclick="HeartSong"><Icon Name="@(Session.IsFavorite(so) ? "heart-fill" : "heart")" Size="18" /><span>@(Session.IsFavorite(so) ? "Remove the song from favourites" : "Favourite this song")<small>@so.Title · @so.Artist</small></span></button>

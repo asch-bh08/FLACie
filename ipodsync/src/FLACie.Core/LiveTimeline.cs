@@ -74,6 +74,31 @@ public sealed class LiveTimeline
         }
     }
 
+    /// <summary>Where to come back to after the break heard at second [from]: the first song named after it, or the presenter talking into it, and when it was
+    /// named. [kind] says what a moment is ("ad", "jingle", "talk", "song", "" not known). Null: nothing but the break so far, or adverts again since.</summary>
+    public (double At, double Named)? BackAfter(double from, Func<Moment, string> kind)
+    {
+        lock (list)
+        {
+            var begins = -1;
+            for (var i = 0; i < list.Count; i++)
+            {
+                if (list[i].At <= from) continue;
+                var m = list[i].M; var k = m.Ad ? "ad" : kind(m);
+                if (k == "talk") { if (begins < 0) begins = i; continue; }
+                if (m.Raw.Length == 0 || k is "ad" or "jingle") { if (k != "jingle") begins = -1; continue; }
+                // a name with an advert straight after it was no song
+                if (i + 1 < list.Count && list[i + 1].At - list[i].At < LiveTape.SureSecs && (list[i + 1].M.Ad || kind(list[i + 1].M) == "ad")) { begins = -1; continue; }
+                var named = list[i].At; var at = m.Start is { } st && st > from && st < named + 1 ? Math.Min(st, named) : named;
+                if (begins >= 0) at = Math.Min(at, list[begins].At);
+                // a station that doesn't mark its adverts names a song a moment late: a little more before it, so its first bar is there
+                else if (i > 0 && !list[i - 1].M.Ad && kind(list[i - 1].M) == "") at = Math.Max(from, at - 2);
+                return (Math.Max(0, at), named);
+            }
+            return null;
+        }
+    }
+
     /// <summary>A name that marks an advert, not a song (Greatest Hits Radio: "AD 6", "STOP ADBREAK 1").</summary>
     public static bool IsAd(string name) => System.Text.RegularExpressions.Regex.IsMatch(name, @"^(AD \d+|(START|STOP|END) AD ?BREAK( \d+)?)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 

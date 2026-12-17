@@ -1,0 +1,26 @@
+@* The song on live radio in full, the same as any song's Info (owner, 17 Dec, 1x1): your own copy's when the library has it, with its file; else what the
+   catalog knows of it. One per song: a new song on air is a new one of these (its @@key) *@
+@if (own is not null) { <TrackInfoPanel Track="own" Info="info" Loading="reading" Session="Session" LyricsSource="@LyricsSource" Part="details" OnRadio="true" /> }
+else { <TrackInfoPanel Track="song" Facts="tags" Session="Session" LyricsSource="@LyricsSource" Part="details" OnRadio="true" /> }
+@code {
+    [Parameter, EditorRequired] public string Artist { get; set; } = "";
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public UserSession? Session { get; set; }
+    [Parameter] public string? LyricsSource { get; set; }
+    [Inject] ITrackInfo Infos { get; set; } = default!;
+    Track? own; Track song = default!; SongTags? tags; MediaInfo? info; bool reading;
+
+    protected override async Task OnInitializedAsync()
+    {
+        own = Session?.Library.Find(Title, Artist); song = LiveRadio.OnAirSong((Artist, Title));
+        if (own is not null && Session is not null)
+        {
+            reading = !Infos.IsCached(own);
+            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            try { info = await Infos.GetAsync(Session, own, ct: limit.Token); } catch (Exception) { }
+            reading = false;
+        }
+        // (the station's own spelling of the song stays; the catalog adds the rest)
+        else if (Artist.Length > 0 && AppHost.SongFacts is { } ask && await ask(Artist, Title) is { } f) (song, tags) = (f.Song with { Title = Title, Artist = Artist }, f.Tags);
+    }
+}

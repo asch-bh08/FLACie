@@ -34,6 +34,23 @@ public class CatalogCoverTests
         Assert.NotNull(got.Bytes);
     }
 
+    // owner, 17 Dec (1x1): the song on live radio has the same Info as any song, also when the library hasn't got it
+    [Fact]
+    public async Task A_song_you_have_not_got_has_its_album_date_genre_and_label()
+    {
+        var h = new Script((r, _) => r.RequestUri!.AbsolutePath switch
+        {
+            "/search" => Json("""{"data":[{"id":1,"title":"Forever Now (Remix)","duration":300,"rank":9,"artist":{"name":"Jayda G"},"album":{"id":5,"title":"Remixes"}},{"id":2,"title":"Forever Now","duration":241,"rank":5,"artist":{"name":"Jayda G"},"album":{"id":7,"title":"Guy"}},{"id":3,"title":"Forever Now","duration":200,"rank":99,"artist":{"name":"Someone Else"},"album":{"id":8,"title":"No"}}]}"""),
+            "/track/2" => Json("""{"track_position":4,"disk_number":1,"release_date":"2023-06-09","contributors":[{"name":"Jayda G"},{"name":"Guest"}]}"""),
+            "/album/7" => Json("""{"label":"Ninja Tune","genres":{"data":[{"name":"Dance"},{"name":"Electro"}]},"artist":{"name":"Jayda G"}}"""),
+            _ => new(HttpStatusCode.NotFound),
+        });
+        var (song, tags) = (await new WebCatalog(new HttpClient(h)) { Retry = NoWait }.FactsAsync("Jayda G", "Forever Now"))!.Value;
+        Assert.Equal(("Forever Now", "Guy", 2023, "Dance, Electro", 4, 241_000L), (song.Title, song.Album, song.Year, song.Genre, song.TrackNo, song.DurationMs));
+        Assert.Equal("9 Jun 2023", tags.Released); Assert.Equal(["Ninja Tune"], tags.Labels); Assert.Equal(["Jayda G", "Guest"], tags.Artists);
+        Assert.Null(await new WebCatalog(new HttpClient(new Script((_, _) => Json("""{"data":[]}""")))) { Retry = NoWait }.FactsAsync("Nobody", "Nothing"));
+    }
+
     [Fact]
     public async Task Deezers_quota_answer_is_not_no_cover()
     {

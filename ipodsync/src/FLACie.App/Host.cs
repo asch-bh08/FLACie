@@ -97,6 +97,11 @@ public interface IRadio
     IReadOnlyList<LiveRadio.Station> FrequentFor(UserSession s, int n) => [];
     /// <summary>What [player] hears on the station now, [pos] seconds into its own stream: the song with its cover, or the break; null when not known.</summary>
     LiveHeard? Heard(UserSession s, string id, string player, double pos, bool words = false) => null;
+    /// <summary>[player] leaves the station at [pos] seconds for a song over the adverts: it is recorded meanwhile, and come back to at its next song.</summary>
+    bool Leave(UserSession s, string id, string player, double pos) => false;
+    /// <summary>How the break [player] left is going; null when it isn't recorded.</summary>
+    LiveBreak? BreakNow(UserSession s, string id, string player) => null;
+    double UsualBreak(string id) => 210;
     /// <summary>The stations for a search: the search's own first, then its themes; from the library alone where no outside lists are found.</summary>
     Task<IReadOnlyList<RadioStations.Station>> Themed(UserSession s, Library lib, string query, CancellationToken ct);
     /// <summary>A station already made (instant); null when it isn't yet.</summary>
@@ -166,6 +171,8 @@ public static class AppHost
     public static Type? DevicePicker { get; set; }
     /// <summary>The album a song on a compilation really belongs to, looked up online; null when unknown.</summary>
     public static Func<string, string, CancellationToken, Task<string?>>? OnlineAlbum { get; set; }
+    /// <summary>What the catalog knows of a song that isn't in the library (the song on live radio), for Song info; null when it doesn't.</summary>
+    public static Func<string, string, Task<(Track Song, SongTags Tags)?>>? SongFacts { get; set; }
     /// <summary>How many songs are still waiting to have their real format read.</summary>
     public static Func<int> ProbePending { get; set; } = () => 0;
     /// <summary>The account's listening log, or null while it has none (Home's picks then learn from the history and favourites).</summary>

@@ -22,6 +22,9 @@ public sealed class UserSession
     public Library Library { get; private set; } = Library.Empty;
     public string? Problem { get; private set; }
     public bool Loading { get; private set; }
+    /// <summary>Loading with nothing to show yet. A refresh of a saved library can take minutes, and everything in it can be used meanwhile (owner, 17 Dec, 1w8:
+    /// the Live stations row was missing from Radio for as long as Jellyfin was being checked).</summary>
+    public bool FirstLoad => Loading && Library.Songs.Count == 0;
     /// <summary>Jellyfin refused this session's sign-in (its token was dropped, e.g. by a sign-in elsewhere): open pages say "sign in again" instead of loading forever.</summary>
     public bool SignInRefused { get; private set; }
     public void MarkSignInRefused() { SignInRefused = true; Changed?.Invoke(); }

@@ -135,13 +135,23 @@ for (const [name, w, h] of [['phone', 390, 844], ['PC', 1440, 900]] as const) {
     const chip = page.locator('.top-chip');
     await expect(chip).toBeVisible();
     await page.waitForTimeout(600);
-    // dragging the chip does nothing: no bar, no Now Playing
+    // dragged a little and let go, the chip goes back up: no bar, no Now Playing
     const c = (await chip.boundingBox())!, x = c.x + c.width / 2, y = c.y + c.height / 2;
-    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y + h * 0.5, { steps: 10 });
-    expect(await page.locator('.player').evaluate((e) => getComputedStyle(e).opacity)).toBe('0');
+    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y + h * 0.2, { steps: 10 });
     await page.mouse.up(); await page.waitForTimeout(600);
     await expect(page.locator('.player')).toHaveClass(/docked/);
     await expect(page.locator('.np')).toHaveCount(0);
+    // all the way down, it is the bar again (owner, 17 Dec, 1x3: "why cant i drag the chip back to the bottom")
+    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(w / 2, y + h * 0.6, { steps: 12 });
+    const held = (await page.locator('.chip-drag').boundingBox())!;
+    expect(Math.abs(held.x + held.width / 2 - w / 2)).toBeLessThan(40); expect(held.y).toBeGreaterThan(h * 0.5);
+    await page.screenshot({ path: `test-results/shots/chip-drag-${name}.png` });
+    await page.mouse.up(); await page.waitForTimeout(1300);
+    await expect(page.locator('.player')).not.toHaveClass(/docked/); await expect(chip).toHaveCount(0); await expect(page.locator('.chip-drag')).toHaveCount(0);
+    await expect(page.locator('.np')).toHaveCount(0);
+    const low = (await page.locator('.player').boundingBox())!;
+    expect(Math.abs(low.y - home.y)).toBeLessThan(3); expect(Math.abs(low.width - home.width)).toBeLessThan(3);
+    await dragBar(page, Math.round(home.width * 0.45)); await expect(chip).toBeVisible(); await page.waitForTimeout(600);
     // a tap opens it
     await chip.click();
     const np = page.locator('.np.ls');

@@ -23,7 +23,7 @@
                 }
                 else {
                 <Cover ArtKey="@(Art.KeyFor(t))" Size="52" Eager="true" />
-                <span class="bar-text"><b>@Title(Lib.DisplayTitle(t))</b><small>@if (StationPlayer.For(Player).Now is { } sn) { <span class="bar-live"><i></i>LIVE</span> @(sn.Name + " · ") }@t.Artist</small>@if (chip is { Length: > 0 }) { <span class="bar-chip @(chip.StartsWith("Hi-Res") ? "hires" : "")">@chip</span> }<DownloadTag Session="Session" Artist="@t.Artist" Title="@t.Title" Track="t" /></span>
+                <span class="bar-text"><b>@Title(Lib.DisplayTitle(t))</b><small>@if (Player.BreakOn is { } bo) { <span class="bar-live ad-break">AD BREAK</span> @(LiveRadio.SpokenName(bo.Title) + (Player.BreakEnding ? " is back · " : " back soon · ")) }@if (StationPlayer.For(Player).Now is { } sn) { <span class="bar-live"><i></i>LIVE</span> @(sn.Name + " · ") }@t.Artist</small>@if (chip is { Length: > 0 }) { <span class="bar-chip @(chip.StartsWith("Hi-Res") ? "hires" : "")">@chip</span> }<DownloadTag Session="Session" Artist="@t.Artist" Title="@t.Title" Track="t" /></span>
                 }
             </button>
             <div class="bar-controls">
@@ -225,7 +225,11 @@
     Track? lastStarted, coverSong;
     void OnStarted(Track t)
     {
+        // the adverts outlasted the first song: this is the second one over them
+        if (coverNext is { } more && t.Path == more.Path) { coverSong = more; coverNext = null; shortened = false; }
         // an ad break's song is over and Autoplay (or the queue) started something else: back to the station, so the break ends (owner, 16 Dec)
+        // (something else the person chose to play is theirs: the break is forgotten)
+        if (coverReturn is not null && Player.Context != breakContext) { coverReturn = null; coverSong = coverNext = null; Player.SetBreak(null); }
         if (LiveRadio.BreakOver(t, lastStarted, coverSong, coverReturn) && coverReturn is { } station)
         {
             coverSong = null; lastStarted = station;
@@ -245,18 +249,26 @@
     // 8 s with no song named: the DJ says so over the adverts, then one of the songs it played this listen (the library's copy), else another of yours by those artists, plays with the station
     // straight after it, and the DJ says so each way. The line is made while the advert is still on its way to this player (owner, 16 Dec: the song
     // started 20 s into the break and the DJ talked 4-5 s after it).
+    // (17 Dec, 1x7: "played the same song back to back", "came back when the ad was still  playing", "came back to halfway through a real song":) the station
+    // is recorded while the song plays (LiveTape). It is come back to at the start of its next real song, a presenter talking into it included: your
+    // song is cut short on the beat when that song has begun, and another follows when the adverts outlast it. No song twice, nor one the station played
     readonly List<(string Artist, string Title)> airSongs = [];
     readonly HashSet<string> covered = [];
-    bool breakCovered;
-    Track? coverReturn;
+    bool breakCovered, shortened;
+    Track? coverReturn, coverNext; string? breakContext;
     (Track Song, string Text, string? Url)? coverPlan;
+    static string IdOf(Track station) => Uri.UnescapeDataString(station.Path[LiveRadio.Prefix.Length..]);
     void AdBreak(Track? cur, LiveHeard? h)
     {
         if (coverReturn is { } back && cur?.Path == back.Path && Player.Playing)
         {
-            coverReturn = null; coverSong = null;
+            coverReturn = null; coverSong = coverNext = null;
+            // (its song is named in a moment: until then this is not another break)
+            breakCovered = true;
             Say(LiveRadio.BackLine(back.Title));
         }
+        if (coverReturn is { } station && cur is not null && cur.Path == coverSong?.Path) { CoverTick(station, cur); return; }
+        Player.SetBreak(null);
         if (cur is null || h is null) return;
         if (h.Song is { } n)
         {
@@ -270,9 +282,12 @@
         PlanCover(cur);
         if (h.On != "ad" && Player.Position < quiet + 8) return;
         breakCovered = true;
+        var kept = AppHost.Radio?.Leave(Session, IdOf(cur), Player.LiveKey, quiet) == true;
+        // a little behind the station already (the last break's song ran over it): these adverts may be past, and its next song waiting
+        if (kept && AppHost.Radio?.BreakNow(Session, IdOf(cur), Player.LiveKey) is { Over: true }) { coverPlan = null; coverReturn = cur; _ = Reload(cur); return; }
         if (coverPlan is not { } plan) return;
         coverPlan = null;
-        covered.Add(plan.Song.Path);
+        covered.Add(Matching.MatchKey(plan.Song));
         _ = Task.Run(async () =>
         {
             // over the adverts, the DJ first; the song as the line ends (at once when the voice can't be had)
@@ -281,7 +296,7 @@
             await InvokeAsync(() =>
             {
                 if (Player.Current?.Path != cur.Path || !Player.Playing) return;
-                coverReturn = cur; coverSong = plan.Song;
+                coverReturn = cur; coverSong = plan.Song; coverNext = null; shortened = false; breakContext = Player.Context;
                 Player.PlayNext(cur);
                 Player.PlayNext(plan.Song);
                 AppHost.DjLine?.Invoke(LiveRadio.BackLine(cur.Title));
@@ -289,15 +304,39 @@
             });
         });
     }
+    async Task Reload(Track station) { Player.PlayNext(station); await Player.Next(); }
+    // your song over the adverts, each second: has the station's next song begun, or are the adverts still on as yours ends?
+    void CoverTick(Track station, Track song)
+    {
+        var now0 = AppHost.Radio?.BreakNow(Session, IdOf(station), Player.LiveKey);
+        Player.SetBreak(station, now0?.Over == true);
+        if (!Player.Playing || Player.Duration <= 0 || now0 is not { } b) return;
+        double at = Player.Position, left = Player.Duration - at;
+        if (b.Over && !shortened)
+        {
+            shortened = true;
+            var to = BreakSong.Shorten(at, Player.Duration, AppHost.Vibe(song)?.Bpm ?? 0, out var now);
+            if (now) _ = Player.Next();
+            else if (to is { } t) _ = InvokeAsync(async () => { try { await PageJs.InvokeVoidAsync("flacie.cutTo", t); } catch (Exception) { } });
+        }
+        else if (!b.Over && left < 6 && coverNext is null && PickCover(station, 90) is { } more)
+        {
+            coverNext = more; covered.Add(Matching.MatchKey(more));
+            Player.PlayNext(more);
+            // (no pop-up: the cover, the bar and Up next say it, and it lay over the buttons)
+        }
+    }
+    Track? PickCover(Track station, double secs)
+    {
+        // nothing you have played in the last three hours either
+        var since = DateTimeOffset.UtcNow.AddHours(-3).ToUnixTimeMilliseconds(); var lately = new HashSet<string>(covered);
+        foreach (var e in AppHost.ListenLog(Session) ?? []) if (e.At > since && Lib.ByPath(e.Path) is { } t) lately.Add(Matching.MatchKey(t));
+        return BreakSong.Pick(Lib, airSongs, lately, secs);
+    }
     // the break's song and the DJ's words for it, with the voice asked for now so it is ready when the break is heard
     void PlanCover(Track cur)
     {
-        if (coverPlan is not null) return;
-        var heard = airSongs.Select(a => Lib.Find(a.Title, a.Artist)).OfType<Track>().Where(t => !covered.Contains(t.Path)).ToList();
-        var pool = heard.Count > 0 ? heard : Lib.Songs.Where(t => !covered.Contains(t.Path) && airSongs.Any(a => a.Artist.Length > 0
-            && (t.Artist.StartsWith(a.Artist, StringComparison.OrdinalIgnoreCase) || a.Artist.StartsWith(t.Artist, StringComparison.OrdinalIgnoreCase)) && t.Artist.Length > 1)).ToList();
-        if (pool.Count == 0) return;
-        var song = pool[Random.Shared.Next(pool.Count)];
+        if (coverPlan is not null || PickCover(cur, AppHost.Radio?.UsualBreak(IdOf(cur)) ?? 210) is not { } song) return;
         var text = LiveRadio.BreakLine(cur.Title, song.Title, song.Artist);
         coverPlan = (song, text, AppHost.DjLine?.Invoke(text));
     }

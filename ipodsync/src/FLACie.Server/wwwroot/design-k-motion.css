@@ -175,8 +175,6 @@
 @keyframes m-fold-up { from { clip-path: inset(0 0 0 0 round 16px); } to { clip-path: inset(100% 0 0 0 round 16px); } }
 
 /* 1B: Now Playing grows out of the bar (or whatever was pressed) to the whole screen, a little past and back; the page behind sinks back and blurs */
-@keyframes np-grow { from { clip-path: inset(var(--np-t, 40%) var(--np-r, 40%) var(--np-b, 40%) var(--np-l, 40%) round 18px); } to { clip-path: inset(0 0 0 0 round 0); } }
-.np-from .np:not(.closing) { animation: np-grow .6s var(--m-pick) backwards; }
 /* ... and folds back into the bar as it closes (owner, 16 Dec, pick C: "the bar or chip itself stretches into the full screen; closing reverses it") */
 :root.np-into .np.closing { animation: none; visibility: visible; overflow: hidden; }
 /* pulled down into the bar by hand (motion.js): already there, so nothing more to play */

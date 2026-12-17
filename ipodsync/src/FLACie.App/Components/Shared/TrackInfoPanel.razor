@@ -10,7 +10,7 @@
 @* The Visualisers tab needs no file details: every graph but the bit rate listens to the song as it plays. So it shows at once, and a read that
    ends with nothing (a file the server has not scanned yet, 10 Dec: the library fixer's rewritten files) never leaves it on "Reading the file…". *@
 @{ var showDetails = Part != "viz"; var showViz = Part != "details" && Track is not null && (Info is not null || vizEver || Part == "viz"); }
-@if (!showViz && (!showDetails || Info is null) && !FLACie.Core.LiveRadio.IsLive(Track)) { <p class="hint">@(Loading ? "Reading the file…" : "No details available for this song.")</p> }
+@if (!showViz && (!showDetails || Info is null) && !OnRadio && !FLACie.Core.LiveRadio.IsLive(Track)) { <p class="hint">@(Loading ? "Reading the file…" : "No details available for this song.")</p> }
 else
 {
     <div class="info @(showDetails ? "" : "viz-only")">
@@ -19,30 +19,14 @@ else
     {
         @* live radio (owner, 13 Dec: "unknown quality yet?"): no file to read; the station's own quality, where it is, and what it is *@
         var stn = AppHost.Radio?.Known(Uri.UnescapeDataString(Track.Path[FLACie.Core.LiveRadio.Prefix.Length..]));
+        @* the song on air, with everything any other song's Info has (owner, 17 Dec, 1x1: "this is not the smae as a normal song info"), then the station *@
+        @if (OnAir is { Title.Length: > 0 } air) { <LiveSongInfo @key="air" Artist="@air.Artist" Title="@air.Title" Session="Session" LyricsSource="@LyricsSource" /> }
         <div class="info-file">
         <div class="info-head">
             <span class="fmt-big live">LIVE</span>
             <div><b>@(stn is null ? "Live radio" : stn.Quality.Length > 0 ? stn.Quality : stn.Codec)</b><small>Live radio · on air now, the same moment on every device</small></div>
         </div>
         </div>
-        @* the song on air too, with what your own copy knows of it (owner, 16 Dec: "gimme the song info as well as the radio info") *@
-        @if (OnAir is { Title.Length: > 0 } air)
-        {
-            var own = Session?.Library.Find(air.Title, air.Artist);
-            <section class="kv-sec">
-                <h4>Song on air</h4>
-                <dl class="kv">
-                    <dt>Title</dt><dd>@(own?.Title ?? air.Title)</dd>
-                    @if ((own?.Artist ?? air.Artist) is { Length: > 0 } who) { <dt>Artist</dt><dd>@who</dd> }
-                    @if (own is { Album.Length: > 0 }) { <dt>Album</dt><dd>@own.Album</dd> }
-                    @if (own is { Year: > 0 }) { <dt>Year</dt><dd>@own.Year</dd> }
-                    @if (own is { Genre.Length: > 0 }) { <dt>Genre</dt><dd>@own.Genre</dd> }
-                    @if (own is { DurationMs: > 0 }) { <dt>Length</dt><dd>@Clock(own.DurationMs)</dd> }
-                    <dt>In your library</dt><dd>@(own is null ? "No" : "Yes")</dd>
-                    @if (LyricsSource is { Length: > 0 } airWords) { <dt>Lyrics</dt><dd>@airWords</dd> }
-                </dl>
-            </section>
-        }
         <section class="kv-sec">
             <h4>Station</h4>
             <dl class="kv">
@@ -53,6 +37,8 @@ else
             </dl>
         </section>
     }
+    @* a song on the radio you have no copy of: no file, so just the song *@
+    else if (OnRadio && Info is null) { @SongRows }
     else if (Loading) { <p class="hint reading">Reading the file…</p> }
     else if (Info is null) { <p class="hint reading">No details for this song's file yet: the server hasn't read it. They show once your library is scanned again.</p> }
     else
@@ -71,42 +57,20 @@ else
         </div>
         </div>
 
+        @SongRows
         <section class="kv-sec">
-            <h4>Song</h4>
-            <dl class="kv">
-                <dt>Title</dt><dd>@Track.Title</dd>
-                <dt>Artist</dt><dd>@(Tags is { Artists.Length: > 1 } ta ? string.Join(", ", ta.Artists) : Track.Artist)</dd>
-                @if (Version.Featuring.Length > 0) { <dt>Featuring</dt><dd>@Version.Featuring</dd> }
-                @if (Version.Version.Length > 0) { <dt>Version</dt><dd>@Version.Version</dd> }
-                @if ((Album ?? Track.Album).Length > 0) { <dt>Album</dt><dd>@(Album ?? Track.Album)</dd> }
-                @if (Album is not null && Track.Album.Length > 0 && Album != Track.Album) { <dt>Filed under</dt><dd class="dim">@Track.Album@(Track.AlbumArtist.Length > 0 && Track.AlbumArtist != Track.Artist ? " (" + Track.AlbumArtist + ")" : "")</dd> }
-                @if (Tags is { Released.Length: > 4 } tr) { <dt>Released</dt><dd>@tr.Released</dd> }
-                else if (Track.Year > 0 || Tags is { Released.Length: > 0 }) { <dt>Year</dt><dd>@(Track.Year > 0 ? Track.Year.ToString() : Tags!.Released)</dd> }
-                @if (Track.Genre.Length > 0) { <dt>Genre</dt><dd>@Track.Genre</dd> }
-                @if (Track.TrackNo > 0) { <dt>Track</dt><dd>@(Track.DiscNo > 1 ? Track.DiscNo + "-" : "")@Track.TrackNo</dd> }
-                @if (Info.DurationMs > 0) { <dt>Length</dt><dd>@Clock(Info.DurationMs)</dd> }
-                @if (Tags is { Composers.Length: > 0 } tc) { <dt>@(tc.Composers.Length > 1 ? "Written by" : "Writer")</dt><dd>@string.Join(", ", tc.Composers)</dd> }
-                @if (Tags is { Lyricists.Length: > 0 } tl && !tl.Lyricists.SequenceEqual(tl.Composers)) { <dt>Lyrics by</dt><dd>@string.Join(", ", tl.Lyricists)</dd> }
-                @if (Tags is { Producers.Length: > 0 } tp) { <dt>Produced by</dt><dd>@string.Join(", ", tp.Producers)</dd> }
-                @if (Tags is { Labels.Length: > 0 } tb) { <dt>Label</dt><dd>@string.Join(", ", tb.Labels)</dd> }
-                @if (Track.AlbumArtist.Length > 0 && Track.AlbumArtist != Track.Artist) { <dt>Album artist</dt><dd>@Track.AlbumArtist</dd> }
-                @if (Track.OrigTitle.Length > 0 && Track.OrigTitle != Track.Title) { <dt>Tagged as</dt><dd class="dim">@Track.OrigTitle</dd> }
-                @if (Track.AddedMs > 0) { <dt>Added</dt><dd>@DateTimeOffset.FromUnixTimeMilliseconds(Track.AddedMs).ToLocalTime().ToString("d MMM yyyy")</dd> }
-                @if (Listens is { } ls) { <dt>Played</dt><dd>@PlayedLine(ls)</dd> }
-                @if (Track.GainDb is { } g) { <dt>Loudness</dt><dd>@(g >= 0 ? "+" : "")@g.ToString("0.0") dB to match your other songs</dd> }
-                @if (LyricsSource is { Length: > 0 } lsrc) { <dt>Lyrics</dt><dd>@lsrc</dd> }
-            </dl>
-        </section>
-        <section class="kv-sec">
-            <h4>File</h4>
+            <h4>@(OnRadio ? "Your copy" : "File")</h4>
             <dl class="kv">
                 <dt>Source</dt><dd><span class="badge @Track.Source.ToString().ToLowerInvariant()" title="@(Track.Source == TrackSource.Cloud ? SourceLabel.StreamingHint : "Where this song is played from")">@(Track.Source == TrackSource.Cloud ? SourceLabel.StreamingFromNewDownload : Info.Source)</span></dd>
                 <dt>Came from</dt><dd>@Origin</dd>
                 @if (Info.Codec.Length > 0) { <dt>Codec</dt><dd>@Info.Format@(Info.Container.Length > 0 && MediaInfo.PlainFormat("", Info.Container) != Info.Format ? " in " + MediaInfo.PlainFormat("", Info.Container) : "")</dd> }
                 @if (Info.SizeBytes > 0) { <dt>Size</dt><dd>@Size(Info.SizeBytes)</dd> }
                 @if (Info.Path.Length > 0) { <dt>Location</dt><dd class="path">@Info.Path</dd> }
+                @if (!OnRadio)
+                {
                 <dt>Playing</dt><dd>@(Converted ? "Converted to MP3 by your server, because browsers can't play " + Info.Format + " files" : Track.Source == TrackSource.Cloud ? "Streaming from new download: played straight from your server until your library picks it up. Original file, not converted." : "Original file, streamed without converting")</dd>
                 <dt>Playback</dt><dd>@Playback</dd>
+                }
             </dl>
         </section>
         <MusicBrainzMatch Track="Track" />
@@ -186,7 +150,41 @@ else
     [Parameter] public bool Loading { get; set; }
     /// <summary>"details", "viz" or "all" (see the top of the file).</summary>
     [Parameter] public string Part { get; set; } = "all";
-    SongTags? Tags => Info?.Tags;
+    /// <summary>This is the song heard on a live station (LiveSongInfo), not the one this player plays a file of.</summary>
+    [Parameter] public bool OnRadio { get; set; }
+    /// <summary>The catalog's facts of a song there is no file of.</summary>
+    [Parameter] public SongTags? Facts { get; set; }
+    SongTags? Tags => Info?.Tags ?? Facts;
+    RenderFragment SongRows => __builder =>
+    {
+        <section class="kv-sec">
+            <h4>@(OnRadio ? "Song on air" : "Song")</h4>
+            <dl class="kv">
+                <dt>Title</dt><dd>@Track.Title</dd>
+                <dt>Artist</dt><dd>@(Tags is { Artists.Length: > 1 } ta ? string.Join(", ", ta.Artists) : Track.Artist)</dd>
+                @if (Version.Featuring.Length > 0) { <dt>Featuring</dt><dd>@Version.Featuring</dd> }
+                @if (Version.Version.Length > 0) { <dt>Version</dt><dd>@Version.Version</dd> }
+                @if ((Album ?? Track.Album).Length > 0) { <dt>Album</dt><dd>@(Album ?? Track.Album)</dd> }
+                @if (Album is not null && Track.Album.Length > 0 && Album != Track.Album) { <dt>Filed under</dt><dd class="dim">@Track.Album@(Track.AlbumArtist.Length > 0 && Track.AlbumArtist != Track.Artist ? " (" + Track.AlbumArtist + ")" : "")</dd> }
+                @if (Tags is { Released.Length: > 4 } tr) { <dt>Released</dt><dd>@tr.Released</dd> }
+                else if (Track.Year > 0 || Tags is { Released.Length: > 0 }) { <dt>Year</dt><dd>@(Track.Year > 0 ? Track.Year.ToString() : Tags!.Released)</dd> }
+                @if (Track.Genre.Length > 0) { <dt>Genre</dt><dd>@Track.Genre</dd> }
+                @if (Track.TrackNo > 0) { <dt>Track</dt><dd>@(Track.DiscNo > 1 ? Track.DiscNo + "-" : "")@Track.TrackNo</dd> }
+                @if ((Info?.DurationMs > 0 ? Info.DurationMs : Track.DurationMs) is > 0 and var ms) { <dt>Length</dt><dd>@Clock(ms)</dd> }
+                @if (Tags is { Composers.Length: > 0 } tc) { <dt>@(tc.Composers.Length > 1 ? "Written by" : "Writer")</dt><dd>@string.Join(", ", tc.Composers)</dd> }
+                @if (Tags is { Lyricists.Length: > 0 } tl && !tl.Lyricists.SequenceEqual(tl.Composers)) { <dt>Lyrics by</dt><dd>@string.Join(", ", tl.Lyricists)</dd> }
+                @if (Tags is { Producers.Length: > 0 } tp) { <dt>Produced by</dt><dd>@string.Join(", ", tp.Producers)</dd> }
+                @if (Tags is { Labels.Length: > 0 } tb) { <dt>Label</dt><dd>@string.Join(", ", tb.Labels)</dd> }
+                @if (Track.AlbumArtist.Length > 0 && Track.AlbumArtist != Track.Artist) { <dt>Album artist</dt><dd>@Track.AlbumArtist</dd> }
+                @if (Track.OrigTitle.Length > 0 && Track.OrigTitle != Track.Title) { <dt>Tagged as</dt><dd class="dim">@Track.OrigTitle</dd> }
+                @if (Track.AddedMs > 0) { <dt>Added</dt><dd>@DateTimeOffset.FromUnixTimeMilliseconds(Track.AddedMs).ToLocalTime().ToString("d MMM yyyy")</dd> }
+                @if (Listens is { } ls) { <dt>Played</dt><dd>@PlayedLine(ls)</dd> }
+                @if (Track.GainDb is { } g) { <dt>Loudness</dt><dd>@(g >= 0 ? "+" : "")@g.ToString("0.0") dB to match your other songs</dd> }
+                @if (OnRadio) { <dt>In your library</dt><dd>@(Track.Source == TrackSource.Cloud ? "No" : "Yes")</dd> }
+                @if (LyricsSource is { Length: > 0 } lsrc) { <dt>Lyrics</dt><dd>@lsrc</dd> }
+            </dl>
+        </section>
+    };
     SongVersion.Facts Version => Track is null ? new("", "") : SongVersion.Of(Track.OrigTitle.Length > 0 ? Track.OrigTitle : Track.Title, Track.Artist);
     /// <summary>Where the lyrics shown came from ("LRCLIB", "Made by ear"), when there are any.</summary>
     [Parameter] public string? LyricsSource { get; set; }

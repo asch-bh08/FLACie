@@ -106,6 +106,65 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
     // the next song's name and cover came up while the old one still played: the stream is ahead of the player, so it is asked by the player's position)
     sealed class Line(object conn) { public readonly object Conn = conn; public readonly LiveTimeline Said = new(); public readonly LiveSound Sound = new(); public int Matching; public double Secs; public DateTime At = DateTime.UtcNow; }
     readonly ConcurrentDictionary<(string User, string Id, string Player), Line> lines = new();
+    // each player's recording of its station (LiveTape), so a break can be covered and the station come back to at its next song
+    readonly ConcurrentDictionary<(string User, string Id, string Player), (LiveTape Tape, double Began)> tapes = new();
+    // how long each station's last breaks were, so the song over the next one can be about that long
+    readonly ConcurrentDictionary<string, List<double>> breaks = new();
+    string KindOf(LiveTimeline.Moment m) => m.Ad ? "ad" : m.Url.Length > 0 && events.TryGetValue(m.Url, out var e) ? LiveTimeline.Kind(e?.Type ?? "") : "";
+    LiveTape Record(string user, string id, string player, IcyStream.Opened o, LiveRadio.Station st)
+    {
+        var type = o.ContentType is { } mt && mt.StartsWith("audio", StringComparison.OrdinalIgnoreCase) ? mt.Split(';')[0]
+            : st.Codec.Contains("AAC", StringComparison.OrdinalIgnoreCase) ? "audio/aac" : st.Codec.Contains("OGG", StringComparison.OrdinalIgnoreCase) ? "audio/ogg" : "audio/mpeg";
+        var tape = new LiveTape((o.Kbps > 0 ? o.Kbps : st.Bitrate > 0 ? st.Bitrate : 128) * 125.0, type, KindOf);
+        foreach (var (k, v) in tapes) if (v.Tape.Done && v.Tape.Unwanted(DateTime.UtcNow)) tapes.TryRemove(new(k, v));
+        tapes[(user, id, player)] = (tape, 0);
+        _ = Task.Run(async () =>
+        {
+            using var owner = o.Owner; using var stop = new CancellationTokenSource(); IcyMetaReader? body = null;
+            // taken in until nobody listens and nobody is coming back
+            using var watch = new Timer(_ => { if (tape.Unwanted(DateTime.UtcNow) || !tapes.Values.Any(x => x.Tape == tape)) try { stop.Cancel(); } catch (ObjectDisposedException) { } }, null, 2000, 2000);
+            try
+            {
+                body = new IcyMetaReader(o.Body, o.MetaInt, t => OnAir(id, t, body!.LastUrl), tape.Say);
+                var buf = new byte[16 * 1024];
+                while (await body.ReadAsync(buf, stop.Token) is > 0 and var n) tape.Add(buf.AsSpan(0, n));
+            }
+            catch (Exception e) when (e is OperationCanceledException or IOException or SocketException or ObjectDisposedException) { }
+            finally
+            {
+                tape.Finish();
+                // (one left for a song is kept till then: what it holds is still heard, and the station asked again after it)
+                if (tape.LeftAt is null) foreach (var (k, v) in tapes) if (v.Tape == tape) tapes.TryRemove(new(k, v));
+            }
+        });
+        return tape;
+    }
+    void Listening(string user, string id, string player, double began) { if (tapes.TryGetValue((user, id, player), out var t)) tapes[(user, id, player)] = (t.Tape, began); }
+    (LiveTape, LiveTape.Reader)? Resume(string user, string id, string player, Action<string, double> say)
+    {
+        if (!tapes.TryGetValue((user, id, player), out var t) || t.Tape.LeftAt is not { } left) return null;
+        if (t.Tape.BreakAt(left) is { Over: true } b && t.Tape.Open(say, left) is { } r)
+        {
+            t.Tape.LeftAt = null;
+            var list = breaks.GetOrAdd(id, _ => []); lock (list) { if (b.Length is > 15 and < 900) list.Add(b.Length); if (list.Count > 12) list.RemoveAt(0); }
+            return (t.Tape, r);
+        }
+        // come back to before its song is on (the person chose to): the station as it is now
+        tapes.TryRemove((user, id, player), out _);
+        return null;
+    }
+    /// <summary>[player] leaves the station at [pos] seconds for a song of its own; false when the station can't be kept for it.</summary>
+    public bool Leave(UserSession s, string id, string player, double pos)
+    {
+        if (!tapes.TryGetValue((s.Id, id, player), out var t) || t.Tape.Done) return false;
+        t.Tape.LeftAt = t.Began + pos;
+        return true;
+    }
+    public LiveBreak? BreakNow(UserSession s, string id, string player) => tapes.TryGetValue((s.Id, id, player), out var t) && t.Tape.LeftAt is { } left
+        // a station that hung up meanwhile, or names nothing for twelve minutes: nothing to wait for, so it is joined again as it is
+        && t.Tape.BreakAt(left) is var b && (b.Over || !t.Tape.Done && b.Length < 720) ? b : null;
+    /// <summary>The seconds a break usually lasts on this station (the middle one of its last few); about three and a half minutes until one is known.</summary>
+    public double UsualBreak(string id) { if (!breaks.TryGetValue(id, out var l)) return 210; lock (l) return l.Count == 0 ? 210 : l.Order().ElementAt(l.Count / 2); }
     public void Tuned(string user, string id, string player, object conn)
     {
         foreach (var (k, v) in lines) if (DateTime.UtcNow - v.At > TimeSpan.FromHours(6)) lines.TryRemove(k, out _);
@@ -422,6 +481,11 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
             string text = LiveRadio.BreakLine(st.Name, title, artist), back = LiveRadio.BackLine(st.Name);
             return Results.Json(new { text, clip = AppHost.DjLine?.Invoke(text), back, backClip = AppHost.DjLine?.Invoke(back) });
         });
+        // the phone's: the station is left for a song over the adverts ([pos]: where the player was), how that break stands, and how long they last there
+        app.MapPost("/api/radio/live/{id}/leave", async (HttpContext ctx, string id, string? p, double pos, SessionStore store, JellyfinClient jf, RadioService radio) =>
+            await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } who ? Results.Unauthorized() : Results.Json(new { kept = radio.Leave(who, id, p ?? "", pos), usual = radio.UsualBreak(id) }));
+        app.MapGet("/api/radio/live/{id}/waiting", async (HttpContext ctx, string id, string? p, SessionStore store, JellyfinClient jf, RadioService radio) =>
+            await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } who ? Results.Unauthorized() : radio.BreakNow(who, id, p ?? "") is { } b ? Results.Json(new { over = b.Over, length = b.Length, waiting = b.Waiting }) : Results.NoContent());
         app.MapGet("/api/radio/live/{id}", async (HttpContext ctx, string id, string? p, SessionStore store, JellyfinClient jf, RadioService radio, IHttpClientFactory hf, ILogger<RadioService> log) =>
         {
             if (await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } who) { ctx.Response.StatusCode = 401; return; }
@@ -434,34 +498,59 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
                 // read over a plain socket: old Shoutcast servers answer "ICY 200 OK", which the HTTP client refuses (owner, 13 Dec: "it couldn't
                 // even play them"); the song names the station sends inside the sound are taken out and kept for /now
                 if (!Uri.TryCreate(st.Url, UriKind.Absolute, out var url)) { ctx.Response.StatusCode = 502; return; }
-                var o = await IcyStream.OpenAsync(url, ctx.RequestAborted);
-                if (o is null) { log.LogInformation("Radio: {Name} did not answer with sound", st.Name); ctx.Response.StatusCode = 502; return; }
-                using var owner = o.Owner;
-                ctx.Response.ContentType = o.ContentType is { } mt && mt.StartsWith("audio", StringComparison.OrdinalIgnoreCase) ? mt.Split(';')[0]
-                    : st.Codec.Contains("AAC", StringComparison.OrdinalIgnoreCase) ? "audio/aac" : st.Codec.Contains("OGG", StringComparison.OrdinalIgnoreCase) ? "audio/ogg" : "audio/mpeg";
+                double perSec = 16000;
+                var conn = new object(); var player = p is { Length: > 0 and <= 40 } ? p : "";
+                // back from a song that covered the adverts: on from the start of the first song after them; else a new recording of the station
+                long dropped = 0; List<(string Said, double At)>? early = [];
+                void Say(string m, double secs)
+                {
+                    // until it is known how much of the start is left out, the station's words wait; their seconds count from what the player gets
+                    lock (conn) { if (early is not null) { early.Add((m, secs)); return; } }
+                    radio.Said(who.Id, id, player, conn, m, secs - dropped / perSec);
+                }
+                LiveTape? tape = null; LiveTape.Reader? body = null;
+                if (radio.Resume(who.Id, id, player, Say) is { } had) (tape, body) = had;
+                var back = tape is not null;
+                if (tape is null)
+                {
+                    var o = await IcyStream.OpenAsync(url, ctx.RequestAborted);
+                    if (o is null) { log.LogInformation("Radio: {Name} did not answer with sound", st.Name); ctx.Response.StatusCode = 502; return; }
+                    tape = radio.Record(who.Id, id, player, o, st);
+                    body = tape.Open(Say)!;
+                }
+                perSec = tape.PerSec; using var reading = body!;
+                ctx.Response.ContentType = tape.ContentType;
                 ctx.Response.Headers.CacheControl = "no-store";
-                var conn = new object();
-                var perSec = (o.Kbps > 0 ? o.Kbps : st.Bitrate > 0 ? st.Bitrate : 128) * 125.0;
-                var player = p is { Length: > 0 and <= 40 } ? p : "";
                 radio.Tuned(who.Id, id, player, conn);
-                IcyMetaReader? reader = null;
-                await using var body = reader = new IcyMetaReader(o.Body, o.MetaInt, t => radio.OnAir(id, t, reader!.LastUrl), m => radio.Said(who.Id, id, player, conn, m, reader!.AudioBytes / perSec));
                 // the drops (queue 1h4/1i1, owner: "Find the real cause"): copy by hand and note every wait for sound from the station, so each
                 // listen's log line says whether the station paused (long waits) or the listener went away (the copy to them failed or was cancelled)
                 var buf = new byte[16 * 1024]; var started = DateTime.UtcNow; long sent = 0; double longest = 0; int waits = 0; var endedBy = "the station";
                 try
                 {
+                    // near the live moment, not at the start of the old sound the station hands over (owner, 17 Dec, 1w7)
+                    var join = back ? new LiveEdge.Start([], 0, null!, buf) : await LiveEdge.JoinAsync(body!, perSec, ctx.RequestAborted);
+                    lock (conn) { dropped = join.Dropped; foreach (var (m, at) in early!) radio.Said(who.Id, id, player, conn, m, at - dropped / perSec); early = null; }
+                    radio.Listening(who.Id, id, player, body!.Began + dropped / perSec);
+                    if (join.Sound.Length > 0)
+                    {
+                        try { await ctx.Response.Body.WriteAsync(join.Sound, ctx.RequestAborted); } catch { endedBy = "the listener"; throw; }
+                        sent += join.Sound.Length;
+                        radio.Sounded(who.Id, id, player, conn, join.Sound, perSec, join.Sound.Length / perSec);
+                    }
+                    if (back) log.LogInformation("Radio: {Name} back after a break, at the start of its song, {Behind:0} s behind", st.Name, tape.Secs - body!.Began);
+                    else log.LogInformation("Radio: {Name} joined, {Old:0.0} s of old sound left out, {Kept:0.0} s kept", st.Name, dropped / perSec, join.Sound.Length / perSec);
+                    var next = join.Next; buf = join.Buffer;
                     while (true)
                     {
                         var t0 = DateTime.UtcNow;
-                        var n = await body.ReadAsync(buf, ctx.RequestAborted);
+                        var n = next is { } first ? await first : await body!.ReadAsync(buf, ctx.RequestAborted); next = null;
                         var waited = (DateTime.UtcNow - t0).TotalSeconds;
                         if (waited > longest) longest = waited;
                         if (waited > 2) waits++;
                         if (n <= 0) break;
                         try { await ctx.Response.Body.WriteAsync(buf.AsMemory(0, n), ctx.RequestAborted); } catch { endedBy = "the listener"; throw; }
                         sent += n;
-                        radio.Sounded(who.Id, id, player, conn, buf.AsSpan(0, n), perSec, reader!.AudioBytes / perSec);
+                        radio.Sounded(who.Id, id, player, conn, buf.AsSpan(0, n), perSec, sent / perSec);
                     }
                 }
                 catch (OperationCanceledException) { endedBy = "the listener"; throw; }

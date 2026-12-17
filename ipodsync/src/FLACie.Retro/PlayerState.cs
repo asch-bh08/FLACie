@@ -676,6 +676,15 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     public double LiveBehind { get; private set; }
     /// <summary>This player's own name on a live station's stream: two devices of one account on the same station are each at their own moment of it.</summary>
     public string LiveKey { get; } = Guid.NewGuid().ToString("N")[..8];
+    /// <summary>The station whose adverts the song playing now covers; null when it isn't covering any. Every screen says so (owner, 17 Dec, 1y0: "is this
+    /// during an ad break? IDK make it more clear"). [BreakEnding]: its music is back, and it is gone back to in a moment.</summary>
+    public Track? BreakOn { get; private set; }
+    public bool BreakEnding { get; private set; }
+    public void SetBreak(Track? station, bool ending = false)
+    {
+        if (station?.Path == BreakOn?.Path && ending == BreakEnding) return;
+        (BreakOn, BreakEnding) = (station, ending); Changed?.Invoke();
+    }
     [JSInvokable] public void OnLiveBehind(double secs) => LiveBehind = secs is >= 0 and < 600 ? secs : 0;
     [JSInvokable] public void OnState(bool playing) { Playing = playing; PlayTick(); Changed?.Invoke(); }
     [JSInvokable] public async Task OnEnded()

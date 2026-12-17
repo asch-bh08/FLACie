@@ -94,6 +94,21 @@ public class SyncTests
     static bool IsIds(string r) => r.Contains("Limit=2000");
     static bool IsOneSong(string r) => System.Text.RegularExpressions.Regex.IsMatch(r, @"^/Users/u1/Items/[0-9a-f]{32}");
 
+    // owner, 17 Dec (1w8): "wheres the live our radio": the row waited until a refresh of the saved library was over, minutes on a big one
+    [Fact]
+    public async Task Only_a_library_with_nothing_to_show_yet_counts_as_a_first_load()
+    {
+        var cache = Cache(); var (s, jf, _) = Session(new FakeJellyfin(30), cache);
+        var seen = new List<(bool Loading, bool First, int Songs)>();
+        s.Changed += () => seen.Add((s.Loading, s.FirstLoad, s.Library.Songs.Count));
+        await s.LoadAsync(jf);
+        Assert.Contains((true, true, 0), seen); Assert.False(s.FirstLoad);
+        var (again, jf2, _) = Session(new FakeJellyfin(30), cache); seen.Clear();
+        again.Changed += () => seen.Add((again.Loading, again.FirstLoad, again.Library.Songs.Count));
+        await again.LoadAsync(jf2);
+        Assert.Contains((true, false, 30), seen); Assert.DoesNotContain(seen, x => x.First);
+    }
+
     [Fact]
     public async Task The_first_sync_lists_the_library_in_pages_with_the_streams_and_needs_no_per_song_request()
     {

@@ -787,6 +787,8 @@ window.flacie = (() => {
   // thick and gold where the song is loud, thin teal mist where it is quiet. A speck keeps its place in the cloud and drifts as it ages. The phone's is the same ----
   let dustL = null, dustId = 0, dustAcc = 0, dustT = 0, dustGlow = null;
   const dustRnd = (n) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
+  // thickest in the middle, but reaching the edges: three dice added together hardly ever land out there by themselves
+  const dustSpread = (u) => Math.sign(u) * Math.pow(Math.abs(u), .62);
   // one soft glow per colour, drawn once and stamped small or large: thousands of blurred dots would be far too slow
   const dustGlows = () => dustGlow ??= ['242,184,75', '255,226,160', '63,193,176', '120,225,214'].map((rgb) => {
     const s = document.createElement('canvas'); s.width = s.height = 48; const x = s.getContext('2d'), r = x.createRadialGradient(24, 24, 0, 24, 24, 24);
@@ -800,7 +802,10 @@ window.flacie = (() => {
     if (!dustL || dustL.length !== cols) { dustL = new Float32Array(cols); dustT = performance.now(); }
     const n = an.fftSize, d = vs.wave && vs.wave.length === n ? vs.wave : (vs.wave = new Uint8Array(n)); an.getByteTimeDomainData(d);
     let sq = 0; for (let i = 0; i < n; i++) { const x = (d[i] - 128) / 128; sq += x * x; }
-    const level = Math.min(1, Math.pow(Math.sqrt(sq / n) * 2.6, 1.25));
+    // measured against the loudest of the last while, so the cloud fills its space whatever the volume (owner, 17 Dec, 1x0: "the dust should be wider filling
+    // the space": turned down, or on a quiet station, it was a thin line across the middle)
+    const rms = Math.sqrt(sq / n); if (!audio.paused) vs.loud = Math.max(rms, (vs.loud || rms) * .9985);
+    const level = rms < .0008 ? 0 : .42 + .58 * Math.pow(Math.min(1, rms / Math.max(vs.loud || 0, .0008)), 1.3);
     const now = performance.now(), dt = Math.min(100, now - dustT), t = now / 1000; dustT = now;
     if (!audio.paused) dustAcc += dt / (wide ? 7000 : 4000) * cols;
     while (dustAcc >= 1) { dustAcc -= 1; dustId++; dustL.copyWithin(0, 1); dustL[cols - 1] = level; }
@@ -811,8 +816,8 @@ window.flacie = (() => {
       const l = dustL[col]; if (l < .02) continue;
       const x = (col + 1 - dustAcc) / cols * w, back = cols - 1 - col, age = back / cols, id = (dustId - back) % 9973;
       for (let k = 0; k < per; k++) {
-        const s = id * 31 + k, u = (dustRnd(s) + dustRnd(s + .37) + dustRnd(s + .71) - 1.5) / 1.5, far = Math.abs(u), gold = far < .42 * l + .12;
-        const y = mid + u * l * h * .5 + Math.sin(t * .9 + s) * 3 * dpr * (1 + age * 4), px = x + Math.sin(t * .6 + s * 2) * 4 * dpr * age;
+        const s = id * 31 + k, u = dustSpread((dustRnd(s) + dustRnd(s + .37) + dustRnd(s + .71) - 1.5) / 1.5), far = Math.abs(u), gold = far < Math.pow(.42 * l + .12, .62);
+        const y = mid + u * l * h * (wide ? .5 : .58) + Math.sin(t * .9 + s) * 3 * dpr * (1 + age * 4) * l, px = x + Math.sin(t * .6 + s * 2) * 4 * dpr * age;
         const r = (1.6 + dustRnd(s + 5) * 3.4) * (gold ? 1.5 : 1.05) * (back < 5 ? 1.5 : 1) * big * dpr;
         g.globalAlpha = Math.max(0, (.85 - far * .6) * (1 - age * .55));
         g.drawImage(glows[gold ? (k % 3 ? 0 : 1) : (k % 2 ? 2 : 3)], px - r, y - r, r * 2, r * 2);
@@ -2217,6 +2222,11 @@ window.flacie = (() => {
       audio.defaultPlaybackRate = x; audio.playbackRate = x;
       audio.preservesPitch = true; audio.mozPreservesPitch = true; audio.webkitPreservesPitch = true;
       return audio.playbackRate;
+    },
+    // on to [at] seconds with a short dip over the join (an ad break's song made shorter: a whole number of bars is left out, so the beat runs on)
+    cutTo(at) {
+      duckTo(0, 160);
+      setTimeout(() => { const up = () => { clearTimeout(t); audio.removeEventListener("seeked", up); duckTo(1, 220); }; const t = setTimeout(up, 2500); audio.addEventListener("seeked", up); audio.currentTime = at; }, 170);
     },
     // the sleep timer's fade-out scales the volume the person set
     fade(g) { fadeGain = Math.min(1, Math.max(0, Number(g))); applyVol(); if (djAudio) djAudio.volume = clipVol(); return audio.volume; },

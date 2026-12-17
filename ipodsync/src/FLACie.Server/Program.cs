@@ -183,6 +183,7 @@ builder.Services.AddSingleton<FormatProbeService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<FormatProbeService>());
 builder.Services.AddSingleton<VibeIndex>();   // how each song feels (recommendations), filled in the background
 builder.Services.AddHostedService<VibeFillService>();
+builder.Services.AddSingleton<SongFactsCache>();
 builder.Services.AddSingleton(sp => new RelatedCache(sp.GetRequiredService<DataPaths>(), sp.GetRequiredService<WebCatalog>()));   // songs that go with a song, kept a week
 builder.Services.AddHostedService<ProfileSyncService>();
 builder.Services.AddHostedService<LibrarySyncService>();
@@ -320,6 +321,7 @@ var app = builder.Build();
     var probe = app.Services.GetRequiredService<FormatProbeService>();
     var media = app.Services.GetRequiredService<IHttpClientFactory>();
     AppHost.ProbePending = () => probe.Pending;
+    var factsOf = app.Services.GetRequiredService<SongFactsCache>(); AppHost.SongFacts = factsOf.OfAsync;
     AppHost.OnlineAlbum = async (artist, title, ct) => (await MediaEndpoints.OnlineAlbum(media.CreateClient("media"), artist, "", title, ct))?.Album;
 }
 // hosted by the Windows app: stop when that app does, so closing it never leaves a server running

@@ -3,6 +3,14 @@ Read by the hub (/hub.html on FLACie Web, server admins). One line each, newest 
 Where: do (only the owner can), web, phone. Tick with [x] when the owner says it's fine; take old lines out.
 
 - [ ] **1p7** do | Pick the animations | Open https://claude.ai/artifact/CJwM3thGy2UyDFNkVmDfqX, pick one of A, B, C for each of the eight, and send the line at the bottom.
+- [ ] **1r6** do | Faster "Make a version": may Claude switch it on? | Built and tried beside the one running: first preview 18 s instead of 49. It swaps one container on the server and keeps the old one to go back to. Say yes or no.
+- [ ] **tv54** do | 54 TV downloads are stored twice, about 74 GB | They are already in Series. Say if they may be deleted from downloads; any still seeding would stop.
+- [ ] **1j1** do | A Favourites, Recent, Offline and Car row on the web's Home, as on the phone? | Yes or no.
+- [ ] **1j2** do | Shuffle, Repeat and Mini player under More on the phone's player bar, as on the web? | Yes or no.
+- [ ] **1j3** do | Swipe a song left or right on the web on touch screens, as on the phone? | Yes or no.
+- [ ] **1j4** do | Share one playlist with one person on the web, as on the phone? | Yes or no.
+- [ ] **1q4** do | Smaller app download? | The download goes from 53 to about 37 MB, but the app takes more room once installed. Say keep or smaller.
+- [ ] **1q8b** do | Wipe old private files from GitHub's history? | 820 files in old commits. It rewrites the history, so it is best done together.
 - [ ] **1o1** web + phone (b149.87) | Colours | Playlist and album pages, their Play button and the song menus match the cover. Pass Out's menu is its own cover's colour.
 - [ ] **1s7b** web + phone (b149.87) | Radio lyrics when you join mid-song | Open Lyrics part way through a song: they should find their place within about a minute.
 - [ ] **1b5b** phone (b149.87) | Recognise a song in another app | Headphones in, play something in another app, tap What's this song?, say yes to Android.

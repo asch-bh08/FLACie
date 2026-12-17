@@ -56,6 +56,16 @@
                         }
                         else { <Cover @key="@(Art.KeyFor(t) is { } ck ? CoverOverrides.Map(ck) : null)" ArtKey="@(Art.KeyFor(t))" Class="np-cover" Full="true" /> }
                         @if (LiveRadio.IsLive(t)) { <span class="np-live-tag" aria-hidden="true"><i></i>LIVE</span> }
+                        @* your song over a station's adverts, said in the picture itself (owner, 17 Dec, 1y0 "make it more clear", 1y2 "maybe put it in the cover?");
+                           a tap on it is the way back (Up next has it as a button too) *@
+                        else if (Player.BreakOn is { } bc)
+                        {
+                            <span class="np-cover-break" aria-hidden="true" title="Back to the radio" @onclick="() => BackToStation(bc)" @onclick:stopPropagation="true"><span class="cb-in">
+                                <span class="cb-logo">@StationLogo(bc)</span>
+                                <span class="cb-words"><b>@(Player.BreakEnding ? "Music's back" : "Ad break")</b><small>@LiveRadio.SpokenName(bc.Title)@(Player.BreakEnding ? ", going back now" : " is back soon")</small></span>
+                                <span class="cb-go"><Icon Name="radio" Size="18" /><span>Back</span></span>
+                            </span></span>
+                        }
                     </button>
                     <DjCaption Text="@Player.DjCaption" Class="np-dj-caption" />
                 </div>
@@ -87,6 +97,7 @@
                             }
                         }
                         else {
+                        @if (Player.BreakOn is { } bo) { <p class="sr-only" role="status">@LiveRadio.BreakWords(bo.Title, Player.BreakEnding) This is your own song until its music is back.</p> }
                         @if (station is { } sn) { <p class="np-live-line" role="status"><i class="np-live-dot" aria-hidden="true"></i><b>LIVE</b><span>@sn.Name</span></p> }
                         <h2 class="@(t.Title.Length > 44 ? "long longer" : t.Title.Length > 26 ? "long" : "")" title="@Lib.DisplayTitle(t)">@Lead(t.Title)<i>@Last(t.Title)</i>@if (Lib.VersionNote(t) is { } ver) { <small class="ver-note"> (@ver)</small> }</h2>
                         <div class="ls-byline">
@@ -138,7 +149,7 @@
                         <DjMic />
                     </div>
                     @* an audiobook, a podcast or a long item, or a changed speed: back 10 / forward 30 under the play row (they were in the Options strip, gone 12 Dec) *@
-                    @if (SpeedPolicy.ShowLongItemControls(t.Genre, t.DurationMs, Player.Speed))
+                    @if (!LiveRadio.IsLive(t) && SpeedPolicy.ShowLongItemControls(t.Genre, t.DurationMs, Player.Speed))
                     {
                         <div class="ls-longskip">
                             <button class="k-btn-sm" @onclick="() => Player.SkipByAsync(-10)" aria-label="Back 10 seconds" title="Back 10 seconds">−10 s</button>
@@ -169,7 +180,7 @@
                 @* the next song in play order, in the band at the foot that no main control may use (the home gesture's); a tap opens Up next *@
                 @if ((Player.Repeat != 2 || station is not null) && Player.UpNext(1).Select(x => x.Track).FirstOrDefault() is { } nx)
                 {
-                    <button type="button" class="ls-peek ls-phone" @onclick='() => Open("queue")' aria-label="Up next: @nx.Title"><Cover ArtKey="@(Art.KeyFor(nx))" Size="36" /><span><small>Up next</small><b>@nx.Title · @nx.Artist</b></span><Icon Name="queue" Size="20" /></button>
+                    <button type="button" class="ls-peek ls-phone" @onclick='() => Open("queue")' aria-label="Up next: @nx.Title">@PeekOf(nx)<Icon Name="queue" Size="20" /></button>
                 }
             </section>
             <section class="ls-side" aria-label="@TabTitle" @ref="sideEl">
@@ -224,13 +235,13 @@
                     else if (tab == "queue")
                     {
                         <div class="q-head">
-                            <div><small>Playing from</small><b>@(Player.Context ?? "Your queue")</b></div>
+                            <div><small>Playing from</small><b>@(Player.BreakOn is { } bq ? LiveRadio.SpokenName(bq.Title) : Player.Context ?? "Your queue")</b></div>
                             @* a queue of live stations is saved as Your stations, never as a playlist of songs that can't be found (queue 1a9b) *@
-                            @if (Player.UpNext(1).Any() && LiveRadio.IsLive(t)) { <button class="q-save" aria-label="Save these stations to Your stations" title="Save these stations to Your stations" @onclick="SaveStations"><Icon Name="plus" Size="18" /><span>Save stations</span></button> }
+                            @if (Player.UpNext(1).Any() && (LiveRadio.IsLive(t) || Player.BreakOn is not null)) { <button class="q-save" aria-label="Save these stations to Your stations" title="Save these stations to Your stations" @onclick="SaveStations"><Icon Name="plus" Size="18" /><span>Save stations</span></button> }
                             else if (station is null && Player.UpNext(1).Any()) { <button class="q-save" aria-label="Save the queue as a playlist" title="Save the queue as a playlist" @onclick="SaveQueue"><Icon Name="plus" Size="18" /><span>Save</span></button> }
                         </div>
                         @* (live radio: Up next is other stations; no songs are added after a station) *@
-                        @if (!LiveRadio.IsLive(t))
+                        @if (!LiveRadio.IsLive(t) && Player.BreakOn is null)
                         {
                         @if (station is null)
                         {
@@ -242,12 +253,22 @@
                         }
                         }
                         @* live radio (owner, 13 Dec: "make it say radio stations and look like it's made for them"): stations, not songs *@
-                        @if (LiveRadio.IsLive(t))
+                        @if (LiveRadio.IsLive(t) || Player.BreakOn is not null)
                         {
                             <ol class="upnext radio-q">
+                                @if (Player.BreakOn is { } bn)
+                                {
+                                <li class="q-divider q-now-head">Your song during the adverts</li>
+                                <li class="now"><div class="q-row radio-q-row"><span class="radio-q-logo"><Cover ArtKey="@(Art.KeyFor(t))" Size="52" /></span><span><b>@Lib.DisplayTitle(t)</b><small>@t.Artist</small></span></div></li>
+                                <li class="q-divider">Then back to</li>
+                                <li class="q-item"><button class="q-row radio-q-row" @onclick="() => BackToStation(bn)" aria-label="@("Back to " + bn.Title)"><span class="radio-q-logo">@StationLogo(bn)</span><span><b>@bn.Title</b><small><span class="bar-live ad-break">AD BREAK</span>@(Player.BreakEnding ? "Its music is back" : "When its music is back")</small></span><Icon Name="radio" Size="20" /></button></li>
+                                }
+                                else
+                                {
                                 <li class="q-divider q-now-head">On air now</li>
                                 <li class="now"><div class="q-row radio-q-row"><span class="radio-q-logo">@StationLogo(t)</span><span><b>@t.Title <span class="bar-live"><i></i>LIVE</span></b><small>@(onAir is { Title.Length: > 0 } oq ? (oq.Artist.Length > 0 ? oq.Artist + " – " : "") + oq.Title : t.Artist)</small></span></div></li>
-                                @{ var stations = Player.UpNext(60).ToList(); }
+                                }
+                                @{ var stations = Player.UpNext(60).Where(x => LiveRadio.IsLive(x.Item2) && x.Item2.Path != Player.BreakOn?.Path).ToList(); }
                                 @if (stations.Count > 0)
                                 {
                                     <li class="q-divider q-next-head">Radio stations · @stations.Count</li>
@@ -338,11 +359,19 @@
                 @if (panelOpen && tab != "queue")
                 {
                     <div class="ls-side-ctl ls-phone">
+                        @* on live radio the song on air, with the station's logo under its cover, and no clock: there is nothing to seek (17 Dec recheck, 1y1) *@
+                        @if (LiveRadio.IsLive(t))
+                        {
+                            <div class="ls-side-song"><span class="radio-q-logo ls-side-logo">@StationLogo(t)@if (onAirArt is { Length: > 0 } sa) { <img src="@sa" alt="" onerror="this.remove()" /> }</span><span><b>@(onAir is { Title.Length: > 0 } sn3 ? sn3.Title : LiveRadio.SpokenName(t.Title))</b><small>@(onAir is { Title.Length: > 0 } sn4 ? sn4.Artist + " · " + LiveRadio.SpokenName(t.Title) : "Live radio")</small></span><span class="bar-live">LIVE</span></div>
+                        }
+                        else
+                        {
                         <div class="ls-side-song"><Cover ArtKey="@(Art.KeyFor(t))" Size="44" /><span><b>@t.Title</b><small>@t.Artist</small></span></div>
                         <div class="ls-side-seek">
                             <input type="range" min="0" max="@Math.Max(1, Player.Duration)" step="1" value="@hold.Value(Player.Position)" aria-label="Seek" aria-valuetext="@Spoken(Player.Position, Player.Duration)" style="--fill:@(Player.Duration > 0 ? Player.Position * 100 / Player.Duration : 0)%" @oninput="hold.Input" @onchange="OnSeek" />
                             <span class="ls-side-times"><button type="button" class="time-restart" aria-label="Back to the start of the song" title="Back to the start" @onclick="() => Player.Seek(0)">@Time(Player.Position)</button><span>@Time(Player.Duration)</span></span>
                         </div>
+                        }
                         <div class="ls-side-tr">
                             <button class="ls-slot ls-slot-shuf @(Player.Shuffle ? "on" : "")" @onclick="() => { Player.PressShuffle(); }" aria-label="Shuffle @(Player.Shuffle ? "on" : "off")" aria-pressed="@(Player.Shuffle ? "true" : "false")"><Icon Name="shuffle" Size="20" /><span>Shuffle</span></button>
                             <button class="ls-pillbtn" @onclick="Player.Prev" aria-label="Previous"><Icon Name="prev" Size="24" /></button>
@@ -364,7 +393,7 @@
                         </div>
                         @if (tab != "queue" && Player.Repeat != 2 && Player.UpNext(1).Select(x => x.Track).FirstOrDefault() is { } nx2)
                         {
-                            <button type="button" class="ls-peek" @onclick='() => Show("queue")' aria-label="Up next: @nx2.Title"><Cover ArtKey="@(Art.KeyFor(nx2))" Size="36" /><span><small>Up next</small><b>@nx2.Title · @nx2.Artist</b></span><Icon Name="queue" Size="20" /></button>
+                            <button type="button" class="ls-peek" @onclick='() => Show("queue")' aria-label="Up next: @nx2.Title">@PeekOf(nx2)<Icon Name="queue" Size="20" /></button>
                         }
                     </div>
                 }
@@ -547,8 +576,12 @@
         onDls = () => { var sig = FetchSig(); if (sig == fetchSig) return; fetchSig = sig; _ = InvokeAsync(StateHasChanged); };
         Dls.Subscribe(Session, onDls);
         // what is heard on a live station, by this player's own place in its stream (the station names a song before it gets here)
-        onAirTimer = new Timer(_ => _ = InvokeAsync(() =>
-        {
+        onAirTimer = new Timer(_ => _ = InvokeAsync(HearLive), null, 300, 1000);
+        // known before the first picture: it opened on the station's cover and swapped to the song's a moment later (owner, 17 Dec, 1x5)
+        HearLive();
+    }
+    void HearLive()
+    {
             var cur = Player.Current;
             heard = cur is not null && LiveRadio.IsLive(cur) ? AppHost.Radio?.Heard(Session, Uri.UnescapeDataString(cur.Path[LiveRadio.Prefix.Length..]), Player.LiveKey, Player.Position, tab == "lyrics") : null;
             var now = heard?.Song; var art = heard?.Art;
@@ -567,7 +600,6 @@
             }
             // the sound has said where in the song it is (joined part way through): the words shown plain until now follow it
             else if (cur is not null && untimed && tab == "lyrics" && !lyricsLoading && LiveShift(cur) is not null) { untimed = false; _ = LoadLyrics(); }
-        }), null, 300, 1000);
     }
     bool untimed;
     Timer? onAirTimer; (string Artist, string Title)? onAir; string? onAirSays; LiveHeard? heard;
@@ -581,6 +613,11 @@
         @if (LiveRadio.Logo(st) is { } lg) { <img src="@lg" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()" /> }
     };
     string? onAirArt;
+    /// <summary>Up next's line at the foot: a station is its logo and its short name, never a blank cover and a cut-off "Live radio · United K".</summary>
+    RenderFragment PeekOf(Track n) => LiveRadio.IsLive(n)
+        ? @<text><span class="radio-q-logo ls-peek-logo">@StationLogo(n)</span><span><small>@(Player.BreakOn?.Path == n.Path ? "Back to" : "Next station")</small><b>@LiveRadio.SpokenName(n.Title)</b></span></text>
+        : @<text><Cover ArtKey="@(Art.KeyFor(n))" Size="36" /><span><small>Up next</small><b>@n.Title · @n.Artist</b></span></text>;
+    async Task BackToStation(Track st) { Player.PlayNext(st); await Player.Next(); }
     // the live song's lines on the player's clock: the second of its own stream the song began at. Not known (joined part way through, and the station
     // doesn't say): no timing, so the words are shown plain rather than from the start (owner, 16 Dec); each station's own lag is the nudge
     long? LiveShift(Track station) => heard?.SongAt is { } at ? (long)Math.Round(at * 1000) : null;

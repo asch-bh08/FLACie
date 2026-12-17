@@ -25,7 +25,7 @@ for (const [w, h] of [[1440, 900], [390, 844]] as const) {
     await expect(live).toBeVisible({ timeout: 20_000 });
     await expect(page.locator('.radio-country:not(.radio-area) .dd-val')).toHaveText('United Kingdom');
     const names = () => live.locator('.radio-row-name').allTextContents();
-    expect((await names()).filter((n) => n !== 'Lab Ads UK' && n !== 'Lab Break UK')).toEqual(['Lab FM London', 'Lab Jazz UK']); // those two: the ad-break tests' stations
+    expect((await names()).filter((n) => n !== 'Lab Ads UK' && n !== 'Lab Break UK' && n !== 'Lab Two Songs UK')).toEqual(['Lab FM London', 'Lab Jazz UK']); // those two: the ad-break tests' stations
     expect(await live.locator('.radio-row-sub').first().textContent()).toContain('United Kingdom');
     // a genre: the near ones first, then the same genre elsewhere (too few here)
     await page.getByRole('radio', { name: 'Jazz' }).click();
@@ -209,6 +209,12 @@ test('live radio: the heart favourites the station from a little menu', async ({
   await expect(heart).toBeVisible({ timeout: 15_000 });
   await heart.click();
   const menu = page.getByRole('menu', { name: 'Favourite' });
+  // it opens by the heart, and the page behind is not blacked out (owner, 17 Dec, 1x4: "ugly black border then black srceen")
+  await page.waitForTimeout(600);
+  await page.waitForTimeout(400); await page.screenshot({ path: 'test-results/shots/heart.png' });
+  const [hb, mb] = [(await heart.boundingBox())!, (await menu.boundingBox())!];
+  expect(hb.y - (mb.y + mb.height)).toBeGreaterThan(0); expect(hb.y - (mb.y + mb.height)).toBeLessThan(24); expect(Math.abs(mb.x + mb.width - hb.x - hb.width)).toBeLessThan(40);
+  expect(await menu.evaluate((e) => getComputedStyle(e).boxShadow)).not.toMatch(/(1[0-9]{3}|[2-9][0-9]{2,3})(\.\d+)?px/);
   // the test server keeps favourites between runs: start from not saved
   const off = menu.getByRole('menuitem', { name: /Remove the station/ });
   await expect(menu.getByRole('menuitem').first()).toBeVisible();   // drawn first: asked too soon, a station kept from the last run looked not kept
@@ -334,9 +340,43 @@ test('a radio ad break plays one of its songs from the library, then the station
   await expect(live).toBeVisible({ timeout: 20_000 });
   await live.getByRole('button', { name: 'Play Lab Ads UK' }).click();
   await expect(page.locator('.toast')).toContainText('Lab Ads UK is on an ad break', { timeout: 150_000 });
-  await expect(page.locator('.player .bar-text b')).toHaveText('Velvet 1', { timeout: 15_000 });
-  // the station is next
+  // another of that artist's, never the very song the station has just played (owner, 17 Dec, 1x7: "played the same song back to back")
+  const words = page.locator('.player .bar-text');
+  await expect(words).not.toContainText('Lab Ads UK', { timeout: 15_000 });
+  await expect(words).toContainText('Aurora Vale'); await expect(words.locator('b')).not.toHaveText('Velvet 1');
   await expect.poll(async () => (await page.request.get('/api/radio/frequent')).status()).toBe(200);
+});
+
+// the station is not come back to while its adverts are on, and then its next song is heard from its start (owner, 17 Dec, 1x7: "it also came back when the
+// ad was still playing then played another sogn then came back to halfway through a real song")
+test('after an ad break the next real song is heard from its start, and no adverts', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.goto('/radio');
+  const live = page.getByRole('list', { name: 'Live stations' });
+  await expect(live).toBeVisible({ timeout: 20_000 });
+  await live.getByRole('button', { name: 'Play Lab Two Songs UK' }).click();
+  await expect(page.locator('.toast')).toContainText('Lab Two Songs UK is on an ad break', { timeout: 60_000 });
+  // every name the bar shows from here on (the test songs last 3 s, so several are needed: no two the same)
+  // every screen says it is an ad break and which station (owner, 17 Dec, 1y0: "is this during an ad break? IDK make it more clear")
+  await expect(page.locator('.player .bar-text .ad-break')).toHaveText('AD BREAK', { timeout: 15_000 });
+  await page.locator('.player .bar-song').click();
+  await expect(page.locator('.ls-cover .np-cover-break')).toContainText('Ad break'); await expect(page.locator('.ls-cover .np-cover-break')).toContainText('Lab Two Songs UK');
+  await page.waitForTimeout(700); await page.screenshot({ path: 'test-results/shots/ad-break-PC.png' });
+  await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(500); await page.screenshot({ path: 'test-results/shots/ad-break-390.png' });
+  await page.setViewportSize({ width: 360, height: 780 }); await page.waitForTimeout(500); await page.screenshot({ path: 'test-results/shots/ad-break-360.png' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByRole('button', { name: 'Close Now Playing' }).click();
+  await page.evaluate(() => { const seen: string[] = (window as any).seen = []; setInterval(() => { const t = (document.querySelector('.player .bar-text') as HTMLElement)?.innerText.replace(/\s+/g, ' '); if (t && seen.at(-1) !== t) seen.push(t); }, 100); });
+  await expect(page.locator('.player .bar-text')).toContainText(/Velvet 2.*Lab Two Songs UK/s, { timeout: 90_000 });
+  const at = await page.evaluate(() => (document.querySelector('audio') as HTMLAudioElement | null)?.currentTime ?? -1);
+  const seen: string[] = await page.evaluate(() => (window as any).seen); console.log(at, JSON.stringify(seen));
+  const own = seen.filter((t) => t.includes('AD BREAK')).map((t) => t.split(' AD BREAK')[0]).filter((t, i, l) => l[i - 1] !== t);
+  expect(own.length).toBeGreaterThan(0); expect(new Set(own).size).toBe(own.length);
+  expect(own.some((t) => /Velvet [129]\b/.test(t))).toBe(false);
+  // back on the station once, at its song
+  expect(seen.filter((t) => t.startsWith('Ad break'))).toEqual([]);
 });
 
 // tuning in during the adverts says "Ad break", in the bar and Now Playing, until the song is heard (owner, 16 Dec: "can we make it clear if i join
@@ -356,9 +396,16 @@ test('tuning in during adverts says Ad break, then the song when it is heard', a
   await page.screenshot({ path: 'test-results/radio-ad-break.png' });
   await expect(page.locator('.np-live-song')).toHaveText('Velvet 2', { timeout: 60_000 });
   await page.screenshot({ path: 'test-results/radio-after-break.png' });
+  // opened again while the song is on, it is the song from the very first picture, not the station first (owner, 17 Dec, 1x5)
+  await page.getByRole('button', { name: 'Close Now Playing' }).click(); await expect(page.locator('.np')).toHaveCount(0);
+  await page.evaluate(() => { (window as any).names = []; new MutationObserver(() => { const t = document.querySelector('.np-live-song')?.textContent; if (t && (window as any).names.at(-1) !== t) (window as any).names.push(t); }).observe(document.body, { childList: true, subtree: true, characterData: true }); });
+  await page.getByRole('button', { name: 'Open Now Playing' }).first().click();
+  await expect(page.locator('.np-live-song')).toBeVisible(); await page.waitForTimeout(1500);
+  expect(await page.evaluate(() => (window as any).names)).toEqual(['Velvet 2']);
   // Info: the song on air, then the station (owner, 16 Dec)
   await page.getByRole('tab', { name: /^Info/ }).first().click();
   await expect(page.locator('.kv-sec h4')).toHaveText(['Song on air', 'Station']);
   await expect(page.locator('.kv-sec').first()).toContainText('Velvet 2');
   await page.screenshot({ path: 'test-results/radio-info.png' });
+  for (const [w, h] of [[390, 844], [320, 693]]) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(600); await page.screenshot({ path: `test-results/radio-info-${w}.png` }); }
 });

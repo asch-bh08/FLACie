@@ -77,6 +77,7 @@ Read this first in every session, on either account. It is the one list. The det
 Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check, `[x]` done or answered. Only `[ ]` and `[~]` are open work. Tick answers and decisions at once.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **2b6** (owner, 17 Dec ~17:23): "Is the DJ smarter and algorithm better , like can I say to the DJ create a live radio station with my favourite songs". So: Question to answer from the code, and a feature: by voice or text the DJ makes one of our own live stations (shared clock) out of the person's liked songs, or any theme.
 - [ ] **2b5** (owner, 17 Dec ~16:06): "trim , also the main drive where media is stored is a hdd so". So: OK given to trim the server's SSD (run on the Proxmox host for CT 100). The media drive is a hard disk: a trim does nothing there, so find which disk is the overloaded one.
 - [ ] **2b4** (owner, 17 Dec ~16:06): "carry on and yes run the disk trim / wait what does itdo". So: Carry on with the work. The trim of the server's disk is ON HOLD: explained what it does; run it only when they say trim it.
 - [ ] **2b3** (owner, 17 Dec ~16:01): "whats left on the mega list". So: Answered in running text: now / next web / phone / clean-up / needs them.

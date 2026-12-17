@@ -2,6 +2,11 @@
 Read by the hub (/hub.html on FLACie Web, server admins). One line each, newest first: `- [ ] **id** where | title | what to look for`.
 Where: do (only the owner can), web, phone. Tick with [x] when the owner says it's fine; take old lines out.
 
+- [ ] **1p7** do | Pick the animations | Open https://claude.ai/artifact/CJwM3thGy2UyDFNkVmDfqX, pick one of A, B, C for each of the eight, and send the line at the bottom.
+- [ ] **1o1** web + phone (b149.87) | Colours | Playlist and album pages, their Play button and the song menus match the cover. Pass Out's menu is its own cover's colour.
+- [ ] **1s7b** web + phone (b149.87) | Radio lyrics when you join mid-song | Open Lyrics part way through a song: they should find their place within about a minute.
+- [ ] **1b5b** phone (b149.87) | Recognise a song in another app | Headphones in, play something in another app, tap What's this song?, say yes to Android.
+- [ ] **1w1b** web | Pull Now Playing down a little and let go | It springs back and stays open. It used to play its opening again and miss the next tap.
 - [ ] **signin** do | Sign in to FLACie in the app's browser pane | Opens the 30-minute radio listen, real cover speed, slow skips and Home's loading. Say "signed in" when done.
 - [ ] **1r1** do | Which music services to take your taste from? | Spotify, YouTube Music, Last.fm or Apple Music. Write which ones; a file you export from them works too, with no sign-in.
 - [ ] **1r1b** web | Autoplay skips less | It now goes by songs you really play, not any song by an artist you play. Say if it still picks duds.

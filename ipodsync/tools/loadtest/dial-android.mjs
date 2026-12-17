@@ -45,7 +45,7 @@ const midOf = (v) => v.find((x) => /^Play /.test(x.desc || '') && x.w > 200 && x
 const countOf = (v) => { for (const x of v) { const m = /(quick picks|your playlists|playlists)\s+(\d+)\/(\d+)/i.exec(label(x)); if (m) return { set: m[1].toLowerCase().replace('your ', ''), k: Number(m[2]), n: Number(m[3]) }; } return null; };
 // the covers on the ring: buttons named "<title>, <sub>" round the big cover; the picked one is selected
 const ringOf = (v, mid) => v.filter((x) => x.clickable && /, /.test(x.desc || '') && !/^Play /.test(x.desc) && Math.hypot(x.cx - mid.cx, x.cy - mid.cy) > mid.w * 0.45 && Math.hypot(x.cx - mid.cx, x.cy - mid.cy) < mid.w * 1.6);
-const state = (v) => { const mid = midOf(v); const c = countOf(v); const top = mid && ringOf(v, mid).find((x) => x.selected); return { mid, c, top, key: c ? `${c.set} ${c.k}/${c.n}` : '?' }; };
+const state = (v) => { const mid = midOf(v); const c = countOf(v); const top = mid && ringOf(v, mid).find((x) => x.selected || x.checked); return { mid, c, top, key: c ? `${c.set} ${c.k}/${c.n}` : '?' }; };
 
 let h = null, st = null;
 for (let attempt = 0; attempt < 3 && !(st && st.mid); attempt++) {
@@ -114,7 +114,7 @@ const arc = (from, to, steps, hold = 0) => {
 
 // 4. a tap on a cover on the ring brings it to the top
 {
-  const ring = ringOf(await dumpSure(), st.mid).filter((x) => !x.selected && x.cy < C.y + R * 0.3).sort((p, q) => Math.abs(p.cx - C.x) - Math.abs(q.cx - C.x));
+  const ring = ringOf(await dumpSure(), st.mid).filter((x) => !x.selected && !x.checked && x.cy < C.y + R * 0.3).sort((p, q) => Math.abs(p.cx - C.x) - Math.abs(q.cx - C.x));
   const target = ring[1] || ring[0];
   if (target) {
     tapNode(target); await sleep(1800);

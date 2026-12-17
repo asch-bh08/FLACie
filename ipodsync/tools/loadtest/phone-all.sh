@@ -7,17 +7,17 @@
 here="$(cd "$(dirname "$0")" && pwd -W)"; apk="$(cygpath -w "$1")"; shift
 [ -f "$apk" ] || { echo "phone-all: no APK at $apk"; exit 2; }
 names=("$@"); [ ${#names[@]} = 0 ] && names=(smoke motion viz offline radio playlists search link-search dj recognise lyrics-look dock dial look nocut devices stations weak car)
-# playlists drives the car through a small helper app (androidTest): built here if it is not there
-helper="$here/../../../android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
-[[ " ${names[*]} " != *" playlists "* ]] || [ -f "$helper" ] || (cd "$here/../../../android" && ./gradlew.bat :app:assembleDebugAndroidTest -q >/dev/null 2>&1)
+# playlists drives the car through a small helper app, which needs the unshrunken (debug) build of the same code: built here when older than the code
+dbg="$here/../../../android/app/build/outputs/apk/debug/app-debug.apk"
+if [[ " ${names[*]} " == *" playlists "* ]]; then (cd "$here/../../../android" && ./gradlew.bat :app:assembleDebug :app:assembleDebugAndroidTest -q >/dev/null 2>&1) || echo "phone-all: the debug build for playlists failed"; fi
 # dj, radio, devices and stations run a real FLACie Web beside the phone: today's
 if [[ " ${names[*]} " =~ \ (dj|radio|devices|stations)\  ]]; then rm -rf "$here/.pub-dj"; dotnet publish "$here/../../src/FLACie.Server" -c Release -o "$here/.pub-dj" -v q >/dev/null 2>&1 || { echo "phone-all: FLACie Web did not publish"; exit 2; }; fi
 good=0; bad=()
 for n in "${names[@]}"; do
-  extra=""; [ "$n" = motion ] && extra="-Motion"
+  use="$apk"; [ "$n" = playlists ] && use="$(cygpath -w "$dbg")"; extra=""; [ "$n" = motion ] && extra="-Motion"
   out="/c/wt/android-shots/all-$n-fast/driver.out.txt"; rm -f "$out"; t=$(date +%s)
   timeout 1200 powershell -NoProfile -ExecutionPolicy Bypass -File 'C:\FLACie-handoff\heavy.ps1' -Dir "$(cygpath -w "$here")" \
-    -Cmd "powershell -NoProfile -ExecutionPolicy Bypass -File run-android.ps1 -Apk $apk -Label all-$n $extra -Driver $n-android.mjs -Port 8297" > "/tmp/phone-all-$n.log" 2>&1
+    -Cmd "powershell -NoProfile -ExecutionPolicy Bypass -File run-android.ps1 -Apk $use -Label all-$n $extra -Driver $n-android.mjs -Port 8297" > "/tmp/phone-all-$n.log" 2>&1
   code=$(grep -aoE 'driver exit code -?[0-9]+' "/tmp/phone-all-$n.log" | tail -1 | grep -oE '[0-9-]+$')
   sum=$(tr -d '\0' < "$out" 2>/dev/null | grep -aE '[0-9]+ passed, [0-9]+ failed' | tail -1 | cut -c1-120)
   if [ "$code" = 0 ] && ! grep -qE ' [1-9][0-9]* failed' <<< "$sum"; then good=$((good+1)); echo "ok   $n  ${sum:-no count}  $(( $(date +%s)-t )) s"

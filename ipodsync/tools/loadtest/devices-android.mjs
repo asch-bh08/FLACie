@@ -84,8 +84,7 @@ async function main() {
   log('tablet moment:', r.status, item?.Name);
 
   // 5. Devices: from Now Playing (its Devices button, else the More menu)
-  const mini = (dump() ?? []).filter((n) => /^Song \d+$/.test(label(n)) && n.cy > 1800).pop();
-  if (mini) { tapNode(mini); await sleep(2500); }
+  // Devices is a tab at the foot
   if (!await tapLabel(/^Devices$/)) { await tapLabel(/^More$/); await tapLabel(/^Devices$/); }
   await sleep(4000);
   check('Devices opens with the new design', has(dump(), 'Your devices') || labels().some((l) => /Your/.test(l) && /devices/.test(l)), labels().slice(0, 20).join(' | '));

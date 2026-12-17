@@ -20,20 +20,21 @@ button{min-height:44px;border:0;border-radius:12px;background:#3a3028;color:inhe
 <h2>For you to check or do</h2><p class="dim">Tick what's fine, or write what's wrong. Then copy it and paste it to any Claude.</p><div class="two" id="checks"></div>
 <div class="btns"><button class="go" id="copy" type="button">Copy my answers</button><span id="copied" class="dim" role="status"></span></div>
 <h2>The plan, in order</h2><div class="card" id="work"></div>
-<h2>Everything you've asked for</h2><div class="btns" id="filters"><input type="search" id="find" placeholder="Find an ask" aria-label="Find an ask"><button type="button" data-s="open" class="on">Open</button><button type="button" data-s="done">Done</button></div><div class="card" id="queue"></div>
+<h2>Everything you've asked for</h2><div class="btns" id="filters"><input type="search" id="find" placeholder="Find an ask" aria-label="Find an ask"><button type="button" data-s="open" class="on">Open</button><button type="button" data-s="check">To check</button><button type="button" data-s="done">Done</button></div><div class="card" id="queue"></div>
 <h2>Latest changes</h2><div class="card" id="log"></div>
 </main><script>{
 const $=i=>document.getElementById(i),e=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 let data=null,show='open',mine={};try{mine=JSON.parse(localStorage.hubAnswers||'{}')}catch{}
 const keep=()=>{try{localStorage.hubAnswers=JSON.stringify(mine)}catch{}};
 const ago=t=>{const m=Math.round((Date.now()-new Date(t))/6e4);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'};
-const words={done:'Done',part:'Begun',todo:'To do',open:'Open'};
-const asks=()=>{const f=$('find').value.trim().toLowerCase(),l=data.queue.filter(q=>(show==='done')===(q.state==='done')&&(!f||(q.id+q.words+q.meaning).toLowerCase().includes(f)));
+const words={done:'Done',part:'Begun',todo:'To do',open:'Open',check:'To check'};
+const asks=()=>{const f=$('find').value.trim().toLowerCase(),l=data.queue.filter(q=>(show==='open'?q.state!=='done'&&q.state!=='check':q.state===show)&&(!f||(q.id+q.words+q.meaning).toLowerCase().includes(f)));
  $('queue').innerHTML=l.slice(0,150).map(q=>`<details class="row"><summary><span class="tag ${e(q.state)}">${words[q.state]}</span><b>${e(q.id)}</b> ${e(q.meaning.length>140?q.meaning.slice(0,q.meaning.lastIndexOf(' ',140)):q.meaning)}</summary>${q.words?`<p>You said: “${e(q.words)}”</p>`:''}<p class="dim">${e(q.when)}</p><p>${e(q.meaning)}</p></details>`).join('')||'<p>Nothing here.</p>'};
 const draw=()=>{const w=data.work,t=w.reduce((a,x)=>a+x.size,0)||1,s=k=>w.filter(x=>x.state===k),p=k=>s(k).reduce((a,x)=>a+x.size,0)/t*100;
  $('read').textContent='Read '+ago(data.read)+'. It reads again every two minutes.';
  $('bar').innerHTML=`<i style="width:${p('done')}%"></i><i style="width:${p('part')}%"></i>`;
- $('sum').textContent=`${s('done').length} of ${w.length} plan items done, ${s('part').length} begun, ${s('todo').length} to do. ${data.queue.filter(q=>q.state!=='done').length} asks open.`;
+ const check=data.queue.filter(q=>q.state==='check').length,open=data.queue.filter(q=>q.state!=='done'&&q.state!=='check').length;
+ $('sum').textContent=`${s('done').length} of ${w.length} plan items done, ${s('part').length} begun, ${s('todo').length} to do. ${open} ${open===1?'ask':'asks'} open, ${check} built for you to check.`;
  const newest=data.log[0]&&Date.now()-new Date(data.log[0].when)<72e5;
  $('now').innerHTML=data.now.map(n=>`<div class="card"><p><span class="live ${newest?'':'stale'}"></span><b>${e(n.who)}</b></p><p>${e(n.doing)}</p><p class="dim">${e(n.area)}</p><p class="dim">Since ${e(n.since)}${data.log[0]?'. Last change '+ago(data.log[0].when):''}</p></div>`).join('')||'<div class="card">Nobody is working right now.</div>';
  $('checks').innerHTML=data.checks.map(c=>{const m=mine[c.id]||{};return `<div class="card"><label class="check"><input type="checkbox" data-id="${e(c.id)}" ${m.ok?'checked':''}><span><span class="tag ${e(c.where)}">${c.where==='do'?'Only you':c.where==='web'?'Web':'Phone'}</span><b>${e(c.title)}</b><br><span class="dim">${e(c.look)}</span></span></label><label class="check"><textarea data-say="${e(c.id)}" rows="1" placeholder="Anything wrong?" aria-label="Notes on ${e(c.title)}">${e(m.say)}</textarea></label></div>`}).join('')||'<div class="card">Nothing to check.</div>';

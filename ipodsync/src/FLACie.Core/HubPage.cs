@@ -14,7 +14,7 @@ public static partial class HubPage
 
     [GeneratedRegex(@"\*\*(.+?)\*\*")] private static partial Regex Bold();
     [GeneratedRegex(@"\d+(?:\.\d+)?(?=%)")] private static partial Regex Percent();
-    [GeneratedRegex(@"^- \[([ x~])\] \*\*(\w+)(.*)$")] private static partial Regex AskLine();
+    [GeneratedRegex(@"^- \[([ x~?])\] \*\*(\w+)(.*)$")] private static partial Regex AskLine();
     [GeneratedRegex(@"\(owner, ([^):,]*(?:, ?)?~?[\d:]*)")] private static partial Regex When();
     [GeneratedRegex("\"(.+?)\"[.,;]?\\s+So: ", RegexOptions.None)] private static partial Regex Quoted();
     [GeneratedRegex(@"^- \[ \] \*\*(.+?)\*\* (\w+) \| (.+?) \| (.+)$")] private static partial Regex CheckLine();
@@ -47,7 +47,7 @@ public static partial class HubPage
             var words = Quoted().Match(rest) is { Success: true } q ? q.Groups[1].Value : "";
             var i = rest.IndexOf("So: ", StringComparison.Ordinal);
             var meaning = i >= 0 ? rest[(i + 4)..] : Regex.Replace(rest, @"^[^:]*\*\*:?\s*", "");
-            res.Add(new(m.Groups[2].Value, m.Groups[1].Value switch { "x" => "done", "~" => "part", _ => "open" },
+            res.Add(new(m.Groups[2].Value, m.Groups[1].Value switch { "x" => "done", "~" => "part", "?" => "check", _ => "open" },
                 When().Match(rest) is { Success: true } w ? w.Groups[1].Value.Trim(' ', ',') : "", words, meaning.Replace("**", "").Trim()));
         }
         return res;

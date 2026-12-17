@@ -27,9 +27,10 @@ public class HubPageTests
             - [ ] **1v6** (owner, 16 Dec ~18:59): "is the hbu been buitl?". So: has the hub been built?
             - [~] **1q3 BUG+ASK** [LIVE] (owner, 15 Dec ~22:00 phone time): "Why no results". So: go straight in.
             - [x] **1u7** (owner, 16 Dec ~13:11): "A". So: [DECISION] A.
+            - [?] **1p8** (owner, 15 Dec ~23:10): "save it". So: built, for you to check.
             """);
-        Assert.Equal(["1v6", "1q3", "1u7"], q.Select(x => x.Id));
-        Assert.Equal(["open", "part", "done"], q.Select(x => x.State));
+        Assert.Equal(["1v6", "1q3", "1u7", "1p8"], q.Select(x => x.Id));
+        Assert.Equal(["open", "part", "done", "check"], q.Select(x => x.State));
         Assert.Equal("is the hbu been buitl?", q[0].Words);
         Assert.Equal("has the hub been built?", q[0].Meaning);
         Assert.Contains("16 Dec", q[0].When);

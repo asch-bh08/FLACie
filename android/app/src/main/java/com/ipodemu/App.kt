@@ -47,6 +47,9 @@ class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // the error page runs on its own, so it still shows when the app itself has just gone down
+        if (com.ipodemu.ui.CrashActivity.isItsProcess()) return
+        com.ipodemu.ui.CrashActivity.watch(this)
         Boot.mark("Application.onCreate start")
         prefs = Prefs(this)
         com.ipodemu.player.Looks.off = prefs.oldLooks.filter { com.ipodemu.player.Looks.known(it) }.toSet()

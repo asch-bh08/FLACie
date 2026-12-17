@@ -138,9 +138,10 @@ class JellyfinGateTest {
     @Test fun clientErrorsAreNotRetried() = runTest {
         var calls = 0
         val r = rig { calls++; resp(404) }
+        val before = r.gate.currentLimit
         assertEquals(404, r.gate.execute(req(), Priority.VISIBLE).code)
         assertEquals(1, calls)
-        assertEquals(6, r.gate.currentLimit.coerceAtLeast(6))
+        assertEquals("a 404 does not slow the line down", before, r.gate.currentLimit)
     }
 
     @Test fun circuitBreakerOpensHalfOpensAndCloses() = runTest {

@@ -30,6 +30,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -396,6 +397,7 @@ fun speedSheet(app: com.ipodemu.App): SheetSpec {
 
 /** Modern mini player: a floating rounded bar above the navigation, cover + title + play/next, thin progress line. */
 @Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.library.Track) {
     val app = LocalApp.current
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -430,6 +432,7 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
     LaunchedEffect(Unit) { if (!app.prefs.miniSwipeHinted) { app.prefs.miniSwipeHinted = true; kotlinx.coroutines.delay(1500); app.ui.say("Swipe the bar left or right to tuck it away at the top") } }
     // Now Playing grows out of this bar (owner, 13 Dec, motion pick 1B)
     val here = rememberSpot()
+    var held by remember { androidx.compose.runtime.mutableStateOf(false) }
     Box(
         Modifier.lively().fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = if (short) 4.dp else 6.dp, bottom = if (short) 4.dp else 10.dp).height(fit.height.dp).spot(here).spot(nav.npBar)
             .graphicsLayer {
@@ -473,7 +476,9 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
             }
             .focusRing(shape)
             .semantics { this.customActions = listOf(androidx.compose.ui.semantics.CustomAccessibilityAction("Tuck the bar away") { app.ui.tuckMini(true); true }) }
-            .clickable { nav.openNowPlayingFrom(here) }
+            // a tap opens Now Playing; a hold unrolls Shuffle, Repeat and Mini player out of the bar (owner, 17 Dec, 1z1, mockup pick A)
+            .combinedClickable(onClick = { nav.openNowPlayingFrom(here) }, onLongClickLabel = "Shuffle, repeat and mini player",
+                onLongClick = { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); held = true })
     ) {
         Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             // (no ✕: owner, 7 Dec and again 14 Dec "remove it / keep swiping"; TalkBack gets "Tuck the bar away" as an action of the bar instead)
@@ -505,6 +510,7 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
             }
             IconAction(Glyph.NEXT, "Next", { app.player.next() }, size = 44.dp, iconScale = .5f)
         }
+        HoldBarPanel(held, snap, main, tone) { held = false }
     }
 }
 

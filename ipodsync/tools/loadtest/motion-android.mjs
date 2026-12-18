@@ -108,6 +108,23 @@ swipeAway(bar); await sleep(2500);
     const w = await dumpSure(); check('pulled down: the bar is back', !isNp(w) && !!hideBtn(w) && !cover(w)); snapAt('7e-the-bar-again');
   } }
 
+// hold the bar: Shuffle, Repeat and Mini player unroll up out of it (owner, 17 Dec, 1z1, mockup pick A)
+{ const b = hideBtn(await dumpSure()) || bar;
+  const tile = (u, name) => u && u.find((x) => new RegExp('^' + name + ', ').test(x.desc || ''));
+  sh(`input swipe 420 ${b.cy} 420 ${b.cy} 900`); await sleep(1500);
+  let u = await dumpSure(); snapAt('10-held');
+  check('held: Shuffle, Repeat and Mini player', !!tile(u, 'Shuffle') && !!tile(u, 'Repeat') && !!tile(u, 'Mini player'));
+  check('held: Now Playing did not open', !isNp(u));
+  const r = tile(u, 'Repeat');
+  if (r) { const was = r.desc; tapNode(r); await sleep(1200); u = await dumpSure(); snapAt('11-repeat-tapped');
+    check('Repeat changes and says so', !!tile(u, 'Repeat') && tile(u, 'Repeat').desc !== was, `${was} -> ${tile(u, 'Repeat') && tile(u, 'Repeat').desc}`); }
+  tapAt(540, 400); await sleep(1500); u = await dumpSure();
+  check('a tap outside closes it', !tile(u, 'Shuffle') && !!hideBtn(u));
+  sh(`input swipe 420 ${b.cy} 420 ${b.cy} 900`); await sleep(1500); u = await dumpSure();
+  const m = tile(u, 'Mini player'); if (m) { tapNode(m); await sleep(2500); }
+  u = await dumpSure(); snapAt('12-mini-player');
+  check('Mini player tucks the bar into the chip', !!m && !hideBtn(u) && !!cover(u)); }
+
 // menus, slowed down so they can be caught half out
 sh('settings put global animator_duration_scale 10'); await sleep(1500);
 const half = async (name, open) => { open(); await sleep(300); for (const k of ['a', 'b', 'c']) snapAt(`${name}-half-${k}`); await sleep(5500); snapAt(name + '-out'); key('KEYCODE_BACK'); await sleep(900); snapAt(name + '-rolling-up'); await sleep(3500); };

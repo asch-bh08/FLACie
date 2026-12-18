@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 // Dust is the owner's pick A "Glowing cloud" (16 Dec, 1r4): gold where the song is loud, teal mist round it, flowing left, and quick to draw full screen
 // (the quiet one, owner, 17 Dec, 1x0: "the dust should be wider filling the space": turned down it was a thin line across the middle)
 for (const [name, w, h, vol] of [['PC', 1920, 1080, 1], ['phone', 390, 844, 1], ['PC, turned down', 1920, 1080, .08]] as const) {
-  test(`Dust is a glowing gold and teal cloud (${name})`, async ({ page }) => {
+  test(`Dust is a glowing cloud in the cover's colour (${name})`, async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width: w, height: h });
     // the test songs are silent: the graph hears a made-up one, loud on the beat and quiet between
@@ -19,17 +19,26 @@ for (const [name, w, h, vol] of [['PC', 1920, 1080, 1], ['phone', 390, 844, 1], 
     await page.locator('.player [aria-label="Open Now Playing"]').first().click();
     await expect(page.locator('.np.ls')).toBeVisible(); await page.waitForTimeout(800);
     await page.locator('.np [aria-label^="Visualiser"]:visible').first().click();
-    await page.locator('.graph-tabs [role=tab]', { hasText: 'Dust' }).click();
+    // the Visualisers page is a wall of the graphs (17 Dec); a tap on one opens it
+    await page.getByRole('region', { name: 'Visualisers' }).getByRole('button', { name: 'Dust', exact: true }).last().click();
     await expect(page.locator('#viz.dust')).toBeVisible();
     await page.waitForTimeout(7000);
     const fps = await page.evaluate(() => new Promise<number>((r) => { let n = 0; const t = performance.now(), f = () => { n++; performance.now() - t < 2000 ? requestAnimationFrame(f) : r(n / 2); }; f(); }));
+    // 2e6 (owner, 18 Dec): the specks are the cover's colour (the accent the other graphs use), not the old gold and teal, never the background
     const seen = await page.locator('canvas#viz, #viz canvas').first().evaluate((el) => {
-      const c = el as HTMLCanvasElement, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; let gold = 0, teal = 0; const rows = new Set<number>();
-      for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 60) continue; rows.add(Math.floor(i / 4 / c.width)); if (d[i] > 150 && d[i + 2] < d[i] * .7) gold++; if (d[i + 1] > 90 && d[i] < d[i + 1] * .75) teal++; }
-      const ys = [...rows].sort((a, b) => a - b); return { gold, teal, tall: ys.length ? (ys[ys.length - 1] - ys[0]) / c.height : 0, w: c.width, h: c.height };
+      const c = el as HTMLCanvasElement, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; const rows = new Set<number>();
+      const acc = getComputedStyle(document.querySelector('.np') as HTMLElement).getPropertyValue('--accent').trim();
+      const [R, G, B] = (window as any).flacie.dustPalette(acc)[0].split(',').map(Number);
+      const hue = (r: number, g: number, b: number) => { const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (!d) return -1;
+        const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return (h * 60 + 360) % 360; };
+      // the speck colours must be the accent's own (read back from the page's accent, not a fallback)
+      const want = hue(R, G, B); let like = 0, lit = 0, gold = 0;
+      for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 60) continue; lit++; rows.add(Math.floor(i / 4 / c.width));
+        const h = hue(d[i], d[i + 1], d[i + 2]); if (d[i] > 150 && d[i + 2] < d[i] * .7) gold++; if (want < 0 || (h >= 0 && Math.min(Math.abs(h - want), 360 - Math.abs(h - want)) < 30)) like++; }
+      const ys = [...rows].sort((a, b) => a - b); return { acc, pal: [R, G, B].join(), like, lit, gold, tall: ys.length ? (ys[ys.length - 1] - ys[0]) / c.height : 0, w: c.width, h: c.height };
     });
     await page.screenshot({ path: `test-results/dust-${name}.png` });
     console.log(name, Math.round(fps), 'fps', JSON.stringify(seen));
-    expect(seen.gold).toBeGreaterThan(300); expect(seen.teal).toBeGreaterThan(60); expect(seen.tall).toBeGreaterThan(.8);
+    expect(seen.pal.replace(/,/g, ' ')).toBe(seen.acc.replace(/[^\d ]/g, '').trim().split(/\s+/).join(' ')); expect(seen.gold).toBeLessThan(seen.lit * .05); expect(seen.like).toBeGreaterThan(300); expect(seen.like / seen.lit).toBeGreaterThan(.5); expect(seen.tall).toBeGreaterThan(.8);
   });
 }

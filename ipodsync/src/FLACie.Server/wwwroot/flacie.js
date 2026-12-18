@@ -790,19 +790,30 @@ window.flacie = (() => {
   };
 
   // ---- dust (owner's pick A "Glowing cloud", 16 Dec, 1r4; after a TikTok's particle waveform): the last few seconds as a cloud of light flowing left,
-  // thick and gold where the song is loud, thin teal mist where it is quiet. A speck keeps its place in the cloud and drifts as it ages. The phone's is the same ----
-  let dustL = null, dustId = 0, dustAcc = 0, dustT = 0, dustGlow = null;
+  // thick and bright where the song is loud, thin soft mist where it is quiet, in the cover's colours (2e6). A speck keeps its place in the cloud and drifts as it ages. The phone's is the same ----
+  let dustL = null, dustId = 0, dustAcc = 0, dustT = 0, dustGlow = null, dustFor = '';
   const dustRnd = (n) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
   // thickest in the middle, but reaching the edges: three dice added together hardly ever land out there by themselves
   const dustSpread = (u) => Math.sign(u) * Math.pow(Math.abs(u), .62);
   // one soft glow per colour, drawn once and stamped small or large: thousands of blurred dots would be far too slow
-  const dustGlows = () => dustGlow ??= ['242,184,75', '255,226,160', '63,193,176', '120,225,214'].map((rgb) => {
+  // the specks' colours from the cover's accent (owner, 18 Dec, 2e6: "match the dust specs to the colour based on album art like the other visualisers,
+  // make sure its not the background colour"): the accent, a light and two soft tints of it; an accent nearly as dark as the background is lifted
+  // toward white until the specks show. The phone's Dust.palette is the same
+  const dustPalette = (hex) => {
+    // the page gives the accent as #rrggbb or rgb(r, g, b)
+    const t = String(hex).trim(), m = /^#?([0-9a-f]{6})/i.exec(t), r = /^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/i.exec(t);
+    let c = m ? [0, 2, 4].map((i) => parseInt(m[1].substr(i, 2), 16)) : r ? [+r[1], +r[2], +r[3]] : [168, 168, 168];
+    const lum = (c) => (.2126 * c[0] + .7152 * c[1] + .0722 * c[2]) / 255, mix = (c, t) => c.map((v) => Math.round(v * (1 - t) + 255 * t));
+    for (let i = 0; i < 10 && lum(c) < .36; i++) c = mix(c, .15);
+    return [c, mix(c, .5), mix(c, .25), mix(c, .7)].map((x) => x.join(','));
+  };
+  const dustGlows = (accent) => (dustFor === accent && dustGlow) || (dustFor = accent, dustGlow = dustPalette(accent).map((rgb) => {
     const s = document.createElement('canvas'); s.width = s.height = 48; const x = s.getContext('2d'), r = x.createRadialGradient(24, 24, 0, 24, 24, 24);
     r.addColorStop(0, 'rgba(255,255,255,.95)'); r.addColorStop(.14, `rgba(${rgb},.9)`); r.addColorStop(.4, `rgba(${rgb},.18)`); r.addColorStop(1, `rgba(${rgb},0)`);
     x.fillStyle = r; x.fillRect(0, 0, 48, 48); return s;
-  });
+  }));
   const drawDust = (f) => {
-    const { g, w, h, dpr } = f, wide = w / dpr > 600, glows = dustGlows();
+    const { g, w, h, dpr, c } = f, wide = w / dpr > 600, glows = dustGlows(c.accent);
     // at most 280 columns however wide the screen is: full screen on a big monitor stays smooth
     const cols = Math.max(60, Math.min(280, Math.round(w / dpr / 3.2))), per = wide ? 15 : 13, big = Math.max(1, Math.min(1.8, w / dpr / cols / 3.2));
     if (!dustL || dustL.length !== cols) { dustL = new Float32Array(cols); dustT = performance.now(); }
@@ -1311,6 +1322,7 @@ window.flacie = (() => {
     if (audio.src && audio.readyState >= 3) go();
   };
   return {
+    dustPalette,   // the dust's colours from a cover's accent (2e6), read by the browser checks
     prefetchOpen() { return pre ? 1 : 0; },
     pipSupported() { return pip.supported(); },
     pipActive() { return pip.active(); },

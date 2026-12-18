@@ -207,7 +207,7 @@ private fun hint(mode: String, sampleRate: Int = 0) = when (mode) {
     "scope" -> "The sound wave itself, live: tall swings are loud, tight wiggles are high notes."
     "orbit" -> "Three rings: the bass in the middle, the mids, the highs outside. Each swells and glows with its part of the song, and its dots circle faster the louder it is."
     "skyline" -> "The song as a city at night: the bass in the middle, the highs out to both sides, mirrored in the water below."
-    "dust" -> "The last few seconds as a cloud of light, newest on the right: thick and gold where the song is loud, thin teal mist where it is quiet."
+    "dust" -> "The last few seconds as a cloud of light in the cover's colours, newest on the right: thick and bright where the song is loud, thin mist where it is quiet."
     "bars" -> "The classic analyser: a bar for each pitch, deep on the left and high on the right, with a cap that falls slowly from the last peak."
     "aura" -> "The song as light: the bass glows up from the bottom, the mids drift on the left, the highs sparkle on the right."
     else -> "The dots show what left and right do together: a thin vertical line is the same sound in both, a wide cloud is a wide stereo picture. The bars are the level of each side."
@@ -725,12 +725,12 @@ private fun RateBars(kbps: Int, accent: Color) {
 
 // ---- live graphs: the web's design I views (flacie.js drawCurve, drawLeds, drawWall, drawLoud, drawStereo) -----------------------------------------
 
-// dust's colours (gold, pale gold, teal, pale teal), the web's: their glow and their bright middle; and the three rounds a speck is drawn with
-private val DUST_GLOW = intArrayOf(0xFFF2B84B.toInt(), 0xFFFFE2A0.toInt(), 0xFF3FC1B0.toInt(), 0xFF78E1D6.toInt())
-private val DUST_CORE = intArrayOf(0xFFFFD98A.toInt(), 0xFFFFF6DC.toInt(), 0xFF8FE6DA.toInt(), 0xFFD2FBF5.toInt())
+// dust's colours come from the cover (Dust.palette, 2e6); the three rounds a speck is drawn with
 private val DUST_WIDTH = floatArrayOf(.8f, .45f, .2f); private val DUST_ALPHA = floatArrayOf(.08f, .22f, .95f)
 
 private class GraphState {
+    // dust's colours for the cover's accent they were made from (worked out once per cover, not per frame)
+    var dustFor = 0; var dustGlow = IntArray(4); var dustCore = IntArray(4)
     // the waveform's line, kept and refilled each frame (a new Path every frame, 120 a second on the Fold, was garbage mid-animation)
     val scopePath = Path()
     // dust: each column's level, newest last, and the specks by colour, size and age (kept, refilled every frame)
@@ -1038,11 +1038,13 @@ private class Gfx(
     }
 
     // dust (owner's pick A "Glowing cloud", 16 Dec, 1r4; after a TikTok's particle waveform): the last few seconds as a cloud of light flowing left, thick
-    // and gold where the song is loud, thin teal mist where it is quiet; a speck keeps its place and drifts as it ages. As the web's drawDust. Every
+    // and bright where the song is loud, thin soft mist where it is quiet, in the cover's colours (2e6); a speck keeps its place and drifts as it ages. As the web's drawDust. Every
     // speck of one colour, size and age goes in one batch, drawn three times (a wide faint round, a closer one, the bright middle): that is the glow
     fun dust() {
         val wide = w / dp > 600; val cols = (w / dp / 3.2f).toInt().coerceIn(60, 280); val per = if (wide) 15 else 13
         val big = (w / dp / cols / 3.2f).coerceIn(1f, 1.8f)
+        val argb = accent.toArgb(); if (st.dustFor != argb) { st.dustFor = argb; st.dustGlow = Dust.palette(argb); st.dustCore = Dust.cores(st.dustGlow) }
+        val dustGlow = st.dustGlow; val dustCore = st.dustCore
         if (st.dustLevel.size != cols) { st.dustLevel = FloatArray(cols); st.dustNs = ns }
         var sq = 0f; for (x in a.left) sq += x * x
         val dt = min(100f, (ns - st.dustNs) / 1_000_000f); st.dustNs = ns
@@ -1075,7 +1077,7 @@ private class Gfx(
             val n = st.dustN[b]; if (n == 0) continue
             val col = b / 9; val r = (2.2f + (b / 3 % 3) * 1.2f) * (if (col < 2) 1.5f else 1.05f) * big * dp; val fade = .8f - (b % 3) * .17f
             for (layer in 0..2) {
-                paint.color = if (layer == 2) DUST_CORE[col] else DUST_GLOW[col]
+                paint.color = if (layer == 2) dustCore[col] else dustGlow[col]
                 paint.alpha = (255 * fade * DUST_ALPHA[layer]).toInt(); paint.strokeWidth = 2 * r * DUST_WIDTH[layer]
                 canvas.drawPoints(st.dustPts[b], 0, n, paint)
             }

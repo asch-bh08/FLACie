@@ -253,7 +253,7 @@ fun AutoplayDivider() {
 fun PendingDrawerRow(r: UpNextMerge.PendingRow) {
     val sc = LocalScheme.current
     val p = r.pending
-    val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 520
+    val narrow = RowRoom.narrow(LocalRowRoom.current, androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp)
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         RemoteArtImage(p.artUrl, Modifier.size(46.dp), corner = 7.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -284,7 +284,7 @@ private fun DrawerRow(t: Track, current: Boolean, onMore: (() -> Unit)? = null, 
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Txt(t.title, size = 15f, weight = FontWeight.SemiBold, color = if (current) sc.accent else sc.onBg, maxLines = 2)
             Txt(queueRowSubtitle(t.artist, t.album), size = 12.5f, color = sc.onBgDim, maxLines = if (narrow) 1 else 2)
-            DownloadTagLine(t, compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 520)
+            DownloadTagLine(t, compact = RowRoom.narrow(LocalRowRoom.current, androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp))
         }
         DownloadedMark(t.path, 14.dp)
         // the time steps aside at big text on a narrow phone, as in the song lists (ListFit)

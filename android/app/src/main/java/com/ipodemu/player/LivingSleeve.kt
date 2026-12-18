@@ -1217,21 +1217,31 @@ private fun SleeveTab(label: String, on: Boolean, p: SleevePalette, onClick: () 
     }
 }
 
+/** The wide panel's switch, as the web's (NowPlaying.razor ls-seg-f): Lyrics, Visualisers, Info, Up next, as icons. */
+object SleevePanelTabs {
+    data class Tab(val id: String, val word: String, val glyph: Glyph)
+    val all = listOf(Tab("lyrics", "Lyrics", Glyph.LYRICS), Tab("viz", "Visualisers", Glyph.WAVE), Tab("info", "Info", Glyph.INFO), Tab("queue", "Up next", Glyph.QUEUE))
+}
+
 // ---- the panel: Lyrics | Up next | Info -----------------------------------------------------------------------------------
 
 @Composable
 private fun SleevePanel(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePalette, tab: String, onTab: (String) -> Unit, onClose: (() -> Unit)?, modifier: Modifier, ownGround: Boolean = true) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            // the panel tabs, one new style as on the web (owner, 10 Dec night: "maybe just a different style"): words, the open one bright with a bar
-            Row(Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                // "Visuals", the slot's word: with "Visualisers" an open fold's panel cut "Info" at its edge (11 Dec). One fixed size: tabs that
-                // resized with the panel crashed Compose's lookahead on a fold opening ("Placement happened before lookahead")
-                for ((id, label) in listOf("queue" to "Up next", "lyrics" to "Lyrics", "viz" to "Visuals", "info" to "Info")) SleeveTab(label, tab == id, p) { onTab(id) }
+            // the web's switch (owner, 15 Dec, 1l2: "dont add text maek the mamcth web ... have lutrocs on the left uo nedt on the far rifht"): the foot
+            // row's icon slots, Lyrics first and Up next last, the open one filled. One fixed size: tabs that resized with the panel crashed
+            // Compose's lookahead on a fold opening ("Placement happened before lookahead", 11 Dec)
+            Row(Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (t in SleevePanelTabs.all) Slot(t.word, t.glyph, { onTab(t.id) }, Modifier.width(56.dp), on = tab == t.id, tab = true, iconOnly = true,
+                    fill = Glass, ink = Ink, onInk = OnMain, rim = false)
             }
             if (onClose != null) IconAction(Glyph.DOWN, "Back to the cover", onClose, tint = Ink, size = 48.dp, iconScale = .55f)
         }
-        Box(Modifier.weight(1f).fillMaxWidth().fadeEdges()) {
+        // the panel is a column beside the cover: its song rows go by its width, not the screen's (2e0)
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().fadeEdges()) {
+            val w = maxWidth.value.toInt()
+            androidx.compose.runtime.CompositionLocalProvider(LocalRowRoom provides w) {
             TabSwap(tab) { tab -> when (tab) {
                 "lyrics" -> { if (ownGround) SleeveLyricsGround(t, p, snap.playing, Modifier.matchParentSize()); SleeveLyrics(t, snap.playing, big = true) }
                 "info", "viz" -> {
@@ -1243,6 +1253,7 @@ private fun SleevePanel(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
                     androidx.compose.runtime.CompositionLocalProvider(LocalPlayerNav provides nav) { QueuePanel(snap, Modifier.fillMaxSize()) }
                 }
             } }
+            }
         }
     }
 }

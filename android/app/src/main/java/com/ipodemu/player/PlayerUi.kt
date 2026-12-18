@@ -633,9 +633,11 @@ fun TrackRow(
     val hw = LocalHardware.current   // the faithful device view has no swipe shortcuts
     // a narrow screen (a phone, or the 480 dp wide RG Rotate with its 80 dp rail): the badges would leave the title room for 7 letters, so the source badge goes and Hi-Res moves under the title
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
-    val narrow = cfg.screenWidthDp < 520
+    // (by the list's own width: in a side column of an unfolded Fold the screen is wide but the row is not, 2e0)
+    val room = LocalRowRoom.current
+    val narrow = RowRoom.narrow(room, cfg.screenWidthDp)
     // big text on a narrow phone: the time steps aside so the title keeps its room (ListFit; it is in the song's menu and on Now Playing)
-    val showTime = ListFit.showTime(cfg.screenWidthDp.toFloat(), cfg.fontScale)
+    val showTime = RowRoom.keepsTime(room) && ListFit.showTime(RowRoom.width(room, cfg.screenWidthDp).toFloat(), cfg.fontScale)
     // a download tag (running, recently finished, failed, or "New download" for a Cloud song past the hour) takes a third line under the artist;
     // the "New download" marker is left to the row's own badge where that is shown
     // the source tag on every song, one source or several (owner, 5 Dec: "add the Jellyfin label back to the song, because that's what the app is"):
@@ -647,7 +649,7 @@ fun TrackRow(
     val full = LocalFullPage.current
     val tapDp = if (full) FullPage.ROW_TAP.dp else 36.dp; val iconDp = if (full) FullPage.ROW_ICON.dp else 18.dp
     // the 48 dp taps take more of the row: there the time steps aside sooner, so the name keeps its room (it is in the song's menu and on Now Playing)
-    val timeRoom = !full || FullPage.rowTime(cfg.screenWidthDp.toFloat(), cfg.fontScale)
+    val timeRoom = !full || FullPage.rowTime(RowRoom.width(room, cfg.screenWidthDp).toFloat(), cfg.fontScale)
     val cloud = t.source == com.ipodemu.library.TrackSource.CLOUD
     val tagged = isTagged(t, showNew = !badgeShown && look == null)
     val offlineDim = snap.signal == com.ipodemu.playback.SignalState.OFFLINE && !remember(t.path, snap.signal) { app.player.onPhone(t) }

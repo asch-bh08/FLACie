@@ -107,7 +107,13 @@ internal fun HomeTopDial(picks: List<InfinityItem>, lists: List<InfinityItem>, n
                     onPick = { i -> val t = tileOf(i, lists); dialTile = t; picked = t },
                     below = { cur, spin, spinning -> SideEffect { if (held?.first?.key != cur.key || held?.third != spinning) held = Triple(cur, spin, spinning) } })
             }
-            Column(Modifier.weight(1f).padding(top = 24.dp)) { held?.let { (cur, spin, spinning) -> words(cur, spin, spinning) } }
+            // its rows know the column is half the screen (2e0: on an unfolded Fold a song name was drawn one letter wide)
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).padding(top = 24.dp)) {
+                val w = maxWidth.value.toInt()
+                androidx.compose.runtime.CompositionLocalProvider(LocalRowRoom provides w) {
+                    Column { held?.let { (cur, spin, spinning) -> words(cur, spin, spinning) } }
+                }
+            }
         }
         return
     }

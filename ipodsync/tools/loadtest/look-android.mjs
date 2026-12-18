@@ -75,9 +75,26 @@ if (mini) {
   } else check('the chip is up top', false);
 }
 // unfolded (a Fold's inner screen)
+sh('cmd statusbar collapse'); await sleep(800);   // the chip pull above can open Android's own shade over FLACie
 sh('wm size 1812x2176'); sh('wm density 420'); await sleep(4000);
 tapNav('Home'); await sleep(3000);
 sh('input swipe 900 600 900 1400 200'); await sleep(1500);
+sh('cmd statusbar collapse'); await sleep(1200);   // that swipe can pull Android's shade down on this size
 shot(S('8-unfolded-home'));
+// Now Playing unfolded: its panel's switch is the web's (owner, 15 Dec, 1l2: "dont add text maek the mamcth web ... have lutrocs on the left uo
+// nedt on the far rifht"): four icon slots, Lyrics, Visualisers, Info, Up next from left to right, and no words on them
+h = await dumpSure();
+const wbar = h.find((x) => /Open Now Playing|Now Playing/i.test(x.desc || '') && x.cy > 1500);
+check('the bar is there to open Now Playing unfolded', !!wbar);
+if (wbar) { tapNode(wbar); await sleep(4000); }
+sh('cmd statusbar collapse'); await sleep(800);
+h = await dumpSure();
+const tabs = ['Lyrics', 'Visualisers', 'Info', 'Up next'].map((w) => h.find((x) => (x.desc || '') === w && x.w < 260));
+check('the wide panel has the four icon slots', tabs.every(Boolean), tabs.map((t) => t ? 'y' : 'n').join(''));
+if (tabs.every(Boolean)) check('Lyrics first, Up next last, as on the web', tabs.every((t, i) => i === 0 || t.cx > tabs[i - 1].cx && Math.abs(t.cy - tabs[0].cy) < 40),
+  tabs.map((t) => t.cx).join(','));
+check('no word tabs in the panel', !h.some((x) => /^(Up next|Visuals)$/.test(x.text || '') && x.cy < 700));
+if (tabs[3]) { tapNode(tabs[3]); await sleep(2500); }
+shot(S('9-unfolded-np-upnext'));
 sh('wm size reset'); sh('wm density reset');
 done();

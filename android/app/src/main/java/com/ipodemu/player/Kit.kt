@@ -289,7 +289,7 @@ fun SmallButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
     val fg = androidx.compose.ui.graphics.lerp(ink, Kit.bg, k)
     // (no press dip: with one per button, lists with button headers scrolled at half the frames on the emulator, 10 Nov)
     Row(
-        modifier.lively().heightIn(min = Kit.touch).clip(shape)
+        modifier.lively().pickPop(selected).heightIn(min = Kit.touch).clip(shape)
             .semantics { role = Role.Button; this.selected = selected }
             .clickable(enabled = enabled, onClick = tick(onClick)).padding(vertical = (Kit.touch - h).coerceAtLeast(0.dp) / 2)
             .height(h).clip(shape).graphicsLayer { alpha = if (enabled) 1f else .45f }
@@ -320,7 +320,7 @@ fun Slot(
     val tick = rememberTick()
     val shape = RoundedCornerShape(Kit.rSlot)
     Column(
-        modifier.lively().height(if (compact) 40.dp else kitSizes().slot).clip(shape).background(if (on) ink else fill)
+        modifier.lively().pickPop(on).height(if (compact) 40.dp else kitSizes().slot).clip(shape).background(if (on) ink else fill)
             .then(if (rim && !on) Modifier.border(1.dp, Kit.glassRim, shape) else Modifier).focusRing(shape)
             .semantics(mergeDescendants = true) { contentDescription = description; role = if (tab) Role.Tab else Role.Button; if (on) stateDescription = "Selected" }
             .clickable(onClick = tick(onClick)).padding(horizontal = 4.dp),
@@ -346,7 +346,7 @@ fun IconButton(icon: Glyph, description: String, onClick: () -> Unit, modifier: 
     val accent = LocalScheme.current.accent
     val d = kitSizes().icon
     Box(
-        modifier.lively().size(maxOf(d, Kit.touch)).clip(RoundedCornerShape(Kit.rButton)).semantics { contentDescription = description; role = Role.Button; if (on) stateDescription = "On" }
+        modifier.lively().pickPop(on).size(maxOf(d, Kit.touch)).clip(RoundedCornerShape(Kit.rButton)).semantics { contentDescription = description; role = Role.Button; if (on) stateDescription = "On" }
             .clickable(onClick = tick(onClick)),
         contentAlignment = Alignment.Center,
     ) {

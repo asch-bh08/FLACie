@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -94,13 +95,15 @@ fun SwipeRow(right: SwipeAction?, left: SwipeAction?, modifier: Modifier = Modif
     val limit = trigger * 1.5f
     var x by remember { mutableFloatStateOf(0f) }
     var armed by remember { mutableStateOf(false) }
+    // where the colour band is, so a swipe that does something throws 5A's sparks from it (2d8: "that style into every ... swpipoing")
+    val band = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     fun settle() { scope.launch { animate(x, 0f, animationSpec = spring(0.8f, Spring.StiffnessMediumLow)) { v, _ -> x = v } } }
     Box(
         modifier.pointerInput(right, left) {
             detectHorizontalDragGestures(
                 onDragEnd = {
                     val act = if (x >= trigger) right else if (x <= -trigger) left else null
-                    if (act != null) { act.onTrigger() }
+                    if (act != null) { act.onTrigger(); if (Lively.on) band[0]?.takeIf { it.isAttached }?.let { Sparks.fly(it) } }
                     armed = false; settle()
                 },
                 onDragCancel = { armed = false; settle() },
@@ -118,10 +121,13 @@ fun SwipeRow(right: SwipeAction?, left: SwipeAction?, modifier: Modifier = Modif
         if (act != null) {
             Box(
                 Modifier.align(if (x > 0f) Alignment.CenterStart else Alignment.CenterEnd).fillMaxHeight().width(with(d) { abs(x).toDp() })
-                    .background(act.color().copy(alpha = if (armed) 1f else 0.72f)),
+                    .background(act.color().copy(alpha = if (armed) 1f else 0.72f)).onGloballyPositioned { band[0] = it },
             ) {
                 Box(Modifier.align(if (x > 0f) Alignment.CenterStart else Alignment.CenterEnd).width(88.dp).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                    GlyphIcon(act.glyph, Modifier.graphicsLayer { val s = if (armed) 1.25f else 0.9f; scaleX = s; scaleY = s }.size(26.dp), Color.White)
+                    // it springs as it arms (it jumped between the two sizes)
+                    val grow by androidx.compose.animation.core.animateFloatAsState(if (armed) 1.25f else 0.9f,
+                        if (Lively.on) androidx.compose.animation.core.spring(LivelyRules.PICK_DAMPING, LivelyRules.PICK_STIFFNESS) else androidx.compose.animation.core.snap(), label = "swipeIcon")
+                    GlyphIcon(act.glyph, Modifier.graphicsLayer { scaleX = grow; scaleY = grow }.size(26.dp), Color.White)
                 }
             }
         }

@@ -78,6 +78,10 @@
                 <button type="button" role="menuitemcheckbox" class="am-toggle" aria-checked="@(Player.BarCoverOnly ? "true" : "false")" @onclick="ToggleCoverOnly">
                     <Icon Name="play" Size="20" /><span><b>Player at the top</b><small>@(Player.BarCoverOnly ? "A small chip by your account, no bar" : "Off: the bar; swipe it away for the chip")</small></span><span class="switch @(Player.BarCoverOnly ? "on" : "")" aria-hidden="true"></span>
                 </button>
+                @* a private session (owner, 17 Dec, 2c4): what plays stays out of the history until it is turned off, or six hours pass; the DJ turns it on too *@
+                <button type="button" role="menuitemcheckbox" class="am-toggle" aria-checked="@(Session.IsPrivate() ? "true" : "false")" @onclick="() => Session.GoPrivate(!Session.IsPrivate())">
+                    <Icon Name="shield" Size="20" /><span><b>Private session</b><small>@(Session.IsPrivate() ? "On: what you play stays out of your history" : "Off: what you play shapes your mixes")</small></span><span class="switch @(Session.IsPrivate() ? "on" : "")" aria-hidden="true"></span>
+                </button>
                 @if (AppHost.Server) { <form method="post" action="/auth/logout" data-enhance="false"><button role="menuitem" class="k-btn-sm am-out" type="submit"><Icon Name="logout" Size="18" />Sign out</button></form> }
                 else { <a role="menuitem" class="k-btn-sm am-out" href="/signout" @onclick="() => open = false"><Icon Name="logout" Size="18" />Sign out</a> }
             </div>

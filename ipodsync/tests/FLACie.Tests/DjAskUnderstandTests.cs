@@ -42,6 +42,8 @@ public class DjAskUnderstandTests
         public Dictionary<string, string> Picked = [];
         public IReadOnlyDictionary<string, string> Chosen => Picked;
         public void NoteChosen(string title, string song) => Picked[title] = song;
+        public List<(string Name, IReadOnlyList<Track> Songs)> MadeStations = [];
+        public string? MakeStation(string name, IReadOnlyList<Track> songs) { MadeStations.Add((name, songs)); return "st-" + MadeStations.Count; }
     }
 
     sealed class Model(string reply) : IDjAskModel

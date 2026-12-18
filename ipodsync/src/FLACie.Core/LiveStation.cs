@@ -236,6 +236,14 @@ public static class StationSongs
         ("The Whole Library", 4, _ => true), ("Rap Sheet", 4, G("hip hop", "hip-hop", "rap")), ("Heavy", 4, G("metal", "hard rock", "hardcore")), ("This Decade", 4, Y(2020, 2100)),
     ];
 
+    /// <summary>One of FLACie's own station ideas said loosely ("backroad songs", "night drive music"): its name and which songs fit; null when none is meant.</summary>
+    public static (string Name, Func<Track, bool> Fits)? Idea(string words)
+    {
+        static string K(string x) => System.Text.RegularExpressions.Regex.Replace(string.Concat(x.ToLowerInvariant().Where(char.IsLetterOrDigit)), "s$", "");
+        var w = K(System.Text.RegularExpressions.Regex.Replace(words, @"\b(?:songs?|music|tunes?|tracks?|stuff|radio|station|the|some)\b", " ", System.Text.RegularExpressions.RegexOptions.IgnoreCase));
+        return w.Length < 4 ? null : Ideas.Where(i => K(i.Name) == w).Select(i => ((string, Func<Track, bool>)?)(i.Name, i.Fits)).FirstOrDefault();
+    }
+
     public static string IdOf(string name) => string.Concat(name.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '-')).Trim('-');
 
     static bool Playable(Track t) => t.JellyfinId is { Length: > 0 } && t.DurationMs is >= 45_000 and <= 1_200_000;

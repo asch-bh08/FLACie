@@ -342,6 +342,12 @@ internal val LocalVizPick = androidx.compose.runtime.compositionLocalOf<VizPick?
 /** The graph [by] steps on from [mode], round from the last to the first. */
 internal fun stepGraph(graphs: List<String>, mode: String, by: Int): String = if (graphs.isEmpty()) mode else graphs[Math.floorMod(graphs.indexOf(mode).coerceAtLeast(0) + by, graphs.size)]
 
+/** Loudness's label beside its number: the whole words when they fit before the peak, else just "DB". */
+internal object LoudLabel { fun pick(room: Float, full: Float): String = if (full <= room) "DB AVERAGE NOW" else "DB" }
+
+/** Room at each side of a graph with numbers, behind the player and on its own page. */
+internal const val GRAPH_SIDE = 16f
+
 /** The chosen graph under the whole player, edge to edge, from the top of the screen down to the song's name; it grows out of the wall as it opens. */
 @Composable
 internal fun GraphBehind(pick: VizPick, analysis: LiveAnalysis, playing: Boolean, accent: Color, tone: Color, ground: Color, modifier: Modifier) {
@@ -353,7 +359,10 @@ internal fun GraphBehind(pick: VizPick, analysis: LiveAnalysis, playing: Boolean
     Box(modifier.onGloballyPositioned { top = it.positionInRoot().y }) {
         val h = with(androidx.compose.ui.platform.LocalDensity.current) { (pick.foot - top).toDp() }
         if (h > 80.dp) Box(Modifier.fillMaxWidth().height(h).graphicsLayer { scaleX = grow.value; scaleY = grow.value; alpha = ((grow.value - .72f) / .28f).coerceIn(0f, 1f) }
-            .padding(top = if (mode == "dust" || mode == "aura") 0.dp else 120.dp)) { LiveGraph(mode, analysis, playing, h - if (mode == "dust" || mode == "aura") 0.dp else 120.dp, accent, tone, ground) }
+            // the graphs with numbers get room at both sides so none is cut by the screen's edge (owner, 18 Dec, 2h5: Loudness "its numbers cut at
+            // both sides"); Dust and Aura are pictures and stay edge to edge
+            .padding(top = if (mode == "dust" || mode == "aura") 0.dp else 120.dp)
+            .padding(horizontal = if (mode == "dust" || mode == "aura") 0.dp else GRAPH_SIDE.dp)) { LiveGraph(mode, analysis, playing, h - if (mode == "dust" || mode == "aura") 0.dp else 120.dp, accent, tone, ground) }
     }
 }
 
@@ -397,7 +406,7 @@ private fun VizPage(graphs: List<Pair<String, String>>, pick: VizPick, onFull: (
         }) {
         if (mode == "rate") Box(Modifier.align(Alignment.Center).padding(horizontal = 16.dp)) { RateBars(info.kbps, accent) }
         // a little room each side, so the numbers at the edges (Loudness's -inf and its peak) aren't cut off (owner, 18 Dec, 2h5)
-        else if (!pick.behind) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, top = 52.dp, bottom = 28.dp)) { LiveGraph(mode, analysis, playing, maxHeight, accent, toneC, groundC) }
+        else if (!pick.behind) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(start = GRAPH_SIDE.dp, end = GRAPH_SIDE.dp, top = 52.dp, bottom = 28.dp)) { LiveGraph(mode, analysis, playing, maxHeight, accent, toneC, groundC) }
         Row(Modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             SerifTitle(graphTitle(mode), Modifier.weight(1f), size = 32f, color = InfoInk)
             if (mode != "rate") Box(Modifier.lively().size(48.dp).clip(RoundedCornerShape(14.dp)).background(InfoInk.copy(alpha = .12f)).semantics { contentDescription = "Full screen"; role = androidx.compose.ui.semantics.Role.Button }
@@ -1188,8 +1197,12 @@ private class Gfx(
         val num = if (st.avg <= -59) "−∞" else "%.1f".format(st.avg)
         text(num, 0f, 34 * dp, ink, 34f)
         paint.textSize = 34 * dp; val tw = paint.measureText(num)
-        text("DB AVERAGE NOW", tw + 10 * dp, 32 * dp, dim, 11f)
-        text("PEAK ${if (st.peakHold <= -89) "−∞" else "%.1f".format(st.peakHold)} DB", w - 4 * dp, 32 * dp, ink, 11f, Paint.Align.RIGHT)
+        val peak = "PEAK ${if (st.peakHold <= -89) "−∞" else "%.1f".format(st.peakHold)} DB"
+        paint.textSize = 11f * dp; paint.letterSpacing = .04f
+        // on a narrow phone "DB AVERAGE NOW" ran into the peak (owner's 320 px rule): then only "DB", whole words dropped, never cut
+        val room = w - 4 * dp - paint.measureText(peak) - 12 * dp - (tw + 10 * dp)
+        text(LoudLabel.pick(room, paint.measureText("DB AVERAGE NOW")), tw + 10 * dp, 32 * dp, dim, 11f)
+        text(peak, w - 4 * dp, 32 * dp, ink, 11f, Paint.Align.RIGHT)
         // the meter: capsules that light up to the level; the last few turn warm near 0 dB
         val my = 48 * dp; val mh = 14 * dp; val n = max(20, (w / (9 * dp)).toInt()); val cw = w / n
         val lit = X(st.avg) * n; val pki = min(n - 1, (X(st.peakHold) * n).toInt())

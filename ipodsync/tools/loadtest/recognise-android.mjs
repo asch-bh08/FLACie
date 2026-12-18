@@ -118,6 +118,26 @@ await sleep(1200);   // the card's grow-in settled (a tap in its first moments f
   check('overlay: the card is gone after Carry on', overlays().length === 0, `${overlays().length} windows`);
   sh('input keyevent KEYCODE_MEDIA_PAUSE', { quiet: true });
 }
+// 0b. Stop on the pill (owner, 18 Dec, 2g0: "I can't click stop or get out the listen mode"): the pill, glow and notification all go at once
+sh('input keyevent KEYCODE_HOME'); await sleep(1500);
+sh(`am start -n ${PKG}/com.ipodemu.ui.RecogniseTrampoline`, { quiet: true });
+{
+  let pill = null;
+  for (let i = 0; i < 20 && !pill; i++) { await sleep(150); pill = overlays().find((x) => !/NOT_TOUCHABLE/.test(x)); }
+  const f = pill && /frame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]/.exec(pill);
+  check('Stop: the pill is up', !!f, f ? f[0] : 'no pill');
+  if (f) {
+    const [l, t, r, bt] = f.slice(1).map(Number);
+    // Stop is the pill's right-hand button
+    tapAt(r - Math.round((r - l) * 0.08), Math.round((t + bt) / 2));
+    await sleep(2000);
+    shot(path.join(SHOTS, '0b-after-stop.png'));
+    fs.writeFileSync(path.join(SHOTS, 'logcat-stop.txt'), (sh('logcat -d', { quiet: true, timeout: 60000 }) || '').split('\n').filter((l) => /FLACie|Input|input|Touch/.test(l)).slice(-200).join('\n'));
+    check('Stop: the pill and glow are gone within 2 s', overlays().length === 0, `${overlays().length} windows`);
+    check('Stop: the listening notification is gone', !/id=4711/.test(notes()));
+  }
+}
+await sleep(3000);
 sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity -a app.flacie.action.RECOGNISED_SHOW`, { quiet: true }); await sleep(1500); key('KEYCODE_BACK'); await sleep(800);
 sh(`appops set ${PKG} SYSTEM_ALERT_WINDOW deny`, { quiet: true });
 

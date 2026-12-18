@@ -165,7 +165,7 @@ class RecogniseOverlay(private val ctx: Context, private val onStop: () -> Unit)
         r.addView(t, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = 10.dp(); marginEnd = 8.dp() })
         val b = Bars(ctx, amber); bars = b
         r.addView(b, LinearLayout.LayoutParams(30.dp(), 24.dp()).apply { marginEnd = 8.dp() })
-        r.addView(button("Stop", false) { onStop() })
+        r.addView(button("Stop", false) { android.util.Log.i("FLACie", "recognise overlay: Stop pressed"); onStop() })
         return r
     }
 
@@ -278,7 +278,7 @@ class RecogniseOverlay(private val ctx: Context, private val onStop: () -> Unit)
         private var downX = 0f; private var downY = 0f; private var dragging = false; private var lastX = 0f; private var lastT = 0L; private var speed = 0f
         override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; lastX = e.rawX; lastT = e.eventTime; dragging = false; onTouched() }
+                MotionEvent.ACTION_DOWN -> { android.util.Log.i("FLACie", "recognise overlay: pill touched at ${e.x.toInt()},${e.y.toInt()}"); downX = e.rawX; downY = e.rawY; lastX = e.rawX; lastT = e.eventTime; dragging = false; onTouched() }
                 MotionEvent.ACTION_MOVE -> if (abs(e.rawX - downX) > slop && abs(e.rawX - downX) > abs(e.rawY - downY)) { dragging = true; return true }
             }
             return false

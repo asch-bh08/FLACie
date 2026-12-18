@@ -116,10 +116,24 @@ class RecogniseListenService : Service() {
     private var pausedByUs = false
     private var picked = false
 
+    /**
+     * Stop, from the pill or the notification: the pill, glow and notification go at once (owner, 18 Dec, 2g0: "I can't click stop or get out the
+     * listen mode"). Before, Stop only cancelled the listening and everything waited for it to wind down, which a check still on its way to the
+     * server held up; the listening ends behind it as before.
+     */
+    internal fun stopNow() {
+        android.util.Log.i("FLACie", "recognise: stop now (job ${job?.isActive}, overlay ${overlay != null})")
+        job?.cancel()
+        overlay?.close()
+        listeningNow = false
+        try { getSystemService(NotificationManager::class.java).cancel(LISTEN_ID) } catch (_: Exception) { }
+        try { stopForeground(STOP_FOREGROUND_REMOVE) } catch (_: Exception) { }
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         channel(this)
         // the listening notification's Stop
-        if (intent?.action == STOP) { job?.cancel(); return START_NOT_STICKY }
+        if (intent?.action == STOP) { stopNow(); return START_NOT_STICKY }
         resumeAfter = resumeAfter || intent?.getBooleanExtra("resume", false) == true
         @Suppress("DEPRECATION") val allowed = intent?.getParcelableExtra<Intent>(OWN)
         try {
@@ -161,7 +175,7 @@ class RecogniseListenService : Service() {
         val nm = getSystemService(NotificationManager::class.java)
         var text: Answer? = null
         // over the app you're in: the glow and the pill, then the song's card (owner, 7 Dec); the notification says it all the same
-        val overlay = RecogniseOverlay(this) { job?.cancel() }.also { this.overlay = it }
+        val overlay = RecogniseOverlay(this) { stopNow() }.also { this.overlay = it }
         overlay.listening()
         try {
             val res = com.ipodemu.player.RecogniseListen.run(this, app.prefs, ::have,

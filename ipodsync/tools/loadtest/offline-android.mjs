@@ -79,7 +79,9 @@ tapNav('Library'); await sleep(1800);
   // 2e3 (owner, 18 Dec: "That menus ugly make it like this one", the DJ panel): the steps as a pill bar, 64 (Space saver, picked in Settings) filled
   const on = u.filter((x) => (x.selected || x.checked) && /^(32|64|96|128|192|320|Original)$/.test(label(x)));
   const save = u.find((x) => label(x) === 'Save 1 song');
-  check('saving asks which quality, the last pick marked', on.length === 1 && label(on[0]) === '64' && has(u, 'Opus 64 kbps · 48 kHz stereo · about 2 MB a song') && !!save, on.map(label).join(' | '));
+  // the dump doesn't carry a Compose pill's picked state, so check what a person reads: the seven steps, and the picked one's name and specs under them
+  const steps = ['32','64','96','128','192','320','Original'].filter((l) => u.some((x) => label(x) === l));
+  check('saving asks which quality, the last pick marked', steps.length === 7 && has(u, 'Space saver') && has(u, 'Opus 64 kbps · 48 kHz stereo · about 2 MB a song') && !!save, steps.join(' ') + ' | picked: ' + on.map(label).join(' | '));
   if (save) tapNode(save); await sleep(6000); }
 const files = sh(`ls -l /sdcard/Android/data/${PKG}/files/offline`, { quiet: true }) || '';
 console.log('FLACieDiag files: ' + files.replace(/\s+/g, ' '));
@@ -90,7 +92,8 @@ row = await scrollTo(/^Offline music/); if (row) tapNode(row); await sleep(2500)
 // the Offline page's Download quality is the same panel (2e3)
 { const q = await scrollTo(/^Download quality/); if (q) tapNode(q); await sleep(1500); const u = await dumpSure(); snapAt('3c-setting');
   const on = u.filter((x) => (x.selected || x.checked) && /^(32|64|96|128|192|320|Original)$/.test(label(x)));
-  check('the Download quality setting is the same panel', on.length === 1 && label(on[0]) === '64' && has(u, 'Space saver'), on.map(label).join(' | '));
+  const steps = ['32','64','96','128','192','320','Original'].filter((l) => u.some((x) => label(x) === l));
+  check('the Download quality setting is the same panel', steps.length === 7 && has(u, 'Space saver') && has(u, 'Opus 64 kbps · 48 kHz stereo · about 2 MB a song'), steps.join(' '));
   key('KEYCODE_BACK'); await sleep(1500); }
 { let u = await dumpSure(); if (!u.some((x) => /Opus 64/.test(label(x)))) { await scrollTo(/Opus 64/); u = await dumpSure(); }
   const r = u.find((x) => /Opus 64/.test(label(x))); check('its row says Opus 64', !!r); snapAt('4-offline-music');

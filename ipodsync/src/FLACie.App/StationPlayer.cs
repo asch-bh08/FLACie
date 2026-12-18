@@ -53,6 +53,7 @@ public sealed class StationPlayer : IPlayInterceptor
         player.Changed += PlayerChanged; to.Moved += Wake;
         var cts = run = new CancellationTokenSource();
         Seen(to.Beat(Me, Name, Clock()));
+        OnNow.Set(s.Id, "station", to.Def.Id, to.Def.Name, Clock());   // for the DJ's "invite Dad" (2c6)
         await SyncAsync();
         _ = Task.Run(() => LoopAsync(to, cts.Token));
     }
@@ -88,6 +89,7 @@ public sealed class StationPlayer : IPlayInterceptor
     {
         if (station is not { } st) return;
         station = null; Now = null; run?.Cancel(); st.Moved -= Wake; player.Changed -= PlayerChanged;
+        if (session is { } was) OnNow.Clear(was.Id, "station");
         if (ReferenceEquals(player.Interceptor, this)) { player.Interceptor = null; player.OnAutoAdvance = null; }
         player.OnStation = false; player.StationAsk = null;
         st.Leave(Me, Clock());

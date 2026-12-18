@@ -380,6 +380,8 @@ StreamLinks.Map(app);
 RadioService.Map(app);
 StationsApi.Map(app);
 app.MapApi();
+app.MapInvites();
+{ var st = app.Services.GetRequiredService<UserStateStore>(); var ss = app.Services.GetRequiredService<SessionStore>(); People.Of = u => InvitesApi.PeopleOf(u, st, ss.Active); }
 app.MapRemix();
 HumService.Map(app);
 app.MapWhere();

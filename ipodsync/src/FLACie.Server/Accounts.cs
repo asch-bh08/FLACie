@@ -55,6 +55,9 @@ public sealed class SessionStore(JellyfinClient jf, ILogger<SessionStore> log, I
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(raw)));
     }
 
+    /// <summary>The id a Jellyfin account has here, as [Key] makes it from a sign-in (so someone can be invited before they open FLACie today).</summary>
+    public static string IdOf(string server, string userId) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"jf|{server}|{userId}")));
+
     /// <summary>This user's session, loading the library the first time.</summary>
     public UserSession For(ClaimsPrincipal p)
     {

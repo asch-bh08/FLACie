@@ -8,6 +8,7 @@
     <div class="st-strip" data-testid="station-strip">
         <span class="st-who"><Icon Name="@(n.Private ? "shield" : "jam")" Size="18" />@Who(n)</span>
         <button type="button" class="k-btn-sm" @onclick="() => St.SetPrivateAsync(!n.Private)" title="@(n.Private ? "Go back to the station everyone shares" : "Your own copy: nobody sees you, and your skips only move yours")">@(n.Private ? "Join everyone" : "Go private")</button>
+        @if (!n.Private) { <InviteButton Kind="station" What="@n.Id" Name="@n.Name" Up="true" /> }
         @if (n.Ask is { } a && St.Mine(a))
         {
             <span class="st-wait" role="status">@(a.Waiting.Count > 0 ? "Waiting for " + Names(a.Waiting) : "Asked") · @a.Yes of @a.Needed</span>

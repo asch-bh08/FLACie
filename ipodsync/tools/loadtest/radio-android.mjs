@@ -48,7 +48,7 @@ async function main() {
   const RATE = 16000;   // bytes a second: 8 kHz, 16 bit, one channel
   http.createServer((req, res) => {
     if (!req.url.startsWith('/live')) { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(list)); }
-    const turn = tunes.push(Date.now()); log('tuned in, time', turn);
+    const turn = tunes.push(Date.now()); log('tuned in, time', turn, 'by', req.headers['user-agent'] ?? '?', req.headers['range'] ?? '');
     res.writeHead(200, { 'content-type': 'audio/wav', 'icy-metaint': String(RATE), 'icy-br': '128' });
     const h = Buffer.alloc(44); h.write('RIFF', 0); h.writeUInt32LE(0x7ffffff0, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(8000, 24); h.writeUInt32LE(RATE, 28);
     h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(0x7fffffd0, 40);

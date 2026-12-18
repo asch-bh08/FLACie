@@ -43,6 +43,12 @@ public class DjAskUnderstandTests
         public IReadOnlyDictionary<string, string> Chosen => Picked;
         public void NoteChosen(string title, string song) => Picked[title] = song;
         public List<(string Name, IReadOnlyList<Track> Songs)> MadeStations = [];
+        public List<Person> Others = [];
+        public OnNow.Spot? Where;
+        public List<(Person To, OnNow.Spot At)> Invited = [];
+        public IReadOnlyList<Person> People => Others;
+        public OnNow.Spot? Joined => Where;
+        public void Invite(Person to, OnNow.Spot at) => Invited.Add((to, at));
         public string? MakeStation(string name, IReadOnlyList<Track> songs) { MadeStations.Add((name, songs)); return "st-" + MadeStations.Count; }
     }
 

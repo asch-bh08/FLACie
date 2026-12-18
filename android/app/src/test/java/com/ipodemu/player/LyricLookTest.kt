@@ -21,7 +21,7 @@ class LyricLookTest {
 
     // "Flow" (owner's pick, 10 Dec night; the web's .ls-lyrics.synced:has(li.cur) rules): each line dimmer and softer the further it is
     @Test fun flow_ladder_matches_the_web() {
-        val ladder = listOf(5 to 1f, 6 to .5f, 7 to .3f, 8 to .16f, 12 to .16f, 4 to .22f, 3 to .08f, 0 to .08f)
+        val ladder = listOf(5 to 1f, 6 to .4f, 7 to .26f, 8 to .16f, 12 to .16f, 4 to .22f, 3 to .08f, 0 to .08f)
         for ((i, a) in ladder) assertEquals("line $i", a, LyricLook.alpha(true, i, 5), 1e-4f)
         val soft = listOf(5 to 0f, 6 to .4f, 7 to 1.2f, 8 to 2.2f, 4 to 1.6f, 3 to 3f)
         for ((i, b) in soft) assertEquals("line $i", b, LyricLook.blur(true, i, 5), 1e-4f)
@@ -29,5 +29,15 @@ class LyricLookTest {
     @Test fun nothing_is_soft_before_the_first_line_or_without_timings() {
         assertEquals(0f, LyricLook.blur(true, 3, -1), 0f)
         assertEquals(0f, LyricLook.blur(false, 3, 1), 0f)
+    }
+
+    @Test fun theSungLineStandsOutMoreAndTheNextIsSlightlyDimmer() {
+        // owner, 18 Dec (2e8): "pretty hard to tell which line is actually playing, highlight it a little more and dim the second closest (only slightly)"
+        assertEquals(.4f, LyricLook.alpha(true, 6, 5), 0.001f)
+        assertEquals(.26f, LyricLook.alpha(true, 7, 5), 0.001f)
+        assertTrue(LyricLook.glow(true, 5, 5) && !LyricLook.glow(true, 6, 5) && !LyricLook.glow(false, 5, 5))
+        // the web draws the same steps
+        val css = java.io.File("../../ipodsync/src/FLACie.Server/wwwroot/living-sleeve.css").readText()
+        assertTrue(css.contains("li.cur + li { opacity: .4;") && css.contains("li.cur + li + li { opacity: .26;"))
     }
 }

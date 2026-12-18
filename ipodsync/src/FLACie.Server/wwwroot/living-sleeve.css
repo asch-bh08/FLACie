@@ -1328,10 +1328,10 @@ body.np-open .dj-bar { display: none; }
 .ls .ls-lyrics.synced:has(li.cur) li { color: #f4efe6; opacity: .08; filter: blur(3px);
   transition: opacity .7s ease, filter .7s ease, color .7s ease, text-shadow .7s ease; }
 .ls .ls-lyrics.synced:has(li.cur) li.cur ~ li { opacity: .16; filter: blur(2.2px); }
-.ls .ls-lyrics.synced:has(li.cur) li.cur + li + li { opacity: .3; filter: blur(1.2px); }
-.ls .ls-lyrics.synced:has(li.cur) li.cur + li { opacity: .5; filter: blur(.4px); }
+.ls .ls-lyrics.synced:has(li.cur) li.cur + li + li { opacity: .26; filter: blur(1.2px); }
+.ls .ls-lyrics.synced:has(li.cur) li.cur + li { opacity: .4; filter: blur(.4px); }
 .ls .ls-lyrics.synced:has(li.cur) li:has(+ li.cur) { opacity: .22; filter: blur(1.6px); }
-.ls .ls-lyrics.synced:has(li.cur) li.cur { color: #fff; opacity: 1; filter: none; text-shadow: 0 0 28px #96beff59; }
+.ls .ls-lyrics.synced:has(li.cur) li.cur { color: #fff; opacity: 1; filter: none; text-shadow: 0 0 34px #96beff80; }   /* 2e8 (owner, 18 Dec): the sung line plainer to see, the next a step dimmer */
 .ls .ls-lyrics.synced li:hover { opacity: .9 !important; filter: none !important; }
 .ls .ls-lyrics.synced li button { color: inherit; }
 @media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {

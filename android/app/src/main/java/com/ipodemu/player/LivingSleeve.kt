@@ -175,13 +175,15 @@ private val SleeveFonts = DesignFonts
 @Composable
 private fun SText(
     text: AnnotatedString, modifier: Modifier = Modifier, family: FontFamily = SleeveFonts.sans, size: Float = 14f, weight: FontWeight = FontWeight.Medium,
-    color: Color = Ink, maxLines: Int = 1, spacing: Float = 0f, lineHeight: Float = 0f, align: TextAlign = TextAlign.Start,
+    color: Color = Ink, maxLines: Int = 1, spacing: Float = 0f, lineHeight: Float = 0f, align: TextAlign = TextAlign.Start, glow: Boolean = false,
 ) {
     NoCutText(
         text, modifier,
         style = TextStyle(
             color = color, fontSize = size.sp, fontWeight = weight, fontFamily = family, letterSpacing = spacing.em, textAlign = align,
             lineHeight = if (lineHeight > 0f) (size * lineHeight).sp else androidx.compose.ui.unit.TextUnit.Unspecified,
+            // the web's 0 0 34px #96beff80 around the sung lyric line
+            shadow = if (glow) androidx.compose.ui.graphics.Shadow(Color(0x8096BEFF), blurRadius = 44f) else null,
         ),
         maxLines = maxLines,
     )
@@ -1369,7 +1371,7 @@ private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
                             .padding(vertical = 8.dp),
                         // kept under 40 / 32 sp as drawn at big text, so a line is more than eight letters (LyricsFit)
                         size = LyricsFit.sp(big, l.synced, LocalDensity.current.fontScale), weight = FontWeight.ExtraBold,   // the lyrics role's one weight (item 26, tokens: 800)
-                        color = color, maxLines = 8, lineHeight = 1.16f,
+                        color = color, maxLines = 8, lineHeight = 1.16f, glow = LyricLook.glow(l.synced, i, current),
                     )
                 }
                 // the timing check (owner, 6 Dec: Gold Dust "slightly out of sync, can we add a check for this"): nudge them half a second at a time,
@@ -1407,15 +1409,15 @@ private fun rememberSongAt(player: com.ipodemu.playback.PlayerController): Doubl
 
 /**
  * How bright and how soft each lyric line is: "Flow" (owner's pick, 10 Dec night; the web's .ls-lyrics.synced:has(li.cur) rules): the sung line
- * full and sharp, the next three .5 / .3 / .16 and softer each time, the one just sung .22, older ones .08. Before the first line all wait at .3.
+ * full, sharp and glowing, the next three .4 / .26 / .16 and softer each time, the one just sung .22, older ones .08. Before the first line all wait at .3.
  */
 internal object LyricLook {
     fun alpha(synced: Boolean, i: Int, current: Int): Float = when {
         !synced -> .78f
         current < 0 -> .30f
         i == current -> 1f
-        i == current + 1 -> .5f
-        i == current + 2 -> .3f
+        i == current + 1 -> .4f   // a step dimmer, so the sung line is plain to see (owner, 18 Dec, 2e8: "dim the second closest (only slightly)")
+        i == current + 2 -> .26f
         i > current -> .16f
         i == current - 1 -> .22f
         else -> .08f
@@ -1429,6 +1431,8 @@ internal object LyricLook {
         i == current - 1 -> 1.6f
         else -> 3f
     }
+    /** The sung line glows, as the web's li.cur text-shadow (owner, 18 Dec, 2e8: "highlight it a little more"). */
+    fun glow(synced: Boolean, i: Int, current: Int): Boolean = synced && current >= 0 && i == current
     fun colour(synced: Boolean, i: Int, current: Int, ink: Color): Color = ink.copy(alpha = ink.alpha * alpha(synced, i, current))
 }
 

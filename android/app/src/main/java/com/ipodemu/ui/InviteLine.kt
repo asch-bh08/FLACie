@@ -33,12 +33,14 @@ class InviteLine(private val app: App) {
     fun byId(id: String?): Invite? = last.firstOrNull { it.id == id }
 
     fun start() {
-        if (!app.prefs.signedIn || job?.isActive == true) return
+        if (job?.isActive == true) return
         job = scope.launch {
             while (isActive) {
                 try {
+                    // not signed in yet, or FLACie Web's address not known yet (it comes with the account): looked at again soon
+                    if (!app.prefs.signedIn) { delay(5_000); continue }
                     val web = FlacieWebClient(app.prefs)
-                    if (!web.available) { delay(30_000); continue }
+                    if (!web.available) { delay(5_000); continue }
                     val list = web.waitInvites(seen.seen); last = list
                     seen.news(list, startedAt)?.let { inv -> withContext(Dispatchers.Main) { app.ui.invite = inv; notify(inv) } }
                     if (list.isEmpty()) withContext(Dispatchers.Main) { app.ui.invite = null }
@@ -49,6 +51,9 @@ class InviteLine(private val app: App) {
         }
     }
 
+    private fun onScreen() = android.app.ActivityManager.RunningAppProcessInfo().also { android.app.ActivityManager.getMyMemoryState(it) }.importance ==
+        android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+
     private fun notify(inv: Invite) {
         val nm = app.getSystemService(NotificationManager::class.java)
         if (nm.getNotificationChannel(CHANNEL) == null) nm.createNotificationChannel(NotificationChannel(CHANNEL, "Invites to a Jam or a live station", NotificationManager.IMPORTANCE_HIGH))
@@ -56,6 +61,8 @@ class InviteLine(private val app: App) {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(app, CHANNEL).setSmallIcon(R.drawable.ic_stat_flacie).setContentTitle(inv.line).setContentText(inv.sub)
             .setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_SOCIAL)
+            // FLACie open on screen: the notice drops in inside the app, so the notification goes quietly into the shade (else it pops over the notice)
+            .setSilent(onScreen())
             .setContentIntent(pending(20, SHOW)).addAction(0, "Join", pending(21, JOIN)).addAction(0, "Not now", pending(22, DISMISS)).build()
         try { nm.notify(ID, n) } catch (_: SecurityException) { }   // notifications turned off: the notice in the app still shows
     }
@@ -63,7 +70,9 @@ class InviteLine(private val app: App) {
     /** Join from the notice or the notification: on the station, or in the Jam, and Now Playing opens. */
     fun join(inv: Invite) {
         clear(inv)
-        if (inv.kind == "station") { app.stations.join(inv.what); app.ui.requestNowPlaying() }
+        // Now Playing opens once the station's song is in (asked for before that, there is nothing to open)
+        if (inv.kind == "station") { app.stations.join(inv.what); scope.launch(kotlinx.coroutines.Dispatchers.Main) {
+            for (i in 0 until 40) { if (app.player.hasQueue && app.stations.view?.id == inv.what) { app.ui.requestNowPlaying(); break }; kotlinx.coroutines.delay(250) } } }
         else { app.jam.join(com.ipodemu.library.Jam.Group(inv.what, inv.name, emptyList())); app.ui.say("Joining ${inv.name}") }
     }
 

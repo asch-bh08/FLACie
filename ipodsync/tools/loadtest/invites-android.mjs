@@ -96,7 +96,14 @@ async function main() {
   // 2. Not now: gone, here and on the server
   await tapWord(/^Not now$/); await sleep(1500);
   check('Not now clears it', !texts().some((x) => /Dad invited you/.test(x)));
-  // 3. again, and Join: on the station, Now Playing open
+  // 3. FLACie in the background: the invite pops up as a notification; back in FLACie, the notice is there too, and Join
+  key('KEYCODE_HOME'); await sleep(1500);
+  r = await send(); await sleep(4000); step('2a-away');
+  const away = String(sh('dumpsys notification --noredact', { quiet: true }) ?? '');
+  check('away from FLACie the notification comes', away.includes(`Dad invited you to ${st.name}`));
+  sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(2500);
+  // and with FLACie open, a new invite does not pop a notification over the notice
+  r = await send(); await sleep(2500);
   r = await send(); await waitUi((n) => n.some((x) => /Dad invited you/.test(label(x))), 15000, 600);
   await tapWord(/^Join$/); await sleep(9000); step('2-joined');
   const h = mediaSession(); const t = texts();

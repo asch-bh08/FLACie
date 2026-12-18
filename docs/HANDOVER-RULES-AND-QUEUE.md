@@ -78,6 +78,7 @@ Read this first in every session, on either account. It is the one list. The det
 Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check, `[x]` done or answered. Only `[ ]` and `[~]` are open work. Tick answers and decisions at once.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **2h3** (owner, 18 Dec ~20:20): "The black border around the now playing bar why is there it should be the background colour but not so you can't see the seek bar". So: Phone (screenshot, Home): the dark band around the player bar (between the page and the tab bar) should be the page's background colour, while the seek line round the bar stays clearly visible.
 - [ ] **2h2** (owner, 18 Dec ~20:16): "What's left on whole que then because thinks keep getting missed or incorrectly built". So: List every open queue item honestly (not done, part done, unchecked), from the queue file itself.
 - [ ] **2h1** (owner, 18 Dec ~20:15): "Just leave it for another time". So: DECISION 1q8: leave the history wipe for another time; don't raise it again unless the owner does.
 - [ ] **2h0** (owner, 18 Dec ~20:14): "B do a together page and make it avaibe to invite people to live radios and jams etc through more share intive". So: DECISION 2g4 = B: a Together page (Library tab, invites waiting + start a jam + your live stations, red dot when an invite waits), AND invite to live radios/jams etc. from the More menu's Share as an Invite item. Web + phone.

@@ -15,7 +15,7 @@ object PlaylistMerge {
      * server because its delete has not gone through yet is not brought back.
      */
     fun fromJellyfin(playlists: MutableList<UserPlaylist>, server: List<ServerList>, syncedAt: Long, deletedIds: Set<String>, deletedJf: Set<String>,
-                     meta: MutableMap<String, Pair<String, String>>) {
+                     meta: MutableMap<String, Pair<String, String>>, theirs: Set<String> = emptySet()) {
         val ids = server.mapTo(HashSet()) { it.first }
         playlists.removeAll { it.jfId != null && it.jfId !in ids && it.mtime <= syncedAt }
         for ((jf, name, tracks) in server) {
@@ -23,7 +23,9 @@ object PlaylistMerge {
             tracks.forEach { (p, ta) -> if (ta.first.isNotEmpty() && p !in meta) meta[p] = ta }
             val paths = tracks.mapTo(ArrayList()) { it.first }
             val mine = playlists.firstOrNull { it.jfId == jf }
-            if (mine == null) playlists.add(UserPlaylist("jf$jf", name, paths, syncedAt.coerceAtLeast(1), jf))
+            // someone else's (shared with you, or public): played here, never changed on the server (1y5 gap, 18 Dec)
+            mine?.theirs = jf in theirs
+            if (mine == null) playlists.add(UserPlaylist("jf$jf", name, paths, syncedAt.coerceAtLeast(1), jf, theirs = jf in theirs))
             // the account profile is the master copy of a playlist it already holds (FLACie Web edits it without touching the Jellyfin playlist, which the next push brings up to date); the server only fills one that is empty here
             else if (mine.paths.isEmpty()) { mine.name = name; mine.paths.addAll(paths) }
         }
@@ -37,6 +39,20 @@ object PlaylistMerge {
         val id = jfSong.find(path)?.groupValues?.get(1)
         if (id != null && isLive(id)) return id
         return byTitle()
+    }
+
+    /**
+     * Is this Jellyfin playlist the account's own? Jellyfin (10.9+) never names a playlist's owner, but GET /Playlists/{id}/Users/{you} answers
+     * CanEdit for the owner, and a person it is shared with is in GET /Playlists/{id}'s Shares. A Jellyfin that can't say (before 10.9: no
+     * /Playlists/{id}) is taken as before: yours.
+     */
+    fun ownedByMe(playlistCode: Int, playlistJson: String, userCode: Int, userJson: String, me: String): Boolean {
+        if (playlistCode !in 200..299) return true
+        fun norm(id: String) = id.replace("-", "").lowercase()
+        val shares = try { org.json.JSONObject(playlistJson).optJSONArray("Shares") } catch (_: Exception) { null }
+        if (shares != null) for (i in 0 until shares.length()) if (norm(shares.optJSONObject(i)?.optString("UserId").orEmpty()) == norm(me)) return false
+        if (userCode !in 200..299) return false
+        return try { org.json.JSONObject(userJson).optBoolean("CanEdit", false) } catch (_: Exception) { false }
     }
 
     /** A Jellyfin playlist deleted on this phone (or on another device, by the id it had there). */

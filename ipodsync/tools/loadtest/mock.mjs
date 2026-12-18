@@ -86,6 +86,7 @@ const me = { Id: 'u1', Name: 'tester', Policy: { IsAdministrator: true } };
 // a second person on the same server (invites, 2c6): "Dad", token "mock-token-dad"; asks for anything else are answered as the tester's
 const dad = { Id: 'u2', Name: 'Dad', Policy: { IsAdministrator: false } };
 const jfLists = new Map();
+const listDeletes = [];
 const isDad = (req) => /Token="mock-token-dad"/.test(req.headers.authorization || '') || req.headers['x-emby-token'] === 'mock-token-dad';
 let prefs = { Id: 'ipodplayer', Client: 'ipodplayer', CustomPrefs: {} };
 
@@ -124,7 +125,10 @@ http.createServer(async (req, res) => {
   if (p === '/__mock') return json(res, 200, { mock: true });   // marker: every test harness checks this before it talks to a Jellyfin
   if (p === '/__stats') return json(res, 200, { ...stats, config: cfg, seconds: (Date.now() - stats.since) / 1000, sockets: sockets.size, libraryCount: songs.length,
     avgLatencyMs: stats.latencyN ? Math.round(stats.latencyMsSum / stats.latencyN) : 0 });
-  if (p === '/__playlists') return json(res, 200, [...jfLists.values()]);   // what the phone made in Jellyfin: names, Make public, the people (2d1)
+  if (p === '/__playlists') return json(res, 200, [...jfLists.values()]);
+  if (p === '/__listdeletes') return json(res, 200, listDeletes);   // what the phone made in Jellyfin: names, Make public, the people (2d1)
+  // a playlist Dad made and shared with the tester (1y5 gap): the phone plays it and never changes or deletes it on the server; every write to it is counted
+  if (p === '/__theirs') { const id = 'pl' + (jfLists.size + 1); jfLists.set(id, { Id: id, Name: q.get('name') || "Dad's mix", IsPublic: false, Owner: 'u2', Users: [{ UserId: 'u1', CanEdit: false }], Ids: songs.slice(0, 3).map((x) => x.Id), writes: 0 }); return json(res, 200, { id }); }
   if (p === '/__reset') { resetStats(); return json(res, 200, { ok: true }); }
   if (p === '/__config') { for (const k of Object.keys(cfg)) if (q.has(k)) cfg[k] = Number(q.get(k)); return json(res, 200, cfg); }
   if (p === '/__profile') { Object.assign(cfg, PROFILES[q.get('name')] ?? PROFILES.fast); return json(res, 200, cfg); }
@@ -167,9 +171,19 @@ http.createServer(async (req, res) => {
   if (p === '/Users/Me') return json(res, 200, isDad(req) ? dad : me);
   if (p === '/Users' && m === 'GET') return json(res, 200, [me, dad]);
   // playlists in Jellyfin (the phone keeps a copy of each of the account's there): kept as they are sent, with IsPublic and Users
-  if (p === '/Playlists' && m === 'POST') { const b = JSON.parse((await readBody(req)) || '{}'); const id = 'pl' + (jfLists.size + 1); jfLists.set(id, { Id: id, Name: b.Name, IsPublic: b.IsPublic, Users: b.Users ?? [], Ids: b.Ids ?? [] }); return json(res, 200, { Id: id }); }
+  if (p === '/Playlists' && m === 'POST') { const b = JSON.parse((await readBody(req)) || '{}'); const id = 'pl' + (jfLists.size + 1); jfLists.set(id, { Id: id, Owner: isDad(req) ? 'u2' : 'u1', writes: 0, Name: b.Name, IsPublic: b.IsPublic, Users: b.Users ?? [], Ids: b.Ids ?? [] }); return json(res, 200, { Id: id }); }
+  // a playlist deleted: gone from the list, and noted (the phone must never delete someone else's)
+  { const dm = /^\/Items\/([^/]+)$/.exec(p); if (dm && m === 'DELETE' && jfLists.has(dm[1])) { listDeletes.push(dm[1]); jfLists.delete(dm[1]); return json(res, 204); } }
+  // whose a playlist is, as Jellyfin 10.9+ says it: its Shares, and the caller's own permission (CanEdit for the owner, else their share or 404)
+  { const um = /^\/Playlists\/([^/]+)\/Users\/([^/]+)$/.exec(p); if (um && jfLists.has(um[1]) && m === 'GET') {
+    const l = jfLists.get(um[1]), caller = isDad(req) ? 'u2' : 'u1';
+    if ((l.Owner ?? 'u1') === caller) return json(res, 200, { UserId: caller, CanEdit: true });
+    const sh = (l.Users ?? []).find((x) => x.UserId === um[2]); return sh ? json(res, 200, sh) : json(res, 404, {});
+  } }
   { const pm = /^\/Playlists\/([^/]+)(\/Items)?$/.exec(p); if (pm && jfLists.has(pm[1])) {
     const l = jfLists.get(pm[1]);
+    if (!pm[2] && m === 'GET') return json(res, 200, { OpenAccess: !!l.IsPublic, Shares: l.Users ?? [], ItemIds: l.Ids });
+    if (m !== 'GET') l.writes = (l.writes ?? 0) + 1;
     if (!pm[2] && m === 'POST') { const b = JSON.parse((await readBody(req)) || '{}'); Object.assign(l, { Name: b.Name ?? l.Name, IsPublic: b.IsPublic ?? l.IsPublic, Users: b.Users ?? l.Users }); return json(res, 204); }
     if (pm[2] && m === 'GET') return json(res, 200, { Items: l.Ids.map((x) => ({ Id: x, Type: 'Audio', PlaylistItemId: 'e' + x })), TotalRecordCount: l.Ids.length });
     if (pm[2]) { await readBody(req); return json(res, 204); }

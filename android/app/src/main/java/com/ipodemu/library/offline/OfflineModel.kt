@@ -25,6 +25,8 @@ class OfflineEntry(
     var sizeHint: Long = 0L,
     /** What this copy was made at ([OfflineQuality]), 0 for the server's own file. Set as its download starts, then never changed. */
     var kbps: Int = 0,
+    /** The quality picked when it was saved (2e1: every download asks), -1: none asked (a liked song or a kept playlist), which starts at the last pick. */
+    var want: Int = -1,
 ) {
     fun toTrack(): Track = Track(
         path = path, title = title, artist = artist, album = album, albumArtist = albumArtist, genre = genre, trackNo = trackNo, discNo = discNo,
@@ -69,16 +71,18 @@ class OfflineIndex {
     }
 
     /** Adds a song to download (or, when it is already there, upgrades FAVORITE to MANUAL or PLAYLIST and re-queues a failed one). Returns the entry. */
-    fun add(t: Track, reason: OfflineReason, nowMs: Long): OfflineEntry {
+    fun add(t: Track, reason: OfflineReason, nowMs: Long, want: Int = -1): OfflineEntry {
         val key = OfflineMath.keyOf(t.path)
         val have = get(key)
         if (have != null) {
             if (reason == OfflineReason.MANUAL) have.reason = OfflineReason.MANUAL
             else if (reason == OfflineReason.PLAYLIST && have.reason == OfflineReason.FAVORITE) have.reason = OfflineReason.PLAYLIST
             if (have.state == OfflineState.FAILED) { have.state = OfflineState.QUEUED; have.error = null }
+            // asked again before it started: the new pick
+            if (want >= 0 && have.bytes == 0L && have.state != OfflineState.DONE) have.want = want
             return have
         }
-        val e = OfflineEntry(key, t.path, t.title, t.artist, t.album, t.albumArtist, t.genre, t.durationMs, t.artKey, t.trackNo, t.discNo, t.year, OfflineState.QUEUED, reason, 0L, 0L, nowMs, sizeHint = t.size.coerceAtLeast(0L))
+        val e = OfflineEntry(key, t.path, t.title, t.artist, t.album, t.albumArtist, t.genre, t.durationMs, t.artKey, t.trackNo, t.discNo, t.year, OfflineState.QUEUED, reason, 0L, 0L, nowMs, sizeHint = t.size.coerceAtLeast(0L), want = want)
         map[key] = e
         return e
     }
@@ -101,7 +105,7 @@ class OfflineIndex {
         for (e in map.values) a.put(JSONObject()
             .put("k", e.key).put("p", e.path).put("ti", e.title).put("ar", e.artist).put("al", e.album).put("aa", e.albumArtist).put("g", e.genre)
             .put("d", e.durationMs).put("ak", e.artKey ?: "").put("tn", e.trackNo).put("dn", e.discNo).put("y", e.year)
-            .put("st", e.state.name).put("r", e.reason.name).put("b", e.bytes).put("t", e.total).put("ad", e.addedMs).put("er", e.error ?: "").put("x", e.ext).put("sh", e.sizeHint).put("q", e.kbps))
+            .put("st", e.state.name).put("r", e.reason.name).put("b", e.bytes).put("t", e.total).put("ad", e.addedMs).put("er", e.error ?: "").put("x", e.ext).put("sh", e.sizeHint).put("q", e.kbps).put("w", e.want))
         return JSONObject().put("v", VERSION).put("e", a).toString()
     }
 
@@ -122,7 +126,7 @@ class OfflineIndex {
                 val state = runCatching { OfflineState.valueOf(o.optString("st")) }.getOrDefault(OfflineState.QUEUED)
                 val reason = runCatching { OfflineReason.valueOf(o.optString("r")) }.getOrDefault(OfflineReason.MANUAL)
                 idx.map[key] = OfflineEntry(key, path, o.optString("ti"), o.optString("ar"), o.optString("al"), o.optString("aa"), o.optString("g"), o.optLong("d"),
-                    o.optString("ak").ifEmpty { null }, o.optInt("tn"), o.optInt("dn"), o.optInt("y"), state, reason, o.optLong("b"), o.optLong("t"), o.optLong("ad"), o.optString("er").ifEmpty { null }, o.optString("x"), o.optLong("sh"), o.optInt("q"))
+                    o.optString("ak").ifEmpty { null }, o.optInt("tn"), o.optInt("dn"), o.optInt("y"), state, reason, o.optLong("b"), o.optLong("t"), o.optLong("ad"), o.optString("er").ifEmpty { null }, o.optString("x"), o.optLong("sh"), o.optInt("q"), o.optInt("w", -1))
             }
             return idx
         }

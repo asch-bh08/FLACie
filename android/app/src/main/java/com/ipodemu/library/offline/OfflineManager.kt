@@ -141,10 +141,10 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
     private fun partFor(e: OfflineEntry) = File(dir, OfflineMath.fileName(e.key, "part"))
 
     /** Queues songs for download (Jellyfin songs only; others are already on the phone or not downloadable). */
-    fun enqueue(tracks: List<Track>, reason: OfflineReason): Int {
+    fun enqueue(tracks: List<Track>, reason: OfflineReason, want: Int = -1): Int {
         var n = 0
         synchronized(lock) {
-            for (t in tracks) { if (t.source != TrackSource.JELLYFIN) continue; if (!index.has(OfflineMath.keyOf(t.path))) n++; index.add(t, reason, System.currentTimeMillis()) }
+            for (t in tracks) { if (t.source != TrackSource.JELLYFIN) continue; if (!index.has(OfflineMath.keyOf(t.path))) n++; index.add(t, reason, System.currentTimeMillis(), want) }
             save()
         }
         changed(); kick()
@@ -198,9 +198,9 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
     fun keepStatus(tracks: List<Track>): KeepStatus { rev; return synchronized(lock) { index.learn(tracks); KeepStatus.of(tracks) { index[OfflineMath.keyOf(it)] } } }
 
     /** Queues the songs of an album, a playlist or a pick that are not offline yet. Returns how many were queued. */
-    fun keep(tracks: List<Track>, reason: OfflineReason): Int {
+    fun keep(tracks: List<Track>, reason: OfflineReason, want: Int = -1): Int {
         val add = synchronized(lock) { index.learn(tracks); KeepPlan.toEnqueue(tracks) { index[OfflineMath.keyOf(it)] } }
-        return if (add.isEmpty()) 0 else enqueue(add, reason)
+        return if (add.isEmpty()) 0 else enqueue(add, reason, want)
     }
 
     /** Lets go of the downloads of these songs (any reason: the person asked). */
@@ -332,7 +332,7 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
             val part = partFor(e)
             var have = if (part.exists()) part.length() else 0L
             // the quality picked now, for a song only starting; one part way down carries on as it began
-            if (have == 0L) e.kbps = if (prefs.accountUserId.isBlank()) 0 else OfflineQuality.fetch(prefs.offlineKbps, e.sizeHint, e.durationMs)
+            if (have == 0L) e.kbps = if (prefs.accountUserId.isBlank()) 0 else OfflineQuality.fetch(OfflineQuality.startAt(e.want, prefs.offlineKbps), e.sizeHint, e.durationMs)
             // a converted copy is made as it is sent and can't be carried on from the middle: from its start again
             if (e.kbps > 0 && have > 0) { part.delete(); have = 0L }
             // a song saved under the server's older address is fetched from the server in use, with its sign-in: from the old address it went without

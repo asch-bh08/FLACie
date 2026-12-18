@@ -1404,3 +1404,4 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
 - 8 Dec eve (local account, 97% weekly): handed off. START: docs/HANDOFF-2026-12-08-week.md (tap-to-ear steps 2-8; speed fixes + /resolve committed, not deployed).
 
 - 18 Dec 08:20 (A): 2d8 selection spring + swipe sparks web+phone, web live 08:02 (e3a522e4); b149.88 re-run in progress (first run failed at build APK: test-first file in tree); 1x8 p2 already clean on frank. Next: 1y7 taste import, shared playlists apart, 2c9.
+- 18 Dec 08:55 (A): b149.88 released 08:19 (smoke 29/29); web live 08:48 with 1y7 taste import (phone part for b149.89, emulator 12/12). Asked owner how shared-with-you playlists should look.

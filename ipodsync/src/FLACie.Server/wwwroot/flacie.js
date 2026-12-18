@@ -3676,7 +3676,7 @@ window.flacie.chipHome = ref => { window.flacie.untuck = () => ref.invokeMethodA
     if (!g || e.pointerId !== g.id) return;
     const s = g; g = null; if (!s.on) return;
     eat = true; setTimeout(() => { eat = false; }, 350);   // the click that ends a swipe plays nothing
-    if (e.type === "pointerup" && Math.abs(s.x) >= FAR) ref?.invokeMethodAsync("RowSwiped", s.row.dataset.song, s.act).catch(() => { });
+    if (e.type === "pointerup" && Math.abs(s.x) >= FAR) { ref?.invokeMethodAsync("RowSwiped", s.row.dataset.song, s.act).catch(() => { }); if (s.panel) window.flacieMotion?.sparks?.(s.panel); }
     const calm = still(); const t = calm ? "none" : ".34s cubic-bezier(.3, 1.2, .5, 1)";
     s.row.style.transition = calm ? "none" : "translate " + t; s.row.style.translate = "0 0"; if (s.panel) { s.panel.style.transition = calm ? "none" : "width " + t; s.panel.style.width = "0"; }
     setTimeout(() => { s.panel?.remove(); if (g?.row === s.row) return; s.row.classList.remove("row-swiping"); s.row.style.transition = ""; s.row.style.translate = ""; }, calm ? 0 : 360);

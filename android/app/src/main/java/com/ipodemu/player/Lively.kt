@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.input.pointer.PointerEvent
@@ -107,6 +108,20 @@ private class LivelyNode(var sparks: Boolean) : Modifier.Node(), LayoutModifierN
         }
     }
     override fun onCancelPointerInput() { if (down) { down = false; go(1f, false) } }
+}
+
+/**
+ * 2d8, selecting (owner, 17 Dec: "that style into every ... slecoing"): when [on] turns true, not when it is drawn already on, the thing springs
+ * into place with 11B's spring, once. Its layer only: nothing is laid out again.
+ */
+fun Modifier.pickPop(on: Boolean): Modifier = composed {
+    val s = remember { Animatable(1f) }
+    val was = remember { booleanArrayOf(on) }
+    LaunchedEffect(on) {
+        val turnedOn = on && !was[0]; was[0] = on
+        if (turnedOn && Lively.on) { s.snapTo(LivelyRules.PICK_FROM); s.animateTo(1f, androidx.compose.animation.core.spring(LivelyRules.PICK_DAMPING, LivelyRules.PICK_STIFFNESS)) }
+    }
+    graphicsLayer { scaleX = s.value; scaleY = s.value }
 }
 
 /** 5A: the sparks in the air, drawn over everything by [SparkLayer]. */

@@ -83,6 +83,27 @@
     sparks(b);
   }, { passive: true, capture: true });
 
+  // ---- selecting (2d8, owner 17 Dec: "that style into every page pop up menu scrolling slecoing swpipoing"): what becomes the chosen one, a tab,
+  // a chip, an option, a switch-like button, springs into place with 11B's spring, once. Only a change to chosen: a page drawn with one already
+  // chosen does nothing. The sparks stay 5A's; this is the quieter part of the same style ----
+  const PICK = "[role=tab], [role=option], [role=radio], [role=menuitemradio], [aria-pressed], .chip, .x-qchip, .ls-slot";
+  const chosen = (el, name, v) => name === "class" ? / (on|active|sel)( |$)/.test(" " + (v || "")) : v === "true";
+  const pop = el => {
+    if (!on() || el.matches(OWN) || el.closest(".retro, .ipod-dock") || !seen(el) || performance.now() - (el.__pick || 0) < 400) return;
+    el.__pick = performance.now();
+    const a = el.animate([{ scale: ".9" }, { scale: "1.06", offset: .45 }, { scale: "1" }], { duration: 460, easing: SP, composite: "add" }); a.id = "mv-pick";
+    M.picks = (M.picks || 0) + 1;
+  };
+  new MutationObserver(list => {
+    for (const m of list) {
+      const el = m.target; if (!(el instanceof Element) || !el.matches(PICK)) continue;
+      const now = el.getAttribute(m.attributeName);
+      if (chosen(el, m.attributeName, now) && !chosen(el, m.attributeName, m.oldValue)) pop(el);
+    }
+  }).observe(document.body, { subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ["aria-selected", "aria-pressed", "aria-checked", "class"] });
+  // a swipe that did something sparks as a heart does (flacie.js rowSwipe)
+  M.sparks = el => { if (on()) sparks(el); };
+
   // ---- 10A: a cover leans towards the mouse ----
   const LEAN = ".card .cover, .htri-tile .cover, .htri-sel-art, .detail-cover, .pl-cover, .station-tile .cover";
   let lean = null, shine = null;

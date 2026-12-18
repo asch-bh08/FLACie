@@ -44,7 +44,11 @@ test('a song swiped right or left does what Settings says; off until then', asyn
   expect((await swipe(page, 30, 120)).label).toBe('');
   const heart = page.locator('.tracks .track[data-song]').nth(1).getByRole('button', { name: /liked songs/ });
   const was = await heart.getAttribute('aria-label');
+  // a swipe that does something throws the 5A sparks (owner, 17 Dec, 2d8: "that style into every ... swpipoing"); the near one above threw none
+  const bursts = () => page.evaluate(() => (window as any).flacieMotion?.bursts ?? 0);
+  const before = await bursts();
   const far = await swipe(page, -130); expect(far.armed).toBe(true); expect(far.label).toBe(was);
+  expect(await bursts(), 'the swipe that did something sparked').toBe(before + 1);
   await expect(heart).not.toHaveAttribute('aria-label', was!);
   await swipe(page, -130); await expect(heart).toHaveAttribute('aria-label', was!);
   expect((await swipe(page, 130)).armed).toBe(true);

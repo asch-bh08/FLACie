@@ -16,6 +16,10 @@ object LivelyRules {
     /** 11B, how far a button gives: its edges move about the same few dp whatever its width, so a small one gives more. */
     fun amount(px: Float, widthDp: Float): Float = min(.12f, px * 2 / maxOf(widthDp, 24f))
     const val PRESS_PX = 4f
+    /** 2d8 selecting: what becomes chosen starts this small and springs past full size into place (the web's .9 to 1.06 to 1, moves.js). */
+    const val PICK_FROM = .9f
+    const val PICK_DAMPING = .42f
+    const val PICK_STIFFNESS = 520f
     const val HOVER_PX = 2.5f
 
     /** 7C, a row coming in at the foot of a list, [inAt] of its own heights past the edge: it tips up into place like a record being flicked through. */

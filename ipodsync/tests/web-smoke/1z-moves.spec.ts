@@ -53,6 +53,13 @@ for (const [w, h] of [[1440, 900], [390, 844]] as const)
     await page.locator('main input').first().fill('Harbour');
     await expect.poll(async () => ((await M(page, 'sifted')) ?? 0) + ((await M(page, 'siftMoved')) ?? 0), { timeout: 8000 }).toBeGreaterThan(0);
     await page.waitForTimeout(1600); await expect(page.locator('.mv-out')).toHaveCount(0);
+    // selecting (2d8, owner 17 Dec: "that style into every ... slecoing"): the choice picked springs into place, once; the one already on does nothing
+    const picks = async () => (await M(page, 'picks')) ?? 0, p0 = await picks();
+    const songsKind = page.getByRole('radiogroup', { name: 'Show only' }).getByRole('radio', { name: /^Songs/ });
+    await songsKind.click(); await expect(songsKind).toHaveAttribute('aria-checked', 'true');
+    await expect.poll(picks).toBe(p0 + 1);
+    await songsKind.click(); await page.waitForTimeout(400); expect(await picks(), 'the one already chosen').toBe(p0 + 1);
+    await page.waitForTimeout(600); expect(await songsKind.evaluate((e) => e.getAnimations().filter((a) => a.id === 'mv-pick').length), 'nothing left moving').toBe(0);
     expect(errors).toEqual([]);
   });
 
@@ -62,4 +69,7 @@ test('less motion: none of it moves', async ({ page }) => {
   await page.locator('.rail-main a', { hasText: 'Library' }).click(); await page.waitForTimeout(800);
   await page.goto('/songs'); await page.locator('.track button[aria-label="Add to liked songs"]').first().click();
   expect(await M(page, 'bursts')).toBeUndefined(); expect(await M(page, 'runs')).toBe(0);
+  await page.goto('/search?q=Velvet'); await expect(page.locator('main .track').first()).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('radiogroup', { name: 'Show only' }).getByRole('radio', { name: /^Songs/ }).click(); await page.waitForTimeout(300);
+  expect(await M(page, 'picks'), 'no pop when picking').toBeUndefined();
 });

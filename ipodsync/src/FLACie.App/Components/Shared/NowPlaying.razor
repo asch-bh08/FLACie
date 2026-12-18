@@ -284,7 +284,7 @@
                                     <li class="q-divider q-next-head">Radio stations · @stations.Count</li>
                                     @foreach (var (i2, u) in stations)
                                     {
-                                        <li class="q-item"><button class="q-row radio-q-row" @onclick="() => Player.SkipTo(i2)" aria-label="Switch to @u.Title"><span class="radio-q-logo">@StationLogo(u)</span><span><b>@u.Title</b><small>@u.Artist.Replace("Live radio · ", "")@(u.Genre.Length > 0 ? " · " + u.Genre : "")</small></span><Icon Name="radio" Size="20" /></button></li>
+                                        <li class="q-item"><button class="q-row radio-q-row" @onclick="() => Player.SkipTo(i2)" aria-label="Switch to @u.Title"><span class="radio-q-logo">@StationLogo(u)</span><span><b>@u.Title</b><small>@u.Artist.Replace("DAB radio · ", "")@(u.Genre.Length > 0 ? " · " + u.Genre : "")</small></span><Icon Name="radio" Size="20" /></button></li>
                                     }
                                 }
                                 else { <li class="q-divider">More stations are on the Radio page</li> }
@@ -435,7 +435,7 @@
                 @* the phone's Options pop-up (on a PC these sit in More and the tiles) *@
                 <div class="ls-tiles">
                 @if (LiveRadio.IsLive(t)) { <LiveHeart Station="t" OnAir="onAir" Class="ls-dbtn ls-dock-heart" Size="22" Word="true" /> }
-                else { <button class="ls-dbtn ls-dock-heart @(Session.IsFavorite(t) ? "on" : "")" @onclick="() => { Toast.Hearted(Session, t, SaveProfile); }" aria-label="@(Session.IsFavorite(t) ? "Remove from liked songs" : "Add to liked songs")" title="Favourite"><Icon Name="@(Session.IsFavorite(t) ? "heart-fill" : "heart")" Size="22" /><span>Like</span></button> }
+                else { <button class="ls-dbtn ls-dock-heart @(Session.IsFavorite(t) ? "on" : "")" @onclick="() => { Toast.Hearted(Session, t, SaveProfile); }" aria-label="@(Session.IsFavorite(t) ? "Remove from liked songs" : "Add to liked songs")" title="@(Session.IsFavorite(t) ? "In your liked songs" : "Add to liked songs")"><Icon Name="@(Session.IsFavorite(t) ? "heart-fill" : "heart")" Size="22" /><span>Like</span></button> }
                 <div class="ls-tile-eq ls-dbtn-wrap"><EqMenu /></div>
                 <SoundTile />
                 </div>

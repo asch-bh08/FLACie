@@ -12,9 +12,9 @@ namespace FLACie.Server.Dj;
 /// </summary>
 public sealed partial class DjAskEngine
 {
-    const string Favs = @"(?:favou?rites?|favs?|faves?|liked|hearted)(?: songs| list| ones)?";
+    const string Favs = @"(?:favou?rites?|favs?|faves?|liked|hearted|like|likes|loved)(?: songs| list| ones)?";
     const string Them = @"(?:them|these|those|it|that|all|everything|the lot|all of (?:them|it|these|those)|them all|it all|these all|those all|the (?:queue|songs|list|mix|favs|favou?rites|new favs))";
-    const string Verbs = @"(?:un)?fav\w*|unheart|unlike|favou?rite|heart|like them|love them|make|create|build|save|name|auto ?name|call|rename|play|playing|start|queue|shuffl\w+|repeat\w*|loop\w*|add|put|remove|take|leave|stop|pause|skip|turn|keep";
+    const string Verbs = @"(?:un)?fav\w*|unheart|unlike|favou?rite|heart|like them|love them|make|create|build|save|name|auto ?name|call|rename|play|playing|start|queue|shuffl\w+|reshuffl\w*|repeat\w*|loop\w*|add|put|remove|take|leave|stop|pause|skip|turn|keep";
 
     [GeneratedRegex(@"\s*\bunless i (?:say|tell you|ask).*?(?=,|\s+(?:and )?then\b|$)")] private static partial Regex UnlessRx();
     [GeneratedRegex(@"\s*,\s*(?:(?:and|then|but|also|plus)\s+)*|\s+(?:and\s+)?(?:then|after that|afterwards)\s+(?:(?:and|also)\s+)*|\s+(?:and|but)\s+(?:also\s+)?(?=(?:" + Verbs + @")\b)")] private static partial Regex CutRx();
@@ -24,9 +24,11 @@ public sealed partial class DjAskEngine
     [GeneratedRegex(@"^(?:fav|fave|favou?rite|heart)(?:\s+(.+))?$|^(?:like|love)\s+(" + Them + @")$|^(?:add|put|save)\s+(.+?)\s+(?:to|in|into)\s+(?:my |the )?" + Favs + "$")] private static partial Regex FavRx();
     [GeneratedRegex(@"^(?:(?:auto ?|automatically )(?:name|title)\b.*|(?:name|title|call|rename)(?: (?:it|them|that|the playlist))?(?: (?:yourself|automatically|from .+|after .+|based on .+|something.*))?)$")] private static partial Regex AutoNameRx();
     [GeneratedRegex(@"^(?:name|call|title)\s+(?:it|them|that|the playlist)\s+(.+)$")] private static partial Regex NameRx();
+    [GeneratedRegex(@"^(?:take|get|pull|remove|delete|drop|kick|chuck)\s+(?:this|this song|this one|this track|it|that|that one|that song)(?:\s+out)?(?:\s+(?:of|from)\s+(?:it|there|the playlist|this playlist|that playlist|the list))?$")] private static partial Regex TakeOutRx();
+    [GeneratedRegex(@"^(?:re ?shuffle|shuffle (?:it |them |the (?:playlist|queue|list) )?again|re ?shuffle (?:it|them|the (?:playlist|queue|list)))$")] private static partial Regex ChainReshuffleRx();
     [GeneratedRegex(@"^(?:make|create|build|save|turn|start)(?: me)?(?: " + Them + @")?(?: (?:as|into|in|to))?(?: an?| the| another)?(?: new)? playlist\b(.*)$")] private static partial Regex CreateRx();
     [GeneratedRegex(@"^ (?:called|named)\s+(.+?)\s+(?:of|from|with|out of|using)\s+((?:my|them|these|those|the|songs|all|it)\b.*)$")] private static partial Regex NamedFromRx();
-    [GeneratedRegex(@"^(?: (?:of|from|with|out of|using)\s+(.+?))?(?: (?:called|named)\s+(.+))?$")] private static partial Regex FromNamedRx();
+    [GeneratedRegex(@"^(?: (?:of|from|with|for|out of|using)\s+(.+?))?(?: (?:and )?(?:called|named|titled|call it|name it|title it)\s+(.+))?$")] private static partial Regex FromNamedRx();
     [GeneratedRegex(@"^(?:make|create|build|start|give|put together)(?: me)?(?: an?| the| my)?(?: new)? (?:queue|mix|list)(?: up)? (?:of|from|with|out of)\s+(.+)$")] private static partial Regex QueueOfRx();
     [GeneratedRegex(@"^(?:add|put|save)\s+(.+?)\s+(?:to|in|into|onto)\s+(.+)$")] private static partial Regex AddToRx();
     [GeneratedRegex(@"^(?:add|plus|with|include)(?: in)?\s+(.+)$")] private static partial Regex MoreRx();
@@ -46,6 +48,7 @@ public sealed partial class DjAskEngine
         var s = DjAskRules.Uncensor(text).ToLowerInvariant().Replace("’", "'").Replace("'", "");
         s = Regex.Replace(s, @"[.;!?:]+(?=\s|$)", ",");
         s = Regex.Replace(s, @"[^\p{L}\p{N}&, ]+", " ");
+        s = Regex.Replace(s, @"\b(?:palyist|playist|playlsit|plalist|playlst|paylist|playslist|plyalist|playlisy)\b", "playlist");   // typed fast (owner, 17 Dec: "create a palyist")
         s = Regex.Replace(s, @"\bque\b", "queue"); s = Regex.Replace(s, @"\bun (?=fav|heart|like)", "unfav "); s = Regex.Replace(s, @"\bunfav (?:fav\w*|heart|like)\b", "unfav");
         s = Regex.Replace(s, @"\s+", " ").Trim(' ', ',');
         s = Regex.Replace(s, @"^(?:(?:hey|ok|okay|yo) )?(?:(?:dj|flacie)\b,? ?)?(?:(?:please|can you|could you|would you|will you|i want you to|just) )*", "");
@@ -60,7 +63,7 @@ public sealed partial class DjAskEngine
         if (string.IsNullOrWhiteSpace(text) || text.Length > 600) return null;
         var said = ChainWords(text);
         if (DjAskAi.LooksLikeQuestion(said)) return null;
-        var parts = CutRx().Split(UnlessRx().Replace(said, "")).Select(p => Regex.Replace(p.Trim(), @"^(?:and|then|also|but|plus) (?=\S)|(?: please| now| too| as well)+$", "").Trim()).Where(p => p.Length > 0).ToList();
+        var parts = CutRx().Split(UnlessRx().Replace(said, "")).Select(p => Regex.Replace(p.Trim(), @"^(?:(?:and|then|also|but|plus|actually|oh|ok|okay|so|now|and now|no wait|wait) )+(?=\S)|(?: please| now| too| as well)+$", "").Trim()).Where(p => p.Length > 0).ToList();
         if (parts.Count is 0 or > 12) return null;
         var cur = current is { Length: > 0 } ? u.Find(current) : null;
         lastSet.TryGetValue(u.Account, out var kept);
@@ -75,6 +78,10 @@ public sealed partial class DjAskEngine
         {
             w = Regex.Replace(w.Trim(), @"^(?:(?:some|just|only|of|from|in) )+(?=\S)", "");
             if (Regex.IsMatch(w, "^" + Them + "$")) return them is not null ? (them, title) : kept is not null ? (kept.Paths, kept.Title) : null;
+            // "all my favs" (owner, 17 Dec, 2c4): "not exclusively liked songs, but including liked songs and favorites around a normal playlist size": the hearted ones,
+            // then the ones played most, to fifty
+            if (Regex.IsMatch(w, @"^all (?:of )?(?:my |the )?" + Favs + "$"))
+                return (u.Favourites.Concat(u.MostPlayed(100)).Concat(u.FrequentlyPlayed(100)).Where(Playable).Select(t => t.Path).Distinct().Take(Math.Max(50, u.Favourites.Count)).ToList(), "Your favourites");
             w = Regex.Replace(w, @"^all (?:of )?(?=\S)", "");
             if (Regex.IsMatch(w, @"^(?:this|this one|this song|this track|the song|the song playing|that one|that song)$")) return cur is null ? null : ([cur.Path], cur.Title);
             if (InlineLessRx().Match(w) is { Success: true } il && await Songs(il.Groups[1].Value) is { } most && await Songs(il.Groups[2].Value) is { } less)
@@ -175,6 +182,16 @@ return (Of(PlaysIn(u, hi.Groups[1].Value, now()).OrderByDescending(e => e.At).Se
                 if (called is { Length: > 0 } && !Regex.IsMatch(called, "^(?:whatever|something)")) named = called;
                 continue;
             }
+            // "take this song out" with no playlist said: out of the one the DJ last made or played them from (owner, 17 Dec, 2c4)
+            else if (TakeOutRx().IsMatch(p))
+            {
+                var from = kept?.Playlist;
+                if (cur is null || from is null) { if (begins && parts.Count == 1) return null; known--; unknown ??= p; continue; }
+                edits.Add(DjAskStep.RemoveFrom(from, [cur.Path])); did.Add($"{cur.Title} is out of {from}"); changed = true;
+                lastSet[u.Account] = kept = kept! with { Paths = kept.Paths.Where(x => x != cur.Path).ToList() };
+                continue;
+            }
+            else if (ChainReshuffleRx().IsMatch(p)) { if (begins && parts.Count == 1) return null; controls.Add(new(DjAskDo.Reshuffle)); did.Add("reshuffled"); changed = true; continue; }
             else if (AutoNameRx().IsMatch(p)) { if (begins) return null; autoName = true; continue; }
             else if (NameRx().Match(p) is { Success: true } nm) { if (begins) return null; named = nm.Groups[1].Value; continue; }
             else if (FavRx().Match(p) is { Success: true } fv)
@@ -209,6 +226,16 @@ return (Of(PlaysIn(u, hi.Groups[1].Value, now()).OrderByDescending(e => e.At).Se
             else if (AddToRx().Match(p) is { Success: true } ad && await Songs(ad.Groups[1].Value) is { Paths.Count: > 0 } adds)
             {
                 var to = Regex.Replace(ad.Groups[2].Value, @"^(?:my|the) ", "");
+                // to two places at once: "add this to my liked songs and in the playlist best songs" (owner, 17 Dec, 2c4)
+                var places = Regex.Split(to, @" (?:and|&|plus|also) (?:(?:in|to|into|onto|on) )?(?:(?:my|the) )?(?:playlist )?").Select(x => Regex.Replace(x.Trim(), @"^(?:my|the) |(?: playlist)$", "")).Where(x => x.Length > 0).ToList();
+                if (places.Count > 1 && places.All(x => Regex.IsMatch(x, "^" + Favs + "$") || LoosePlaylist(u, x) is not null))
+                {
+                    foreach (var x in places)
+                        if (Regex.IsMatch(x, "^" + Favs + "$")) { edits.Add(new(DjAskDo.Favourite, adds.Paths)); did.Add($"{(adds.Paths.Count == 1 ? adds.Title : Many(adds.Paths.Count))} in your liked songs"); }
+                        else { var pl2 = LoosePlaylist(u, x)!; edits.Add(DjAskStep.AddTo(pl2.Name, adds.Paths)); did.Add($"added to {pl2.Name}"); }
+                    changed = true; continue;
+                }
+                if (Regex.IsMatch(to, "^" + Favs + "$")) { edits.Add(new(DjAskDo.Favourite, adds.Paths)); did.Add($"{(adds.Paths.Count == 1 ? adds.Title : Many(adds.Paths.Count))} in your liked songs"); changed = true; continue; }
                 if (Regex.IsMatch(to, "^(?:queue|up next)$")) { if (begins && parts.Count == 1) return null; them ??= adds.Paths; title = title.Length > 0 ? title : adds.Title; queue = changed = true; continue; }
                 if (begins && parts.Count == 1 && adds.Paths.Count == 1) return null;   // one song into a playlist: the rule for that also checks it isn't there already
                 if (LoosePlaylist(u, to) is { } into)

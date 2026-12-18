@@ -36,8 +36,14 @@ public sealed partial class DjAskEngine
         // an endless mix of anything that isn't the person's own list is the Radio page's own
         if (w.Kind == StationKind.Mix && !mine) return Tune("mix", w.What, $"Here’s {Cap(w.What)} Radio.");
         DjAskAnswer list;
-        gathering.Value = true;
-        try { list = await AnswerCoreAsync(u, "play " + w.What, current, recent, ct, hour); } finally { gathering.Value = false; }
+        // one of FLACie's own station ideas ("backroad songs" is Backroads: country, folk, americana, bluegrass) is filled the way that station is
+        if (StationSongs.Idea(w.What) is { } idea && u.Songs.Where(Playable).Where(idea.Fits).OrderBy(_ => Random.Shared.Next()).Take(StationSongs.Most).Select(t => t.Path).ToList() is { Count: > 0 } fits)
+            list = new(DjAskDo.Play, "", fits, idea.Name);
+        else
+        {
+            gathering.Value = true;
+            try { list = await AnswerCoreAsync(u, "play " + w.What, current, recent, ct, hour); } finally { gathering.Value = false; }
+        }
         var songs = (list.Paths ?? list.AllSteps.FirstOrDefault(s => s.Do == DjAskDo.Play)?.Paths ?? []).Select(u.Find).OfType<Track>().Where(t => t.JellyfinId is { Length: > 0 }).DistinctBy(Matching.MatchKey).ToList();
         if (songs.Count < MadeStations.Least)
             return Said(songs.Count == 0 ? $"I couldn’t find songs of yours for {w.What}." : $"That’s only {songs.Count} {(songs.Count == 1 ? "song" : "songs")}. A station needs at least {MadeStations.Least}.");

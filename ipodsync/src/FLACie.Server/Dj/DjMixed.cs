@@ -115,10 +115,17 @@ public sealed partial class DjAskEngine
             if (i < parts.Count)
             {
                 st = StationAsks.Read(first) ?? st;
-                if (Regex.Match(parts[i].Words.Trim(), @"^(?:call|name) (?:it|that|the station) (.+)$", RegexOptions.IgnoreCase) is { Success: true } nm) { st = st with { Name = nm.Groups[1].Value.Trim() }; i++; }
-                while (i < parts.Count && Regex.IsMatch(parts[i].Words.Trim(), @"^(?:play|join|start|tune in to|put on) (?:it|that|the station)$", RegexOptions.IgnoreCase)) i++;   // made is joined
+                if (Regex.Match(parts[i].Words.Trim(), @"^(?:call|name) (?:it|that|the station) (.+)$", RegexOptions.IgnoreCase) is { Success: true } nm)
+                { var n = nm.Groups[1].Value.Trim(); st = st with { Name = Regex.IsMatch(n, @"^(?:whatever|something|anything|what ever|yourself|you choose|you pick)\b", RegexOptions.IgnoreCase) ? null : n }; i++; }
+                // made is joined; "start playing it in a private session" also keeps it out of their history (owner, 17 Dec, 2c4)
+                var privately = false;
+                while (i < parts.Count && Regex.Match(parts[i].Words.Trim(), @"^(?:(?:start|go|now) )?(?:play|playing|join|joining|start|tune in to|put on) (?:it|that|the station)(?: now)?( (?:in (?:a )?private(?: session| mode)?|privately))?[.!]?$", RegexOptions.IgnoreCase) is { Success: true } pmx)
+                { privately |= pmx.Groups[1].Success; i++; }
                 if (await StationAsync(u, st, current, recent, ct, hour) is { } made)
+                {
+                    if (privately && DjControls.Read("private session on") is { } priv) made = Both(Controlled(u, priv), made);
                     return i >= parts.Count ? made : Both(made, await AnswerAsync(u, string.Concat(parts.Skip(i).Select(x => x.Words + x.Glue)), current, recent, ct, hour));
+                }
             }
             return null;
         }

@@ -26,6 +26,21 @@ public class ListenLogTests : IDisposable
         Assert.False(ListenClass.IsFinish(Play("2", 0, 170)));
     }
 
+    // owner, 17 Dec (2c4): "start playing it in a private session": what plays is kept out of the history; a heart is still kept, as it was asked for
+    [Fact] public void A_private_session_keeps_plays_out_and_ends_by_itself()
+    {
+        var store = new ListenLogStore(new DataPaths(dir));
+        var clock = new DateTime(2026, 12, 18, 2, 0, 0, DateTimeKind.Utc);
+        me.GoPrivate(true, clock);
+        Assert.True(me.IsPrivate(clock));
+        Assert.Equal(0, store.Append(me, [Play("p1", 10)]));
+        Assert.Equal(1, store.Append(me, [new ListenEvent("h1", ListenKind.Heart, 11, "/m/a.flac", "A", "X")]));
+        Assert.False(me.IsPrivate(clock.AddHours(6).AddMinutes(1)));            // six hours at most
+        me.GoPrivate(false, clock);
+        Assert.Equal(1, store.Append(me, [Play("p2", 12)]));
+        Assert.Equal(["h1", "p2"], store.Read(me).Select(e => e.Id));
+    }
+
     [Fact] public void Append_ignores_an_id_already_kept()
     {
         var store = new ListenLogStore(new DataPaths(dir));

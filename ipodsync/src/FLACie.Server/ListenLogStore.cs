@@ -53,7 +53,9 @@ public sealed class ListenLogStore(DataPaths paths)
         lock (log.Gate)
         {
             var ids = IdsOf(log, s);
-            var fresh = events.Where(e => !string.IsNullOrEmpty(e.Id) && ids.Add(e.Id)).ToList();
+            // a private session keeps plays out (a heart or a playlist change was asked for, so it stays)
+            var quiet = s.IsPrivate();
+            var fresh = events.Where(e => !string.IsNullOrEmpty(e.Id) && !(quiet && e.Kind == ListenKind.Play) && ids.Add(e.Id)).ToList();
             if (fresh.Count == 0) return 0;
             var file = FileOf(s);
             if (EndsMidLine(file)) File.AppendAllText(file, "\n");   // a torn last line must not swallow the next event

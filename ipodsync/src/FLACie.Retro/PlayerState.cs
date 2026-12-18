@@ -1370,6 +1370,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
             case "whatsnext": return UpNext(1).Select(x => x.Track).Concat(AutoplayNext).FirstOrDefault() is { } nx ? $"Next is {nx.Title}, by {nx.Artist}." : "Nothing’s lined up after this.";
             case "clearqueue": ClearUpNext(); return null;
             case "autoplay": await SetAutoplayAsync(arg == "on"); return null;
+            case "private": s.GoPrivate(arg == "on"); return null;
             case "level": await SetLevelVolumeAsync(arg == "on"); return null;
             case "eq":
                 int[]? now = null; try { now = await js.InvokeAsync<int[]>("flacie.eqGet"); } catch (Exception) { }

@@ -13,9 +13,9 @@ public sealed record StationSaid(bool Make, StationKind? Kind, string What, stri
 /// <summary>Reads what was said for a station (no model): "create a live radio station with my liked songs", "play the GTA 6 radio station", "play KISS on DAB".</summary>
 public static partial class StationAsks
 {
-    [GeneratedRegex(@"^(?:make|create|start|build|set up)(?: me| us)?(?: a| an| my| another| new| live)+(?: (?<pre>.+?))??(?: radio)? station(?<rest>(?: (?:called|named|with|of|from|for|using|playing|that plays|out of|around|based on) .+)?)$")] private static partial Regex MakeRx();
-    [GeneratedRegex(@" (?:called|named) (?<n>.+?)(?= (?:with|of|from|for|using|playing|that plays|out of|around|based on) |$)")] private static partial Regex CalledRx();
-    [GeneratedRegex(@" (?:with|of|from|for|using|playing|that plays|out of|around|based on) (?<w>.+?)(?: (?:on|in) it)?(?= (?:called|named) |$)")] private static partial Regex SongsRx();
+    [GeneratedRegex(@"^(?:make|create|start|build|set up)(?: me| us)?(?: a| an| my| another| new| live)+(?: (?<pre>.+?))??(?: radio)? station(?<rest>(?: (?:called|named|name it|call it|with|of|from|for|using|playing|that plays|out of|around|based on|full of|made of|made up of|filled with) .+)?)$")] private static partial Regex MakeRx();
+    [GeneratedRegex(@" (?:called|named|name it|call it) (?<n>.+?)(?= (?:with|of|from|for|using|playing|that plays|out of|around|based on|full of|made of|made up of|filled with) |$)")] private static partial Regex CalledRx();
+    [GeneratedRegex(@" (?:with|of|from|for|using|playing|that plays|out of|around|based on|full of|made of|made up of|filled with) (?<w>.+?)(?: (?:on|in) it)?(?= (?:called|named|name it|call it) |$)")] private static partial Regex SongsRx();
     [GeneratedRegex(@"^(?:play|put on|tune in to|tune in|tune into|tune to|join|listen to|go to|switch to|turn on|start|open|give me)(?: me)? (?:(?:the|my|a|that) )?(?<b>.+)$")] private static partial Regex PlayRx();
     [GeneratedRegex(@"^(?:dab (?:radio )?(?:station )?(?:called )?(?<w>.+)|(?<w>.+?) (?:on |from )?(?:the )?dab(?: radio)?(?: station)?)$")] private static partial Regex DabRx();
     [GeneratedRegex(@"^(?:live (?:radio )?station (?:called )?(?<w>.+)|(?<w>.+?) live (?:radio )?station)$")] private static partial Regex LiveRx();
@@ -37,6 +37,8 @@ public static partial class StationAsks
             var called = CalledRx().Match(rest);
             // the name as it was said, capitals and all
             var name = called.Success ? plain.Substring(m.Groups["rest"].Index + called.Groups["n"].Index, called.Groups["n"].Length) : null;
+            // "name it whatever you think's good": the DJ names it (owner, 17 Dec, 2c4)
+            if (name is not null && Regex.IsMatch(name, @"^(?:whatever|something|anything|what you|what ever|yourself|you choose|you pick|you decide)\b", RegexOptions.IgnoreCase)) name = null;
             var what = SongsRx().Match(rest) is { Success: true } w ? w.Groups["w"].Value : pre;
             return new(true, Regex.IsMatch(head, @"\blive\b") ? StationKind.Live : StationKind.Mix, Regex.Replace(what, @"^(?:just|only|all|all of) ", "").Trim(), name);
         }

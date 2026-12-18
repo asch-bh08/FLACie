@@ -64,6 +64,13 @@ public static partial class DjControls
         if (string.IsNullOrWhiteSpace(text) || text.Length > 160) return null;
         var s = Plain(text);
 
+        // a private session (owner, 17 Dec, 2c4: "start playing it in a private session"): what plays is kept out of their listening history and
+        // what FLACie learns from it, until it is turned off (or six hours pass)
+        if (Is(s, @"(?:(?:end|stop|leave|turn off|switch off|come out of|get out of) (?:the |my |a )?private (?:session|mode|listening)|private (?:session|mode) off|(?:no more|stop) (?:playing |listening )?privately)", out _))
+            return new("private", "off", "Private session over: what you play counts again.");
+        if (Is(s, @"(?:(?:start|begin|turn on|switch on|go into|go in to|open|use) )?(?:a |the |my )?private (?:session|mode|listening)(?: on)?|(?:go|be) private|(?:play|listen|listen to (?:this|it)|play (?:this|it|them)) (?:in (?:a )?private(?: session| mode)?|privately)|in (?:a )?private (?:session|mode)|privately", out _))
+            return new("private", "on", "Private session on: nothing you play now goes into your history.");
+
         // the sleep timer
         if (Is(s, @"(?:turn|switch) (?:the )?sleep ?timer off|(?:turn off|cancel|stop|clear|remove|no|switch off) (?:the |my )?(?:sleep ?)?timer|(?:turn|switch) off the sleep ?timer|sleep ?timer off", out _)) return new("sleep", "off", "The sleep timer is off.");
         if (Is(s, $@"(?:(?:set|start|put on) )?(?:a |the |my )?(?:sleep ?)?timer (?:for|to|in|of) {Time}|(?:set )?(?:a )?{Time} (?:sleep )?timer|(?:stop|stop playing|stop {This}|stop the music|turn off|turn {This} off|switch off|go to sleep|sleep|pause) (?:in|after) {Time}", out var sl)

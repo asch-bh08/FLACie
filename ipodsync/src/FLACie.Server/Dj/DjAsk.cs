@@ -501,6 +501,8 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
         // lower case, no punctuation, every word kept (Normalise drops a trailing "again", the word that matters here)
         var said = Regex.Replace(Regex.Replace(DjAskRules.Uncensor(text ?? "").ToLowerInvariant().Replace("’", "'").Replace("'", ""), @"[^\p{L}\p{N}&\- ]+", " "), @"\s+", " ").Trim();
         said = Regex.Replace(said, @"^(?:hey |ok |okay )?(?:dj )?(?:please |can you |could you )*", "").Trim();
+        // the answer to "what should go in it?" or "what should I call it?" for a playlist asked for with nothing else (owner, 17 Dec, 2c7)
+        if (await MakingAnswerAsync(u, said, current, recent, ct, localHour) is { } making) { Contexts.For(u.Account).Asked(text ?? "", making.Say, now()); return making; }
         // a control ("stop in half an hour", "more bass", "show me the lyrics"), alone or mixed into a longer ask (DjMixed.cs)
         if (await MixedAsync(u, text ?? "", current, recent, ct, localHour) is { } mixed) { Contexts.For(u.Account).Asked(text ?? "", mixed.Say, now()); return mixed; }
         if (StationAsks.Read(text) is { } station && await StationAsync(u, station, current, recent, ct, localHour) is { } tuned) { Contexts.For(u.Account).Asked(text ?? "", tuned.Say, now()); return tuned; }
@@ -1221,11 +1223,52 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
         return new(DjAskDo.None, q, Intent: "Clarify") { Steps = [DjAskStep.Question(q)] };
     }
 
+    /// <summary>A playlist being made in questions (owner, 17 Dec, 2c7: "say create a playlist it asked what songs or what called or what vibe and i can say
+    /// none and name it blank"): [Songs] null while the songs are still being asked for.</summary>
+    sealed record Making(List<string>? Songs, DateTime At);
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, Making> making = new();
+    const string WhatGoesIn = "What should go in it? Say an artist, a mood or vibe, or your liked songs. Or say none and I'll leave it empty.";
+    const string WhatName = "And what should I call it? Or say none and I'll leave it unnamed.";
+    [GeneratedRegex(@"^(?:none|nothing|no|nope|nah|leave it|leave it empty|leave it blank|empty|blank|no name|dont mind|i dont mind|dont care|i dont care|anything|whatever|skip|skip it|nothing yet|none yet|not yet|no songs)$")] private static partial Regex NoneRx();
+
+    static bool BareName(string what) => Regex.IsMatch(what.Trim().ToLowerInvariant(), @"^(?:|a|an|the|one|new|a new|me a|me one|another|another one|playlist|for me)$");
+
+    DjAskAnswer AskWhatGoesIn(IDjAskUser u) { making[u.Account] = new(null, now()); return new(DjAskDo.None, WhatGoesIn, Intent: "Clarify") { Steps = [DjAskStep.Question(WhatGoesIn)] }; }
+
+    async Task<DjAskAnswer?> MakingAnswerAsync(IDjAskUser u, string said, string? current, IReadOnlyList<string> recent, CancellationToken ct, int? hour)
+    {
+        if (!making.TryGetValue(u.Account, out var m)) return null;
+        if (now() - m.At > TimeSpan.FromMinutes(2) || Regex.IsMatch(said, @"^(?:cancel|stop|forget it|never mind|nevermind)$")) { making.TryRemove(u.Account, out _); return Regex.IsMatch(said, "^(?:cancel|stop|forget it|never mind|nevermind)$") ? DjAskAnswer.Said("Okay, no playlist.", "Clarify") : null; }
+        var words = Regex.Replace(said, @"^(?:um |uh |er |erm |ok |okay |so |well |just |put |make it |call it |name it |id like |i want )+", "").Trim();
+        if (m.Songs is null)
+        {
+            List<string> songs;
+            if (NoneRx().IsMatch(words)) songs = [];
+            else if (Regex.IsMatch(Regex.Replace(words, @"^(?:my|all my|the) ", ""), @"^(?:liked|hearted|favou?rites?|favs?|faves?|like)(?: songs| ones| list)?$")) songs = u.Favourites.Where(Playable).Select(t => t.Path).Distinct().ToList();
+            else
+            {
+                DjAskAnswer found; gathering.Value = true;
+                try { found = await AnswerCoreAsync(u, "play " + words, current, recent, ct, hour); } finally { gathering.Value = false; }
+                songs = (found.Paths ?? found.AllSteps.FirstOrDefault(x => x.Do == DjAskDo.Play)?.Paths ?? []).ToList();
+                if (songs.Count == 0) { making[u.Account] = m with { At = now() }; var again = $"I couldn't find songs for {words}. Try an artist, a mood, or say none."; return new(DjAskDo.None, again, Intent: "Clarify") { Steps = [DjAskStep.Question(again)] }; }
+            }
+            making[u.Account] = new(songs, now());
+            return new(DjAskDo.None, WhatName, Intent: "Clarify") { Steps = [DjAskStep.Question(WhatName)] };
+        }
+        making.TryRemove(u.Account, out _);
+        var name = NoneRx().IsMatch(words) || BareName(words) ? "New playlist" : string.Join(' ', words.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(Capital));
+        var made = name; for (var i = 2; u.Playlists.Any(x => x.Name.Equals(made, StringComparison.OrdinalIgnoreCase)); i++) made = $"{name} {i}";
+        var list = m.Songs;
+        if (list.Count == 0) return new(DjAskDo.None, $"Done: {made} is ready, empty for now.", Intent: "CreatePlaylist") { Steps = [DjAskStep.Create(made, list)] };
+        return new(DjAskDo.None, $"I've made {made} with {(list.Count == 1 ? "1 song" : list.Count + " songs")}, and it's playing.", Intent: "CreatePlaylist") { Steps = [DjAskStep.Create(made, list), new(DjAskDo.Play, list, made)] };
+    }
+
     /// <summary>F12: "make a backroads playlist": filled the way "play some backroads music" would be, named Backroads, played, then a rename offered.</summary>
     async Task<DjAskAnswer> MakePlaylistAsync(IDjAskUser u, string what, Track? cur, IReadOnlyList<string> recent, CancellationToken ct, string text)
     {
+        // "create a playlist" and nothing more: ask what goes in it and what it's called (owner, 17 Dec, 2c7)
+        if (BareName(what)) return AskWhatGoesIn(u);
         var name = string.Join(' ', what.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(Capital));
-        if (name.Length == 0) return DjAskAnswer.Said(DidntCatch);
         var ask = DjAskRules.Parse($"play some {Regex.Replace(what, @"\s+(?:songs|music|tunes|tracks)$", "")} music") ?? new(AskIntent.Mood, what);
         var fill = ask.Intent is AskIntent.Mood or AskIntent.Situation ? (await RunAsync(u, ask, cur, recent, ct, text)).Paths ?? [] : [];
         if (fill.Count == 0) fill = Picks(u, cur, recent, 30).Where(Playable).Select(t => t.Path).ToList();

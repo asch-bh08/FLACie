@@ -17,8 +17,17 @@ enum class OfflineQuality(val kbps: Int, val label: String, val says: String) {
     /** "about 1 MB a song", for a song of four minutes; the original's depends on the file. */
     val size: String get() = if (kbps == 0) "often 25 to 40 MB a song" else "about ${Math.round(bytes(kbps, 240_000L) / 1e6)} MB a song"
 
+    /** 2e2 (owner, 18 Dec: "List the tech specs"): what the copy is, the line under each step of the quality menu. Opus from Jellyfin is always 48 kHz. */
+    val specs: String get() = if (kbps == 0) "The server's own file, as it is (FLAC, MP3) · $size" else "Opus $kbps kbps · 48 kHz stereo · $size"
+
     companion object {
         fun of(kbps: Int): OfflineQuality = entries.firstOrNull { it.kbps == kbps } ?: ORIGINAL
+
+        /** 2e1: what a download starts at: the pick made when it was saved, else ([want] -1: none asked) the last pick. */
+        fun startAt(want: Int, last: Int): Int = if (want >= 0) want else last
+
+        /** 2e1, "ask every time you download and remember the last pick": every step, in order, the last pick chosen. */
+        fun ask(last: Int): List<Pair<OfflineQuality, Boolean>> { val l = of(last); return entries.map { it to (it == l) } }
 
         fun bytes(kbps: Int, durationMs: Long): Long = durationMs * kbps / 8
 

@@ -646,7 +646,7 @@ fun Sheet(
         val accent = colours.accent()
         val djLook = Looks.on("popups")
         // a short list of choices, one of them picked (speed, sleep, sort...): the DJ panel's chips instead of rows (the "popups" look)
-        val chips = djLook && s.body == null && s.art == null && s.items.size in 2..8 && s.items.any { it.selected } &&
+        val chips = djLook && !s.rows && s.body == null && s.art == null && s.items.size in 2..8 && s.items.any { it.selected } &&
             s.items.all { !it.tile && it.art == null && it.group == null && it.label.length <= 18 }
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)), contentAlignment = Alignment.BottomCenter) {
             val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
@@ -723,7 +723,11 @@ fun Sheet(
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
                             GlyphIcon(item.glyph, Modifier.size(24.dp), if (on) accent else colours.ink)
-                            Body(item.label, Modifier.weight(1f), color = if (on) accent else colours.ink, weight = if (on || djLook) FontWeight.Bold else FontWeight.Medium, maxLines = 3)
+                            // a sheet of choices in rows ([SheetSpec.rows]: download quality) shows each one's line under it, wrapped, never sliding (2e2)
+                            if (s.rows && !item.detail.isNullOrEmpty()) Column(Modifier.weight(1f)) {
+                                Body(item.label, color = if (on) accent else colours.ink, weight = if (on || djLook) FontWeight.Bold else FontWeight.Medium, maxLines = 3)
+                                Small(item.detail, color = colours.dim, maxLines = 3)
+                            } else Body(item.label, Modifier.weight(1f), color = if (on) accent else colours.ink, weight = if (on || djLook) FontWeight.Bold else FontWeight.Medium, maxLines = 3)
                             if (on) GlyphIcon(Glyph.CHECK, Modifier.size(20.dp), accent)
                         }
                     }

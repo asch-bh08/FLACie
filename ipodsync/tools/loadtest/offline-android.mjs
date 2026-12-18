@@ -73,7 +73,12 @@ tapNode(row); await sleep(1500); snapAt('2-choices');
 tapNav('Library'); await sleep(1800);
 { const u = await dumpSure(); const chip = find(u, /^Songs$/); if (chip) { tapNode(chip); await sleep(2500); } }
 { const u = await dumpSure(); const more = u.find((x) => /^More/.test(x.desc || '') && x.cy > 1100 && x.cy < 1900); check('a song has a More', !!more); if (more) tapNode(more); await sleep(1500); }
-{ const s = await scrollTo(/^Save offline/); check('Save offline', !!s); if (s) tapNode(s); await sleep(6000); }
+{ const s = await scrollTo(/^Save offline/); check('Save offline', !!s); if (s) tapNode(s); await sleep(1500); }
+// 2e1 (owner, 18 Dec: "it should ask every time you download and remember the last pick"): it asks, Space saver (picked in Settings) is the one ticked
+{ const u = await dumpSure(); snapAt('3b-asks');
+  const last = u.filter((x) => /Picked last time/.test(label(x)));
+  check('saving asks which quality, the last pick marked', has(u, 'Save it in which quality?') && last.length === 1 && (/^Space saver/.test(label(last[0])) || u.some((x) => label(x) === 'Space saver' && Math.abs(x.cy - last[0].cy) < 90)), last.map(label).join(' | '));
+  const c = u.find((x) => label(x) === 'Space saver'); if (c) tapNode(c); await sleep(6000); }
 const files = sh(`ls -l /sdcard/Android/data/${PKG}/files/offline`, { quiet: true }) || '';
 console.log('FLACieDiag files: ' + files.replace(/\s+/g, ' '));
 const size = Math.max(0, ...files.split('\n').map((l) => Number(l.trim().split(/\s+/)[4]) || 0));

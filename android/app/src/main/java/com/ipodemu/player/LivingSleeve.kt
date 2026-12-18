@@ -1597,7 +1597,7 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
                 if (t.source == com.ipodemu.library.TrackSource.JELLYFIN) {
                     // "Save offline", not "Download" (item 25, owner 30 Nov: Download already means fetching a song for the library)
                     if (off == null) add(MoreRow("Save offline", { GlyphIcon(Glyph.DOWNLOADED, Modifier.size(24.dp), it) }, null, false, close {
-                        val n = app.offline.enqueue(listOf(t), com.ipodemu.library.offline.OfflineReason.MANUAL); app.ui.say(if (n > 0) "Saving “${t.title}” offline" else "Already offline")
+                        askQuality(app, nav, 1) { k -> val n = app.offline.enqueue(listOf(t), com.ipodemu.library.offline.OfflineReason.MANUAL, want = k); app.ui.say(if (n > 0) "Saving “${t.title}” offline" else "Already offline") }
                     }))
                     else {
                         val failed = off.state == com.ipodemu.library.offline.OfflineState.FAILED

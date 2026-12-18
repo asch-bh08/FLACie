@@ -84,8 +84,8 @@ fun OfflineScreen(nav: PlayerNav) {
                         val quality = com.ipodemu.library.offline.OfflineQuality.of(prefs.offlineKbps)
                         OfflineRow("Download quality", value = quality.label) {
                             nav.sheet = SheetSpec("Download quality", "For songs saved from now on. Songs already on the phone stay as they are, even if the file on your server changes.",
-                                com.ipodemu.library.offline.OfflineQuality.entries.map { q -> SheetItem(q.label, if (q == quality) Glyph.CHECK else Glyph.DOWNLOAD, selected = q == quality, detail = "${q.says}, ${q.size}") {
-                                    prefs.offlineKbps = q.kbps; tick++; app.offlineSyncSoon() } })
+                                com.ipodemu.library.offline.OfflineQuality.entries.map { q -> SheetItem(q.label, Glyph.DOWNLOAD, selected = q == quality, detail = q.specs) {
+                                    prefs.offlineKbps = q.kbps; tick++; app.offlineSyncSoon() } }, rows = true)
                         }
                         OfflineRow("Keep liked songs offline", toggle = prefs.offlineAutoFavorites) { prefs.offlineAutoFavorites = !prefs.offlineAutoFavorites; tick++; app.offlineSyncSoon() }
                         FavouritesReadyLine()
@@ -339,9 +339,9 @@ fun KeepOfflineChip(tracks: List<Track>, nav: PlayerNav, listId: String?, title:
     if (st.kind == KeepStatus.Kind.UNAVAILABLE) return
     val kept = listId != null && m.isKept(listId)
     val reason = if (listId != null) OfflineReason.PLAYLIST else OfflineReason.MANUAL
-    fun start() {
+    fun start() = askQuality(app, nav, tracks.size) { k ->
         if (listId != null) m.setKept(listId, true)
-        val n = m.keep(tracks, reason)
+        val n = m.keep(tracks, reason, want = k)
         app.ui.say(if (n > 0) "Saving ${OfflineMath.songs(n)} offline" + (if (listId != null) ". New songs added to “$title” are saved too" else "") else "Already offline")
         if (listId != null) app.offlineSyncSoon()
     }
@@ -413,4 +413,17 @@ fun FavouritesReadyLine() {
         Small(com.ipodemu.library.offline.AutoDownloadPlan.readyLine(r) + if (!app.prefs.offlineAutoFavorites && r.ready < r.total) ". Switch this on to keep them all." else "",
             color = if (r.total > 0 && r.ready >= r.total) sc.accent else sc.onBgDim, maxLines = 3)
     }
+}
+
+/**
+ * 2e1 (owner, 18 Dec: "it should ask every time you download and remember the last pick"): which quality, every time songs are saved offline, the last
+ * pick chosen. The pick is remembered for the next ask and is what liked songs and kept playlists download at. [then] gets the kbps (0: the original).
+ */
+fun askQuality(app: com.ipodemu.App, nav: PlayerNav, count: Int, then: (Int) -> Unit) {
+    val ask = com.ipodemu.library.offline.OfflineQuality.ask(app.prefs.offlineKbps)
+    nav.sheet = SheetSpec(if (count == 1) "Save it in which quality?" else "Save ${com.ipodemu.library.offline.OfflineMath.songs(count)} in which quality?",
+        "Ticked: what you picked last time. Songs already on the phone stay as they are.",
+        ask.map { (q, last) -> SheetItem(q.label, Glyph.DOWNLOAD, selected = last, detail = (if (last) "Picked last time · " else "") + q.specs) {
+            app.prefs.offlineKbps = q.kbps; then(q.kbps)
+        } }, rows = true)
 }

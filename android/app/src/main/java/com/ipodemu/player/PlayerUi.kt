@@ -195,7 +195,9 @@ class SheetSpec(val title: String, val subtitle: String?, val items: List<SheetI
     /** the title's icon in the "popups" look (the web's DJ pop-up has its headset beside "DJ") */
     val icon: Glyph? = null,
     /** a panel of its own controls instead of rows (the DJ panel): drawn under the title in the sheet's colours */
-    val body: (@androidx.compose.runtime.Composable androidx.compose.foundation.layout.ColumnScope.(SheetColours) -> Unit)? = null) {
+    val body: (@androidx.compose.runtime.Composable androidx.compose.foundation.layout.ColumnScope.(SheetColours) -> Unit)? = null,
+    /** rows even for a short list of choices: each one's line under it matters (download quality: how big a song comes), and seven don't fit one bar */
+    val rows: Boolean = false) {
     /** Whose cover colours the sheet: its own song's, and the same for a menu opened from it; none: the song playing (owner, 15 Dec, 1o1). */
     var colourOf: String? = art?.takeIf { it.isNotEmpty() }
 }
@@ -805,7 +807,7 @@ fun openTrackSheet(app: App, nav: PlayerNav, t: Track, extra: List<SheetItem> = 
     if (t.isMusic) items += SheetItem("Share", Glyph.SHARE, group = G.SHARE_AND_SAVE) { shareTrack(app, t) }
     if (t.source == com.ipodemu.library.TrackSource.JELLYFIN) {
         val off = app.offline.entry(t.path)
-        if (off == null) items += SheetItem("Save offline", Glyph.DOWNLOADED, group = G.SHARE_AND_SAVE, detail = "Keep a copy on this phone, to play with no signal") { val n = app.offline.enqueue(listOf(t), com.ipodemu.library.offline.OfflineReason.MANUAL); app.ui.say(if (n > 0) "Saving “${t.title}” offline" else "Already offline") }
+        if (off == null) items += SheetItem("Save offline", Glyph.DOWNLOADED, group = G.SHARE_AND_SAVE, detail = "Keep a copy on this phone, to play with no signal") { askQuality(app, nav, 1) { k -> val n = app.offline.enqueue(listOf(t), com.ipodemu.library.offline.OfflineReason.MANUAL, want = k); app.ui.say(if (n > 0) "Saving “${t.title}” offline" else "Already offline") } }
         else items += SheetItem(when (off.state) { com.ipodemu.library.offline.OfflineState.DONE -> "Remove from offline"; com.ipodemu.library.offline.OfflineState.FAILED -> "Save again"; else -> "Stop saving" }, if (off.state == com.ipodemu.library.offline.OfflineState.FAILED) Glyph.DOWN else Glyph.CLOSE, group = G.SHARE_AND_SAVE) {
             if (off.state == com.ipodemu.library.offline.OfflineState.FAILED) app.offline.enqueue(listOf(t), com.ipodemu.library.offline.OfflineReason.MANUAL) else app.offline.remove(t.path)
         }
@@ -1824,8 +1826,8 @@ private fun SelectBar(songs: List<Track>, nav: PlayerNav, modifier: Modifier, al
             // songs from the server are kept on the phone for listening without signal; the others are already on it
             DesignChip(PickSet.downloadLabel(songs.size), false, {
                 if (songs.isEmpty()) return@DesignChip
-                val k = app.offline.keep(songs, com.ipodemu.library.offline.OfflineReason.MANUAL)
-                app.ui.say(if (k > 0) PickSet.summary(k, 0) else "Already on this phone, or not downloadable", warn = k == 0); done()
+                askQuality(app, nav, songs.size) { k -> val n = app.offline.keep(songs, com.ipodemu.library.offline.OfflineReason.MANUAL, want = k)
+                app.ui.say(if (n > 0) PickSet.summary(n, 0) else "Already on this phone, or not downloadable", warn = n == 0); done() }
             }, icon = Glyph.DOWNLOADED)
             DesignChip("Play next", false, { if (songs.isNotEmpty()) { songs.asReversed().forEach { app.player.addNext(it) }; app.ui.say("${n(songs.size)} play next"); done() } })
             DesignChip("Add to queue", false, { if (songs.isNotEmpty()) { songs.forEach { app.player.addToQueue(it) }; app.ui.say("Added ${n(songs.size)} to the queue"); done() } })
@@ -2334,7 +2336,7 @@ private fun DetailFullPage(
             nav.sheet = downloadOptions(app, nav, tracks, listId, title)
         })
         else if (kind == DetailKind.ALBUM && canKeep) add(PageAction("Save offline", Glyph.DOWNLOADED) {
-            val n = app.offline.keep(tracks, com.ipodemu.library.offline.OfflineReason.MANUAL); app.ui.say(if (n > 0) "Saving ${com.ipodemu.library.offline.OfflineMath.songs(n)} offline" else "Already offline")
+            askQuality(app, nav, tracks.size) { k -> val n = app.offline.keep(tracks, com.ipodemu.library.offline.OfflineReason.MANUAL, want = k); app.ui.say(if (n > 0) "Saving ${com.ipodemu.library.offline.OfflineMath.songs(n)} offline" else "Already offline") }
         })
         // its own page, so it is plain you are editing (owner, 26 Nov)
         if (kind == DetailKind.USER && userId != null) add(PageAction("Edit", Glyph.PENCIL) { nav.push(Screen.EditPlaylist(userId)) })
@@ -2673,10 +2675,10 @@ internal fun downloadOptions(app: App, nav: PlayerNav, tracks: List<Track>, list
     val st = m.keepStatus(tracks)
     return SheetSpec("Download “$title”", st.label, listOfNotNull(
         if (!kept) SheetItem("Keep it on this phone (new songs too)", Glyph.DOWNLOADED) {
-            m.setKept(listId, true); val n = m.keep(tracks, com.ipodemu.library.offline.OfflineReason.PLAYLIST)
-            app.ui.say(if (n > 0) "Saving ${com.ipodemu.library.offline.OfflineMath.songs(n)}. New songs added to “$title” are saved too" else "Already on this phone"); app.offlineSyncSoon()
+            askQuality(app, nav, tracks.size) { k -> m.setKept(listId, true); val n = m.keep(tracks, com.ipodemu.library.offline.OfflineReason.PLAYLIST, want = k)
+            app.ui.say(if (n > 0) "Saving ${com.ipodemu.library.offline.OfflineMath.songs(n)}. New songs added to “$title” are saved too" else "Already on this phone"); app.offlineSyncSoon() }
         } else SheetItem("Stop following it (keep what's saved)", Glyph.CHECK) { m.setKept(listId, false); app.ui.say("New songs in “$title” won't be saved") },
-        SheetItem("Save these songs once", Glyph.DOWN) { val n = m.keep(tracks, com.ipodemu.library.offline.OfflineReason.MANUAL); app.ui.say(if (n > 0) "Saving ${com.ipodemu.library.offline.OfflineMath.songs(n)}" else "Already on this phone") },
+        SheetItem("Save these songs once", Glyph.DOWN) { askQuality(app, nav, tracks.size) { k -> val n = m.keep(tracks, com.ipodemu.library.offline.OfflineReason.MANUAL, want = k); app.ui.say(if (n > 0) "Saving ${com.ipodemu.library.offline.OfflineMath.songs(n)}" else "Already on this phone") } },
         SheetItem("Remove them from this phone", Glyph.CLOSE) { m.setKept(listId, false); tracks.forEach { m.remove(it.path) }; app.ui.say("Removed from this phone") },
         if (app.ui.isAdmin) SheetItem("Downloads and storage", Glyph.GEAR) { nav.push(Screen.Downloads) } else null,   // admins only (0v)
     ))
@@ -3541,11 +3543,13 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
         picks?.let { p ->
             SearchSelectBar(p.count, p.allOf(allIds), Modifier.align(Alignment.BottomCenter), onCancel = { picks = null }, onAll = { picks = p.selectAllOrNone(allIds) }) {
                 val split = PickSet.split(p.asList()) { tracksById[it] }
-                val kept = if (split.keep.isEmpty()) 0 else app.offline.keep(split.keep, com.ipodemu.library.offline.OfflineReason.MANUAL)
+                val go = { k: Int -> val kept = if (split.keep.isEmpty()) 0 else app.offline.keep(split.keep, com.ipodemu.library.offline.OfflineReason.MANUAL, want = k)
                 var asked = 0
                 for (id in split.fetch) webById[id]?.let { s -> app.library.requestDownload(s.artist, s.title, s.album, s.durationMs, artUrl = s.artUrl); asked++ }
                 app.ui.say(if (kept + asked > 0) PickSet.summary(kept, asked) else "Already on this phone", warn = kept + asked == 0)
-                picks = null
+                picks = null }
+                // songs saved to the phone ask which quality (2e1); fetching the rest for the library has none to pick
+                if (split.keep.isEmpty()) go(-1) else askQuality(app, nav, split.keep.size, go)
             }
         }
         }
@@ -4700,7 +4704,7 @@ private fun EditPlaylistScreen(id: String, nav: PlayerNav, snap: PlayerSnap) {
                             else if (rowH > 0f && dragDy < -rowH / 2 && cur > 0) { order = order.toMutableList().apply { add(cur - 1, removeAt(cur)) }; dragDy += rowH }
                         }
                     },
-                        onDownload = { app.offline.enqueue(listOf(t), com.ipodemu.library.offline.OfflineReason.MANUAL) },
+                        onDownload = { askQuality(app, nav, 1) { k -> app.offline.enqueue(listOf(t), com.ipodemu.library.offline.OfflineReason.MANUAL, want = k) } },
                         onRemove = { val a = playlistIndexOf(app, id, t)
                             if (a >= 0 && ud.removeLater(id, a) != null) app.ui.say("Removed “${t.title}” from ${pl.name}", "Undo") { ud.cancelRemoval() } })
                 }

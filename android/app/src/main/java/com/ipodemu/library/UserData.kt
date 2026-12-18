@@ -17,7 +17,9 @@ fun removalIndex(paths: List<String>, index: Int, path: String): Int = if (paths
 /** [mtime] = last edit (newest wins when two devices' copies are merged); [jfId] = the mirrored Jellyfin playlist. */
 /** [pub]: open to everyone on the server, [with]: the Jellyfin user ids it is shared with (owner, 17 Dec, 1y5/2d1); playlists from before are public. */
 class UserPlaylist(val id: String, var name: String, val paths: MutableList<String>, var mtime: Long = System.currentTimeMillis(), var jfId: String? = null,
-                   var pub: Boolean = true, var with: List<String> = emptyList())
+                   var pub: Boolean = true, var with: List<String> = emptyList(),
+                   /** someone else's playlist from Jellyfin (shared with you, or public): played here, never changed or deleted on the server */
+                   var theirs: Boolean = false)
 
 /** Favourites, hand-made playlists and play history. Persisted as JSON; [rev] lets Compose observe changes. */
 class UserData(dir: File) {
@@ -227,7 +229,8 @@ class UserData(dir: File) {
     fun deletePlaylist(id: String) {
         commitPending()
         playlists.firstOrNull { it.id == id }?.let { backUp(it) }
-        playlists.firstOrNull { it.id == id }?.jfId?.let { deletedPlaylistJf.add(it) }
+        // someone else's is only hidden here: its id stays a tombstone so the server's list doesn't bring it back, and no delete goes to Jellyfin
+        playlists.firstOrNull { it.id == id }?.takeIf { !it.theirs }?.jfId?.let { deletedPlaylistJf.add(it) }
         playlists.removeAll { it.id == id }; deletedPlaylists.add(id); changed()
     }
 
@@ -279,7 +282,7 @@ class UserData(dir: File) {
         // a playlist deleted on another device (FLACie Web only drops it from the profile): its Jellyfin copy is deleted from here, or the server's list would bring it back
         for (id in deleted) if (id !in deletedPlaylists) {
             playlists.firstOrNull { it.id == id }?.let { backUp(it) }
-            PlaylistMerge.jellyfinIdOfDeleted(id, playlists.firstOrNull { it.id == id })?.let { deletedPlaylistJf.add(it) }
+            PlaylistMerge.jellyfinIdOfDeleted(id, playlists.firstOrNull { it.id == id })?.takeIf { jf -> playlists.none { it.jfId == jf && it.theirs } }?.let { deletedPlaylistJf.add(it) }
             deletedPlaylists.add(id); playlists.removeAll { it.id == id }
         }
         for (r in lists) {
@@ -298,8 +301,8 @@ class UserData(dir: File) {
     /** The account's own Jellyfin playlists (see AccountSync.pullJellyfinPlaylists): new ones are added, and ones not edited here
      * since the last sync take the server's name and tracks; ones deleted on the server go, unless edited here since. */
     /** A playlist deleted here whose Jellyfin copy is still to delete is never brought back by it (owner, 2 Nov: the TEST-* playlists kept returning). */
-    fun mergeJellyfin(server: List<ServerList>, syncedAt: Long) {
-        PlaylistMerge.fromJellyfin(playlists, server, syncedAt, deletedPlaylists, synchronized(deletedPlaylistJf) { deletedPlaylistJf.toSet() }, meta)
+    fun mergeJellyfin(server: List<ServerList>, syncedAt: Long, theirs: Set<String> = emptySet()) {
+        PlaylistMerge.fromJellyfin(playlists, server, syncedAt, deletedPlaylists, synchronized(deletedPlaylistJf) { deletedPlaylistJf.toSet() }, meta, theirs)
         changed(sync = false)
     }
     /**
@@ -351,7 +354,7 @@ class UserData(dir: File) {
                     val paths = ArrayList<String>()
                     p.getJSONArray("p").let { pa -> for (j in 0 until pa.length()) paths.add(pa.getString(j)) }
                     playlists.add(UserPlaylist(p.getString("id"), p.getString("n"), paths, p.optLong("m", 0L), p.optString("jf").ifBlank { null },
-                        p.optBoolean("pub", true), p.optJSONArray("with")?.let { w -> List(w.length()) { w.getString(it) } } ?: emptyList()))
+                        p.optBoolean("pub", true), p.optJSONArray("with")?.let { w -> List(w.length()) { w.getString(it) } } ?: emptyList(), p.optBoolean("theirs", false)))
                 }
             }
         } catch (_: Exception) {}
@@ -379,7 +382,7 @@ class UserData(dir: File) {
                     o.put("dl", JSONArray().also { a -> downloads.toList().forEach { d -> a.put(JSONObject().put("a", d.artist).put("t", d.title).put("al", d.album).put("p", d.path).put("w", d.time).put("s", d.source)) } })
                     o.put("plays", JSONObject().also { p -> plays.toMap().forEach { (k, v) -> p.put(k, v) } })
                     o.put("playlog", JSONArray().also { a -> synchronized(playLog) { playLog.toList() }.forEach { r -> a.put(JSONArray().put(r.key).put(r.heard).put(r.length).put(r.at)) } })
-                    o.put("lists", JSONArray().also { a -> playlists.forEach { a.put(JSONObject().put("id", it.id).put("n", it.name).put("p", JSONArray(it.paths.toList())).put("m", it.mtime).put("jf", it.jfId ?: "").put("pub", it.pub).put("with", JSONArray(it.with))) } })
+                    o.put("lists", JSONArray().also { a -> playlists.forEach { a.put(JSONObject().put("id", it.id).put("n", it.name).put("p", JSONArray(it.paths.toList())).put("m", it.mtime).put("jf", it.jfId ?: "").put("pub", it.pub).put("with", JSONArray(it.with)).put("theirs", it.theirs)) } })
                     o.put("meta", JSONObject().also { m -> meta.toMap().forEach { (k, v) -> m.put(k, JSONArray().put(v.first).put(v.second)) } })
                     o.put("deleted", JSONArray(deletedPlaylists.toList()))
                     o.put("deljf", JSONArray(deletedPlaylistJf.toList()))

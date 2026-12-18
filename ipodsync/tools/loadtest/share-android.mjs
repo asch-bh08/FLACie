@@ -33,6 +33,8 @@ async function main() {
   const profile = { services: { flacieweb: { url: `http://10.0.2.2:${WEB}` } }, playlists: [{ id: 'u-road', n: 'Road trip', m: Date.now(), jf: null, pub: false,
     tracks: two.map((x) => ({ p: `http://10.0.2.2:${PORT}/Audio/${x.Id}/stream?static=true`, t: x.Name, a: (x.Artists ?? [x.AlbumArtist])[0] })) }] };
   await fetch(`${MOCK}/DisplayPreferences/ipodplayer?userId=x&client=ipodplayer`, { method: 'POST', headers: { 'content-type': 'application/json', 'X-Emby-Token': 'mock-token' }, body: JSON.stringify({ CustomPrefs: { 'ipodplayer.profile': JSON.stringify(profile) }, Client: 'ipodplayer' }) });
+  // a playlist Dad made and shared with the tester, already in Jellyfin when the phone first syncs (1y5 gap)
+  const dadId = (await (await fetch(`${MOCK}/__theirs?name=${encodeURIComponent("Dad's mix")}`)).json()).id;
 
   // 2. Kokoro's stand-in: every line is the same real clip, made as slowly as the real one
   const clip = fs.readFileSync(path.join(here, 'dj-voice-sample.mp3'));
@@ -105,6 +107,22 @@ async function main() {
   const prof = await until(async () => { const r = await (await fetch(`${MOCK}/DisplayPreferences/ipodplayer?userId=u1&client=ipodplayer`, { headers: { 'X-Emby-Token': 'mock-token' } })).json();
     const pl = JSON.parse(r.CustomPrefs?.['ipodplayer.profile'] ?? '{}').playlists?.find((x) => x.n === 'Road trip'); return pl && pl.pub === true && (pl.with ?? []).includes('u2') ? pl : null; }, 60000);
   check('the account keeps it (the web shows the same)', !!prof);
+
+  // 4. Dad's playlist shared with you (1y5 gap, 18 Dec): it plays here, and nothing the phone does changes or deletes it in Jellyfin
+  const dadList = async () => (await (await fetch(`${MOCK}/__playlists`)).json()).find((x) => x.Id === dadId);
+  check("Dad's shared playlist is in Library", await tapWord(/^Library$/) && await tapWord(/^Dad's mix$/)); await sleep(2500); step('4-dads');
+  check('the syncs so far sent nothing to it', (await dadList())?.writes === 0, JSON.stringify(await dadList()));
+  // Delete playlist is on the playlist's Edit page (More → Edit), lower down
+  let del = false;
+  if (await tapWord(/^More$/) && (await sleep(1200), await tapWord(/^Edit$/))) { await sleep(2000);
+    for (let k = 0; k < 8 && !del; k++) { const d = (dump() ?? []).find((y) => label(y) === 'Delete playlist' && y.cy < 2250); if (d) { tapNode(d); del = true; } else { sh('input swipe 540 1900 540 1000 400', { quiet: true }); await sleep(900); } } }
+  check('Delete takes it off this phone', del && (await sleep(1200), await tapWord(/^Delete$/)));
+  const gone = await until(async () => { const r = await (await fetch(`${MOCK}/DisplayPreferences/ipodplayer?userId=u1&client=ipodplayer`, { headers: { 'X-Emby-Token': 'mock-token' } })).json();
+    return (JSON.parse(r.CustomPrefs?.['ipodplayer.profile'] ?? '{}').deleted ?? []).includes('jf' + dadId); }, 120000);
+  check('a sync went by after the delete', !!gone);
+  await sleep(3000);
+  const after = await dadList(), dels = await (await fetch(`${MOCK}/__listdeletes`)).json();
+  check("Dad's playlist is still in Jellyfin, untouched", !!after && after.writes === 0 && !dels.includes(dadId), JSON.stringify({ after, dels }));
 
   const failed = results.filter((x) => !x).length; console.log(`share: ${results.length - failed} passed, ${failed} failed`);
   stopAll(); process.exit(failed ? 1 : 0);

@@ -480,10 +480,15 @@ class AccountSync(private val app: App) {
         for (tr in app.library.jellyfinTracks) jfIdRe.find(tr.path)?.let { byId[it.groupValues[1]] = tr }
         val streamBase = prefs.jellyfinUrl.ifBlank { base }.trimEnd('/')
         val out = ArrayList<Triple<String, String, List<Pair<String, Pair<String, String>>>>>()
+        val theirs = HashSet<String>()
         for (i in 0 until arr.length()) {
             val pl = arr.getJSONObject(i)
             if (pl.optString("MediaType").let { it.isNotEmpty() && it != "Audio" }) continue
             val id = pl.getString("Id")
+            // whose it is (1y5 gap, 18 Dec): someone else's shared or public playlist is played here, never changed on the server
+            val (pc, pt) = http("GET", "$base/Playlists/$id", token, null)
+            val (uc, ut) = if (pc in 200..299) http("GET", "$base/Playlists/$id/Users/$uid", token, null) else 0 to ""
+            if (!PlaylistMerge.ownedByMe(pc, pt, uc, ut, uid)) theirs += id
             val (ic, it2) = http("GET", "$base/Playlists/$id/Items?userId=$uid", token, null)
             if (ic !in 200..299) continue
             val items = JSONObject(it2).optJSONArray("Items") ?: JSONArray()
@@ -495,7 +500,7 @@ class AccountSync(private val app: App) {
             out += Triple(id, pl.optString("Name").ifBlank { "Playlist" }, tracks)
         }
         val since = prefs.accountSyncedAt
-        kotlinx.coroutines.withContext(Dispatchers.Main) { app.userData.mergeJellyfin(out, since) }
+        kotlinx.coroutines.withContext(Dispatchers.Main) { app.userData.mergeJellyfin(out, since, theirs) }
     }
 
     /** The people a playlist is shared with, as Jellyfin takes them: they can play it, not change it. */
@@ -515,6 +520,8 @@ class AccountSync(private val app: App) {
         val snapshot = synchronized(ud) { ud.playlists.map { Triple(it, it.name, it.paths.toList()) } }
         var mirrored = 0
         for ((pl, name, paths) in snapshot) {
+            // someone else's playlist: its songs, name and sharing are theirs to change (Jellyfin refuses most of it anyway)
+            if (pl.theirs) continue
             // a song the playlist lists twice is in the Jellyfin copy twice: an imported playlist is exactly its source (owner, 7 Nov)
             val ids = paths.mapNotNull { jellyfinIdFor(it) }
             try {

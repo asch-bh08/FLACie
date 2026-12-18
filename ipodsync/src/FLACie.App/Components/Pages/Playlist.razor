@@ -75,7 +75,7 @@ else
                 if (p.Entries.Count > 1) pageAfter.Add(new("check", "Remove duplicates", () => Dedupe(p)));
                 pageAfter.Add(new("x", "Delete playlist", () => Delete(p), Danger: true, Ask: $"Delete “{p.Name}”?"));
             }
-            <PageButtons Songs="tracks" Context="@p.Name" ContextId="@DjSwitches.KeyOf(p)" RadioFrom="@(tracks.FirstOrDefault()?.Artist ?? "")"
+            <PageButtons SaveWord="Save whole playlist" Songs="tracks" Context="@p.Name" ContextId="@DjSwitches.KeyOf(p)" RadioFrom="@(tracks.FirstOrDefault()?.Artist ?? "")"
                          Have="tracks.Count" Of="tracks.Count + pbMissing.Count" NotInto="@p.Id"
                          OnDownload="@(pbMissing.Count > 0 && Downloads.MayBulk(Session) && Session.Services.Any ? () => { Get(pbMissing); return Task.CompletedTask; } : null)"
                          Items="pageItems" After="pageAfter" OnShare="() => { sharing = true; return Task.CompletedTask; }" />

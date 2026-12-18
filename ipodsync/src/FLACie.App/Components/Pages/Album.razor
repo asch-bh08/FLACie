@@ -23,7 +23,7 @@ else
             <h1 class="k-title">@Title(g.Name)</h1>
             <p class="detail-artist"><a href="/artist/@Uri.EscapeDataString(head.AlbumArtist)">@head.AlbumArtist</a></p>
             <p class="detail-facts">@Facts(g.Tracks, head.Year, rows.Count + waiting.Count)</p>
-            <PageButtons Songs="g.Tracks" Context="@g.Name" RadioFrom="@head.AlbumArtist" Have="rows.Count" Of="rows.Count + waiting.Count"
+            <PageButtons SaveWord="Save album" Songs="g.Tracks" Context="@g.Name" RadioFrom="@head.AlbumArtist" Have="rows.Count" Of="rows.Count + waiting.Count"
                          OnDownload="@(missing > 0 && Downloads.Ready(Session) ? () => { FetchAll(waiting); return Task.CompletedTask; } : null)"
                          After="@([new("-", "-", () => Task.CompletedTask), new("artists", $"Go to {head.AlbumArtist}", () => { Nav.NavigateTo("/artist/" + Uri.EscapeDataString(head.AlbumArtist)); return Task.CompletedTask; })])" />
         </div>

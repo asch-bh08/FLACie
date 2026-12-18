@@ -29,7 +29,7 @@
                 <div><dt>Hi-Res</dt><dd>@tracks.Count(t => QuickFormats.Of(t) == "HI-RES")</dd></div>
             </dl>
         }
-        <PageButtons Songs="tracks" Context="Recently played" RadioFrom="@(tracks.FirstOrDefault()?.Artist ?? "")" Have="tracks.Count" Of="tracks.Count" />
+        <PageButtons SaveWord="Save these songs" Songs="tracks" Context="Recently played" RadioFrom="@(tracks.FirstOrDefault()?.Artist ?? "")" Have="tracks.Count" Of="tracks.Count" />
     </div>
 </header>
 <div class="pl-main">

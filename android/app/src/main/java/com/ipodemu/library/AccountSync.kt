@@ -331,7 +331,7 @@ class AccountSync(private val app: App) {
         val lists = JSONArray()
         synchronized(ud) {
             ud.playlists.forEach { pl ->
-                lists.put(JSONObject().put("id", pl.id).put("n", pl.name).put("m", pl.mtime).put("jf", pl.jfId ?: JSONObject.NULL)
+                lists.put(JSONObject().put("id", pl.id).put("n", pl.name).put("m", pl.mtime).put("jf", pl.jfId ?: JSONObject.NULL).put("pub", pl.pub).put("with", JSONArray(pl.with))
                     .put("tracks", JSONArray().also { a -> pl.paths.forEach { a.put(meta(it)) } }))
             }
         }
@@ -402,7 +402,9 @@ class AccountSync(private val app: App) {
             val o = pls.getJSONObject(i)
             val tr = o.optJSONArray("tracks") ?: JSONArray()
             RemotePlaylist(o.getString("id"), o.optString("n"), o.optLong("m"), if (o.isNull("jf")) null else o.optString("jf").ifBlank { null },
-                List(tr.length()) { j -> tr.getJSONObject(j).let { Triple(it.optString("p"), it.optString("t"), it.optString("a")) } })
+                List(tr.length()) { j -> tr.getJSONObject(j).let { Triple(it.optString("p"), it.optString("t"), it.optString("a")) } },
+                // no "pub": a playlist from before per-person playlists, public as the owner asked
+                o.optBoolean("pub", true), o.optJSONArray("with")?.let { w -> List(w.length()) { w.getString(it) } } ?: emptyList())
         }
         val deleted = r.optJSONArray("deleted")?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList()
         // old on-device playlists hidden on another install stay hidden here
@@ -446,7 +448,8 @@ class AccountSync(private val app: App) {
         } catch (_: Exception) { }
     }
 
-    class RemotePlaylist(val id: String, val name: String, val mtime: Long, val jfId: String?, val tracks: List<Triple<String, String, String>>)
+    class RemotePlaylist(val id: String, val name: String, val mtime: Long, val jfId: String?, val tracks: List<Triple<String, String, String>>,
+                         val pub: Boolean = true, val with: List<String> = emptyList())
 
     // ---- Jellyfin playlist mirror --------------------------------------------------------------------------------
 
@@ -495,6 +498,9 @@ class AccountSync(private val app: App) {
         kotlinx.coroutines.withContext(Dispatchers.Main) { app.userData.mergeJellyfin(out, since) }
     }
 
+    /** The people a playlist is shared with, as Jellyfin takes them: they can play it, not change it. */
+    private fun shares(pl: UserPlaylist) = JSONArray().also { a -> pl.with.forEach { a.put(JSONObject().put("UserId", it).put("CanEdit", false)) } }
+
     private suspend fun mirrorPlaylists() {
         val base = prefs.accountServer; val token = prefs.accountToken; val uid = prefs.accountUserId
         // the stored ids point at playlists on the account's server; a different Jellyfin can't be mirrored to
@@ -524,12 +530,12 @@ class AccountSync(private val app: App) {
                             if (entries.isNotEmpty()) http("DELETE", "$base/Playlists/$jf/Items?entryIds=${entries.joinToString(",")}", token, null)
                             if (ids.isNotEmpty()) http("POST", "$base/Playlists/$jf/Items?ids=${ids.joinToString(",")}&userId=$uid", token, null)
                         }
-                        // IsPublic: open to everyone on the server or this account's own (Settings: Share my playlists); older Jellyfin ignores it
-                        http("POST", "$base/Playlists/$jf", token, JSONObject().put("Name", name).put("IsPublic", prefs.sharePlaylists).toString())
+                        // each playlist's own Make public and people (owner, 17 Dec, 1y5/2d1); Jellyfin refuses it for someone else's playlist, and older Jellyfin ignores it
+                        http("POST", "$base/Playlists/$jf", token, JSONObject().put("Name", name).put("IsPublic", pl.pub).put("Users", shares(pl)).toString())
                     }
                 }
                 if (jf == null && ids.isNotEmpty()) {
-                    val body = JSONObject().put("Name", name).put("Ids", JSONArray(ids)).put("UserId", uid).put("MediaType", "Audio").put("IsPublic", prefs.sharePlaylists)
+                    val body = JSONObject().put("Name", name).put("Ids", JSONArray(ids)).put("UserId", uid).put("MediaType", "Audio").put("IsPublic", pl.pub).put("Users", shares(pl))
                     val (c, t) = http("POST", "$base/Playlists", token, body.toString())
                     if (c in 200..299) jf = JSONObject(t).optString("Id").ifBlank { null }
                 }

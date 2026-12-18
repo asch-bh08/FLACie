@@ -170,3 +170,78 @@ private fun InviteSheet(kind: String, what: String, name: String, link: (() -> U
         }
     }
 }
+
+/** A playlist's Share (owner, 17 Dec, 2d1: "share --- make publci is an option , then share list of uyseres"; 1y5: new playlists start private), as on
+ *  the web: Make public first, then the people on this server one by one, then the old "share a link". Kept with the playlist; the next sync gives it
+ *  to Jellyfin. Shown over everything while [UiState.sharingPlaylist] names a playlist. */
+@Composable
+internal fun PlaylistShareHost() {
+    val app = LocalApp.current
+    val id = app.ui.sharingPlaylist ?: return
+    val p = app.userData.playlists.firstOrNull { it.id == id } ?: run { app.ui.sharingPlaylist = null; return }
+    PlaylistShareSheet(app, p) { app.ui.sharingPlaylist = null }
+}
+
+@Composable
+private fun PlaylistShareSheet(app: com.ipodemu.App, p: com.ipodemu.library.UserPlaylist, onClose: () -> Unit) {
+    var people by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    var pub by remember { mutableStateOf(p.pub) }
+    val with = remember { mutableStateListOf<String>().also { it.addAll(p.with) } }
+    LaunchedEffect(Unit) { app.account.otherUsers { users, err -> people = users; problem = err } }
+    val u = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { if (Tweaks.motion) u.animateTo(1f, unfoldOpen()) else u.snapTo(1f) }
+    val sc = LocalScheme.current
+    Popup(onDismissRequest = onClose, properties = PopupProperties(focusable = true)) {
+        Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .55f * u.value)) }.pointerInput(Unit) { detectTapGestures { onClose() } }) {
+            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max = 600.dp).unfold("share", u.asState(), up = true)
+                .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)).background(Palette.surface).border(1.dp, Line, RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+                .pointerInput(Unit) { detectTapGestures { } }.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp)) {
+                Box(Modifier.align(Alignment.CenterHorizontally).size(40.dp, 5.dp).clip(RoundedCornerShape(3.dp)).background(sc.onBg.copy(alpha = .25f)))
+                Spacer(Modifier.height(12.dp))
+                KitTxt("Share ${p.name}", KitStyle.TITLE, ipod = 18f, maxLines = 3)
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(sc.onBg.copy(alpha = .06f))
+                    .semantics { contentDescription = if (pub) "Make public, on" else "Make public, off"; role = Role.Switch }
+                    .clickable { pub = !pub; app.userData.setPublic(p.id, pub) }.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        KitTxt("Make public", KitStyle.BODY, ipod = 15f, weight = FontWeight.SemiBold)
+                        KitTxt(if (pub) "Everyone on this server can see it" else "Only you, and the people below", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 3)
+                    }
+                    SwitchPill(pub)
+                }
+                KitTxt("Or share it with people, one by one:", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 3, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+                val list = people
+                when {
+                    list == null -> KitTxt("Looking for people", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim)
+                    list.isEmpty() -> KitTxt(problem ?: "Nobody else on this server yet.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 4)
+                    else -> list.forEachIndexed { i, (uid, name) ->
+                        val on = uid in with
+                        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).cascadeIn(i, "share"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Box(Modifier.size(40.dp).clip(CircleShape).background(LocalScheme.current.accent), contentAlignment = Alignment.Center) {
+                                KitTxt(name.take(1).uppercase(), KitStyle.BODY, ipod = 16f, weight = FontWeight.Bold, color = Color(0xFF120C18))
+                            }
+                            KitTxt(name, KitStyle.BODY, ipod = 15f, weight = FontWeight.SemiBold, maxLines = 2, modifier = Modifier.weight(1f))
+                            Box(Modifier.clip(RoundedCornerShape(11.dp)).background(if (on) Color(0xFF7FD6A4) else sc.onBg.copy(alpha = .08f))
+                                .semantics { contentDescription = if (on) "Shared with $name, tap to stop" else "Share with $name"; role = Role.Button }
+                                .clickable { if (on) with.remove(uid) else with.add(uid); app.userData.share(p.id, uid, !on) }
+                                .padding(horizontal = 14.dp, vertical = 9.dp)) {
+                                KitTxt(if (on) "Shared" else "Share", KitStyle.SMALL, ipod = 13f, weight = FontWeight.SemiBold, color = if (on) Color(0xFF0B1A12) else sc.onBg)
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable {
+                        onClose(); val lib = app.library; val ud = app.userData
+                        shareSongs(app, "playlist", p.name, p.paths.mapNotNull { lib.resolve(it, ud.meta[it]) })
+                    }.padding(vertical = 12.dp, horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    GlyphIcon(Glyph.SHARE, Modifier.size(18.dp), sc.onBgDim)
+                    KitTxt("Share a link instead", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim)
+                }
+            }
+        }
+    }
+}

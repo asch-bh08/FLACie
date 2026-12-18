@@ -178,6 +178,7 @@ private fun PlayerRoot(activity: MainActivity, nav: PlayerNav) {
                 StationAskCard(Modifier.align(androidx.compose.ui.Alignment.TopCenter))
                 SnackHost(ui, Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = 96.dp))
                 InviteBanner(Modifier.align(androidx.compose.ui.Alignment.TopCenter))
+                PlaylistShareHost()
                 BackHandler(enabled = !ui.pickerOpen && nav.stack.size == 1 && nav.top == Screen.Home && !nav.nowPlaying && nav.sheet == null && nav.nameDialog == null) { activity.moveTaskToBack(true) }
             }
         }

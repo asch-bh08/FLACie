@@ -32,7 +32,7 @@
             // clearing every favourite stays a quiet choice that asks first (owner, 30 Nov), now at the bottom of More
             var favAfter = Session.Favorites.Count == 0 ? new List<PageButtons.Item>() : new List<PageButtons.Item> { new("-", "-", () => Task.CompletedTask), new("x", "Clear all liked songs", () => { Clear(); return Task.CompletedTask; }, Danger: true, Ask: "Clear all liked songs?") };
         }
-        <PageButtons Songs="tracks" Context="Liked songs" RadioFrom="@(tracks.FirstOrDefault()?.Artist ?? "")" Have="tracks.Count" Of="tracks.Count" After="favAfter" />
+        <PageButtons SaveWord="Save liked songs" Songs="tracks" Context="Liked songs" RadioFrom="@(tracks.FirstOrDefault()?.Artist ?? "")" Have="tracks.Count" Of="tracks.Count" After="favAfter" />
     </div>
 </header>
 <div class="pl-main">

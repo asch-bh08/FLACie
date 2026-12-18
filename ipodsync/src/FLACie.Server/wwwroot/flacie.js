@@ -3684,3 +3684,6 @@ window.flacie.chipHome = ref => { window.flacie.untuck = () => ref.invokeMethodA
   addEventListener("pointerup", end, true); addEventListener("pointercancel", end, true);
   addEventListener("click", (e) => { if (eat) { eat = false; e.stopPropagation(); e.preventDefault(); } }, true);
 })();
+
+// 2e5: a page's songs saved to this computer: the browser downloads the zip the server sends (GET /api/save/{token}), the page stays as it is
+window.flacieSaveFile = (url) => { const a = document.createElement('a'); a.href = url; a.download = ''; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); };

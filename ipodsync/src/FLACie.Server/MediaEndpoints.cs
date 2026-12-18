@@ -173,6 +173,59 @@ public static class MediaEndpoints
             return Results.NotFound();
         }).RequireAuthorization().RateLimited("stream");
 
+        // 2e5 (owner, 18 Dec: "save whole palylsit save alubm ect"): a page's songs as one zip of their original files, in the page's order, sent as it is
+        // read from Jellyfin (or the NAS), so a big playlist starts at once. Stored, not compressed: FLAC and MP3 don't get smaller. A song that can't be read
+        // is left out and named in "Not saved.txt" at the end.
+        app.MapGet("/api/save/{token}", async (HttpContext ctx, string token, SessionStore store, JellyfinClient jf, IHttpClientFactory hf, SaveLinks links) =>
+        {
+            var s = store.For(ctx.User);
+            if (links.Find(token, s.Id) is not { } link) return Results.NotFound();
+            var songs = link.Paths.Select(s.FindByPath).OfType<Track>().ToList();
+            if (songs.Count == 0) return Results.NotFound();
+            ctx.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpBodyControlFeature>()!.AllowSynchronousIO = true;   // ZipArchive writes as it goes
+            ctx.Response.ContentType = "application/zip";
+            ctx.Response.Headers.ContentDisposition = new System.Net.Mime.ContentDisposition { FileName = SaveLinks.ZipName(link.Name), DispositionType = "attachment" }.ToString();
+            var missed = new List<string>();
+            using var zip = new System.IO.Compression.ZipArchive(ctx.Response.Body, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true);
+            var n = 0;
+            foreach (var t in songs)
+            {
+                n++;
+                if (ctx.RequestAborted.IsCancellationRequested) break;
+                try
+                {
+                    Stream? from = null; HttpResponseMessage? res = null;
+                    if (t.Source == TrackSource.Jellyfin && s.Jellyfin is { } a && t.JellyfinId is { } id)
+                    {
+                        res = await hf.CreateClient("media").SendAsync(jf.Authorized(a, jf.StreamUrl(a, id)), HttpCompletionOption.ResponseHeadersRead, ctx.RequestAborted);
+                        if (res.IsSuccessStatusCode) from = await res.Content.ReadAsStreamAsync(ctx.RequestAborted);
+                    }
+                    else if (t.Source == TrackSource.Nas && s.Nas is { } nas)
+                    {
+                        var rel = NasClient.RelPath(nas, t.Path);
+                        var size = await Task.Run(() => NasClient.Size(nas, rel));
+                        var mem = new MemoryStream();
+                        await NasClient.CopyRangeAsync(nas, rel, 0, size, mem, ctx.RequestAborted); mem.Position = 0; from = mem;
+                    }
+                    if (from is null) { missed.Add($"{t.Artist} - {t.Title}"); res?.Dispose(); continue; }
+                    using (res) await using (from)
+                    {
+                        var entry = zip.CreateEntry(SaveLinks.EntryName(n, songs.Count, t), System.IO.Compression.CompressionLevel.NoCompression);
+                        await using var to = entry.Open();
+                        await from.CopyToAsync(to, ctx.RequestAborted);
+                    }
+                }
+                catch (OperationCanceledException) { break; }
+                catch (Exception) { missed.Add($"{t.Artist} - {t.Title}"); }
+            }
+            if (missed.Count > 0 && !ctx.RequestAborted.IsCancellationRequested)
+            {
+                await using var w = new StreamWriter(zip.CreateEntry("Not saved.txt").Open());
+                await w.WriteAsync("These songs could not be read from the server just now, so they are not in this folder:\r\n" + string.Join("\r\n", missed));
+            }
+            return Results.Empty;
+        }).RequireAuthorization().RateLimited("stream");
+
         // why the song at p just failed, for the player (flacie.js asks after an audio error, which never shows it the HTTP status): "jellyfin" when
         // Jellyfin did not answer it in time (a 504 from /stream), else "". Only ever this account's own songs; nothing is asked of Jellyfin.
         app.MapGet("/api/stream/why", (HttpContext ctx, string p, SessionStore store, StreamStalls stalls) =>

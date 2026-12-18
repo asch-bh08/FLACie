@@ -194,6 +194,7 @@ builder.Services.AddSingleton<LyricsAhead>();
 // "What's this song?" against the library's own fingerprints (6 Dec)
 builder.Services.AddSingleton<RecogniseService>();
 builder.Services.AddSingleton<StreamLinks>(_ => new StreamLinks());
+builder.Services.AddSingleton<SaveLinks>(_ => new SaveLinks());   // 2e5: a page's songs saved in one go
 // radio (owner, 12 Dec): live stations from radio-browser.info and themed stations; the directory is asked gently (a generic name, a short wait)
 builder.Services.AddSingleton<RadioService>();
 builder.Services.AddHttpClient("radio", c => { c.Timeout = TimeSpan.FromSeconds(12); c.DefaultRequestHeaders.UserAgent.ParseAdd("FLACie/1.0"); });

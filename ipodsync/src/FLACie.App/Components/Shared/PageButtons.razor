@@ -4,6 +4,8 @@
 @inherits UserComponent
 @inject Sharing Sharing
 @inject Toasts Toast
+@inject SaveLinks Saves
+@inject IJSRuntime Js
 <div class="page-buttons" role="group" aria-label="Page buttons" @onkeydown="Key">
     <button class="pb-play" @onclick="() => Player.PlayInOrder(Songs, Context, ContextId)" disabled="@(Songs.Count == 0)" aria-label="Play" title="Play"><Icon Name="play" Size="22" /><span>Play</span></button>
     <button class="pb-sq" @onclick="() => Player.ShuffleAll(Songs, Context, ContextId)" disabled="@(Songs.Count == 0)" aria-label="Shuffle" title="Shuffle"><Icon Name="shuffle" Size="22" /><i>Shuffle</i></button>
@@ -39,6 +41,8 @@
                     <button role="menuitem" @onclick="PlayNext"><Icon Name="queue" Size="18" />Play next</button>
                     <button role="menuitem" @onclick="AddLast"><Icon Name="plus" Size="18" />Add to queue</button>
                     @if (Session.Playlists.Any(p => p.Id != NotInto)) { <button role="menuitem" @onclick="() => picking = true"><Icon Name="playlists" Size="18" />Add to a playlist</button> }
+                    @* 2e5: every song here to this computer, one zip of the original files (one song: "Save the file" in its own menu) *@
+                    @if (Songs.Count > 0) { <button role="menuitem" @onclick="() => Close(SaveAll)" title="Save every song's file to this computer, as one zip"><Icon Name="download" Size="18" />@SaveWord</button> }
                     @foreach (var it in After)
                     {
                         @if (it.Word == "-") { <hr /> }
@@ -52,6 +56,15 @@
 @code {
     /// <summary>A page's own Share (a playlist's: Make public and people, 2d1); else Share sends a link.</summary>
     [Parameter] public Func<Task>? OnShare { get; set; }
+    /// <summary>The words of More's "save every song to this computer" (2e5): Save whole playlist, Save album...</summary>
+    [Parameter] public string SaveWord { get; set; } = "Save these songs";
+
+    async Task SaveAll()
+    {
+        var token = Saves.Make(Session.Id, Context, Songs.Select(t => t.Path).ToList());
+        await Js.InvokeVoidAsync("flacieSaveFile", "/api/save/" + token);
+        Toast.Show($"Saving {Songs.Count} {(Songs.Count == 1 ? "song" : "songs")} as one zip: your browser shows it as it downloads");
+    }
     /// <summary>One choice in More: its icon, its word, what it does; [Ask] makes it ask first ("Delete “x”?"); a word of "-" is a thin line.</summary>
     public sealed record Item(string Icon, string Word, Func<Task> Do, bool Danger = false, string? Ask = null);
 

@@ -102,6 +102,8 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
     }
     /// <summary>Each account's station plays (data/radio-plays). Set once at start.</summary>
     public StationPlays? Plays { get; set; }
+    /// <summary>The radio's own lines (joined, ran dry, ended) also kept in data/radio-log.txt, which outlives a deploy (owner, 18 Dec, 2c9). Set once at start.</summary>
+    public RollingNotes? Notes { get; set; }
     // each player's latest connection to each station, and what the station said along it (owner, 14 Dec: "the lyrics are slightly out of time"; 16 Dec:
     // the next song's name and cover came up while the old one still played: the stream is ahead of the player, so it is asked by the player's position)
     sealed class Line(object conn) { public readonly object Conn = conn; public readonly LiveTimeline Said = new(); public readonly LiveSound Sound = new(); public readonly LiveEar Ear = new(); public int Matching; public double Secs; public DateTime At = DateTime.UtcNow; }
@@ -569,7 +571,7 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
                 if (tape is null)
                 {
                     var o = await IcyStream.OpenAsync(url, ctx.RequestAborted);
-                    if (o is null) { log.LogInformation("Radio: {Name} did not answer with sound", st.Name); ctx.Response.StatusCode = 502; return; }
+                    if (o is null) { log.LogInformation("Radio: {Name} did not answer with sound", st.Name); radio.Notes?.Add($"{st.Name} did not answer with sound"); ctx.Response.StatusCode = 502; return; }
                     tape = radio.Record(who.Id, id, player, o, st, url, log);
                     body = tape.Open(Say)!;
                 }
@@ -594,6 +596,7 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
                     }
                     if (back) log.LogInformation("Radio: {Name} back after a break, at the start of its song, {Behind:0} s behind", st.Name, tape.Secs - body!.Began);
                     else log.LogInformation("Radio: {Name} joined, {Old:0.0} s of old sound left out, {Kept:0.0} s kept", st.Name, dropped / perSec, join.Sound.Length / perSec);
+                    radio.Notes?.Add(back ? $"{st.Name} back after a break ({player})" : $"{st.Name} joined, {join.Sound.Length / perSec:0.0} s kept ({player})");
                     var next = join.Next; buf = join.Buffer;
                     while (true)
                     {
@@ -613,11 +616,12 @@ public sealed class RadioService(IHttpClientFactory hf, IConfiguration conf, ILo
                 {
                     log.LogInformation("Radio: {Name} ended by {By} after {Min:0.0} min, {MB:0.0} MB, longest wait for sound {Longest:0.0} s, {Waits} waits over 2 s",
                         st.Name, endedBy, (DateTime.UtcNow - started).TotalMinutes, sent / 1e6, longest, waits);
+                    radio.Notes?.Add($"{st.Name} ended by {endedBy} after {(DateTime.UtcNow - started).TotalMinutes:0.0} min, longest wait for sound {longest:0.0} s, {waits} waits over 2 s ({player})");
                 }
             }
             catch (OperationCanceledException) { }
             catch (Exception e) when (e is IOException or SocketException or System.Security.Authentication.AuthenticationException)
-            { log.LogInformation("Radio: {Name} did not play ({Msg})", st.Name, e.Message); if (!ctx.Response.HasStarted) ctx.Response.StatusCode = 502; }
+            { log.LogInformation("Radio: {Name} did not play ({Msg})", st.Name, e.Message); radio.Notes?.Add($"{st.Name} did not play ({e.Message})"); if (!ctx.Response.HasStarted) ctx.Response.StatusCode = 502; }
         });
     }
 }

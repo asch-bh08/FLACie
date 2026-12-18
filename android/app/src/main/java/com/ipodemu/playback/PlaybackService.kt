@@ -156,7 +156,7 @@ class PlaybackService : MediaLibraryService() {
             // a button that can't do its job says so on the car's screen instead of doing nothing (owner, 25 Nov: "sometimes they don't even work")
             val ok = try {
                 when (customCommand.customAction) {
-                    CMD_FAVORITE -> app.player.current?.let { app.userData.toggleFavorite(it); app.player.carNote(CarActions.favouriteName(isFavorite(app))); true } ?: false.also { app.player.carNote("Nothing playing to favourite") }
+                    CMD_FAVORITE -> app.player.current?.let { app.userData.toggleFavorite(it); app.player.carNote(CarActions.favouriteName(isFavorite(app))); true } ?: false.also { app.player.carNote(CarActions.nothingToLike) }
                     CMD_SPEED -> { app.player.setSpeed(SpeedPolicy.cycle(app.player.speed)); true }
                     CMD_SHUFFLE -> { app.player.pressShuffle(); app.player.carNote(CarActions.shuffleName(app.prefs.shuffle)); true }
                     CMD_REPEAT -> { app.prefs.repeat = RepeatCycle.next(app.prefs.repeat); app.player.applyModes(); app.player.carNote(CarActions.repeatName(app.prefs.repeat)); true }

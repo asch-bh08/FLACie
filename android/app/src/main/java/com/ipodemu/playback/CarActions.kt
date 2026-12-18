@@ -44,6 +44,8 @@ object CarActions {
     fun shuffleName(on: Boolean) = if (on) "Shuffle: on" else "Shuffle: off"
     fun repeatName(setting: Int) = "Repeat: " + when (setting) { RepeatCycle.ALL -> "all"; RepeatCycle.ONE -> "one"; else -> "off" }
     fun favouriteName(on: Boolean) = if (on) "Liked: on" else "Liked: off"
+    /** What the car says when the heart is pressed with nothing playing (Liked songs, owner 17 Dec, 2b7). */
+    const val nothingToLike = "Nothing playing to like"
     fun djName(on: Boolean) = if (on) "DJ: on" else "DJ: off"
     fun shuffleIcon(on: Boolean) = if (on) "ic_car_shuffle_on" else "ic_car_shuffle_off"
     fun repeatIcon(setting: Int) = when (setting) { RepeatCycle.ALL -> "ic_car_repeat"; RepeatCycle.ONE -> "ic_car_repeat_one"; else -> "ic_car_repeat_off" }

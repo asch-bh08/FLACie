@@ -201,6 +201,12 @@ public static class AuthEndpoints
             await ctx.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             return Results.Redirect("/login");
         }).DisableAntiforgery();
+
+        // these only take a form post; opened as a page (a reload after signing in, a tab the phone's browser brought back) they showed a bare
+        // "HTTP ERROR 405" (owner, 18 Dec, 2h4). Opened as a page, signing in goes to the sign-in page and signing out goes home (no sign-out by a link)
+        app.MapGet("/auth/jellyfin", () => Results.Redirect("/login"));
+        app.MapGet("/auth/nas", () => Results.Redirect("/login"));
+        app.MapGet("/auth/logout", () => Results.Redirect("/"));
     }
 
     public sealed record QcStart(string Server);

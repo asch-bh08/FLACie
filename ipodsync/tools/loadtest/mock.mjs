@@ -183,6 +183,8 @@ http.createServer(async (req, res) => {
       return json(res, 200, { Items: played, TotalRecordCount: played.length });
     }
     if (q.get('Filters') === 'IsPlayed' || q.get('Filters') === 'IsFavorite') return json(res, 200, { Items: [], TotalRecordCount: 0 });
+    // the account's playlists in Jellyfin: the ones the phone made here (else a sync takes them for deleted on the server and drops them)
+    if (q.get('IncludeItemTypes') === 'Playlist') return json(res, 200, { Items: [...jfLists.values()].map((l) => ({ Id: l.Id, Name: l.Name, Type: 'Playlist', MediaType: 'Audio' })), TotalRecordCount: jfLists.size });
     if (q.get('IncludeItemTypes') !== 'Audio') return json(res, 200, { Items: [], TotalRecordCount: 0 });
     const start = Number(q.get('StartIndex') || 0), limit = Number(q.get('Limit') || 100);
     const since = q.get('MinDateLastSaved');

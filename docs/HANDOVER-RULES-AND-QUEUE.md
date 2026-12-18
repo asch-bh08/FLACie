@@ -9,6 +9,7 @@ Read this first in every session, on either account. It is the one list. The det
 - At the end of every turn of work, update this file. Before stopping (usage, handoff), update it, commit and push.
 
 ## The owner's rules
+- **CHECK THE REAL THING, NEVER HALF-BUILD (owner, 17 Dec, 2d7: "dont foreget or half build or build anythign wrong and do the WHOLE LIST and dont negelct mobile").** Before saying anything is live, not live, done or missing, check frank (docker inspect), the released beta (git tag --contains), the code on each platform (file:line) and the owner's quoted words. Notes are claims, not facts. Done = every separate thing in the words works on web AND phone, tested by Claude (never "for the owner to check", 2d0). Phone is never "later".
 **Working**
 - Plain, short replies; the owner types fast, so read intent generously. Give ETAs.
 - Ship finished pieces as they land; don't batch.

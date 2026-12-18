@@ -371,13 +371,14 @@ private fun VizPage(graphs: List<Pair<String, String>>, pick: VizPick, onFull: (
             androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Fixed(across), Modifier.fillMaxSize(),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 8.dp, bottom = 28.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(graphs.size, key = { graphs[it].first }) { i ->
+                // Bit rate is a line across the whole row, as on the web (owner, 18 Dec, 2h5: "the bit rate square is a square not a line like on web")
+                items(graphs.size, key = { graphs[it].first }, span = { androidx.compose.foundation.lazy.grid.GridItemSpan(if (graphs[it].first == "rate") maxLineSpan else 1) }) { i ->
                     val (id, label) = graphs[i]
                     val shape = RoundedCornerShape(18.dp)
+                    if (id == "rate") { RateLine(info.kbps, label, accent, groundC) { pick.graph = id }; return@items }
                     Box(Modifier.lively().fillMaxWidth().height(tileH).clip(shape).background(groundC.copy(alpha = .55f))
                         .semantics(mergeDescendants = true) { contentDescription = label; role = androidx.compose.ui.semantics.Role.Button }.clickable { pick.graph = id }) {
-                        if (id == "rate") KitTxt(if (info.kbps > 0) "${info.kbps}" else "–", KitStyle.TITLE, ipod = 30f, color = accent, modifier = Modifier.align(Alignment.Center))
-                        else Box(Modifier.padding(bottom = 22.dp)) { LiveGraph(id, analysis, playing, tileH - 22.dp, accent, toneC, groundC, small = true) }
+                        Box(Modifier.padding(bottom = 22.dp)) { LiveGraph(id, analysis, playing, tileH - 22.dp, accent, toneC, groundC, small = true) }
                         KitTxt(label, KitStyle.SMALL, ipod = 14f, color = InfoInk, weight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 7.dp))
                     }
                 }
@@ -394,8 +395,9 @@ private fun VizPage(graphs: List<Pair<String, String>>, pick: VizPick, onFull: (
             var dx = 0f
             detectHorizontalDragGestures(onDragStart = { dx = 0f }, onDragEnd = { if (kotlin.math.abs(dx) > 60f) pick.graph = stepGraph(graphs.map { it.first }, mode, if (dx < 0) 1 else -1) }) { ch, d -> ch.consume(); dx += d }
         }) {
-        if (mode == "rate") Box(Modifier.align(Alignment.Center)) { RateBars(info.kbps, accent) }
-        else if (!pick.behind) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(top = 52.dp, bottom = 28.dp)) { LiveGraph(mode, analysis, playing, maxHeight, accent, toneC, groundC) }
+        if (mode == "rate") Box(Modifier.align(Alignment.Center).padding(horizontal = 16.dp)) { RateBars(info.kbps, accent) }
+        // a little room each side, so the numbers at the edges (Loudness's -inf and its peak) aren't cut off (owner, 18 Dec, 2h5)
+        else if (!pick.behind) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(start = 14.dp, end = 14.dp, top = 52.dp, bottom = 28.dp)) { LiveGraph(mode, analysis, playing, maxHeight, accent, toneC, groundC) }
         Row(Modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             SerifTitle(graphTitle(mode), Modifier.weight(1f), size = 32f, color = InfoInk)
             if (mode != "rate") Box(Modifier.lively().size(48.dp).clip(RoundedCornerShape(14.dp)).background(InfoInk.copy(alpha = .12f)).semantics { contentDescription = "Full screen"; role = androidx.compose.ui.semantics.Role.Button }
@@ -708,17 +710,40 @@ private fun RateBars(kbps: Int, accent: Color) {
     if (kbps <= 0) { KitTxt("This file hasn't said its bit rate yet.", KitStyle.SMALL, ipod = 14f, color = InfoDim); return }
     val max = max(1411, kbps).toFloat()
     val rows = listOf("MP3, low" to 128, "MP3, high" to 320, "CD, uncompressed" to 1411, "This file" to kbps).sortedBy { it.second }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        for ((name, v) in rows) {
-            val me = name == "This file"
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                KitTxt(name, KitStyle.SMALL, ipod = 13f, modifier = Modifier.width(112.dp), color = if (me) InfoInk else InfoDim, weight = if (me) FontWeight.Bold else FontWeight.Normal)
-                Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(Color(0x14FFFFFF))) {
-                    Box(Modifier.fillMaxWidth(v / max).height(10.dp).clip(RoundedCornerShape(5.dp)).background(if (me) accent else Color(0x55FFFFFF)))
-                }
-                MonoLabel("$v kbps", Modifier.width(80.dp).padding(start = 8.dp), size = 11f, color = if (me) InfoInk else InfoDim, upper = false)
-            }
+    // three columns: the names as wide as the longest one, then a gap, so "CD, uncompressed" never runs into its bar (owner, 18 Dec, 2h5)
+    val rowH = 22.dp
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            for ((name, _) in rows) { val me = name == "This file"
+                Box(Modifier.height(rowH), contentAlignment = Alignment.CenterStart) { KitTxt(name, KitStyle.SMALL, ipod = 13f, color = if (me) InfoInk else InfoDim, weight = if (me) FontWeight.Bold else FontWeight.Normal, maxLines = 1) } }
         }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            for ((name, v) in rows) { val me = name == "This file"
+                Box(Modifier.height(rowH), contentAlignment = Alignment.CenterStart) {
+                    Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)).background(Color(0x14FFFFFF))) {
+                        Box(Modifier.fillMaxWidth(v / max).height(10.dp).clip(RoundedCornerShape(5.dp)).background(if (me) accent else Color(0x55FFFFFF)))
+                    }
+                } }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            for ((name, v) in rows) { val me = name == "This file"
+                Box(Modifier.height(rowH), contentAlignment = Alignment.CenterStart) { MonoLabel("$v kbps", size = 11f, color = if (me) InfoInk else InfoDim, upper = false) } }
+        }
+    }
+}
+
+/** The Bit rate tile on the visualisers' wall: one line across the row, its name, how full against a CD, and the number (the web's .viz-tile.rate). */
+@Composable
+private fun RateLine(kbps: Int, label: String, accent: Color, groundC: Color, onClick: () -> Unit) {
+    val frac = if (kbps > 0) (kbps / max(1411, kbps).toFloat()).coerceIn(0f, 1f) else 0f
+    Row(Modifier.lively().fillMaxWidth().height(52.dp).clip(RoundedCornerShape(18.dp)).background(groundC.copy(alpha = .55f))
+        .semantics(mergeDescendants = true) { contentDescription = "$label, ${if (kbps > 0) "$kbps kbps" else "not known yet"}"; role = androidx.compose.ui.semantics.Role.Button }
+        .clickable(onClick = onClick).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        KitTxt(label, KitStyle.SMALL, ipod = 14f, color = InfoInk, weight = FontWeight.SemiBold, maxLines = 1)
+        Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp)).background(Color(0x14FFFFFF))) {
+            Box(Modifier.fillMaxWidth(frac).height(8.dp).clip(RoundedCornerShape(4.dp)).background(accent))
+        }
+        MonoLabel(if (kbps > 0) "$kbps kbps" else "–", size = 13f, color = InfoInk.copy(alpha = .78f), upper = false)
     }
 }
 

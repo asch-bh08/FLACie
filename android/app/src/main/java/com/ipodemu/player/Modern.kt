@@ -168,6 +168,19 @@ private fun tabPress(nav: PlayerNav): (Tab) -> Unit {
     return { t -> nav.selectTab(t) }
 }
 
+/** Which cover a page is painted in: the one it shows (an album, artist or playlist), on Home the song playing, else none (the plain dark). */
+object PageGround {
+    fun art(overrideArt: String?, top: Screen, playingArt: String?): String? = overrideArt ?: if (top == Screen.Home) playingArt else null
+}
+
+/** The page's own ground colour, shared by the tab bar and the strip behind the player bar so neither shows a dark band (owner, 18 Dec, 2h3). */
+@Composable
+fun pageGround(nav: PlayerNav, playingArt: String?): androidx.compose.runtime.State<Color> {
+    val art = PageGround.art(nav.overrideArt, nav.top, playingArt)
+    val pal = rememberSleevePalette(art)
+    return androidx.compose.animation.animateColorAsState(if (art != null) pal.ground.value else Palette.bg, androidx.compose.animation.core.tween(400), label = "ground")
+}
+
 /** Bottom navigation bar for phones and the Fold's cover screen. */
 @Composable
 fun BottomNav(nav: PlayerNav, dock: PlayerSnap? = null, playingArt: String? = null) {
@@ -175,9 +188,7 @@ fun BottomNav(nav: PlayerNav, dock: PlayerSnap? = null, playingArt: String? = nu
     val cur = nav.currentTab()
     // the bar in the page's own colours: the ground of the cover a page is painted in (an album, artist or playlist; Home: the song playing), else
     // the plain dark (owner, 15 Dec: "buttons at the bootm also need to match the screen based on colour scheme")
-    val pageArt = nav.overrideArt ?: if (nav.top == Screen.Home) playingArt else null
-    val pal = rememberSleevePalette(pageArt)
-    val barBg by androidx.compose.animation.animateColorAsState(if (pageArt != null) pal.ground.value else Palette.bg, androidx.compose.animation.core.tween(400), label = "bar")
+    val barBg by pageGround(nav, playingArt)
     // no room for Android's own navigation here: AppRoot's safeArea keeps the tabs above it (lifting them too doubled the gap on an S22)
     Row(Modifier.fillMaxWidth().background(barBg).drawBehind { drawLine(Palette.line, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), 1f) }.height(76.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         val press = tabPress(nav)

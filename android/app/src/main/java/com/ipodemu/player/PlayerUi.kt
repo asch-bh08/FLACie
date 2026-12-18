@@ -424,7 +424,10 @@ fun PlayerHost(nav: PlayerNav) {
         // as five unnamed buttons under Now Playing's slots, 2 Dec)
         Row(Modifier.fillMaxSize().npSink(npOpen) { npT.currentState != npT.targetState }.then(if (nav.nowPlaying) Modifier.clearAndSetSemantics { } else Modifier)) {
         if (rail) NavRail(nav)
-        Column(Modifier.weight(1f).fillMaxHeight().graphicsLayer { translationX = if (nav.nowPlaying) 0f else backDrag }) {
+        // behind the player bar: the page's own colour, as the tab bar under it (it showed the plain dark as a band round the bar, owner 18 Dec, 2h3)
+        val ground = if (modern && !rail) pageGround(nav, snap.track?.artKey) else null
+        Column(Modifier.weight(1f).fillMaxHeight().graphicsLayer { translationX = if (nav.nowPlaying) 0f else backDrag }
+            .then(if (ground != null) Modifier.drawBehind { drawRect(ground.value) } else Modifier)) {
             Box(Modifier.weight(1f).onPlaced { Lively.foot = it.rootRect().bottom; ChipPullTarget.width = it.size.width.toFloat() }) {
                 // going from one tab to another the pages slide past each other, the way the tabs are laid out (owner, 17 Dec, pick 3A; the web's moves.js):
                 // the page left stays on screen until it has gone. Every other change as before:

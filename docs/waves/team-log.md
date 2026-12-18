@@ -1405,3 +1405,4 @@ The emulator draws in software, so nearly every frame counts as janky on both; c
 
 - 18 Dec 08:20 (A): 2d8 selection spring + swipe sparks web+phone, web live 08:02 (e3a522e4); b149.88 re-run in progress (first run failed at build APK: test-first file in tree); 1x8 p2 already clean on frank. Next: 1y7 taste import, shared playlists apart, 2c9.
 - 18 Dec 08:55 (A): b149.88 released 08:19 (smoke 29/29); web live 08:48 with 1y7 taste import (phone part for b149.89, emulator 12/12). Asked owner how shared-with-you playlists should look.
+- 18 Dec ~11:30 (A): night watchdog d9c9bc4e deleted (morning; night list done except owner picks: shared-with-you look, history wipe together, 1x8 mockups; 2c9 needs a real listen). b149.89 + web 08:48 are the latest.

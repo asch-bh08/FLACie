@@ -77,6 +77,8 @@ Read this first in every session, on either account. It is the one list. The det
 
 Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check, `[x]` done or answered. Only `[ ]` and `[~]` are open work. Tick answers and decisions at once.
 
+**NEW RULE (owner, 18 Dec 20:15, 2h2: "things keep getting missed or incorrectly built"):** an item is either [ ] not done or [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "[?] built, owner to check": 31 did (docs/queue-left-2026-12-18.md); test those first.
+
 ## Queue (owner's order; ✔ = done, with where)
 - [ ] **2h6** (owner, 18 Dec ~20:34): "Gimme a prompt for it and the log everything yoived learnt and new rules". So: Give the owner a pickup prompt for the next session, and write down everything learnt today plus the new rules (memory + handoff).
 - [ ] **2h5** [20:30 in progress (InfoPanel.kt): Bit rate tile = RateLine across the row like the web; RateBars in 3 columns (names as wide as the longest); full graphs get 14 dp each side] (owner, 18 Dec ~20:27): "This fills the screen a little too much cut edges , and the bit rate square is a square not a line like on web , also pressed in the bit rate it clips". So: Phone Now Playing graphs (3 shots): (a) Loudness runs edge to edge, its numbers cut at both sides: give it side room; (b) in the visualiser grid the Bit rate tile is a square, on the web it is a line (wide strip): match the web; (c) Bit rate opened: 'CD, uncompressed' runs into its bar (clipped): fix.

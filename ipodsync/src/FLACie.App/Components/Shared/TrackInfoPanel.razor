@@ -155,7 +155,8 @@
                     <span>@Clock(Player.Duration)</span>
                 </span>
             </div>
-            <div class="graph-tabs gs-strip" role="tablist" aria-label="Graph to show" onwheel="if (Math.abs(event.deltaY) > Math.abs(event.deltaX) && this.scrollWidth > this.clientWidth) { event.preventDefault(); this.scrollLeft += event.deltaY; }">
+            @* the names under the graph are gone (owner, 18 Dec, 2e7: "remove the ... underlines to switch as there already a title with arrows to switch"); kept for screen readers *@
+            <div class="graph-tabs gs-strip sr-only" role="tablist" aria-label="Graph to show" onwheel="if (Math.abs(event.deltaY) > Math.abs(event.deltaX) && this.scrollWidth > this.clientWidth) { event.preventDefault(); this.scrollLeft += event.deltaY; }">
                 @foreach (var (id, name) in Picks())
                 {
                     var m = id;

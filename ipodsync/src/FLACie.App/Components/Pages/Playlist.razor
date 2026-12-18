@@ -53,7 +53,7 @@ else
             {
                 var (head, last) = SplitTitle(p.Name); <h1>@head<i>@last</i></h1>
             }
-            <p class="sub pl-facts">@tracks.Count @(tracks.Count == 1 ? "song" : "songs")@(Length(tracks) is { Length: > 0 } len ? " · " + len : "")@(tracks.Count < p.Entries.Count ? $" ({p.Entries.Count - tracks.Count} not in this library)" : "")@(waiting is { Count: > 0 } ? $" · {waiting.Count} still to come" : "")@if (tracks.Count > 0) { <span class="pc-more-facts"> · @tracks.Select(t => FLACie.Core.Matching.PrimaryArtist(t.Artist)).Distinct().Count() artists@(tracks.Count(t => QuickFormats.Of(t) == "HI-RES") is > 0 and var hr ? $" · {hr} Hi-Res" : "")</span> }</p>
+            <p class="sub pl-facts">@tracks.Count @(tracks.Count == 1 ? "song" : "songs")@(Length(tracks) is { Length: > 0 } len ? " · " + len : "")@(tracks.Count < p.Entries.Count ? $" ({p.Entries.Count - tracks.Count} not in this library)" : "")@(waiting is { Count: > 0 } ? $" · {waiting.Count} still to come" : "")@if (tracks.Count > 0) { <span class="pc-more-facts"> · @(tracks.Select(t => FLACie.Core.Matching.PrimaryArtist(t.Artist)).Distinct().Count() is var na && na == 1 ? "1 artist" : $"{na} artists")@(tracks.Count(t => QuickFormats.Of(t) == "HI-RES") is > 0 and var hr ? $" · {hr} Hi-Res" : "")</span> }</p>
             @* the new look's numbers, as the volume dial's tiles (hidden in the old look) *@
             @if (tracks.Count > 0)
             {

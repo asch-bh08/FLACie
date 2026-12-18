@@ -27,11 +27,13 @@ public class LiveEdgeTests
     }
 
     [Theory, InlineData(true), InlineData(false)]
-    public async Task Fifteen_seconds_of_old_sound_become_the_last_five(bool mp3)
+    // owner, 18 Dec (2c9): "kiss radio on web like 30s-1 min in" it drops: a 10 s hold-up on the line (a stand-in for the tunnel) left a 5 s head
+    // start dry for 5 s; with the station's whole 10 s it plays on. Still nearer live than DAB's 15 s (1w7)
+    public async Task Fifteen_seconds_of_old_sound_become_the_last_ten(bool mp3)
     {
         Func<int, byte[]> f = mp3 ? Mp3 : Aac; var st = new Station(); var burst = Sound(f, 15); st.Send(burst);
         var s = await LiveEdge.JoinAsync(st, PerSec, default);
-        Assert.InRange(s.Sound.Length / PerSec, 4.9, 5.1);
+        Assert.InRange(s.Sound.Length / PerSec, 9.9, 10.1);
         Assert.Equal(burst.Length, s.Dropped + s.Sound.Length);
         Assert.Equal(burst[(int)s.Dropped..], s.Sound);
         Assert.Equal(0, s.Dropped % f(0).Length);   // at a whole frame

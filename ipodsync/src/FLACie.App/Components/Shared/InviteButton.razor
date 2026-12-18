@@ -1,0 +1,40 @@
+@inherits UserComponent
+@using FLACie.Core
+@* Invite to a jam or a live station (owner, 17 Dec, 2c6; mockup option A): a list of the people on this server, an Invite on each, one by one.
+   They get a notification on their phone and a notice in FLACie. [Link], when given, keeps the old "copy the link" as the list's last row. *@
+<span class="inv">
+    <button type="button" class="k-btn @(Primary ? "primary" : "k-btn-sm")" aria-expanded="@(open ? "true" : "false")" @onclick="Toggle" data-testid="invite"><Icon Name="artists" Size="18" />Invite</button>
+    @if (open)
+    {
+        <div class="inv-pop @(Up ? "up" : "")" role="dialog" aria-label="@($"Invite to {Name}")">
+            <p class="inv-h">Invite to @Name</p>
+            <p class="inv-hs">They get a notification and can join in one tap.</p>
+            @if (people.Count == 0) { <p class="inv-hs">Nobody else on this server has used FLACie yet.</p> }
+            @foreach (var (p, i) in people.Select((p, i) => (p, i)))
+            {
+                var done = sent.Contains(p.Id);
+                <div class="inv-row" style="--i:@i">
+                    <span class="avatar" aria-hidden="true">@(p.Name[..1].ToUpperInvariant())</span><b>@p.Name</b>
+                    <button type="button" class="inv-go @(done ? "sent" : "")" disabled="@done" @onclick="() => Send(p)" aria-label="@(done ? $"Invite sent to {p.Name}" : $"Invite {p.Name}")">@(done ? "Sent" : "Invite")</button>
+                </div>
+            }
+            @if (Link is not null) { <button type="button" class="inv-link" @onclick="async () => { await Link.Invoke(); open = false; }"><Icon Name="share" Size="16" />Copy a link instead</button> }
+        </div>
+    }
+</span>
+@code {
+    [Parameter, EditorRequired] public string Kind { get; set; } = "";
+    [Parameter, EditorRequired] public string What { get; set; } = "";
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter] public bool Primary { get; set; }
+    /// <summary>Unrolls up from the button (in Now Playing, where the controls are below it).</summary>
+    [Parameter] public bool Up { get; set; }
+    [Parameter] public Func<Task>? Link { get; set; }
+    bool open; IReadOnlyList<Person> people = []; readonly HashSet<string> sent = [];
+    void Toggle() { open = !open; if (open) { people = People.Of(Session); sent.Clear(); } }
+    void Send(Person p)
+    {
+        InviteBook.Shared.Send(Session.Id, Session.DisplayName is { Length: > 0 } n ? n : "Someone", p.Id, Kind, What, Name, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        sent.Add(p.Id);
+    }
+}

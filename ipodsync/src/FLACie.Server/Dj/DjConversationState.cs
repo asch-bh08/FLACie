@@ -15,10 +15,12 @@ public sealed partial class DjConversationState(Func<DateTime> now)
     /// <summary>[Choices]: the options the DJ offered, in the order it said them ("Pop, Running or Gym?"), each with its answer; [Other]: the answer to a
     /// reply that names none of them (null: not an answer to the question).</summary>
     public sealed record Pending(DateTime At, DjAskAnswer? OnYes = null, string? Rename = null, IReadOnlyList<(string Name, DjAskAnswer Answer)>? Choices = null,
-        Func<string, DjAskAnswer?>? Other = null);
+        Func<string, DjAskAnswer?>? Other = null, Action? Do = null, string? YesWord = null);
     readonly ConcurrentDictionary<string, Pending> pending = new();
 
     public void Confirm(string account, DjAskAnswer onYes) => pending[account] = new(now(), onYes);
+    /// <summary>A yes/no question whose yes does something here ("Did you mean Dad?" sends the invite); [yesWord] said back ("dad") is a yes too.</summary>
+    public void Confirm(string account, DjAskAnswer onYes, Action @do, string? yesWord = null) => pending[account] = new(now(), onYes, Do: @do, YesWord: yesWord);
     public void OfferRename(string account, string playlist) => pending[account] = new(now(), Rename: playlist);
     /// <summary>A question with choices (owner, 25 Nov: "follow-ups: yes, no, that one, the second one").</summary>
     public void Choose(string account, IReadOnlyList<(string Name, DjAskAnswer Answer)> choices, Func<string, DjAskAnswer?>? other = null) =>
@@ -56,7 +58,7 @@ public sealed partial class DjConversationState(Func<DateTime> now)
         if (p.Choices is not null) return Chosen(p, t);
         if (p.OnYes is { } yes)
         {
-            if (Yes().IsMatch(t)) return yes;
+            if (Yes().IsMatch(t) || p.YesWord is { } w && Matching.NormTitle(t) == Matching.NormTitle(w)) { p.Do?.Invoke(); return yes; }
             if (No().IsMatch(t)) return DjAskAnswer.Said("Okay, I'll leave it.", "Confirm");
             return null;
         }

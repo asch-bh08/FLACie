@@ -45,6 +45,7 @@ public static class StationsApi
             {
                 case "beat":
                     view = st.Beat(me, name, now, shown ?? 0);
+                    if (alone != true) OnNow.Set(s.Id, "station", st.Def.Id, st.Def.Name, now);   // the DJ's "invite Dad" (2c6)
                     // nothing new for it: held until there is (a vote, a skip, the song's end), so the phone hears at once and asks seldom
                     if (turn == view.Turn && (shown ?? 0) == (view.Ask?.Id ?? 0))
                     {

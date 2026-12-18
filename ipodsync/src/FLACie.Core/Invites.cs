@@ -1,0 +1,87 @@
+using System.Collections.Concurrent;
+
+namespace FLACie.Core;
+
+/// <summary>Someone on this server who can be invited: their account id and the name they sign in with.</summary>
+public sealed record Person(string Id, string Name);
+
+/// <summary>An invite to a jam ([Kind] "jam", [What] its group) or a live station ([Kind] "station", [What] its id), from one person to another.</summary>
+public sealed record Invite(string Id, string FromId, string FromName, string ToId, string Kind, string What, string Name, long At);
+
+/// <summary>Invites waiting to be seen (owner, 17 Dec, 2c6: "invite to backroad and it sends a noti and like in app noti"). Kept in memory: an invite
+/// is about something playing now, so it lasts 12 hours at most, until it is joined or dismissed. [Sent] names who has a new one, so their
+/// phone and open pages hear of it at once.</summary>
+public sealed class InviteBook
+{
+    public const long LifeMs = 12 * 3_600_000L;
+    /// <summary>The one book on this server (web pages, the phone's line and the DJ all use it).</summary>
+    public static readonly InviteBook Shared = new();
+    readonly ConcurrentDictionary<string, List<Invite>> byTo = new();
+    public event Action<string>? Sent;
+
+    public Invite Send(string fromId, string fromName, string toId, string kind, string what, string name, long at)
+    {
+        if (fromId == toId) throw new ArgumentException("nobody invites themselves", nameof(toId));
+        var list = byTo.GetOrAdd(toId, _ => []);
+        Invite inv;
+        lock (list)
+        {
+            // the same invite sent again replaces the old one: one notice, the newest time
+            list.RemoveAll(x => x.FromId == fromId && x.Kind == kind && x.What == what);
+            inv = new(Guid.NewGuid().ToString("N")[..12], fromId, fromName, toId, kind, what, name, at);
+            list.Add(inv);
+        }
+        Sent?.Invoke(toId);
+        return inv;
+    }
+
+    public IReadOnlyList<Invite> For(string toId, long now)
+    {
+        if (!byTo.TryGetValue(toId, out var list)) return [];
+        lock (list) { list.RemoveAll(x => now - x.At > LifeMs); return list.OrderByDescending(x => x.At).ToList(); }
+    }
+
+    public bool Dismiss(string toId, string id)
+    {
+        if (!byTo.TryGetValue(toId, out var list)) return false;
+        lock (list) return list.RemoveAll(x => x.Id == id) > 0;
+    }
+
+    /// <summary>Who [fromId] has invited and not yet been answered, newest first ("who did I invite?").</summary>
+    public IReadOnlyList<Invite> From(string fromId, long now) =>
+        byTo.Values.SelectMany(l => { lock (l) return l.Where(x => x.FromId == fromId && now - x.At <= LifeMs).ToList(); }).OrderByDescending(x => x.At).ToList();
+}
+
+/// <summary>The jam or live station each account is in right now, so the DJ knows what "invite Dad" is to (owner, 17 Dec, 2c6). Set when one is joined
+/// (on the web, and by the phone's station beat), cleared when it is left; forgotten after 12 hours.</summary>
+public static class OnNow
+{
+    public sealed record Spot(string Kind, string What, string Name, long At);
+    static readonly ConcurrentDictionary<string, Spot> spots = new();
+    public static void Set(string account, string kind, string what, string name, long now) => spots[account] = new(kind, what, name, now);
+    public static void Clear(string account, string? kind = null) { if (spots.TryGetValue(account, out var s) && (kind is null || s.Kind == kind)) spots.TryRemove(account, out _); }
+    public static Spot? Of(string account, long now) => spots.TryGetValue(account, out var s) && now - s.At < InviteBook.LifeMs ? s : null;
+}
+
+/// <summary>Finding a person by a name said or typed.</summary>
+public static class People
+{
+    /// <summary>Who [s] can invite: the other people on the same server who have used FLACie, set by the server at start (none in the phone app).</summary>
+    public static Func<UserSession, IReadOnlyList<Person>> Of { get; set; } = _ => [];
+
+    /// <summary>The person a name means: [Sure] when it is their name or the only one with that first or last name; not sure when it is one or two
+    /// letters off ("dan" for Dad, "mom" for Mum), so the DJ asks "did you mean Dad?" first. Null when nobody is close.</summary>
+    public static (Person Person, bool Sure)? Find(string said, IEnumerable<Person> people)
+    {
+        var s = Norm(said); if (s.Length == 0) return null;
+        var all = people.ToList();
+        if (all.FirstOrDefault(p => Norm(p.Name) == s) is { } exact) return (exact, true);
+        var parts = all.Where(p => Norm(p.Name).Split(' ').Contains(s)).ToList();
+        if (parts.Count == 1) return (parts[0], true);
+        var near = all.Select(p => (p, d: Norm(p.Name).Split(' ').Append(Norm(p.Name)).Min(w => SearchRank.Distance(w, s, 3))))
+            .Where(x => x.d <= (s.Length <= 4 ? 1 : 2)).OrderBy(x => x.d).ToList();
+        return near.Count > 0 ? (near[0].p, false) : null;
+    }
+
+    static string Norm(string x) => string.Join(' ', new string(x.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : ' ').ToArray()).Split(' ', StringSplitOptions.RemoveEmptyEntries));
+}

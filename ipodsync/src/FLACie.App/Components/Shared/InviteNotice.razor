@@ -1,0 +1,29 @@
+@inherits UserComponent
+@implements IDisposable
+@using FLACie.Core
+@* An invite that came in (owner, 17 Dec, 2c6): it drops in under the top bar with Join and Not now, on every page, at once *@
+@if (shown is { } inv)
+{
+    <div class="inv-note" role="alert" data-testid="invite-notice">
+        <span class="avatar" aria-hidden="true">@(inv.FromName.Length > 0 ? inv.FromName[..1].ToUpperInvariant() : "?")</span>
+        <span class="inv-tx"><b>@inv.Name</b>@inv.FromName invited you · @(inv.Kind == "jam" ? "Jam" : "live station")</span>
+        <button type="button" class="k-btn primary" @onclick="Join">Join</button>
+        <button type="button" class="k-btn-sm" @onclick="NotNow">Not now</button>
+    </div>
+}
+@code {
+    Invite? shown;
+    void Look() { shown = Session is null ? null : InviteBook.Shared.For(Session.Id, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()).FirstOrDefault(); InvokeAsync(StateHasChanged); }
+    void Arrived(string to) { if (Session is not null && to == Session.Id) Look(); }
+    protected override async Task OnInitializedAsync() { await base.OnInitializedAsync(); InviteBook.Shared.Sent += Arrived; Look(); }
+    public override void Dispose() { InviteBook.Shared.Sent -= Arrived; base.Dispose(); }
+    void NotNow() { if (shown is { } i) InviteBook.Shared.Dismiss(Session.Id, i.Id); Look(); }
+    async Task Join()
+    {
+        if (shown is not { } i) return;
+        InviteBook.Shared.Dismiss(Session.Id, i.Id);
+        if (i.Kind == "station") { await StationPlayer.For(Player).JoinAsync(Session, i.What); Player.RequestFullScreen(); }
+        else if (Live is { } l) { await l.Jam.JoinAsync(new JamGroup(i.What, i.Name, [])); Nav.NavigateTo("/jam"); }
+        Look();
+    }
+}

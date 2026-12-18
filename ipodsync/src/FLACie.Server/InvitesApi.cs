@@ -1,0 +1,67 @@
+using FLACie.Core;
+
+namespace FLACie.Server;
+
+/// <summary>Invites to a jam or a live station (owner, 17 Dec, 2c6), for the phone: who can be invited, sending one, and an open line that answers
+/// as soon as one arrives (the phone shows a notification and a notice in the app). The web's pages use <see cref="InviteBook.Shared"/> directly.</summary>
+public static class InvitesApi
+{
+    public sealed record InviteBody(string To, string Kind, string What, string Name);
+
+    /// <summary>The people [s] can invite: everyone on the same Jellyfin who has signed in to FLACie, by the name they sign in with. Read once a minute.</summary>
+    public static IReadOnlyList<Person> PeopleOf(UserSession s, UserStateStore states, IEnumerable<UserSession> active)
+    {
+        if (s.Jellyfin is not { } me) return [];
+        var all = Cached(states).Where(j => j.Server == me.Server && j.UserId != me.UserId).Select(j => new Person(SessionStore.IdOf(j.Server, j.UserId), j.UserName))
+            .Concat(active.Where(x => x.Jellyfin is { } j && j.Server == me.Server && j.UserId != me.UserId).Select(x => new Person(x.Id, x.Jellyfin!.UserName)));
+        return all.Where(p => p.Name.Length > 0).GroupBy(p => p.Id).Select(g => g.First()).OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+    static (DateTime At, List<JellyfinAccount> List) known = (DateTime.MinValue, []);
+    static List<JellyfinAccount> Cached(UserStateStore states)
+    {
+        if (DateTime.UtcNow - known.At > TimeSpan.FromMinutes(1)) known = (DateTime.UtcNow, states.Remembered());
+        return known.List;
+    }
+
+    public static object Shape(Invite i) => new { id = i.Id, from = i.FromName, kind = i.Kind, what = i.What, name = i.Name, at = i.At };
+
+    public static void MapInvites(this WebApplication app)
+    {
+        var book = InviteBook.Shared;
+        static long Now() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+        app.MapGet("/api/people", async (HttpContext ctx, SessionStore store, JellyfinClient jf) =>
+            await ApiEndpoints.CallerAsync(ctx, store, jf) is { } s ? Results.Json(People.Of(s).Select(p => new { id = p.Id, name = p.Name })) : Results.Unauthorized());
+
+        app.MapPost("/api/invites", async (HttpContext ctx, SessionStore store, JellyfinClient jf, InviteBody b) =>
+        {
+            if (await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } s) return Results.Unauthorized();
+            if (b.Kind is not ("jam" or "station") || b.What is not { Length: > 0 and <= 80 } || b.Name is not { Length: > 0 and <= 120 }) return Results.BadRequest();
+            if (People.Of(s).FirstOrDefault(p => p.Id == b.To) is not { } to) return Results.NotFound();
+            book.Send(s.Id, s.DisplayName is { Length: > 0 } n ? n : "Someone", to.Id, b.Kind, b.What, b.Name, Now());
+            return Results.Json(new { sent = to.Name });
+        });
+
+        app.MapPost("/api/invites/{id}/dismiss", async (HttpContext ctx, string id, SessionStore store, JellyfinClient jf) =>
+            await ApiEndpoints.CallerAsync(ctx, store, jf) is { } s ? (book.Dismiss(s.Id, id) ? Results.NoContent() : Results.NotFound()) : Results.Unauthorized());
+
+        // the open line: answered at once when the newest invite is not [seen], else held until one arrives (up to 25 s)
+        app.MapGet("/api/invites/wait", async (HttpContext ctx, string? seen, SessionStore store, JellyfinClient jf) =>
+        {
+            if (await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } s) return Results.Unauthorized();
+            ctx.Response.Headers.CacheControl = "no-store";
+            var list = book.For(s.Id, Now());
+            if ((list.FirstOrDefault()?.Id ?? "") == (seen ?? ""))
+            {
+                var got = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                void On(string to) { if (to == s.Id) got.TrySetResult(); }
+                book.Sent += On;
+                try { await Task.WhenAny(got.Task, Task.Delay(TimeSpan.FromSeconds(25), ctx.RequestAborted)); }
+                catch (OperationCanceledException) { }
+                finally { book.Sent -= On; }
+                list = book.For(s.Id, Now());
+            }
+            return Results.Json(new { invites = list.Select(Shape) });
+        });
+    }
+}

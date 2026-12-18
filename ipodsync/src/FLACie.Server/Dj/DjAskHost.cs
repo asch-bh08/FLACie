@@ -10,6 +10,9 @@ public sealed class SessionAskUser(UserSession s, SessionAlexaUser alexa, Func<R
     DjPickPopularity? popularity = null, RadioService? radio = null) : IDjAskUser
 {
     public string Name => s.DisplayName ?? "";
+    public IReadOnlyList<Person> People => FLACie.Core.People.Of(s);
+    public OnNow.Spot? Joined => OnNow.Of(s.Id, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+    public void Invite(Person to, OnNow.Spot at) => InviteBook.Shared.Send(s.Id, Name is { Length: > 0 } n ? n : "Someone", to.Id, at.Kind, at.What, at.Name, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
     string Server => StationPlayer.ServerOf(s);
     public string? MakeStation(string name, IReadOnlyList<Track> songs) => StationPlayer.Stations.Made.Make(Server, s.Id, Name, name, songs);
     public bool RemoveStation(string name) => StationPlayer.Stations.Made.Remove(Server, s.Id, name);

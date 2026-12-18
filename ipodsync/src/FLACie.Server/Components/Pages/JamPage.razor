@@ -43,7 +43,8 @@ else
                     </ol>
                 }
                 <div class="jam-actions">
-                    <button class="k-btn primary" @onclick="Invite"><Icon Name="share" Size="18" />Invite</button>
+                    @* people on this server, one by one, with a notification each (owner, 17 Dec, 2c6); copying the link is still in the list *@
+                    <InviteButton Kind="jam" What="@(jam.GroupId ?? "")" Name="@(jam.GroupName is { Length: > 0 } gn ? gn : "the Jam")" Primary="true" Link="Invite" />
                     <button class="k-btn-sm danger" @onclick="jam.LeaveAsync">Leave the Jam</button>
                 </div>
                 @if (invited is not null) { <p class="hint" role="status">@invited</p> }

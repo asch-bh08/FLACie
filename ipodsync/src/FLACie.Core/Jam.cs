@@ -76,6 +76,7 @@ public sealed class Jam : IPlayInterceptor
     void Left()
     {
         GroupId = null; GroupName = ""; People = []; playlist = [];
+        OnNow.Clear(connect.User.Id, "jam");
         if (joinedHost is { } h) { h.Interceptor = null; h.OnAutoAdvance = null; joinedHost = null; }
         clock?.Cancel(); command?.Cancel();
         Changed?.Invoke();
@@ -98,6 +99,7 @@ public sealed class Jam : IPlayInterceptor
             case "GroupJoined":
                 GroupId = d["GroupId"]?.GetValue<string>() ?? data?["GroupId"]?.GetValue<string>(); GroupName = data?["GroupName"]?.GetValue<string>() ?? "";
                 People = (data?["Participants"] as JsonArray)?.Select(x => x?.GetValue<string>() ?? "").ToList() ?? [];
+                if (GroupId is { } gid) OnNow.Set(connect.User.Id, "jam", gid, GroupName is { Length: > 0 } gn ? gn : "the Jam", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
                 if (connect.Host is { } h) { joinedHost = h; h.Interceptor = this; h.OnAutoAdvance = AutoAdvance; }
                 SyncClock(); Status = null; Changed?.Invoke();
                 break;

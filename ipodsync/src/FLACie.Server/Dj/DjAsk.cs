@@ -401,6 +401,10 @@ public interface IDjAskUser
     (string Id, string Name)? LiveStation(string name) => null;
     /// <summary>A DAB station by name; [loose]: part of its name will do.</summary>
     Task<(string Id, string Name)?> DabStationAsync(string name, bool loose, CancellationToken ct) => Task.FromResult<(string Id, string Name)?>(null);
+    /// <summary>Who they can invite, the jam or live station they are in now, and sending one (owner, 17 Dec, 2c6).</summary>
+    IReadOnlyList<Person> People => [];
+    OnNow.Spot? Joined => null;
+    void Invite(Person to, OnNow.Spot at) { }
     bool Ready { get; }
     IReadOnlyList<Track> Songs { get; }
     IReadOnlyList<Playlist> Playlists { get; }
@@ -501,6 +505,8 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
         // lower case, no punctuation, every word kept (Normalise drops a trailing "again", the word that matters here)
         var said = Regex.Replace(Regex.Replace(DjAskRules.Uncensor(text ?? "").ToLowerInvariant().Replace("’", "'").Replace("'", ""), @"[^\p{L}\p{N}&\- ]+", " "), @"\s+", " ").Trim();
         said = Regex.Replace(said, @"^(?:hey |ok |okay )?(?:dj )?(?:please |can you |could you )*", "").Trim();
+        // "invite dad to this station": the DJ invites people to the jam or live station they are in (owner, 17 Dec, 2c6, 2c7)
+        if (InviteRx().Match(said) is { Success: true } inv) { var ia = Invited(u, inv.Groups["who"].Value); Contexts.For(u.Account).Asked(text ?? "", ia.Say, now()); return ia; }
         // the answer to "what should go in it?" or "what should I call it?" for a playlist asked for with nothing else (owner, 17 Dec, 2c7)
         if (await MakingAnswerAsync(u, said, current, recent, ct, localHour) is { } making) { Contexts.For(u.Account).Asked(text ?? "", making.Say, now()); return making; }
         // a control ("stop in half an hour", "more bass", "show me the lyrics"), alone or mixed into a longer ask (DjMixed.cs)
@@ -1021,7 +1027,7 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
         if (PlaylistFor(u, name) is not { } pl) return DjAskAnswer.Said($"I can't find a playlist called {name}.");
         var songs = PathsOf(u, pl).Select(u.Find).OfType<Track>().ToList();
         if (songs.Count == 0) return DjAskAnswer.Said($"Your {pl.Name} playlist has nothing I can play yet.");
-        var shuffle = Regex.IsMatch(DjAskRules.Normalise(text), @"shuffle");
+        var shuffle = Regex.IsMatch(DjAskRules.Normalise(text), @"\bshuffle");
         var favs = FavouritesIn(u, songs);
         if (shuffle) favs = favs.OrderBy(_ => Random.Shared.Next()).ToList();
         var rest = songs.Where(t => !favs.Contains(t)).ToList();
@@ -1222,6 +1228,43 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
         var q = $"Take {T(song.Title)} out of {pl.Name}? Are you sure?";
         return new(DjAskDo.None, q, Intent: "Clarify") { Steps = [DjAskStep.Question(q)] };
     }
+
+    [GeneratedRegex(@"^(?:invite|send an invite to|send (?:a )?invite to) (?<who>.+?)(?: (?:to|into|in to|onto|on to|to join|in on) (?:this|the|my|our)? ?(?:live station|station|radio|jam|session|music|one|this))?(?: (?:to join|too|as well|please|now))?$")] private static partial Regex InviteRx();
+
+    DjAskAnswer Invited(IDjAskUser u, string who)
+    {
+        if (u.Joined is not { } at) return DjAskAnswer.Said("You're not in a Jam or on a live station right now. Join one and I'll invite them.", "Invite");
+        var people = u.People;
+        if (people.Count == 0) return DjAskAnswer.Said("Nobody else on this server has used FLACie yet, so there's nobody to invite.", "Invite");
+        var where = at.Kind == "jam" ? (at.Name.Contains("Jam", StringComparison.OrdinalIgnoreCase) ? at.Name : $"the Jam") : at.Name;
+        string Sent(IReadOnlyList<Person> ps) => $"Sent. {Names(ps.Select(p => p.Name))} {(ps.Count == 1 ? "gets" : "get")} a notification to join {where}.";
+        if (Regex.IsMatch(who, @"^(?:everyone|everybody|all of them|them all|all|every one)$"))
+        {
+            var all = people.ToList();
+            Talk.Confirm(u.Account, DjAskAnswer.Said(Sent(all), "Invite"), () => { foreach (var p in all) u.Invite(p, at); });
+            return Asking($"Invite all {all.Count} people to {where}: {Names(all.Select(p => p.Name))}?");
+        }
+        var names = Regex.Split(who, @"\s*(?:,|\band\b|&|\bplus\b)\s*").Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
+        var sure = new List<Person>(); (string Said, Person Guess)? ask = null; var unknown = new List<string>();
+        foreach (var n in names)
+            switch (People.Find(n, people))
+            {
+                case { Sure: true } f: if (!sure.Contains(f.Person)) sure.Add(f.Person); break;
+                case { } g: ask ??= (n, g.Person); break;
+                default: unknown.Add(n); break;
+            }
+        foreach (var p in sure) u.Invite(p, at);
+        var start = sure.Count > 0 ? Sent(sure) + " " : "";
+        if (ask is { } q)
+        {
+            Talk.Confirm(u.Account, DjAskAnswer.Said(Sent([q.Guess]), "Invite"), () => u.Invite(q.Guess, at), q.Guess.Name);
+            return Asking($"{start}There's nobody called {Capital(q.Said)} here. Did you mean {q.Guess.Name}?");
+        }
+        if (unknown.Count > 0) return DjAskAnswer.Said($"{start}There's nobody called {Names(unknown.Select(Capital))} on this server.".Trim(), "Invite");
+        return DjAskAnswer.Said(Sent(sure), "Invite");
+    }
+    static DjAskAnswer Asking(string q) => new(DjAskDo.None, q, Intent: "Clarify") { Steps = [DjAskStep.Question(q)] };
+    static string Names(IEnumerable<string> ns) { var l = ns.ToList(); return l.Count <= 1 ? l.FirstOrDefault() ?? "" : string.Join(", ", l.Take(l.Count - 1)) + " and " + l[^1]; }
 
     /// <summary>A playlist being made in questions (owner, 17 Dec, 2c7: "say create a playlist it asked what songs or what called or what vibe and i can say
     /// none and name it blank"): [Songs] null while the songs are still being asked for.</summary>

@@ -38,6 +38,6 @@ class LyricLookTest {
         assertTrue(LyricLook.glow(true, 5, 5) && !LyricLook.glow(true, 6, 5) && !LyricLook.glow(false, 5, 5))
         // the web draws the same steps
         val css = java.io.File("../../ipodsync/src/FLACie.Server/wwwroot/living-sleeve.css").readText()
-        assertTrue(css.contains("li.cur + li { opacity: .4;") && css.contains("li.cur + li + li { opacity: .26;"))
+        assertTrue(css.contains("li.cur + li { --lo: .4;") && css.contains("li.cur + li + li { --lo: .26;"))
     }
 }

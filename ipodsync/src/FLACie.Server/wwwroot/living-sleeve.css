@@ -1325,13 +1325,13 @@ body.np-open .dj-bar { display: none; }
 
 /* lyrics "Flow" (owner's reference): every line a little dimmer and softer the further it is from the one being sung */
 .ls .ls-lyrics.synced li, .ls .ls-lyrics.synced li.cur { transform: none; max-width: none; }
-.ls .ls-lyrics.synced:has(li.cur) li { color: #f4efe6; opacity: .08; filter: blur(3px);
-  transition: opacity .7s ease, filter .7s ease, color .7s ease, text-shadow .7s ease; }
-.ls .ls-lyrics.synced:has(li.cur) li.cur ~ li { opacity: .16; filter: blur(2.2px); }
-.ls .ls-lyrics.synced:has(li.cur) li.cur + li + li { opacity: .26; filter: blur(1.2px); }
-.ls .ls-lyrics.synced:has(li.cur) li.cur + li { opacity: .4; filter: blur(.4px); }
-.ls .ls-lyrics.synced:has(li.cur) li:has(+ li.cur) { opacity: .22; filter: blur(1.6px); }
-.ls .ls-lyrics.synced:has(li.cur) li.cur { color: #fff; opacity: 1; filter: none; text-shadow: 0 0 34px #96beff80; }   /* 2e8 (owner, 18 Dec): the sung line plainer to see, the next a step dimmer */
+.ls .ls-lyrics.synced:has(li.cur) li { color: #f4efe6; --lo: .08; opacity: calc(var(--lo) * var(--ls-fade, 1)); filter: blur(3px);
+  transition: --lo .7s ease, filter .7s ease, color .7s ease, text-shadow .7s ease; }
+.ls .ls-lyrics.synced:has(li.cur) li.cur ~ li { --lo: .16; filter: blur(2.2px); }
+.ls .ls-lyrics.synced:has(li.cur) li.cur + li + li { --lo: .26; filter: blur(1.2px); }
+.ls .ls-lyrics.synced:has(li.cur) li.cur + li { --lo: .4; filter: blur(.4px); }
+.ls .ls-lyrics.synced:has(li.cur) li:has(+ li.cur) { --lo: .22; filter: blur(1.6px); }
+.ls .ls-lyrics.synced:has(li.cur) li.cur { color: #fff; --lo: 1; filter: none; text-shadow: 0 0 34px #96beff80; }   /* 2e8 (owner, 18 Dec): the sung line plainer to see, the next a step dimmer */
 .ls .ls-lyrics.synced li:hover { opacity: .9 !important; filter: none !important; }
 .ls .ls-lyrics.synced li button { color: inherit; }
 @media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
@@ -1521,8 +1521,13 @@ body.np-open .dj-bar { display: none; }
 /* a line leaving the top of the lyrics fades away whole: the panel's own fade left half a line showing (owner, 16 Dec: "half a lyric line at the
    top of lyrics left over") */
 @supports (animation-timeline: view()) {
-  .ls .ls-lyrics li { animation: ls-line-out linear both; animation-timeline: view(block 12% 0%); animation-range: exit 0% exit 45%; }
-  @keyframes ls-line-out { from { opacity: 1; } to { opacity: 0; } }
+  /* the fade is its own number, multiplied into each line's brightness: animating opacity itself replaced the "Flow" steps,
+     so every lyric line was drawn full and the sung one was hard to find (owner, 18 Dec, 2e8) */
+  /* the step glides (--lo), the fade follows the scroll at once (an opacity transition left half a line at the top) */
+  @property --ls-fade { syntax: '<number>'; inherits: false; initial-value: 1; }
+  @property --lo { syntax: '<number>'; inherits: false; initial-value: 1; }
+  .ls .ls-lyrics li { opacity: var(--ls-fade, 1); transition: color .35s, transform .35s; animation: ls-line-out linear both; animation-timeline: view(block 12% 0%); animation-range: exit 0% exit 45%; }
+  @keyframes ls-line-out { from { --ls-fade: 1; } to { --ls-fade: 0; } }
 }
 
 /* "Carried on from Listen": the gold mark on the seek bar, said in words under the time; a press goes back there */

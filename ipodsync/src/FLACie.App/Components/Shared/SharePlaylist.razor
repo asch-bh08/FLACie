@@ -1,0 +1,50 @@
+@inherits UserComponent
+@using FLACie.Core
+@* Share a playlist (owner, 17 Dec, 2d1: "share --- make publci is an option , then share list of uyseres"; 1y5: playlists are per person, new ones
+   private): Make public first, then the people on this server one by one, then the old "copy a link". The phone carries it to Jellyfin. *@
+@if (Open)
+{
+    <div class="shr-back" @onclick="Close"></div>
+    <div class="inv-pop shr" role="dialog" aria-label="@($"Share {List.Name}")" data-testid="share-playlist">
+        <p class="inv-h">Share @List.Name</p>
+        <label class="switch-row shr-pub">
+            <span><b>Make public</b><small>@(List.Public ? "Everyone on this server can see it" : "Only you, and the people below")</small></span>
+            <input type="checkbox" role="switch" checked="@List.Public" data-testid="make-public" @onchange="e => SetPublic(e.Value is true)" />
+            <i class="switch" aria-hidden="true"></i>
+        </label>
+        <p class="inv-hs">Or share it with people, one by one:</p>
+        @if (people is null) { <p class="inv-hs">Looking for people…</p> }
+        else if (people.Count == 0) { <p class="inv-hs">Nobody else on this server yet.</p> }
+        else
+        {
+            @foreach (var (p, i) in people.Select((p, i) => (p, i)))
+            {
+                var on = p.JfId is { } jid && List.With.Contains(jid);
+                <div class="inv-row" style="--i:@i">
+                    <span class="avatar" aria-hidden="true">@(p.Name[..1].ToUpperInvariant())</span><b>@p.Name</b>
+                    <button type="button" class="inv-go @(on ? "sent" : "")" aria-pressed="@(on ? "true" : "false")" disabled="@(p.JfId is null)" @onclick="() => Toggle(p, !on)"
+                            aria-label="@(on ? $"Shared with {p.Name}, tap to stop" : $"Share with {p.Name}")">@(on ? "Shared" : "Share")</button>
+                </div>
+            }
+        }
+        <button type="button" class="inv-link" @onclick="CopyLink"><Icon Name="share" Size="16" />Copy a link instead</button>
+    </div>
+}
+@code {
+    [Parameter, EditorRequired] public Playlist List { get; set; } = null!;
+    [Parameter] public bool Open { get; set; }
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+    [Parameter] public Func<Task>? Link { get; set; }
+    IReadOnlyList<Person>? people;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Open && people is null) people = await People.ToShare(Session);
+        if (!Open) people = null;
+    }
+    async Task Close() => await OpenChanged.InvokeAsync(false);
+    async Task SetPublic(bool on) { Session.SetPlaylistPublic(List.Id, on); await Save(); }
+    async Task Toggle(Person p, bool on) { if (p.JfId is { } id) { Session.SharePlaylist(List.Id, id, on); await Save(); } }
+    async Task Save() { try { await Session.SaveAsync(Jellyfin); } catch (Exception) { } }
+    async Task CopyLink() { await Close(); if (Link is not null) await Link(); }
+}

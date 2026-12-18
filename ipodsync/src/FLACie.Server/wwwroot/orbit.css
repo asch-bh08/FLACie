@@ -1291,3 +1291,12 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 .inv-tx { flex: 1; min-width: 150px; font-size: 13px; } .inv-tx b { display: block; font: 600 15px var(--k-serif, Georgia, serif); }
 @keyframes inv-drop { from { transform: translate(-50%, -140%) scale(.9); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .inv-pop, .inv-row, .inv-note { animation: none; } }
+
+/* Share a playlist (2d1): the invite list's look, as a sheet in the middle of the page over a dimmed backdrop */
+.shr-back { position: fixed; inset: 0; z-index: 399; background: rgba(0,0,0,.45); animation: shr-fade .2s ease-out; }
+.inv-pop.shr { position: fixed; left: 50%; top: 50%; right: auto; bottom: auto; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 24px)); max-height: calc(100vh - 48px); overflow-y: auto; animation: shr-in .32s cubic-bezier(.2,.9,.25,1.15); }
+.shr-pub { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; margin: 6px 0 4px; border-radius: 14px; background: rgba(255,255,255,.06); cursor: pointer; }
+.shr-pub span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.shr-pub small { opacity: .7; font-size: .82rem; }
+@keyframes shr-fade { from { opacity: 0; } }
+@keyframes shr-in { from { opacity: 0; transform: translate(-50%, -44%) scale(.94); } }

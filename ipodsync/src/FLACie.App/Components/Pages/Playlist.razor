@@ -78,7 +78,7 @@ else
             <PageButtons Songs="tracks" Context="@p.Name" ContextId="@DjSwitches.KeyOf(p)" RadioFrom="@(tracks.FirstOrDefault()?.Artist ?? "")"
                          Have="tracks.Count" Of="tracks.Count + pbMissing.Count" NotInto="@p.Id"
                          OnDownload="@(pbMissing.Count > 0 && Downloads.MayBulk(Session) && Session.Services.Any ? () => { Get(pbMissing); return Task.CompletedTask; } : null)"
-                         Items="pageItems" After="pageAfter" />
+                         Items="pageItems" After="pageAfter" OnShare="() => { sharing = true; return Task.CompletedTask; }" />
         </div>
     </header>
     <div class="pl-main">
@@ -106,6 +106,8 @@ else
     <PlaylistRecsSection List="p" />
     </div>
     </div>
+    @* outside the page's coloured parts, so the sheet sits in the middle of the window over the whole page *@
+            <SharePlaylist List="p" @bind-Open="sharing" Link='() => Sharing.ShareAsync(Session, "playlist", p.Name, tracks)' />
 }
 @code {
     [Parameter] public string Id { get; set; } = "";
@@ -124,6 +126,7 @@ else
     }
     [JSInvokable] public void Dismiss() => InvokeAsync(() => { more = false; confirm = false; StateHasChanged(); });
     async Task CloseMore() { more = false; confirm = false; try { await Js.InvokeVoidAsync("flacie.unwatchOutside"); } catch (Exception) { } }
+    bool sharing;
     async Task StartRename(FLACie.Core.Playlist p) { await CloseMore(); newName = p.Name; renaming = true; }
     void Rename(FLACie.Core.Playlist p) { var n = newName.Trim(); if (n.Length > 0) { Session.RenamePlaylist(p.Id, n); SaveProfile(); } renaming = false; }
     async Task Dedupe(FLACie.Core.Playlist p)

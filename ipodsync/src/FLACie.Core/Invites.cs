@@ -3,7 +3,8 @@ using System.Collections.Concurrent;
 namespace FLACie.Core;
 
 /// <summary>Someone on this server who can be invited: their account id and the name they sign in with.</summary>
-public sealed record Person(string Id, string Name);
+/// <param name="JfId">Their Jellyfin user id, for sharing a playlist with them (2d1).</param>
+public sealed record Person(string Id, string Name, string? JfId = null);
 
 /// <summary>An invite to a jam ([Kind] "jam", [What] its group) or a live station ([Kind] "station", [What] its id), from one person to another.</summary>
 public sealed record Invite(string Id, string FromId, string FromName, string ToId, string Kind, string What, string Name, long At);
@@ -68,6 +69,9 @@ public static class People
 {
     /// <summary>Who [s] can invite: the other people on the same server who have used FLACie, set by the server at start (none in the phone app).</summary>
     public static Func<UserSession, IReadOnlyList<Person>> Of { get; set; } = _ => [];
+
+    /// <summary>Who a playlist can be shared with (2d1): the same people, and for an administrator every user Jellyfin has. Set by the server.</summary>
+    public static Func<UserSession, Task<IReadOnlyList<Person>>> ToShare { get; set; } = s => Task.FromResult(Of(s));
 
     /// <summary>The person a name means: [Sure] when it is their name or the only one with that first or last name; not sure when it is one or two
     /// letters off ("dan" for Dad, "mom" for Mum), so the DJ asks "did you mean Dad?" first. Null when nobody is close.</summary>

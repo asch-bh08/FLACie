@@ -35,7 +35,7 @@
                         @if (it.Word == "-") { <hr /> }
                         else { <button role="menuitem" class="@(it.Danger ? "danger" : "")" @onclick="() => Run(it, false)"><Icon Name="@it.Icon" Size="18" />@it.Word</button> }
                     }
-                    <button role="menuitem" @onclick='() => Close(() => Sharing.ShareAsync(Session, "playlist", Context, Songs))'><Icon Name="share" Size="18" />Share</button>
+                    <button role="menuitem" @onclick='() => Close(() => OnShare is not null ? OnShare() : Sharing.ShareAsync(Session, "playlist", Context, Songs))'><Icon Name="share" Size="18" />Share</button>
                     <button role="menuitem" @onclick="PlayNext"><Icon Name="queue" Size="18" />Play next</button>
                     <button role="menuitem" @onclick="AddLast"><Icon Name="plus" Size="18" />Add to queue</button>
                     @if (Session.Playlists.Any(p => p.Id != NotInto)) { <button role="menuitem" @onclick="() => picking = true"><Icon Name="playlists" Size="18" />Add to a playlist</button> }
@@ -50,6 +50,8 @@
     </span>
 </div>
 @code {
+    /// <summary>A page's own Share (a playlist's: Make public and people, 2d1); else Share sends a link.</summary>
+    [Parameter] public Func<Task>? OnShare { get; set; }
     /// <summary>One choice in More: its icon, its word, what it does; [Ask] makes it ask first ("Delete “x”?"); a word of "-" is a thin line.</summary>
     public sealed record Item(string Icon, string Word, Func<Task> Do, bool Danger = false, string? Ask = null);
 

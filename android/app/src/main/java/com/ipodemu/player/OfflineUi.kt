@@ -1,6 +1,11 @@
 package com.ipodemu.player
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.role
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -83,9 +88,7 @@ fun OfflineScreen(nav: PlayerNav) {
                         OfflineRow("Wi-Fi only", toggle = prefs.offlineWifiOnly) { prefs.offlineWifiOnly = !prefs.offlineWifiOnly; tick++; m.kick() }
                         val quality = com.ipodemu.library.offline.OfflineQuality.of(prefs.offlineKbps)
                         OfflineRow("Download quality", value = quality.label) {
-                            nav.sheet = SheetSpec("Download quality", "For songs saved from now on. Songs already on the phone stay as they are, even if the file on your server changes.",
-                                com.ipodemu.library.offline.OfflineQuality.entries.map { q -> SheetItem(q.label, Glyph.DOWNLOAD, selected = q == quality, detail = q.specs) {
-                                    prefs.offlineKbps = q.kbps; tick++; app.offlineSyncSoon() } }, rows = true)
+                            qualitySetting(app, nav) { tick++; app.offlineSyncSoon() }
                         }
                         OfflineRow("Keep liked songs offline", toggle = prefs.offlineAutoFavorites) { prefs.offlineAutoFavorites = !prefs.offlineAutoFavorites; tick++; app.offlineSyncSoon() }
                         FavouritesReadyLine()
@@ -418,12 +421,44 @@ fun FavouritesReadyLine() {
 /**
  * 2e1 (owner, 18 Dec: "it should ask every time you download and remember the last pick"): which quality, every time songs are saved offline, the last
  * pick chosen. The pick is remembered for the next ask and is what liked songs and kept playlists download at. [then] gets the kbps (0: the original).
+ * 2e3 (owner, 18 Dec: "That menus ugly make it like this one", the DJ panel): the DJ panel's parts, a pill bar of the steps, the picked one's specs
+ * under it and a Save pill.
  */
 fun askQuality(app: com.ipodemu.App, nav: PlayerNav, count: Int, then: (Int) -> Unit) {
-    val ask = com.ipodemu.library.offline.OfflineQuality.ask(app.prefs.offlineKbps)
-    nav.sheet = SheetSpec(if (count == 1) "Save it in which quality?" else "Save ${com.ipodemu.library.offline.OfflineMath.songs(count)} in which quality?",
-        "Ticked: what you picked last time. Songs already on the phone stay as they are.",
-        ask.map { (q, last) -> SheetItem(q.label, Glyph.DOWNLOAD, selected = last, detail = (if (last) "Picked last time · " else "") + q.specs) {
-            app.prefs.offlineKbps = q.kbps; then(q.kbps)
-        } }, rows = true)
+    val songs = com.ipodemu.library.offline.OfflineMath.songs(count)
+    nav.sheet = SheetSpec("Save offline", null, emptyList(), icon = Glyph.DOWNLOAD, body = { c ->
+        QualityPanel(c, app.prefs.offlineKbps, "Save $songs") { k -> app.prefs.offlineKbps = k; nav.sheet = null; then(k) }
+    })
+}
+
+/** The Offline music page's Download quality, as the same panel: a tap on a step saves it. */
+fun qualitySetting(app: com.ipodemu.App, nav: PlayerNav, changed: () -> Unit) {
+    nav.sheet = SheetSpec("Download quality", null, emptyList(), icon = Glyph.DOWNLOAD, body = { c ->
+        QualityPanel(c, app.prefs.offlineKbps, null) { k -> app.prefs.offlineKbps = k; changed() }
+    })
+}
+
+/** The steps as the DJ panel's pill bar (32 to 320 kbps, then the original), the picked one's name and tech specs under it, and with [save] a Save pill. */
+@Composable
+private fun QualityPanel(c: SheetColours, last: Int, save: String?, onPick: (Int) -> Unit) {
+    val steps = com.ipodemu.library.offline.OfflineQuality.entries
+    var picked by remember { mutableStateOf(com.ipodemu.library.offline.OfflineQuality.of(last)) }
+    val accent = c.accent()
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        PopGroup("Quality · kbps", c.dim, Modifier.padding(top = 6.dp))
+        PopSegmented(steps.map { if (it.kbps == 0) "Original" else "${it.kbps}" }, steps.indexOf(picked), accent, c.ink, perRow = 4) { i ->
+            picked = steps[i]; if (save == null) onPick(picked.kbps)
+        }
+        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).semantics(mergeDescendants = true) { }) {
+            KitTxt(picked.label, KitStyle.BODY, ipod = 17f, weight = FontWeight.Bold, color = c.ink, maxLines = 2)
+            Small(picked.specs, color = c.dim, maxLines = 3)
+            Small(picked.says + if (picked.kbps == last) " · picked last time" else "", color = c.dim, maxLines = 3)
+        }
+        if (save != null) Box(
+            Modifier.fillMaxWidth().lively().heightIn(min = 52.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).background(accent)
+                .semantics { role = androidx.compose.ui.semantics.Role.Button; contentDescription = save }.clickable { onPick(picked.kbps) },
+            contentAlignment = Alignment.Center,
+        ) { KitTxt(save, KitStyle.BODY, ipod = 16f, weight = FontWeight.Bold, color = Color(0xFF1A120C), maxLines = 2, align = TextAlign.Center) }
+        Spacer(Modifier.height(12.dp))
+    }
 }

@@ -195,9 +195,7 @@ class SheetSpec(val title: String, val subtitle: String?, val items: List<SheetI
     /** the title's icon in the "popups" look (the web's DJ pop-up has its headset beside "DJ") */
     val icon: Glyph? = null,
     /** a panel of its own controls instead of rows (the DJ panel): drawn under the title in the sheet's colours */
-    val body: (@androidx.compose.runtime.Composable androidx.compose.foundation.layout.ColumnScope.(SheetColours) -> Unit)? = null,
-    /** rows even for a short list of choices: each one's line under it matters (download quality: how big a song comes), and seven don't fit one bar */
-    val rows: Boolean = false) {
+    val body: (@androidx.compose.runtime.Composable androidx.compose.foundation.layout.ColumnScope.(SheetColours) -> Unit)? = null) {
     /** Whose cover colours the sheet: its own song's, and the same for a menu opened from it; none: the song playing (owner, 15 Dec, 1o1). */
     var colourOf: String? = art?.takeIf { it.isNotEmpty() }
 }

@@ -61,11 +61,11 @@ fun PopGroup(text: String, color: Color, modifier: Modifier = Modifier) {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PopSegmented(labels: List<String>, picked: Int, accent: Color, ink: Color, modifier: Modifier = Modifier, onPick: (Int) -> Unit) {
+fun PopSegmented(labels: List<String>, picked: Int, accent: Color, ink: Color, modifier: Modifier = Modifier, perRow: Int = 0, onPick: (Int) -> Unit) {
     FlowRow(
         modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(ink.copy(alpha = .10f)).padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
-        maxItemsInEachRow = if (labels.size <= 4) labels.size.coerceAtLeast(1) else 5,
+        maxItemsInEachRow = if (perRow > 0) perRow else if (labels.size <= 4) labels.size.coerceAtLeast(1) else 5,
     ) {
         labels.forEachIndexed { i, l ->
             val on = i == picked

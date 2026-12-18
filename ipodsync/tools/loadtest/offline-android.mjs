@@ -76,15 +76,22 @@ tapNav('Library'); await sleep(1800);
 { const s = await scrollTo(/^Save offline/); check('Save offline', !!s); if (s) tapNode(s); await sleep(1500); }
 // 2e1 (owner, 18 Dec: "it should ask every time you download and remember the last pick"): it asks, Space saver (picked in Settings) is the one ticked
 { const u = await dumpSure(); snapAt('3b-asks');
-  const last = u.filter((x) => /Picked last time/.test(label(x)));
-  check('saving asks which quality, the last pick marked', has(u, 'Save it in which quality?') && last.length === 1 && (/^Space saver/.test(label(last[0])) || u.some((x) => label(x) === 'Space saver' && Math.abs(x.cy - last[0].cy) < 90)), last.map(label).join(' | '));
-  const c = u.find((x) => label(x) === 'Space saver'); if (c) tapNode(c); await sleep(6000); }
+  // 2e3 (owner, 18 Dec: "That menus ugly make it like this one", the DJ panel): the steps as a pill bar, 64 (Space saver, picked in Settings) filled
+  const on = u.filter((x) => (x.selected || x.checked) && /^(32|64|96|128|192|320|Original)$/.test(label(x)));
+  const save = u.find((x) => label(x) === 'Save 1 song');
+  check('saving asks which quality, the last pick marked', on.length === 1 && label(on[0]) === '64' && has(u, 'Opus 64 kbps · 48 kHz stereo · about 2 MB a song') && !!save, on.map(label).join(' | '));
+  if (save) tapNode(save); await sleep(6000); }
 const files = sh(`ls -l /sdcard/Android/data/${PKG}/files/offline`, { quiet: true }) || '';
 console.log('FLACieDiag files: ' + files.replace(/\s+/g, ' '));
 const size = Math.max(0, ...files.split('\n').map((l) => Number(l.trim().split(/\s+/)[4]) || 0));
 check('a small copy is on the phone', size > 300_000 && size < 4_000_000, size + ' bytes');
 tapNav('Settings'); await sleep(2000);
 row = await scrollTo(/^Offline music/); if (row) tapNode(row); await sleep(2500);
+// the Offline page's Download quality is the same panel (2e3)
+{ const q = await scrollTo(/^Download quality/); if (q) tapNode(q); await sleep(1500); const u = await dumpSure(); snapAt('3c-setting');
+  const on = u.filter((x) => (x.selected || x.checked) && /^(32|64|96|128|192|320|Original)$/.test(label(x)));
+  check('the Download quality setting is the same panel', on.length === 1 && label(on[0]) === '64' && has(u, 'Space saver'), on.map(label).join(' | '));
+  key('KEYCODE_BACK'); await sleep(1500); }
 { let u = await dumpSure(); if (!u.some((x) => /Opus 64/.test(label(x)))) { await scrollTo(/Opus 64/); u = await dumpSure(); }
   const r = u.find((x) => /Opus 64/.test(label(x))); check('its row says Opus 64', !!r); snapAt('4-offline-music');
   mock.kill('SIGKILL'); await sleep(1500);

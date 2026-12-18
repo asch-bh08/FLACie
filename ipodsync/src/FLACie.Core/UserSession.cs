@@ -4,7 +4,12 @@ namespace FLACie.Core;
 
 /// <summary>A playlist from the shared profile; entries keep path + title + artist so another device can find its own copy.</summary>
 public sealed record PlaylistEntry(string Path, string Title, string Artist);
-public sealed record Playlist(string Id, string Name, long Modified, string? JellyfinId, List<PlaylistEntry> Entries);
+/// <param name="Public">Open to everyone on the server (owner, 17 Dec, 1y5): the playlists from before are, new ones start private.</param>
+/// <param name="With">The Jellyfin user ids it is shared with, one by one (2d1).</param>
+public sealed record Playlist(string Id, string Name, long Modified, string? JellyfinId, List<PlaylistEntry> Entries, bool Public = true, IReadOnlyList<string>? With = null)
+{
+    public IReadOnlyList<string> With { get; init; } = With ?? [];
+}
 
 /// <summary>
 /// One signed-in user: the account they signed in with (Jellyfin or NAS), the other account if the profile has it, the
@@ -640,7 +645,10 @@ public sealed class UserSession
             var hidden = (Profile["hidden"] as JsonArray ?? []).Select(x => x?.GetValue<string>()).ToHashSet();
             return (Profile["playlists"] as JsonArray ?? []).OfType<JsonObject>().Where(o => !hidden.Contains(S(o, "id")))
                 .Select(o => new Playlist(S(o, "id"), S(o, "n"), o["m"]?.GetValue<long>() ?? 0, o["jf"] is JsonValue v && v.TryGetValue<string>(out var jfId) && jfId.Length > 0 ? jfId : null,
-                    (o["tracks"] as JsonArray ?? []).OfType<JsonObject>().Select(Entry).ToList()))
+                    (o["tracks"] as JsonArray ?? []).OfType<JsonObject>().Select(Entry).ToList(),
+                    // no "pub" = a playlist from before per-person playlists: public, as the owner asked
+                    o["pub"] is not JsonValue pv || !pv.TryGetValue<bool>(out var pb) || pb,
+                    (o["with"] as JsonArray ?? []).Select(x => x is JsonValue w && w.TryGetValue<string>(out var id) ? id : "").Where(x => x.Length > 0).ToList()))
                 .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
         }
     }
@@ -661,6 +669,7 @@ public sealed class UserSession
                 {
                     sb.Append(S(o, "id")).Append('|').Append(S(o, "n")).Append('|').Append(o["m"]?.GetValue<long>() ?? 0).Append('|');
                     foreach (var t in (o["tracks"] as JsonArray ?? []).OfType<JsonObject>()) sb.Append(S(t, "p")).Append(',');
+                    sb.Append('|').Append(o["pub"]?.ToJsonString()).Append('|').Append(o["with"]?.ToJsonString());
                     sb.Append(';');
                 }
                 foreach (var d in Profile["deleted"] as JsonArray ?? []) sb.Append('-').Append(d?.ToString());
@@ -677,7 +686,8 @@ public sealed class UserSession
 
     public Playlist CreatePlaylist(string name)
     {
-        var o = new JsonObject { ["id"] = Guid.NewGuid().ToString("N"), ["n"] = name, ["m"] = Now(), ["jf"] = null, ["tracks"] = new JsonArray() };
+        // new playlists are the person's own until they share them (owner, 17 Dec, 1y5)
+        var o = new JsonObject { ["id"] = Guid.NewGuid().ToString("N"), ["n"] = name, ["m"] = Now(), ["jf"] = null, ["tracks"] = new JsonArray(), ["pub"] = false };
         (Profile["playlists"] as JsonArray ?? (JsonArray)(Profile["playlists"] = new JsonArray())).Add(o);
         Changed?.Invoke();
         return Playlists.First(p => p.Id == S(o, "id"));
@@ -713,6 +723,27 @@ public sealed class UserSession
     }
 
     /// <summary>Renames a playlist.</summary>
+    /// <summary>Make public: open to everyone on the server, or back to the person's own (owner, 17 Dec, 2d1).</summary>
+    public void SetPlaylistPublic(string id, bool on)
+    {
+        lock (listLock) { if (FindPlaylist(id) is { } o) { o["pub"] = on; o["m"] = Now(); } }
+        Changed?.Invoke();
+    }
+
+    /// <summary>Shares a playlist with one person on the server (their Jellyfin user id), or stops sharing it with them.</summary>
+    public void SharePlaylist(string id, string jfUserId, bool on)
+    {
+        lock (listLock)
+        {
+            if (FindPlaylist(id) is not { } o) return;
+            var with = o["with"] as JsonArray ?? (JsonArray)(o["with"] = new JsonArray());
+            var at = with.Select((x, i) => (x?.GetValue<string>(), i)).Where(x => x.Item1 == jfUserId).Select(x => x.i).DefaultIfEmpty(-1).First();
+            if (on && at < 0) with.Add(jfUserId); else if (!on && at >= 0) with.RemoveAt(at); else return;
+            o["m"] = Now();
+        }
+        Changed?.Invoke();
+    }
+
     public void RenamePlaylist(string id, string name)
     {
         lock (listLock) { if (FindPlaylist(id) is { } o) { o["n"] = name; o["m"] = Now(); } }

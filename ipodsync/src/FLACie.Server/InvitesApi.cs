@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using FLACie.Core;
 
 namespace FLACie.Server;
@@ -12,10 +13,26 @@ public static class InvitesApi
     public static IReadOnlyList<Person> PeopleOf(UserSession s, UserStateStore states, IEnumerable<UserSession> active)
     {
         if (s.Jellyfin is not { } me) return [];
-        var all = Cached(states).Where(j => j.Server == me.Server && j.UserId != me.UserId).Select(j => new Person(SessionStore.IdOf(j.Server, j.UserId), j.UserName))
-            .Concat(active.Where(x => x.Jellyfin is { } j && j.Server == me.Server && j.UserId != me.UserId).Select(x => new Person(x.Id, x.Jellyfin!.UserName)));
+        var all = Cached(states).Where(j => j.Server == me.Server && j.UserId != me.UserId).Select(j => new Person(SessionStore.IdOf(j.Server, j.UserId), j.UserName, j.UserId))
+            .Concat(active.Where(x => x.Jellyfin is { } j && j.Server == me.Server && j.UserId != me.UserId).Select(x => new Person(x.Id, x.Jellyfin!.UserName, x.Jellyfin!.UserId)));
         return all.Where(p => p.Name.Length > 0).GroupBy(p => p.Id).Select(g => g.First()).OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
     }
+    /// <summary>Who a playlist can be shared with: [PeopleOf], and for an administrator every other user on the Jellyfin server (they may not have used FLACie yet).</summary>
+    public static async Task<IReadOnlyList<Person>> ShareListAsync(UserSession s, UserStateStore states, IEnumerable<UserSession> active, JellyfinClient jf)
+    {
+        var known = PeopleOf(s, states, active).ToList();
+        if (s.IsAdmin && s.Jellyfin is { } me)
+            try
+            {
+                if (await jf.GetAsync(me, "/Users") is JsonArray users)
+                    foreach (var u in users.OfType<JsonObject>())
+                        if (u["Id"]?.GetValue<string>() is { Length: > 0 } id && id != me.UserId && known.All(k => k.JfId != id) && u["Name"]?.GetValue<string>() is { Length: > 0 } n)
+                            known.Add(new Person(SessionStore.IdOf(me.Server, id), n, id));
+            }
+            catch (Exception) { /* Jellyfin unreachable: the people who used FLACie still show */ }
+        return known.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
     static (DateTime At, List<JellyfinAccount> List) known = (DateTime.MinValue, []);
     static List<JellyfinAccount> Cached(UserStateStore states)
     {
@@ -31,7 +48,7 @@ public static class InvitesApi
         static long Now() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
         app.MapGet("/api/people", async (HttpContext ctx, SessionStore store, JellyfinClient jf) =>
-            await ApiEndpoints.CallerAsync(ctx, store, jf) is { } s ? Results.Json(People.Of(s).Select(p => new { id = p.Id, name = p.Name })) : Results.Unauthorized());
+            await ApiEndpoints.CallerAsync(ctx, store, jf) is { } s ? Results.Json(People.Of(s).Select(p => new { id = p.Id, name = p.Name, jf = p.JfId })) : Results.Unauthorized());
 
         app.MapPost("/api/invites", async (HttpContext ctx, SessionStore store, JellyfinClient jf, InviteBody b) =>
         {

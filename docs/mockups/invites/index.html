@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FLACie: invites to a jam or a live station (2c6)</title>
+<style>
+  :root { --bg:#0d0d10; --ink:#f3efe8; --dim:#9a958c; --tone:#3a2a4a; --main:#c58cff; --surface:#17161b; --line:#2a2830; --ok:#7fd6a4; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#08080a; color:var(--ink); font:15px/1.45 system-ui, sans-serif; padding:24px 16px 60px; }
+  h1 { font:600 26px/1.2 Georgia, serif; margin:0 0 6px; }
+  h1 em { font-style:italic; color:var(--main); }
+  h3 { font:600 20px Georgia, serif; margin:34px 0 4px; }
+  p.lead { color:var(--dim); margin:0 0 22px; max-width:780px; }
+  .row { display:flex; flex-wrap:wrap; gap:28px; }
+  .opt { width:360px; }
+  .opt h2 { font:600 18px Georgia, serif; margin:0 0 4px; }
+  .opt h2 b { display:inline-grid; place-items:center; width:28px; height:28px; border-radius:9px; background:var(--main); color:#120c18; font:700 15px system-ui; margin-right:8px; }
+  .opt p { color:var(--dim); margin:0 0 10px; min-height:66px; }
+  .pick { font:600 12px system-ui; letter-spacing:.06em; text-transform:uppercase; color:#120c18; background:#ffd36b; border-radius:6px; padding:2px 7px; margin-left:6px; vertical-align:2px; }
+  .phone { position:relative; width:360px; height:640px; border-radius:34px; background:var(--bg); border:1px solid var(--line); overflow:hidden; }
+  .page { position:absolute; inset:0; padding:52px 18px 0; }
+  .cap { color:var(--dim); font:600 11px system-ui; letter-spacing:.12em; text-transform:uppercase; }
+  .ttl { font:600 26px Georgia, serif; margin:2px 0 4px; }
+  .ttl em { font-style:italic; }
+  .sub { color:var(--dim); font-size:13px; margin-bottom:14px; }
+  .hero { height:170px; border-radius:20px; background:linear-gradient(135deg,#6b4a2a,#2a1d14 70%); margin-bottom:14px; position:relative; }
+  .hero .live { position:absolute; left:12px; top:12px; font:700 11px system-ui; letter-spacing:.08em; background:#e0464c; color:#fff; border-radius:6px; padding:2px 7px; }
+  .who { display:flex; align-items:center; gap:6px; color:var(--dim); font-size:13px; margin-bottom:14px; }
+  .av { width:30px; height:30px; border-radius:50%; display:inline-grid; place-items:center; font:700 13px system-ui; color:#120c18; flex:none; }
+  .av.l { width:40px; height:40px; font-size:16px; }
+  .btns { display:flex; gap:10px; }
+  .k { height:46px; border-radius:14px; border:1px solid var(--line); background:#1b1a20; color:var(--ink); font:600 14px system-ui; display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:0 16px; cursor:pointer; }
+  .k.main { background:var(--main); color:#120c18; border-color:transparent; }
+  .k svg { width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .k.sq { width:46px; padding:0; }
+  .nav { position:absolute; left:0; right:0; bottom:0; height:62px; border-top:1px solid var(--line); background:#0f0e12; display:flex; justify-content:space-around; align-items:center; color:var(--dim); font-size:11px; }
+  .bar { position:absolute; left:12px; right:12px; bottom:72px; height:64px; border-radius:18px; background:linear-gradient(90deg,var(--tone),var(--surface)); display:flex; align-items:center; gap:10px; padding:0 10px; }
+  .bar .cov { width:44px; height:44px; border-radius:10px; background:linear-gradient(135deg,#6b4a2a,#2a1d14); flex:none; }
+  .bar .ti { font:600 15px Georgia, serif; } .bar .ar { color:var(--dim); font-size:12px; }
+  .dim { position:absolute; inset:0; background:rgba(0,0,0,.55); opacity:0; transition:opacity .28s; pointer-events:none; }
+  .open .dim { opacity:1; pointer-events:auto; }
+  /* the people sheet, unrolling up like every FLACie sheet */
+  .sheet { position:absolute; left:0; right:0; bottom:0; border-radius:26px 26px 0 0; background:#1c1a22; padding:14px 16px 18px; transform:translateY(105%); transition:transform .45s cubic-bezier(.2,1.25,.3,1); }
+  .open .sheet { transform:none; }
+  .grab { width:40px; height:5px; border-radius:3px; background:#3a3742; margin:0 auto 12px; }
+  .sheet .h { font:600 18px Georgia, serif; margin-bottom:2px; }
+  .sheet .hs { color:var(--dim); font-size:12px; margin-bottom:12px; }
+  .find { height:42px; border-radius:12px; background:#121116; border:1px solid var(--line); color:var(--dim); display:flex; align-items:center; padding:0 12px; font-size:14px; margin-bottom:10px; }
+  .p { display:flex; align-items:center; gap:12px; height:56px; border-radius:14px; padding:0 8px; opacity:0; transform:translateY(14px); transition:opacity .25s, transform .4s cubic-bezier(.2,1.4,.3,1); }
+  .open .p { opacity:1; transform:none; }
+  .open .p:nth-of-type(2) { transition-delay:.05s } .open .p:nth-of-type(3) { transition-delay:.1s } .open .p:nth-of-type(4) { transition-delay:.15s } .open .p:nth-of-type(5) { transition-delay:.2s }
+  .p .n { flex:1; } .p .n b { display:block; font-weight:600; } .p .n small { color:var(--dim); }
+  .p .go { height:36px; border-radius:11px; background:#26242d; color:var(--ink); font:600 13px system-ui; padding:0 14px; display:grid; place-items:center; cursor:pointer; transition:background .2s, color .2s, transform .3s cubic-bezier(.2,1.6,.3,1); }
+  .p .go.sent { background:var(--ok); color:#0b1a12; transform:scale(1.06); }
+  /* option B: the people row right on the page */
+  .ppl { display:flex; gap:12px; overflow:hidden; padding:4px 0 10px; }
+  .ppl .one { width:62px; text-align:center; font-size:12px; color:var(--dim); cursor:pointer; }
+  .ppl .one .av { width:52px; height:52px; font-size:18px; margin-bottom:4px; transition:transform .35s cubic-bezier(.2,1.6,.3,1), box-shadow .3s; }
+  .ppl .one.sent .av { transform:scale(.9); box-shadow:0 0 0 3px var(--ok); }
+  .ppl .one.sent span::after { content:" ✓"; color:var(--ok); }
+  /* the other person's side */
+  .lock { background:radial-gradient(120% 80% at 50% 0%,#2a2236,#0b0a0d 70%); }
+  .clock { text-align:center; font:300 64px system-ui; margin-top:40px; }
+  .date { text-align:center; color:var(--dim); margin-bottom:26px; }
+  .note { margin:0 12px; border-radius:20px; background:rgba(40,38,48,.92); padding:12px 14px; transform:translateY(-30px); opacity:0; transition:transform .5s cubic-bezier(.2,1.3,.3,1), opacity .3s; }
+  .ring .note { transform:none; opacity:1; }
+  .note .app { display:flex; align-items:center; gap:8px; color:var(--dim); font-size:12px; margin-bottom:6px; }
+  .note .app i { width:18px; height:18px; border-radius:5px; background:var(--main); display:inline-block; }
+  .note b { display:block; } .note .acts { display:flex; gap:8px; margin-top:10px; }
+  .note .acts span { flex:1; height:36px; border-radius:11px; background:#3a3746; display:grid; place-items:center; font:600 13px system-ui; }
+  .note .acts span.y { background:var(--main); color:#120c18; }
+  .inapp { position:absolute; left:12px; right:12px; top:44px; border-radius:20px; background:linear-gradient(90deg,#4a3420,#1f1b27); padding:12px; display:flex; gap:12px; align-items:center; box-shadow:0 12px 30px rgba(0,0,0,.55);
+           transform:translateY(-140%) scale(.9); transition:transform .55s cubic-bezier(.2,1.35,.3,1); }
+  .ring .inapp { transform:none; }
+  .inapp .tx { flex:1; font-size:13px; } .inapp .tx b { display:block; font:600 15px Georgia, serif; }
+  /* the DJ */
+  .chat { display:flex; flex-direction:column; gap:10px; padding-top:8px; }
+  .msg { max-width:82%; border-radius:18px; padding:10px 13px; font-size:14px; opacity:0; transform:translateY(12px); transition:opacity .3s, transform .45s cubic-bezier(.2,1.4,.3,1); }
+  .msg.me { align-self:flex-end; background:#2c2a34; border-bottom-right-radius:6px; }
+  .msg.dj { align-self:flex-start; background:linear-gradient(135deg,#3a2a4a,#221d2a); border-bottom-left-radius:6px; }
+  .msg.show { opacity:1; transform:none; }
+  .chips { display:flex; gap:8px; opacity:0; transition:opacity .3s; }
+  .chips.show { opacity:1; }
+  .chips span { height:34px; border-radius:11px; border:1px solid var(--line); padding:0 14px; display:grid; place-items:center; font:600 13px system-ui; cursor:pointer; }
+  .chips span.y { background:var(--main); color:#120c18; border-color:transparent; }
+  .web { width:760px; max-width:100%; height:300px; border-radius:16px; border:1px solid var(--line); background:var(--bg); position:relative; overflow:hidden; }
+  .web .top { height:54px; border-bottom:1px solid var(--line); display:flex; align-items:center; padding:0 16px; gap:12px; color:var(--dim); font-size:13px; }
+  .web .top b { font:600 18px Georgia, serif; color:var(--ink); margin-right:auto; }
+  .web .pop { position:absolute; right:16px; top:62px; width:300px; border-radius:18px; background:#1c1a22; border:1px solid var(--line); padding:12px; transform-origin:top right; transform:scale(.85); opacity:0; transition:transform .45s cubic-bezier(.2,1.3,.3,1), opacity .25s; }
+  .web.open .pop { transform:none; opacity:1; }
+  .play { margin-top:10px; }
+  .play .k { height:36px; font-size:13px; }
+  ul.notes { color:var(--dim); max-width:780px; padding-left:18px; }
+</style>
+</head>
+<body>
+<h1>Invites to a <em>jam</em> or a <em>live station</em></h1>
+<p class="lead">Your words (2c6): invite someone to a jam or a live station, not just join one already made. It sends them a phone notification and a notice in FLACie, it's a button, and the DJ can do it ("invite Dan to this station" → "did you mean Dad?"). Same on web and phone. Tap the buttons in each phone to play it.</p>
+
+<h3>1. Where the Invite button is</h3>
+<div class="row">
+  <div class="opt">
+    <h2><b>A</b>Invite next to Join <span class="pick">my guess</span></h2>
+    <p>On the station's or jam's page, an Invite button beside Join. It unrolls a list of people; tap Invite on each one. The same list as Share (2d1), so it looks like one app.</p>
+    <div class="phone" id="pa">
+      <div class="page">
+        <div class="cap">Live station</div>
+        <div class="ttl"><em>Backroads</em></div>
+        <div class="sub">Country, folk, americana and bluegrass</div>
+        <div class="hero"><span class="live">LIVE</span></div>
+        <div class="who"><span class="av" style="background:#ffd36b">A</span><span class="av" style="background:#7fd6a4;margin-left:-12px">M</span> 2 listening</div>
+        <div class="btns"><span class="k main" style="flex:1">Join</span><span class="k" onclick="tog('pa')"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M19 8v6M16 11h6"/></svg>Invite</span></div>
+      </div>
+      <div class="dim" onclick="tog('pa')"></div>
+      <div class="sheet">
+        <div class="grab"></div>
+        <div class="h">Invite to Backroads</div>
+        <div class="hs">They get a notification and can join in one tap.</div>
+        <div class="find">Search people</div>
+        <div class="p"><span class="av l" style="background:#ffb38a">D</span><span class="n"><b>Dad</b><small>Last on 2 h ago</small></span><span class="go" onclick="sent(this)">Invite</span></div>
+        <div class="p"><span class="av l" style="background:#8ad0ff">M</span><span class="n"><b>Mum</b><small>Listening now</small></span><span class="go" onclick="sent(this)">Invite</span></div>
+        <div class="p"><span class="av l" style="background:#c58cff">S</span><span class="n"><b>Sam</b><small>Last on yesterday</small></span><span class="go" onclick="sent(this)">Invite</span></div>
+        <div class="p"><span class="av l" style="background:#ffd36b">J</span><span class="n"><b>Jo</b><small>Last on 3 days ago</small></span><span class="go" onclick="sent(this)">Invite</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="opt">
+    <h2><b>B</b>People row on the page</h2>
+    <p>No list to open: the people you share with sit in a row under Join. Tap a face to invite them; it gets a tick. Quickest, but only shows a few people at once.</p>
+    <div class="phone">
+      <div class="page">
+        <div class="cap">Live station</div>
+        <div class="ttl"><em>Backroads</em></div>
+        <div class="sub">Country, folk, americana and bluegrass</div>
+        <div class="hero"><span class="live">LIVE</span></div>
+        <div class="btns" style="margin-bottom:14px"><span class="k main" style="flex:1">Join</span></div>
+        <div class="cap" style="margin-bottom:6px">Invite</div>
+        <div class="ppl">
+          <div class="one" onclick="this.classList.toggle('sent')"><div class="av" style="background:#ffb38a">D</div><span>Dad</span></div>
+          <div class="one" onclick="this.classList.toggle('sent')"><div class="av" style="background:#8ad0ff">M</div><span>Mum</span></div>
+          <div class="one" onclick="this.classList.toggle('sent')"><div class="av" style="background:#c58cff">S</div><span>Sam</span></div>
+          <div class="one" onclick="this.classList.toggle('sent')"><div class="av" style="background:#ffd36b">J</div><span>Jo</span></div>
+          <div class="one"><div class="av" style="background:#26242d;color:var(--ink)">+</div><span>More</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="opt">
+    <h2><b>C</b>From what's playing</h2>
+    <p>Invite lives on the player instead: the bar and Now Playing get a people button while you're in a jam or on a live station. Easy to reach from anywhere, but one more button on the bar.</p>
+    <div class="phone" id="pc">
+      <div class="page">
+        <div class="cap">Home</div>
+        <div class="ttl">Good evening</div>
+        <div class="sub">Your live station is on</div>
+      </div>
+      <div class="bar"><span class="cov"></span><span style="flex:1"><span class="ti">Backroads</span><br><span class="ar">Live station · 3 listening</span></span>
+        <span class="k sq" onclick="tog('pc')"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M19 8v6M16 11h6"/></svg></span></div>
+      <div class="nav"><span>Home</span><span>Search</span><span>Library</span><span>Devices</span><span>Settings</span></div>
+      <div class="dim" onclick="tog('pc')"></div>
+      <div class="sheet">
+        <div class="grab"></div>
+        <div class="h">Invite to Backroads</div>
+        <div class="hs">They get a notification and can join in one tap.</div>
+        <div class="p"><span class="av l" style="background:#ffb38a">D</span><span class="n"><b>Dad</b><small>Last on 2 h ago</small></span><span class="go" onclick="sent(this)">Invite</span></div>
+        <div class="p"><span class="av l" style="background:#8ad0ff">M</span><span class="n"><b>Mum</b><small>Listening now</small></span><span class="go" onclick="sent(this)">Invite</span></div>
+        <div class="p"><span class="av l" style="background:#c58cff">S</span><span class="n"><b>Sam</b><small>Last on yesterday</small></span><span class="go" onclick="sent(this)">Invite</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h3>2. What the person invited sees (all three options)</h3>
+<p class="lead">A phone notification with Join and Not now, and if FLACie is open, a notice that drops in from the top. On the web, the same notice drops in under the top bar. <span class="k" style="height:32px;font-size:13px" onclick="document.getElementById('rx').classList.toggle('ring');document.getElementById('rx2').classList.toggle('ring')">Send one</span></p>
+<div class="row">
+  <div class="opt"><h2>Phone, locked</h2>
+    <div class="phone lock" id="rx"><div class="clock">21:42</div><div class="date">Thursday 18 December</div>
+      <div class="note"><div class="app"><i></i>FLACie · now</div><b>Alex invited you to Backroads</b><span style="color:var(--dim);font-size:13px">A live station: country, folk and americana. 2 listening.</span>
+        <div class="acts"><span class="y">Join</span><span>Not now</span></div></div></div></div>
+  <div class="opt"><h2>Phone, in FLACie</h2>
+    <div class="phone" id="rx2"><div class="page"><div class="cap">Library</div><div class="ttl">Songs</div></div>
+      <div class="inapp"><span class="cov" style="width:48px;height:48px;border-radius:12px;background:linear-gradient(135deg,#6b4a2a,#2a1d14);flex:none"></span>
+        <span class="tx"><b>Backroads</b>Alex invited you · live station</span><span class="k main" style="height:38px">Join</span></div>
+      <div class="nav"><span>Home</span><span>Search</span><span>Library</span><span>Devices</span><span>Settings</span></div></div></div>
+</div>
+
+<h3>3. The DJ does it too</h3>
+<p class="lead">"Invite Dan to this station": there's no Dan, so the DJ asks back. <span class="k" style="height:32px;font-size:13px" onclick="talk()">Play it</span></p>
+<div class="row">
+  <div class="opt"><div class="phone"><div class="page"><div class="cap">DJ</div><div class="ttl">Talk to the DJ</div>
+    <div class="chat" id="chat">
+      <div class="msg me">invite dan to this station</div>
+      <div class="msg dj">There's no Dan who shares with you. Did you mean Dad?</div>
+      <div class="chips" id="ch"><span class="y">Yes, Dad</span><span>No</span></div>
+      <div class="msg me">yes</div>
+      <div class="msg dj">Sent. Dad gets a notification to join Backroads.</div>
+    </div></div></div></div>
+  <div class="opt"><p style="min-height:0">It also understands:</p>
+    <ul class="notes">
+      <li>"invite mum and dad to the jam"</li>
+      <li>"invite everyone to backroads" (asks first: "All 4 people?")</li>
+      <li>"make a live station of road trip songs and invite Sam"</li>
+      <li>"who did I invite?" and "cancel Dad's invite"</li>
+    </ul>
+  </div>
+</div>
+
+<h3>Web</h3>
+<p class="lead">The same Invite button beside Join on a station or jam page; the list opens as a pop-up from the button. <span class="k" style="height:32px;font-size:13px" onclick="document.getElementById('wb').classList.toggle('open')">Open it</span></p>
+<div class="web" id="wb"><div class="top"><b>Backroads</b><span>LIVE · 2 listening</span><span class="k main" style="height:36px">Join</span><span class="k" style="height:36px" onclick="document.getElementById('wb').classList.toggle('open')">Invite</span></div>
+  <div class="pop"><div class="h" style="font:600 16px Georgia,serif;margin-bottom:8px">Invite to Backroads</div>
+    <div class="p" style="opacity:1;transform:none"><span class="av" style="background:#ffb38a">D</span><span class="n"><b>Dad</b></span><span class="go" onclick="sent(this)">Invite</span></div>
+    <div class="p" style="opacity:1;transform:none"><span class="av" style="background:#8ad0ff">M</span><span class="n"><b>Mum</b></span><span class="go" onclick="sent(this)">Invite</span></div>
+    <div class="p" style="opacity:1;transform:none"><span class="av" style="background:#c58cff">S</span><span class="n"><b>Sam</b></span><span class="go" onclick="sent(this)">Invite</span></div></div></div>
+
+<ul class="notes">
+  <li>An invite lasts until the station or jam ends. Saying Not now just clears it; nobody is told.</li>
+  <li>Only people on this FLACie server who share with you are listed (the same people as Share).</li>
+  <li>A private session can still invite: the jam is shared, your history isn't.</li>
+</ul>
+<script>
+  function tog(id) { document.getElementById(id).classList.toggle('open'); }
+  function sent(el) { el.classList.toggle('sent'); el.textContent = el.classList.contains('sent') ? 'Sent' : 'Invite'; }
+  function talk() {
+    const m = [...document.querySelectorAll('#chat .msg')], ch = document.getElementById('ch');
+    m.forEach(x => x.classList.remove('show')); ch.classList.remove('show');
+    [[0, 100], [1, 900], ['c', 1500], [2, 2400], [3, 3100]].forEach(([i, t]) => setTimeout(() => (i === 'c' ? ch : m[i]).classList.add('show'), t));
+  }
+  talk();
+</script>
+</body>
+</html>

@@ -42,6 +42,9 @@
     @keyframes mv-fan { from { opacity: 0; transform: perspective(600px) translateY(44px) rotateX(-52deg) scale(.92); } 45% { opacity: 1; } }
     :root:not(.pref-calm) main.content :is(.tracks:not(.virtual) > .track:nth-child(n+13), .tracks.virtual > .track, .dl-sec > .dl-item) {
       transform-origin: 50% 100%; animation: mv-fan linear backwards; animation-delay: 0s; animation-timeline: view(); animation-range: entry 0% entry 130%; }
+    /* the tip-up makes each row a layer of its own, so a song's menu opened from a row was drawn under the rows below it and could not be
+       pressed: the row holding an open menu sits above the others */
+    main.content :is(.tracks > .track, .dl-sec > .dl-item):has(> .menu) { z-index: 300; }
     /* ... and the big cover shrinks away into the small one in the top bar */
     @keyframes mv-tuck { to { transform: translateY(38%) scale(.34); border-radius: 60px; } }
     :root:not(.pref-calm) main.content .page-c :is(.detail-cover, .pl-cover, .pl-mosaic) { transform-origin: 0 0; animation: mv-tuck linear forwards; animation-timeline: scroll(root); animation-range: 40px 380px; }

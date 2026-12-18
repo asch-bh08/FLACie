@@ -47,6 +47,24 @@ class FlacieWebClient(private val prefs: Prefs) {
         } finally { c.disconnect() }
     }
 
+    /**
+     * 1y7: a listening history exported from Spotify, YouTube Music, Last.fm or Apple Music (the file, or the zip it came in). The server reads it,
+     * adds the plays of songs it has to this account's history and answers in words, the same as FLACie Web's Settings says them.
+     */
+    fun tasteImport(name: String, bytes: ByteArray): String {
+        val c = open("/api/taste/import?name=" + java.net.URLEncoder.encode(name, "UTF-8"), "POST")
+        c.doOutput = true; c.setRequestProperty("Content-Type", "application/octet-stream"); c.setFixedLengthStreamingMode(bytes.size)
+        try {
+            c.outputStream.use { it.write(bytes) }
+            val code = c.responseCode
+            val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
+            if (code == 401) throw java.io.IOException("FLACie Web doesn't know this account. Open FLACie Web in a browser once, signed in to the same Jellyfin.")
+            val says = try { JSONObject(text).let { it.optString("says").ifBlank { it.optString("error") } } } catch (_: Exception) { "" }
+            if (code !in 200..299) throw java.io.IOException(says.ifBlank { "HTTP $code" })
+            return says
+        } finally { c.disconnect() }
+    }
+
     /** The server's own settings and storage, the same numbers as FLACie Web's Settings page. [downloads]: the server downloads at all (its Dashboard's
      *  "Allow downloads"); [bulk]: this person may import playlist files there. A server from before those switches didn't send them, and it downloaded. */
     class ServerSettings(

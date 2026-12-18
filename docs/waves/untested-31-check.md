@@ -2,9 +2,9 @@
 
 | id | owner's ask (short) | tests named on its line | web result | phone result | verdict |
 |---|---|---|---|---|---|
-| 1u8 | The radio also like changes the cover art and title quick whlst the old song is still palying osmetimes so us tget the timngi right aswell a |  | | | |
-| 1u4 | radio not palying and theres like half a lyric line at the top of lyrics left over |  | | | |
-| 1u1 | C morph, b Unfold from the button , A Top result first but make it pick picsutes aswell for like playlsists alubms and arti and slighyt diff |  | | | |
+| 1u8 | The radio also like changes the cover art and title quick whlst the old song is still palying osmetimes so us tget the timngi right aswell a |  | PASS 1z-radio + LiveRadio/PlanetRadio/RadioSong unit tests (47) | to test | web ok |
+| 1u4 | radio not palying and theres like half a lyric line at the top of lyrics left over |  | PASS 1z-lyrics-top (half line gone) + 1z-radio | to test | web ok |
+| 1u1 | C morph, b Unfold from the button , A Top result first but make it pick picsutes aswell for like playlsists alubms and arti and slighyt diff |  | PASS 1w-search-shapes (top result + pictures), 1w-menu-place (unfold) | to test | web ok |
 | 1o9 | is make a verson on mobile | RemixItemTest | | | |
 | 1q3 | ? |  | PASS 1z-recognise-rounds | to test | web ok |
 | 1p8 | also make the selectrion you was on in palying save expect for on mlbile (not unfoled or tabvlet) liek lyircs uop next iunof graoh |  | PASS 1w-np-remember-tab (18 Dec 22:55, local build of b715f167) | to test | web ok |
@@ -22,12 +22,12 @@
 | 1n6 | ? |  | | | |
 | 1n7 | ? |  | | | |
 | 1n8 | ? |  | | | |
-| 1m4 | Not download just when I press play on anything on the car it takes ages and cuts off and it bugfy and doesn't play straight away , Also the |  | | | |
+| 1m4 | Not download just when I press play on anything on the car it takes ages and cuts off and it bugfy and doesn't play straight away , Also the |  | PASS 1z-car | to test | web ok |
 | 1m2 | ? |  | | | |
-| 1r0 | Also make improvements to search results on phone and web like not just a list of songs , |  | | | |
+| 1r0 | Also make improvements to search results on phone and web like not just a list of songs , |  | PASS 1w-search, 1w-search-shapes | to test | web ok |
 | 1q9 | And why now do I have less favs downloaded ? I haven't done a thing, maybe flac upgrades changjng the files but I'll clear all my downloads  |  | | | |
-| 1t0 | and make the ad bvreak better the dj says the hwoel radio staion name which is like 10 words and it also takes like 4-5 to laod it so the so |  | | | |
-| 1s7 | the ltics liek start form the start of the song no matter when you join not sycned , aswell as gimme the song info aswell as the rdaio ifo |  | | | |
+| 1t0 | and make the ad bvreak better the dj says the hwoel radio staion name which is like 10 words and it also takes like 4-5 to laod it so the so |  | PASS AdBreak/LiveRadio unit tests + 1z-radio | to test | web ok |
+| 1s7 | the ltics liek start form the start of the song no matter when you join not sycned , aswell as gimme the song info aswell as the rdaio ifo |  | PASS LyricsSync + 1z-radio | to test | web ok |
 | 1s6 | ? |  | | | |
 | 1h3 | ? |  | | | |
 | 1b5 | No pay |  | | | |

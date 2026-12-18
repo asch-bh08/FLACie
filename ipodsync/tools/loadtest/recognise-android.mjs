@@ -127,7 +127,14 @@ sh(`am start -n ${PKG}/com.ipodemu.ui.RecogniseTrampoline`, { quiet: true });
   const f = pill && /frame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]/.exec(pill);
   check('Stop: the pill is up', !!f, f ? f[0] : 'no pill');
   if (f) {
-    const [l, t, r, bt] = f.slice(1).map(Number);
+    // a person presses Stop once the pill has slid up and they can read it: a window Android has listed but not yet drawn passes taps to the app
+    // under it (18 Dec: this tap went 0.15 s after the window appeared and fell on the launcher; the shot 2 s later said "2 s" listened)
+    sh('logcat -c', { quiet: true }); await sleep(1500);
+    // the window read again once it has settled: only as big as the pill, so the rest of the screen still belongs to the app underneath
+    const again = overlays().find((x) => !/NOT_TOUCHABLE/.test(x));
+    const g = (again && /frame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]/.exec(again)) || f;
+    const [l, t, r, bt] = g.slice(1).map(Number);
+    check('Stop: the pill\'s window is only the pill, not the whole screen', bt - t < 600, g[0]);
     // Stop is the pill's right-hand button
     tapAt(r - Math.round((r - l) * 0.08), Math.round((t + bt) / 2));
     await sleep(2000);

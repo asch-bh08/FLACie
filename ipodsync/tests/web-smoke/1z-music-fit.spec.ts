@@ -76,11 +76,11 @@ for (const [w, h] of [[1440, 900], [1024, 768], [390, 844]]) {
       await page.locator('.grid .card').first().click();
       await page.waitForURL(/\/album\//); await page.waitForTimeout(2500);   // the buttons have fanned out and settled
       const main = await box(page, 'main.content');
-      // one row: Play, Shuffle, Radio, More, a word under each (1j7; no Download on the web since 1p1)
+      // one row: Play, Shuffle, Radio, Share, More, a word under each (1j7; no Download on the web since 1p1; Share since 2e4, 18 Dec)
       const row = page.getByRole('group', { name: 'Page buttons' });
       const btns = await row.locator(':scope > button, :scope > .pb-more > button').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { top: r.top, left: r.left, right: r.right }; }));
-      expect(btns.length).toBe(4);
-      for (const n of ['Play', 'Shuffle', 'Radio', 'More']) await expect(row.getByRole('button', { name: n, exact: true })).toBeVisible();
+      expect(btns.length).toBe(5);
+      for (const n of ['Play', 'Shuffle', 'Radio', 'Share', 'More']) await expect(row.getByRole('button', { name: n, exact: true })).toBeVisible();
       for (const b of btns) { expect(Math.abs(b.top - btns[0].top)).toBeLessThan(2); expect(b.right).toBeLessThanOrEqual(main.right); expect(b.left).toBeGreaterThanOrEqual(main.left); }
       if (w < 761) {
         const cover = await box(page, '.detail-head .detail-cover'), head = await box(page, '.detail-head');

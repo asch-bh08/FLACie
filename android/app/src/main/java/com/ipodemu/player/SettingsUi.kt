@@ -281,6 +281,22 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                         SettingRow("Reload library", if (lib.scanning) "Scanning ${lib.scanCount}…" else null, desc = "Reads this phone's music and the servers' song lists again", action = "Reload") { lib.rescan() }
                         // playlists are shared one by one now (owner, 17 Dec, 1y5/2d1), not by one switch: said here, where the switch was (as on the web)
                         if (!ui.guest) SettingRow("Sharing playlists", null, desc = "Playlists are your own until you share them: open a playlist, then Share to make it public or share it with people. Your liked songs are always yours alone.")
+                        // 1y7 (owner, 17 Dec: "add ill i dont use any jsut an option"): your listening from another app, through FLACie Web, as its Settings has it
+                        if (!ui.guest && prefs.flacieWebUrl.isNotBlank()) {
+                            val ctx = androidx.compose.ui.platform.LocalContext.current
+                            val scope = androidx.compose.runtime.rememberCoroutineScope()
+                            var tasteSays by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+                            val pickTaste = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+                                if (uri != null) { tasteSays = "Reading…"; scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                    tasteSays = try {
+                                        val name = ctx.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "history"
+                                        val bytes = ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
+                                        adminWeb.tasteImport(name, bytes)
+                                    } catch (e: Exception) { e.message ?: "Couldn't send the file" }
+                                } }
+                            }
+                            SettingRow(TasteImportWords.TITLE, null, desc = tasteSays ?: TasteImportWords.HOW, action = "Choose file") { pickTaste.launch(arrayOf("*/*")) }
+                        }
                         if (!ui.guest) SettingRow("Download log", "Open", chevron = true) { ui.downloadsOpen = true }
                         SettingRow("Audio test", "Tones, test tunes, speakers", chevron = true) { ui.headphonesOpen = true }
                         // linking an Echo, the same one-time code as the web's Settings makes

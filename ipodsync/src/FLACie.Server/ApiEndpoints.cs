@@ -151,6 +151,20 @@ public static class ApiEndpoints
             return ListenApi.Accept(log, s, (body.Events ?? []).Take(2000).ToList(), () => ListenSeed.From(s!.History, s.Favorites, s.PlayStats, s.Library));
         }).DisableAntiforgery();
 
+        // 1y7: a listening history from Spotify, YouTube Music, Last.fm or Apple Music (the file or its zip) into this account's history, for the
+        // phone's Settings (the web's Settings does the same in the page); the answer is the words both show
+        app.MapPost("/api/taste/import", async (HttpContext ctx, string? name, SessionStore store, JellyfinClient jf, ListenLogStore log) =>
+        {
+            if (ctx.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } allow) allow.MaxRequestBodySize = TasteImportHost.Limit + 1024 * 1024;
+            if (await Who(ctx, store, jf) is not { } s) return Results.Unauthorized();
+            if (ctx.Request.ContentLength is > TasteImportHost.Limit) return Results.BadRequest(new { error = "That file is too big (limit 60 MB)." });
+            using var ms = new MemoryStream();
+            try { await ctx.Request.Body.CopyToAsync(ms); }
+            catch (Microsoft.AspNetCore.Http.BadHttpRequestException) { return Results.BadRequest(new { error = "That file is too big (limit 60 MB)." }); }
+            try { var o = TasteImportHost.Run(log, s, name ?? "history", ms.ToArray()); return Results.Ok(new { says = o.Says, service = o.Service, read = o.Read, added = o.Added, missing = o.Missing }); }
+            catch (System.IO.InvalidDataException) { return Results.BadRequest(new { error = TasteImportHost.NotKnown }); }
+        }).DisableAntiforgery();
+
         app.MapGet("/api/import", async (HttpContext ctx, SessionStore store, JellyfinClient jf, UserStateStore states) =>
         {
             if (await Who(ctx, store, jf) is not { } s) return Results.Unauthorized();

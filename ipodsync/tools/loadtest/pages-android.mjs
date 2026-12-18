@@ -73,6 +73,9 @@ tapNode(find(dump() || [], 'Settings')); await sleep(2500);
 const look = async (word) => { const f = (dump() || []).find((x) => /Find a setting/.test(x.desc || '') || /Find a setting/.test(label(x))); if (!f) return []; tapNode(f); await sleep(1000); for (let k = 0; k < 3; k++) key('KEYCODE_MOVE_END KEYCODE_DEL KEYCODE_DEL KEYCODE_DEL KEYCODE_DEL KEYCODE_DEL'); typeText(word); await sleep(2000); return dump() || []; };
 ui = await look('zzz'); shot(path.join(SHOTS, '0-find-none.png'));
 check('a search that finds nothing shows nothing else', has(ui, 'No setting matches') && !has(ui, 'DJ volume') && !has(ui, 'Only in the car') && !has(ui, "Couldn't reach"));
+// 1y7: your listening from another app, deep in Settings as on the web, with its file button
+ui = await look('listening'); shot(path.join(SHOTS, '0-find-taste.png'));
+check('"listening" finds the taste import, with its button', has(ui, 'Your listening from another app') && has(ui, 'Choose file') && has(ui, 'Spotify, YouTube Music'));
 ui = await look('volume'); shot(path.join(SHOTS, '0-find-volume.png'));
 check('"volume" finds the DJ volume', has(ui, 'DJ volume') && !has(ui, 'No setting matches') && !has(ui, 'Music under the DJ'));
 key('KEYCODE_BACK'); await sleep(800);

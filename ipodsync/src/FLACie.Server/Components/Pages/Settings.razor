@@ -5,6 +5,7 @@
 @inherits UserComponent
 @inject IConfiguration Conf
 @inject DownloadPolicy Policy
+@inject ListenLogStore Listens
 <PageTitle>Settings · FLACie</PageTitle>
 <div class="sp sp-cols">
 <Frame Title="Settings" />
@@ -86,6 +87,14 @@
     <div class="row-actions"><button class="btn" @onclick="Reload" disabled="@Session.Loading">Reload library</button></div>
     @* playlists are shared one by one now (owner, 17 Dec, 1y5/2d1), not by one switch for the account: said here, where the switch was *@
     <p class="hint" data-testid="share-playlists-moved">Playlists are your own until you share them: open a playlist, then ⋯ → Share to make it public or share it with people. Your liked songs are always yours alone.</p>
+    @* 1y7 (owner, 17 Dec: "add ill i dont use any jsut an option"): your listening from another app; the phone's Settings says the same words (TasteImportWords.kt) *@
+    <div class="taste-import" data-testid="taste-import">
+        <p><b>Your listening from another app</b></p>
+        <p class="hint">Spotify, YouTube Music, Last.fm or Apple Music: choose the listening history you downloaded from it (the file or its zip). The songs you have here count as played, so Home, the DJ and the radio know your taste.</p>
+        <div class="row-actions"><InputFile OnChange="TasteFile" accept=".json,.csv,.zip" aria-label="Choose a listening history file" disabled="@tasteBusy" /></div>
+        @if (tasteBusy) { <p class="hint" role="status">Reading…</p> }
+        else if (tasteSays is not null) { <p class="hint" role="status">@tasteSays</p> }
+    </div>
     <CacheLine />
     @if (Session.Problem is { } p) { <p class="form-error">@p</p> }
     @if (admin && Session.Nas is null)
@@ -229,6 +238,22 @@
 </div>
 
 @code {
+    string? tasteSays; bool tasteBusy;
+    async Task TasteFile(InputFileChangeEventArgs e)
+    {
+        tasteBusy = true; tasteSays = null; StateHasChanged();
+        try
+        {
+            using var ms = new MemoryStream();
+            await using (var s = e.File.OpenReadStream(TasteImportHost.Limit)) await s.CopyToAsync(ms);
+            var bytes = ms.ToArray(); var name = e.File.Name;
+            tasteSays = (await Task.Run(() => TasteImportHost.Run(Listens, Session, name, bytes))).Says;
+        }
+        catch (System.IO.InvalidDataException) { tasteSays = TasteImportHost.NotKnown; }
+        catch (IOException) { tasteSays = "That file is too big (limit 60 MB)."; }
+        catch (Exception ex) { tasteSays = FriendlyError.Of(ex); }
+        finally { tasteBusy = false; }
+    }
     [Inject] NavigationManager NavM { get; set; } = default!;
     string ServerUrl => NavM.BaseUri.TrimEnd('/');
     string DataFolder => Conf["FLACIE_DATA"] is { Length: > 0 } d ? d : Path.Combine(AppContext.BaseDirectory, "data");

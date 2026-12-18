@@ -30,7 +30,8 @@ public class ListenLogTests : IDisposable
     [Fact] public void A_private_session_keeps_plays_out_and_ends_by_itself()
     {
         var store = new ListenLogStore(new DataPaths(dir));
-        var clock = new DateTime(2026, 12, 18, 2, 0, 0, DateTimeKind.Utc);
+        // the store asks the real clock, so the session starts now (a fixed date stopped being private six hours later, 18 Dec 08:00)
+        var clock = DateTime.UtcNow;
         me.GoPrivate(true, clock);
         Assert.True(me.IsPrivate(clock));
         Assert.Equal(0, store.Append(me, [Play("p1", 10)]));

@@ -104,6 +104,10 @@ class Prefs(ctx: Context) {
         set(v) = sp.edit().putFloat("brightness", v).apply()
     /** Max playback volume, percent. */
     /** Wall-clock time the sleep timer fires (0 = off), so a timer carries on after the app was killed. */
+    /** When a private session ends (0 = none): see PrivateSession. */
+    var privateUntil: Long
+        get() = sp.getLong("privateUntil", 0L)
+        set(v) = sp.edit().putLong("privateUntil", v).apply()
     var sleepEndsAtWall: Long
         get() = sp.getLong("sleepEndsAt", 0L)
         set(v) = sp.edit().putLong("sleepEndsAt", v).apply()

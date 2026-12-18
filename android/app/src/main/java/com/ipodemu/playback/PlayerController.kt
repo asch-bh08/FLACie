@@ -694,6 +694,7 @@ class PlayerController(private val ctx: Context, private val prefs: Prefs) {
             "whatsnext" -> return if (cur == null) "Nothing's playing." else upNext(1).firstOrNull()?.second?.let { "Next is ${it.title}, by ${it.artist}." } ?: "Nothing's lined up after this."
             "clearqueue" -> clearUpNext()
             "autoplay" -> { prefs.autoplay = arg == "on"; fire() }
+            "private" -> { prefs.privateUntil = PrivateSession.until(arg == "on"); fire() }
             "level" -> { prefs.levelVolume = arg == "on"; applyLeveling() }
             "eq" -> { val b = DjEq.bands(arg, SharedEq.read(prefs.eqBands)); prefs.eqBands = SharedEq.write(b); prefs.eq = SharedEq.nameOf(b); applyEq() }
             "captions" -> later { val s = djWeb.saveDjSettings(org.json.JSONObject().put("captions", arg == "on")); handler.post { djSettingsChanged(s) } }

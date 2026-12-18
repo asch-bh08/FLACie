@@ -95,8 +95,8 @@ fun JamScreen() {
                 }
                 val ctx = androidx.compose.ui.platform.LocalContext.current
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    // Invite: the Jam's page on FLACie Web, sent with the phone's share sheet (the web copies or shares the same link)
-                    GlossPill("Invite", {
+                    // Invite (2c6): the people on this server, one by one, each with a notification; the Jam's link with the share sheet is still in the list
+                    InviteButton("jam", jam.groupId ?: "", jam.groupName.ifBlank { "the Jam" }, primary = true, link = {
                         val web = app.prefs.flacieWebUrl.trimEnd('/')
                         if (web.isBlank()) app.ui.say("No link: open FLACie on the web once so this phone learns its address", warn = true)
                         else {
@@ -104,7 +104,7 @@ fun JamScreen() {
                                 .putExtra(android.content.Intent.EXTRA_TEXT, "$web/jam").putExtra(android.content.Intent.EXTRA_SUBJECT, "Join my Jam on FLACie")
                             try { ctx.startActivity(android.content.Intent.createChooser(send, "Invite").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { }
                         }
-                    }, primary = true, icon = Glyph.SHARE, height = 40.dp)
+                    })
                     GlossPill("Leave the Jam", { jam.leave() }, height = 40.dp)
                 }
             } else {

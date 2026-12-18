@@ -1,0 +1,172 @@
+package com.ipodemu.player
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
+import com.ipodemu.library.FlacieWebClient
+import com.ipodemu.library.Person
+import com.ipodemu.playback.RepeatCycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** The invite that came in (owner, 17 Dec, 2c6): it drops in at the top of every screen with Join and Not now, as on the web. */
+@Composable
+internal fun InviteBanner(modifier: Modifier = Modifier) {
+    val app = LocalApp.current
+    val inv = app.ui.invite
+    // kept while it slides away after Join or Not now
+    var shown by remember { mutableStateOf(inv) }
+    if (inv != null) shown = inv
+    AnimatedVisibility(inv != null, modifier, enter = slideInVertically(spring(dampingRatio = .62f, stiffness = Spring.StiffnessMediumLow)) { -it * 2 } + fadeIn(),
+        exit = slideOutVertically { -it * 2 } + fadeOut()) {
+        val i = shown ?: return@AnimatedVisibility
+        Row(Modifier.statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp))
+            .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFF4A3420), Color(0xFF1F1B27))))
+            .semantics(mergeDescendants = false) { liveRegion = LiveRegionMode.Polite }.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(40.dp).clip(CircleShape).background(LocalScheme.current.accent), contentAlignment = Alignment.Center) {
+                KitTxt(i.from.take(1).uppercase(), KitStyle.BODY, ipod = 16f, weight = FontWeight.Bold, color = Color(0xFF120C18))
+            }
+            Column(Modifier.weight(1f)) {
+                KitTxt(i.name, KitStyle.BODY, ipod = 15f, weight = FontWeight.SemiBold, color = Color.White, maxLines = 2)
+                KitTxt("${i.from} invited you · ${if (i.kind == "jam") "Jam" else "live station"}", KitStyle.SMALL, ipod = 12f, color = Color(0xCCFFFFFF), maxLines = 3)
+            }
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                MainButton("Join", { app.invites.join(i) })
+                SmallButton("Not now", { app.invites.clear(i) })
+            }
+        }
+    }
+}
+
+/** Invite (2c6, mockup option A): the people on this server unroll up from the bottom, an Invite on each, one by one; Sent turns green.
+ *  [link], when given, keeps the old "share a link" as the list's last row. */
+@Composable
+internal fun InviteButton(kind: String, what: String, name: String, primary: Boolean = false, link: (() -> Unit)? = null) {
+    var open by remember { mutableStateOf(false) }
+    GlossPill("Invite", { open = true }, primary = primary, icon = Glyph.ARTIST, height = 40.dp)
+    if (open) InviteSheet(kind, what, name, link) { open = false }
+}
+
+@Composable
+private fun InviteSheet(kind: String, what: String, name: String, link: (() -> Unit)?, onClose: () -> Unit) {
+    val app = LocalApp.current
+    val scope = rememberCoroutineScope()
+    var people by remember { mutableStateOf<List<Person>?>(null) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    val sent = remember { mutableStateListOf<String>() }
+    LaunchedEffect(Unit) {
+        try { people = withContext(Dispatchers.IO) { FlacieWebClient(app.prefs).people() } }
+        catch (e: Exception) { people = emptyList(); problem = "Couldn't reach FLACie Web for the list of people" }
+    }
+    val u = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { if (Tweaks.motion) u.animateTo(1f, unfoldOpen()) else u.snapTo(1f) }
+    val sc = LocalScheme.current
+    Popup(onDismissRequest = onClose, properties = PopupProperties(focusable = true)) {
+        Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .55f * u.value)) }.pointerInput(Unit) { detectTapGestures { onClose() } }) {
+            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max = 560.dp).unfold("invite", u.asState(), up = true)
+                .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)).background(Palette.surface).border(1.dp, Line, RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+                .pointerInput(Unit) { detectTapGestures { } }.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp)) {
+                Box(Modifier.align(Alignment.CenterHorizontally).size(40.dp, 5.dp).clip(RoundedCornerShape(3.dp)).background(sc.onBg.copy(alpha = .25f)))
+                Spacer(Modifier.height(12.dp))
+                KitTxt("Invite to $name", KitStyle.TITLE, ipod = 18f, maxLines = 3)
+                KitTxt("They get a notification and can join in one tap.", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 3, modifier = Modifier.padding(bottom = 10.dp))
+                val list = people
+                when {
+                    list == null -> KitTxt("Looking for people", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim)
+                    list.isEmpty() -> KitTxt(problem ?: "Nobody else on this server has used FLACie yet.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 4)
+                    else -> list.forEachIndexed { i, p ->
+                        val done = p.id in sent
+                        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).cascadeIn(i, "invite"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Box(Modifier.size(40.dp).clip(CircleShape).background(LocalScheme.current.accent), contentAlignment = Alignment.Center) {
+                                KitTxt(p.name.take(1).uppercase(), KitStyle.BODY, ipod = 16f, weight = FontWeight.Bold, color = Color(0xFF120C18))
+                            }
+                            KitTxt(p.name, KitStyle.BODY, ipod = 15f, weight = FontWeight.SemiBold, maxLines = 2, modifier = Modifier.weight(1f))
+                            Box(Modifier.clip(RoundedCornerShape(11.dp)).background(if (done) Color(0xFF7FD6A4) else sc.onBg.copy(alpha = .08f))
+                                .semantics { contentDescription = if (done) "Invite sent to ${p.name}" else "Invite ${p.name}"; role = Role.Button }
+                                .clickable(enabled = !done) {
+                                    sent.add(p.id)
+                                    scope.launch {
+                                        try { withContext(Dispatchers.IO) { FlacieWebClient(app.prefs).invite(p.id, kind, what, name) } }
+                                        catch (_: Exception) { sent.remove(p.id); app.ui.say("Couldn't send the invite to ${p.name}", warn = true) }
+                                    }
+                                }.padding(horizontal = 14.dp, vertical = 9.dp)) {
+                                KitTxt(if (done) "Sent" else "Invite", KitStyle.SMALL, ipod = 13f, weight = FontWeight.SemiBold, color = if (done) Color(0xFF0B1A12) else sc.onBg)
+                            }
+                        }
+                    }
+                }
+                if (link != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onClose(); link() }.padding(vertical = 12.dp, horizontal = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        GlyphIcon(Glyph.SHARE, Modifier.size(18.dp), sc.onBgDim)
+                        KitTxt("Share a link instead", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim)
+                    }
+                }
+            }
+        }
+    }
+}

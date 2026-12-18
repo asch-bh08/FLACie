@@ -198,6 +198,8 @@ internal fun StationStrip(ink: Color) {
             KitTxt(Stations.who(v, st.paused, st.lost), KitStyle.SMALL, ipod = 14f, color = ink, maxLines = 3)
         }
         val a = v.ask?.takeIf { it.mine }
+        // invite someone to this station (2c6): only the one everyone shares can be joined
+        if (!v.alone) InviteButton("station", v.id, v.name)
         if (a == null) SmallButton(if (v.alone) "Join everyone" else "Go private", { st.setPrivate(!v.alone) })
         else {
             KitTxt((if (a.waiting.isNotEmpty()) "Waiting for " + Stations.names(a.waiting) else "Asked") + " · ${a.yes} of ${a.needed}", KitStyle.SMALL, ipod = 14f, color = ink, weight = FontWeight.SemiBold, maxLines = 3,

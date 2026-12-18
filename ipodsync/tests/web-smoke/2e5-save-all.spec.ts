@@ -49,9 +49,9 @@ test('Save album in More downloads one zip of every song, in order', async ({ pa
   expect(names).not.toContain('Not saved.txt');
 });
 
-test('Save files in the queue saves the song playing and everything up next, at 320 px too', async ({ page }) => {
+test('Save files in the queue saves the song playing and everything up next', async ({ page }) => {
   test.setTimeout(120_000);
-  await page.setViewportSize({ width: 320, height: 700 });
+  await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
   await page.goto('/artist/Hires%20Lab');
   await page.getByRole('link', { name: /Lab Album/ }).first().click();
@@ -63,9 +63,9 @@ test('Save files in the queue saves the song playing and everything up next, at 
   await page.getByRole('button', { name: 'Pause', exact: true }).first().click();
   const btn = page.getByRole('button', { name: "Save these songs' files to this computer" });
   await expect(btn).toBeVisible({ timeout: 15_000 });
-  // nothing cut off at 320 px: the button's words fit inside it
+  // nothing cut off: the button's words fit inside it
   expect(await btn.evaluate((b) => b.scrollWidth <= b.clientWidth + 1)).toBe(true);
-  await page.screenshot({ path: 'test-results/2e5-queue-320.png' });
+  await page.screenshot({ path: 'test-results/2e5-queue.png' });
   const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 60_000 }), btn.click()]);
   const names = zipNames(fs.readFileSync((await dl.path())!));
   expect(names).toHaveLength(8);

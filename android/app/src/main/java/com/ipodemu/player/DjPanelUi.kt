@@ -169,7 +169,7 @@ private fun DjSwitchRow(title: String, desc: String?, on: Boolean, c: SheetColou
 @Composable
 private fun DjChoices(labels: List<String>, picked: Int, c: SheetColours, onPick: (Int) -> Unit) {
     // the web's DJ pop-up: one segmented bar (the "popups" look); off: the outlined chips
-    if (Looks.on("popups")) { PopSegmented(labels, picked, c.accent(), c.ink, Modifier.padding(horizontal = 24.dp, vertical = 4.dp), onPick); return }
+    if (Looks.on("popups")) { PopSegmented(labels, picked, c.accent(), c.ink, Modifier.padding(horizontal = 24.dp, vertical = 4.dp), onPick = onPick); return }
     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
     androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

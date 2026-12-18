@@ -13,12 +13,12 @@
 | 1p3 | ? |  | | | |
 | 1p1 | also what is this got all on web? |  | PASS 1z-page-buttons 3/3 (updated for 2e4 Share in the row) | to test | web ok |
 | 1p0 | why is the web dj so dumb | DjAskTests | | | |
-| 1o8 | Add the current downloads to a simple logo in the downloads button in the top right (H) Profile menu |  | | | |
+| 1o8 | Add the current downloads to a simple logo in the downloads button in the top right (H) Profile menu |  | NOT PROVEN: TopBar.razor:74 counts running jobs, but the shots mock has no download service so no job starts; needs a spec with a seeded job | to test | web not proven |
 | 1o5 | Also remove the downaladung X songs now and see bar at the hotel give more space to the screen and buttons at the bootm also need to match t |  | | | |
 | 1o6 | ? |  | | | |
 | 1o0 | ? |  | | | |
 | 1o1 | ? |  | | | |
-| 1o2 | ? |  | | | |
+| 1o2 | ? |  | PASS browser pane: song menu top row all 92x72 (Play next, Add to queue, Like, Add to playlist) | to test | web ok |
 | 1n6 | ? |  | | | |
 | 1n7 | ? |  | | | |
 | 1n8 | ? |  | | | |

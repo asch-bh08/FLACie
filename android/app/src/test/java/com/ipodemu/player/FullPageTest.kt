@@ -93,4 +93,7 @@ class FullPageTest {
         }
         assertEquals(44f, FullPage.pageRow(320f).square, 0f); assertEquals(50f, FullPage.pageRow(390f).square, 0f)
     }
+
+    // the fourth square was empty after More: Share takes it (owner, 18 Dec, 2e4: "the space next to it another button maybe share")
+    @Test fun the_row_is_shuffle_radio_share_then_more() = assertEquals(setOf("Shuffle", "Radio", "Share"), FullPage.ROW_ACTIONS)
 }

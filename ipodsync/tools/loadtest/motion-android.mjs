@@ -6,7 +6,8 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession } from './adbui.mjs';
+import { execFileSync } from 'node:child_process';
+import { adb, requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -135,4 +136,32 @@ tapNav('Home'); await sleep(4000);
   check('the account button', !!acc); if (acc) await half('9-account-menu', () => tapNode(acc)); }
 sh('settings put global animator_duration_scale 1'); await sleep(800);
 check('the menu closed', !has(await dumpSure(), 'Sign out'));
+
+// changing tabs slides the pages past each other (pick 3A) with battery saver on too (owner, 18 Dec at 23% battery: "where's the animations when
+// switchimg pages"): battery saver used to switch every move off. Proof: a screen recording of Home -> Library -> Home, counted frame by frame.
+async function tabFrames(name, from, to) {
+  tapNav(from); await sleep(2500);
+  sh(`rm -f /sdcard/${name}.mp4`, { quiet: true });
+  sh(`nohup screenrecord --time-limit 4 --bit-rate 8000000 /sdcard/${name}.mp4 >/dev/null 2>&1 &`, { quiet: true }); await sleep(900);
+  tapNav(to); await sleep(4200);
+  const mp4 = path.join(SHOTS, name + '.mp4'); try { fs.rmSync(mp4, { force: true }); } catch { }
+  adb(['pull', `/sdcard/${name}.mp4`, mp4], { quiet: true, timeout: 60000 });
+  if (!fs.existsSync(mp4)) return -1;
+  // frames that differ from the one before by more than a little: a page that slides gives many, a page that just appears gives one or two
+  let out = '';
+  try { out = execFileSync('ffmpeg', ['-hide_banner', '-i', mp4, '-vf', "select='gt(scene,0.004)',showinfo", '-f', 'null', '-'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { out = String(e.stderr || '') + String(e.stdout || ''); }
+  const frames = path.join(SHOTS, name); fs.mkdirSync(frames, { recursive: true });
+  try { execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', mp4, '-vf', 'fps=10,scale=360:-1', path.join(frames, 'f%02d.png')]); } catch { }
+  return (out.match(/Parsed_showinfo.*n:\s*\d+/g) || []).length;
+}
+{
+  const n0 = await tabFrames('tabs-normal', 'Home', 'Library');
+  sh('cmd power set-mode 1', { quiet: true }); sh('settings put global low_power 1', { quiet: true }); await sleep(1000);
+  // FLACie reads battery saver as it comes back on screen
+  key('KEYCODE_HOME'); await sleep(1200); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(2500);
+  const n1 = await tabFrames('tabs-battery-saver', 'Library', 'Home');
+  sh('cmd power set-mode 0', { quiet: true }); sh('settings put global low_power 0', { quiet: true });
+  check('changing tabs moves (frames that change)', n0 >= 6, `${n0} frames`);
+  check('...and still moves with battery saver on', n1 >= 6, `${n1} frames`);
+}
 done();

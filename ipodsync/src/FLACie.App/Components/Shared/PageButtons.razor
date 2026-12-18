@@ -1,5 +1,5 @@
 @* The one row of buttons on album, playlist, artist and favourites (owner, 14 Dec, queue 1j7: "il iked this stile but with the mini ...
-   popuo so yes build it"): Play, Shuffle, Radio, Download, More, the same five in the same places on every page, each with its word under it,
+   popuo so yes build it"): Play, Shuffle, Radio, Share, More, the same five in the same places on every page, each with its word under it,
    in the cover's colours (--np-accent, set on the page's header). Everything else a page has sits in More: a small card under the button. *@
 @inherits UserComponent
 @inject Sharing Sharing
@@ -11,6 +11,8 @@
     <button class="pb-sq" @onclick="() => Player.ShuffleAll(Songs, Context, ContextId)" disabled="@(Songs.Count == 0)" aria-label="Shuffle" title="Shuffle"><Icon Name="shuffle" Size="22" /><i>Shuffle</i></button>
     <button class="pb-sq" @onclick="Radio" disabled="@(RadioFrom.Length == 0 || busy)" aria-label="Radio" title="Radio from this"><Icon Name="radio" Size="22" /><i>Radio</i></button>
     @* no Download button: every song is there or comes down by itself (owner, 15 Dec: "remove it and keep it on mobile for offlien downadloes") *@
+    @* Share in the room that was empty before More, as on the phone (owner, 18 Dec, 2e4: "the space next to it another button maybe share") *@
+    <button class="pb-sq" @onclick='() => OnShare is not null ? OnShare() : Sharing.ShareAsync(Session, "playlist", Context, Songs)' aria-label="Share" title="Share"><Icon Name="share" Size="22" /><i>Share</i></button>
     <span class="pb-more">
         <button class="@($"pb-sq {(open ? "on" : "")}")" @onclick="Toggle" aria-label="More" title="More" aria-haspopup="menu" aria-expanded="@(open ? "true" : "false")"><Icon Name="more" Size="22" /><i>More</i></button>
         @if (open)
@@ -37,7 +39,6 @@
                         @if (it.Word == "-") { <hr /> }
                         else { <button role="menuitem" class="@(it.Danger ? "danger" : "")" @onclick="() => Run(it, false)"><Icon Name="@it.Icon" Size="18" />@it.Word</button> }
                     }
-                    <button role="menuitem" @onclick='() => Close(() => OnShare is not null ? OnShare() : Sharing.ShareAsync(Session, "playlist", Context, Songs))'><Icon Name="share" Size="18" />Share</button>
                     <button role="menuitem" @onclick="PlayNext"><Icon Name="queue" Size="18" />Play next</button>
                     <button role="menuitem" @onclick="AddLast"><Icon Name="plus" Size="18" />Add to queue</button>
                     @if (Session.Playlists.Any(p => p.Id != NotInto)) { <button role="menuitem" @onclick="() => picking = true"><Icon Name="playlists" Size="18" />Add to a playlist</button> }

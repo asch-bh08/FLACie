@@ -59,8 +59,9 @@ import kotlin.math.min
  * cover, the name and Play slides in. No card, box or rim round the header or the songs. One button set on every such page.
  */
 object FullPage {
-    /** The page buttons shown as squares beside Play; the rest go in More (1p1) */
-    val ROW_ACTIONS = setOf("Shuffle", "Radio")
+    /** The page buttons shown as squares beside Play; the rest go in More (1p1). Share fills the fourth square, the room that sat empty after More
+     *  (owner, 18 Dec, 2e4: "the space next to it another button maybe share") */
+    val ROW_ACTIONS = setOf("Shuffle", "Radio", "Share")
     /** Play: a pill 132 x 48 dp. */
     const val PLAY_W = 132f; const val PLAY_H = 48f
     /** Shuffle, download, share, edit, ⋯: 48 dp rounds. */

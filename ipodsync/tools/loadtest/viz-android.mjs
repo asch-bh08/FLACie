@@ -95,4 +95,41 @@ key('KEYCODE_BACK'); await sleep(1500); u2 = await dumpSure(); check('Back retur
 tapNode(tile(u2, 'Spectrum') || { cx: 300, cy: 400 }); await sleep(2000); snapAt('8-spectrum'); u2 = await dumpSure();
 { const f = find(u2, 'Full screen'); check('it has a full screen button', !!f); if (f) { tapNode(f); await sleep(2000); snapAt('9-full'); key('KEYCODE_BACK'); await sleep(1200); } }
 tapAt(540, 900); await sleep(1500); u2 = await dumpSure(); check('a tap returns to the wall', !!tile(u2, 'Spectrum'));
+
+// 2h3 + 2h5 (owner, 18 Dec) at 360 and 320 dp wide: Home with a song playing (no dark band round the player bar), the wall's Bit rate a line across
+// the row, its page's names clear of their bars, and Loudness with room at its sides. Shots for the eye; the checks are what a dump can prove.
+{
+  const dens = Number((/(\d+)/.exec(sh('wm density', { quiet: true }) || '') || [0, 420])[1]);
+  for (const dp of [360, 320]) {
+    const W = Math.round(dp * dens / 160);
+    sh(`wm size ${W}x2400`, { quiet: true }); await sleep(3000);
+    // out of Now Playing with its own Close (Back past the first page left FLACie for the launcher), and FLACie brought back if it isn't in front
+    for (let i = 0; i < 3; i++) { const u0 = await dumpSure(); if (!isNp(u0)) break; const c = u0.find((x) => /Close Now Playing/.test(label(x))); if (c) tapNode(c); else key('KEYCODE_BACK'); await sleep(1500); }
+    if (!(await dumpSure()).some((x) => label(x) === 'Library')) { sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(3000); }
+    tapNav('Home'); await sleep(2500); snapAt(`w${dp}-home`);
+    let u = await dumpSure(); const b = hideBtn(u); check(`${dp}: the bar shows on Home`, !!b);
+    if (!b) continue;
+    tapAt(Math.round(W * .35), b.cy); await waitUi(isNp, 8000, 700); await sleep(1500);
+    u = await dumpSure(); const v = u.find((x) => /^Visual/.test(label(x)) && x.cy > 1700); if (v) { tapNode(v); await sleep(2500); }
+    // the wall scrolls in its own part of the page, above the song's name: swiped there until Bit rate is in sight
+    for (let i = 0; i < 4; i++) { const uu = await dumpSure(); if (uu.some((x) => /^Bit rate, /.test(label(x)) && x.cy < 1350)) break; sh(`input swipe ${Math.round(W / 2)} 1250 ${Math.round(W / 2)} 450 500`); await sleep(1200); }
+    u = await dumpSure(); snapAt(`w${dp}-wall`);
+    const rate = u.find((x) => /^Bit rate, /.test(label(x)));
+    check(`${dp}: Bit rate is a line across the wall`, !!rate && rate.h < 200 && rate.w > W * .8, rate ? `${rate.w}x${rate.h} of ${W}` : 'no Bit rate tile');
+    if (rate) { tapNode(rate); await sleep(2000); u = await dumpSure(); snapAt(`w${dp}-bitrate`);
+      const names = u.filter((x) => /^(MP3, low|MP3, high|CD, uncompressed|This file)$/.test(label(x)));
+      const kb = u.filter((x) => /kbps$/.test(label(x)));
+      check(`${dp}: Bit rate page names and numbers inside the screen`, names.length === 4 && [...names, ...kb].every((x) => x.x1 >= 0 && x.x2 <= W),
+        [...names, ...kb].map((x) => `${label(x)}@${x.x1}-${x.x2}`).join(' '));
+      sh(`input swipe ${Math.round(W * .8)} 800 ${Math.round(W * .2)} 800 160`); await sleep(1800); }
+    // the wall again, then Loudness
+    key('KEYCODE_BACK'); await sleep(1500);
+    for (let i = 0; i < 4 && !tile(await dumpSure(), 'Loudness'); i++) { sh(`input swipe ${Math.round(W / 2)} 450 ${Math.round(W / 2)} 1250 500`); await sleep(1200); }
+    u = await dumpSure(); const loud = tile(u, 'Loudness');
+    if (loud) { tapNode(loud); await sleep(2500); snapAt(`w${dp}-loudness`); }
+    check(`${dp}: Loudness opens`, !!loud);
+    if (loud) { key('KEYCODE_BACK'); await sleep(1200); }
+  }
+  sh('wm size reset', { quiet: true }); await sleep(1500);
+}
 done();

@@ -88,7 +88,7 @@ fun CoverCarousel(items: List<CarouselItem>, label: String, right: Boolean = fal
     LaunchedEffect(Unit) {
         val t0 = System.nanoTime()
         while (true) {
-            val resting = !Tweaks.motion || swayNav?.nowPlaying == true || !swayLife.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
+            val resting = !Tweaks.ambient || swayNav?.nowPlaying == true || !swayLife.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
             if (!resting) sway = 3f * kotlin.math.sin((System.nanoTime() - t0) / 1e9 * Math.PI / 4).toFloat()
             kotlinx.coroutines.delay(if (resting) 400 else 66)
         }

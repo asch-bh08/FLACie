@@ -23,7 +23,7 @@ import kotlinx.coroutines.sync.withLock
 /**
  * Home that moves on its own (owner, 12 Nov: "new animations need to be visible and alive"), as the web's design-j-motion.css "Alive": the cover behind
  * the greeting drifts and breathes, light sweeps across the mood tiles one after another, the artist playing now has a ring that turns. Only drawing
- * and graphics-layer changes (nothing is laid out again); all off with the app's Animations switch (Tweaks.motion).
+ * and graphics-layer changes (nothing is laid out again); all off with the app's Animations switch and resting on battery saver (Tweaks.ambient).
  *
  * Cheaper with the same look (Now Playing CPU, 10 Dec: Home's endless animations kept drawing under it): one shared clock ([AliveClock]) instead of
  * an infinite transition per tile; the slow drifts move 15 times a second and the glows and sheens 30 (the ring alone every frame); and the clock
@@ -89,7 +89,7 @@ internal object AliveClock {
 
     suspend fun drive(resting: () -> Boolean) = driver.withLock {
         while (true) {
-            if (!Tweaks.motion || resting()) { delay(300); continue }
+            if (!Tweaks.ambient || resting()) { delay(300); continue }
             val everyFrame = rings > 0
             androidx.compose.runtime.withFrameMillis { t ->
                 if (everyFrame) frame.longValue = t
@@ -119,7 +119,7 @@ private fun startedAt(): Long = remember { AliveClock.now() }
 /** A slow drift and zoom, for a big picture behind text (28 s each way, as the web). */
 @Composable
 fun Modifier.drift(): Modifier {
-    if (!Tweaks.motion) return this
+    if (!Tweaks.ambient) return this
     val t = aliveClock(AliveClock.slow); val t0 = startedAt()
     return this.graphicsLayer {
         val k = AliveCurves.drift(t.value - t0)
@@ -131,7 +131,7 @@ fun Modifier.drift(): Modifier {
 /** A band of light that sweeps across now and then (every 7 s; [phase] staggers tiles side by side), over what is drawn. */
 @Composable
 fun Modifier.sheen(phase: Int): Modifier {
-    if (!Tweaks.motion) return this
+    if (!Tweaks.ambient) return this
     val t = aliveClock(AliveClock.mid); val t0 = startedAt()
     return this.drawWithContent {
         drawContent()
@@ -149,7 +149,7 @@ fun Modifier.sheen(phase: Int): Modifier {
 /** A soft round glow that wanders inside the thing (9 s each way; [phase] makes neighbours differ). */
 @Composable
 fun Modifier.blob(color: Color, phase: Int): Modifier {
-    if (!Tweaks.motion) return this
+    if (!Tweaks.ambient) return this
     val t = aliveClock(AliveClock.mid); val t0 = startedAt()
     return this.drawWithContent {
         val k = AliveCurves.blob(t.value - t0, phase)
@@ -165,7 +165,7 @@ fun Modifier.blob(color: Color, phase: Int): Modifier {
 fun Modifier.turningRing(color: Color, on: Boolean, width: Float = 3f): Modifier {
     if (!on) return this
     // the angle is read while drawing, not while composing: read here it rebuilt the whole row it sits in every frame
-    val t = if (Tweaks.motion) aliveClock(AliveClock.frame, ring = true) else null
+    val t = if (Tweaks.ambient) aliveClock(AliveClock.frame, ring = true) else null
     val t0 = startedAt()
     return this.drawWithContent {
         drawContent()
@@ -178,7 +178,7 @@ fun Modifier.turningRing(color: Color, on: Boolean, width: Float = 3f): Modifier
 /** A slow pan from side to side, breathing a little (a minute each way): the song playing now behind Home's greeting (owner, 12 Nov). */
 @Composable
 fun Modifier.pan(): Modifier {
-    if (!Tweaks.motion) return this.graphicsLayer { scaleX = 1.1f; scaleY = 1.1f }
+    if (!Tweaks.ambient) return this.graphicsLayer { scaleX = 1.1f; scaleY = 1.1f }
     val t = aliveClock(AliveClock.slow); val t0 = startedAt()
     return this.graphicsLayer {
         val k = AliveCurves.pan(t.value - t0)

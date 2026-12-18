@@ -13,7 +13,7 @@
 | 1p3 | ? |  | PASS 1z-viz-no-info (web Info is the reference the phone copies) | to test | web ok |
 | 1p1 | also what is this got all on web? |  | PASS 1z-page-buttons 3/3 (updated for 2e4 Share in the row) | to test | web ok |
 | 1p0 | why is the web dj so dumb | DjAskTests | PASS DjAsk unit tests (180 passed with radio) | to test | web ok |
-| 1o8 | Add the current downloads to a simple logo in the downloads button in the top right (H) Profile menu |  | NOT PROVEN: TopBar.razor:74 counts running jobs, but the shots mock has no download service so no job starts; needs a spec with a seeded job | to test | web not proven |
+| 1o8 | Add the current downloads to a simple logo in the downloads button in the top right (H) Profile menu |  | PASS 1i-download-tags (running download: profile menu Downloads says "Downloads, N coming in" with a count badge) | to test | web ok |
 | 1o5 | Also remove the downaladung X songs now and see bar at the hotel give more space to the screen and buttons at the bootm also need to match t |  | PASS 1z-bar 18/18 (bottom bar in the page colours); the Downloading bar was phone-only | to test | web ok |
 | 1o6 | ? |  | PASS 1z-cover-colour (playlist and album pages use the one colour rule) | to test | web ok |
 | 1o0 | ? |  | PASS by code: no "Finding" word on any web song row (only Radio station loading) | to test | web ok |

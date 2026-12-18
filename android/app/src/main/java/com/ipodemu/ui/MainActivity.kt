@@ -107,6 +107,12 @@ class MainActivity : ComponentActivity() {
         // the icon's long-press menu (S2) and the Quick Settings tile: What's this song?, Carry on, the DJ, Search, Favourites (owner, 6 Dec)
         if (AppShortcuts.handle(app, intent?.action)) { intent?.action = null; return }
         // What's this song? answered in the background (RecogniseInBackground.kt): "Carry on from 1:42" / "Play from the start" on its notification
+        // an invite's notification (2c6): Join, Not now, or a tap that shows its notice in the app
+        if (intent?.action in setOf(InviteLine.JOIN, InviteLine.DISMISS, InviteLine.SHOW)) {
+            val inv = app.invites.byId(intent?.getStringExtra("id")) ?: app.ui.invite
+            if (inv != null) when (intent?.action) { InviteLine.JOIN -> app.invites.join(inv); InviteLine.DISMISS -> app.invites.clear(inv); else -> app.ui.invite = inv }
+            intent?.action = null; return
+        }
         if (intent?.action == RecogniseListenService.SHOW) {
             app.ui.recogniseShowLast = true; app.ui.recogniseOpen = true
             getSystemService(android.app.NotificationManager::class.java).cancel(RecogniseListenService.RESULT_ID)
@@ -193,6 +199,7 @@ class MainActivity : ComponentActivity() {
         refreshPermissions()
         // the open line to FLACie Web: the account's changes (favourites, playlists) arrive as soon as they are saved
         (application as? com.ipodemu.App)?.account?.startWatching()
+        (application as? com.ipodemu.App)?.invites?.start()
         // the app can sit in the background for days: back on screen, a sync over 10 minutes old (or one that failed) is done again
         // downloads that waited while the app was in the background (Android may cut a background app off the network): looked at again now
         (application as? com.ipodemu.App)?.offline?.kick()

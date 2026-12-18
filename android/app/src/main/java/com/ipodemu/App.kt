@@ -25,6 +25,8 @@ class App : Application() {
     lateinit var connect: com.ipodemu.library.JellyfinConnect; private set
     lateinit var jam: com.ipodemu.library.Jam; private set
     lateinit var stations: com.ipodemu.library.StationPlayer; private set
+    /** Invites coming in (2c6), see InviteLine. */
+    lateinit var invites: com.ipodemu.ui.InviteLine; private set
     lateinit var lyrics: com.ipodemu.library.LyricsProvider; private set
     lateinit var autoplay: com.ipodemu.library.Autoplay; private set
     lateinit var plays: com.ipodemu.library.PlaysReporter; private set
@@ -108,6 +110,7 @@ class App : Application() {
         connect.listeners.add { type, data -> library.onServerMessage(type, data) }
         jam = com.ipodemu.library.Jam(this)
         stations = com.ipodemu.library.StationPlayer(this)
+        invites = com.ipodemu.ui.InviteLine(this); invites.start()
         userData.onChanged = { account.schedulePush(); offlineSyncSoon() }
         library.onServicesChanged = { account.schedulePush() }
         autoplay = com.ipodemu.library.Autoplay(this)
@@ -165,6 +168,7 @@ class App : Application() {
      */
     fun listened(kind: Int, t: com.ipodemu.library.Track, heard: Double = 0.0, context: String? = null) {
         if (!t.isMusic) return
+        if (com.ipodemu.playback.PrivateSession.keepsOut(kind) && com.ipodemu.playback.PrivateSession.on(prefs.privateUntil)) return
         try {
             val ctx = context ?: if (kind != com.ipodemu.library.ListenKind.PLAY) null else if (autoplay.isAutoplay(t)) "autoplay"
                 else player.contextName?.let { n -> userData.playlists.firstOrNull { it.name == n }?.let { it.jfId ?: it.id } } ?: player.listenFrom

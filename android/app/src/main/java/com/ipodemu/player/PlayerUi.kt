@@ -4270,6 +4270,19 @@ private fun AccountMenu(name: String, onClose: () -> Unit, onPick: (AccountPick)
                         SwitchPill(coverOnly)
                     }
                 }
+                // a private session, as on the web (owner, 17 Dec, 2c4): what plays stays out of the history for up to six hours; the DJ turns it on too
+                var priv by remember { mutableStateOf(com.ipodemu.playback.PrivateSession.on(app.prefs.privateUntil)) }
+                Row(Modifier.lively().fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(sc.onBg.copy(alpha = .06f))
+                    .semantics(mergeDescendants = true) { contentDescription = "Private session, ${if (priv) "on" else "off"}" }
+                    .clickable { app.prefs.privateUntil = com.ipodemu.playback.PrivateSession.until(!priv); priv = !priv }.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    GlyphIcon(Glyph.SHIELD, Modifier.size(20.dp), sc.onBg)
+                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                        KitTxt("Private session", KitStyle.BODY, ipod = 15f, weight = FontWeight.SemiBold)
+                        KitTxt(if (priv) "On: what you play stays out of your history" else "Off: what you play shapes your mixes", KitStyle.SMALL, ipod = 12f, color = sc.onBgDim)
+                    }
+                    SwitchPill(priv)
+                }
                 if (AccountPick.SIGN_OUT in picks) SmallButton("Sign out", { onPick(AccountPick.SIGN_OUT) }, Modifier.fillMaxWidth(), icon = Glyph.LOGOUT)
             }
         }

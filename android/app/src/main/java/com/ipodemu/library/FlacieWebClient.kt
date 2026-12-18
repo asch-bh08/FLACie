@@ -375,6 +375,21 @@ class FlacieWebClient(private val prefs: Prefs) {
     }
     class NoWait : java.io.IOException("this FLACie Web has no open line")
 
+    /** Invites (owner, 17 Dec, 2c6): who can be invited, sending one, the open line that answers when one arrives, and Not now. */
+    fun people(): List<Person> = Invite.people(send("/api/people", "GET"))
+    fun invite(to: String, kind: String, what: String, name: String): String =
+        JSONObject(send("/api/invites", "POST", JSONObject().put("to", to).put("kind", kind).put("what", what).put("name", name).toString())).optString("sent")
+    fun waitInvites(seen: String): List<Invite> {
+        val c = open("/api/invites/wait?seen=" + java.net.URLEncoder.encode(seen, "UTF-8"), "GET")
+        c.readTimeout = 40_000
+        try {
+            if (c.responseCode == 404) throw NoWait()
+            if (c.responseCode !in 200..299) throw java.io.IOException("http ${c.responseCode}")
+            return Invite.list(c.inputStream.bufferedReader().use { it.readText() })
+        } finally { c.disconnect() }
+    }
+    fun dismissInvite(id: String) { try { send("/api/invites/" + java.net.URLEncoder.encode(id, "UTF-8") + "/dismiss", "POST", "{}") } catch (_: java.io.IOException) { } }
+
     /** The phone saved the account (a favourite, a playlist): FLACie Web reads it again, so its open pages show the change at once. */
     fun accountChanged() { send("/api/account/changed", "POST", "{}") }
 

@@ -83,6 +83,9 @@ const wav = arg('audio', '') ? fs.readFileSync(arg('audio', '')) : (() => {
 // --cover FILE sends that picture instead, for screenshots that need a real cover
 const jpeg = arg('cover', '') ? fs.readFileSync(arg('cover', '')) : Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 const me = { Id: 'u1', Name: 'tester', Policy: { IsAdministrator: true } };
+// a second person on the same server (invites, 2c6): "Dad", token "mock-token-dad"; asks for anything else are answered as the tester's
+const dad = { Id: 'u2', Name: 'Dad', Policy: { IsAdministrator: false } };
+const isDad = (req) => /Token="mock-token-dad"/.test(req.headers.authorization || '') || req.headers['x-emby-token'] === 'mock-token-dad';
 let prefs = { Id: 'ipodplayer', Client: 'ipodplayer', CustomPrefs: {} };
 
 // ---- stats ----
@@ -113,7 +116,7 @@ const push = (type, data = {}) => { for (const s of sockets) try { s.write(frame
 const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(body === undefined ? '' : JSON.stringify(body)); };
 const readBody = (req) => new Promise((r) => { let b = ''; req.on('data', (c) => (b += c)); req.on('end', () => r(b)); });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const authed = (req, u) => /Token="mock-token"/.test(req.headers.authorization || '') || req.headers['x-emby-token'] === 'mock-token' || u.searchParams.get('ApiKey') === 'mock-token' || u.searchParams.get('api_key') === 'mock-token';
+const authed = (req, u) => isDad(req) || /Token="mock-token"/.test(req.headers.authorization || '') || req.headers['x-emby-token'] === 'mock-token' || u.searchParams.get('ApiKey') === 'mock-token' || u.searchParams.get('api_key') === 'mock-token';
 
 http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x'), p = u.pathname, q = u.searchParams, m = req.method;
@@ -159,7 +162,7 @@ http.createServer(async (req, res) => {
     return b.Username === 'tester' && b.Pw === 'pw' ? json(res, 200, { User: me, AccessToken: 'mock-token' }) : json(res, 401, { error: 'bad' });
   }
   if (!authed(req, u)) return json(res, 401, {});
-  if (p === '/Users/Me') return json(res, 200, me);
+  if (p === '/Users/Me') return json(res, 200, isDad(req) ? dad : me);
   if (p.startsWith('/DisplayPreferences/')) { if (m === 'POST') { prefs = JSON.parse((await readBody(req)) || '{}'); return json(res, 204); } return json(res, 200, prefs); }
   if (p === '/Users/u1/Items') {
     if (q.get('Filters') === 'IsPlayed' && PLAYED > 0) {

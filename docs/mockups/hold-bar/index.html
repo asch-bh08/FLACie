@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FLACie: hold the bar (1z1)</title>
+<style>
+  :root { --bg:#0d0d10; --ink:#f3efe8; --dim:#9a958c; --tone:#3a2a4a; --main:#c58cff; --surface:#17161b; --line:#2a2830; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#08080a; color:var(--ink); font:15px/1.45 system-ui, sans-serif; padding:24px 16px 60px; }
+  h1 { font:600 26px/1.2 Georgia, serif; margin:0 0 6px; }
+  h1 em { font-style:italic; color:var(--main); }
+  p.lead { color:var(--dim); margin:0 0 22px; max-width:760px; }
+  .row { display:flex; flex-wrap:wrap; gap:28px; }
+  .opt { width:360px; }
+  .opt h2 { font:600 18px Georgia, serif; margin:0 0 4px; }
+  .opt h2 b { display:inline-grid; place-items:center; width:28px; height:28px; border-radius:9px; background:var(--main); color:#120c18; font:700 15px system-ui; margin-right:8px; }
+  .opt p { color:var(--dim); margin:0 0 10px; min-height:66px; }
+  .pick { font:600 12px system-ui; letter-spacing:.06em; text-transform:uppercase; color:#120c18; background:#ffd36b; border-radius:6px; padding:2px 7px; margin-left:6px; vertical-align:2px; }
+  .phone { position:relative; width:360px; height:640px; border-radius:34px; background:var(--bg); border:1px solid var(--line); overflow:hidden; }
+  .page { position:absolute; inset:0; padding:56px 18px 0; }
+  .page .t { font:600 24px Georgia, serif; margin-bottom:14px; }
+  .tile { height:64px; border-radius:16px; background:#1b1a20; margin-bottom:10px; display:flex; align-items:center; gap:12px; padding:0 12px; color:var(--dim); }
+  .tile i { width:44px; height:44px; border-radius:10px; background:linear-gradient(135deg,#3b2f52,#1f1b27); flex:none; }
+  .nav { position:absolute; left:0; right:0; bottom:0; height:62px; border-top:1px solid var(--line); background:#0f0e12; display:flex; justify-content:space-around; align-items:center; color:var(--dim); font-size:11px; }
+  .dim { position:absolute; inset:0; background:rgba(0,0,0,.55); opacity:0; transition:opacity .28s; pointer-events:none; }
+  .bar { position:absolute; left:12px; right:12px; bottom:72px; height:64px; border-radius:18px; background:linear-gradient(90deg,var(--tone),var(--surface)); box-shadow:0 8px 22px rgba(0,0,0,.5); display:flex; align-items:center; gap:10px; padding:0 10px; transition:transform .25s cubic-bezier(.3,1.5,.5,1), height .42s cubic-bezier(.2,1.2,.3,1), bottom .42s cubic-bezier(.2,1.2,.3,1); z-index:3; overflow:hidden; }
+  .bar .cov { width:44px; height:44px; border-radius:10px; background:linear-gradient(135deg,#7a4fb3,#2a1d3c); flex:none; }
+  .bar .txt { flex:1; min-width:0; }
+  .bar .ti { font:600 15px Georgia, serif; }
+  .bar .ti em { font-style:italic; }
+  .bar .ar { color:var(--dim); font-size:12px; }
+  .bar .pp { width:40px; height:40px; border-radius:12px; background:var(--main); color:#120c18; display:grid; place-items:center; font-weight:700; flex:none; }
+  .ring { position:absolute; inset:0; border-radius:18px; pointer-events:none; box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.14); }
+  .finger { position:absolute; width:46px; height:46px; border-radius:50%; background:rgba(255,255,255,.28); border:2px solid rgba(255,255,255,.7); left:150px; bottom:80px; opacity:0; transform:scale(.6); transition:opacity .2s, transform .35s, left .35s, bottom .35s; z-index:9; pointer-events:none; }
+  .hold .finger { opacity:1; transform:scale(1); }
+  .btn3 { display:flex; gap:10px; }
+  .big { flex:1; height:86px; border-radius:18px; background:#24222b; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; font:600 13px system-ui; color:var(--ink); }
+  .big svg { width:28px; height:28px; stroke:var(--ink); fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .big.on { background:var(--main); color:#120c18; }
+  .big.on svg { stroke:#120c18; }
+  .big small { font:500 11px system-ui; color:var(--dim); }
+  .big.on small { color:#3a2450; }
+  .sheet, .grow, .fan { display:none; }
+  .A .sheet { display:block; } .B .grow { display:flex; } .C .fan { display:block; }
+  /* A: unrolls up out of the bar */
+  .A .sheet { position:absolute; left:12px; right:12px; bottom:72px; border-radius:22px; background:#1c1a22; box-shadow:0 -10px 30px rgba(0,0,0,.5); padding:14px 12px 80px; transform-origin:bottom center; transform:scaleY(0); opacity:0; transition:transform .45s cubic-bezier(.2,1.25,.3,1), opacity .2s; z-index:2; }
+  .A .sheet .h { color:var(--dim); font-size:12px; margin:0 4px 10px; }
+  .A .sheet .big { transform:translateY(18px); opacity:0; transition:transform .4s cubic-bezier(.2,1.4,.3,1), opacity .25s; }
+  .A.open .sheet { transform:scaleY(1); opacity:1; }
+  .A.open .sheet .big { transform:none; opacity:1; }
+  .A.open .sheet .big:nth-child(2) { transition-delay:.06s; } .A.open .sheet .big:nth-child(3) { transition-delay:.12s; }
+  /* B: the bar itself grows */
+  .B .grow { position:absolute; left:10px; right:10px; top:68px; opacity:0; transform:translateY(16px) scale(.92); transition:opacity .25s, transform .4s cubic-bezier(.2,1.4,.3,1); }
+  .B.open .bar { height:170px; align-items:flex-start; padding-top:10px; }
+  .B.open .grow { opacity:1; transform:none; transition-delay:.12s; }
+  /* C: three squares fan out above, slide and let go */
+  .C .fan { position:absolute; width:84px; height:84px; left:138px; bottom:78px; transform:scale(.3); opacity:0; transition:transform .42s cubic-bezier(.2,1.5,.3,1), opacity .2s, left .42s cubic-bezier(.2,1.5,.3,1), bottom .42s cubic-bezier(.2,1.5,.3,1); z-index:4; }
+  .C .fan .big { height:84px; }
+  .C.open .fan { opacity:1; transform:scale(1); }
+  .C.open .f1 { left:34px; bottom:170px; } .C.open .f2 { left:138px; bottom:210px; } .C.open .f3 { left:242px; bottom:170px; }
+  .C.open .f2 .big { outline:3px solid #fff; }
+  .open .dim { opacity:1; }
+  .open .bar { transform:scale(1.02); }
+  .ctl { margin-top:10px; display:flex; gap:8px; }
+  .ctl button { font:600 13px system-ui; border:0; border-radius:10px; padding:9px 14px; background:#24222b; color:var(--ink); cursor:pointer; }
+  .notes { max-width:1140px; margin-top:28px; color:var(--dim); }
+  .notes b { color:var(--ink); }
+  @media (max-width:420px){ .opt,.phone{ width:100%; } }
+</style>
+</head>
+<body>
+<h1>Hold the <em>bar</em></h1>
+<p class="lead">Your pick (1z1): press and hold the phone's player bar to get <b>Shuffle</b>, <b>Repeat</b> and <b>Mini player</b>, with big buttons like the song menu. Three ways it could open. Each plays by itself; press Replay to see it again. Tap a button to change it, tap outside or swipe down to close. A quick tap still opens Now Playing, and a sideways swipe still tucks the bar away.</p>
+
+<div class="row">
+  <section class="opt"><h2><b>A</b>Unrolls up<span class="pick">my guess</span></h2>
+    <p>A panel unrolls upward out of the bar, the same way the song menu unrolls from the button you pressed. The three big buttons drop in one after another.</p>
+    <div class="phone A" id="A"></div>
+    <div class="ctl"><button onclick="play('A')">Replay</button></div></section>
+
+  <section class="opt"><h2><b>B</b>The bar grows</h2>
+    <p>The bar itself grows taller where it sits, and the three buttons appear inside it under the song. Nothing new appears on top: the bar just gets bigger.</p>
+    <div class="phone B" id="B"></div>
+    <div class="ctl"><button onclick="play('B')">Replay</button></div></section>
+
+  <section class="opt"><h2><b>C</b>Fan, slide and let go</h2>
+    <p>Three big squares spring out above your thumb. Keep holding, slide onto one and let go to pick it, all in one movement (or let go first and tap).</p>
+    <div class="phone C" id="C"></div>
+    <div class="ctl"><button onclick="play('C')">Replay</button></div></section>
+</div>
+
+<div class="notes"><p><b>All three:</b> a little buzz when the hold lands (about half a second); the bar swells slightly first so you can feel it coming. Shuffle and Repeat light up in the cover's colour when on, and Repeat goes Off → All → One with each tap, saying which under it. <b>Mini player</b> shrinks the bar to the small chip at the top, the same as swiping it away. Fits at 320 px wide with no cut-off words (the labels are short, the buttons share the width). The web's bar gets the same three under its More button, so both apps match.</p></div>
+
+<template id="tpl">
+  <div class="page"><div class="t">Home</div>
+    <div class="tile"><i></i>Quick picks</div><div class="tile"><i></i>Your liked songs</div><div class="tile"><i></i>Backroads radio</div><div class="tile"><i></i>Recently played</div><div class="tile"><i></i>Made for you</div></div>
+  <div class="dim"></div>
+  <div class="nav"><span>Home</span><span>Search</span><span>Library</span><span>DJ</span></div>
+  <div class="bar"><div class="cov"></div><div class="txt"><div class="ti">Out of <em>Space</em></div><div class="ar">The Prodigy · FLAC</div></div><div class="pp">❚❚</div><div class="ring"></div>
+    <div class="grow btn3">__BTNS__</div></div>
+  <div class="sheet"><div class="h">Playing</div><div class="btn3">__BTNS__</div></div>
+  <div class="fan f1">__B1__</div><div class="fan f2">__B2__</div><div class="fan f3">__B3__</div>
+  <div class="finger"></div>
+</template>
+<script>
+const I = {
+  sh: '<svg viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>',
+  rp: '<svg viewBox="0 0 24 24"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>',
+  mp: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><rect x="11" y="6" width="8" height="5" rx="1.5"/></svg>'
+};
+const b1 = '<div class="big on" onclick="this.classList.toggle(\'on\');this.querySelector(\'small\').textContent=this.classList.contains(\'on\')?\'On\':\'Off\'">'+I.sh+'Shuffle<small>On</small></div>';
+const b2 = '<div class="big" onclick="rep(this)">'+I.rp+'Repeat<small>Off</small></div>';
+const b3 = '<div class="big">'+I.mp+'Mini player<small>Tuck away</small></div>';
+const btns = b1+b2+b3;
+function rep(el){ const s=el.querySelector('small'); const n={Off:'All',All:'One',One:'Off'}[s.textContent]; s.textContent=n; el.classList.toggle('on', n!=='Off'); }
+const tpl = document.getElementById('tpl').innerHTML.replaceAll('__BTNS__', btns).replace('__B1__', b1).replace('__B2__', b2).replace('__B3__', b3);
+for (const k of ['A','B','C']) { const el=document.getElementById(k); el.innerHTML=tpl; el.querySelector('.dim').onclick=()=>el.classList.remove('open','hold'); }
+function play(k){
+  const el=document.getElementById(k), f=el.querySelector('.finger');
+  el.classList.remove('open','hold'); f.style.left='150px'; f.style.bottom='80px';
+  setTimeout(()=>el.classList.add('hold'), 400);
+  setTimeout(()=>el.querySelector('.bar').style.transform='scale(1.03)', 600);
+  setTimeout(()=>{ el.querySelector('.bar').style.transform=''; el.classList.add('open'); }, 950);
+  if (k==='C') setTimeout(()=>{ f.style.left='157px'; f.style.bottom='230px'; }, 1500);
+  setTimeout(()=>el.classList.remove('hold'), k==='C'?2300:1500);
+}
+['A','B','C'].forEach((k,i)=>setTimeout(()=>play(k), 300+i*250));
+</script>
+</body>
+</html>

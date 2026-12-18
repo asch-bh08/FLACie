@@ -156,4 +156,10 @@ class CarActionsTest {
         for (tab in tabs) assertTrue("${tab.id} is deeper than it should be", levels(tab.id) <= if (tab.id == BrowseTree.LIBRARY) 3 else 2)
         for (id in listOf("pl:a", "al:" + songs[0].albumKey, "ar:Ar")) assertEquals(listOf("all:$id", "shuf:$id"), BrowseTree.children(id, 0, 100, src).take(2).map { it.id })
     }
+
+    @Test fun theHeartWithNothingPlayingSaysLikedSongsNotFavourite() {
+        // owner, 17 Dec (2b7): Favourites is called Liked songs everywhere; the car's note was missed
+        assertEquals("Nothing playing to like", CarActions.nothingToLike)
+        assertTrue(java.io.File("src/main/java/com/ipodemu/playback/PlaybackService.kt").readText().contains("CarActions.nothingToLike"))
+    }
 }

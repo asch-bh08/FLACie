@@ -8,8 +8,10 @@ namespace FLACie.Core;
 /// </summary>
 public static class LiveEdge
 {
-    /// <summary>The sound kept back as a cushion. Less, and the dropouts of 14 Dec come back (the web player alone wants 4 s before it starts).</summary>
-    public const double KeepSecs = 5;
+    /// <summary>The sound kept back as a cushion: it is how long a hold-up on the line can last before the sound stops. 5 s was too little through the
+    /// tunnel (owner, 18 Dec, 2c9: KISS on the web dropped 30 s to 1 min in; a 10 s hold-up went dry for 5 s); 10 s is all KISS DANCE hands over anyway,
+    /// and still nearer live than DAB (1w7).</summary>
+    public const double KeepSecs = 10;
     /// <summary>The longest a listener waits for the old stretch to come in, and the pause that says it has (stations send a piece every 0.4 to 0.8 s).</summary>
     public static readonly TimeSpan Longest = TimeSpan.FromSeconds(1.5), Quiet = TimeSpan.FromMilliseconds(550);
 

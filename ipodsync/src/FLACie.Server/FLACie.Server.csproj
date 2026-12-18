@@ -17,7 +17,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <Version>1.0.120</Version>
-    <InformationalVersion>1.0 b149.89</InformationalVersion>
+    <InformationalVersion>1.0 b149.90</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <!-- one home server, a handful of listeners: the workstation collector keeps the heap small (the server collector held ~4 GB on frank, 16 Dec) -->
     <ServerGarbageCollection>false</ServerGarbageCollection>

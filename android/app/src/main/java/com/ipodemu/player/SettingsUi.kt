@@ -279,10 +279,8 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
                         if (plumbing) SettingRow("Plex", if (lib.plexConnected) "Connected" else "Not connected", chevron = true) { ui.plexSetupOpen = true }
                         if (plumbing) SettingRow("NAS", if (lib.nasConnected) "Connected" else "Not connected", chevron = true) { ui.nasSetupOpen = true }
                         SettingRow("Reload library", if (lib.scanning) "Scanning ${lib.scanCount}…" else null, desc = "Reads this phone's music and the servers' song lists again", action = "Reload") { lib.rescan() }
-                        // on by default (owner, 29 Nov); off, the Jellyfin copies of this account's playlists are its own; synced in the profile
-                        if (!ui.guest) SettingRow("Share my playlists", if (prefs.sharePlaylists) "On" else "Off", toggle = true, desc = "Everyone on this server can see and play your playlists. Your liked songs are always yours alone.") {
-                            prefs.sharePlaylists = !prefs.sharePlaylists; app.account.schedulePush()
-                        }
+                        // playlists are shared one by one now (owner, 17 Dec, 1y5/2d1), not by one switch: said here, where the switch was (as on the web)
+                        if (!ui.guest) SettingRow("Sharing playlists", null, desc = "Playlists are your own until you share them: open a playlist, then Share to make it public or share it with people. Your liked songs are always yours alone.")
                         if (!ui.guest) SettingRow("Download log", "Open", chevron = true) { ui.downloadsOpen = true }
                         SettingRow("Audio test", "Tones, test tunes, speakers", chevron = true) { ui.headphonesOpen = true }
                         // linking an Echo, the same one-time code as the web's Settings makes

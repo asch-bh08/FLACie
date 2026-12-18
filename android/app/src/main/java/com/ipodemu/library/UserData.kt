@@ -15,7 +15,9 @@ const val UNDO_MS = 6_500L
 fun removalIndex(paths: List<String>, index: Int, path: String): Int = if (paths.getOrNull(index) == path) index else paths.indexOf(path)
 
 /** [mtime] = last edit (newest wins when two devices' copies are merged); [jfId] = the mirrored Jellyfin playlist. */
-class UserPlaylist(val id: String, var name: String, val paths: MutableList<String>, var mtime: Long = System.currentTimeMillis(), var jfId: String? = null)
+/** [pub]: open to everyone on the server, [with]: the Jellyfin user ids it is shared with (owner, 17 Dec, 1y5/2d1); playlists from before are public. */
+class UserPlaylist(val id: String, var name: String, val paths: MutableList<String>, var mtime: Long = System.currentTimeMillis(), var jfId: String? = null,
+                   var pub: Boolean = true, var with: List<String> = emptyList())
 
 /** Favourites, hand-made playlists and play history. Persisted as JSON; [rev] lets Compose observe changes. */
 class UserData(dir: File) {
@@ -136,7 +138,8 @@ class UserData(dir: File) {
     }
 
     fun createPlaylist(name: String, first: String? = null): UserPlaylist {
-        val p = UserPlaylist("u" + System.currentTimeMillis().toString(36), name.trim().ifEmpty { "New Playlist" }, ArrayList())
+        // new playlists are the person's own until they share them (owner, 17 Dec, 1y5)
+        val p = UserPlaylist("u" + System.currentTimeMillis().toString(36), name.trim().ifEmpty { "New Playlist" }, ArrayList(), pub = false)
         if (first != null) p.paths.add(first)
         playlists.add(p); changed(); return p
     }
@@ -228,6 +231,14 @@ class UserData(dir: File) {
         playlists.removeAll { it.id == id }; deletedPlaylists.add(id); changed()
     }
 
+    /** Make public (owner, 17 Dec, 2d1): everyone on the server, or back to the person's own. */
+    fun setPublic(id: String, on: Boolean) { playlists.firstOrNull { it.id == id }?.let { it.pub = on; it.mtime = System.currentTimeMillis() }; changed() }
+    /** Shares a playlist with one person (their Jellyfin user id), or stops. */
+    fun share(id: String, jfUserId: String, on: Boolean) {
+        val p = playlists.firstOrNull { it.id == id } ?: return
+        if (on == (jfUserId in p.with)) return
+        p.with = if (on) p.with + jfUserId else p.with - jfUserId; p.mtime = System.currentTimeMillis(); changed()
+    }
     fun rename(id: String, name: String) { playlists.firstOrNull { it.id == id }?.let { it.name = name.trim().ifEmpty { "Playlist" }; it.mtime = System.currentTimeMillis() }; changed() }
 
     /** Saves a change made by the sync itself (e.g. a new Jellyfin playlist id) without triggering another push. */
@@ -275,8 +286,9 @@ class UserData(dir: File) {
             if (r.id in deletedPlaylists) continue
             r.tracks.forEach { (p, t, a) -> note(p, t, a) }
             val mine = playlists.firstOrNull { it.id == r.id }
-            if (mine == null) playlists.add(UserPlaylist(r.id, r.name, r.tracks.mapTo(ArrayList()) { it.first }, r.mtime, r.jfId))
-            else if (r.mtime > mine.mtime) { mine.name = r.name; mine.paths.clear(); mine.paths.addAll(r.tracks.map { it.first }); mine.mtime = r.mtime; mine.jfId = r.jfId ?: mine.jfId }
+            if (mine == null) playlists.add(UserPlaylist(r.id, r.name, r.tracks.mapTo(ArrayList()) { it.first }, r.mtime, r.jfId, r.pub, r.with))
+            else if (r.mtime > mine.mtime) { mine.name = r.name; mine.paths.clear(); mine.paths.addAll(r.tracks.map { it.first }); mine.mtime = r.mtime; mine.jfId = r.jfId ?: mine.jfId
+                mine.pub = r.pub; mine.with = r.with }
             else if (mine.jfId == null) mine.jfId = r.jfId
         }
         changed(sync = false)
@@ -338,7 +350,8 @@ class UserData(dir: File) {
                     val p = a.getJSONObject(i)
                     val paths = ArrayList<String>()
                     p.getJSONArray("p").let { pa -> for (j in 0 until pa.length()) paths.add(pa.getString(j)) }
-                    playlists.add(UserPlaylist(p.getString("id"), p.getString("n"), paths, p.optLong("m", 0L), p.optString("jf").ifBlank { null }))
+                    playlists.add(UserPlaylist(p.getString("id"), p.getString("n"), paths, p.optLong("m", 0L), p.optString("jf").ifBlank { null },
+                        p.optBoolean("pub", true), p.optJSONArray("with")?.let { w -> List(w.length()) { w.getString(it) } } ?: emptyList()))
                 }
             }
         } catch (_: Exception) {}
@@ -366,7 +379,7 @@ class UserData(dir: File) {
                     o.put("dl", JSONArray().also { a -> downloads.toList().forEach { d -> a.put(JSONObject().put("a", d.artist).put("t", d.title).put("al", d.album).put("p", d.path).put("w", d.time).put("s", d.source)) } })
                     o.put("plays", JSONObject().also { p -> plays.toMap().forEach { (k, v) -> p.put(k, v) } })
                     o.put("playlog", JSONArray().also { a -> synchronized(playLog) { playLog.toList() }.forEach { r -> a.put(JSONArray().put(r.key).put(r.heard).put(r.length).put(r.at)) } })
-                    o.put("lists", JSONArray().also { a -> playlists.forEach { a.put(JSONObject().put("id", it.id).put("n", it.name).put("p", JSONArray(it.paths.toList())).put("m", it.mtime).put("jf", it.jfId ?: "")) } })
+                    o.put("lists", JSONArray().also { a -> playlists.forEach { a.put(JSONObject().put("id", it.id).put("n", it.name).put("p", JSONArray(it.paths.toList())).put("m", it.mtime).put("jf", it.jfId ?: "").put("pub", it.pub).put("with", JSONArray(it.with))) } })
                     o.put("meta", JSONObject().also { m -> meta.toMap().forEach { (k, v) -> m.put(k, JSONArray().put(v.first).put(v.second)) } })
                     o.put("deleted", JSONArray(deletedPlaylists.toList()))
                     o.put("deljf", JSONArray(deletedPlaylistJf.toList()))

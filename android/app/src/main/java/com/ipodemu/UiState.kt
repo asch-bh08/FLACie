@@ -59,6 +59,8 @@ class UiState(private val prefs: Prefs) {
     /** The message at the bottom of the screen ("Added to X", with Undo), drawn by SnackHost. */
     var snack by mutableStateOf<com.ipodemu.player.Snack?>(null)
     /** An invite that came in (2c6): the notice at the top of the app until Join or Not now. */
+    /** The playlist whose Share sheet is open (2d1). */
+    var sharingPlaylist by mutableStateOf<String?>(null)
     var invite by mutableStateOf<com.ipodemu.library.Invite?>(null)
     /** A page the DJ was asked to show ("lyrics", "settings"...), until the screen has opened it (AppRoot); [djPart] is the tab or menu of Now Playing in it. */
     var djPage by androidx.compose.runtime.mutableStateOf<String?>(null)

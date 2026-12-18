@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Worker } from 'node:worker_threads';
 import { requireMock } from './require-mock.mjs';
 import { requireEmulator, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, mediaSession, shot } from './adbui.mjs';
 
@@ -46,21 +47,27 @@ async function main() {
   const named = (i) => { const x = songs.Items[i]; return { title: x.Name, artist: (x.Artists ?? [x.AlbumArtist])[0] }; };
   const A = named(3), B = named(7); log('on air:', JSON.stringify(A), 'then adverts, then', JSON.stringify(B));
   const RATE = 16000;   // bytes a second: 8 kHz, 16 bit, one channel
-  http.createServer((req, res) => {
+  // on a thread of its own: this test stands still for seconds while it reads the phone, and FLACie Web takes 2.6 s without sound from a station as
+  // a frozen line and joins it again (owner, 17 Dec, 1z8), which here would start the next turn of the station
+  const station = new Worker(`const http = require('node:http'); const { parentPort, workerData } = require('node:worker_threads');
+    const { STN, RATE, A, B, list } = workerData; let turns = 0;
+    http.createServer((req, res) => {
     if (!req.url.startsWith('/live')) { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(list)); }
-    const turn = tunes.push(Date.now()); log('tuned in, time', turn, 'by', req.headers['user-agent'] ?? '?', req.headers['range'] ?? '');
+    const turn = ++turns; parentPort.postMessage({ at: Date.now(), turn, by: req.headers['user-agent'] ?? '?', range: req.headers['range'] ?? '' });
     res.writeHead(200, { 'content-type': 'audio/wav', 'icy-metaint': String(RATE), 'icy-br': '128' });
     const h = Buffer.alloc(44); h.write('RIFF', 0); h.writeUInt32LE(0x7ffffff0, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(8000, 24); h.writeUInt32LE(RATE, 28);
     h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(0x7fffffd0, 40);
     let sec = 0, pending = h;
-    const said = () => turn === 1 ? (sec <= 25 ? `StreamTitle='${A.artist} - ${A.title}';` : "StreamTitle='';adw_ad='true';") : `StreamTitle='${B.artist} - ${B.title}';`;
+    const said = () => turn === 1 && sec <= 25 ? \`StreamTitle='\${A.artist} - \${A.title}';\` : turn === 1 && sec <= 45 ? "StreamTitle='';adw_ad='true';" : \`StreamTitle='\${B.artist} - \${B.title}';\`;
     const one = () => { sec++; const tone = Buffer.alloc(RATE); for (let i = 0; i < RATE / 2; i++) tone.writeInt16LE(Math.round(4000 * Math.sin(i * 2 * Math.PI * 330 / 8000)), i * 2);
       pending = Buffer.concat([pending, tone]);
       while (pending.length >= RATE) { res.write(pending.subarray(0, RATE)); const t = Buffer.from(said()), n = Math.ceil(t.length / 16), m = Buffer.alloc(1 + n * 16); m[0] = n; t.copy(m, 1); res.write(m); pending = pending.subarray(RATE); } };
     for (let i = 0; i < 8; i++) one();
     const from = Date.now();   // by the clock: this process stands still while it reads the phone's screen
     const t = setInterval(() => { if (res.destroyed || sec > 400) { clearInterval(t); return res.end(); } while (sec < 8 + (Date.now() - from) / 1000) one(); }, 250); req.on('close', () => clearInterval(t));
-  }).listen(STN, '127.0.0.1');
+    }).listen(STN, '127.0.0.1', () => parentPort.postMessage({ ready: true }));`, { eval: true, workerData: { STN, RATE, A, B, list } });
+  await new Promise((ok, no) => { station.on('message', (m) => { if (m.ready) return ok(); tunes.push(m.at); log('tuned in, time', m.turn, 'by', m.by, m.range); }); station.on('error', no); });
+  kids.push({ kill: () => station.terminate() });
 
   // 3. FLACie Web with the DJ: Kokoro's voice (no Cloudflare), its own data folder
   const data = path.join(here, '.data-dj'); fs.rmSync(data, { recursive: true, force: true }); fs.mkdirSync(data, { recursive: true });
@@ -112,7 +119,7 @@ async function main() {
     if (d && seen[seen.length - 1]?.d !== d) { seen.push({ at, d }); log(at.toFixed(1), d);
       if (np) { await sleep(700); const k = 'np-' + seen.length; if (!shots.has(k)) { shots.add(k); step(k); } } }
     if (!np && d.startsWith(A.title + ',')) { np = opened(); if (np) { await sleep(1500); step('np-song'); } }
-    if (tunes.length > 1 && d.startsWith(B.title + ',')) break;
+    if (d.startsWith(B.title + ',') && /LAB DANCE/.test(d)) break;
     await sleep(500);
   }
   await sleep(4000); step('np-back');
@@ -127,7 +134,9 @@ async function main() {
   check('"Ad break" is said when it is heard, not when the station sends it', ad > 24, `sent at 18 s (a burst ahead), heard from 25 s, said at ${ad.toFixed(1)} s`);
   check('the DJ says so over the adverts', diag.some((l) => /ad break on/.test(l)) && diag.some((l) => /DJ's voice is playing/.test(l)));
   check('one of your songs covers it', after.length > 0 && !/LAB DANCE|Ad break/.test(after[0].d), after[0]?.d ?? 'nothing');
-  check('the station comes back', tunes.length > 1 && after.some((x) => x.d.startsWith(B.title + ',') && /LAB DANCE/.test(x.d)), after.map((x) => x.d).join(' | '));
+  check('the station comes back', after.some((x) => x.d.startsWith(B.title + ',') && /LAB DANCE/.test(x.d)), after.map((x) => x.d).join(' | '));
+  // who asked FLACie Web for the station's sound, and why each listen ended (the reconnects, 2c9)
+  for (const l of webLog.join('').split(/\r?\n/)) if (/Radio: |\/api\/radio\/[^ ]*(stream|live|play)/i.test(l)) log('web:', l.trim().slice(0, 260));
   const failed = checks.filter((c) => !c).length; console.log(`radio: ${checks.length - failed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 }

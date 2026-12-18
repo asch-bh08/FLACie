@@ -6,12 +6,12 @@
 | 1u4 | radio not palying and theres like half a lyric line at the top of lyrics left over |  | | | |
 | 1u1 | C morph, b Unfold from the button , A Top result first but make it pick picsutes aswell for like playlsists alubms and arti and slighyt diff |  | | | |
 | 1o9 | is make a verson on mobile | RemixItemTest | | | |
-| 1q3 | ? |  | | | |
-| 1p8 | also make the selectrion you was on in palying save expect for on mlbile (not unfoled or tabvlet) liek lyircs uop next iunof graoh |  | | | |
-| 1p6 | whjy does that open there an it iopens jacnklty not the contents laoding the pop up opping up |  | | | |
+| 1q3 | ? |  | PASS 1z-recognise-rounds | to test | web ok |
+| 1p8 | also make the selectrion you was on in palying save expect for on mlbile (not unfoled or tabvlet) liek lyircs uop next iunof graoh |  | PASS 1w-np-remember-tab (18 Dec 22:55, local build of b715f167) | to test | web ok |
+| 1p6 | whjy does that open there an it iopens jacnklty not the contents laoding the pop up opping up |  | PASS 1w-menu-place | to test | web ok |
 | 1p2 | ? |  | | | |
 | 1p3 | ? |  | | | |
-| 1p1 | also what is this got all on web? |  | | | |
+| 1p1 | also what is this got all on web? |  | PASS 1z-page-buttons 3/3 (updated for 2e4 Share in the row) | to test | web ok |
 | 1p0 | why is the web dj so dumb | DjAskTests | | | |
 | 1o8 | Add the current downloads to a simple logo in the downloads button in the top right (H) Profile menu |  | | | |
 | 1o5 | Also remove the downaladung X songs now and see bar at the hotel give more space to the screen and buttons at the bootm also need to match t |  | | | |

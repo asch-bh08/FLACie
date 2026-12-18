@@ -39,25 +39,26 @@ async function newPlaylist(page: Page, name: string) {
   return /\/playlist\/[^/]+$/.test(here) ? here : (await a.getAttribute('href'))!;
 }
 
-const WORDS =['Play', 'Shuffle', 'Radio', 'More'];
+// Share joined the row before More (owner, 18 Dec, 2e4: "the space next to it another button maybe share")
+const WORDS =['Play', 'Shuffle', 'Radio', 'Share', 'More'];
 
 for (const [w, h] of [[390, 844], [320, 700], [1440, 900]] as const) {
   test(`every page has the same one row and a small More card (${w}x${h})`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await signIn(page);
     const pages: [string, string, string[]][] = [
-      ['album', await firstLink(page, '/albums', '/album/'), ['Share', 'Add to a playlist', 'Go to ']],
-      ['artist', await firstLink(page, '/artists', '/artist/'), ['Share', 'Play next']],
-      ['playlist', await newPlaylist(page, `Buttons ${w}`), ['Share', 'Edit', 'Rename', 'Delete playlist']],
-      ['favourites', '/favorites', ['Share', 'Play next']],
+      ['album', await firstLink(page, '/albums', '/album/'), ['Add to a playlist', 'Go to ']],
+      ['artist', await firstLink(page, '/artists', '/artist/'), ['Play next']],
+      ['playlist', await newPlaylist(page, `Buttons ${w}`), ['Edit', 'Rename', 'Delete playlist']],
+      ['favourites', '/favorites', ['Play next']],
     ];
     for (const [name, url, menu] of pages) {
       await page.goto(url);
       const row = page.getByRole('group', { name: 'Page buttons' });
       await expect(row, name).toBeVisible({ timeout: 20_000 });
-      // the same four, in the same order, each with its word
+      // the same five, in the same order, each with its word
       const buttons = row.locator(':scope > button, :scope > .pb-more > button');
-      await expect(buttons, name).toHaveCount(4);
+      await expect(buttons, name).toHaveCount(5);
       for (let i = 0; i < WORDS.length; i++) {
         await expect(buttons.nth(i), `${name} ${WORDS[i]}`).toHaveAccessibleName(new RegExp(`^${WORDS[i]}`));
         await expect(buttons.nth(i), `${name} ${WORDS[i]} word`).toContainText(WORDS[i]);
@@ -67,13 +68,14 @@ for (const [w, h] of [[390, 844], [320, 700], [1440, 900]] as const) {
       const tops = boxes.map((b) => Math.round(b[0]));
       expect(Math.max(...tops) - Math.min(...tops), `${name} one line`).toBeLessThan(12);
       expect(Math.max(...boxes.map((b) => b[1])), `${name} fits`).toBeLessThanOrEqual(w);
-      // nothing else sits in the row any more
-      await expect(row.getByRole('button', { name: 'Share' }), name).toHaveCount(0);
+      // Share is in the row once, and no longer in More
+      await expect(row.getByRole('button', { name: 'Share', exact: true }), name).toHaveCount(1);
       // More drops a small card with the page's other choices; a second tap closes it
       await row.getByRole('button', { name: 'More' }).click();
       const card = page.getByRole('menu', { name: 'More' });
       await expect(card, name).toBeVisible();
       for (const item of menu) await expect(card.getByRole('menuitem', { name: new RegExp('^' + item) }).first(), `${name} menu ${item}`).toBeVisible();
+      await expect(card.getByRole('menuitem', { name: 'Share', exact: true }), `${name} no Share in More`).toHaveCount(0);
       const cb = await card.boundingBox();
       expect(cb!.x, `${name} card on screen`).toBeGreaterThanOrEqual(0);
       expect(cb!.x + cb!.width, `${name} card on screen`).toBeLessThanOrEqual(w + 1);

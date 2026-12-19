@@ -82,15 +82,22 @@ tapAt(420, bar.cy); check('Now Playing opens', !!await waitUi(isNp, 8000, 700));
 { const u = dump(); const ok = u && u.find((x) => label(x) === 'OK'); if (ok) { tapNode(ok); await sleep(600); } }
 const at = (u, name) => u.find((x) => (x.desc || '').startsWith(name + '.') || label(x).startsWith(name + '.'));
 const tile = (u, name) => u.find((x) => label(x) === name && x.cy > 250 && x.cy < 1500);
+// 1z2 (owner, 17 Dec: "why no info?"): a library song's Info always has its rows, never "No details available"
+{ const u = await dumpSure(); const i = u.find((x) => /^(Song info|Info)$/.test(label(x)) && x.cy > 1500);
+  if (i) { tapNode(i); await sleep(2500); const v = (await dumpSure()).map(label).filter(Boolean); snapAt('1b-info');
+    check('a song\'s Info has its rows', v.includes('Album') && v.includes('Artist') && !v.some((t) => /No details available/.test(t)), v.slice(0, 20).join(' | ')); }
+  else check('a song\'s Info has its rows', false, 'no Info button'); }
 { const u = await dumpSure(); const b = u.find((x) => /^Visual/.test(label(x)) && x.cy > 1700); check('the Visuals button', !!b); if (!b) { snapAt('x-nobutton'); done(); } tapNode(b); }
 await sleep(2500); let u2 = await dumpSure(); snapAt('2-wall');
 check('the wall shows the graphs, live', ['Spectrum', 'Visualizer', 'Spectrogram', 'Loudness', 'Circle', 'Waveform'].every((n) => tile(u2, n)), u2.map(label).filter(Boolean).slice(0, 24).join(' | '));
 check('the player is still there', u2.some((x) => /^(Pause|Play)$/.test(label(x))));
 tapNode(tile(u2, 'Circle') || { cx: 300, cy: 900 }); await sleep(2000); u2 = await dumpSure(); snapAt('3-circle');
 check('a tapped graph takes the page', !!at(u2, 'Circle') && !tile(u2, 'Spectrum'));
-for (const [n, name] of [[4, 'Waveform'], [5, 'Orbit'], [6, 'Skyline'], [7, 'Dust']]) {
-  sh('input swipe 850 800 250 800 160'); await sleep(name === 'Dust' ? 7000 : 1800); u2 = await dumpSure(); snapAt(`${n}-${name.toLowerCase()}`); check(`a swipe goes on to ${name}`, !!at(u2, name));
+for (const [n, name] of [[4, 'Waveform'], [5, 'Orbit'], [6, 'Skyline'], [7, 'Dust'], ['7b', 'Bars'], ['7c', 'Aura'], ['7d', 'Stereo'], ['7e', 'Bit rate']]) {
+  sh('input swipe 850 800 250 800 160'); await sleep(name === 'Dust' ? 7000 : 1800); u2 = await dumpSure(); snapAt(`${n}-${name.toLowerCase().replace(' ', '-')}`); check(`a swipe goes on to ${name}`, !!at(u2, name));
 }
+// 1z3 (owner, 17 Dec: "there used to be 12 before dust so whats missing"): all 13 graphs, the web's list, the last is Bit rate and one more swipe goes round
+sh('input swipe 850 800 250 800 160'); await sleep(1800); u2 = await dumpSure(); check('all 13: after Bit rate it goes round to Spectrum', !!at(u2, 'Spectrum'));
 key('KEYCODE_BACK'); await sleep(1500); u2 = await dumpSure(); check('Back returns to the wall', !!tile(u2, 'Spectrum'));
 tapNode(tile(u2, 'Spectrum') || { cx: 300, cy: 400 }); await sleep(2000); snapAt('8-spectrum'); u2 = await dumpSure();
 { const f = find(u2, 'Full screen'); check('it has a full screen button', !!f); if (f) { tapNode(f); await sleep(2000); snapAt('9-full'); key('KEYCODE_BACK'); await sleep(1200); } }

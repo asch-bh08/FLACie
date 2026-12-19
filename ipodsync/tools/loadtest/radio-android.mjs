@@ -123,6 +123,13 @@ async function main() {
     await sleep(500);
   }
   await sleep(4000); step('np-back');
+  // 1x4 (owner, 17 Dec: "that fav button popup open is ugly black border then black srceen"): the heart opens the app's own sheet of two choices, the
+  // player still there behind it; 1x1 ("this is not the smae as a normal song info"): Info on radio has the song's own rows and the station's card
+  const lab = () => (dump() ?? []).map(label).filter(Boolean);
+  const heart = (dump() ?? []).find((n) => label(n) === 'Like'); let sheet = [], behind = false, info = [];
+  if (heart) { tapNode(heart); await sleep(1800); sheet = lab(); behind = sheet.some((t) => /^DAB radio, /.test(t)); step('like-sheet'); key('KEYCODE_BACK'); await sleep(1200); }
+  const infoTab = (dump() ?? []).find((n) => label(n) === 'Song info' || label(n) === 'Info');
+  if (infoTab) { tapNode(infoTab); await sleep(3500); info = lab(); step('info'); }
   const lc = String(sh('logcat -d', { quiet: true }) ?? ''); fs.writeFileSync(path.join(here, 'radio-logcat.txt'), lc);
   const diag = lc.split('\n').filter((l) => /FLACieDiag/.test(l)); console.log(diag.slice(-25).join('\n'));
   voice.close(); stopAll();
@@ -135,6 +142,9 @@ async function main() {
   check('the DJ says so over the adverts', diag.some((l) => /ad break on/.test(l)) && diag.some((l) => /DJ's voice is playing/.test(l)));
   check('one of your songs covers it', after.length > 0 && !/LAB DANCE|Ad break/.test(after[0].d), after[0]?.d ?? 'nothing');
   check('the station comes back', after.some((x) => x.d.startsWith(B.title + ',') && /LAB DANCE/.test(x.d)), after.map((x) => x.d).join(' | '));
+  check('the heart opens a sheet: the song or the station', sheet.some((t) => /song to liked songs/.test(t)) && sheet.some((t) => /to your stations$/.test(t)), sheet.slice(0, 12).join(' | '));
+  check('the player stays behind the sheet (no black page)', behind);
+  check('Info on radio has the song\'s own rows and the station', info.includes('Album') && info.includes('Artist') && info.some((t) => /^Station/.test(t) || t === 'Name'), info.slice(0, 30).join(' | '));
   // who asked FLACie Web for the station's sound, and why each listen ended (the reconnects, 2c9)
   for (const l of webLog.join('').split(/\r?\n/)) if (/Radio: |\/api\/radio\/[^ ]*(stream|live|play)/i.test(l)) log('web:', l.trim().slice(0, 260));
   const failed = checks.filter((c) => !c).length; console.log(`radio: ${checks.length - failed} passed, ${failed} failed`);

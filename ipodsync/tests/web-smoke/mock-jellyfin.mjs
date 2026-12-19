@@ -12,6 +12,7 @@ const artists = ['Aurora Vale', 'Brass Monkeys', 'Cobalt Sky', 'Delta Hum', 'Ech
 const genres = ['Rock', 'Jazz', 'Electronic', 'Pop', 'Classical'];
 const words = ['Sunrise', 'Harbour', 'Static', 'Velvet', 'Lantern', 'Meridian', 'Orbit', 'Paper'];
 const songs = [];
+let theirs = null;
 for (let a = 0; a < artists.length; a++) {
   for (let al = 0; al < 2; al++) {
     for (let t = 1; t <= 4; t++) {
@@ -154,6 +155,11 @@ http
     const p = u.pathname.replace(/^\/Users\/u[23](?=\/|$)/, '/Users/u1'), q = u.searchParams, m = req.method;
     // request counter for the load tests: GET /__counts (totals by kind since the last POST /__reset). Not part of Jellyfin; no auth.
     if (p === '/__mock') return json(res, 200, { mock: true });
+    // "Shared with you" (2g2): POST /__theirs puts a playlist someone else (u9) made and shared with the tester into Jellyfin; ?off=1 takes it away
+    if (p === '/__theirs') { theirs = q.get('off') ? null : { Id: 'plDad', Name: "Dad's mix", Ids: ['s1', 's2', 's3'] }; return json(res, 200, { ok: true }); }
+    if (theirs && p === `/Playlists/${theirs.Id}` && m === 'GET') return json(res, 200, { OpenAccess: false, Shares: [{ UserId: 'u1', CanEdit: false }], ItemIds: theirs.Ids });
+    if (theirs && p === `/Playlists/${theirs.Id}/Users/u1` && m === 'GET') return json(res, 200, { UserId: 'u1', CanEdit: false });
+    if (theirs && p === `/Playlists/${theirs.Id}/Items` && m === 'GET') return json(res, 200, { Items: songs.filter((x) => theirs.Ids.includes(x.Id)).map((x) => ({ ...x, Type: 'Audio' })), TotalRecordCount: theirs.Ids.length });
     // the radio station directory's stand-in (FLACIE_RADIO_DIRECTORY): radio-browser.info's answer shape, and an endless live stream
     if (p === '/__radio/json/stations/search') {
       const u = new URL(req.url, 'http://x'); const cc = u.searchParams.get('countrycode') || ''; const tag = u.searchParams.get('tag') || ''; const name = (u.searchParams.get('name') || '').toLowerCase();
@@ -322,6 +328,7 @@ http
         return json(res, 200, { Items: played, TotalRecordCount: played.length });
       }
       if (q.get('Filters') === 'IsFavorite') return json(res, 200, { Items: [], TotalRecordCount: 0 });
+      if (q.get('IncludeItemTypes') === 'Playlist') return json(res, 200, { Items: theirs ? [{ Id: theirs.Id, Name: theirs.Name, Type: 'Playlist', MediaType: 'Audio' }] : [], TotalRecordCount: theirs ? 1 : 0 });
       if (q.get('IncludeItemTypes') === 'Audio') {
         const start = Number(q.get('StartIndex') || 0), limit = Number(q.get('Limit') || 1500);
         // MinDateLastSaved is inclusive, like Jellyfin's

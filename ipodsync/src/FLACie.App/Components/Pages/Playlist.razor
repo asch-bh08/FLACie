@@ -1,7 +1,7 @@
 @page "/playlist/{Id}"
 @attribute [Authorize]
 @inherits UserComponent
-@{ var p = Session.Playlists.FirstOrDefault(x => x.Id == Id); }
+@{ var p = Session.Playlists.FirstOrDefault(x => x.Id == Id) ?? Session.SharedPlaylists.FirstOrDefault(x => x.Id == Id); }
 @if (p is null)
 {
     <EmptyState Glyph="playlists" Line="This playlist isn't there any more." Sub="It may have been deleted on another device."><a class="btn" href="/playlists">Your playlists</a></EmptyState>
@@ -69,16 +69,22 @@ else
                 var pageItems = new List<PageButtons.Item>();
                 // the DJ on this playlist, remembered for it (and on the phone): Auto follows Settings → DJ; On or Off wins whenever this playlist plays
                 if (Player.Dj is { } dj) pageItems.Add(new("dj", $"DJ: {DjSwitches.Label(DjSwitches.OfPlaylist(dj.Settings(Session), DjSwitches.KeyOf(p)))}", () => CycleDj(p)));
-                pageItems.Add(new("pencil", "Edit", () => { Nav.NavigateTo($"/playlist/{p.Id}/edit"); return Task.CompletedTask; }));
+                // someone else's, shared with you (2g2): theirs to edit, rename or delete, and to share with people; only a link to the songs is offered
+                var theirs = Session.SharedPlaylists.Contains(p);
+                if (!theirs) pageItems.Add(new("pencil", "Edit", () => { Nav.NavigateTo($"/playlist/{p.Id}/edit"); return Task.CompletedTask; }));
                 if (imp is { } im2) pageItems.Add(new("download", "This playlist's downloads", () => { Nav.NavigateTo($"/imports/{im2.JobId}/downloads"); return Task.CompletedTask; }));
-                var pageAfter = new List<PageButtons.Item> { new("-", "-", () => Task.CompletedTask), new("pencil", "Rename", () => StartRename(p)) };
-                if (p.Entries.Count > 1) pageAfter.Add(new("check", "Remove duplicates", () => Dedupe(p)));
-                pageAfter.Add(new("x", "Delete playlist", () => Delete(p), Danger: true, Ask: $"Delete “{p.Name}”?"));
+                var pageAfter = new List<PageButtons.Item>();
+                if (!theirs)
+                {
+                    pageAfter.AddRange([new("-", "-", () => Task.CompletedTask), new("pencil", "Rename", () => StartRename(p))]);
+                    if (p.Entries.Count > 1) pageAfter.Add(new("check", "Remove duplicates", () => Dedupe(p)));
+                    pageAfter.Add(new("x", "Delete playlist", () => Delete(p), Danger: true, Ask: $"Delete “{p.Name}”?"));
+                }
             }
             <PageButtons SaveWord="Save whole playlist" Songs="tracks" Context="@p.Name" ContextId="@DjSwitches.KeyOf(p)" RadioFrom="@(tracks.FirstOrDefault()?.Artist ?? "")"
                          Have="tracks.Count" Of="tracks.Count + pbMissing.Count" NotInto="@p.Id"
                          OnDownload="@(pbMissing.Count > 0 && Downloads.MayBulk(Session) && Session.Services.Any ? () => { Get(pbMissing); return Task.CompletedTask; } : null)"
-                         Items="pageItems" After="pageAfter" OnShare="() => { sharing = true; return Task.CompletedTask; }" />
+                         Items="pageItems" After="pageAfter" OnShare="@(theirs ? null : () => { sharing = true; return Task.CompletedTask; })" />
         </div>
     </header>
     <div class="pl-main">
@@ -103,7 +109,7 @@ else
             </ul>
         </section>
     }
-    <PlaylistRecsSection List="p" />
+    @if (!Session.SharedPlaylists.Contains(p)) { <PlaylistRecsSection List="p" /> }
     </div>
     </div>
     @* outside the page's coloured parts, so the sheet sits in the middle of the window over the whole page *@

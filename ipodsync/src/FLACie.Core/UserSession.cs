@@ -121,6 +121,8 @@ public sealed class UserSession
             if (ChooseProfile(own, nasCopy, Jellyfin?.UserId) is { } chosen) Profile = chosen;
             // until the profile has really been read, nothing is saved back (an empty one would wipe the real one)
             if (profileOk) { ProfileLoaded = true; profileSeen = Profile["updated"]?.GetValue<long>() ?? 0; ProfileRev++; Changed?.Invoke(); }
+            // others' playlists shared with this account: background, never in the way of the library (owner, 18 Dec, 2g2)
+            if (Jellyfin is { } sa) _ = Task.Run(async () => { try { SharedPlaylists = await jf.SharedPlaylistsAsync(sa, CancellationToken.None); Changed?.Invoke(); } catch (Exception) { } });
             if (Jellyfin is { } adm && !await CheckAdminAsync(jf, adm, ct))
                 // Jellyfin did not answer (just after a restart it often can't): asked again a few times, instead of counting an administrator as not one for
                 // the whole session (the owner lost the Alexa settings that way after a deploy)
@@ -637,6 +639,9 @@ public sealed class UserSession
         return true;
     }
     long lastHistorySave;
+
+    /// <summary>Someone else's playlists shared with this account or public, from Jellyfin: "Shared with you" (owner, 18 Dec, 2g2). Read only, never saved.</summary>
+    public IReadOnlyList<Playlist> SharedPlaylists { get; set; } = [];
 
     public IReadOnlyList<Playlist> Playlists
     {

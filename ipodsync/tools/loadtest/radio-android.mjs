@@ -115,10 +115,13 @@ async function main() {
   const seen = []; const t0 = Date.now(); let shots = new Set();
   const opened = () => { const mini = (dump() ?? []).filter((n) => label(n) === A.title && n.cy > 1800).pop(); if (mini) { tapNode(mini); return true; } return false; };
   let np = false;
+  let adUi = null;
   while (Date.now() - t0 < 150000) {
     const d = mediaSession().description ?? ''; const at = tunes[0] ? (Date.now() - tunes[0]) / 1000 : 0;
     if (d && seen[seen.length - 1]?.d !== d) { seen.push({ at, d }); log(at.toFixed(1), d);
-      if (np) { await sleep(700); const k = 'np-' + seen.length; if (!shots.has(k)) { shots.add(k); step(k); } } }
+      if (np) { await sleep(700); const k = 'np-' + seen.length; if (!shots.has(k)) { shots.add(k); step(k); }
+        // 1y2 (owner, 17 Dec: "ugly maybe put it in the cover?"): during the adverts Now Playing says Ad break inside the cover, no box under it
+        if (/^Ad break/.test(d) && !adUi) adUi = (dump() ?? []).map((n) => ({ t: label(n), cy: n.cy, cx: n.cx, b: n.bounds })).filter((n) => n.t); } }
     if (!np && d.startsWith(A.title + ',')) { np = opened(); if (np) { await sleep(1500); step('np-song'); } }
     if (d.startsWith(B.title + ',') && /LAB DANCE/.test(d)) break;
     await sleep(500);
@@ -141,6 +144,8 @@ async function main() {
   check('the song on air is shown', song >= 0, String(song));
   check('"Ad break" is said when it is heard, not when the station sends it', ad > 24, `sent at 18 s (a burst ahead), heard from 25 s, said at ${ad.toFixed(1)} s`);
   check('the DJ says so over the adverts', diag.some((l) => /ad break on/.test(l)) && diag.some((l) => /DJ's voice is playing/.test(l)));
+  { const ab = (adUi ?? []).find((n) => /^Ad break$/.test(n.t)), time = (adUi ?? []).find((n) => /^\d+:\d\d \/ \d+:\d\d$/.test(n.t));
+    check('1y2: during the adverts Now Playing says Ad break inside the cover, nothing under it', !!ab && !!time && ab.cy > 300 && ab.cy < time.cy, ab && time ? `Ad break at ${ab.cy}, time line at ${time.cy}` : 'not seen'); }
   check('one of your songs covers it', after.length > 0 && !/LAB DANCE|Ad break/.test(after[0].d), after[0]?.d ?? 'nothing');
   check('the station comes back', after.some((x) => x.d.startsWith(B.title + ',') && /LAB DANCE/.test(x.d)), after.map((x) => x.d).join(' | '));
   // 1h3 (owner, 14 Dec: "still no covr"): the song on air wears its own cover (the mock's songs have red covers; a station with no song shows its

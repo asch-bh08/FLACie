@@ -69,4 +69,24 @@ if (row) { tapAt(300, row.cy); await sleep(3000); }
 const noBar = [];
 for (const tab of ['Home', 'Library']) { tapNav(tab); await sleep(2500); noBar.push(!(await dumpSure()).some((x) => /^Downloading \d+ song|See downloads/.test(label(x)))); shot(S('3-' + tab.toLowerCase())); }
 check('1o5: no Downloading bar over the player', noBar.every(Boolean));
+
+// 1n8 (owner, 15 Dec: "there is still a hard coloured band behind the status bar"): on Now Playing's Lyrics ground the strip under the status bar is the
+// same colour as the page just below it (the screenshot's mean colours, rows 8-60 against 140-200, left quarter, away from the buttons)
+u = await dumpSure(); const npBar = u.find((x) => /Open Now Playing|Now Playing/i.test(x.desc || '') && x.cy > 1500);
+if (npBar) { tapNode(npBar); await sleep(3500); }
+u = await dumpSure(); const ly = u.find((x) => (x.desc || '') === 'Lyrics' || label(x) === 'Lyrics');
+if (ly) { tapNode(ly); await sleep(3500); }
+shot(S('4-np-lyrics'));
+{ const py = spawn('python', ['-I', '-c', `import sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert('RGB'); w = im.width
+def mean(y0, y1):
+    px = [im.getpixel((x, y)) for x in range(10, w // 4, 6) for y in range(y0, y1, 4)]
+    return [sum(p[i] for p in px) / len(px) for i in range(3)]
+a, b = mean(8, 60), mean(140, 200)
+print(round(max(abs(a[i] - b[i]) for i in range(3)), 1), [round(v) for v in a], [round(v) for v in b])`, S('4-np-lyrics')]);
+  let out = ''; py.stdout.on('data', (d) => out += d); py.stderr.on('data', (d) => out += d);
+  await new Promise((r) => py.on('close', r));
+  const diff = Number(out.trim().split(' ')[0]);
+  check('1n8: no hard band behind the status bar on Lyrics', !!ly && diff < 18, out.trim()); }
 done();

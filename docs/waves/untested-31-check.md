@@ -21,7 +21,7 @@
 | 1o2 | ? |  | PASS browser pane: song menu top row all 92x72 (Play next, Add to queue, Like, Add to playlist) | PASS untested-android "1o2: the four top tiles are one size" (233x158), b149.94 | web ok |
 | 1n6 | ? |  | n/a: phone graph timing | PARTLY: viz-android "the wall shows the graphs, live"; the timing itself is not measured | phone only |
 | 1n7 | ? |  | n/a: phone Lyrics fade (web is the model) | PARTLY: lyrics-look-android "lyrics show"; the fade is not checked | phone only |
-| 1n8 | ? |  | n/a: phone status bar band | NOT TESTED: status bar band: to write | phone only |
+| 1n8 | ? |  | n/a: phone status bar band | PASS untested-android "1n8: no hard band behind the status bar on Lyrics" (status strip vs page below differ 7.8 of 255; shot checked), b149.94 | phone only |
 | 1m4 | Not download just when I press play on anything on the car it takes ages and cuts off and it bugfy and doesn't play straight away , Also the |  | PASS 1z-car | PASS car-android 14/14 ("tapping a queue item plays it", answers under 2 s with 10000 songs), b149.93 (19 Dec phone-all) | web ok |
 | 1m2 | ? |  | n/a: phone cover + weak signal | PASS weak-android 11/11 (weak line plays, says so, No signal, back within 20 s), b149.93 (19 Dec phone-all) | phone only |
 | 1r0 | Also make improvements to search results on phone and web like not just a list of songs , |  | PASS 1w-search, 1w-search-shapes | PASS search-android 7/7 (album card opens its page, no repeats, a tap plays at once), b149.93 (19 Dec phone-all) | web ok |

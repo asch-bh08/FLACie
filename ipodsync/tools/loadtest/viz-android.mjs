@@ -87,7 +87,11 @@ const tile = (u, name) => u.find((x) => label(x) === name && x.cy > 250 && x.cy 
   if (i) { tapNode(i); await sleep(2500); const v = (await dumpSure()).map(label).filter(Boolean); snapAt('1b-info');
     check('a song\'s Info has its rows', v.some((t) => /^album$/i.test(t)) && v.some((t) => /^artist$/i.test(t)) && !v.some((t) => /No details available/.test(t)), v.slice(0, 20).join(' | ')); }
   else check('a song\'s Info has its rows', false, 'no Info button'); }
-{ const u = await dumpSure(); const b = u.find((x) => /^Visual/.test(label(x)) && x.cy > 1700); check('the Visuals button', !!b); if (!b) { snapAt('x-nobutton'); done(); } tapNode(b); }
+{ const u = await dumpSure(); const b = u.find((x) => /^Visual/.test(label(x)) && x.cy > 1700); check('the Visuals button', !!b); if (!b) { snapAt('x-nobutton'); done(); } // the cards rise onto the wall one after another (VizIn, as the web): a 3 s screen recording around the tap, its frames kept for a look
+  const adb = process.env.ADB || path.join(process.env.LOCALAPPDATA || '', 'Android', 'Sdk', 'platform-tools', 'adb.exe');
+  const rec = spawn(adb, ['shell', 'screenrecord', '--time-limit', '3', '/sdcard/wall.mp4'], { stdio: 'ignore' });
+  key('KEYCODE_MEDIA_PAUSE'); await sleep(700); tapNode(b); await new Promise((r) => rec.on('exit', r)); key('KEYCODE_MEDIA_PLAY'); await sleep(800);
+  try { execFileSync(adb, ['pull', '/sdcard/wall.mp4', path.join(SHOTS, 'wall-arriving.mp4')], { stdio: 'ignore' }); } catch { } }
 await sleep(2500); let u2 = await dumpSure(); snapAt('2-wall');
 check('the wall shows the graphs, live', ['Spectrum', 'Visualizer', 'Spectrogram', 'Loudness', 'Circle', 'Waveform'].every((n) => tile(u2, n)), u2.map(label).filter(Boolean).slice(0, 24).join(' | '));
 check('the player is still there', u2.some((x) => /^(Pause|Play)$/.test(label(x))));

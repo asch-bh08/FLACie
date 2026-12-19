@@ -80,6 +80,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "things keep getting missed or incorrectly built"):** an item is either [ ] not done or [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "[?] built, owner to check": 31 did (docs/queue-left-2026-12-18.md); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **2i1** (owner, 19 Dec ~00:47): "2It already has a more  (hold it down ) no? 1And no web added needed". So: DECISION on 1j: (1) no shortcut row on the web Home; (2) the phone bar's More is the hold menu already, so nothing new unless it lacks something.
 - [ ] **2i0** (owner, 19 Dec ~00:46): "1j ?". So: Owner asks what the 1j picks still waiting on them are; answer in chat.
 - [ ] **2h9** (owner, 19 Dec ~00:44): "It isn't sent in chat ?". So: The sit rep was not in the chat yet; put it in the chat now (done 00:45).
 - [ ] **2h8** [00:45 sit rep given in chat; then 2h9 "It isn't sent in chat ?" = it was only in my head, sent it] (owner, 19 Dec ~00:39): "I'm afk overnight sit rep". So: Owner is away overnight: give a short situation report now, then keep working the list unattended (no questions), handoff + push before stopping.

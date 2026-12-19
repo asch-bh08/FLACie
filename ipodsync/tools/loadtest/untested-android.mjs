@@ -118,4 +118,23 @@ for (let i = 0; i < 3; i++) { sh('input swipe 540 700 540 1600 300'); await slee
   const dl = v.find((x) => /^Downloads, \d+ coming in$/.test(label(x)));
   check('1o8: the account menu says the downloads coming in', !!dl, dl ? label(dl) : v.map(label).filter((t) => /Download/.test(t)).join(' | ') || `playlist ${!!pl}, save ${!!save}, account ${!!acct}`); }
 await fetch(`${MOCK}/__profile?name=fast`);
+// 2i6 (owner, 19 Dec: "the cards like on web ... on the home screen"): the web Home's grid of random picks, square covers with the words under them
+key('KEYCODE_BACK'); await sleep(800); tapNav('Home'); await sleep(3000);
+{ let head = null, tiles = [];
+  for (let i = 0; i < 10 && !head; i++) { const v = await dumpSure(); head = v.find((x) => /^Random picks/.test(label(x))); if (!head) { sh('input swipe 540 1700 540 700 450'); await sleep(900); } }
+  if (head) { sh('input swipe 540 1500 540 900 400'); await sleep(1200); const v = await dumpSure(); tiles = v.filter((x) => /^(Random song|Mood|Mix|Artist mix|Album|Playlist|Radio station|Quick pick|Random album|Artist): /i.test(label(x))); }
+  shot(S('6-home-random-picks'));
+  const fullest = (ts) => ts.reduce((best, t) => { const r = ts.filter((x) => Math.abs(x.cy - t.cy) < 150); return r.length > best.length ? r : best; }, []);
+  const row = fullest(tiles);
+  check('2i6: Home has the Random picks cards, three across as on the web', !!head && row.length === 3, head ? `${row.length} in a row: ` + tiles.slice(0, 6).map(label).join(' | ') : 'no Random picks heading after 10 swipes');
+  for (const [w, d] of [[360, 450], [320, 400]]) {   // 1080 px wide at these densities = 384 / 432... set the size to the narrow phones
+    sh(`wm size ${w * 3}x${Math.round(w * 3 * 2.22)}`); sh('wm density 480'); await sleep(2500);
+    let v = await dumpSure(); let h2 = null; for (let i = 0; i < 12 && !h2; i++) { v = await dumpSure(); h2 = v.find((x) => /^Random picks/.test(label(x))); if (!h2) { sh('input swipe 540 1500 540 700 450'); await sleep(800); } }
+    if (h2) { sh('input swipe 540 1300 540 800 400'); await sleep(1200); v = await dumpSure(); }
+    shot(S(`6-home-random-picks-${w}`));
+    const t2 = v.filter((x) => /^(Random song|Mood|Mix|Artist mix|Album|Playlist|Radio station|Quick pick|Random album|Artist): /i.test(label(x)));
+    const r2 = fullest(t2);
+    check(`2i6: three across at ${w} dp too`, r2.length === 3, `${r2.length}: ` + r2.map(label).join(' | '));
+  }
+  sh('wm size reset'); sh('wm density reset'); await sleep(1500); }
 done();

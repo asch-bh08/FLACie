@@ -95,7 +95,10 @@ class HomeTopTest {
         assertNull(HomeTop.middle(null, null, null, null))
     }
 
-    @Test fun twoColumnsOnAPhone() {
-        assertEquals(2, HomeTop.columns(320f)); assertEquals(2, HomeTop.columns(411f)); assertEquals(3, HomeTop.columns(600f))
+    // as the web's .htri-tiles (owner, 19 Dec, 2i7: "I mean the random picks", the web's grid on their phone): three across on a phone, and on a
+    // wider screen (the Fold open, a tablet) as many as fit at 130 wide
+    @Test fun threeColumnsOnAPhoneAsTheWeb() {
+        assertEquals(3, HomeTop.columns(320f)); assertEquals(3, HomeTop.columns(360f)); assertEquals(3, HomeTop.columns(411f)); assertEquals(3, HomeTop.columns(600f))
+        assertEquals(5, HomeTop.columns(761f)); assertEquals(6, HomeTop.columns(900f))
     }
 }

@@ -84,7 +84,9 @@ object HomeTop {
     }
 
     /** The grid's columns: two on a phone, three from 560 dp (a Fold open, a tablet). */
-    fun columns(widthDp: Float): Int = if (widthDp >= 560f) 3 else 2
+    /** The random picks across, as the web's .htri-tiles (owner, 19 Dec, 2i7): three on a phone; from 761 wide (the Fold open, a tablet) as many
+     *  as fit at 130 wide with 12 between them. */
+    fun columns(widthDp: Float): Int = if (widthDp < 761f) 3 else ((widthDp + 12f) / 142f).toInt().coerceAtLeast(3)
 
     /** Where a song tile's songs start: its own song in its album. */
     fun startIndex(tile: Tile, songs: List<Track>): Int = tile.start?.let { p -> songs.indexOfFirst { it.path == p } }?.coerceAtLeast(0) ?: 0

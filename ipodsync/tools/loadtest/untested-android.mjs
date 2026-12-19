@@ -40,7 +40,9 @@ typeText('artist 001'); await sleep(800); key('KEYCODE_BACK');
 u = await waitUi((n) => n.some((x) => label(x) === 'Top result'), 20000, 1000);
 shot(S('1-search'));
 { const all = (u ?? []).filter((x) => x.cy > 300); const top = all.find((x) => label(x) === 'Top result');
-  const headers = all.filter((x) => /^(Top result|Songs|Albums|Artists|Playlists|Popular|Singles)/.test(label(x)) && x.w < 700).sort((a, b) => a.cy - b.cy);
+  // the filter chips (All, Songs, Artists, Albums) sit in one row above the results; the sections start under them
+  const chipRow = (all.find((x) => label(x) === 'All') ?? { cy: 0 }).cy;
+  const headers = all.filter((x) => /^(Top result|Songs|Albums|Artists|Playlists|Popular|Singles)/.test(label(x)) && x.w < 700 && x.cy > chipRow + 60).sort((a, b) => a.cy - b.cy);
   check('1u1: the Top result is the first section', !!top && headers[0] === top, headers.map((x) => label(x) + '@' + x.cy).join(' | ')); }
 key('KEYCODE_BACK'); await sleep(800);
 
@@ -52,9 +54,12 @@ u = await dumpSure();
 const more = u.find((x) => /^More/.test(x.desc || '') && x.cy > 700 && x.cy < 1800);
 if (more) { tapNode(more); await sleep(2500); }
 u = await dumpSure(); shot(S('2-song-menu'));
-{ const tiles = ['Play next', 'Add to queue', 'Like', 'Add to playlist'].map((n) => u.filter((x) => label(x) === n || label(x).startsWith(n + ',')).sort((a, b) => b.w * b.h - a.w * a.h)[0]);
+{ // the row the Play next tile is in: every tile there (their spoken names differ by state: Like / Remove from liked songs ...)
+  const pn = u.filter((x) => label(x) === 'Play next' || label(x).startsWith('Play next,')).sort((a, b) => b.w * b.h - a.w * a.h)[0];
+  const tiles = pn ? u.filter((x) => Math.abs(x.cy - pn.cy) < 12 && x.w > 150 && x.w < 400 && x.h > 100 && label(x)).filter((x, i, a) => a.findIndex((y) => Math.abs(y.cx - x.cx) < 20) === i).sort((a, b) => a.cx - b.cx) : [];
+  console.log('tiles: ' + tiles.map((t) => label(t)).join(' | '));
   const sizes = tiles.map((t) => t ? `${t.w}x${t.h}` : 'missing');
-  const ok = tiles.every(Boolean) && tiles.every((t) => Math.abs(t.w - tiles[0].w) <= 4 && Math.abs(t.h - tiles[0].h) <= 4);
+  const ok = tiles.length === 4 && tiles.every((t) => Math.abs(t.w - tiles[0].w) <= 4 && Math.abs(t.h - tiles[0].h) <= 4);
   check('1o2: the four top tiles are one size', ok, sizes.join(' ')); }
 key('KEYCODE_BACK'); await sleep(1200);
 

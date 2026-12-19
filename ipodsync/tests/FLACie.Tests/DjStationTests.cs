@@ -71,6 +71,16 @@ public class DjStationTests
         Assert.Equal((DjAskDo.Station, "live", "made-1"), (a.AllSteps[0].Do, a.AllSteps[0].Title, a.AllSteps[0].Playlist));
         Assert.Contains("everyone", a.Say);
     }
+    // said through the phone's voice search ("Hey Google, ... on FLACie"), the request arrives with "play" in front (found 19 Dec on the emulator: it was
+    // taken as a song called "create a live radio station ..." and the DJ said it couldn't find it)
+    [Fact]
+    public async Task Through_voice_search_with_play_in_front_it_still_makes_the_station()
+    {
+        var u = new User(); u.Favs = u.Library.Take(20).ToList();
+        var a = await Ask(u, "play create a live radio station with my favourite songs");
+        Assert.Equal(("Ash’s liked songs", 20), u.Made);
+        Assert.Equal(DjAskDo.Station, a.AllSteps[0].Do);
+    }
     [Fact]
     public async Task Too_few_songs_says_so()
     {

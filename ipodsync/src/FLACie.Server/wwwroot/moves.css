@@ -49,9 +49,11 @@
     @keyframes mv-tuck { to { transform: translateY(38%) scale(.34); border-radius: 60px; } }
     :root:not(.pref-calm) main.content .page-c :is(.detail-cover, .pl-cover, .pl-mosaic) { transform-origin: 0 0; animation: mv-tuck linear forwards; animation-timeline: scroll(root); animation-range: 40px 380px; }
     /* 9F, the rows that scroll sideways: the cover at the front is big and hands its size on to the next */
-    @keyframes mv-front { 0%, 100% { scale: .84; } 50% { scale: 1; } }
+    /* (2f0, owner 18 Dec: "the songs ... are spaced weirelyt": every cover but the first sat at 84% even with the row still, so the first looked
+       bigger and the gaps uneven. Now a row at rest is all full-size covers, evenly spaced, and a cover shrinks only as it leaves at the front) */
+    @keyframes mv-front { from { scale: 1; } to { scale: .84; } }
     :root:not(.pref-calm) main.content .row-scroll > .card { view-timeline: --mv-card inline; }
-    :root:not(.pref-calm) main.content .row-scroll > .card .cover { transform-origin: 0 100%; animation: mv-front linear both; animation-timeline: --mv-card; animation-range: exit -108% exit 92%; }
+    :root:not(.pref-calm) main.content .row-scroll > .card .cover { transform-origin: 100% 100%; animation: mv-front linear both; animation-timeline: --mv-card; animation-range: exit 0% exit 100%; }
   }
   @keyframes mv-tucked { from { opacity: 0; transform: translateY(34px) scale(2.1); } }
   :root.pc-past:not(.pref-calm) .pc-mini { animation: mv-tucked .6s var(--mv-spring) backwards; }

@@ -396,3 +396,19 @@ ol.tracks > li { animation: m-rise .36s var(--m-ease) both; }
 /* the hero's cover fades out at its foot at every width: scrolled, it sinks slower than the page (a-par) and on a phone or a narrow window its
    hard bottom edge slid out under the hero as a solid band of the cover's colour (6 Dec, seen with the two-dial Home at 390 and 800 px) */
 .home-hero-art { -webkit-mask-image: linear-gradient(to bottom, #000 45%, transparent 98%); mask-image: linear-gradient(to bottom, #000 45%, transparent 98%); }
+
+/* 2f0 (owner, 18 Dec: "home screen scolling is really laggy"): the same soft glow behind Home, drawn as soft-edged gradients instead of three huge
+   blurred discs (the blur was redrawn as they drifted: the slowest thing on the page), and the rail on Home without its blur (nothing scrolls under
+   it, only that glow, so a slightly deeper tint looks the same). Measured: the slow frames while scrolling Home went from ~200 ms to ~50 ms headless. */
+.home-aura i { filter: none !important; }
+.home-aura i:nth-child(1) { background: radial-gradient(closest-side, var(--accent) 40%, transparent); }
+.home-aura i:nth-child(2) { background: radial-gradient(closest-side, var(--tone, #24525a) 40%, transparent); }
+.home-aura i:nth-child(3) { background: radial-gradient(closest-side, var(--accent-2, var(--accent)) 40%, transparent); }
+body:has(.home-hero) .rail { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: color-mix(in srgb, var(--bg) 55%, transparent) !important; }
+/* 2f0: the cards in a row only fade in as the row scrolls (they shrank and slid, so the row looked uneven: different sizes, odd gaps), and pointing
+   at a song card lights its cover (the lift and the play button), not a box round the cover and its words */
+@supports (animation-timeline: view()) {
+  @keyframes a-card-fade { from { opacity: 0; } to { opacity: 1; } }
+  .row-scroll > .card, .row-scroll > .artist-bubble, .mood-cards > .mood-tile { animation-name: a-card-fade; }
+}
+.row-scroll > .card:hover, .row-scroll > .card:focus-visible { background: transparent; transform: none !important; scale: none !important; box-shadow: none !important; }

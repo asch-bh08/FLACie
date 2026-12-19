@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FLACie corners: now or the nested rule</title>
+<style>
+  :root { --bg:#0b0b0e; --card:#17171c; --line:#2a2a31; --ink:#f2efe9; --dim:#a19c94; --acc:#e0703e; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 system-ui, sans-serif; padding:24px 16px 60px; }
+  h1 { font-size:22px; margin:0 0 6px; } p.lead { color:var(--dim); margin:0 0 22px; max-width:640px; }
+  .rule { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px; margin-bottom:26px; max-width:640px; }
+  .rule b { color:var(--acc); }
+  .pair { display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:18px; margin-bottom:30px; }
+  .col h2 { font-size:15px; margin:0 0 10px; color:var(--dim); font-weight:600; letter-spacing:.04em; text-transform:uppercase; }
+  .col.b h2 { color:var(--acc); }
+  .demo { background:var(--card); border:1px solid var(--line); border-radius:22px; padding:12px; display:flex; flex-direction:column; gap:10px; }
+  .row { display:flex; align-items:center; gap:12px; background:#202027; border-radius:16px; padding:8px; }
+  .cov { width:48px; height:48px; background:linear-gradient(135deg,#3b5bff,#9b2bff); flex:none; }
+  .t b { display:block; } .t small { color:var(--dim); }
+  .btns { display:flex; gap:10px; flex-wrap:wrap; }
+  .btn { background:#2b2b33; color:var(--ink); border:0; padding:11px 16px; font:600 14px system-ui; }
+  .btn.p { background:var(--acc); color:#1a0f08; }
+  .a .btn { border-radius:16px; } .a .cov { border-radius:10px; }
+  .b .btn { border-radius:11px; } .b .row { border-radius:16px; } .b .cov { border-radius:8px; }
+  .note { color:var(--dim); font-size:13px; margin-top:8px; }
+  .pick { display:flex; gap:12px; flex-wrap:wrap; margin-top:10px; }
+  .pick button { background:#2b2b33; color:var(--ink); border:1px solid var(--line); border-radius:14px; padding:12px 18px; font:600 15px system-ui; cursor:pointer; }
+  .pick button.on { background:var(--acc); color:#1a0f08; border-color:var(--acc); }
+  #said { color:var(--dim); margin-top:10px; min-height:20px; }
+</style></head>
+<body>
+<h1>Corners: keep FLACie's, or follow the nested rule?</h1>
+<p class="lead">From the second video (3a2). Nothing in the app has changed. Pick one and it gets built on the web and the phone together.</p>
+<div class="rule">The rule: something rounded inside a rounded card gets <b>the card's corner − its border − the space around it</b>. Lots of space: never below <b>half the card's corner</b>.<br>FLACie's card is 22 px with 12 px of space, so the rule gives about <b>11 px</b> for the buttons inside (they are 16 px now), and 8 px for a cover inside a 16 px row (10 px now).</div>
+
+<div class="pair">
+  <div class="col a"><h2>A · Now (keep)</h2>
+    <div class="demo">
+      <div class="row"><div class="cov"></div><div class="t"><b>Danger Danger</b><small>Dom Dolla, Solomun, Skepta</small></div></div>
+      <div class="row"><div class="cov"></div><div class="t"><b>Lab 1</b><small>Hires Lab</small></div></div>
+      <div class="btns"><button class="btn p">Play</button><button class="btn">Shuffle</button><button class="btn">Save</button></div>
+    </div>
+    <p class="note">Buttons 16 px, covers 10 px: rounder, softer.</p>
+  </div>
+  <div class="col b"><h2>B · The nested rule</h2>
+    <div class="demo">
+      <div class="row"><div class="cov"></div><div class="t"><b>Danger Danger</b><small>Dom Dolla, Solomun, Skepta</small></div></div>
+      <div class="row"><div class="cov"></div><div class="t"><b>Lab 1</b><small>Hires Lab</small></div></div>
+      <div class="btns"><button class="btn p">Play</button><button class="btn">Shuffle</button><button class="btn">Save</button></div>
+    </div>
+    <p class="note">Buttons inside cards 11 px, covers inside rows 8 px: the curves run parallel to the card's. Buttons on their own (not in a card) stay 16 px.</p>
+  </div>
+</div>
+
+<div class="pick"><button data-v="A">A · keep now</button><button data-v="B">B · nested rule</button></div>
+<div id="said"></div>
+<script>
+  const said = document.getElementById('said');
+  document.querySelectorAll('.pick button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('.pick button').forEach(x => x.classList.toggle('on', x === b));
+    said.textContent = 'Picked ' + b.textContent + '. Tell Claude in chat: "corners ' + b.dataset.v + '".';
+  });
+</script>
+</body></html>

@@ -1,4 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
 
 // Radio (owner, 12 Dec, queue 0s): themed stations (from the library here: the tests have no outside playlists) and real live stations from the
 // directory's stand-in in mock-jellyfin.mjs, the device's country first, genre chips, a station playing through the server.
@@ -25,7 +27,7 @@ for (const [w, h] of [[1440, 900], [390, 844]] as const) {
     await expect(live).toBeVisible({ timeout: 20_000 });
     await expect(page.locator('.radio-country:not(.radio-area) .dd-val')).toHaveText('United Kingdom');
     const names = () => live.locator('.radio-row-name').allTextContents();
-    expect((await names()).filter((n) => n !== 'Lab Ads UK' && n !== 'Lab Break UK' && n !== 'Lab Two Songs UK')).toEqual(['Lab FM London', 'Lab Jazz UK']); // those two: the ad-break tests' stations
+    expect((await names()).filter((n) => n !== 'Lab Ads UK' && n !== 'Lab Break UK' && n !== 'Lab Two Songs UK' && n !== 'Lab Sync UK')).toEqual(['Lab FM London', 'Lab Jazz UK']); // those two: the ad-break tests' stations
     expect(await live.locator('.radio-row-sub').first().textContent()).toContain('United Kingdom');
     // a genre: the near ones first, then the same genre elsewhere (too few here)
     await page.getByRole('radio', { name: 'Jazz' }).click();
@@ -457,4 +459,44 @@ test('a page an error has ended puts itself back', async ({ page }) => {
   await page.evaluate(() => { (window as any).old = 1; document.getElementById('blazor-error-ui')!.style.display = 'block'; });
   await expect.poll(() => page.evaluate(() => (window as any).old ?? 0).catch(() => 1), { timeout: 15_000 }).toBe(0);
   await expect(page.locator('#blazor-error-ui')).toBeHidden();
+});
+
+// owner, 16 Dec (1s7): "…". Joining a station mid-song, FLACie Web
+// hears where the song is by its sound and the lyrics open there. The station plays Lab 1 from 10 s in; its lyrics have a line every 3 s.
+test('joining a station mid-song, its lyrics open where the song is, found by its sound', async ({ page, request }) => {
+  test.setTimeout(420_000);
+  // a station's song gets its words by name (LRCLIB), which the tests never reach: Lab 1's are put where FLACie Web keeps the words it found
+  // (the file is named from "Hires Lab" + "Lab 1"), a line every 3 s
+  const kept = path.join(__dirname, '.pub-smoke', '.data-smoke', 'lyrics'); fs.mkdirSync(kept, { recursive: true });
+  const stamp = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}.00`;
+  fs.writeFileSync(path.join(kept, '7F35C88038B3632FAB813BAFFFDEB4FF.lrc'), 'Jellyfin\t3\t\n' + Array.from({ length: 50 }, (_, i) => `[${stamp(i * 3)}]sync line ${i + 1}`).join('\n'));
+  // and the library's fingerprints from earlier runs (made from the plain mock sound), so they are made again from the tunes
+  fs.rmSync(path.join(__dirname, '.pub-smoke', '.data-smoke', 'fingerprints'), { recursive: true, force: true });
+  await request.get(`${MOCK}/__tunes?on=1`);
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signIn(page);
+    // the library's fingerprints are made a couple of minutes after sign-in; Lab 1 has to be among them
+    await expect.poll(async () => (await (await request.get(`${MOCK}/__tunes?on=1`)).json()).read.includes('h1'), { timeout: 240_000, intervals: [3000] }).toBe(true);
+    await page.waitForTimeout(8000);
+    await page.goto('/radio');
+    const live = page.getByRole('list', { name: 'DAB stations' });
+    await expect(live).toBeVisible({ timeout: 20_000 });
+    await live.getByRole('button', { name: 'Play Lab Sync UK' }).click();
+    const t0 = Date.now();
+    await page.getByRole('button', { name: 'Open Now Playing' }).first().click();
+    await page.locator('button[aria-label="Lyrics"]:visible').first().click({ timeout: 15_000 });
+    await expect(page.locator('#lyrics li').first()).toContainText('sync line 1', { timeout: 45_000 }).catch(async (e) => {
+      console.log('1s7 web panel: ' + (await page.locator('.ls-panel').first().innerText().catch(() => '?')).slice(0, 300)); throw e; });
+    // the words follow the song once the station's sound has been placed in it (a few seconds of sound are needed first)
+    await expect.poll(async () => page.locator('#lyrics li.cur').count(), { timeout: 60_000 }).toBeGreaterThan(0).catch(async (e) => {
+      console.log('1s7 web panel: ' + (await page.locator('.ls-panel').first().innerText().catch(() => '?')).slice(0, 200)); throw e; });
+    await page.waitForTimeout(2000);
+    const cur = await page.locator('#lyrics li').evaluateAll((ls) => ls.findIndex((l) => l.classList.contains('cur')));
+    const secs = (Date.now() - t0) / 1000;
+    // by ear the song is ~10 s further on than the time since tuning in (a line every 3 s, so ~3 lines on); counted from tuning in it would not be
+    console.log(`1s7 web: line ${cur + 1} lit ${secs.toFixed(1)} s after tuning in (by ear ~${Math.floor((secs + 10) / 3) + 1}, from tuning in ~${Math.floor(secs / 3) + 1})`);
+    expect(cur + 1).toBeGreaterThanOrEqual(Math.floor(secs / 3) + 2);
+    expect(cur + 1).toBeLessThanOrEqual(Math.floor((secs + 10) / 3) + 3);
+  } finally { await request.get(`${MOCK}/__tunes?on=0`); }
 });

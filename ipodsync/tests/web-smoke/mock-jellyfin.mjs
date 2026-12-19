@@ -1,5 +1,6 @@
 // A tiny stand-in for Jellyfin, just enough for FLACie Web to sign in and show a library. Account: tester / pw (an administrator).
 import http from 'node:http';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -108,6 +109,17 @@ const wav = (() => {
   b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40);
   return b;
 })();
+// 1s7: with /__tunes?on=1 every song plays a tune of its own (notes every quarter second, from its id), so FLACie Web can fingerprint the library
+// and place a station's sound in a song; "Lab Sync UK" plays Lab 1's tune from 10 s in while naming it
+let tunes = false; const tuneCache = new Map(), staticReads = new Set();
+const tunePcm = (id, secs = 45) => { let seed = [...id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 2147483648, f = 300; const n = 8000 * secs, b = Buffer.alloc(n * 2);
+  const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  for (let i = 0; i < n; i++) { if (i % 2000 === 0) f = 220 + Math.floor(rnd() * 24) * 40; b.writeInt16LE(Math.round(5000 * Math.sin(i * 2 * Math.PI * f / 8000)), i * 2); } return b; };
+const tuneOf = (id) => { if (!tuneCache.has(id)) { const pcm = tunePcm(id, id === 'h1' ? 150 : 45), h = Buffer.from(wav.subarray(0, 44)); h.writeUInt32LE(36 + pcm.length, 4); h.writeUInt32LE(pcm.length, 40); tuneCache.set(id, Buffer.concat([h, pcm])); } return tuneCache.get(id); };
+let syncMp3 = null;
+const syncSound = () => syncMp3 ??= (() => { const secs = 200, pcm = Buffer.alloc(8000 * 2 * secs), lab1 = tunePcm('h1', 150);
+  lab1.copy(pcm, 0, 10 * 16000, 150 * 16000);   // Lab 1 (2.5 min) from 10 s to its end (140 s), then quiet
+  return execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 's16le', '-ar', '8000', '-ac', '1', '-i', 'pipe:0', '-ar', '44100', '-ac', '1', '-b:a', '128k', '-write_xing', '0', '-f', 'mp3', 'pipe:1'], { input: pcm, maxBuffer: 64 << 20 }); })();
 let flakyFailed = false;
 const radioAsks = [], radioPlays = [];
 let noLyrics = new Set();
@@ -174,13 +186,27 @@ http
         // in the middle of its adverts when you tune in, as Bauer's stations mark them; then a library song (owner, 16 Dec, queue 1u8)
         st('lab-gb-inad', 'Lab Break UK', 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'talk', 4),
         // a song, then 30 s of marked adverts, then another song (owner, 17 Dec, 1x7)
-        st('lab-gb-brk', 'Lab Two Songs UK', 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'talk', 3)];
+        st('lab-gb-brk', 'Lab Two Songs UK', 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'talk', 3),
+        // 1s7: Lab 1 from 10 s in, as MP3 like a real station (with /__tunes?on=1)
+        st('lab-gb-sync', 'Lab Sync UK', 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'talk', 2)];
       if (cc) all = all.filter((x) => x.countrycode === cc);
       if (tag) all = all.filter((x) => x.tags.split(',').includes(tag));
       if (name) all = all.filter((x) => x.name.toLowerCase().includes(name));
       return json(res, 200, all);
     }
     if (p === '/__radio/asks') return json(res, 200, radioAsks);
+    if (p === '/__tunes') { tunes = q.get('on') === '1'; return json(res, 200, { tunes, read: [...staticReads] }); }
+    if (p === '/__radio/live/lab-gb-sync') {
+      radioPlays.push('lab-gb-sync');
+      const snd = syncSound(), per = 16000; let sec = 0;
+      res.writeHead(200, { 'content-type': 'audio/mpeg', 'icy-metaint': String(per), 'icy-br': '128' });
+      const meta = (t) => { const b = Buffer.from(`StreamTitle='${t}';`); const n = Math.ceil(b.length / 16); const m = Buffer.alloc(1 + n * 16); m[0] = n; b.copy(m, 1); return m; };
+      const one = () => { const c = Buffer.alloc(per); snd.copy(c, 0, Math.min(sec * per, snd.length), Math.min((sec + 1) * per, snd.length)); sec++; res.write(c); res.write(meta(sec <= 140 ? 'Hires Lab - Lab 1' : '')); };
+      for (let i = 0; i < 4; i++) one();   // a few seconds at once, as real stations send
+      const from = Date.now(), t = setInterval(() => { if (res.destroyed || sec > 190) { clearInterval(t); return res.end(); } while (sec < 4 + (Date.now() - from) / 1000) one(); }, 250);
+      req.on('close', () => clearInterval(t));
+      return;
+    }
     if (['/__radio/live/lab-gb-ads', '/__radio/live/lab-gb-inad', '/__radio/live/lab-gb-brk'].includes(p)) {
       const brk = p.endsWith('brk'), inAd = p.endsWith('inad') || brk;
       radioPlays.push(p.slice(14));
@@ -287,6 +313,7 @@ http
     // every song has synced lyrics, a line every 0.6 s (Jellyfin's shape: Start in 100 ns ticks); the iPod desk writes them into its journal
     const lyricsM = /^\/Audio\/([^/]+)\/Lyrics$/.exec(p);
     if (lyricsM && noLyrics.has(lyricsM[1])) return json(res, 404, {});
+    if (lyricsM && tunes && lyricsM[1] === 'h1') return json(res, 200, { Metadata: {}, Lyrics: Array.from({ length: 50 }, (_, i) => ({ Start: i * 30_000_000, Text: `sync line ${i + 1}` })) });   // 1s7: a line every 3 s
     if (lyricsM) return json(res, 200, { Metadata: {}, Lyrics: Array.from({ length: 12 }, (_, i) => ({ Start: i * 6_000_000, Text: `mock lyric ${i + 1} for ${lyricsM[1]}` })) });
     // one lab song's own item (its streams): the 6th fails once with HTTP 500, like a Jellyfin that hiccups during a burst of skips
     const itemM = /^\/Users\/u1\/Items\/(h[1-8])$/.exec(p);
@@ -304,16 +331,16 @@ http
     }
     if (/^\/Audio\/(h[1-8]|s([2-9]|[1-9]\d)|p\d+)\/stream/.test(p)) {
       const mm = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
-      const from = mm && mm[1] !== '' ? +mm[1] : 0, to = mm && mm[2] !== '' ? Math.min(+mm[2], wav.length - 1) : wav.length - 1;
-      const id = p.split('/')[2];
+      const id = p.split('/')[2], src = tunes ? tuneOf(id) : wav; if (tunes && /static=true/.test(req.url)) staticReads.add(id);
+      const from = mm && mm[1] !== '' ? +mm[1] : 0, to = mm && mm[2] !== '' ? Math.min(+mm[2], src.length - 1) : src.length - 1;
       if (hang === 'next' && !hungId) hungId = id;
       if (hungId === id) { counts.streamHung++; return; }   // never answered: the request stays open until the caller lets go
       if (firstByte > 0) await new Promise((r) => setTimeout(r, firstByte));
-      res.writeHead(mm ? 206 : 200, { 'content-type': 'audio/wav', 'accept-ranges': 'bytes', 'content-length': to - from + 1, ...(mm ? { 'content-range': `bytes ${from}-${to}/${wav.length}` } : {}) });
+      res.writeHead(mm ? 206 : 200, { 'content-type': 'audio/wav', 'accept-ranges': 'bytes', 'content-length': to - from + 1, ...(mm ? { 'content-range': `bytes ${from}-${to}/${src.length}` } : {}) });
       // the server's early read of the next song asks for its start only: the first 30 s, 1 to 8 MiB (F4.2)
       if (mm && mm[1] === '0' && mm[2] !== '' && +mm[2] >= 1048575 && +mm[2] < 8 * 1048576) counts.streamCapped++;
       res.on('close', () => { if (!res.writableFinished) counts.streamAborted++; });
-      const body = wav.subarray(from, to + 1);
+      const body = src.subarray(from, to + 1);
       if (streamDelay > 0) {
         const chunks = 6, size = Math.ceil(body.length / chunks);
         for (let i = 0; i < chunks; i++) { if (res.destroyed) return; res.write(body.subarray(i * size, (i + 1) * size)); await new Promise((r) => setTimeout(r, streamDelay)); }

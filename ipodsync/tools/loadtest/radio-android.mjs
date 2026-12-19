@@ -1,7 +1,7 @@
 // Live radio on the phone, end to end on the emulator (owner, 16 Dec: queue 1s7, 1t0, 1t9, 1u0, 1u8): a pretend station plays one of the library's songs, then
 // marked adverts, then another song. The phone must show each when it is HEARD, say "Ad break", cover it with a song of the library after the DJ's line, and come
 // back to the station. Started by run-android.ps1 -Driver radio-android.mjs, as dj-android.mjs; the FLACie Web it runs is .pub-dj (dotnet publish src/FLACie.Server).
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -28,9 +28,17 @@ async function waitOk(url, tries = 150) { for (let i = 0; i < tries; i++) { try 
 
 async function main() {
   // 1. the mock Jellyfin: 30 songs of 45 s, its shared profile naming the local FLACie Web
-  kids.push(spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '0.0.0.0', '--items', '30', '--wavsec', '45'], { stdio: 'ignore', windowsHide: true }));
+  // 1s7: one tune for every song (notes changing every quarter second, the same each run), so the station can play song A from partway through and
+  // FLACie Web can find where by its sound
+  const TUNE = (() => { const n = 8000 * 45, b = Buffer.alloc(n * 2); let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    let f = 440; for (let i = 0; i < n; i++) { if (i % 2000 === 0) f = 220 + Math.floor(rnd() * 24) * 40; b.writeInt16LE(Math.round(5000 * Math.sin(i * 2 * Math.PI * f / 8000)), i * 2); } return b; })();
+  const tuneWav = path.join(here, 'radio-tune.wav');
+  { const h = Buffer.alloc(44); h.write('RIFF', 0); h.writeUInt32LE(36 + TUNE.length, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22);
+    h.writeUInt32LE(8000, 24); h.writeUInt32LE(16000, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(TUNE.length, 40); fs.writeFileSync(tuneWav, Buffer.concat([h, TUNE])); }
+  kids.push(spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '0.0.0.0', '--items', '30', '--wavsec', '45', '--audio', tuneWav, '--audiofor', 'Song 4'], { stdio: 'ignore', windowsHide: true }));
   if (!await waitOk(`${MOCK}/System/Info/Public`)) throw new Error('mock did not start');
   await requireMock(MOCK);
+  await fetch(`${MOCK}/__lyrics?on=1`);   // 1s7: timed lyrics for every song (a line every 2.5 s from 0.5 s)
   const profile = { services: { flacieweb: { url: `http://10.0.2.2:${WEB}` } } };
   await fetch(`${MOCK}/DisplayPreferences/ipodplayer?userId=x&client=ipodplayer`, { method: 'POST', headers: { 'content-type': 'application/json', 'X-Emby-Token': 'mock-token' }, body: JSON.stringify({ CustomPrefs: { 'ipodplayer.profile': JSON.stringify(profile) }, Client: 'ipodplayer' }) });
 
@@ -50,23 +58,32 @@ async function main() {
   const RATE = 16000;   // bytes a second: 8 kHz, 16 bit, one channel
   // on a thread of its own: this test stands still for seconds while it reads the phone, and FLACie Web takes 2.6 s without sound from a station as
   // a frozen line and joins it again (owner, 17 Dec, 1z8), which here would start the next turn of the station
+  // the station's sound as MP3 at 128 kbps (16000 bytes a second), as a real one sends: a piece from its middle can still be decoded, so FLACie Web can
+  // place it in the song (1s7). Turn one: song A's tune from 10 s in while A is on air, then a beeping tone; later turns: the tone alone
+  const mp3Of = (secs, inA) => { const pcm = Buffer.alloc(8000 * 2 * secs);
+    for (let sec = 1; sec <= secs; sec++) { const o = (sec - 1) * 16000;
+      if (inA(sec)) { const at = ((10 + sec - 1) * 16000) % TUNE.length; TUNE.copy(pcm, o, at, Math.min(at + 16000, TUNE.length)); }
+      else for (let i = 0; i < 4000; i++) pcm.writeInt16LE(Math.round(4000 * Math.sin(i * 2 * Math.PI * 330 / 8000)), o + i * 2); }
+    return execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 's16le', '-ar', '8000', '-ac', '1', '-i', 'pipe:0', '-ar', '44100', '-ac', '1', '-b:a', '128k', '-write_xing', '0', '-f', 'mp3', 'pipe:1'], { input: pcm, maxBuffer: 64 << 20 }); };
+  const M1 = mp3Of(410, (sec) => sec <= 25), M2 = mp3Of(410, () => false);
+  log('station sound:', M1.length, 'bytes of MP3 for', 410, 's');
   const station = new Worker(`const http = require('node:http'); const { parentPort, workerData } = require('node:worker_threads');
-    const { STN, RATE, A, B, list } = workerData; let turns = 0;
+    const { STN, RATE, A, B, list } = workerData; const M1 = Buffer.from(workerData.M1), M2 = Buffer.from(workerData.M2); let turns = 0;
     http.createServer((req, res) => {
     if (!req.url.startsWith('/live')) { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(list)); }
     const turn = ++turns; parentPort.postMessage({ at: Date.now(), turn, by: req.headers['user-agent'] ?? '?', range: req.headers['range'] ?? '' });
-    res.writeHead(200, { 'content-type': 'audio/wav', 'icy-metaint': String(RATE), 'icy-br': '128' });
-    const h = Buffer.alloc(44); h.write('RIFF', 0); h.writeUInt32LE(0x7ffffff0, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(8000, 24); h.writeUInt32LE(RATE, 28);
-    h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(0x7fffffd0, 40);
+    res.writeHead(200, { 'content-type': 'audio/mpeg', 'icy-metaint': String(RATE), 'icy-br': '128' });
+    const h = Buffer.alloc(0), unusedWav = Buffer.alloc(44); unusedWav.write('RIFF', 0); unusedWav.writeUInt32LE(0x7ffffff0, 4); unusedWav.write('WAVEfmt ', 8); unusedWav.writeUInt32LE(16, 16); unusedWav.writeUInt16LE(1, 20); unusedWav.writeUInt16LE(1, 22); unusedWav.writeUInt32LE(8000, 24); unusedWav.writeUInt32LE(RATE, 28);
+    unusedWav.writeUInt16LE(2, 32); unusedWav.writeUInt16LE(16, 34); unusedWav.write('data', 36); unusedWav.writeUInt32LE(0x7fffffd0, 40);
     let sec = 0, pending = h;
     const said = () => turn === 1 && sec <= 25 ? \`StreamTitle='\${A.artist} - \${A.title}';\` : turn === 1 && sec <= 45 ? "StreamTitle='';adw_ad='true';" : \`StreamTitle='\${B.artist} - \${B.title}';\`;
-    const one = () => { sec++; const tone = Buffer.alloc(RATE); for (let i = 0; i < RATE / 2; i++) tone.writeInt16LE(Math.round(4000 * Math.sin(i * 2 * Math.PI * 330 / 8000)), i * 2);
+    const one = () => { sec++; const src = turn === 1 ? M1 : M2, tone = Buffer.alloc(RATE); src.copy(tone, 0, Math.min((sec - 1) * RATE, src.length), Math.min(sec * RATE, src.length));
       pending = Buffer.concat([pending, tone]);
       while (pending.length >= RATE) { res.write(pending.subarray(0, RATE)); const t = Buffer.from(said()), n = Math.ceil(t.length / 16), m = Buffer.alloc(1 + n * 16); m[0] = n; t.copy(m, 1); res.write(m); pending = pending.subarray(RATE); } };
     for (let i = 0; i < 8; i++) one();
     const from = Date.now();   // by the clock: this process stands still while it reads the phone's screen
     const t = setInterval(() => { if (res.destroyed || sec > 400) { clearInterval(t); return res.end(); } while (sec < 8 + (Date.now() - from) / 1000) one(); }, 250); req.on('close', () => clearInterval(t));
-    }).listen(STN, '127.0.0.1', () => parentPort.postMessage({ ready: true }));`, { eval: true, workerData: { STN, RATE, A, B, list } });
+    }).listen(STN, '127.0.0.1', () => parentPort.postMessage({ ready: true }));`, { eval: true, workerData: { STN, RATE, A, B, list, M1, M2 } });
   await new Promise((ok, no) => { station.on('message', (m) => { if (m.ready) return ok(); tunes.push(m.at); log('tuned in, time', m.turn, 'by', m.by, m.range); }); station.on('error', no); });
   kids.push({ kill: () => station.terminate() });
 
@@ -102,6 +119,9 @@ async function main() {
   await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Jellyfin server') && !has(n, 'Signing in'), 60000, 1500);
   const step = (n) => { try { shot(path.join(here, `radio-shot-${n}.png`)); } catch { } log('screen', n + ':', (dump() ?? []).map(label).filter(Boolean).slice(0, 25).join(' | ')); };
   step('signed-in');
+  // 1s7: FLACie Web fingerprints the library a couple of minutes after it starts; the station's sound can only be placed in a song after that
+  { const t0 = Date.now(); while (Date.now() - t0 < 300_000 && !/Fingerprinting: \d+ of \d+ songs ready/.test(webLog.join(''))) await sleep(3000);
+    log('fingerprints:', (/Fingerprinting: \d+ of \d+ songs ready/.exec(webLog.join('')) ?? ['not ready after 5 min'])[0]); }
   await sleep(15000);   // the library, the account sync (FLACie Web's address) and the DJ settings
   // Search finds the station; a tap plays it
   const nav = (dump() ?? []).find((x) => label(x).toLowerCase() === 'search' && x.cy >= 1900); if (nav) tapNode(nav); await sleep(2000);
@@ -116,13 +136,18 @@ async function main() {
   const opened = () => { const mini = (dump() ?? []).filter((n) => label(n) === A.title && n.cy > 1800).pop(); if (mini) { tapNode(mini); return true; } return false; };
   let np = false;
   let adUi = null;
+  let lyricsSeen = null;
   while (Date.now() - t0 < 150000) {
     const d = mediaSession().description ?? ''; const at = tunes[0] ? (Date.now() - tunes[0]) / 1000 : 0;
     if (d && seen[seen.length - 1]?.d !== d) { seen.push({ at, d }); log(at.toFixed(1), d);
       if (np) { await sleep(700); const k = 'np-' + seen.length; if (!shots.has(k)) { shots.add(k); step(k); }
         // 1y2 (owner, 17 Dec: "…"): during the adverts Now Playing says Ad break inside the cover, no box under it
-        if (/^Ad break/.test(d) && !adUi) adUi = (dump() ?? []).map((n) => ({ t: label(n), cy: n.cy, cx: n.cx, b: n.bounds })).filter((n) => n.t); } }
-    if (!np && d.startsWith(A.title + ',')) { np = opened(); if (np) { await sleep(1500); step('np-song'); } }
+        // (the phone may already be playing one of your songs over the break, so the screen is read, not only the name the player gives)
+        if (!adUi) for (let i = 0; i < (/^Ad break/.test(d) ? 6 : 1) && !adUi; i++) { const ui = (dump() ?? []).map((n) => ({ t: label(n), cy: n.cy, cx: n.cx, b: n.bounds })).filter((n) => n.t); if (ui.some((n) => n.t === 'Ad break') && ui.some((n) => /^\d+:\d\d \/ \d+:\d\d$/.test(n.t))) adUi = ui; else if (i < 5) await sleep(500); } } }
+    if (!np && d.startsWith(A.title + ',')) { np = opened(); if (np) { await sleep(1500); step('np-song');
+      // 1s7: the station is 10 s into song A plus however long it has been on: its lyrics open on that line, not the first
+      const ly = (dump() ?? []).find((n) => label(n) === 'Lyrics'); if (ly) { tapNode(ly); await sleep(7000); lyricsSeen = { at: (Date.now() - tunes[0]) / 1000, ui: (dump() ?? []).map((n) => ({ t: label(n), cy: n.cy, sel: n.selected, desc: n.desc })).filter((n) => n.t) }; step('np-lyrics');
+        const again = (dump() ?? []).find((n) => label(n) === 'Lyrics'); if (again) tapNode(again); await sleep(800); } } }
     if (d.startsWith(B.title + ',') && /LAB DANCE/.test(d)) break;
     await sleep(500);
   }
@@ -139,6 +164,13 @@ async function main() {
   voice.close(); stopAll();
   const checks = []; const check = (name, pass, detail = '') => { checks.push(!!pass); log(`${pass ? 'PASS' : 'FAIL'} ${name}${detail ? ` (${detail})` : ''}`); };
   const when = (f) => seen.find(f)?.at ?? -1;
+  console.log('lyricsSeen: ' + JSON.stringify(lyricsSeen));
+  { const words = ['Under the city lights we run', 'Every heartbeat calling out your name', 'Hold on hold on we are almost home', 'Turn it up and let the night begin', 'Nothing ever felt as good as this',
+      'Sing it loud and never let it go', 'We were young and we were burning bright', 'Every word you said is in my head', 'Dancing slow beneath the neon sky', 'This is where the story starts again'];
+    const shown = (lyricsSeen?.ui ?? []).filter((n) => words.includes(n.t)).sort((a, b) => a.cy - b.cy).map((n) => words.indexOf(n.t));
+    // the station plays song A from 10 s in, so ~20 s after tuning in it is ~30 s into the song: the last lines (a line every 2.5 s from 0.5 s), not the first
+    check('1s7: joining a station mid-song, its lyrics open where the song is (found by its sound), not at the first line', shown.length > 0 && shown[0] >= 5,
+      `lines shown ${JSON.stringify(shown)} at ${lyricsSeen?.at?.toFixed(1)} s; ${(webLog.join('').match(/Radio: lyrics lined up by sound[^\r\n]*/) ?? ['no sound match'])[0]}`); }
   const ad = when((x) => /^Ad break/.test(x.d)), song = when((x) => x.d.startsWith(A.title + ',') && x.d.includes('Lab') || x.d.startsWith(A.title + ',') && /LAB DANCE/.test(x.d));
   const iAd = seen.findIndex((x) => /^Ad break/.test(x.d)); const after = iAd >= 0 ? seen.slice(iAd + 1) : [];
   check('the song on air is shown', song >= 0, String(song));
@@ -166,7 +198,7 @@ print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, pa
   check('the player stays behind the sheet (no black page)', behind);
   check('Info on radio has the song\'s own rows and the station', info.some((t) => /^album$/i.test(t)) && info.some((t) => /^artist$/i.test(t)) && info.some((t) => /^station$/i.test(t)), info.slice(0, 30).join(' | '));
   // who asked FLACie Web for the station's sound, and why each listen ended (the reconnects, 2c9)
-  for (const l of webLog.join('').split(/\r?\n/)) if (/Radio: |\/api\/radio\/[^ ]*(stream|live|play)/i.test(l)) log('web:', l.trim().slice(0, 260));
+  for (const l of webLog.join('').split(/\r?\n/)) if (/Radio: |Recognise: |Fingerprinting|\/api\/radio\/[^ ]*(stream|live|play)/i.test(l)) log('web:', l.trim().slice(0, 260));
   const failed = checks.filter((c) => !c).length; console.log(`radio: ${checks.length - failed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 }

@@ -73,10 +73,15 @@ const sources = (x) => ({ ...strip(x), MediaSources: [{ Container: x._kind[1], P
 const strip = (x) => { const { _kind, _nopic, ...r } = x; return r; };
 
 // --audio FILE streams a real song for every item (so the player's loudness frame and live graphs have music to show); without it, a short silent WAV
-const wav = arg('audio', '') ? fs.readFileSync(arg('audio', '')) : (() => {
+// --audiofor "Song 4": only that song plays the --audio file, every other one the plain tone (1s7: a station playing it can be told apart by its sound)
+const audioFor = arg('audiofor', '');
+const wavAll = arg('audio', '') && !audioFor ? fs.readFileSync(arg('audio', '')) : (() => {
   const rate = 8000, n = rate * Number(arg('wavsec', 3)), b = Buffer.alloc(44 + n * 2);
   b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
   b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40);
+  // with --audiofor the other songs get a tune too (other notes from the one given), so the server's fingerprints have something in every song
+  if (audioFor) { let seed = 99, f = 300; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    for (let i = 0; i < n; i++) { if (i % 2000 === 0) f = 250 + Math.floor(rnd() * 24) * 37; b.writeInt16LE(Math.round(5000 * Math.sin(i * 2 * Math.PI * f / rate)), 44 + i * 2); } }
   return b;
 })();
 // a picture Android's decoder accepts (a 1x1 PNG, sent for every size and format: clients only sniff it); the earlier hand-made 1x1 JPEG did not decode, which a cover test would show as "no cover"
@@ -217,12 +222,13 @@ http.createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': 'audio/ogg' }); ff.stdout.pipe(res); req.on('close', () => ff.kill()); return;
   }
   if (/^\/Audio\/[^/]+\/stream/.test(p)) {
+    const wav = audioFor && songs.find((x) => x.Id === p.split('/')[2])?.Name === audioFor ? (globalThis.ownWav ??= fs.readFileSync(arg('audio', ''))) : wavAll;
     const r = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
     const from = r && r[1] !== '' ? +r[1] : 0, to = r && r[2] !== '' ? Math.min(+r[2], wav.length - 1) : wav.length - 1;
     stats.streamsOpened++;
     if (cfg.first > 0) await sleep(cfg.first);
     if (res.destroyed) return;
-    res.writeHead(r ? 206 : 200, { 'content-type': arg('audio', '') ? 'audio/flac' : 'audio/wav', 'accept-ranges': 'bytes', 'content-length': to - from + 1, ...(r ? { 'content-range': `bytes ${from}-${to}/${wav.length}` } : {}) });
+    res.writeHead(r ? 206 : 200, { 'content-type': arg('audio', '') && !audioFor ? 'audio/flac' : 'audio/wav', 'accept-ranges': 'bytes', 'content-length': to - from + 1, ...(r ? { 'content-range': `bytes ${from}-${to}/${wav.length}` } : {}) });
     const body = wav.subarray(from, to + 1);
     if (!cfg.streamms || body.length < 8) return res.end(body);
     // sent over streamms in 8 pieces: a client that gives up before the end shows as an aborted stream

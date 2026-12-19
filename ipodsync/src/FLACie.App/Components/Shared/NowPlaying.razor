@@ -687,6 +687,8 @@
                 <a role="menuitem" href="/artist/@Uri.EscapeDataString(t.AlbumArtist.Length > 0 ? t.AlbumArtist : t.Artist)" @onclick="() => GoArtist(t)" @onclick:preventDefault="true"><Icon Name="artists" Size="20" />Go to artist <small class="menu-val">@(t.AlbumArtist.Length > 0 ? t.AlbumArtist : t.Artist)</small></a>
                 @if (t.Album.Length > 0) { <a role="menuitem" href="/album/@Uri.EscapeDataString(t.AlbumKey)" @onclick="() => GoAlbum(t)" @onclick:preventDefault="true"><Icon Name="albums" Size="20" />Go to album <small class="menu-val">@t.Album</small></a> }
                 <button role="menuitem" @onclick='async () => { CloseMore(); await Sharing.ShareAsync(Session, "song", t.Title, [t]); }'><Icon Name="share" Size="20" />Share</button>
+                @* with Share: on a jam or a live station, invite people to it (2h0: "invite people to live radios and jams etc through more share intive") *@
+                @if (FLACie.Core.OnNow.Of(Session.Id, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()) is { } onNow) { <a role="menuitem" href="/together?invite=true" @onclick="CloseMore"><Icon Name="artists" Size="20" />Invite to @onNow.Name</a> }
                 <a role="menuitem" href="/stream?p=@Uri.EscapeDataString(t.Path)" download="@FileName(t)" @onclick="CloseMore"><Icon Name="download" Size="20" />Download</a>
                 <button role="menuitem" class="has-sub" aria-expanded="@(nopeOpen ? "true" : "false")" @onclick="() => Sub(ref nopeOpen)"><Icon Name="x" Size="20" />Not for me… <span aria-hidden="true" class="chev">›</span></button>
                 @if (nopeOpen)

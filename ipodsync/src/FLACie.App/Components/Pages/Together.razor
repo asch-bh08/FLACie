@@ -1,0 +1,96 @@
+@page "/together"
+@attribute [Authorize]
+@inherits UserComponent
+@implements IDisposable
+@using FLACie.Core
+<PageTitle>Together · FLACie</PageTitle>
+@* Together (owner, 18 Dec, 2h0: "B do a together page and make it avaibe to invite people to live radios and jams etc through more share intive";
+   mockup 2g4 option B): listening with other people in one place, under Library. The invites waiting for you (Join, or put one away), what you are on
+   now with Invite, and the ways to start: a jam, or a live station. "Not now" on the drop-in notice leaves an invite waiting here. *@
+<div class="tg-page">
+<Frame Title="Together" />
+
+<section class="lib-section" aria-label="Invites">
+    <h2 class="k-section">Invites <i>for you</i></h2>
+    @if (invites.Count == 0)
+    {
+        <p class="lib-empty-line">No invites right now. When someone invites you to a jam or a live station, it waits here.</p>
+    }
+    else
+    {
+        <div class="tg-list">
+            @foreach (var (i, n) in invites.Select((x, n) => (x, n)))
+            {
+                <div class="tg-inv k-card" style="--i:@n" data-testid="together-invite">
+                    <span class="avatar" aria-hidden="true">@(i.FromName.Length > 0 ? i.FromName[..1].ToUpperInvariant() : "?")</span>
+                    <span class="tg-tx"><b>@i.Name</b><small>@i.FromName · @(i.Kind == "jam" ? "Jam" : "Live station") · @Ago(i.At)</small></span>
+                    <button type="button" class="k-btn primary" @onclick="() => Join(i)" aria-label="@($"Join {i.Name}")">Join</button>
+                    <button type="button" class="icon-btn" @onclick="() => PutAway(i)" aria-label="@($"Put away the invite to {i.Name}")" title="Put away"><Icon Name="x" Size="18" /></button>
+                </div>
+            }
+        </div>
+    }
+</section>
+
+@if (on is { } spot)
+{
+    <section class="lib-section" aria-label="On now">
+        <h2 class="k-section">On <i>now</i></h2>
+        <div class="tg-inv k-card">
+            <span class="lib-glyph" aria-hidden="true"><Icon Name="@(spot.Kind == "jam" ? "jam" : "radio")" Size="22" /></span>
+            <span class="tg-tx"><b>@spot.Name</b><small>@(spot.Kind == "jam" ? "Your jam" : "Live station")</small></span>
+            <InviteButton Kind="@spot.Kind" What="@spot.What" Name="@spot.Name" Primary="true" StartOpen="@invite" />
+        </div>
+    </section>
+}
+
+<section class="lib-section" aria-label="Start">
+    <h2 class="k-section">Listen <i>together</i></h2>
+    <div class="lib-tiles">
+        <a class="lib-tile k-card" href="/jam"><span class="lib-glyph"><Icon Name="jam" Size="22" /></span><span class="lib-tile-text"><b>Start a jam</b><small>Everyone in it hears the same songs</small></span></a>
+        <a class="lib-tile k-card" href="/stations"><span class="lib-glyph"><Icon Name="radio" Size="22" /></span><span class="lib-tile-text"><b>Live stations</b><small>Tune in with others, or start your own</small></span></a>
+    </div>
+</section>
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "invite")] public bool invite { get; set; }
+    IReadOnlyList<Invite> invites = [];
+    OnNow.Spot? on;
+    static long Now() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+    static string Ago(long at)
+    {
+        var m = (int)((Now() - at) / 60_000);
+        return m < 1 ? "just now" : m < 60 ? $"{m} min ago" : $"{m / 60} h ago";
+    }
+
+    void Look()
+    {
+        if (Session is null) return;
+        invites = InviteBook.Shared.For(Session.Id, Now());
+        on = OnNow.Of(Session.Id, Now());
+        InvokeAsync(StateHasChanged);
+    }
+    void Arrived(string to) { if (Session is not null && to == Session.Id) Look(); }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await base.OnInitializedAsync();
+        InviteBook.Shared.Sent += Arrived;
+        Look();
+        // seen here: they stop dropping in as notices
+        foreach (var i in invites) InviteBook.Shared.Seen(Session.Id, i.Id);
+    }
+    public override void Dispose() { InviteBook.Shared.Sent -= Arrived; base.Dispose(); }
+
+    void PutAway(Invite i) { InviteBook.Shared.Dismiss(Session.Id, i.Id); Look(); }
+
+    async Task Join(Invite i)
+    {
+        InviteBook.Shared.Dismiss(Session.Id, i.Id);
+        if (i.Kind == "station") { await StationPlayer.For(Player).JoinAsync(Session, i.What); Player.RequestFullScreen(); }
+        else if (Live is { } l) { await l.Jam.JoinAsync(new JamGroup(i.What, i.Name, [])); Nav.NavigateTo("/jam"); }
+        Look();
+    }
+}

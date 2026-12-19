@@ -1475,3 +1475,14 @@ main.content { min-width: 0; }
 .djh-spot-label.on { opacity: 1; transform: none; }
 .djh-spot-label.free { left: 50% !important; top: 40% !important; transform: translateX(-50%); }
 @media (prefers-reduced-motion: reduce) { .djh-spot, .djh-spot-label, .djh-card, .djh-line { transition: none; animation: none; } }
+
+/* Together (2h0, pick B): the invites waiting, each a card that rises in, and the red dot on Library's tile while one waits */
+.tg-list { display: grid; gap: 10px; }
+.tg-inv { display: flex; align-items: center; gap: 12px; padding: 12px 14px; animation: djh-in .4s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 60ms); }
+.tg-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.tg-tx small { color: var(--muted, #aaa); }
+.lib-glyph { position: relative; }
+.tg-dot { position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; border-radius: 50%; background: #ff3b4e; box-shadow: 0 0 0 2px var(--bg, #000); animation: tg-pulse 1.8s ease-in-out infinite; }
+@keyframes tg-pulse { 50% { transform: scale(1.25); } }
+@media (prefers-reduced-motion: reduce) { .tg-inv, .tg-dot { animation: none; } }
+.tg-page .lib-section + .lib-section { margin-top: 18px; }

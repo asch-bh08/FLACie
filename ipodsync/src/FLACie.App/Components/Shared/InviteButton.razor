@@ -30,6 +30,9 @@
     /// <summary>Unrolls up from the button (in Now Playing, where the controls are below it).</summary>
     [Parameter] public bool Up { get; set; }
     [Parameter] public Func<Task>? Link { get; set; }
+    /// <summary>Opens with its list of people showing (Together, reached from More > Invite).</summary>
+    [Parameter] public bool StartOpen { get; set; }
+    protected override async Task OnInitializedAsync() { await base.OnInitializedAsync(); if (StartOpen && !open) Toggle(); }
     bool open; IReadOnlyList<Person> people = []; readonly HashSet<string> sent = [];
     void Toggle() { open = !open; if (open) { people = People.Of(Session); sent.Clear(); } }
     void Send(Person p)

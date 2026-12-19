@@ -13,11 +13,12 @@
 }
 @code {
     Invite? shown;
-    void Look() { shown = Session is null ? null : InviteBook.Shared.For(Session.Id, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()).FirstOrDefault(); InvokeAsync(StateHasChanged); }
+    void Look() { shown = Session is null ? null : InviteBook.Shared.Notice(Session.Id, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()); InvokeAsync(StateHasChanged); }
     void Arrived(string to) { if (Session is not null && to == Session.Id) Look(); }
     protected override async Task OnInitializedAsync() { await base.OnInitializedAsync(); InviteBook.Shared.Sent += Arrived; Look(); }
     public override void Dispose() { InviteBook.Shared.Sent -= Arrived; base.Dispose(); }
-    void NotNow() { if (shown is { } i) InviteBook.Shared.Dismiss(Session.Id, i.Id); Look(); }
+    // it stays waiting on Together (2h0); only the notice goes
+    void NotNow() { if (shown is { } i) InviteBook.Shared.Seen(Session.Id, i.Id); Look(); }
     async Task Join()
     {
         if (shown is not { } i) return;

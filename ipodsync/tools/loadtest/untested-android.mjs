@@ -1,0 +1,67 @@
+// The 2h7 phone column (19 Dec): phone checks for items built earlier that no phone test looked at yet. Each says the queue id it proves.
+//   1o2 the song menu's four top tiles are one size ("And the add to playist button is slightly bigger?")
+//   1u1 search: the Top result comes first ("A Top result first but make it pick picsutes aswell")
+//   1o5 no "Downloading N songs ... See" bar over the player ("remove the downaladung X songs now and see bar")
+// Started by phone-all.sh (group "untested"), as look-android.mjs. Prints PASS/FAIL lines and a total; shots in --shots.
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { requireEmulator, sh, sleep, setAdb, label, tapNode, tapAt, typeText, key, waitUi, shot } from './adbui.mjs';
+import { requireMock } from './require-mock.mjs';
+import { signIn, dumpSure, tapNav, dismissGuide } from './signin-android.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
+const PORT = Number(arg('port', 8296)), SHOTS = arg('shots', 'C:/wt/android-shots/untested');
+setAdb(arg('adb', ''));
+fs.mkdirSync(SHOTS, { recursive: true });
+const MOCK = `http://127.0.0.1:${PORT}`, DEVICE_MOCK = `http://10.0.2.2:${PORT}`;
+const mock = spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200', '--played', '30'], { stdio: 'ignore', windowsHide: true });
+process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
+for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
+await fetch(`${MOCK}/__profile?name=fast`); await fetch(`${MOCK}/__reset`);
+
+const results = [];
+const check = (name, ok, info = '') => { results.push([name, ok]); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? '  (' + info + ')' : ''}`); };
+const done = () => { const f = results.filter((r) => !r[1]).length; console.log(`untested: ${results.length - f} passed, ${f} failed`); process.exit(f ? 1 : 0); };
+const S = (n) => path.join(SHOTS, n + '.png');
+
+requireEmulator(); await requireMock(MOCK);
+check('signed in', await signIn(DEVICE_MOCK));
+await dismissGuide();
+
+// 1u1: a search for an artist puts the Top result first, with its picture
+tapNav('Search'); await sleep(2000);
+let u = await waitUi((n) => n.some((x) => /^Songs, albums/.test(label(x)) || /EditText/.test(x.cls)), 10000, 800);
+const box = (u ?? []).find((x) => /^Songs, albums/.test(label(x))) ?? (u ?? []).find((x) => /EditText/.test(x.cls) && x.cy < 800);
+if (box) tapAt(box.cx, box.cy); await sleep(800);
+typeText('artist 001'); await sleep(800); key('KEYCODE_BACK');
+u = await waitUi((n) => n.some((x) => label(x) === 'Top result'), 20000, 1000);
+shot(S('1-search'));
+{ const all = (u ?? []).filter((x) => x.cy > 300); const top = all.find((x) => label(x) === 'Top result');
+  const headers = all.filter((x) => /^(Top result|Songs|Albums|Artists|Playlists|Popular|Singles)/.test(label(x)) && x.w < 700).sort((a, b) => a.cy - b.cy);
+  check('1u1: the Top result is the first section', !!top && headers[0] === top, headers.map((x) => label(x) + '@' + x.cy).join(' | ')); }
+key('KEYCODE_BACK'); await sleep(800);
+
+// 1o2: a song's menu, its four top tiles the same size
+tapNav('Library'); await sleep(2000);
+u = await dumpSure(); const songs = u.find((x) => label(x) === 'Songs' && x.cy > 300 && x.cy < 1900);
+if (songs) { tapNode(songs); await sleep(2500); }
+u = await dumpSure();
+const more = u.find((x) => /^More/.test(x.desc || '') && x.cy > 700 && x.cy < 1800);
+if (more) { tapNode(more); await sleep(2500); }
+u = await dumpSure(); shot(S('2-song-menu'));
+{ const tiles = ['Play next', 'Add to queue', 'Like', 'Add to playlist'].map((n) => u.filter((x) => label(x) === n || label(x).startsWith(n + ',')).sort((a, b) => b.w * b.h - a.w * a.h)[0]);
+  const sizes = tiles.map((t) => t ? `${t.w}x${t.h}` : 'missing');
+  const ok = tiles.every(Boolean) && tiles.every((t) => Math.abs(t.w - tiles[0].w) <= 4 && Math.abs(t.h - tiles[0].h) <= 4);
+  check('1o2: the four top tiles are one size', ok, sizes.join(' ')); }
+key('KEYCODE_BACK'); await sleep(1200);
+
+// 1o5: with songs playing, no Downloading bar over the player, on Home and in Library
+u = await dumpSure(); const row = u.find((x) => /^More/.test(x.desc || '') && x.cy > 700 && x.cy < 1800);
+if (row) { tapAt(300, row.cy); await sleep(3000); }
+const noBar = [];
+for (const tab of ['Home', 'Library']) { tapNav(tab); await sleep(2500); noBar.push(!(await dumpSure()).some((x) => /^Downloading \d+ song|See downloads/.test(label(x)))); shot(S('3-' + tab.toLowerCase())); }
+check('1o5: no Downloading bar over the player', noBar.every(Boolean));
+done();

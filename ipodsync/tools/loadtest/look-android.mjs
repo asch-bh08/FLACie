@@ -10,7 +10,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requireEmulator, sh, sleep, setAdb, label, tapNode, shot } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, label, tapNode, shot, key } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
 import { PKG, launch, seedProfile, signIn, dumpSure, tapNav, dismissGuide } from './signin-android.mjs';
 
@@ -98,5 +98,15 @@ if (tabs.every(Boolean)) check('Lyrics first, Up next last, as on the web', tabs
 check('no word tabs in the panel', !h.some((x) => /^(Up next|Visuals)$/.test(x.text || '') && x.cy < 700));
 if (tabs[3]) { tapNode(tabs[3]); await sleep(2500); }
 shot(S('9-unfolded-np-upnext'));
+// 1p8 (owner, 15 Dec: "make the selectrion you was on in palying save expect for on mlbile (not unfoled or tabvlet)"): unfolded, Now Playing opens
+// again on the page it was left on: Info picked, closed, opened again, Info is there
+if (tabs[2]) {
+  tapNode(tabs[2]); await sleep(2500); const before = (await dumpSure()).some((x) => /^title$/i.test(label(x)));
+  key('KEYCODE_BACK'); await sleep(2500); sh('cmd statusbar collapse'); await sleep(600);
+  h = await dumpSure(); const again = h.find((x) => /Open Now Playing|Now Playing/i.test(x.desc || '') && x.cy > 1500);
+  if (again) { tapNode(again); await sleep(4000); }
+  h = await dumpSure(); shot(S('9b-unfolded-np-again'));
+  check('1p8: unfolded, Now Playing opens again on Info', before && h.some((x) => /^title$/i.test(label(x))), `before ${before}, again ${!!again}`);
+} else check('1p8: unfolded, Now Playing opens again on Info', false, 'no Info slot');
 sh('wm size reset'); sh('wm density reset');
 done();

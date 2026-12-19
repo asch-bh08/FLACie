@@ -68,7 +68,7 @@ async function main() {
   const M1 = mp3Of(410, (sec) => sec <= 25), M2 = mp3Of(410, () => false);
   log('station sound:', M1.length, 'bytes of MP3 for', 410, 's');
   const station = new Worker(`const http = require('node:http'); const { parentPort, workerData } = require('node:worker_threads');
-    const { STN, RATE, A, B, list } = workerData; const M1 = Buffer.from(workerData.M1), M2 = Buffer.from(workerData.M2); let turns = 0;
+    const { STN, RATE, A, B, list } = workerData; let firstAt = 0; const M1 = Buffer.from(workerData.M1), M2 = Buffer.from(workerData.M2); let turns = 0;
     http.createServer((req, res) => {
     if (!req.url.startsWith('/live')) { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(list)); }
     const turn = ++turns; parentPort.postMessage({ at: Date.now(), turn, by: req.headers['user-agent'] ?? '?', range: req.headers['range'] ?? '' });
@@ -76,7 +76,10 @@ async function main() {
     const h = Buffer.alloc(0), unusedWav = Buffer.alloc(44); unusedWav.write('RIFF', 0); unusedWav.writeUInt32LE(0x7ffffff0, 4); unusedWav.write('WAVEfmt ', 8); unusedWav.writeUInt32LE(16, 16); unusedWav.writeUInt16LE(1, 20); unusedWav.writeUInt16LE(1, 22); unusedWav.writeUInt32LE(8000, 24); unusedWav.writeUInt32LE(RATE, 28);
     unusedWav.writeUInt16LE(2, 32); unusedWav.writeUInt16LE(16, 34); unusedWav.write('data', 36); unusedWav.writeUInt32LE(0x7fffffd0, 40);
     let sec = 0, pending = h;
-    const said = () => turn === 1 && sec <= 25 ? \`StreamTitle='\${A.artist} - \${A.title}';\` : turn === 1 && sec <= 45 ? "StreamTitle='';adw_ad='true';" : \`StreamTitle='\${B.artist} - \${B.title}';\`;
+    if (turn === 1) firstAt = Date.now();
+    // where the station is by the clock (a listener who comes back mid-break joins the break, as on a real station): the first one's seconds
+    const at = () => turn === 1 ? sec : 8 + Math.floor((Date.now() - firstAt) / 1000);
+    const said = () => at() <= 25 ? \`StreamTitle='\${A.artist} - \${A.title}';\` : at() <= 60 ? "StreamTitle='';adw_ad='true';" : \`StreamTitle='\${B.artist} - \${B.title}';\`;
     const one = () => { sec++; const src = turn === 1 ? M1 : M2, tone = Buffer.alloc(RATE); src.copy(tone, 0, Math.min((sec - 1) * RATE, src.length), Math.min(sec * RATE, src.length));
       pending = Buffer.concat([pending, tone]);
       while (pending.length >= RATE) { res.write(pending.subarray(0, RATE)); const t = Buffer.from(said()), n = Math.ceil(t.length / 16), m = Buffer.alloc(1 + n * 16); m[0] = n; t.copy(m, 1); res.write(m); pending = pending.subarray(RATE); } };
@@ -137,13 +140,18 @@ async function main() {
   let np = false;
   let adUi = null;
   let lyricsSeen = null;
+  let backUi = null;
   while (Date.now() - t0 < 150000) {
     const d = mediaSession().description ?? ''; const at = tunes[0] ? (Date.now() - tunes[0]) / 1000 : 0;
     if (d && seen[seen.length - 1]?.d !== d) { seen.push({ at, d }); log(at.toFixed(1), d);
       if (np) { await sleep(700); const k = 'np-' + seen.length; if (!shots.has(k)) { shots.add(k); step(k); }
         // 1y2 (owner, 17 Dec: "…"): during the adverts Now Playing says Ad break inside the cover, no box under it
         // (the phone may already be playing one of your songs over the break, so the screen is read, not only the name the player gives)
-        if (!adUi) for (let i = 0; i < (/^Ad break/.test(d) ? 6 : 1) && !adUi; i++) { const ui = (dump() ?? []).map((n) => ({ t: label(n), cy: n.cy, cx: n.cx, b: n.bounds })).filter((n) => n.t); if (ui.some((n) => n.t === 'Ad break') && ui.some((n) => /^\d+:\d\d \/ \d+:\d\d$/.test(n.t))) adUi = ui; else if (i < 5) await sleep(500); } } }
+        if (!adUi) for (let i = 0; i < (/^Ad break/.test(d) ? 6 : 1) && !adUi; i++) { const ui = (dump() ?? []).map((n) => ({ t: label(n), cy: n.cy, cx: n.cx, b: n.bounds })).filter((n) => n.t); if (ui.some((n) => n.t === 'Ad break') && ui.some((n) => /^\d+:\d\d \/ \d+:\d\d$/.test(n.t))) { adUi = ui;
+          // 2a3 (owner, 17 Dec): going back to the station while its adverts are still on says Ad break and gives the song back
+          const back = (dump() ?? []).find((n) => label(n) === 'Back'); if (back) { tapNode(back); await sleep(3000);
+            const st = (dump() ?? []).map((n) => label(n)).filter(Boolean); backUi = { station: st, desc: mediaSession().description ?? '' };
+            const again = (dump() ?? []).find((n) => /^(Song|Back to the song|Play the song)/.test(label(n)) || /^Song \d+$/.test(label(n))); if (again) { tapNode(again); for (let i = 0; i < 24 && /^Ad break|LAB DANCE/.test(mediaSession().description ?? ''); i++) await sleep(500); backUi.after = mediaSession().description ?? ''; backUi.ui = (dump() ?? []).map((n) => label(n)).filter(Boolean).slice(0, 14); } } } else if (i < 5) await sleep(500); } } }
     if (!np && d.startsWith(A.title + ',')) { np = opened(); if (np) { await sleep(1500); step('np-song');
       // 1s7: the station is 10 s into song A plus however long it has been on: its lyrics open on that line, not the first
       const ly = (dump() ?? []).find((n) => label(n) === 'Lyrics'); if (ly) { tapNode(ly); await sleep(7000); lyricsSeen = { at: (Date.now() - tunes[0]) / 1000, ui: (dump() ?? []).map((n) => ({ t: label(n), cy: n.cy, sel: n.selected, desc: n.desc })).filter((n) => n.t) }; step('np-lyrics');
@@ -178,6 +186,9 @@ async function main() {
   check('the DJ says so over the adverts', diag.some((l) => /ad break on/.test(l)) && diag.some((l) => /DJ's voice is playing/.test(l)));
   { const ab = (adUi ?? []).find((n) => /^Ad break$/.test(n.t)), time = (adUi ?? []).find((n) => /^\d+:\d\d \/ \d+:\d\d$/.test(n.t));
     check('1y2: during the adverts Now Playing says Ad break inside the cover, nothing under it', !!ab && !!time && ab.cy > 300 && ab.cy < time.cy, ab && time ? `Ad break at ${ab.cy}, time line at ${time.cy}` : 'not seen'); }
+  log('2a3:', JSON.stringify(backUi)?.slice(0, 900));
+  check('2a3: going back during the adverts says Ad break and gives the song back', !!backUi && /LAB DANCE/.test(backUi.desc) && backUi.station.includes('Ad break') && /^Song \d+/.test(backUi.after ?? ''),
+    backUi ? `station: ${backUi.desc.slice(0, 60)}; song again: ${(backUi.after ?? 'no button').slice(0, 40)}` : 'not reached');
   check('one of your songs covers it', after.length > 0 && !/LAB DANCE|Ad break/.test(after[0].d), after[0]?.d ?? 'nothing');
   check('the station comes back', after.some((x) => x.d.startsWith(B.title + ',') && /LAB DANCE/.test(x.d)), after.map((x) => x.d).join(' | '));
   // 1h3 (owner, 14 Dec: "…"): the song on air wears its own cover (the mock's songs have red covers; a station with no song shows its

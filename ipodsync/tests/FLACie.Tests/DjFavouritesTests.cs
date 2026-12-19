@@ -50,6 +50,9 @@ public class DjFavouritesTests
     [InlineData("play my fav prodiy songs")]
     [InlineData("play my favourite songs by the prodigy")]
     [InlineData("play my faves by prodgy")]
+    [InlineData("play my favourite songs by the procguy")]
+    [InlineData("play my favorite prodigy songs")]
+    [InlineData("my liked songs by prodigy")]
     public async Task Liked_songs_of_an_artist_come_first_and_the_dj_says_so(string said)
     {
         var (u, p) = Library();

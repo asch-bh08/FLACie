@@ -1176,7 +1176,13 @@ public sealed partial class DjAskEngine(IDjAskModel? model = null, DjContexts? c
         var max = said.Length >= 9 ? 2 : 1;
         var near = songs.Select(t => { var n = Matching.NormTitle(Matching.PrimaryArtist(t.Artist)); return n.StartsWith("the ") ? n[4..] : n; }).Distinct()
             .Where(a => a.Length >= 4 && a[0] == said[0] && SearchRank.Distance(a, said, max) <= max).Take(2).ToList();
-        return near.Count == 1 ? near[0] : null;
+        if (near.Count == 1) return near[0];
+        if (near.Count > 1 || said.Length < 6) return null;
+        // a worse typo ("procguy" for prodigy, owner 17 Dec, 2c3): up to three letters out, but only when the first three letters agree, the length is
+        // within one, and no other artist in the library comes as close
+        var loose = songs.Select(t => { var n = Matching.NormTitle(Matching.PrimaryArtist(t.Artist)); return n.StartsWith("the ") ? n[4..] : n; }).Distinct()
+            .Where(a => a.Length >= 6 && Math.Abs(a.Length - said.Length) <= 1 && a[..3] == said[..3] && SearchRank.Distance(a, said, 3) <= 3).Take(2).ToList();
+        return loose.Count == 1 ? loose[0] : null;
     }
 
     /// <summary>F22: "play my favourite prodigy songs": their real favourites among an artist's, an album's, a genre's or a decade's songs (DjFavourites).</summary>

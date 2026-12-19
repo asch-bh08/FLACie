@@ -142,6 +142,16 @@ async function main() {
   check('the DJ says so over the adverts', diag.some((l) => /ad break on/.test(l)) && diag.some((l) => /DJ's voice is playing/.test(l)));
   check('one of your songs covers it', after.length > 0 && !/LAB DANCE|Ad break/.test(after[0].d), after[0]?.d ?? 'nothing');
   check('the station comes back', after.some((x) => x.d.startsWith(B.title + ',') && /LAB DANCE/.test(x.d)), after.map((x) => x.d).join(' | '));
+  // 1h3 (owner, 14 Dec: "still no covr"): the song on air wears its own cover (the mock's songs have red covers; a station with no song shows its
+  // dark teal tile with the radio mark), read from the middle of the cover in the Now Playing shot
+  let coverRgb = null;
+  try { const { execFileSync } = await import('node:child_process');
+    coverRgb = JSON.parse(String(execFileSync('python', ['-I', '-c', `import sys, json
+from PIL import Image
+im = Image.open(sys.argv[1]).convert('RGB'); w, h = im.size
+px = [im.getpixel((x, y)) for x in range(int(w*.35), int(w*.65), 8) for y in range(int(h*.28), int(h*.42), 8)]
+print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, path.join(here, 'radio-shot-np-song.png')])).trim()); } catch (e) { log('cover read failed', String(e).slice(0, 120)); }
+  check('the song on air shows its own cover', !!coverRgb && coverRgb[0] > 100 && coverRgb[0] > coverRgb[1] * 2, JSON.stringify(coverRgb));
   check('the heart opens a sheet: the song or the station', sheet.some((t) => /song to liked songs/.test(t)) && sheet.some((t) => /to your stations$/.test(t)), sheet.slice(0, 12).join(' | '));
   check('the player stays behind the sheet (no black page)', behind);
   check('Info on radio has the song\'s own rows and the station', info.some((t) => /^album$/i.test(t)) && info.some((t) => /^artist$/i.test(t)) && info.some((t) => /^station$/i.test(t)), info.slice(0, 30).join(' | '));

@@ -29,6 +29,6 @@
 | 1t0 | and make the ad bvreak better the dj says the hwoel radio staion name which is like 10 words and it also takes like 4-5 to laod it so the so |  | PASS AdBreak/LiveRadio unit tests + 1z-radio | PASS radio-android "the DJ says so over the adverts"; the shorter station name is not checked, b149.93 (19 Dec phone-all) | web ok |
 | 1s7 | the ltics liek start form the start of the song no matter when you join not sycned , aswell as gimme the song info aswell as the rdaio ifo |  | PASS LyricsSync + 1z-radio | PASS radio-android Info (song rows + station) on b149.94 after the crash fix a17b6e2f; synced lyrics on radio not checked | web ok |
 | 1s6 | ? |  | PASS: pickup, log-ask, check (--list ok), shots, server-health (ran 23:10), watch-downloads-copies, ship-web all in C:/FLACie-handoff and used tonight | to test | DONE (tools, no phone part) |
-| 1h3 | ? |  | PASS RadioSong/RadioCover unit + 1z-radio | NOT TESTED: radio cover on the phone has no check: to write | web ok |
+| 1h3 | ? |  | PASS RadioSong/RadioCover unit + 1z-radio | PASS radio-android "the song on air shows its own cover" (cover middle rgb 141,35,38 = the song's red cover, not the station tile; shot checked), b149.94 | web ok |
 | 1b5 | No pay |  | PASS 1z-hum + 1z-recognise-fetch 3/3 | PASS recognise-android (hum/fetch: the screen ends on the song, playing), b149.93 (19 Dec phone-all) | web ok |
 | 1j | make a list of everything and I mens everything that's different on phone and web that could be improved on phone aswell then work through t |  | owner closed (2i1) | n/a | DONE |

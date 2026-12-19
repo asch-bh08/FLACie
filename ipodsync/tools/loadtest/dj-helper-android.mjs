@@ -46,7 +46,8 @@ async function main() {
   fs.writeFileSync(path.join(data, 'dj.json'), JSON.stringify({ Voice: 'kokoro:am_liam', AiLines: false, CapPercent: 50, Version: 2 }));
   const web = spawn('dotnet', ['FLACie.Server.dll'], { cwd: path.join(here, '.pub-dj'), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env,
     ASPNETCORE_URLS: `http://0.0.0.0:${WEB}`, FLACIE_JELLYFIN_URL: MOCK, FLACIE_JELLYFIN_INTERNAL_URL: MOCK, FLACIE_DATA: data, FLACIE_WEB_PLAYLISTS: 'off',
-    FLACIE_DOWNLOADS: 'off', FLACIE_KOKORO_URL: `http://127.0.0.1:${VOICE}`, Logging__LogLevel__Default: 'Information', 'Logging__LogLevel__Microsoft.AspNetCore.Hosting.Diagnostics': 'Information' } });
+    // downloads on and a stand-in remix address + key, so Make a version offers its styles (1o9; nothing here asks the helper for a version)
+    FLACIE_DOWNLOADS: 'on', FLACIE_REMIX_URL: 'http://127.0.0.1:8499', FLACIE_REMIX_KEY: 'test-remix-key', FLACIE_KOKORO_URL: `http://127.0.0.1:${VOICE}`, Logging__LogLevel__Default: 'Information', 'Logging__LogLevel__Microsoft.AspNetCore.Hosting.Diagnostics': 'Information' } });
   kids.push(web);
   const webLog = []; web.stdout.on('data', (d) => webLog.push(String(d))); web.stderr.on('data', (d) => webLog.push(String(d)));
   if (!await waitOk(`${WEBURL}/healthz`)) { log(webLog.join('').slice(-3000)); throw new Error('FLACie Web did not start'); }
@@ -115,6 +116,19 @@ async function main() {
   check('it closes', await tapWord(/^Close the DJ helper$/)); await sleep(1500);
   check('closed: its button is back', texts().includes('Ask the DJ how'));
 
+  // 1o9 (owner, 15 Dec: "is make a verson on mobile"): a library song's menu has Make a version, and it opens the styles FLACie Web offers
+  key('KEYCODE_BACK'); await sleep(1000);
+  { let v = dump() ?? []; const lib = v.find((x) => label(x).toLowerCase() === 'library' && x.cy >= 1900); if (lib) { tapNode(lib); await sleep(2000); }
+    let songs = null;
+    for (let i = 0; i < 6 && !songs; i++) { v = dump() ?? []; songs = v.find((x) => /^Songs(,|$)/.test(label(x)) && x.cy > 300 && x.cy < 1800); if (!songs) { sh('input swipe 540 1500 540 800 400'); await sleep(900); } }
+    if (songs) { tapNode(songs); await sleep(2500); }
+    v = dump() ?? []; const more = v.find((x) => /^More/.test(x.desc || '') && x.cy > 700 && x.cy < 1800); if (more) { tapNode(more); await sleep(2000); }
+    let mk = null;
+    for (let i = 0; i < 5 && !mk; i++) { v = dump() ?? []; mk = v.find((x) => /^Make a version/.test(label(x))); if (!mk) { sh('input swipe 540 1900 540 900 400'); await sleep(900); } }
+    check('1o9: a song\'s menu has Make a version', !!mk);
+    if (mk) { tapNode(mk); await sleep(3500); }
+    v = dump() ?? []; step('4-make-a-version');
+    check('1o9: it opens the styles (Bass boosted, Sped up ...)', v.some((x) => /^Bass boosted/.test(label(x))) && v.some((x) => /^Sped up/.test(label(x))), v.map(label).filter(Boolean).slice(0, 14).join(' | ')); }
   const failed = results.filter((x) => !x).length; console.log(`dj-helper: ${results.length - failed} passed, ${failed} failed`);
   stopAll(); process.exit(failed ? 1 : 0);
 }

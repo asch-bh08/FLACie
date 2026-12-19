@@ -3746,3 +3746,5 @@ flacie.djSpot = async (spot, label, page) => {
 };
 // "Do it" for a button the helper showed: presses it, as a person would
 flacie.djPress = (spot) => { const e = [...document.querySelectorAll(`[data-help~="${spot}"]`)].find((x) => x.getBoundingClientRect().width > 0); if (e) e.click(); };
+// the width of an element, for a double tap that skips back on the left half and on on the right (3c1)
+window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().width : 0);

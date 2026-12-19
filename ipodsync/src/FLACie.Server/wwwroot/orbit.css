@@ -1300,3 +1300,9 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 .shr-pub small { opacity: .7; font-size: .82rem; }
 @keyframes shr-fade { from { opacity: 0; } }
 @keyframes shr-in { from { opacity: 0; transform: translate(-50%, -44%) scale(.94); } }
+
+/* the cover's double-tap skip (3c1): "10 s" flashes on the side tapped, then fades */
+.ls-cover { position: relative; }
+.ls-skipflash { position: absolute; top: 50%; translate: 0 -50%; z-index: 3; padding: 10px 16px; border-radius: 999px; background: #000000a6; color: #f4efe6; font: 700 15px var(--k-sans, system-ui, sans-serif); white-space: nowrap; pointer-events: none; animation: ls-skipflash .7s ease-out forwards; }
+.ls-skipflash.back { left: 10%; } .ls-skipflash.on { right: 10%; }
+@keyframes ls-skipflash { 0% { opacity: 0; scale: .8; } 15% { opacity: 1; scale: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }

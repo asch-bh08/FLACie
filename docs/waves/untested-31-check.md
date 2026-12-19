@@ -31,4 +31,4 @@
 | 1s6 | ? |  | PASS: pickup, log-ask, check (--list ok), shots, server-health (ran 23:10), watch-downloads-copies, ship-web all in C:/FLACie-handoff and used tonight | to test | DONE (tools, no phone part) |
 | 1h3 | ? |  | PASS RadioSong/RadioCover unit + 1z-radio | to test | web ok |
 | 1b5 | No pay |  | PASS 1z-hum + 1z-recognise-fetch 3/3 | to test | web ok |
-| 1j | make a list of everything and I mens everything that's different on phone and web that could be improved on phone aswell then work through t |  | 4 owner picks left (Home shortcut row, More on the bar, row swipes, sharing per person); not tickable until picked | to test | waits on picks |
+| 1j | make a list of everything and I mens everything that's different on phone and web that could be improved on phone aswell then work through t |  | owner closed (2i1) | n/a | DONE |

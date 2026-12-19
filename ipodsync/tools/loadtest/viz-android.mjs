@@ -1,6 +1,6 @@
 // The visualisers on the phone (owner's picks B and C, 16 Dec, 1r5), on the emulator: the page opens on a wall of live graphs, a tapped one runs behind
 // the whole player with its name on top, a swipe goes to the next, a tap or Back returns to the wall; and Dust as a glowing cloud (1r4). With shots.
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -95,6 +95,17 @@ tapNode(tile(u2, 'Circle') || { cx: 300, cy: 900 }); await sleep(2000); u2 = awa
 check('a tapped graph takes the page', !!at(u2, 'Circle') && !tile(u2, 'Spectrum'));
 for (const [n, name] of [[4, 'Waveform'], [5, 'Orbit'], [6, 'Skyline'], [7, 'Dust'], ['7b', 'Bars'], ['7c', 'Aura'], ['7d', 'Stereo'], ['7e', 'Bit rate']]) {
   sh('input swipe 850 800 250 800 160'); await sleep(name === 'Dust' ? 7000 : 1800); u2 = await dumpSure(); snapAt(`${n}-${name.toLowerCase().replace(' ', '-')}`); check(`a swipe goes on to ${name}`, !!at(u2, name));
+  // 1x0 (owner, 17 Dec: "the dust should be wider filling the space"): Dust's dots reach both the top quarter and the bottom quarter of the graph
+  // area, not a thin band across the middle
+  if (name === 'Dust') {
+    const f = path.join(SHOTS, `${n}-dust.png`);
+    const bands = JSON.parse(String(execFileSync('python', ['-I', '-c', `import sys, json
+from PIL import Image
+im = Image.open(sys.argv[1]).convert('RGB'); W, H = im.size
+def lit(y0, y1): return sum(1 for y in range(int(y0*H), int(y1*H), 6) for x in range(int(W*0.3), int(W*0.8), 6) if sum(im.getpixel((x, y))) > 300)
+print(json.dumps([lit(0.16, 0.22), lit(0.37, 0.43)]))`, f])));
+    check('1x0: Dust fills the height of its space', bands[0] > 40 && bands[1] > 40, `lit dots top ${bands[0]}, bottom ${bands[1]}`);
+  }
 }
 // 1z3 (owner, 17 Dec: "there used to be 12 before dust so whats missing"): all 13 graphs, the web's list, the last is Bit rate and one more swipe goes round
 sh('input swipe 850 800 250 800 160'); await sleep(1800); u2 = await dumpSure(); check('all 13: after Bit rate it goes round to Spectrum', !!at(u2, 'Spectrum'));

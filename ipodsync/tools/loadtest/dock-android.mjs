@@ -81,9 +81,17 @@ tapAt(c.cx, c.cy);
 check('a tap on the chip opens Now Playing', !!await waitUi((n) => isNp(n), 6000, 700));
 key('KEYCODE_BACK'); await sleep(2000);
 const c2 = cover(await dumpSure()) || c;
-sh(`input swipe ${c2.cx} ${c2.cy} ${c2.cx} ${c2.cy} 1500`); await sleep(1800);
-check('holding the chip pauses', mediaSession().state === 2, `state ${mediaSession().state}`);
-sh(`input swipe ${c2.cx} ${c2.cy} ${c2.cx} ${c2.cy} 1500`); await sleep(1800);
+// held, the chip grows its own menu (owner, 18 Dec, 2g3/2g7/2g9): the song, then Pause, Shuffle, Repeat, Stop; Pause pauses
+sh(`input swipe ${c2.cx} ${c2.cy} ${c2.cx} ${c2.cy} 1500`); await sleep(1500);
+{ const m = await dumpSure(); shot(path.join(SHOTS, '2b-chip-menu.png'));
+  const want = ['Pause', 'Shuffle, Off', 'Stop, Stop playing'];
+  check('holding the chip grows its menu: Pause, Shuffle, Repeat, Stop', has(m, 'Song menu') && want.every((w) => m.some((x) => label(x) === w)) && m.some((x) => /^Repeat, /.test(label(x))), m.map(label).filter(Boolean).slice(0, 30).join(' | '));
+  const box = m.find((x) => label(x) === 'Song menu');
+  check('the menu is an even square, 16 dp clear of the edge', !!box && Math.abs(box.w - box.h) < box.w * 0.1 && box.x2 <= 1080 - 16 * 2.6, box ? `${box.x1},${box.y1} ${box.w}x${box.h}` : 'none');
+  const p = m.find((x) => label(x) === 'Pause'); if (p) tapNode(p); await sleep(1500);
+  check('its Pause pauses', mediaSession().state === 2, `state ${mediaSession().state}`);
+  const pl = (await dumpSure()).find((x) => label(x) === 'Play'); if (pl) tapNode(pl); await sleep(1500);
+  key('KEYCODE_BACK'); await sleep(1200); }
 // scrolled: the header's chip goes up with the page, the pinned one stays at the top right
 sh('input swipe 540 1700 540 500 300'); await sleep(1500);
 u = await dumpSure();

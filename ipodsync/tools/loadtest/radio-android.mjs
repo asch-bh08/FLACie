@@ -37,7 +37,8 @@ async function main() {
   // 2. Kokoro's stand-in: every line is the same real clip, made as slowly as the real one
   const clip = fs.readFileSync(path.join(here, 'dj-voice-sample.mp3'));
   let said = 0;
-  const voice = http.createServer((req, res) => { req.resume(); req.on('end', () => setTimeout(() => { said++; res.writeHead(200, { 'content-type': 'audio/mpeg', 'content-length': clip.length }); res.end(clip); }, VOICE_MS)); }).listen(VOICE, '127.0.0.1');
+  const spoken = [];   // what the DJ asked the voice to say (1t0: a short station name, not its 10-word title)
+  const voice = http.createServer((req, res) => { let body = ''; req.on('data', (d) => body += d); req.on('end', () => setTimeout(() => { spoken.push(body.slice(0, 400)); said++; res.writeHead(200, { 'content-type': 'audio/mpeg', 'content-length': clip.length }); res.end(clip); }, VOICE_MS)); }).listen(VOICE, '127.0.0.1');
 
   // the station directory and one station: "icy" names in the sound, as Bauer's send them. 8 s of sound at once (real stations send a burst), then live
   const STN = Number(arg('station', 5397)), tunes = [];
@@ -152,6 +153,10 @@ im = Image.open(sys.argv[1]).convert('RGB'); w, h = im.size
 px = [im.getpixel((x, y)) for x in range(int(w*.35), int(w*.65), 8) for y in range(int(h*.28), int(h*.42), 8)]
 print(json.dumps([round(sum(p[i] for p in px)/len(px)) for i in range(3)]))`, path.join(here, 'radio-shot-np-song.png')])).trim()); } catch (e) { log('cover read failed', String(e).slice(0, 120)); }
   check('the song on air shows its own cover', !!coverRgb && coverRgb[0] > 100 && coverRgb[0] > coverRgb[1] * 2, JSON.stringify(coverRgb));
+  { const ad = spoken.find((b) => /advert|ad break|break/i.test(b)) ?? spoken.join(' / ');
+    log('voice asked:', spoken.map((b) => b.slice(0, 160)).join(' || '));
+    // 1t0 (owner, 16 Dec: "the dj says the hwoel radio staion name which is like 10 words"): the station by its short name only
+    check('the DJ says the station\'s short name, not its whole title', /LAB DANCE/i.test(ad) && !/biggest anthems|24\/7|London/i.test(ad), ad.slice(0, 200)); }
   check('the heart opens a sheet: the song or the station', sheet.some((t) => /song to liked songs/.test(t)) && sheet.some((t) => /to your stations$/.test(t)), sheet.slice(0, 12).join(' | '));
   check('the player stays behind the sheet (no black page)', behind);
   check('Info on radio has the song\'s own rows and the station', info.some((t) => /^album$/i.test(t)) && info.some((t) => /^artist$/i.test(t)) && info.some((t) => /^station$/i.test(t)), info.slice(0, 30).join(' | '));

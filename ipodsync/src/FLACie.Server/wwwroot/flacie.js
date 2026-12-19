@@ -444,7 +444,7 @@ window.flacie = (() => {
     if (actx && actx !== toneCtx) { try { actx.close(); } catch { } }   // (the playback graph is the music itself: never closed here)
     actx = an = anL = anR = null; ctxKey = "";
   };
-  onPlaybackGraph = () => { if (twin || (actx && actx !== toneCtx)) closeGraph(); };
+  onPlaybackGraph = () => { if ((twin || (actx && actx !== toneCtx)) && !(toneCtx && vizRate > toneCtx.sampleRate + 1)) closeGraph(); };
   const dropTwinNext = () => { if (twinNext) { try { twinNext.pause(); if (twinNext._node) twinNext._node.disconnect(); twinNext.removeAttribute("src"); twinNext.load(); } catch { } twinNext = null; } };
   // a copy plugged into the graphs (an audio element can be plugged in only once, so its plug is kept on the element)
   const plugIn = (el) => { const n = actx.createMediaElementSource(el); n.connect(bus); el._node = n; return el; };
@@ -484,7 +484,11 @@ window.flacie = (() => {
   let vizRate = 0;   // the rate the Info tab's graph was opened at (to open it again)
   const buildGraph = (rate) => {
     // the music itself goes through Web Audio (the EQ): read it there, one download
-    if (eqF) { if (actx !== toneCtx) { closeGraph(); actx = toneCtx; an = eqAn; anL = eqL; anR = eqR; ctxKey = "play"; } return true; }
+    // ... unless the song's own rate is above that graph's (it was opened at the rate of the song playing when the EQ came on): then the graphs
+    // read the silent full-rate copy, so a 192 kHz file's spectrum reaches 96 kHz, not 22 (2f2, owner 18 Dec: "the file is 192hkz but grpah
+    // only shows 22 ?"). Not on mobile data, where that copy would be a second download of a big file.
+    const above = eqF && rate > toneCtx.sampleRate + 1 && !ios && AC && !flacie.metered();
+    if (eqF && !above) { if (actx !== toneCtx) { closeGraph(); actx = toneCtx; an = eqAn; anL = eqL; anR = eqR; ctxKey = "play"; } return true; }
     if (ios || !AC) return false;
     const key = String(rate || 0);
     if (actx && ctxKey === key) return true;
@@ -539,6 +543,7 @@ window.flacie = (() => {
   const drawCurve = (f) => {
     const { g, w, h, dpr, c } = f, data = freqData(), nyq = actx.sampleRate / 2, bins = data.length;
     const maxHz = nyq, stepHz = maxHz > 48000 ? 20000 : maxHz > 26000 ? 10000 : 5000, use = Math.floor(bins * maxHz / nyq), bottom = h - 20 * dpr, top = 10 * dpr, span = bottom - top;
+    if ((vs.nq = (vs.nq || 0) + 1) % 30 === 1) g.canvas.dataset.nyquist = String(Math.round(nyq));   // its top, for the 2f2 browser test
     if (!cp || cp.length !== use) cp = new Float32Array(use);
     g.clearRect(0, 0, w, h); labelFont(f); g.lineWidth = dpr;
     for (let k = 0; k <= maxHz; k += stepHz) {
@@ -548,7 +553,9 @@ window.flacie = (() => {
     }
     if (vizCut > 0 && maxHz > vizCut) { // where an encoder at this file's bitrate usually cuts the sound off
       const x = vizCut / maxHz * w; g.fillStyle = rgba(c.ink, .45); for (let y = top; y < bottom; y += 6 * dpr) g.fillRect(x, y, dpr, 3 * dpr);
-      g.textAlign = "right"; g.fillStyle = c.ink; g.fillText((vizCutLabel || "usually ends here").toUpperCase(), x - 6 * dpr, top + 8 * dpr);
+      // its words on the left of the line, or on the right where the left has no room (a hi-res file puts the line near the left edge): never cut
+      const words = (vizCutLabel || "usually ends here").toUpperCase(), tw = g.measureText(words).width, left = x - 6 * dpr - tw >= 2 * dpr;
+      g.textAlign = left ? "right" : "left"; g.fillStyle = c.ink; g.fillText(words, left ? x - 6 * dpr : x + 6 * dpr, top + 8 * dpr);
     }
     const pts = [];
     for (let i = 0; i < use; i++) { const v = data[i] / 255; cp[i] = Math.max(v, cp[i] - 0.004); pts.push([i / (use - 1) * w, bottom - Math.pow(v, 1.15) * span]); }

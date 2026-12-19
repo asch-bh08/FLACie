@@ -3498,9 +3498,9 @@ window.flacie.recogniseLive = async (net, tab) => {
   let ref = null, g = null, eat = false;
   const SKIP = "input, select, textarea, [contenteditable], .seek, .vol, .bar-menu, .bar-tuck-key";
   const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("pref-calm");
-  const put = (bar, dx, w) => {
-    const f = Math.min(1, Math.abs(dx) / w);
-    bar.style.translate = dx + "px 0"; bar.style.rotate = (dx / w * 6) + "deg"; bar.style.opacity = String(Math.max(0, 1 - f * 1.2));
+  const put = (bar, dx, w, dy = 0) => {
+    const f = Math.min(1, Math.max(Math.abs(dx) / w, -dy / (w * .6)));
+    bar.style.translate = dx + "px " + dy + "px"; bar.style.rotate = (dx / w * 6) + "deg"; bar.style.opacity = String(Math.max(0, 1 - f * (dy ? .6 : 1.2)));
   };
   const clear = (bar) => { bar.style.translate = ""; bar.style.rotate = ""; bar.style.opacity = ""; };
   window.flacie.barSwipe = (r) => {
@@ -3524,22 +3524,26 @@ window.flacie.recogniseLive = async (net, tab) => {
     if (!e.isPrimary || e.button > 0 || !ref) return;
     const bar = e.target.closest?.(".player");
     if (!bar || bar.classList.contains("docked") || e.target.closest(SKIP)) return;
-    g = { bar, id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, on: false, pts: [[e.timeStamp, e.clientX]] };
+    g = { bar, id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, up: false, on: false, pts: [[e.timeStamp, e.clientX, e.clientY]] };
   }, true);
   addEventListener("pointermove", (e) => {
     if (!g || e.pointerId !== g.id) return;
     const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
     if (!g.on) {
-      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { g = null; return; }   // up or down: the page's scroll, not a swipe
-      if (Math.abs(dx) < 10) return;
+      // dragged up it goes into the chip too (owner, 19 Dec, 3c0: "…"): only a clear
+      // 24 px mostly-upward drag counts; down, or a slant, is the page's scroll
+      if (dy > 10 && dy > Math.abs(dx)) { g = null; return; }
+      if (-dy > 24 && -dy > Math.abs(dx) * 1.5) g.up = true;
+      else if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.5) g.up = false;
+      else { if (Math.abs(dx) > 24 || -dy > 24) g = null; return; }
       g.on = true; g.w = g.bar.getBoundingClientRect().width || innerWidth;
       g.bar.dataset.swiping = ""; g.bar.style.transition = "";
       g.bar.getAnimations().forEach((a) => { if (!(a instanceof CSSAnimation) && !(a instanceof CSSTransition)) a.cancel(); });   // (the hint's lean)
       try { g.bar.setPointerCapture(e.pointerId); } catch { }
       getSelection()?.removeAllRanges();
     }
-    g.dx = dx; put(g.bar, dx, g.w);
-    g.pts.push([e.timeStamp, e.clientX]); while (g.pts.length > 2 && e.timeStamp - g.pts[0][0] > 100) g.pts.shift();
+    if (g.up) { g.dx = 0; g.dy = Math.min(0, dy); put(g.bar, 0, g.w, g.dy); } else { g.dx = dx; put(g.bar, dx, g.w); }
+    g.pts.push([e.timeStamp, e.clientX, e.clientY]); while (g.pts.length > 2 && e.timeStamp - g.pts[0][0] > 100) g.pts.shift();
     e.preventDefault();
   }, true);
   const end = (e) => {
@@ -3551,8 +3555,8 @@ window.flacie.recogniseLive = async (net, tab) => {
     // its speed (px per ms) over the last tenth of a second, and at least the last step of the move (a slow stream of moves still has one); a
     // finger held still before it lets go is no flick
     const k = Math.max(0, Math.min(s.pts.length - 2, s.pts.findIndex((p) => e.timeStamp - p[0] <= 100)));
-    const [t0, x0] = s.pts[k], v = (e.clientX - x0) / Math.max(16, e.timeStamp - t0);
-    const away = e.type === "pointerup" && (Math.abs(s.dx) > s.w / 3 || (Math.abs(v) > 0.5 && Math.sign(v) === Math.sign(s.dx)));
+    const [t0, x0, y0] = s.pts[k], v = (e.clientX - x0) / Math.max(16, e.timeStamp - t0), vy = (e.clientY - y0) / Math.max(16, e.timeStamp - t0);
+    const away = e.type === "pointerup" && (s.up ? (-s.dy > 56 || vy < -0.5) : (Math.abs(s.dx) > s.w / 3 || (Math.abs(v) > 0.5 && Math.sign(v) === Math.sign(s.dx))));
     delete s.bar.dataset.swiping;
     if (away) {
       const tuck = () => {
@@ -3567,8 +3571,8 @@ window.flacie.recogniseLive = async (net, tab) => {
       };
       if (still()) { tuck(); return; }
       s.bar.style.transition = "translate .16s ease-in, rotate .16s ease-in, opacity .16s ease-in";
-      put(s.bar, Math.sign(s.dx || 1) * s.w * 1.1, s.w);
-      setTimeout(tuck, 170);
+      if (s.up) tuck();   // up: it folds straight into the chip from where the finger left it
+      else { put(s.bar, Math.sign(s.dx || 1) * s.w * 1.1, s.w); setTimeout(tuck, 170); }
     } else {
       s.bar.style.transition = still() ? "none" : "translate .38s cubic-bezier(.3, 1.35, .5, 1), rotate .38s cubic-bezier(.3, 1.35, .5, 1), opacity .2s";
       clear(s.bar);

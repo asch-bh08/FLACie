@@ -234,6 +234,7 @@ fun NowChip(snap: PlayerSnap, nav: PlayerNav?, modifier: Modifier = Modifier) {
     val frac = if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
     // Now Playing grows out of the chip too (owner, 13 Dec, motion pick 1B)
     val here = rememberSpot()
+    var chipHeld by remember { mutableStateOf(false) }
     // tapped or held; pulled, it comes along with the finger, and let go a third of the way down (or flung) it is the bar again (owner, 17 Dec, 1x3: "why cant
     // i drag the chip back to the bottom"; the web's motion.js). Sooner than that it springs back up
     val drag = Modifier.graphicsLayer { alpha = if (ChipPull.from != null && nav != null) 0f else 1f }.pointerInput(Unit) {
@@ -249,14 +250,16 @@ fun NowChip(snap: PlayerSnap, nav: PlayerNav?, modifier: Modifier = Modifier) {
         .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(tone, Palette.surface)))
         .drawWithContent { drawContent(); drawRoundRect(main, cornerRadius = androidx.compose.ui.geometry.CornerRadius(20.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx())) }
         .semantics {
-            contentDescription = "${t.title} by ${t.artist}. Open Now Playing. Hold to ${if (snap.playing) "pause" else "play"}"
+            contentDescription = "${t.title} by ${t.artist}. Open Now Playing. Hold for the song menu"
             this.customActions = listOf(androidx.compose.ui.semantics.CustomAccessibilityAction("Bring the bar back") { app.ui.tuckMini(false); true })
         }
         .combinedClickable(
             // its cover flies up into Now Playing and back down into the chip when it closes (owner, 8 Dec: "nice animations and smooth transitions ...
             // closing Now Playing to the chip and opening it from it")
             onClick = { if (nav != null) { here.rect()?.let { nav.npFrom = it }; nav.openFromCover("chip") } else app.ui.requestNowPlaying() },
-            onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); app.player.toggle() })) {
+            // held: its own small menu grows out of it (2g3/2g7/2g9: Pause, Shuffle, Repeat, Stop); it used to pause
+            onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); chipHeld = true })) {
+        ChipHoldPanel(chipHeld, snap, main) { chipHeld = false }
         val words = maxWidth.value >= ChipFit.WORDS
         Row(Modifier.fillMaxSize().padding(start = 4.dp, end = if (words) 10.dp else 4.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = if (words) Arrangement.spacedBy(7.dp) else Arrangement.Center) {

@@ -318,6 +318,31 @@ public sealed partial class JellyfinClient(HttpClient http, string deviceId, str
         return res;
     }
 
+    /// <summary>Playlists someone else made and shared with this account, or made public: "Shared with you" (owner, 18 Dec, 2g2). Read only.</summary>
+    public async Task<List<Playlist>> SharedPlaylistsAsync(JellyfinAccount a, CancellationToken ct = default)
+    {
+        async Task<(int Code, JsonNode? Body)> Get(string url)
+        {
+            try { return (200, await Send(HttpMethod.Get, url, a.Token, null, ct)); }
+            catch (HttpRequestException e) { return ((int?)e.StatusCode ?? 0, null); }
+        }
+        var res = new List<Playlist>();
+        var lists = await Send(HttpMethod.Get, $"{a.Server}/Users/{a.UserId}/Items?IncludeItemTypes=Playlist&Recursive=true&SortBy=SortName", a.Token, null, ct);
+        foreach (var p in lists?["Items"]?.AsArray() ?? [])
+        {
+            if (p?["Id"]?.GetValue<string>() is not { } id) continue;
+            if (p["MediaType"]?.GetValue<string>() is { Length: > 0 } mt && mt != "Audio") continue;
+            var (pc, pl) = await Get($"{a.Server}/Playlists/{id}");
+            var (uc, us) = pc is >= 200 and <= 299 ? await Get($"{a.Server}/Playlists/{id}/Users/{a.UserId}") : (0, null);
+            if (PlaylistOwner.OwnedByMe(pc, pl, uc, us, a.UserId)) continue;
+            var (ic, items) = await Get($"{a.Server}/Playlists/{id}/Items?userId={a.UserId}");
+            if (ic is < 200 or > 299) continue;
+            var ids = (items?["Items"]?.AsArray() ?? []).Where(i => i?["Type"]?.GetValue<string>() == "Audio").Select(i => i!["Id"]!.GetValue<string>());
+            res.Add(PlaylistOwner.AsShared(a.Server, id, p["Name"]?.GetValue<string>() is { Length: > 0 } n ? n : "Playlist", ids));
+        }
+        return res;
+    }
+
     public string StreamUrl(JellyfinAccount a, string itemId) => $"{a.Server}/Audio/{itemId}/stream?static=true";
     /// <summary>A cover. Always the same parameters for the same use (a fixed width and quality, the item's image tag), so Jellyfin's own image cache answers repeats. width 0 = the original.</summary>
     public string ImageUrl(JellyfinAccount a, string itemId, int width = 400, string? tag = null, bool webp = false) =>

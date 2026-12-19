@@ -396,3 +396,9 @@ class UserData(dir: File) {
 
 /** One finished download (see UserData.downloads); [path] is empty for a Lidarr grab, which arrives through Jellyfin later. */
 data class DownloadEntry(val artist: String, val title: String, val album: String, val path: String, val time: Long, val source: String)
+
+/** The Playlists page's two groups (owner, 18 Dec, 2g2: "Yeah just do shared with you"): yours, then "Shared with you" (someone else's, shared or public). */
+object SharedWithYou {
+    class Groups(val mine: List<UserPlaylist>, val shared: List<UserPlaylist>)
+    fun split(all: List<UserPlaylist>): Groups = all.partition { !it.theirs }.let { (m, s) -> Groups(m, s) }
+}

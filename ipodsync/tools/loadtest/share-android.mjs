@@ -110,7 +110,14 @@ async function main() {
 
   // 4. Dad's playlist shared with you (1y5 gap, 18 Dec): it plays here, and nothing the phone does changes or deletes it in Jellyfin
   const dadList = async () => (await (await fetch(`${MOCK}/__playlists`)).json()).find((x) => x.Id === dadId);
-  check("Dad's shared playlist is in Library", await tapWord(/^Library$/) && await tapWord(/^Dad's mix$/)); await sleep(2500); step('4-dads');
+  // owner, 18 Dec (2g2): "Yeah just do shared with you": Dad's comes under its own heading, after the tester's own playlists
+  const libOk = await tapWord(/^Library$/); await sleep(2000);
+  let u0 = dump() ?? [];
+  for (let k = 0; k < 4 && !u0.some((y) => label(y) === "Dad's mix"); k++) { sh('input swipe 540 1700 540 900 400', { quiet: true }); await sleep(900); u0 = dump() ?? []; }
+  const head = u0.find((y) => label(y) === 'Shared with you'), dads = u0.find((y) => label(y) === "Dad's mix"), road = u0.find((y) => label(y) === 'Road trip');
+  check('Library: a "Shared with you" heading with Dad\'s playlist under it, yours above', libOk && !!head && !!dads && dads.cy > head.cy && (!road || road.cy < head.cy),
+    JSON.stringify({ head: head?.cy, dads: dads?.cy, road: road?.cy })); step('4-shared-head');
+  check("Dad's shared playlist is in Library", !!dads && await tapWord(/^Dad's mix$/)); await sleep(2500); step('4-dads');
   check('the syncs so far sent nothing to it', (await dadList())?.writes === 0, JSON.stringify(await dadList()));
   // Delete playlist is on the playlist's Edit page (More → Edit), lower down
   let del = false;

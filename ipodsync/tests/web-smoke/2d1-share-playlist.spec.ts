@@ -30,8 +30,8 @@ test('share a playlist: Make public, then people one by one', async ({ browser }
     await expect(a.getByRole('button', { name: 'Create' })).toBeEnabled({ timeout: 1500 }); }).toPass({ timeout: 30_000 });
   await a.getByRole('button', { name: 'Create' }).click();
   await a.waitForURL(/\/playlist\//, { timeout: 15_000 }); await expect(a.locator('h1, h2').filter({ hasText: name }).first()).toBeVisible();   // Create opens it
-  await a.getByRole('button', { name: 'More' }).first().click();
-  await a.getByRole('menuitem', { name: 'Share' }).click();
+  // Share is a page button of its own beside Radio (2e4), no longer in More
+  await a.getByRole('button', { name: 'Share', exact: true }).first().click();
   const sheet = a.getByTestId('share-playlist');
   await expect(sheet).toBeVisible();
   const pub = sheet.getByTestId('make-public');
@@ -52,8 +52,8 @@ test('share a playlist: Make public, then people one by one', async ({ browser }
   const id = new URL(a.url()).pathname.split('/')[2];
   await a.reload(); await a.waitForTimeout(2000);
   const lists = await a.evaluate(async () => (await fetch('/api/playlists', { credentials: 'include' })).ok ? (await fetch('/api/playlists')).json() : null).catch(() => null);
-  await a.getByRole('button', { name: 'More' }).first().click();
-  await a.getByRole('menuitem', { name: 'Share' }).click();
+  // Share is a page button of its own beside Radio (2e4), no longer in More
+  await a.getByRole('button', { name: 'Share', exact: true }).first().click();
   await expect(a.getByTestId('make-public')).toBeChecked();
   await expect(a.getByTestId('share-playlist').getByRole('button', { name: /Shared with listener/ })).toBeVisible();
   // Escape-free close: a tap on the backdrop

@@ -20,6 +20,18 @@
         <a class="card" href="/playlist/@p.Id"><Cover ArtKey="@(art)" Class="square" /><span class="card-title">@p.Name</span><span class="card-sub">@p.Entries.Count @(p.Entries.Count == 1 ? "song" : "songs")</span></a>
     }
 </div>
+@* someone else's playlists shared with you, or public (owner, 18 Dec, 2g2: "Yeah just do shared with you"): a group of their own, after yours *@
+@if (Session.SharedPlaylists.Count > 0)
+{
+    <h2 class="k-section pl-shared-head">Shared with <i>you</i></h2>
+    <div class="grid pl-grid pl-shared">
+        @foreach (var p in Session.SharedPlaylists)
+        {
+            var art = Session.Resolve(p.Entries.Take(8)).Select(t => t.ArtKey).FirstOrDefault(k => k is not null);
+            <a class="card" href="/playlist/@Uri.EscapeDataString(p.Id)"><Cover ArtKey="@(art)" Class="square" /><span class="card-title">@p.Name</span><span class="card-sub">@p.Entries.Count @(p.Entries.Count == 1 ? "song" : "songs")</span></a>
+        }
+    </div>
+}
 @if (Session.Playlists.Count == 0)
 {
     <EmptyState Glyph="playlists" Line="No playlists yet." Sub="Name one in the first tile, choose several songs and add them to a new one, or save what is playing from Up next." />

@@ -1,6 +1,7 @@
 package com.ipodemu.player
 
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
 
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
@@ -2022,6 +2023,8 @@ private fun PlaylistCard(name: String, sub: String, art: String?, modifier: Modi
 /** A playlist's long-press menu: share it with someone on the same Jellyfin, or delete it (asked first). */
 private fun playlistSheet(app: com.ipodemu.App, nav: PlayerNav, p: com.ipodemu.library.UserPlaylist): SheetSpec {
     val ud = app.userData
+    // someone else's (Shared with you): theirs to share or delete, so only opening it is offered here
+    if (p.theirs) return SheetSpec(p.name, songCount(p.paths.size), listOf(SheetItem("Open", Glyph.LIST) { nav.push(Screen.Detail(DetailKind.USER, p.id)) }))
     return SheetSpec(p.name, songCount(p.paths.size), listOfNotNull(
         // share the Jellyfin copy with someone else on the same server (it then shows in their Jellyfin and FLACie)
         SheetItem("Share", Glyph.SHARE) { app.ui.sharingPlaylist = p.id },
@@ -2058,13 +2061,14 @@ private fun PlaylistsGrid(nav: PlayerNav) {
                 EmptyState("No playlists yet.", glyph = Glyph.LIST, fill = false,
                     detail = "Name one in the first tile, choose several songs and add them to a new one, or save what is playing from Up next.")
             }
-            gridItemsIndexed(shownPlaylists(app), key = { _, p -> p.id }) { i, p ->
-                val by = lib.byPath()
-                val keys = p.paths.asSequence().take(20).mapNotNull { (by[it] ?: lib.resolve(it, ud.meta[it]))?.artKey }.toList()
-                // a cover already on disk, else one a server can supply; a local key with no file behind it shows nothing
-                val first = keys.firstOrNull { app.art.has(it) } ?: keys.firstOrNull { it.startsWith("jf") || it.startsWith("px") || com.ipodemu.library.Library.fromWeb(it) }
-                PlaylistCard(p.name, songCount(p.paths.size), first, Modifier.glide(this@gridItemsIndexed).entranceRise(entrance, i + 2), onLong = { nav.sheet = playlistSheet(app, nav, p) },
-                    mark = { DownloadedListMark(p.paths) }) { nav.push(Screen.Detail(DetailKind.USER, p.id)) }
+            // yours, then "Shared with you": someone else's, shared with you or public (owner, 18 Dec, 2g2: "Yeah just do shared with you")
+            val groups = com.ipodemu.library.SharedWithYou.split(shownPlaylists(app))
+            gridItemsIndexed(groups.mine, key = { _, p -> p.id }) { i, p -> PlaylistTile(nav, p, Modifier.glide(this@gridItemsIndexed).entranceRise(entrance, i + 2)) }
+            if (groups.shared.isNotEmpty()) {
+                item(key = "shared-head", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                    Section("Shared with you", Modifier.padding(start = 4.dp, top = 16.dp, bottom = 4.dp).semantics { heading() })
+                }
+                gridItemsIndexed(groups.shared, key = { _, p -> p.id }) { i, p -> PlaylistTile(nav, p, Modifier.glide(this@gridItemsIndexed).entranceRise(entrance, groups.mine.size + i + 2)) }
             }
             items(shownFolderPlaylists(app), key = { "f" + it.name + "|" + (it.tracks.firstOrNull()?.path ?: "") }) { g ->
                 PlaylistCard(g.name, songCount(g.tracks.size), g.artKey, mark = { DownloadedListMark(remember(g) { g.tracks.map { it.path } }) }) { nav.push(Screen.Detail(DetailKind.FOLDER, g.name)) }
@@ -2072,6 +2076,17 @@ private fun PlaylistsGrid(nav: PlayerNav) {
         }
         }
     }
+}
+
+@Composable
+private fun PlaylistTile(nav: PlayerNav, p: com.ipodemu.library.UserPlaylist, modifier: Modifier) {
+    val app = LocalApp.current; val lib = app.library; val ud = app.userData
+    val by = lib.byPath()
+    val keys = p.paths.asSequence().take(20).mapNotNull { (by[it] ?: lib.resolve(it, ud.meta[it]))?.artKey }.toList()
+    // a cover already on disk, else one a server can supply; a local key with no file behind it shows nothing
+    val first = keys.firstOrNull { app.art.has(it) } ?: keys.firstOrNull { it.startsWith("jf") || it.startsWith("px") || com.ipodemu.library.Library.fromWeb(it) }
+    PlaylistCard(p.name, songCount(p.paths.size), first, modifier, onLong = { nav.sheet = playlistSheet(app, nav, p) },
+        mark = { DownloadedListMark(p.paths) }) { nav.push(Screen.Detail(DetailKind.USER, p.id)) }
 }
 
 @Composable

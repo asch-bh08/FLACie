@@ -134,6 +134,8 @@ body.np-open .dl-activity { display: none; }
 @media (min-width: 761px) and (orientation: landscape) and (max-width: 1000px) {
   .player .bar-controls .buttons > [data-pip="shuffle"], .player .bar-controls .buttons > [data-pip="repeat"], .player .bar-right .icon-btn[aria-label="Full screen player"] { display: none; }
   .player .bar-menu .bar-narrow { display: flex; }
+  /* (3b7) the bar's Stop waits in More here too, as "Stop playing" */
+  .player .bar-right .bar-stop { display: none; }
 }
 /* a short wide window (a laptop at 150% zoom): the bar was 60px tall with 72px of controls in it, so play and the seek line hung below the window. A
    slightly taller bar, a smaller cover and a lower play button */

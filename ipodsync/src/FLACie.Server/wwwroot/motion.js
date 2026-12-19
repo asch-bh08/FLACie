@@ -123,7 +123,8 @@
     run("page", async () => {
       unname(hero);   // the old page is in the snapshot; the same name must not be on two things in the new one
       const main = document.querySelector("main.content") || document.body;
-      await settle(main, 70, 450, 700);
+      // (it waited up to 0.7 s for the new page to settle, holding the old one still meanwhile, so the slide seemed not to happen: 19 Dec audit, 3b1)
+      await settle(main, 40, 160, 320);
       if (hero) { const to = [...document.querySelectorAll(".detail-head .cover")].find(visible); if (to) name(to, "m-hero"); }
       choreo();   // the new page's parts start arriving as its picture is taken: the new view is live, so they play in it
     });

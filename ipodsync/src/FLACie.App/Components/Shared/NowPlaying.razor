@@ -856,11 +856,13 @@
         }
     }
 
-    // a song filed on a compilation shows the album it really belongs to
+    // a song filed on a compilation shows the album it really belongs to; a song with no album at all (3b6, owner 19 Dec: "…") is looked up the same way, unless the library has another copy of it that knows
     async Task LoadRealAlbum(Track t)
     {
         realAlbumFor = null; realAlbum = null;
-        if (!Art.OnCompilation(t.Artist, t.AlbumArtist, t.Album)) return;
+        var noAlbum = t.Album.Length == 0 && Lib.Find(t.Title, t.Artist) is not { Album.Length: > 0 };
+        if (!noAlbum && !Art.OnCompilation(t.Artist, t.AlbumArtist, t.Album)) return;
+        if (LiveRadio.IsLive(t)) return;
         if (AppHost.OnlineAlbum is not { } online) return;
         var album = await online(t.Artist, t.Title, CancellationToken.None);
         if (Player.Current?.Path != t.Path || album is not { Length: > 0 }) return;

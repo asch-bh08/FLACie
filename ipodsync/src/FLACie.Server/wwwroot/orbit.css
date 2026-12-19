@@ -1025,6 +1025,12 @@ html:not(.old-playlist) .fav-page > .pl-hero { min-height: 0; }
 .player.docked { scale: .1; translate: 0 48px; opacity: 0; pointer-events: none;
   transition: scale .26s cubic-bezier(.5, 0, .9, .6), translate .26s cubic-bezier(.5, 0, .9, .6), opacity .18s .08s; }
 body:has(.player.docked) .content { padding-bottom: calc(var(--tabs) + 100px); }
+/* (owner, 19 Dec, 3b8: "…") with the bar put away, or no song at all, the
+   page takes the bar's room: the side menu's foot, Home's three columns and the dial, the A-Z rail, the notes and pop-ups all reach down into it.
+   The bar itself and Now Playing keep its real height (--bar-up), so the fold and the player look as before */
+:root { --bar-up: var(--bar); }
+body:has(.player.docked), body:not(:has(.player)) { --bar: 0px; }
+.player, .np { --bar: var(--bar-up); }
 /* (a PC's Now Playing stops above the bar: down to the foot with the bar folded away. A phone-width one already fills the screen: left alone, it
    stopped short and the page showed under it, owner 7 Dec) */
 @media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) { body:has(.player.docked) .np { bottom: 0; } }
@@ -1246,12 +1252,12 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 /* a PC: three even columns as tall as the first screen, each scrolling on its own */
 @media (min-width: 1200px) {
   .home-hero > .home-tri { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch;
-    height: clamp(560px, calc(100vh - var(--top, 64px) - 190px), 1100px); }
+    height: clamp(560px, calc(100vh - var(--top, 64px) - var(--bar, 96px) - 94px), 1100px); }   /* (3b8: 190px with the bar up, as before; taller with it away) */
   .htri-grid { grid-column: auto; }
   .htri-col { height: 100%; max-height: none; overflow-y: auto; scrollbar-width: thin; }
   .htri-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .htri-dial { justify-content: flex-start; }
-  .htri-dial .odial-stage { width: min(100%, calc(100vh - var(--top, 64px) - 330px)); }
+  .htri-dial .odial-stage { width: min(100%, calc(100vh - var(--top, 64px) - var(--bar, 96px) - 234px)); }
 }
 /* the songs in a column a third of the screen wide: the badges and the add button make way for the name (they pushed it to one letter a line);
    the heart and the menu stay */

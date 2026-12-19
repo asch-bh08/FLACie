@@ -191,12 +191,12 @@
                 <dt>Artist</dt><dd>@(Tags is { Artists.Length: > 1 } ta ? string.Join(", ", ta.Artists) : Track.Artist)</dd>
                 @if (Version.Featuring.Length > 0) { <dt>Featuring</dt><dd>@Version.Featuring</dd> }
                 @if (Version.Version.Length > 0) { <dt>Version</dt><dd>@Version.Version</dd> }
-                @if ((Album ?? Track.Album).Length > 0) { <dt>Album</dt><dd>@(Album ?? Track.Album)</dd> }
+                @if (AlbumShown.Length > 0) { <dt>Album</dt><dd>@AlbumShown</dd> }
                 @if (Album is not null && Track.Album.Length > 0 && Album != Track.Album) { <dt>Filed under</dt><dd class="dim">@Track.Album@(Track.AlbumArtist.Length > 0 && Track.AlbumArtist != Track.Artist ? " (" + Track.AlbumArtist + ")" : "")</dd> }
                 @if (Tags is { Released.Length: > 4 } tr) { <dt>Released</dt><dd>@tr.Released</dd> }
-                else if (Track.Year > 0 || Tags is { Released.Length: > 0 }) { <dt>Year</dt><dd>@(Track.Year > 0 ? Track.Year.ToString() : Tags!.Released)</dd> }
-                @if (Track.Genre.Length > 0) { <dt>Genre</dt><dd>@Track.Genre</dd> }
-                @if (Track.TrackNo > 0) { <dt>Track</dt><dd>@(Track.DiscNo > 1 ? Track.DiscNo + "-" : "")@Track.TrackNo</dd> }
+                else if (YearShown > 0 || Tags is { Released.Length: > 0 }) { <dt>Year</dt><dd>@(YearShown > 0 ? YearShown.ToString() : Tags!.Released)</dd> }
+                @if (GenreShown.Length > 0) { <dt>Genre</dt><dd>@GenreShown</dd> }
+                @if ((Track.TrackNo > 0 ? Track : Known) is { TrackNo: > 0 } tn) { <dt>Track</dt><dd>@(tn.DiscNo > 1 ? tn.DiscNo + "-" : "")@tn.TrackNo</dd> }
                 @if ((Info?.DurationMs > 0 ? Info.DurationMs : Track.DurationMs) is > 0 and var ms) { <dt>Length</dt><dd>@Clock(ms)</dd> }
                 @if (Tags is { Composers.Length: > 0 } tc) { <dt>@(tc.Composers.Length > 1 ? "Written by" : "Writer")</dt><dd>@string.Join(", ", tc.Composers)</dd> }
                 @if (Tags is { Lyricists.Length: > 0 } tl && !tl.Lyricists.SequenceEqual(tl.Composers)) { <dt>Lyrics by</dt><dd>@string.Join(", ", tl.Lyricists)</dd> }
@@ -212,6 +212,16 @@
             </dl>
         </section>
     };
+    // (owner, 19 Dec, 3b6: "…") a song whose own copy lacks the album, the
+    // year, the genre or its track number (a station's song, a new download still streaming, a file tagged with only its name) shows them all the same
+    // from what else FLACie knows of it: the same song in the library, then the MusicBrainz match the person chose, then the album looked up online
+    [Inject] MbOverlay MbChoices { get; set; } = default!;
+    Track Known => Track.Album.Length > 0 && Track.Year > 0 && Track.Genre.Length > 0 && Track.TrackNo > 0 ? Track
+        : Session?.Library.Find(Track.Title, Track.Artist) is { } copy && !ReferenceEquals(copy, Track) ? copy : Track;
+    MbChoice? Mb => MbChoices.Get(Track);
+    string AlbumShown => Album is { Length: > 0 } a ? a : Track.Album.Length > 0 ? Track.Album : Known.Album.Length > 0 ? Known.Album : Mb?.Album ?? "";
+    int YearShown => Track.Year > 0 ? Track.Year : Known.Year > 0 ? Known.Year : Mb?.Year ?? 0;
+    string GenreShown => Track.Genre.Length > 0 ? Track.Genre : Known.Genre;
     SongVersion.Facts Version => Track is null ? new("", "") : SongVersion.Of(Track.OrigTitle.Length > 0 ? Track.OrigTitle : Track.Title, Track.Artist);
     /// <summary>Where the lyrics shown came from ("LRCLIB", "Made by ear"), when there are any.</summary>
     [Parameter] public string? LyricsSource { get; set; }

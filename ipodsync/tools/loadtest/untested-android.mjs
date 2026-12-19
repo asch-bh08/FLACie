@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireEmulator, sh, sleep, setAdb, label, tapNode, tapAt, typeText, key, waitUi, shot } from './adbui.mjs';
 import { requireMock } from './require-mock.mjs';
-import { signIn, dumpSure, tapNav, dismissGuide } from './signin-android.mjs';
+import { signIn, dumpSure, tapNav, dismissGuide, seedProfile } from './signin-android.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
@@ -27,6 +27,10 @@ const check = (name, ok, info = '') => { results.push([name, ok]); console.log(`
 const done = () => { const f = results.filter((r) => !r[1]).length; console.log(`untested: ${results.length - f} passed, ${f} failed`); process.exit(f ? 1 : 0); };
 const S = (n) => path.join(SHOTS, n + '.png');
 
+// a 30-song playlist in the account's profile, for 1o8's Save offline
+{ const items = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=200`, { headers: { 'X-Emby-Token': 'mock-token' } })).json()).Items;
+  await seedProfile(MOCK, { v: 2, updated: Date.now(), services: {}, favorites: [], playlists: [{ id: 'keep30', n: 'Keep thirty', m: Date.now(), jf: null,
+    tracks: items.slice(100, 130).map((it) => ({ p: `${DEVICE_MOCK}/Audio/${it.Id}/stream?static=true`, t: it.Name, a: it.Artists?.[0] ?? it.AlbumArtist })) }] }); }
 requireEmulator(); await requireMock(MOCK);
 check('signed in', await signIn(DEVICE_MOCK));
 await dismissGuide();
@@ -48,7 +52,8 @@ key('KEYCODE_BACK'); await sleep(800);
 
 // 1o2: a song's menu, its four top tiles the same size
 tapNav('Library'); await sleep(2000);
-u = await dumpSure(); const songs = u.find((x) => label(x) === 'Songs' && x.cy > 300 && x.cy < 1900);
+let songs = null;
+for (let i = 0; i < 6 && !songs; i++) { u = await dumpSure(); songs = u.find((x) => /^Songs(,|$)/.test(label(x)) && x.cy > 300 && x.cy < 1800); if (!songs) { sh('input swipe 540 1500 540 800 400'); await sleep(900); } }
 if (songs) { tapNode(songs); await sleep(2500); }
 u = await dumpSure();
 const more = u.find((x) => /^More/.test(x.desc || '') && x.cy > 700 && x.cy < 1800);
@@ -89,4 +94,28 @@ print(round(max(abs(a[i] - b[i]) for i in range(3)), 1), [round(v) for v in a], 
   await new Promise((r) => py.on('close', r));
   const diff = Number(out.trim().split(' ')[0]);
   check('1n8: no hard band behind the status bar on Lyrics', !!ly && diff < 18, out.trim()); }
+
+// 1o8 (owner, 15 Dec: "Add the current downloads to a simple logo in the downloads button in the top right (H) Profile menu"): while a playlist is
+// being saved offline, the account menu's Downloads says how many are coming in
+for (let i = 0; i < 3 && (await dumpSure()).some((x) => /^Close Now Playing/.test(label(x))); i++) { key('KEYCODE_BACK'); await sleep(1200); }
+await fetch(`${MOCK}/__profile?name=slow`);
+tapNav('Library'); await sleep(2500);
+for (let i = 0; i < 3; i++) { sh('input swipe 540 700 540 1600 300'); await sleep(600); }   // back to the top of Library
+{ let pl = null; for (let i = 0; i < 6 && !pl; i++) { const v = await dumpSure(); pl = v.find((x) => /^Keep thirty/.test(label(x)) && x.cy > 250 && x.cy < 1800); if (!pl) { sh('input swipe 540 1500 540 800 400'); await sleep(900); } }
+  if (pl) { tapNode(pl); await sleep(3000); }
+  let v = await dumpSure(); const pmore = v.find((x) => label(x) === 'More' && x.cy > 500 && x.cy < 1500); if (pmore) { tapNode(pmore); await sleep(1500); }
+  v = await dumpSure(); const save = v.find((x) => /^Save offline/.test(label(x)));
+  if (save) { tapNode(save); await sleep(1500); }
+  v = await dumpSure(); const q = v.find((x) => /Opus|smallest|Original|FLAC/i.test(label(x)) && x.cy > 900);   // the quality ask, if it comes
+  const once = v.find((x) => /^Save these songs once/.test(label(x))); if (once) { tapNode(once); await sleep(1200); }
+  v = await dumpSure(); const q2 = v.find((x) => /Opus|smallest|Original|as it is/i.test(label(x)) && x.cy > 900); if (q2) { tapNode(q2); await sleep(800); }
+  if (!once && q) { tapNode(q); await sleep(800); }
+  // the quality picker ends with a "Save N songs" button (offline-android does the same for one song)
+  for (let i = 0; i < 4; i++) { const w = await dumpSure(); const go = w.find((x) => /^Save \d+ songs?$/.test(label(x))); if (go) { tapNode(go); await sleep(1000); break; } sh('input swipe 540 1800 540 1000 300'); await sleep(700); }
+  let acct = null;
+  for (let i = 0; i < 4 && !acct; i++) { v = await dumpSure(); acct = v.find((x) => /^Account/.test(label(x)) && x.cy < 400); if (!acct) { key('KEYCODE_BACK'); await sleep(1200); } } if (acct) { tapNode(acct); await sleep(1500); }
+  v = await dumpSure(); shot(S('5-account-downloads'));
+  const dl = v.find((x) => /^Downloads, \d+ coming in$/.test(label(x)));
+  check('1o8: the account menu says the downloads coming in', !!dl, dl ? label(dl) : v.map(label).filter((t) => /Download/.test(t)).join(' | ') || `playlist ${!!pl}, save ${!!save}, account ${!!acct}`); }
+await fetch(`${MOCK}/__profile?name=fast`);
 done();

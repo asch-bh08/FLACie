@@ -29,6 +29,9 @@ public static partial class StationAsks
         plain = Regex.Replace(plain, @"^(?:(?:hey|ok|okay|yo|hi) )?(?:dj )?(?:(?:please|can you|could you|will you|i want you to|id like you to) )*", "", RegexOptions.IgnoreCase);
         plain = Regex.Replace(plain, @"(?: please| for me| now| thanks| thank you)+$", "", RegexOptions.IgnoreCase).Trim();
         var s = plain.ToLowerInvariant();
+        // the phone's voice search ("Hey Google, ... on FLACie") puts "play" in front of whatever was said, so "create a live radio station ..." came as
+        // a song called that (found 19 Dec, 2b6): a "play" before a making word is dropped
+        s = Regex.Replace(s, @"^play (?=(?:make|create|start|build|set up) )", "");
         if (s.Length is 0 or > 200) return null;
         if (MakeRx().Match(s) is { Success: true } m)
         {

@@ -80,6 +80,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "things keep getting missed or incorrectly built"):** an item is either [ ] not done or [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "[?] built, owner to check": 31 did (docs/queue-left-2026-12-18.md); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **3a1** (owner, 19 Dec ~15:42): "I'm afk". So: Owner AFK again (19 Dec ~13:25): keep working unattended as overnight (2i8), no questions
 - [ ] **3a0** (owner, 19 Dec ~15:42): "Yo bro how long was you waiting for approval I was fucking afk". So: Owner asks how long work sat waiting on the delete approval while they were AFK; answer honestly with times. Lesson: when a step is blocked on an approval, keep doing every other item and say clearly once, not repeat holds
 - [ ] **2i9** (owner, 19 Dec ~15:42): "(permission given for deleting C:/FLACie-handoff/release-b149.83..91)". So: DECISION: the old release copies b149.83-91 were deleted 19 Dec ~13:20 (all on GitHub); C: 2.1 -> 5.2 GB free
 - [ ] **2i8** (owner, 19 Dec ~11:33): "I'm afk treat as overnight". So: Owner AFK from 19 Dec ~11:20: work unattended as on an overnight (no questions, keep going through the queue in 2h7 order, betas/deploys after tests, handoff before limits)

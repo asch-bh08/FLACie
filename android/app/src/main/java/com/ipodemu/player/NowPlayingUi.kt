@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -78,7 +79,7 @@ fun MiniPlayer(snap: PlayerSnap, nav: PlayerNav) {
         Modifier.lively().fillMaxWidth().navigationBarsPadding().height(fit.height.dp).spot(here).spot(nav.npBar)
             .background(Brush.verticalGradient(listOf(Color(0x40FFFFFF), Color(0x1AFFFFFF))))
             .trackSwipe({ app.player.prev() }, { app.player.next() })
-            .clickable { nav.openNowPlayingFrom(here) }
+            .clickable(onClickLabel = "Open Now Playing") { nav.openNowPlayingFrom(here) }
             .pointerInput(Unit) {
                 var up = 0f
                 detectVerticalDragGestures(onDragStart = { up = 0f }, onDragEnd = { up = 0f }) { _, dy -> up += dy; if (up < -28f) { up = 0f; nav.openNowPlayingFrom(here) } }
@@ -475,9 +476,10 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
                 }
             }
             .focusRing(shape)
-            .semantics { this.customActions = listOf(androidx.compose.ui.semantics.CustomAccessibilityAction("Tuck the bar away") { app.ui.tuckMini(true); true }) }
+            // what TalkBack says for the bar, as the chip says it: the song, then that a tap opens Now Playing
+            .semantics { contentDescription = "${snap.track?.title ?: "Nothing playing"}. Open Now Playing"; this.customActions = listOf(androidx.compose.ui.semantics.CustomAccessibilityAction("Tuck the bar away") { app.ui.tuckMini(true); true }) }
             // a tap opens Now Playing; a hold unrolls Shuffle, Repeat and Mini player out of the bar (owner, 17 Dec, 1z1, mockup pick A)
-            .combinedClickable(onClick = { nav.openNowPlayingFrom(here) }, onLongClickLabel = "Shuffle, repeat and mini player",
+            .combinedClickable(onClickLabel = "Open Now Playing", onClick = { nav.openNowPlayingFrom(here) }, onLongClickLabel = "Shuffle, repeat and mini player",
                 onLongClick = { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); held = true })
     ) {
         Row(Modifier.fillMaxSize().padding(start = 8.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {

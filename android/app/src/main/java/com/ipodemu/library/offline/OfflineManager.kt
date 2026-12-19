@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
+import android.util.Log
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
@@ -92,6 +93,7 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
                 val files = dir.list()?.toList() ?: emptyList()
                 for (f in OfflineMath.orphans(files, snapshotIndex())) File(dir, f).delete()
             } catch (_: Exception) {}
+            recheckAll()
         }
         try {
             cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() { override fun onAvailable(network: Network) { kick() } })
@@ -216,6 +218,44 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
     }
 
     // ---- the worker -------------------------------------------------------------------------------------------------------------------
+
+    /** What the last check of the songs on the phone found, for the Downloads page ("" until one has run). */
+    @Volatile var checkedLine: String = ""; private set
+    private val checkedFile = File(ctx.filesDir, "offline-checked.txt")
+
+    /**
+     * Once per app version, every song already on the phone is looked at: still there, the whole size, a song and not a saved error page, not
+     * stopping early. A bad one goes back in the queue to be fetched again; the good ones stay as they are (owner, 18 Dec, 2g2).
+     */
+    private fun recheckAll() {
+        val version = try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).longVersionCode.toString() } catch (_: Exception) { "?" }
+        val last = try { if (checkedFile.exists()) checkedFile.readLines() else emptyList() } catch (_: Exception) { emptyList() }
+        if (last.firstOrNull() == version) { checkedLine = last.getOrElse(1) { "" }; return }
+        val done = synchronized(lock) { index.entries.filter { it.state == OfflineState.DONE } }
+        if (done.isEmpty()) return   // nothing here yet: it runs on a later start, once songs are kept
+        var bad = 0
+        for (e in done) {
+            val f = fileFor(e)
+            val why = try {
+                val head = if (f.exists()) f.inputStream().use { i -> ByteArray(16).let { b -> val n = i.read(b); if (n > 0) b.copyOf(n) else ByteArray(0) } } else ByteArray(0)
+                val whole = !f.exists() || e.kbps <= 0 || OfflineQuality.whole(tailOf(f), e.durationMs)
+                OfflineMath.recheck(f.exists(), f.length(), e.total, head, whole)
+            } catch (x: Exception) { "could not read it (${x.message})" }
+            if (why != null) {
+                bad++
+                Log.i("FLACie", "offline check: ${e.title}: $why, fetching it again")
+                f.delete()
+                synchronized(lock) { e.state = OfflineState.QUEUED; e.bytes = 0; e.error = null }
+            }
+        }
+        checkedLine = when {
+            bad == 0 -> "Checked ${OfflineMath.songs(done.size)} on this phone: all fine"
+            else -> "Checked ${OfflineMath.songs(done.size)} on this phone: ${done.size - bad} fine, $bad fetched again"
+        }
+        synchronized(lock) { if (bad > 0) save() }
+        if (bad > 0) { changed(); kick() }
+        try { checkedFile.writeText("$version\n$checkedLine\n") } catch (_: Exception) {}
+    }
 
     private fun save() {
         try {

@@ -89,7 +89,9 @@ check('the bar is there to open Now Playing unfolded', !!wbar);
 if (wbar) { tapNode(wbar); await sleep(4000); }
 sh('cmd statusbar collapse'); await sleep(800);
 h = await dumpSure();
-const tabs = ['Lyrics', 'Visualisers', 'Info', 'Up next'].map((w) => h.find((x) => (x.desc || '') === w && x.w < 260));
+// the panel's own switch is the row with Up next in it (the player's usual Lyrics / Visualisers / Info row stays under the controls on the left)
+const upRow = h.find((x) => (x.desc || '') === 'Up next' && x.w < 260);
+const tabs = ['Lyrics', 'Visualisers', 'Info', 'Up next'].map((w) => h.find((x) => (x.desc || '') === w && x.w < 260 && (!upRow || Math.abs(x.cy - upRow.cy) < 40)));
 check('the wide panel has the four icon slots', tabs.every(Boolean), tabs.map((t) => t ? 'y' : 'n').join(''));
 if (tabs.every(Boolean)) check('Lyrics first, Up next last, as on the web', tabs.every((t, i) => i === 0 || t.cx > tabs[i - 1].cx && Math.abs(t.cy - tabs[0].cy) < 40),
   tabs.map((t) => t.cx).join(','));

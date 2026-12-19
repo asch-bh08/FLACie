@@ -226,6 +226,19 @@ object OfflineMath {
     }
 
     /** Files in the offline folder that no entry owns (left by a crash or an older list): safe to delete. Part files of queued entries are kept. */
+    /**
+     * Whether a song already on the phone is still whole (owner, 18 Dec, 2g2: "every download that is on the phone already gets scanned and checked and
+     * saved"): null when it is fine, else why it is fetched again. [whole] is [OfflineQuality.whole] on the file's tail; [expected] 0 = size unknown.
+     */
+    fun recheck(exists: Boolean, length: Long, expected: Long, head: ByteArray, whole: Boolean): String? = when {
+        !exists -> "the file is gone"
+        length <= 0L -> "the file is empty"
+        expected > 0 && length < expected -> "only $length of $expected bytes"
+        head.isNotEmpty() && (head[0] == '<'.code.toByte() || head[0] == '{'.code.toByte()) -> "the server's error page, not a song"
+        !whole -> "the copy stops early"
+        else -> null
+    }
+
     fun orphans(files: List<String>, index: OfflineIndex): List<String> {
         val owned = HashSet<String>()
         for (e in index.entries) { owned += stem(fileName(e.key, "x")) }

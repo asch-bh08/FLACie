@@ -3,6 +3,7 @@ package com.ipodemu.player
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -61,6 +62,18 @@ import com.ipodemu.playback.PlayerController
 import com.ipodemu.playback.RepeatCycle
 
 /** Slim full-width bar at the bottom of every screen except Home (which leads with the Now Playing card). */
+/** The bar dragged towards the chip (3c0): when a drag counts, and when letting go sends it there. Pure, so it is tested without a screen. */
+internal object BarDrag {
+    /** Clearly one way: 24 dp, mostly sideways or mostly up (a downward or slanting brush never starts it). */
+    fun deliberate(dx: Float, dy: Float, density: Float): Boolean {
+        val d = 24f * density
+        return (kotlin.math.abs(dx) > d && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.5f) || (-dy > d && -dy > kotlin.math.abs(dx) * 1.5f)
+    }
+    /** Far enough (a third of the bar sideways, 56 dp up) or flung that way. */
+    fun away(x: Float, y: Float, vx: Float, vy: Float, barW: Float, density: Float): Boolean =
+        kotlin.math.abs(x) > barW / 3 || -y > 56f * density || (kotlin.math.abs(vx) > 1600f && kotlin.math.sign(vx) == kotlin.math.sign(x) && x != 0f) || (vy < -1400f && y < 0f)
+}
+
 @Composable
 fun MiniPlayer(snap: PlayerSnap, nav: PlayerNav) {
     val app = LocalApp.current
@@ -423,6 +436,7 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
     val fit = MiniFit.modern(rowW.toFloat(), cfg.fontScale, short, snap.dj != null, !app.ui.guest && hasOthers)
     // swipe it off the screen, left or right, to tuck it into the song's chip at the top (owner, 7 Dec: "…"): it follows the finger and fades; let go past a third of the way, or with a flick, and it flies off; else it springs back
     val swipeX = remember { androidx.compose.animation.core.Animatable(0f) }
+    val swipeY = remember { androidx.compose.animation.core.Animatable(0f) }
     val scope = rememberCoroutineScope()
     val density = androidx.compose.ui.platform.LocalDensity.current.density
     val barW = cfg.screenWidthDp * density
@@ -436,29 +450,38 @@ private fun ModernMiniPlayer(snap: PlayerSnap, nav: PlayerNav, t: com.ipodemu.li
     Box(
         Modifier.lively().fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = if (short) 4.dp else 6.dp, bottom = if (short) 4.dp else 10.dp).height(fit.height.dp).spot(here).spot(nav.npBar)
             .graphicsLayer {
-                translationX = swipeX.value
-                val f = (kotlin.math.abs(swipeX.value) / barW).coerceIn(0f, 1f)
-                alpha = (1f - f * 1.2f).coerceIn(0f, 1f); rotationZ = swipeX.value / barW * 6f
+                translationX = swipeX.value; translationY = swipeY.value
+                val f = maxOf(kotlin.math.abs(swipeX.value) / barW, -swipeY.value / (barW * .6f)).coerceIn(0f, 1f)
+                alpha = (1f - f * .6f).coerceIn(0f, 1f); rotationZ = swipeX.value / barW * 6f; val k = 1f - .12f * f; scaleX = k; scaleY = k
             }
             .pointerInput(barW) {   // keyed on the width: the app handles a turn or a fold itself, so the old width would stay
+                // dragged up, left or right it follows the finger and, let go far enough, goes into the chip at the top (the same fold as its ✕)
+                // (owner, 19 Dec, 3c0: "…"): it only starts to move
+                // once the finger has clearly gone one way (BarDrag), and down does nothing, so a brush or a scroll never catches it
                 val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
-                detectHorizontalDragGestures(
-                    onDragStart = { vt.resetTracking(); scope.launch { swipeX.stop() } },
+                var total = androidx.compose.ui.geometry.Offset.Zero; var live = false
+                detectDragGestures(
+                    onDragStart = { vt.resetTracking(); total = androidx.compose.ui.geometry.Offset.Zero; live = false; scope.launch { swipeX.stop(); swipeY.stop() } },
                     onDragEnd = {
-                        val v = vt.calculateVelocity().x
-                        val away = kotlin.math.abs(swipeX.value) > barW / 3 || (kotlin.math.abs(v) > 1600f && kotlin.math.sign(v) == kotlin.math.sign(swipeX.value))
+                        val v = vt.calculateVelocity()
+                        val away = live && BarDrag.away(swipeX.value, swipeY.value, v.x, v.y, barW, density)
                         scope.launch {
                             if (away) {
                                 haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                                swipeX.animateTo(kotlin.math.sign(swipeX.value) * barW * 1.1f, androidx.compose.animation.core.tween(160), initialVelocity = v)
                                 app.ui.tuckMini(true)
-                                // back in place once the bar has gone (its exit takes 260 ms), so a bar that comes back is not off the screen
-                                kotlinx.coroutines.delay(300); swipeX.snapTo(0f)
-                            } else swipeX.animateTo(0f, androidx.compose.animation.core.spring(.6f, 500f), initialVelocity = v)
+                                // back in place once the bar has folded away (its exit takes 260 ms), so a bar that comes back is where it belongs
+                                kotlinx.coroutines.delay(300); swipeX.snapTo(0f); swipeY.snapTo(0f)
+                            } else { launch { swipeX.animateTo(0f, androidx.compose.animation.core.spring(.6f, 500f)) }; swipeY.animateTo(0f, androidx.compose.animation.core.spring(.6f, 500f)) }
                         }
                     },
-                    onDragCancel = { scope.launch { swipeX.animateTo(0f) } },
-                ) { ch, d -> ch.consume(); vt.addPosition(ch.uptimeMillis, ch.position); scope.launch { swipeX.snapTo(swipeX.value + d) } }
+                    onDragCancel = { scope.launch { swipeX.animateTo(0f) }; scope.launch { swipeY.animateTo(0f) } },
+                ) { ch, d ->
+                    total += d
+                    if (!live) live = BarDrag.deliberate(total.x, total.y, density)
+                    if (!live) return@detectDragGestures
+                    ch.consume(); vt.addPosition(ch.uptimeMillis, ch.position)
+                    scope.launch { swipeX.snapTo(swipeX.value + d.x); swipeY.snapTo(minOf(0f, swipeY.value + d.y)) }
+                }
             }
             .coverShadow(18.dp, 8.dp).clip(shape)
             .background(Brush.horizontalGradient(listOf(tone, Palette.surface)))

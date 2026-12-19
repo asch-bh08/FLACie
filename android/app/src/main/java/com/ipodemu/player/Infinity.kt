@@ -1,5 +1,6 @@
 package com.ipodemu.player
 
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -334,6 +335,8 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onMore: (
                     val it = all[k]
                     ArtImage(it.artKey, Modifier.offset((x - d / 2).dp, (y - d / 2).dp).lively().size(d.dp)
                         .graphicsLayer { alpha = al; scaleX = s; scaleY = s }
+                        // a small dark lip under each cover, as the web's (owner, 19 Dec, 3b9: the web's dial "…")
+                        .drawBehind { val r = (d * .22f).dp.toPx(); val e = 1.dp.toPx(); drawRoundRect(Color(0x4D000000), androidx.compose.ui.geometry.Offset(e, 4.dp.toPx()), androidx.compose.ui.geometry.Size(size.width - 2 * e, size.height - e), androidx.compose.ui.geometry.CornerRadius(r)) }
                         .border(if (on) 3.dp else 1.dp, if (on) sc.accent else Color.White.copy(alpha = .14f), shape).clip(shape)
                         .clickable { choose(k) }
                         .semantics { contentDescription = (if (k >= picks.size) "Playlist " else "") + it.title + ", " + it.sub; selected = on; role = Role.Button },
@@ -349,7 +352,7 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onMore: (
                 }
                 // the chosen one, big in the middle, a rounded square; a tap plays it
                 val centreShape = RoundedCornerShape((sz.middle * .18f).dp)
-                Box(Modifier.align(Alignment.Center).lively(sparks = true).size(sz.middle.dp).border(5.dp, Palette.bg, centreShape).border(7.dp, sc.accent, centreShape).clip(centreShape)
+                Box(Modifier.align(Alignment.Center).lively(sparks = true).size(sz.middle.dp).coverShadow((sz.middle * .18f).dp, 22.dp).border(5.dp, Palette.bg, centreShape).border(7.dp, sc.accent, centreShape).clip(centreShape)
                     .clickable(onClick = mid.play).semantics { contentDescription = "Play ${mid.title}"; role = Role.Button }) {
                     ArtImage(mid.artKey, Modifier.fillMaxSize(), corner = (sz.middle * .18f).dp)
                     // its name and a play button on the cover itself, as the web (owner, 6 Dec: "…")

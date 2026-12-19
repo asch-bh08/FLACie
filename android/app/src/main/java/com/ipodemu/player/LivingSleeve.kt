@@ -735,6 +735,7 @@ private fun SleeveControls(snap: PlayerSnap, p: SleevePalette, modifier: Modifie
             else if (fill > 1.01f) TransportSizes(base.toggleW * fill, base.toggleH, base.skipW * fill, base.skipH, base.playW * fill, base.playH, base.icon, base.playIcon)
             else base
         val k = if (tall > 1f || fill > 1.01f) 1f else kw
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(ts.toggleW * k, ts.toggleH * k)) { SleeveToggleFill(Glyph.SHUFFLE, if (snap.shuffle) "Shuffle on" else "Shuffle off", snap.shuffle && !onStation, p, ts.toggleH.value * k, ts.icon) { app.shuffleTap() } }
             Box(if (onStation) Modifier.graphicsLayer { alpha = .4f } else Modifier) { SleevePillButton(Glyph.PREV, "Previous", p, sized = ts, k = k) { app.player.prev() } }
@@ -742,6 +743,15 @@ private fun SleeveControls(snap: PlayerSnap, p: SleevePalette, modifier: Modifie
             SleevePillButton(Glyph.NEXT, if (onStation) "Ask to skip" else "Next", p, sized = ts, k = k) { app.player.next() }
             Box(Modifier.size(ts.toggleW * k, ts.toggleH * k)) {
                 SleeveToggleFill(if (snap.repeat == RepeatCycle.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, RepeatCycle.label(snap.repeat), snap.repeat != RepeatCycle.OFF && !onStation, p, ts.toggleH.value * k, ts.icon) { repeatTap(app) }
+            }
+        }
+        // an audiobook, a podcast or a long item, or a changed speed: back 10 / forward 10 under the play row (owner, 19 Dec, 3c1: "…"), as the web's (it had only the
+        // screen reader's actions; found in the 19 Dec audit, 3b5)
+        val t = snap.track
+        if (t != null && !com.ipodemu.library.LiveRadio.isLive(t) && com.ipodemu.playback.SpeedPolicy.showLongItemControls(t.genre, t.durationMs, snap.speed))
+            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SmallButton("−10 s", { app.player.skipBy(-10_000L) }, Modifier.semantics { contentDescription = "Back 10 seconds" })
+                SmallButton("+10 s", { app.player.skipBy(10_000L) }, Modifier.semantics { contentDescription = "Forward 10 seconds" })
             }
         }
     }
@@ -855,6 +865,11 @@ private val ListenGold = Color(0xFFFFC94D)
  * The frame and the cover inside it, for this phone's song ([SleeveFrame]) or another device's (the remote, whose loudness is not known here, so its
  * bars rest level). [onSeek] takes a place in ms, [onSkip] a step in ms; [shared] lets the mini player's cover fly into this one.
  */
+/** A double tap on the cover, as YouTube's (owner, 19 Dec, 3c1): its left half goes back 10 seconds, its right half forward 10. */
+internal object CoverDoubleTap {
+    fun skipMs(x: Float, width: Float): Long = if (x < width / 2f) -10_000L else 10_000L
+}
+
 @Composable
 private fun CoverFrame(
     artKey: String?, playing: Boolean, shape: IntArray?, p: SleevePalette, side: Dp, pos: State<Long>, dur: State<Long>, scrub: androidx.compose.runtime.MutableFloatState,
@@ -865,6 +880,9 @@ private fun CoverFrame(
     val seekNow by androidx.compose.runtime.rememberUpdatedState(onSeek)
     val fastNow by androidx.compose.runtime.rememberUpdatedState(onFast)
     var fast by remember { mutableStateOf(false) }
+    val skipNow by androidx.compose.runtime.rememberUpdatedState(onSkip)
+    // the last double tap's side (-1 back, 1 forward) and when, for the "−10 s" / "+10 s" that shows on that side for a moment
+    var tapSkip by remember { mutableStateOf(0 to 0L) }
     val density = LocalDensity.current
     // the frame's width: room for the gap and the bars on each side of the cover (the web uses 40 px on a PC; a phone gets a little less). On a short
     // screen the band is compact (NowPlayingFit): shorter bars, the same 3 dp bars at the same spacing, so the graph keeps its detail
@@ -889,7 +907,7 @@ private fun CoverFrame(
                 setProgress { f -> seek(f); true }
                 customActions = listOf(
                     CustomAccessibilityAction("Back 10 seconds") { onSkip(-10_000L); true },
-                    CustomAccessibilityAction("Forward 30 seconds") { onSkip(30_000L); true },
+                    CustomAccessibilityAction("Forward 10 seconds") { onSkip(10_000L); true },
                 )
             }
             .pointerInput(geo) {
@@ -912,7 +930,16 @@ private fun CoverFrame(
                                 if (!fast && !moved && playing && fastNow != null && (System.nanoTime() - t0) / 1_000_000 >= viewConfiguration.longPressTimeoutMillis) {
                                     fast = true; fastNow?.invoke(true)
                                 }
-                                if (c != null && !c.pressed) { c.consume(); if (!moved && !fast) toggleNow(); break }
+                                if (c != null && !c.pressed) {
+                                    c.consume()
+                                    if (!moved && !fast) {
+                                        // a second tap soon after is a double tap: 10 seconds back or on, by the side; otherwise the tap plays or pauses
+                                        val again = withTimeoutOrNull(viewConfiguration.doubleTapTimeoutMillis) { awaitFirstDown(requireUnconsumed = false) }
+                                        if (again != null) { again.consume(); val d = CoverDoubleTap.skipMs(again.position.x, size.width.toFloat()); skipNow(d); tapSkip = (if (d < 0) -1 else 1) to System.nanoTime() }
+                                        else toggleNow()
+                                    }
+                                    break
+                                }
                             }
                         } finally { if (fast) { fast = false; fastNow?.invoke(false) } }
                         return@awaitEachGesture
@@ -977,6 +1004,15 @@ private fun CoverFrame(
                 .semantics { contentDescription = if (playing) "Pause" else "Play"; role = Role.Button },
             corner = corner, full = true,
         )
+        if (tapSkip.first != 0) {
+            val shown = remember(tapSkip) { androidx.compose.animation.core.Animatable(1f) }
+            LaunchedEffect(tapSkip) { shown.animateTo(0f, tween(700, delayMillis = 250)) }
+            Box(Modifier.align(if (tapSkip.first < 0) Alignment.CenterStart else Alignment.CenterEnd).padding(horizontal = frameW + 16.dp)
+                .graphicsLayer { alpha = shown.value; val k = 1.15f - .15f * shown.value; scaleX = k; scaleY = k }
+                .background(Color(0xCC000000), RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 6.dp)) {
+                SText(if (tapSkip.first < 0) "◀◀  10 s" else "10 s  ▶▶", family = SleeveFonts.mono, size = 14f, weight = FontWeight.SemiBold, color = Color.White)
+            }
+        }
         if (fast) Box(Modifier.align(Alignment.TopCenter).padding(top = frameW + 12.dp).background(Color(0xCC000000), RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp)) {
             SText("2x  ▶▶", family = SleeveFonts.mono, size = 14f, weight = FontWeight.SemiBold, color = Color.White)
         }

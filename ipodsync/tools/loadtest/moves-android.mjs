@@ -80,6 +80,8 @@ const chipTap = async (re) => { for (let i = 0; i < 6; i++) { const u = await du
 // songs played first, so Home has quick picks and its dial
 for (const n of [0, 1, 2]) await playSong(n);
 await go('Home'); await sleep(2000); still('home-before');
+// 3b9: the dial, for a look beside the web's
+for (let i = 0; i < 2; i++) { sh('input swipe 540 1700 540 900 400'); await sleep(900); } await sleep(1500); still('3b9-dial');
 // 2B Home arriving: the dial opens from a dot and spins into place (filmed coming back to Home)
 await film('2B-home-arriving', 9, async () => { for (let i = 0; i < 3; i++) { sh('input swipe 540 1700 540 600 400'); await sleep(900); } await go('Library'); await sleep(800); await go('Home'); await sleep(800); for (let i = 0; i < 3; i++) { sh('input swipe 540 1700 540 600 400'); await sleep(900); } });
 still('home-after');
@@ -94,13 +96,13 @@ await film('7C-long-list', 7, async () => { for (let i = 0; i < 3; i++) { sh('in
 // 1A opening an album: the cover, then the page's name springs up
 key('KEYCODE_BACK'); await sleep(900); await go('Library'); await chipTap(/^Albums$/); still('albums');
 { const u0 = await dumpSure(); console.log('albums screen:', u0.filter((x) => label(x) && x.cy > 200 && x.cy < 1200).slice(0, 12).map((x) => `${label(x)}@${x.cx},${x.cy}${x.click ? '*' : ''}`).join(' | ')); }
-await film('1A-opening-album', 6, async () => { const u = await dumpSure(); const a = u.find((x) => /Artist 001 Album 1/.test(label(x) + ' ' + (x.desc || ''))); if (a) tapAt(a.cx, a.cy - 150); else tapAt(250, 500); });
+await film('1A-opening-album', 7, async () => { const u = await dumpSure(); const a = u.find((x) => /^Artist 001 Album 1, Artist 001/.test(label(x))); if (a) tapNode(a); else tapAt(281, 628); });
 still('album-page');
 // 4A searching: results that stop matching are knocked out and the rest close up
 key('KEYCODE_BACK'); await sleep(900); await go('Search'); still('search');
-await film('4A-searching', 8, async () => {
-  const u = await dumpSure(); console.log('search screen:', u.filter((x) => x.cy < 700).slice(0, 10).map((x) => `${label(x)}[${(x.cls || '').split('.').pop()}]@${x.cx},${x.cy}`).join(' | ')); const f = u.find((x) => /EditText/.test(x.cls)) || find(u, /Songs, albums, artists/); if (f) tapNode(f); else tapAt(500, 230); await sleep(900);
-  for (const ch of ['Son', 'g', '%s1', '2']) { try { typeText(ch); } catch { } await sleep(900); }
+await film('4A-searching', 14, async () => {
+  const u = await dumpSure(); console.log('search screen:', u.filter((x) => x.cy < 700).slice(0, 10).map((x) => `${label(x)}[${(x.cls || '').split('.').pop()}]@${x.cx},${x.cy}`).join(' | ')); const f = u.find((x) => /EditText/.test(x.cls)) || find(u, /Songs, albums, artists/); if (f) tapNode(f); else tapAt(580, 417); await sleep(1800);
+  for (const ch of ['Song', '%s1', '2']) { try { typeText(ch); } catch { } await sleep(1200); }
 });
 still('search-typed');
 // 5A/11B buttons: a press gives, sparks on a switch (Now Playing's favourite)
@@ -109,4 +111,44 @@ await film('5A-buttons', 7, async () => {
   const u = await dumpSure(); const c = cover(u); if (c) tapNode(c); await sleep(2200);
   const v = await dumpSure(); const fav = v.find((x) => /favourite/i.test(label(x))); if (fav) { tapNode(fav); await sleep(1500); tapNode(fav); }
 });
+// 3c1: double-tap the cover, as YouTube: its right half 10 s on, its left half 10 s back; the music does not pause or play from it
+{
+  // from a known place: the app started again, a song playing, Now Playing opened from its bar
+  sh(`am force-stop ${PKG}`); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(6000);
+  await playSong(3);
+  { const u = await dumpSure(); const b = hideBtn(u); if (b) tapAt(300, b.cy); else { const c = cover(u); if (c) tapNode(c); } await sleep(3000); }
+  key('KEYCODE_MEDIA_PAUSE'); await sleep(1500);
+  const v = await dumpSure(); const art = v.find((x) => /^(Play|Pause)$/.test(x.desc || '') && x.w > 300);
+  if (!art) check('3c1: the cover in Now Playing', false, v.filter((x) => x.w > 250).slice(0, 12).map((x) => `${label(x)}|${x.desc || ''}@${x.cx},${x.cy} w${x.w}`).join(' ; '));
+  else {
+    const p0 = mediaSession().position ?? 0;
+    const dbl = (x) => sh(`input tap ${x} ${art.cy}; input tap ${x} ${art.cy}`);
+    dbl(Math.round(art.cx + art.w * .3)); await sleep(1800); still('3c1-forward');
+    const p1 = mediaSession().position ?? 0; const st1 = mediaSession().state;
+    check('3c1: a double tap on the right of the cover goes 10 s on', p1 - p0 >= 8000 && p1 - p0 <= 12500, `${p0} -> ${p1} ms`);
+    check('3c1: ...and does not start the music', st1 !== 3, `state ${st1}`);
+    dbl(Math.round(art.cx - art.w * .3)); await sleep(1800);
+    const p2 = mediaSession().position ?? 0;
+    check('3c1: a double tap on the left goes 10 s back', p1 - p2 >= 8000 && p1 - p2 <= 12500, `${p1} -> ${p2} ms`);
+  }
+}
+// 3c0: the bar dragged up (or sideways) follows the finger and goes into the chip; a small brush does nothing
+{
+  sh(`am force-stop ${PKG}`); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(6000);
+  await playSong(4);
+  let u = await dumpSure(); let b = hideBtn(u);
+  if (!b) check('3c0: the bar shows', false);
+  else {
+    sh(`input swipe 300 ${b.cy} 300 ${b.cy - 40} 300`); await sleep(1500);
+    u = await dumpSure(); check('3c0: a small brush up leaves the bar alone', !!hideBtn(u));
+    const rec = film('3c0-drag-up', 5, async () => { sh(`input swipe 300 ${b.cy} 320 ${b.cy - 420} 600`); });
+    await rec; u = await dumpSure();
+    check('3c0: dragged up, the bar goes into the chip', !hideBtn(u) && !!cover(u));
+    tapNode(cover(u)); await sleep(2500); key('KEYCODE_BACK'); await sleep(1500);
+    u = await dumpSure(); b = hideBtn(u);
+    if (b) { sh(`input swipe 200 ${b.cy} 900 ${b.cy + 10} 400`); await sleep(1500); u = await dumpSure(); check('3c0: dragged sideways, the bar goes into the chip', !hideBtn(u) && !!cover(u)); }
+  }
+}
 done();
+
+

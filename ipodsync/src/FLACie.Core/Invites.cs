@@ -42,6 +42,25 @@ public sealed class InviteBook
         lock (list) { list.RemoveAll(x => now - x.At > LifeMs); return list.OrderByDescending(x => x.At).ToList(); }
     }
 
+    readonly ConcurrentDictionary<string, byte> seen = new();
+
+    /// <summary>"Not now" on the drop-in notice (owner, 18 Dec, 2h0): the invite stays waiting on Together, it only stops dropping in.</summary>
+    public bool Seen(string toId, string id)
+    {
+        if (!byTo.TryGetValue(toId, out var list)) return false;
+        lock (list) if (!list.Any(x => x.Id == id)) return false;
+        seen.TryAdd(id, 0);
+        return true;
+    }
+
+    public bool IsSeen(string id) => seen.ContainsKey(id);
+
+    /// <summary>The invite to drop in now: the newest one not yet seen, or null.</summary>
+    public Invite? Notice(string toId, long now) => For(toId, now).FirstOrDefault(x => !seen.ContainsKey(x.Id));
+
+    /// <summary>How many invites wait on Together (the red dot).</summary>
+    public int Waiting(string toId, long now) => For(toId, now).Count;
+
     public bool Dismiss(string toId, string id)
     {
         if (!byTo.TryGetValue(toId, out var list)) return false;

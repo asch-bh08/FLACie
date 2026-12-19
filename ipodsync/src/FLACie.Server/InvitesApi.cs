@@ -40,7 +40,7 @@ public static class InvitesApi
         return known.List;
     }
 
-    public static object Shape(Invite i) => new { id = i.Id, from = i.FromName, kind = i.Kind, what = i.What, name = i.Name, at = i.At };
+    public static object Shape(Invite i) => new { id = i.Id, from = i.FromName, kind = i.Kind, what = i.What, name = i.Name, at = i.At, seen = InviteBook.Shared.IsSeen(i.Id) };
 
     public static void MapInvites(this WebApplication app)
     {
@@ -58,6 +58,12 @@ public static class InvitesApi
             book.Send(s.Id, s.DisplayName is { Length: > 0 } n ? n : "Someone", to.Id, b.Kind, b.What, b.Name, Now());
             return Results.Json(new { sent = to.Name });
         });
+
+        // Together (2h0): every invite waiting, and "Not now" (it stays here, it only stops being a notice)
+        app.MapGet("/api/invites", async (HttpContext ctx, SessionStore store, JellyfinClient jf) =>
+            await ApiEndpoints.CallerAsync(ctx, store, jf) is { } s ? Results.Json(new { invites = book.For(s.Id, Now()).Select(Shape), on = OnNow.Of(s.Id, Now()) is { } o ? new { kind = o.Kind, what = o.What, name = o.Name } : null }) : Results.Unauthorized());
+        app.MapPost("/api/invites/{id}/seen", async (HttpContext ctx, string id, SessionStore store, JellyfinClient jf) =>
+            await ApiEndpoints.CallerAsync(ctx, store, jf) is { } s ? (book.Seen(s.Id, id) ? Results.NoContent() : Results.NotFound()) : Results.Unauthorized());
 
         app.MapPost("/api/invites/{id}/dismiss", async (HttpContext ctx, string id, SessionStore store, JellyfinClient jf) =>
             await ApiEndpoints.CallerAsync(ctx, store, jf) is { } s ? (book.Dismiss(s.Id, id) ? Results.NoContent() : Results.NotFound()) : Results.Unauthorized());

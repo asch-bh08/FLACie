@@ -14,6 +14,9 @@
     @* the phone's tiles too (plan D7, 13 Dec): what came in lately, newest first *@
     <a class="lib-tile k-card" href="/songs?sort=new"><span class="lib-glyph"><Icon Name="plus" Size="22" /></span><span class="lib-tile-text"><b>New songs</b><small>@(Lib.Songs.Count(t => t.AddedMs > DateTimeOffset.UtcNow.AddDays(-14).ToUnixTimeMilliseconds())) added</small></span></a>
     @* and what you played lately, as the phone's Recent tile (parity list 263, 15 Dec) *@
+    @* listening with others (2h0, pick B): the invites waiting, a jam, live stations; a red dot while an invite waits *@
+    @{ var waiting = FLACie.Core.InviteBook.Shared.Waiting(Session.Id, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()); }
+    <a class="lib-tile k-card" href="/together" data-help="together"><span class="lib-glyph"><Icon Name="artists" Size="22" />@if (waiting > 0) { <i class="tg-dot" aria-hidden="true"></i> }</span><span class="lib-tile-text"><b>Together</b><small>@(waiting > 0 ? Count(waiting, "invite") + " waiting" : "Jams and live stations")</small></span></a>
     <a class="lib-tile k-card" href="/recent"><span class="lib-glyph"><Icon Name="play" Size="22" /></span><span class="lib-tile-text"><b>Recently played</b><small>@Count(FLACie.Core.RecentPlays.Entries(Session.History).Count, "song")</small></span></a>
 </div>
 

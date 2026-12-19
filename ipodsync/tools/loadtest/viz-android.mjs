@@ -85,7 +85,7 @@ const tile = (u, name) => u.find((x) => label(x) === name && x.cy > 250 && x.cy 
 // 1z2 (owner, 17 Dec: "why no info?"): a library song's Info always has its rows, never "No details available"
 { const u = await dumpSure(); const i = u.find((x) => /^(Song info|Info)$/.test(label(x)) && x.cy > 1500);
   if (i) { tapNode(i); await sleep(2500); const v = (await dumpSure()).map(label).filter(Boolean); snapAt('1b-info');
-    check('a song\'s Info has its rows', v.includes('Album') && v.includes('Artist') && !v.some((t) => /No details available/.test(t)), v.slice(0, 20).join(' | ')); }
+    check('a song\'s Info has its rows', v.some((t) => /^album$/i.test(t)) && v.some((t) => /^artist$/i.test(t)) && !v.some((t) => /No details available/.test(t)), v.slice(0, 20).join(' | ')); }
   else check('a song\'s Info has its rows', false, 'no Info button'); }
 { const u = await dumpSure(); const b = u.find((x) => /^Visual/.test(label(x)) && x.cy > 1700); check('the Visuals button', !!b); if (!b) { snapAt('x-nobutton'); done(); } tapNode(b); }
 await sleep(2500); let u2 = await dumpSure(); snapAt('2-wall');

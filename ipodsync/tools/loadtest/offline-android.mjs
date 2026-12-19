@@ -87,6 +87,21 @@ const files = sh(`ls -l /sdcard/Android/data/${PKG}/files/offline`, { quiet: tru
 console.log('FLACieDiag files: ' + files.replace(/\s+/g, ' '));
 const size = Math.max(0, ...files.split('\n').map((l) => Number(l.trim().split(/\s+/)[4]) || 0));
 check('a small copy is on the phone', size > 300_000 && size < 4_000_000, size + ' bytes');
+// every song already on the phone is checked when the app starts (owner, 18 Dec, 2g2): spoil the copy as a server error page would, start the app
+// again, and the check finds it and fetches it again
+{ const name = files.split('\n').map((l) => l.trim().split(/\s+/).pop()).find((n) => n && !/\.part$/.test(n) && /\./.test(n));
+  sh(`am force-stop ${PKG}`); await sleep(800);
+  sh(`sh -c 'echo "<!DOCTYPE html><title>404</title>" > /sdcard/Android/data/${PKG}/files/offline/${name}'`, { quiet: true });
+  const spoilt = Number((sh(`stat -c %s /sdcard/Android/data/${PKG}/files/offline/${name}`, { quiet: true }) || '0').trim());
+  sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(4000);
+  let again = 0;
+  for (let i = 0; i < 60; i++) { again = Number((sh(`stat -c %s /sdcard/Android/data/${PKG}/files/offline/${name}`, { quiet: true }) || '0').trim()); if (again > 300_000) break; await sleep(1000); }
+  check('a spoilt copy is found when the app starts and fetched again', spoilt < 1000 && again > 300_000, `${name}: ${spoilt} -> ${again} bytes`);
+  tapNav('Settings'); await sleep(2000);
+  const o = await scrollTo(/^Offline music/); if (o) tapNode(o); await sleep(2500);
+  const u = await dumpSure(); snapAt('2c-checked');
+  check('Offline music says what the check found', has(u, 'Checked 1 song on this phone: 0 fine, 1 fetched again'));
+  key('KEYCODE_BACK'); await sleep(1200); }
 tapNav('Settings'); await sleep(2000);
 row = await scrollTo(/^Offline music/); if (row) tapNode(row); await sleep(2500);
 // the Offline page's Download quality is the same panel (2e3)

@@ -78,6 +78,8 @@ fun OfflineScreen(nav: PlayerNav) {
                             val pending = m.pendingCount; val failed = m.failedCount
                             if (pending > 0) Small(m.statusLine.ifEmpty { "$pending waiting to download" }, color = sc.accent)
                             if (failed > 0) Small("$failed failed", color = sc.onBgDim)
+                            // what the once-a-version check of the songs already here found (2g2), so it is plain it ran
+                            if (m.checkedLine.isNotEmpty()) Small(m.checkedLine, color = sc.onBgDim, maxLines = 3)
                         }
                     }
                 }

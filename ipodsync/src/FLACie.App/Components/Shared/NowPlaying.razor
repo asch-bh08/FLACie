@@ -827,6 +827,8 @@
         if (firstRender)
         {
             self = DotNetObjectReference.Create(this); try { await Js.InvokeVoidAsync("flacie.npOpen", self); } catch (Exception) { }
+            // a finger swiped sideways moves between the panes (its tip says so; nothing listened since the Living Sleeve rebuild, 3b5)
+            try { await Js.InvokeVoidAsync("flacie.paneSwipe", npEl, self); } catch (Exception) { }
             try { aura = await Js.InvokeAsync<IJSObjectReference>("flacie.aura", fieldsEl); } catch (Exception) { }
             try { auraSide = await Js.InvokeAsync<IJSObjectReference>("flacie.aura", sideEl); } catch (Exception) { }
             try { var saved = await Js.InvokeAsync<string?>("flacie.unstash", "flacie.npswap") == "1"; if (saved != swapped) { swapped = saved; StateHasChanged(); } } catch (Exception) { }

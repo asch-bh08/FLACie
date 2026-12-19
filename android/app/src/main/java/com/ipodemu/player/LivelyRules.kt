@@ -31,8 +31,9 @@ object LivelyRules {
     /** 7C, a page's big cover as the page goes up ([dp] scrolled): it shrinks towards the top left. [Pose.rise] is in parts of its own height. */
     fun coverTuck(dp: Float): Pose { val p = ((dp - 40f) / 340f).coerceIn(0f, 1f); return Pose(scale = 1f - .66f * p, rise = .38f * p) }
 
-    /** 9F, a row that scrolls sideways: the cover at the front is full size, [left] of its widths from the front edge, and hands its size on. */
-    fun front(left: Float): Float = 1f - .16f * min(1f, abs(left - .08f))
+    /** 9F, a row that scrolls sideways, [left] of its widths from the front edge: at rest every cover is full size and evenly spaced; a cover shrinks
+     *  only as it leaves at the front, to 84% (as the web, 2f0: every cover but the first sat at 84% with the row still, so the gaps looked uneven). */
+    fun front(left: Float): Float = 1f - .16f * (.08f - left).coerceIn(0f, 1f)
 
     /** 2B, Home's dial opening ([p] 0 to 1, already eased): from a dot in the middle, spinning round into place. Degrees in [Pose.tip]. */
     fun dialOpen(p: Float): Pose = Pose(scale = .06f + .94f * p, tip = 300f * (1 - p), alpha = (p / .25f).coerceIn(0f, 1f))

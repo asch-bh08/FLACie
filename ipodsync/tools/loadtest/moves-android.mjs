@@ -56,6 +56,14 @@ const isNp = (u) => !!u && (has(u, 'Lyrics') || has(u, 'Up next') || u.some((x) 
 const cover = (u) => u?.find((x) => /Open Now Playing\. Hold/.test(label(x)) || /Open Now Playing\. Hold/.test(x.desc || ''));
 // the bar (its Next button at the bottom), and putting it away: a swipe off the screen (owner, 7 Dec: the ✕ became a swipe)
 
+const hideBtn = (u) => u?.find((x) => label(x) === 'Next' && x.cy > 1500);
+async function playSong(nth) {
+  tapNav('Library'); await sleep(1800);
+  { const u = dump(); const chip = u && find(u, /^Songs$/); if (chip) { tapNode(chip); await sleep(2500); } }
+  for (let i = 0; i < 10; i++) { const u = dump(); const rows = (u || []).filter((n) => /^Song \d+$/.test(label(n)) && n.cy > 700 && n.cy < 1900); if (rows.length > nth) { tapAt(500, rows[nth].cy); break; } await sleep(1500); }
+  for (let i = 0; i < 80; i++) { if (mediaSession().state === 3) break; await sleep(150); }
+  await sleep(1500);
+}
 // owner, 19 Dec (3b0): film the 17 Dec animation picks on the phone at normal speed, so they can be seen, not just described.
 // One video per moment in --shots (screenrecord), each with a still from part way through.
 const film = async (name, secs, act) => {
@@ -65,30 +73,40 @@ const film = async (name, secs, act) => {
   try { rec.kill(); } catch { } await sleep(1500);
   try { execFileSync(arg('adb', 'adb'), ['pull', dev, path.join(SHOTS, name + '.mp4')], { stdio: 'ignore' }); check(`filmed ${name}`, fs.existsSync(path.join(SHOTS, name + '.mp4'))); } catch (e) { check(`filmed ${name}`, false, String(e).slice(0, 80)); }
 };
-// 2B Home arriving: the dial opens from a dot and spins into place
-await film('2B-home-arriving', 5, async () => { tapNav('Library'); await sleep(1500); tapNav('Home'); });
+// go to a tab and make sure it is the one showing (a screen read now and then comes back empty)
+const go = async (name) => { for (let i = 0; i < 6; i++) { if (tapNav(name)) { await sleep(1200); return true; } await sleep(700); } check(`reached ${name}`, false); return false; };
+const still = (name) => shot(path.join(SHOTS, name + '.png'));
+const chipTap = async (re) => { for (let i = 0; i < 6; i++) { const u = await dumpSure(); const c = find(u, re); if (c) { tapNode(c); await sleep(1800); return true; } await sleep(700); } return false; };
+// songs played first, so Home has quick picks and its dial
+for (const n of [0, 1, 2]) await playSong(n);
+await go('Home'); await sleep(2000); still('home-before');
+// 2B Home arriving: the dial opens from a dot and spins into place (filmed coming back to Home)
+await film('2B-home-arriving', 9, async () => { for (let i = 0; i < 3; i++) { sh('input swipe 540 1700 540 600 400'); await sleep(900); } await go('Library'); await sleep(800); await go('Home'); await sleep(800); for (let i = 0; i < 3; i++) { sh('input swipe 540 1700 540 600 400'); await sleep(900); } });
+still('home-after');
 // 3A changing tabs
-await film('3A-changing-tabs', 6, async () => { tapNav('Search'); await sleep(1500); tapNav('Library'); await sleep(1500); tapNav('Devices'); });
+await film('3A-changing-tabs', 6, async () => { await go('Search'); await sleep(900); await go('Library'); await sleep(900); await go('Devices'); });
 // 7C scrolling a long list: rows tip up into place at the foot
-await film('7C-long-list', 7, async () => {
-  tapNav('Library'); await sleep(1500); { const u = dump(); const chip = u && find(u, /^Songs$/); if (chip) tapNode(chip); } await sleep(2000);
-  for (let i = 0; i < 3; i++) { sh('input swipe 540 1800 540 700 600'); await sleep(900); }
-});
+await go('Library'); await chipTap(/^Songs$/);
+// past the first 12 rows (they stay still: the tip is for a long list's later rows)
+for (let i = 0; i < 4; i++) { sh('input swipe 540 1800 540 400 120'); await sleep(900); }
+await sleep(1500); still('songs-list');
+await film('7C-long-list', 7, async () => { for (let i = 0; i < 3; i++) { sh('input swipe 540 1800 540 900 1400'); await sleep(600); } });
 // 1A opening an album: the cover, then the page's name springs up
-await film('1A-opening-album', 6, async () => {
-  tapNav('Library'); await sleep(1200); { const u = dump(); const chip = u && find(u, /^Albums$/); if (chip) tapNode(chip); } await sleep(2000);
-  const u = await dumpSure(); const a = u.find((x) => /^Album \d+/.test(label(x)) && x.cy > 600 && x.cy < 1900); if (a) tapNode(a); else tapAt(300, 900);
-});
+key('KEYCODE_BACK'); await sleep(900); await go('Library'); await chipTap(/^Albums$/); still('albums');
+{ const u0 = await dumpSure(); console.log('albums screen:', u0.filter((x) => label(x) && x.cy > 200 && x.cy < 1200).slice(0, 12).map((x) => `${label(x)}@${x.cx},${x.cy}${x.click ? '*' : ''}`).join(' | ')); }
+await film('1A-opening-album', 6, async () => { const u = await dumpSure(); const a = u.find((x) => /Artist 001 Album 1/.test(label(x) + ' ' + (x.desc || ''))); if (a) tapAt(a.cx, a.cy - 150); else tapAt(250, 500); });
+still('album-page');
 // 4A searching: results that stop matching are knocked out and the rest close up
+key('KEYCODE_BACK'); await sleep(900); await go('Search'); still('search');
 await film('4A-searching', 8, async () => {
-  key('KEYCODE_BACK'); await sleep(800); tapNav('Search'); await sleep(1500);
-  const u = await dumpSure(); const f = u.find((x) => /EditText/.test(x.cls)); if (f) tapNode(f); await sleep(600);
-  for (const ch of ['S', 'o', 'n', 'g', ' ', '1']) { typeText(ch); await sleep(700); }
+  const u = await dumpSure(); console.log('search screen:', u.filter((x) => x.cy < 700).slice(0, 10).map((x) => `${label(x)}[${(x.cls || '').split('.').pop()}]@${x.cx},${x.cy}`).join(' | ')); const f = u.find((x) => /EditText/.test(x.cls)) || find(u, /Songs, albums, artists/); if (f) tapNode(f); else tapAt(500, 230); await sleep(900);
+  for (const ch of ['Son', 'g', '%s1', '2']) { try { typeText(ch); } catch { } await sleep(900); }
 });
-// 5A/11B buttons: a press gives and sparks fly on a switch (Now Playing's favourite)
-await film('5A-buttons', 6, async () => {
-  key('KEYCODE_BACK'); await sleep(600); key('KEYCODE_BACK'); await sleep(600);
-  const u = await dumpSure(); const c = cover(u); if (c) tapNode(c); else tapAt(420, 2050); await sleep(2000);
-  const v = await dumpSure(); const fav = v.find((x) => /favourite|Love/i.test(label(x))); if (fav) { tapNode(fav); await sleep(1200); tapNode(fav); }
+still('search-typed');
+// 5A/11B buttons: a press gives, sparks on a switch (Now Playing's favourite)
+key('KEYCODE_BACK'); await sleep(600); key('KEYCODE_BACK'); await sleep(600); await go('Home');
+await film('5A-buttons', 7, async () => {
+  const u = await dumpSure(); const c = cover(u); if (c) tapNode(c); await sleep(2200);
+  const v = await dumpSure(); const fav = v.find((x) => /favourite/i.test(label(x))); if (fav) { tapNode(fav); await sleep(1500); tapNode(fav); }
 });
 done();

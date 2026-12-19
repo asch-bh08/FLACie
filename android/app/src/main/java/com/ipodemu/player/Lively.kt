@@ -37,6 +37,7 @@ import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.node.LayoutAwareModifierNode
 import androidx.compose.ui.node.LayoutModifierNode
+import androidx.compose.ui.node.invalidatePlacement
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.PointerInputModifierNode
 import androidx.compose.ui.node.requireDensity
@@ -169,7 +170,16 @@ private class PosedElement(val origin: TransformOrigin, val pose: (Float, Float,
     override fun update(node: PosedNode) { node.pose = pose }
     override fun hashCode() = origin.hashCode(); override fun equals(other: Any?) = other is PosedElement && other.origin == origin
 }
-private class PosedNode(val origin: TransformOrigin, var pose: (Float, Float, Float, Float, Float, Float) -> LivelyRules.Pose) : Modifier.Node(), LayoutModifierNode {
+// A row only moves as its list scrolls: it is not laid out again, so its pose was worked out once, where it first appeared, and never moved after
+// (owner, 19 Dec, 3b0: the tip-in and the growing front cover could not be seen). Every time it is moved, its placing is done again.
+private class PosedNode(val origin: TransformOrigin, var pose: (Float, Float, Float, Float, Float, Float) -> LivelyRules.Pose) : Modifier.Node(), LayoutModifierNode,
+    androidx.compose.ui.node.GlobalPositionAwareModifierNode {
+    private var lastTop = Float.NaN; private var lastLeft = Float.NaN
+    override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
+        if (!Lively.on) return
+        val o = coordinates.findRootCoordinates().localPositionOf(coordinates, Offset.Zero)
+        if (o.y != lastTop || o.x != lastLeft) { lastTop = o.y; lastLeft = o.x; invalidatePlacement() }
+    }
     override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
         val p = measurable.measure(constraints)
         return layout(p.width, p.height) {

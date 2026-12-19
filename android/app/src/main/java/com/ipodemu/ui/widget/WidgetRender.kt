@@ -57,7 +57,8 @@ internal object WidgetRender {
         }
         val density = app.resources.displayMetrics.density
         val coverPx = minOf(COVER_PX, (BIGGEST_COVER_DP * density).toInt())
-        val cover = raw?.let { rounded(it, coverPx, 14 * density * coverPx / (BIGGEST_COVER_DP * density)) }
+        // square here: each widget rounds it to its own corners in build (WidgetLook.coverRadiusDp)
+        val cover = raw?.let { rounded(it, coverPx, 0f) }
         val thumbs = HashMap<String, Bitmap>()
         for (r in now.upNext) {
             val k = r.artKey ?: continue
@@ -106,7 +107,7 @@ internal object WidgetRender {
         // cover
         rv.setViewVisibility(R.id.w_cover, vis(p.cover))
         if (p.cover) {
-            if (art.cover != null) rv.setImageViewBitmap(R.id.w_cover, art.cover) else rv.setImageViewResource(R.id.w_cover, R.drawable.widget_cover_empty)
+            if (art.cover != null) rv.setImageViewBitmap(R.id.w_cover, rounded(art.cover, art.cover.width, WidgetLook.coverRadiusDp(s.radius) * art.cover.width / BIGGEST_COVER_DP.toFloat())) else rv.setImageViewResource(R.id.w_cover, R.drawable.widget_cover_empty)
             rv.setContentDescription(R.id.w_cover, if (nothing) "Open FLACie" else "Open Now Playing: ${now.title} by ${now.artist}")
             if (modern) {
                 rv.setViewLayoutWidth(R.id.w_cover, p.coverDp.toFloat(), TypedValue.COMPLEX_UNIT_DIP)

@@ -18,8 +18,10 @@ class LivelyRulesTest {
     @Test fun the_cover_shrinks_away_only_once_the_page_has_moved() {
         assertEquals(1f, r.coverTuck(0f).scale, 0f); assertEquals(1f, r.coverTuck(40f).scale, 0f); assertEquals(.34f, r.coverTuck(380f).scale, .001f); assertEquals(.34f, r.coverTuck(5000f).scale, .001f)
     }
+    // 2f0 (owner, 18 Dec: "…"), as the web: a row at rest is all full-size covers; a cover shrinks only as it leaves at the front
     @Test fun the_front_cover_is_the_big_one_and_hands_its_size_on() {
-        assertEquals(1f, r.front(.08f), .001f); assertEquals(.84f, r.front(1.2f), .001f); assertEquals(.84f, r.front(-1.5f), .001f); assertEquals(r.front(.58f), r.front(-.42f), .001f)
+        assertEquals(1f, r.front(.08f), .001f); assertEquals(1f, r.front(1.2f), .001f); assertEquals(1f, r.front(3f), .001f)
+        assertEquals(.92f, r.front(-.42f), .001f); assertEquals(.84f, r.front(-1.5f), .001f)
     }
     @Test fun the_dial_opens_from_a_dot_and_ends_upright() {
         assertEquals(.06f, r.dialOpen(0f).scale, .001f); assertEquals(LivelyRules.Pose(), r.dialOpen(1f))

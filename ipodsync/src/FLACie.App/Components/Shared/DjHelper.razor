@@ -1,0 +1,81 @@
+@inherits UserComponent
+@inject IJSRuntime Js
+@* The DJ helper (owner, 18 Dec, 2g5: "a DJ live text chat like support bot thing for the whole website that can point out things by higjling buttons
+   and changing the page dynamically"; 2g8: "use the DJ logo ... obvs make it smooth"). The DJ's headset in the corner of every page: ask how to do
+   something, it answers in one line, goes to the page, dims the rest and a soft light glides from this button to the button you need, with a label.
+   "Do it" is only there for small things (a sleep timer, listening); nothing that deletes or spends is ever done from here. *@
+<div class="djh @(open ? "open" : "")" data-testid="dj-helper">
+    @if (open)
+    {
+        <div class="djh-card" role="dialog" aria-label="Ask the DJ how">
+            <form class="djh-ask" @onsubmit="Ask" @onsubmit:preventDefault="true">
+                <input @ref="box" @bind="q" @bind:event="oninput" placeholder="How do I…" aria-label="Ask the DJ how to do something" autocomplete="off" />
+                <button type="submit" class="k-btn" disabled="@(q.Trim().Length == 0)">Show me</button>
+            </form>
+            @if (answer is not null)
+            {
+                <p class="djh-line" aria-live="polite">@answer</p>
+                @if (act is not null)
+                {
+                    <div class="djh-acts"><button type="button" class="k-btn" @onclick="DoIt">Do it</button></div>
+                }
+            }
+        </div>
+    }
+    <button type="button" class="djh-btn" data-help="dj-helper" aria-label="@(open ? "Close the DJ helper" : "Ask the DJ how")" title="Ask the DJ how" aria-expanded="@(open ? "true" : "false")" @onclick="Toggle">
+        <Icon Name="@(open ? "x" : "dj")" Size="24" />
+    </button>
+</div>
+
+@code {
+    bool open;
+    string q = "";
+    string? answer;
+    string? act;
+    ElementReference box;
+    bool focus;
+
+    static string? UrlFor(string page) => page switch
+    {
+        "home" => "/", "library" => "/library", "search" => "/search", "playlists" => "/playlists", "radio" => "/radio", "devices" => "/devices", "settings" => "/settings",
+        "favorites" => "/favorites", "car" => "/car", "jam" => "/jam", "import" => "/import", "headphones" => "/headphones",
+        _ => null,   // nowplaying: opened over the page, from the bar
+    };
+
+    void Toggle()
+    {
+        open = !open; focus = open;
+        if (!open) { answer = null; act = null; _ = Js.InvokeVoidAsync("flacie.djSpot", null, null, null); }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool first)
+    {
+        if (focus) { focus = false; try { await box.FocusAsync(); } catch (Exception) { } }
+    }
+
+    async Task Ask()
+    {
+        var g = DjGuide.Find(q);
+        if (g is null) { answer = DjGuide.Unknown; act = null; return; }
+        answer = g.Line;
+        act = g.Act is "open" ? null : g.Act;
+        if (UrlFor(g.Page) is { } url && !Nav.ToBaseRelativePath(Nav.Uri).Split('?')[0].Equals(url.TrimStart('/'), StringComparison.OrdinalIgnoreCase)) Nav.NavigateTo(url);
+        try { await Js.InvokeVoidAsync("flacie.djSpot", g.Spot, g.Label, g.Page); } catch (Exception) { }
+    }
+
+    async Task DoIt()
+    {
+        var a = act; act = null;
+        if (a is null) return;
+        if (a.StartsWith("sleep ", StringComparison.Ordinal))
+        {
+            await Player.ControlAsync(Session, "sleep", a[6..]);
+            answer = $"Done: the music stops in {a[6..]} minutes.";
+        }
+        else if (a == "listen")
+        {
+            open = false;
+            try { await Js.InvokeVoidAsync("flacie.djSpot", null, null, null); await Js.InvokeVoidAsync("flacie.djPress", "listen"); } catch (Exception) { }
+        }
+    }
+}

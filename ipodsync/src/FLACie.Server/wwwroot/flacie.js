@@ -3699,3 +3699,40 @@ window.flacie.chipHome = ref => { window.flacie.untuck = () => ref.invokeMethodA
 
 // 2e5: a page's songs saved to this computer: the browser downloads the zip the server sends (GET /api/save/{token}), the page stays as it is
 window.flacieSaveFile = (url) => { const a = document.createElement('a'); a.href = url; a.download = ''; a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove(); };
+
+// The DJ helper's light (owner, 18 Dec, 2g5/2g8): the page dims, and a soft rounded light glides from the DJ button to the button asked about, with a
+// label by it. It waits a moment for a page that is still coming in; a part of Now Playing opens the player first. null clears it.
+flacie.djSpot = async (spot, label, page) => {
+  const old = document.querySelector(".djh-spot"), oldLab = document.querySelector(".djh-spot-label");
+  if (!spot) { for (const e of [old, oldLab]) if (e) { e.classList.remove("on"); setTimeout(() => e.remove(), 400); } return; }
+  const seen = (e) => { const r = e.getBoundingClientRect(); return r.width > 4 && r.height > 4 && getComputedStyle(e).visibility !== "hidden"; };
+  const find = () => [...document.querySelectorAll(`[data-help~="${spot}"]`)].find(seen);
+  if (page === "nowplaying" && !document.querySelector(".np.open, .np[open], .np-open") && !find()) document.querySelector("button.bar-song[data-np]")?.click();
+  let el = find();
+  for (let i = 0; !el && i < 30; i++) { await new Promise((r) => setTimeout(r, 100)); el = find(); }
+  const from = document.querySelector(".djh-btn")?.getBoundingClientRect();
+  const light = old || Object.assign(document.createElement("div"), { className: "djh-spot" });
+  const lab = oldLab || Object.assign(document.createElement("div"), { className: "djh-spot-label" });
+  if (!old) {
+    document.body.append(light, lab);
+    if (from) Object.assign(light.style, { left: from.left + "px", top: from.top + "px", width: from.width + "px", height: from.height + "px" });
+    light.getBoundingClientRect();   // start the glide from the DJ button
+  }
+  if (!el) { lab.textContent = label || ""; light.classList.remove("on"); lab.classList.add("on", "free"); return; }
+  el.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
+  await new Promise((r) => setTimeout(r, 350));
+  const r = el.getBoundingClientRect(), pad = 8;
+  Object.assign(light.style, { left: r.left - pad + "px", top: r.top - pad + "px", width: r.width + pad * 2 + "px", height: r.height + pad * 2 + "px" });
+  light.classList.add("on");
+  lab.textContent = label || "";
+  lab.classList.remove("free");
+  const below = r.bottom + 48 < innerHeight;
+  Object.assign(lab.style, { left: Math.max(12, Math.min(innerWidth - 12 - Math.min(260, innerWidth - 24), r.left)) + "px", top: (below ? r.bottom + pad + 10 : r.top - pad - 46) + "px" });
+  lab.classList.add("on");
+  // it follows the button if the page moves under it, and goes when the button is pressed
+  const keep = () => { if (!light.isConnected) return; const q = el.getBoundingClientRect(); Object.assign(light.style, { left: q.left - pad + "px", top: q.top - pad + "px" }); };
+  addEventListener("scroll", keep, { passive: true, capture: true });
+  el.addEventListener("click", () => flacie.djSpot(null), { once: true });
+};
+// "Do it" for a button the helper showed: presses it, as a person would
+flacie.djPress = (spot) => { const e = [...document.querySelectorAll(`[data-help~="${spot}"]`)].find((x) => x.getBoundingClientRect().width > 0); if (e) e.click(); };

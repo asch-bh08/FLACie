@@ -214,6 +214,11 @@ public static class DjAskEndpoints
 
     public static void MapDjAsk(this WebApplication app)
     {
+        // the DJ helper (2g5): "how do I ..." -> the line, the page and the button to light; the same answers on the web and the phone. Only
+        // FLACie's own help text, nothing about the person, so it needs no sign-in
+        app.MapGet("/api/dj/guide", (string? q) => DjGuide.Find(q) is { } g
+            ? Results.Json(new { line = g.Line, page = g.Page, spot = g.Spot, label = g.Label, act = g.Act })
+            : Results.Json(new { line = DjGuide.Unknown, page = (string?)null, spot = (string?)null, label = (string?)null, act = (string?)null }));
         app.MapPost("/api/dj/ask", async (HttpContext ctx, SessionStore store, JellyfinClient jf, DjAskService ask) =>
         {
             if (await ApiEndpoints.CallerAsync(ctx, store, jf) is not { } s) return Results.Unauthorized();

@@ -1,0 +1,50 @@
+import { test, expect, Page } from '@playwright/test';
+import { signIn } from './sharp-helpers';
+
+// owner, 18 Dec (2g5): "a DJ live text chat like support bot thing for the whole website that can point out things by higjling buttons and changing
+// the page dynamically and show the user what there asking"; 2g8: "use the DJ logo ... obvs make it smooth". The DJ's button on every page; ask how,
+// it says one line, goes to the page and a light glides onto the button with a label.
+
+async function ask(page: Page, words: string) {
+  const btn = page.getByRole('button', { name: 'Ask the DJ how' });
+  if (await btn.isVisible()) await btn.click();
+  const box = page.getByRole('textbox', { name: 'Ask the DJ how to do something' });
+  await box.fill(words);
+  await page.getByRole('button', { name: 'Show me' }).click();
+}
+
+for (const width of [1280, 360]) {
+  test(`the DJ helper shows where things are at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width > 800 ? 900 : 780 });
+    await signIn(page);
+    await page.goto('/library');
+    await expect(page.getByRole('button', { name: 'Ask the DJ how' })).toBeVisible({ timeout: 20_000 });
+
+    // something it can't show: says what it can
+    await ask(page, 'what is the meaning of life');
+    await expect(page.locator('.djh-line')).toContainText('make a playlist');
+
+    // make a playlist: it goes to Playlists and lights the name box
+    await ask(page, 'how do I make a playlist');
+    await expect(page).toHaveURL(/\/playlists$/);
+    await expect(page.locator('.djh-line')).toHaveText('Name it in New playlist and press Create, then tick songs in any list to add them.');
+    const light = page.locator('.djh-spot.on');
+    await expect(light).toBeVisible({ timeout: 5_000 });
+    await expect(page.locator('.djh-spot-label.on')).toHaveText('New playlist');
+    await page.waitForTimeout(900);   // the glide
+    const l = (await light.boundingBox())!, t = (await page.getByRole('textbox', { name: 'New playlist name' }).boundingBox())!;
+    expect(l.x).toBeLessThanOrEqual(t.x); expect(l.x + l.width).toBeGreaterThanOrEqual(t.x + t.width);
+    expect(l.y).toBeLessThanOrEqual(t.y); expect(l.y + l.height).toBeGreaterThanOrEqual(t.y + t.height);
+    await page.screenshot({ path: `test-results/2g5-dj-helper-${width}.png` });
+
+    // a small thing it can do: the sleep timer
+    await ask(page, 'set a sleep timer');
+    await page.getByRole('button', { name: 'Do it' }).click();
+    await expect(page.locator('.djh-line')).toHaveText('Done: the music stops in 30 minutes.');
+
+    // closing it takes the light away; nothing is wider than the screen
+    await page.getByRole('button', { name: 'Close the DJ helper' }).click();
+    await expect(page.locator('.djh-spot.on')).toHaveCount(0, { timeout: 3_000 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  });
+}

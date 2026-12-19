@@ -176,7 +176,7 @@
                 @* owner, 28 Nov ("oO0Oo"): Shuffle and Repeat moved to the ends of the play row (the smallest there, previous / next bigger, play the
                    biggest); this row is Lyrics, Info and More, as on the phone *@
                 <div class="ls-actions ls-phone">
-                    <button class="ls-slot @(panelOpen && tab == "lyrics" ? "on" : "")" @onclick='() => Open("lyrics")' aria-label="Lyrics" title="Lyrics"><Icon Name="lyrics" Size="24" /></button>
+                    <button class="ls-slot @(panelOpen && tab == "lyrics" ? "on" : "")" data-help="lyrics" @onclick='() => Open("lyrics")' aria-label="Lyrics" title="Lyrics"><Icon Name="lyrics" Size="24" /></button>
                     <button class="ls-slot ls-slot-viz @(panelOpen && tab == "viz" ? "on" : "")" @onclick='() => Open("viz")' aria-label="Visualisers" title="Visualisers"><Icon Name="wave" Size="24" /></button>
                     <button class="ls-slot ls-slot-info @(panelOpen && tab == "info" ? "on" : "")" @onclick='() => Open("info")' aria-label="Info" title="Info"><Icon Name="info" Size="24" /></button>
                     @MoreMenu("p", t)
@@ -398,7 +398,7 @@
                 {
                     <div class="ls-side-foot ls-phone">
                         <div class="ls-actions">
-                            <button class="ls-slot @(tab == "lyrics" ? "on" : "")" @onclick='() => Open("lyrics")' aria-label="Lyrics" title="Lyrics"><Icon Name="lyrics" Size="24" /></button>
+                            <button class="ls-slot @(tab == "lyrics" ? "on" : "")" data-help="lyrics" @onclick='() => Open("lyrics")' aria-label="Lyrics" title="Lyrics"><Icon Name="lyrics" Size="24" /></button>
                             <button class="ls-slot ls-slot-viz @(tab == "viz" ? "on" : "")" @onclick='() => Open("viz")' aria-label="Visualisers" title="Visualisers"><Icon Name="wave" Size="24" /></button>
                             <button class="ls-slot ls-slot-info @(tab == "info" ? "on" : "")" @onclick='() => Open("info")' aria-label="Info" title="Info"><Icon Name="info" Size="24" /></button>
                             @MoreMenu("p", t)
@@ -656,7 +656,7 @@
     public override void Dispose() { onAirTimer?.Dispose(); if (aura is not null) { _ = StopAura(aura); aura = null; } if (auraSide is not null) { _ = StopAura(auraSide); auraSide = null; } if (timing is not null && timingHooked) timing.Done -= TimingDone; infoCts?.Cancel(); if (onDls is not null) Dls.Unsubscribe(Session, onDls); self?.Dispose(); _ = Js.InvokeVoidAsync("flacie.npWaveStop").AsTask().ContinueWith(_ => { }); _ = Js.InvokeVoidAsync("flacie.npReset").AsTask().ContinueWith(_ => { }); base.Dispose(); }
     /// <summary>The "..." menu: drawn beside the heart (PC) and in the phone's lower row; only one of the two is shown, and it opens where it was pressed.</summary>
     RenderFragment MoreMenu(string at, Track t) => @<div class="np-more @at">
-        <button class="ls-icon ls-more-btn" @onclick="() => ToggleMore(at)" aria-label="More options" aria-haspopup="menu" aria-expanded="@(more && moreAt == at ? "true" : "false")" title="More"><Icon Name="more" Size="@(at == "p" ? 24 : 22)" /></button>
+        <button class="ls-icon ls-more-btn" data-help="more" @onclick="() => ToggleMore(at)" aria-label="More options" aria-haspopup="menu" aria-expanded="@(more && moreAt == at ? "true" : "false")" title="More"><Icon Name="more" Size="@(at == "p" ? 24 : 22)" /></button>
         @if (more && moreAt == at)
         {
             @* nine words, in groups, and the rarer choices one tap further in (owner, 7 Nov: "menus are too complicated, Now Playing's … has 11 items");

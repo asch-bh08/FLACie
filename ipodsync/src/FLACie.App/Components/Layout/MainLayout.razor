@@ -14,21 +14,21 @@
            Library (Favourites and Playlists are in it), Devices (server only) and Settings; the extras follow on a PC *@
         <div class="rail-group rail-main">
             @* the lit tab is the frame's (PageFrame.TabFor): a page under a tab keeps it lit (Songs and an album: Library; Jam: Devices; Account: Settings) *@
-            <a href="/" class="@On("Home")"><Icon Name="home" />Home</a>
+            <a href="/" data-help="home" class="@On("Home")"><Icon Name="home" />Home</a>
             <a href="/search" class="@On("Search")"><Icon Name="search" />Search</a>
             <a href="/library" class="@On("Library")"><Icon Name="playlists" />Library</a>
-            @if (AppHost.Server) { <a href="/devices" class="rail-tab @On("Devices")"><Icon Name="devices" />Devices</a> }
-            <a href="/settings" class="@On("Settings")"><Icon Name="settings" />Settings</a>
+            @if (AppHost.Server) { <a href="/devices" data-help="devices" class="rail-tab @On("Devices")"><Icon Name="devices" />Devices</a> }
+            <a href="/settings" data-help="settings" class="@On("Settings")"><Icon Name="settings" />Settings</a>
         </div>
         <div class="rail-group rail-extra">
             <p class="rail-label">More</p>
-            <NavLink href="/radio"><Icon Name="radio" />Radio</NavLink>
+            <NavLink href="/radio" data-help="radio"><Icon Name="radio" />Radio</NavLink>
             @* Connect and Jams need the server; the phone app leaves them out *@
-            @if (AppHost.Server) { <NavLink href="/jam"><Icon Name="jam" />Jam</NavLink> }
+            @if (AppHost.Server) { <NavLink href="/jam" data-help="jam"><Icon Name="jam" />Jam</NavLink> }
             @* Import one tap away, for everyone (owner, 30 Nov: it took three clicks, under Playlists, though it brings songs too) *@
-            @if (AppHost.Server) { <NavLink href="/import"><Icon Name="import" />Import music</NavLink> }
-            <NavLink href="/car"><Icon Name="car" />Car mode</NavLink>
-            <NavLink href="/headphones"><Icon Name="headphones" />Audio test</NavLink>
+            @if (AppHost.Server) { <NavLink href="/import" data-help="import"><Icon Name="import" />Import music</NavLink> }
+            <NavLink href="/car" data-help="car"><Icon Name="car" />Car mode</NavLink>
+            <NavLink href="/headphones" data-help="headphones"><Icon Name="headphones" />Audio test</NavLink>
             @if (AppHost.Server) { <AdminLink /> }
         </div>
     </nav>
@@ -36,6 +36,7 @@
     <LookClasses />
     <RemoteNowPlaying />
     <DjBar />
+    <DjHelper />
     <PlayerBar />
     <ToastHost />
     <InviteNotice />

@@ -10,10 +10,10 @@
 @* a new playlist: one small line above the playlists (owner, 12 Nov: the cover-sized "new playlist" tile was far too big) *@
 <form class="pl-newbar" @onsubmit="Create">
     <span class="pl-newbar-plus" aria-hidden="true"><Icon Name="plus" Size="18" /></span>
-    <input @bind="name" @bind:event="oninput" placeholder="New playlist" aria-label="New playlist name" />
+    <input @bind="name" @bind:event="oninput" placeholder="New playlist" aria-label="New playlist name" data-help="new-playlist" />
     <button class="btn primary" type="submit" disabled="@string.IsNullOrWhiteSpace(name)">Create</button>
 </form>
-<div class="grid pl-grid">
+<div class="grid pl-grid" data-help="playlists">
     @foreach (var p in Session.Playlists)
     {
         var art = Session.Resolve(p.Entries.Take(8)).Select(t => t.ArtKey).FirstOrDefault(k => k is not null);
@@ -23,7 +23,7 @@
 @* someone else's playlists shared with you, or public (owner, 18 Dec, 2g2: "Yeah just do shared with you"): a group of their own, after yours *@
 @if (Session.SharedPlaylists.Count > 0)
 {
-    <h2 class="k-section pl-shared-head">Shared with <i>you</i></h2>
+    <h2 class="k-section pl-shared-head" data-help="shared-with-you">Shared with <i>you</i></h2>
     <div class="grid pl-grid pl-shared">
         @foreach (var p in Session.SharedPlaylists)
         {

@@ -6,7 +6,7 @@
    finish the words, then the best few songs, artists and albums with their covers; Enter or "All results" opens the Search page. The page
    under it stays where it is. *@
 <div class="sbox @(Big ? "" : "sbox-top") @(open && !onSearch && q.Trim().Length > 0 ? "open" : "")">
-<form class="top-search @Class" role="search" @onsubmit="Go">
+<form class="top-search @Class" role="search" data-help="search" @onsubmit="Go">
     <Icon Name="search" Size="@(Big ? 24 : 18)" />
     @* 300 ms after the last key: at 150 (2 Dec) a fast typist sent searches faster than the server answered them, the page's live connection backed up and
        every click waited ~10 s behind them (owner, 2 Dec); the speed gain was not worth it *@

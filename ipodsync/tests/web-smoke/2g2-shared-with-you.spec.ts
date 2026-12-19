@@ -9,6 +9,16 @@ test.describe.serial('Shared with you', () => {
   test.beforeAll(async ({ request }) => { await request.post(`${MOCK}/__theirs`); });
   test.afterAll(async ({ request }) => { await request.post(`${MOCK}/__theirs?off=1`); });
 
+  test('Library has a "Shared with you" shelf after Your playlists, as the phone', async ({ page }) => {
+    await signIn(page);
+    await page.goto('/library');
+    const shelf = page.locator('.lib-shared');
+    await expect(shelf.getByRole('heading', { name: 'Shared with you' })).toBeVisible({ timeout: 20_000 });
+    await expect(shelf.locator('.card', { hasText: "Dad's mix" })).toBeVisible();
+    const yours = (await page.getByRole('heading', { name: 'Your playlists' }).boundingBox())!, sh = (await shelf.boundingBox())!;
+    expect(sh.y).toBeGreaterThan(yours.y);
+  });
+
   for (const width of [1280, 360]) {
     test(`a playlist shared with you is its own group on Playlists and opens (${width})`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });

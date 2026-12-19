@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -280,7 +281,9 @@ fun LibraryHome(nav: PlayerNav) {
                     LibTile("New songs", Glyph.PLUS, if (narrowLib) "${ud.downloads.size} added" else "${ud.downloads.size} recently added") { nav.push(Screen.Detail(DetailKind.DOWNLOADS)) },
                 ))
             }
-            val lists = shownPlaylists(app)
+            // yours, then "Shared with you" (someone else's, shared or public) as a shelf of its own (owner, 18 Dec, 2g2)
+            val groups = com.ipodemu.library.SharedWithYou.split(shownPlaylists(app))
+            val lists = groups.mine
             val nLists = lists.size + shownFolderPlaylists(app).size
             item(key = "pl-head") {
                 Row(Modifier.lively().fillMaxWidth().entranceRise(since, 5).clickable { nav.push(Screen.Lib(LibKind.PLAYLISTS)) }.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -292,16 +295,10 @@ fun LibraryHome(nav: PlayerNav) {
             if (lists.isEmpty()) item(key = "pl-none") {
                 Small("None yet. Make one here, tick songs in any list, or save what is playing from Up next.", Modifier.padding(horizontal = 16.dp), maxLines = 3)
             }
-            if (lists.isNotEmpty()) item(key = "pl-row") {
-                val by0 = lib.byPath()
-                SideRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(lists.take(12).size) { i ->
-                        val pl = lists[i]
-                        val ts = remember(pl.id, pl.paths.size) { pl.paths.asSequence().take(6).mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }.toList() }
-                        // the name, then "18 songs", as the web's (1b7: "Library / use the webs"); it was "Late Night Drive (18)" over an artist
-                        AlbumCard(com.ipodemu.library.Group(pl.name, ts, ts.firstNotNullOfOrNull { it.artKey }), Modifier.width(140.dp).entranceRise(since, 6 + i), sub = songCount(pl.paths.size)) { nav.push(Screen.Detail(DetailKind.USER, pl.id)) }
-                    }
-                }
+            if (lists.isNotEmpty()) item(key = "pl-row") { PlaylistShelf(nav, lists, since) }
+            if (groups.shared.isNotEmpty()) {
+                item(key = "sw-head") { Section("Shared with you", Modifier.entranceRise(since, 7).padding(start = 16.dp, top = 16.dp, bottom = 8.dp).semantics { heading() }) }
+                item(key = "sw-row") { PlaylistShelf(nav, groups.shared, since) }
             }
             item(key = "browse-head") { Section("Browse", Modifier.entranceRise(since, 9).padding(start = 16.dp, top = 16.dp, bottom = 8.dp)) }
             item(key = "browse") {
@@ -399,5 +396,19 @@ fun FramePage(nav: PlayerNav?, title: String, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxWidth().entranceRise(since, 0)) { TopBar(title, nav, showBack = !PageTypes.isTabRoot(nav.top)) }
         Box(Modifier.weight(1f).fillMaxWidth().entranceRise(since, 3)) { content() }
+    }
+}
+
+/** A sideways shelf of playlists on Library: the name, then "18 songs", as the web's (1b7: "Library / use the webs"). */
+@Composable
+private fun PlaylistShelf(nav: PlayerNav, lists: List<com.ipodemu.library.UserPlaylist>, since: Long) {
+    val app = LocalApp.current; val lib = app.library
+    val by0 = lib.byPath()
+    SideRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        items(lists.take(12).size) { i ->
+            val pl = lists[i]
+            val ts = remember(pl.id, pl.paths.size) { pl.paths.asSequence().take(6).mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }.toList() }
+            AlbumCard(com.ipodemu.library.Group(pl.name, ts, ts.firstNotNullOfOrNull { it.artKey }), Modifier.width(140.dp).entranceRise(since, 6 + i), sub = songCount(pl.paths.size)) { nav.push(Screen.Detail(DetailKind.USER, pl.id)) }
+        }
     }
 }

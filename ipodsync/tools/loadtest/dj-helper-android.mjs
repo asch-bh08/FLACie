@@ -1,0 +1,122 @@
+// The DJ helper on the phone (owner, 18 Dec, 2g5: "a DJ live text chat like support bot thing ... that can point out things by higjling buttons and
+// changing the page dynamically"; 2g8: "use the DJ logo ... obvs make it smooth"): the same answers as the web, from the local FLACie Web.
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { requireMock } from './require-mock.mjs';
+import { requireEmulator, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, mediaSession, shot } from './adbui.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
+const PORT = Number(arg('port', 8297)) + 1, WEB = Number(arg('web', 5391)), VOICE = Number(arg('voice', 8093));
+// how long the voice takes to make a clip: Kokoro on the owner's server takes 1.5-4.5 s (owner, 7 Nov: lines were dropped while it worked)
+const VOICE_MS = Number(arg('voice-ms', 4500));
+setAdb(arg('adb', '')); const SHOTS = arg('shots', 'C:/wt/android-shots/dj-helper'); fs.mkdirSync(SHOTS, { recursive: true });
+const PKG = 'app.flacie';
+const MOCK = `http://127.0.0.1:${PORT}`, WEBURL = `http://127.0.0.1:${WEB}`;
+const TOKEN = { 'X-Emby-Token': 'mock-token', 'X-Jellyfin-Server': `http://10.0.2.2:${PORT}`, 'content-type': 'application/json' };
+const kids = [];
+const stopAll = () => { for (const k of kids) { try { k.kill('SIGKILL'); } catch { } } };
+process.on('exit', stopAll);
+const log = (...a) => console.error('[dj-helper]', ...a);
+
+async function waitOk(url, tries = 150) { for (let i = 0; i < tries; i++) { try { if ((await fetch(url)).ok) return true; } catch { } await sleep(400); } return false; }
+
+async function main() {
+  // 1. the mock Jellyfin: 200 songs, their sound as long as they say, its shared profile naming the local FLACie Web
+  kids.push(spawn('node', [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '0.0.0.0', '--items', '200', '--wavsec', '345'], { stdio: 'ignore', windowsHide: true }));
+  if (!await waitOk(`${MOCK}/System/Info/Public`)) throw new Error('mock did not start');
+  await requireMock(MOCK);
+  const two = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=2`, { headers: { 'X-Emby-Token': 'mock-token' } })).json()).Items;
+  const profile = { services: { flacieweb: { url: `http://10.0.2.2:${WEB}` } }, playlists: [{ id: 'u-road', n: 'Road trip', m: Date.now(), jf: null, pub: false,
+    tracks: two.map((x) => ({ p: `http://10.0.2.2:${PORT}/Audio/${x.Id}/stream?static=true`, t: x.Name, a: (x.Artists ?? [x.AlbumArtist])[0] })) }] };
+  await fetch(`${MOCK}/DisplayPreferences/ipodplayer?userId=x&client=ipodplayer`, { method: 'POST', headers: { 'content-type': 'application/json', 'X-Emby-Token': 'mock-token' }, body: JSON.stringify({ CustomPrefs: { 'ipodplayer.profile': JSON.stringify(profile) }, Client: 'ipodplayer' }) });
+  // a playlist Dad made and shared with the tester, already in Jellyfin when the phone first syncs (1y5 gap)
+  const dadId = (await (await fetch(`${MOCK}/__theirs?name=${encodeURIComponent("Dad's mix")}`)).json()).id;
+
+  // 2. Kokoro's stand-in: every line is the same real clip, made as slowly as the real one
+  const clip = fs.readFileSync(path.join(here, 'dj-voice-sample.mp3'));
+  let said = 0;
+  const voice = http.createServer((req, res) => { req.resume(); req.on('end', () => setTimeout(() => { said++; res.writeHead(200, { 'content-type': 'audio/mpeg', 'content-length': clip.length }); res.end(clip); }, VOICE_MS)); }).listen(VOICE, '127.0.0.1');
+
+  // 3. FLACie Web with the DJ: Kokoro's voice (no Cloudflare), its own data folder
+  const data = path.join(here, '.data-dj'); fs.rmSync(data, { recursive: true, force: true }); fs.mkdirSync(data, { recursive: true });
+  fs.writeFileSync(path.join(data, 'dj.json'), JSON.stringify({ Voice: 'kokoro:am_liam', AiLines: false, CapPercent: 50, Version: 2 }));
+  const web = spawn('dotnet', ['FLACie.Server.dll'], { cwd: path.join(here, '.pub-dj'), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env,
+    ASPNETCORE_URLS: `http://0.0.0.0:${WEB}`, FLACIE_JELLYFIN_URL: MOCK, FLACIE_JELLYFIN_INTERNAL_URL: MOCK, FLACIE_DATA: data, FLACIE_WEB_PLAYLISTS: 'off',
+    FLACIE_DOWNLOADS: 'off', FLACIE_KOKORO_URL: `http://127.0.0.1:${VOICE}`, Logging__LogLevel__Default: 'Information', 'Logging__LogLevel__Microsoft.AspNetCore.Hosting.Diagnostics': 'Information' } });
+  kids.push(web);
+  const webLog = []; web.stdout.on('data', (d) => webLog.push(String(d))); web.stderr.on('data', (d) => webLog.push(String(d)));
+  if (!await waitOk(`${WEBURL}/healthz`)) { log(webLog.join('').slice(-3000)); throw new Error('FLACie Web did not start'); }
+  // 4. the phone: signed in with Quick Connect (the profile brings FLACie Web), a song played
+  requireEmulator(); sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`);
+  sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
+  sh('logcat -c', { quiet: true });
+  sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
+  let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000);
+  tapNode(find(ui, 'Sign in with Jellyfin'));
+  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 30000, 1000);
+  const field = ui?.find((n) => /EditText/.test(n.cls));
+  // the field may hold a suggested address: cleared first, and typed again until it reads right (as v1-shots.mjs does)
+  const addr = `http://10.0.2.2:${PORT}`;
+  for (let i = 0; i < 4; i++) {
+    tapAt(field.cx, field.cy); await sleep(600); key('KEYCODE_MOVE_END'); key('--longpress KEYCODE_DEL'); await sleep(300);
+    for (let k = 0; k < 3; k++) key('KEYCODE_DEL ' + 'KEYCODE_DEL '.repeat(12));
+    typeText(addr); await sleep(1000);
+    if ((dump() || []).some((n) => /EditText/.test(n.cls) && n.text === addr)) break;
+  }
+  key('KEYCODE_BACK'); await sleep(800);
+  ui = await waitUi((n) => has(n, 'Sign in with Quick Connect'), 20000, 1000);
+  tapNode(find(ui, 'Sign in with Quick Connect'));
+  await waitUi((n) => !has(n, 'Sign in with Quick Connect') && !has(n, 'Jellyfin server') && !has(n, 'Signing in'), 60000, 1500);
+  const step = (n) => { try { shot(path.join(SHOTS, n + '.png')); } catch { } log('screen', n + ':', (dump() ?? []).map(label).filter(Boolean).slice(0, 25).join(' | ')); };
+  step('signed-in');
+  const results = []; const check = (name, ok, info = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? '  (' + info + ')' : ''}`); return ok; };
+  const texts = () => (dump() ?? []).map(label).filter(Boolean);
+  const tapWord = async (re, below = 0) => { const n = (await waitUi((x) => x.some((y) => re.test(label(y)) && y.cy > below), 12000, 700) ?? []).filter((y) => re.test(label(y)) && y.cy > below).pop(); if (n) tapNode(n); return !!n; };
+  // the second listener: the same server, another device (what the web or a second phone does)
+  const other = async (id, act, q = {}) => (await fetch(`${WEBURL}/api/stations/${id}/${act}?${new URLSearchParams({ p: 'other', ...q })}`, { method: 'POST', headers: TOKEN })).json();
+  const hear = () => { const m = mediaSession(); return { title: (m.description ?? '').split(',')[0], playing: m.state === 3 }; };
+  const on = async (title, ms = 20000) => { for (const t = Date.now(); Date.now() - t < ms; await sleep(400)) if (hear().title === title) return true; return false; };
+
+  const ask = async (words) => {
+    if (!texts().includes('Close the DJ helper')) { if (!await tapWord(/^Ask the DJ how$/)) return false; await sleep(1200); }
+    const f = (await waitUi((x) => x.some((y) => label(y) === 'Ask the DJ how to do something' || /EditText/.test(y.cls) && y.cy > 600), 8000, 600) ?? []).filter((y) => label(y) === 'Ask the DJ how to do something' || /EditText/.test(y.cls)).sort((m, n) => n.cy - m.cy)[0];   // the helper's field is the lowest; Search's is at the top
+    if (!f) return false;
+    tapNode(f); await sleep(500); key('KEYCODE_MOVE_END'); for (let k = 0; k < 4; k++) key('KEYCODE_DEL '.repeat(12)); typeText(words); await sleep(600);
+    key('KEYCODE_BACK'); await sleep(700);
+    return await tapWord(/^Show me$/);
+  };
+  // 1. its button is on Home, above the tabs
+  check('the DJ button is on Home', !!(await waitUi((x) => has(x, 'Ask the DJ how'), 20000, 800)));
+  step('1-home');
+  // 2. something it can't show: it says what it can
+  check('asked', await ask('what is the meaning of life')); await sleep(2500);
+  check('something it cannot show: it says what it can', texts().some((t) => /make a playlist/.test(t)), texts().slice(0, 30).join(' | '));
+  // 3. make a playlist: Playlists opens and the light is on New playlist, with its label
+  check('asked again', await ask('how do I make a playlist')); await sleep(3500);
+  step('2-new-playlist');
+  const u = dump() ?? [];
+  check('it says how, in the same words as the web', u.some((y) => label(y) === 'Name it in New playlist and press Create, then tick songs in any list to add them.'));
+  const np = u.find((y) => label(y) === 'New playlist' && /Button|View/.test(y.cls)) ?? u.find((y) => label(y) === 'New playlist');
+  check('Playlists is open with New playlist on it', !!np);
+  check('the label by the lit button says New playlist', u.filter((y) => label(y) === 'New playlist').length >= 2, String(u.filter((y) => label(y) === 'New playlist').length));
+  // the light is on the button: its spoken spot sits over the New playlist pill (within a few pixels)
+  { const lit = u.find((y) => label(y) === 'Shown here: New playlist'), pill = u.find((y) => label(y) === 'New playlist' && y.cy < 1500 && y.w > 150);
+    check('the light sits on New playlist', !!lit && !!pill && Math.abs(lit.cx - pill.cx) < 12 && Math.abs(lit.cy - pill.cy) < 12, JSON.stringify({ lit: lit && [lit.cx, lit.cy], pill: pill && [pill.cx, pill.cy] })); }
+  // 4. the sleep timer: Do it sets it
+  check('asked a third time', await ask('set a sleep timer')); await sleep(2500);
+  check('Do it is there', await tapWord(/^Do it$/)); await sleep(1500);
+  check('Done: the music stops in 30 minutes.', texts().includes('Done: the music stops in 30 minutes.'));
+  step('3-sleep');
+  // 5. closing it takes the light away
+  check('it closes', await tapWord(/^Close the DJ helper$/)); await sleep(1500);
+  check('closed: its button is back', texts().includes('Ask the DJ how'));
+
+  const failed = results.filter((x) => !x).length; console.log(`dj-helper: ${results.length - failed} passed, ${failed} failed`);
+  stopAll(); process.exit(failed ? 1 : 0);
+}
+
+main().catch((e) => { console.error(e); stopAll(); process.exit(1); });

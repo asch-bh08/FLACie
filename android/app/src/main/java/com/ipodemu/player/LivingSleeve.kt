@@ -1120,7 +1120,7 @@ private fun SleeveActions(snap: PlayerSnap, wide: Boolean, tab: String?, onOpen:
         // the kit's Slot on Now Playing's darker glass, cream ink over the cover's colours (owner, 26 Nov: "dial them down a bit")
         @Composable
         fun Slot(label: String, word: String, on: Boolean, glyph: Glyph, onClick: () -> Unit, tab: Boolean = true, weight: Float = 1f) =
-            com.ipodemu.player.Slot(word, glyph, onClick, Modifier.weight(weight).then(if (full) Modifier.height((NowPlayingFit.SLOT_H * grow).dp) else Modifier), on = on, description = label, tab = tab, compact = !full, iconOnly = true, fill = fill ?: Glass, ink = Ink, onInk = OnMain, rim = false)
+            com.ipodemu.player.Slot(word, glyph, onClick, Modifier.weight(weight).then(when (label) { "Lyrics" -> Modifier.helpSpot("lyrics"); "More options" -> Modifier.helpSpot("more"); else -> Modifier }).then(if (full) Modifier.height((NowPlayingFit.SLOT_H * grow).dp) else Modifier), on = on, description = label, tab = tab, compact = !full, iconOnly = true, fill = fill ?: Glass, ink = Ink, onInk = OnMain, rim = false)
         // ONE APP 1g-2, layout B: Shuffle and Repeat are two-state slots here (ink when on), so the transport keeps its row alone; Add is in More
         val app = LocalApp.current
         for (id in NowPlayingSlots.of(actions)) when (id) {
@@ -1598,6 +1598,10 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
             }
             val shareSave = buildList {
                 add(MoreRow("Share", { ShareIcon(it) }, null, false, close { shareTrack(ctx, t) }))
+                // with Share: on a live station or in a jam, invite people to it (2h0: "invite people to live radios and jams etc through more share intive")
+                (app.stations.view?.name ?: app.jam.groupName.takeIf { app.jam.inJam })?.let { onName ->
+                    add(MoreRow("Invite to $onName", { GlyphIcon(Glyph.ARTIST, Modifier.size(24.dp), it) }, null, true, close { nav.nowPlaying = false; nav.push(Screen.Together(invite = true)) }))
+                }
                 if (t.source == com.ipodemu.library.TrackSource.JELLYFIN) {
                     // "Save offline", not "Download" (item 25, owner 30 Nov: Download already means fetching a song for the library)
                     if (off == null) add(MoreRow("Save offline", { GlyphIcon(Glyph.DOWNLOADED, Modifier.size(24.dp), it) }, null, false, close {

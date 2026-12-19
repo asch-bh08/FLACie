@@ -18,6 +18,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /**
  * Invites coming in (owner, 17 Dec, 2c6: "it sneds a noti and like in app noti"): one request held open by FLACie Web, answered the moment someone
@@ -42,6 +44,7 @@ class InviteLine(private val app: App) {
                     val web = FlacieWebClient(app.prefs)
                     if (!web.available) { delay(5_000); continue }
                     val list = web.waitInvites(seen.seen); last = list
+                    withContext(Dispatchers.Main) { waiting = list.size }
                     seen.news(list, startedAt)?.let { inv -> withContext(Dispatchers.Main) { app.ui.invite = inv; notify(inv) } }
                     if (list.isEmpty()) withContext(Dispatchers.Main) { app.ui.invite = null }
                 } catch (e: kotlinx.coroutines.CancellationException) { throw e }
@@ -69,19 +72,30 @@ class InviteLine(private val app: App) {
 
     /** Join from the notice or the notification: on the station, or in the Jam, and Now Playing opens. */
     fun join(inv: Invite) {
-        clear(inv)
+        putAway(inv)
         // Now Playing opens once the station's song is in (asked for before that, there is nothing to open)
         if (inv.kind == "station") { app.stations.join(inv.what); scope.launch(kotlinx.coroutines.Dispatchers.Main) {
             for (i in 0 until 40) { if (app.player.hasQueue && app.stations.view?.id == inv.what) { app.ui.requestNowPlaying(); break }; kotlinx.coroutines.delay(250) } } }
         else { app.jam.join(com.ipodemu.library.Jam.Group(inv.what, inv.name, emptyList())); app.ui.say("Joining ${inv.name}") }
     }
 
-    /** Not now: gone here and on the server; nobody is told. */
+    /** Not now: the notice and the notification go, the invite waits on Together (owner, 18 Dec, 2h0); nobody is told. */
     fun clear(inv: Invite) {
         if (app.ui.invite?.id == inv.id) app.ui.invite = null
         app.getSystemService(NotificationManager::class.java).cancel(ID)
+        scope.launch { FlacieWebClient(app.prefs).seenInvite(inv.id) }
+    }
+
+    /** Joined, or put away on Together: gone here and on the server. */
+    fun putAway(inv: Invite) {
+        if (app.ui.invite?.id == inv.id) app.ui.invite = null
+        app.getSystemService(NotificationManager::class.java).cancel(ID)
+        waiting = (waiting - 1).coerceAtLeast(0)
         scope.launch { FlacieWebClient(app.prefs).dismissInvite(inv.id) }
     }
+
+    /** How many invites wait on Together: the red dot on Library's tile. */
+    var waiting by androidx.compose.runtime.mutableIntStateOf(0)
 
     companion object {
         const val CHANNEL = "invites"

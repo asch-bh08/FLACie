@@ -610,5 +610,5 @@ private fun RecChip(text: String, icon: Glyph? = null, on: Boolean = false) {
 fun RecogniseButton(tint: Color = LocalScheme.current.onBg, size: Dp = 48.dp) {
     val app = LocalApp.current
     if (!RecogniseWeb.available(app.prefs)) return
-    IconAction(Glyph.WAVE, "What's this song?", { app.ui.recogniseOpen = true }, tint = tint, size = size, iconScale = .46f)
+    Box(Modifier.helpSpot("listen")) { IconAction(Glyph.WAVE, "What's this song?", { app.ui.recogniseOpen = true }, tint = tint, size = size, iconScale = .46f) }
 }

@@ -96,6 +96,15 @@ async function main() {
   // 2. Not now: gone, here and on the server
   await tapWord(/^Not now$/); await sleep(1500);
   check('Not now clears it', !texts().some((x) => /Dad invited you/.test(x)));
+  // 2b. Together (owner, 18 Dec, 2h0): Not now leaves the invite waiting there; Library's tile has a red dot; the cross puts it away
+  check('Library is open', await tapWord(/^Library$/, 1500)); await sleep(2500);
+  { const u = dump() ?? []; step('2b-library');
+    check("Library's Together tile has a red dot", u.some((x) => label(x) === 'Together') && u.some((x) => label(x) === 'Something waiting'), u.map(label).filter(Boolean).slice(0, 40).join(' | ')); }
+  check('Together opens', await tapWord(/^Together$/)); await sleep(3500); step('2c-together');
+  check('the invite waits on Together', texts().includes(st.name) && texts().some((x) => x.startsWith('Dad · Live station')), texts().slice(0, 30).join(' | '));
+  check('put away', await tapWord(new RegExp('^Put away the invite to '))); await sleep(2000);
+  check('Together says where invites will wait', texts().some((x) => /it waits here/.test(x)));
+  await tapWord(/^Home$/, 1500); await sleep(1500);
   // 3. FLACie in the background: the invite pops up as a notification; back in FLACie, the notice is there too, and Join
   key('KEYCODE_HOME'); await sleep(1500);
   r = await send(); await sleep(4000); step('2a-away');

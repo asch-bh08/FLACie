@@ -174,6 +174,8 @@ sealed interface Screen {
     // ONE APP 1k: these were overlays outside the player (no tab bar, no mini player, each its own header); now Standard pages of the frame
     data object Devices : Screen
     data object Jam : Screen
+    /** Together (2h0): invites waiting, what you are on with Invite, a jam and live stations; [invite] opens the people list at once (from More). */
+    data class Together(val invite: Boolean = false) : Screen
     data object Account : Screen
     /** The download log (what the server fetched), as against [Downloads], the songs kept on the phone. */
     data object DownloadLog : Screen
@@ -527,6 +529,8 @@ fun PlayerHost(nav: PlayerNav) {
         ) { Box(Modifier.npReveal(npP, { nav.npPull }) { if (nav.npPulling) nav.npBar.rect() ?: nav.npFrom else nav.npFrom }.graphicsLayer { translationX = backDrag }.focusProperties { canFocus = nav.sheet == null && nav.nameDialog == null }) {
             androidx.compose.runtime.CompositionLocalProvider(LocalPlayerNav provides nav, LocalSharedCover provides SharedCoverScope(sharedLayout, this@AnimatedVisibility)) { NowPlayingScreen(snap, nav) }
         } }
+        // the DJ helper (2g5): its button above the bar on every page, its light over the pages and Now Playing
+        if (modern) DjHelperLayer(nav, barUp = snap.track != null)
         // the full-screen player draws its menus in design I itself (LivingSleeve.DesignSheet)
         if (!(nav.nowPlaying && nav.designSheets)) nav.sheet?.let { s -> ActionSheet(s.title, s.subtitle, s.classic ?: (s.tiles + s.items), spec = s) { nav.sheet = null } }
         nav.nameDialog?.let { done -> NameDialog(done, nav.nameDialogRename) { nav.nameDialog = null; nav.nameDialogRename = null } }
@@ -560,6 +564,7 @@ private fun ScreenContent(screen: Screen, nav: PlayerNav, snap: PlayerSnap) {
         Screen.Sources -> LibraryHome(nav)
         Screen.Devices -> DevicesScreen()
         Screen.Jam -> JamScreen()
+        is Screen.Together -> TogetherScreen(nav, screen.invite)
         Screen.Account -> AccountScreen()
         Screen.DownloadLog -> DownloadsScreen()
         Screen.Headphones -> HeadphoneTestScreen()
@@ -1398,7 +1403,7 @@ private fun HomeSearchField(nav: PlayerNav, modifier: Modifier = Modifier, focus
     // on the icon, or above or below the words, did nothing)
     val pillTap = remember { MutableInteractionSource() }
     Row(
-        modifier.lively().height(48.dp).clip(RoundedCornerShape(50)).background(Color(0x59000000)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(50))
+        modifier.helpSpot("search").lively().height(48.dp).clip(RoundedCornerShape(50)).background(Color(0x59000000)).border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(50))
             .clickable(pillTap, indication = null) { try { fr.requestFocus() } catch (_: Exception) { }; keys?.show() }
             .padding(start = 16.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1969,7 +1974,7 @@ private fun NewPlaylistTile() {
     if (!open) {
         Row(
             Modifier.lively().padding(4.dp).height(44.dp).clip(RoundedCornerShape(50)).border(1.dp, sc.onBg.copy(alpha = .28f), RoundedCornerShape(50))
-                .semantics { contentDescription = "New playlist"; role = androidx.compose.ui.semantics.Role.Button }.clickable { open = true }.padding(horizontal = 16.dp),
+                .helpSpot("new-playlist").semantics { contentDescription = "New playlist"; role = androidx.compose.ui.semantics.Role.Button }.clickable { open = true }.padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) { GlyphIcon(Glyph.PLUS, Modifier.size(18.dp), sc.onBg); KitTxt("New playlist", KitStyle.SMALL, ipod = 14.5f, weight = FontWeight.SemiBold) }
         return
@@ -2050,7 +2055,7 @@ private fun PlaylistsGrid(nav: PlayerNav) {
         NewPlaylistRow(nav, withField = false)
         // two columns on any phone (GridFit): a 320 dp phone had one column, the New playlist tile alone filling the screen
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
-        LazyVerticalGrid(GridCells.Fixed(GridFit.columns(maxWidth.value)), Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp, 4.dp, 12.dp, 24.dp),
+        LazyVerticalGrid(GridCells.Fixed(GridFit.columns(maxWidth.value)), Modifier.fillMaxSize().helpSpot("playlists"), contentPadding = PaddingValues(12.dp, 4.dp, 12.dp, 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             item(key = "new", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { Box(Modifier.entranceRise(entrance, 0)) { NewPlaylistTile() } }
             item(key = "favs") {
@@ -2066,7 +2071,7 @@ private fun PlaylistsGrid(nav: PlayerNav) {
             gridItemsIndexed(groups.mine, key = { _, p -> p.id }) { i, p -> PlaylistTile(nav, p, Modifier.glide(this@gridItemsIndexed).entranceRise(entrance, i + 2)) }
             if (groups.shared.isNotEmpty()) {
                 item(key = "shared-head", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                    Section("Shared with you", Modifier.padding(start = 4.dp, top = 16.dp, bottom = 4.dp).semantics { heading() })
+                    Section("Shared with you", Modifier.helpSpot("shared-with-you").padding(start = 4.dp, top = 16.dp, bottom = 4.dp).semantics { heading() })
                 }
                 gridItemsIndexed(groups.shared, key = { _, p -> p.id }) { i, p -> PlaylistTile(nav, p, Modifier.glide(this@gridItemsIndexed).entranceRise(entrance, groups.mine.size + i + 2)) }
             }

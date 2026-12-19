@@ -2,33 +2,33 @@
 
 | id | owner's ask (short) | tests named on its line | web result | phone result | verdict |
 |---|---|---|---|---|---|
-| 1u8 | The radio also like changes the cover art and title quick whlst the old song is still palying osmetimes so us tget the timngi right aswell a |  | PASS 1z-radio + LiveRadio/PlanetRadio/RadioSong unit tests (47) | to test | web ok |
-| 1u4 | radio not palying and theres like half a lyric line at the top of lyrics left over |  | PASS 1z-lyrics-top (half line gone) + 1z-radio | to test | web ok |
-| 1u1 | C morph, b Unfold from the button , A Top result first but make it pick picsutes aswell for like playlsists alubms and arti and slighyt diff |  | PASS 1w-search-shapes (top result + pictures), 1w-menu-place (unfold) | to test | web ok |
-| 1o9 | is make a verson on mobile | RemixItemTest | PASS 1z-remix-studio 4/4 after fix c8671bb1 (song menu was drawn under the rows on long lists) | to test | web ok after fix |
-| 1q3 | ? |  | PASS 1z-recognise-rounds | to test | web ok |
-| 1p8 | also make the selectrion you was on in palying save expect for on mlbile (not unfoled or tabvlet) liek lyircs uop next iunof graoh |  | PASS 1w-np-remember-tab (18 Dec 22:55, local build of b715f167) | to test | web ok |
-| 1p6 | whjy does that open there an it iopens jacnklty not the contents laoding the pop up opping up |  | PASS 1w-menu-place | to test | web ok |
-| 1p2 | ? |  | PASS 1z-dust 3/3 + 2e6-dust-colour | to test | web ok |
-| 1p3 | ? |  | PASS 1z-viz-no-info (web Info is the reference the phone copies) | to test | web ok |
-| 1p1 | also what is this got all on web? |  | PASS 1z-page-buttons 3/3 (updated for 2e4 Share in the row) | to test | web ok |
-| 1p0 | why is the web dj so dumb | DjAskTests | PASS DjAsk unit tests (180 passed with radio) | to test | web ok |
-| 1o8 | Add the current downloads to a simple logo in the downloads button in the top right (H) Profile menu |  | PASS 1i-download-tags (running download: profile menu Downloads says "Downloads, N coming in" with a count badge) | to test | web ok |
-| 1o5 | Also remove the downaladung X songs now and see bar at the hotel give more space to the screen and buttons at the bootm also need to match t |  | PASS 1z-bar 18/18 (bottom bar in the page colours); the Downloading bar was phone-only | to test | web ok |
-| 1o6 | ? |  | PASS 1z-cover-colour (playlist and album pages use the one colour rule) | to test | web ok |
-| 1o0 | ? |  | PASS by code: no "Finding" word on any web song row (only Radio station loading) | to test | web ok |
-| 1o1 | ? |  | PASS 1z-cover-colour (small second colour never colours page or menus; song menu wears its own cover) | to test | web ok |
-| 1o2 | ? |  | PASS browser pane: song menu top row all 92x72 (Play next, Add to queue, Like, Add to playlist) | to test | web ok |
-| 1n6 | ? |  | n/a: phone graph timing | to test | phone only |
-| 1n7 | ? |  | n/a: phone Lyrics fade (web is the model) | to test | phone only |
-| 1n8 | ? |  | n/a: phone status bar band | to test | phone only |
-| 1m4 | Not download just when I press play on anything on the car it takes ages and cuts off and it bugfy and doesn't play straight away , Also the |  | PASS 1z-car | to test | web ok |
-| 1m2 | ? |  | n/a: phone cover + weak signal | to test | phone only |
-| 1r0 | Also make improvements to search results on phone and web like not just a list of songs , |  | PASS 1w-search, 1w-search-shapes | to test | web ok |
-| 1q9 | And why now do I have less favs downloaded ? I haven't done a thing, maybe flac upgrades changjng the files but I'll clear all my downloads  |  | n/a: Download quality is a phone setting (the web streams) | to test | phone only |
-| 1t0 | and make the ad bvreak better the dj says the hwoel radio staion name which is like 10 words and it also takes like 4-5 to laod it so the so |  | PASS AdBreak/LiveRadio unit tests + 1z-radio | to test | web ok |
-| 1s7 | the ltics liek start form the start of the song no matter when you join not sycned , aswell as gimme the song info aswell as the rdaio ifo |  | PASS LyricsSync + 1z-radio | to test | web ok |
+| 1u8 | The radio also like changes the cover art and title quick whlst the old song is still palying osmetimes so us tget the timngi right aswell a |  | PASS 1z-radio + LiveRadio/PlanetRadio/RadioSong unit tests (47) | PASS radio-android "the song on air is shown" + "Ad break is said when it is heard, not when the station sends it" (sent 18 s, said 27.3 s), b149.93 (19 Dec phone-all) | web ok |
+| 1u4 | radio not palying and theres like half a lyric line at the top of lyrics left over |  | PASS 1z-lyrics-top (half line gone) + 1z-radio | PARTLY: station plays (radio-android); the half lyric line on radio Lyrics has NO phone check yet: to write | web ok |
+| 1u1 | C morph, b Unfold from the button , A Top result first but make it pick picsutes aswell for like playlsists alubms and arti and slighyt diff |  | PASS 1w-search-shapes (top result + pictures), 1w-menu-place (unfold) | NOT TESTED: search-android checks results, not top result + pictures or the unfold: to write | web ok |
+| 1o9 | is make a verson on mobile | RemixItemTest | PASS 1z-remix-studio 4/4 after fix c8671bb1 (song menu was drawn under the rows on long lists) | NOT TESTED: no phone Make a version run in phone-all: to write | web ok after fix |
+| 1q3 | ? |  | PASS 1z-recognise-rounds | PASS recognise-android "background: it asked twice, not stopping at the 24% guess" + "the answer is the song", b149.93 (19 Dec phone-all) | web ok |
+| 1p8 | also make the selectrion you was on in palying save expect for on mlbile (not unfoled or tabvlet) liek lyircs uop next iunof graoh |  | PASS 1w-np-remember-tab (18 Dec 22:55, local build of b715f167) | NOT TESTED: the unfolded/tablet remember-tab has no phone check: to write | web ok |
+| 1p6 | whjy does that open there an it iopens jacnklty not the contents laoding the pop up opping up |  | PASS 1w-menu-place | NOT TESTED: where the phone menu unfolds from has no check: to write | web ok |
+| 1p2 | ? |  | PASS 1z-dust 3/3 + 2e6-dust-colour | PASS viz-android "a swipe goes on to Dust", b149.93 (19 Dec phone-all) | web ok |
+| 1p3 | ? |  | PASS 1z-viz-no-info (web Info is the reference the phone copies) | PASS lyrics-look-android "Song info has no graphs" + "the Visualisers button shows the graphs", b149.93 (19 Dec phone-all) | web ok |
+| 1p1 | also what is this got all on web? |  | PASS 1z-page-buttons 3/3 (updated for 2e4 Share in the row) | n/a (web page buttons; the phone rows were the model) | web ok |
+| 1p0 | why is the web dj so dumb | DjAskTests | PASS DjAsk unit tests (180 passed with radio) | PASS dj-android 8/8 (spoken request answered, asked-for song plays, no-signal answer), b149.93 (19 Dec phone-all) | web ok |
+| 1o8 | Add the current downloads to a simple logo in the downloads button in the top right (H) Profile menu |  | PASS 1i-download-tags (running download: profile menu Downloads says "Downloads, N coming in" with a count badge) | NOT TESTED: the download count badge has no phone check: to write | web ok |
+| 1o5 | Also remove the downaladung X songs now and see bar at the hotel give more space to the screen and buttons at the bootm also need to match t |  | PASS 1z-bar 18/18 (bottom bar in the page colours); the Downloading bar was phone-only | NOT TESTED: no check that the Downloading bar is gone: to write | web ok |
+| 1o6 | ? |  | PASS 1z-cover-colour (playlist and album pages use the one colour rule) | NOT TESTED: phone cover colour rule has no check: to write | web ok |
+| 1o0 | ? |  | PASS by code: no "Finding" word on any web song row (only Radio station loading) | NOT TESTED: no phone check for the "Finding" word on rows: to write | web ok |
+| 1o1 | ? |  | PASS 1z-cover-colour (small second colour never colours page or menus; song menu wears its own cover) | NOT TESTED: phone cover colour rule has no check: to write | web ok |
+| 1o2 | ? |  | PASS browser pane: song menu top row all 92x72 (Play next, Add to queue, Like, Add to playlist) | NOT TESTED: phone song menu top row sizes: to write | web ok |
+| 1n6 | ? |  | n/a: phone graph timing | PARTLY: viz-android "the wall shows the graphs, live"; the timing itself is not measured | phone only |
+| 1n7 | ? |  | n/a: phone Lyrics fade (web is the model) | PARTLY: lyrics-look-android "lyrics show"; the fade is not checked | phone only |
+| 1n8 | ? |  | n/a: phone status bar band | NOT TESTED: status bar band: to write | phone only |
+| 1m4 | Not download just when I press play on anything on the car it takes ages and cuts off and it bugfy and doesn't play straight away , Also the |  | PASS 1z-car | PASS car-android 14/14 ("tapping a queue item plays it", answers under 2 s with 10000 songs), b149.93 (19 Dec phone-all) | web ok |
+| 1m2 | ? |  | n/a: phone cover + weak signal | PASS weak-android 11/11 (weak line plays, says so, No signal, back within 20 s), b149.93 (19 Dec phone-all) | phone only |
+| 1r0 | Also make improvements to search results on phone and web like not just a list of songs , |  | PASS 1w-search, 1w-search-shapes | PASS search-android 7/7 (album card opens its page, no repeats, a tap plays at once), b149.93 (19 Dec phone-all) | web ok |
+| 1q9 | And why now do I have less favs downloaded ? I haven't done a thing, maybe flac upgrades changjng the files but I'll clear all my downloads  |  | n/a: Download quality is a phone setting (the web streams) | PASS offline-android 12/12 (Download quality, spoilt copy fetched again, plays with server gone), b149.93 (19 Dec phone-all) | phone only |
+| 1t0 | and make the ad bvreak better the dj says the hwoel radio staion name which is like 10 words and it also takes like 4-5 to laod it so the so |  | PASS AdBreak/LiveRadio unit tests + 1z-radio | PASS radio-android "the DJ says so over the adverts"; the shorter station name is not checked, b149.93 (19 Dec phone-all) | web ok |
+| 1s7 | the ltics liek start form the start of the song no matter when you join not sycned , aswell as gimme the song info aswell as the rdaio ifo |  | PASS LyricsSync + 1z-radio | WAITING: radio Info crashed the phone (fixed a17b6e2f, OneFlightTest); rerun on the fixed build running now; synced lyrics on radio not checked | web ok |
 | 1s6 | ? |  | PASS: pickup, log-ask, check (--list ok), shots, server-health (ran 23:10), watch-downloads-copies, ship-web all in C:/FLACie-handoff and used tonight | to test | DONE (tools, no phone part) |
-| 1h3 | ? |  | PASS RadioSong/RadioCover unit + 1z-radio | to test | web ok |
-| 1b5 | No pay |  | PASS 1z-hum + 1z-recognise-fetch 3/3 | to test | web ok |
+| 1h3 | ? |  | PASS RadioSong/RadioCover unit + 1z-radio | NOT TESTED: radio cover on the phone has no check: to write | web ok |
+| 1b5 | No pay |  | PASS 1z-hum + 1z-recognise-fetch 3/3 | PASS recognise-android (hum/fetch: the screen ends on the song, playing), b149.93 (19 Dec phone-all) | web ok |
 | 1j | make a list of everything and I mens everything that's different on phone and web that could be improved on phone aswell then work through t |  | owner closed (2i1) | n/a | DONE |

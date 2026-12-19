@@ -664,10 +664,21 @@ window.flacie = (() => {
     const s = Math.min(h - 6 * dpr, Math.floor(w * 0.52)), cx = s / 2, cy = h / 2, R = s / 2 - 6 * dpr;
     if (!vs.sc || vs.sc.width !== s || vs.sc.height !== s) { vs.sc = document.createElement("canvas"); vs.sc.width = s; vs.sc.height = s; }
     const sg = vs.sc.getContext("2d"), gx = s / 2;
-    sg.globalCompositeOperation = "destination-out"; sg.fillStyle = "rgba(0,0,0,.2)"; sg.fillRect(0, 0, s, s); sg.globalCompositeOperation = "source-over";
-    if (f.playing) { sg.fillStyle = c.accent; for (let i = 0; i < bl.length; i += 2) { const l = bl[i], r = br[i], x = gx + (r - l) * 0.7071 * (R * 1.2), y = gx - (l + r) * 0.7071 * (R * 1.2); sg.globalAlpha = .75; sg.beginPath(); sg.arc(x, y, dpr, 0, 7); sg.fill(); } sg.globalAlpha = 1; }
+    // the trail fades slowly, so the cloud reads as a shape, not a flicker
+    sg.globalCompositeOperation = "destination-out"; sg.fillStyle = "rgba(0,0,0,.12)"; sg.fillRect(0, 0, s, s); sg.globalCompositeOperation = "source-over";
+    // 2e9 (owner, 18 Dec: "this grpah is boke"): the cloud is scaled to the song's own level (its recent peak), so it fills the disc whatever the
+    // volume; it was drawn at the raw level and shrank to a small blob in the middle
+    let peak = 0; for (let i = 0; i < bl.length; i++) { const m = Math.max(Math.abs(bl[i]), Math.abs(br[i])); if (m > peak) peak = m; }
+    vs.amp = Math.max(peak, (vs.amp || 0) * 0.985, 0.003);
+    const k = (R * 0.92) / (vs.amp * 1.4142); let far = 0;   // (left and right both at the peak, together or apart, land just inside the rim)
+    if (f.playing) { sg.fillStyle = c.accent; sg.globalAlpha = .8;
+      for (let i = 0; i < bl.length; i += 2) { const l = bl[i], r = br[i]; let dx = (r - l) * 0.7071 * k, dy = -(l + r) * 0.7071 * k; const d = Math.hypot(dx, dy);
+        if (d > R) { dx *= R / d; dy *= R / d; } if (d > far) far = d; sg.beginPath(); sg.arc(gx + dx, gx + dy, 1.4 * dpr, 0, 7); sg.fill(); }
+      sg.globalAlpha = 1; }
+    // how far the cloud reaches, as a share of the disc (read by the 2e9 browser test)
+    if ((vs.fr = (vs.fr || 0) + 1) % 20 === 0) g.canvas.dataset.stereoSpread = Math.min(1, far / R).toFixed(2);
     g.clearRect(0, 0, w, h);
-    const disc = g.createRadialGradient(cx, cy, 0, cx, cy, R); disc.addColorStop(0, rgba(c.tone, .9)); disc.addColorStop(1, rgba(c.tone, .25));
+    const disc = g.createRadialGradient(cx, cy, 0, cx, cy, R); disc.addColorStop(0, rgba(c.tone, .32)); disc.addColorStop(1, rgba(c.tone, .08));  // faint, so the cloud shows on it
     g.fillStyle = disc; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill();
     g.lineWidth = dpr; g.strokeStyle = rgba(c.ink, .14); g.setLineDash([3 * dpr, 4 * dpr]);
     g.beginPath(); g.moveTo(cx, cy - R); g.lineTo(cx, cy + R); g.moveTo(cx - R, cy); g.lineTo(cx + R, cy); g.moveTo(cx - R * .7071, cy - R * .7071); g.lineTo(cx + R * .7071, cy + R * .7071); g.moveTo(cx + R * .7071, cy - R * .7071); g.lineTo(cx - R * .7071, cy + R * .7071); g.stroke(); g.setLineDash([]);

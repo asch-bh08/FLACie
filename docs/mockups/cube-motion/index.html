@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cube motion everywhere</title>
+<meta name="claude:search" content="A motion mock-up for a music app: the springy way the visualiser tiles rise in, lift and squash, shown on other tile grids such as Home cards, Library tiles, an album grid and a song menu. Two options to compare with a replay button, then a pick.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#111417;--card:#1c2126;--ink:#f3efe8;--dim:#a7adb3;--acc:#ff4d6d;--warm:#e87a50}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+header{padding:28px 20px 8px;max-width:1240px;margin:auto}
+h1{font:400 44px/1.05 "Instrument Serif",serif;margin:0 0 8px}
+h1 i{font-style:italic}
+p{color:var(--dim);margin:0 0 14px;max-width:70ch}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;max-width:1240px;margin:0 auto;padding:6px 20px 18px}
+button{font:600 15px Inter,sans-serif;color:var(--ink);background:var(--card);border:1px solid #ffffff1f;border-radius:14px;min-height:44px;padding:0 18px;cursor:pointer}
+button.on{background:var(--ink);color:var(--bg)}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.play{background:var(--acc);border-color:var(--acc);color:#fff}
+main{max-width:1240px;margin:auto;padding:0 20px 40px;display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+section{background:#171b1f;border-radius:22px;padding:16px;position:relative;overflow:hidden}
+h2{font:400 26px/1.1 "Instrument Serif",serif;margin:0 0 4px}
+.note{font-size:13px;color:var(--dim);margin:0 0 12px}
+.grid{display:grid;gap:10px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.t{border-radius:18px;background:var(--card);aspect-ratio:1;display:flex;align-items:flex-end;padding:10px;font-weight:600;font-size:14px;color:#fff;cursor:pointer;position:relative;overflow:hidden;transition:transform .28s cubic-bezier(.2,1.4,.3,1),box-shadow .25s}
+.t.w{aspect-ratio:auto;height:72px;align-items:center;justify-content:center;flex-direction:column;gap:4px;font-size:12px;font-weight:600}
+.t span{position:relative}
+.t svg{width:22px;height:22px}
+/* the graph wall's own motion (living-sleeve.css .viz-tile): rise in one after another, lift on hover, squash on press */
+.go .t{animation:cube-in .5s cubic-bezier(.2,1.2,.3,1) calc(var(--i)*32ms) backwards}
+@keyframes cube-in{from{opacity:0;transform:translateY(26px) scale(.9)}}
+@media(hover:hover){.t:hover{transform:translateY(-4px) scale(1.025);box-shadow:0 14px 30px -14px #000a;z-index:1}}
+.t:active{transform:scale(.955);transition-duration:.09s}
+/* option B: a tapped tile grows into its page */
+.page{position:absolute;inset:0;border-radius:22px;display:flex;flex-direction:column;justify-content:flex-end;padding:20px;color:#fff;font:400 30px/1.1 "Instrument Serif",serif;transform-origin:var(--ox) var(--oy);animation:grow .45s cubic-bezier(.2,1.1,.3,1) both;z-index:5}
+.page small{font:400 14px Inter,sans-serif;opacity:.8}
+.page button{position:absolute;top:14px;right:14px;background:#0006;border:0}
+@keyframes grow{from{transform:scale(.25);opacity:.4;border-radius:40px}}
+.out{animation:shrink .3s cubic-bezier(.4,0,.6,1) both}
+@keyframes shrink{to{transform:scale(.25);opacity:0}}
+.pick{max-width:1240px;margin:0 auto;padding:0 20px 40px}
+.pick div{display:flex;flex-wrap:wrap;gap:10px}
+#said{margin-top:12px;color:var(--ink)}
+@media(prefers-reduced-motion:reduce){.go .t,.page,.out{animation:none}.t{transition:none}}
+</style>
+</head>
+<body>
+<header>
+<h1>Cube motion <i>everywhere</i></h1>
+<p>Your words (18 Dec): you love the animations on the new cube graphs and want them everywhere. That motion is the visualiser wall's: tiles spring up one after another, lift when hovered, squash when pressed. Below it is on four other grids. Press Replay to see them come in again, and tap a tile.</p>
+</header>
+<div class="bar">
+<button class="play" id="replay">Replay</button>
+<button id="oa" class="on">A: tiles everywhere</button>
+<button id="ob">B: A, and a tile grows into its page</button>
+</div>
+<main id="m"></main>
+<div class="pick">
+<h2>Which one?</h2>
+<p>A puts the wall's rise, lift and squash on every tile grid, web and phone. B adds one more thing: what you tap grows out of its own tile into its page, as a graph does now.</p>
+<div><button data-p="A">A</button><button data-p="B">B</button><button data-p="neither">Neither: I meant something else</button></div>
+<p id="said"></p>
+</div>
+<script>
+{
+const cols=['#8e1b2b','#1f5c6b','#6b3a8e','#2e6b3a','#8e5a1b','#1b3a8e','#7a1f5c','#3a6b6b','#5c5c1f','#1f3a5c','#8e2e1b','#2e2e6b'];
+const ico={next:'<path d="M5 5l9 7-9 7zM17 5v14" fill="none" stroke="currentColor" stroke-width="2"/>',q:'<path d="M4 6h12M4 12h12M4 18h8M18 14v6" fill="none" stroke="currentColor" stroke-width="2"/>',like:'<path d="M12 20s-7-4.5-7-10a4 4 0 017-2.5A4 4 0 0119 10c0 5.5-7 10-7 10z" fill="none" stroke="currentColor" stroke-width="2"/>',add:'<path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2"/>'};
+const groups=[
+ {h:'Home cards',n:'Quick picks and your mixes',c:'g3',items:['Late night','Road trip','Focus','Sunday','Morning run','Gym']},
+ {h:'Library tiles',n:'Playlists, Together, Shared with you',c:'g2',items:['Liked songs','Together','Shared with you','Downloads']},
+ {h:'An album grid',n:'An artist page',c:'g4',items:['Album 1','Album 2','Singles','Live','EP','Remixes','B-sides','Demos']},
+ {h:'A song menu',n:'The four tiles at the top',c:'g4',w:1,items:[['Play next','next'],['Add to queue','q'],['Like','like'],['Add to playlist','add']]}
+];
+const m=document.getElementById('m');
+let opt='A',k=0;
+const tile=(it,g,i)=>{const w=g.w;const name=w?it[0]:it;const bg=w?'var(--card)':cols[(k++)%cols.length];
+ return `<div class="t${w?' w':''}" tabindex="0" style="--i:${i};background:${bg}" data-n="${name}" data-bg="${bg}">${w?`<svg viewBox="0 0 24 24">${ico[it[1]]}</svg>`:''}<span>${name}</span></div>`};
+function draw(){k=0;m.innerHTML=groups.map(g=>`<section><h2>${g.h}</h2><p class="note">${g.n}</p><div class="grid ${g.c}">${g.items.map((it,i)=>tile(it,g,i)).join('')}</div></section>`).join('');replay()}
+function replay(){m.classList.remove('go');void m.offsetWidth;m.classList.add('go')}
+m.addEventListener('click',e=>{const t=e.target.closest('.t');if(!t||opt!=='B'||t.classList.contains('w'))return;
+ const s=t.closest('section'),r=t.getBoundingClientRect(),sr=s.getBoundingClientRect();
+ const p=document.createElement('div');p.className='page';p.style.background=t.dataset.bg;
+ p.style.setProperty('--ox',(r.left-sr.left+r.width/2)+'px');p.style.setProperty('--oy',(r.top-sr.top+r.height/2)+'px');
+ p.innerHTML=`<button aria-label="Close">✕</button>${t.dataset.n}<small>Its page, grown from the tile you tapped</small>`;
+ p.querySelector('button').onclick=()=>{p.classList.add('out');setTimeout(()=>p.remove(),300)};s.appendChild(p)});
+const set=o=>{opt=o;document.getElementById('oa').classList.toggle('on',o==='A');document.getElementById('ob').classList.toggle('on',o==='B');replay()};
+document.getElementById('oa').onclick=()=>set('A');document.getElementById('ob').onclick=()=>set('B');
+document.getElementById('replay').onclick=replay;
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{document.getElementById('said').textContent='Picked: '+b.dataset.p+'. Tell Claude this in the chat, as "2e7 '+b.dataset.p+'".'});
+draw();
+}
+</script>
+</body>
+</html>

@@ -205,7 +205,9 @@ class StationPlayer(private val app: App) : PlayerController.Interceptor {
         val v = view
         if (v == null || paused) { done(null); return }
         scope.launch {
-            val got = try { call(v.id, "ask", "&words=" + java.net.URLEncoder.encode(words, "UTF-8")) } catch (_: Exception) { done("I couldn't reach the station."); return@launch }
+            // the station can't be reached (FLACie Web down, no signal): the request goes to the phone's own DJ, which plays the song from Jellyfin or the
+            // phone as it does with no station (found 19 Dec: "play Song 12" on a station with the server down only said it couldn't reach it)
+            val got = try { call(v.id, "ask", "&words=" + java.net.URLEncoder.encode(words, "UTF-8")) } catch (_: Exception) { done(null); return@launch }
             if (view != null && got.alone == alone) { seen(got); look() }
             done(if (got.understood) got.say else null)
         }

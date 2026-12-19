@@ -141,10 +141,10 @@ async function main() {
     voiceChecks.push(['a spoken request with the server up is answered within the deadline', a.line && a.ms <= 8000, a.line]);
     // 2b6 (owner, 17 Dec: "can I say to the DJ create a live radio station with my favourite songs"): asked from the phone, the server's DJ makes one of
     // our live stations and the phone plays it
-    { sh('logcat -c', { quiet: true }); ask('create a live radio station with songs by Artist 003');
+    { sh('logcat -c', { quiet: true }); ask('create a live radio station with jazz songs');
       const c = await waitHeard(15000); await sleep(6000); const d = mediaSession().description ?? '';
       log('voice, make a station:', c.line, '| playing:', d); step('voice-make-station');
-      voiceChecks.push(['2b6: asked from the phone, the DJ makes a live station and it plays', !!c.line && /station/i.test((c.line.split(' -> ')[1] ?? '') + ' ' + d) && !/can't find/i.test(c.line), (c.line ?? 'no answer') + ' | ' + d]); }
+      voiceChecks.push(['2b6: asked from the phone, the DJ makes a live station and it plays', !!c.line && /station/i.test(c.line.split(' -> ')[1] ?? '') && !/can.t find|only \d+ song|needs at least/i.test(c.line), (c.line ?? 'no answer') + ' | ' + d]); }
     // FLACie Web gone (the phone still has a network): answered by the phone, and the song plays from Jellyfin
     web.kill('SIGKILL'); await sleep(1500);
     ask('Song 12');

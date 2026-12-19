@@ -80,6 +80,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "things keep getting missed or incorrectly built"):** an item is either [ ] not done or [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "[?] built, owner to check": 31 did (docs/queue-left-2026-12-18.md); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **2i3** (owner, 19 Dec ~09:32): "?". So: Owner wants a short plain status: what's happening and what's needed from them; answered in chat 19 Dec ~09:45
 - [ ] **2i2** (owner, 19 Dec ~00:48): "I'll be afk check for stuff like that dont stop I'll be afk overnight I want you still working in the morning or done with everything". So: Owner AFK overnight: keep checking for out-of-date items like 1j (things already built or no longer needed), never stop; by morning either still working or everything done. No questions.
 - [x] **2i1** [DECISION recorded: 1j closed, no web shortcut row; the bar hold menu is the phone More (now with Stop, 2g3)] (owner, 19 Dec ~00:47): "2It already has a more  (hold it down ) no? 1And no web added needed". So: DECISION on 1j: (1) no shortcut row on the web Home; (2) the phone bar's More is the hold menu already, so nothing new unless it lacks something.
 - [x] **2i0** [19 Dec 09:15 DONE WITH PROOF: answered in chat 19 Dec ~00:47; the owner then closed 1j] (owner, 19 Dec ~00:46): "1j ?". So: Owner asks what the 1j picks still waiting on them are; answer in chat.

@@ -680,8 +680,8 @@ private val remoteArtCache = object : LruCache<String, Bitmap>(24 * 1024 * 1024)
  * want the same picture. [prefetch] starts the first ones as soon as results arrive, before their rows are drawn.
  */
 object RemoteArt {
-    private val inflight = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.Deferred<Bitmap?>>()
     private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+    private val inflight = OneFlight<String, Bitmap?>(scope)
     private val slots = kotlinx.coroutines.sync.Semaphore(8)
     @Volatile private var files: com.ipodemu.library.RemoteArtFiles? = null
     private fun files(ctx: android.content.Context) = files ?: synchronized(this) { files ?: com.ipodemu.library.RemoteArtFiles(java.io.File(ctx.cacheDir, "remote-art")).also { files = it } }
@@ -690,8 +690,7 @@ object RemoteArt {
         remoteArtCache.get(url)?.let { return it }
         val app = ctx.applicationContext
         // one fetch per picture: it carries on when the row that asked scrolls away, and leaves the table when it ends (a failure is tried again later)
-        val job = inflight.computeIfAbsent(url) { scope.async { fetch(app, url) }.also { d -> d.invokeOnCompletion { inflight.remove(url, d) } } }
-        return job.await()
+        return inflight.get(url) { fetch(app, url) }
     }
 
     fun prefetch(ctx: android.content.Context, urls: List<String>) { for (u in urls.distinct()) if (remoteArtCache.get(u) == null) scope.launch { load(ctx, u) } }

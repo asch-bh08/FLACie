@@ -188,7 +188,9 @@ http
         // a song, then 30 s of marked adverts, then another song (owner, 17 Dec, 1x7)
         st('lab-gb-brk', 'Lab Two Songs UK', 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'talk', 3),
         // 1s7: Lab 1 from 10 s in, as MP3 like a real station (with /__tunes?on=1)
-        st('lab-gb-sync', 'Lab Sync UK', 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'talk', 2)];
+        st('lab-gb-sync', 'Lab Sync UK', 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'talk', 2),
+        // 2a9: the same sound, but the station never names the song (with /__tunes?on=1)
+        st('lab-gb-quiet', 'Lab Quiet UK', 'GB', 'The United Kingdom Of Great Britain And Northern Ireland', 'talk', 1)];
       if (cc) all = all.filter((x) => x.countrycode === cc);
       if (tag) all = all.filter((x) => x.tags.split(',').includes(tag));
       if (name) all = all.filter((x) => x.name.toLowerCase().includes(name));
@@ -196,12 +198,12 @@ http
     }
     if (p === '/__radio/asks') return json(res, 200, radioAsks);
     if (p === '/__tunes') { tunes = q.get('on') === '1'; return json(res, 200, { tunes, read: [...staticReads] }); }
-    if (p === '/__radio/live/lab-gb-sync') {
-      radioPlays.push('lab-gb-sync');
+    if (p === '/__radio/live/lab-gb-sync' || p === '/__radio/live/lab-gb-quiet') {
+      const named = p.endsWith('sync'); radioPlays.push(p.slice(14));
       const snd = syncSound(), per = 16000; let sec = 0;
       res.writeHead(200, { 'content-type': 'audio/mpeg', 'icy-metaint': String(per), 'icy-br': '128' });
       const meta = (t) => { const b = Buffer.from(`StreamTitle='${t}';`); const n = Math.ceil(b.length / 16); const m = Buffer.alloc(1 + n * 16); m[0] = n; b.copy(m, 1); return m; };
-      const one = () => { const c = Buffer.alloc(per); snd.copy(c, 0, Math.min(sec * per, snd.length), Math.min((sec + 1) * per, snd.length)); sec++; res.write(c); res.write(meta(sec <= 140 ? 'Hires Lab - Lab 1' : '')); };
+      const one = () => { const c = Buffer.alloc(per); snd.copy(c, 0, Math.min(sec * per, snd.length), Math.min((sec + 1) * per, snd.length)); sec++; res.write(c); res.write(meta(named && sec <= 140 ? 'Hires Lab - Lab 1' : '')); };
       for (let i = 0; i < 4; i++) one();   // a few seconds at once, as real stations send
       const from = Date.now(), t = setInterval(() => { if (res.destroyed || sec > 190) { clearInterval(t); return res.end(); } while (sec < 4 + (Date.now() - from) / 1000) one(); }, 250);
       req.on('close', () => clearInterval(t));

@@ -14,7 +14,7 @@
 /* the sizes, shapes and the play row: one set of numbers with the phone (every button a rounded rectangle; tight one step down on a small screen) */
 /* tokens: start (made by design/gen.mjs from design/tokens.json: edit there) */
 :root {
-  --k-r-btn: 16px; --k-r-btn-sm: 16px; --k-r-slot: 18px; --k-r-card: 22px; --k-r-fmt: 5px; --k-r-cover: 10px;
+  --k-r-btn: 16px; --k-r-btn-sm: 16px; --k-r-slot: 18px; --k-r-card: 22px; --k-r-fmt: 5px; --k-r-cover: 10px; --k-r-in-card: 11px; --k-r-cover-in-row: 8px;
   --k-type-display: 64px; --k-type-display-family: 'Instrument Serif'; --k-type-title: 34px; --k-type-title-family: 'Instrument Serif'; --k-type-section: 26px; --k-type-section-family: 'Instrument Serif'; --k-type-item: 15px; --k-type-item-family: 'Archivo'; --k-type-item-weight: 700; --k-type-body: 15px; --k-type-body-family: 'Archivo'; --k-type-meta: 13px; --k-type-meta-family: 'Archivo'; --k-type-label: 11px; --k-type-label-family: 'DM Mono'; --k-type-lyrics: 30px; --k-type-lyrics-family: 'Archivo'; --k-type-lyrics-weight: 800;
   --k-space-page: 32px; --k-space-section: 40px; --k-space-card: 16px; --k-gap-1: 4px; --k-gap-2: 8px; --k-gap-3: 12px; --k-gap-4: 16px; --k-gap-5: 24px;
   --k-touch: 48px; --k-title-size: 34px; --k-section-size: 26px; --k-body: 15px; --k-small: 13px; --k-label-size: 11px; --k-label-track: 0.12em;
@@ -340,3 +340,10 @@ h2.section, .dv-h { font-size: var(--k-type-section); }
 .k-slot-ico { position: relative; display: inline-flex; }
 .k-slot-badge { position: absolute; top: -6px; left: calc(100% - 10px); min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px;
   background: var(--accent, #ff6b8b); color: #111; font: 700 10px/16px var(--sans, system-ui); text-align: center; }
+
+/* Corners inside cards (owner, 19 Dec, 3a3 "Corners b"): something rounded inside a rounded card follows its curve: the card's corner less its
+   border and the space around, never below half of it. Buttons, chips and icon buttons inside a 22 px card are 11 px; covers inside list rows
+   8 px. A button on its own keeps the full 16 px. */
+:is(.k-card, .x-bar, .sr-hero, .dv-card, .dv-group, .sp .panel, .sp .admin-block, .sp .stat, .ls-info .ls-why, .ls-info .info-head, .ls-info .graph-box, .ls-info .kv-sec)
+  :is(.k-btn, .btn, .k-chip, .chip, .k-icon, .icon-btn, .k-seg, .seg button, .seg .chip) { border-radius: var(--k-r-in-card); }
+.k-row .k-row-cover { border-radius: var(--k-r-cover-in-row); }

@@ -8,11 +8,11 @@ import androidx.compose.ui.unit.dp
 class TransportSizes(val toggleW: Dp, val toggleH: Dp, val skipW: Dp, val skipH: Dp, val playW: Dp, val playH: Dp, val icon: Dp, val playIcon: Dp)
 
 object KitTokens {
-    val rButton = 16.dp; val rButtonSmall = 16.dp; val rSlot = 18.dp; val rCard = 22.dp; val rFormat = 5.dp; val rCover = 10.dp
+    val rButton = 16.dp; val rButtonSmall = 16.dp; val rSlot = 18.dp; val rCard = 22.dp; val rFormat = 5.dp; val rCover = 10.dp; val rInCard = 11.dp; val rCoverInRow = 8.dp
     val touch = 48.dp
     const val TIGHT_BELOW_W = 360f; const val TIGHT_BELOW_H = 640f
-    val big = KitSizes(main = 56.dp, small = 44.dp, slot = 60.dp, icon = 52.dp, row = 72.dp, cover = 52.dp, coverR = 10.dp)
-    val tight = KitSizes(main = 52.dp, small = 40.dp, slot = 52.dp, icon = 48.dp, row = 64.dp, cover = 44.dp, coverR = 10.dp)
+    val big = KitSizes(main = 56.dp, small = 44.dp, slot = 60.dp, icon = 52.dp, row = 72.dp, cover = 52.dp, coverR = 8.dp)
+    val tight = KitSizes(main = 52.dp, small = 40.dp, slot = 52.dp, icon = 48.dp, row = 64.dp, cover = 44.dp, coverR = 8.dp)
     val transportBig = TransportSizes(toggleW = 48.dp, toggleH = 48.dp, skipW = 64.dp, skipH = 56.dp, playW = 88.dp, playH = 68.dp, icon = 24.dp, playIcon = 30.dp)
     val transportTight = TransportSizes(toggleW = 44.dp, toggleH = 44.dp, skipW = 56.dp, skipH = 48.dp, playW = 72.dp, playH = 56.dp, icon = 22.dp, playIcon = 26.dp)
     /** A phone on its side (shorter than 440 dp). */

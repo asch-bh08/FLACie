@@ -26,7 +26,7 @@ function css() {
     `    --t-toggle-w: ${x.toggle[0]}px; --t-toggle-h: ${x.toggle[1]}px; --t-skip-w: ${x.skip[0]}px; --t-skip-h: ${x.skip[1]}px; --t-play-w: ${x.play[0]}px; --t-play-h: ${x.play[1]}px; --t-icon: ${x.icon}px; --t-play-icon: ${x.playIcon}px;`;
   return [START,
     ':root {',
-    `  --k-r-btn: ${r.button}px; --k-r-btn-sm: ${r.buttonSmall}px; --k-r-slot: ${r.slot}px; --k-r-card: ${r.card}px; --k-r-fmt: ${r.format}px; --k-r-cover: ${r.cover}px;`,
+    `  --k-r-btn: ${r.button}px; --k-r-btn-sm: ${r.buttonSmall}px; --k-r-slot: ${r.slot}px; --k-r-card: ${r.card}px; --k-r-fmt: ${r.format}px; --k-r-cover: ${r.cover}px; --k-r-in-card: ${r.inCard}px; --k-r-cover-in-row: ${r.coverInRow}px;`,
     `  ${typeVars('web')}`,
     `  --k-space-page: ${all.space.page.web}px; --k-space-section: ${all.space.section.web}px; --k-space-card: ${all.space.card}px; ${all.space.gaps.map((v, i) => `--k-gap-${i + 1}: ${v}px;`).join(' ')}`,
     `  --k-touch: ${t.touch}px; --k-title-size: ${t.text.title}px; --k-section-size: ${t.text.section}px; --k-body: ${t.text.body}px; --k-small: ${t.text.small}px; --k-label-size: ${t.text.label}px; --k-label-track: ${t.text.labelTracking}em;`,
@@ -49,7 +49,7 @@ const argb = (h) => { const x = h.replace('#', ''); const a = x.length === 8 ? x
 function kotlin() {
   t = forSide('phone');
   const r = t.radius, tr = t.transport.radius;
-  const sz = (s) => `KitSizes(main = ${s.main}.dp, small = ${s.small}.dp, slot = ${s.slot}.dp, icon = ${s.icon}.dp, row = ${s.row}.dp, cover = ${s.cover}.dp, coverR = ${r.cover}.dp)`;
+  const sz = (s) => `KitSizes(main = ${s.main}.dp, small = ${s.small}.dp, slot = ${s.slot}.dp, icon = ${s.icon}.dp, row = ${s.row}.dp, cover = ${s.cover}.dp, coverR = ${r.coverInRow}.dp)`;
   const tp = (x) => `TransportSizes(toggleW = ${x.toggle[0]}.dp, toggleH = ${x.toggle[1]}.dp, skipW = ${x.skip[0]}.dp, skipH = ${x.skip[1]}.dp, playW = ${x.play[0]}.dp, playH = ${x.play[1]}.dp, icon = ${x.icon}.dp, playIcon = ${x.playIcon}.dp)`;
   return `// Made by design/gen.mjs from design/tokens.json: edit there, not here (the web's kit.css takes the same numbers).
 package com.ipodemu.player
@@ -61,7 +61,7 @@ import androidx.compose.ui.unit.dp
 class TransportSizes(val toggleW: Dp, val toggleH: Dp, val skipW: Dp, val skipH: Dp, val playW: Dp, val playH: Dp, val icon: Dp, val playIcon: Dp)
 
 object KitTokens {
-    val rButton = ${r.button}.dp; val rButtonSmall = ${r.buttonSmall}.dp; val rSlot = ${r.slot}.dp; val rCard = ${r.card}.dp; val rFormat = ${r.format}.dp; val rCover = ${r.cover}.dp
+    val rButton = ${r.button}.dp; val rButtonSmall = ${r.buttonSmall}.dp; val rSlot = ${r.slot}.dp; val rCard = ${r.card}.dp; val rFormat = ${r.format}.dp; val rCover = ${r.cover}.dp; val rInCard = ${r.inCard}.dp; val rCoverInRow = ${r.coverInRow}.dp
     val touch = ${t.touch}.dp
     const val TIGHT_BELOW_W = ${t.tight.belowWidth}f; const val TIGHT_BELOW_H = ${t.tight.belowHeight}f
     val big = ${sz(t.sizes.big)}

@@ -116,6 +116,8 @@ object Kit {
 
     /** The sizes of the pieces: big by default (owner, 26 Nov: "…"), one step down only when the screen is [tight]. */
     fun sizes(tight: Boolean): KitSizes = if (tight) TIGHT else BIG
+    /** A button's corner: inside a rounded card it follows the card's curve (owner, 19 Dec, 3a3 "Corners b"), on its own the full 16. */
+    fun cornerFor(inCard: Boolean): Dp = if (inCard) KitTokens.rInCard else KitTokens.rButton
     private val BIG = KitTokens.big
     private val TIGHT = KitTokens.tight
     /** The play row at the same step (fixed sizes, the web's too). */
@@ -140,6 +142,9 @@ object KitFit {
 
 /** A screen that measured its own room (BoxWithConstraints) can say tight or not here; null = decide from the window. */
 val LocalKitTight = androidx.compose.runtime.compositionLocalOf<Boolean?> { null }
+/** True inside a [GlassCard]: the buttons there take the card's inner corner. */
+val LocalInCard = androidx.compose.runtime.compositionLocalOf { false }
+@Composable fun buttonCorner(): Dp = Kit.cornerFor(LocalInCard.current)
 
 @Composable
 fun kitTight(): Boolean = LocalKitTight.current ?: androidx.compose.ui.platform.LocalConfiguration.current.let { KitFit.tight(it.screenWidthDp.toFloat(), it.screenHeightDp.toFloat()) }
@@ -262,7 +267,7 @@ fun MainButton(
     val sc = LocalScheme.current
     val bg = fill ?: if (kind == MainKind.PRIMARY) sc.accent else Kit.surface3
     val fg = ink ?: Color(DesignColour.readableOn(bg.toArgbInt()))
-    val shape = RoundedCornerShape(Kit.rButton)
+    val shape = RoundedCornerShape(buttonCorner())
     Row(
         modifier.lively().height(kitSizes().main).clip(shape).background(bg).graphicsLayer { alpha = if (enabled) 1f else .45f }
             .semantics { role = Role.Button }.focusRing(shape).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 22.dp),
@@ -345,12 +350,13 @@ fun IconButton(icon: Glyph, description: String, onClick: () -> Unit, modifier: 
     val tick = rememberTick()
     val accent = LocalScheme.current.accent
     val d = kitSizes().icon
+    val corner = RoundedCornerShape(buttonCorner())
     Box(
-        modifier.lively().pickPop(on).size(maxOf(d, Kit.touch)).clip(RoundedCornerShape(Kit.rButton)).semantics { contentDescription = description; role = Role.Button; if (on) stateDescription = "On" }
+        modifier.lively().pickPop(on).size(maxOf(d, Kit.touch)).clip(corner).semantics { contentDescription = description; role = Role.Button; if (on) stateDescription = "On" }
             .clickable(onClick = tick(onClick)),
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(d).clip(RoundedCornerShape(Kit.rButton)).background(Kit.glassFill).border(1.dp, Kit.glassRim, RoundedCornerShape(Kit.rButton)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(d).clip(corner).background(Kit.glassFill).border(1.dp, Kit.glassRim, corner), contentAlignment = Alignment.Center) {
             GlyphIcon(icon, Modifier.size(22.dp), if (on) accent else tint)
         }
     }
@@ -428,7 +434,7 @@ fun GlassCard(modifier: Modifier = Modifier, rim: Color = Kit.glassRim, padding:
     Column(
         modifier.fillMaxWidth().clip(shape).background(Kit.glassFill).border(1.dp, rim, shape).padding(padding),
         verticalArrangement = Arrangement.spacedBy(spacing),
-    ) { content() }
+    ) { androidx.compose.runtime.CompositionLocalProvider(LocalInCard provides true) { content() } }
 }
 
 /**

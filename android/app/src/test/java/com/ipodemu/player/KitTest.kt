@@ -71,4 +71,12 @@ class KitTest {
         }
         assertTrue(Kit.transport(true).playW < Kit.transport(false).playW)
     }
+
+    // owner, 19 Dec (3a3 "Corners b"): rounded things inside a rounded card follow its curve, as on the web
+    @Test fun corners_inside_a_card_follow_its_curve() {
+        assertEquals(11f, Kit.cornerFor(inCard = true).value)
+        assertEquals(16f, Kit.cornerFor(inCard = false).value)
+        assertEquals(8f, Kit.sizes(false).coverR.value)
+        assertEquals(8f, Kit.sizes(true).coverR.value)
+    }
 }

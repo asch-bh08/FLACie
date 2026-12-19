@@ -302,3 +302,30 @@ internal class TabSlide {
     }
     fun done(m: Move) { if (m === now) leaving = null }
 }
+
+/**
+ * The graph cards rising onto the visualisers' wall one after another, as the web's viz-in (living-sleeve.css: .5 s, cubic-bezier(.2,1.2,.3,1),
+ * 32 ms apart, from 26 px down at 90 % and unseen): found 19 Dec that the phone's cards only appeared.
+ */
+object VizIn {
+    data class Frame(val alpha: Float, val riseDp: Float, val scale: Float)
+    private val curve = androidx.compose.animation.core.CubicBezierEasing(.2f, 1.2f, .3f, 1f)
+    const val MS = 500
+    const val GAP = 32
+    fun at(ms: Int, i: Int): Frame {
+        val t = ((ms - i * GAP) / MS.toFloat()).coerceIn(0f, 1f)
+        if (t <= 0f) return Frame(0f, 26f, .9f)
+        if (t >= 1f) return Frame(1f, 0f, 1f)
+        val k = curve.transform(t)
+        return Frame(t.coerceIn(0f, 1f), 26f * (1f - k), .9f + .1f * k)
+    }
+}
+
+/** A graph card on the wall: rises in [VizIn] style, the [i]th; nothing moves with Animations off. */
+@Composable
+fun Modifier.vizIn(i: Int): Modifier {
+    if (!Tweaks.motion) return this
+    val a = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { a.animateTo(((i * VizIn.GAP + VizIn.MS)).toFloat(), tween(i * VizIn.GAP + VizIn.MS, easing = androidx.compose.animation.core.LinearEasing)) }
+    return this.graphicsLayer { val f = VizIn.at(a.value.toInt(), i); alpha = f.alpha; translationY = f.riseDp * density; scaleX = f.scale; scaleY = f.scale }
+}

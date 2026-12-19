@@ -384,8 +384,9 @@ private fun VizPage(graphs: List<Pair<String, String>>, pick: VizPick, onFull: (
                 items(graphs.size, key = { graphs[it].first }, span = { androidx.compose.foundation.lazy.grid.GridItemSpan(if (graphs[it].first == "rate") maxLineSpan else 1) }) { i ->
                     val (id, label) = graphs[i]
                     val shape = RoundedCornerShape(18.dp)
-                    if (id == "rate") { RateLine(info.kbps, label, accent, groundC) { pick.graph = id }; return@items }
-                    Box(Modifier.lively().fillMaxWidth().height(tileH).clip(shape).background(groundC.copy(alpha = .55f))
+                    if (id == "rate") { Box(Modifier.vizIn(i)) { RateLine(info.kbps, label, accent, groundC) { pick.graph = id } }; return@items }
+                    // they rise onto the wall one after another, as the web's cards (VizIn)
+                    Box(Modifier.vizIn(i).lively().fillMaxWidth().height(tileH).clip(shape).background(groundC.copy(alpha = .55f))
                         .semantics(mergeDescendants = true) { contentDescription = label; role = androidx.compose.ui.semantics.Role.Button }.clickable { pick.graph = id }) {
                         Box(Modifier.padding(bottom = 22.dp)) { LiveGraph(id, analysis, playing, tileH - 22.dp, accent, toneC, groundC, small = true) }
                         KitTxt(label, KitStyle.SMALL, ipod = 14f, color = InfoInk, weight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 7.dp))

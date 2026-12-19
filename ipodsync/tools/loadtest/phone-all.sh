@@ -6,12 +6,12 @@
 {   # read whole before it starts, so editing this file during a run (an hour) does not break that run
 here="$(cd "$(dirname "$0")" && pwd -W)"; apk="$(cygpath -w "$1")"; shift
 [ -f "$apk" ] || { echo "phone-all: no APK at $apk"; exit 2; }
-names=("$@"); [ ${#names[@]} = 0 ] && names=(smoke motion viz offline radio playlists search link-search dj recognise lyrics-look dock dial look nocut devices stations invites share weak car pages starts)
+names=("$@"); [ ${#names[@]} = 0 ] && names=(smoke motion viz offline radio playlists search link-search dj recognise lyrics-look dock dial look nocut devices stations invites share dj-helper weak car pages starts)
 # playlists drives the car through a small helper app, which needs the unshrunken (debug) build of the same code: built here when older than the code
 dbg="$here/../../../android/app/build/outputs/apk/debug/app-debug.apk"
 if [[ " ${names[*]} " == *" playlists "* ]]; then (cd "$here/../../../android" && ./gradlew.bat :app:assembleDebug :app:assembleDebugAndroidTest -q >/dev/null 2>&1) || echo "phone-all: the debug build for playlists failed"; fi
 # dj, radio, devices and stations run a real FLACie Web beside the phone: today's
-if [[ " ${names[*]} " =~ \ (dj|radio|devices|stations|invites|share)\  ]]; then rm -rf "$here/.pub-dj"; dotnet publish "$here/../../src/FLACie.Server" -c Release -o "$here/.pub-dj" -v q >/dev/null 2>&1 || { echo "phone-all: FLACie Web did not publish"; exit 2; }; fi
+if [[ " ${names[*]} " =~ \ (dj|radio|devices|stations|invites|share|dj-helper)\  ]]; then rm -rf "$here/.pub-dj"; dotnet publish "$here/../../src/FLACie.Server" -c Release -o "$here/.pub-dj" -v q >/dev/null 2>&1 || { echo "phone-all: FLACie Web did not publish"; exit 2; }; fi
 good=0; bad=()
 for n in "${names[@]}"; do
   use="$apk"; [ "$n" = playlists ] && use="$(cygpath -w "$dbg")"; extra=""; [ "$n" = motion ] && extra="-Motion"

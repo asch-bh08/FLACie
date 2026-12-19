@@ -331,6 +331,8 @@ class FlacieWebClient(private val prefs: Prefs) {
     // ---- the AI DJ (docs/spec/ai-dj.md): settings are the account's own, kept on the server, so the web and Windows follow them ------------------------
     fun djSettings(): com.ipodemu.playback.DjSettings = com.ipodemu.playback.DjSettings.parse(send("/api/dj/settings", "GET"))
     /** The shuffle rules told to the DJ, for the shuffle button (queue item 14). */
+    /** The DJ helper's answer to "how do I ..." (2g5): the same list the web uses. */
+    fun guide(q: String): JSONObject = JSONObject(send("/api/dj/guide?q=" + java.net.URLEncoder.encode(q, "UTF-8"), "GET"))
     fun shuffleRules(): com.ipodemu.playback.ShuffleRules = com.ipodemu.playback.ShuffleRules.parse(send("/api/dj/shuffle-rules", "GET"))
     /** Sends only the fields in [patch] (the GET shape's names); returns the settings as the server now has them. */
     fun saveDjSettings(patch: JSONObject): com.ipodemu.playback.DjSettings = com.ipodemu.playback.DjSettings.parse(send("/api/dj/settings", "POST", patch.toString()))
@@ -406,6 +408,14 @@ class FlacieWebClient(private val prefs: Prefs) {
             return Invite.list(c.inputStream.bufferedReader().use { it.readText() })
         } finally { c.disconnect() }
     }
+    /** Together (2h0): every invite waiting, and the jam or live station this account is on now (kind, what, name), if any. */
+    fun together(): Pair<List<Invite>, Triple<String, String, String>?> {
+        val body = send("/api/invites", "GET")
+        val on = JSONObject(body).optJSONObject("on")?.let { Triple(it.optString("kind"), it.optString("what"), it.optString("name")) }?.takeIf { it.third.isNotBlank() }
+        return Invite.list(body) to on
+    }
+    /** "Not now": it stays waiting on Together, only the notice goes. */
+    fun seenInvite(id: String) { try { send("/api/invites/" + java.net.URLEncoder.encode(id, "UTF-8") + "/seen", "POST", "{}") } catch (_: java.io.IOException) { } }
     fun dismissInvite(id: String) { try { send("/api/invites/" + java.net.URLEncoder.encode(id, "UTF-8") + "/dismiss", "POST", "{}") } catch (_: java.io.IOException) { } }
 
     /** The phone saved the account (a favourite, a playlist): FLACie Web reads it again, so its open pages show the change at once. */

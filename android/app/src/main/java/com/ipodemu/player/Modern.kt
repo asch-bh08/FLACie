@@ -194,7 +194,7 @@ fun BottomNav(nav: PlayerNav, dock: PlayerSnap? = null, playingArt: String? = nu
     Row(Modifier.fillMaxWidth().background(barBg).drawBehind { drawLine(Palette.line, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), 1f) }.height(76.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         val press = tabPress(nav)
         // (the song's chip is at the top of the page now, not in the tabs: all five tabs stay, owner 7 Dec)
-        shownTabs().forEach { t -> NavItem(t, t == cur && t.root != null, Modifier.weight(1f).fillMaxHeight()) { press(t) } }
+        shownTabs().forEach { t -> NavItem(t, t == cur && t.root != null, Modifier.weight(1f).fillMaxHeight().helpSpot(t.name.lowercase())) { press(t) } }
     }
 }
 
@@ -217,7 +217,7 @@ fun NavRail(nav: PlayerNav) {
             verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             val press = tabPress(nav)
-            shownTabs().forEach { t -> NavItem(t, t == cur && t.root != null, Modifier.width(80.dp).height(itemH)) { press(t) } }
+            shownTabs().forEach { t -> NavItem(t, t == cur && t.root != null, Modifier.width(80.dp).height(itemH).helpSpot(t.name.lowercase())) { press(t) } }
         }
     }
 }
@@ -274,6 +274,8 @@ fun LibraryHome(nav: PlayerNav) {
                 LibTiles(since, 1, listOfNotNull(
                     LibTile("Liked songs", Glyph.HEART_FILLED, "${ud.favorites.size} songs") { nav.push(Screen.Detail(DetailKind.FAVORITES)) },
                     LibTile("Recent", Glyph.CLOCK, "${ud.recents.size} played") { nav.push(Screen.Detail(DetailKind.RECENT)) },
+                    // listening with others (2h0, pick B): the invites waiting, a jam, live stations; a red dot while an invite waits
+                    LibTile("Together", Glyph.ARTIST, app.invites.waiting.let { if (it > 0) "$it ${if (it == 1) "invite" else "invites"} waiting" else "Jams and live stations" }, dot = app.invites.waiting > 0) { nav.push(Screen.Together()) },
                     // the songs kept for listening without signal, apart from the new music fetched into the library ("Downloads", as the screen it opens)
                     // a narrow phone (an S22, 360) has ~94 dp for the words: "Offline / music" broke over two lines and its line ran to four (sweep 5 Dec)
                     if (!app.ui.isAdmin) null else if (narrowLib) LibTile("Offline", Glyph.DOWNLOADED, "${app.offline.doneCount} songs") { nav.push(Screen.Downloads) }
@@ -326,7 +328,7 @@ fun LibraryHome(nav: PlayerNav) {
     }
 }
 
-private class LibTile(val title: String, val glyph: Glyph, val sub: String, val onClick: () -> Unit)
+private class LibTile(val title: String, val glyph: Glyph, val sub: String, val dot: Boolean = false, val onClick: () -> Unit)
 
 /** Tiles two to a row (the Library tab, and the web's /library): a kit card with a glyph in the accent, the name in Body, a Small line under it; one tap opens it.
  *  They fly into their grid one after another as the tab opens ([since], from the [first]th place of its stagger). */
@@ -340,12 +342,15 @@ private fun LibTiles(since: Long, first: Int, tiles: List<LibTile>) {
         for ((r, row) in tiles.chunked(2).withIndex()) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             for ((c, t) in row.withIndex()) Row(
                 // at least a row tall, taller rather than cut ("Favou…", "120 pla…" on a 360 dp S22, owner 29 Nov); a narrow phone a smaller icon square
-                Modifier.weight(1f).lively().entranceRise(since, first + r * 2 + c).heightIn(min = rowH).clip(shape).background(Kit.glassFill).border(1.dp, Kit.glassRim, shape)
+                Modifier.weight(1f).then(if (t.title == "Liked songs") Modifier.helpSpot("favorites") else Modifier).lively().entranceRise(since, first + r * 2 + c).heightIn(min = rowH).clip(shape).background(Kit.glassFill).border(1.dp, Kit.glassRim, shape)
                     .semantics { contentDescription = t.title; stateDescription = t.sub; role = androidx.compose.ui.semantics.Role.Button }.clickable(onClick = t.onClick)
                     .padding(horizontal = if (narrow) 10.dp else 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(if (narrow) 34.dp else 40.dp).clip(RoundedCornerShape(12.dp)).background(sc.accent.copy(alpha = .16f)), contentAlignment = Alignment.Center) { GlyphIcon(t.glyph, Modifier.size(if (narrow) 20.dp else 22.dp), sc.accent) }
+                Box(Modifier.size(if (narrow) 34.dp else 40.dp).clip(RoundedCornerShape(12.dp)).background(sc.accent.copy(alpha = .16f)), contentAlignment = Alignment.Center) { GlyphIcon(t.glyph, Modifier.size(if (narrow) 20.dp else 22.dp), sc.accent)
+                    // a red dot while something waits there (Together: an invite)
+                    if (t.dot) Box(Modifier.align(Alignment.TopEnd).size(10.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xFFFF3B4E)).semantics { contentDescription = "Something waiting" })
+                }
                 Column(Modifier.padding(start = if (narrow) 10.dp else 12.dp)) {
                     Body(t.title, weight = FontWeight.SemiBold, maxLines = 2)   // two lines rather than "Favou…" at 360 (old bug 1)
                     Small(t.sub, maxLines = 2)

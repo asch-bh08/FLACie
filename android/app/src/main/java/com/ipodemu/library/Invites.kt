@@ -7,7 +7,7 @@ import org.json.JSONObject
 data class Person(val id: String, val name: String)
 
 /** An invite to a jam ([kind] "jam", [what] its group) or a live station ([kind] "station", [what] its id), from [from]. */
-data class Invite(val id: String, val from: String, val kind: String, val what: String, val name: String, val at: Long) {
+data class Invite(val id: String, val from: String, val kind: String, val what: String, val name: String, val at: Long, val seen: Boolean = false) {
     /** What the notice and the notification say. */
     val line: String get() = "$from invited you to $name"
     val sub: String get() = if (kind == "jam") "Jam: listen together" else "Live station"
@@ -16,7 +16,7 @@ data class Invite(val id: String, val from: String, val kind: String, val what: 
         fun list(json: String): List<Invite> {
             val a = JSONObject(json).optJSONArray("invites") ?: return emptyList()
             return (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { o ->
-                Invite(o.optString("id"), o.optString("from"), o.optString("kind"), o.optString("what"), o.optString("name"), o.optLong("at")).takeIf { it.id.isNotBlank() && it.name.isNotBlank() }
+                Invite(o.optString("id"), o.optString("from"), o.optString("kind"), o.optString("what"), o.optString("name"), o.optLong("at"), o.optBoolean("seen")).takeIf { it.id.isNotBlank() && it.name.isNotBlank() }
             } }
         }
         fun people(json: String): List<Person> {

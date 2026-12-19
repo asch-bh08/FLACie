@@ -35,6 +35,21 @@
     }
 </section>
 
+@* someone else's playlists shared with you, or public: a shelf of their own after yours, as on the phone (owner, 18 Dec, 2g2) *@
+@if (Session.SharedPlaylists.Count > 0)
+{
+    <section class="lib-section lib-shared">
+        <h2 class="k-section">Shared with <i>you</i></h2>
+        <div class="lib-covers">
+            @foreach (var p in Session.SharedPlaylists.Take(12))
+            {
+                var art = Session.Resolve(p.Entries.Take(8)).Select(t => t.ArtKey).FirstOrDefault(k => k is not null);
+                <a class="card lib-cover" href="/playlist/@Uri.EscapeDataString(p.Id)"><Cover ArtKey="@art" Class="square" /><span class="card-title">@p.Name</span><span class="card-sub">@Count(p.Entries.Count, "song")</span></a>
+            }
+        </div>
+    </section>
+}
+
 <section class="lib-section">
     <h2 class="k-section">Browse</h2>
     <div class="lib-tiles" aria-label="Browse">

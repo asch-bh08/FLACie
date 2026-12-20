@@ -3811,7 +3811,7 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
 // the mood tiles' light, the ring round the artist playing, the record dial) are marked .unseen while they are off the screen, and the stylesheet holds
 // their movement still until they come back (200px early, so they are moving again before anyone sees them)
 (() => {
-  const SEL = ".home-hero-art, .home-aura, .mood-tile, .artist-bubble, .opair-ring, .opair-dial, .opair-display";
+  const SEL = ".home-hero-art, .home-aura, .mood-tile, .artist-bubble, .opair-ring, .opair-dial, .opair-display, main.content .row-scroll, main.content .mood-cards";
   if (!("IntersectionObserver" in window)) return;
   const io = new IntersectionObserver(es => { for (const e of es) e.target.classList.toggle("unseen", !e.isIntersecting); }, { rootMargin: "200px" });
   const watched = new WeakSet();

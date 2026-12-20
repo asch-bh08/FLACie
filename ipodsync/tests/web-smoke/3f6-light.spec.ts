@@ -60,3 +60,27 @@ test('Home: the moving pieces off the screen hold still, the ones on it move', a
   expect(s.filter((x) => !x.on && !x.unseen)).toEqual([]);
   console.log('HOME', JSON.stringify({ pieces: s.length, held: s.filter((x) => x.unseen).length }));
 });
+
+// 3f9 (owner, 20 Dec: "…" ... "…"): a sideways row off the screen drops its cards' scroll-linked
+// effects (each card was a layer the browser moved on every frame of a scroll); the rows on the screen keep them
+test('Home: rows off the screen run no card effects, rows on it do', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await signIn(page);
+  await page.goto('/');
+  await page.waitForTimeout(1500);
+  const rows = () => page.evaluate(() => [...document.querySelectorAll('main.content .row-scroll')].map((r) => {
+    const b = r.getBoundingClientRect(), on = b.bottom > 0 && b.top < innerHeight, far = b.bottom < -260 || b.top > innerHeight + 260;
+    const anims = [...r.querySelectorAll(':scope > *, :scope > .card .cover')].reduce((n, e) => n + e.getAnimations().length, 0);
+    return { on, far, anims, held: r.classList.contains('unseen') };
+  }));
+  for (const y of [0, 1400]) {
+    await page.evaluate((y) => window.scrollTo(0, y), y);
+    await page.waitForTimeout(800);
+    const s = await rows();
+    console.log('ROWS', y, JSON.stringify(s));
+    // far off the screen: nothing runs; on the screen: never held, so it moves exactly as before
+    expect(s.filter((x) => x.far && x.anims > 0)).toEqual([]);
+    expect(s.filter((x) => x.on && x.held)).toEqual([]);
+  }
+});

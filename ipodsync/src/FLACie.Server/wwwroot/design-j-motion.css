@@ -418,3 +418,9 @@ body:has(.home-hero) .rail { -webkit-backdrop-filter: none !important; backdrop-
    computer a frame of work every frame. On screen nothing changes */
 .home-hero-art.unseen *, .home-aura.unseen i, .mood-tile.unseen::before, .mood-tile.unseen::after, .artist-bubble.playing.unseen::before,
 .opair-ring.unseen, .opair-dial.unseen, .opair-display.unseen .opair-art, .opair-display.unseen .opair-art img { animation-play-state: paused !important; }
+
+/* (3f9, owner 20 Dec: "…" ... "…") a sideways row that is off the screen drops its cards'
+   scroll-linked effects (the cards coming in one after another, the front cover shrinking). Each card was a layer of its own while they ran, about
+   190 on Home, and the browser moved every one on every frame of a scroll. The effects follow the row's scroll position, so when the row comes back
+   (200px before it shows) they are put back exactly where they would have been: nothing on the screen looks or moves differently */
+main.content :is(.row-scroll, .mood-cards).unseen > *, main.content .row-scroll.unseen > .card .cover { animation: none !important; view-timeline: none !important; }

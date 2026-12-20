@@ -1252,7 +1252,9 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 /* a PC: three even columns as tall as the first screen, each scrolling on its own */
 @media (min-width: 1200px) {
   .home-hero > .home-tri { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch;
-    height: clamp(560px, calc(100vh - var(--top, 64px) - var(--bar, 96px) - 94px), 1100px); }   /* (3b8: 190px with the bar up, as before; taller with it away) */
+    height: clamp(380px, calc(100vh - var(--tri-top, 254px) - var(--bar, 96px) - 16px), 1100px); }
+  /* they end just above the bar, wherever the heading above them leaves them: flacie.js measures where they start (--tri-top); taller with the
+     bar away as the chip (3b8), and back above the bar when it returns (owner, 20 Dec 3e0: the heading of a playing song is taller than the old guess) */
   .htri-grid { grid-column: auto; }
   .htri-col { height: 100%; max-height: none; overflow-y: auto; scrollbar-width: thin; }
   .htri-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }

@@ -3766,3 +3766,20 @@ flacie.djSpot = async (spot, label, page) => {
 flacie.djPress = (spot) => { const e = [...document.querySelectorAll(`[data-help~="${spot}"]`)].find((x) => x.getBoundingClientRect().width > 0); if (e) e.click(); };
 // the width of an element, for a double tap that skips back on the left half and on on the right (3c1)
 window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().width : 0);
+
+// Home on a PC: the three columns end just above the player bar. Where they start depends on the heading above them (a playing song's is
+// taller), so it is measured here and handed to the CSS as --tri-top; measured again whenever the page changes size (the bar going into the chip
+// and back, a new song's heading, the window), never on scroll (owner, 20 Dec 3e0).
+(() => {
+  let queued = false;
+  const fit = () => {
+    queued = false;
+    const t = document.querySelector(".home-hero .home-tri, .home-tri"); if (!t) return;
+    const top = Math.round(t.getBoundingClientRect().top + window.scrollY) + "px";
+    if (t.style.getPropertyValue("--tri-top") !== top) t.style.setProperty("--tri-top", top);
+  };
+  const soon = () => { if (!queued) { queued = true; requestAnimationFrame(fit); } };
+  const start = () => { new ResizeObserver(soon).observe(document.body); soon(); };
+  window.addEventListener("resize", soon);
+  if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
+})();

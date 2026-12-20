@@ -45,4 +45,22 @@ public class PlayCountsTests
         Assert.Equal(4, shelves[0].Tracks.Count);
         Assert.Equal(30, shelves.Single(s => s.Id == "listen-again").Tracks.Count);   // every played song, not 16
     }
+    [Fact]
+    public void Listen_again_holds_every_song_in_the_listening_log_newest_first_each_once_not_only_the_last_200_starts()
+    {
+        // owner, 20 Dec (3e3): "…". The profile's history keeps only
+        // the last 200 starts; the listening log keeps every play, so Listen again comes from both
+        var songs = Enumerable.Range(0, 120).Select(n => T(n, n % 2 == 0 ? "Pop" : "Rock")).ToList();
+        var lib = new Library(songs);
+        var history = songs.Take(30).Select((t, i) => new PlayedEntry(t.Path, t.Title, t.Artist, Ms(i * 0.1))).ToList();   // songs 0-29, newest first
+        var events = new List<ListenEvent>();
+        for (var n = 40; n < 100; n++) events.Add(Play(songs[n], n % 3 == 0 ? 5 : 190, 10 + (n - 40)));   // older plays of songs 40-99, skips too
+        events.Add(Play(songs[5], 190, 80));                                                              // an old play of a song in the history: once, at its newest
+        events.Add(new ListenEvent("h", ListenKind.Heart, Ms(1), songs[110].Path, songs[110].Title, songs[110].Artist));   // a like is not a play
+        events.Reverse();                                                                                 // the log is kept oldest first
+        var shelves = HomeBuilder.Build(lib, history, [], [], Now, null, null, events);
+        var again = shelves.Single(s => s.Id == "listen-again").Tracks.Select(t => t.Title).ToList();
+        var want = Enumerable.Range(0, 30).Concat(Enumerable.Range(40, 60)).Select(n => $"Song {n}").ToList();
+        Assert.Equal(want, again);
+    }
 }

@@ -137,6 +137,19 @@ public static class HomeBuilder
         events is null ? new TasteProfile(lib, history, favourites, playlists, utcNow, jellyfin, hits)
             : new TasteProfile(lib, [], [], playlists, utcNow, jellyfin, hits, events);
 
+    /// <summary>Listen again: every song played, from the history (the last starts) and the listening log (every play, skips too), the last played
+    /// first, each song once. Likes and other things done to a song are not plays and are left out.</summary>
+    public static List<Track> ListenAgain(Library lib, IReadOnlyList<PlayedEntry> history, IReadOnlyList<ListenEvent> events)
+    {
+        var plays = history.Select(h => (h.At, h.Path, h.Title, h.Artist))
+            .Concat(events.Where(e => e.Kind == ListenKind.Play).Select(e => (e.At, e.Path, e.Title, e.Artist)))
+            .OrderByDescending(p => p.At);
+        var seen = new HashSet<string>(); var outp = new List<Track>();
+        foreach (var p in plays)
+            if (lib.Resolve(p.Path, p.Title, p.Artist) is { } t && seen.Add(Matching.MatchKey(t))) outp.Add(t);
+        return outp;
+    }
+
     /// <summary>[events] is the account's listening log (null before it has one); [vibe] how each song feels, where known; [related] the songs that go
     /// with a song as far as they are already known (it must answer at once: Home never waits for a lookup).</summary>
     public static List<Shelf> Build(Library lib, IReadOnlyList<PlayedEntry> history, IReadOnlyList<PlaylistEntry> favourites, IReadOnlyList<Playlist> playlists, DateTime utcNow,
@@ -171,7 +184,9 @@ public static class HomeBuilder
                 .DistinctBy(Matching.MatchKey).Take(20).ToList();
             if (frequent.Count > 0) shelves.Add(new("frequently-played", "Frequently played", "Songs you keep coming back to", frequent, []));
         }
-        // Listen again keeps every played song (F21), lower down: after Daily Mix, as on the phone
+        // Listen again keeps every played song (F21), lower down: after Daily Mix, as on the phone. The history above holds only the last 200 starts,
+        // so the songs further back come from the listening log, which keeps every play (owner, 20 Dec, 3e3: "…")
+        if (events is not null) listen = ListenAgain(lib, history, events);
         Shelf? listenAgain = null;
         if (listen.Count > 0) listenAgain = new("listen-again", "Listen again", "Your recent plays", listen.ToList(), []);
         else if (jellyfin is { Count: > 0 })

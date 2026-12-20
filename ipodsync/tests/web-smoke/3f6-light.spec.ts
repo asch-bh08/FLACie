@@ -1,0 +1,62 @@
+import { test, expect, Page } from '@playwright/test';
+
+// 3f6 (owner, 20 Dec: "…"): the wall of graphs reads the sound once a
+// frame however many tiles it draws, and the Home pieces that move for ever hold still while they are off the screen.
+async function signIn(page: Page) {
+  await page.goto('/login');
+  await page.locator('#jf-form summary').click();
+  await page.locator('#user').fill('tester');
+  await page.locator('#password').fill('pw');
+  await page.locator('#jf-form button[type="submit"]').click();
+  await page.waitForURL((u) => !u.pathname.startsWith('/login'));
+  await page.waitForLoadState('load'); await page.waitForTimeout(800);
+}
+
+test('the wall reads the sound once a frame, not once a tile', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.addInitScript(() => {
+    const w = window as any; w.__reads = 0; w.__frames = 0;
+    for (const n of ['getByteFrequencyData', 'getByteTimeDomainData'] as const) {
+      const o = (AnalyserNode.prototype as any)[n]; (AnalyserNode.prototype as any)[n] = function (this: AnalyserNode, ...a: any[]) { w.__reads++; return o.apply(this, a); };
+    }
+    const tick = () => { w.__frames++; requestAnimationFrame(tick); }; requestAnimationFrame(tick);
+  });
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await signIn(page);
+  await page.goto('/songs');
+  await page.locator('.track').first().locator('button.track-main').click();
+  await page.getByRole('button', { name: 'Open Now Playing' }).click();
+  const own = page.locator('.ls-actions').getByRole('button', { name: 'Visualisers', exact: true });
+  if (await own.isVisible()) await own.click(); else await page.getByRole('tab', { name: 'Visualisers' }).click();
+  await expect(page.locator('.viz-tile')).toHaveCount(13, { timeout: 20_000 });
+  await page.waitForTimeout(1500);
+  const m = await page.evaluate(async () => {
+    const w = window as any, r0 = w.__reads, f0 = w.__frames, t0 = performance.now();
+    let long = 0, prev = t0; await new Promise<void>((res) => { const s = (t: number) => { if (t - prev > 34) long++; prev = t; if (t - t0 < 3000) requestAnimationFrame(s); else res(); }; requestAnimationFrame(s); });
+    const secs = (performance.now() - t0) / 1000;
+    return { readsPerFrame: (w.__reads - r0) / (w.__frames - f0), fps: (w.__frames - f0) / secs, long };
+  });
+  console.log('WALL', JSON.stringify(m));
+  // the wall's tiles share each frame's reading (one of each kind at most, plus Now Playing's own level): it was one per tile drawn, about six a frame
+  expect(m.readsPerFrame).toBeLessThanOrEqual(2.5);
+});
+
+test('Home: the moving pieces off the screen hold still, the ones on it move', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await signIn(page);
+  await page.goto('/');
+  await page.waitForTimeout(1500);
+  const state = () => page.evaluate(() => [...document.querySelectorAll('.home-hero-art, .mood-tile')].map((e) => {
+    const r = e.getBoundingClientRect(), on = r.bottom > -200 && r.top < innerHeight + 200;
+    return { on, unseen: e.classList.contains('unseen') };
+  }));
+  let s = await state();
+  expect(s.filter((x) => x.on && x.unseen)).toEqual([]);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await page.waitForTimeout(800);
+  s = await state();
+  expect(s.filter((x) => x.on && x.unseen)).toEqual([]);
+  expect(s.filter((x) => !x.on && !x.unseen)).toEqual([]);
+  console.log('HOME', JSON.stringify({ pieces: s.length, held: s.filter((x) => x.unseen).length }));
+});

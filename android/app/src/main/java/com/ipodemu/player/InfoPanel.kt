@@ -1,5 +1,6 @@
 package com.ipodemu.player
 
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.heading
@@ -822,10 +823,15 @@ private fun DriveAnalysis(analysis: LiveAnalysis, playing: Boolean) {
     // it took frames from the screen, and waiting for the audio thread's lock after each new song made it stutter. About 70 times a second (it was 40, so at
     // 60 frames a second every third frame showed the same picture again: owner, 25 Nov, "…")
     // paused, both go on until the bars and peaks have come down, then stop: a still graph cost as much as a moving one
-    LaunchedEffect(analysis, playing) {
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            val from = android.os.SystemClock.elapsedRealtime()
-            while (GraphClock.runs(playing, android.os.SystemClock.elapsedRealtime() - from)) { analysis.update(); kotlinx.coroutines.delay(14) }
+    // (3f6, owner 20 Dec: "…") only while the app is on the screen: with the app in the background or the screen off the frames
+    // stop, but this went on reading the sound 70 times a second for nobody; it starts again from where the song is when the app comes back
+    val life = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(analysis, playing, life) {
+        life.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                val from = android.os.SystemClock.elapsedRealtime()
+                while (GraphClock.runs(playing, android.os.SystemClock.elapsedRealtime() - from)) { analysis.update(); kotlinx.coroutines.delay(14) }
+            }
         }
     }
 }

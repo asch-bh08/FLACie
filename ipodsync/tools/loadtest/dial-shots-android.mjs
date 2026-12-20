@@ -80,13 +80,11 @@ const chipTap = async (re) => { for (let i = 0; i < 6; i++) { const u = await du
 // songs played first, so Home has quick picks and its dial
 for (const n of [0, 1, 2]) await playSong(n);
 await go('Home'); await sleep(2500);
-// 3b9: from the top of Home, a picture at each step down (the dial sits under the greeting)
-for (let i = 0; i < 4; i++) { sh('input swipe 540 600 540 1700 300'); await sleep(500); }
-await sleep(1500);
-for (let i = 0; i < 4; i++) { still('3b9-dial-' + i); const u = await dumpSure(); if (i === 0) console.log('home labels: ' + u.filter((x) => label(x) || x.desc).slice(0, 40).map((x) => (label(x) || x.desc) + '@' + x.cy).join(' | ')); sh('input swipe 540 1500 540 1000 500'); await sleep(1500); }
 // 3b6 phone: Now Playing's Info shows album and year
 { const u = await dumpSure(); const b = hideBtn(u); if (b) tapAt(300, b.cy); await sleep(3000); }
-{ for (let i = 0; i < 4; i++) { const u = await dumpSure(); const t = u.find((x) => /^Info$/.test(label(x)) || /^Info\b/.test(x.desc || '')); if (t) { tapNode(t); break; } sh('input swipe 540 1500 540 900 400'); await sleep(900); } }
+{ const u = await dumpSure(); console.log('np labels: ' + u.filter((x) => (label(x) || x.desc) && x.cy > 1500).map((x) => (label(x) || '') + '|' + (x.desc || '') + '@' + x.cx + ',' + x.cy).join(' ; '));
+  const t = u.find((x) => label(x) === "Song info" || x.desc === "Song info"); if (t) tapNode(t); else { const ok = u.find((x) => label(x) === 'OK'); if (ok) { tapNode(ok); await sleep(800); } sh('input swipe 900 1100 150 1100 300'); await sleep(900); sh('input swipe 900 1100 150 1100 300'); } }
 await sleep(2500); still('3b6-info');
+{ const u = await dumpSure(); console.log('info labels: ' + u.filter((x) => label(x)).slice(0, 50).map((x) => label(x)).join(' | ')); }
 { const u = await dumpSure(); check('3b6 phone: Info shows Album', has(u, 'Album')); check('3b6 phone: Info shows Year', has(u, 'Year') || has(u, 'Released')); }
 done();

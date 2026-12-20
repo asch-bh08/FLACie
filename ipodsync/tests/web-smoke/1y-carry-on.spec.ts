@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { setupDone } from './setup-done';
 
 // Home's "…": the middle of Home's three columns shows the paused (or last played) song with Play, which plays it again.
 // (was a Carry on card in the hero's corner; owner, 12 Dec: "…")
@@ -26,6 +27,7 @@ test('Carry on plays what was playing last', async ({ page }) => {
   await page.getByRole('button', { name: 'Pause', exact: true }).first().click();
   await page.waitForTimeout(4000);   // the play is written to the history
   await page.goto('/');
+  await setupDone(page);   // (an admin's first Home has the setup guide over the columns: it relied on an earlier run having closed it)
   await expect(page.locator('.carry-on')).toHaveCount(0);
   const mid = page.locator('.htri-mid');
   await expect(mid.locator('.htri-title')).toContainText('Lab', { timeout: 20_000 });

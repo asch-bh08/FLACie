@@ -541,8 +541,8 @@ fun plainSheetColours(): SheetColours {
  * sheet (its rows' scroll reports to it), its height under [capDp] and [pull] into its translationY. A short menu simply takes its own height.
  */
 class SheetRise internal constructor(private val halfPx: Float, private val fullPx: Float, private val closeAt: Float, private val density: androidx.compose.ui.unit.Density, private val onDismiss: () -> Unit) {
-    // menus open at full height with nothing cut off (owner, 13 Dec, plan B3): as tall as their rows, up to [full] of the screen
-    var cap by androidx.compose.runtime.mutableFloatStateOf(fullPx); private set
+    // a long menu opens at about half the screen again and grows as it is scrolled up (owner, 20 Dec, 3c7: "…"; it had opened at full height since 13 Dec, plan B3); a short one takes its own height
+    var cap by androidx.compose.runtime.mutableFloatStateOf(halfPx); private set
     var pull by androidx.compose.runtime.mutableFloatStateOf(0f); private set
     val capDp get() = with(density) { cap.toDp() }
 
@@ -554,8 +554,13 @@ class SheetRise internal constructor(private val halfPx: Float, private val full
     private val ends = HashMap<Int, Float>()
     private fun fit() {
         if (moved) return
-        val best = ends.values.map { it + headPx }.filter { it + gapPx <= fullPx }.maxOrNull() ?: return
-        cap = best + gapPx
+        cap = openingCap(ends.values, headPx, gapPx, halfPx) ?: return
+    }
+    companion object {
+        /** How tall a menu opens: down to the foot of the last row that fits whole in [halfPx] (so no row is cut in half), plus a small gap.
+         *  Null until a row has been measured. Pure, unit-tested. */
+        fun openingCap(rowEnds: Collection<Float>, headPx: Float, gapPx: Float, halfPx: Float): Float? =
+            rowEnds.map { it + headPx }.filter { it + gapPx <= halfPx }.maxOrNull()?.let { it + gapPx }
     }
     /** A sheet with its own body (the DJ panel) has no rows to measure: it opens at the half height. Fitting to its title row alone opened it
      *  just tall enough for "DJ" (owner, 2 Dec, screenshot: the panel peeked above the bottom edge). */

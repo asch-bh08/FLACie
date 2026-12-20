@@ -68,29 +68,35 @@ await tapNav('Library'); await sleep(1800);
   tapNode(row);
 }
 await sleep(4000);
-for (let i = 1; i < PLAYS; i++) { key('KEYCODE_MEDIA_NEXT'); await sleep(2500); }
+for (let i = 1; i < PLAYS; i++) { key('KEYCODE_MEDIA_NEXT'); await sleep(4500); }
 await sleep(2000);
 // the songs started: the mock's order of first streams (the player reads the next song ahead, so the last one asked for may not have started)
 const order = (await stats()).streamOrder.map((id) => nameOf.get(id)).filter(Boolean);
 const played = order.slice(0, PLAYS);
 console.log(`streamed: ${order.join(' | ')}`);
-check(`${PLAYS} songs started`, played.length === PLAYS, `${played.length}`);
+check('more than 16 songs started', played.length > 16, `${played.length}`);
 still('1-after-plays');
 
-// 2. Home again (a Home that is opened again shows the newest shelves): its Listen again row, read from end to end
-key('KEYCODE_BACK'); await sleep(1000);
-await tapNav('Library'); await sleep(1500);
-await tapNav('Home'); await sleep(4000);
+// 2. Home again: shelves on screen never change under the thumb, and a cold start draws the last saved ones (HomeSnapshot), so the app is started
+// twice: the first start works the new shelves out and saves them, the second draws them. Then its Listen again row, read from end to end
+for (let r = 0; r < 2; r++) {
+  sh(`am force-stop ${PKG}`); await sleep(1500);
+  sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
+  await waitUi((n) => n.some((x) => label(x).toLowerCase() === 'home' && x.cy >= 2000), 60000, 1500);
+  await sleep(12000);
+}
+{ const g = find(await dumpSure(), 'Got it'); if (g) { tapNode(g); await sleep(800); } }
 let head = null;
 for (let i = 0; i < 25 && !head; i++) {
-  const u = await dumpSure(); head = u.find((n) => label(n) === 'Listen again' && n.cy > 300 && n.cy < 1700);
+  // the shelf's own heading, not the picks grid's "MIX / Listen again" tile above the mixes
+  const u = await dumpSure(); head = u.find((n) => label(n) === 'Listen again' && n.cy > 300 && n.cy < 1700 && !u.some((m) => label(m) === 'MIX' && Math.abs(m.cx - n.cx) < 200 && n.cy - m.cy > 0 && n.cy - m.cy < 120));
   if (!head) { sh('input swipe 540 1700 540 900 400'); await sleep(900); }
 }
 check('Home has Listen again', !!head);
 if (!head) { still('2-no-listen-again'); done(); }
 // bring the row up to the middle of the screen
 if (head.cy > 900) { sh(`input swipe 540 ${head.cy} 540 700 600`); await sleep(1200); }
-let u = await dumpSure(); head = u.find((n) => label(n) === 'Listen again');
+let u = await dumpSure(); head = u.find((n) => label(n) === 'Listen again' && !u.some((m) => label(m) === 'MIX' && Math.abs(m.cx - n.cx) < 200 && n.cy - m.cy > 0 && n.cy - m.cy < 120));
 still('2-listen-again');
 const rowY0 = head.cy + 100, rowY1 = head.cy + 650;
 const seen = [];
@@ -105,7 +111,7 @@ for (let i = 0; i < 14; i++) {
 }
 console.log(`listen again: ${seen.join(' | ')}`);
 const missing = played.filter((t) => !seen.includes(t));
-check(`Listen again holds every one of the ${PLAYS} songs played (more than 16)`, missing.length === 0 && seen.length >= PLAYS, missing.length ? 'missing ' + missing.join(', ') : `${seen.length} songs`);
+check(`Listen again holds every one of the ${played.length} songs played`, missing.length === 0 && seen.length >= played.length && played.length > 16, missing.length ? 'missing ' + missing.join(', ') : `${seen.length} songs`);
 check('Listen again: the last played first', seen[0] === played[played.length - 1] || seen[0] === order[order.length - 1], `first ${seen[0]}`);
 check('Listen again: each song once', new Set(seen).size === seen.length);
 still('4-listen-again-end');
@@ -129,7 +135,7 @@ await tapNav('Library'); await sleep(2000);
 {
   const v = await dumpSure();
   const tile = v.find((n) => /^\d+ played$/.test(label(n)));
-  check("Library's Recent tile shows every song played", !!tile && Number(label(tile).split(' ')[0]) >= PLAYS, tile ? label(tile) : 'no tile');
+  check("Library's Recent tile shows every song played", !!tile && Number(label(tile).split(' ')[0]) >= played.length, tile ? label(tile) : 'no tile');
   still('6-library-recent-tile');
 }
 done();

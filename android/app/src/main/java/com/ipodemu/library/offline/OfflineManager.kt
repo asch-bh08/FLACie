@@ -430,7 +430,10 @@ class OfflineManager(private val ctx: Context, private val prefs: Prefs) {
         if (!part.renameTo(dest)) { dest.delete(); if (!part.renameTo(dest)) throw IOException("could not save the file") }
         synchronized(lock) {
             if (index[e.key] == null) { dest.delete(); return }   // removed while it downloaded
-            e.state = OfflineState.DONE; e.bytes = dest.length(); e.total = dest.length(); e.error = null; save()
+            e.state = OfflineState.DONE; e.bytes = dest.length(); e.total = dest.length(); e.error = null
+            // a bigger copy has taken over (3j7): the older one's file goes now, not before
+            index.upgraded(e)?.let { old -> fileFor(old).delete(); partFor(old).delete() }
+            save()
         }
         failures.remove(e.key)
         changed()

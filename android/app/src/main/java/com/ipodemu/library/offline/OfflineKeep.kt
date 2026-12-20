@@ -47,7 +47,9 @@ object PlaylistKeepPlan {
     fun plan(lists: List<List<Track>>, favoriteKeys: Set<String>, index: OfflineIndex): Plan {
         val wanted = lists.flatten().filter { it.source == TrackSource.JELLYFIN }.also(index::learn).associateBy { t -> OfflineMath.keyOf(t.path).let { index[it]?.key ?: it } }
         val add = wanted.values.filter { !index.has(OfflineMath.keyOf(it.path)) }
-        val gone = index.entries.filter { it.reason == OfflineReason.PLAYLIST && it.key !in wanted }
+        // a bigger copy on its way stands with the copy it replaces (3j7): it goes only when that one goes
+        val left = index.entries.filter { it.reason == OfflineReason.PLAYLIST && it.replaces == null && it.key !in wanted }.mapTo(HashSet()) { it.key }
+        val gone = index.entries.filter { it.key in left || it.replaces in left }
         val favs = favoriteKeys.mapTo(HashSet()) { index[it]?.key ?: it }
         return Plan(add, gone.filter { it.key !in favs }.map { it.key }, gone.filter { it.key in favs }.map { it.key })
     }

@@ -178,16 +178,26 @@ private class PosedElement(val origin: TransformOrigin, val pose: (Float, Float,
 private class PosedNode(val origin: TransformOrigin, var pose: (Float, Float, Float, Float, Float, Float) -> LivelyRules.Pose) : Modifier.Node(), LayoutModifierNode,
     androidx.compose.ui.node.GlobalPositionAwareModifierNode {
     private var lastTop = Float.NaN; private var lastLeft = Float.NaN
+    // The pose it was last placed with, and the one worked out from where it has just moved to. Placing again only when the pose really changes
+    // (owner, 20 Dec, 3g0: scrolling was laggy): a row in the middle of the screen, or a sideways row's cover while the page scrolls up and down,
+    // looks the same at every step, so it is left alone instead of being placed again on every frame of the scroll.
+    private var placed: LivelyRules.Pose? = null; private var next: LivelyRules.Pose? = null
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
         if (!Lively.on) return
-        val o = coordinates.findRootCoordinates().localPositionOf(coordinates, Offset.Zero)
-        if (o.y != lastTop || o.x != lastLeft) { lastTop = o.y; lastLeft = o.x; invalidatePlacement() }
+        val root = coordinates.findRootCoordinates()
+        val o = root.localPositionOf(coordinates, Offset.Zero)
+        if (o.y == lastTop && o.x == lastLeft) return
+        lastTop = o.y; lastLeft = o.x
+        val q = pose(o.y, o.x, coordinates.size.width.toFloat(), coordinates.size.height.toFloat(), root.size.height.toFloat(), requireDensity().density)
+        if (q != placed) { next = q; invalidatePlacement() }
     }
     override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
         val p = measurable.measure(constraints)
         return layout(p.width, p.height) {
             val c = if (Lively.on) coordinates else null
-            val q = if (c == null || !c.isAttached) LivelyRules.Pose() else { val root = c.findRootCoordinates(); val o = root.localPositionOf(c, Offset.Zero); pose(o.y, o.x, p.width.toFloat(), p.height.toFloat(), root.size.height.toFloat(), density) }
+            val ahead = next; next = null
+            val q = if (c == null || !c.isAttached) LivelyRules.Pose() else ahead ?: run { val root = c.findRootCoordinates(); val o = root.localPositionOf(c, Offset.Zero); pose(o.y, o.x, p.width.toFloat(), p.height.toFloat(), root.size.height.toFloat(), density) }
+            placed = q
             if (q == LivelyRules.Pose()) p.place(0, 0)
             else p.placeWithLayer(0, 0) {
                 transformOrigin = origin; scaleX = q.scale; scaleY = q.scale; rotationX = q.tip; translationY = q.rise * density; alpha = q.alpha; cameraDistance = 10f

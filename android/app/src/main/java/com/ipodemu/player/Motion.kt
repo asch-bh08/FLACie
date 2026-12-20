@@ -163,11 +163,23 @@ object QueueKeys {
 /** A cover card dips a little while pressed and springs back (as the web's covers lift on press). */
 @Composable
 fun Modifier.pressLift(src: androidx.compose.foundation.interaction.MutableInteractionSource, to: Float = 0.96f): Modifier {
-    val pressed by src.collectIsPressedAsState()
-    if (!Lively.on) return pressSpring(pressed, to)
+    // pressed, and where, from ONE collector (owner, 20 Dec, 3g0: scrolling was laggy): it was two coroutines per cover, and a shelf or a grid
+    // builds a cover for every card that scrolls into view. The same as collectIsPressedAsState: pressed while any press is still down.
+    var pressed by remember { androidx.compose.runtime.mutableStateOf(false) }
     // it leans towards the finger, with a light sliding to where it is (owner's pick 10A, gentler, 17 Dec; the web's does it under the mouse)
     var at by remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Offset.Unspecified) }
-    LaunchedEffect(src) { src.interactions.collect { if (it is androidx.compose.foundation.interaction.PressInteraction.Press) at = it.pressPosition } }
+    LaunchedEffect(src) {
+        val presses = ArrayList<androidx.compose.foundation.interaction.PressInteraction.Press>()
+        src.interactions.collect { i ->
+            when (i) {
+                is androidx.compose.foundation.interaction.PressInteraction.Press -> { presses.add(i); at = i.pressPosition }
+                is androidx.compose.foundation.interaction.PressInteraction.Release -> presses.remove(i.press)
+                is androidx.compose.foundation.interaction.PressInteraction.Cancel -> presses.remove(i.press)
+            }
+            pressed = presses.isNotEmpty()
+        }
+    }
+    if (!Lively.on) return pressSpring(pressed, to)
     val k by animateFloatAsState(if (pressed) 1f else 0f, spring(dampingRatio = .45f, stiffness = 420f), label = "lean")
     return this.graphicsLayer {
         val s = 1f - (1f - to) * k; scaleX = s; scaleY = s

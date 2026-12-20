@@ -105,6 +105,7 @@ u = await dumpSure(); { const a = u.find((x) => /^All \d+$/.test(label(x))); if 
 u = await dumpSure(); still('3d2-playlists');
 check('3d2: the Playlists page lists the public ones with yours', has(u, 'Paper Planes') && has(u, 'Erasure hits'));
 for (let i = 0; i < 3 && !has(u, "Dad's mix"); i++) { await swipeUp(1, 600); u = await dumpSure(); }
+await swipeUp(1, 600); u = await dumpSure();
 still('3d2-playlists-shared');
 { const h = u.find((x) => /^Shared with you/.test(label(x)) && x.w > 300), d = find(u, "Dad's mix");
   check('3d2: on the Playlists page the shared one is under its heading, tagged', !!h && !!d && d.cy > h.cy && u.some((x) => label(x) === 'Shared with you' && x.w < 300)); }
@@ -113,14 +114,14 @@ still('3d2-playlists-shared');
 sh('input swipe 540 700 540 1800 300'); await sleep(900); sh('input swipe 540 700 540 1800 300'); await sleep(1200);
 await film('3c8-playlist-opening', 6, async () => { const v = await dumpSure(); const c = v.find((x) => /^Paper Planes, /.test(label(x))) || find(v, 'Paper Planes'); if (c) tapNode(c); });
 await sleep(1200); u = await dumpSure(); still('3c8-playlist-page');
-check('3c8: the playlist page opened', has(u, 'Playlist') && has(u, 'Paper Planes'));
+check('3c8: the playlist page opened', u.some((x) => /^playlist$/i.test(label(x))) && has(u, 'Paper Planes'));
 key('KEYCODE_BACK'); await sleep(1200); key('KEYCODE_BACK'); await sleep(1200);
 // from the Library shelf too (the AlbumCard-drawn row)
 await go('Library'); await sleep(800);
 await film('3c8-playlist-opening-shelf', 6, async () => { const v = await dumpSure(); const c = find(v, 'Paper Planes'); if (c) tapNode(c); });
 await sleep(1200); still('3c8-playlist-page-shelf');
 key('KEYCODE_BACK'); await sleep(1200);
-await go('Library'); await chipTap(/^Albums$/);
+await go('Library'); await swipeUp(2, 600); await chipTap(/^Albums\b/); still('3c8-albums');
 await film('3c8-album-opening', 6, async () => { const v = await dumpSure(); const a = v.find((x) => /^Artist 001 Album 1, Artist 001/.test(label(x))); if (a) tapNode(a); else tapAt(281, 628); });
 await sleep(1200); still('3c8-album-page');
 key('KEYCODE_BACK'); await sleep(1200);
@@ -136,6 +137,6 @@ check('3d3: the row holds mixes', mixes.length >= 1, mixes.map(label).join(' | '
 if (mixes[0]) {
   const name = label(mixes[0]).split(', ')[0];
   tapNode(mixes[0]); await sleep(2500); u = await dumpSure(); still('3d3-mix-page');
-  check('3d3: a tap opens the mix', has(u, 'Mix') && has(u, name), name);
+  check('3d3: a tap opens the mix', u.some((x) => /^mix$/i.test(label(x))) && has(u, name), name);
 }
 done();

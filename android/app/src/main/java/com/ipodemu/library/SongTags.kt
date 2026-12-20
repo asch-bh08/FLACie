@@ -44,6 +44,12 @@ object InfoLines {
     fun loudness(gainDb: Float?): String? = gainDb?.takeIf { !it.isNaN() && !it.isInfinite() }?.let { (if (it >= 0) "+" else "") + "%.1f".format(java.util.Locale.ROOT, it) + " dB to match your other songs" }
     fun added(ms: Long, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): String? =
         if (ms <= 0) null else java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.ENGLISH).format(java.time.Instant.ofEpochMilli(ms).atZone(zone))
+    /** Of a song's [copies] in the library, the one whose tags say the most (album, year, genre, track number) when it says more than [t]'s own, else [t]:
+     *  Song info of a file with no tags fills those rows from it (3b6, owner 19 Dec: "…"; the web's Library.BestTagged). */
+    fun bestTagged(t: Track, copies: List<Track>): Track {
+        fun said(x: Track) = (if (x.album.isNotEmpty()) 1 else 0) + (if (x.year > 0) 1 else 0) + (if (x.genre.isNotEmpty()) 1 else 0) + (if (x.trackNo > 0) 1 else 0)
+        return copies.filter { it.path != t.path }.maxByOrNull(::said)?.takeIf { said(it) > said(t) } ?: t
+    }
 }
 
 /**

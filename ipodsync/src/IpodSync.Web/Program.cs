@@ -39,6 +39,14 @@ app.UseHttpsRedirection();
 
 app.UseAntiforgery();
 
+// this tool reads folders on this PC: it answers only the PC itself, never another device on the network (security pass, 20 Dec, 3d5)
+app.Use(async (ctx, next) =>
+{
+    var ip = ctx.Connection.RemoteIpAddress;
+    if (ip is not null && !System.Net.IPAddress.IsLoopback(ip)) { ctx.Response.StatusCode = StatusCodes.Status403Forbidden; return; }
+    await next();
+});
+
 app.MapIpodMedia();
 app.MapLocalMedia();
 app.MapJellyfinMedia();

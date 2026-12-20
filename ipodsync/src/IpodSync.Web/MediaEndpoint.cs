@@ -11,12 +11,18 @@ namespace IpodSync.Web;
 /// </summary>
 public static class MediaEndpoint
 {
+    // only music files leave these endpoints: the folder in the request is the caller's to choose, so without this any file under it (or under
+    // C:\ itself) could be read (security pass, 20 Dec, 3d5)
+    static readonly HashSet<string> AudioExts = new(StringComparer.OrdinalIgnoreCase)
+        { ".mp3", ".m4a", ".m4b", ".aac", ".alac", ".flac", ".wav", ".aif", ".aiff", ".ogg", ".opus", ".wma" };
+    internal static bool IsAudio(string path) => AudioExts.Contains(Path.GetExtension(path));
+
     public static void MapIpodMedia(this WebApplication app) => app.MapGet("/media", (string root, string path, bool convert) =>
     {
         string full = Path.GetFullPath(Path.Combine(root, path.Replace('/', Path.DirectorySeparatorChar)));
         string rootFull = Path.GetFullPath(root);
         if (!full.StartsWith(rootFull, StringComparison.OrdinalIgnoreCase) ||
-            !Directory.Exists(Path.Combine(rootFull, "iPod_Control")) || !File.Exists(full))
+            !Directory.Exists(Path.Combine(rootFull, "iPod_Control")) || !IsAudio(full) || !File.Exists(full))
             return Results.NotFound();
 
         if (convert)
@@ -35,7 +41,7 @@ public static class MediaEndpoint
     {
         string full = Path.GetFullPath(path);
         string folderFull = Path.GetFullPath(folder);
-        if (!full.StartsWith(folderFull, StringComparison.OrdinalIgnoreCase) || !File.Exists(full))
+        if (!full.StartsWith(folderFull, StringComparison.OrdinalIgnoreCase) || !IsAudio(full) || !File.Exists(full))
             return Results.NotFound();
 
         string ext = Path.GetExtension(full).ToLowerInvariant();

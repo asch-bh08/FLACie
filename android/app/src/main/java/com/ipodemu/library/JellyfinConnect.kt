@@ -81,7 +81,8 @@ class JellyfinConnect(private val app: App) {
     }
 
     private fun report(tick: Boolean) {
-        if (!available || !connected) return
+        // plain requests: they go on while the live link is down (a weak signal), so the web still sees what plays here (3k1)
+        if (!Handover.shouldReport(available, connected)) return
         val p = app.player
         val t = p.current
         val id = t?.let { app.library.jellyfinIdOf(it) }
@@ -151,7 +152,9 @@ class JellyfinConnect(private val app: App) {
         val tracks = ids.mapNotNull { id -> app.library.jellyfinTrack(id) ?: streamTrack(id) }
         if (tracks.isEmpty()) return@launch
         val idx = ids.indexOf(s.itemId).coerceAtLeast(0).coerceAtMost(tracks.lastIndex)
-        withContext(Dispatchers.Main) { app.player.playFrom(tracks, idx, s.positionMs, paused = false) }
+        // where the other device is now, not at its last report (3k1: "10s behind")
+        val at = Handover.startAt(s.positionMs, s.paused, s.at, System.currentTimeMillis(), s.durationMs)
+        withContext(Dispatchers.Main) { app.player.playFrom(tracks, idx, if (ids.getOrNull(idx) == s.itemId) at else 0L, paused = false) }
         post("/Sessions/${s.id}/Playing/Stop", null)
         delay(800); loadSessions()
     }
@@ -293,4 +296,14 @@ class JellyfinConnect(private val app: App) {
         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
         catch (e: Exception) { android.util.Log.d("FLACieConnect", "post $path failed: ${e.message}") }
     }
+}
+
+/** Taking the music over from another device (owner, 20 Dec, 3k1). The web's Handover has the same rules. Pure. */
+object Handover {
+    fun startAt(posMs: Long, paused: Boolean, asOfMs: Long, nowMs: Long, durationMs: Long): Long {
+        val at = posMs + if (paused) 0L else maxOf(0L, nowMs - asOfMs)
+        return if (durationMs > 0) minOf(at, durationMs) else at
+    }
+    /** Reports go by plain requests, so they carry on while the live link is down. */
+    fun shouldReport(available: Boolean, linkUp: Boolean): Boolean = available
 }

@@ -218,7 +218,8 @@ public sealed class Connect : IDisposable
     void Report(bool tick)
     {
         var p = host;
-        if (!Connected) return;
+        // plain requests: they go on while the live link is down (a weak signal), so other devices still see what plays here (3k1)
+        if (!Handover.ShouldReport(cts is not null, Connected)) return;
         var id = p?.Current?.JellyfinId;
         var paused = p is null || !p.Playing;
         var now = Environment.TickCount64;
@@ -302,7 +303,9 @@ public sealed class Connect : IDisposable
         var resolved = await ResolveManyAsync(ids); var tracks = resolved.Select(x => x.Track).ToList(); var kept = resolved.Select(x => x.Id).ToList();
         if (tracks.Count == 0) return;
         var idx = Math.Clamp(kept.IndexOf(s.ItemId ?? ""), 0, tracks.Count - 1);
-        await p.PlayFromAsync(tracks, idx, s.PositionMs, false);
+        // where the other device is now, not where it was at its last report, nor before finding the songs took its time (3k1: "10s behind")
+        var at = Handover.StartAt(s.PositionMs, s.Paused, new DateTimeOffset(SessionsAsOf).ToUnixTimeMilliseconds(), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), s.DurationMs);
+        await p.PlayFromAsync(tracks, idx, idx == Math.Max(0, kept.IndexOf(s.ItemId ?? "")) ? at : 0, false);
         await PostSafe($"/Sessions/{s.Id}/Playing/Stop", null);
         await Task.Delay(800); await LoadSessionsAsync();
     }
@@ -326,4 +329,19 @@ public sealed class Connect : IDisposable
 public static class ConnectCover
 {
     public static string? For(ConnectSession s, Library lib) => s.ItemId is { Length: > 0 } id && lib.ByJellyfinId(id) is { } t ? Art.KeyFor(t) : s.ArtKey;
+}
+
+/// <summary>Taking the music over from another device (owner, 20 Dec, 3k1: "…"). The phone's
+/// Handover has the same rules.</summary>
+public static class Handover
+{
+    /// <summary>Where the other device is now: its last reported second plus the time since, unless paused; never past the song's end.</summary>
+    public static long StartAt(long posMs, bool paused, long asOfMs, long nowMs, long durationMs)
+    {
+        var at = posMs + (paused ? 0 : Math.Max(0, nowMs - asOfMs));
+        return durationMs > 0 ? Math.Min(at, durationMs) : at;
+    }
+
+    /// <summary>A started player reports what it plays whether or not its live link is up: the reports are plain requests.</summary>
+    public static bool ShouldReport(bool started, bool linkUp) => started;
 }

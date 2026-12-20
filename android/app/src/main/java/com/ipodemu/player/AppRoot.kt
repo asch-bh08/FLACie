@@ -57,7 +57,7 @@ fun AppRoot(activity: MainActivity) {
     val app = App.of(activity)
     val ui = app.ui
     ui.rev
-    val nav = remember { PlayerNav() }
+    val nav = remember { PlayerNav().also { FitHooks.nav = it } }
     LaunchedEffect(ui.djPage) { ui.djPage?.let { p -> ui.djPage = null; openForDj(app, nav, p) } }
     val model = Themes.model(ui.model)
     val wheel = ui.wheelActive
@@ -220,3 +220,6 @@ private fun PlayerRoot(activity: MainActivity, nav: PlayerNav) {
         } else content(body)
     }
 }
+
+/** The phone fit check (3g6, a unit test) moves between pages through the app's own navigation: the last one made. Never read by the app. */
+internal object FitHooks { @Volatile var nav: PlayerNav? = null }

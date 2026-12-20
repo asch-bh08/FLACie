@@ -1,0 +1,2 @@
+# The phone fit check (PhoneFitTest) lets nothing through (owner, 20 Dec, 3g7: zero clipping at every size). Keep this file empty:
+# fix the problem instead of adding it here.

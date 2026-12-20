@@ -1,0 +1,111 @@
+package com.ipodemu.fit
+
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.TextLayoutResult
+
+/**
+ * The checks of the phone fit check (owner, 20 Dec, 3g6/3g7: "…"), on the screen reader's tree of one drawn page.
+ * Each problem is one line "…", the same shape as the web fit tool's (ipodsync/tools/fit/fit.mjs):
+ *   cut-off     words cut short: they run past their own box (an ellipsis, or clipped), or a literal "…"
+ *   cut         a button only partly drawn: its box is cut by the box around it (not a list, which scrolls it clear)
+ *   outside     a button or words reach past the screen's side, or below its foot outside anything that scrolls
+ *   small-tap   a button smaller than 48 x 48 dp (Android's own minimum for a finger)
+ *   overlap     two buttons on top of each other (neither inside the other)
+ *   under-bar   a button or words under the player bar or the tabs, outside anything that scrolls
+ */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+object PhoneFit {
+    /** 44 dp: the usual finger minimum (Apple's 44 pt, the web's 44 px target size); Android's own guide says 48. */
+    const val MIN_TAP_DP = 44f
+    var DEBUG = System.getenv("FIT_DEBUG") == "1"
+
+    class Ctx(val page: String, val density: Float, val widthPx: Float, val heightPx: Float)
+
+    fun check(roots: List<SemanticsNode>, c: Ctx): List<String> {
+        val out = LinkedHashSet<String>()
+        for (root in roots) {
+            val all = ArrayList<SemanticsNode>(); collect(root, all)
+            val shown = all.filter { visible(it) }
+            val clickable = shown.filter { isClickable(it) }
+            val bars = shown.filter { isBar(it) }.map { it.boundsInRoot }
+            for (n in shown) {
+                val what = name(n)
+                // words cut short
+                text(n)?.let { t ->
+                    if (t.trimEnd().endsWith("…") || t.trimEnd().endsWith("...")) out += "cut-off | ${c.page} | \"${t.take(40)}\" ends in …"
+                    else layout(n)?.let { r ->
+                        // wider than its box, an ellipsis, or more than 3 dp taller than its box (a line height a touch under the font's own is not a cut)
+                        val tall = r.multiParagraph.height - r.size.height
+                        // the widest drawn line against the box (a one-line text is laid out on an endless line, so didOverflowWidth is always true there)
+                        val wide = (0 until r.lineCount).maxOfOrNull { r.getLineRight(it) - r.getLineLeft(it) }?.let { it - r.size.width } ?: 0f
+                        if (wide > 1.5f * c.density || (r.lineCount > 0 && r.isLineEllipsized(r.lineCount - 1)) || tall > 3 * c.density)
+                            out += "cut-off | ${c.page} | \"${t.take(40)}\" runs past its box" + (if (DEBUG) " [wide ${wide / c.density} ell ${r.lineCount > 0 && r.isLineEllipsized(r.lineCount - 1)} tall ${tall / c.density} box ${r.size} para ${r.multiParagraph.width}x${r.multiParagraph.height}]" else "")
+                    }
+                }
+                val full = Rect(n.positionInRoot.x, n.positionInRoot.y, n.positionInRoot.x + n.size.width, n.positionInRoot.y + n.size.height)
+                val scrollsX = ancestors(n).any { it.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null }
+                val scrollsY = ancestors(n).any { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null }
+                if (what.isNotEmpty() && (isClickable(n) || text(n) != null)) {
+                    if (isClickable(n) && !scrollsX && (full.left < -1f || full.right > c.widthPx + 1f)) out += "outside | ${c.page} | $what reaches past the screen's side"
+                    if (isClickable(n) && !scrollsY && full.bottom > c.heightPx + 1f) out += "outside | ${c.page} | $what goes below the screen"
+                    if (!scrollsY && !isBar(n) && ancestors(n).none { isBar(it) } && bars.any { b -> overlapArea(n.boundsInRoot, b) > 0.3f * area(n.boundsInRoot) })
+                        out += "under-bar | ${c.page} | $what is under the player bar or the tabs"
+                }
+                if (isClickable(n)) {
+                    if (!scrollsX && !scrollsY && (n.boundsInRoot.width < n.size.width - 2f || n.boundsInRoot.height < n.size.height - 2f)) out += "cut | ${c.page} | $what is only partly drawn"
+                    val minPx = MIN_TAP_DP * c.density - 1f
+                    if (!isField(n) && !isRailLetter(n) && (n.size.width < minPx || n.size.height < minPx)) out += "small-tap | ${c.page} | $what (${(n.size.width / c.density).toInt()} x ${(n.size.height / c.density).toInt()} dp)"
+                }
+            }
+            for (i in clickable.indices) for (j in i + 1 until clickable.size) {
+                val a = clickable[i]; val b = clickable[j]
+                if (isAncestor(a, b) || isAncestor(b, a) || isField(a) || isField(b)) continue
+                // a floating button over a list (the DJ's "Ask the DJ how"): the list scrolls its rows out from under it
+                if (scroller(a) != scroller(b)) continue
+                val o = overlapArea(a.boundsInRoot, b.boundsInRoot)
+                if (o > 0.15f * minOf(area(a.boundsInRoot), area(b.boundsInRoot)) && o > (8 * c.density) * (8 * c.density)) out += "overlap | ${c.page} | ${name(a)} / ${name(b)}"
+            }
+        }
+        return out.toList()
+    }
+
+    private fun collect(n: SemanticsNode, into: MutableList<SemanticsNode>) { into += n; for (k in n.children) collect(k, into) }
+    private fun ancestors(n: SemanticsNode) = generateSequence(n.parent) { it.parent }
+    private fun isAncestor(a: SemanticsNode, b: SemanticsNode) = ancestors(b).any { it.id == a.id }
+    private fun visible(n: SemanticsNode) = n.boundsInRoot.width > 1f && n.boundsInRoot.height > 1f &&
+        n.config.getOrNull(SemanticsProperties.InvisibleToUser) == null && ancestors(n).none { it.config.getOrNull(SemanticsProperties.InvisibleToUser) != null }
+    private fun isClickable(n: SemanticsNode) = n.config.getOrNull(SemanticsActions.OnClick) != null && n.config.getOrNull(SemanticsProperties.Disabled) == null
+    private fun text(n: SemanticsNode): String? = n.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text }?.takeIf { it.isNotBlank() }
+    private fun layout(n: SemanticsNode): TextLayoutResult? {
+        val act = n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action ?: return null
+        val got = ArrayList<TextLayoutResult>(); return if (act(got)) got.firstOrNull() else null
+    }
+    /** The player bar (it opens Now Playing) and the bottom tabs. */
+    private fun isBar(n: SemanticsNode): Boolean {
+        val label = n.config.getOrNull(SemanticsActions.OnClick)?.label ?: ""
+        return label == "Open Now Playing" || n.config.getOrNull(SemanticsProperties.Role) == androidx.compose.ui.semantics.Role.Tab
+    }
+    fun name(n: SemanticsNode): String {
+        val d = n.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString(" ")
+        val t = text(n) ?: n.children.firstNotNullOfOrNull { text(it) }
+        val l = n.config.getOrNull(SemanticsActions.OnClick)?.label
+        return (d ?: t ?: l ?: "").replace(Regex("\\s+"), " ").trim().take(50).let { if (it.isEmpty()) "" else "\"$it\"" }
+    }
+    private fun scroller(n: SemanticsNode): Int? = ancestors(n).firstOrNull { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null || it.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null }?.id
+    /** The smallest box round [inside] that fills most of the screen: a full-screen view (Now Playing) drawn over the page, which is what is checked there. */
+    fun screenOf(inside: SemanticsNode, c: Ctx): SemanticsNode = ancestors(inside).firstOrNull { it.boundsInRoot.width * it.boundsInRoot.height >= 0.85f * c.widthPx * c.heightPx } ?: inside
+    fun all(root: SemanticsNode): List<SemanticsNode> { val l = ArrayList<SemanticsNode>(); collect(root, l); return l }
+    private fun isField(n: SemanticsNode) = n.config.getOrNull(SemanticsProperties.EditableText) != null
+    /** One letter of an A-Z rail: a column of ten or more one-character buttons side by side in one parent. */
+    private fun isRailLetter(n: SemanticsNode): Boolean {
+        if ((text(n) ?: n.children.firstNotNullOfOrNull { text(it) })?.length?.let { it > 3 } != false) return false
+        val sibs = n.parent?.children ?: return false
+        return sibs.count { s -> isClickable(s) && ((text(s) ?: s.children.firstNotNullOfOrNull { text(it) })?.length ?: 9) <= 3 } >= 10
+    }
+    private fun area(r: Rect) = maxOf(0f, r.width) * maxOf(0f, r.height)
+    private fun overlapArea(a: Rect, b: Rect): Float { val i = a.intersect(b); return if (i.width <= 0f || i.height <= 0f) 0f else i.width * i.height }
+}

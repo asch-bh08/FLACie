@@ -23,6 +23,11 @@ const stats = async () => (await fetch(`${MOCK}/__stats`)).json();
 const checks = [];
 const check = (name, pass, detail = '') => { checks.push({ name, pass: !!pass, detail: String(detail) }); console.error(`[smoke] ${pass ? 'PASS' : 'FAIL'} ${name} ${detail}`); };
 const S = (n) => path.join(SHOTS, n + '.png');
+// --only core,skips,relaunch,storage,upnext (owner, 20 Dec, 3g2: "…"): a beta whose change touches only some parts of the app runs only
+// those groups. Sign-in, library, play, the cost check and the crash/ANR checks always run; no --only (or --only all) runs every check.
+const GROUPS = ['skips', 'relaunch', 'storage', 'upnext'];
+const ONLY = String(arg('only', process.env.SMOKE_ONLY || 'all')).split(',').map((g) => g.trim()).filter(Boolean);
+const runs = (g) => ONLY.includes('all') || ONLY.includes(g);
 
 let mock = null;
 async function startMock() {
@@ -130,6 +135,7 @@ async function main() {
   check('a song plays (media session PLAYING)', m.state === 3, titleOf(m.description));
   shot(S('04-playing'));
 
+  if (runs('skips')) {
   // timings: three single skips, each after the song has settled
   for (let i = 0; i < 3; i++) { await sleep(1500); await timeOneSkip(); }
   // the same on a weak signal (owner, 3 Dec, in the car: "…"): the emulator's line slowed to EDGE with GPRS's delay, two skips
@@ -157,7 +163,9 @@ async function main() {
   const sb = await stats();
   check('40-skip burst ends playing the song 40 places on', ready !== null, `${titleOf(before.description)} -> ${titleOf(mm?.description)}, ready ${ready} ms, ${sb.total} requests, streams ${sb.streamsOpened} opened / ${sb.streamsAborted} aborted`);
   shot(S('05-after-burst'));
+  }
 
+  if (runs('relaunch')) {
   // 6. pause, kill, relaunch
   key('KEYCODE_MEDIA_PAUSE'); await sleep(2500);
   const paused = mediaSession();
@@ -176,7 +184,9 @@ async function main() {
   check('relaunch restores the queue (mini player names the paused song)', !!mini, `paused on ${titleOf(paused.description)} at ${paused.position} ms`);
   const mini2 = ui && ui.filter((q) => /^Song \d+$/.test(label(q)) && q.cy > 1700).map(label);
   check('relaunch is not auto-playing', mediaSession().state !== 3, `state ${mediaSession().state}`);
+  }
 
+  if (runs('storage')) {
   // 7. Settings > Storage
   await openSettings(); await sleep(2000);
   // Settings keeps its place in the page, so it can open below Storage (new PC, 1 Dec: the search only scrolled down and never found it): to the top first
@@ -206,8 +216,11 @@ async function main() {
     check('library stays after Clear cache', songsCount(u2) >= ITEMS, `${songsCount(u2)} songs`);
     shot(S('09-library-after-clear'));
   }
+  }
 
-  // 8. Up next
+  if (runs('upnext')) {
+  // 8. Up next (from the song list, which Storage leaves open; opened here when Storage was skipped)
+  if (!runs('storage')) { await openSongs(); await sleep(2500); }
   ui = dump();
   const play2 = await playFirstVisible();
   key('KEYCODE_MEDIA_PAUSE'); await sleep(1500);
@@ -278,6 +291,7 @@ async function main() {
     }
     shot(S('13-up-next-end'));
   }
+  }
 
   // 8b. what the app costs (owner, 3 Dec: "…"): memory, CPU while a song plays with Now Playing open, and the
   // share of slow frames (GPU) over the run; written to docs/audit/resources-phone.md. Limits are generous, to catch a leak or a busy loop, not to tune.
@@ -322,7 +336,7 @@ async function main() {
   return { gateLines: gate.length, systemUiAnrDialogsDismissed: anrCount, versionName: ver };
 }
 
-const result = { startedAt: new Date().toISOString(), checks };
+const result = { startedAt: new Date().toISOString(), checks, groups: ONLY.includes('all') ? ['all'] : ['core', ...GROUPS.filter(runs)] };
 try { Object.assign(result, await main()); }
 catch (e) { result.error = String(e?.stack ?? e); console.error('SMOKE FAILED', e); shot(S('99-failed')); }
 finally {
@@ -357,7 +371,7 @@ Written by ipodsync/tools/loadtest/smoke-android.mjs (label ${arg('label', '')})
   result.passed = checks.filter((c) => c.pass).length; result.failed = checks.filter((c) => !c.pass).length;
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, JSON.stringify(result, null, 1));
-  console.error(`smoke: ${result.passed} passed, ${result.failed} failed${result.error ? ', ERROR' : ''}; wrote ${OUT}`);
+  console.error(`smoke: ${result.passed} passed, ${result.failed} failed${result.error ? ', ERROR' : ''}; groups ${result.groups.join(',')}; wrote ${OUT}`);
   stopMock();
   process.exit(result.error || result.failed ? 1 : 0);
 }

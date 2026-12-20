@@ -1205,6 +1205,8 @@ class Library(ctx: Context, val art: ArtCache) {
     private fun writeTrack(w: android.util.JsonWriter, t: Track) = TrackJson.write(w, t)
 
     private fun notifyChange() { main.post { onChange?.invoke(); for (o in observers) o() } }
+    /** The phone fit check (3g6, a unit test): a made-up Jellyfin library, shown as a finished sync would show it. Never called by the app. */
+    internal fun fitShow(list: List<Track>) { jellyfinTracks = list; jellyfinConnected = true; rebuild(); notifyChange() }
 
     private fun save() {
         val root = JSONObject()

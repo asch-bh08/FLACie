@@ -33,6 +33,8 @@ android {
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
     // tables of an encryption method FLACie never uses (they come with the NAS library): 1.2 MB off every download
     packaging { resources.excludes += "org/bouncycastle/pqc/**" }
+    // the phone fit check (3g6) draws the real screens in plain unit tests (Robolectric), so it needs the app's resources there
+    testOptions { unitTests { isIncludeAndroidResources = true } }
 }
 // Retro (FLACie's iPods, the desk and the listening scenes: ui/RetroActivity.kt) is FLACie.Retro built for the browser: ipodsync/src/FLACie.RetroWasm,
 // published with the .NET SDK and packaged as assets/retro. Rebuilt only when its sources change. -PskipRetro leaves it out (the Retro screen then stays empty).
@@ -94,6 +96,11 @@ dependencies {
     // SMB/CIFS network-share browsing for the NAS source (pure-Java SMB2/3 client, no native code).
     implementation("eu.agno3.jcifs:jcifs-ng:2.1.10")
     testImplementation("junit:junit:4.13.2")
+    // the phone fit check (owner, 20 Dec, 3g6): every page drawn at every phone size on every build, no emulator
+    testImplementation("org.robolectric:robolectric:4.13")
+    testImplementation(platform("androidx.compose:compose-bom:2024.09.03"))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
     testImplementation("org.json:json:20231013")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
     androidTestImplementation("androidx.test:runner:1.6.2")

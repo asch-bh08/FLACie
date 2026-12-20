@@ -336,7 +336,8 @@
   // played, so every change froze Retro for a second or more on a big page (~10 s on the owner's PC). A change is instant; the iPod's own parts move ----
 
   // ---- what was pressed: for the pop-up's spring point, the flying covers, and the rows' places before a change ----
-  const POP = ".menu, .account-menu, .devpop, .dd-menu, .dl-menu";
+  // (3e8: the Sound pop-up and the DJ panel too, so they grow out of the button pressed like the song menu)
+  const POP = ".menu, .account-menu, .devpop, .dd-menu, .dl-menu, .ls-volpill-pop, .dj-pop";
   const LIST = ".upnext, .tracks:not(.virtual), .grid, .row-scroll, .pl-list, .pe-list, .imp-dl-list, .dl-sec";
   let pressed = null, pressedAt = 0, snap = null;
   const keyOf = el => (el.dataset.key || el.textContent || "").replace(/\s+/g, " ").trim().slice(0, 240);
@@ -377,7 +378,8 @@
     const opener = pressed && performance.now() - pressedAt < 1500 && pressed.isConnected ? pressed : null;
     if (!opener) return;
     const o = opener.getBoundingClientRect();
-    const reads = pops.map(p => [p, p.getBoundingClientRect()]);
+    // (where each sits without its opening animation: a box read mid-spring is the shrunken one, and the spring point came out off the button, 3e8)
+    const reads = pops.map(p => { const a = p.style.animation; p.style.animation = "none"; const r = p.getBoundingClientRect(); p.style.animation = a; return [p, r]; });
     for (const [p, r] of reads) {
       if (!r.width) continue;
       const x = Math.max(0, Math.min(r.width, o.left + o.width / 2 - r.left)), y = Math.max(0, Math.min(r.height, o.top + o.height / 2 - r.top));

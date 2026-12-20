@@ -35,6 +35,9 @@
 @keyframes m-card-in { 0% { opacity: 0; transform: translateY(26px) scale(.92); } 60% { opacity: 1; transform: translateY(-3px) scale(1.006); } 100% { opacity: 1; transform: none; } }
 @keyframes m-edge-up { from { opacity: 0; transform: translateY(48px); } }
 :root body .dj-pop { animation: m-card-in .46s var(--m-ease) backwards; }
+/* (3e8, owner: "…"): on a PC it springs out of the DJ button
+   pressed, as the song menu does (motion.js and flacie.placeDjPop set --m-o to the button) */
+@media (min-width: 761px) { :root body .dj-pop { animation: m-pop .38s var(--m-ease) backwards; transform-origin: var(--m-o, 50% 100%); } }
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
   :root body .dj-pop { animation: m-edge-up .38s var(--m-soft) backwards; }
 }
@@ -109,12 +112,12 @@
 
 /* ---- Animations off, or a computer asking for less motion: none of it ---- */
 :root.pref-calm :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid, .dj-pop, .dj-pop .dj-pop-body) > *,
-:root.pref-calm :is(.dj-pop, .cat-preview, .cat-preview > *, .rec-full, .modal, .modal-scrim, .scrim, .toast, .k-toast, .dl-tick, .dl-tick path, .dl-sec > *, .imp-dl-list > li, .pe-list > li) { animation: none !important; }
+:root.pref-calm :is(.dj-pop, .ls-volpill-pop, .cat-preview, .cat-preview > *, .rec-full, .modal, .modal-scrim, .scrim, .toast, .k-toast, .dl-tick, .dl-tick path, .dl-sec > *, .imp-dl-list > li, .pe-list > li) { animation: none !important; }
 :root.pref-calm :is(.dl-morph, .dl-morph .dl-fill, .switch, .k-switch), :root.pref-calm :is(.switch, .k-switch)::after { transition: none !important; }
 :root.pref-calm .m-burst { display: none !important; }
 @media (prefers-reduced-motion: reduce) {
   :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid, .dj-pop, .dj-pop .dj-pop-body) > *,
-  :is(.dj-pop, .cat-preview, .cat-preview > *, .rec-full, .modal, .modal-scrim, .scrim, .toast, .k-toast, .dl-tick, .dl-tick path, .dl-sec > *, .imp-dl-list > li, .pe-list > li),
+  :is(.dj-pop, .ls-volpill-pop, .cat-preview, .cat-preview > *, .rec-full, .modal, .modal-scrim, .scrim, .toast, .k-toast, .dl-tick, .dl-tick path, .dl-sec > *, .imp-dl-list > li, .pe-list > li),
   main.content :is(.detail-head ~ .section, .detail-head ~ .grid, .sp .panel, .lib-section, .dv-sec, .pl-grid > .card, .pl-recs, .tracks > li) { animation: none !important; }
   :is(.dl-morph, .dl-morph .dl-fill, .switch, .k-switch), :is(.switch, .k-switch)::after { transition: none !important; }
   .m-burst { display: none !important; }

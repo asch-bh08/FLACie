@@ -113,10 +113,12 @@
     const was = getComputedStyle(el).transform; if (el.__lean) el.__lean.cancel(); el.__lean = null;
     if (el.isConnected) el.animate([{ transform: was }, {}], { duration: 620, easing: SP });
   };
-  let leanAt = 0;
+  let leanAt = 0, scrolledAt = 0;
   document.addEventListener("pointermove", e => {
     if (!fine(e)) return;
-    const t = performance.now(); if (t - leanAt < 14) return; leanAt = t;
+    // not while the page or a column is scrolling (3e4: covers sliding under a still mouse started a lean on every one, each reading the page's
+    // layout in the middle of the scroll: a dropped frame each time)
+    const t = performance.now(); if (t - leanAt < 14 || t - scrolledAt < 250) return; leanAt = t;
     const el = e.target instanceof Element && on() && !down ? e.target.closest(LEAN) || e.target.closest(".card, .htri-tile")?.querySelector(".cover") : null;
     if (el !== lean) { upright(); if (el) { lean = el; el.__box = el.getBoundingClientRect(); shine = document.createElement("span"); shine.className = "mv-shine"; shine.setAttribute("aria-hidden", "true"); document.body.append(shine); } }
     if (!el) return;
@@ -127,7 +129,7 @@
     Object.assign(shine.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px", borderRadius: getComputedStyle(el).borderRadius, transform: to, opacity: "1" });
     shine.style.setProperty("--x", x * 100 + "%"); shine.style.setProperty("--y", y * 100 + "%");
   }, { passive: true });
-  addEventListener("scroll", upright, { passive: true, capture: true }); document.addEventListener("pointerleave", upright); addEventListener("blur", upright); document.addEventListener("click", upright, true);
+  addEventListener("scroll", () => { scrolledAt = performance.now(); upright(); }, { passive: true, capture: true }); addEventListener("wheel", () => { scrolledAt = performance.now(); }, { passive: true, capture: true }); document.addEventListener("pointerleave", upright); addEventListener("blur", upright); document.addEventListener("click", upright, true);
 
   // ---- 4A: the search sifts ----
   const ROWS = "main.content .track, main.content .sr-section .card, main.content .sr-dl .card";

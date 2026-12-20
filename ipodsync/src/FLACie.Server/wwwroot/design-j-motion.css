@@ -37,6 +37,8 @@
 @keyframes m-pop { 0% { opacity: 0; transform: scale(.86); } 55% { opacity: 1; transform: scale(1.02); } 80% { transform: scale(.995); } 100% { opacity: 1; transform: none; } }
 @keyframes m-pop-out { to { opacity: 0; transform: scale(.94); } }
 :root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu) { animation: m-pop .34s var(--m-ease) backwards; transform-origin: var(--m-o, top right); }
+/* the Sound pop-up the same way, out of the Sound button (3e8, owner: "…") */
+:root body .ls-volpill-pop { animation: m-pop .34s var(--m-ease) backwards; transform-origin: var(--m-o, bottom right); }
 /* the copy left behind for a moment when one closes (motion.js): it shrinks a little and fades, and can not be clicked */
 :root body .m-ghost { animation: m-pop-out .16s var(--m-out) forwards; pointer-events: none; }
 /* the Sound pop-up (shown by hovering) springs too */

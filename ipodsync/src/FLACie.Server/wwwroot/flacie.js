@@ -1132,11 +1132,13 @@ window.flacie = (() => {
     else npPushed = false;
   });
   // the filter bar on Explore slides away while scrolling down and comes back as soon as you scroll up
-  let lastY = 0;
+  let lastY = 0, scrolled = null;
   window.addEventListener("scroll", () => {
     // the floating search box gets a band behind it once the page moves under it (the mood chips showed round it, owner 5 Nov)
-    document.body.classList.toggle("scrolled", window.scrollY > 8);
-    const y = window.scrollY, d = y - lastY, b = document.querySelector(".x-bar");
+    // (only when it changes: 3e4, this ran on every step of a scroll)
+    const y = window.scrollY;
+    if ((y > 8) !== scrolled) { scrolled = y > 8; document.body.classList.toggle("scrolled", scrolled); }
+    const d = y - lastY, b = document.querySelector(".x-bar");
     if (!b) { lastY = y; return; }
     if (Math.abs(d) < 8) return;
     b.classList.toggle("away", d > 0 && y > 160); lastY = y;
@@ -1510,7 +1512,7 @@ window.flacie = (() => {
         flacie.npWaveStop();
         if (!cv) return;
         const np = cv.closest('.ls, .np'), input = box?.querySelector('input[type=range]');
-        let shape = null, last = 0, lastPlayed = -1, lastKey = '', drag = null;
+        let shape = null, last = 0, on = '#e8774f', onAt = -1e9, ctWas = -1, ctAt = 0, lastPlayed = -1, lastKey = '', drag = null;
         const got = (a) => { if (cv.isConnected && Array.isArray(a) && a.length) { shape = a; lastPlayed = -1; } };
         if (url) { waveNow = url; const known = waveCache.get(url); if (known) got(known); else flacie.npWaveGet(url).then(got); }
         // a loudly mastered song barely changes level, so its bars are stretched between its own quiet and loud parts (the 3rd and 97th percentiles):
@@ -1573,8 +1575,11 @@ window.flacie = (() => {
             const R = Math.min(w, h) / 2, n = 80, bw = Math.max(2 * dpr, R * .048), maxL = R * .27, minL = R * .05;
             g.clearRect(0, 0, w, h); g.save(); g.translate(w / 2, h / 2);
             for (let i = 0; i < n; i++) {
-                const mk = marked(box, i, n); g.fillStyle = mk ? '#ffc94d' : (i + .5) / n <= played ? on : 'rgba(244,239,230,.25)';
-                g.beginPath(); g.roundRect(-bw / 2, -R, bw, mk ? maxL : Math.max(minL, levelAt(i, n) * maxL), bw / 2); g.fill();
+                const mk = marked(box, i, n), part = mk ? 0 : Math.min(1, Math.max(0, played * n - i)), L = mk ? maxL : Math.max(minL, levelAt(i, n) * maxL);
+                g.fillStyle = mk ? '#ffc94d' : part >= 1 ? on : 'rgba(244,239,230,.25)';
+                g.beginPath(); g.roundRect(-bw / 2, -R, bw, L, bw / 2); g.fill();
+                // the bar being played lights up bit by bit, so the ring moves on smoothly instead of a whole bar at a time (3e8)
+                if (part > 0 && part < 1) { g.globalAlpha = part; g.fillStyle = on; g.beginPath(); g.roundRect(-bw / 2, -R, bw, L, bw / 2); g.fill(); g.globalAlpha = 1; }
                 g.rotate(2 * Math.PI / n);
             }
             g.restore();
@@ -1585,19 +1590,28 @@ window.flacie = (() => {
             g.clearRect(0, 0, w, h); g.save(); g.scale(dpr, dpr); g.translate(G.W / 2, G.W / 2); g.lineCap = 'round'; g.lineWidth = bw;
             for (let i = 0; i < n; i++) {
                 const mk = marked(fbox, i, n), [x, y, nx, ny] = G.walk((i + .5) / n), L = mk ? G.L : Math.max(4.5, levelAt(i, n) * G.L);   // (at least 4.5, so a silent song's bars are short dashes: from 1.5 to L - 1.5 a bar of 3 would be a zero-length line, which draws nothing)
-                g.strokeStyle = mk ? '#ffc94d' : (i + .5) / n <= played ? on : 'rgba(244,239,230,.13)';
+                const part = mk ? 0 : Math.min(1, Math.max(0, played * n - i));
+                g.strokeStyle = mk ? '#ffc94d' : part >= 1 ? on : 'rgba(244,239,230,.13)';
                 g.beginPath(); g.moveTo(x + nx * 1.5, y + ny * 1.5); g.lineTo(x + nx * (L - 1.5), y + ny * (L - 1.5)); g.stroke();
+                // the bar being played lights up bit by bit (3e8, owner: "…")
+                if (part > 0 && part < 1) { g.globalAlpha = part; g.strokeStyle = on; g.stroke(); g.globalAlpha = 1; }
             }
             g.restore();
         };
         const draw = (now) => {
             npWaveRaf = requestAnimationFrame(draw);
             const frame = !!(fcv && fcv.offsetParent), key = (frame ? 'f' : 'r') + (frame ? fcv.clientWidth : cv.clientWidth) + '|' + ((frame ? fbox : box)?.dataset.mark ?? '');
-            if (document.hidden || drag === null && now - last < 250 && key === lastKey) return; last = now;
-            const c = flacie.clock(), played = drag ?? (c[1] > 0 ? c[0] / c[1] : 0), dpr = devicePixelRatio || 1;
+            // every frame while the song moves (3e8: at most four a second looked like 2 fps); a paused song draws nothing new
+            if (document.hidden) return; last = now;
+            // the audio clock moves in steps (about six a second): between them the time runs on from the last step, so the bars move every frame (3e8)
+            const c = flacie.clock();
+            if (c[0] !== ctWas || c[2]) { ctWas = c[0]; ctAt = now; }
+            const t = c[2] ? c[0] : c[0] + Math.min(.5, (now - ctAt) / 1000);
+            const played = drag ?? (c[1] > 0 ? Math.min(1, t / c[1]) : 0), dpr = devicePixelRatio || 1;
             if (key !== lastKey) { lastKey = key; lastPlayed = -1; }
-            if (Math.abs(played - lastPlayed) < .0005 && lastPlayed >= 0) return; lastPlayed = played;
-            const on = getComputedStyle(np).getPropertyValue('--np-accent').trim() || '#e8774f';
+            if (played === lastPlayed && lastPlayed >= 0) return; lastPlayed = played;
+            // (the cover's colour is read twice a second, not on every frame: reading it makes the page work out its styles)
+            if (now - onAt > 500) { onAt = now; on = getComputedStyle(np).getPropertyValue('--np-accent').trim() || '#e8774f'; }
             if (frame) drawFrame(played, on, dpr); else if (cv.offsetParent) drawRing(played, on, dpr);
         };
         npWaveRaf = requestAnimationFrame(draw);
@@ -2254,10 +2268,14 @@ window.flacie = (() => {
       const pop = document.querySelector('.dj-pop'); if (!pop || innerWidth <= 760) return;
       const btn = [...document.querySelectorAll('.ls-dj, .bar-dj')].find((b) => { const r = b.getBoundingClientRect(); return r.width > 0 && r.top < innerHeight && r.bottom > 0; });
       if (!btn) return;
-      const b = btn.getBoundingClientRect(), w = pop.getBoundingClientRect().width, m = 16;
+      // (its size without the opening spring: offsetWidth, not the box read mid-animation)
+      const b = btn.getBoundingClientRect(), w = pop.offsetWidth, m = 16;
       pop.style.left = Math.max(m, Math.min(innerWidth - w - m, b.left + b.width / 2 - w / 2)) + 'px';
       pop.style.right = 'auto'; pop.style.bottom = (innerHeight - b.top + 10) + 'px';
       pop.style.maxHeight = Math.max(240, b.top - 10 - m) + 'px';
+      // it springs out of the button (3e8): the point of the button in the panel's own box, now that the panel is where it stays
+      const left = parseFloat(pop.style.left), h = pop.offsetHeight, top = innerHeight - (innerHeight - b.top + 10) - h;
+      pop.style.setProperty('--m-o', `${Math.round(Math.max(0, Math.min(w, b.left + b.width / 2 - left)))}px ${Math.round(Math.max(0, Math.min(h, b.top + b.height / 2 - top)))}px`);
     },
     fitPop(root) {
       const pop = root && root.querySelector('.chip-pop'); if (!pop) return;

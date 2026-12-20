@@ -140,14 +140,20 @@ class Prefs(ctx: Context) {
         if (bytes <= 0) return
         sp.edit().putString("offDataDay", day).putLong("offDataBytes", offlineDataToday(day) + bytes).apply()
     }
-    /** Keep favourites offline automatically (and let them go when they stop being favourites). On unless switched off (owner, 9 Dec: "…"; it was off by default, so in the car favourites streamed on a weak signal and stalled). */
+    /** Keep favourites offline automatically (and let them go when they stop being favourites). Off until switched on (owner, 20 Dec, 3h1:
+     *  "…"; it was on by default from 9 Dec). A phone that already has it on keeps it: switching it off
+     *  here would let go of songs people rely on offline. */
     var offlineAutoFavorites: Boolean
-        get() = sp.getBoolean("offAuto", true)
+        get() = sp.getBoolean("offAuto", false)
         set(v) = sp.edit().putBoolean("offAuto", v).putBoolean("offAutoOn9Dec", true).apply()
-    /** Once: favourites offline switched on for every phone, also where it had been left off before it was the default (9 Dec). */
+    /** Once: phones that had it on only because it was the default (9 Dec to 20 Dec, never touched) keep it on, so their offline songs stay;
+     *  nothing else switches it on any more (owner, 20 Dec, 3h1). */
     fun favouritesOfflineOnce() {
-        if (sp.getBoolean("offAutoOn9Dec", false)) return
-        sp.edit().putBoolean("offAuto", true).putBoolean("offAutoOn9Dec", true).apply()
+        if (sp.getBoolean("offAutoKept20Dec", false)) return
+        val e = sp.edit().putBoolean("offAutoKept20Dec", true)
+        // an older phone that was switched on by the 9 Dec pass but never set it by hand: write the "on" down, as the default is off now
+        if (sp.getBoolean("offAutoOn9Dec", false) && !sp.contains("offAuto")) e.putBoolean("offAuto", true)
+        e.apply()
     }
     /** The playlists kept offline (their ids as JSON): songs added to them later download too. */
     var offlineKeptLists: String

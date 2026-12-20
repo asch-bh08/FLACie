@@ -129,10 +129,14 @@ public class WordsTests
     public static IEnumerable<(string Text, int Line, bool Code)> RazorText(string raw)
     {
         var s = StripComments(raw);
-        foreach (Match m in Regex.Matches(s, "\\$?\"(?:[^\"\\\\\\n]|\\\\.)*\"")) yield return (m.Value, LineOf(s, m.Index), true);
+        // (a bare lowercase key or path such as "favorites" or "/favorites" is a route or an id, never words a person reads)
+        foreach (Match m in Regex.Matches(s, "\\$?\"(?:[^\"\\\\\\n]|\\\\.)*\""))
+            if (!Regex.IsMatch(m.Value, "^\"/?[a-z0-9/_-]+\"$")) yield return (m.Value, LineOf(s, m.Index), true);
         var markup = MarkupOnly(s);
         foreach (Match m in Regex.Matches(markup, @">([^<>{}]*[^<>{}\s][^<>{}]*)<")) yield return (m.Groups[1].Value, LineOf(markup, m.Index), false);
-        foreach (Match m in Regex.Matches(markup, "\\s[\\w:@.-]+=\"([^\"]*)\"")) yield return (m.Groups[1].Value, LineOf(markup, m.Index), false);
+        // (an address, an id, a class or a data- key is not read by anyone: only the other attributes are words, e.g. aria-label, title, placeholder)
+        foreach (Match m in Regex.Matches(markup, "\\s([\\w:@.-]+)=\"([^\"]*)\""))
+            if (!Regex.IsMatch(m.Groups[1].Value, "^(href|src|id|class|data-[\\w-]+|@\\w+)$")) yield return (m.Groups[2].Value, LineOf(markup, m.Index), false);
     }
 
     /// <summary>The user-facing string literals of a C# file (log lines are not user text).</summary>

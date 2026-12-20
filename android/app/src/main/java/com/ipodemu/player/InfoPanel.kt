@@ -609,15 +609,17 @@ private fun SongFacts(t: Track, toneC: Color, lyricsSource: String?, onRadio: Bo
     val tags = facts ?: if (cloud) null else rememberSongTags(t)
     val ver = remember(t.path) { SongVersion.of(t.origTitle.ifEmpty { t.title }, t.artist) }
     val own by androidx.compose.runtime.produceState<String?>(null, t.path, tags) { value = com.ipodemu.library.SongTagsStore.album(app, t) }
+    // a file with no album, year, genre or track number shows them from the library's other copy of the song that has them (3b6, owner 19 Dec: "…"), as the web does
+    val known = remember(t.path) { if (cloud) t else com.ipodemu.library.InfoLines.bestTagged(t, try { app.library.copiesOf(t.title, t.artist) } catch (_: Exception) { emptyList() }) }
     // the web's rows in the web's order (owner, 16 Dec, 1p3: "…")
     Detail(listOf(
         "Title" to t.title, "Artist" to (tags?.artists?.takeIf { it.size > 1 }?.joinToString(", ") ?: t.artist),
         "Featuring" to ver.featuring.takeIf { it.isNotEmpty() }, "Version" to ver.version.takeIf { it.isNotEmpty() },
-        "Album" to (own ?: t.album),
+        "Album" to (own ?: t.album.ifEmpty { known.album }),
         "Filed under" to t.album.takeIf { own != null && own != it }?.let { a -> a + (t.albumArtist.takeIf { it.isNotEmpty() && it != t.artist }?.let { " ($it)" } ?: "") },
-        (if ((tags?.released?.length ?: 0) > 4) "Released" else "Year") to ((tags?.released?.takeIf { it.length > 4 }) ?: t.year.takeIf { it > 0 }?.toString() ?: tags?.released?.takeIf { it.isNotEmpty() }),
-        "Genre" to t.genre,
-        "Track" to t.trackNo.takeIf { it > 0 }?.let { (if (t.discNo > 1) "${t.discNo}-" else "") + it }, "Length" to t.durationMs.takeIf { it > 0 }?.let { fmtTime(it) },
+        (if ((tags?.released?.length ?: 0) > 4) "Released" else "Year") to ((tags?.released?.takeIf { it.length > 4 }) ?: (t.year.takeIf { it > 0 } ?: known.year.takeIf { it > 0 })?.toString() ?: tags?.released?.takeIf { it.isNotEmpty() }),
+        "Genre" to t.genre.ifEmpty { known.genre },
+        "Track" to (if (t.trackNo > 0) t else known).let { n -> n.trackNo.takeIf { it > 0 }?.let { (if (n.discNo > 1) "${n.discNo}-" else "") + it } }, "Length" to t.durationMs.takeIf { it > 0 }?.let { fmtTime(it) },
         (if ((tags?.composers?.size ?: 0) > 1) "Written by" else "Writer") to tags?.composers?.takeIf { it.isNotEmpty() }?.joinToString(", "),
         "Lyrics by" to tags?.lyricists?.takeIf { it.isNotEmpty() && it != tags.composers }?.joinToString(", "),
         "Produced by" to tags?.producers?.takeIf { it.isNotEmpty() }?.joinToString(", "),

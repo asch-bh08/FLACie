@@ -563,6 +563,14 @@ class Library(ctx: Context, val art: ArtCache) {
         return m[matchKey(title, artist)]
     }
 
+    @Volatile private var copiesIndex: Pair<Any, Map<String, List<Track>>>? = null
+    /** Every copy of a song in this library, the second copies the song lists hide included (Song info fills a file's missing tags from them, 3b6). */
+    fun copiesOf(title: String, artist: String): List<Track> {
+        val d = derive()
+        val idx = copiesIndex?.takeIf { it.first === d }?.second ?: d.byPath.values.groupBy { it.matchKey }.also { copiesIndex = d to it }
+        return idx[matchKey(title, artist)].orEmpty()
+    }
+
     /** Whether anything can download here: FLACie Web (it does the downloading), Soulseek with the file mover on this phone, or Lidarr. */
     fun downloadsConfigured() = web.available ||(prefs.slskdUrl.isNotBlank() && prefs.fileMoverUrl.isNotBlank()) || prefs.lidarrUrl.isNotBlank() || (prefs.fileMoverUrl.isNotBlank() && prefs.fileMoverApiKey.isNotBlank())
 

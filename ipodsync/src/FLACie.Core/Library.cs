@@ -5,17 +5,23 @@ namespace FLACie.Core;
 public sealed class Library
 {
     public IReadOnlyList<Track> Songs { get; }
+    /// <summary>Every file the library was built from, the second copy of a song included (<see cref="Songs"/> shows one copy of the same recording):
+    /// what a rebuild starts from, so a hidden copy (perhaps the only one with tags, 3b6) is not lost at the next change.</summary>
+    public IReadOnlyList<Track> All { get; }
     public IReadOnlyList<Group> Albums { get; }
     public IReadOnlyList<Group> Artists { get; }
     readonly Dictionary<string, Track> byPath;
     readonly Dictionary<string, Track> byMatch;
     readonly Dictionary<string, Track> byJellyfinId;
     readonly Dictionary<string, Track> byOrigTitle = new();
+    // the other copies of a song the library has more than once (only those songs, so a big library pays nothing for this)
+    readonly Dictionary<string, List<Track>> moreCopies = new();
 
     public static readonly Library Empty = new([]);
 
     public Library(IReadOnlyList<Track> tracks)
     {
+        All = tracks;
         Songs = tracks.OrderBy(t => Matching.SortKey(t.Title)).ToList();
         byPath = new(); byMatch = new(); byJellyfinId = new(StringComparer.OrdinalIgnoreCase);
         foreach (var t in tracks)
@@ -23,6 +29,7 @@ public sealed class Library
             byPath.TryAdd(t.Path, t);
             // one copy per song for lookups by name: the album copy over a best-of's (Matching.Prefer)
             var mk = Matching.MatchKey(t);
+            if (byMatch.TryGetValue(mk, out var first)) { if (!moreCopies.TryGetValue(mk, out var more)) moreCopies[mk] = more = [first]; more.Add(t); }
             if (!byMatch.TryGetValue(mk, out var had) || Matching.Prefer(t, had)) byMatch[mk] = t;
             if (t.JellyfinId is { } id) byJellyfinId.TryAdd(id, t);
             if (t.OrigTitle.Length > 0) byOrigTitle.TryAdd(Matching.NormTitle(t.OrigTitle), t);
@@ -152,6 +159,18 @@ public sealed class Library
 
     /// <summary>This library's copy of a song by title and artist (the same song on another release counts), or null.</summary>
     public Track? Find(string title, string artist) => byMatch.GetValueOrDefault(Matching.MatchKey(title, artist));
+
+    /// <summary>Of this library's copies of a song, the one whose tags say the most (album, year, genre, track number), or null. A song's Info fills what
+    /// its own file lacks from it (3b6, owner 19 Dec: "…"): a file with no tags and a tagged one of the same song,
+    /// in whichever order the library lists them.</summary>
+    public Track? BestTagged(string title, string artist)
+    {
+        var mk = Matching.MatchKey(title, artist);
+        if (!moreCopies.TryGetValue(mk, out var copies)) return byMatch.GetValueOrDefault(mk);
+        static int Said(Track t) => (t.Album.Length > 0 ? 1 : 0) + (t.Year > 0 ? 1 : 0) + (t.Genre.Length > 0 ? 1 : 0) + (t.TrackNo > 0 ? 1 : 0);
+        var main = byMatch[mk];
+        return copies.Aggregate(main, (best, t) => Said(t) > Said(best) ? t : best);
+    }
 
     /// <summary>A song with this title whose credit is missing or the same artist spelled another way (a file with no artist tag), when the exact match finds nothing.</summary>
     Dictionary<string, List<Track>>? byNormTitle;

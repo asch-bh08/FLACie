@@ -214,10 +214,11 @@
     };
     // (owner, 19 Dec, 3b6: "…") a song whose own copy lacks the album, the
     // year, the genre or its track number (a station's song, a new download still streaming, a file tagged with only its name) shows them all the same
-    // from what else FLACie knows of it: the same song in the library, then the MusicBrainz match the person chose, then the album looked up online
+    // from what else FLACie knows of it: the same song in the library (its best tagged copy: the untagged file can be the copy the library lists first,
+    // 20 Dec), then the MusicBrainz match the person chose, then the album looked up online
     [Inject] MbOverlay MbChoices { get; set; } = default!;
     Track Known => Track.Album.Length > 0 && Track.Year > 0 && Track.Genre.Length > 0 && Track.TrackNo > 0 ? Track
-        : Session?.Library.Find(Track.Title, Track.Artist) is { } copy && !ReferenceEquals(copy, Track) ? copy : Track;
+        : Session?.Library.BestTagged(Track.Title, Track.Artist) is { } copy && !ReferenceEquals(copy, Track) ? copy : Track;
     MbChoice? Mb => MbChoices.Get(Track);
     string AlbumShown => Album is { Length: > 0 } a ? a : Track.Album.Length > 0 ? Track.Album : Known.Album.Length > 0 ? Known.Album : Mb?.Album ?? "";
     int YearShown => Track.Year > 0 ? Track.Year : Known.Year > 0 ? Known.Year : Mb?.Year ?? 0;

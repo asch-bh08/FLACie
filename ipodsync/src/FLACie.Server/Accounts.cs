@@ -102,13 +102,15 @@ public sealed class SessionStore(JellyfinClient jf, ILogger<SessionStore> log, I
     /// <summary>
     /// Where an account's saved library lives. The "v2" name starts a fresh cache: beta 52 saved cover keys built from Jellyfin's AlbumId, which is not reliable
     /// (many songs of different albums share one and so one wrong picture), and a saved library would have kept serving them. The old files are removed.
+    /// "v3" (20 Dec, 3b6): a v2 cache saved only one copy of a song the library has twice as the same recording, and every sync after built on it, so the
+    /// other copy (perhaps the only one with tags) was gone for good; the first sync with v3 lists everything once and gets it back.
     /// </summary>
     static string LibraryCachePath(string root, string key)
     {
         var dir = Path.Combine(root, "library");
-        foreach (var suffix in new[] { ".json", ".json.cursor", ".json.ids", ".json.tmp" })
+        foreach (var suffix in new[] { ".json", ".json.cursor", ".json.ids", ".json.tmp", ".v2.json", ".v2.json.cursor", ".v2.json.ids", ".v2.json.tmp" })
             try { var f = Path.Combine(dir, key + suffix); if (File.Exists(f)) File.Delete(f); } catch (Exception) { }
-        return Path.Combine(dir, key + ".v2.json");
+        return Path.Combine(dir, key + ".v3.json");
     }
 }
 

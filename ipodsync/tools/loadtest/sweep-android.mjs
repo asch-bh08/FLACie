@@ -118,23 +118,16 @@ for (const n of [0, 1, 2]) await playSong(n);
     check('S19: ...and fades into the page down the screen (no hard edge)', Math.max(...steps) < 45 && Math.max(...low) < 25, `largest step ${Math.max(...steps)}, at the foot ${Math.max(...low)}`);
   }
   if (greet) check('S19: the greeting is big (the serif headline, not a small line)', greet.h >= 60, `${greet.h} px high`);
-  // S20: full width, no boxes: the pick is the art in the circle, then its name, ONE row of buttons, a short list
-  { const d = u.find((x) => label(x) === 'Done' && x.cy < 1900); if (d) { tapNode(d); await sleep(1500); } }
-  const PICK = /^(Play|Pause|Shuffle|Spin|Spinning|See all|Playing now|Open player)$/;
-  // the pick's own row: its Play (or Pause) with Shuffle or Open player beside it, above the bar
-  const pickRow = (u) => { const p = u.find((x) => /^(Play|Pause)$/.test(label(x)) && x.cy < 1850 && x.cy > 150 && u.some((y) => /^(Shuffle|Open player)$/.test(label(y)) && Math.abs(y.cy - x.cy) < 40)); return p ? u.filter((x) => PICK.test(label(x)) && Math.abs(x.cy - p.cy) < 140 && x.h < 300) : null; };
-  let v = await dumpSure();
-  for (let i = 0; i < 8 && !pickRow(v); i++) { sh('input swipe 540 1500 540 1000 500'); await sleep(1000); v = await dumpSure(); }
-  { const r = pickRow(v); if (r && r[0].cy > 900) { sh(`input swipe 540 ${r[0].cy} 540 600 700`); await sleep(1500); v = await dumpSure(); } }
-  snap('s20-home-pick');
-  const btns = pickRow(v) ?? [];
-  const rows = [...new Set(btns.map((b) => Math.round(b.cy / 40)))];
-  check('S20: the pick has one row of buttons', btns.length >= 2 && rows.length === 1, btns.map((b) => `${label(b)}@${b.cx},${b.cy}`).join(' | ') || v.map(label).filter(Boolean).slice(0, 30).join(' | '));
-  const songs = v.filter((x) => /^Song \d+$/.test(label(x)) && x.cy < 1850);
-  const more = v.find((x) => /^Show (more|even more|all)$/.test(label(x)));
-  check('S20: ...then a short list with Show more', songs.length > 0 && songs.length <= 6 && !!more, `${songs.length} rows, ${more ? label(more) : 'no Show more'}`);
-  const wide = v.filter((x) => x.w >= 1000 && x.h > 150 && x.y1 > 200 && x.y2 < 2000);
-  check('S20: the page runs the full width (no inset box)', wide.length > 0, wide.slice(0, 3).map((x) => `${x.x1}-${x.x2}`).join(' '));
+  // Home's Welcome and Setting up cards put away (Got it, Done): the Setting up card's orange words would be taken for the chip's ring in S16
+  for (let i = 0; i < 8; i++) {
+    const v = await dumpSure();
+    const g = v.find((x) => label(x) === 'Got it' && x.cy < 1900) ?? v.find((x) => label(x) === 'Done' && x.cy < 1900);
+    if (g) { tapNode(g); await sleep(1200); continue; }
+    if (!v.some((x) => /^(Welcome to FLACie|Setting up FLACie|FOR THE SERVER'S ADMIN)$/.test(label(x)))) break;
+    sh('input swipe 540 1600 540 900 400'); await sleep(900);
+  }
+  for (let i = 0; i < 4; i++) { sh('input swipe 540 600 540 1700 300'); await sleep(400); }
+  // S20 (the dial, its pick, one row of buttons, a short list) is in sweep-radio-android.mjs: the dial's quick picks need FLACie Web beside the phone
 }
 
 // ---- S17 (queue 2h3): the band round the player bar is the page's colour; the seek line still shows ----
@@ -210,16 +203,23 @@ for (const n of [0, 1, 2]) await playSong(n);
   if (!vb) check('S18: the Visuals button', false);
   else {
     tapNode(vb); await sleep(3000);
-    u = await dumpSure(); const c = u.find((x) => label(x) === 'Spectrogram' && x.cy > 250 && x.cy < 1500) || u.find((x) => label(x) === 'Spectrum' && x.cy > 250 && x.cy < 1500);
-    if (c) { tapNode(c); await sleep(1500); }
-    if (mediaSession().state !== 3) { key('KEYCODE_MEDIA_PLAY'); await sleep(2500); }
-    check('S18: the music is playing', mediaSession().state === 3, `state ${mediaSession().state}`);
-    const f1 = snap('s18-behind-1'); await sleep(350); const f2 = path.join(SHOTS, 's18-behind-2.png'); shot(f2);
-    const top = px('diff', f1, f2, 60, 420), mid = px('diff', f1, f2, 420, 1200);
-    console.log('S18 changed pixels by thirds, top', JSON.stringify(top), 'middle', JSON.stringify(mid));
-    check('S18: a graph was picked', !!c);
-    check('S18: the graph moves behind the top of the page (under the top bar)', !!top && top.thirds.reduce((a, x) => a + x, 0) > 200, JSON.stringify(top?.thirds));
-    check('S18: ...across the whole width', !!mid && mid.thirds.every((x) => x > 30), JSON.stringify(mid?.thirds));
+    // a still check (the emulator's sound gives the graphs nothing to move with): the same page with a boxed graph (Spectrogram), then with Aura,
+    // one of the two drawn edge to edge behind everything; what changes between the two shots is Aura, under the top bar and across the width
+    const pickGraph = async (name) => { for (let i = 0; i < 4; i++) { const v = await dumpSure(); const g = v.find((x) => label(x) === name && x.cy > 250 && x.cy < 1900);
+      if (g) { tapNode(g); await sleep(2500); return true; }
+      if (v.some((x) => /Tap for all the graphs$/.test(label(x)))) { tapAt(540, 900); await sleep(1500); continue; }
+      sh('input swipe 540 1250 540 450 500'); await sleep(1200); } return false; };   // (the wall scrolls inside its pane, above the song's row)
+    const boxed = await pickGraph('Spectrogram');
+    const f1 = snap('s18-boxed');
+    tapAt(540, 900); await sleep(1500);   // back to the wall of graphs
+    const c = await pickGraph('Aura');
+    const f2 = snap('s18-behind');
+    // what changed: across the graph's room, and below it, under the song's name and the seek line (the player drawn over the graph)
+    const mid = px('diff', f1, f2, 480, 1250), under = px('diff', f1, f2, 1420, 1760);
+    console.log('S18 pixels Aura changed by thirds, middle', JSON.stringify(mid), 'under the player', JSON.stringify(under));
+    check('S18: Spectrogram, then Aura picked', boxed && c);
+    check('S18: the picked graph runs across the whole width (not in a box)', !!mid && mid.thirds.every((x) => x > 300), JSON.stringify(mid?.thirds));
+    check('S18: ...and behind the player, under the song and the seek line', !!under && under.thirds.reduce((a, x) => a + x, 0) > 2000, JSON.stringify(under?.thirds));
   }
 }
 done();

@@ -193,6 +193,12 @@ class ArtCache(private val dir: File) {
             withContext(Dispatchers.IO) { CoverFiles.saveAtomically(f, r.body) }
             index.saved(ik, want, r.headers["etag"]); saveIndexSoon()
             synchronized(this) { fetchFailed.remove(ik); mem.remove(ik); mem.remove("t$key") }
+            // a new picture over a saved one: the other size goes too, so the row and Now Playing never show two albums' covers (3g4)
+            if (exists) {
+                val other = CoverPlan.newPicture(index, ik)
+                withContext(Dispatchers.IO) { (if (other.startsWith("F")) fullFile(key) else file(key)).delete() }
+                synchronized(this) { mem.remove(key); mem.remove("t$key"); mem.remove("F$key") }
+            }
             if (full) trimFull() else if (++savesSinceCheck >= 40) { savesSinceCheck = 0; withContext(Dispatchers.IO) { checkSpace() } }
             return f
         }

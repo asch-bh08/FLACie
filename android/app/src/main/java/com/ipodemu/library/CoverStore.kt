@@ -268,5 +268,10 @@ enum class CoverPlan {
             index.needsFetch(key, true) -> SHOW_THEN_REFRESH
             else -> SHOW
         }
+        /** The row size's key for a Now Playing size's ("F" + key) and back. */
+        fun otherSize(key: String): String = if (key.startsWith("F")) key.substring(1) else "F$key"
+        /** The server sent [key] a new picture over a saved one: the other size is forgotten, and its file is to be deleted by the caller, so both
+         *  sizes show the same picture (owner, 20 Dec, 3g4: one song, two albums' covers). Returns the other size's key. */
+        fun newPicture(index: CoverIndex, key: String): String = otherSize(key).also { index.forgetFile(it) }
     }
 }

@@ -221,7 +221,7 @@
     Object.assign(el.style, { transition: "none", scale: "1", translate: "0 0", opacity: "1" });
     return el;
   };
-  const barUntuck = me => { const el = me.tucked; if (el) for (const k of ["transition", "scale", "translate", "opacity"]) el.style.removeProperty(k); };
+  const barUntuck = me => { const el = me.tucked; if (el) for (const k of ["transition", "transform-origin", "scale", "translate", "opacity"]) el.style.removeProperty(k); };
   const pullClear = () => {
     const { np } = pull; barUntuck(pull); pull = null;
     np.dataset.pulled = "1";   // it is open already: its opening must not play again as the pull lets go (a press then went to the page behind, 17 Dec)
@@ -285,7 +285,9 @@
   const dragPlace = (dx, dy) => {
     const { ghost, bar, way } = drag, p = drag.p = Math.max(0, Math.min(1, dy / way));
     ghost.style.transform = `translate(${dx}px, ${dy}px) scale(${1 + p * .25})`;
-    Object.assign(bar.style, { transition: "none", scale: String(.1 + p * .75), translate: `0 ${48 * (1 - p)}px`, opacity: String(p * .8) });
+    // it grows from straight above its own middle, so it comes down under the finger (its fold into the chip grows from the top right corner, and
+    // from there it came in from one side: owner, 15 Dec, 1k5 "…")
+    Object.assign(bar.style, { transition: "none", transformOrigin: "50% -900%", scale: String(.1 + p * .75), translate: `0 ${48 * (1 - p)}px`, opacity: String(p * .8) });
   };
   const dragEnd = () => {
     const me = drag; drag = null; if (!me?.live) return;

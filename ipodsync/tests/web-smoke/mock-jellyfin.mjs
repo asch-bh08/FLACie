@@ -1,5 +1,6 @@
 // A tiny stand-in for Jellyfin, just enough for FLACie Web to sign in and show a library. Account: tester / pw (an administrator).
 import http from 'node:http';
+import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -159,9 +160,34 @@ const readBody = (req) =>
     req.on('end', () => resolve(b));
   });
 
+// Jams (Jellyfin's SyncPlay), only once GET /__jam?on=1 has been asked (3d-sweep-h.spec.ts, S14): the socket Jellyfin tells a group's news on, and the
+// few SyncPlay calls a Jam makes (New, Join, Leave, List). Off, the socket is refused as before, so no other spec sees a connected socket.
+let jamOn = false, jamN = 0;
+const jamSocks = new Map(), jamGroups = new Map();   // token -> sockets; group id -> { id, name, people: [{ token, name }] }
+const wsFrame = (text) => { const p = Buffer.from(text); const h = p.length < 126 ? Buffer.from([0x81, p.length]) : Buffer.from([0x81, 126, p.length >> 8, p.length & 255]); return Buffer.concat([h, p]); };
+const jamTell = (token, data) => { for (const s of jamSocks.get(token) ?? []) try { s.write(wsFrame(JSON.stringify({ MessageType: 'SyncPlayGroupUpdate', Data: data }))); } catch { } };
+const jamToken = (req) => /Token="([^"]+)"/.exec(req.headers.authorization || '')?.[1] ?? req.headers['x-emby-token'] ?? 'mock-token';
+const jamName = (token) => token === 'mock-token-listener' ? 'listener' : 'tester';
+const jamLeave = (token) => { for (const g of jamGroups.values()) if (g.people.some((x) => x.token === token)) {
+  g.people = g.people.filter((x) => x.token !== token); jamTell(token, { GroupId: g.id, Type: 'GroupLeft', Data: g.id });
+  for (const o of g.people) jamTell(o.token, { GroupId: g.id, Type: 'UserLeft', Data: jamName(token) });
+  if (!g.people.length) jamGroups.delete(g.id); } };
+const jamJoined = (g, token) => jamTell(token, { GroupId: g.id, Type: 'GroupJoined', Data: { GroupId: g.id, GroupName: g.name, Participants: g.people.map((x) => x.name), State: 'Idle' } });
+
 http
   .createServer(async (req, res) => {
     const u = new URL(req.url, 'http://x');
+    if (u.pathname === '/__jam') { if (u.searchParams.has('on')) jamOn = u.searchParams.get('on') === '1'; return json(res, 200, { on: jamOn, sockets: Object.fromEntries([...jamSocks].map(([k, v]) => [jamName(k), v.size])), groups: [...jamGroups.values()].map((g) => ({ name: g.name, people: g.people.map((x) => x.name) })) }); }
+    if (jamOn && u.pathname.startsWith('/SyncPlay/')) {
+      const token = jamToken(req), what = u.pathname.slice(10);
+      if (what === 'List') return json(res, 200, [...jamGroups.values()].map((g) => ({ GroupId: g.id, GroupName: g.name, Participants: g.people.map((x) => x.name), State: 'Idle' })));
+      const b = req.method === 'POST' ? await readBody(req).then((t) => { try { return JSON.parse(t || '{}'); } catch { return {}; } }) : {};
+      if (what === 'New') { jamLeave(token); const g = { id: 'jam-' + (++jamN), name: b.GroupName || 'Jam', people: [{ token, name: jamName(token) }] }; jamGroups.set(g.id, g); jamJoined(g, token); }
+      // (as Jellyfin does, the news comes on the socket a moment after the call is answered)
+      else if (what === 'Join') { const g = jamGroups.get(b.GroupId); if (g) { jamLeave(token); for (const o of g.people) jamTell(o.token, { GroupId: g.id, Type: 'UserJoined', Data: jamName(token) }); g.people.push({ token, name: jamName(token) }); setTimeout(() => jamJoined(g, token), 700); } }
+      else if (what === 'Leave') jamLeave(token);
+      res.writeHead(204); return res.end();
+    }
     const asListener = (req.headers.authorization || '').includes('Token="mock-token-listener"');
     // the listener (u2) and "dropped" (u3) see the same library: their user paths are answered as the tester's
     const p = u.pathname.replace(/^\/Users\/u[23](?=\/|$)/, '/Users/u1'), q = u.searchParams, m = req.method;
@@ -399,5 +425,13 @@ http
     await readBody(req);
     return json(res, 204);
   })
-  .on('upgrade', (req, sock) => sock.destroy())
+  .on('upgrade', (req, sock) => {
+    if (!jamOn || !/^\/socket/i.test(req.url)) return sock.destroy();
+    const token = new URL(req.url, 'http://x').searchParams.get('ApiKey') || new URL(req.url, 'http://x').searchParams.get('api_key') || 'mock-token';
+    const accept = crypto.createHash('sha1').update((req.headers['sec-websocket-key'] || '') + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+    sock.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+    if (!jamSocks.has(token)) jamSocks.set(token, new Set()); jamSocks.get(token).add(sock);
+    const gone = () => jamSocks.get(token)?.delete(sock);
+    sock.on('data', () => { /* the client's keep-alives are not answered */ }); sock.on('close', gone); sock.on('error', gone);
+  })
   .listen(PORT, '127.0.0.1', () => console.log(`mock jellyfin on ${PORT}`));

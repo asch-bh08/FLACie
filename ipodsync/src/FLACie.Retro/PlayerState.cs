@@ -319,7 +319,9 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     }
 
     /// <summary>After a reload: puts the last queue back, paused at the second it was left, once the library has loaded.</summary>
-    public async Task RestoreAsync(UserSession s)
+    /// <param name="also">finds what the library does not have, such as a live radio station (the station over whose adverts one of your songs
+    /// played is what comes back, owner 17 Dec, 2a8; without it the station was dropped from the list and that song came back instead)</param>
+    public async Task RestoreAsync(UserSession s, Func<string, Track?>? also = null)
     {
         if (stashKey is null || Current is not null) return;
         string? json;
@@ -334,7 +336,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         {
             using var doc = System.Text.Json.JsonDocument.Parse(json);
             var r = doc.RootElement;
-            var tracks = r.GetProperty("q").EnumerateArray().Select(e => s.FindByPath(e.GetString() ?? "")).OfType<Track>().ToList();
+            var tracks = r.GetProperty("q").EnumerateArray().Select(e => e.GetString() ?? "").Select(p => s.FindByPath(p) ?? also?.Invoke(p)).OfType<Track>().ToList();
             if (tracks.Count == 0) return;
             Shuffle = r.TryGetProperty("s", out var sh) && sh.GetBoolean(); Repeat = r.TryGetProperty("r", out var rp) ? rp.GetInt32() : 0;
             // the list was saved in play order: it is played as it stands, not shuffled again

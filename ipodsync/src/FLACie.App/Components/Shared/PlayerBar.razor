@@ -483,7 +483,7 @@
             Player.SetStashKey(Session.Jellyfin?.UserId ?? Session.Nas?.User ?? "guest");
             // "Player as a cover" (the More panel), kept in this browser
             try { if (await PageJs.InvokeAsync<string?>("flacie.unstash", "flacie.dock") == "1") Player.SetBarCoverOnly(true); } catch (Exception) { }
-            _ = Player.RestoreAsync(Session);
+            _ = Player.RestoreAsync(Session, LiveStationAt);
             _ = RegisterClient();
             try { pipOk = await PageJs.InvokeAsync<bool>("flacie.pipSupported"); StateHasChanged(); } catch (Exception) { }
             barRef = DotNetObjectReference.Create(this); try { await PageJs.InvokeVoidAsync("flacie.setBarRef", barRef); await PageJs.InvokeVoidAsync("flacie.rowSwipe", barRef); } catch (Exception) { }
@@ -494,6 +494,17 @@
             swipeOn = true;
             try { await PageJs.InvokeVoidAsync("flacie.barSwipe", barRef); } catch (Exception) { }
         }
+    }
+    // a live station in the queue kept in this browser: it is not in the library, so it is looked up among the stations the directory gave, this
+    // account saved or played, and comes back as the station (owner, 17 Dec, 2a8: left during one of your songs over its adverts, Carry on is the station)
+    Track? LiveStationAt(string path)
+    {
+        if (!path.StartsWith(LiveRadio.Prefix, StringComparison.Ordinal) || AppHost.Radio is not { } radio) return null;
+        var id = Uri.UnescapeDataString(path[LiveRadio.Prefix.Length..]);
+        var st = radio.Known(id) ?? radio.SavedFor(Session).FirstOrDefault(x => x.Id == id) ?? radio.FrequentFor(Session, 200).FirstOrDefault(x => x.Id == id);
+        if (st is null) return null;
+        var t = LiveRadio.AsTrack(st); Session.Extra[t.Path] = t;
+        return t;
     }
     readonly SeekHold hold = new();
     Task OnSeek(ChangeEventArgs e) { if (!SeekHold.Parse(e.Value, out var s)) return Task.CompletedTask; hold.Changed(s); return Player.Seek(s); }

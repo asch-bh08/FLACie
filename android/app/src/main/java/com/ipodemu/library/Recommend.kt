@@ -153,14 +153,26 @@ object HomeShelves {
     fun isNew(t: Track) = t.path.startsWith(NEW)
     private fun placeholder(p: RecPick) = Track(NEW + p.matchKey, p.title, p.artist, p.album, p.artist, "", 0, 0, p.durationMs, 0, true, null, 0, 0, TrackSource.CLOUD)
 
+    /**
+     * Listen again (the web's HomeBuilder.ListenAgain): every song played, from the recent starts ([recent], each with when it started) and the play
+     * log (every finished play, skips too), the last played first, each song once. [byKey] finds a log entry's song by its match key.
+     */
+    internal fun listenAgain(recent: List<Pair<Track, Long>>, log: List<PlayRecord>, byKey: (String) -> Track?): List<Track> {
+        val plays = recent.map { it.second to it.first } + log.mapNotNull { r -> byKey(r.key)?.let { r.at to it } }
+        val seen = HashSet<String>()
+        return plays.sortedByDescending { it.first }.map { it.second }.filter { seen.add(it.matchKey) }
+    }
+
     fun build(lib: Library, ud: UserData, nowMs: Long = System.currentTimeMillis(), jf: List<JfPlay> = emptyList(), hits: Set<String> = emptySet()): List<HomeShelf> {
         val songs = lib.songs().filter { it.isMusic }
         if (songs.isEmpty()) return emptyList()
         val by = lib.byPath()
         val out = ArrayList<HomeShelf>()
         val s = slot(nowMs); val day = slot(nowMs, 24)
-        val listen = ArrayList<Track>(); val listenKeys = HashSet<String>()
-        for (p in ud.recents) { val t = by[p] ?: lib.resolve(p, ud.meta[p]) ?: continue; if (listenKeys.add(t.matchKey)) listen.add(t); if (listen.size >= 16) break }
+        val byKey = HashMap<String, Track>(); songs.forEach { byKey.putIfAbsent(it.matchKey, it) }
+        // Listen again: every song played, not the last 16 (owner, 20 Dec, 3e3: "…"), as the web's
+        val started = ud.recents.mapNotNull { p -> (by[p] ?: lib.resolve(p, ud.meta[p]))?.let { it to (ud.recentAt[p] ?: 0L) } }
+        val listen = listenAgain(started, synchronized(ud.playLog) { ud.playLog.toList() }) { byKey[it] }
         val plays = HashMap<String, Int>()
         ud.plays.forEach { (p, n) -> by[p]?.let { plays.merge(it.matchKey, n, Int::plus) } }
         val favKeys = ud.favorites.mapNotNull { by[it]?.matchKey }.toHashSet()
@@ -172,7 +184,6 @@ object HomeShelves {
         fun taste(t: Track): Int { val k = t.matchKey; return (plays[k] ?: 0) * 2 + (jfWeight[k] ?: 0.0).toInt() + (if (k in favKeys) 3 else 0) + (if (k in listKeys) 1 else 0) }
 
         // Frequently played leads Home; Listen again (every song played, as before) sits lower, after Quick picks and the Daily Mix
-        val byKey = HashMap<String, Track>(); songs.forEach { byKey.putIfAbsent(it.matchKey, it) }
         val frequent = PlayCounts.rank(synchronized(ud.playLog) { ud.playLog.toList() }, nowMs).mapNotNull { byKey[it] }.take(20)
         if (frequent.isNotEmpty()) out.add(HomeShelf("frequently-played", "Frequently played", "Songs you keep coming back to", frequent))
         val again = listen.take(8).map { it.matchKey }.toHashSet()

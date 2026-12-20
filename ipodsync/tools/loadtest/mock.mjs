@@ -13,6 +13,8 @@
 //   --played n     the account has played the first n songs (Filters=IsPlayed answers them with play counts, last played 3 days ago), so the
 //                  app's Quick picks have a history to work from and Home shows its dial (dial-android.mjs); default 0, none played
 //   --long 1       every 4th song has a long title, artist and album (featured artists, remaster notes), for the no-"…" checks (nocut-android.mjs)
+//   --untagged 1   three songs by "Untagged Lab" with no tags, as the web's mock has (3b6): "Quiet Copy" twice (an untagged file, then a tagged copy on
+//                  Quiet Album, 2011, Ambient, track 4) and "Lone Tagless" with no other copy (info-copy-android.mjs); default 0, so other counts stay
 // The same switches can be changed while it runs:  GET /__config?latency=300&jitter=100&flaky=0.1&ratelimit=40
 // Account: tester / pw (administrator), token "mock-token". Library: user id "u1", 10,000 audio items by default.
 //   GET /__stats   requests by kind, per-second peak, in flight now and peak, image variants, streams opened/aborted, since the last /__reset
@@ -67,6 +69,18 @@ if (Number(arg('nopic', 1)) !== 0) for (let j = 0; j < 3; j++) {
     RunTimeTicks: 150 * 10_000_000, ProductionYear: 1992, Path: `/music/The Prodigy/Experience/0${j + 1} ${['Out of Space', 'Charly', 'Fire'][j]}.flac`, Genres: ['Electronic'],
     DateCreated: new Date(base + i * 60_000).toISOString(), DateLastSaved: new Date(base + i * 60_000).toISOString(), ImageTags: {}, MediaType: 'Audio', Type: 'Audio', _kind: k, _nopic: true });
 }
+// songs with no tags (3b6, owner 19 Dec: "…"): files Jellyfin knows only by name, as a download or a lossless swap
+// can be. "Quiet Copy" is in the library twice, the untagged file first, then a fully tagged copy; "Lone Tagless" has no other copy. The web's mock has the same.
+if (Number(arg('untagged', 0)) !== 0) {
+  const bare = (j, name, extra) => ({ Id: hex(N + 100 + j), Name: name, Artists: ['Untagged Lab'], RunTimeTicks: 180 * 10_000_000, Path: `/music/Untagged Lab/${name}.flac`,
+    DateCreated: new Date(Date.UTC(2019, 0, 1)).toISOString(), DateLastSaved: new Date(Date.UTC(2019, 0, 1)).toISOString(), ImageTags: { Primary: 'x' }, MediaType: 'Audio', Type: 'Audio', _kind: kinds[0], ...extra });
+  songs.push(
+    bare(0, 'Quiet Copy', {}),
+    bare(1, 'Quiet Copy', { AlbumArtist: 'Untagged Lab', Album: 'Quiet Album', AlbumId: hex(2_000_100), IndexNumber: 4, ParentIndexNumber: 1, ProductionYear: 2011, Genres: ['Ambient'],
+      Path: '/music/Untagged Lab/Quiet Album/04 Quiet Copy.flac' }),
+    bare(2, 'Lone Tagless', {}),
+  );
+}
 const noPic = new Set(songs.filter((x) => x._nopic).flatMap((x) => [x.Id, x.AlbumId]));
 const sources = (x) => ({ ...strip(x), MediaSources: [{ Container: x._kind[1], Path: x.Path, Size: 20_000_000, Bitrate: x._kind[4], RunTimeTicks: x.RunTimeTicks,
   MediaStreams: [{ Type: 'Audio', Codec: x._kind[0], Channels: 2, BitRate: x._kind[4], SampleRate: x._kind[3], ...(x._kind[2] ? { BitDepth: x._kind[2] } : {}) }] }] });
@@ -97,7 +111,7 @@ let prefs = { Id: 'ipodplayer', Client: 'ipodplayer', CustomPrefs: {} };
 
 // ---- stats ----
 const newStats = () => ({ total: 0, byKind: {}, inFlight: 0, peakInFlight: 0, peakPerSecond: 0, throttled: 0, failed: 0, since: Date.now(), imageVariants: {}, imageUrls: 0, imageRepeats: 0, notModified: 0,
-  streamsOpened: 0, streamsAborted: 0, streamsCompleted: 0, itemsPages: 0, itemsDeltas: 0, itemsWithStreams: 0, latencyMsSum: 0, latencyN: 0, maxLatencyMs: 0 });
+  streamsOpened: 0, streamsAborted: 0, streamsCompleted: 0, itemsPages: 0, itemsDeltas: 0, itemsWithStreams: 0, latencyMsSum: 0, latencyN: 0, maxLatencyMs: 0, streamOrder: [] });
 const stats = newStats();
 const imageSeen = new Map();   // url -> times asked
 const perSec = new Map();
@@ -256,6 +270,8 @@ http.createServer(async (req, res) => {
     const r = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
     const from = r && r[1] !== '' ? +r[1] : 0, to = r && r[2] !== '' ? Math.min(+r[2], wav.length - 1) : wav.length - 1;
     stats.streamsOpened++;
+    // the songs asked for, in order, since the last /__reset: the first is the one tapped, later ones the player reading ahead (info-copy-android.mjs)
+    { const sid = p.split('/')[2]; if (!stats.streamOrder.includes(sid) && stats.streamOrder.length < 50) stats.streamOrder.push(sid); }
     if (cfg.first > 0) await sleep(cfg.first);
     if (res.destroyed) return;
     res.writeHead(r ? 206 : 200, { 'content-type': arg('audio', '') && !audioFor ? 'audio/flac' : 'audio/wav', 'accept-ranges': 'bytes', 'content-length': to - from + 1, ...(r ? { 'content-range': `bytes ${from}-${to}/${wav.length}` } : {}) });

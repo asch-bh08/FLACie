@@ -105,7 +105,8 @@ async function look(cfg, name) {
   const tabs = u.filter((n) => ['home', 'search', 'library', 'settings'].includes(label(n).toLowerCase()) && n.cy > H * 0.75);
   const footTop = Math.min(mini ? mini.y1 : H, tabs.length ? Math.min(...tabs.map((t) => t.y1)) : H);
   // a node cut by the edge of its list (a row half scrolled out) is as small as the cut: not a small button
-  const cutByList = (n) => lists.some((l) => l !== n && n.x1 >= l.x1 - 1 && n.x2 <= l.x2 + 1 && (Math.abs(n.y1 - l.y1) <= 2 || Math.abs(n.y2 - l.y2) <= 2));
+  // (or by the mini player's top, where a list ends)
+  const cutByList = (n) => lists.some((l) => l !== n && n.x1 >= l.x1 - 1 && n.x2 <= l.x2 + 1 && (Math.abs(n.y1 - l.y1) <= 2 || Math.abs(n.y2 - l.y2) <= 2)) || Math.abs(n.y2 - footTop) <= 3;
   for (const n of u) {
     if (n.w <= 0 || n.h <= 0) continue;
     const what = words(n);

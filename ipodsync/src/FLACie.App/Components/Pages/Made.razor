@@ -24,7 +24,8 @@ else
     <header class="detail-head" @ref="headEl">
         <Cover ArtKey="@m.ArtKey" Class="detail-cover" />
         <div class="detail-text">
-            <p class="eyebrow k-label">@(web is null ? "Made for you" : "Playlist · " + From(web.Source))</p>
+            <p class="eyebrow k-label">@(web is not null ? "Playlist · " + From(web.Source) : m.Id.StartsWith("foryou:") ? "Mix" : "Made for you")</p>
+            @if (m.Id.StartsWith("foryou:") && m.Subtitle.Length > 0) { <p class="detail-artist made-sub">@m.Subtitle</p> }
             <h1 class="k-title">@Title(m.Name)</h1>
             <p class="detail-facts">@Facts(songs)</p>
             @if (web is not null && web.Tracks.Count > songs.Count)
@@ -64,6 +65,9 @@ else
     {
         if (Lib.Songs.Count == 0) return null;
         var id = Uri.UnescapeDataString(Id);
+        // a For You mix from Home (3d3): today's, from this person's listening, as the phone's mix page
+        if (id.StartsWith("foryou:")) return ForYouMixes.Find(Session, Lib, id["foryou:".Length..], DateTime.UtcNow) is { } fy
+            ? new MadePlaylist(id, fy.Title, fy.Subtitle, fy.ArtKey, fy.Tracks.Select(t => t.Path).ToList()) : null;
         if (!id.StartsWith("web:")) return MadePlaylists.Find(MadePlaylists.Cached(Session, () => AppHost.ListenLog(Session), DateTime.UtcNow), id);
         // F23: a list from outside: the songs the library has, in the list's order
         if (web is null && id.Split(':', 3) is [_, var source, var lid]) web = AppHost.WebPlaylists?.Find(source, lid);

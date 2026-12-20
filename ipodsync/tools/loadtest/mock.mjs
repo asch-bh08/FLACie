@@ -120,6 +120,20 @@ let lyricsOn = false;
 const frame = (text) => { const p = Buffer.from(text); const h = p.length < 126 ? Buffer.from([0x81, p.length]) : Buffer.from([0x81, 126, p.length >> 8, p.length & 255]); return Buffer.concat([h, p]); };
 const push = (type, data = {}) => { for (const s of sockets) try { s.write(frame(JSON.stringify({ MessageType: type, Data: data }))); } catch { } };
 
+// Jams (Jellyfin's SyncPlay), only once GET /__jam?on=1 has been asked (sweep-jam-android.mjs, the sweep's S14), as the web specs' mock-jellyfin.mjs:
+// a group's news told on the socket of each person in it (sockets known by their ApiKey), and the few SyncPlay calls a Jam makes (New, Join, Leave,
+// List). Off, nothing changes for the other drivers.
+let jamOn = false, jamN = 0;
+const jamSocks = new Map(), jamGroups = new Map();   // token -> sockets; group id -> { id, name, people: [{ token, name }] }
+const jamTell = (token, data) => { for (const s of jamSocks.get(token) ?? []) try { s.write(frame(JSON.stringify({ MessageType: 'SyncPlayGroupUpdate', Data: data }))); } catch { } };
+const jamToken = (req) => /Token="([^"]+)"/.exec(req.headers.authorization || '')?.[1] ?? req.headers['x-emby-token'] ?? 'mock-token';
+const jamName = (token) => token === 'mock-token-dad' ? 'Dad' : 'tester';
+const jamLeave = (token) => { for (const g of jamGroups.values()) if (g.people.some((x) => x.token === token)) {
+  g.people = g.people.filter((x) => x.token !== token); jamTell(token, { GroupId: g.id, Type: 'GroupLeft', Data: g.id });
+  for (const o of g.people) jamTell(o.token, { GroupId: g.id, Type: 'UserLeft', Data: jamName(token) });
+  if (!g.people.length) jamGroups.delete(g.id); } };
+const jamJoined = (g, token) => jamTell(token, { GroupId: g.id, Type: 'GroupJoined', Data: { GroupId: g.id, GroupName: g.name, Participants: g.people.map((x) => x.name), State: 'Idle' } });
+
 const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(body === undefined ? '' : JSON.stringify(body)); };
 const readBody = (req) => new Promise((r) => { let b = ''; req.on('data', (c) => (b += c)); req.on('end', () => r(b)); });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -131,6 +145,17 @@ http.createServer(async (req, res) => {
   if (p === '/__stats') return json(res, 200, { ...stats, config: cfg, seconds: (Date.now() - stats.since) / 1000, sockets: sockets.size, libraryCount: songs.length,
     avgLatencyMs: stats.latencyN ? Math.round(stats.latencyMsSum / stats.latencyN) : 0 });
   if (p === '/__playlists') return json(res, 200, [...jfLists.values()]);
+  if (p === '/__jam') { if (q.has('on')) jamOn = q.get('on') === '1'; return json(res, 200, { on: jamOn, sockets: Object.fromEntries([...jamSocks].map(([k, v]) => [jamName(k), v.size])), groups: [...jamGroups.values()].map((g) => ({ id: g.id, name: g.name, people: g.people.map((x) => x.name) })) }); }
+  if (jamOn && p.startsWith('/SyncPlay/')) {
+    const token = jamToken(req), what = p.slice(10);
+    if (what === 'List') return json(res, 200, [...jamGroups.values()].map((g) => ({ GroupId: g.id, GroupName: g.name, Participants: g.people.map((x) => x.name), State: 'Idle' })));
+    const b = m === 'POST' ? await readBody(req).then((t) => { try { return JSON.parse(t || '{}'); } catch { return {}; } }) : {};
+    if (what === 'New') { jamLeave(token); const g = { id: 'jam-' + (++jamN), name: b.GroupName || 'Jam', people: [{ token, name: jamName(token) }] }; jamGroups.set(g.id, g); setTimeout(() => jamJoined(g, token), 300); }
+    // (as Jellyfin does, the news comes on the socket a moment after the call is answered)
+    else if (what === 'Join') { const g = jamGroups.get(b.GroupId); if (g) { jamLeave(token); for (const o of g.people) jamTell(o.token, { GroupId: g.id, Type: 'UserJoined', Data: jamName(token) }); g.people.push({ token, name: jamName(token) }); setTimeout(() => jamJoined(g, token), 700); } }
+    else if (what === 'Leave') jamLeave(token);
+    res.writeHead(204); return res.end();
+  }
   if (p === '/__listdeletes') return json(res, 200, listDeletes);   // what the phone made in Jellyfin: names, Make public, the people (2d1)
   // a playlist Dad made and shared with the tester (1y5 gap): the phone plays it and never changes or deletes it on the server; every write to it is counted
   // ?public=1: one Dad made public for everyone, shared with nobody by name (3d2: it sits with the tester's own playlists); ?n= and ?from= pick its songs
@@ -262,6 +287,8 @@ http.createServer(async (req, res) => {
   const accept = crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
   sock.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
   sockets.add(sock); note('socket');
+  { const t = new URL(req.url, 'http://x').searchParams; const token = t.get('ApiKey') || t.get('api_key') || 'mock-token';
+    if (!jamSocks.has(token)) jamSocks.set(token, new Set()); jamSocks.get(token).add(sock); const gone = () => jamSocks.get(token)?.delete(sock); sock.on('close', gone); sock.on('error', gone); }
   sock.on('data', () => { /* client frames (pings, keep-alives) are ignored */ });
   sock.on('close', () => sockets.delete(sock)); sock.on('error', () => sockets.delete(sock));
 }).listen(PORT, HOST, () => console.log(`mock jellyfin on ${HOST}:${PORT} (${N} items; config ${JSON.stringify(cfg)})`));

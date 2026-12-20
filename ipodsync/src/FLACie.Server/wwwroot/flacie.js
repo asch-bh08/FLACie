@@ -2899,6 +2899,19 @@ document.addEventListener("click", (e) => {
   B._flacieRetroWrap = true;
 })();
 
+// The cover's double tap (3c1): the -10 s / +10 s tag shows at once, drawn here in the browser; the skip itself is the page's (owner, 20 Dec 3e1:
+// "…"). Left half goes back, right half goes on, the same split as the page uses.
+document.addEventListener("click", (e) => {
+  const el = e.target.closest && e.target.closest(".ls-cover");
+  if (!el || e.detail < 2) return;
+  const r = el.getBoundingClientRect(), back = e.clientX - r.left < r.width / 2;
+  el.querySelectorAll(".ls-skipflash").forEach((x) => x.remove());
+  const tag = document.createElement("span");
+  tag.className = "ls-skipflash " + (back ? "back" : "on"); tag.setAttribute("aria-hidden", "true");
+  tag.textContent = back ? "◀◀  10 s" : "10 s  ▶▶";
+  el.appendChild(tag); setTimeout(() => tag.remove(), 700);
+}, true);
+
 // Press and hold Now Playing's cover: the song runs at 2x (the pitch kept) until the finger or mouse lets go, then back to the speed it had
 // (owner, 30 Nov). A plain click still plays / pauses; the click that ends a hold is swallowed so it does not pause too. As on the phone.
 (() => {

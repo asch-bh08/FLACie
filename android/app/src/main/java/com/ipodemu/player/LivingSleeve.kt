@@ -1013,7 +1013,8 @@ private fun CoverFrame(
                 SText(if (tapSkip.first < 0) "◀◀  10 s" else "10 s  ▶▶", family = SleeveFonts.mono, size = 14f, weight = FontWeight.SemiBold, color = Color.White)
             }
         }
-        if (fast) Box(Modifier.align(Alignment.TopCenter).padding(top = frameW + 12.dp).background(Color(0xCC000000), RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp)) {
+        // held at 2x: the tag sits in the middle of the cover, like the -10/+10 tag (owner, 20 Dec 3e2)
+        if (fast) Box(Modifier.align(Alignment.Center).background(Color(0xCC000000), RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 6.dp)) {
             SText("2x  ▶▶", family = SleeveFonts.mono, size = 14f, weight = FontWeight.SemiBold, color = Color.White)
         }
     }

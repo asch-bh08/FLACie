@@ -47,7 +47,6 @@
                     <div class="ls-frame" @ref="frameEl" data-mark="@Mark(t)" @onpointerdown="hold.Press" @onpointerup="hold.Release" @onpointercancel="hold.Release"><canvas class="np-frame" @ref="frameCv" aria-hidden="true"></canvas></div>
                     @* a tap plays or pauses; a double tap skips like YouTube: the left half back 10 s, the right half on 10 s (owner, 19 Dec, 3c1: "…") *@
                     <button class="ls-cover" @ref="coverBtn" @onclick="CoverTap" aria-label="@(Player.Playing ? "Pause" : "Play")">
-                        @if (skipFlash != 0) { <span class="ls-skipflash @(skipFlash < 0 ? "back" : "on")" aria-hidden="true">@(skipFlash < 0 ? "◀◀  10 s" : "10 s  ▶▶")</span> }
                         @* keyed on the picture really shown, so a cover chosen on MusicBrainz replaces this one at once *@
                         @if (LiveRadio.IsLive(t))
                         {
@@ -445,21 +444,20 @@
     }
 </div>
 @code {
-    // the cover's double tap (3c1): the first tap waits a moment for a second; a second one skips instead of pausing
-    ElementReference coverBtn; int skipFlash; CancellationTokenSource? tapWait;
+    // the cover's double tap (3c1): the first tap waits a moment for a second; a second one skips instead of pausing. The tag is drawn by
+    // flacie.js at once (3e1); the cover's width is read on the first tap, so the second one skips without another trip to the browser.
+    ElementReference coverBtn; double coverW; CancellationTokenSource? tapWait;
     async Task CoverTap(MouseEventArgs e)
     {
         if (e.Detail >= 2)
         {
             tapWait?.Cancel();
-            double w = 0; try { w = await Js.InvokeAsync<double>("flacie.boxW", coverBtn); } catch (Exception) { }
-            var back = w > 0 && e.OffsetX < w / 2;
-            await Player.SkipByAsync(back ? -10 : 10);
-            skipFlash = back ? -1 : 1; StateHasChanged();
-            await Task.Delay(700); skipFlash = 0; StateHasChanged();
+            if (coverW <= 0) try { coverW = await Js.InvokeAsync<double>("flacie.boxW", coverBtn); } catch (Exception) { }
+            await Player.SkipByAsync(coverW > 0 && e.OffsetX < coverW / 2 ? -10 : 10);
             return;
         }
         tapWait?.Cancel(); var cts = tapWait = new CancellationTokenSource();
+        try { coverW = await Js.InvokeAsync<double>("flacie.boxW", coverBtn); } catch (Exception) { }
         try { await Task.Delay(280, cts.Token); } catch (TaskCanceledException) { return; }
         await Player.Toggle();
     }

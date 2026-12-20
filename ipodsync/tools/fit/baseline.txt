@@ -109,4 +109,4 @@ under-bar | playlist | button.pb-sq "Share" is under the chip
 under-bar | playlist | button.pb-sq "Shuffle" is under the chip
 small-tap | album | button.track-main "Play Lab 1 by Hires Lab"
 small-tap | search | button.track-main "Play Lab 1 by Hires Lab"
-under-bar | playlist | p.eyebrow "PLAYLIST"
+under-bar | playlist | p.eyebrow "PLAYLIST" is under the chip

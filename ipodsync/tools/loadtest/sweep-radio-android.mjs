@@ -137,6 +137,19 @@ async function main() {
   const barTitle = (u, b) => u.filter((x) => x.text && x.y1 >= b.y1 && x.y2 <= b.y2 && x.x1 < b.cx && !/^\d+:\d\d/.test(x.text)).sort((a, c) => a.y1 - c.y1)[0];
   const desc = () => mediaSession().description ?? '';
   const STATION = /LAB DANCE/;
+  // a fresh install's Home starts with the Welcome card and, for the server's admin, the Setting up card: both put away (Got it, Done) first
+  const putAwayCards = async () => {
+    for (let i = 0; i < 8; i++) {
+      const u = await dumpSure();
+      const g = u.find((x) => label(x) === 'Got it' && x.cy < 1900) ?? u.find((x) => label(x) === 'Done' && x.cy < 1900);
+      if (g) { tapNode(g); await sleep(1200); continue; }
+      if (!u.some((x) => /^(Welcome to FLACie|Setting up FLACie|FOR THE SERVER'S ADMIN)$/.test(label(x)))) break;
+      sh('input swipe 540 1600 540 900 400'); await sleep(900);
+    }
+    for (let i = 0; i < 4; i++) { sh('input swipe 540 600 540 1700 300'); await sleep(400); }
+    await sleep(800);
+  };
+  const playing = () => mediaSession().state === 3;
   await sleep(15000);
   // a song first: the bar for a song, to set the radio's bar beside (S13)
   await go('Library'); { const u = dump(); const c = u && find(u, /^Songs$/); if (c) { tapNode(c); await sleep(2500); } }
@@ -145,6 +158,27 @@ async function main() {
   await sleep(2500);
   let songBar = null; { const u = await dumpSure(); const b = barBox(u); if (b) { const t = barTitle(u, b); songBar = { h: b.h, title: t ? t.h : 0, text: t?.text }; } snapAt('s13-song-bar'); }
   log('song bar', JSON.stringify(songBar));
+  // S20 (queue 1g0, 1g1, 1g3, 1f6, 1f8): Home, full width with no boxes: the dial with the song in its middle, then its name, ONE row of buttons
+  // and a short list with Show more (here, with FLACie Web beside it and a song playing, the dial has its quick picks)
+  { await go('Home'); await sleep(2500); await putAwayCards();
+    let v = await dumpSure();
+    const row = (u) => { const p = u.find((x) => /^(Play|Pause)$/.test(label(x)) && x.cy > 300 && x.cy < 1880 && u.some((y) => label(y) === 'Open player' && Math.abs(y.cy - x.cy) < 60));
+      return p ? u.filter((x) => /^(Play|Pause|Open player|Shuffle|Spin|See all|Playing now)$/.test(label(x)) && Math.abs(x.cy - p.cy) < 60) : null; };
+    const dial = v.some((x) => /^QUICK PICKS/i.test(label(x)) || /^Quick picks$/.test(label(x)));
+    for (let i = 0; i < 4 && !(row(v) && row(v)[0].cy < 900); i++) { sh('input swipe 540 1500 540 1000 500'); await sleep(1200); v = await dumpSure(); }
+    snapAt('s20-home-pick');
+    const btns = row(v) ?? [];
+    log('S20 Home:', v.map(label).filter(Boolean).slice(0, 40).join(' | '));
+    check('S20: Home has the dial', dial);
+    check('S20: under it, the song\'s name and ONE row of buttons', btns.length >= 2 && new Set(btns.map((b) => Math.round(b.cy / 40))).size === 1 && v.some((x) => /^Playing now$/i.test(label(x)) || /^PLAYING NOW$/.test(label(x))),
+      btns.map((b) => `${label(b)}@${b.cx},${b.cy}`).join(' | '));
+    const by = btns[0]?.cy ?? 0;
+    const rows = v.filter((x) => /^Song \d+$/.test(label(x)) && x.cy > by && x.cy < 1880);
+    const more = v.find((x) => /^Show (more|even more|all)$/.test(label(x)) && x.cy > by);
+    check('S20: ...then a short list with Show more', rows.length > 0 && rows.length <= 6 && !!more, `${rows.length} rows, ${more ? label(more) : 'no Show more'}`);
+    const boxes = v.filter((x) => x.cy > by && x.cy < 1880 && x.w > 300 && x.x1 >= 30 && x.x2 <= 1050 && x.h > 600);
+    check('S20: no inset box round the pick (the rows run the page\'s width)', rows.every((r) => r.x1 < 300) && boxes.length === 0, `rows from x ${rows.map((r) => r.x1).join(',')}; boxes ${boxes.length}`);
+  }
   // the station, from Search (as radio-android.mjs)
   await go('Search');
   const sb = await waitUi((n) => n.some((x) => /^Songs, albums/.test(label(x)) || /EditText/.test(x.cls)), 10000, 800);
@@ -163,18 +197,24 @@ async function main() {
     await sleep(2500); snapAt('s11-cover-song');
     sh(`am force-stop ${PKG}`); await sleep(1500); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true }); await sleep(8000);
     await go('Home'); await sleep(2500);
+    await putAwayCards();
     const u = await dumpSure(); snapAt('s11-home-carry-on');
-    const words = u.filter((x) => x.text && x.cy < 1600).map((x) => x.text);
+    const words = u.filter((x) => x.text && x.cy < 1920).map((x) => x.text);   // (Home's carry on is under the dial, just above the player bar)
     const coverTitle = cover.split(',')[0];
     log('Home after the restart:', words.slice(0, 30).join(' | '));
     check('S11: back after leaving during the song over the adverts, Home carries on with the station', words.some((w) => STATION.test(w)) && !words.includes(coverTitle), `cover song ${coverTitle}; ${words.filter((w) => /Paused|Played last|LAB|Song/.test(w)).slice(0, 8).join(' | ')}`);
     // and Play there plays the station
-    const play = u.find((x) => label(x) === 'Play' && x.cy < 1700 && x.cy > 300); if (play) { tapNode(play); await sleep(4000); }
-    check('S11: ...and its Play plays the station', STATION.test(desc()) || desc().startsWith(B.title + ',') || /^Ad break/.test(desc()), desc().slice(0, 80));
+    // its Play: the one beside Open player, under the station's name (scrolled up into view)
+    sh('input swipe 540 1500 540 900 500'); await sleep(1200);
+    const w = await dumpSure();
+    const play = w.find((x) => label(x) === 'Play' && x.cy < 1900 && x.cy > 300 && w.some((y) => label(y) === 'Open player' && Math.abs(y.cy - x.cy) < 60)); if (play) { tapNode(play); for (let i = 0; i < 40 && !playing(); i++) await sleep(250); await sleep(2500); }
+    check('S11: ...and its Play plays the station', !!play && playing() && (STATION.test(desc()) || desc().startsWith(B.title + ',') || /^Ad break/.test(desc())), `${play ? 'Play tapped' : 'no Play on Home'}; state ${mediaSession().state}; ${desc().slice(0, 80)}`);
+    if (!playing()) { key('KEYCODE_MEDIA_PLAY'); for (let i = 0; i < 40 && !playing(); i++) await sleep(250); }
   }
   // song B named on the station (from a minute in), for the rest
-  for (let i = 0; i < 120 && !(desc().startsWith(B.title + ',') && STATION.test(desc())); i++) await sleep(1000);
-  log('now:', desc());
+  for (let i = 0; i < 120 && !(desc().startsWith(B.title + ',') && STATION.test(desc())); i++) { if (i % 15 === 14 && !playing()) key('KEYCODE_MEDIA_PLAY'); await sleep(1000); }
+  log('now:', desc(), 'state', mediaSession().state);
+  check('the song after the adverts (B) is on air', desc().startsWith(B.title + ','), desc().slice(0, 80));
   await sleep(2500);
   // S13 (queue 1z4): the bar on radio is the bar for a song: the same height, the name on one line, a cover (see the shot)
   { const u = await dumpSure(); const b = barBox(u); snapAt('s13-radio-bar');
@@ -185,7 +225,7 @@ async function main() {
   // S12 (queue 1x5): Now Playing opens on the song on air, its name there from the first look (not the station's, then the song's)
   { const u = await dumpSure(); const b = barBox(u); if (b) tapAt(420, b.cy);
     const seen = []; const tA = Date.now();
-    for (let i = 0; i < 6; i++) { const v = dump() || []; if (isNp(v) || v.some((x) => x.text === B.title && x.cy < 1500)) { const big = v.filter((x) => x.text && x.cy > 200 && x.cy < 1700).sort((a, c) => c.h - a.h)[0]; seen.push({ at: Date.now() - tA, big: big?.text, h: big?.h, song: v.some((x) => x.text === B.title && x.cy < 1600) }); } if (seen.length >= 3) break; await sleep(150); }
+    for (let i = 0; i < 6; i++) { const v = dump() || []; if (isNp(v) || v.some((x) => x.text === B.title && x.cy < 1500)) { const big = v.filter((x) => x.text && x.cy > 200 && x.cy < 1700).sort((a, c) => c.h - a.h)[0]; seen.push({ at: Date.now() - tA, big: big?.text, h: big?.h, song: v.some((x) => x.text === B.title && x.cy < 1800) }); } if (seen.length >= 3) break; await sleep(150); }
     snapAt('s12-radio-np');
     log('S12 Now Playing, first reads:', JSON.stringify(seen));
     check('S12: radio Now Playing opens with the song on air named', seen.length > 0 && seen[0].song, JSON.stringify(seen[0]));
@@ -197,7 +237,8 @@ async function main() {
     if (!add) check('S10: Add to playlist in Now Playing', false, u.map(label).filter(Boolean).slice(0, 30).join(' | '));
     else {
       tapNode(add); await sleep(1500); u = await dumpSure(); snapAt('s10-add-to-playlist');
-      const sheet = u.map(label).filter(Boolean);
+      const head = u.find((x) => label(x) === 'Add to playlist');
+      const sheet = u.filter((x) => !head || x.cy >= head.cy).map(label).filter(Boolean);
       check('S10: on radio, Add to playlist is for the song on air', sheet.includes(B.title) && !sheet.some((w) => STATION.test(w)) && sheet.some((w) => /^New playlist/.test(w)), sheet.slice(0, 14).join(' | '));
       const np = u.find((x) => /^New playlist/.test(label(x)));
       if (np) { tapNode(np); await sleep(1200); typeText('SweepS10'); await sleep(800);

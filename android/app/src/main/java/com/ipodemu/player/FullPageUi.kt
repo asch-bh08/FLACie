@@ -219,7 +219,8 @@ internal fun FullPageScaffold(
                         translationY = m.shift * density.density; scaleX = m.scale; scaleY = m.scale; alpha = m.alpha
                     }
                     // a playlist of many albums: four of their covers, as the web's mosaic
-                    if (mosaic.size == 4) Column(drift) {
+                    // (the four take the flight in from the card as an album's cover does: [coverMod], 3c8)
+                    if (mosaic.size == 4) Column(drift.then(coverMod)) {
                         for (r in 0..1) Row(Modifier.weight(1f)) { for (k in 0..1) ArtImage(mosaic[r * 2 + k], Modifier.weight(1f).fillMaxHeight(), corner = 0.dp) }
                     } else ArtImage(art, drift.then(coverMod), corner = 0.dp, full = true)
                     // the cover fades into the page under the name

@@ -136,6 +136,11 @@ object CoverFly {
     const val MS = 650
     /** A flight nothing lands within this long is dropped (the page has no cover to land on). */
     const val GIVE_UP_MS = 500L
+    /**
+     * How much of a playlist's four-cover collage shows over the flying cover at [p] (3c8): none for the first quarter, all by 85%, so the card's one
+     * cover is plainly what left and the collage is plainly what lands. On the way home ([back]) the other way round.
+     */
+    fun mosaicAlpha(p: Float, back: Boolean): Float { val a = ((p - .25f) / .6f).coerceIn(0f, 1f); return if (back) 1f - a else a }
 }
 
 /**

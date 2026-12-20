@@ -4,7 +4,9 @@
 @inject IDownloads Downloads
 <PageTitle>Playlists · FLACie</PageTitle>
 <Frame Title="Playlists" />
-<div class="page-lede">@if (Session.Playlists.Count > 0) { <p class="sub">@Session.Playlists.Count @(Session.Playlists.Count == 1 ? "playlist" : "playlists")</p> }
+@* yours and the public ones together, those shared with you by name apart (owner, 19-20 Dec, 3d2; see LibraryHome) *@
+@{ var (yours, sharedToYou) = FLACie.Core.PlaylistOwner.Groups(Session.Playlists, Session.SharedPlaylists); }
+<div class="page-lede">@if (yours.Count > 0) { <p class="sub">@yours.Count @(yours.Count == 1 ? "playlist" : "playlists")</p> }
     @* importing a playlist (iTunes, M3U, a text list) lives here now, not in the menu *@
     @if (AppHost.Server) { <a class="btn" href="/import"><Icon Name="download" Size="16" />Import a playlist</a> }</div>
 @* a new playlist: one small line above the playlists (owner, 12 Nov: the cover-sized "new playlist" tile was far too big) *@
@@ -14,25 +16,30 @@
     <button class="btn primary" type="submit" disabled="@string.IsNullOrWhiteSpace(name)">Create</button>
 </form>
 <div class="grid pl-grid" data-help="playlists">
-    @foreach (var p in Session.Playlists)
+    @foreach (var p in yours)
     {
         var art = Session.Resolve(p.Entries.Take(8)).Select(t => t.ArtKey).FirstOrDefault(k => k is not null);
-        <a class="card" href="/playlist/@p.Id"><Cover ArtKey="@(art)" Class="square" /><span class="card-title">@p.Name</span><span class="card-sub">@p.Entries.Count @(p.Entries.Count == 1 ? "song" : "songs")</span></a>
+        <a class="card" href="/playlist/@Uri.EscapeDataString(p.Id)"><Cover ArtKey="@(art)" Class="square" /><span class="card-title">@p.Name</span><span class="card-sub">@p.Entries.Count @(p.Entries.Count == 1 ? "song" : "songs")</span></a>
     }
 </div>
-@* someone else's playlists shared with you, or public (owner, 18 Dec, 2g2: "…"): a group of their own, after yours *@
-@if (Session.SharedPlaylists.Count > 0)
+@* someone else's playlists shared with you by name (owner, 18 Dec, 2g2: "…"): a group of their own, after yours, with a
+   heading and a "Shared" tag on every cover that can't be missed (3d2: "…") *@
+@if (sharedToYou.Count > 0)
 {
-    <h2 class="k-section pl-shared-head" data-help="shared-with-you">Shared with <i>you</i></h2>
+    <div class="lib-section-head pl-shared-head">
+        <h2 class="k-section" data-help="shared-with-you"><Icon Name="artists" Size="18" /> Shared with <i>you</i></h2>
+        <span class="k-tag accent">@sharedToYou.Count @(sharedToYou.Count == 1 ? "playlist" : "playlists")</span>
+    </div>
+    <p class="lib-empty-line">Other people made these and shared them with you. You can play them; only they can change them.</p>
     <div class="grid pl-grid pl-shared">
-        @foreach (var p in Session.SharedPlaylists)
+        @foreach (var p in sharedToYou)
         {
             var art = Session.Resolve(p.Entries.Take(8)).Select(t => t.ArtKey).FirstOrDefault(k => k is not null);
-            <a class="card" href="/playlist/@Uri.EscapeDataString(p.Id)"><Cover ArtKey="@(art)" Class="square" /><span class="card-title">@p.Name</span><span class="card-sub">@p.Entries.Count @(p.Entries.Count == 1 ? "song" : "songs")</span></a>
+            <a class="card" href="/playlist/@Uri.EscapeDataString(p.Id)"><span class="pl-shared-cover"><Cover ArtKey="@(art)" Class="square" /><span class="k-tag pl-shared-tag">Shared</span></span><span class="card-title">@p.Name</span><span class="card-sub">@p.Entries.Count @(p.Entries.Count == 1 ? "song" : "songs")</span></a>
         }
     </div>
 }
-@if (Session.Playlists.Count == 0)
+@if (yours.Count == 0)
 {
     <EmptyState Glyph="playlists" Line="No playlists yet." Sub="Name one in the first tile, choose several songs and add them to a new one, or save what is playing from Up next." />
 }

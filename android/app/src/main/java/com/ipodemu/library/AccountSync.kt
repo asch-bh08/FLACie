@@ -480,6 +480,7 @@ class AccountSync(private val app: App) {
         val streamBase = prefs.jellyfinUrl.ifBlank { base }.trimEnd('/')
         val out = ArrayList<Triple<String, String, List<Pair<String, Pair<String, String>>>>>()
         val theirs = HashSet<String>()
+        val toMe = HashSet<String>()
         for (i in 0 until arr.length()) {
             val pl = arr.getJSONObject(i)
             if (pl.optString("MediaType").let { it.isNotEmpty() && it != "Audio" }) continue
@@ -488,6 +489,8 @@ class AccountSync(private val app: App) {
             val (pc, pt) = http("GET", "$base/Playlists/$id", token, null)
             val (uc, ut) = if (pc in 200..299) http("GET", "$base/Playlists/$id/Users/$uid", token, null) else 0 to ""
             if (!PlaylistMerge.ownedByMe(pc, pt, uc, ut, uid)) theirs += id
+            // a public one sits with yours; only one shared with you by name stays apart (3d2, 19-20 Dec)
+            if (PlaylistMerge.sharedToMe(pc, pt, uid)) toMe += id
             val (ic, it2) = http("GET", "$base/Playlists/$id/Items?userId=$uid", token, null)
             if (ic !in 200..299) continue
             val items = JSONObject(it2).optJSONArray("Items") ?: JSONArray()
@@ -499,7 +502,7 @@ class AccountSync(private val app: App) {
             out += Triple(id, pl.optString("Name").ifBlank { "Playlist" }, tracks)
         }
         val since = prefs.accountSyncedAt
-        kotlinx.coroutines.withContext(Dispatchers.Main) { app.userData.mergeJellyfin(out, since, theirs) }
+        kotlinx.coroutines.withContext(Dispatchers.Main) { app.userData.mergeJellyfin(out, since, theirs, toMe) }
     }
 
     /** The people a playlist is shared with, as Jellyfin takes them: they can play it, not change it. */

@@ -146,10 +146,11 @@ else
     // the last word goes in italics, whatever the name is
     static (string, string) SplitTitle(string n) { n = n.Trim(); var i = n.LastIndexOf(' '); return i < 0 ? ("", n) : (n[..(i + 1)], n[(i + 1)..]); }
     static string Length(IReadOnlyList<Track> ts) { var m = (int)(ts.Sum(t => t.DurationMs) / 60000); return m <= 0 ? "" : m >= 60 ? $"{m / 60} h {m % 60} min" : $"{m} min"; }
-    // the hero takes its colours from the first song's cover, once per cover
+    // the hero takes its colours from the first song's cover, once per cover. A playlist shared with you or public too: it looked only in your own, so
+    // those pages kept the plain colours while an album took its cover's (owner, 19-20 Dec, 3c8: "…")
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        var p = Session?.Playlists.FirstOrDefault(x => x.Id == Id);
+        var p = Session?.Playlists.FirstOrDefault(x => x.Id == Id) ?? Session?.SharedPlaylists.FirstOrDefault(x => x.Id == Id);
         if (p is null) return;
         var k = Session!.Resolve(p.Entries).Select(t => t.ArtKey).FirstOrDefault(x => x is not null);
         var art = k is not null ? "/art/" + Uri.EscapeDataString(CoverOverrides.Map(k)!) : null;

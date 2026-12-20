@@ -129,4 +129,17 @@ class MotionPicksTest {
     @Test fun nothing_waits_with_animations_off() {
         for (c in listOf(Cascade.LIST, Cascade.AFTER_FLIGHT, Cascade.MENU)) for (i in 0..20) assertEquals(0, c.delay(i, motion = false))
     }
+
+    // ---- 3c8 (owner, 19-20 Dec: "…"): a playlist's collage flies
+    // in as an album's cover does, the card's one cover turning into the four as it lands ----
+    @Test fun the_collage_is_hidden_as_the_cover_leaves_and_whole_as_it_lands() {
+        assertEquals(0f, CoverFly.mosaicAlpha(0f, back = false), 1e-3f)
+        assertEquals(0f, CoverFly.mosaicAlpha(.2f, back = false), 1e-3f)
+        assertEquals(1f, CoverFly.mosaicAlpha(.9f, back = false), 1e-3f)
+        assertEquals(1f, CoverFly.mosaicAlpha(1f, back = false), 1e-3f)
+    }
+    @Test fun on_the_way_home_the_four_turn_back_into_one() {
+        assertEquals(1f, CoverFly.mosaicAlpha(0f, back = true), 1e-3f)
+        assertEquals(0f, CoverFly.mosaicAlpha(1f, back = true), 1e-3f)
+    }
 }

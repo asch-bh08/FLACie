@@ -125,7 +125,9 @@
       const main = document.querySelector("main.content") || document.body;
       // (it waited up to 0.7 s for the new page to settle, holding the old one still meanwhile, so the slide seemed not to happen: 19 Dec audit, 3b1)
       await settle(main, 40, 160, 320);
-      if (hero) { const to = [...document.querySelectorAll(".detail-head .cover")].find(visible); if (to) name(to, "m-hero"); }
+      // an album's cover, or a playlist's four-cover square (else its one cover): a playlist opened with no cover flying, unlike an album (owner,
+      // 19-20 Dec, 3c8: "…")
+      if (hero) { const to = [...document.querySelectorAll(".detail-head .cover, .pl-hero > .pl-mosaic, .pl-hero > .pl-cover")].find(visible); if (to) name(to, "m-hero"); }
       choreo();   // the new page's parts start arriving as its picture is taken: the new view is live, so they play in it
     });
   };

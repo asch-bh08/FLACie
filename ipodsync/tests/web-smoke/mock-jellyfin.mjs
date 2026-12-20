@@ -167,11 +167,20 @@ http
     const p = u.pathname.replace(/^\/Users\/u[23](?=\/|$)/, '/Users/u1'), q = u.searchParams, m = req.method;
     // request counter for the load tests: GET /__counts (totals by kind since the last POST /__reset). Not part of Jellyfin; no auth.
     if (p === '/__mock') return json(res, 200, { mock: true });
-    // "Shared with you" (2g2): POST /__theirs puts a playlist someone else (u9) made and shared with the tester into Jellyfin; ?off=1 takes it away
-    if (p === '/__theirs') { theirs = q.get('off') ? null : { Id: 'plDad', Name: "Dad's mix", Ids: ['s1', 's2', 's3'] }; return json(res, 200, { ok: true }); }
-    if (theirs && p === `/Playlists/${theirs.Id}` && m === 'GET') return json(res, 200, { OpenAccess: false, Shares: [{ UserId: 'u1', CanEdit: false }], ItemIds: theirs.Ids });
-    if (theirs && p === `/Playlists/${theirs.Id}/Users/u1` && m === 'GET') return json(res, 200, { UserId: 'u1', CanEdit: false });
-    if (theirs && p === `/Playlists/${theirs.Id}/Items` && m === 'GET') return json(res, 200, { Items: songs.filter((x) => theirs.Ids.includes(x.Id)).map((x) => ({ ...x, Type: 'Audio' })), TotalRecordCount: theirs.Ids.length });
+    // "Shared with you" (2g2): POST /__theirs puts a playlist someone else (u9) made and shared with the tester into Jellyfin; ?off=1 takes them all away.
+    // ?public=1&name=..&ids=s4,s5 adds one u9 made public for everyone, shared with nobody by name (3d2: listed with the tester's own)
+    if (p === '/__theirs') {
+      if (q.get('off')) theirs = null;
+      else {
+        const pub = q.get('public') === '1', one = { Id: pub ? 'plPub' + ((theirs ?? []).length + 1) : 'plDad', Name: q.get('name') || "Dad's mix", Ids: (q.get('ids') || 's1,s2,s3').split(','), Public: pub };
+        theirs = [...(theirs ?? []).filter((x) => x.Id !== one.Id), one];
+      }
+      return json(res, 200, { ok: true });
+    }
+    { const t = (theirs ?? []).find((x) => p === `/Playlists/${x.Id}` || p.startsWith(`/Playlists/${x.Id}/`));
+      if (t && p === `/Playlists/${t.Id}` && m === 'GET') return json(res, 200, { OpenAccess: t.Public, Shares: t.Public ? [] : [{ UserId: 'u1', CanEdit: false }], ItemIds: t.Ids });
+      if (t && p === `/Playlists/${t.Id}/Users/u1` && m === 'GET') return t.Public ? json(res, 404, {}) : json(res, 200, { UserId: 'u1', CanEdit: false });
+      if (t && p === `/Playlists/${t.Id}/Items` && m === 'GET') return json(res, 200, { Items: songs.filter((x) => t.Ids.includes(x.Id)).map((x) => ({ ...x, Type: 'Audio' })), TotalRecordCount: t.Ids.length }); }
     // the radio station directory's stand-in (FLACIE_RADIO_DIRECTORY): radio-browser.info's answer shape, and an endless live stream
     if (p === '/__radio/json/stations/search') {
       const u = new URL(req.url, 'http://x'); const cc = u.searchParams.get('countrycode') || ''; const tag = u.searchParams.get('tag') || ''; const name = (u.searchParams.get('name') || '').toLowerCase();
@@ -357,7 +366,7 @@ http
         return json(res, 200, { Items: played, TotalRecordCount: played.length });
       }
       if (q.get('Filters') === 'IsFavorite') return json(res, 200, { Items: [], TotalRecordCount: 0 });
-      if (q.get('IncludeItemTypes') === 'Playlist') return json(res, 200, { Items: theirs ? [{ Id: theirs.Id, Name: theirs.Name, Type: 'Playlist', MediaType: 'Audio' }] : [], TotalRecordCount: theirs ? 1 : 0 });
+      if (q.get('IncludeItemTypes') === 'Playlist') return json(res, 200, { Items: (theirs ?? []).map((t) => ({ Id: t.Id, Name: t.Name, Type: 'Playlist', MediaType: 'Audio' })), TotalRecordCount: (theirs ?? []).length });
       if (q.get('IncludeItemTypes') === 'Audio') {
         const start = Number(q.get('StartIndex') || 0), limit = Number(q.get('Limit') || 1500);
         // MinDateLastSaved is inclusive, like Jellyfin's

@@ -19,7 +19,9 @@ fun removalIndex(paths: List<String>, index: Int, path: String): Int = if (paths
 class UserPlaylist(val id: String, var name: String, val paths: MutableList<String>, var mtime: Long = System.currentTimeMillis(), var jfId: String? = null,
                    var pub: Boolean = true, var with: List<String> = emptyList(),
                    /** someone else's playlist from Jellyfin (shared with you, or public): played here, never changed or deleted on the server */
-                   var theirs: Boolean = false)
+                   var theirs: Boolean = false,
+                   /** someone else's playlist shared with you by name (not public): listed apart under "Shared with you" with a "Shared" tag (3d2, 19-20 Dec) */
+                   var toMe: Boolean = false)
 
 /** Favourites, hand-made playlists and play history. Persisted as JSON; [rev] lets Compose observe changes. */
 class UserData(dir: File) {
@@ -301,8 +303,8 @@ class UserData(dir: File) {
     /** The account's own Jellyfin playlists (see AccountSync.pullJellyfinPlaylists): new ones are added, and ones not edited here
      * since the last sync take the server's name and tracks; ones deleted on the server go, unless edited here since. */
     /** A playlist deleted here whose Jellyfin copy is still to delete is never brought back by it (owner, 2 Nov: the TEST-* playlists kept returning). */
-    fun mergeJellyfin(server: List<ServerList>, syncedAt: Long, theirs: Set<String> = emptySet()) {
-        PlaylistMerge.fromJellyfin(playlists, server, syncedAt, deletedPlaylists, synchronized(deletedPlaylistJf) { deletedPlaylistJf.toSet() }, meta, theirs)
+    fun mergeJellyfin(server: List<ServerList>, syncedAt: Long, theirs: Set<String> = emptySet(), toMe: Set<String> = emptySet()) {
+        PlaylistMerge.fromJellyfin(playlists, server, syncedAt, deletedPlaylists, synchronized(deletedPlaylistJf) { deletedPlaylistJf.toSet() }, meta, theirs, toMe)
         changed(sync = false)
     }
     /**
@@ -354,7 +356,7 @@ class UserData(dir: File) {
                     val paths = ArrayList<String>()
                     p.getJSONArray("p").let { pa -> for (j in 0 until pa.length()) paths.add(pa.getString(j)) }
                     playlists.add(UserPlaylist(p.getString("id"), p.getString("n"), paths, p.optLong("m", 0L), p.optString("jf").ifBlank { null },
-                        p.optBoolean("pub", true), p.optJSONArray("with")?.let { w -> List(w.length()) { w.getString(it) } } ?: emptyList(), p.optBoolean("theirs", false)))
+                        p.optBoolean("pub", true), p.optJSONArray("with")?.let { w -> List(w.length()) { w.getString(it) } } ?: emptyList(), p.optBoolean("theirs", false), p.optBoolean("tome", false)))
                 }
             }
         } catch (_: Exception) {}
@@ -382,7 +384,7 @@ class UserData(dir: File) {
                     o.put("dl", JSONArray().also { a -> downloads.toList().forEach { d -> a.put(JSONObject().put("a", d.artist).put("t", d.title).put("al", d.album).put("p", d.path).put("w", d.time).put("s", d.source)) } })
                     o.put("plays", JSONObject().also { p -> plays.toMap().forEach { (k, v) -> p.put(k, v) } })
                     o.put("playlog", JSONArray().also { a -> synchronized(playLog) { playLog.toList() }.forEach { r -> a.put(JSONArray().put(r.key).put(r.heard).put(r.length).put(r.at)) } })
-                    o.put("lists", JSONArray().also { a -> playlists.forEach { a.put(JSONObject().put("id", it.id).put("n", it.name).put("p", JSONArray(it.paths.toList())).put("m", it.mtime).put("jf", it.jfId ?: "").put("pub", it.pub).put("with", JSONArray(it.with)).put("theirs", it.theirs)) } })
+                    o.put("lists", JSONArray().also { a -> playlists.forEach { a.put(JSONObject().put("id", it.id).put("n", it.name).put("p", JSONArray(it.paths.toList())).put("m", it.mtime).put("jf", it.jfId ?: "").put("pub", it.pub).put("with", JSONArray(it.with)).put("theirs", it.theirs).put("tome", it.toMe)) } })
                     o.put("meta", JSONObject().also { m -> meta.toMap().forEach { (k, v) -> m.put(k, JSONArray().put(v.first).put(v.second)) } })
                     o.put("deleted", JSONArray(deletedPlaylists.toList()))
                     o.put("deljf", JSONArray(deletedPlaylistJf.toList()))
@@ -397,8 +399,11 @@ class UserData(dir: File) {
 /** One finished download (see UserData.downloads); [path] is empty for a Lidarr grab, which arrives through Jellyfin later. */
 data class DownloadEntry(val artist: String, val title: String, val album: String, val path: String, val time: Long, val source: String)
 
-/** The Playlists page's two groups (owner, 18 Dec, 2g2: "…"): yours, then "…" (someone else's, shared or public). */
+/**
+ * The Library and Playlists pages' two groups (owner, 18 Dec, 2g2: "…"). Yours: your own, then the public ones, all counted in
+ * "All N" (owner, 19-20 Dec, 3d2: "…"). Shared with you: only those someone shared with you by name, each with a "Shared" tag on its cover.
+ */
 object SharedWithYou {
     class Groups(val mine: List<UserPlaylist>, val shared: List<UserPlaylist>)
-    fun split(all: List<UserPlaylist>): Groups = all.partition { !it.theirs }.let { (m, s) -> Groups(m, s) }
+    fun split(all: List<UserPlaylist>): Groups = all.partition { !(it.theirs && it.toMe) }.let { (m, s) -> Groups(m.sortedBy { it.theirs }, s) }
 }

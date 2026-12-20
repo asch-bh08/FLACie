@@ -283,7 +283,8 @@ fun LibraryHome(nav: PlayerNav) {
                     LibTile("New songs", Glyph.PLUS, if (narrowLib) "${ud.downloads.size} added" else "${ud.downloads.size} recently added") { nav.push(Screen.Detail(DetailKind.DOWNLOADS)) },
                 ))
             }
-            // yours, then "Shared with you" (someone else's, shared or public) as a shelf of its own (owner, 18 Dec, 2g2)
+            // yours (your own and the public ones, all in "All N"), then "Shared with you" (someone shared these with you by name) as a shelf of its own
+            // (owner, 18 Dec, 2g2: "…"; 19-20 Dec, 3d2: "…")
             val groups = com.ipodemu.library.SharedWithYou.split(shownPlaylists(app))
             val lists = groups.mine
             val nLists = lists.size + shownFolderPlaylists(app).size
@@ -299,8 +300,8 @@ fun LibraryHome(nav: PlayerNav) {
             }
             if (lists.isNotEmpty()) item(key = "pl-row") { PlaylistShelf(nav, lists, since) }
             if (groups.shared.isNotEmpty()) {
-                item(key = "sw-head") { Section("Shared with you", Modifier.entranceRise(since, 7).padding(start = 16.dp, top = 16.dp, bottom = 8.dp).semantics { heading() }) }
-                item(key = "sw-row") { PlaylistShelf(nav, groups.shared, since) }
+                item(key = "sw-head") { SharedWithYouHead(groups.shared.size, Modifier.entranceRise(since, 7).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) }
+                item(key = "sw-row") { PlaylistShelf(nav, groups.shared, since, shared = true) }
             }
             item(key = "browse-head") { Section("Browse", Modifier.entranceRise(since, 9).padding(start = 16.dp, top = 16.dp, bottom = 8.dp)) }
             item(key = "browse") {
@@ -406,14 +407,19 @@ fun FramePage(nav: PlayerNav?, title: String, content: @Composable () -> Unit) {
 
 /** A sideways shelf of playlists on Library: the name, then "18 songs", as the web's (1b7: "Library / use the webs"). */
 @Composable
-private fun PlaylistShelf(nav: PlayerNav, lists: List<com.ipodemu.library.UserPlaylist>, since: Long) {
+private fun PlaylistShelf(nav: PlayerNav, lists: List<com.ipodemu.library.UserPlaylist>, since: Long, shared: Boolean = false) {
     val app = LocalApp.current; val lib = app.library
     val by0 = lib.byPath()
     SideRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         items(lists.take(12).size) { i ->
             val pl = lists[i]
-            val ts = remember(pl.id, pl.paths.size) { pl.paths.asSequence().take(6).mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }.toList() }
-            AlbumCard(com.ipodemu.library.Group(pl.name, ts, ts.firstNotNullOfOrNull { it.artKey }), Modifier.width(140.dp).entranceRise(since, 6 + i), sub = songCount(pl.paths.size)) { nav.push(Screen.Detail(DetailKind.USER, pl.id)) }
+            // (the songs the page shows, so the cover flying from here is the one its collage starts from: 3c8)
+            val ts = remember(pl.id, pl.paths.size) { app.userData.visiblePaths(pl.id).asSequence().take(6).mapNotNull { by0[it] ?: lib.resolve(it, app.userData.meta[it]) }.toList() }
+            Box(Modifier.width(140.dp).entranceRise(since, 6 + i)) {
+                AlbumCard(com.ipodemu.library.Group(pl.name, ts, ts.firstNotNullOfOrNull { it.artKey }), Modifier.fillMaxWidth(), sub = songCount(pl.paths.size)) { nav.push(Screen.Detail(DetailKind.USER, pl.id)) }
+                // shared with you by name: the "Shared" tag on the cover's corner (3d2)
+                if (shared) SharedCoverTag(Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 12.dp))
+            }
         }
     }
 }

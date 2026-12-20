@@ -318,7 +318,8 @@ public sealed partial class JellyfinClient(HttpClient http, string deviceId, str
         return res;
     }
 
-    /// <summary>Playlists someone else made and shared with this account, or made public: "Shared with you" (owner, 18 Dec, 2g2). Read only.</summary>
+    /// <summary>Playlists someone else made and shared with this account, or made public (owner, 18 Dec, 2g2). Read only. The public ones are listed with
+    /// your own; only the ones shared with you by name stay under "…" (3d2, 19-20 Dec).</summary>
     public async Task<List<Playlist>> SharedPlaylistsAsync(JellyfinAccount a, CancellationToken ct = default)
     {
         async Task<(int Code, JsonNode? Body)> Get(string url)
@@ -338,7 +339,7 @@ public sealed partial class JellyfinClient(HttpClient http, string deviceId, str
             var (ic, items) = await Get($"{a.Server}/Playlists/{id}/Items?userId={a.UserId}");
             if (ic is < 200 or > 299) continue;
             var ids = (items?["Items"]?.AsArray() ?? []).Where(i => i?["Type"]?.GetValue<string>() == "Audio").Select(i => i!["Id"]!.GetValue<string>());
-            res.Add(PlaylistOwner.AsShared(a.Server, id, p["Name"]?.GetValue<string>() is { Length: > 0 } n ? n : "Playlist", ids));
+            res.Add(PlaylistOwner.AsShared(a.Server, id, p["Name"]?.GetValue<string>() is { Length: > 0 } n ? n : "Playlist", ids, isPublic: !PlaylistOwner.SharedToMe(pc, pl, a.UserId)));
         }
         return res;
     }

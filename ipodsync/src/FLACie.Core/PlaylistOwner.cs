@@ -19,7 +19,30 @@ public static class PlaylistOwner
         return user?["CanEdit"]?.GetValue<bool>() == true;
     }
 
-    /// <summary>Someone else's playlist as one the pages can show and play: its songs by their Jellyfin ids. Never saved to the account.</summary>
-    public static Playlist AsShared(string server, string jfId, string name, IEnumerable<string> itemIds) =>
-        new("jf:" + jfId, name, 0, jfId, itemIds.Select(i => new PlaylistEntry($"{server.TrimEnd('/')}/Audio/{i}/stream?static=true", "", "")).ToList(), Public: false);
+    /// <summary>
+    /// Someone else's playlist shared with you by name, not open to everyone (owner, 19-20 Dec, 3d2: "…"). A public one (Jellyfin's OpenAccess) is not: it sits with your own playlists.
+    /// </summary>
+    public static bool SharedToMe(int playlistCode, JsonNode? playlist, string me)
+    {
+        if (playlistCode is < 200 or > 299) return false;
+        if (playlist?["OpenAccess"] is JsonValue oa && oa.TryGetValue<bool>(out var open) && open) return false;
+        return playlist?["Shares"] is JsonArray shares && shares.Any(s => Norm(s?["UserId"]?.GetValue<string>()) == Norm(me));
+    }
+
+    /// <summary>
+    /// Someone else's playlist as one the pages can show and play: its songs by their Jellyfin ids. Never saved to the account. [isPublic]: open to
+    /// everyone, so it is listed with your own (3d2); false: shared with you by name, listed apart under "Shared with you".
+    /// </summary>
+    public static Playlist AsShared(string server, string jfId, string name, IEnumerable<string> itemIds, bool isPublic = false) =>
+        new("jf:" + jfId, name, 0, jfId, itemIds.Select(i => new PlaylistEntry($"{server.TrimEnd('/')}/Audio/{i}/stream?static=true", "", "")).ToList(), Public: isPublic);
+
+    /// <summary>
+    /// The Library and Playlists pages' two groups. Yours: your own, then the public ones (owner, 19-20 Dec, 3d2), all counted in "All N". Shared with
+    /// you: only those someone shared with you by name (owner, 18 Dec, 2g2: "…"), each marked "Shared" on its cover.
+    /// </summary>
+    public static (List<Playlist> Yours, List<Playlist> SharedToYou) Groups(IEnumerable<Playlist> own, IEnumerable<Playlist> others)
+    {
+        var o = others.ToList();
+        return (own.Concat(o.Where(p => p.Public)).ToList(), o.Where(p => !p.Public).ToList());
+    }
 }

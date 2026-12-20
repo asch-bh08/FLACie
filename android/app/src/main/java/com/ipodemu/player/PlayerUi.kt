@@ -1088,6 +1088,11 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
     }
     // a few covers from each mood's own songs, for its card
     // (off the main thread: a mood's songs come from the whole library, and doing that on the main thread froze Home once already)
+    // the For You mixes (Daily Mix 1-3, Suggested, On Repeat, Rediscover, Discover, genre and decade mixes: library/Recommend.kt), back on Home as a row
+    // of covers (owner, 19-20 Dec, 3d3: "…"); worked out off the main thread, as they read the whole library
+    val forYou by androidx.compose.runtime.produceState(emptyList<com.ipodemu.library.Mix>(), homeRev, historyRev) {
+        value = kotlinx.coroutines.withContext(Dispatchers.Default) { try { com.ipodemu.library.Recommender.mixes(lib, app.userData) } catch (_: Exception) { emptyList() } }
+    }
     val moodCovers by androidx.compose.runtime.produceState(emptyMap<String, List<String>>(), homeRev, moodList) {
         value = kotlinx.coroutines.withContext(Dispatchers.Default) { moodList.associateWith { m -> com.ipodemu.library.HomeShelves.moodTracks(lib, m).mapNotNull { it.artKey }.distinct().take(3) } }
     }
@@ -1166,6 +1171,25 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
                     val at = homeList.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "infinity" }?.index
                         ?: homeList.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "home-grid" }?.index?.minus(1)
                     if (at != null && at >= 0) scope.launch { homeList.animateScrollToItem(at) }
+                }
+            }
+            // the For You mixes (owner, 19-20 Dec, 3d3: "…"): right after the dial's pick and the picks grid, drawn as the Radio row's
+            // covers (four covers, a MIX label, the name over them) with what each is under it; a tap opens the mix's page, as they used to
+            if (modern && mood == null && forYou.isNotEmpty()) {
+                item(key = "mix-head") { SectionHeader("Mixes for you") }
+                item(key = "mix-row") {
+                    SideRow(Modifier.entranceRise(entrance, 1), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(forYou.size, key = { "mix-" + forYou[it].id }) { i ->
+                            val m = forYou[i]
+                            val covers = remember(m.id, m.tracks.size) { m.tracks.asSequence().mapNotNull { it.artKey }.distinct().take(4).toList().let { if (it.size in 2..3) it.take(1) else it } }
+                            Column(Modifier.lively().width(140.dp).riseIn(delayMs = i * 55, riseDp = 18f).clip(RoundedCornerShape(16.dp))
+                                .semantics(mergeDescendants = true) { contentDescription = m.title + ", " + m.subtitle }
+                                .clickable { nav.push(Screen.Detail(DetailKind.MIX, m.id)) }) {
+                                RadioCover(m.title, Modifier.fillMaxWidth(), covers = covers, label = "MIX")
+                                KitTxt(m.subtitle, KitStyle.SMALL, ipod = 12f, modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp), color = sc.onBgDim, maxLines = 2)
+                            }
+                        }
+                    }
                 }
             }
             // the moods (owner, 12 Nov: "…"): smaller cards in one row that scrolls, each with a fan of covers from its own
@@ -2002,21 +2026,44 @@ private fun NewPlaylistTile() {
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun PlaylistCard(name: String, sub: String, art: String?, modifier: Modifier = Modifier, heart: Boolean = false, onLong: (() -> Unit)? = null,
-                         mark: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
+                         mark: (@Composable () -> Unit)? = null, flight: String? = null, onClick: () -> Unit) {
     val sc = LocalScheme.current
     val src = remember { MutableInteractionSource() }
+    // [flight]: the playlist page's cover key; this card's cover flies up into the page's collage as an album card's does, and home again on Back (3c8)
+    val cover = rememberSpot()
     Column(modifier.pressLift(src).clip(RoundedCornerShape(14.dp)).semantics(mergeDescendants = true) { contentDescription = "$name, $sub" }
-        .combinedClickable(src, androidx.compose.foundation.LocalIndication.current, onClick = onClick, onLongClick = onLong).padding(4.dp)) {
+        .combinedClickable(src, androidx.compose.foundation.LocalIndication.current, onClick = { if (flight != null) CoverFlights.launch(flight, cover); onClick() }, onLongClick = onLong).padding(4.dp)) {
         if (heart) Box(
             Modifier.fillMaxWidth().aspectRatio(1f).coverShadow(12.dp, 8.dp).clip(RoundedCornerShape(12.dp)).background(Brush.linearGradient(listOf(Color(0xFFE5486B), Color(0xFF9E2A4A)))),
             contentAlignment = Alignment.Center,
         ) { GlyphIcon(Glyph.HEART_FILLED, Modifier.fillMaxSize(.34f), Color.White) }
-        else ArtImage(art, Modifier.fillMaxWidth().aspectRatio(1f).coverShadow(12.dp, 8.dp), thumb = true, corner = 12.dp)
+        else ArtImage(art, Modifier.fillMaxWidth().aspectRatio(1f).spot(cover).then(if (flight != null) Modifier.coverFlightEnd(flight, home = true) else Modifier).coverShadow(12.dp, 8.dp), thumb = true, corner = 12.dp)
         KitTxt(name, KitStyle.SMALL, ipod = 14f, modifier = Modifier.padding(top = 8.dp), weight = FontWeight.SemiBold)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             KitTxt(sub, KitStyle.SMALL, ipod = 12f, modifier = Modifier.weight(1f, fill = false), color = sc.onBgDim)
             mark?.invoke()
         }
+    }
+}
+
+/**
+ * The "Shared" tag on the cover of a playlist someone shared with you by name (owner, 19-20 Dec, 3d2: "…"), as the web's .pl-shared-tag: the accent pill on a dark glass so it reads over any cover.
+ */
+@Composable
+fun SharedCoverTag(modifier: Modifier = Modifier) {
+    StatusTag("Shared", StatusTone.ACCENT, modifier.clip(RoundedCornerShape(50)).background(Color(0xB8000000)).semantics { contentDescription = "Shared with you" })
+}
+
+/** The heading over the playlists shared with you by name: the title, how many, and one line saying what they are (3d2), as the web's Library and Playlists pages. */
+@Composable
+fun SharedWithYouHead(count: Int, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) { heading() }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            GlyphIcon(Glyph.ARTIST, Modifier.size(20.dp), LocalScheme.current.accent)
+            Section("Shared with you", Modifier.weight(1f, fill = false))
+            StatusTag(if (count == 1) "1 playlist" else "$count playlists", StatusTone.ACCENT)
+        }
+        Small("Other people made these and shared them with you. You can play them; only they can change them.", maxLines = 3)
     }
 }
 
@@ -2061,14 +2108,19 @@ private fun PlaylistsGrid(nav: PlayerNav) {
                 EmptyState("No playlists yet.", glyph = Glyph.LIST, fill = false,
                     detail = "Name one in the first tile, choose several songs and add them to a new one, or save what is playing from Up next.")
             }
-            // yours, then "Shared with you": someone else's, shared with you or public (owner, 18 Dec, 2g2: "…")
+            // yours (your own and the public ones), then "Shared with you": someone shared these with you by name (owner, 18 Dec, 2g2: "…"; 19-20 Dec, 3d2: "…")
             val groups = com.ipodemu.library.SharedWithYou.split(shownPlaylists(app))
             gridItemsIndexed(groups.mine, key = { _, p -> p.id }) { i, p -> PlaylistTile(nav, p, Modifier.glide(this@gridItemsIndexed).entranceRise(entrance, i + 2)) }
             if (groups.shared.isNotEmpty()) {
                 item(key = "shared-head", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                    Section("Shared with you", Modifier.helpSpot("shared-with-you").padding(start = 4.dp, top = 16.dp, bottom = 4.dp).semantics { heading() })
+                    SharedWithYouHead(groups.shared.size, Modifier.helpSpot("shared-with-you").padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 4.dp))
                 }
-                gridItemsIndexed(groups.shared, key = { _, p -> p.id }) { i, p -> PlaylistTile(nav, p, Modifier.glide(this@gridItemsIndexed).entranceRise(entrance, groups.mine.size + i + 2)) }
+                gridItemsIndexed(groups.shared, key = { _, p -> p.id }) { i, p ->
+                    Box(Modifier.glide(this@gridItemsIndexed).entranceRise(entrance, groups.mine.size + i + 2)) {
+                        PlaylistTile(nav, p, Modifier)
+                        SharedCoverTag(Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 12.dp))
+                    }
+                }
             }
             items(shownFolderPlaylists(app), key = { "f" + it.name + "|" + (it.tracks.firstOrNull()?.path ?: "") }) { g ->
                 PlaylistCard(g.name, songCount(g.tracks.size), g.artKey, mark = { DownloadedListMark(remember(g) { g.tracks.map { it.path } }) }) { nav.push(Screen.Detail(DetailKind.FOLDER, g.name)) }
@@ -2085,8 +2137,10 @@ private fun PlaylistTile(nav: PlayerNav, p: com.ipodemu.library.UserPlaylist, mo
     val keys = p.paths.asSequence().take(20).mapNotNull { (by[it] ?: lib.resolve(it, ud.meta[it]))?.artKey }.toList()
     // a cover already on disk, else one a server can supply; a local key with no file behind it shows nothing
     val first = keys.firstOrNull { app.art.has(it) } ?: keys.firstOrNull { it.startsWith("jf") || it.startsWith("px") || com.ipodemu.library.Library.fromWeb(it) }
+    // the flight carries the page's own cover key (its first song's), so the page's collage claims it
+    val pageArt = remember(p.id, p.paths.size) { ud.visiblePaths(p.id).asSequence().mapNotNull { (by[it] ?: lib.resolve(it, ud.meta[it]))?.artKey }.firstOrNull() }
     PlaylistCard(p.name, songCount(p.paths.size), first, modifier, onLong = { nav.sheet = playlistSheet(app, nav, p) },
-        mark = { DownloadedListMark(p.paths) }) { nav.push(Screen.Detail(DetailKind.USER, p.id)) }
+        mark = { DownloadedListMark(p.paths) }, flight = pageArt) { nav.push(Screen.Detail(DetailKind.USER, p.id)) }
 }
 
 @Composable
@@ -2387,7 +2441,8 @@ private fun DetailFullPage(
     val artistName = remember(tracks, kind) { if (kind == DetailKind.ALBUM) tracks.firstOrNull()?.let { it.albumArtist.ifEmpty { it.artist } }?.takeIf { n -> app.library.artists().any { it.name == n } } else null }
     FullPageScaffold(
         art, title, kindLabel, nav, since, Color(cols.main), Color(DesignColour.readableOn(cols.main)), { app.player.play(tracks, 0, false, title, djKey) },
-        actions, more, coverMod = if (kind == DetailKind.ALBUM) Modifier.albumHeaderCover(art, nav) else Modifier, mosaic = mosaic,
+        // an album's cover, and a playlist's (its four-cover square or its one cover), land the cover flying in from the card that opened them (3c8)
+        actions, more, coverMod = if (kind == DetailKind.ALBUM || kind == DetailKind.USER) Modifier.albumHeaderCover(art, nav, if (kind == DetailKind.USER) mosaic else emptyList()) else Modifier, mosaic = mosaic,
         under = {
             if (kind == DetailKind.ALBUM && subtitle.isNotEmpty()) Body(subtitle, weight = FontWeight.Bold, maxLines = 2,
                 modifier = if (artistName != null) Modifier.lively().clip(RoundedCornerShape(6.dp)).clickable { nav.push(Screen.Detail(DetailKind.ARTIST, artistName)) } else Modifier)

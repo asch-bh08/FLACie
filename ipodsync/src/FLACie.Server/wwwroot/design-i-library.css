@@ -68,3 +68,11 @@ h2.section { font-family: var(--serif); font-weight: 400; font-size: clamp(26px,
 /* (28 Nov: sharing the room out left gaps that looked like something failed to load: the page reads top down now, as the phone's) */
 .lib-home { min-height: calc(100dvh - var(--top, 64px) - var(--tabs, 0px) - 40px); justify-content: flex-start; }
 .lib-empty-line { margin: 0; color: var(--dim); font-size: 14px; }   /* (the frame took the title out of the page: the room is shared above, between and below) */
+
+/* 3d2 (owner, 19-20 Dec: "…"): a playlist someone shared with you by name
+   wears a "Shared" tag on its cover's corner, on the Library shelf and the Playlists page, readable over any cover */
+.pl-shared-cover { position: relative; display: block; }
+.pl-shared-tag { position: absolute; left: 8px; top: 8px; z-index: 1; color: var(--ink); border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+  background: color-mix(in srgb, var(--bg, #000) 72%, transparent); backdrop-filter: blur(6px); pointer-events: none; }
+.lib-shared .k-section, .pl-shared-head .k-section { display: inline-flex; align-items: center; gap: 8px; }
+.pl-shared-head { margin-top: 18px; }

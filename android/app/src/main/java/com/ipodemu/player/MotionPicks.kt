@@ -3,6 +3,11 @@ package com.ipodemu.player
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.size
@@ -145,6 +150,8 @@ fun NpScrim(p: State<Float>) {
 /** One cover in flight: from [from] (in the root) to whatever claims it ([target]), forward to an album's page or [back] to the card it left. */
 class CoverFlight(val art: String, val from: Rect, val back: Boolean) {
     var target by mutableStateOf<LayoutCoordinates?>(null)
+    /** A playlist page's four covers (its collage): the card's one cover turns into them as it flies up, and back into one on the way home (3c8). */
+    var mosaic by mutableStateOf<List<String>>(emptyList())
     var landed by mutableStateOf(false)
     val p = Animatable(0f)
 }
@@ -161,9 +168,9 @@ object CoverFlights {
     }
 
     /** Back from that page: the header's cover flies home to its card. */
-    fun goBack(art: String?, from: Rect?) {
+    fun goBack(art: String?, from: Rect?, mosaic: List<String> = emptyList()) {
         if (!Tweaks.motion || art == null || from == null) return
-        now = CoverFlight(art, from, back = true)
+        now = CoverFlight(art, from, back = true).also { it.mosaic = mosaic }
     }
 
     fun flying(art: String?, back: Boolean): Boolean { val f = now; return f != null && f.art == art && f.back == back && !f.landed }
@@ -174,20 +181,24 @@ object CoverFlights {
  * ([home]). It stays hidden until the flying one is on it, so there is only ever one.
  */
 @Composable
-fun Modifier.coverFlightEnd(art: String?, home: Boolean): Modifier {
+fun Modifier.coverFlightEnd(art: String?, home: Boolean, mosaic: List<String> = emptyList()): Modifier {
     if (!Tweaks.motion || art == null) return this
-    return this.onPlaced { c -> val f = CoverFlights.now; if (f != null && f.art == art && f.back == home && f.target == null) f.target = c }
+    return this.onPlaced { c -> val f = CoverFlights.now; if (f != null && f.art == art && f.back == home && f.target == null) { f.target = c; if (!home && mosaic.size == 4) f.mosaic = mosaic } }
         .graphicsLayer { alpha = if (CoverFlights.flying(art, home)) 0f else 1f }
 }
 
-/** An album page's big cover: where the flight in lands, and where the flight home starts when Back leaves the page ([nav] one shorter). */
+/**
+ * An album page's big cover: where the flight in lands, and where the flight home starts when Back leaves the page ([nav] one shorter). A playlist's
+ * four-cover square is the same (owner, 19-20 Dec, 3c8: "…"): it
+ * opened with nothing flying, so its [mosaic] now takes the flight too, the card's cover turning into the four as it lands.
+ */
 @Composable
-fun Modifier.albumHeaderCover(art: String?, nav: PlayerNav): Modifier {
+fun Modifier.albumHeaderCover(art: String?, nav: PlayerNav, mosaic: List<String> = emptyList()): Modifier {
     if (!Tweaks.motion || art == null) return this
     val depth = remember { nav.stack.size }
     val last = remember { arrayOfNulls<Rect>(1) }
-    DisposableEffect(art) { onDispose { if (nav.stack.size < depth && !nav.nowPlaying) CoverFlights.goBack(art, last[0]) } }
-    return this.onGloballyPositioned { last[0] = it.rootRect() }.coverFlightEnd(art, home = false)
+    DisposableEffect(art) { onDispose { if (nav.stack.size < depth && !nav.nowPlaying) CoverFlights.goBack(art, last[0], mosaic) } }
+    return this.onGloballyPositioned { last[0] = it.rootRect() }.coverFlightEnd(art, home = false, mosaic = mosaic)
 }
 
 /** Draws the cover in flight over the pages, from where it was to where it lands, with the open curve; gives up if nothing claims it soon. */
@@ -207,16 +218,27 @@ fun CoverFlightLayer() {
     with(density) { w = target.size.width.toDp(); h = target.size.height.toDp() }
     // a cover is about 1/9 round at the end it lands on (12 dp on a 150 dp card, 22 dp on the album's big one)
     val corner = (minOf(w, h) / 9f).coerceIn(8.dp, 22.dp)
+    val fly = Modifier.size(w, h).graphicsLayer {
+        val to = target.takeIf { it.isAttached }?.rootRect()
+        if (to == null || to.width <= 0f || size.width <= 0f) { alpha = 0f; return@graphicsLayer }
+        val o = me.coords?.takeIf { it.isAttached }?.localToRoot(Offset.Zero) ?: Offset.Zero
+        val e = f.from.edges().lerp(to.edges(), f.p.value)
+        transformOrigin = TransformOrigin(0f, 0f)
+        translationX = e.left - o.x; translationY = e.top - o.y
+        scaleX = e.width / size.width; scaleY = e.height / size.height
+    }
     Box(Modifier.fillMaxSize().spot(me)) {
-        ArtImage(f.art, Modifier.size(w, h).graphicsLayer {
-            val to = target.takeIf { it.isAttached }?.rootRect()
-            if (to == null || to.width <= 0f || size.width <= 0f) { alpha = 0f; return@graphicsLayer }
-            val o = me.coords?.takeIf { it.isAttached }?.localToRoot(Offset.Zero) ?: Offset.Zero
-            val e = f.from.edges().lerp(to.edges(), f.p.value)
-            transformOrigin = TransformOrigin(0f, 0f)
-            translationX = e.left - o.x; translationY = e.top - o.y
-            scaleX = e.width / size.width; scaleY = e.height / size.height
-        }, corner = corner)
+        val four = f.mosaic
+        if (four.size != 4) ArtImage(f.art, fly, corner = corner)
+        // a playlist's collage: the one cover fades into its four as it flies up to the page (and the four into one on the way home to the card)
+        else Box(fly.clip(RoundedCornerShape(corner))) {
+            ArtImage(f.art, Modifier.fillMaxSize(), thumb = true, corner = 0.dp)
+            Column(Modifier.fillMaxSize().graphicsLayer { alpha = CoverFly.mosaicAlpha(f.p.value, f.back) }) {
+                for (r in 0..1) Row(Modifier.weight(1f)) {
+                    for (k in 0..1) ArtImage(four[r * 2 + k], Modifier.weight(1f).fillMaxHeight(), thumb = true, corner = 0.dp)
+                }
+            }
+        }
     }
 }
 

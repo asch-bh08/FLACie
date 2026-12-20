@@ -38,4 +38,27 @@ public class SharedWithYouTests
         Assert.Equal(["http://jf.test/Audio/0123456789abcdef0123456789abcdef/stream?static=true", "http://jf.test/Audio/fedcba9876543210fedcba9876543210/stream?static=true"], p.Entries.Select(e => e.Path));
         Assert.Equal("0123456789abcdef0123456789abcdef", Matching.JellyfinIdIn(p.Entries[0].Path));
     }
+    // owner, 19-20 Dec (3d2): "…": a public playlist (open to everyone) joins your own; only one shared with you by name stays apart, clearly marked.
+    [Fact]
+    public void A_public_playlist_is_not_shared_with_me_by_name()
+        => Assert.False(PlaylistOwner.SharedToMe(200, J("""{"OpenAccess":true,"Shares":[]}"""), "u1"));
+
+    [Fact]
+    public void Named_in_its_shares_and_not_public_is_shared_with_me()
+        => Assert.True(PlaylistOwner.SharedToMe(200, J("""{"OpenAccess":false,"Shares":[{"UserId":"aa-bb"}]}"""), "AABB"));
+
+    [Fact]
+    public void Public_wins_even_when_i_am_named_too()
+        => Assert.False(PlaylistOwner.SharedToMe(200, J("""{"OpenAccess":true,"Shares":[{"UserId":"u1"}]}"""), "u1"));
+
+    [Fact]
+    public void Public_ones_count_with_yours_and_named_ones_stay_apart()
+    {
+        var mine = new Playlist("p1", "Mine", 1, null, []);
+        var pub = PlaylistOwner.AsShared("http://jf.test", "pub", "Paper Planes", [], isPublic: true);
+        var named = PlaylistOwner.AsShared("http://jf.test", "nm", "Dad's mix", [], isPublic: false);
+        var (yours, toYou) = PlaylistOwner.Groups([mine], [pub, named]);
+        Assert.Equal(["p1", "jf:pub"], yours.Select(p => p.Id));
+        Assert.Equal(["jf:nm"], toYou.Select(p => p.Id));
+    }
 }

@@ -4,7 +4,8 @@
 <PageTitle>Library · FLACie</PageTitle>
 @* ONE APP 1a: the phone's Library tab on the web, the same pieces in the same order: your things as tiles, your playlists as covers,
    then the library itself as tiles. Built from the kit (kit.css) so both sides read as one app. *@
-@{ var playlists = Session.Playlists; }
+@* "Your playlists" holds your own and the public ones; only the ones shared with you by name are apart (owner, 19-20 Dec, 3d2: "…") *@
+@{ var (playlists, sharedToYou) = FLACie.Core.PlaylistOwner.Groups(Session.Playlists, Session.SharedPlaylists); }
 <div class="lib-home">
 <Frame Title="Your library" />
 
@@ -32,22 +33,26 @@
             @foreach (var p in playlists.Take(12))
             {
                 var art = Session.Resolve(p.Entries.Take(8)).Select(t => t.ArtKey).FirstOrDefault(k => k is not null);
-                <a class="card lib-cover" href="/playlist/@p.Id"><Cover ArtKey="@art" Class="square" /><span class="card-title">@p.Name</span><span class="card-sub">@Count(p.Entries.Count, "song")</span></a>
+                <a class="card lib-cover" href="/playlist/@Uri.EscapeDataString(p.Id)"><Cover ArtKey="@art" Class="square" /><span class="card-title">@p.Name</span><span class="card-sub">@Count(p.Entries.Count, "song")</span></a>
             }
         </div>
     }
 </section>
 
-@* someone else's playlists shared with you, or public: a shelf of their own after yours, as on the phone (owner, 18 Dec, 2g2) *@
-@if (Session.SharedPlaylists.Count > 0)
+@* someone else's playlists shared with you by name: a shelf of their own after yours, as on the phone (owner, 18 Dec, 2g2: "…"). The owner never noticed it (3d2), so the heading says who they are from and every cover carries a "Shared" tag. *@
+@if (sharedToYou.Count > 0)
 {
-    <section class="lib-section lib-shared">
-        <h2 class="k-section">Shared with <i>you</i></h2>
+    <section class="lib-section lib-shared" data-help="shared-with-you">
+        <div class="lib-section-head">
+            <h2 class="k-section"><Icon Name="artists" Size="18" /> Shared with <i>you</i></h2>
+            <span class="k-tag accent">@Count(sharedToYou.Count, "playlist")</span>
+        </div>
+        <p class="lib-empty-line">Other people made these and shared them with you. You can play them; only they can change them.</p>
         <div class="lib-covers">
-            @foreach (var p in Session.SharedPlaylists.Take(12))
+            @foreach (var p in sharedToYou.Take(12))
             {
                 var art = Session.Resolve(p.Entries.Take(8)).Select(t => t.ArtKey).FirstOrDefault(k => k is not null);
-                <a class="card lib-cover" href="/playlist/@Uri.EscapeDataString(p.Id)"><Cover ArtKey="@art" Class="square" /><span class="card-title">@p.Name</span><span class="card-sub">@Count(p.Entries.Count, "song")</span></a>
+                <a class="card lib-cover" href="/playlist/@Uri.EscapeDataString(p.Id)"><span class="pl-shared-cover"><Cover ArtKey="@art" Class="square" /><span class="k-tag pl-shared-tag">Shared</span></span><span class="card-title">@p.Name</span><span class="card-sub">@Count(p.Entries.Count, "song")</span></a>
             }
         </div>
     </section>

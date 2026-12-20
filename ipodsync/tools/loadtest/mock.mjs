@@ -133,7 +133,12 @@ http.createServer(async (req, res) => {
   if (p === '/__playlists') return json(res, 200, [...jfLists.values()]);
   if (p === '/__listdeletes') return json(res, 200, listDeletes);   // what the phone made in Jellyfin: names, Make public, the people (2d1)
   // a playlist Dad made and shared with the tester (1y5 gap): the phone plays it and never changes or deletes it on the server; every write to it is counted
-  if (p === '/__theirs') { const id = 'pl' + (jfLists.size + 1); jfLists.set(id, { Id: id, Name: q.get('name') || "Dad's mix", IsPublic: false, Owner: 'u2', Users: [{ UserId: 'u1', CanEdit: false }], Ids: songs.slice(0, 3).map((x) => x.Id), writes: 0 }); return json(res, 200, { id }); }
+  // ?public=1: one Dad made public for everyone, shared with nobody by name (3d2: it sits with the tester's own playlists); ?n= and ?from= pick its songs
+  if (p === '/__theirs') {
+    const id = 'pl' + (jfLists.size + 1), pub = q.get('public') === '1', from = Number(q.get('from') || 0), n = Number(q.get('n') || 3);
+    jfLists.set(id, { Id: id, Name: q.get('name') || "Dad's mix", IsPublic: pub, Owner: 'u2', Users: pub ? [] : [{ UserId: 'u1', CanEdit: false }], Ids: songs.slice(from, from + n).map((x) => x.Id), writes: 0 });
+    return json(res, 200, { id });
+  }
   if (p === '/__reset') { resetStats(); return json(res, 200, { ok: true }); }
   if (p === '/__config') { for (const k of Object.keys(cfg)) if (q.has(k)) cfg[k] = Number(q.get(k)); return json(res, 200, cfg); }
   if (p === '/__profile') { Object.assign(cfg, PROFILES[q.get('name')] ?? PROFILES.fast); return json(res, 200, cfg); }

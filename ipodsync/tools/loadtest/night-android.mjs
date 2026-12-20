@@ -130,7 +130,8 @@ async function accountTaps(tab) {
   }
   check(`3d1 ${tab}: the account button opens its menu every time`, opens === 5, `${opens}/5 at ${first ? `${first.cx},${first.cy}` : '?'}`);
 }
-for (const t of ['Home', 'Search', 'Library', 'Devices', 'Settings']) await accountTaps(t);
+// (Settings has none: it is the page the button's menu leads to, ModernTopBar)
+for (const t of ['Home', 'Search', 'Library', 'Devices']) await accountTaps(t);
 // and on Library straight after arriving, while its rows are still rising in
 {
   await go('Home'); await sleep(1500);
@@ -171,22 +172,23 @@ await go('Home'); await sleep(1500);
   if (more) {
     tapNode(more); await sleep(2000); shot(S('3c7-more-open'));
     u = await dumpSure();
-    const handle = u.find((x) => x.desc === 'Drag to close');
+    const isHandle = (x) => /close/i.test(`${x.desc || ''} ${label(x)}`) && x.w > W * .7 && x.h < 48 * dens;
+    const handle = u.find(isHandle);
     const topY = handle ? handle.y1 : -1;
     check('3c7: More opens at about half the screen', handle && topY > H * .35 && topY < H * .62, `top at ${topY} of ${H} (${(topY / H).toFixed(2)})`);
     // no row cut in half: every row the sheet shows is whole (a clipped row reports only its visible part)
-    const rows = u.filter((x) => x.clickable && x.y1 > topY && x.w > W * .7 && !/Drag to close/.test(x.desc || ''));
+    const rows = u.filter((x) => x.clickable && x.y1 > topY && x.w > W * .7 && !isHandle(x));
     const cut = rows.filter((x) => x.h < 50 * dens);
     check('3c7: no row is cut off at its foot', rows.length >= 3 && cut.length === 0, `${rows.length} rows, cut: ${cut.map((x) => `${label(x) || x.desc}@${x.y1}-${x.y2}`).join(', ')}`);
     // swiped up on its rows it grows to its full height
     sh(`input swipe ${W / 2} ${Math.round(H * .88)} ${W / 2} ${Math.round(H * .30)} 700`); await sleep(1500); shot(S('3c7-more-grown'));
     u = await dumpSure();
-    const h2 = u.find((x) => x.desc === 'Drag to close');
+    const h2 = u.find(isHandle);
     check('3c7: swiped up it grows to full height', h2 && h2.y1 < H * .22, `top at ${h2 ? h2.y1 : '?'} (${h2 ? (h2.y1 / H).toFixed(2) : '?'})`);
     // and dragged down by its handle it closes
     if (h2) { sh(`input swipe ${W / 2} ${h2.cy} ${W / 2} ${Math.round(H * .95)} 500`); await sleep(1500); }
     u = await dumpSure(); shot(S('3c7-more-closed'));
-    check('3c7: dragged down it closes', !u.some((x) => x.desc === 'Drag to close'));
+    check('3c7: dragged down it closes', !u.some(isHandle));
   }
 }
 done();

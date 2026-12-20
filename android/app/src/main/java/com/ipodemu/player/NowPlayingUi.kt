@@ -69,9 +69,10 @@ internal object BarDrag {
         val d = 24f * density
         return (kotlin.math.abs(dx) > d && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.5f) || (-dy > d && -dy > kotlin.math.abs(dx) * 1.5f)
     }
-    /** Far enough (a third of the bar sideways, 56 dp up) or flung that way. */
+    /** Far enough (a third of the bar sideways, 140 dp up) or flung that way: up needs a real pull, a short or slow lift springs back
+     *  (owner, 20 Dec 3e0: "…"; it was 56 dp or any upward flick). */
     fun away(x: Float, y: Float, vx: Float, vy: Float, barW: Float, density: Float): Boolean =
-        kotlin.math.abs(x) > barW / 3 || -y > 56f * density || (kotlin.math.abs(vx) > 1600f && kotlin.math.sign(vx) == kotlin.math.sign(x) && x != 0f) || (vy < -1400f && y < 0f)
+        kotlin.math.abs(x) > barW / 3 || -y > 140f * density || (kotlin.math.abs(vx) > 1600f && kotlin.math.sign(vx) == kotlin.math.sign(x) && x != 0f) || (vy < -2600f && -y > 48f * density)
 }
 
 @Composable

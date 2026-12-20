@@ -42,6 +42,10 @@ for (const [name, w, h] of [['phone', 390, 844], ['PC', 1440, 900]] as const) {
     await page.waitForTimeout(600);
     await expect(bar).not.toHaveClass(/docked/);
     await closeNp();
+    await dragUp(page, 100, 24);       // a slow drag of 100 px up and let go: not far enough, it springs back (owner, 20 Dec 3e0: "…")
+    await page.waitForTimeout(600);
+    await expect(bar).not.toHaveClass(/docked/);
+    await closeNp();
     await dragUp(page, 160);           // a clear drag up
     await expect(bar).toHaveClass(/docked/);
     await expect(page.locator('.np')).toHaveCount(0);   // not Now Playing opened

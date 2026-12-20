@@ -3569,7 +3569,8 @@ window.flacie.recogniseLive = async (net, tab) => {
     // finger held still before it lets go is no flick
     const k = Math.max(0, Math.min(s.pts.length - 2, s.pts.findIndex((p) => e.timeStamp - p[0] <= 100)));
     const [t0, x0, y0] = s.pts[k], v = (e.clientX - x0) / Math.max(16, e.timeStamp - t0), vy = (e.clientY - y0) / Math.max(16, e.timeStamp - t0);
-    const away = e.type === "pointerup" && (s.up ? (-s.dy > 56 || vy < -0.5) : (Math.abs(s.dx) > s.w / 3 || (Math.abs(v) > 0.5 && Math.sign(v) === Math.sign(s.dx))));
+    // up needs a real pull: 140 px, or a quick flick that has gone 60 px; a short or slow lift springs back (owner, 20 Dec 3e0: "…")
+    const away = e.type === "pointerup" && (s.up ? (-s.dy > 140 || (vy < -1.2 && -s.dy > 60)) : (Math.abs(s.dx) > s.w / 3 || (Math.abs(v) > 0.5 && Math.sign(v) === Math.sign(s.dx))));
     delete s.bar.dataset.swiping;
     if (away) {
       const tuck = () => {

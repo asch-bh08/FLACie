@@ -418,7 +418,7 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onMore: (
                     val word = if (next >= allRows.size) "Show all ${allRows.size}" else if (shown <= 3) "Show more" else "Show even more"
                     KitTxt(word, KitStyle.SMALL, ipod = 12f, color = sc.accent, weight = FontWeight.SemiBold,
                         modifier = Modifier.align(Alignment.CenterHorizontally).lively().clip(RoundedCornerShape(12.dp)).clickable { shown = next }
-                            .padding(horizontal = 18.dp, vertical = 12.dp).semantics { role = Role.Button })
+                            .padding(horizontal = 18.dp, vertical = 15.dp).semantics { role = Role.Button })
                 }
             }
         }
@@ -464,9 +464,11 @@ internal fun SquareAction(g: Glyph, word: String, primary: Boolean = false, onCl
 @Composable
 private fun DialChip(word: String, on: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
-    Box(Modifier.lively().heightIn(min = 40.dp).clip(shape).then(if (on) Modifier.background(Color(0xFFF4EFE6), shape) else Modifier)
-        .clickable(onClick = onClick).semantics { role = Role.Tab; selected = on; contentDescription = word }.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-        KitTxt(word, KitStyle.SMALL, ipod = 13f, weight = FontWeight.SemiBold, color = if (on) Color(0xFF1A1714) else Color(0xC7F4EFE6))
+    // the pill looks as before (40 dp); its tap is 44 dp tall, so a tap just under it doesn't open the playlist card below (fit check, 20 Dec)
+    Box(Modifier.lively().heightIn(min = 44.dp).clip(shape).clickable(onClick = onClick).semantics { role = Role.Tab; selected = on; contentDescription = word }, contentAlignment = Alignment.Center) {
+        Box(Modifier.heightIn(min = 40.dp).clip(shape).then(if (on) Modifier.background(Color(0xFFF4EFE6), shape) else Modifier).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+            KitTxt(word, KitStyle.SMALL, ipod = 13f, weight = FontWeight.SemiBold, color = if (on) Color(0xFF1A1714) else Color(0xC7F4EFE6))
+        }
     }
 }
 

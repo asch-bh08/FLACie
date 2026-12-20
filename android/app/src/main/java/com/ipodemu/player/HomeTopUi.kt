@@ -248,7 +248,7 @@ private fun Stepped(total: Int, key: String, head: String?, row: @Composable (In
         ListSteps.label(shown, total)?.let { word ->
             KitTxt(word, KitStyle.SMALL, ipod = 12f, color = sc.accent, weight = FontWeight.SemiBold,
                 modifier = Modifier.align(Alignment.CenterHorizontally).lively().clip(RoundedCornerShape(12.dp)).clickable { picked = ListSteps.next(shown, total).first }
-                    .padding(horizontal = 18.dp, vertical = 12.dp).semantics { role = Role.Button })
+                    .padding(horizontal = 18.dp, vertical = 15.dp).semantics { role = Role.Button })
         }
     }
 }

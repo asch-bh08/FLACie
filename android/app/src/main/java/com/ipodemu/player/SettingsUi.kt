@@ -86,7 +86,8 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
         val shownValue = if (choices == null) value else null
         val stacked = !toggle && (shownValue != null || action != null) &&
             SettingsFit.stack(minOf(cfg.screenWidthDp, 620).toFloat(), cfg.fontScale, shownValue?.length ?: 0, action?.length ?: 0, chevron)
-        Column(Modifier.fillMaxWidth().then(if (tapRow) Modifier.lively().clickable { onClick(); rev++ } else Modifier).padding(horizontal = 16.dp, vertical = 12.dp)) {
+        // at least 48 dp tall, so a one-line row is a full finger's tap (it was 42: fit check, 20 Dec)
+        Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).then(if (tapRow) Modifier.lively().clickable { onClick(); rev++ } else Modifier).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.Center) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).padding(end = 12.dp)) {
                     Body(title, weight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = sc.onBg, maxLines = 2)

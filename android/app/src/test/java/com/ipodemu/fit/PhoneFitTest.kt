@@ -84,11 +84,13 @@ class PhoneFitTest {
                 "account" to { go(Screen.Account) },
                 "downloads" to { go(Screen.Downloads) },
                 "np" to { go(Screen.Home); FitHooks.nav?.nowPlaying = true },
+                // the "Added … to liked songs" toast: its Undo was squeezed to "Und" (owner, 20 Dec, 3j0)
+                "toast" to { go(Screen.Home); app.ui.say("Added “Habits (Stay High) (Some Long Remix Name)” to liked songs", "Undo") {} },
             )
             run {
                 val d = app.resources.displayMetrics
                 for ((page, open) in pages) {
-                    rule.runOnUiThread { FitHooks.nav?.nowPlaying = false; open() }
+                    rule.runOnUiThread { FitHooks.nav?.nowPlaying = false; app.ui.snack = null; open() }
                     rule.mainClock.advanceTimeBy(1500)
                     rule.waitForIdle()
                     var roots = rule.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = true)

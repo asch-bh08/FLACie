@@ -784,7 +784,7 @@ body.np-open .player .bar, body.np-open .player .bar:hover { cursor: default; }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--bar) + var(--tabs, 0px) + 18px); z-index: 90; display: flex; align-items: center; gap: 12px; max-width: min(520px, calc(100vw - 32px)); padding: 10px 12px 10px 16px; background: var(--surface-3); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 40px #000b; font-size: 14px; animation: toast-in .18s ease-out; }
 .toast.warn { border-color: #ffc857aa; }
 .toast span { min-width: 0; }
-.toast button { background: none; border: 0; color: var(--accent-text); font-weight: 700; padding: 6px 8px; border-radius: 8px; }
+.toast button { flex: none; white-space: nowrap; background: none; border: 0; color: var(--accent-text); font-weight: 700; padding: 6px 8px; border-radius: 8px; }
 .toast button:hover { background: #ffffff14; }
 .toast button.x { color: var(--dim); padding: 6px; display: grid; place-items: center; }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 8px); } }

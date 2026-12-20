@@ -15,6 +15,8 @@ import androidx.compose.ui.text.TextLayoutResult
  *   outside     a button or words reach past the screen's side, or below its foot outside anything that scrolls
  *   small-tap   a button smaller than 48 x 48 dp (Android's own minimum for a finger)
  *   overlap     two buttons on top of each other (neither inside the other)
+ *   squashed    a button with words squeezed to zero width or height by its neighbours
+ *   rolls       a button's word squeezed so it has to scroll sideways (the marquee)
  *   under-bar   a button or words under the player bar or the tabs, outside anything that scrolls
  */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
@@ -30,6 +32,9 @@ object PhoneFit {
         for (root in roots) {
             val all = ArrayList<SemanticsNode>(); collect(root, all)
             val shown = all.filter { visible(it) }
+            // a button with words squeezed to nothing by its neighbours (the toast's Undo at 0 dp wide, owner 20 Dec, 3j0)
+            for (n in all) if (isClickable(n) && text(n) != null && (n.size.width < 2f * c.density || n.size.height < 2f * c.density) && ancestors(n).all { it.size.width >= 2f * c.density && it.size.height >= 2f * c.density })
+                out += "squashed | ${c.page} | ${name(n)} is squeezed to nothing (${(n.size.width / c.density).toInt()} x ${(n.size.height / c.density).toInt()} dp)"
             val clickable = shown.filter { isClickable(it) }
             val bars = shown.filter { isBar(it) }.map { it.boundsInRoot }
             for (n in shown) {
@@ -42,6 +47,11 @@ object PhoneFit {
                         val tall = r.multiParagraph.height - r.size.height
                         // the widest drawn line against the box (a one-line text is laid out on an endless line, so didOverflowWidth is always true there)
                         val wide = (0 until r.lineCount).maxOfOrNull { r.getLineRight(it) - r.getLineLeft(it) }?.let { it - r.size.width } ?: 0f
+                        // words wider than the space they get roll sideways (the marquee) - fine for a long song title, but a
+                        // button's word must never need to ("Und" for Undo, owner 20 Dec, 3j0)
+                        val rolls = r.size.width - n.size.width
+                        if (rolls > 1.5f * c.density && (isClickable(n) || ancestors(n).take(2).any { isClickable(it) }))
+                            out += "rolls | ${c.page} | \"${t.take(40)}\" is squeezed and has to scroll (${(n.size.width / c.density).toInt()} of ${(r.size.width / c.density).toInt()} dp)"
                         if (wide > 1.5f * c.density || (r.lineCount > 0 && r.isLineEllipsized(r.lineCount - 1)) || tall > 3 * c.density)
                             out += "cut-off | ${c.page} | \"${t.take(40)}\" runs past its box" + (if (DEBUG) " [wide ${wide / c.density} ell ${r.lineCount > 0 && r.isLineEllipsized(r.lineCount - 1)} tall ${tall / c.density} box ${r.size} para ${r.multiParagraph.width}x${r.multiParagraph.height}]" else "")
                     }
@@ -52,7 +62,7 @@ object PhoneFit {
                 if (what.isNotEmpty() && (isClickable(n) || text(n) != null)) {
                     if (isClickable(n) && !scrollsX && (full.left < -1f || full.right > c.widthPx + 1f)) out += "outside | ${c.page} | $what reaches past the screen's side"
                     if (isClickable(n) && !scrollsY && full.bottom > c.heightPx + 1f) out += "outside | ${c.page} | $what goes below the screen"
-                    if (!scrollsY && !isBar(n) && ancestors(n).none { isBar(it) } && bars.any { b -> overlapArea(n.boundsInRoot, b) > 0.3f * area(n.boundsInRoot) })
+                    if (!scrollsY && !floating(n) && !isBar(n) && ancestors(n).none { isBar(it) } && bars.any { b -> overlapArea(n.boundsInRoot, b) > 0.3f * area(n.boundsInRoot) })
                         out += "under-bar | ${c.page} | $what is under the player bar or the tabs"
                 }
                 if (isClickable(n)) {
@@ -63,7 +73,7 @@ object PhoneFit {
             }
             for (i in clickable.indices) for (j in i + 1 until clickable.size) {
                 val a = clickable[i]; val b = clickable[j]
-                if (isAncestor(a, b) || isAncestor(b, a) || isField(a) || isField(b)) continue
+                if (isAncestor(a, b) || isAncestor(b, a) || isField(a) || isField(b) || floating(a) || floating(b)) continue
                 // a floating button over a list (the DJ's "Ask the DJ how"): the list scrolls its rows out from under it
                 if (scroller(a) != scroller(b)) continue
                 val o = overlapArea(a.boundsInRoot, b.boundsInRoot)
@@ -99,6 +109,8 @@ object PhoneFit {
     /** The smallest box round [inside] that fills most of the screen: a full-screen view (Now Playing) drawn over the page, which is what is checked there. */
     fun screenOf(inside: SemanticsNode, c: Ctx): SemanticsNode = ancestors(inside).firstOrNull { it.boundsInRoot.width * it.boundsInRoot.height >= 0.85f * c.widthPx * c.heightPx } ?: inside
     fun all(root: SemanticsNode): List<SemanticsNode> { val l = ArrayList<SemanticsNode>(); collect(root, l); return l }
+    // a toast (a polite live region) floats over the page on purpose, so only its own fit counts, not what it covers
+    private fun floating(n: SemanticsNode) = (sequenceOf(n) + ancestors(n)).any { it.config.getOrNull(SemanticsProperties.LiveRegion) != null }
     private fun isField(n: SemanticsNode) = n.config.getOrNull(SemanticsProperties.EditableText) != null
     /** One letter of an A-Z rail: a column of ten or more one-character buttons side by side in one parent. */
     private fun isRailLetter(n: SemanticsNode): Boolean {

@@ -18,7 +18,6 @@ See [COMPATIBILITY.md](COMPATIBILITY.md).
 `IpodSync.Shared` is one Blazor UI shared by three hosts:
 
 - `IpodSync.Maui`, Windows target: the real desktop app (WinUI 3), with native file/folder pickers.
-- `IpodSync.Web`: the same UI in a browser (`dotnet run --project src/IpodSync.Web`, http://localhost:5070). Handy for development.
 - `IpodSync.Maui`, Android target: an installed APK that reads an iPod plugged into the phone over USB-OTG. **Read-only for now.**
 
 On Windows (and the web host) the app manages the iPod through `IpodSync.Core.Sync.WritePipeline`, the same verified write path the CLI uses:
@@ -128,7 +127,6 @@ dotnet build
 
 tools/fake-root-regression.sh D:/     # every write op against a fake copy of the device
 
-dotnet run --project src/IpodSync.Web                          # app, http://localhost:5070
 dotnet build src/IpodSync.Maui -f net9.0-windows10.0.19041.0    # Windows app
 dotnet build src/IpodSync.Maui -f net9.0-android -c Release     # Android APK -- Release,
                                                                  # not Debug (see HANDOFF.md:
@@ -455,7 +453,6 @@ src/IpodSync.Core/
 src/IpodSync.Cli/    the CLI (WritePipeline.cs is the single write path)
 src/IpodSync.Shared/ the app's actual UI (Dashboard.razor) and IIpodSyncBackend,
                       referenced by all three app hosts below
-src/IpodSync.Web/    hosts Dashboard.razor as a local web app (Blazor Server)
 src/IpodSync.Maui/   hosts Dashboard.razor as a real Windows app and Android APK
                       (Blazor Hybrid); Platforms/Android/ has the Android-specific
                       glue -- SafBridge.cs/SafDocumentReader.cs/SafIpodSyncBackend.cs

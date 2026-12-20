@@ -18,7 +18,7 @@ object KitTokens {
     /** A phone on its side (shorter than 440 dp). */
     val transportShort = TransportSizes(toggleW = 44.dp, toggleH = 44.dp, skipW = 46.dp, skipH = 44.dp, playW = 56.dp, playH = 46.dp, icon = 22.dp, playIcon = 24.dp)
     const val SHORT_BELOW_H = 440f
-    val rToggle = 16.dp; val rSkip = 18.dp; val rPlay = 22.dp
+    val rToggle = 18.dp; val rSkip = 18.dp; val rPlay = 22.dp
     const val ON_TINT = 0.22f
     val chipPadX = 16.dp; val chipGap = 8.dp; const val CHIP_TEXT = 15f; val chipIcon = 18.dp
     val rowGap = 12.dp; val rRow = 16.dp; val rowPadX = 8.dp

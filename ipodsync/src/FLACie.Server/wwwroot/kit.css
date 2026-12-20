@@ -20,7 +20,7 @@
   --k-touch: 48px; --k-title-size: 34px; --k-section-size: 26px; --k-body: 15px; --k-small: 13px; --k-label-size: 11px; --k-label-track: 0.12em;
   --k-chip-px: 16px; --k-chip-gap: 8px; --k-chip-text: 15px; --k-chip-icon: 18px; --k-row-gap: 12px; --k-r-row: 16px; --k-row-px: 8px; --k-glass: #ffffff0f; --k-rim: #ffffff24;
   --k-fmt-hires: #ffc857; --k-fmt-lossless: #4ee0a1; --k-fmt-lossy: #5aa9ff;
-  --t-r-toggle: 16px; --t-r-skip: 18px; --t-r-play: 22px; --t-on-tint: 22%;
+  --t-r-toggle: 18px; --t-r-skip: 18px; --t-r-play: 22px; --t-on-tint: 22%;
   --k-btn: 56px; --k-btn-sm: 44px; --k-slot: 60px; --k-icon: 52px; --k-row: 72px; --k-row-cover: 52px;
     --t-toggle-w: 48px; --t-toggle-h: 48px; --t-skip-w: 64px; --t-skip-h: 56px; --t-play-w: 88px; --t-play-h: 68px; --t-icon: 24px; --t-play-icon: 30px;
 }

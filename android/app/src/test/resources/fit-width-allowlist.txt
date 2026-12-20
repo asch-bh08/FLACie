@@ -1,0 +1,6 @@
+# Today's fixed widths of 120 dp or more per file (FitLintTest). It may only go down.
+player/IpodPicker.kt 1
+player/Modern.kt 1
+player/PlayerUi.kt 12
+player/RadioUi.kt 1
+player/StationsUi.kt 1

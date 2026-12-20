@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FLACie pages demo</title>
+<meta name="claude:search" content="A playable demo of a music app's playlist, liked songs, song menu and see-all pages on a phone. A finger mark shows each tap and hold as the demo walks from page to page, or you tap around yourself. Dark app look with buttons coloured from the album cover.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Instrument+Serif&display=swap">
+<style>
+:root{--bg:#0b0b0e;--s1:#15151a;--s2:#1e1e25;--s3:#282832;--ink:#f4f3f7;--dim:rgba(244,243,247,.62);--tone:#e58a72;--on:#1c0e09;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#050507;color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.wrap{display:flex;flex-wrap:wrap;gap:32px;justify-content:center;padding:24px 16px 40px}
+.phone{width:390px;height:844px;flex:none;position:relative;overflow:hidden;border-radius:34px;background:var(--bg);box-shadow:0 0 0 10px #000,0 0 0 11px #2a2a30}
+.side{flex:0 1 360px;display:flex;flex-direction:column;gap:14px;padding-top:6px}
+h1{font:400 40px/1.05 'Instrument Serif',serif;margin:0}
+.side p{margin:0;color:var(--dim)}
+.ctl{display:flex;gap:10px;flex-wrap:wrap}
+.btn{height:48px;padding:0 20px;border-radius:16px;background:var(--s2);font-weight:600}
+.btn.main{background:var(--tone);color:var(--on)}
+.steps{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:2px}
+.steps li{display:flex;gap:10px;align-items:center;min-height:34px;color:var(--dim);font-size:14.5px}
+.steps li b{width:52px;flex:none;font-size:11.5px;font-weight:700;text-align:center;border-radius:8px;padding:3px 0;background:var(--s2)}
+.steps li.now{color:var(--ink);font-weight:600}.steps li.now b{background:var(--tone);color:var(--on)}
+.keys{display:flex;gap:16px;font-size:13.5px;color:var(--dim);align-items:center;flex-wrap:wrap}
+.keys span{display:flex;gap:8px;align-items:center}
+.dot{width:18px;height:18px;border-radius:50%;background:rgba(255,255,255,.85)}
+.ring{width:18px;height:18px;border-radius:50%;border:3px solid var(--tone)}
+/* screens */
+.scr{position:absolute;inset:0 0 140px;overflow:hidden;background:var(--bg);display:flex;flex-direction:column}
+.push{animation:push .38s cubic-bezier(.2,.85,.25,1)}.back{animation:back .34s cubic-bezier(.2,.85,.25,1)}.fade{animation:fade .24s ease-out}
+@keyframes push{from{transform:translateX(100%)}to{transform:none}}
+@keyframes back{from{transform:translateX(-28%);opacity:.3}to{transform:none;opacity:1}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.top{display:flex;align-items:center;gap:12px;height:60px;padding:8px 12px 0;flex:none}
+.sq{width:48px;height:48px;border-radius:16px;background:var(--s2);display:flex;align-items:center;justify-content:center;flex:none}
+.ttl{font:400 34px/1.05 'Instrument Serif',serif}
+.sec{display:flex;justify-content:space-between;align-items:center;padding:18px 16px 10px;font-weight:600;font-size:18px}
+.link{height:44px;padding:0 14px;border-radius:14px;background:var(--s2);color:var(--tone);font-size:14px;font-weight:600}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:0 16px}
+.card{display:flex;flex-direction:column;gap:7px;text-align:left}
+.card .art{aspect-ratio:1/1;border-radius:14px}
+.card b{font-size:14.5px;font-weight:600}.card small{font-size:12.5px;color:var(--dim)}
+.li{display:flex;gap:12px;align-items:center;min-height:68px;padding:0 16px;width:100%;text-align:left}
+.li .art{width:56px;height:56px;border-radius:12px;flex:none;display:flex;align-items:center;justify-content:center}
+.li b{display:block;font-weight:500}.li small{color:var(--dim);font-size:13px}
+.hero{display:flex;gap:16px;align-items:center;padding:10px 16px 0;flex:none}
+.hero .art{width:150px;height:150px;border-radius:12px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--on)}
+.hero .meta{display:flex;flex-direction:column;gap:6px}
+.hero .ttl{font-size:32px}.hero small{color:var(--dim);font-size:13px;line-height:1.4}
+.chip{align-self:flex-start;height:38px;padding:0 12px;border-radius:12px;background:var(--s2);display:flex;gap:6px;align-items:center;font-size:13.5px}
+.chip svg.i{width:17px;height:17px}
+.acts{display:flex;align-items:center;gap:8px;padding:14px 16px 8px;flex:none}
+.play{height:56px;padding:0 24px;border-radius:20px;background:var(--tone);color:var(--on);display:flex;align-items:center;gap:8px;font-weight:700;font-size:17px;margin-left:auto}
+.play svg.i{fill:currentColor;stroke:none}
+.rows{flex:1;overflow:hidden;padding:0 8px}
+.row{display:flex;align-items:center;gap:12px;min-height:60px;padding:4px 8px;border-radius:14px;user-select:none;-webkit-user-select:none}
+.row .art{width:48px;height:48px;border-radius:8px;flex:none}
+.row .tx{flex:1}.row .tx b{display:block;font-weight:500;font-size:15.5px;line-height:1.25}
+.row .tx small{color:var(--dim);font-size:13px}
+.row .tx em{font-style:normal;font-size:10.5px;font-weight:700;border:1px solid currentColor;border-radius:6px;padding:0 5px;margin-right:6px}
+.row.now .tx b,.row.now em{color:var(--tone)}
+.ib{width:44px;height:44px;border-radius:14px;display:flex;align-items:center;justify-content:center;flex:none}
+.ib.on{color:var(--tone)}.ib.on svg.i,.li .art svg.i,.hero .art svg.i{fill:currentColor}
+.row.pressed{background:var(--s2);transition:background .5s}
+/* fixed parts */
+.mini{position:absolute;left:8px;right:8px;bottom:74px;height:64px;border-radius:18px;background:var(--s1);display:flex;align-items:center;gap:10px;padding:0 8px;box-shadow:0 0 0 1px rgba(255,255,255,.05)}
+.mini .art{width:48px;height:48px;border-radius:10px;flex:none}
+.mini .tx{flex:1;text-align:left}.mini b{display:block;font-weight:500;font-size:14.5px}.mini small{color:var(--dim);font-size:12.5px}
+.mini .pp{width:52px;height:48px;border-radius:16px;background:var(--tone);color:var(--on);display:flex;align-items:center;justify-content:center}
+.mini .pp svg.i{fill:currentColor;stroke:none}
+.tabs{position:absolute;left:0;right:0;bottom:0;height:70px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--bg);border-top:1px solid rgba(255,255,255,.06)}
+.tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11.5px;color:var(--dim)}
+.tabs button.on{color:var(--tone);font-weight:600}
+.shade{position:absolute;inset:0;background:rgba(0,0,0,.55);animation:fade .25s}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--s1);border-radius:28px 28px 0 0;padding:10px 18px 26px;display:flex;flex-direction:column;gap:16px;animation:up .36s cubic-bezier(.2,.9,.25,1)}
+@keyframes up{from{transform:translateY(100%)}to{transform:none}}
+.grab{width:40px;height:5px;border-radius:3px;background:rgba(255,255,255,.25);align-self:center}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.tiles button{height:74px;border-radius:18px;background:var(--s2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:12.5px}
+.tiles button.on{background:var(--tone);color:var(--on)}.tiles button.on svg.i{fill:currentColor}
+.menu{background:var(--s2);border-radius:20px;overflow:hidden}
+.menu button{width:100%;min-height:54px;padding:0 18px;display:flex;gap:14px;align-items:center;text-align:left;border-bottom:1px solid rgba(255,255,255,.06)}
+.menu button:last-child{border:0}
+.np{position:absolute;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;padding:12px 24px 28px;animation:grow .44s cubic-bezier(.2,.85,.25,1);transform-origin:50% 92%}
+@keyframes grow{from{transform:scale(.25);opacity:.2;border-radius:30px}to{transform:none;opacity:1}}
+.np .cov{width:330px;height:330px;border-radius:14px;margin-top:18px}
+.np .ttl{margin-top:24px;text-align:center}
+.bar{width:100%;height:5px;border-radius:3px;background:var(--s3);margin-top:24px}.bar i{display:block;width:38%;height:100%;border-radius:3px;background:var(--tone)}
+.tr{display:flex;gap:14px;align-items:center;margin-top:28px}
+.tr .sk{width:64px;height:56px;border-radius:18px;background:var(--s2);display:flex;align-items:center;justify-content:center}
+.tr .bp{width:88px;height:68px;border-radius:22px;background:var(--tone);color:var(--on);display:flex;align-items:center;justify-content:center}
+.tr svg.i{width:26px;height:26px;fill:currentColor;stroke:none}
+.note{margin-top:auto;font-size:12.5px;color:var(--dim);text-align:center}
+/* the finger */
+.finger{position:absolute;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:rgba(255,255,255,.28);border:2px solid rgba(255,255,255,.9);pointer-events:none;z-index:50;transition:transform .55s cubic-bezier(.3,.8,.3,1),opacity .2s;opacity:0}
+.finger.show{opacity:1}
+.finger.tap{animation:tap .32s ease-out}
+@keyframes tap{50%{scale:.7;background:rgba(255,255,255,.6)}}
+.finger svg{position:absolute;inset:-12px;width:68px;height:68px;transform:rotate(-90deg);opacity:0}
+.finger.hold svg{opacity:1}.finger.hold circle{animation:fill .7s linear forwards}
+.finger circle{fill:none;stroke:var(--tone);stroke-width:5;stroke-dasharray:189;stroke-dashoffset:189}
+@keyframes fill{to{stroke-dashoffset:0}}
+.ripple{position:absolute;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;border:2px solid #fff;pointer-events:none;z-index:49;animation:rip .5s ease-out forwards}
+@keyframes rip{to{transform:scale(4);opacity:0}}
+.say{position:absolute;left:50%;top:14px;translate:-50% 0;z-index:60;background:rgba(0,0,0,.82);border:1px solid rgba(255,255,255,.15);border-radius:14px;padding:8px 14px;font-size:14px;font-weight:600;white-space:nowrap;opacity:0;transition:opacity .2s}
+.say.show{opacity:1}.say b{color:var(--tone)}
+@media(prefers-reduced-motion:reduce){.push,.back,.fade,.sheet,.shade,.np,.finger.tap,.ripple{animation:none!important}.finger{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="phone" id="ph">
+    <div id="scr"></div>
+    <div class="mini" id="mini"></div>
+    <nav class="tabs" id="tabs"></nav>
+    <div id="over"></div>
+    <div class="finger" id="fg"><svg viewBox="0 0 68 68" aria-hidden="true"><circle cx="34" cy="34" r="30"/></svg></div>
+    <div class="say" id="say"></div>
+  </div>
+  <div class="side">
+    <h1>Where each page lives</h1>
+    <p>Built from the app's own colours, fonts and icons. Press Play to watch it walk through, or tap around the phone yourself: hold a song row for its menu, like the real app.</p>
+    <div class="keys"><span><i class="dot"></i>Tap</span><span><i class="ring"></i>Hold (fills, then opens)</span></div>
+    <div class="ctl"><button class="btn main" id="go">Play the demo</button><button class="btn" id="rs">Start again</button></div>
+    <ol class="steps" id="steps"></ol>
+    <p style="font-size:13.5px">Liked songs is the playlist page without the playlist parts: no DJ, Radio or Share. The background stays the app's normal dark; only buttons and the playing song take the cover's colour. Now Playing is as it is today.</p>
+  </div>
+</div>
+<script>
+{
+const IC=__ICONS__;
+const ic=(n)=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[n]||''}</svg>`;
+const A=['linear-gradient(135deg,#e2533b,#3fb4d8)','linear-gradient(135deg,#3a3a40,#0e0e10)','linear-gradient(135deg,#6f9cc8,#2b3e57)','linear-gradient(135deg,#d77fa0,#7a4a2a)','linear-gradient(135deg,#9a2b2b,#200a0a)','linear-gradient(135deg,#c9a23a,#3a2a0a)','linear-gradient(135deg,#2f7d6b,#0c2620)'];
+const PL={kind:'Playlist',title:'80s – 90s rally',stats:'99 songs · 6 h 43 min<br>76 artists · 51 Hi-Res',art:A[0],dj:true,btns:[['shuffle','Shuffle'],['wave','Radio'],['share','Share'],['download','Keep offline']],
+ songs:[['Let the Dream Come True','DJ BoBo','3:59',1],['Love Is All Around','DJ BoBo','4:06',1],['9 PM (Till I Come)','ATB','3:13',0],['No Limit','2 Unlimited','3:46',0],['Rhythm Is a Dancer','SNAP!','5:32',1],['What Is Love','Haddaway','4:30',0],['Mr. Vain','Culture Beat','4:17',0]]};
+const LK={kind:'Liked songs',title:'Liked songs',stats:'612 songs · 41 h<br>214 offline',art:'var(--tone)',heart:true,btns:[['shuffle','Shuffle'],['download','Keep offline']],
+ songs:[['Habits (Stay High)','Tove Lo','3:29',1],['Gold Dust','DJ Fresh','3:12',1],['Nightcall','Kavinsky','4:18',1],['Midnight City','M83','4:03',1],['Redbone','Childish Gambino','5:26',1],['Tadow','Masego, FKJ','5:01',1],['Kids','MGMT','5:02',1]]};
+const MIX=[['Your late nights','M83, Kavinsky, Tove Lo'],['Drum & bass lift','DJ Fresh, Sub Focus'],['Slow Sunday','Masego, FKJ, Tom Misch'],['Back in 2014','Tove Lo, MGMT']];
+const $=(i)=>document.getElementById(i);
+let st={scr:'home',from:'home'};
+const V={
+ home:()=>`<div class="top" style="padding-left:16px"><div class="ttl">Good evening</div></div>
+  <div class="sec">Quick picks<button class="link" data-go="seeall">See all</button></div>
+  <div class="grid2">${MIX.slice(0,2).map((m,i)=>`<button class="card" data-go="seeall"><div class="art" style="background:${A[i+2]}"></div><b>${m[0]}</b></button>`).join('')}</div>
+  <div class="sec">Your playlists</div>
+  <button class="li" data-go="playlist"><div class="art" style="background:${A[0]}"></div><div><b>80s – 90s rally</b><small>99 songs</small></div></button>`,
+ library:()=>`<div class="top" style="padding-left:16px"><div class="ttl">Library</div></div>
+  <button class="li" data-go="liked"><div class="art" style="background:var(--tone);color:var(--on)">${ic('heart-fill')}</div><div><b>Liked songs</b><small>612 songs · 214 offline</small></div></button>
+  ${[['80s – 90s rally','99 songs',0],['Late night drive','48 songs',2],['Gym','63 songs',4],['Sunday morning','31 songs',6]].map(l=>`<button class="li" data-go="playlist"><div class="art" style="background:${A[l[2]]}"></div><div><b>${l[0]}</b><small>${l[1]}</small></div></button>`).join('')}`,
+ seeall:()=>`<div class="top"><button class="sq" data-go="back" aria-label="Back">${ic('chevron-left')}</button><div class="ttl" style="font-size:30px">Quick picks</div></div>
+  <div class="grid2" style="margin-top:10px">${MIX.map((m,i)=>`<button class="card" data-go="playlist"><div class="art" style="background:${A[(i+2)%7]}"></div><b>${m[0]}</b><small>${m[1]}</small></button>`).join('')}</div>`,
+ playlist:()=>list(PL), liked:()=>list(LK)};
+function list(p){return `<div class="top"><button class="sq" data-go="back" aria-label="Back">${ic('chevron-left')}</button><div style="flex:1;font-weight:600">${p.kind}</div><button class="sq" aria-label="More">${ic('more')}</button></div>
+ <div class="hero"><div class="art" style="background:${p.art}">${p.heart?ic('heart-fill').replace('class="i"','class="i" style="width:60px;height:60px"'):''}</div><div class="meta"><div class="ttl">${p.title}</div><small>${p.stats}</small>${p.dj?`<button class="chip">${ic('headphones')}DJ: Auto</button>`:''}</div></div>
+ <div class="acts">${p.btns.map(b=>`<button class="sq" aria-label="${b[1]}">${ic(b[0])}</button>`).join('')}<button class="play" data-go="np">${ic('play')}Play</button></div>
+ <div class="rows">${p.songs.map((s,i)=>`<div class="row${i==0?' now':''}" data-hold="menu" data-i="${i}"><div class="art" style="background:${A[i%7]}"></div><div class="tx"><b>${s[0]}</b><small><em>FLAC</em>${s[1]} · ${s[2]}</small></div><button class="ib${s[3]?' on':''}" aria-label="Like">${ic(s[3]?'heart-fill':'heart')}</button><button class="ib" data-go="menu" aria-label="More for ${s[0]}">${ic('more')}</button></div>`).join('')}</div>`}
+const TABS=[['home','Home','home'],['search','Search',''],['playlists','Library','library'],['devices','Devices',''],['settings','Settings','']];
+function draw(anim){const s=$('scr');s.className='scr '+(anim||'');s.innerHTML=V[st.scr]();void s.offsetWidth;
+ const tab=['home','seeall'].includes(st.scr)||(st.scr==='playlist'&&st.from==='home')||(st.scr==='playlist'&&st.from==='seeall')?'home':'library';
+ $('tabs').innerHTML=TABS.map(t=>`<button class="${t[2]===tab?'on':''}" ${t[2]?`data-go="${t[2]}"`:''}>${ic(t[0])}${t[1]}</button>`).join('');}
+$('mini').innerHTML=`<button class="tx" data-go="np" style="display:flex;gap:10px;align-items:center;flex:1"><div class="art" style="background:${A[0]}"></div><div><b>Let the Dream Come True</b><small>DJ BoBo</small></div></button><button class="pp" aria-label="Play">${ic('play')}</button>`;
+let song='9 PM (Till I Come)';
+function menu(){const p=st.scr==='liked'?LK:PL;$('over').innerHTML=`<div class="shade" data-go="close"></div><div class="sheet"><div class="grab"></div>
+ <div style="display:flex;gap:14px;align-items:center"><div style="width:56px;height:56px;border-radius:10px;background:${A[2]}"></div><div><div class="ttl" style="font-size:26px">${song}</div><small style="color:var(--dim)">Tap a choice, or tap outside to close</small></div></div>
+ <div class="tiles">${[['queue','Play next'],['plus','Add to end'],['heart','Like'],['download','Offline']].map(t=>`<button data-go="close">${ic(t[0])}${t[1]}</button>`).join('')}</div>
+ <div class="menu">${[['playlists','Add to a playlist'],['artists','Go to artist'],['albums','Go to album'],['wave','Start a radio from this'],['info','Song info']].map(m=>`<button data-go="close">${ic(m[0])}${m[1]}</button>`).join('')}</div></div>`}
+function np(){$('over').innerHTML=`<div class="np"><button class="sq" style="align-self:flex-start" data-go="close" aria-label="Close Now Playing">${ic('chevron-down')}</button><div class="cov" style="background:${A[0]}"></div><div class="ttl">Let the Dream Come True</div><small style="color:var(--dim)">DJ BoBo</small><div class="bar"><i></i></div><div class="tr"><div class="sk">${ic('prev')}</div><div class="bp">${ic('pause')}</div><div class="sk">${ic('next')}</div></div><div class="note">Now Playing as it is today: not part of this change</div></div>`}
+function go(k,el){
+ if(k==='menu'){const r=el&&el.closest('.row');if(r)song=r.querySelector('b').textContent;return menu()}
+ if(k==='np')return np();
+ if(k==='close'){$('over').innerHTML='';return}
+ if(k==='back'){st.scr=st.scr==='seeall'?'home':(st.from||'home');draw('back');return}
+ $('over').innerHTML='';
+ if(k==='home'||k==='library'){st.scr=k;st.from=k;draw('fade');return}
+ st.from=st.scr==='liked'?'library':st.scr;st.scr=k;draw('push')}
+/* the finger */
+const ph=$('ph'),fg=$('fg');
+function pt(el){const a=ph.getBoundingClientRect(),b=el.getBoundingClientRect();return[b.left-a.left+b.width/2,b.top-a.top+b.height/2]}
+function ripple(x,y){const r=document.createElement('i');r.className='ripple';r.style.left=x+'px';r.style.top=y+'px';ph.appendChild(r);setTimeout(()=>r.remove(),520)}
+function say(t){$('say').innerHTML=t;$('say').classList.toggle('show',!!t)}
+/* real presses: a tap ripple, a hold ring on song rows */
+let hold=null;
+ph.addEventListener('pointerdown',e=>{if(e.target.closest('.finger'))return;const a=ph.getBoundingClientRect(),x=e.clientX-a.left,y=e.clientY-a.top;ripple(x,y);
+ const r=e.target.closest('[data-hold]');if(r&&!e.target.closest('button')){fg.style.transform=`translate(${x}px,${y}px)`;fg.classList.add('show','hold');r.classList.add('pressed');hold=setTimeout(()=>{hold='done';fg.classList.remove('show','hold');r.classList.remove('pressed');go('menu',r)},700)}});
+const endHold=()=>{if(hold&&hold!=='done')clearTimeout(hold);fg.classList.remove('show','hold');document.querySelectorAll('.pressed').forEach(x=>x.classList.remove('pressed'))};
+ph.addEventListener('pointerup',e=>{const was=hold;endHold();hold=null;if(was==='done')return;const b=e.target.closest('[data-go]');if(b&&!running)go(b.dataset.go,b)});
+ph.addEventListener('pointerleave',()=>{endHold();hold=null});
+/* the demo */
+const S=[['Tap','Home tab','[data-go=home]'],['Tap','Quick picks: See all','.link'],['Tap','Back','[data-go=back]'],['Tap','Library tab','.tabs [data-go=library]'],['Tap','Liked songs','[data-go=liked]'],['Hold','Hold a song for its menu','.row[data-i="2"]'],['Tap','Tap outside to close','.shade'],['Tap','⋯ on a song (same menu)','.row[data-i="1"] [data-go=menu]'],['Tap','Close','.shade'],['Tap','Back to Library','[data-go=back]'],['Tap','A playlist','.li[data-go=playlist]'],['Tap','Play','.play'],['Tap','Close Now Playing','.np [data-go=close]']];
+$('steps').innerHTML=S.map((s,i)=>`<li id="s${i}"><b>${s[0]}</b>${s[1]}</li>`).join('');
+let running=false,timer=null,ix=0;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+function step(){if(!running)return;if(ix>=S.length){stop();say('');return}
+ document.querySelectorAll('.steps li').forEach((l,i)=>l.classList.toggle('now',i===ix));
+ const [kind,label,sel]=S[ix],el=ph.querySelector(sel);if(!el){ix++;return step()}
+ const [x,y]=pt(el);fg.classList.add('show');fg.style.transform=`translate(${x}px,${y}px)`;say(`<b>${kind}</b> · ${label}`);
+ const wait=reduce.matches?0:600;
+ timer=setTimeout(()=>{
+  if(kind==='Hold'){fg.classList.add('hold');el.classList.add('pressed');timer=setTimeout(()=>{fg.classList.remove('hold');el.classList.remove('pressed');go('menu',el);ix++;timer=setTimeout(step,1300)},750)}
+  else{fg.classList.remove('tap');void fg.offsetWidth;fg.classList.add('tap');ripple(x,y);timer=setTimeout(()=>{const b=el.closest('[data-go]')||el;go(b.dataset.go,b);ix++;timer=setTimeout(step,1300)},260)}
+ },wait)}
+function stop(){running=false;clearTimeout(timer);fg.classList.remove('show','hold');$('go').textContent='Play the demo';document.querySelectorAll('.steps li').forEach(l=>l.classList.remove('now'))}
+$('go').onclick=()=>{if(running){stop();say('');return}running=true;$('go').textContent='Pause';if(ix>=S.length||ix===0){ix=0;st={scr:'library',from:'library'};$('over').innerHTML='';draw('fade')}setTimeout(step,300)};
+$('rs').onclick=()=>{stop();say('');ix=0;st={scr:'home',from:'home'};$('over').innerHTML='';draw('fade')};
+draw('fade');
+}
+</script>
+</body>
+</html>

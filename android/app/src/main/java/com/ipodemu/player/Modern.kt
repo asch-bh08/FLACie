@@ -169,9 +169,11 @@ private fun tabPress(nav: PlayerNav): (Tab) -> Unit {
     return { t -> nav.selectTab(t) }
 }
 
-/** Which cover a page is painted in: the one it shows (an album, artist or playlist), on Home the song playing, else none (the plain dark). */
+/** Which cover a page's foot is painted in: the one it shows (an album, artist or playlist), else none (the plain dark). Home's cover colour
+ *  fades into the plain dark by its dial (owner, 20 Dec, 3c6), so its foot, round the bar and under it, is the plain dark too. */
 object PageGround {
-    fun art(overrideArt: String?, top: Screen, playingArt: String?): String? = overrideArt ?: if (top == Screen.Home) playingArt else null
+    @Suppress("UNUSED_PARAMETER")
+    fun art(overrideArt: String?, top: Screen, playingArt: String?): String? = overrideArt
 }
 
 /** The page's own ground colour, shared by the tab bar and the strip behind the player bar so neither shows a dark band (owner, 18 Dec, 2h3). */

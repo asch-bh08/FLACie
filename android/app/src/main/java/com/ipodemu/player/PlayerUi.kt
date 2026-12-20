@@ -969,6 +969,12 @@ fun CoverColouredIf(on: Boolean, art: String?, content: @Composable () -> Unit) 
  * cover's wash behind the page, its main colour as the accent (Shuffle all, the picked cover's ring, Play) and its tone for the cards, the very
  * palette the full player takes, so Home and Now Playing look like one app instead of a black page with pink buttons beside a coloured one.
  */
+/** Where Home's colour has faded into the plain dark (3c6): under the 128 dp greeting, half the dial down (the dial is about as wide as the screen),
+ *  and never lower than six tenths of the page, so its foot round the player bar is always the plain dark (3c5). Pure, unit-tested. */
+object HomeBackdrop {
+    fun darkAt(widthPx: Float, heightPx: Float, density: Float): Float = minOf(128f * density + widthPx / 2f, heightPx * .6f)
+}
+
 @Composable
 private fun HomeScreen(nav: PlayerNav, snap: PlayerSnap) {
     if (LocalHardware.current || !LocalStyle.current.modern) { HomeScreenBody(nav, snap); return }
@@ -980,12 +986,16 @@ private fun HomeScreen(nav: PlayerNav, snap: PlayerSnap) {
     val p = rememberSleevePalette(art)
     val base = LocalScheme.current
     val top = p.tone
-    val ground = p.ground
+    // the page's own colour below the fade is the plain dark (3c6), so what is painted "in the page's colour" on Home matches it
     val scheme = remember(p, base) {
-        Scheme(top, ground, p.main, mutableStateOf(base.onBg), mutableStateOf(base.onBgDim),
+        Scheme(top, mutableStateOf(Palette.bg), p.main, mutableStateOf(base.onBg), mutableStateOf(base.onBgDim),
             androidx.compose.runtime.derivedStateOf { androidx.compose.ui.graphics.lerp(p.tone.value, Color.White, .10f) }, mutableStateOf(base.cardBorder), true)
     }
-    Box(Modifier.fillMaxSize().drawBehind { drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(top.value, ground.value), endY = size.height * .45f)) }) {
+    // the plain dark page of every other tab with the cover's colour fading in at the top, gone by the dial's middle (owner, 20 Dec, 3c6: "…"; it was the cover's colour all the way down, with its picture behind the greeting)
+    Box(Modifier.fillMaxSize().drawBehind {
+        drawRect(Palette.bg)
+        drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(top.value, Palette.bg), endY = HomeBackdrop.darkAt(size.width, size.height, density)))
+    }) {
         androidx.compose.runtime.CompositionLocalProvider(LocalScheme provides scheme) {
             HomeScreenBody(nav, snap)
             // typing in Home's box: a dropdown over Home, as Spotify's (owner, 3 Dec: "…"); Home stays under it
@@ -1367,22 +1377,9 @@ private fun HomeHero(last: Track?, nav: PlayerNav, onShuffleAll: () -> Unit, art
         // empty band of colour at the top of Home (sweep 5 Dec, S22)
         // (a song loaded: only the search box and the greeting up here, so the dial with the song in its middle comes right up)
         val loaded = rememberSnap(app.player, app.prefs).track != null
-        Box(Modifier.fillMaxWidth().height(if (loaded) 128.dp else if (arts.isEmpty()) minOf(hero.height, 224f).dp else hero.height.dp)) {
-            if (arts.isNotEmpty()) {
-                // the covers drift and breathe behind the greeting, one fading into the next every fifteen seconds (owner, 12 Nov: "alive", "faded nicely")
-                var shown by remember(arts) { androidx.compose.runtime.mutableIntStateOf(0) }
-                if (arts.size > 1 && Tweaks.motion) LaunchedEffect(arts) { while (true) { kotlinx.coroutines.delay(15000); shown = (shown + 1) % arts.size } }
-                // a song loaded: the words take a short band, but the art still runs down the page behind the dial at its full height and fades out,
-                // as on the web (owner, 15 Dec: "…")
-                val artBox = Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).height(hero.height.dp)
-                Box(artBox.clipToBounds()) {
-                    androidx.compose.animation.Crossfade(arts[shown.coerceIn(0, arts.lastIndex)], animationSpec = androidx.compose.animation.core.tween(3000), label = "heroArt") { key ->
-                        ArtImage(key, Modifier.fillMaxSize().then(if (arts.size == 1) Modifier.pan() else Modifier.drift()), corner = 0.dp)
-                    }
-                }
-                // (into the page's own colour, the cover's wash: into the plain dark it left a hard band under the hero, owner 3 Dec "…")
-                Box(artBox.background(Brush.verticalGradient(0f to Color(0x55000000), .25f to Color.Transparent, .45f to sc.bottom.copy(alpha = .35f), .8f to sc.bottom.copy(alpha = .9f), 1f to sc.bottom)))
-            } else Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(sc.top, sc.bottom))))
+        // no cover picture behind the greeting any more, and no colour of its own: Home's background shows through, the cover's colour fading to the
+        // plain dark (owner, 20 Dec, 3c6: "…"), so the hero is only as tall as its words
+        Box(Modifier.fillMaxWidth().height(if (loaded) 128.dp else minOf(hero.height, 224f).dp)) {
             // the web's top bar: the search box at the left (a tap opens Search), then Settings and the account
             Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 // a place to type, right here (owner, 2 Dec: "…"): the
@@ -4213,7 +4210,8 @@ internal fun AccountAction() {
         // as on the web: the account button opens a small menu (it opened the Account page); Settings is in it, so it is a tap away on every screen
         // bigger to press (owner, 13 Dec: "…"): a 56 dp target, a 40 dp dot, drawn above the hero
         Box(Modifier.lively().zIndex(2f).size(56.dp).clip(CircleShape).semantics { contentDescription = if (name.isNotEmpty()) "Account: $name" else "Account"; stateDescription = if (open) "Menu open" else "" }
-            .clickable { if (nav == null) app.ui.accountOpen = true else open = !open }, contentAlignment = Alignment.Center) {
+            // a tap counts even while the list under it settles (owner, 20 Dec, 3d1: Library's took two or three tries after a scroll)
+            .sureTap(if (name.isNotEmpty()) "Account: $name" else "Account") { if (nav == null) app.ui.accountOpen = true else open = !open }, contentAlignment = Alignment.Center) {
             Box(Modifier.size(40.dp).clip(CircleShape).background(if (name.isNotEmpty()) sc.accent else Color(0x22FFFFFF)), contentAlignment = Alignment.Center) {
                 if (name.isNotEmpty()) KitTxt(name.take(1).uppercase(), KitStyle.BODY, ipod = 18f, color = Color.White, weight = FontWeight.Bold)
                 else GlyphIcon(Glyph.ARTIST, Modifier.size(22.dp), sc.onBg)

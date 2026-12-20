@@ -159,6 +159,13 @@ class Jam(private val app: App) {
                 }
             }
             if (cmd == "Seek") reportReady(posMs)
+            // a second on, back into line if the start landed off (owner, 20 Dec, 3h2: after pause and play the Jam drifted apart)
+            if (cmd == "Unpause") {
+                delay(1000)
+                withContext(Dispatchers.Main) {
+                    if (playing) JamDrift.fix(JamDrift.expected(posMs, whenMs, serverNow()), app.player.positionMs, JamDrift.PHONE_TOLERANCE_MS)?.let { app.player.rawSeek(it) }
+                }
+            }
         }
     }
 
@@ -240,4 +247,12 @@ class Jam(private val app: App) {
         val r = JellyfinNet.send("POST", prefs.accountServer.trimEnd('/') + path, mapOf("Authorization" to auth()), (body?.toString() ?: "").toByteArray(), "application/json", Priority.PLAYING, "jam")
         if (!r.ok) throw java.io.IOException("HTTP ${r.code}")
     }
+}
+
+/** After the group unpauses: where the group is now, and the seek that puts this phone back in line when it is off by more than a little (the web's
+ *  JamDrift, the same rule; owner, 20 Dec, 3h2). */
+object JamDrift {
+    const val PHONE_TOLERANCE_MS = 150L
+    fun expected(groupPosMs: Long, whenMs: Long, nowMs: Long): Long = groupPosMs + maxOf(0L, nowMs - whenMs)
+    fun fix(expectedMs: Long, actualMs: Long, toleranceMs: Long): Long? = if (kotlin.math.abs(expectedMs - actualMs) > toleranceMs) expectedMs else null
 }

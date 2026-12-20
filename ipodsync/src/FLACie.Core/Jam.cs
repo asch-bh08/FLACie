@@ -168,6 +168,10 @@ public sealed class Jam : IPlayInterceptor
                             playing = true; var lead = Interlocked.Read(ref leadMs); var t0 = ServerNow;
                             await p.SeekRawAsync(JamLead.Start(posMs, late, lead)); await p.ResumeAsync();
                             Interlocked.Exchange(ref leadMs, JamLead.Learn(lead, ServerNow - t0));
+                            // a second on, back into line if the start landed off (the learned lead can be wrong for this resume: owner, 20 Dec, 3h2).
+                            // The player's position here is its last time report (a few hundred ms old at most), hence the wider tolerance than the phone's
+                            await Task.Delay(1200, cts.Token);
+                            if (playing && JamDrift.Fix(JamDrift.Expected(posMs, whenMs, ServerNow), p.PositionMs, JamDrift.WebToleranceMs) is { } to) await p.SeekRawAsync(to + lead / 2);
                             break;
                         }
                     case "Pause": case "Stop": playing = false; await p.PauseAsync(); await p.SeekRawAsync(posMs); break;
@@ -259,6 +263,15 @@ public sealed class Jam : IPlayInterceptor
 /// started behind the group by that trip (owner, 29 Nov). Learned from each unpause (about three quarters of what seek-and-play took: the sound starts
 /// when the play arrives, half way through its trip), smoothed and capped so one stalled call cannot throw it out.
 /// </summary>
+/// <summary>After the group unpauses: where the group is now, and the seek that puts a player back in line when it is off by more than a little
+/// (owner, 20 Dec, 3h2: "…"). The phone's JamDrift has the same numbers.</summary>
+public static class JamDrift
+{
+    public const long WebToleranceMs = 300, PhoneToleranceMs = 150;
+    public static long Expected(long groupPosMs, long whenMs, long nowMs) => groupPosMs + Math.Max(0, nowMs - whenMs);
+    public static long? Fix(long expectedMs, long actualMs, long toleranceMs) => Math.Abs(expectedMs - actualMs) > toleranceMs ? expectedMs : null;
+}
+
 public static class JamLead
 {
     public const long Default = 150, Max = 1500;

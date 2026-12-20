@@ -114,6 +114,9 @@ code { background: var(--surface-2); padding: 1px 5px; border-radius: 5px; font-
 /* ---- forms and panels ---- */
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; margin-bottom: 18px; max-width: 640px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
 .panel.wide { max-width: none; align-items: stretch; }
+/* a panel's rows never run wider than the panel (fit check, 20 Dec: at 300 px Settings' file picker made the page scroll sideways). At sizes where they
+   already fit nothing moves: they are narrower than the panel there, and any max-width of their own still wins (no weight) */
+:where(.panel > *) { max-width: 100%; }
 .panel p { margin: 0; }
 .kv { display: grid; grid-template-columns: max-content 1fr; gap: 8px 22px; margin: 4px 0; width: 100%; }
 .kv dt { color: var(--dim); }

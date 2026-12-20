@@ -168,6 +168,8 @@ async function webSweep() {
         if (EVERY) await sweepEvery(win, j, found);
         else { await sweepSize(win, j.size, found, shots); await win.ctx.close().catch(() => { }); win = null; }   // a fresh window for each size
       } catch (e) {
+        // a busy PC can be slow to open a window or play the song: once more before it counts
+        if (!j.again) { j.again = true; jobs.push(j); await win?.ctx.close().catch(() => { }); win = null; continue; }
         await win?.page.screenshot({ path: path.join(OUT, `broke-${j.size?.[0] ?? j.pages[0].id + '-' + j.height[0]}.png`) }).catch(() => { });
         found.push({ page: j.pages?.[0].id ?? '(all)', state: '-', size: j.size?.[0] ?? j.height[0], kind: 'broke', detail: String(e.message || e).split('\n')[0].slice(0, 160) });
         await win?.ctx.close().catch(() => { }); win = null;

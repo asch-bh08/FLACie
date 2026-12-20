@@ -280,7 +280,7 @@ fun LibraryHome(nav: PlayerNav) {
                     LibTile("Together", Glyph.ARTIST, app.invites.waiting.let { if (it > 0) "$it ${if (it == 1) "invite" else "invites"} waiting" else "Jams and live stations" }, dot = app.invites.waiting > 0) { nav.push(Screen.Together()) },
                     // the songs kept for listening without signal, apart from the new music fetched into the library ("Downloads", as the screen it opens)
                     // a narrow phone (an S22, 360) has ~94 dp for the words: "Offline / music" broke over two lines and its line ran to four (sweep 5 Dec)
-                    if (!app.ui.isAdmin) null else if (narrowLib) LibTile("Offline", Glyph.DOWNLOADED, "${app.offline.doneCount} songs") { nav.push(Screen.Downloads) }
+                    if (!OfflineTile.shown(app.ui.isAdmin, app.offline.doneCount, app.offline.pendingCount, app.prefs.offlineAutoFavorites)) null else if (narrowLib) LibTile("Offline", Glyph.DOWNLOADED, "${app.offline.doneCount} songs") { nav.push(Screen.Downloads) }
                     else LibTile("Offline music", Glyph.DOWNLOADED, "${app.offline.doneCount} songs, play without signal") { nav.push(Screen.Downloads) },
                     LibTile("New songs", Glyph.PLUS, if (narrowLib) "${ud.downloads.size} added" else "${ud.downloads.size} recently added") { nav.push(Screen.Detail(DetailKind.DOWNLOADS)) },
                 ))
@@ -424,4 +424,10 @@ private fun PlaylistShelf(nav: PlayerNav, lists: List<com.ipodemu.library.UserPl
             }
         }
     }
+}
+
+/** Library's Offline music tile: the admin always; anyone else once anything is kept on the phone or on its way, or liked songs are set to download,
+ *  so the switch is one tap from Library (owner, 20 Dec, 3g9: on dad's phone it was hidden while liked songs downloaded, and he dug through Settings). */
+object OfflineTile {
+    fun shown(admin: Boolean, offlineSongs: Int, waiting: Int, autoLiked: Boolean): Boolean = admin || offlineSongs > 0 || waiting > 0 || autoLiked
 }

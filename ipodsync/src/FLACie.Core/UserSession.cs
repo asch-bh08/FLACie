@@ -84,7 +84,7 @@ public sealed class UserSession
         {
             Directory.CreateDirectory(Path.GetDirectoryName(CachePath)!);
             var tmp = CachePath + ".tmp";
-            File.WriteAllText(tmp, System.Text.Json.JsonSerializer.Serialize(Library.Songs.Where(t => t.Source != TrackSource.Cloud).ToList()));
+            File.WriteAllText(tmp, System.Text.Json.JsonSerializer.Serialize(Library.All.Where(t => t.Source != TrackSource.Cloud).ToList()));
             File.Move(tmp, CachePath, true);
             // the cursor and the set of Jellyfin ids it covers travel with the library: after a restart only what changed since is asked for
             if (SyncCursor is { } cur && CursorFile is { } cfile) File.WriteAllText(cfile, cur);
@@ -188,7 +188,7 @@ public sealed class UserSession
             var known = knownIds;
             var l = await jf.ListAudioAsync(a, cursor, ct, null, FactsSink, id => known.Contains(id));
             var changed = new HashSet<string>(l.Tracks.Select(t => Norm(t.JellyfinId)));
-            var merged = Library.Songs.Where(t => t.Source == TrackSource.Jellyfin && !changed.Contains(Norm(t.JellyfinId))).Concat(l.Tracks).ToList();
+            var merged = Library.All.Where(t => t.Source == TrackSource.Jellyfin && !changed.Contains(Norm(t.JellyfinId))).Concat(l.Tracks).ToList();
             var ids = new HashSet<string>(knownIds); ids.UnionWith(changed);
             // one tiny request: does Jellyfin's count still match the songs we know? If not, something was removed (or never seen): find out which (ids only)
             var total = await JellyfinSongCountAsync(jf, ct);
@@ -212,7 +212,7 @@ public sealed class UserSession
         catch (HttpRequestException h) when (h.StatusCode == System.Net.HttpStatusCode.BadRequest) { return null; }
         // Jellyfin is slow, failing or its breaker is open: keep what we have (it is background work), the next change message or the
         // 15-minute check asks again. Listing 10,000 songs again now, against a server that is struggling, is the one thing not to do.
-        catch (Exception) { return Library.Songs.Where(t => t.Source == TrackSource.Jellyfin).ToList(); }
+        catch (Exception) { return Library.All.Where(t => t.Source == TrackSource.Jellyfin).ToList(); }
     }
 
     static string Norm(string? id) => (id ?? "").Replace("-", "").ToLowerInvariant();
@@ -224,8 +224,8 @@ public sealed class UserSession
         var drop = new HashSet<string>(gone.Concat(changed.Select(t => Norm(t.JellyfinId))));
         Rebuild(l =>
         {
-            var jfNow = l.Songs.Where(t => t.Source == TrackSource.Jellyfin && !drop.Contains(Norm(t.JellyfinId))).Concat(changed).ToList();
-            var nas = l.Songs.Where(t => t.Source == TrackSource.Nas).ToList();
+            var jfNow = l.All.Where(t => t.Source == TrackSource.Jellyfin && !drop.Contains(Norm(t.JellyfinId))).Concat(changed).ToList();
+            var nas = l.All.Where(t => t.Source == TrackSource.Nas).ToList();
             return Library.Merge(jfNow, nas);
         });
         if (knownIds is { } ids) { ids.ExceptWith(gone); foreach (var t in changed) { var n = Norm(t.JellyfinId); if (n.Length > 0) ids.Add(n); } }
@@ -325,11 +325,11 @@ public sealed class UserSession
             if (i < 0) return;
             downloaded[i] = now;
         }
-        Rebuild(l => new Library(l.Songs.Where(t => !t.Path.EndsWith(tail, StringComparison.Ordinal)).ToList()));
+        Rebuild(l => new Library(l.All.Where(t => !t.Path.EndsWith(tail, StringComparison.Ordinal)).ToList()));
         Changed?.Invoke();
     }
 
-    // every change to the library starts from the library as it is and ends with the downloads added, one at a time: two downloads landing together (Autoplay
+    // every change to the library starts from the library as it is (every file of it, the hidden second copies too: Library.All) and ends with the downloads added, one at a time: two downloads landing together (Autoplay
     // fetches several) each rebuild it, and a rebuild that began before the other's finished would otherwise throw that other song away
     readonly object rebuilding = new();
     void Rebuild(Func<Library, Library> change) { lock (rebuilding) Library = WithDownloads(change(Library)); }
@@ -338,9 +338,9 @@ public sealed class UserSession
     {
         List<Track> mine; lock (downloaded) mine = downloaded.ToList();
         if (mine.Count == 0) return l;
-        var seen = l.Songs.Select(Matching.MergeKey).ToHashSet();
+        var seen = l.All.Select(Matching.MergeKey).ToHashSet();
         var add = mine.Where(t => seen.Add(Matching.MergeKey(t))).ToList();
-        return add.Count == 0 ? l : new Library(l.Songs.Concat(add).ToList());
+        return add.Count == 0 ? l : new Library(l.All.Concat(add).ToList());
     }
     // ---- save ----
 

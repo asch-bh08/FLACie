@@ -97,6 +97,18 @@ for (const [artist, album, year, titles] of prodigy) {
 // like a real Jellyfin: every item names its album's picture (AlbumPrimaryImageTag) as well as its own, and says when it was last saved
 const saved0 = new Date(Date.UTC(2025, 5, 1)).toISOString();
 for (const x of songs) { x.AlbumPrimaryImageTag = 'at-' + x.AlbumId; x.DateLastSaved = saved0; }
+// ---- songs with no tags (3b6-info-untagged.spec.ts, owner 19 Dec: "…"): files Jellyfin knows only by name,
+// as a download or a lossless swap can be, so no album, year, genre or track number. "Quiet Copy" is in the library twice, as the same recording: the
+// untagged file first (so it is the copy a lookup by name finds), then a fully tagged one. "Lone Tagless" has no other copy: only the MusicBrainz match
+// the person chooses knows its album and year. Old dates, so neither shows among the recently added. ----
+const bare = (id, name, extra) => ({ Id: id, Name: name, Artists: ['Untagged Lab'], RunTimeTicks: 180 * 10_000_000, Path: `/music/Untagged Lab/${name}.flac`,
+  DateCreated: new Date(Date.UTC(2019, 0, 1)).toISOString(), DateLastSaved: saved0, ImageTags: { Primary: 'x' }, MediaType: 'Audio', ...extra });
+songs.push(
+  bare('s901', 'Quiet Copy', {}),
+  bare('s902', 'Quiet Copy', { AlbumArtist: 'Untagged Lab', Album: 'Quiet Album', AlbumId: 'alQuiet', AlbumPrimaryImageTag: 'at-alQuiet', IndexNumber: 4, ParentIndexNumber: 1,
+    ProductionYear: 2011, Genres: ['Ambient'], Path: '/music/Untagged Lab/Quiet Album/04 Quiet Copy.flac' }),
+  bare('s903', 'Lone Tagless', {}),
+);
 const labItem = (x) => {
   const s = labSpec[Number(x.Id.slice(1)) - 1];
   const stream = { Type: 'Audio', Codec: s[0], Channels: 2, BitRate: s[4], SampleRate: s[3] };
@@ -366,7 +378,7 @@ http
       const tags = /^Brass/.test(x.Album ?? '') ? { PremiereDate: '1997-03-14T00:00:00.0000000Z', People: [{ Name: 'Jo Brass', Type: 'Composer' }, { Name: 'Sam Monk', Type: 'Composer' }, { Name: 'Ray Tone', Type: 'Producer' }], Studios: [{ Name: 'Mock Records' }] } : {};
       return json(res, 200, { ...x, ...tags });
     }
-    if (/^\/Audio\/(h[1-8]|s([2-9]|[1-9]\d)|p\d+)\/stream/.test(p)) {
+    if (/^\/Audio\/(h[1-8]|s([2-9]|[1-9]\d|9\d\d)|p\d+)\/stream/.test(p)) {
       const mm = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
       const id = p.split('/')[2], src = tunes ? tuneOf(id) : wav; if (tunes && /static=true/.test(req.url)) staticReads.add(id);
       const from = mm && mm[1] !== '' ? +mm[1] : 0, to = mm && mm[2] !== '' ? Math.min(+mm[2], src.length - 1) : src.length - 1;

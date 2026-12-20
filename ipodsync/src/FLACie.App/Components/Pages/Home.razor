@@ -144,6 +144,29 @@ else
    compact list on the left, your playlists as big covers on the right, both the same height; a narrow window stacks them *@
 @* the moods (owner, 12 Nov: "…"): smaller cards in one row that scrolls, each with a fan of covers from
    its own songs, so you can see what is in it; a card again goes back to everything *@
+@* the For You mixes (owner, 19-20 Dec, 3d3: "…"; one app, so here as on the phone): after the dial and the random picks, before
+   the moods, drawn as the Radio row's covers (four covers, the MIX tag, the name over them) with what each is under it; a tap opens the mix *@
+@if (mood is null && Mixes() is { Count: > 0 } fy)
+{
+    <section class="shelf mix-shelf" aria-label="Mixes for you">
+        <div class="shelf-head"><div><h2>Mixes for <i>you</i></h2><small>New every day, from what you play</small></div><span class="shelf-nav"><Arrows /></span></div>
+        <div class="row-scroll radio-row-tiles mix-row" role="group" aria-label="Mixes">
+            @foreach (var mx in fy)
+            {
+                var arts = mx.Tracks.Select(t => t.ArtKey).OfType<string>().Distinct().Take(4).ToList();
+                <a class="radio-tile mix-tile" href="/made/@Uri.EscapeDataString("foryou:" + mx.Id)" style="--rt-h:@Radio.Hue(mx.Title)">
+                    <span class="radio-cover @(arts.Count >= 4 ? "has-art" : arts.Count > 0 ? "has-art one-art" : "")">
+                        @if (arts.Count >= 4) { <span class="radio-mosaic" aria-hidden="true">@foreach (var a in arts) { <Cover ArtKey="@a" Size="96" /> }</span> }
+                        else if (arts.Count > 0) { <span class="radio-mosaic one" aria-hidden="true"><Cover ArtKey="@arts[0]" Size="168" /></span> }
+                        else { <span class="radio-glyph" aria-hidden="true"><Icon Name="playlists" Size="40" /></span> }
+                        <span class="radio-tag">Mix</span><span class="radio-cover-name">@mx.Title</span>
+                    </span>
+                    <span class="radio-tile-sub">@mx.Subtitle</span>
+                </a>
+            }
+        </div>
+    </section>
+}
 @if (moods.Count > 0)
 {
     <section class="shelf mood-shelf" aria-label="Browse by mood">
@@ -634,6 +657,15 @@ else
         BuildHeroArt(); BuildGrid();
     }
     volatile bool building;
+    // the For You mixes, worked out again only when the day, the library or the listening changes (they shuffle the whole library a few times)
+    List<ForYouMix> mixes = []; (long, int, long, int) mixesFor;
+    List<ForYouMix> Mixes()
+    {
+        if (Session is null || Lib.Songs.Count == 0) return [];
+        var k = (ForYouMixes.Day(DateTime.UtcNow), Lib.Songs.Count, Session.History.FirstOrDefault()?.At ?? 0, Session.ProfileRev);
+        if (k != mixesFor) { mixesFor = k; try { mixes = ForYouMixes.For(Session, Lib, DateTime.UtcNow); } catch (Exception) { mixes = []; } }
+        return mixes;
+    }
     sealed record Built((long, int, long, int, int, long) Key, List<Shelf> Shelves, List<string> Moods, List<(string Name, string? Art)> Repeat);
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<UserSession, Built> built = new();
 

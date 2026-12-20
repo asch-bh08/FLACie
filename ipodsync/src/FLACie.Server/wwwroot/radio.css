@@ -136,3 +136,7 @@
 @media (prefers-reduced-motion: reduce) { .st-face { transition: none; } .st-ask { animation: none; } }
 .ls-transport button:disabled { opacity: .32; cursor: default; }
 .st-askdj { max-width: none; } .st-answer { margin: 8px 0 0; font-size: 14px; }
+
+/* 3d3: the For You mixes on Home use the Radio row's tiles; a mix with only one or two covers shows its first one whole */
+.radio-mosaic.one { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+.mix-tile .radio-tile-sub { padding: 0 2px; }

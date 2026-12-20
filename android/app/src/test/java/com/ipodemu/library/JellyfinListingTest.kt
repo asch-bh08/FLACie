@@ -193,4 +193,11 @@ class JellyfinListingTest {
         assertNotNull(artKeyOf(item(flac24)))
         assertEquals(JellyfinDirectClient.itemsOf(base, list(flac24)).single().track.artKey, artKeyOf(item(flac24)))
     }
+
+    // owner, 19 Dec (3b6): "…": a library song kept its year, track and disc as 0, so Info had no Year or Track
+    @Test fun aSongKeepsItsYearTrackAndDisc() {
+        val o = flac24.replace("\"Type\":\"Audio\",", "\"Type\":\"Audio\",\"ProductionYear\":1997,\"IndexNumber\":4,\"ParentIndexNumber\":2,")
+        val t = JellyfinDirectClient.itemsOf(base, list(o)).single().track
+        assertEquals(1997, t.year); assertEquals(4, t.trackNo); assertEquals(2, t.discNo)
+    }
 }

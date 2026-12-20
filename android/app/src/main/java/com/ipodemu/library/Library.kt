@@ -133,7 +133,7 @@ class Library(ctx: Context, val art: ArtCache) {
     /** Opens when the saved song list is in (see [SavedListGate]): a sync waits for it, so it knows the list it already has. */
     private val savedGate = SavedListGate()
 
-    private val STATE_VERSION = 4   // 3 (beta 57): songs with no picture on the server get an album lookup key: the saved list is listed once more. 4 (2 Nov): a song's artist is its own, not the album artist
+    private val STATE_VERSION = 5   // 5 (19 Dec, 3b6): songs keep their year, track and disc (they were 0): listed once more. 3 (beta 57): songs with no picture on the server get an album lookup key: the saved list is listed once more. 4 (2 Nov): a song's artist is its own, not the album artist
 
     private fun writeJfState(cursor: String) {
         try {

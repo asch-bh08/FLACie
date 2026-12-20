@@ -412,3 +412,9 @@ body:has(.home-hero) .rail { -webkit-backdrop-filter: none !important; backdrop-
   .row-scroll > .card, .row-scroll > .artist-bubble, .mood-cards > .mood-tile { animation-name: a-card-fade; }
 }
 .row-scroll > .card:hover, .row-scroll > .card:focus-visible { background: transparent; transform: none !important; scale: none !important; box-shadow: none !important; }
+
+/* (3f6, owner 20 Dec: "…") the things that move for ever hold still while they are off the screen
+   (flacie.js marks them .unseen, with a margin so they are moving again before they come into view): nobody can see them, and each one still cost the
+   computer a frame of work every frame. On screen nothing changes */
+.home-hero-art.unseen *, .home-aura.unseen i, .mood-tile.unseen::before, .mood-tile.unseen::after, .artist-bubble.playing.unseen::before,
+.opair-ring.unseen, .opair-dial.unseen, .opair-display.unseen .opair-art, .opair-display.unseen .opair-art img { animation-play-state: paused !important; }

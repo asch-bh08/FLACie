@@ -515,8 +515,11 @@ window.flacie = (() => {
   let deskFrame = null, deskSync = 0;   // the iPod desk's frame (vizFrame)
   const clockOut = [0, 0, true];
   // one buffer for the whole page, filled once per drawing (a new one every frame was garbage for the collector to sweep up mid-animation)
-  let freqBuf = null;
-  const freqData = () => { if (!freqBuf || freqBuf.length !== an.frequencyBinCount) freqBuf = new Uint8Array(an.frequencyBinCount); an.getByteFrequencyData(freqBuf); return freqBuf; };
+  let freqBuf = null, freqAt = -1, waveBuf = null, waveAt = -1, vizFrame = 0;
+  // (3f6, owner 20 Dec: "…"): the sound is read off the analyser once a frame and shared by every
+  // graph drawn in that frame (the wall's tiles each read it again before: a fresh frequency analysis per tile, twelve a frame). The same numbers, so the same look
+  const freqData = () => { if (!freqBuf || freqBuf.length !== an.frequencyBinCount) { freqBuf = new Uint8Array(an.frequencyBinCount); freqAt = -1; } if (freqAt !== vizFrame) { an.getByteFrequencyData(freqBuf); freqAt = vizFrame; } return freqBuf; };
+  const waveData = () => { const n = an.fftSize; if (!waveBuf || waveBuf.length !== n) { waveBuf = new Uint8Array(n); waveAt = -1; } if (waveAt !== vizFrame) { an.getByteTimeDomainData(waveBuf); waveAt = vizFrame; } return waveBuf; };
   const fill = (g, x, y, w, h, r, color, alpha) => { g.globalAlpha = alpha; g.fillStyle = color; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); g.globalAlpha = 1; };
   // Design I's graphs: drawn in the cover's colours (accent, tone, ground from the player, flacie.npAccent), labels in DM Mono, soft rounded shapes, no hard boxes
   const rgbArr = (s) => { s = (s || "").trim(); if (s[0] === "#") { const n = parseInt(s.length === 4 ? s.slice(1).replace(/./g, "$&$&") : s.slice(1, 7), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; } const m = s.match(/[\d.]+/g); return m ? m.slice(0, 3).map(Number) : [255, 255, 255]; };
@@ -734,7 +737,7 @@ window.flacie = (() => {
   // ---- waveform: the sound itself, an oscilloscope trace that holds still on the beat (it starts each frame where the wave crosses upwards) ----
   const drawScope = (f) => {
     const { g, w, h, dpr, c } = f;
-    const n = an.fftSize, d = vs.wave && vs.wave.length === n ? vs.wave : (vs.wave = new Uint8Array(n)); an.getByteTimeDomainData(d);
+    const n = an.fftSize, d = waveData();
     g.clearRect(0, 0, w, h);
     const mid = (h - 16 * dpr) / 2, amp = mid - 8 * dpr;
     g.strokeStyle = rgba(c.ink, 0.1); g.lineWidth = dpr; g.beginPath(); g.moveTo(0, mid); g.lineTo(w, mid); g.stroke();
@@ -832,7 +835,7 @@ window.flacie = (() => {
     // at most 280 columns however wide the screen is: full screen on a big monitor stays smooth
     const cols = Math.max(60, Math.min(280, Math.round(w / dpr / 3.2))), per = wide ? 15 : 13, big = Math.max(1, Math.min(1.8, w / dpr / cols / 3.2));
     if (!dustL || dustL.length !== cols) { dustL = new Float32Array(cols); dustT = performance.now(); }
-    const n = an.fftSize, d = vs.wave && vs.wave.length === n ? vs.wave : (vs.wave = new Uint8Array(n)); an.getByteTimeDomainData(d);
+    const n = an.fftSize, d = waveData();
     let sq = 0; for (let i = 0; i < n; i++) { const x = (d[i] - 128) / 128; sq += x * x; }
     // measured against the loudest of the last while, so the cloud fills its space whatever the volume (owner, 17 Dec, 1x0: "…": turned down, or on a quiet station, it was a thin line across the middle)
     const rms = Math.sqrt(sq / n); if (!audio.paused) vs.loud = Math.max(rms, (vs.loud || rms) * .9985);
@@ -905,6 +908,7 @@ window.flacie = (() => {
   const vizDraw = (ts) => {
     if (!vizOn) return;
     requestAnimationFrame(vizDraw);
+    vizFrame++;
     const cv = document.getElementById("viz"); if (!cv) return;
     if (!an && !buildGraph(vizRate)) return;   // (closed while the tab was hidden)
     if (ts - lastSync > 200) {
@@ -950,6 +954,7 @@ window.flacie = (() => {
   const wallDraw = (ts) => {
     if (!wallOn) return;
     requestAnimationFrame(wallDraw);
+    vizFrame++;
     if (!an && !buildGraph(vizRate)) return;
     if (ts - lastSync > 200) { lastSync = ts; syncTwin(); wallFind(); }
     if (!wallTiles.length) return;
@@ -3799,5 +3804,20 @@ window.flacie && (window.flacie.boxW = el => el ? el.getBoundingClientRect().wid
   const soon = () => { if (!queued) { queued = true; requestAnimationFrame(fit); } };
   const start = () => { new ResizeObserver(soon).observe(document.body); soon(); };
   window.addEventListener("resize", soon);
+  if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
+})();
+
+// (3f6, owner 20 Dec: "…") the Home pieces that move for ever (the drifting cover behind the greeting, the glow,
+// the mood tiles' light, the ring round the artist playing, the record dial) are marked .unseen while they are off the screen, and the stylesheet holds
+// their movement still until they come back (200px early, so they are moving again before anyone sees them)
+(() => {
+  const SEL = ".home-hero-art, .home-aura, .mood-tile, .artist-bubble, .opair-ring, .opair-dial, .opair-display";
+  if (!("IntersectionObserver" in window)) return;
+  const io = new IntersectionObserver(es => { for (const e of es) e.target.classList.toggle("unseen", !e.isIntersecting); }, { rootMargin: "200px" });
+  const watched = new WeakSet();
+  let timer = 0;
+  const scan = () => { timer = 0; for (const el of document.querySelectorAll(SEL)) if (!watched.has(el)) { watched.add(el); io.observe(el); } };
+  const soon = () => { if (!timer) timer = setTimeout(scan, 300); };
+  const start = () => { new MutationObserver(soon).observe(document.body, { childList: true, subtree: true }); scan(); };
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
 })();

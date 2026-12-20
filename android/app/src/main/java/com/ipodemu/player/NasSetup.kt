@@ -92,7 +92,7 @@ fun NasSetupScreen() {
             }, primary = true)
 
             when {
-                lib.nasConnecting -> KitTxt("Scanning $share…", KitStyle.SMALL, ipod = 13f)
+                lib.nasConnecting -> BusyLine("Scanning $share", ipod = 13f)
                 lib.nasConnected -> KitTxt(lib.nasStatus ?: "Connected", KitStyle.SMALL, ipod = 13f, color = Color(0xFF7CE0A0))
                 lib.nasStatus != null -> KitTxt(lib.nasStatus ?: "", KitStyle.SMALL, ipod = 13f, color = Color(0xFFFF8080))
             }

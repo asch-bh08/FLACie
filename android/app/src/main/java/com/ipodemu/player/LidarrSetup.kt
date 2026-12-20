@@ -96,7 +96,7 @@ fun LidarrSetupScreen() {
                 if (url.isNotBlank() && apiKey.isNotBlank()) lib.connectLidarr(url.trim(), apiKey.trim())
             }, primary = true)
             when {
-                lib.lidarrConnecting -> KitTxt("Connecting to $url…", KitStyle.SMALL, ipod = 13f)
+                lib.lidarrConnecting -> BusyLine("Connecting to $url", ipod = 13f)
                 lib.lidarrConnected -> KitTxt(lib.lidarrStatus ?: "Connected", KitStyle.SMALL, ipod = 13f, color = Color(0xFF7CE0A0))
                 lib.lidarrStatus != null -> KitTxt(lib.lidarrStatus ?: "", KitStyle.SMALL, ipod = 13f, color = Color(0xFFFF8080))
             }
@@ -110,7 +110,7 @@ fun LidarrSetupScreen() {
                 if (slskdUrl.isNotBlank() && slskdKey.isNotBlank()) lib.connectSlskd(slskdUrl.trim(), slskdKey.trim(), slskdPath.trim())
             })
             when {
-                lib.slskdConnecting -> KitTxt("Connecting to $slskdUrl…", KitStyle.SMALL, ipod = 13f)
+                lib.slskdConnecting -> BusyLine("Connecting to $slskdUrl", ipod = 13f)
                 lib.slskdConnected -> KitTxt(lib.slskdStatus ?: "Connected", KitStyle.SMALL, ipod = 13f, color = Color(0xFF7CE0A0))
                 lib.slskdStatus != null -> KitTxt(lib.slskdStatus ?: "", KitStyle.SMALL, ipod = 13f, color = Color(0xFFFF8080))
             }
@@ -123,7 +123,7 @@ fun LidarrSetupScreen() {
                 if (moverUrl.isNotBlank() && moverKey.isNotBlank()) lib.connectFileMover(moverUrl.trim(), moverKey.trim())
             })
             when {
-                lib.fileMoverConnecting -> KitTxt("Connecting to $moverUrl…", KitStyle.SMALL, ipod = 13f)
+                lib.fileMoverConnecting -> BusyLine("Connecting to $moverUrl", ipod = 13f)
                 lib.fileMoverConnected -> KitTxt(lib.fileMoverStatus ?: "Connected", KitStyle.SMALL, ipod = 13f, color = Color(0xFF7CE0A0))
                 lib.fileMoverStatus != null -> KitTxt(lib.fileMoverStatus ?: "", KitStyle.SMALL, ipod = 13f, color = Color(0xFFFF8080))
             }

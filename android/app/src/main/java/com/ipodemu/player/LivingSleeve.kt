@@ -1332,7 +1332,7 @@ private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
     }
     val t = if (live) t0.copy(path = "radio-on-air:" + t0.artist + "|" + t0.title) else t0
     when (val s = rememberLyrics(t)) {
-        LyricsState.Loading -> KitTxt("Looking for lyrics…", KitStyle.BODY, ipod = 16f, modifier = Modifier.padding(4.dp), color = InkDim)
+        LyricsState.Loading -> BusyLine("Looking for lyrics", color = InkDim, modifier = Modifier.padding(4.dp), ipod = 16f)
         LyricsState.None -> KitTxt("No lyrics for this song.", KitStyle.BODY, ipod = 16f, modifier = Modifier.padding(4.dp), color = InkDim)
         is LyricsState.Ready -> {
             // the song's own nudge ("Lyrics early / late", kept per song): every line moved by it, the highlight and a tap on a line too

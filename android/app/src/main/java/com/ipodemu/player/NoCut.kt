@@ -9,6 +9,14 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.AnnotatedString
@@ -116,3 +124,23 @@ fun NoCutText(text: AnnotatedString, modifier: Modifier = Modifier, style: TextS
         onTextLayout = { r -> if (r.hasVisualOverflow && step < 2) step++ },
     )
 }
+
+/** Words for a wait ("Finding stations") with three dots that pulse after them, never a "…" (owner: no cut-off look anywhere). As the web's .busy-dots. */
+@Composable
+fun BusyLine(words: String, color: androidx.compose.ui.graphics.Color = LocalScheme.current.onBg, modifier: Modifier = Modifier, ipod: Float = 13f) {
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "busy")
+    val p by t.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1200, easing = androidx.compose.animation.core.LinearEasing)), label = "dots")
+    androidx.compose.foundation.layout.Row(modifier.busyWords(words), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        KitTxt(words.trimEnd('…', '.', ' '), if (ipod >= 16f) KitStyle.BODY else KitStyle.SMALL, ipod = ipod, color = color)
+        androidx.compose.foundation.layout.Spacer(Modifier.width(4.dp))
+        for (i in 0..2) {
+            // each dot lights up in turn, a fifth of the beat after the one before
+            val ph = (p - i * .17f + 1f) % 1f
+            val k = if (ph < .4f) 1f - kotlin.math.abs(ph - .2f) / .2f else 0f
+            androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = 1.5.dp).size(3.dp).graphicsLayer { alpha = .25f + .75f * k; translationY = -2f * density * k }
+                .background(color, androidx.compose.foundation.shape.CircleShape))
+        }
+    }
+}
+
+private fun Modifier.busyWords(words: String) = this.then(androidx.compose.ui.Modifier.semantics(mergeDescendants = true) { contentDescription = words.trimEnd('…', '.', ' ') })

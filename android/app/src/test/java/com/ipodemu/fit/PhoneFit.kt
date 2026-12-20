@@ -17,6 +17,7 @@ import androidx.compose.ui.text.TextLayoutResult
  *   overlap     two buttons on top of each other (neither inside the other)
  *   squashed    a button with words squeezed to zero width or height by its neighbours
  *   rolls       a button's word squeezed so it has to scroll sideways (the marquee)
+ *   small-tap   a button under 44 dp whose 48 dp touch area runs into another button (Compose stretches it otherwise)
  *   under-bar   a button or words under the player bar or the tabs, outside anything that scrolls
  */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
@@ -68,7 +69,14 @@ object PhoneFit {
                 if (isClickable(n)) {
                     if (!scrollsX && !scrollsY && (n.boundsInRoot.width < n.size.width - 2f || n.boundsInRoot.height < n.size.height - 2f)) out += "cut | ${c.page} | $what is only partly drawn"
                     val minPx = MIN_TAP_DP * c.density - 1f
-                    if (!isField(n) && !isRailLetter(n) && (n.size.width < minPx || n.size.height < minPx)) out += "small-tap | ${c.page} | $what (${(n.size.width / c.density).toInt()} x ${(n.size.height / c.density).toInt()} dp)"
+                    // Compose stretches a small button's touch to 48 dp around it by itself, so it only misses taps where that
+                    // stretch runs into another button (the neighbour takes them): those are the ones worth fixing
+                    if (!isField(n) && !isRailLetter(n) && (n.size.width < minPx || n.size.height < minPx)) {
+                        val b = n.boundsInRoot; val half = 24f * c.density
+                        val reach = Rect(minOf(b.left, b.center.x - half), minOf(b.top, b.center.y - half), maxOf(b.right, b.center.x + half), maxOf(b.bottom, b.center.y + half))
+                        val crowd = clickable.firstOrNull { o -> o.id != n.id && !isAncestor(o, n) && !isAncestor(n, o) && overlapArea(reach, o.boundsInRoot) > (4 * c.density) * (4 * c.density) }
+                        if (crowd != null) out += "small-tap | ${c.page} | $what (${(n.size.width / c.density).toInt()} x ${(n.size.height / c.density).toInt()} dp) next to ${name(crowd)}"
+                    }
                 }
             }
             for (i in clickable.indices) for (j in i + 1 until clickable.size) {
@@ -76,6 +84,8 @@ object PhoneFit {
                 if (isAncestor(a, b) || isAncestor(b, a) || isField(a) || isField(b) || floating(a) || floating(b)) continue
                 // a floating button over a list (the DJ's "Ask the DJ how"): the list scrolls its rows out from under it
                 if (scroller(a) != scroller(b)) continue
+                // rows scrolled mostly out of sight at the screen's edge (still settling in): only what is properly on screen can clash
+                if (scroller(a) != null && (a.boundsInRoot.height < .5f * a.size.height || b.boundsInRoot.height < .5f * b.size.height)) continue
                 val o = overlapArea(a.boundsInRoot, b.boundsInRoot)
                 if (o > 0.15f * minOf(area(a.boundsInRoot), area(b.boundsInRoot)) && o > (8 * c.density) * (8 * c.density)) out += "overlap | ${c.page} | ${name(a)} / ${name(b)}"
             }

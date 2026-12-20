@@ -656,7 +656,7 @@ fun TrackRow(
     val look = LocalPlaylistLook.current
     // a full page (0z, owner 12 Dec: "…"): the heart, + and ⋯ are 24 dp icons in 48 dp taps, long names wrap
     val full = LocalFullPage.current
-    val tapDp = if (full) FullPage.ROW_TAP.dp else 36.dp; val iconDp = if (full) FullPage.ROW_ICON.dp else 18.dp
+    val tapDp = if (full) FullPage.ROW_TAP.dp else 44.dp; val iconDp = if (full) FullPage.ROW_ICON.dp else 18.dp
     // the 48 dp taps take more of the row: there the time steps aside sooner, so the name keeps its room (it is in the song's menu and on Now Playing)
     val timeRoom = !full || FullPage.rowTime(RowRoom.width(room, cfg.screenWidthDp).toFloat(), cfg.fontScale)
     val cloud = t.source == com.ipodemu.library.TrackSource.CLOUD
@@ -727,13 +727,18 @@ fun TrackRow(
                     Box(Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)).background(KitTokens.glassFill).border(1.dp, KitTokens.glassRim, RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
                         GlyphIcon(Glyph.PLUS, Modifier.size(16.dp), rowDim())
                     }
-                } else if (showMenu && picked == null) Box(Modifier.lively().size(28.dp).clip(RoundedCornerShape(8.dp)).background(KitTokens.glassFill).border(1.dp, KitTokens.glassRim, RoundedCornerShape(8.dp))
-                    .semantics { contentDescription = "Add ${t.title} to a playlist" }.clickable { nav.sheet = playlistPicker(app, nav, t) }, contentAlignment = Alignment.Center) {
-                    GlyphIcon(Glyph.PLUS, Modifier.size(14.dp), rowDim())
                 }
                 val moreLabel = remember(t.title) { "More options for ${t.title}" }
+                // + and ⋯ side by side in 44 dp taps (their own room is the gap: the box looks as before), so a tap on one never lands on the other (fit check, 20 Dec)
+                Row(horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (showMenu && picked == null && !full) Box(Modifier.lively().size(44.dp).semantics { contentDescription = "Add ${t.title} to a playlist" }.clickable { nav.sheet = playlistPicker(app, nav, t) }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(KitTokens.glassFill).border(1.dp, KitTokens.glassRim, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+                        GlyphIcon(Glyph.PLUS, Modifier.size(14.dp), rowDim())
+                    }
+                }
                 if (showMenu) Box(Modifier.lively().size(if (full) tapDp else 44.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = moreLabel }.clickable { openTrackSheet(app, nav, t, sheetExtra + (sheetExtraFor?.invoke(t) ?: emptyList())) }, contentAlignment = Alignment.Center) {
                     GlyphIcon(Glyph.MORE, Modifier.size(if (full) iconDp else 22.dp), rowDim())
+                }
                 }
             }
         },
@@ -2574,7 +2579,7 @@ private fun CatalogAlbumScreen(d: Screen.CatalogAlbum, nav: PlayerNav, snap: Pla
                 }
             }
             val list = tracks
-            if (list == null) item { KitTxt("Loading the songs…", KitStyle.SMALL, ipod = 14f, modifier = Modifier.padding(24.dp), color = sc.onBgDim) }
+            if (list == null) item { BusyLine("Loading the songs", color = sc.onBgDim, modifier = Modifier.padding(24.dp), ipod = 14f) }
             // the web's words when the catalogue gave no songs (parity list), not an empty Songs heading
             else if (list.isEmpty()) item { KitTxt("The catalogue didn't list this album's songs.", KitStyle.SMALL, ipod = 14f, modifier = Modifier.padding(24.dp), color = sc.onBgDim) }
             else {
@@ -3556,7 +3561,7 @@ private fun SearchScreen(nav: PlayerNav, snap: PlayerSnap, embedded: Boolean = f
                         }
                     }
                     val shownLists = allLists
-                    if (shownLists == null) item { Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.Center) { KitTxt("Finding playlists…", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim) } }
+                    if (shownLists == null) item { Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.Center) { BusyLine("Finding playlists", color = sc.onBgDim, ipod = 13f) } }
                     else if (shownLists.isEmpty()) item { KitTxt("No playlists for this yet.", KitStyle.SMALL, ipod = 14f, modifier = Modifier.padding(16.dp), color = sc.onBgDim) }
                     // two covers a row
                     else items(shownLists.chunked(2), key = { row -> "pl" + row.first().id }) { row ->

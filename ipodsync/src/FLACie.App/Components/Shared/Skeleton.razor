@@ -2,7 +2,8 @@
    "Loading…" line. Over them a circle of covers spins and, as the songs come, throws them into their places (owner, 17 Dec, 1y4 1F; moves.css, moves.js).
    The words are there for a screen reader and as a small label. *@
 <div class="skel skel-@Kind" role="status" aria-live="polite">
-    <p class="skel-label">@Label</p>
+    @* no "…" anywhere (owner): the waiting dots pulse instead *@
+    <p class="skel-label">@Words<span class="busy-dots" aria-hidden="true"><i></i><i></i><i></i></span></p>
     <div class="skel-dial" aria-hidden="true">@for (var i = 0; i < Dots.Length; i++) { <i style="--a:@(i * 60)deg;--c:@Dots[i]"></i> }</div>
     <div class="skel-shapes" aria-hidden="true">
         @for (var i = 0; i < Count; i++)
@@ -25,4 +26,5 @@
     /// <summary>"rows" (song lists, one under another) or "cards" (covers side by side, like Home's shelves).</summary>
     [Parameter] public string Kind { get; set; } = "rows";
     [Parameter] public int Count { get; set; } = 8;
+    string Words => Label.TrimEnd('…', '.', ' ');
 }

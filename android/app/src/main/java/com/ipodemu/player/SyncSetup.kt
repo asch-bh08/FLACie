@@ -72,9 +72,9 @@ fun SyncSetupScreen() {
             }, primary = true)
 
             when {
-                lib.discoveringDevices -> KitTxt("Searching $host…", KitStyle.SMALL, ipod = 13f)
+                lib.discoveringDevices -> BusyLine("Searching $host", ipod = 13f)
                 lib.syncError != null -> KitTxt(lib.syncError ?: "", KitStyle.SMALL, ipod = 13f, color = Color(0xFFFF8080))
-                lib.syncing -> KitTxt("Loading library…", KitStyle.SMALL, ipod = 13f)
+                lib.syncing -> BusyLine("Loading library", ipod = 13f)
                 lib.lastSyncSearch != null && lib.syncDevices.isEmpty() -> KitTxt("No iPods found at ${lib.lastSyncSearch}", KitStyle.SMALL, ipod = 13f)
             }
 

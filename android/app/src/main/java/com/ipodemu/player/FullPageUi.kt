@@ -143,7 +143,8 @@ class PageAction(val label: String, val glyph: Glyph, val on: Boolean = false, v
 @Composable
 fun PlayPill(fill: Color, ink: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(FullPage.PLAY_H / 2)
-    Row(Modifier.lively(sparks = true).size(FullPage.PLAY_W.dp, FullPage.PLAY_H.dp).then(modifier).clip(shape).background(fill).focusRing(shape)
+    // the size the page gives wins (outer first): fixed at 132 it pushed More down to 22 dp on a 360 dp phone (fit check, 20 Dec)
+    Row(Modifier.lively(sparks = true).then(modifier).size(FullPage.PLAY_W.dp, FullPage.PLAY_H.dp).clip(shape).background(fill).focusRing(shape)
         .semantics(mergeDescendants = true) { role = Role.Button; contentDescription = "Play" }.clickable(onClick = onClick),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
         GlyphIcon(Glyph.PLAY, Modifier.size(20.dp), ink)

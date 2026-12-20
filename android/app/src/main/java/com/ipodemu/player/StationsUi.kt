@@ -167,7 +167,7 @@ fun StationsScreen(nav: PlayerNav) {
                     }
                 }
             }
-            if (all == null) item("busy", span = { GridItemSpan(maxLineSpan) }) { KitTxt("Tuning in…", KitStyle.SMALL, ipod = 14f, color = sc.onBgDim) }
+            if (all == null) item("busy", span = { GridItemSpan(maxLineSpan) }) { BusyLine("Tuning in", color = sc.onBgDim, ipod = 14f) }
             else if (all.isEmpty()) item("none", span = { GridItemSpan(maxLineSpan) }) {
                 KitTxt("No stations yet. They come from FLACie Web and need at least 12 songs that go together.", KitStyle.SMALL, ipod = 14f, color = sc.onBgDim, maxLines = 4) }
             else for ((shelf, its) in all.groupBy { it.shelf }) {

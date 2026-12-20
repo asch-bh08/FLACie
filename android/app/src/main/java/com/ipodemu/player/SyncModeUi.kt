@@ -271,7 +271,7 @@ private fun BackupsTab(link: com.ipodemu.library.IpodLink) {
         KitTxt("Before every write the iPod database is copied here, and put back automatically if a check after the write fails.", KitStyle.SMALL, ipod = 13f, color = sc.onBgDim, maxLines = 4)
         error?.let { KitTxt(it, KitStyle.SMALL, ipod = 14f, color = Color(0xFFFFB0B0), maxLines = 4) }
         val list = items
-        if (list == null && error == null) KitTxt("Looking…", KitStyle.SMALL, ipod = 14f, color = sc.onBgDim)
+        if (list == null && error == null) BusyLine("Looking", color = sc.onBgDim, ipod = 14f)
         if (list != null && list.isEmpty()) KitTxt("No backups yet. The first write makes one.", KitStyle.SMALL, ipod = 14f, color = sc.onBgDim)
         list?.forEach { b ->
             val date = java.text.SimpleDateFormat("d MMM yyyy, HH:mm", java.util.Locale.getDefault()).format(java.util.Date(b.createdMs))

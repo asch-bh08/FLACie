@@ -86,7 +86,7 @@ fun JellyfinSetupScreen() {
             if (lib.jellyfinConnected || p.jellyfinUrl.isNotBlank()) GlossPill("Disconnect", { lib.disconnectJellyfin(); url = ""; apiKey = "" })
 
             when {
-                lib.jellyfinConnecting -> KitTxt("Connecting to $url…", KitStyle.SMALL, ipod = 13f)
+                lib.jellyfinConnecting -> BusyLine("Connecting to $url", ipod = 13f)
                 lib.jellyfinConnected -> KitTxt(lib.jellyfinStatus ?: "Connected", KitStyle.SMALL, ipod = 13f, color = Color(0xFF7CE0A0))
                 lib.jellyfinStatus != null -> KitTxt(lib.jellyfinStatus ?: "", KitStyle.SMALL, ipod = 13f, color = Color(0xFFFF8080))
             }

@@ -79,7 +79,7 @@ fun PlexSetupScreen() {
             }, primary = true)
 
             when {
-                lib.plexConnecting -> KitTxt("Connecting to $url…", KitStyle.SMALL, ipod = 13f)
+                lib.plexConnecting -> BusyLine("Connecting to $url", ipod = 13f)
                 lib.plexConnected -> KitTxt(lib.plexStatus ?: "Connected", KitStyle.SMALL, ipod = 13f, color = Color(0xFF7CE0A0))
                 lib.plexStatus != null -> KitTxt(lib.plexStatus ?: "", KitStyle.SMALL, ipod = 13f, color = Color(0xFFFF8080))
             }

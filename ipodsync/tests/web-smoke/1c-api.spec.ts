@@ -31,11 +31,20 @@ test.describe('anonymous callers', () => {
     ['GET', '/art/jfs1'],
     // the AI DJ (docs/spec/ai-dj.md): settings are per person, and asking about the next song needs a caller too
     ['GET', '/api/dj/settings'], ['POST', '/api/dj/settings'], ['POST', '/api/dj/next'],
+    // the rest of the endpoints that hold or change someone's data (owner, 20 Dec, 3j1: "…")
+    ['POST', '/api/listen'], ['GET', '/api/made'], ['GET', '/api/made/featuring?artist=a'], ['GET', '/api/made/x'], ['POST', '/api/made/x/save'],
+    ['GET', '/api/radio/live/x'], ['GET', '/api/recommend/next'], ['GET', '/api/recommend/home'], ['GET', '/api/recommend/playlist?id=x'],
+    ['GET', '/api/stream?artist=a&title=b'], ['GET', '/api/stream/link?artist=a&title=b'], ['GET', '/api/where'], ['POST', '/api/where'], ['GET', '/api/where/x'],
+    ['GET', '/api/wave?p=x'], ['POST', '/api/recognise'], ['GET', '/api/lyrics-sync?p=x'], ['POST', '/api/share'], ['GET', '/api/people'],
+    ['GET', '/api/invites'], ['POST', '/api/invites'], ['GET', '/api/library/fixes'], ['GET', '/api/remixes?artist=a&title=b'], ['POST', '/api/remix'],
+    ['GET', '/api/stations'], ['POST', '/api/dj/ask'], ['POST', '/api/dj/hear'], ['GET', '/api/radio/stations'], ['GET', '/api/radio/saved'],
+    ['POST', '/api/downloads/retry'], ['POST', '/api/download'], ['GET', '/api/playlists/rev'], ['POST', '/api/taste/import'], ['GET', '/api/origin?path=x'],
+    ['POST', '/api/diag'], ['GET', '/api/link?u=x'], ['GET', '/api/download/x'], ['POST', '/api/account/changed'], ['GET', '/api/radio/frequent'],
   ];
   for (const [m, p] of calls) {
     test(`${m} ${p} is 401 without a token`, async ({ playwright, baseURL }) => {
       const anon = await playwright.request.newContext({ baseURL });
-      const r = await anon.fetch(p, { method: m, maxRedirects: 0, data: m === 'POST' ? '{}' : undefined, headers: { 'content-type': 'application/json' } });
+      const r = await anon.fetch(p, { method: m, maxRedirects: 0, data: m === 'POST' ? '{}' : undefined, headers: { 'content-type': 'application/json' }, timeout: 15000 });
       expect(r.status()).toBe(401);
       await anon.dispose();
     });
@@ -65,7 +74,9 @@ test.describe('anonymous callers', () => {
 
   test('wrong methods are 405 and carry no error page', async ({ request }) => {
     expect((await request.put('/api/ping')).status()).toBe(405);
-    expect((await request.get('/auth/jellyfin')).status()).toBe(405);
+    // opened as a page, signing in goes to the sign-in page instead of a bare 405 (owner, 18 Dec, 2h4)
+    const page = await request.get('/auth/jellyfin', { maxRedirects: 0 });
+    expect(page.status()).toBe(302); expect(page.headers()['location']).toBe('/login');
     expect((await request.delete('/api/import')).status()).toBe(405);
     expect((await request.get('/nope-not-here')).status()).toBe(404);
   });

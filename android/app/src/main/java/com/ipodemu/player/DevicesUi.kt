@@ -101,16 +101,19 @@ fun DevicesScreen() {
             }
             Small("Everything signed in to this account. Move the music between them, or go back to where any of them was today.", color = dim, maxLines = 4)
 
+            // when nothing plays here, the device that is playing comes first, as in the mockup and the web (owner, 21 Dec, 3l5)
+            val thisPhone: @Composable () -> Unit = {
             SectionTitle("This phone")
             DeviceCard(
                 name = android.os.Build.MODEL, kind = "Phone", chips = listOf("This device" to ChipTone.YOU, (if (here == null) "Idle" else if (app.player.wantsToPlay) "Playing" else "Paused") to if (here != null && app.player.wantsToPlay) ChipTone.ON else ChipTone.PLAIN),
                 song = here?.title, artist = listOfNotNull(here?.artist, app.player.contextName).joinToString(" · "), artKey = here?.artKey,
                 progress = here?.let { if (it.durationMs > 0) (app.player.positionMs.toFloat() / it.durationMs).coerceIn(0f, 1f) else null },
-                time = here?.let { "${WhereYouWere.clock(app.player.positionMs)} / ${WhereYouWere.clock(it.durationMs)}" },
+                time = here?.let { "${WhereYouWere.clock(app.player.positionMs)} of ${WhereYouWere.clock(it.durationMs)}" },
                 live = here != null && app.player.wantsToPlay,
-                note = if (here == null) "Nothing playing here. Use Play here on another device, or carry on from where you were below." else "To move it, use Send to on another device's card.",
+                note = if (here == null) "Nothing playing here. Play here on another device takes its song over at the same second and pauses it there." else "To move it, use Send to on another device's card.",
             ) {}
-
+            }
+            val otherDevices: @Composable () -> Unit = {
             SectionTitle("Other devices")
             if (!c.available) Empty("Connect needs a Jellyfin sign-in.", "Sign in with Jellyfin to see and control your other devices.")
             else {
@@ -126,7 +129,7 @@ fun DevicesScreen() {
                             (if (s.lastSeen > 0) "Seen " + WhereYouWere.ago(s.lastSeen, now) else "Online") to ChipTone.MONO),
                         song = s.title.takeIf { playing }, artist = s.artist, artKey = s.artKey,
                         progress = if (playing && s.durationMs > 0) (pos.toFloat() / s.durationMs).coerceIn(0f, 1f) else null,
-                        time = if (playing) "${WhereYouWere.clock(pos)} / ${WhereYouWere.clock(s.durationMs)}" else null,
+                        time = if (playing) "${WhereYouWere.clock(pos)} of ${WhereYouWere.clock(s.durationMs)}" else null,
                         live = playing && !s.paused, note = if (playing) null else "Nothing playing.",
                     ) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -153,6 +156,8 @@ fun DevicesScreen() {
                 }
                 if (others.isEmpty() && away.isEmpty()) Empty("No other device right now.", "Open FLACie on the web, on Windows or on another phone with this account and it shows up here.")
             }
+            }
+            if (DevicesOrder.othersFirst(here != null)) { otherDevices(); thisPhone() } else { thisPhone(); otherDevices() }
 
             SectionTitle("Where you were")
             Small("The last 24 hours on each device, newest first. Pick a moment to carry on from there, here.", color = dim, maxLines = 3)
@@ -297,3 +302,6 @@ private fun MomentRow(m: WhereYouWere.Moment, art: String?, now: Long, onCarryOn
         }
     }
 }
+
+/** Which comes first on Devices (3l5, the mockup): the other devices when nothing plays on this one, so the one that is playing is at the top. */
+object DevicesOrder { fun othersFirst(playingHere: Boolean) = !playingHere }

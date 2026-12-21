@@ -735,21 +735,9 @@ fun TrackRow(
                 }
                 // times are DM Mono in design I, so the columns of digits line up
                 if (t.durationMs > 0 && showTime && timeRoom && showMenu) { val d = remember(t.durationMs) { fmtTime(t.durationMs) }; if (LocalStyle.current.modern) MonoLabel(d, size = 12.5f, color = rowDim(), upper = false) else KitTxt(d, KitStyle.SMALL, ipod = 13f, color = rowDim()) }
-                // FLACie's rounded box, as on the web and the narrow row (owner, 13 Dec, 1b9/1c0: "…"), in a full-size tap area
-                if (showMenu && picked == null && full) Box(Modifier.lively().size(tapDp).semantics { contentDescription = "Add ${t.title} to a playlist" }
-                    .clickable { nav.sheet = playlistPicker(app, nav, t) }, contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)).background(KitTokens.glassFill).border(1.dp, KitTokens.glassRim, RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
-                        GlyphIcon(Glyph.PLUS, Modifier.size(16.dp), rowDim())
-                    }
-                }
+                // no "+" on the row since 21 Dec (owner, 3l2: "mockup verison"): adding to a playlist is in the ⋯ sheet
                 val moreLabel = remember(t.title) { "More options for ${t.title}" }
-                // + and ⋯ side by side in 44 dp taps (their own room is the gap: the box looks as before), so a tap on one never lands on the other (fit check, 20 Dec)
                 Row(horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (showMenu && picked == null && !full) Box(Modifier.lively().size(44.dp).semantics { contentDescription = "Add ${t.title} to a playlist" }.clickable { nav.sheet = playlistPicker(app, nav, t) }, contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(KitTokens.glassFill).border(1.dp, KitTokens.glassRim, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
-                        GlyphIcon(Glyph.PLUS, Modifier.size(14.dp), rowDim())
-                    }
-                }
                 if (showMenu) Box(Modifier.lively().size(if (full) tapDp else 44.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = moreLabel }.clickable { openTrackSheet(app, nav, t, sheetExtra + (sheetExtraFor?.invoke(t) ?: emptyList())) }, contentAlignment = Alignment.Center) {
                     GlyphIcon(Glyph.MORE, Modifier.size(if (full) iconDp else 22.dp), rowDim())
                 }
@@ -3947,7 +3935,6 @@ internal fun WebRow(title: String, subtitle: String, imageUrl: String?, owned: T
                 busy -> Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { TinySpin(Modifier.size(18.dp).semantics { contentDescription = "Starting $title" }, sc.accent) }
                 else -> Row(Modifier.onFingerDown(onPress), horizontalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (!compact && onHeart != null) IconAction(if (hearted) Glyph.HEART_FILLED else Glyph.HEART, if (hearted) "Remove from liked songs" else "Add to liked songs", onHeart, tint = if (hearted) sc.accent else sc.onBgDim, size = 40.dp)
-                    if (!compact && onAdd != null) IconAction(Glyph.PLUS, "Add $title to a playlist", onAdd, tint = sc.onBgDim, size = 40.dp)
                     if (onHiRes != null) IconAction(Glyph.MORE, "More options for $title", onHiRes, size = 44.dp)
                     if (compact) IconAction(Glyph.PLAY, "Play $title", onDownload, tint = sc.accent)
                     else GlossPill("Play", onDownload, Modifier.semantics { contentDescription = "Play $title" }, height = 32.dp)

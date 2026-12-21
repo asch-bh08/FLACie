@@ -404,9 +404,7 @@ else
         var jb = Downloads.JobFor(Session, s.Artist, s.Title); var hiKey = FLACie.Core.Matching.MatchKey(s.Title, s.Artist);
         var inLib = Lib.Find(s.Title, s.Artist) is not null;
         return @<text>
-            <span class="dl-more">
-                <button class="k-plus" aria-haspopup="menu" aria-expanded="@((plMenu == hiKey) ? "true" : "false")" aria-label="Add @s.Title to a playlist" title="Add to a playlist" @onclick="() => { dlMenu = null; plMenu = plMenu == hiKey ? null : hiKey; }"><Icon Name="plus" Size="14" /></button>
-            </span>
+            @* no "+" on the row since 21 Dec (owner, 3l2): Add to playlist… is in the ⋯ menu *@
             <span class="dl-more">
                 @if (plMenu == hiKey)
                 {

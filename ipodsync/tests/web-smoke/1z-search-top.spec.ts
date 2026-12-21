@@ -235,8 +235,9 @@ test('a song to download named exactly what was typed is the Top result over a p
   await expect(page.getByRole('region', { name: 'Songs', exact: true })).toBeVisible();
 });
 
-// the Top result song has a song's options, not only Play and Open (owner, 14 Dec: "…"): the heart, + to a playlist, ⋯
-test('a song Top result has the heart, + and ⋯ of every song row', async ({ page }) => {
+// the Top result song has a song's options, not only Play and Open (owner, 14 Dec: "…"): the heart and ⋯ of every song row;
+// adding to a playlist is in the ⋯ (owner, 21 Dec, 3l2: the row + went, as in the mockups)
+test('a song Top result has the heart and ⋯ of every song row', async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
@@ -244,7 +245,7 @@ test('a song Top result has the heart, + and ⋯ of every song row', async ({ pa
   const card = page.getByRole('region', { name: 'Top result' }).locator('.sr-hero-dl');
   await expect(card).toBeVisible({ timeout: 45_000 });
   await expect(card.getByRole('button', { name: /liked songs/ })).toBeVisible();
-  await expect(card.getByRole('button', { name: /to a playlist/ })).toBeVisible();
+  await expect(card.getByRole('button', { name: /to a playlist/ })).toHaveCount(0);
   const more = card.getByRole('button', { name: /^More/ });
   await more.click();
   await expect(card.getByRole('menuitem', { name: 'Add to playlist…' })).toBeVisible();

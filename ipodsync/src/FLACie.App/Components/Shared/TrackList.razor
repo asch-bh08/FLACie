@@ -44,8 +44,7 @@
             @if (Hearts) {
             <button class="icon-btn @(Session.IsFavorite(t) ? "on" : "")" @onclick="() => { Toast.Hearted(Session, t, SaveProfile); }" aria-label="@(Session.IsFavorite(t) ? "Remove from liked songs" : "Add to liked songs")" title="@(Session.IsFavorite(t) ? "Remove from liked songs" : "Add to liked songs")"><Icon Name="@(Session.IsFavorite(t) ? "heart-fill" : "heart")" /></button>
             }
-            @* the small rounded "+" (owner, 12 Dec: "…"): add to a playlist *@
-            <button class="k-plus" @onclick="() => { plusMenu = menu != idx || !plusMenu; menu = plusMenu ? idx : -1; }" aria-label="Add @t.Title to a playlist" title="Add to a playlist"><Icon Name="plus" Size="14" /></button>
+            @* no "+" on the row since 21 Dec (owner, 3l2: "mockup verison"): adding to a playlist is in the ⋯ menu *@
             <button class="icon-btn" @onclick="() => { plusMenu = false; menu = menu == idx ? -1 : idx; }" aria-label="More for @t.Title" aria-expanded="@((menu == idx) ? "true" : "false")" title="More for @t.Title"><Icon Name="more" /></button>
             @if (menu == idx)
             {

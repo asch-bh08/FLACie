@@ -184,16 +184,23 @@ export class Account {
     if (ran) await this.saveWork('stopped').catch(e => this.say(e.message));
     this.saving = false; if (!['signed-out', 'limit'].includes(this.st.state)) this.st.state = 'stopped'; this.save();
   }
+  /** `pace: {from, until, start}` in the config spreads a week's limit out: true = ahead of that line (5 % slack), so no NEW turn yet. A running turn is never cut. */
+  ahead() {
+    const p = this.a.pace, w = this.st.usage.weekly, a = Date.parse(p?.from), b = Date.parse(p?.until), n = this.now(); if (typeof w !== 'number' || !(b > a) || n >= b) return false;
+    const line = (p.start ?? 0) + (100 - (p.start ?? 0)) * Math.max(0, n - a) / (b - a), on = w > line + 5;
+    if (on !== !!this.holding) { this.holding = on; this.say(on ? `ahead of its weekly pace (${w}%, plan ${Math.round(line)}%): waits before the next task` : 'back on pace: carries on'); } return on;
+  }
   resetPassed() { return Date.parse(this.st.usage.resetsAt ?? 0) + 60000 < this.now(); }
   async tick() {
     const s = this.st, now = this.now(); if (this.saving) return;
     if (s.state === 'signed-out' && now - (this.loginAt ?? 0) > 20000) { this.loginAt = now; if (await this.checkLogin() && s.wanted) await this.start(); }
     if (s.state === 'limit' && this.resetPassed()) {
       s.usage = { fiveHour: null, weekly: s.usage.weekly === 100 ? null : s.usage.weekly, resetsAt: null }; s.state = s.wanted ? 'idle' : 'stopped'; const had = s.item; s.item = null; this.say('its limit has reset'); this.save();
-      if (s.wanted && !this.oneAtATime) this.prompt(`Your limit has reset. ${had ? `Your item ${had} may have been picked up by another account: run claim.mjs list, and leave it if it is not yours any more. ` : ''}Carry on with the board.`);
+      if (s.wanted && !this.oneAtATime && this.ahead()) this.idleAt = now;
+      else if (s.wanted && !this.oneAtATime) this.prompt(`Your limit has reset. ${had ? `Your item ${had} may have been picked up by another account: run claim.mjs list, and leave it if it is not yours any more. ` : ''}Carry on with the board.`);
     }
     if (s.state === 'error' && s.wanted && this.retryAt && now > this.retryAt) { this.retryAt = null; this.prompt('Carry on with the board.'); }
-    if (s.state === 'idle' && s.wanted && !this.busy && this.idleAt && now - this.idleAt > this.continueAfter && this.short < 3 && !this.oneAtATimeHold) this.prompt('Carry on with the board. If you wait for the owner on one item, take the next one.');
+    if (s.state === 'idle' && s.wanted && !this.busy && this.idleAt && now - this.idleAt > this.continueAfter && this.short < 3 && !this.oneAtATimeHold && !this.ahead()) this.prompt('Carry on with the board. If you wait for the owner on one item, take the next one.');
   }
 }
 
@@ -215,6 +222,7 @@ export class Runner {
     const a = this.accounts.get(c.account); if (!a) return { ok: false, out: 'no such account here' };
     if (c.type === 'start') return { ok: await a.start() };
     if (c.type === 'stop') { await a.stop(); return { ok: true }; }
+    if (c.type === 'nudge' && !a.busy && a.st.wanted && a.ahead()) return { ok: true, out: 'pacing its week: carries on by itself' };
     if (c.type === 'prompt' || c.type === 'nudge') { if (!c.text) return { ok: false, out: 'empty' }; return { ok: await a.start(String(c.text)) }; }
     if (c.type === 'takeover') {
       if (!/^[\w-]{1,20}$/.test(c.from) || !/^[\w-]{0,12}$/.test(c.item ?? '') || !/^squad\/[\w-]{1,30}$/.test(c.branch)) return { ok: false, out: 'bad takeover' };

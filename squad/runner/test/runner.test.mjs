@@ -73,3 +73,10 @@ test('with a hub: a finished item is asked for, a phone picture comes back, the 
 test('requests are kept while the hub is away', async () => {
   const { cfg } = setup(); cfg.hub = 'http://127.0.0.1:9'; cfg.token = 't'; const r = new Runner(cfg), q = path.join(cfg.stateDir, 'a1', 'requests'); fs.mkdirSync(q, { recursive: true }); fs.writeFileSync(path.join(q, '1.json'), JSON.stringify({ type: 'done', item: '3u7', where: 'x' })); await r.sync(); await r.sync(); assert.equal(fs.readdirSync(q).length, 1); assert.equal(r.collect().length, 1);
 });
+test('a weekly pace holds new turns only while ahead of the line', async () => {
+  const { cfg } = setup(); const t0 = Date.parse('2026-12-22T00:00:00Z'), h = 3600000; cfg.accounts[0].pace = { from: '2026-12-22T00:00:00Z', until: '2026-12-22T10:00:00Z', start: 0 };
+  const r = new Runner(cfg), a = r.accounts.get(cfg.accounts[0].id); let now = t0 + 2 * h; a.now = () => now; const sent = []; a.prompt = t => sent.push(t); Object.assign(a.st, { state: 'idle', wanted: true }); a.idleAt = t0; a.short = 0;
+  a.st.usage.weekly = null; assert.equal(a.ahead(), false);
+  a.st.usage.weekly = 40; await a.tick(); assert.equal(sent.length, 0); assert.equal((await r.command({ type: 'nudge', account: a.a.id, text: 'go' })).ok, true); assert.equal(sent.length, 0);
+  now = t0 + 4 * h; await a.tick(); assert.equal(sent.length, 1); now = t0 + 11 * h; a.st.usage.weekly = 99; assert.equal(a.ahead(), false);
+});

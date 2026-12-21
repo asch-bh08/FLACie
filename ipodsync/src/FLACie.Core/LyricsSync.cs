@@ -87,7 +87,9 @@ public static class LyricsSync
     }
 
     /// <summary>The offset to use: only a sure one, and only when it is at least a quarter of a second (less is within what anyone hears).</summary>
-    public static long Use(Result r) => r.Sure && Math.Abs(r.OffsetMs) >= 250 ? r.OffsetMs : 0;
+    /// <remarks>[linesHeard]: as for <see cref="Mismatch"/>, sure is judged by the lines in the stretch heard (DJ BoBo's 4 of 14 heard were "not
+    /// sure" against all 71, and the lyrics stayed 10 s out: 3k3).</remarks>
+    public static long Use(Result r, int? linesHeard = null) => (linesHeard is { } n ? r with { Lines = n } : r).Sure && Math.Abs(r.OffsetMs) >= 250 ? r.OffsetMs : 0;
 
     /// <summary>
     /// Lyrics timed for another version of the song (a remix's long intro, a chorus sung twice) lined up line by line to the words Whisper heard in the

@@ -804,6 +804,24 @@ private fun swipeAction(code: Int, app: App, t: Track, fav: Boolean, ctx: androi
     else -> null
 }
 
+/** Song info (3l5, as the web's): the file's facts, the name with what it is under it. */
+internal fun songInfoSheet(t: Track): SheetSpec {
+    val facts = SongFacts.of(t.album, t.year, t.durationMs, t.path, t.size, t.genre)
+    return SheetSpec(t.title, t.artist.ifEmpty { null }, facts.map { (k, v) -> SheetItem(k, Glyph.INFO, detail = v) {} }, art = t.artKey ?: "")
+}
+
+/** What Song info lists, the same words as the web's (SongMenu.razor): album (year), length, format, size, genre. */
+object SongFacts {
+    fun of(album: String, year: Int, durationMs: Long, path: String, size: Long, genre: String): List<Pair<String, String>> = buildList {
+        if (album.isNotEmpty()) add("Album" to album + if (year > 0) " ($year)" else "")
+        val sec = durationMs / 1000
+        add("Length" to if (sec >= 3600) "%d:%02d:%02d".format(sec / 3600, sec / 60 % 60, sec % 60) else "%d:%02d".format(sec / 60, sec % 60))
+        path.substringAfterLast('.', "").takeIf { it.length in 2..5 && !it.contains('/') }?.let { add("Format" to it.uppercase()) }
+        if (size > 0) add("Size" to "%.1f MB".format(size / 1048576.0))
+        if (genre.isNotEmpty()) add("Genre" to genre)
+    }
+}
+
 fun openTrackSheet(app: App, nav: PlayerNav, t: Track, extra: List<SheetItem> = emptyList()) {
     nav.heldPath = t.path
     // the everyday choices first, in words, and the rarer ones one tap further in (owner, 7 Nov: "…"); as on the web
@@ -819,6 +837,9 @@ fun openTrackSheet(app: App, nav: PlayerNav, t: Track, extra: List<SheetItem> = 
     val G = SongMenuGroups
     if (t.isMusic && t.artist.isNotEmpty()) items += SheetItem("Go to artist", Glyph.ARTIST, group = G.GO_TO) { nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ARTIST, t.albumArtist.ifEmpty { t.artist })) }
     if (t.isMusic && t.album.isNotEmpty()) items += SheetItem("Go to album", Glyph.ALBUM, group = G.GO_TO) { nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ALBUM, t.albumKey)) }
+    // the mockup's last two rows (owner, 21 Dec, 3l5), as on the web: a radio from this song's artist, and what the file is
+    if (t.isMusic && t.artist.isNotEmpty()) items += SheetItem("Start a radio from this", Glyph.RADIO, group = G.GO_TO) { nav.nowPlaying = false; nav.push(Screen.RadioStation(t.albumArtist.ifEmpty { t.artist })) }
+    items += SheetItem("Song info", Glyph.INFO, group = G.GO_TO) { nav.sheet = songInfoSheet(t) }
     if (t.isMusic) items += SheetItem("Share", Glyph.SHARE, group = G.SHARE_AND_SAVE) { shareTrack(app, t) }
     if (t.source == com.ipodemu.library.TrackSource.JELLYFIN) {
         val off = app.offline.entry(t.path)

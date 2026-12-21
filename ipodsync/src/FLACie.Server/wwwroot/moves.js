@@ -42,7 +42,10 @@
 
   // ---- sparks and the jump (5A) ----
   const BURST = ".play, .ls-play, .pl-play, .detail-play, .graph-play, .pc-bar-play, .detail-shuffle, .pl-shuffle, .fav, .ls-heart, .ls-dock-heart, .dl-morph, .switch, .k-switch, [role=switch], [aria-label^='Shuffle'], [aria-label^='Repeat'], [aria-label^='Add to liked songs']";
+  // off (owner, 21 Dec, 3o5: "…"): presses keep their jump, without the sparks
+  const SPARKS = false;
   const sparks = el => {
+    if (!SPARKS) return;
     const r = el.getBoundingClientRect(); if (!r.width) return;
     const b = document.createElement("span"); b.className = "m-burst"; b.setAttribute("aria-hidden", "true");
     b.style.left = r.left + r.width / 2 + "px"; b.style.top = r.top + r.height / 2 + "px"; document.body.append(b);

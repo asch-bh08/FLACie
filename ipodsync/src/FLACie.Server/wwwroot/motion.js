@@ -465,6 +465,7 @@
 
   // ---- the heart: liking a song (outside Now Playing, which moves its own) pops a few sparks out of it ----
   const burst = el => {
+    return;   // no sparks out of anything any more (owner, 21 Dec, 3o5)
     const r = el.getBoundingClientRect();
     if (!r.width) return;
     const b = document.createElement("span");

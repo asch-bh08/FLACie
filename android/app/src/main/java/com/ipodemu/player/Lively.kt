@@ -127,9 +127,12 @@ fun Modifier.pickPop(on: Boolean): Modifier = composed {
 
 /** 5A: the sparks in the air, drawn over everything by [SparkLayer]. */
 object Sparks {
+    /** Off (owner, 21 Dec, 3o5: "…"): presses keep their squash and jump, without the sparks. */
+    const val ON = false
     class Burst(val at: Offset, val w: Float, val h: Float)
     internal val flying = mutableStateListOf<Burst>()
     fun fly(c: LayoutCoordinates) {
+        if (!ON) return
         val r = c.rootRect(); if (r.width <= 0f) return
         if (flying.size > 4) flying.removeAt(0)
         flying += Burst(r.center, r.width / 2, r.height / 2)

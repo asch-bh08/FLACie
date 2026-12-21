@@ -8,10 +8,14 @@
 <div class="page-buttons" role="group" aria-label="Page buttons" @onkeydown="Key">
     <button class="pb-play" @onclick="() => Player.PlayInOrder(Songs, Context, ContextId)" disabled="@(Songs.Count == 0)" aria-label="Play" title="Play"><Icon Name="play" Size="22" /><span>Play</span></button>
     <button class="pb-sq" @onclick="() => Player.ShuffleAll(Songs, Context, ContextId)" disabled="@(Songs.Count == 0)" aria-label="Shuffle" title="Shuffle"><Icon Name="shuffle" Size="22" /><i>Shuffle</i></button>
+@if (!Plain) {
     <button class="pb-sq" @onclick="Radio" disabled="@(RadioFrom.Length == 0 || busy)" aria-label="Radio" title="Radio from this"><Icon Name="radio" Size="22" /><i>Radio</i></button>
+}
     @* no Download button: every song is there or comes down by itself (owner, 15 Dec: "…") *@
     @* Share in the room that was empty before More, as on the phone (owner, 18 Dec, 2e4: "…") *@
+@if (!Plain) {
     <button class="pb-sq" @onclick='() => OnShare is not null ? OnShare() : Sharing.ShareAsync(Session, "playlist", Context, Songs)' aria-label="Share" title="Share"><Icon Name="share" Size="22" /><i>Share</i></button>
+}
     <span class="pb-more">
         <button class="@($"pb-sq {(open ? "on" : "")}")" @onclick="Toggle" aria-label="More" title="More" aria-haspopup="menu" aria-expanded="@(open ? "true" : "false")"><Icon Name="more" Size="22" /><i>More</i></button>
         @if (open)
@@ -75,6 +79,8 @@
     [Parameter] public string? ContextId { get; set; }
     /// <summary>What Radio starts from (an album or artist name); empty hides nothing but makes Radio do nothing.</summary>
     [Parameter] public string RadioFrom { get; set; } = "";
+    /// <summary>Liked songs: the playlist page without the playlist parts, no Radio or Share (owner, 21 Dec, 3l5: the mockup).</summary>
+    [Parameter] public bool Plain { get; set; }
     /// <summary>How many of the page's songs are in the library, out of how many: the Download ring.</summary>
     [Parameter] public int Have { get; set; }
     [Parameter] public int Of { get; set; }

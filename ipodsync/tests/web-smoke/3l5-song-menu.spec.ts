@@ -49,3 +49,15 @@ test('a page\'s ⋯ says it is for the whole album, and Play next works', async 
   await page.locator('.pb-menu').getByRole('menuitem', { name: 'Play next' }).click();
   await expect(page.locator('.toast, [role="status"]').first()).toBeVisible({ timeout: 10_000 });
 });
+
+test('Liked songs has Play, Shuffle and More, no Radio or Share', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  await page.goto('/favorites');
+  const pb = page.locator('.page-buttons');
+  await expect(pb.getByRole('button', { name: 'Play', exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(pb.getByRole('button', { name: 'Shuffle' })).toBeVisible();
+  await expect(pb.getByRole('button', { name: 'Radio' })).toHaveCount(0);
+  await expect(pb.getByRole('button', { name: 'Share' })).toHaveCount(0);
+});

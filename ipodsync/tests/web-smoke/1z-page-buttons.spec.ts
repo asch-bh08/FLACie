@@ -56,12 +56,13 @@ for (const [w, h] of [[390, 844], [320, 700], [1440, 900]] as const) {
       await page.goto(url);
       const row = page.getByRole('group', { name: 'Page buttons' });
       await expect(row, name).toBeVisible({ timeout: 20_000 });
-      // the same five, in the same order, each with its word
+      // the same five, in the same order, each with its word; Liked songs has no Radio or Share (owner, 21 Dec, 3l5: the mockup)
+      const words = name === 'favourites' ? WORDS.filter((x) => x !== 'Radio' && x !== 'Share') : WORDS;
       const buttons = row.locator(':scope > button, :scope > .pb-more > button');
-      await expect(buttons, name).toHaveCount(5);
-      for (let i = 0; i < WORDS.length; i++) {
-        await expect(buttons.nth(i), `${name} ${WORDS[i]}`).toHaveAccessibleName(new RegExp(`^${WORDS[i]}`));
-        await expect(buttons.nth(i), `${name} ${WORDS[i]} word`).toContainText(WORDS[i]);
+      await expect(buttons, name).toHaveCount(words.length);
+      for (let i = 0; i < words.length; i++) {
+        await expect(buttons.nth(i), `${name} ${words[i]}`).toHaveAccessibleName(new RegExp(`^${words[i]}`));
+        await expect(buttons.nth(i), `${name} ${words[i]} word`).toContainText(words[i]);
       }
       // one line, nothing cut off
       const boxes = await buttons.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.top, r.right]; }));
@@ -69,7 +70,7 @@ for (const [w, h] of [[390, 844], [320, 700], [1440, 900]] as const) {
       expect(Math.max(...tops) - Math.min(...tops), `${name} one line`).toBeLessThan(12);
       expect(Math.max(...boxes.map((b) => b[1])), `${name} fits`).toBeLessThanOrEqual(w);
       // Share is in the row once, and no longer in More
-      await expect(row.getByRole('button', { name: 'Share', exact: true }), name).toHaveCount(1);
+      await expect(row.getByRole('button', { name: 'Share', exact: true }), name).toHaveCount(name === 'favourites' ? 0 : 1);
       // More drops a small card with the page's other choices; a second tap closes it
       await row.getByRole('button', { name: 'More' }).click();
       const card = page.getByRole('menu', { name: 'More' });

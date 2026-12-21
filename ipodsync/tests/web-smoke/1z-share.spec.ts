@@ -24,8 +24,8 @@ test('share an album: the link opens it, signing in comes back to it, and it pla
   // no share sheet here (a PC browser): the link is copied
   await page.evaluate(() => { (navigator as any).share = undefined; });
   // Share is in the page's More card since 14 Dec (queue 1j7)
-  await page.getByRole('group', { name: 'Page buttons' }).getByRole('button', { name: 'More' }).click();
-  await page.getByRole('menu', { name: 'More' }).getByRole('menuitem', { name: 'Share' }).click();
+  // Share is a page button of its own since 18 Dec (2e4), no longer in More
+  await page.getByRole('group', { name: 'Page buttons' }).getByRole('button', { name: 'Share', exact: true }).click();
   await expect(page.locator('.toast')).toContainText('Link copied');
   const link = await page.evaluate(() => navigator.clipboard.readText());
   expect(link).toMatch(/\/s\/[A-Za-z0-9]{10}$/);

@@ -477,7 +477,8 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
             // the height the play row and the foot row took for themselves while there is no Up next line (added back to what is measured)
             var given by remember { mutableStateOf(0f) }
             BoxWithConstraints(if (cramped) Modifier.fillMaxWidth().height(200.dp) else Modifier.fillMaxWidth().weight(1f, fill = false).padding(top = 4.dp), contentAlignment = Alignment.Center) {
-                val side = minOf(maxWidth - 16.dp, maxHeight, NowPlayingFit.COVER_MAX.dp)
+                // (less the room the plan keeps for the one-line Up next on a short phone: an S22 with Samsung's buttons, 3g5 / 3k8)
+                val side = minOf(maxWidth - 16.dp, maxHeight - fit.upNextRoom.dp, NowPlayingFit.COVER_MAX.dp)
                 if (!cramped) SideEffect { spare = maxHeight - side }
                 if (card == null) SleeveFrame(snap, t, p, side, pos, dur, scrub, fit.compactBand)
                 // Lyrics and Info take all the room above the controls, not just the cover's square: on an S22 the graph and the lyrics were below the fold (owner, 1 Nov)
@@ -659,7 +660,8 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
                 if (live) com.ipodemu.library.LiveRadio.stationOf(t)?.quality?.takeIf { it.isNotEmpty() }?.let { q ->
                     Row(Modifier.align(Alignment.CenterVertically)) { SleeveChip(q, p.tone.value, p.toneFg.value) }
                 }
-                if (!live && (fit.chips && station == null || wideRow)) Row(Modifier.align(Alignment.CenterVertically), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // each tag whole or not at all (big text squeezed "JELLYFIN" to "J": fit check, 21 Dec)
+                if (!live && (fit.chips && station == null || wideRow)) WholeRow(Modifier.align(Alignment.CenterVertically), gap = 8.dp) {
                     // the web's chips: Streaming in blue for a cloud song, the format with its sampling dimmed, and where a library song plays from
                     val cloud = t.source == com.ipodemu.library.TrackSource.CLOUD
                     if (cloud) SleeveChip(com.ipodemu.library.TapToEar.label(t), Color(0xCC12233B), Color(0xFF6DB3FF))
@@ -692,6 +694,31 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
 
 /** A small chip: the file's format, or where it plays from. The web's look, small square-cornered mono capitals ("HI-RES 24-BIT / 48 KHZ", "JELLYFIN";
  *  owner, 26 Nov: the web's Now Playing looked better than the round pills). */
+/** A row that shows its items in order, each at its own width, and leaves out whole those that no longer fit (never cut: owner's rule). */
+object WholeRow {
+    /** How many of [widths] fit in [max] with [gap] between them, from the first. */
+    fun fitting(widths: List<Int>, gap: Int, max: Int): Int {
+        var used = 0
+        widths.forEachIndexed { i, w -> val next = used + (if (i > 0) gap else 0) + w; if (next > max) return i; used = next }
+        return widths.size
+    }
+}
+
+@Composable
+private fun WholeRow(modifier: Modifier = Modifier, gap: androidx.compose.ui.unit.Dp, content: @Composable () -> Unit) =
+    androidx.compose.ui.layout.Layout(content, modifier) { ms, c ->
+        val g = gap.roundToPx()
+        val ps = ms.map { it.measure(androidx.compose.ui.unit.Constraints()) }
+        val n = WholeRow.fitting(ps.map { it.width }, g, c.maxWidth)
+        val shown = ps.take(n)
+        val w = shown.sumOf { it.width } + g * (shown.size - 1).coerceAtLeast(0)
+        val h = shown.maxOfOrNull { it.height } ?: 0
+        layout(w.coerceIn(c.minWidth, c.maxWidth), h.coerceIn(c.minHeight, c.maxHeight)) {
+            var x = 0
+            shown.forEach { pl -> pl.placeRelative(x, (h - pl.height) / 2); x += pl.width + g }
+        }
+    }
+
 @Composable
 private fun SleeveChip(text: String, bg: Color, fg: Color) = SleeveChip(AnnotatedString(text), bg, fg)
 

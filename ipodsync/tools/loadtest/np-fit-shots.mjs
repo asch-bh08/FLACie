@@ -83,7 +83,8 @@ const report = [];
 const only = arg('only', ''); for (const z of sizes.filter((x) => !only || only.split(',').includes(x.name))) {
   reset();
   if (z.size) sh(`wm size ${z.size}`); if (z.density) sh(`wm density ${z.density}`);
-  if (z.nav3) sh('cmd overlay enable com.android.internal.systemui.navbar.threebutton', { quiet: true });
+  // (the bar's switch redraws the whole screen: a picture taken too soon is black)
+  if (z.nav3) { sh('cmd overlay enable com.android.internal.systemui.navbar.threebutton', { quiet: true }); await sleep(6000); }
   sh(`settings put system font_scale ${z.font}`);
   if (z.rot) { sh('settings put system accelerometer_rotation 0'); sh(`settings put system user_rotation ${z.rot}`); sh(`wm user-rotation lock ${z.rot}`, { quiet: true }); }
   await sleep(4500);

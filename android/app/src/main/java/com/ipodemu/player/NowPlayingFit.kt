@@ -44,6 +44,8 @@ object NowPlayingFit {
         /** everything but the frame, top to bottom (in [Layout.SIDE], the taller of the two columns) */
         val fixed: Float,
         val height: Float,
+        /** the room kept under the controls for the one-line Up next, which the cover leaves free (3g5 / 3k8) */
+        val upNextRoom: Float = 0f,
     ) {
         val cover: Float get() = side - 2 * band
         /** the controls and the frame are all on screen */
@@ -88,6 +90,17 @@ object NowPlayingFit {
      * the navigation bar inset.
      */
     fun plan(width: Float, height: Float, fontScale: Float = 1f, top: Float = 24f, bottom: Float = 24f, sideBySide: Boolean = false): Plan {
+        val plain = planWith(width, height, fontScale, top, bottom, sideBySide, 0f)
+        if (plain.layout != Layout.STACKED || upNextReserve(height) == 0f) return plain
+        // room for the one-line Up next only when the cover alone gives it (3g5 / 3k8): never at the cost of the Lyrics row, the big controls,
+        // the chips or a title line (a 360 x 640 phone at big text kept its Lyrics row before, and keeps it)
+        val kept = planWith(width, height, fontScale, top, bottom, sideBySide, upNextReserve(height))
+        val same = kept.fits && kept.actions == plain.actions && kept.bigControls == plain.bigControls && kept.chips == plain.chips &&
+            kept.titleLines == plain.titleLines && kept.tip == plain.tip && kept.cover >= MIN_COVER
+        return if (same) kept.copy(upNextRoom = upNextReserve(height)) else plain
+    }
+
+    private fun planWith(width: Float, height: Float, fontScale: Float, top: Float, bottom: Float, sideBySide: Boolean, reserve: Float): Plan {
         val fs = fontScale.coerceAtLeast(.85f)
         val layout = when {
             // the 50/50 switch on a wide screen (the Fold open), held either way: the stage (cover, title, controls) on one half and Up next / Lyrics /
@@ -104,11 +117,11 @@ object NowPlayingFit {
             val p = when (layout) {
                 Layout.WIDE -> wide(width, height, fs, top, bottom, s)
                 Layout.SIDE -> side(width, height, fs, top, bottom, s)
-                Layout.STACKED -> stacked(width, height, fs, top, bottom, s)
+                Layout.STACKED -> stacked(width, height, fs, top, bottom, s, reserve)
             }
             last = p
             // on its side the cover is as big as the height allows whatever the right column holds, so only the column has to fit
-            if ((layout == Layout.SIDE || p.cover >= s.minCover) && p.fits) return if (layout == Layout.STACKED) bigger(p, width, height, fs, top, bottom) else p
+            if ((layout == Layout.SIDE || p.cover >= s.minCover) && p.fits) return if (layout == Layout.STACKED) bigger(p, width, height, fs, top, bottom, reserve) else p
         }
         // nothing fits (a split-screen sliver): the most compact plan; the player lets only this case scroll, as a last resort
         return last!!
@@ -123,20 +136,20 @@ object NowPlayingFit {
     /** From here up a phone is tall: the cover already has its room, and the first-run tip and the full band keep theirs. */
     const val TALL_H = 820f
 
-    private fun bigger(first: Plan, width: Float, height: Float, fs: Float, top: Float, bottom: Float): Plan {
+    private fun bigger(first: Plan, width: Float, height: Float, fs: Float, top: Float, bottom: Float, reserve: Float = 0f): Plan {
         val full = min(width - 16f, COVER_MAX)
         if (first.side >= full - 40f || height >= TALL_H) return first
         var best = first
         var bestStep = Step(first.compactBand, first.tip, first.titleSp, first.titleLines, first.chips, first.actions, first.bigControls, 0f)
         // the title, the chips and the tip step aside while that grows the cover (the play row as the plan has it)
         for (s in steps.filter { it.big == first.bigControls && it.actions == Actions.FULL }) {
-            val p = stacked(width, height, fs, top, bottom, s)
+            val p = stacked(width, height, fs, top, bottom, s, reserve)
             if (p.fits && p.cover >= COMPACT_COVER && p.side > best.side + .5f) { best = p; bestStep = s }
             if (best.side >= full - 4f) break
         }
         // then the row of Lyrics / Info / More is the shorter row (owner, 30 Nov: "…"); always, once a
         // phone is this short, so a shorter screen never gets the taller row back
-        if (best.actions == Actions.FULL) stacked(width, height, fs, top, bottom, bestStep.copy(actions = Actions.COMPACT)).let { if (it.fits) best = it }
+        if (best.actions == Actions.FULL) stacked(width, height, fs, top, bottom, bestStep.copy(actions = Actions.COMPACT), reserve).let { if (it.fits) best = it }
         return best
     }
 
@@ -224,13 +237,19 @@ object NowPlayingFit {
         return Plan(layout, side, band, s.compactBand, s.titleSp, s.titleLines, s.chips, s.tip, s.actions, s.big, fixed, height)
     }
 
+    /** The one-line Up next (SleeveUpNextPeek slim, about 32-36 dp, and the room over the 28 dp it needs before it shows). */
+    const val UPNEXT_SLIM = 44f
+    /** What a short phone keeps for that line out of the cover (3g5 / 3k8: an S22 with Samsung's three-button bar and bigger text lost Up next);
+     *  a tall phone has the room already and keeps its big cover. */
+    fun upNextReserve(height: Float): Float = if (height < TALL_H) UPNEXT_SLIM else 0f
+
     /** A phone upright: top bar, the frame, the time, the title, the controls; the strip below. */
-    private fun stacked(width: Float, height: Float, fs: Float, top: Float, bottom: Float, s: Step): Plan {
+    private fun stacked(width: Float, height: Float, fs: Float, top: Float, bottom: Float, s: Step, reserve: Float = 0f): Plan {
         val strip = strip(s.actions, bottom) + if (s.tip) tipHeight(fs) else 0f
         val stageH = height - strip
         // (an upright phone draws its title at most PHONE_TITLE sp: SleeveTitle)
         val stage = top + 60f + 4f + timeRowHeight(fs) + gaps(stageH) + titleBlock(width, fs, min(s.titleSp, PHONE_TITLE), s.titleLines, s.chips) + controlsHeight(width, s.big) + 12f + 8f
-        val fixed = strip + stage
+        val fixed = strip + stage + reserve
         return make(Layout.STACKED, frameSide(width, height - fixed, COVER_MAX), s, fixed, height)
     }
 

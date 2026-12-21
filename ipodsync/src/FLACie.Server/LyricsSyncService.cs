@@ -193,7 +193,9 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
         var sw = Stopwatch.StartNew();
         void Save(List<LyricLine> lines) { try { System.IO.File.WriteAllText(MadePath(t), JsonSerializer.Serialize(new MadeFile(lines, DateTime.UtcNow))); } catch (IOException) { } }
         if (await MediaEndpoints.ReadWhole(s, t, jf, hf, CancellationToken.None) is not { } bytes || await Mp3Clip(bytes, 0, MadeLongest.TotalSeconds) is not { } mp3) return;
-        if (await Segments(mp3) is not { } segs) return;   // Whisper down or slow: asked again on the next look
+        if (await Segments(mp3, vad: true) is not { } segs) return;   // Whisper down or slow: asked again on the next look
+        // nothing heard with voice detection on: it can take singing over a loud beat for music and skip it all (Heads Will Roll (A-Trak Remix), 3m7)
+        if (AskWithoutVad(segs) && await Segments(mp3, vad: false) is { } all) segs = all;
         var lines = MadeLyrics.Lines(segs);
         Save(lines);
         log.LogInformation("Lyrics by ear for {Artist} - {Title}: {Lines} lines from {Segments} heard, {Ms} ms", t.Artist, t.Title, lines.Count, segs.Count, sw.ElapsedMilliseconds);
@@ -201,7 +203,12 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
     }
 
     /// <summary>Whisper's timed segments of the whole song, or null (down, no answer in 10 minutes).</summary>
-    async Task<List<MadeLyrics.Segment>?> Segments(byte[] mp3)
+    /// <summary>Whisper's question: with voice detection, long stretches of music are skipped; without it, every second is listened to.</summary>
+    public static string AsrQuery(bool vad) => "/asr?task=transcribe&output=json&encode=true" + (vad ? "&vad_filter=true" : "");
+    /// <summary>Whether to ask again with voice detection off: it heard nothing at all.</summary>
+    public static bool AskWithoutVad(IReadOnlyList<MadeLyrics.Segment> heard) => heard.Count(g => g.Text.Trim().Length > 0) == 0;
+
+    async Task<List<MadeLyrics.Segment>?> Segments(byte[] mp3, bool vad)
     {
         try
         {
@@ -211,7 +218,7 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
             using var http = hf.CreateClient("whisper");
             http.Timeout = TimeSpan.FromMinutes(10);
             // the language is Whisper's own guess (a song can be in any), and voice activity detection skips the long stretches of music
-            using var res = await http.PostAsync(whisper + "/asr?task=transcribe&output=json&encode=true&vad_filter=true", form);
+            using var res = await http.PostAsync(whisper + AsrQuery(vad), form);
             if (!res.IsSuccessStatusCode) { log.LogInformation("Lyrics by ear: Whisper answered {Status}", (int)res.StatusCode); return null; }
             var o = System.Text.Json.Nodes.JsonNode.Parse(await res.Content.ReadAsStringAsync());
             return [.. (o?["segments"] as System.Text.Json.Nodes.JsonArray ?? []).OfType<System.Text.Json.Nodes.JsonObject>()

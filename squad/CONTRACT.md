@@ -1,0 +1,35 @@
+# Squad: how the parts talk (21 Dec 2026)
+
+The repo is PUBLIC: no host names, addresses, tokens or user names in any file here. They come from a config file outside the repo.
+
+- `squad/hub/` one small Node 20 service on the server (no Claude there): web page, sign-in, room, watchdog, handover. Plain Node, no build step.
+- `squad/runner/` one Node process per PC, runs that PC's accounts (`claude -p` with its own CLAUDE_CONFIG_DIR and worktree). It only makes OUTGOING calls.
+- `squad/shots/` screenshots (web headless Playwright, phone emulator queue). `squad/board/` edits to the open list.
+- Config (never committed): hub reads `$SQUAD_HUB_CONFIG` (JSON), runner reads `$SQUAD_RUNNER_CONFIG` (JSON).
+
+## Runner -> hub (Authorization: Bearer <host token>, HTTPS; the hub stores only sha256 of each token)
+`POST <hub>/agent/sync` every ~5 s. Body:
+`{host, accounts:[Status], results:[{id, ok, out}], events:[{account, at, text}], can:["claude","phone","board"]}`
+Reply: `{commands:[Command]}`; a command is resent until its id appears in `results`; the runner ignores ids it already ran.
+
+Status = `{id:"a1", label, state, task, item, branch, lastActivity, lastText, usage:{fiveHour, weekly, resetsAt}, sessionId}`
+- state: `signed-out | stopped | idle | working | limit | error`. `item` = the board id claimed (e.g. "3u7"). Times are ISO. usage fields may be null.
+- On a limit the runner commits and pushes the account's TRACKED changes to its branch by itself (no model call), then reports `limit` with resetsAt.
+
+Command = `{id, account, type, ...}`
+- `start` / `stop`; `prompt {text}` (queued, sent when the current turn ends); `nudge {text}` (same, from the watchdog)
+- `takeover {from, item, branch, text}`: carry on another account's item from its branch
+- `shot {kind:"web"|"phone", page}`; `board {op:"add"|"edit"|"drop"|"reorder", ...}` (only to a host whose `can` has "board")
+
+`PUT <hub>/agent/shot?account=a1&kind=web` body image/jpeg or png, max 1 MB. `POST <hub>/agent/board` body = output of `node squad/board/board-read.mjs`.
+
+## Handover rules (hub, no model calls)
+- Accounts are never hard-coded: one appears when its runner first reports it.
+- Mode `together`: when an account goes to `limit` or is stopped by the owner with an unfinished item, that item is offered to the first `idle`
+  account at once (`takeover`); if none is idle it waits in "…" and the next idle account gets it. Never the same item to two accounts.
+- Mode `one-at-a-time`: only one account runs; on `limit` the next one (not limited, signed in) gets `start` + `takeover`.
+- When a limited account resets it becomes idle and takes a NEW item, never the one handed over.
+
+## Watchdog (in the hub, every 30 min, no model calls)
+`working` but lastActivity older than 30 min, or `idle` while started: one `nudge` "Carry on with the board. If you are working, reply in 5 words at most."
+Once per quiet spell. `limit`: wait for resetsAt. From the config date `singleFrom` (default 2027-01-05) switch the mode to one-at-a-time once.

@@ -1,0 +1,2 @@
+{ "host": "pc-1", "hub": "https://SERVER/hub", "token": "RANDOM-TOKEN", "can": ["claude", "phone", "board"], "claude": "PATH/claude", "stateDir": "PATH/state", "mainRepo": "PATH/FLACie",
+  "accounts": [ { "id": "a1", "label": "Account 1", "area": "web", "configDir": "PATH/accounts/a1", "worktree": "PATH/squad-a1", "model": "claude-opus-5-6" } ] }

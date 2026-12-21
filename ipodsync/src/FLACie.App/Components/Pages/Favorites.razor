@@ -10,13 +10,13 @@
    buttons and the four numbers, the songs under it *@
 @* the new playlist page (owner, 13 Dec, 1b7: "…"): option C, page-c.css *@
 <div class="pl-page page-c page-favourites" @ref="heroEl">
-<header class="pl-hero">
+<header class="pl-hero liked-hero">
     @{ var mosaic = tracks.Select(t => t.ArtKey).Where(k => k is not null).Distinct().Take(4).ToList(); }
-    @if (mosaic.Count == 4) { <div class="pl-mosaic" aria-hidden="true">@foreach (var mk in mosaic) { <Cover ArtKey="@mk" /> }</div> }
-    <Cover ArtKey="@(tracks.Select(t => t.ArtKey).FirstOrDefault(k => k is not null))" Class="pl-cover" />
+    @* Liked songs has the heart for a cover, not other songs' covers, so it never looks like a playlist (owner, 21 Dec, 3m0) *@
+    <div class="pl-cover liked-cover" aria-hidden="true"><Icon Name="heart-fill" Size="72" /></div>
     @if (tracks.Select(t => t.ArtKey).FirstOrDefault(k => k is not null) is { } washKey) { <div class="pl-wash" aria-hidden="true"><Cover ArtKey="@washKey" /></div> }
     <div class="pl-hero-text">
-        <p class="eyebrow">Your liked songs</p>
+        <p class="eyebrow page-kind"><Icon Name="heart-fill" Size="15" />Liked songs</p>
         <h1><i>Liked songs</i></h1>
         <p class="sub pl-facts">@tracks.Count @(tracks.Count == 1 ? "song" : "songs")@(Length(tracks) is { Length: > 0 } len ? " · " + len : "")</p>
         @if (tracks.Count > 0)

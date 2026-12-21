@@ -40,7 +40,7 @@ else
         @* the cover blurred behind the card, as each Devices card has its song's (after the cover, so the cover stays the first picture here) *@
         @if (tracks.Select(t => t.ArtKey).FirstOrDefault(k => k is not null) is { } washKey) { <div class="pl-wash" aria-hidden="true"><Cover ArtKey="@washKey" /></div> }
         <div class="pl-hero-text">
-            <p class="eyebrow">Playlist</p>
+            <p class="eyebrow page-kind"><Icon Name="playlists" Size="15" />Playlist@(Session.Playlists.Any(x => x.Id == p.Id) ? " · by you" : "")</p>
             @if (renaming)
             {
                 <form class="pl-rename" @onsubmit="() => Rename(p)">

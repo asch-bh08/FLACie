@@ -19,7 +19,8 @@ else
 <header class="detail-head page-c page-album" @ref="headEl">
         <Cover ArtKey="@(g.ArtKey)" Class="detail-cover" />
         <div class="detail-text">
-            <p class="eyebrow k-label">Album</p>
+            @* each kind of page says what it is, with its own icon (owner, 21 Dec, 3m0: "…") *@
+            <p class="eyebrow k-label page-kind"><Icon Name="albums" Size="15" />Album@(head.Year > 0 ? $" · {head.Year}" : "")</p>
             <h1 class="k-title">@Title(g.Name)</h1>
             <p class="detail-artist"><a href="/artist/@Uri.EscapeDataString(head.AlbumArtist)">@head.AlbumArtist</a></p>
             <p class="detail-facts">@Facts(g.Tracks, head.Year, rows.Count + waiting.Count)</p>

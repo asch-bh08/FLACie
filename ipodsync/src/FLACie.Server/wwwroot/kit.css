@@ -385,3 +385,11 @@ body:has(.remote-now.solo) .djh { bottom: calc(var(--tabs) + env(safe-area-inset
 /* a More choice with what it does under it (3m2: Start a radio) */
 .pb-menu .pb-explained span { display: flex; flex-direction: column; text-align: left; }
 .pb-menu .pb-explained small { color: var(--dim); font-size: 12.5px; font-weight: 400; }
+
+/* every page says what kind it is, with its icon, in the accent (owner, 21 Dec, 3m0: albums, playlists, artists and Liked songs easy to tell apart) */
+.page-kind { display: inline-flex; align-items: center; gap: 6px; color: var(--np-accent, var(--accent)); letter-spacing: .14em; text-transform: uppercase; }
+.page-kind svg { flex: none; }
+/* Liked songs: the heart on the accent is its cover, and its title is in the accent */
+.liked-cover { display: flex; align-items: center; justify-content: center; background: var(--accent); color: color-mix(in srgb, var(--accent) 20%, #000); border-radius: 16px; aspect-ratio: 1; }
+.liked-cover svg { width: 40%; height: 40%; }
+.liked-hero h1, .liked-hero h1 i { color: var(--accent); }

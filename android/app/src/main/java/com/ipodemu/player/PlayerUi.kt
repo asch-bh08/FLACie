@@ -207,6 +207,9 @@ class SheetSpec(val title: String, val subtitle: String?, val items: List<SheetI
     var forWhat: String? = null
 }
 
+/** Liked songs: Play, Shuffle, Save offline and More, no Radio or Share (owner, 21 Dec, 3l5: the mockup). */
+object LikedPage { fun plain(kind: DetailKind) = kind == DetailKind.FAVORITES }
+
 /** A page's ⋯ menu says what it is for (owner, 21 Dec, 3l5: the mockup's list menu, the web's .pb-for): the whole album, artist or list. */
 object PageMenuFor {
     fun label(kind: String): String = "This menu is for the whole " + when {
@@ -2453,18 +2456,20 @@ private fun DetailFullPage(
         add(PageAction("Shuffle", Glyph.SHUFFLE) { app.player.play(tracks, tracks.indices.random(), true, title, djKey) })
         // Radio, as the web's page buttons (owner, 15 Dec, 1j7): a station from the page's artist (an artist's own, an album's, a playlist's first song's)
         val radioFrom = if (kind == DetailKind.ARTIST) title else tracks.firstOrNull()?.let { com.ipodemu.library.primaryArtist(it.albumArtist.ifEmpty { it.artist }) }
-        if (!radioFrom.isNullOrBlank()) add(PageAction("Radio", Glyph.RADIO) { nav.push(Screen.RadioStation(radioFrom)) })
+        // Liked songs is the playlist page without the playlist parts: no Radio, no Share (owner, 21 Dec, 3l5: the mockup, the web's Plain)
+        val plain = LikedPage.plain(kind)
+        if (!plain && !radioFrom.isNullOrBlank()) add(PageAction("Radio", Glyph.RADIO) { nav.push(Screen.RadioStation(radioFrom)) })
         // a playlist's download options (owner, 6 Dec: "…"); an album's keep-offline button with its progress
         if (isList && canKeep) add(PageAction("Save offline", if (keep.kind == com.ipodemu.library.offline.KeepStatus.Kind.DONE) Glyph.CHECK else Glyph.DOWNLOADED, on = app.offline.isKept(listId)) {
             nav.sheet = downloadOptions(app, nav, tracks, listId, title)
         })
-        else if (kind == DetailKind.ALBUM && canKeep) add(PageAction("Save offline", Glyph.DOWNLOADED) {
+        else if ((kind == DetailKind.ALBUM || plain) && canKeep) add(PageAction("Save offline", Glyph.DOWNLOADED) {
             askQuality(app, nav, tracks.size) { k -> val n = app.offline.keep(tracks, com.ipodemu.library.offline.OfflineReason.MANUAL, want = k); app.ui.say(if (n > 0) "Saving ${com.ipodemu.library.offline.OfflineMath.songs(n)} offline" else "Already offline") }
         })
         // its own page, so it is plain you are editing (owner, 26 Nov)
         if (kind == DetailKind.USER && userId != null) add(PageAction("Edit", Glyph.PENCIL) { nav.push(Screen.EditPlaylist(userId)) })
         // your own playlist: Make public and people (2d1); anything else: a link
-        add(PageAction("Share", Glyph.SHARE) { if (kind == DetailKind.USER && userId != null) app.ui.sharingPlaylist = userId else shareSongs(app, "playlist", title, tracks) })
+        if (!plain) add(PageAction("Share", Glyph.SHARE) { if (kind == DetailKind.USER && userId != null) app.ui.sharingPlaylist = userId else shareSongs(app, "playlist", title, tracks) })
         // an imported playlist: what came in and what is still to come, as the web's button
         importId?.let { id -> add(PageAction("This playlist's downloads", Glyph.IMPORT) { nav.push(Screen.ImportSongs(id)) }) }
         // in More, as the web's card: Play next and Add to queue for the whole page

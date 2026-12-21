@@ -169,7 +169,7 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
         {
             if (System.IO.File.Exists(MadePath(t)) && JsonSerializer.Deserialize<MadeFile>(System.IO.File.ReadAllText(MadePath(t))) is { } m)
             {
-                if (m.Lines.Count > 0) return new Lyrics(m.Lines, true, MadeLyrics.Source);
+                if (m.Lines.Count > 0) return new Lyrics(MadeLyrics.Clean(m.Lines), true, MadeLyrics.Source);
                 if (DateTime.UtcNow - m.At < MadeRetry) return null;
             }
         }

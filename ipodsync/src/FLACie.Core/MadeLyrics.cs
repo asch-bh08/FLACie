@@ -23,7 +23,15 @@ public static partial class MadeLyrics
     [GeneratedRegex(@"^(?:thank(?:s| you) for (?:watching|listening)|please subscribe|subtitles? by\b|transcri(?:bed|ption) by\b|amara\.org|you$)", RegexOptions.IgnoreCase)]
     private static partial Regex MadeUp();
 
+    /// <summary>A word Whisper garbled over a loud beat (owner, 21 Dec, 3o8: "YOUmyeon2"): letters and digits run together, or capitals running into
+    /// small letters inside one word ("YOUm"); "McDonald's" and shouted lines in capitals are fine.</summary>
+    [GeneratedRegex(@"\b(?=\w*\p{L})(?=\w*\d)\w+\b|\p{Lu}{2,}\p{Ll}")]
+    private static partial Regex Garbled();
+
     /// <summary>The synced lines, or none.</summary>
+    /// <summary>Lines saved before the garbled-word rule (3o8), cleaned as they are read.</summary>
+    public static List<LyricLine> Clean(IEnumerable<LyricLine> lines) => [.. lines.Where(l => !Garbled().IsMatch(l.Text))];
+
     public static List<LyricLine> Lines(IEnumerable<Segment> segments)
     {
         var lines = new List<LyricLine>();
@@ -31,7 +39,7 @@ public static partial class MadeLyrics
         foreach (var s in segments)
         {
             var text = Regex.Replace(s.Text.Replace("♪", "").Replace("♫", ""), @"\s+", " ").Trim().Trim('-', ' ');
-            if (text.Length < 2 || s.NoSpeech > MaxNoSpeech || MadeUp().IsMatch(text) || !text.Any(char.IsLetter)) continue;
+            if (text.Length < 2 || s.NoSpeech > MaxNoSpeech || MadeUp().IsMatch(text) || !text.Any(char.IsLetter) || Garbled().IsMatch(text)) continue;
             // the same line over and over is Whisper stuck in a loop past a few times (a real chorus repeats, but not ten times in a row)
             if (string.Equals(text, last, StringComparison.OrdinalIgnoreCase)) { if (++repeats >= 4) continue; } else repeats = 0;
             last = text;

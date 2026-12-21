@@ -208,6 +208,9 @@ class SheetSpec(val title: String, val subtitle: String?, val items: List<SheetI
 }
 
 /** Liked songs: Play, Shuffle, Save offline and More, no Radio or Share (owner, 21 Dec, 3l5: the mockup). */
+/** A page's radio, in its ⋯ with what it does (3m2), the same words as the web's. */
+object PageRadio { const val LABEL = "Start a radio"; const val WHAT = "Plays songs like these from your library, on and on" }
+
 object LikedPage { fun plain(kind: DetailKind) = kind == DetailKind.FAVORITES }
 
 /** A page's ⋯ menu says what it is for (owner, 21 Dec, 3l5: the mockup's list menu, the web's .pb-for): the whole album, artist or list. */
@@ -2454,11 +2457,9 @@ private fun DetailFullPage(
     val actions = buildList {
         // Play is the list in order and Shuffle is shuffled, whatever the shuffle switch was (two buttons, two meanings)
         add(PageAction("Shuffle", Glyph.SHUFFLE) { app.player.play(tracks, tracks.indices.random(), true, title, djKey) })
-        // Radio, as the web's page buttons (owner, 15 Dec, 1j7): a station from the page's artist (an artist's own, an album's, a playlist's first song's)
-        val radioFrom = if (kind == DetailKind.ARTIST) title else tracks.firstOrNull()?.let { com.ipodemu.library.primaryArtist(it.albumArtist.ifEmpty { it.artist }) }
         // Liked songs is the playlist page without the playlist parts: no Radio, no Share (owner, 21 Dec, 3l5: the mockup, the web's Plain)
         val plain = LikedPage.plain(kind)
-        if (!plain && !radioFrom.isNullOrBlank()) add(PageAction("Radio", Glyph.RADIO) { nav.push(Screen.RadioStation(radioFrom)) })
+        // Radio is in ⋯ with what it does under it (owner, 21 Dec, 3m2: "…")
         // a playlist's download options (owner, 6 Dec: "…"); an album's keep-offline button with its progress
         if (isList && canKeep) add(PageAction("Save offline", if (keep.kind == com.ipodemu.library.offline.KeepStatus.Kind.DONE) Glyph.CHECK else Glyph.DOWNLOADED, on = app.offline.isKept(listId)) {
             nav.sheet = downloadOptions(app, nav, tracks, listId, title)
@@ -2488,7 +2489,10 @@ private fun DetailFullPage(
             ))
         })
     }
-    val more = listOfNotNull(if (isList && app.ui.isAdmin) SheetItem("Downloads and storage", Glyph.GEAR) { nav.push(Screen.Downloads) } else null)   // admins only (0v)
+    val radioFrom = if (kind == DetailKind.ARTIST) title else tracks.firstOrNull()?.let { com.ipodemu.library.primaryArtist(it.albumArtist.ifEmpty { it.artist }) }
+    val more = listOfNotNull(
+        if (!LikedPage.plain(kind) && !radioFrom.isNullOrBlank()) SheetItem(PageRadio.LABEL, Glyph.RADIO, detail = PageRadio.WHAT) { nav.push(Screen.RadioStation(radioFrom)) } else null,
+        if (isList && app.ui.isAdmin) SheetItem("Downloads and storage", Glyph.GEAR) { nav.push(Screen.Downloads) } else null)   // admins only (0v)
     val mosaic = remember(tracks, isList) { if (isList || kind == DetailKind.FAVORITES) tracks.mapNotNull { it.artKey }.distinct().take(4) else emptyList() }
     val facts = remember(tracks, info, isList, notHere) {
         if (!isList) info

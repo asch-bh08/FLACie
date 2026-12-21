@@ -10,7 +10,8 @@ class LikedPageTest {
     @Test fun albumsAreNot() = assertFalse(LikedPage.plain(DetailKind.ALBUM))
     @Test fun radioAndShareSkipIt() {
         val src = java.io.File("src/main/java/com/ipodemu/player/PlayerUi.kt").readText()
-        assertTrue("if (!plain && !radioFrom.isNullOrBlank()) add(PageAction(\"Radio\"" in src)
+        assertFalse("Radio is still a page button", "add(PageAction(\"Radio\"" in src)
+        assertTrue("Radio is not in ⋯", "SheetItem(PageRadio.LABEL, Glyph.RADIO, detail = PageRadio.WHAT)" in src)
         assertTrue("if (!plain) add(PageAction(\"Share\"" in src)
     }
 }

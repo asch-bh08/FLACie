@@ -645,8 +645,7 @@ fun TrackRow(
     val fav by app.userData.favState(t)   // per-track state: a favourite toggle recomposes only this row
     val hiRes = remember(t, AudioFacts.version) { t.hiRes }   // not worked out again on every recomposition while scrolling
     // the web's label: the codec, Hi-Res, and a tick only when kept on this phone (owner, 13 Dec, 1b6/1b9)
-    val fmtLabel = remember(t, AudioFacts.version, app.offline.stateRev) {
-        RowLabel.of(AudioFacts.of(t)?.codec, hiRes, app.offline.stateOf(t.path) == com.ipodemu.library.offline.OfflineState.DONE) }
+    val fmtLabel = rememberRowLabel(t)
     val isCurrent = snap.track?.path == t.path
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val rCode = app.prefs.swipeRowRight; val lCode = app.prefs.swipeRowLeft
@@ -1649,6 +1648,8 @@ internal fun TrackCard(t: Track, modifier: Modifier = Modifier, onClick: () -> U
         ArtImage(t.artKey, Modifier.fillMaxWidth().aspectRatio(1f).frontInRow().flungIn().pressLift(src).coverShadow(12.dp, 8.dp).border(if (focused) 3.dp else 0.dp, if (focused) sc.accent else Color.Transparent, RoundedCornerShape(12.dp)), thumb = true, corner = 12.dp)
         KitTxt(t.title, KitStyle.SMALL, ipod = 13f, modifier = Modifier.padding(top = 8.dp), weight = FontWeight.SemiBold)
         KitTxt(t.artist, KitStyle.SMALL, ipod = 12f, color = sc.onBgDim)
+        // the song lists' label (codec, Hi-Res, ✓ kept offline), small under the name (3k9)
+        rememberRowLabel(t)?.let { Box(Modifier.padding(top = 4.dp)) { PlTag(it, if (t.hiRes) TagKind.HIRES else TagKind.PLAIN, small = true) } }
         if (com.ipodemu.library.HomeShelves.isNew(t)) KitTxt("New", KitStyle.SMALL, ipod = 11f, color = sc.accent)
         DownloadTagLine(t, size = 11f, compact = true, showNew = !(Tweaks.badges && LocalApp.current.library.mixedSources))
         if (LocalApp.current.library.mixedSources) Box(Modifier.padding(top = 4.dp)) { SourceBadge(t.source) }
@@ -3937,7 +3938,11 @@ internal fun WebRow(title: String, subtitle: String, imageUrl: String?, owned: T
             val cfg = androidx.compose.ui.platform.LocalConfiguration.current
             val compact = SearchFit.compactActions(cfg.screenWidthDp.toFloat(), cfg.fontScale)
             if (picked == null) when {
-                owned != null -> if (compact) IconAction(Glyph.PLAY, "Play $title", onPlay, tint = sc.accent) else GlossPill("Play", onPlay, height = 32.dp)
+                owned != null -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // in the library: the song lists' label before Play (3k9)
+                    rememberRowLabel(owned)?.let { PlTag(it, if (owned.hiRes) TagKind.HIRES else TagKind.PLAIN, small = true) }
+                    if (compact) IconAction(Glyph.PLAY, "Play $title", onPlay, tint = sc.accent) else GlossPill("Play", onPlay, height = 32.dp)
+                }
                 // the one sign a tapped song is still being found: a small ring where Play is (owner, 10 Dec night)
                 busy -> Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { TinySpin(Modifier.size(18.dp).semantics { contentDescription = "Starting $title" }, sc.accent) }
                 else -> Row(Modifier.onFingerDown(onPress), horizontalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {

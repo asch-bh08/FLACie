@@ -1189,7 +1189,10 @@ private fun SleeveActions(snap: PlayerSnap, wide: Boolean, tab: String?, onOpen:
             com.ipodemu.player.Slot(word, glyph, onClick, Modifier.weight(weight).then(when (label) { "Lyrics" -> Modifier.helpSpot("lyrics"); "More options" -> Modifier.helpSpot("more"); else -> Modifier }).then(if (full) Modifier.height((NowPlayingFit.SLOT_H * grow).dp) else Modifier), on = on, description = label, tab = tab, compact = !full, iconOnly = true, fill = fill ?: Glass, ink = Ink, onInk = OnMain, rim = false)
         // ONE APP 1g-2, layout B: Shuffle and Repeat are two-state slots here (ink when on), so the transport keeps its row alone; Add is in More
         val app = LocalApp.current
-        for (id in NowPlayingSlots.of(actions)) when (id) {
+        val slots = NowPlayingSlots.of(actions, panelTabs = wide)
+        // More alone keeps a slot's width, in the middle, not stretched across the row
+        if (wide && slots.size == 1) Spacer(Modifier.weight(1.5f))
+        for (id in slots) when (id) {
             "shuffle" -> Slot(if (snap.shuffle) "Shuffle on" else "Shuffle off", "Shuffle", snap.shuffle, Glyph.SHUFFLE, { app.shuffleTap() }, tab = false)
             "repeat" -> Slot(RepeatCycle.label(snap.repeat), if (snap.repeat == RepeatCycle.ONE) "Repeat 1" else "Repeat", snap.repeat != RepeatCycle.OFF,
                 if (snap.repeat == RepeatCycle.ONE) Glyph.REPEAT_ONE else Glyph.REPEAT, { repeatTap(app) }, tab = false)
@@ -1198,6 +1201,7 @@ private fun SleeveActions(snap: PlayerSnap, wide: Boolean, tab: String?, onOpen:
             "info" -> Slot("Song info", "Info", tab == "info", Glyph.INFO, { onOpen("info") })
             else -> Slot("More options", "More", false, Glyph.MORE, onMore, tab = false)
         }
+        if (wide && slots.size == 1) Spacer(Modifier.weight(1.5f))
     }
     }
 }

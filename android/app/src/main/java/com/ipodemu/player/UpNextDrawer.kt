@@ -1,5 +1,8 @@
 package com.ipodemu.player
 
+import com.ipodemu.library.hiRes
+import com.ipodemu.library.AudioFacts
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -284,6 +287,8 @@ private fun DrawerRow(t: Track, current: Boolean, onMore: (() -> Unit)? = null, 
             Txt(t.title, size = 15f, weight = FontWeight.SemiBold, color = if (current) sc.accent else sc.onBg, maxLines = 2)
             // two lines even in the Fold's narrow panel: one line cut the album off mid-word (fit check, 21 Dec; the owner's no-cut rule)
             Txt(queueRowSubtitle(t.artist, t.album), size = 12.5f, color = sc.onBgDim, maxLines = 2)
+            // the song lists' label (codec, Hi-Res, ✓ kept offline), as on every list (3k9)
+            rememberRowLabel(t)?.let { PlTag(it, if (t.hiRes) TagKind.HIRES else TagKind.PLAIN, small = true) }
             DownloadTagLine(t, compact = RowRoom.narrow(LocalRowRoom.current, androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp))
         }
         DownloadedMark(t.path, 14.dp)

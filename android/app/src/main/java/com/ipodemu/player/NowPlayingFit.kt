@@ -298,8 +298,10 @@ object NowPlayingFit {
 /** Now Playing's row of quiet actions: Lyrics, Info and More (owner, 28 Nov). Shuffle and Repeat are at the ends of the play row, the smallest
  *  there, previous / next bigger, play the biggest ("oO0Oo"); Add to playlist is in More's sheet. Pure, unit-tested. */
 object NowPlayingSlots {
-    fun of(actions: NowPlayingFit.Actions): List<String> =
-        if (actions == NowPlayingFit.Actions.MORE_ONLY) listOf("more") else listOf("lyrics", "viz", "info", "more")   // owner, 28 Nov: Info back as a button; 10 Dec: the visualisers their own
+    /** [panelTabs]: the wide view's panel is beside it with its own Lyrics / Visualisers / Info tabs, so only More is left (owner, 21 Dec, 3l0:
+     *  "…"). */
+    fun of(actions: NowPlayingFit.Actions, panelTabs: Boolean = false): List<String> =
+        if (actions == NowPlayingFit.Actions.MORE_ONLY || panelTabs) listOf("more") else listOf("lyrics", "viz", "info", "more")   // owner, 28 Nov: Info back as a button; 10 Dec: the visualisers their own
 
     /** Never since 28 Nov ("oO0Oo"): shuffle and repeat are at the ends of the play row. */
     fun togglesBesideTime(actions: NowPlayingFit.Actions): Boolean = false

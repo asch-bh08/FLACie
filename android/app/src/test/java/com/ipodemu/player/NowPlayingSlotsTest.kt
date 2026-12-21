@@ -27,4 +27,10 @@ class NowPlayingSlotsTest {
         assertEquals(false, NowPlayingSlots.togglesBesideTime(NowPlayingFit.Actions.MORE_ONLY))
         assertEquals(false, NowPlayingSlots.togglesBesideTime(NowPlayingFit.Actions.FULL))
     }
+    // owner, 21 Dec (3l0): "…": beside the wide panel, whose tabs are Lyrics / Visualisers / Info / Up next, the row
+    // under Play keeps only More
+    @org.junit.Test fun besideTheWidePanelOnlyMore() {
+        org.junit.Assert.assertEquals(listOf("more"), NowPlayingSlots.of(NowPlayingFit.Actions.FULL, panelTabs = true))
+        org.junit.Assert.assertEquals(listOf("lyrics", "viz", "info", "more"), NowPlayingSlots.of(NowPlayingFit.Actions.FULL))
+    }
 }

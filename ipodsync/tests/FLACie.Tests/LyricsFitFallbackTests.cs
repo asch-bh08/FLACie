@@ -33,3 +33,15 @@ public class LyricsFitFallbackTests
         finally { try { Directory.Delete(root, true); } catch (IOException) { } }
     }
 }
+
+/// 3m7 again: Heads Will Roll (A-Trak Remix) was heard over 90 s of its instrumental build-up: 0 of 55 lines agreed but too few words were heard
+/// to call the lyrics wrong, so they stayed out of time. Nothing agreeing at all is heard over the whole song instead.
+public class LyricsUnheardTests
+{
+    [Fact] public void No_line_agreeing_with_few_words_heard_is_heard_over_the_whole_song() =>
+        Assert.True(LyricsSync.HearWhole(new LyricsSync.Result(0, 0, 55), heardWords: 12, linesHeard: 9));
+    [Fact] public void Lines_that_agree_are_left_alone() =>
+        Assert.False(LyricsSync.HearWhole(new LyricsSync.Result(300, 6, 55), heardWords: 40, linesHeard: 9));
+    [Fact] public void A_song_with_hardly_any_lines_in_the_stretch_is_left_alone() =>
+        Assert.False(LyricsSync.HearWhole(new LyricsSync.Result(0, 0, 55), heardWords: 12, linesHeard: 2));
+}

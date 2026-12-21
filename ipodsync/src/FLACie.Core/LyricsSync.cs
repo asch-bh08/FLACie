@@ -86,6 +86,10 @@ public static class LyricsSync
         return heardWords >= 30 && n >= 8 && r.Agreeing <= Math.Max(1, n / 10);
     }
 
+    /// <summary>Not one line agreed, but too few words were heard to call the lyrics wrong (a remix's long instrumental build-up filled the stretch
+    /// heard: Heads Will Roll (A-Trak Remix), 0 of 55, owner 21 Dec, 3m7): the whole song is heard and the lines lined up to it instead.</summary>
+    public static bool HearWhole(Result r, int heardWords, int linesHeard) => r.Agreeing == 0 && linesHeard >= 4 && !Mismatch(r, heardWords, linesHeard);
+
     /// <summary>The offset to use: only a sure one, and only when it is at least a quarter of a second (less is within what anyone hears).</summary>
     /// <remarks>[linesHeard]: as for <see cref="Mismatch"/>, sure is judged by the lines in the stretch heard (DJ BoBo's 4 of 14 heard were "not
     /// sure" against all 71, and the lyrics stayed 10 s out: 3k3).</remarks>

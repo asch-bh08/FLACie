@@ -51,6 +51,8 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
         if (Known(t) is { Wrong: true, Rule: < 2 }) { if (whisper is not null) Request(s, t, l, again: true); return 0; }
         // left unmoved by the rules before 21 Dec (they judged "sure" by every line, not the ones heard: DJ BoBo stayed 10 s out): heard again when it plays
         if (played && whisper is not null && Known(t) is { OffsetMs: 0, Wrong: false, Rule: < 3 }) Request(s, t, l, again: true);
+        // nothing agreed under the rule before 21 Dec evening (heard over an instrumental stretch, 3m7): heard again when it plays
+        else if (played && whisper is not null && Known(t) is { OffsetMs: 0, Wrong: false, Agreeing: 0, Rule: 3 }) Request(s, t, l, again: true);
         if (Known(t) is { } a) return a.Wrong || a.OffsetMs == 0 ? 0 : a.OffsetMs + BaseShift(a, l);
         // a song playing is checked once whatever its sources say (owner, 20 Dec, 3k3: DJ BoBo's sources agreed and were both off); the daily sweep
         // only checks songs whose sources disagree, so the server isn't asked to listen to the whole library
@@ -69,7 +71,7 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
     public void Request(UserSession s, Track t, Lyrics l, bool again = false)
     {
         var key = Key(t);
-        try { if (System.IO.File.Exists(File(t)) && JsonSerializer.Deserialize<Answer>(System.IO.File.ReadAllText(File(t))) is { } old && (!old.Tried || old.At.Date == DateTime.UtcNow.Date) && !(again && old.Rule < 3)) return; } catch (Exception) { }
+        try { if (System.IO.File.Exists(File(t)) && JsonSerializer.Deserialize<Answer>(System.IO.File.ReadAllText(File(t))) is { } old && (!old.Tried || old.At.Date == DateTime.UtcNow.Date) && !(again && old.Rule < 4)) return; } catch (Exception) { }
         if (!queued.TryAdd(key, 0)) return;
         _ = Task.Run(async () =>
         {
@@ -100,9 +102,10 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
         log.LogInformation("Lyrics timing for {Artist} - {Title}: {Offset} ms ({Agree} of {Lines} lines agree, {Words} words heard){Used}",
             t.Artist, t.Title, r.OffsetMs, r.Agreeing, r.Lines, heard.Count, use == 0 ? ", not moved" : "");
         // hardly a line in time though plenty was heard: the lyrics are for another version, shown as plain words (3k3 / 3k6)
-        var wrong = LyricsSync.Mismatch(r, heard.Count, linesHeard);
+        // ...or nothing agreed over too little singing to say (3m7): treated the same, lined up over the whole song
+        var wrong = LyricsSync.Mismatch(r, heard.Count, linesHeard) || LyricsSync.HearWhole(r, heard.Count, linesHeard);
         if (wrong) log.LogInformation("Lyrics timing for {Artist} - {Title}: the song doesn't follow these lines; lining them up by ear", t.Artist, t.Title);
-        Save(new(wrong ? 0 : use, r.Agreeing, r.Lines, first, DateTime.UtcNow, BaseLines: lines.Take(40).Select(x => x.TimeMs).ToList(), Wrong: wrong, Rule: 3));
+        Save(new(wrong ? 0 : use, r.Agreeing, r.Lines, first, DateTime.UtcNow, BaseLines: lines.Take(40).Select(x => x.TimeMs).ToList(), Wrong: wrong, Rule: 4));
         Done?.Invoke(Key(t));
         // lyrics timed for another version: lined up line by line to the whole song (3l3), straight after, while the song is still read
         if (wrong && t.DurationMs > 0 && t.DurationMs <= MadeLongest.TotalMilliseconds) await FitWhole(t, l, bytes);

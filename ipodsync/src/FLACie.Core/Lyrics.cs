@@ -267,6 +267,7 @@ public sealed partial class LyricsService(HttpClient http, JellyfinClient jf, st
     static string LeadArtist(string s) => Regex.Split(s, @"\s*(;|,|&|/|\s+x\s+|\s+(feat\.?|ft\.?|featuring|with)\s+)\s*", RegexOptions.IgnoreCase).FirstOrDefault(x => x.Trim().Length > 0)?.Trim() ?? "";
 
     [GeneratedRegex(@"\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]")] private static partial Regex StampRe();
+    [GeneratedRegex(@"\[[A-Za-z]+:[^\]]*\]|<\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>")] private static partial Regex TagRe();
 
     /// <summary>LRC ("[01:23.45]line", several stamps per line allowed, [ar:]/[ti:] tags ignored) or plain text.</summary>
     /// <summary>From this far into the song, the first sung line gets an intro "♪" line before it.</summary>
@@ -285,7 +286,8 @@ public sealed partial class LyricsService(HttpClient http, JellyfinClient jf, st
             }
             sawStamp = true;
             var last = stamps[^1];
-            var words = raw[(last.Index + last.Length)..].Trim();
+            // tags in the words ("[end:02:39.046]", word timings "<01:02.30>") are not words (owner, 21 Dec, 3n0: they showed as text)
+            var words = TagRe().Replace(raw[(last.Index + last.Length)..], "").Trim();
             foreach (Match m in stamps)
             {
                 var frac = m.Groups[3].Value;

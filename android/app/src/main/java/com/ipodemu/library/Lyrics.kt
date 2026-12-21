@@ -276,6 +276,7 @@ class LyricsProvider(private val app: App) {
         fun stale(header: String) = sourceOf(header) == "Jellyfin" && header.split('\t').getOrNull(1) != "3"
         private const val WEEK = 7L * 24 * 3600 * 1000
         private val stampRe = Regex("""\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?]""")
+        private val tagRe = Regex("""\[[A-Za-z]+:[^\]]*]|<\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>""")
 
         private fun cacheKey(t: Track): String {
             val md = java.security.MessageDigest.getInstance("MD5").digest(t.matchKey.toByteArray())
@@ -304,7 +305,8 @@ class LyricsProvider(private val app: App) {
                     out += LyricLine(-1, raw.trim()); continue
                 }
                 sawStamp = true
-                val words = raw.substring(stamps.last().range.last + 1).trim()
+                // tags in the words ("[end:02:39.046]", word timings "<01:02.30>") are not words (owner, 21 Dec, 3n0; the web's TagRe)
+                val words = raw.substring(stamps.last().range.last + 1).replace(tagRe, "").trim()
                 for (m in stamps) {
                     val (mm, ss, frac) = m.destructured
                     val f = when (frac.length) { 0 -> 0; 1 -> frac.toInt() * 100; 2 -> frac.toInt() * 10; else -> frac.take(3).toInt() }

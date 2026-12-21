@@ -1,6 +1,19 @@
 package com.ipodemu.player
 
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,6 +27,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import com.ipodemu.playback.SignalState
 import com.ipodemu.playback.SignalText
+import com.ipodemu.library.Track
 
 /** The weak-signal and no-signal colours: a warm amber, and a soft red (readable on the dark themes, as the download tags' inks). */
 private val WeakInk = Color(0xFFFFC46B)
@@ -24,17 +38,42 @@ private val OfflineInk = Color(0xFFFF9C9C)
 fun signalShown(snap: PlayerSnap): Boolean = snap.track != null && snap.signal != SignalState.ONLINE
 
 /**
- * Why the music may stall, said where the song is (owner, 9 Dec: "…"): "…", "…". Nothing on a good line. One line; too long for the room, the short form
- * ("Weak signal"), never "…" (owner's rule).
+ * Why the music may stall, said where the song is (owner, 9 Dec: "…"), as a chip, not a
+ * line of plain words (owner, 21 Dec, 3n6 / 3n7): the signal bars and what plays now. A weak signal that dropped the stream to Opus says "OPUS 128K"
+ * in amber; no signal, playing the copy on the phone, shows its full specs in red (3n8 / 3o0: "…"). A tap says why and at what
+ * quality, under it. Nothing on a good line. Never "…": too long for the room, the words drop and the bars stay.
  */
 @Composable
 fun SignalLine(snap: PlayerSnap, modifier: Modifier = Modifier, size: Float = 11.5f, align: TextAlign = TextAlign.Start) {
     if (!signalShown(snap)) return
     val app = LocalApp.current
-    val long = SignalText.line(snap.signal, app.player.currentPlaysLocal(), app.player.currentLowQuality(), app.player.startingSlowly()) ?: return
-    var short by remember(long) { mutableStateOf(false) }
-    val text = if (short) SignalText.short(snap.signal) ?: long else long
-    NoCutText(text, modifier.fillMaxWidth(),
-        style = TextStyle(color = if (snap.signal == SignalState.OFFLINE) OfflineInk else WeakInk, fontSize = size.sp, fontWeight = FontWeight.SemiBold, fontFamily = LocalStyle.current.font, textAlign = align),
-        onTooLong = if (short) null else ({ short = true }))
+    val local = app.player.currentPlaysLocal(); val low = app.player.currentLowQuality()
+    val words = SignalText.chip(snap.signal, local, low, app.player.startingSlowly(), SignalUi.specs(snap.track)) ?: return
+    val ink = if (snap.signal == SignalState.OFFLINE) OfflineInk else WeakInk
+    var open by remember(snap.signal, words) { mutableStateOf(false) }
+    var bare by remember(words) { mutableStateOf(false) }
+    Column(modifier, horizontalAlignment = if (align == TextAlign.Center) Alignment.CenterHorizontally else Alignment.Start) {
+        Row(Modifier.clip(RoundedCornerShape(6.dp)).background(ink.copy(alpha = .16f)).clickable(onClickLabel = "What this means") { open = !open }
+            .padding(horizontal = 6.dp, vertical = 2.dp).semantics(mergeDescendants = true) { contentDescription = (SignalText.short(snap.signal) ?: "") + ", " + words },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            GlyphIcon(if (snap.signal == SignalState.OFFLINE) Glyph.SIGNAL_OFF else Glyph.SIGNAL_WEAK, Modifier.size((size + 2).dp), ink)
+            if (!bare) NoCutText(words, Modifier,
+                style = TextStyle(color = ink, fontSize = size.sp, fontWeight = FontWeight.Bold, fontFamily = LocalStyle.current.font, letterSpacing = .04.em),
+                onTooLong = { bare = true })
+        }
+        if (open) SignalText.note(snap.signal, local, low)?.let { n ->
+            KitTxt(n, KitStyle.SMALL, ipod = size, color = ink, maxLines = 4, modifier = Modifier.padding(top = 4.dp))
+        }
+    }
+}
+
+object SignalUi {
+    /** The full specs of what plays, "FLAC 16-bit / 44.1 kHz" for a lossless file, else the short quality ("AAC 256"). */
+    fun specs(t: Track?): String? {
+        val f = t?.let { com.ipodemu.library.AudioFacts.of(it) } ?: return null
+        val name = com.ipodemu.playback.CarLabel.plainCodec(f.codec)
+        return if (f.lossless && f.depth > 0 && f.rate > 0) "$name ${f.depth}-bit / ${khz(f.rate)} kHz"
+            else com.ipodemu.playback.CarLabel.quality(f.codec, f.rate, f.depth, f.kbps, f.lossless, f.hiRes)
+    }
+    private fun khz(rate: Int) = if (rate % 1000 == 0) (rate / 1000).toString() else String.format(java.util.Locale.ROOT, "%.1f", rate / 1000.0)
 }

@@ -102,6 +102,8 @@ val LocalApp = staticCompositionLocalOf<App> { error("App not provided") }
 enum class Glyph {
     PLAY, PAUSE, NEXT, PREV, SHUFFLE, REPEAT, REPEAT_ONE, HEART, HEART_FILLED, SEARCH, QUEUE, CHEVRON, BACK, MORE, CLOSE,
     NOTE, GEAR, VOLUME, CHECK, PLUS, ALBUM, ARTIST, MIC, CLOCK, IPOD, LIST, STAR, DOWN, JELLYFIN, PLEX, NAS, LYRICS, DEVICES, JAM, INFO, CASSETTE, DJ, SHARE,
+    /** The signal chip's marks (3n6): four rising bars, the two short ones lit for a weak signal; crossed out for none. */
+    SIGNAL_WEAK, SIGNAL_OFF,
     /** The downloaded mark: a ring with an arrow down into it (Spotify's green arrow, drawn in the app's own line style). */
     DOWNLOADED,
     /** Car mode: a car from the front, its roof, body and two wheels. */
@@ -219,6 +221,13 @@ fun DrawScope.drawGlyph(g: Glyph, c: Color) {
         Glyph.QUEUE -> {
             for (i in 0..2) drawLine(c, Offset(x(.12f), y(.28f + i * .2f)), Offset(x(.56f), y(.28f + i * .2f)), w, StrokeCap.Round)
             drawPath(path { moveTo(x(.66f), y(.44f)); lineTo(x(.9f), y(.62f)); lineTo(x(.66f), y(.8f)); close() }, c)
+        }
+        Glyph.SIGNAL_WEAK, Glyph.SIGNAL_OFF -> {
+            for (i in 0..3) {
+                val bx = x(.2f + i * .2f); val top = y(.78f - (i + 1) * .14f)
+                drawLine(if (g == Glyph.SIGNAL_WEAK && i > 1) c.copy(alpha = c.alpha * .35f) else c, Offset(bx, y(.8f)), Offset(bx, top), w, StrokeCap.Round)
+            }
+            if (g == Glyph.SIGNAL_OFF) drawLine(c, Offset(x(.12f), y(.14f)), Offset(x(.88f), y(.9f)), w, StrokeCap.Round)
         }
         Glyph.LIST -> for (i in 0..2) drawLine(c, Offset(x(.14f), y(.28f + i * .22f)), Offset(x(.86f), y(.28f + i * .22f)), w, StrokeCap.Round)
         Glyph.CHEVRON -> drawPath(path { moveTo(x(.36f), y(.2f)); lineTo(x(.66f), y(.5f)); lineTo(x(.36f), y(.8f)) }, c, style = line)

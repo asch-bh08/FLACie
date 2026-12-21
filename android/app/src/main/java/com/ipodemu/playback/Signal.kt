@@ -120,6 +120,30 @@ object SignalText {
         }
     }
 
+    /**
+     * The words on the signal chip, beside its icon (owner, 21 Dec, 3n6 / 3n7: "…"; "…"): what plays now. A weak signal that dropped the stream to Opus says so; no signal, playing the
+     * copy on the phone, gives its full specs, as it plays at full quality (3n8). Null on a good line.
+     */
+    fun chip(state: SignalState, currentLocal: Boolean, lowQuality: Boolean, starting: Boolean = false, specs: String?): String? = when (state) {
+        SignalState.ONLINE -> null
+        SignalState.WEAK -> when {
+            starting && !currentLocal -> "LOADING"
+            lowQuality && !currentLocal -> "OPUS ${StreamQuality.OPUS_BPS / 1000}K"
+            else -> specs?.uppercase() ?: "WEAK"
+        }
+        SignalState.OFFLINE -> if (currentLocal) specs?.uppercase() ?: "ON THIS PHONE" else "WAITING"
+    }
+
+    /** What a tap on the chip says: why, since when it applies, and at what quality. */
+    fun note(state: SignalState, currentLocal: Boolean, lowQuality: Boolean): String? = when (state) {
+        SignalState.ONLINE -> null
+        SignalState.WEAK -> if (lowQuality && !currentLocal) "Weak signal: saving data. Songs stream as Opus, ${StreamQuality.OPUS_BPS / 1000} kbps, so they keep playing. Back to FLAC when the signal is good again."
+            else if (currentLocal) "Weak signal: playing the copy on this phone at full quality."
+            else "Weak signal: still streaming at full quality. If it slows, the next songs drop to Opus, ${StreamQuality.OPUS_BPS / 1000} kbps."
+        SignalState.OFFLINE -> if (currentLocal) "No signal: playing the copy on this phone at full quality. Songs not on the phone wait for the signal."
+            else "No signal: this song isn't on the phone, so it waits for the signal."
+    }
+
     /** Said out loud before the DJ's first line in the phone's voice. */
     fun djOfflineSpoken(state: SignalState): String = when (state) {
         SignalState.OFFLINE -> "No signal right now, so you're getting my offline voice."

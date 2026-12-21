@@ -32,7 +32,9 @@ object KitIconDraw {
     )
 
     /** Glyphs only the phone has (the web has no such icon): the server marks, the iPod, and the clock. */
-    val PHONE_ONLY = setOf(Glyph.CLOCK, Glyph.IPOD, Glyph.JELLYFIN, Glyph.PLEX, Glyph.NAS)
+    val PHONE_ONLY = setOf(Glyph.CLOCK, Glyph.IPOD, Glyph.JELLYFIN, Glyph.PLEX, Glyph.NAS,
+        // the signal chip (3n6): only the phone has a weak or no signal to show; the web streams in the browser
+        Glyph.SIGNAL_WEAK, Glyph.SIGNAL_OFF)
 
     private val parsed = HashMap<String, List<Path>>()
     private fun paths(icon: String): List<Path>? =

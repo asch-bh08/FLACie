@@ -149,13 +149,16 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
             // DM Mono hint, in the web's order: Playback, Music sources, Look and feel, then what only the phone has, Account and About
             if (!dashboard) {
                 if (query.isBlank()) item(key = "subnav") {
-                    // the section links jump down the page, so they are a row of words with a line under it, not chips (owner, 30 Nov: they looked
-                    // exactly like Search's recent searches; the web's are the same); they wrap rather than run off the edge (owner, 9 Nov)
-                    // one row that scrolls sideways, as the web's tab row (plan D8, 13 Dec; it wrapped onto two lines)
-                    androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp).drawBehind { drawLine(Palette.line, androidx.compose.ui.geometry.Offset(0f, size.height), androidx.compose.ui.geometry.Offset(size.width, size.height), 1f) }, horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        for ((id, label) in listOf("playback" to "Playback", "dj" to "DJ", "look" to "Appearance", "sources" to "Library", "account" to "Account", "about" to "About"))
-                            SectionLink(label, { val n = list.layoutInfo.totalItemsCount; val i = when (id) { "account" -> n - 2; "about" -> n - 1; else -> at[id] ?: 0 }; scope.launch { list.animateScrollToItem(i.coerceAtLeast(0)) } })
-                        if (canAdmin) DesignChip("Server admin", false, { nav.push(Screen.Dashboard) }, icon = Glyph.SHIELD)
+                    // the sections as one list, each with what it is set to now, as in the mockup and the web's (owner, 21 Dec, 3l5: "…"); a tap goes to that section below, where every setting is as before
+                    fun go(id: String) { val n = list.layoutInfo.totalItemsCount; val i = when (id) { "account" -> n - 2; "about" -> n - 1; else -> at[id] ?: 0 }; scope.launch { list.animateScrollToItem(i.coerceAtLeast(0)) } }
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(RoundedCornerShape(18.dp)).background(sc.onBg.copy(alpha = .05f))) {
+                        SettingsIndexRow(Glyph.PLAY, "Playback", if (prefs.autoplay) "Autoplay on" else "Autoplay off") { go("playback") }
+                        SettingsIndexRow(Glyph.DJ, "DJ", null) { go("dj") }
+                        SettingsIndexRow(Glyph.EQ, "Appearance", modeName) { go("look") }
+                        SettingsIndexRow(Glyph.NOTE, "Library", "${"%,d".format(app.library.tracks.size)} songs") { go("sources") }
+                        SettingsIndexRow(Glyph.SHIELD, "Account", null) { go("account") }
+                        SettingsIndexRow(Glyph.INFO, "About", null) { go("about") }
+                        if (canAdmin) SettingsIndexRow(Glyph.GEAR, "Server admin", null) { nav.push(Screen.Dashboard) }
                     }
                 }
                 at["playback"] = 1
@@ -683,10 +686,17 @@ private fun SettingsFind(query: String, onChange: (String) -> Unit) {
 fun showsSources(guest: Boolean, canAdmin: Boolean): Boolean = !guest && canAdmin
 
 /** A link that jumps to a section of the page: a word, tall enough to touch (48 dp), not a chip (owner, 30 Nov). */
+/** One row of the sections list at the top of Settings (3l5, the mockup's Settings): the icon in the accent, the name, what it is set to, a chevron. */
 @Composable
-private fun SectionLink(label: String, onClick: () -> Unit) {
-    KitTxt(label, KitStyle.BODY, ipod = 13f, color = LocalScheme.current.onBg.copy(alpha = .72f), weight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-        modifier = Modifier.lively().clickable(onClick = onClick).heightIn(min = 48.dp).padding(vertical = 16.dp))
+private fun SettingsIndexRow(glyph: Glyph, name: String, value: String?, onClick: () -> Unit) {
+    val sc = LocalScheme.current
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).lively().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        GlyphIcon(glyph, Modifier.size(22.dp), sc.accent)
+        KitTxt(name, KitStyle.BODY, ipod = 13f, color = sc.onBg, weight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 2, modifier = Modifier.weight(1f))
+        if (value != null) KitTxt(value, KitStyle.SMALL, ipod = 11f, color = sc.onBgDim, maxLines = 2, modifier = Modifier.widthIn(max = 150.dp))
+        GlyphIcon(Glyph.CHEVRON, Modifier.size(18.dp), sc.onBgDim)
+    }
 }
 
 /** Links an Echo: what to say, with a fresh one-time code. */

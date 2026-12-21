@@ -10,12 +10,16 @@
 else
 {
 <div class="eq-menu">
-    <ChipMenu Label="Equaliser" Text="@PillText" IconName="eq" Active="@(!flat)" CloseOnChoice="false" Class="eq-pop">
+    <ChipMenu @ref="chip" Label="Equaliser" Text="@PillText" IconName="eq" Active="@(!flat)" CloseOnChoice="false" Class="eq-pop">
+        @* the DJ panel's head: its icon and name, and the X (owner, 21 Dec, 3o6: the EQ, Sound and DJ pop-ups each looked different) *@
+        <h2 class="pop-title"><Icon Name="eq" Size="20" /> Equaliser</h2>
+        <button type="button" class="k-close pop-close" @onclick="() => chip?.Close()" aria-label="Close" title="Close"><Icon Name="x" Size="22" /></button>
         @Body
     </ChipMenu>
 </div>
 }
 @code {
+    ChipMenu? chip;
     /// <summary>Drawn in place (the ⋯ menu's Playback section, owner 12 Dec: every option of the sliders strip in the one menu), not behind its pill.</summary>
     [Parameter] public bool Inline { get; set; }
     RenderFragment Body => @<text>

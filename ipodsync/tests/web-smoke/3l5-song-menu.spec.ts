@@ -27,7 +27,9 @@ test('the song menu names its song, and Song info and Start a radio work', async
   await expect(row).toBeVisible({ timeout: 20_000 });
   await row.getByRole('button', { name: /^More for/ }).click();
   const menu = page.locator('.song-sheet');
-  await expect(menu.locator('.nps-for')).toHaveText('This menu is for');
+  // which song: its cover with the song icon on the corner, no words above (3n4 / 3n9)
+  await expect(menu.locator('.nps-head .nps-art i svg')).toBeVisible();
+  await expect(menu.locator('.nps-for')).toHaveCount(0);
   await menu.getByRole('menuitem', { name: /Song info/ }).click();
   await expect(menu.locator('.song-facts dt', { hasText: 'Length' })).toBeVisible();
   await expect(menu.locator('.song-facts dd').nth(1)).toHaveText(/^\d+:\d\d/);
@@ -44,7 +46,11 @@ test('a page\'s ⋯ says it is for the whole album, and Play next works', async 
   await page.getByRole('link', { name: /Lab Album/ }).first().click();
   await page.locator('.pb-more > button').click();
   const card = page.locator('.pb-menu .pb-for');
-  await expect(card.locator('em')).toHaveText('This menu is for the whole album');
+  // one small row: cover with the album icon on its corner, the name (3n4 / 3n9)
+  await expect(card).toHaveAttribute('aria-label', /This menu is for the whole album/);
+  await expect(card.locator('.pb-for-art i svg')).toBeVisible();
+  await expect(card.locator('em')).toHaveCount(0);
+  expect((await card.boundingBox())!.height).toBeLessThan(64);
   await expect(card.locator('b')).toContainText('Lab Album');
   await page.locator('.pb-menu').getByRole('menuitem', { name: 'Play next' }).click();
   await expect(page.locator('.toast, [role="status"]').first()).toBeVisible({ timeout: 10_000 });

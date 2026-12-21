@@ -14,6 +14,10 @@ async function checkClose(page: Page, box: string) {
   const x = page.locator(`${box} .k-close`).first();
   await expect(x).toBeVisible();
   await page.waitForTimeout(600);   // after the pop-up's opening animation (it scales in)
+  // ...and until it has really finished (it grows out of the tapped button since 3m1, which can run past the wait on a busy PC)
+  await page.locator(box).first().evaluate(el => Promise.all(el.getAnimations({ subtree: true }).map(a => a.finished.catch(() => {}))));
+  await page.mouse.move(5, 450);   // the X opens under the pointer (the avatar is where it lands): its hover grow is not its size
+  await page.waitForTimeout(300);
   const b = (await x.boundingBox())!, p = (await page.locator(box).first().boundingBox())!;
   expect(Math.round(b.width)).toBe(44); expect(Math.round(b.height)).toBe(44);
   // in the top-right corner of its pop-up

@@ -990,6 +990,8 @@ body.np-open .dj-bar { display: none; }
 /* a song's menu opened from inside a card whose own cover rules reach every cover in it (Search's Top result made it 380 px and hid the song's name,
    5 Dec): the menu's small cover stays small wherever it opens */
 .nps-head .cover:not(#nps-none) { width: 56px !important; height: 56px !important; aspect-ratio: auto; box-shadow: none; border-radius: 10px; }
+.nps-head .nps-art { position: relative; flex: none; display: block !important; }
+.nps-head .nps-art i { position: absolute; right: -6px; bottom: -6px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: var(--accent); color: var(--on-accent, #1a120c); }
 .nps-head > span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .nps-head b { font: 400 24px/1.1 var(--k-serif, Georgia, serif); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: clip; }
 .nps-head b i { font-style: italic; }

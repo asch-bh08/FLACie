@@ -208,7 +208,7 @@ body .k-close { position: absolute; top: 12px; right: 12px; z-index: 3; display:
   transition: background-color .15s, transform .12s; }
 body .k-close:hover { background: color-mix(in srgb, var(--ink, #fff) 22%, transparent); transform: translateY(-1px); }
 body .cat-preview .k-close.cat-close { position: fixed; top: 14px; right: 16px; }
-body .ls-volpill-pop .k-close.ls-volpill-close { align-self: auto; height: 44px; }
+body .ls-volpill-pop .k-close.ls-volpill-close { align-self: auto; width: 44px; height: 44px; padding: 0; }
 body .topbar .account-menu .am-head { padding-right: 52px; }   /* (the X is placed on the panel itself: its corner, not the header's) */
 :is(.graph-box:fullscreen, .graph-box.full) .graph-full-btn { border-radius: var(--k-r-btn, 16px); background: color-mix(in srgb, var(--ink, #fff) 14%, transparent); }
 body .ls-volpill-pop > :first-child { margin-right: 56px; }   /* the first row clears the X */
@@ -1141,8 +1141,13 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 /* The Sound menu as tiles, like the dial page (owner, 10 Dec, option A): one head, then cards in the cover's tone. Later than the rules above
    on purpose: these win. */
 .ls-volpill-pop:not(.on-dial) { gap: 10px; }
-.ls-volpill-pop .snd-head { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: -4px 56px 0 2px; color: var(--ink-2, var(--dim)); }
-.ls-volpill-pop .snd-head b { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+/* EQ and Sound wear the DJ panel's look (owner, 21 Dec, 3o6: "…"):
+   the same card, corners, edge and shadow, and the same head (icon and name in the bold sans, the X in the corner) */
+.ls-volpill-pop, .chip-pop.eq-pop { padding: 16px 18px 18px !important; border-radius: 22px !important; background: color-mix(in srgb, var(--ground, #163a3f) 90%, #000) !important;
+  color: var(--ink, #fff); box-shadow: 0 18px 50px #0008, 0 0 0 1px color-mix(in srgb, var(--np-accent, #e8774f) 22%, transparent) !important; border: 0 !important; }
+.chip-pop.eq-pop { position: absolute; width: min(380px, calc(100vw - 32px)); box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; }
+.pop-title { display: flex; align-items: center; gap: 8px; margin: 0; padding-right: 52px; min-height: 44px; font-size: 18px; font-weight: 700; color: var(--ink, #fff); }
+.chip-pop.eq-pop .pop-close { position: absolute; top: 14px; right: 14px; }
 .ls-volpill-pop .snd-card { box-sizing: border-box; width: 100%; margin: 0; padding: 12px 14px; border: 0; border-radius: 16px;
   background: color-mix(in srgb, var(--ink, #fff) 9%, transparent); color: var(--ink); transition: background-color .15s, transform .12s; }
 .ls-volpill-pop button.snd-card { cursor: pointer; font: inherit; }

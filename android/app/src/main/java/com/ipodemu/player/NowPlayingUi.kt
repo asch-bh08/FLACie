@@ -399,7 +399,7 @@ fun soundSheet(app: com.ipodemu.App): SheetSpec {
         },
     ) + com.ipodemu.playback.FadeBetween.CHOICES.map { n ->
         SheetItem(if (n == 0) "No fade between songs" else "Fade $n s between songs", Glyph.WAVE, selected = p.fadeSecs == n) { p.fadeSecs = n; app.player.applyFade() }
-    })
+    }, icon = Glyph.WAVE)   // the DJ pop-up's head: its icon beside the name, as the EQ's and the DJ's (owner, 21 Dec, 3o6 / 3o7)
 }
 
 fun speedSheet(app: com.ipodemu.App): SheetSpec {

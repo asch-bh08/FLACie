@@ -371,3 +371,9 @@ h2.section, .dv-h { font-size: var(--k-type-section); }
 .song-sheet .song-facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; padding: 8px 16px 12px 52px; font-size: 14px; }
 .song-sheet .song-facts dt { color: var(--dim); }
 .song-sheet .song-facts dd { margin: 0; overflow-wrap: anywhere; }
+
+/* a page's ⋯ menu says it is for the whole album or list (3l5, the mockup's list menu) */
+.pb-menu .pb-for { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px 12px; margin-bottom: 4px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.pb-menu .pb-for em { font-style: normal; font-size: 12px; color: var(--accent); letter-spacing: .02em; }
+.pb-menu .pb-for b { font-weight: 600; overflow-wrap: anywhere; }
+.pb-menu .pb-for small { color: var(--dim); font-size: 13px; }

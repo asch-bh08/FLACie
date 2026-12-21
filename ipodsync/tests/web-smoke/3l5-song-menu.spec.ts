@@ -35,3 +35,17 @@ test('the song menu names its song, and Song info and Start a radio work', async
   await expect(page.locator('.toast, [role="status"]').filter({ hasText: /radio/i }).first()).toBeVisible({ timeout: 15_000 });
   expect(errors).toEqual([]);
 });
+
+test('a page\'s ⋯ says it is for the whole album, and Play next works', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  await page.goto('/artist/Hires%20Lab');
+  await page.getByRole('link', { name: /Lab Album/ }).first().click();
+  await page.locator('.pb-more > button').click();
+  const card = page.locator('.pb-menu .pb-for');
+  await expect(card.locator('em')).toHaveText('This menu is for the whole album');
+  await expect(card.locator('b')).toContainText('Lab Album');
+  await page.locator('.pb-menu').getByRole('menuitem', { name: 'Play next' }).click();
+  await expect(page.locator('.toast, [role="status"]').first()).toBeVisible({ timeout: 10_000 });
+});

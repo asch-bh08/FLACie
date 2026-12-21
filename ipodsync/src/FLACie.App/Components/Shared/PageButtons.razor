@@ -33,6 +33,8 @@
                 }
                 else
                 {
+                    @* says what the menu is for: every song on the page (owner, 21 Dec, 3l5: the mockup's list menu) *@
+                    <div class="pb-for" role="presentation"><em>This menu is for the whole @(SaveWord.Contains("album", StringComparison.OrdinalIgnoreCase) ? "album" : SaveWord.Contains("their", StringComparison.OrdinalIgnoreCase) ? "artist" : "list")</em><b>@Context</b><small>Every song on it · @Songs.Count songs</small></div>
                     @foreach (var it in Items)
                     {
                         @if (it.Word == "-") { <hr /> }

@@ -68,11 +68,14 @@ const sizes = [
   { name: 'phone-bigtext', size: null, density: null, font: '1.5', rot: 0 },
   { name: 'small-bigtext', size: '720x1280', density: '320', font: '1.5', rot: 0 },
   { name: 'phone-sideways', size: null, density: null, font: '1.0', rot: 1 },
+  // a Galaxy S22 at its default size (1080 x 2340 at 480 dpi, about 360 x 780 dp; 3g5: Up next missing there)
+  { name: 's22', size: '1080x2340', density: '480', font: '1.0', rot: 0 },
+  { name: 's22-bigtext', size: '1080x2340', density: '480', font: '1.3', rot: 0 },
   { name: 'tablet', size: '1600x2560', density: '320', font: '1.0', rot: 0 },
   { name: 'fold-open', size: '1840x2208', density: '420', font: '1.0', rot: 0 },
   { name: 'fold-open-bigtext', size: '1840x2208', density: '420', font: '1.5', rot: 0 },
 ];
-const must = [/^(Play|Pause)$/, /^Next/, /^Previous/, /^Lyrics$/, /^Up next$/];
+const must = [/^(Play|Pause)$/, /^Next/, /^Previous/, /^Lyrics$/, /^up next/i];
 const report = [];
 const only = arg('only', ''); for (const z of sizes.filter((x) => !only || only.split(',').includes(x.name))) {
   reset();

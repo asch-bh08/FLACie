@@ -1194,8 +1194,8 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 .htri-dial .odial-stage { width: min(100%, 520px); }
 .htri-spin { width: 100%; display: flex; justify-content: center; animation: htri-spin-r .95s cubic-bezier(.18, .9, .22, 1) both; }
 .htri-spin.from-l { animation-name: htri-spin-l; }
-@keyframes htri-spin-r { from { transform: rotate(340deg) scale(.45); opacity: 0; filter: blur(4px); } 45% { opacity: 1; filter: none; } to { transform: none; opacity: 1; } }
-@keyframes htri-spin-l { from { transform: rotate(-340deg) scale(.45); opacity: 0; filter: blur(4px); } 45% { opacity: 1; filter: none; } to { transform: none; opacity: 1; } }
+@keyframes htri-spin-r { from { transform: rotate(340deg) scale(.45); opacity: 0; } 45% { opacity: 1; } to { transform: none; opacity: 1; } }
+@keyframes htri-spin-l { from { transform: rotate(-340deg) scale(.45); opacity: 0; } 45% { opacity: 1; } to { transform: none; opacity: 1; } }
 :root.pref-calm .htri-spin { animation: none; }
 @media (prefers-reduced-motion: reduce) { .htri-spin { animation: none; } }
 .htri-hint { margin: 0; font: 500 11px var(--k-mono, ui-monospace, monospace); letter-spacing: .12em; text-transform: uppercase; color: #f4efe6a8; text-align: center; }

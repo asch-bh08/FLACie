@@ -91,7 +91,7 @@ var lastTrack = LastPlayed;
                 @if (dialItems.Count > 0)
                 {
                     @* a new dial for each tab, so it spins in (orbit.css .htri-spin); a drag on the ring turns it and is not a swipe *@
-                    <div class="htri-spin @(spinLeft ? "from-l" : "from-r")" @key="@("dial:" + (lists ? "lists" : "picks"))" @onpointerdown:stopPropagation="true" @onpointerup:stopPropagation="true">
+                    <div class="htri-spin @(spinLeft ? "from-l" : "from-r") @(swapped ? "swap" : "")" @key="@("dial:" + (lists ? "lists" : "picks"))" @onpointerdown:stopPropagation="true" @onpointerup:stopPropagation="true">
                         <OrbitDial @ref="dial" Picks="@(lists ? [] : qItems)" Lists="@(lists ? pItems : [])" Text="false" OnItem="DialItem" OnChosen="Chosen" />
                     </div>
                 }
@@ -498,8 +498,10 @@ else
     void Tab(string t)
     {
         if (t == tab) return;
-        spinLeft = t == "lists"; tab = t; dialFirst = true; pickOnFirst = true;
+        spinLeft = t == "lists"; tab = t; dialFirst = true; pickOnFirst = true; swapped = true;
     }
+    // switching tab turns the new dial in from three-quarters size, never from nothing (owner's video, 21 Dec, 3o4: the card sat empty for a moment)
+    bool swapped;
     // a sideways swipe over the dial's column (not on the ring: that turns it) switches the tab
     double swipeX, swipeY; bool swiping;
     void SwipeStart(PointerEventArgs e) { swipeX = e.ClientX; swipeY = e.ClientY; swiping = true; }

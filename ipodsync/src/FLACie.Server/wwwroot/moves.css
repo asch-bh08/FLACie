@@ -27,6 +27,11 @@
   :root:not(.pref-calm) .htri-spin.from-l { animation-name: mv-dial-l; }
   @keyframes mv-dial { from { opacity: 0; transform: rotate(300deg) scale(.06); } 25% { opacity: 1; } }
   @keyframes mv-dial-l { from { opacity: 0; transform: rotate(-300deg) scale(.06); } 25% { opacity: 1; } }
+  /* switching Playlists / Quick picks: the new dial turns in from three-quarters size and half seen, so the card is never empty (owner's video, 21 Dec, 3o4) */
+  :root:not(.pref-calm) .htri-spin.swap { animation: mv-dial-swap .6s var(--mv-out) backwards; }
+  :root:not(.pref-calm) .htri-spin.swap.from-l { animation-name: mv-dial-swap-l; }
+  @keyframes mv-dial-swap { from { opacity: .5; transform: rotate(90deg) scale(.75); } }
+  @keyframes mv-dial-swap-l { from { opacity: .5; transform: rotate(-90deg) scale(.75); } }
   @keyframes mv-pop { from { opacity: 0; transform: scale(.4); } 25% { opacity: 1; } }
   :root:not(.pref-calm) .htri-tile { animation: mv-pop .8s var(--mv-spring) backwards; }
   .htri-tile:nth-child(1) { animation-delay: .35s !important; } .htri-tile:nth-child(2) { animation-delay: .42s !important; } .htri-tile:nth-child(3) { animation-delay: .49s !important; }

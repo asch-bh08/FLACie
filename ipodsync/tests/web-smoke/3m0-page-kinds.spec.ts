@@ -46,3 +46,19 @@ test('the profile menu and a page\'s More grow from their button', async ({ page
   await page.locator('.pb-more > button').click();
   await expect(page.locator('.pb-menu')).toHaveClass(/grow-from-tap/);
 });
+
+// Owner, 21 Dec (3m4): the Library holds Radio (live vs made from your music, each saying which), Jams, Devices and Mixes
+test('the Library holds Radio, Jams and Mixes, each saying what it is', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  await page.goto('/library');
+  await expect(page.getByTestId('lib-live-radio')).toContainText('Real stations on air now', { timeout: 20_000 });
+  await expect(page.getByTestId('lib-made-radio')).toContainText('Not live');
+  await expect(page.locator('.lib-tile', { hasText: 'Jams' })).toContainText('Listen at the same time');
+  await expect(page.locator('.lib-tile', { hasText: 'Mixes' })).toBeVisible();
+  const cut = await page.locator('.lib-more').evaluate((el) => [...el.querySelectorAll('b, small')].filter((e) => e.scrollWidth > e.clientWidth + 1 || getComputedStyle(e).textOverflow === 'ellipsis').map((e) => e.textContent));
+  expect(cut).toEqual([]);
+  await page.getByTestId('lib-made-radio').click();
+  await expect(page).toHaveURL(/\/radio$/);
+});

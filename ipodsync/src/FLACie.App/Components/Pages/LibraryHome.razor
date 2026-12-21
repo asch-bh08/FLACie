@@ -17,7 +17,7 @@
     @* and what you played lately, as the phone's Recent tile (parity list 263, 15 Dec) *@
     @* listening with others (2h0, pick B): the invites waiting, a jam, live stations; a red dot while an invite waits *@
     @{ var waiting = FLACie.Core.InviteBook.Shared.Waiting(Session.Id, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()); }
-    <a class="lib-tile k-card" href="/together" data-help="together"><span class="lib-glyph"><Icon Name="artists" Size="22" />@if (waiting > 0) { <i class="tg-dot" aria-hidden="true"></i> }</span><span class="lib-tile-text"><b>Together</b><small>@(waiting > 0 ? Count(waiting, "invite") + " waiting" : "Jams and live stations")</small></span></a>
+    <a class="lib-tile k-card" href="/all/mixes"><span class="lib-glyph"><Icon Name="songs" Size="22" /></span><span class="lib-tile-text"><b>Mixes</b><small>Made for you each day</small></span></a>
     <a class="lib-tile k-card" href="/recent"><span class="lib-glyph"><Icon Name="play" Size="22" /></span><span class="lib-tile-text"><b>Recently played</b><small>@Count(FLACie.Core.RecentPlays.Entries(Session.History).Count, "song")</small></span></a>
 </div>
 
@@ -59,6 +59,20 @@
 }
 
 <section class="lib-section">
+@* everything lives in the Library, each saying what it is (owner, 21 Dec, 3m4: "…"): Radio split into the real stations on air and the endless ones FLACie makes from your songs *@
+<section class="lib-more" aria-label="Radio and together">
+    <h2 class="k-section">Radio</h2>
+    <div class="lib-tiles lib-explained">
+        <a class="lib-tile k-card" href="/stations" data-testid="lib-live-radio"><span class="lib-glyph"><Icon Name="radio" Size="22" /></span><span class="lib-tile-text"><b>Live radio</b><small>Real stations on air now, like a car radio</small></span></a>
+        <a class="lib-tile k-card" href="/radio" data-testid="lib-made-radio"><span class="lib-glyph"><Icon Name="wave" Size="22" /></span><span class="lib-tile-text"><b>Stations from your music</b><small>Not live: endless songs like a playlist, artist or song you pick. Or ⋯ › Start a radio</small></span></a>
+    </div>
+    <h2 class="k-section">Together</h2>
+    <div class="lib-tiles lib-explained">
+        <a class="lib-tile k-card" href="/together" data-help="together"><span class="lib-glyph"><Icon Name="jam" Size="22" />@if (waiting > 0) { <i class="tg-dot" aria-hidden="true"></i> }</span><span class="lib-tile-text"><b>Jams</b><small>@(waiting > 0 ? Count(waiting, "invite") + " waiting" : "Listen at the same time with friends")</small></span></a>
+        <a class="lib-tile k-card" href="/devices"><span class="lib-glyph"><Icon Name="devices" Size="22" /></span><span class="lib-tile-text"><b>Devices</b><small>Move the music between phone, PC and speakers</small></span></a>
+    </div>
+</section>
+
     <h2 class="k-section">Browse</h2>
     <div class="lib-tiles" aria-label="Browse">
         <a class="lib-tile k-card" href="/artists"><span class="lib-glyph"><Icon Name="artists" Size="22" /></span><span class="lib-tile-text"><b>Artists</b><small>@Lib.Artists.Count</small></span></a>

@@ -58,6 +58,8 @@ tapAt(500, row.cy);
 const tapLabel = async (re, minY = 300) => { const u = dump(); const n = u && u.find((x) => re.test(label(x)) && x.cy > minY); if (n) { tapNode(n); await sleep(2500); return true; } console.log('not found', String(re)); return false; };
 const jank = async (page) => {
   await sleep(1500);
+  const stacks = process.argv.includes('--stacks');
+  if (stacks) { sh('logcat -c', { quiet: true }); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity --ez bootstacks true`, { quiet: true }); await sleep(300); }
   sh(`dumpsys gfxinfo ${PKG} reset`, { quiet: true });
   for (let i = 0; i < 8; i++) { sh('input swipe 540 1700 540 600 180'); await sleep(450); }
   for (let i = 0; i < 8; i++) { sh('input swipe 540 600 540 1700 180'); await sleep(450); }
@@ -65,12 +67,11 @@ const jank = async (page) => {
   const num = (re) => { const m = re.exec(g); return m ? m[1] : '?'; };
   const line = `${page}: frames ${num(/Total frames rendered: (\d+)/)}, janky ${num(/Janky frames: (\d+ \([\d.]+%\))/)}, p50 ${num(/50th percentile: (\d+)ms/)} ms, p90 ${num(/90th percentile: (\d+)ms/)} ms, p99 ${num(/99th percentile: (\d+)ms/)} ms, slow UI thread ${num(/Slow UI thread: (\d+)/)}, slow draw ${num(/Slow issue draw commands: (\d+)/)}`;
   console.log(line); report.push(line);
+  if (stacks) fs.writeFileSync(path.join(SHOTS, `${page}-stacks.txt`), sh('logcat -d -s FLACieStack', { quiet: true }));
 };
 const report = [];
 await tapLabel(/^Home$/, 1800); await tapLabel(/^Home$/, 1800); await tapLabel(/^Got it$/);
-if (process.argv.includes('--stacks')) { sh('logcat -c', { quiet: true }); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity --ez bootstacks true`, { quiet: true }); await sleep(300); }
 await jank('home');
-if (process.argv.includes('--stacks')) fs.writeFileSync(path.join(SHOTS, 'home-stacks.txt'), sh('logcat -d -s FLACieStack', { quiet: true }));
 await tapLabel(/^(Library|Explore)$/, 1800); await tapLabel(/^Albums$/, 0); await jank('albums');
 await tapLabel(/^(Library|Explore)$/, 1800); await tapLabel(/^Songs$/, 0); await jank('songs');
 await tapLabel(/^Search$/, 1800); await jank('search');

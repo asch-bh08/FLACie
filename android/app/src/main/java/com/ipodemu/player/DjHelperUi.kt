@@ -110,7 +110,12 @@ fun PlayerNav.goToHelp(page: String?, playing: Boolean = true, carOpen: () -> Un
  */
 /** Where the floating DJ button's top edge is on the screen (window pixels), so a page's own edge furniture (Library's letter rail) can stop
  *  above it: the button sits higher over the mini bar on a wide screen, and a fixed gap let X, Y and Z run under it (fit check, 21 Dec). */
-object DjSpot { var top by androidx.compose.runtime.mutableFloatStateOf(Float.NaN) }
+object DjSpot {
+    var top by androidx.compose.runtime.mutableFloatStateOf(Float.NaN)
+    /** Room left at the end of a long page so its last rows scroll clear of the DJ helper button (3n2: it covered Settings' "Fetch ahead" switch
+     *  and the Devices words): the button's 52 dp and its gap. */
+    const val CLEAR_DP = 76
+}
 
 @Composable
 fun DjHelperLayer(nav: PlayerNav, barUp: Boolean) {

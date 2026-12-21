@@ -143,7 +143,7 @@ private fun SettingsBody(nav: PlayerNav, dashboard: Boolean) {
         var query by remember { mutableStateOf("") }
         val hits = remember(query) { HashSet<String>() }
         androidx.compose.runtime.CompositionLocalProvider(LocalSetQuery provides query, LocalSetHits provides hits) {
-        LazyColumn(Modifier.widthIn(max = 620.dp).fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 30.dp)) {
+        LazyColumn(Modifier.widthIn(max = 620.dp).fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = DjSpot.CLEAR_DP.dp)) {
             if (!dashboard) item(key = "find") { SettingsFind(query) { query = it } }
             // design I, the web's Settings page (Settings.razor): a row of section chips, then each section as one panel with a serif heading and a
             // DM Mono hint, in the web's order: Playback, Music sources, Look and feel, then what only the phone has, Account and About

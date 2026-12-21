@@ -1425,7 +1425,18 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         // the question is the answer's own line (said by DjAnswerAsync); the mic's conversation loop opens again for the reply (DjConversation.AskedBack)
         public Task AskAsync(string question) => Task.CompletedTask;
         public Task ShuffleAsync(bool on) { if (p.Shuffle != on) p.ToggleShuffle(); return Task.CompletedTask; }
-        public Task FavouriteAsync(IReadOnlyList<string> paths, bool on) { foreach (var t in Tracks(paths)) if (s.IsFavorite(t) != on) s.ToggleFavorite(t); p.Changed?.Invoke(); return Task.CompletedTask; }
+        public Task FavouriteAsync(IReadOnlyList<string> paths, bool on)
+        {
+            foreach (var t in Tracks(paths))
+            {
+                if (s.IsFavorite(t) == on) continue;
+                s.ToggleFavorite(t);
+                // the listening log is told, as the heart button does (Feedback.Heart), so a song liked by asking counts too
+                try { RetroHost.Listen?.Invoke(s, ListenEvent.Of(on ? ListenKind.Heart : ListenKind.Unheart, t)); } catch (Exception) { }
+            }
+            p.Changed?.Invoke();
+            return Task.CompletedTask;
+        }
         public Task StationAsync(string kind, string id) => RetroHost.Station?.Invoke(p, s, kind, id) ?? Task.CompletedTask;
         public Task RepeatAsync(string mode) { p.Repeat = mode switch { "one" => 2, "off" => 0, _ => 1 }; p.DjAhead(); p.Changed?.Invoke(); return Task.CompletedTask; }
         public Task ReshuffleAsync(bool fromStart) { p.Reshuffle(fromStart); return Task.CompletedTask; }
@@ -1457,6 +1468,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
 
     public ValueTask DisposeAsync()
     {
+        FlushPlay();   // the tab was closed: what was heard of the song playing still counts
         if (connect is not null && ReferenceEquals(connect.Host, this)) connect.Host = null;
         self?.Dispose();
         return ValueTask.CompletedTask;

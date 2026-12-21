@@ -46,7 +46,7 @@ public class ListenApiTests : IDisposable
     {
         var a = Song("One", "Ann", "a".PadRight(32, 'a')); var b = Song("Two", "Bea", "b".PadRight(32, 'b'));
         var lib = new Library([a, b]);
-        var seed = ListenSeed.From([], [new PlaylistEntry(a.Path, a.Title, a.Artist)], [new JfPlay(b.JellyfinId!, 3, 5000, false), new JfPlay("missing", 2, 0, false)], lib);
+        var seed = ListenSeed.From([], [new PlaylistEntry(a.Path, a.Title, a.Artist)], lib);
         Assert.Single(seed, e => e.Kind == ListenKind.Heart && e.Path == a.Path);
         // Jellyfin's counts already reach the engine as its own input; written as plays too they would count twice
         Assert.DoesNotContain(seed, e => e.Kind == ListenKind.Play);
@@ -63,7 +63,7 @@ public class ListenApiTests : IDisposable
     [Fact] public void Seed_includes_the_play_history()
     {
         var a = Song("One", "Ann", "a".PadRight(32, 'a'));
-        var seed = ListenSeed.From([new PlayedEntry(a.Path, a.Title, a.Artist, 777)], [], [], new Library([a]));
+        var seed = ListenSeed.From([new PlayedEntry(a.Path, a.Title, a.Artist, 777)], [], new Library([a]));
         var p = Assert.Single(seed);
         Assert.Equal((ListenKind.Play, 777L), (p.Kind, p.At));
     }
@@ -72,18 +72,18 @@ public class ListenApiTests : IDisposable
     {
         var store = Store(); var ann = Person("ann");
         var a = Song("One", "Ann", "a".PadRight(32, 'a'));
-        var seed = ListenSeed.From([], [new PlaylistEntry(a.Path, a.Title, a.Artist)], [], new Library([a]));
-        ListenApi.Accept(store, ann, [Play("1")], () => seed);
+        ann.ToggleFavorite(a);
+        ListenApi.Accept(store, ann, [Play("1")]);
         var n = store.Read(ann).Count;
         Assert.Equal(2, n);
-        ListenApi.Accept(store, ann, [Play("2")], () => seed);
+        ListenApi.Accept(store, ann, [Play("2")]);
         Assert.Equal(n + 1, store.Read(ann).Count);
     }
 
     [Fact] public void New_account_with_no_history_gets_an_empty_log_not_an_error()
     {
         var store = Store(); var ann = Person("ann");
-        var r = ListenApi.Accept(store, ann, [], () => ListenSeed.From([], [], [], Library.Empty));
+        var r = ListenApi.Accept(store, ann, []);
         Assert.Equal(200, ((IStatusCodeHttpResult)r).StatusCode);
         Assert.Empty(store.Read(ann));
         Assert.True(store.Exists(ann));

@@ -49,16 +49,17 @@ public sealed class TasteProfile
             var k = Matching.MatchKey(t); lastPlayed[k] = Math.Max(lastPlayed.GetValueOrDefault(k), h.At);
             Warm(t, k, 0.5, days);
         }
-        foreach (var f in favourites) if (lib.Resolve(f.Path, f.Title, f.Artist) is { } t) { Add(t, 3); favKeys.Add(Matching.MatchKey(t)); }
+        foreach (var f in favourites) if (lib.Resolve(f.Path, f.Title, f.Artist) is { } t) favKeys.Add(Matching.MatchKey(t));
         // skips that are browsing, not a "no" (owner, 12 Dec, queue 0y): a skip with another skip within RushMs either side is someone hunting
         // for a song, so it never marks that song down
-        var skipAt = (events ?? []).Where(e => ListenClass.IsSkip(e) && !e.Id.StartsWith("day:") && !e.Id.StartsWith("seed:")).OrderBy(e => e.At).ToList();
+        var skipAt = (events ?? []).Where(e => ListenClass.IsSkip(e) && !e.Id.StartsWith("day:", StringComparison.Ordinal) && !e.Id.StartsWith("seed:", StringComparison.Ordinal)).OrderBy(e => e.At).ToList();
         var rush = new HashSet<string>();
         for (var i = 0; i < skipAt.Count; i++)
             if ((i > 0 && skipAt[i].At - skipAt[i - 1].At <= RushMs) || (i + 1 < skipAt.Count && skipAt[i + 1].At - skipAt[i].At <= RushMs)) rush.Add(skipAt[i].Id);
         // what the person did in FLACie, oldest first so a heart taken back is taken back
         var fromList = new Dictionary<string, double>();
         var sitting = new List<(long At, string Key, string Artist)>();
+        var told = new Dictionary<string, int>(); var takenBack = new HashSet<string>();
         foreach (var e in (events ?? []).OrderBy(e => e.At))
         {
             var fade = Math.Pow(0.5, Math.Max(0, (now - e.At) / 86_400_000.0) / 30);
@@ -76,7 +77,7 @@ public sealed class TasteProfile
                 case ListenKind.Play:
                     // a folded day is a total of old plays, not one play, and a seeded play only says the song was started (its length is a guess):
                     // neither is ever a skip or a finish, so each weighs what an old history play did
-                    var day = e.Id.StartsWith("day:") || e.Id.StartsWith("seed:");
+                    var day = e.Id.StartsWith("day:", StringComparison.Ordinal) || e.Id.StartsWith("seed:", StringComparison.Ordinal);
                     var skip = !day && ListenClass.IsSkip(e); var finish = !day && ListenClass.IsFinish(e);
                     Add(t, (finish ? 3.0 : skip ? 0.3 : 2.0) * fade);
                     if (skip && !rush.Contains(e.Id)) Bump(skips, k, 0.25 * fade);
@@ -84,13 +85,21 @@ public sealed class TasteProfile
                     // a skip, rushed or not, is never "playing it a lot"
                     if (!skip) Warm(t, k, finish ? 1 : 0.5, Math.Max(0, (now - e.At) / 86_400_000.0));
                     lastPlayed[k] = Math.Max(lastPlayed.GetValueOrDefault(k), e.At);
-                    if (!skip && !e.Id.StartsWith("day:")) sitting.Add((e.At, k, Matching.PrimaryArtist(t.Artist)));
+                    if (!skip && !e.Id.StartsWith("day:", StringComparison.Ordinal)) sitting.Add((e.At, k, Matching.PrimaryArtist(t.Artist)));
+                    if (jellyfin is { Count: > 0 } && ToldJellyfin(e)) told[k] = told.GetValueOrDefault(k) + (e.Id.StartsWith("day:", StringComparison.Ordinal) && t.DurationMs > 0 ? Math.Max(1, (int)Math.Round(e.Length * 1000 / t.DurationMs)) : 1);
                     break;
-                case ListenKind.Heart: hearted.Add(k); Add(t, 3); break;
-                case ListenKind.Unheart: hearted.Remove(k); break;
+                case ListenKind.Heart: if (hearted.Add(k)) Add(t, 3); takenBack.Remove(k); break;
+                case ListenKind.Unheart: hearted.Remove(k); takenBack.Add(k); break;
                 case ListenKind.ThumbDown: thumbedDown.Add(k); break;
             }
         }
+        // a favourite the log was never told about (hearted on a device or in a way that did not say so) is a heart too; one the log saw taken back is not
+        foreach (var f in favourites)
+            if (lib.Resolve(f.Path, f.Title, f.Artist) is { } t && Matching.MatchKey(t) is var fk && !hearted.Contains(fk) && !takenBack.Contains(fk))
+            {
+                Add(t, 3);
+                if (events is not null) hearted.Add(fk);
+            }
         // a playlist counts for this person by how much they play from it (the family's playlists sit on one account, each counts for whoever plays it)
         foreach (var p in playlists)
         {
@@ -105,12 +114,14 @@ public sealed class TasteProfile
                 if (!ids.Contains(p.Id)) ids.Add(p.Id);
             }
         }
-        // Jellyfin's own count for this user: the whole listening history, from every app
+        // Jellyfin's own count for this user: the whole listening history, from every app. FLACie tells Jellyfin about each song it starts, a skipped one
+        // too, so the plays the log already holds are taken off first (3w8): ten skips are not ten plays
         foreach (var p in jellyfin ?? [])
         {
             if (lib.ByJellyfinId(p.Id) is not { } t) continue;
             var days = p.LastMs > 0 ? Math.Max(0, (now - p.LastMs) / 86_400_000.0) : 365;
-            var w = Math.Log(1 + Math.Max(0, p.Plays)) * 1.3 * Math.Max(0.25, Math.Pow(0.5, days / 120)) + (p.Favourite ? 2 : 0);
+            var others = Math.Max(0, p.Plays - told.GetValueOrDefault(Matching.MatchKey(t)));
+            var w = Math.Log(1 + others) * 1.3 * Math.Max(0.25, Math.Pow(0.5, days / 120)) + (p.Favourite ? 2 : 0);
             if (w > 0) Add(t, w);
             if (p.LastMs > 0) { var k = Matching.MatchKey(t); lastPlayed[k] = Math.Max(lastPlayed.GetValueOrDefault(k), p.LastMs); }
         }
@@ -161,6 +172,10 @@ public sealed class TasteProfile
     internal double PlayedTogether(string a, string b) => songAt.Count == 0 ? 0 : Math.Min(1, withSong.GetOrAdd(a, k => Row(k, songAt, x => x.Key)).GetValueOrDefault(b) / 1.5);
     /// <summary>0..1: how much this person plays artist [b] near artist [a] (lead artists as <see cref="Matching.PrimaryArtist"/> spells them).</summary>
     internal double ArtistsTogether(string a, string b) => artistAt.Count == 0 ? 0 : Math.Min(1, withArtist.GetOrAdd(a, k => Row(k, artistAt, x => x.Artist)).GetValueOrDefault(b) / 3);
+
+    /// <summary>Jellyfin counted this play as well: everything played in the web player, the phone and the car. Not Alexa's plays, not another service's
+    /// imported history, and not the seed (an old play that is only known to have started).</summary>
+    static bool ToldJellyfin(ListenEvent e) => e.Surface is not ("alexa" or "import") && !e.Id.StartsWith("seed:", StringComparison.Ordinal) && e.Context?.StartsWith("import:", StringComparison.Ordinal) != true;
 
     void Warm(Track t, string key, double w, double days)
     {

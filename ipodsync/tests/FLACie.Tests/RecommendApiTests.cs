@@ -135,7 +135,7 @@ public class RecommendApiTests : IDisposable
         var at = new DateTimeOffset(Now.AddDays(-1)).ToUnixTimeMilliseconds();
         var history = new List<PlayedEntry> { new(t.Path, t.Title, t.Artist, at) };
         var events = new List<ListenEvent> { new("seed:h:1", ListenKind.Play, at, t.Path, t.Title, t.Artist, 200, 200) };
-        var both = HomeBuilder.Taste(lib, history, [new PlaylistEntry(t.Path, t.Title, t.Artist)], [], Now, null, null, events);
+        var both = HomeBuilder.Taste(lib, history, [], [], Now, null, null, events);
         var logOnly = new TasteProfile(lib, [], [], [], Now, events: events);
         Assert.Equal(logOnly.Known(t), both.Known(t));
         // with no log yet the old lists still count
@@ -147,7 +147,7 @@ public class RecommendApiTests : IDisposable
         var history = Enumerable.Range(0, 60).Select(i => lib.Songs[i * 3]).Select((t, i) => new PlayedEntry(t.Path, t.Title, t.Artist, new DateTimeOffset(Now.AddDays(-i % 40)).ToUnixTimeMilliseconds())).ToList();
         var favs = Enumerable.Range(0, 5).Select(i => lib.Songs[i * 7 + 1]).Select(t => new PlaylistEntry(t.Path, t.Title, t.Artist)).ToList();
         var jellyfin = Enumerable.Range(0, 40).Select(i => new JfPlay(lib.Songs[i * 5 + 2].JellyfinId!, 1 + i * 3, new DateTimeOffset(Now.AddDays(-i)).ToUnixTimeMilliseconds(), false)).ToList();
-        var seeded = ListenSeed.From(history, favs, jellyfin, lib);
+        var seeded = ListenSeed.From(history, favs, lib);
         var without = HomeBuilder.Taste(lib, history, favs, [], Now, jellyfin, null, null);
         var with = HomeBuilder.Taste(lib, history, favs, [], Now, jellyfin, null, seeded);
         List<string> Top(TasteProfile p) => lib.Songs.OrderByDescending(p.Known).ThenBy(t => t.Path).Take(20).Select(t => t.Path).ToList();
@@ -160,7 +160,7 @@ public class RecommendApiTests : IDisposable
         var at = new DateTimeOffset(Now.AddDays(-2)).ToUnixTimeMilliseconds();
         var history = Enumerable.Range(0, 4).Select(i => new PlayedEntry(u.Path, u.Title, u.Artist, at + i)).ToList();
         var jellyfin = new List<JfPlay> { new(t.JellyfinId!, 12, at, false) };
-        var taste = HomeBuilder.Taste(lib, [], [], [], Now, jellyfin, null, ListenSeed.From(history, [], jellyfin, lib));
+        var taste = HomeBuilder.Taste(lib, [], [], [], Now, jellyfin, null, ListenSeed.From(history, [], lib));
         Assert.False(taste.Likes(t));
         Assert.False(taste.Likes(u));
         // finished for real three times, it is

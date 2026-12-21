@@ -148,7 +148,7 @@ public static class ApiEndpoints
         {
             var s = await Who(ctx, store, jf);
             if (s is not null && !log.Exists(s)) await s.RefreshPlayStatsAsync(jf, TimeSpan.FromHours(1));   // Jellyfin's play counts may not have been read yet
-            return ListenApi.Accept(log, s, (body.Events ?? []).Take(2000).ToList(), () => ListenSeed.From(s!.History, s.Favorites, s.PlayStats, s.Library));
+            return ListenApi.Accept(log, s, (body.Events ?? []).Take(2000).ToList());
         }).DisableAntiforgery();
 
         // 1y7: a listening history from Spotify, YouTube Music, Last.fm or Apple Music (the file or its zip) into this account's history, for the

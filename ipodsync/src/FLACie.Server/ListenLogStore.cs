@@ -43,8 +43,20 @@ public sealed class ListenLogStore(DataPaths paths)
     /// <summary>Has this account's log been started yet?</summary>
     public bool Exists(UserSession s) { lock (Of(s).Gate) return File.Exists(FileOf(s)); }
 
-    /// <summary>Makes sure the account has a (possibly empty) log file.</summary>
-    public void Touch(UserSession s) { lock (Of(s).Gate) { var f = FileOf(s); if (!File.Exists(f)) File.WriteAllText(f, ""); } }
+    /// <summary>Makes sure the account has a log. Whatever writes first (the web, a phone, Alexa, an imported history) starts it the same way: from what
+    /// the account had already played and hearted (<see cref="ListenSeed"/>), because from then on the log alone says what this person likes. It is started
+    /// once, even with nothing to start from.</summary>
+    public void Start(UserSession s)
+    {
+        lock (Of(s).Gate)
+        {
+            var file = FileOf(s);
+            if (File.Exists(file)) return;
+            File.WriteAllLines(file + ".tmp", ListenSeed.From(s.History, s.Favorites, s.Library).Select(e => JsonSerializer.Serialize(e, Json)));
+            File.Move(file + ".tmp", file);
+            var log = Of(s); log.Ids = null; log.Events = null;
+        }
+    }
 
     /// <summary>Adds the events not already kept and says how many that was.</summary>
     public int Append(UserSession s, IEnumerable<ListenEvent> events)
@@ -52,6 +64,7 @@ public sealed class ListenLogStore(DataPaths paths)
         var log = Of(s);
         lock (log.Gate)
         {
+            Start(s);
             var ids = IdsOf(log, s);
             // a private session keeps plays out (a heart or a playlist change was asked for, so it stays)
             var quiet = s.IsPrivate();

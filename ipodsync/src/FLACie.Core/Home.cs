@@ -130,12 +130,13 @@ public static class HomeBuilder
 
     /// <summary>
     /// What this account likes. Once it has a listening log ([events] not null) the log alone says what was played and loved: the log was started
-    /// from the history and favourites, so counting those lists as well would count every old play twice. Jellyfin's counts and the playlists count as before.
+    /// from the history and favourites, so counting the history as well would count every old play twice. A favourite counts once, whether the log heard of it or not; Jellyfin's counts are
+    /// what other apps add to the log (3w8); the playlists count as before.
     /// </summary>
     public static TasteProfile Taste(Library lib, IReadOnlyList<PlayedEntry> history, IReadOnlyList<PlaylistEntry> favourites, IReadOnlyList<Playlist> playlists, DateTime utcNow,
         IReadOnlyList<JfPlay>? jellyfin, IReadOnlySet<string>? hits, IReadOnlyList<ListenEvent>? events) =>
         events is null ? new TasteProfile(lib, history, favourites, playlists, utcNow, jellyfin, hits)
-            : new TasteProfile(lib, [], [], playlists, utcNow, jellyfin, hits, events);
+            : new TasteProfile(lib, [], favourites, playlists, utcNow, jellyfin, hits, events);
 
     /// <summary>Listen again: every song played, from the history (the last starts) and the listening log (every play, skips too), the last played
     /// first, each song once. Likes and other things done to a song are not plays and are left out.</summary>

@@ -74,7 +74,9 @@ object PhoneFit {
                     if (!isField(n) && !isRailLetter(n) && (n.size.width < minPx || n.size.height < minPx)) {
                         val b = n.boundsInRoot; val half = 24f * c.density
                         val reach = Rect(minOf(b.left, b.center.x - half), minOf(b.top, b.center.y - half), maxOf(b.right, b.center.x + half), maxOf(b.bottom, b.center.y + half))
-                        val crowd = clickable.firstOrNull { o -> o.id != n.id && !isAncestor(o, n) && !isAncestor(n, o) && overlapArea(reach, o.boundsInRoot) > (4 * c.density) * (4 * c.density) }
+                        // (a floating note drawn OVER the button covers it for its few seconds: that is the note's place, not a neighbour taking its taps)
+                        val crowd = clickable.firstOrNull { o -> o.id != n.id && !isAncestor(o, n) && !isAncestor(n, o) && overlapArea(reach, o.boundsInRoot) > (4 * c.density) * (4 * c.density)
+                            && !(floating(o) && !floating(n) && overlapArea(b, o.boundsInRoot) > 0f) }
                         if (crowd != null) out += "small-tap | ${c.page} | $what (${(n.size.width / c.density).toInt()} x ${(n.size.height / c.density).toInt()} dp) next to ${name(crowd)}"
                     }
                 }
@@ -93,7 +95,11 @@ object PhoneFit {
         return out.toList()
     }
 
-    private fun collect(n: SemanticsNode, into: MutableList<SemanticsNode>) { into += n; for (k in n.children) collect(k, into) }
+    // a list builds its next row ahead, below what shows, without placing it: it is not drawn, and its reported place is stale (it showed as the
+    // row under the last one on screen sitting on top of it, 21 Dec), so a row and everything in it count only once placed
+    // and what the app hides from screen readers on purpose (clearAndSetSemantics: the pages and tabs under the full player) is covered, not shown:
+    // the unmerged tree still lists it (the Fold open's covered tab bar showed as cut and under Now Playing's buttons, 21 Dec)
+    private fun collect(n: SemanticsNode, into: MutableList<SemanticsNode>) { if (!n.layoutInfo.isPlaced) return; into += n; if (n.config.isClearingSemantics) return; for (k in n.children) collect(k, into) }
     private fun ancestors(n: SemanticsNode) = generateSequence(n.parent) { it.parent }
     private fun isAncestor(a: SemanticsNode, b: SemanticsNode) = ancestors(b).any { it.id == a.id }
     private fun visible(n: SemanticsNode) = n.boundsInRoot.width > 1f && n.boundsInRoot.height > 1f &&

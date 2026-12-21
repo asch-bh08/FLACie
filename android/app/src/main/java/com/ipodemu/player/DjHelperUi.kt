@@ -108,6 +108,10 @@ fun PlayerNav.goToHelp(page: String?, playing: Boolean = true, carOpen: () -> Un
  * The DJ helper (owner, 18 Dec, 2g5: "…"; 2g8: "…"), as the web's: the DJ's headset in a rounded square above the bar; ask how, it says one
  * line, goes to the page, the rest dims and a light glides from the button onto the one you need, with a label. "Do it" only for small things.
  */
+/** Where the floating DJ button's top edge is on the screen (window pixels), so a page's own edge furniture (Library's letter rail) can stop
+ *  above it: the button sits higher over the mini bar on a wide screen, and a fixed gap let X, Y and Z run under it (fit check, 21 Dec). */
+object DjSpot { var top by androidx.compose.runtime.mutableFloatStateOf(Float.NaN) }
+
 @Composable
 fun DjHelperLayer(nav: PlayerNav, barUp: Boolean) {
     val app = LocalApp.current
@@ -211,7 +215,7 @@ fun DjHelperLayer(nav: PlayerNav, barUp: Boolean) {
                 }
             }
             Box(
-                Modifier.size(52.dp).onGloballyPositioned { btnRect = it.boundsInWindow().translate(-origin.x, -origin.y) }.clip(RoundedCornerShape(16.dp))
+                Modifier.size(52.dp).onGloballyPositioned { btnRect = it.boundsInWindow().translate(-origin.x, -origin.y); DjSpot.top = it.boundsInWindow().top }.clip(RoundedCornerShape(16.dp))
                     .background(if (open) Color(0xFF23232C) else sc.accent.copy(alpha = .22f).compositeOver(Color(0xFF15151C))).border(1.dp, Kit.glassRim, RoundedCornerShape(16.dp))
                     .semantics { contentDescription = if (open) "Close the DJ helper" else "Ask the DJ how" }.lively()
                     .clickable { open = !open; if (!open) { answer = null; doIt = null; spot = null; target = null; label = null } },

@@ -7,6 +7,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -152,7 +154,10 @@ fun ExploreScreen(nav: PlayerNav, snap: PlayerSnap) {
             SearchPill(query, { query = it }, if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 380) "Search" else when (tab) { "Songs" -> "Search songs"; "Albums" -> "Search albums"; "Artists" -> "Search artists"; else -> "Search genres" }, Modifier.weight(1f), height = 46.dp, trailing = {
                 if (query.isNotEmpty()) Box(Modifier.lively().size(32.dp).clip(RoundedCornerShape(16.dp)).semantics { contentDescription = "Clear search" }.clickable { query = "" }, contentAlignment = Alignment.Center) { GlyphIcon(Glyph.CLOSE, Modifier.size(14.dp), sc.onBgDim) }
             })
-            GlossPill(if (activeFilters > 0) "Filters · $activeFilters" else "Filters", { filtersOpen = !filtersOpen }, icon = if (filtersOpen) Glyph.CLOSE else Glyph.LIST, primary = activeFilters > 0 || filtersOpen, height = 46.dp)
+            // under 340 dp the word made the search box 43 dp wide, too narrow to tap or type in (fit check, 21 Dec): the icon alone there, lit dot when any are on
+            if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 340)
+                IconAction(if (filtersOpen) Glyph.CLOSE else Glyph.LIST, if (activeFilters > 0) "Filters, $activeFilters on" else "Filters", { filtersOpen = !filtersOpen }, size = 46.dp, dot = activeFilters > 0)
+            else GlossPill(if (activeFilters > 0) "Filters · $activeFilters" else "Filters", { filtersOpen = !filtersOpen }, icon = if (filtersOpen) Glyph.CLOSE else Glyph.LIST, primary = activeFilters > 0 || filtersOpen, height = 46.dp)
             IconAction(Glyph.DOWN, "Sort: " + (sorts?.firstOrNull { it.first == sort }?.second ?: ""), {
                 nav.sheet = SheetSpec("Sort", null, (sorts ?: emptyList()).map { (id, label) -> SheetItem(label, if (id == sort) Glyph.CHECK else Glyph.LIST) { sort = id } })
             }, size = 46.dp)
@@ -202,11 +207,13 @@ fun ExploreScreen(nav: PlayerNav, snap: PlayerSnap) {
             // one tap drops the lot, at the end of the row (the web's Clear all)
             GlossPill("Clear all", { clearFilters() }, height = 32.dp)
         }
-        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        var boxBottom by remember { mutableStateOf(Float.NaN) }
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { boxBottom = it.boundsInWindow().bottom }) {
         // the first-letter index: a slim rail down the right edge, over the list. Only where each letter gets 14 dp: on a short screen, or with the
         // filters open, 28 letters were squeezed too small to hit (2 Dec walk), and there the letter is picked under Custom audio specs instead
         // it stops above the floating DJ button (52 dp in the corner), which covered X, Y and Z (fit check, 20 Dec)
-        val railFoot = 76.dp
+        // and wherever the button really is: on a wide screen it sits higher, over the mini bar (DjSpot)
+        val railFoot = maxOf(76.dp, if (DjSpot.top.isNaN() || boxBottom.isNaN()) 0.dp else with(androidx.compose.ui.platform.LocalDensity.current) { (boxBottom - DjSpot.top).toDp() } + 8.dp)
         val rail = !shortScreen && maxHeight - railFoot + 12.dp >= 14.dp * 28
         if (rail) Column(
             Modifier.align(Alignment.CenterEnd).padding(end = 4.dp, top = 8.dp, bottom = railFoot).fillMaxHeight().width(24.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x99111114)).padding(vertical = 4.dp),

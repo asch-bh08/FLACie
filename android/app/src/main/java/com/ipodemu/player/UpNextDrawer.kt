@@ -282,7 +282,8 @@ private fun DrawerRow(t: Track, current: Boolean, onMore: (() -> Unit)? = null, 
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Txt(t.title, size = 15f, weight = FontWeight.SemiBold, color = if (current) sc.accent else sc.onBg, maxLines = 2)
-            Txt(queueRowSubtitle(t.artist, t.album), size = 12.5f, color = sc.onBgDim, maxLines = if (narrow) 1 else 2)
+            // two lines even in the Fold's narrow panel: one line cut the album off mid-word (fit check, 21 Dec; the owner's no-cut rule)
+            Txt(queueRowSubtitle(t.artist, t.album), size = 12.5f, color = sc.onBgDim, maxLines = 2)
             DownloadTagLine(t, compact = RowRoom.narrow(LocalRowRoom.current, androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp))
         }
         DownloadedMark(t.path, 14.dp)
@@ -304,7 +305,7 @@ private fun DrawerRow(t: Track, current: Boolean, onMore: (() -> Unit)? = null, 
                 contentAlignment = Alignment.Center) { GlyphIcon(Glyph.CLOSE, Modifier.size(16.dp), ink) }
         }
         if (onMore != null) Box(
-            Modifier.lively().size(if (narrow) 40.dp else 48.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = "More for ${t.title}" }.clickable(onClick = onMore),
+            Modifier.lively().size(if (narrow) 44.dp else 48.dp).clip(RoundedCornerShape(50)).semantics { contentDescription = "More for ${t.title}" }.clickable(onClick = onMore),
             contentAlignment = Alignment.Center,
         ) { GlyphIcon(Glyph.MORE, Modifier.size(18.dp), sc.onBgDim.copy(alpha = sc.onBgDim.alpha * .7f)) }   // quieter than the song itself (owner, 9 Nov: the row buttons were too loud)
     }

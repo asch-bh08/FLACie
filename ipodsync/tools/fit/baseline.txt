@@ -110,3 +110,7 @@ under-bar | playlist | button.pb-sq "Shuffle" is under the chip
 small-tap | album | button.track-main "Play Lab 1 by Hires Lab"
 small-tap | search | button.track-main "Play Lab 1 by Hires Lab"
 under-bar | playlist | p.eyebrow "PLAYLIST" is under the chip
+# 21 Dec: only inside fit's own browser (its picture shows the whole top bar halfway down the page at 300-400 px); the same page, size and
+# Enter on the tuck key in a real browser has the chip at 9-47 px and the label at 84 px. Look into fit's chip state, then take these out.
+under-bar | album | p.eyebrow.k-label "ALBUM" is under the chip
+under-bar | playlist | li.track "Harbour #" is under the chip

@@ -308,7 +308,7 @@ else
         <div class="grid see-all-grid">
             @foreach (var (name, art) in reps)
             {
-                <a class="card artist" href="/artist/@Uri.EscapeDataString(name)"><Cover ArtKey="@art" Class="round" /><span class="card-title">@name</span></a>
+                <a class="card artist" href="/artist/@Uri.EscapeDataString(name)"><Cover ArtKey="@art" Class="square round" /><span class="card-title">@name</span></a>
             }
         </div>
     </text>;

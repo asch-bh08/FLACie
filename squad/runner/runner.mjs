@@ -77,7 +77,7 @@ export class Account {
     this.file = path.join(this.dir, 'status.json'); this.events = opts.events ?? []; this.queue = []; this.busy = false; this.child = null; this.short = 0;
     this.now = opts.now ?? Date.now; this.continueAfter = opts.continueAfter ?? 60000; this.oneAtATime = false;
     let old = {}; try { old = JSON.parse(fs.readFileSync(this.file, 'utf8')); } catch { /* first run */ }
-    this.st = { id: a.id, label: a.label ?? a.id, state: 'signed-out', task: null, item: null, branch: `squad/${a.id}`, lastActivity: null, lastText: null, sessionId: null, wanted: false, ...old };
+    this.st = { id: a.id, label: a.label ?? a.id, state: 'signed-out', task: null, item: null, branch: `squad/${a.id}`, lastActivity: null, lastText: null, sessionId: null, wanted: false, ...old, label: a.label ?? a.id };
     this.st.usage = { fiveHour: null, weekly: null, resetsAt: null, ...old.usage }; delete this.st._claims;
     if (['working', 'idle', 'error'].includes(this.st.state)) this.st.state = 'stopped';   // nothing runs yet; start() resumes the wanted ones
   }

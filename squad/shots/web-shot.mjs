@@ -1,0 +1,117 @@
+// A picture of one FLACie Web page, from this worktree's code, against the mock library on this computer. Never a real server.
+//   node squad/shots/web-shot.mjs --page /albums --size phone|desktop --out file.jpg [--build] [--full]
+// --build: publish this worktree's code again first (needed after a code change). --full: the whole page, not just the screen.
+// Each account (SQUAD_ACCOUNT) has its own build copy and data folder under squad/shots/.run/, and every run its own free ports.
+// Prints the file path and size, never the picture. Exit 1 = failed, 3 = this computer can't do it.
+import { spawn, spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import fs from 'node:fs';
+import net from 'node:net';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Refused, cli, sleep, withLock } from '../board/lib.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '..', '..'), web = path.join(root, 'ipodsync', 'tests', 'web-smoke');
+const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; }, flag = (n) => process.argv.includes('--' + n);
+const account = (process.env.SQUAD_ACCOUNT || 'me').replace(/[^a-z0-9_-]/gi, '').slice(0, 30) || 'me';
+const run = path.join(here, '.run', account), pub = path.join(run, 'pub'), dll = path.join(pub, 'FLACie.Server.dll');
+const SIZES = { phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, desktop: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 } };
+
+/** The page as a path on our own server. Anything that would leave this computer is refused. */
+function pagePath(p) {
+  if (!p || p.startsWith('--')) throw new Refused('use: web-shot.mjs --page /albums --size phone|desktop --out file.jpg');
+  p = p.replace(/^[A-Za-z]:[\\/](?:.*?[\\/])?Git[\\/]/i, '/');   // Git Bash turns "/albums" into "C:/Program Files/Git/albums"
+  const base = 'http://127.0.0.1', u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(p) || /^[\\/]/.test(p) ? p : '/' + p, base);
+  if (!/^https?:$/.test(u.protocol) || !['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname)) throw new Refused('REFUSED: only pages of the test server on this computer');
+  return u.pathname + u.search + u.hash;
+}
+const freePort = () => new Promise((ok, no) => { const s = net.createServer(); s.on('error', no); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
+const mtime = (f) => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } };
+function newestSource(dir) {
+  let t = 0;
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (['bin', 'obj', 'node_modules'].includes(e.name)) continue;
+    const f = path.join(dir, e.name); t = Math.max(t, e.isDirectory() ? newestSource(f) : mtime(f));
+  }
+  return t;
+}
+function build() {
+  console.log('building this worktree\'s web app (a minute or two)');
+  const heavy = process.env.SQUAD_HEAVY || 'C:\\FLACie-handoff\\heavy.ps1', args = ['publish', 'src/FLACie.Server', '-c', 'Release', '-o', `../squad/shots/.run/${account}/pub`, '--nologo', '-v', 'q'];
+  const cwd = path.join(root, 'ipodsync'), o = { cwd, encoding: 'utf8', windowsHide: true, maxBuffer: 64 << 20 };
+  const r = process.platform === 'win32' && fs.existsSync(heavy)   // one heavy job at a time on the shared PC
+    ? spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', heavy, '-Lane', 'main', '-Dir', cwd, '-Cmd', `dotnet ${args.join(' ')}`], o) : spawnSync('dotnet', args, o);
+  if (r.status !== 0 || !fs.existsSync(dll)) throw new Refused(`the build failed: ${(r.stdout + r.stderr).split('\n').filter((l) => /error/i.test(l)).slice(0, 3).join(' | ').slice(0, 500) || 'no output'}`);
+}
+function playwright() {
+  const common = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: here, encoding: 'utf8', windowsHide: true }).stdout?.trim();
+  for (const d of [web, common && path.join(path.dirname(common), 'ipodsync', 'tests', 'web-smoke')].filter(Boolean)) {   // a new worktree has no node_modules: the main checkout's do
+    try { return createRequire(path.join(d, 'package.json'))('@playwright/test'); } catch { }
+  }
+  throw new Refused('Playwright is not installed here: run "npm ci && npx playwright install chromium" in ipodsync/tests/web-smoke', 3);
+}
+const up = async (url, child, what, check = (r) => r.ok) => {
+  for (let i = 0; i < 300; i++) {
+    if (child.exitCode !== null) throw new Refused(`${what} stopped while starting (see ${run})`);
+    try { if (await check(await fetch(url, { signal: AbortSignal.timeout(3000) }))) return; } catch { }
+    await sleep(200);
+  }
+  throw new Refused(`${what} did not start in a minute`);
+};
+
+await cli(async () => {
+  const page = pagePath(arg('page')), size = arg('size', 'phone'), out = path.resolve(arg('out') || '');
+  if (!SIZES[size]) throw new Refused('--size is phone or desktop');
+  if (!arg('out') || !/\.jpe?g$/i.test(out)) throw new Refused('--out must be a .jpg file');
+  if (spawnSync('dotnet', ['--version'], { windowsHide: true }).status !== 0) throw new Refused('No .NET here (dotnet is missing): ask the hub for this picture with a "shot" command, kind web', 3);
+  const { chromium } = playwright();
+  fs.mkdirSync(run, { recursive: true }); fs.mkdirSync(path.dirname(out), { recursive: true });
+
+  await withLock(path.join(run, 'shot.lock'), async () => {
+    const smoke = path.join(web, '.pub-smoke');
+    if (flag('build')) build();
+    else if (mtime(path.join(smoke, 'FLACie.Server.dll')) > mtime(dll)) { fs.rmSync(pub, { recursive: true, force: true }); fs.cpSync(smoke, pub, { recursive: true, preserveTimestamps: true, filter: (f) => !path.basename(f).startsWith('.data') }); }
+    else if (!fs.existsSync(dll)) build();
+    if (newestSource(path.join(root, 'ipodsync', 'src')) > mtime(dll)) console.log('note: the build may be older than the code, add --build to see your latest changes');
+
+    const kids = [], data = path.join(run, 'data'), stop = () => { for (const k of kids) try { k.kill('SIGKILL'); } catch { } };
+    process.on('exit', stop); for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => process.exit(1));
+    const start = (cmd, args, cwd, env, log) => { const fd = fs.openSync(path.join(run, log), 'w'); const k = spawn(cmd, args, { cwd, env: { ...process.env, ...env }, stdio: ['ignore', fd, fd], windowsHide: true }); k.on('error', () => { }); fs.closeSync(fd); kids.push(k); return k; };
+    let browser;
+    try {
+      fs.rmSync(data, { recursive: true, force: true });
+      const M = await freePort(), W = await freePort(), closed = await freePort(), mock = `http://127.0.0.1:${M}`, base = `http://127.0.0.1:${W}`;
+      await up(`${mock}/__mock`, start(process.execPath, ['mock-jellyfin.mjs', '--shots'], web, { PORT: String(M) }, 'mock.log'), 'the mock library', async (r) => r.ok && (await r.json())?.mock === true);
+      // every address the server could call is pinned to the mock or to a closed port here (as playwright.config.ts does)
+      await up(`${base}/healthz`, start('dotnet', ['FLACie.Server.dll'], pub, {
+        ASPNETCORE_URLS: base, ASPNETCORE_ENVIRONMENT: 'Production', FLACIE_JELLYFIN_URL: mock, FLACIE_JELLYFIN_INTERNAL_URL: mock, FLACIE_DATA: data, FLACIE_WEB_PLAYLISTS: 'off',
+        FLACIE_RADIO_DIRECTORY: `${mock}/__radio`, FLACIE_WHISPER_URL: `http://127.0.0.1:${closed}`, FLACIE_CATALOG_REDIRECT: `http://127.0.0.1:${closed}`,
+        FLACIE_DOWNLOADS: 'on', FLACIE_CACHE_MIN_FREE_MB: '1', FLACIE_CACHE_MIN_FREE_PERCENT: '0', FLACIE_RATE_SCALE: '50' }, 'web.log'), 'the web app');
+
+      browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {})
+        .catch((e) => { throw new Refused(/Executable doesn't exist/.test(e.message) ? 'No Chromium here: run "npx playwright install chromium" in ipodsync/tests/web-smoke' : `the browser did not start: ${e.message.split('\n')[0]}`, 3); });
+      const ctx = await browser.newContext({ ...SIZES[size], baseURL: base });
+      await ctx.route((u) => !['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname) && /^https?:$/.test(u.protocol), (r) => r.abort());
+      const p = await ctx.newPage();
+      if (!/^\/(login|signin)\b/.test(page)) {
+        await p.goto('/login'); await p.locator('#jf-form summary').click();
+        await p.locator('#user').fill('tester'); await p.locator('#password').fill('pw');
+        await p.locator('#jf-form button[type="submit"]').click(); await p.waitForURL((u) => !u.pathname.startsWith('/login')); await p.waitForLoadState('load');
+        const done = p.locator('.admin-guide').getByRole('button', { name: 'Done' });   // the first-run guide would cover Home
+        if (await done.waitFor({ timeout: 4000 }).then(() => true, () => false)) { await done.click(); await sleep(500); }
+      }
+      const r = await p.goto(page, { waitUntil: 'load' });
+      await p.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => { });
+      await p.evaluate(() => Promise.race([Promise.all([...document.images].filter((i) => i.loading !== 'lazy' && !i.complete).map((i) => new Promise((d) => { i.onload = i.onerror = d; }))), new Promise((d) => setTimeout(d, 5000))])).catch(() => { });
+      await sleep(1500);   // (the page's own opening motion)
+      let buf; for (const quality of [82, 65, 45, 25]) { buf = await p.screenshot({ type: 'jpeg', quality, fullPage: flag('full'), scale: quality < 65 ? 'css' : 'device' }); if (buf.length < 1_000_000) break; }
+      if (buf.length >= 1_000_000) throw new Refused('the picture is over 1 MB: leave out --full');
+      fs.writeFileSync(out, buf);
+      const landed = new URL(p.url()).pathname, asked = new URL(page, base).pathname;
+      if (r && !r.ok()) console.log(`note: the page answered HTTP ${r.status()}`);
+      if (landed !== asked) console.log(`note: ${asked} went on to ${landed}`);
+      console.log(`${out} (${Math.round(buf.length / 1024)} KB)`);
+    } finally { await browser?.close().catch(() => { }); stop(); await Promise.all(kids.map((k) => k.exitCode !== null || k.signalCode ? 0 : new Promise((d) => { k.once('exit', d); setTimeout(d, 5000); }))); fs.rmSync(data, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+  }, 15 * 60_000);
+});
+process.exit();

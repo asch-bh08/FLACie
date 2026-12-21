@@ -1,0 +1,152 @@
+// node --test squad/board/test/     Everything runs on throwaway repos in the temp folder with a local bare "origin": never the real checkout or GitHub.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url)), tools = path.join(here, '..');
+const T = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'squad-test-'))), BR = 'ui/living-sleeve';
+const p = (...a) => path.join(T, ...a);
+const git = (cwd, ...a) => { const r = spawnSync('git', a, { cwd, encoding: 'utf8' }); assert.equal(r.status, 0, `git ${a.join(' ')}: ${r.stderr}`); return r.stdout.trim(); };
+const PY = process.platform === 'win32' ? 'python' : 'python3';
+const node = (script, args, { env = {}, input = '' } = {}) => new Promise((done) => {
+  const c = spawn(process.execPath, [path.join(tools, script), ...args], { env: { ...process.env, SQUAD_REPO: '', SQUAD_WORKTREE: '', ...env } }); let out = '', err = '';
+  c.stdout.on('data', (d) => out += d); c.stderr.on('data', (d) => err += d); c.on('close', (code) => done({ code, out: out.trim(), err: err.trim() })); c.stdin.end(input);
+});
+// the owner's real python tools (when this PC has them) with the checkout's path replaced; elsewhere small stand-ins that do the same
+const LOG = `import subprocess, sys, datetime
+qid, words, so = sys.argv[1], sys.argv[2], sys.argv[3]
+p = r"C:\\FLACie\\docs\\QUEUE-OPEN.md"
+s = open(p, encoding="utf-8").read(); h = s.index("## Queue"); at = s.index("\\n", h) + 1
+s = s[:at] + f'- [ ] **{qid}** (owner, 21 Dec ~10:00): "{words}". So: {so}\\n' + s[at:]
+open(p, "w", encoding="utf-8").write(s)
+subprocess.run([sys.executable, r"C:/FLACie-handoff/board.py"], check=False)
+subprocess.run(["git", "-C", r"C:\\FLACie", "add", "docs/BOARD.md", "docs/QUEUE-OPEN.md"], check=True)
+subprocess.run(["git", "-C", r"C:\\FLACie", "commit", "-qm", f"Queue: {qid} logged"], check=True)
+subprocess.run(["git", "-C", r"C:\\FLACie", "push", "-q"], check=False)
+`;
+const CLOSE = `import subprocess, sys, re
+qid, where = sys.argv[1], sys.argv[2]
+O, Dn = r"C:\\FLACie\\docs\\QUEUE-OPEN.md", r"C:\\FLACie\\docs\\QUEUE-DONE.md"
+o = open(O, encoding="utf-8").read().split("\\n")
+i = next(k for k, l in enumerate(o) if re.match(rf"^- \\[[ ~?x]\\] \\*\\*{re.escape(qid)}\\*\\*", l))
+line = re.sub(r"^- \\[[ ~?x]\\] ", "- [x] ", o.pop(i)).replace(f"**{qid}**", f"**{qid}** [DONE: {where}]", 1)
+open(O, "w", encoding="utf-8", newline="\\n").write("\\n".join(o))
+d = open(Dn, encoding="utf-8").read(); h = d.index("## Done"); at = d.index("\\n", h) + 1
+open(Dn, "w", encoding="utf-8", newline="\\n").write(d[:at] + line + "\\n" + d[at:])
+subprocess.run([sys.executable, r"C:/FLACie-handoff/board.py"], check=False)
+subprocess.run(["git", "-C", r"C:\\FLACie", "add", "docs/BOARD.md", "docs/QUEUE-OPEN.md", "docs/QUEUE-DONE.md"], check=True)
+subprocess.run(["git", "-C", r"C:\\FLACie", "commit", "-qm", f"Queue: {qid} done"], check=True)
+subprocess.run(["git", "-C", r"C:\\FLACie", "push", "-q"], check=False)
+`;
+function handoff(dir, repo) {
+  fs.mkdirSync(dir); const real = 'C:/FLACie-handoff', has = fs.existsSync(`${real}/log-ask.py`);
+  const src = { 'log-ask.py': has ? fs.readFileSync(`${real}/log-ask.py`, 'utf8') : LOG, 'close-ask.py': has ? fs.readFileSync(`${real}/close-ask.py`, 'utf8') : CLOSE, 'board.py': fs.readFileSync(path.join(tools, 'board.py'), 'utf8') };
+  for (const [f, s] of Object.entries(src)) fs.writeFileSync(path.join(dir, f), s.replaceAll('C:/FLACie-handoff', dir.replaceAll('\\', '/')).replaceAll('C:\\FLACie', repo));
+  fs.writeFileSync(path.join(dir, 'board-groups.py'), 'G = {"now": "1. Finishing now", "look": "2. Look"}\nA = {"3x1": ("now", "First thing"), "3x2": ("now", "Second thing"), "3x5": ("look", "Pretty")}\n');
+}
+const clone = (n) => { git(T, 'clone', '-q', '-b', BR, p('origin.git'), p(n)); git(p(n), 'config', 'user.name', 't'); git(p(n), 'config', 'user.email', 't@localhost'); };
+const env1 = { SQUAD_REPO: p('main'), SQUAD_HANDOFF: p('h1') };
+const op = async (o, env = env1) => { const r = await node('board-op.mjs', [], { env, input: typeof o === 'string' ? o : JSON.stringify(o) }); return JSON.parse(r.out); };
+const show = (f) => git(p('main'), 'fetch', '-q') + git(p('main'), 'show', `origin/${BR}:${f}`);
+const claim = (cwd, ...a) => node('claim.mjs', a, { env: { SQUAD_WORKTREE: p(cwd) } });
+
+before(() => {
+  git(T, 'init', '-q', '--bare', '-b', BR, 'origin.git'); git(T, 'init', '-q', '-b', BR, 'seed');
+  const s = p('seed'); git(s, 'config', 'user.name', 't'); git(s, 'config', 'user.email', 't@localhost');
+  fs.mkdirSync(path.join(s, 'docs/waves'), { recursive: true });
+  const w = (f, t) => fs.writeFileSync(path.join(s, f), t);
+  w('.gitattributes', '* text=auto\n'); w('code.txt', 'one\n');
+  w('docs/QUEUE-OPEN.md', '# open\n\n## Queue\n- [ ] **3x5** (owner, 21 Dec ~09:05): "make it pretty". So: Pretty\n- [~] **3x2** (owner, 21 Dec ~09:02): "teh second". So: Two\n- [ ] **3x1** (owner, 21 Dec ~09:01): "teh first". So: One\n');
+  w('docs/QUEUE-DONE.md', '# done\n\n## Done\n- [x] **3x8** [DONE: live] (owner, 20 Dec): "x". So: X\n'); w('docs/BOARD.md', '');
+  w('docs/waves/NOW.md', '# Who is working\n# Remove your line\n\naccount 1 (Opus, pc) | foundation (3p5, 3p7) | squad/ (new) | since 21 Dec 22:05\n');
+  git(s, 'add', '.'); git(s, 'commit', '-qm', 'seed'); git(s, 'push', '-q', p('origin.git'), BR);
+  clone('main'); clone('other'); clone('c1'); clone('c2'); handoff(p('h1'), p('main')); handoff(p('h2'), p('other'));
+});
+after(() => fs.rmSync(T, { recursive: true, force: true, maxRetries: 5 }));
+
+test('ids go on from the highest one', async () => {
+  const { bump, nextId } = await import('../board-op.mjs');
+  assert.deepEqual(['3x3', '3x9', '3z9'].map(bump), ['3x4', '3y0', '4a0']);
+  assert.equal(nextId('- [ ] **3x3** a\n- [ ] **3x4a** b', '- [x] **3w9** c'), '3x5');
+});
+test('merge keeps both adds and a removal; edits merge by key', async () => {
+  const { mergeLines, mergeEdits } = await import('../merge-driver.mjs');
+  assert.equal(mergeLines('h\na\nb\n', 'h\nX\na\nb\n', 'h\nY\nb\n'), 'h\nY\nX\nb\n');
+  assert.deepEqual(JSON.parse(mergeEdits('{"names":{"a":"1"}}', '{"names":{"a":"1","b":"2"}}', '{"names":{"a":"3"}}')).names, { a: '3', b: '2' });
+});
+test('add: next id, hostile text stays text, only board files committed, staged work untouched', async () => {
+  fs.writeFileSync(p('main/code.txt'), 'someone elses staged work\n'); git(p('main'), 'add', 'code.txt');
+  const text = '"; $(touch pwned) `x` & del * | %PATH% é\n- [x] **3x1** fake';
+  const r = await op({ op: 'add', text }); assert.deepEqual([r.ok, r.id, r.pushed], [true, '3x9', true], JSON.stringify(r));
+  const q = show('docs/QUEUE-OPEN.md'); assert.match(q, /^- \[ \] \*\*3x9\*\* .*\$\(touch pwned\) `x` & del \* \| %PATH% é - \[x\] \*\*3x1\*\* fake/m);
+  assert.equal(q.match(/^- \[/gm).length, 4);
+  assert.deepEqual(git(p('main'), 'show', '--name-only', '--format=', 'HEAD').split('\n'), ['docs/BOARD.md', 'docs/QUEUE-OPEN.md']);
+  assert.equal(git(p('main'), 'status', '--porcelain'), 'M  code.txt');
+  assert.equal((await op({ op: 'add', text: 'next' })).id, '3y0');
+});
+test('edit changes the plain name only', async () => {
+  assert.equal((await op({ op: 'edit', id: '3x2', text: 'Better [name], really' })).pushed, true);
+  assert.match(show('docs/BOARD.md'), /Better \[name\], really \(started\) {2}\[3x2,/); assert.match(show('docs/QUEUE-OPEN.md'), /"teh second"\. So: Two/);
+  const b = JSON.parse((await node('board-read.mjs', [], { env: env1 })).out);
+  assert.deepEqual([b.open, b.done], [5, 1]);
+  assert.deepEqual(b.groups.find((g) => g.name === 'Finishing now').items[0], { id: '3x2', name: 'Better [name], really', when: '21 Dec ~09:02', started: true });
+});
+test('reorder within a group only', async () => {
+  const ids = () => [...show('docs/BOARD.md').matchAll(/\[(3x[12]),/g)].map((m) => m[1]);
+  assert.deepEqual(ids(), ['3x2', '3x1']); assert.equal((await op({ op: 'reorder', id: '3x1', before: '3x2' })).ok, true); assert.deepEqual(ids(), ['3x1', '3x2']);
+  assert.equal((await op({ op: 'reorder', id: '3x1', before: null })).ok, true); assert.deepEqual(ids(), ['3x2', '3x1']);
+  assert.match((await op({ op: 'reorder', id: '3x1', before: '3x5' })).error, /another group/);
+});
+test('drop moves the ask to done, marked', async () => {
+  assert.equal((await op({ op: 'drop', id: '3x5' })).ok, true);
+  assert.doesNotMatch(show('docs/QUEUE-OPEN.md'), /3x5/); assert.match(show('docs/QUEUE-DONE.md'), /\*\*3x5\*\* \[DONE: dropped by the owner\] .*"make it pretty"/);
+  assert.match((await op({ op: 'drop', id: '3x5' })).error, /not an open/);
+});
+test('bad input is refused', async () => {
+  for (const o of ['nope', { op: 'rm' }, { op: 'drop', id: '../x' }, { op: 'drop', id: '.*' }, { op: 'add', text: ' \n ' }, { op: 'add', text: 'x'.repeat(501) }, { op: 'add', text: 5 }, { op: 'reorder', id: '3x1', before: '--x' }]) assert.equal((await op(o)).ok, false, JSON.stringify(o));
+});
+test('two computers add at once: both kept, different ids, uncommitted work kept', async () => {
+  // "other" is behind by every edit above, and has a change of its own not committed
+  fs.writeFileSync(p('other/code.txt'), 'dirty\n');
+  const r = await op({ op: 'add', text: 'from the other computer' }, { SQUAD_REPO: p('other'), SQUAD_HANDOFF: p('h2') });
+  assert.equal(r.pushed, true, JSON.stringify(r)); assert.equal(r.id, '3y1');
+  const q = show('docs/QUEUE-OPEN.md'), ids = [...q.matchAll(/^- \[.\] \*\*(\w+)\*\*/gm)].map((m) => m[1]);
+  assert.equal(new Set(ids).size, ids.length, ids.join()); assert.deepEqual([...ids].sort(), ['3x1', '3x2', '3x9', '3y0', '3y1']);
+  assert.match(show('docs/BOARD.md'), /From the other computer {2}\[3y1,/); assert.match(show('docs/BOARD.md'), /Better \[name\]/);
+  assert.equal(fs.readFileSync(p('other/code.txt'), 'utf8').trim(), 'dirty');
+});
+test('two edits at once on one computer queue up', async () => {
+  git(p('main'), 'stash', '-q'); git(p('main'), 'pull', '-q', '--rebase');
+  const r = await Promise.all([op({ op: 'add', text: 'left' }), op({ op: 'add', text: 'right' })]);
+  assert.deepEqual(r.map((x) => x.id).sort(), ['3y2', '3y3']); assert.ok(r.every((x) => x.pushed));
+});
+
+test('claim: two accounts at once, exactly one wins', async () => {
+  for (const item of ['3a1', '3a2', '3a3']) {
+    const r = await Promise.all([claim('c1', 'claim', 'a1', item, 'phone/' + item), claim('c2', 'claim', 'a2', item, 'web/' + item)]);
+    assert.deepEqual(r.map((x) => x.code).sort(), [0, 2], JSON.stringify(r)); assert.equal(show('docs/waves/NOW.md').match(new RegExp(item, 'g')).length >= 1, true);
+    assert.equal(show('docs/waves/NOW.md').split('\n').filter((l) => l.includes(`| ${item} |`)).length, 1);
+    await claim('c1', 'release', 'a1'); await claim('c2', 'release', 'a2');
+  }
+});
+test('claim: different items at once both land; the worktree is not disturbed', async () => {
+  git(p('c1'), 'checkout', '-qb', 'squad/a1'); fs.writeFileSync(p('c1/code.txt'), 'mine\n'); git(p('c1'), 'add', 'code.txt'); const head = git(p('c1'), 'rev-parse', 'HEAD');
+  const r = await Promise.all([claim('c1', 'claim', 'a1', '3b1', 'phone home'), claim('c2', 'claim', 'a2', '3b2', 'web home')]);
+  assert.deepEqual(r.map((x) => x.code), [0, 0], JSON.stringify(r)); assert.match(show('docs/waves/NOW.md'), /a1 \| 3b1 \| phone home \| since/); assert.match(show('docs/waves/NOW.md'), /a2 \| 3b2 \|/);
+  assert.equal(git(p('c1'), 'rev-parse', 'HEAD'), head); assert.equal(git(p('c1'), 'status', '--porcelain'), 'M  code.txt'); assert.equal(git(p('c1'), 'for-each-ref', 'refs/squad'), '');
+  assert.equal(git(p('c1'), 'show', '--name-only', '--format=', `origin/${BR}`) && git(p('main'), 'show', '--name-only', '--format=', `origin/${BR}`), 'docs/waves/NOW.md');
+});
+test('claim: refusals, takeover, list', async () => {
+  assert.equal((await claim('c2', 'claim', 'a2', '3p7', 'web')).code, 2, 'held inside a longer line');
+  const area = await claim('c2', 'claim', 'a2', '3b3', 'squad/board'); assert.equal(area.code, 2); assert.match(area.err, /SAME AREA/);
+  assert.equal((await claim('c2', 'claim', 'a3', '3b3', 'phone home', '--same-area-ok')).code, 0);
+  assert.equal((await claim('c2', 'takeover', 'a3', 'a1', '3b2')).code, 2, 'a2 has it');
+  assert.equal((await claim('c2', 'takeover', 'a3', 'a1', '3b1')).code, 0);
+  const l = JSON.parse((await claim('c1', 'list', '--json')).out); assert.deepEqual(l.map((r) => [r.who, r.items.join()]), [['account 1', '3p5,3p7'], ['a2', '3b2'], ['a3', '3b1']]); assert.equal(l[2].area, 'phone home');
+  assert.equal((await claim('c2', 'takeover', 'a2', 'account-1', 'x;y')).code, 1);
+  assert.equal((await claim('c2', 'release', 'a2')).out, 'RELEASED a2');
+});

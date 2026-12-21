@@ -23,6 +23,10 @@ export function run(cmd, args, { cwd, input, timeout = 120000, env } = {}) {
   });
 }
 
+const KIND = { Read: 'read', Grep: 'read', Glob: 'read', Edit: 'edit', Write: 'edit', NotebookEdit: 'edit', WebFetch: 'web', WebSearch: 'web' };
+/** One step for the Hub's live view: what it does in words, never file contents or whole commands. */
+function step(st, now, kind, text) { const t = oneLine(text, 200); if (t) (st.feed = [...(st.feed ?? []), { at: iso(now), kind, text: SECRET_RE.test(t) ? '(hidden)' : t }].slice(-12)); }
+
 /** Reads one stream-json line into the account's status. Pure, so it is tested without Claude. Returns 'turn-end', 'limit' or null. */
 export function readEvent(st, ev, now = Date.now()) {
   st.lastActivity = iso(now);
@@ -39,8 +43,9 @@ export function readEvent(st, ev, now = Date.now()) {
   }
   if (ev.type === 'assistant' && !ev.parent_tool_use_id) {
     for (const c of ev.message?.content ?? []) {
-      if (c.type === 'text' && c.text?.trim()) st.lastText = oneLine(c.text);
+      if (c.type === 'text' && c.text?.trim()) { st.lastText = oneLine(c.text); step(st, now, 'say', c.text); }
       if (c.type !== 'tool_use') continue;
+      step(st, now, KIND[c.name] ?? 'run', c.input?.description ?? (c.input?.file_path ? path.basename(String(c.input.file_path)) : c.input?.query ?? c.input?.pattern ?? c.name));
       if (c.name === 'TodoWrite') st.task = oneLine(c.input?.todos?.find(t => t.status === 'in_progress')?.content, 160) || st.task;
       else if (c.input?.description) st.task = oneLine(c.input.description, 160);
       // the account claims through claim.mjs; the item counts only once that command succeeded (its result, below)
@@ -58,6 +63,7 @@ export function readEvent(st, ev, now = Date.now()) {
   if (ev.type === 'result') {
     if (ev.is_error && LIMIT_RE.test(String(ev.result ?? ''))) return 'limit';
     if (ev.result) st.lastText = oneLine(ev.result);
+    step(st, now, 'done', 'Finished a turn');
     return 'turn-end';
   }
   return null;
@@ -236,7 +242,7 @@ export class Runner {
       const j = await r.json(); this.hubDown = false;
       for (const a of this.accounts.values()) a.oneAtATime = j.mode === 'one-at-a-time';
       for (const c of j.commands ?? []) this.take(c);
-      await this.sendShots(); await this.sendBoard();
+      await this.sendShots(); await this.sendBoard(); await this.sendNotes();
     } catch (e) { this.events.unshift(...ev); this.results.unshift(...res); if (!this.hubDown) console.log(`${iso()} hub: ${e.message}`); this.hubDown = true; }
     finally { this.syncing = false; }
   }
@@ -253,6 +259,12 @@ export class Runner {
     if (!this.cfg.can?.includes('board') || Date.now() - (this.boardAt ?? 0) < 60000) return; this.boardAt = Date.now();
     const r = await run(process.execPath, [path.join(this.cfg.mainRepo, 'squad/board/board-read.mjs')], { env: { ...process.env, SQUAD_REPO: this.cfg.mainRepo } });
     if (r.ok && r.out !== this.board && (await this.call('POST', '/agent/board', r.out)).ok) this.board = r.out;
+  }
+  async sendNotes() {
+    const tool = path.join(this.cfg.mainRepo ?? '', 'squad/board/notes-read.mjs');
+    if (!this.cfg.can?.includes('board') || Date.now() - (this.notesAt ?? 0) < 300000 || !fs.existsSync(tool)) return; this.notesAt = Date.now();
+    const r = await run(process.execPath, [tool], { env: { ...process.env, SQUAD_REPO: this.cfg.mainRepo } });
+    if (r.ok && r.out !== this.notes && (await this.call('POST', '/agent/notes', r.out)).ok) this.notes = r.out;
   }
   async go() {
     // one runner per PC: the port is the lock, so two can never drive the same account

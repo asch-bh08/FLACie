@@ -1,0 +1,4 @@
+# builds, data folders and pictures of the shot tools
+.run/
+*.jpg
+*.png

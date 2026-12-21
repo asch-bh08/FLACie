@@ -49,3 +49,8 @@ test('env never carries another login or the hub token', () => {
   const { cfg } = setup(); process.env.ANTHROPIC_API_KEY = 'x'; process.env.CLAUDE_X = 'y'; process.env.SQUAD_RUNNER_CONFIG = 'z'; const e = mk(cfg).env(); assert.ok(!e.ANTHROPIC_API_KEY && !e.CLAUDE_X && !e.SQUAD_RUNNER_CONFIG); assert.ok(e.CLAUDE_CONFIG_DIR);
   assert.equal(readEvent({ usage: {} }, { type: 'result', is_error: true, result: "You've hit your limit" }), 'limit');
 });
+test('the live feed names steps, keeps 12 and hides secrets', () => {
+  const st = { usage: {} }; for (let i = 0; i < 20; i++) readEvent(st, { type: 'assistant', message: { content: [{ type: 'tool_use', id: 'x', name: 'Read', input: { file_path: `/a/b/f${i}.cs` } }] } });
+  assert.equal(st.feed.length, 12); assert.deepEqual([st.feed[11].kind, st.feed[11].text], ['read', 'f19.cs']);
+  readEvent(st, { type: 'assistant', message: { content: [{ type: 'text', text: 'key ghp_' + 'a'.repeat(30) }] } }); assert.equal(st.feed[11].text, '(hidden)');
+});

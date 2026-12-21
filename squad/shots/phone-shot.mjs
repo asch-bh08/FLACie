@@ -1,0 +1,52 @@
+// A picture of one page of the phone app, on the Android emulator of the Windows PC, against the mock library.
+//   node squad/shots/phone-shot.mjs --page home|songs|albums|album|artists|artist|liked|library|search|settings|playing --out file.jpg [--apk app.apk]
+// Without --apk: the newest one built in this worktree (cd android && ./gradlew.bat :app:assembleRelease -q). Waits its turn in heavy.ps1's phone lane.
+// Prints the file path and size, never the picture. Exit 1 = failed, 3 = this computer can't do it.
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Refused, cli } from '../board/lib.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '..', '..'), tools = path.join(root, 'ipodsync', 'tools', 'loadtest');
+const arg = (n) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : ''; };
+const PAGES = ['home', 'songs', 'albums', 'album', 'artists', 'artist', 'liked', 'library', 'search', 'settings', 'playing'];
+
+await cli(async () => {
+  if (process.platform !== 'win32') throw new Refused('The phone emulator is only on the Windows PC: ask through the hub (a "shot" command, kind phone)', 3);
+  const page = arg('page'), out = path.resolve(arg('out') || '');
+  if (!PAGES.includes(page)) throw new Refused(`--page is one of: ${PAGES.join(', ')}`);
+  if (!arg('out') || !/\.jpe?g$/i.test(out)) throw new Refused('--out must be a .jpg file');
+  const heavy = process.env.SQUAD_HEAVY || 'C:\\FLACie-handoff\\heavy.ps1';
+  if (!fs.existsSync(heavy)) throw new Refused('heavy.ps1 not found: set SQUAD_HEAVY', 3);
+  let apk = arg('apk') && path.resolve(arg('apk'));
+  if (!apk) {
+    const dir = path.join(root, 'android', 'app', 'build', 'outputs', 'apk');
+    apk = ['release', 'debug'].flatMap((d) => { try { return fs.readdirSync(path.join(dir, d)).filter((f) => f.endsWith('.apk')).map((f) => path.join(dir, d, f)); } catch { return []; } })
+      .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
+    if (!apk) throw new Refused('No APK in this worktree: build one (cd android && ./gradlew.bat :app:assembleRelease -q) or give --apk');
+    console.log(`using ${path.relative(root, apk)} from ${fs.statSync(apk).mtime.toLocaleString('en-GB')}`);
+  }
+  if (!fs.existsSync(apk)) throw new Refused('that APK does not exist');
+  const account = (process.env.SQUAD_ACCOUNT || 'me').replace(/[^a-z0-9_-]/gi, '').slice(0, 30) || 'me', dir = path.join(here, '.run', account, 'phone');
+  for (const f of [apk, dir]) if (!/^[\w:\\.~-]+$/.test(f)) throw new Refused(`the queue can't take this path (spaces or symbols): ${f}`);
+  fs.mkdirSync(dir, { recursive: true }); fs.mkdirSync(path.dirname(out), { recursive: true });
+  const png = path.join(dir, 'phone.png'); fs.rmSync(png, { force: true });
+
+  // the page's name goes by environment variable, so nothing needs quoting through heavy.ps1 and cmd
+  const cmd = `powershell -NoProfile -ExecutionPolicy Bypass -File run-android.ps1 -Apk ${apk} -Label squad-${account} -Driver ..\\..\\..\\squad\\shots\\phone-driver.mjs -Port 8397 -Shots ${dir}`;
+  // output to a file, not a pipe: the adb server a run starts lives on and would hold a pipe open, so this would never end
+  const log = path.join(dir, 'run.log'), fd = fs.openSync(log, 'w');
+  spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', heavy, '-Lane', 'phone', '-Dir', tools, '-Cmd', cmd],
+    { stdio: ['ignore', fd, fd], windowsHide: true, env: { ...process.env, SQUAD_PHONE_PAGE: page } });
+  fs.closeSync(fd); const said = fs.readFileSync(log, 'utf8');
+  if (!fs.existsSync(png)) throw new Refused(`no picture: ${said.split(/\r?\n/).filter((l) => /not found|throw|error|online|CRASHED|did not|refus/i.test(l)).slice(-2).join(' | ').slice(0, 400) || 'see the log'} (${log})`);
+  // PNG -> JPEG with what Windows has; the paths go by environment variable too
+  const ps = '$ErrorActionPreference="Stop"; Add-Type -AssemblyName System.Drawing; $i=[Drawing.Image]::FromFile($env:SQ_IN); $c=[Drawing.Imaging.ImageCodecInfo]::GetImageEncoders()|?{$_.MimeType -eq "image/jpeg"}; foreach($q in 82,60,40){ $p=New-Object Drawing.Imaging.EncoderParameters 1; $p.Param[0]=New-Object Drawing.Imaging.EncoderParameter ([Drawing.Imaging.Encoder]::Quality),([long]$q); $i.Save($env:SQ_OUT,$c,$p); if((Get-Item $env:SQ_OUT).Length -lt 1000000){break} }; $i.Dispose()';
+  const j = spawnSync('powershell', ['-NoProfile', '-Command', ps], { encoding: 'utf8', windowsHide: true, env: { ...process.env, SQ_IN: png, SQ_OUT: out } });
+  if (j.status !== 0) throw new Refused(`the JPEG failed: ${j.stderr.slice(0, 200)}`);
+  // (installing over a running copy logs one harmless "Failed to lookup info" crash; only a real one is worth a note)
+  const crashes = /THE APP CRASHED/.test(said) ? fs.readFileSync(path.join(dir, 'crash.txt'), 'utf8').split('FATAL EXCEPTION').slice(1).filter((c) => /Process: app\.flacie/.test(c) && !/Failed to lookup info for package/.test(c)) : [];
+  if (crashes.length) console.log(`note: the app crashed during the run (${path.join(dir, 'crash.txt')})`);
+  console.log(`${out} (${Math.round(fs.statSync(out).size / 1024)} KB)`);
+});

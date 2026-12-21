@@ -103,6 +103,20 @@ object FullPage {
     /** The cover: square, edge to edge, unless the window is short (then at most 55% of it, so the title and Play are on the first screen). */
     fun coverHeight(width: Float, height: Float): Float = min(width, max(MIN_COVER, height * .55f))
 
+    /** The list pages' cover beside the name (owner, 20 Dec, 3k2 / 3k4: SoundCloud-like, more songs on the first screen): 150 dp, smaller on a narrow
+     *  phone so the name keeps 140 dp beside it, never under 96. */
+    fun heroCover(width: Float): Float = max(96f, min(150f, width - 2 * SIDE - GAP - 140f))
+
+    /** The name beside the cover: smaller than the old full-width title (42 / 34 sp), held to 40 sp at the biggest font scale. */
+    fun heroTitleSp(long: Boolean, fontScale: Float = 1f): Float {
+        var sp = if (long) 24f else 30f
+        while (sp > 20f && sp * fontScale > 40f) sp -= 2f
+        return sp
+    }
+
+    /** The header's height: room for the bar's Back and ⋯ over it, the cover row, and the one row of buttons. */
+    fun headerHeight(width: Float): Float = BAR_H + heroCover(width) + 16f + ROUND + 16f
+
     /** The bar comes in once the cover has scrolled up under it. [scrolled]: dp the header has gone up by (its item still first). */
     fun barShown(firstIndex: Int, scrolled: Float, cover: Float): Boolean = firstIndex > 0 || scrolled >= cover - BAR_H
 
@@ -206,44 +220,53 @@ internal fun FullPageScaffold(
     val cfg = LocalConfiguration.current
     val motion = Tweaks.motion
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val coverDp = FullPage.coverHeight(maxWidth.value, maxHeight.value)
-        val rowFit = FullPage.pageRow(maxWidth.value)
+        // the cover beside the name on the plain page, then one row of buttons (owner, 20 Dec, 3k2 / 3k4: "…"; "…"): about six songs on the first screen of a 390 x 844 phone, not two
+        val heroDp = FullPage.heroCover(maxWidth.value)
+        val coverDp = heroDp + FullPage.BAR_H   // the sticky bar comes in once the cover row has gone up under it
         val moreItems = actions.drop(3).map { a -> SheetItem(a.label, a.glyph) { a.onClick() } } + more
         val state = rememberLazyListState()
         val header: @Composable () -> Unit = {
             Column {
-                Box(Modifier.fillMaxWidth().height(coverDp.dp).clipToBounds()) {
-                    // the cover drifts and fades as it leaves (read while drawing: scrolling redraws, it does not recompose)
-                    val drift = Modifier.fillMaxSize().graphicsLayer {
+                // room for the bar's Back and ⋯, which float over the top of the page
+                androidx.compose.foundation.layout.Spacer(Modifier.height(FullPage.BAR_H.dp))
+                Row(Modifier.fillMaxWidth().padding(horizontal = FullPage.SIDE.dp), horizontalArrangement = Arrangement.spacedBy(FullPage.GAP.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    // the cover grows a little and fades as it leaves (read while drawing: scrolling redraws, it does not recompose)
+                    val fade = Modifier.graphicsLayer {
                         val y = if (state.firstVisibleItemIndex == 0) state.firstVisibleItemScrollOffset / density.density else coverDp
-                        val m = FullPage.coverMotion(y, coverDp, motion)
-                        translationY = m.shift * density.density; scaleX = m.scale; scaleY = m.scale; alpha = m.alpha
+                        val m = FullPage.coverMotion(y, heroDp, motion)
+                        scaleX = m.scale; scaleY = m.scale; alpha = m.alpha
                     }
-                    // a playlist of many albums: four of their covers, as the web's mosaic
-                    // (the four take the flight in from the card as an album's cover does: [coverMod], 3c8)
-                    if (mosaic.size == 4) Column(drift.then(coverMod)) {
-                        for (r in 0..1) Row(Modifier.weight(1f)) { for (k in 0..1) ArtImage(mosaic[r * 2 + k], Modifier.weight(1f).fillMaxHeight(), corner = 0.dp) }
-                    } else ArtImage(art, drift.then(coverMod), corner = 0.dp, full = true)
-                    // the cover fades into the page under the name
-                    Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.Transparent, .45f to Color.Transparent, .92f to sc.bottom.copy(alpha = .93f), 1f to sc.bottom)))
-                    Column(Modifier.align(Alignment.BottomStart).padding(start = FullPage.SIDE.dp, end = FullPage.SIDE.dp, bottom = 10.dp).landsName(since),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Box(fade.size(heroDp.dp).clip(RoundedCornerShape(12.dp))) {
+                        // a playlist of many albums: four of their covers, as the web's mosaic
+                        // (the four take the flight in from the card as an album's cover does: [coverMod], 3c8)
+                        if (mosaic.size == 4) Column(Modifier.fillMaxSize().then(coverMod)) {
+                            for (r in 0..1) Row(Modifier.weight(1f)) { for (k in 0..1) ArtImage(mosaic[r * 2 + k], Modifier.weight(1f).fillMaxHeight(), corner = 0.dp) }
+                        } else ArtImage(art, Modifier.fillMaxSize().then(coverMod), corner = 0.dp, full = true)
+                    }
+                    Column(Modifier.weight(1f).landsName(since), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (kind.isNotEmpty()) MonoLabel(kind)
-                        // wraps to three lines, never "…" (NoCutText shrinks a little last)
-                        SerifTitle(title, size = DetailFit.titleSp(title.length > SleeveText.LONG_TITLE, cfg.fontScale), maxLines = 3)
+                        // wraps to four lines, never "…" (NoCutText shrinks a little last)
+                        SerifTitle(title, size = FullPage.heroTitleSp(title.length > SleeveText.LONG_TITLE, cfg.fontScale), maxLines = 4)
+                        Column(Modifier.entranceRise(since, 2), verticalArrangement = Arrangement.spacedBy(4.dp)) { under() }
                     }
                 }
-                Column(Modifier.fillMaxWidth().padding(start = FullPage.SIDE.dp, end = FullPage.SIDE.dp, top = 4.dp).entranceRise(since, 2), verticalArrangement = Arrangement.spacedBy(4.dp)) { under() }
-                // the page buttons, as the web's (owner, 15 Dec, 1j7): Play, then Shuffle, Radio and Download as squares with their word under,
-                // and More with everything else (the page's own Edit, Share, Play next, Add to queue, Add to a playlist, Clear all...)
-                val pr = rowFit
+                // one row: Shuffle, Radio and Share as squares, More with everything else, then Play in the cover's colour filling the rest
+                // (the mockup's row; the words are each square's spoken name)
                 Row(Modifier.fillMaxWidth().padding(start = FullPage.SIDE.dp, end = FullPage.SIDE.dp, top = 16.dp, bottom = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(FullPage.PAGE_GAP.dp), verticalAlignment = Alignment.Top) {
-                    PlayPill(playFill, playInk, onPlay, Modifier.landsButton(since, 0).width(pr.play.dp).height(pr.square.dp))
-                    // Shuffle and Radio in the row, everything else (Save offline too) in More, as the web's (owner, 15 Dec: "…")
+                    horizontalArrangement = Arrangement.spacedBy(FullPage.PAGE_GAP.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val sq = FullPage.ROUND
                     val (row, rest) = actions.partition { it.label in FullPage.ROW_ACTIONS }
-                    row.forEachIndexed { i, a -> Box(Modifier.landsButton(since, i + 1)) { PageSquare(a.glyph, a.label, pr.square, a.on, a.custom, a.onClick) } }
-                    Box(Modifier.landsButton(since, row.size + 1)) { PageSquare(Glyph.MORE, "More", pr.square, false, null) { nav.sheet = SheetSpec(title, "", rest.map { a -> SheetItem(a.label, a.glyph) { a.onClick() } } + more) } }
+                    row.forEachIndexed { i, a ->
+                        Box(Modifier.landsButton(since, i)) {
+                            if (a.custom != null) Box(Modifier.size(sq.dp), contentAlignment = Alignment.Center) { a.custom.invoke() }
+                            else RoundButton(a.glyph, a.label, a.onClick, Modifier.size(sq.dp), on = a.on)
+                        }
+                    }
+                    Box(Modifier.landsButton(since, row.size)) {
+                        RoundButton(Glyph.MORE, "More", { nav.sheet = SheetSpec(title, "", rest.map { a -> SheetItem(a.label, a.glyph) { a.onClick() } } + more) }, Modifier.size(sq.dp))
+                    }
+                    PlayPill(playFill, playInk, onPlay, Modifier.landsButton(since, row.size + 1).weight(1f).height(FullPage.PLAY_H.dp))
                 }
                 if (after != null) Box(Modifier.padding(horizontal = FullPage.SIDE.dp)) { after() }
             }

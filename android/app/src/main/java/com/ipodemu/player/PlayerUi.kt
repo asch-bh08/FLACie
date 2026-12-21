@@ -204,8 +204,17 @@ class SheetSpec(val title: String, val subtitle: String?, val items: List<SheetI
 }
 
 @androidx.compose.runtime.Stable
+/** Which song a menu is for (owner, 20 Dec, 3k5: "…"): its row stays lit while the
+ *  menu is open, and the menu opens with a card naming it. */
+object HeldSong {
+    const val LABEL = "This menu is for"
+    fun lit(sheetOpen: Boolean, heldPath: String?, path: String): Boolean = sheetOpen && heldPath == path
+}
+
 class PlayerNav {
     val stack = mutableStateListOf<Screen>(Screen.Home)
+    /** The song whose menu was opened last (its row is lit while a menu is open: [HeldSong]). */
+    var heldPath by mutableStateOf<String?>(null)
     val top: Screen get() = stack.last()
     var nowPlaying by mutableStateOf(false)
     /** Where the bar (or the chip, or Home's card) that opened Now Playing was, in the root: the player grows out of it and shrinks back into it
@@ -673,6 +682,9 @@ fun TrackRow(
         // the playing song lit in every list (item 23): a playlist with a look uses its cover's colour, every other list (album, Favourites,
         // search, Explore) the accent
         modifier = Modifier.playlistNowRow(look, isCurrent).then(if (look == null && isCurrent) Modifier.clip(RoundedCornerShape(16.dp)).background(sc.accent.copy(alpha = .14f)) else Modifier)
+            // the song whose menu is open stays lit with a ring, so it is plain which song the menu is for (3k5)
+            .then(if (HeldSong.lit(nav.sheet != null, nav.heldPath, t.path)) Modifier.clip(RoundedCornerShape(16.dp)).background(sc.accent.copy(alpha = .18f))
+                .border(2.dp, sc.accent, RoundedCornerShape(16.dp)) else Modifier)
             // no signal: a song that isn't on the phone is dimmed (as Spotify greys it); a tap still queues it, it plays when the signal is back
             .then(if (offlineDim) Modifier.alpha(.42f) else Modifier),
         leading = {
@@ -803,6 +815,7 @@ private fun swipeAction(code: Int, app: App, t: Track, fav: Boolean, ctx: androi
 }
 
 fun openTrackSheet(app: App, nav: PlayerNav, t: Track, extra: List<SheetItem> = emptyList()) {
+    nav.heldPath = t.path
     // the everyday choices first, in words, and the rarer ones one tap further in (owner, 7 Nov: "…"); as on the web
     val ud = app.userData
     // the four done most as tiles over the rows, as Now Playing's More and the web's song menu (owner, 28 Nov: "ONE APP")

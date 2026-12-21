@@ -264,6 +264,8 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
             BackHandler(enabled = pane != "art" && moreMode == null && nav.sheet == null) { pane = "art" }
             // Lyrics: the cover washed across the whole screen, top bar to the buttons at the foot, its colours moving with the song (owner, 10 Dec)
             if (pane == "lyrics") SleeveLyricsGround(t, palette, snap.playing, Modifier.matchParentSize())
+            // the web phone's hero, back (owner, 20 Dec, 3h3/3h3a: "…", "…"): the cover itself behind the top of the player, blurred, dimmed and fading into the ground
+            else if (pane != "viz") SleeveHero(t.artKey, palette, maxHeight)
             // Visualisers: the chosen graph behind everything, the player on top of it (owner's pick B, 16 Dec, 1r5); none chosen = the wall, on the page
             if (pane == "viz") {
                 Box(Modifier.matchParentSize().drawBehind { drawRect(Brush.verticalGradient(listOf(palette.tone.value, palette.ground.value), endY = size.height * .7f)) })
@@ -405,11 +407,13 @@ private fun SleeveStage(snap: PlayerSnap, nav: PlayerNav, t: Track, p: SleevePal
     // the next two songs' shapes are made while this one plays, so the frame is drawn the moment each starts (as the web does); looked at again now and
     // then, because the prefetcher fills the cache with them as the song goes on
     LaunchedEffect(t.path) { delay(4000); while (true) { try { WaveAnalyzer.prefetch(app, app.player.upNext(2).map { it.second }) } catch (_: Exception) { }; delay(20_000) } }
+    val heroBehind = !wide && android.os.Build.VERSION.SDK_INT >= 31 && t.artKey != null
     BoxWithConstraints(modifier.drawBehind {
         // the cover's tone at the top sinking into the ground, as on the web player; in the 50/50 view the whole screen has the one fade
         // (each half painting its own, starting under the top bar, made hard edges of colour: owner, 4 Dec)
         // Lyrics: the whole screen is the lyrics' ground, drawn under the pages by LivingSleeveBody (owner, 10 Dec: "…")
-        if (topBar && card != "lyrics" && card != "viz") drawRect(Brush.verticalGradient(listOf(p.tone.value, p.ground.value), endY = size.height * .7f))
+        // (on a phone held upright with Android 12+ the blurred cover is behind it instead, SleeveHero, and this fade would hide it)
+        if (topBar && card != "lyrics" && card != "viz" && !heroBehind) drawRect(Brush.verticalGradient(listOf(p.tone.value, p.ground.value), endY = size.height * .7f))
     }) {
         // the wide view's left half has no page under it: its own ground
         if (card == "lyrics" && wide) SleeveLyricsGround(t, p, snap.playing, Modifier.matchParentSize())
@@ -1340,18 +1344,21 @@ private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
             // lined up with this recording by FLACie Web (it listened to the song once), for the few songs whose lyric sources disagree; looked at again
             // a minute later while the lyrics are open, as the server may still be listening
             var auto by remember(t.path) { androidx.compose.runtime.mutableLongStateOf(0L) }
+            var wrongTiming by remember(t.path) { mutableStateOf(false) }
             LaunchedEffect(t.path, s.lyrics) {
-                if (live || s.lyrics.alts.isEmpty()) return@LaunchedEffect
+                if (live || !s.lyrics.synced) return@LaunchedEffect
                 repeat(3) { n ->
-                    val o = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.lyrics.serverOffset(t, s.lyrics) }
-                    if (o != null) { auto = o; return@LaunchedEffect }
+                    val o = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.lyrics.serverTiming(t, s.lyrics) }
+                    if (o != null) { auto = o.first; wrongTiming = o.second; return@LaunchedEffect }
                     kotlinx.coroutines.delay(60_000L * (n + 1))
                 }
             }
             val songAt = if (live) rememberSongAt(app.player) else null
             if (live) androidx.compose.runtime.DisposableEffect(app.player) { app.player.liveWords = true; onDispose { app.player.liveWords = false } }
-            val l = remember(s.lyrics, nudge, auto, songAt) {
-                if (!live) s.lyrics.shifted(auto + nudge) else if (songAt == null) com.ipodemu.library.Lyrics(s.lyrics.lines, false, s.lyrics.source)
+            val l = remember(s.lyrics, nudge, auto, songAt, wrongTiming) {
+                // the song doesn't follow these lines' timing (3k3 / 3k6): plain words, no moving highlight
+                if (!live && !com.ipodemu.library.LyricsTiming.showTimed(s.lyrics.synced, wrongTiming)) com.ipodemu.library.Lyrics(s.lyrics.lines, false, s.lyrics.source)
+                else if (!live) s.lyrics.shifted(auto + nudge) else if (songAt == null) com.ipodemu.library.Lyrics(s.lyrics.lines, false, s.lyrics.source)
                 else com.ipodemu.library.LyricsTiming.onAir(s.lyrics, (songAt * 1000).toLong() + nudge)
             }
             val pos = rememberPosition(app.player, playing && l.synced)
@@ -2009,5 +2016,24 @@ private fun SleeveUpNextPeek(next: Track, p: SleevePalette, slim: Boolean = fals
             SText("${next.title} · ${next.artist}", size = 14f, color = Ink, maxLines = 1)
         }
         GlyphIcon(Glyph.QUEUE, Modifier.size(20.dp), Ink.copy(alpha = .7f))
+    }
+}
+
+/**
+ * The web phone's hero (living-sleeve.css .ls-hero): the cover across the top ~62% of the screen, blurred and at half brightness, fading into the
+ * ground, so the frame's bars read on any cover. Blur needs Android 12; an older phone keeps the plain ground rather than a sharp picture.
+ * (Taken out on 26 Nov at the owner's word, back on 20 Dec at the owner's word, 3h3.)
+ */
+@Composable
+private fun SleeveHero(artKey: String?, p: SleevePalette, screenH: androidx.compose.ui.unit.Dp) {
+    if (android.os.Build.VERSION.SDK_INT < 31 || artKey == null) return
+    Box(Modifier.fillMaxWidth().height((screenH * .616f).coerceIn(340.dp, 560.dp)).clipToBounds()) {
+        ArtImage(artKey, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.15f; scaleY = 1.15f }.blur(26.dp), thumb = true, corner = 0.dp)
+        // half brightness, the fade into the ground from 42% down, and the shade at the top for the buttons, as the web draws them
+        Box(Modifier.fillMaxSize().drawBehind {
+            drawRect(Color(0x80000000))
+            drawRect(Brush.verticalGradient(0f to Color.Transparent, .42f to Color.Transparent, .92f to p.ground.value, 1f to p.ground.value))
+            drawRect(Brush.verticalGradient(listOf(Color(0x66000000), Color.Transparent), endY = 110.dp.toPx()))
+        })
     }
 }

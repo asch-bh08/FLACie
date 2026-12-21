@@ -689,12 +689,16 @@ fun Sheet(
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 12.dp)) {
                     if (s.art != null) {
                         // a song's sheet: its cover beside the title, then the four done most as tiles (owner, 28 Nov: one More on both apps)
-                        Row(rise.row(-1).cascadeIn(0, s).padding(start = 20.dp, end = 64.dp, bottom = 12.dp).semantics(mergeDescendants = true) { heading() },
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            ArtImage(s.art.ifEmpty { null }, Modifier.size(56.dp), thumb = true, corner = 10.dp)
+                        // lit as a card with a ring in the accent, saying which song this menu is for (owner, 20 Dec, 3k5: "…"); the name wraps, never "…"
+                        Row(rise.row(-1).cascadeIn(0, s).padding(start = 16.dp, end = 60.dp, bottom = 12.dp).clip(RoundedCornerShape(16.dp))
+                            .background(colours.ink.copy(alpha = .07f)).border(2.dp, accent, RoundedCornerShape(16.dp)).padding(8.dp)
+                            .semantics(mergeDescendants = true) { heading() },
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            ArtImage(s.art.ifEmpty { null }, Modifier.size(52.dp), thumb = true, corner = 9.dp)
                             Column(Modifier.weight(1f)) {
-                                Section(s.title, color = colours.ink, maxLines = 1)
-                                if (!s.subtitle.isNullOrEmpty()) Small(s.subtitle, color = colours.dim, maxLines = 1)
+                                KitTxt(HeldSong.LABEL, KitStyle.SMALL, ipod = 12f, color = accent, weight = FontWeight.Bold)
+                                Section(s.title, color = colours.ink, maxLines = 2)
+                                if (!s.subtitle.isNullOrEmpty()) Small(s.subtitle, color = colours.dim, maxLines = 2)
                             }
                         }
                         if (s.tiles.isNotEmpty()) Row(rise.row(-2).cascadeIn(1, s).fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

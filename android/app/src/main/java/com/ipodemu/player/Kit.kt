@@ -696,7 +696,7 @@ fun Sheet(
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             ArtImage(s.art.ifEmpty { null }, Modifier.size(52.dp), thumb = true, corner = 9.dp)
                             Column(Modifier.weight(1f)) {
-                                KitTxt(HeldSong.LABEL, KitStyle.SMALL, ipod = 12f, color = accent, weight = FontWeight.Bold)
+                                KitTxt(s.forWhat ?: HeldSong.LABEL, KitStyle.SMALL, ipod = 12f, color = accent, weight = FontWeight.Bold, maxLines = 2)
                                 Section(s.title, color = colours.ink, maxLines = 2)
                                 if (!s.subtitle.isNullOrEmpty()) Small(s.subtitle, color = colours.dim, maxLines = 2)
                             }

@@ -264,7 +264,7 @@ internal fun FullPageScaffold(
                         }
                     }
                     Box(Modifier.landsButton(since, row.size)) {
-                        RoundButton(Glyph.MORE, "More", { nav.sheet = SheetSpec(title, "", rest.map { a -> SheetItem(a.label, a.glyph) { a.onClick() } } + more) }, Modifier.size(sq.dp))
+                        RoundButton(Glyph.MORE, "More", { nav.sheet = SheetSpec(title, "Every song on it", rest.map { a -> SheetItem(a.label, a.glyph) { a.onClick() } } + more, art = art ?: "").also { it.forWhat = PageMenuFor.label(kind) } }, Modifier.size(sq.dp))
                     }
                     PlayPill(playFill, playInk, onPlay, Modifier.landsButton(since, row.size + 1).weight(1f).height(FullPage.PLAY_H.dp))
                 }
@@ -303,7 +303,7 @@ private fun StickyBar(state: LazyListState, coverDp: Float, art: String?, title:
             Box(Modifier.size(FullPage.ROUND.dp).graphicsLayer { val s = .5f + .5f * p; scaleX = s; scaleY = s; alpha = p }.clip(CircleShape).background(playFill)
                 .then(if (shown) Modifier.lively(sparks = true).semantics { role = Role.Button; contentDescription = "Play" }.clickable(onClick = onPlay) else Modifier.clearAndSetSemantics { }),
                 contentAlignment = Alignment.Center) { GlyphIcon(Glyph.PLAY, Modifier.size(FullPage.ROW_ICON.dp), playInk) }
-            if (more.isNotEmpty()) Box(scrim) { IconAction(Glyph.MORE, "More", { nav.sheet = SheetSpec(title, kind.ifEmpty { null }, more) }, size = FullPage.ROUND.dp) }
+            if (more.isNotEmpty()) Box(scrim) { IconAction(Glyph.MORE, "More", { nav.sheet = SheetSpec(title, "Every song on it", more, art = art ?: "").also { it.forWhat = PageMenuFor.label(kind) } }, size = FullPage.ROUND.dp) }
         }
     }
 }

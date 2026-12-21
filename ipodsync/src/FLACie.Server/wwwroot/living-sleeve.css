@@ -1591,3 +1591,11 @@ body.np-open .dj-bar { display: none; }
 @media (prefers-reduced-motion: reduce) { .viz-tile { animation: np-fade .15s ease both; transition: none; } .viz-tile:hover, .viz-tile:active { transform: none; } }
 /* (the words under an opened graph end clear of the panel's faded bottom edge: 17 Dec, 2a5) */
 .ls.viz-tab .ls-panel { -webkit-mask-image: linear-gradient(180deg, transparent, #000 20px, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(180deg, transparent, #000 20px, #000 calc(100% - 22px), transparent); }
+
+/* which song a menu is for (owner, 20 Dec, 3k5: "…"): the song menu's head is a lit
+   card with a ring in the accent and says so, the name wraps (never "…"); the row whose menu is open keeps the same ring (the phone's HeldSong) */
+.song-sheet .nps-head { margin: 0 6px 12px; padding: 8px; border-radius: 16px; background: color-mix(in srgb, var(--ink) 7%, transparent); box-shadow: inset 0 0 0 2px var(--np-accent, var(--accent)); }
+.song-sheet .nps-head .cover:not(#nps-none) { width: 52px !important; height: 52px !important; border-radius: 9px; }
+.song-sheet .nps-head b { white-space: normal; overflow-wrap: anywhere; font-size: 21px; }
+.nps-head .nps-for { display: block; font: 700 11.5px/1.2 var(--k-sans, sans-serif); font-style: normal; color: var(--np-accent, var(--accent)); }
+ol.tracks > li.track.held { border-radius: 16px; background: color-mix(in srgb, var(--np-accent, var(--accent)) 18%, transparent) !important; box-shadow: inset 0 0 0 2px var(--np-accent, var(--accent)); }

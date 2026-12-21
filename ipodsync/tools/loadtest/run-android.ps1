@@ -116,7 +116,7 @@ try {
     Log "driver exit code $($p.ExitCode)"
     # a crash of the app during the run is said out loud, with where it was (the driver only sees that the screen has gone)
     $crash = Join-Path $Shots 'crash.txt'; Remove-Item $crash -ErrorAction SilentlyContinue
-    $lines = @(& $adb logcat -b crash -d 2>$null | Where-Object { $_ -match 'AndroidRuntime' } | Select-Object -Last 40)
+    $lines = @(& $adb logcat -b crash -d 2>$null | Where-Object { $_ -match 'AndroidRuntime' } | Select-Object -Last 400)
     if ($lines.Count) { $lines | Set-Content $crash -Encoding utf8; Log "THE APP CRASHED: $crash" }
     $script:driverExit = $p.ExitCode
   }

@@ -131,3 +131,27 @@ html.pc-past body .topbar { background: color-mix(in srgb, var(--bg, #1c1714) 96
   html:not(.old-playlist) body .pl-page.page-c .pl-hero-text { position: relative; z-index: 1; margin-top: -84px; }
   html:not(.old-playlist) body .pl-page.page-c .pl-hero-text :is(h1, .eyebrow) { text-shadow: 0 2px 16px rgba(0, 0, 0, .6); }
 }
+
+/* a phone, 3k4 (owner, 20 Dec: "…"; "…"): the cover 150 px
+   BESIDE the name on the plain page, the buttons one row under both, as the phone app's FullPageScaffold; about six songs on the first screen of a
+   390 x 844 phone instead of two. The text box opens up (display: contents) so the buttons can take the whole width under the cover. */
+@media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
+  html:not(.old-playlist) body .pl-page.page-c .pl-hero, html body main.content > .detail-head.page-c {
+    display: grid !important; grid-template-columns: clamp(96px, calc(100vw - 32px - 12px - 140px), 150px) minmax(0, 1fr); column-gap: 12px !important; row-gap: 4px;
+    align-items: center; margin-top: 0 !important; }
+  html:not(.old-playlist) body .pl-page.page-c .pl-hero .pl-hero-text, html body main.content > .detail-head.page-c .detail-text { display: contents !important; }
+  html:not(.old-playlist) body .pl-page.page-c .pl-hero .pl-cover, html:not(.old-playlist) body .pl-page.page-c .pl-hero .pl-mosaic,
+  html body main.content > .detail-head.page-c .cover.detail-cover {
+    grid-column: 1; grid-row: 1 / span 4; width: 100% !important; height: auto !important; aspect-ratio: 1; max-height: none; margin: 0 !important;
+    border-radius: 12px !important; overflow: hidden; -webkit-mask-image: none !important; mask-image: none !important; }
+  html:not(.old-playlist) body .pl-page.page-c .pl-hero .pl-cover img, html:not(.old-playlist) body .pl-page.page-c .pl-hero .pl-mosaic .cover,
+  html:not(.old-playlist) body .pl-page.page-c .pl-hero .pl-mosaic img, html body main.content > .detail-head.page-c .cover.detail-cover img { border-radius: 0 !important; }
+  html body main.content > .detail-head.page-c .cover.detail-cover.round, html body main.content > .detail-head.page-c .cover.detail-cover.round img { border-radius: 50% !important; }
+  html:not(.old-playlist) body .pl-page.page-c .pl-hero > :not(.pl-cover):not(.pl-mosaic):not(.pl-wash), html:not(.old-playlist) body .pl-page.page-c .pl-hero .pl-hero-text > *,
+  html body main.content > .detail-head.page-c .detail-text > * { grid-column: 2; margin-top: 0; margin-bottom: 0; }
+  html:not(.old-playlist) body .pl-page.page-c .pl-hero h1, html body main.content > .detail-head.page-c h1 { font-size: 30px !important; line-height: 1.05; margin: 0 !important; overflow-wrap: anywhere; }
+  html:not(.old-playlist) body .pl-page.page-c .pl-hero .pl-facts { margin: 0 !important; }
+  /* the one row of buttons under the cover and the name */
+  html:not(.old-playlist) body .pl-page.page-c .pl-hero .pl-hero-text > :is(.page-buttons, .chips, .pl-tools, form),
+  html body main.content > .detail-head.page-c .detail-text > :is(.page-buttons, .detail-actions, .chips) { grid-column: 1 / -1 !important; margin-top: 12px !important; }
+}

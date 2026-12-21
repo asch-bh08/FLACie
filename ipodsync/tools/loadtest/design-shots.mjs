@@ -53,6 +53,8 @@ await nav('Library', 'Explore'); await tapLabel(/^Songs$/);
 shot(S('android-browse-songs'));
 await tapLabel(/^Albums$/); shot(S('android-browse-albums'));
 await tapLabel(/Album \d+/, 600); await sleep(1500); shot(S('android-detail-album'));
+// a song held on the album: its row lit and its menu naming it (3k5)
+{ const u = dump(); const r = u && u.find((x) => /Song \d+/.test(label(x)) && x.cy > 1100); if (r) { sh(`input swipe ${r.cx} ${r.cy} ${r.cx} ${r.cy} 900`); await sleep(1500); shot(S('android-detail-album-held')); key('KEYCODE_BACK'); await sleep(1000); } else console.log('held: no song row'); }
 key('KEYCODE_BACK'); await sleep(1500);
 await tapLabel(/^Artists$/); await tapLabel(/Artist \d+/, 600); await sleep(1500); shot(S('android-detail-artist'));
 await nav('Search'); await sleep(500); { const u = dump(); const f = u && u.find((n) => /EditText/.test(n.cls)); if (f) tapAt(f.cx, f.cy); await sleep(500); } typeText('Song 1'); await sleep(2500); key('KEYCODE_BACK'); await sleep(1200); shot(S('android-search'));

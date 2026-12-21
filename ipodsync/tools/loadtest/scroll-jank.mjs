@@ -51,7 +51,10 @@ for (let i = 0; i < 30 && !row; i++) {
   ui = dump();
   row = ui && ui.filter((n) => /^Song \d+$/.test(label(n)) && n.cy > 500)[0];
   if (!row) { const ex = ui && (find(ui, 'Library', { minY: 1800 }) || find(ui, 'Explore', { minY: 1800 })); if (ex) tapNode(ex); await sleep(1500);
-    const u2 = dump(); const songs = u2 && u2.find((n) => /^Songs$/.test(label(n)) && n.cy > 300); if (songs) tapNode(songs); await sleep(2000); }
+    // the Songs tile can be under the screen since the Library got its Radio and Together sections (3m4): scrolled to, as smoke-android's openSongs
+    let u2 = dump(), songs = u2 && u2.find((n) => /^Songs$/.test(label(n)) && n.cy > 300);
+    for (let k = 0; k < 6 && !songs; k++) { sh('cmd input swipe 500 1600 500 900 300'); await sleep(700); u2 = dump(); songs = u2 && u2.find((n) => /^Songs$/.test(label(n)) && n.cy > 300); }
+    if (songs) tapNode(songs); await sleep(2000); }
 }
 if (!row) { console.log('no song row'); process.exit(1); }
 tapAt(500, row.cy);

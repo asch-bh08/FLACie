@@ -152,6 +152,10 @@ else
    its own songs, so you can see what is in it; a card again goes back to everything *@
 @* the For You mixes (owner, 19-20 Dec, 3d3: "…"; one app, so here as on the phone): after the dial and the random picks, before
    the moods, drawn as the Radio row's covers (four covers, the MIX tag, the name over them) with what each is under it; a tap opens the mix *@
+@* the shelves under the top come a moment after it (3g1 / 3o4, owner, 21 Dec: "the lag"): the dial, the picks and the random grid are drawn first,
+   so Home shows at once, then the rows below (about 1,700 elements and 150 covers off the screen) *@
+@if (below)
+{
 @if (mood is null && Mixes() is { Count: > 0 } fy)
 {
     <section class="shelf mix-shelf" aria-label="Mixes for you">
@@ -246,6 +250,7 @@ else
     {
         @ShelfView(sh)
     }
+}
 }
 }
 }
@@ -682,10 +687,13 @@ else
 
     // the shelves are rebuilt when the library or history changes, and each hour (the Daily Mix moves on then)
     protected override void OnParametersSet() => Rebuild();
+    /// <summary>Whether the shelves under the top are drawn yet (3g1): not on Home's first paint, a moment after it.</summary>
+    bool below;
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         // the radio row's stations are made ahead, so they open at once and their covers fill in (owner, 13 Dec: "…")
         if (firstRender) try { AppHost.Radio?.Warm(Session, Lib, RadioSeeds()); } catch (Exception) { }
+        if (!below && shelves.Count > 0) { await Task.Delay(120); below = true; StateHasChanged(); return; }
         if (Session is null) return;
         // the hero takes its colours from that cover, once per cover
         var art = (chosenArt ?? LastPlayed?.ArtKey) is { } k ? "/art/" + Uri.EscapeDataString(CoverOverrides.Map(k)!) : null;

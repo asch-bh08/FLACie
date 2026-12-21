@@ -60,7 +60,7 @@ await sleep(2000);
 ui = dump();
 const mini = ui && ui.filter((n) => /^Song \d+$/.test(label(n))).sort((a, b) => b.cy - a.cy)[0];
 tapAt(mini.cx, mini.cy); await sleep(3000);
-const reset = () => { sh('wm size reset', { quiet: true }); sh('wm density reset', { quiet: true }); sh('settings put system font_scale 1.0', { quiet: true });
+const reset = () => { sh('cmd overlay enable com.android.internal.systemui.navbar.gestural', { quiet: true }); sh('wm size reset', { quiet: true }); sh('wm density reset', { quiet: true }); sh('settings put system font_scale 1.0', { quiet: true });
   sh('settings put system accelerometer_rotation 0', { quiet: true }); sh('settings put system user_rotation 0', { quiet: true }); sh('wm user-rotation lock 0', { quiet: true }); };
 process.on('exit', () => { try { reset(); } catch { } });
 const sizes = [
@@ -71,6 +71,9 @@ const sizes = [
   // a Galaxy S22 at its default size (1080 x 2340 at 480 dpi, about 360 x 780 dp; 3g5: Up next missing there)
   { name: 's22', size: '1080x2340', density: '480', font: '1.0', rot: 0 },
   { name: 's22-bigtext', size: '1080x2340', density: '480', font: '1.3', rot: 0 },
+  // Samsung's back / home / recent buttons along the bottom take about 48 dp from the app (owner, 21 Dec, 3k8: "…")
+  { name: 's22-3button', size: '1080x2340', density: '480', font: '1.0', rot: 0, nav3: true },
+  { name: 's22-3button-bigtext', size: '1080x2340', density: '480', font: '1.3', rot: 0, nav3: true },
   { name: 'tablet', size: '1600x2560', density: '320', font: '1.0', rot: 0 },
   { name: 'fold-open', size: '1840x2208', density: '420', font: '1.0', rot: 0 },
   { name: 'fold-open-bigtext', size: '1840x2208', density: '420', font: '1.5', rot: 0 },
@@ -80,6 +83,7 @@ const report = [];
 const only = arg('only', ''); for (const z of sizes.filter((x) => !only || only.split(',').includes(x.name))) {
   reset();
   if (z.size) sh(`wm size ${z.size}`); if (z.density) sh(`wm density ${z.density}`);
+  if (z.nav3) sh('cmd overlay enable com.android.internal.systemui.navbar.threebutton', { quiet: true });
   sh(`settings put system font_scale ${z.font}`);
   if (z.rot) { sh('settings put system accelerometer_rotation 0'); sh(`settings put system user_rotation ${z.rot}`); sh(`wm user-rotation lock ${z.rot}`, { quiet: true }); }
   await sleep(4500);

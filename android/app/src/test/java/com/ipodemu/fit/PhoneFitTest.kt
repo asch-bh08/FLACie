@@ -41,6 +41,9 @@ class PhoneFitTest {
     @Test fun big() { walk("big-412x915", "w412dp-h915dp-xxhdpi") }
     @Test fun landscape() { walk("side-780x360", "w780dp-h360dp-land-xxhdpi") }
     @Test fun s22BigText() { walk("S22-big-text", "w360dp-h780dp-xxhdpi", font = 1.3f) }
+    // Samsung's back / home / recent buttons take about 48 dp off the bottom, so the app is shorter than the screen (owner, 21 Dec, 3k8: "…")
+    @Test fun s22ThreeButton() { walk("S22-3button-360x732", "w360dp-h732dp-xxhdpi") }
+    @Test fun s22ThreeButtonBigText() { walk("S22-3button-big-text", "w360dp-h732dp-xxhdpi", font = 1.3f) }
     // and every width from 300 to 1000 dp in 50 dp steps, at a phone's height (owner, 3g7: "…")
     @Test fun everyWidth() {
         val all = LinkedHashMap<String, MutableList<Int>>()

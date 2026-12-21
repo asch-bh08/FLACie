@@ -1,42 +1,98 @@
-# Page-by-page smoke test of FLACie Web (Playwright + a mock Jellyfin), on every push and pull request.
+# FLACie's tests on GitHub's own machines, so they cost the owner's PCs nothing. Playwright + a mock Jellyfin: never a real server, no secrets.
+# Every spec on 8 machines at once: a push to ui/living-sleeve or main that touches the app, and test/<account>/full.
+# Only what the change touches: test/<account>/touched. squad/test/check.mjs pushes those branches and reads the answer.
 name: Web smoke test
 
 on:
   push:
+    branches: [main, ui/living-sleeve, "test/**"]
+    paths: ["ipodsync/**", "android/**", ".github/workflows/web-smoke.yml"]
   pull_request:
+    paths: ["ipodsync/**", "android/**", ".github/workflows/web-smoke.yml"]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# a newer push of the same branch replaces the older run
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  smoke:
+  build:
+    name: build + unit tests
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      specs: ${{ steps.pick.outputs.specs }}
+      shards: ${{ steps.pick.outputs.shards }}
+      phone: ${{ steps.pick.outputs.phone }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 9.0.x }
+      # the machines also have .NET 10, whose compiler refuses code that 9 (what FLACie ships with) accepts
+      - run: echo '{"sdk":{"version":"9.0.100","rollForward":"latestFeature"}}' > global.json
+      - id: pick
+        name: Pick the specs
+        run: |
+          git fetch -q origin ui/living-sleeve; BASE=$(git merge-base HEAD origin/ui/living-sleeve); SPECS=""; ALL='[1,2,3,4,5,6,7,8]'
+          case "$GITHUB_REF_NAME" in
+            test/*/touched)
+              SPECS=$(node ipodsync/tools/fit/affected-specs.mjs "$BASE"); N=$(echo $SPECS | wc -w)
+              if [ "$N" = 0 ]; then ALL='[]'; elif [ "$N" -le 12 ]; then ALL='[1]'; elif [ "$N" -le 40 ]; then ALL='[1,2,3]'; fi
+              git diff --name-only "$BASE" HEAD | grep -q '^android/' && P=yes || P=no ;;
+            *) P=yes ;;
+          esac
+          echo "specs=$SPECS" >> "$GITHUB_OUTPUT"; echo "shards=$ALL" >> "$GITHUB_OUTPUT"; echo "phone=$P" >> "$GITHUB_OUTPUT"; echo "::notice title=picked::$(echo $SPECS | wc -w) specs named, shards $ALL, phone $P"
+      - name: Unit tests
+        run: dotnet test ipodsync/tests/FLACie.Tests/FLACie.Tests.csproj --logger "console;verbosity=minimal" 2>&1 | tee /tmp/unit.txt; code=${PIPESTATUS[0]}; grep -E "^\s+Failed " /tmp/unit.txt | head -10 | sed 's/^ */::error title=unit::/' || true; grep -E "^(Passed|Failed)!" /tmp/unit.txt | sed 's/^/::notice title=unit::/' || true; exit $code
+      - name: Publish the web app
+        if: ${{ !cancelled() && steps.pick.outputs.shards != '[]' }}
+        run: dotnet publish ipodsync/src/FLACie.Server -c Release -o ipodsync/tests/web-smoke/.pub-smoke --nologo -v q
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.pick.outputs.shards != '[]' }}
+        with: { name: web-app, path: ipodsync/tests/web-smoke/.pub-smoke, include-hidden-files: true, retention-days: 1, compression-level: 1 }
+
+  smoke:
+    needs: build
+    if: ${{ !cancelled() && needs.build.outputs.shards != '' && needs.build.outputs.shards != '[]' }}
+    name: browser ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: { shard: "${{ fromJSON(needs.build.outputs.shards) }}" }
+    defaults: { run: { working-directory: ipodsync/tests/web-smoke } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 9.0.x
-      - name: Unit tests (notifications, music played)
-        run: dotnet test ipodsync/tests/FLACie.Tests/FLACie.Tests.csproj
+        with: { dotnet-version: 9.0.x }
       - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: ipodsync/tests/web-smoke/package-lock.json
-      - name: Install test tooling
-        working-directory: ipodsync/tests/web-smoke
-        run: |
-          npm ci
-          npx playwright install --with-deps chromium
-      - name: Run the smoke test
-        working-directory: ipodsync/tests/web-smoke
-        run: npx playwright test
-      - name: Keep the report when it fails
+        with: { node-version: 22, cache: npm, cache-dependency-path: ipodsync/tests/web-smoke/package-lock.json }
+      - uses: actions/download-artifact@v4
+        with: { name: web-app, path: ipodsync/tests/web-smoke/.pub-smoke }
+      - run: npm ci && npx playwright install --with-deps chromium
+      - name: Browser tests
+        env: { SMOKE_PREBUILT: "1", SPECS: "${{ needs.build.outputs.specs }}", SHARD: "${{ matrix.shard }}/${{ strategy.job-total }}" }
+        run: npx playwright test $SPECS --shard=$SHARD --retries=1
+      - uses: actions/upload-artifact@v4
         if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: smoke-report
-          path: ipodsync/tests/web-smoke/test-results
-          retention-days: 7
+        with: { name: "failures-${{ matrix.shard }}", path: ipodsync/tests/web-smoke/test-results, retention-days: 3 }
+
+  phone:
+    needs: build
+    if: ${{ !cancelled() && needs.build.outputs.phone == 'yes' }}
+    name: phone unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults: { run: { working-directory: android } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Phone unit tests
+        run: chmod +x gradlew; ./gradlew :app:testDebugUnitTest 2>&1 | tee /tmp/phone.txt | tail -60; code=${PIPESTATUS[0]}; grep -E "FAILED$|^e: |What went wrong" /tmp/phone.txt | head -10 | sed 's/^/::error title=phone::/' || true; exit $code

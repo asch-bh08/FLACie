@@ -29,7 +29,8 @@ export default defineConfig({
     },
     {
       // the published app, as it ships in the Docker image (static files are only served from a publish)
-      command: 'dotnet publish ../../src/FLACie.Server -c Release -o .pub-smoke --nologo -v q && cd .pub-smoke && dotnet FLACie.Server.dll',
+      // SMOKE_PREBUILT: .pub-smoke is already this code (GitHub builds it once for all its machines; check.mjs keeps it by the code's hash)
+      command: (process.env.SMOKE_PREBUILT ? '' : 'dotnet publish ../../src/FLACie.Server -c Release -o .pub-smoke --nologo -v q && ') + 'cd .pub-smoke && dotnet FLACie.Server.dll',
       env: {
         ASPNETCORE_URLS: `http://127.0.0.1:${WEB}`,
         ASPNETCORE_ENVIRONMENT: 'Production',

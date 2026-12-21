@@ -40,7 +40,8 @@ async function newPlaylist(page: Page, name: string) {
 }
 
 // Share joined the row before More (owner, 18 Dec, 2e4: "…")
-const WORDS =['Play', 'Shuffle', 'Radio', 'Share', 'More'];
+// Radio moved into More with what it does (owner, 21 Dec, 3m2: "…")
+const WORDS =['Play', 'Shuffle', 'Share', 'More'];
 
 for (const [w, h] of [[390, 844], [320, 700], [1440, 900]] as const) {
   test(`every page has the same one row and a small More card (${w}x${h})`, async ({ page }) => {
@@ -57,7 +58,7 @@ for (const [w, h] of [[390, 844], [320, 700], [1440, 900]] as const) {
       const row = page.getByRole('group', { name: 'Page buttons' });
       await expect(row, name).toBeVisible({ timeout: 20_000 });
       // the same five, in the same order, each with its word; Liked songs has no Radio or Share (owner, 21 Dec, 3l5: the mockup)
-      const words = name === 'favourites' ? WORDS.filter((x) => x !== 'Radio' && x !== 'Share') : WORDS;
+      const words = name === 'favourites' ? WORDS.filter((x) => x !== 'Share') : WORDS;
       const buttons = row.locator(':scope > button, :scope > .pb-more > button');
       await expect(buttons, name).toHaveCount(words.length);
       for (let i = 0; i < words.length; i++) {

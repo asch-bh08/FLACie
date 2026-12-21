@@ -61,3 +61,18 @@ test('Liked songs has Play, Shuffle and More, no Radio or Share', async ({ page 
   await expect(pb.getByRole('button', { name: 'Radio' })).toHaveCount(0);
   await expect(pb.getByRole('button', { name: 'Share' })).toHaveCount(0);
 });
+
+test('an album\'s Radio is in More, saying what it does', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  await page.goto('/artist/Hires%20Lab');
+  await page.getByRole('link', { name: /Lab Album/ }).first().click();
+  const pb = page.locator('.page-buttons');
+  await expect(pb.getByRole('button', { name: 'Radio' })).toHaveCount(0);
+  await page.locator('.pb-more > button').click();
+  const item = page.locator('.pb-menu').getByRole('menuitem', { name: /Start a radio/ });
+  await expect(item).toContainText('Plays songs like these from your library');
+  await item.click();
+  await expect(page.locator('.toast, [role="status"]').filter({ hasText: /radio/i }).first()).toBeVisible({ timeout: 15_000 });
+});

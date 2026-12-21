@@ -129,6 +129,13 @@ h1{font:400 40px/1.05 'Instrument Serif',serif;margin:0}
 @keyframes pop{from{opacity:0;scale:.92}to{opacity:1;scale:1}}
 .web .np{animation:fade .3s}.web .np .cov{width:300px;height:300px}
 .web .wide{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
+.toast{position:absolute;left:50%;bottom:150px;translate:-50% 12px;z-index:70;background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 16px;font-size:14px;font-weight:600;opacity:0;transition:opacity .2s,translate .2s;pointer-events:none;white-space:normal;max-width:330px;text-align:center}
+.toast.show{opacity:1;translate:-50% 0}
+.set button small{margin-left:auto;color:var(--dim);font-size:13.5px}.set button .chev{color:var(--dim)}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;padding:10px 18px 14px 54px;font-size:14px;border-bottom:1px solid rgba(255,255,255,.06)}.facts dt{color:var(--dim)}.facts dd{margin:0}
+.sw{margin-left:auto;width:46px;height:28px;border-radius:14px;background:var(--s3);position:relative;flex:none}.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--dim);transition:left .2s}
+.sw.on{background:var(--tone)}.sw.on::after{left:21px;background:var(--on)}
+.sq.on{background:var(--tone);color:var(--on)}
 @media(prefers-reduced-motion:reduce){.push,.back,.fade,.sheet,.shade,.np,.finger.tap,.ripple{animation:none!important}.finger{transition:none}}
 </style>
 </head>
@@ -141,13 +148,14 @@ h1{font:400 40px/1.05 'Instrument Serif',serif;margin:0}
     <div id="over"></div>
     <div class="finger" id="fg"><svg viewBox="0 0 68 68" aria-hidden="true"><circle cx="34" cy="34" r="30"/></svg></div>
     <div class="say" id="say"></div>
+    <div class="toast" id="toast" role="status"></div>
   </div>
   <div class="side">
-    <h1>Every page, phone and web</h1>
-    <p>Built from the app's own colours, fonts and icons. Press Play to watch it walk through every page, or tap around yourself. Switch to Web to see the same pages in the browser app. A held or ⋯ song stays named and lit at the top of its menu.</p>
+    <h1>Every page, phone and web, as built</h1>
+    <p>The pages as they are now in the app (21 Dec). Tap anything: every button does its job (play, like, menus, Song info, radio, moving the music between devices, settings). Or press the walk-through to watch. Switch to Web to see the same pages in the browser app. A held or ⋯ song stays named and lit at the top of its menu.</p>
     <div class="mode"><button class="on" id="mPhone">Phone</button><button id="mWeb">Web</button></div>
     <div class="keys"><span><i class="dot"></i>Tap</span><span><i class="ring"></i>Hold (fills, then opens)</span></div>
-    <div class="ctl"><button class="btn main" id="go">Play the demo</button><button class="btn" id="rs">Start again</button></div>
+    <div class="ctl"><button class="btn main" id="go">Watch the walk-through</button><button class="btn" id="rs">Start again</button></div>
     <ol class="steps" id="steps"></ol>
     <p style="font-size:13.5px">Liked songs is the playlist page without the playlist parts: no DJ, Radio or Share. The background stays the app's normal dark; only buttons and the playing song take the cover's colour. Now Playing is as it is today.</p>
   </div>
@@ -165,6 +173,11 @@ const AL=[['Let the Dream Come True','DJ BoBo','3:59',1],['Love Is All Around','
 const MIX=[['Your late nights','M83, Kavinsky, Tove Lo'],['Drum & bass lift','DJ Fresh, Sub Focus'],['Slow Sunday','Masego, FKJ, Tom Misch'],['Back in 2014','Tove Lo, MGMT']];
 const $=(i)=>document.getElementById(i);
 let st={scr:'home',from:'home'};
+const liked=new Set([...PL.songs,...LK.songs,...AL].filter(x=>x[3]).map(x=>x[0]));
+let cur={t:'Let the Dream Come True',by:'DJ BoBo',art:A[0],len:'3:59'},playing=true,here=false,phonePlaying=true,kept=new Set(),only='All',infoOpen=false,secName='',sw={};
+let tt=null;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),1800)}
+function mini(){$('mini').innerHTML=`<button class="tx" data-go="np" style="display:flex;gap:10px;align-items:center;flex:1"><div class="art" style="background:${cur.art}"></div><div><b>${cur.t}</b><small>${cur.by}</small></div></button><button class="pp" data-go="pp" aria-label="${playing?'Pause':'Play'}">${ic(playing?'pause':'play')}</button>`}
+function playSong(t,by,art,len){cur={t,by,art,len:len||'3:30'};playing=true;mini()}
 const V={
  home:()=>`<div class="top" style="padding-left:16px"><div class="ttl">Good evening</div></div>
   <div class="sec">Quick picks<button class="link" data-go="seeall">See all</button></div>
@@ -178,10 +191,11 @@ const V={
   <div class="grid2" style="margin-top:10px">${MIX.map((m,i)=>`<button class="card" data-go="playlist"><div class="art" style="background:${A[(i+2)%7]}"></div><b>${m[0]}</b><small>${m[1]}</small></button>`).join('')}</div>`,
  playlist:()=>list(PL), liked:()=>list(LK),
  search:()=>`<div class="top" style="padding-left:16px"><div class="ttl">Search</div></div><div class="srch">${ic('search')}<span style="color:var(--ink)">bobo</span></div>
-  <div class="chips"><button class="on">All</button><button>Songs</button><button>Albums</button><button>Artists</button><button>Playlists</button></div>
-  <button class="li" data-go="artist"><div class="art" style="background:${A[1]};border-radius:50%"></div><div><b>DJ BoBo</b><small>Artist · 41 songs</small></div></button>
-  <div class="rows" style="flex:none">${PL.songs.slice(0,2).map((s,i)=>row(s,i,false)).join('')}</div>
-  <button class="li" data-go="album"><div class="art" style="background:${A[1]}"></div><div><b>25 Years – Greatest Hits</b><small>Album · DJ BoBo · 2017</small></div></button>`,
+  <div class="chips">${['All','Songs','Artists','Albums','Playlists'].map(c=>`<button class="${only===c?'on':''}" data-go="only" data-k="${c}">${c}</button>`).join('')}</div>
+  ${only==='Playlists'?`<button class="li" data-go="playlist"><div class="art" style="background:${A[0]}"></div><div><b>80s – 90s rally</b><small>Playlist · 99 songs · has 2 DJ BoBo songs</small></div></button>`:''}
+  ${only==='All'||only==='Artists'?`<button class="li" data-go="artist"><div class="art" style="background:${A[1]};border-radius:50%"></div><div><b>DJ BoBo</b><small>Artist · 41 songs</small></div></button>`:''}
+  ${only==='All'||only==='Songs'?`<div class="rows" style="flex:none">${(only==='Songs'?AL:PL.songs.slice(0,2)).map((s,i)=>row(s,i,false)).join('')}</div>`:''}
+  ${only==='All'||only==='Albums'?`<button class="li" data-go="album"><div class="art" style="background:${A[1]}"></div><div><b>25 Years – Greatest Hits</b><small>Album · DJ BoBo · 2017</small></div></button>`:''}`,
  artist:()=>`<div class="top"><button class="sq" data-go="back" aria-label="Back">${ic('chevron-left')}</button><div style="flex:1;font-weight:600">Artist</div></div>
   <div class="hero"><div class="art" style="background:${A[1]};border-radius:50%"></div><div class="meta"><div class="ttl">DJ BoBo</div><small>41 songs · 3 albums</small></div></div>
   <div class="acts"><button class="sq" aria-label="Shuffle">${ic('shuffle')}</button><button class="sq" aria-label="Radio">${ic('wave')}</button><button class="play" data-go="np">${ic('play')}Play</button></div>
@@ -191,39 +205,85 @@ const V={
   <div class="hero"><div class="art" style="background:${A[1]}"></div><div class="meta"><div class="ttl">25 Years – Greatest Hits</div><small>DJ BoBo · 2017<br>24 songs · 1 h 38 min</small></div></div>
   <div class="acts"><button class="sq" aria-label="Shuffle">${ic('shuffle')}</button><button class="sq" aria-label="Keep offline">${ic('download')}</button><button class="play" data-go="np">${ic('play')}Play</button></div>
   <div class="rows">${AL.map((s,i)=>row(s,i,true)).join('')}</div>`,
- devices:()=>`<div class="top" style="padding-left:16px"><div class="ttl">Devices</div></div>
-  <div class="dev"><div class="h">${ic('devices')}<b style="flex:1">Galaxy Z Fold7</b><span class="pill live">Playing</span></div>
-   <div class="now"><div class="art" style="background:${A[0]}"></div><div style="flex:1"><b style="display:block">Let the Dream Come True</b><small style="color:var(--dim)">DJ BoBo · 1:12 of 3:59</small></div></div>
-   <div class="acts2"><button class="p" data-go="np">Play here</button><button>Pause there</button></div></div>
-  <div class="dev"><div class="h">${ic('devices')}<b style="flex:1">This browser</b><span class="pill">Ready</span></div><small style="color:var(--dim)">Nothing playing here. Play here takes the song over at the same second and pauses the phone.</small></div>`,
+ devices:()=>{const ph=`<div class="dev"><div class="h">${ic('devices')}<b style="flex:1">Galaxy Z Fold7</b><span class="pill${phonePlaying?' live':''}">${phonePlaying?'Playing':here?'Paused':'Ready'}</span></div>
+   ${phonePlaying||!here?`<div class="now"><div class="art" style="background:${cur.art}"></div><div style="flex:1"><b style="display:block">${cur.t}</b><small style="color:var(--dim)">${cur.by} · 1:12 of ${cur.len}</small></div></div>
+   <div class="acts2"><button class="p" data-go="playhere">Play here</button><button data-go="pausethere">${phonePlaying?'Pause there':'Play there'}</button></div>`:'<small style="color:var(--dim)">Paused when this browser took the song over.</small>'}</div>`;
+  const me=`<div class="dev"><div class="h">${ic('devices')}<b style="flex:1">This ${document.body.classList.contains('web')?'browser':'phone'}</b><span class="pill${here&&playing?' live':''}">${here?(playing?'Playing':'Paused'):'Ready'}</span></div>
+   ${here?`<div class="now"><div class="art" style="background:${cur.art}"></div><div style="flex:1"><b style="display:block">${cur.t}</b><small style="color:var(--dim)">${cur.by} · 1:12 of ${cur.len}</small></div></div><div class="acts2"><button data-go="sendback">Send to Galaxy Z Fold7</button></div>`
+   :'<small style="color:var(--dim)">Nothing playing here. Play here takes the song over at the same second and pauses it there.</small>'}</div>`;
+  return `<div class="top" style="padding-left:16px"><div class="ttl">Devices</div></div>${here?me+ph:ph+me}`},
  settings:()=>`<div class="top" style="padding-left:16px"><div class="ttl">Settings</div></div>
-  <div class="set">${[['headphones','DJ','On'],['download','Offline music','214 songs'],['eq','Sound','EQ off'],['wave','Lyrics','Timed'],['devices','Devices and Jams',''],['shield','Account','']].map(x=>`<button>${ic(x[0])}${x[1]}<small>${x[2]}</small></button>`).join('')}</div>`};
-function row(s,i,num){return `<div class="row${i==0?' now':''}" data-hold="menu" data-i="${i}"><div class="art" style="background:${A[i%7]}"></div><div class="tx"><b>${s[0]}</b><small><em>FLAC</em>${s[1]} · ${s[2]}</small></div><button class="ib${s[3]?' on':''}" aria-label="Like">${ic(s[3]?'heart-fill':'heart')}</button><button class="ib" data-go="menu" aria-label="More for ${s[0]}">${ic('more')}</button></div>`}
+  <div class="set">${[['play','Playback',sw.fade?'Fade 4 s':'No fade'],['headphones','DJ',sw.dj===false?'Off':'On'],['image','Appearance','Dark'],['songs','Library','24,816 songs'],['mic','Alexa',''],['shield','Account',''],['info','About','']].map(x=>`<button data-go="setsec" data-s="${x[1]}">${ic(x[0])}${x[1]}<small>${x[2]}</small><span class="chev">${ic('chevron-right')}</span></button>`).join('')}</div>`,
+ setsec:()=>`<div class="top"><button class="sq" data-go="back" aria-label="Back">${ic('chevron-left')}</button><div class="ttl" style="font-size:30px">${secName}</div></div>
+  <div class="set">${(SEC[secName]||[['Nothing to set here in the demo','']]).map(x=>x[1]?`<button data-go="sw" data-k="${x[1]}">${x[0]}<span class="sw${sw[x[1]]?' on':''}"></span></button>`:`<button>${x[0]}</button>`).join('')}</div>
+  <p style="margin:12px 20px;color:var(--dim);font-size:14px">Each section below the list keeps every setting it had; the list only says what each is set to and takes you there.</p>`};
+const SEC={Playback:[['Autoplay when the queue ends','auto'],['Fade between songs','fade']],DJ:[['The DJ talks between songs','dj']],Appearance:[['Cover colours on buttons','tone']],Library:[['Fetch songs you don\'t have','fetch']],Alexa:[['Alexa can play from FLACie','alexa']],Account:[['Sign out','']],About:[['FLACie 1.0 b149.106','']]};
+function row(s,i,num){const lk=liked.has(s[0]);return `<div class="row${cur.t===s[0]?' now':''}" data-hold="menu" data-i="${i}"><div class="art" style="background:${A[i%7]}"></div><div class="tx" data-go="play" data-t="${s[0]}" data-by="${s[1]}" data-len="${s[2]}"><b>${s[0]}</b><small><em>FLAC${kept.has(s[0])||kept.has(st.scr==='liked'?'Liked songs':st.scr==='album'?'25 Years – Greatest Hits':'80s – 90s rally')?' ✓':''}</em>${s[1]} · ${s[2]}</small></div><button class="ib${lk?' on':''}" data-go="like" data-t="${s[0]}" aria-label="${lk?'Remove from liked songs':'Add to liked songs'}">${ic(lk?'heart-fill':'heart')}</button><button class="ib" data-go="menu" aria-label="More for ${s[0]}">${ic('more')}</button></div>`}
 function list(p){return `<div class="top"><button class="sq" data-go="back" aria-label="Back">${ic('chevron-left')}</button><div style="flex:1;font-weight:600">${p.kind}</div><button class="sq" data-go="listmenu" aria-label="More">${ic('more')}</button></div>
- <div class="hero"><div class="art" style="background:${p.art}">${p.heart?ic('heart-fill').replace('class="i"','class="i" style="width:60px;height:60px"'):''}</div><div class="meta"><div class="ttl">${p.title}</div><small>${p.stats}</small>${p.dj?`<button class="chip">${ic('headphones')}DJ: Auto</button>`:''}</div></div>
- <div class="acts">${p.btns.map(b=>`<button class="sq" aria-label="${b[1]}">${ic(b[0])}</button>`).join('')}<button class="play" data-go="np">${ic('play')}Play</button></div>
+ <div class="hero"><div class="art" style="background:${p.art}">${p.heart?ic('heart-fill').replace('class="i"','class="i" style="width:60px;height:60px"'):''}</div><div class="meta"><div class="ttl">${p.title}</div><small>${p.stats}</small>${p.dj?`<button class="chip" data-go="dj">${ic('headphones')}DJ: ${sw.djl===false?'Off':'Auto'}</button>`:''}</div></div>
+ <div class="acts">${p.btns.map(b=>`<button class="sq${b[1]==='Keep offline'&&kept.has(p.title)?' on':''}" data-go="act" data-k="${b[1]}" data-l="${p.title}" aria-label="${b[1]}">${ic(b[1]==='Keep offline'&&kept.has(p.title)?'check':b[0])}</button>`).join('')}<button class="play" data-go="playall" data-l="${p.title}">${ic('play')}Play</button></div>
  <div class="rows">${p.songs.map((s,i)=>row(s,i,false)).join('')}</div>`}
 const TABS=[['home','Home','home'],['search','Search','search'],['playlists','Library','library'],['devices','Devices','devices'],['settings','Settings','settings']];
-const TABOF={home:'home',seeall:'home',search:'search',artist:'search',album:'search',library:'library',liked:'library',devices:'devices',settings:'settings'};
+const TABOF={setsec:'settings',home:'home',seeall:'home',search:'search',artist:'search',album:'search',library:'library',liked:'library',devices:'devices',settings:'settings'};
 function draw(anim){const s=$('scr');s.className='scr '+(anim||'');s.innerHTML=V[st.scr]();void s.offsetWidth;
  const tab=TABOF[st.scr]||(['home','seeall'].includes(st.from)?'home':'library');
  $('tabs').innerHTML=TABS.map(t=>`<button class="${t[2]===tab?'on':''}" ${t[2]?`data-go="${t[2]}"`:''}>${ic(t[0])}${t[1]}</button>`).join('');}
-$('mini').innerHTML=`<button class="tx" data-go="np" style="display:flex;gap:10px;align-items:center;flex:1"><div class="art" style="background:${A[0]}"></div><div><b>Let the Dream Come True</b><small>DJ BoBo</small></div></button><button class="pp" aria-label="Play">${ic('play')}</button>`;
-let song='9 PM (Till I Come)',songBy='ATB',songArt=A[2];
-function menu(){const p=st.scr==='liked'?LK:PL;$('over').innerHTML=`<div class="shade" data-go="close"></div><div class="sheet"><div class="grab"></div>
+mini();
+let song='9 PM (Till I Come)',songBy='ATB',songArt=A[2],songLen='3:13';
+const web=()=>document.body.classList.contains('web');
+function menu(){const lk=liked.has(song);$('over').innerHTML=`<div class="shade" data-go="close"></div><div class="sheet"><div class="grab"></div>
  <div class="held"><div class="art" style="background:${songArt}"></div><div><div class="lbl">This menu is for</div><b>${song}</b><small>${songBy}</small></div></div>
- <div class="tiles">${[['queue','Play next'],['plus','Add to end'],['heart','Like'],['download','Offline']].map(t=>`<button data-go="close">${ic(t[0])}${t[1]}</button>`).join('')}</div>
- <div class="menu">${[['playlists','Add to a playlist'],['artists','Go to artist'],['albums','Go to album'],['wave','Start a radio from this'],['info','Song info']].map(m=>`<button data-go="close">${ic(m[0])}${m[1]}</button>`).join('')}</div></div>`}
-function listmenu(){const t=st.scr==='album'?'25 Years – Greatest Hits':(st.scr==='liked'?'Liked songs':'80s – 90s rally');$('over').innerHTML=`<div class="shade" data-go="close"></div><div class="sheet"><div class="grab"></div>
- <div class="held"><div class="art" style="background:${st.scr==='album'?A[1]:A[0]}"></div><div><div class="lbl">This menu is for the whole ${st.scr==='album'?'album':'list'}</div><b>${t}</b><small>Every song on it</small></div></div>
- <div class="menu">${[['queue','Play all next'],['plus','Add all to the end'],['download','Keep all offline'],['share','Share'],['pencil','Edit or rename']].map(m=>`<button data-go="close">${ic(m[0])}${m[1]}</button>`).join('')}</div></div>`}
-function np(){$('over').innerHTML=`<div class="np"><button class="sq" style="align-self:flex-start" data-go="close" aria-label="Close Now Playing">${ic('chevron-down')}</button><div class="cov" style="background:${A[0]}"></div><div class="ttl">Let the Dream Come True</div><small style="color:var(--dim)">DJ BoBo</small><div class="bar"><i></i></div><div class="tr"><div class="sk">${ic('prev')}</div><div class="bp">${ic('pause')}</div><div class="sk">${ic('next')}</div></div><div class="note">Now Playing as it is today: not part of this change</div></div>`}
-function go(k,el){
- if(k==='menu'){const r=el&&el.closest('.row');if(r){song=r.querySelector('b').textContent;songBy=r.querySelector('small').textContent.replace('FLAC','').split(' · ')[0];songArt=r.querySelector('.art').style.background}return menu()}
+ <div class="tiles"><button data-go="m" data-k="next">${ic('next')}Play next</button><button data-go="m" data-k="queue">${ic('queue')}Add to queue</button><button class="${lk?'on':''}" data-go="m" data-k="like">${ic(lk?'heart-fill':'heart')}Like</button><button data-go="m" data-k="pl">${ic('plus')}Add to playlist</button></div>
+ <div class="menu"><button data-go="m" data-k="artist">${ic('artists')}Go to artist</button><button data-go="m" data-k="album">${ic('albums')}Go to album</button><button data-go="m" data-k="radio">${ic('radio')}Start a radio from this</button><button data-go="m" data-k="info">${ic('info')}Song info</button>${infoOpen?`<dl class="facts"><dt>Album</dt><dd>25 Years – Greatest Hits (2017)</dd><dt>Length</dt><dd>${songLen}</dd><dt>Format</dt><dd>FLAC</dd><dt>Size</dt><dd>28.4 MB</dd><dt>Genre</dt><dd>Eurodance</dd></dl>`:''}<button data-go="m" data-k="share">${ic('share')}Share</button>${web()?`<button data-go="m" data-k="file">${ic('download')}Save the file</button>`:`<button data-go="m" data-k="off">${ic('download')}${kept.has(song)?'Remove from offline':'Save offline'}</button>`}</div></div>`}
+function plpick(){$('over').innerHTML=`<div class="shade" data-go="close"></div><div class="sheet"><div class="grab"></div><div class="held"><div class="art" style="background:${songArt}"></div><div><div class="lbl">Add to a playlist</div><b>${song}</b><small>${songBy}</small></div></div>
+ <div class="menu">${['80s – 90s rally','Late night drive','Gym','Sunday morning'].map(n=>`<button data-go="addto" data-k="${n}">${ic('playlists')}${n}</button>`).join('')}</div></div>`}
+function listmenu(){const kind=st.scr==='album'?'album':st.scr==='liked'?'list':'playlist',t=st.scr==='album'?'25 Years – Greatest Hits':(st.scr==='liked'?'Liked songs':'80s – 90s rally'),n=st.scr==='album'?AL.length:st.scr==='liked'?612:99;$('over').innerHTML=`<div class="shade" data-go="close"></div><div class="sheet"><div class="grab"></div>
+ <div class="held"><div class="art" style="background:${st.scr==='album'?A[1]:st.scr==='liked'?'var(--tone)':A[0]}"></div><div><div class="lbl">This menu is for the whole ${kind}</div><b>${t}</b><small>Every song on it · ${n} songs</small></div></div>
+ <div class="menu"><button data-go="lm" data-k="next" data-l="${t}">${ic('queue')}Play next</button><button data-go="lm" data-k="queue" data-l="${t}">${ic('plus')}Add to queue</button><button data-go="lm" data-k="pl" data-l="${t}">${ic('playlists')}Add to a playlist</button>${web()?`<button data-go="lm" data-k="zip" data-l="${t}">${ic('download')}Save ${kind==='album'?'album':'these songs'}</button>`:`<button data-go="lm" data-k="off" data-l="${t}">${ic('download')}${kept.has(t)?'Kept offline ✓':'Save offline'}</button>`}${kind!=='list'?`<button data-go="lm" data-k="artist" data-l="${t}">${ic('artists')}Go to DJ BoBo</button>`:''}</div></div>`}
+function np(){$('over').innerHTML=`<div class="np"><button class="sq" style="align-self:flex-start" data-go="close" aria-label="Close Now Playing">${ic('chevron-down')}</button><div class="cov" style="background:${cur.art}"></div><div class="ttl">${cur.t}</div><small style="color:var(--dim)">${cur.by}</small><div class="bar"><i></i></div><div class="tr"><button class="sk" data-go="skip" data-k="-1" aria-label="Previous">${ic('prev')}</button><button class="bp" data-go="pp" aria-label="${playing?'Pause':'Play'}">${ic(playing?'pause':'play')}</button><button class="sk" data-go="skip" data-k="1" aria-label="Next">${ic('next')}</button></div><div class="note">Now Playing as it is today: not part of this change</div></div>`}
+const ALLS=[...PL.songs,...LK.songs,...AL];
+function redraw(){const y=$('scr').scrollTop;draw('');$('scr').scrollTop=y}
+function go(k,el){const d=(el&&el.dataset)||{};
+ if(k==='menu'){const r=el&&el.closest('.row');if(r){const tx=r.querySelector('.tx');song=tx.dataset.t;songBy=tx.dataset.by;songLen=tx.dataset.len;songArt=r.querySelector('.art').style.background}infoOpen=false;return menu()}
  if(k==='listmenu')return listmenu();
  if(k==='np')return np();
  if(k==='close'){$('over').innerHTML='';return}
- if(k==='back'){st.scr=st.scr==='seeall'?'home':(st.from||'home');draw('back');return}
+ if(k==='play'){const r=el.closest('.row');playSong(d.t,d.by,r.querySelector('.art').style.background,d.len);redraw();toast('Playing “'+d.t+'”');return}
+ if(k==='playall'){const p=d.l==='Liked songs'?LK:d.l==='25 Years – Greatest Hits'?{songs:AL}:PL;const f=p.songs[0];playSong(f[0],f[1],A[0],f[2]);redraw();return np()}
+ if(k==='pp'){playing=!playing;mini();if($('over').querySelector('.np'))np();if(st.scr==='devices')redraw();return}
+ if(k==='skip'){const ix=ALLS.findIndex(x=>x[0]===cur.t),n=ALLS[(ix+(+d.k)+ALLS.length)%ALLS.length];playSong(n[0],n[1],A[(ix+3)%7],n[2]);np();return}
+ if(k==='like'){const t=d.t;liked.has(t)?liked.delete(t):liked.add(t);toast(liked.has(t)?'Added “'+t+'” to liked songs':'Removed “'+t+'” from liked songs');redraw();return}
+ if(k==='m'){const t=song;switch(d.k){
+   case 'next':toast('“'+t+'” plays next');break; case 'queue':toast('Added “'+t+'” to the queue');break;
+   case 'like':liked.has(t)?liked.delete(t):liked.add(t);toast(liked.has(t)?'Added to liked songs':'Removed from liked songs');redraw();return menu();
+   case 'pl':return plpick();
+   case 'artist':$('over').innerHTML='';st.from=st.scr;st.scr='artist';draw('push');return;
+   case 'album':$('over').innerHTML='';st.from=st.scr;st.scr='album';draw('push');return;
+   case 'radio':playSong(t,songBy,songArt,songLen);toast('Radio from “'+t+'”: songs like it, from your library');redraw();return np();
+   case 'info':infoOpen=!infoOpen;return menu();
+   case 'share':toast('Link to “'+t+'” copied');break; case 'file':toast('Saving “'+t+'.flac” to this computer');break;
+   case 'off':kept.has(t)?kept.delete(t):kept.add(t);toast(kept.has(t)?'Saving “'+t+'” on this phone':'Removed from offline');redraw();break}
+   $('over').innerHTML='';return}
+ if(k==='addto'){toast('Added “'+song+'” to '+d.k);$('over').innerHTML='';return}
+ if(k==='lm'){switch(d.k){case 'next':toast('Every song on '+d.l+' plays next');break;case 'queue':toast('Added '+d.l+' to the queue');break;
+   case 'pl':song=d.l;songBy='Every song on it';return plpick();
+   case 'zip':toast('Saving '+d.l+' to this computer as one zip');break;
+   case 'off':kept.add(d.l);toast('Keeping '+d.l+' on this phone');redraw();break;
+   case 'artist':$('over').innerHTML='';st.from=st.scr;st.scr='artist';draw('push');return}
+   $('over').innerHTML='';return}
+ if(k==='act'){switch(d.k){case 'Shuffle':{const p=d.l==='Liked songs'?LK:d.l==='25 Years – Greatest Hits'?{songs:AL}:PL,f=p.songs[Math.floor(Math.random()*p.songs.length)];playSong(f[0],f[1],A[2],f[2]);toast('Shuffling '+d.l);redraw();return}
+   case 'Radio':toast('Radio from '+d.l+': songs like these');return;
+   case 'Share':toast('Link to '+d.l+' copied');return;
+   case 'Keep offline':kept.has(d.l)?kept.delete(d.l):kept.add(d.l);toast(kept.has(d.l)?'Keeping '+d.l+' on this phone':'No longer kept offline');redraw();return}
+   return}
+ if(k==='dj'){sw.djl=sw.djl===false?true:false;toast(sw.djl===false?'DJ off for this playlist':'DJ on: Auto');redraw();return}
+ if(k==='only'){only=d.k;redraw();return}
+ if(k==='playhere'){here=true;phonePlaying=false;playing=true;mini();toast('Playing here from 1:12; paused on Galaxy Z Fold7');redraw();return}
+ if(k==='pausethere'){phonePlaying=!phonePlaying;toast(phonePlaying?'Playing on Galaxy Z Fold7':'Paused on Galaxy Z Fold7');redraw();return}
+ if(k==='sendback'){here=false;phonePlaying=true;playing=false;mini();toast('Sent to Galaxy Z Fold7, from the same second');redraw();return}
+ if(k==='setsec'){secName=d.s;st.from='settings';st.scr='setsec';draw('push');return}
+ if(k==='sw'){sw[d.k]=!sw[d.k];redraw();return}
+ if(k==='back'){st.scr=st.scr==='seeall'?'home':(st.from||'home');if(st.scr===st.from&&!['home','library','search','devices','settings'].includes(st.scr))st.scr='home';draw('back');return}
  $('over').innerHTML='';
  if(['home','library','search','devices','settings'].includes(k)){st.scr=k;st.from=k;draw('fade');return}
  st.from=st.scr==='liked'?'library':st.scr;st.scr=k;draw('push')}

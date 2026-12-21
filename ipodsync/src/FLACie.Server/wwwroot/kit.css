@@ -377,3 +377,7 @@ h2.section, .dv-h { font-size: var(--k-type-section); }
 .pb-menu .pb-for em { font-style: normal; font-size: 12px; color: var(--accent); letter-spacing: .02em; }
 .pb-menu .pb-for b { font-weight: 600; overflow-wrap: anywhere; }
 .pb-menu .pb-for small { color: var(--dim); font-size: 13px; }
+
+/* the DJ button lifts above the "Listening on" strip while it shows, so it never sits on the strip's Play here (owner, 21 Dec, 3m5) */
+body:has(.remote-now:not(.solo)) .djh { bottom: calc(var(--bar) + var(--tabs) + env(safe-area-inset-bottom, 0px) + 84px); }
+body:has(.remote-now.solo) .djh { bottom: calc(var(--tabs) + env(safe-area-inset-bottom, 0px) + 84px); }

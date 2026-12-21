@@ -252,6 +252,10 @@ public sealed class Connect : IDisposable
         };
     }
 
+    /// <summary>Whether what a session plays is a song (Jellyfin's Audio), not a film, an episode or a video.</summary>
+    public static bool IsMusic(JsonNode? item) => item is not null &&
+        (string.Equals(item["MediaType"]?.GetValue<string>(), "Audio", StringComparison.OrdinalIgnoreCase) || string.Equals(item["Type"]?.GetValue<string>(), "Audio", StringComparison.OrdinalIgnoreCase));
+
     // ---- the user's sessions ----
 
     DateTime lastSessionsAt = DateTime.MinValue;
@@ -272,7 +276,8 @@ public sealed class Connect : IDisposable
             // only this account's own devices: an administrator's token is shown everyone's sessions, and other people's playing must not look like
             // this account's (who is playing what, for everyone, is on the dashboard)
             if (!string.Equals(o["UserId"]?.GetValue<string>(), Account.UserId, StringComparison.OrdinalIgnoreCase)) continue;
-            var np = o["NowPlayingItem"]; var ps = o["PlayState"];
+            // only music counts as playing there: a film in Jellyfin's own player showed as "Listening on Chrome" (owner, 21 Dec, 3m5)
+            var np = IsMusic(o["NowPlayingItem"]) ? o["NowPlayingItem"] : null; var ps = o["PlayState"];
             var q = (o["NowPlayingQueue"] as JsonArray)?.Select(x => x?["Id"]?.GetValue<string>() ?? "").ToList() ?? [];
             list.Add(new ConnectSession(
                 o["Id"]?.GetValue<string>() ?? "", o["DeviceName"]?.GetValue<string>() ?? "", o["Client"]?.GetValue<string>() ?? "", o["UserName"]?.GetValue<string>() ?? "",

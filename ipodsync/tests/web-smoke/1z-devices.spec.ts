@@ -64,6 +64,9 @@ for (const width of [1280, 390]) {
     await expect(ph).toBeVisible({ timeout: 15_000 });
     await expect(ph.locator('.dv-song b')).toHaveText('Static 6');
     for (const label of ['Play here', 'Previous', 'Pause', 'Next']) await expect(ph.getByRole('button', { name: label, exact: false }).first()).toBeVisible();
+    // nothing plays here, so the phone that is playing is shown first, its time as "1:05 of 3:30" (owner, 21 Dec, 3l5: the mockup's Devices)
+    expect((await ph.boundingBox())!.y).toBeLessThan((await cards.first().boundingBox())!.y);
+    await expect(ph.locator('.dv-time')).toContainText(' of ');
     // the tablet is not in the sessions: an offline card with where it left off
     const tab = page.locator('.dv-card.away[data-device="Galaxy Tab"]');
     await expect(tab.locator('.dv-chip.off')).toHaveText('Offline');

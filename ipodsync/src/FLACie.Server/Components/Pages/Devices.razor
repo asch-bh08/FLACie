@@ -7,7 +7,8 @@
 @* Devices, redone (owner, 25 Nov): the same page on the web and the phone. This device first, then every other device of the account as a card with
    labelled actions, then "…": each device's last day, so the person can go back to where the phone was an hour ago and carry on here. *@
 <PageTitle>Devices · FLACie</PageTitle>
-<div class="sp sp-devices dv">
+@* when nothing plays here, the device that is playing comes first, as in the mockup (3l5) *@
+<div class="sp sp-devices dv @(Player.Current is null ? "self-idle" : "")">
 <Frame Title="Your devices" />
 <div class="page-lede"><p class="dv-lede">Everything signed in to this account. Move the music between them, or go back to where any of them was today.</p></div>
 
@@ -31,16 +32,16 @@
                 <div class="dv-song">
                     <b>@c.Title</b><span>@c.Artist@(Player.Context is { Length: > 0 } ctx ? " · " + ctx : "")</span>
                     <div class="dv-bar" aria-hidden="true"><i style="width:@Pct(Player.PositionMs, (long)(Player.Duration * 1000))%"></i></div>
-                    <small class="dv-time">@DeviceLabels.Clock(Player.PositionMs) / @DeviceLabels.Clock((long)(Player.Duration * 1000))</small>
+                    <small class="dv-time">@DeviceLabels.Clock(Player.PositionMs) of @DeviceLabels.Clock((long)(Player.Duration * 1000))</small>
                 </div>
             </div>
             <p class="dv-note">@(Live is null ? "Sign in with Jellyfin to send this to another device." : "To move it, use Send to on another device's card.")</p>
         }
-        else { <p class="dv-note">Nothing playing here. Use Play here on another device, or carry on from where you were below.</p> }
+        else { <p class="dv-note">Nothing playing here. Play here on another device takes its song over at the same second and pauses it there.</p> }
     </article>
 </section>
 
-<section class="dv-sec" aria-labelledby="dv-others">
+<section class="dv-sec dv-others" aria-labelledby="dv-others">
     <h2 id="dv-others" class="dv-h k-section">Other <i>devices</i></h2>
     @if (Live is not { } live)
     {
@@ -77,7 +78,7 @@
                         <div class="dv-song">
                             <b>@s.Title</b><span>@s.Artist</span>
                             <div class="dv-bar" aria-hidden="true"><i style="width:@Pct(pos, s.DurationMs)%"></i></div>
-                            <small class="dv-time">@DeviceLabels.Clock(pos) / @DeviceLabels.Clock(s.DurationMs)</small>
+                            <small class="dv-time">@DeviceLabels.Clock(pos) of @DeviceLabels.Clock(s.DurationMs)</small>
                         </div>
                     </div>
                 }

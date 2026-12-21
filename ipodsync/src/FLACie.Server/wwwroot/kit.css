@@ -361,3 +361,8 @@ h2.section, .dv-h { font-size: var(--k-type-section); }
 .set-index b { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 .set-index small { color: var(--dim); font-size: 14px; text-align: right; overflow-wrap: anywhere; }
 .set-index a > svg:last-child { width: 18px; height: 18px; flex: none; color: var(--dim); }
+
+/* Devices: when nothing plays here, the device that is playing comes first (3l5, the mockup's Devices) */
+.dv.self-idle { display: flex; flex-direction: column; }
+.dv.self-idle > .dv-others { order: -1; }
+.dv.self-idle > .frame, .dv.self-idle > .page-lede, .dv.self-idle > header { order: -2; }

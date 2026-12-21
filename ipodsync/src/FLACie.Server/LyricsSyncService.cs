@@ -99,9 +99,50 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
         // hardly a line in time though plenty was heard: the lyrics are for another version, shown as plain words (3k3 / 3k6)
         var linesHeard = lines.Count(x => x.TimeMs >= from * 1000 && x.TimeMs <= (from + Seconds) * 1000);
         var wrong = LyricsSync.Mismatch(r, heard.Count, linesHeard);
-        if (wrong) log.LogInformation("Lyrics timing for {Artist} - {Title}: the song doesn't follow these lines; shown as plain words", t.Artist, t.Title);
+        if (wrong) log.LogInformation("Lyrics timing for {Artist} - {Title}: the song doesn't follow these lines; lining them up by ear", t.Artist, t.Title);
         Save(new(wrong ? 0 : use, r.Agreeing, r.Lines, first, DateTime.UtcNow, BaseLines: lines.Take(40).Select(x => x.TimeMs).ToList(), Wrong: wrong, Rule: 2));
         Done?.Invoke(Key(t));
+        // lyrics timed for another version: lined up line by line to the whole song (3l3), straight after, while the song is still read
+        if (wrong && t.DurationMs > 0 && t.DurationMs <= MadeLongest.TotalMilliseconds) await FitWhole(t, l, bytes);
+    }
+
+    // ---- lyrics lined up by ear, line by line (owner, 21 Dec, 3l3: "…") ----
+
+    string FitPath(Track t) => Path.Combine(dir, Key(t) + ".fit");
+
+    /// <summary>The song's lyrics lined up line by line to what Whisper heard in the whole song (<see cref="LyricsSync.Fit"/>), for a song whose
+    /// lyrics are timed for another version (<see cref="Wrong"/>); null until done, or when they could not be lined up (plain words then). A song
+    /// marked wrong before this existed is lined up on the first ask.</summary>
+    public Lyrics? Fitted(UserSession s, Track t, Lyrics l)
+    {
+        try
+        {
+            if (System.IO.File.Exists(FitPath(t)) && JsonSerializer.Deserialize<MadeFile>(System.IO.File.ReadAllText(FitPath(t))) is { } m)
+                return m.Lines.Count > 0 ? new Lyrics(m.Lines, true, l.Source) : null;
+        }
+        catch (Exception) { }
+        if (whisper is null || !Wrong(t) || t.DurationMs <= 0 || t.DurationMs > MadeLongest.TotalMilliseconds) return null;
+        var key = "fit:" + Key(t);
+        if (!queued.TryAdd(key, 0)) return null;
+        _ = Task.Run(async () =>
+        {
+            await one.WaitAsync();
+            try { if (await MediaEndpoints.ReadWhole(s, t, jf, hf, CancellationToken.None) is { } bytes) await FitWhole(t, l, bytes); }
+            catch (Exception e) { log.LogInformation("Lyrics lined up by ear for {Title}: {Kind}", t.Title, e.GetType().Name); }
+            finally { one.Release(); queued.TryRemove(key, out _); }
+        });
+        return null;
+    }
+
+    async Task FitWhole(Track t, Lyrics l, byte[] bytes)
+    {
+        var sw = Stopwatch.StartNew();
+        if (await Mp3Clip(bytes, 0, MadeLongest.TotalSeconds) is not { } mp3 || await Hear(mp3, TimeSpan.FromMinutes(10)) is not { } heard) return;   // asked again next time
+        var fit = LyricsSync.Fit(l.Lines.Where(x => x.TimeMs >= 0 && x.Text.Length > 0).ToList(), heard);
+        try { System.IO.File.WriteAllText(FitPath(t), JsonSerializer.Serialize(new MadeFile(fit ?? [], DateTime.UtcNow))); } catch (IOException) { }
+        log.LogInformation("Lyrics lined up by ear for {Artist} - {Title}: {Result}, {Words} words heard, {Ms} ms", t.Artist, t.Title,
+            fit is null ? "could not be lined up (plain words)" : $"{fit.Count} lines", heard.Count, sw.ElapsedMilliseconds);
+        if (fit is not null) Done?.Invoke(Key(t));
     }
 
     // ---- lyrics made by ear (owner, 9 Dec: remixes and little-known songs had "No lyrics") ----
@@ -174,7 +215,7 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
     }
 
     /// <summary>The words Whisper hears in [mp3] and when each starts (ms into the clip), or null (Whisper down, no answer in 5 minutes).</summary>
-    async Task<List<LyricsSync.Heard>?> Hear(byte[] mp3)
+    async Task<List<LyricsSync.Heard>?> Hear(byte[] mp3, TimeSpan? wait = null)
     {
         try
         {
@@ -182,7 +223,7 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
             var file = new ByteArrayContent(mp3); file.Headers.ContentType = new("audio/mpeg");
             form.Add(file, "audio_file", "clip.mp3");
             using var http = hf.CreateClient("whisper");
-            http.Timeout = TimeSpan.FromMinutes(5);
+            http.Timeout = wait ?? TimeSpan.FromMinutes(5);
             using var res = await http.PostAsync(whisper + "/asr?task=transcribe&language=en&output=json&word_timestamps=true&encode=true", form);
             if (!res.IsSuccessStatusCode) { log.LogInformation("Lyrics timing: Whisper answered {Status}", (int)res.StatusCode); return null; }
             var o = System.Text.Json.Nodes.JsonNode.Parse(await res.Content.ReadAsStringAsync());

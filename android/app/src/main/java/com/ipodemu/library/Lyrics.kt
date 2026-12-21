@@ -132,7 +132,8 @@ class LyricsProvider(private val app: App) {
 
     /** [serverOffset] and whether FLACie Web heard the song and found it doesn't follow these lines (then they show as plain words: owner, 20-21 Dec,
      *  3k3 / 3k6). Every song playing is asked once, whatever its sources say (DJ BoBo's sources agreed and were both off). */
-    fun serverTiming(t: Track, own: Lyrics): Pair<Long, Boolean>? {
+    /** ... and, third, every line when the server lined lyrics timed for another version up to this one by ear (owner, 21 Dec, 3l3): shown as they are. */
+    fun serverTiming(t: Track, own: Lyrics): Triple<Long, Boolean, List<LyricLine>?>? {
         val p = app.prefs
         if (!own.synced || p.flacieWebUrl.isBlank() || !p.hasJellyfinAccount) return null
         return try {
@@ -144,11 +145,14 @@ class LyricsProvider(private val app: App) {
                 if (c.responseCode != 200) return null
                 val o = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
                 if (!o.optBoolean("checked")) return null
-                if (o.optBoolean("wrong")) return 0L to true
-                val arr = o.optJSONArray("lines") ?: return null
+                val arr = o.optJSONArray("lines")
+                if (o.optBoolean("made") && arr != null && arr.length() > 0)
+                    return Triple(0L, false, List(arr.length()) { i -> arr.getJSONObject(i).let { LyricLine(it.optLong("t"), it.optString("text")) } })
+                if (o.optBoolean("wrong")) return Triple(0L, true, null)
+                if (arr == null) return null
                 val theirs = List(arr.length()) { i -> arr.getJSONObject(i).let { LyricLine(it.optLong("t"), it.optString("text")) } }
                 val apart = if (theirs.isEmpty()) 0L else LyricsTiming.shift(own.lines, theirs) ?: return null
-                (apart + o.optLong("offset")) to false
+                Triple(apart + o.optLong("offset"), false, null)
             } finally { c.disconnect() }
         } catch (_: Exception) { null }
     }

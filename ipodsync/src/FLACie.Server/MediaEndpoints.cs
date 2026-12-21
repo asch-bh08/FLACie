@@ -313,6 +313,9 @@ public static class MediaEndpoints
                 return Results.Json(new { @checked = false, offset = 0L, lines = Array.Empty<object>() });
             }
             var offset = sync.OffsetFor(s, t, l, played: true);
+            // timed for another version and lined up to this one by ear (3l3): every line, as the made ones (the phone shows them as they are)
+            if (sync.Wrong(t) && sync.Fitted(s, t, l) is { } fit)
+                return Results.Json(new { @checked = true, offset = 0L, made = true, lines = fit.Lines.Select(x => new { t = x.TimeMs, text = x.Text }) });
             return Results.Json(new
             {
                 @checked = sync.Known(t) is not null, offset, wrong = sync.Wrong(t),

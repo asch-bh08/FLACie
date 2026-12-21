@@ -957,8 +957,8 @@
         var got = await LyricsSvc.GetAsync(t, Session.Jellyfin);
         // no source has words for it: the ones made by ear (asked for once; shown when Done says they are ready)
         got ??= Timing?.Made(Session, t);
-        // the song was heard and doesn't follow these lines' timing (3k3 / 3k6): plain words, no moving highlight
-        if (got is { Synced: true } && Timing?.Wrong(t) == true) got = got with { Synced = false };
+        // the song was heard and doesn't follow these lines' timing (3k3 / 3k6): the lines lined up to it by ear (3l3), plain words until then
+        if (got is { Synced: true } && Timing?.Wrong(t) == true) got = Timing.Fitted(Session, t, got) ?? got with { Synced = false };
         if (lyricsFor == t.Path) { lyrics = got; nudge = LyricsSvc.Nudge(t); auto = got is null ? 0 : Timing?.OffsetFor(Session, t, got, played: true) ?? 0; lyricsLoading = false; }
         await InvokeAsync(StateHasChanged);
     }
@@ -986,7 +986,14 @@
         // lyrics made by ear just now for the song open with none
         if (lyrics is null && !lyricsLoading && Timing?.Made(Session, t) is { } made) { lyrics = made; auto = 0; lyricsPushed = null; StateHasChanged(); return; }
         if (lyrics is null) return;
-        if (lyrics.Synced && Timing?.Wrong(t) == true) { lyrics = lyrics with { Synced = false }; auto = 0; lyricsPushed = null; StateHasChanged(); return; }
+        // lyrics timed for another version: lined up by ear when ready (3l3), plain words until then
+        if (Timing?.Wrong(t) == true)
+        {
+            var fitted = Timing.Fitted(Session, t, lyrics);
+            if (fitted is not null && !ReferenceEquals(fitted.Lines, lyrics.Lines) && !(lyrics.Synced && lyrics.Lines.SequenceEqual(fitted.Lines))) { lyrics = fitted; auto = 0; lyricsPushed = null; StateHasChanged(); return; }
+            if (fitted is null && lyrics.Synced) { lyrics = lyrics with { Synced = false }; auto = 0; lyricsPushed = null; StateHasChanged(); }
+            return;
+        }
         var a = Timing?.OffsetFor(Session, t, lyrics) ?? 0;
         if (a != auto) { auto = a; lyricsPushed = null; StateHasChanged(); }
     });

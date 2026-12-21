@@ -1376,19 +1376,26 @@ private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
             // a minute later while the lyrics are open, as the server may still be listening
             var auto by remember(t.path) { androidx.compose.runtime.mutableLongStateOf(0L) }
             var wrongTiming by remember(t.path) { mutableStateOf(false) }
+            // lyrics timed for another version, lined up to this one by ear on the server (3l3): shown as they are
+            var fitted by remember(t.path) { mutableStateOf<List<com.ipodemu.library.LyricLine>?>(null) }
             LaunchedEffect(t.path, s.lyrics) {
                 if (live || !s.lyrics.synced) return@LaunchedEffect
-                repeat(3) { n ->
+                repeat(4) { n ->
                     val o = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.lyrics.serverTiming(t, s.lyrics) }
-                    if (o != null) { auto = o.first; wrongTiming = o.second; return@LaunchedEffect }
+                    if (o != null) { auto = o.first; wrongTiming = o.second; fitted = o.third
+                        // still being lined up by ear: asked again, as the server may still be listening
+                        if (!o.second) return@LaunchedEffect }
                     kotlinx.coroutines.delay(60_000L * (n + 1))
                 }
             }
             val songAt = if (live) rememberSongAt(app.player) else null
             if (live) androidx.compose.runtime.DisposableEffect(app.player) { app.player.liveWords = true; onDispose { app.player.liveWords = false } }
-            val l = remember(s.lyrics, nudge, auto, songAt, wrongTiming) {
+            val l = remember(s.lyrics, nudge, auto, songAt, wrongTiming, fitted) {
+                // lined up to this recording by ear (3l3)
+                val f = fitted
+                if (!live && f != null) com.ipodemu.library.Lyrics(f, true, s.lyrics.source).shifted(nudge)
                 // the song doesn't follow these lines' timing (3k3 / 3k6): plain words, no moving highlight
-                if (!live && !com.ipodemu.library.LyricsTiming.showTimed(s.lyrics.synced, wrongTiming)) com.ipodemu.library.Lyrics(s.lyrics.lines, false, s.lyrics.source)
+                else if (!live && !com.ipodemu.library.LyricsTiming.showTimed(s.lyrics.synced, wrongTiming)) com.ipodemu.library.Lyrics(s.lyrics.lines, false, s.lyrics.source)
                 else if (!live) s.lyrics.shifted(auto + nudge) else if (songAt == null) com.ipodemu.library.Lyrics(s.lyrics.lines, false, s.lyrics.source)
                 else com.ipodemu.library.LyricsTiming.onAir(s.lyrics, (songAt * 1000).toLong() + nudge)
             }

@@ -151,6 +151,8 @@
             var nudge = LyricsSvc.Nudge(t) + (l is null ? 0 : (Services.GetService(typeof(ILyricsTiming)) as ILyricsTiming)?.OffsetFor(Session, t, l) ?? 0);
             // lyrics the song doesn't follow (3k3 / 3k6) give the picture-in-picture no timed lines
             var wrongTiming = (Services.GetService(typeof(ILyricsTiming)) as ILyricsTiming)?.Wrong(t) == true;
+            // ... unless they have been lined up to it by ear (3l3)
+            if (wrongTiming && l is not null && (Services.GetService(typeof(ILyricsTiming)) as ILyricsTiming)?.Fitted(Session, t, l) is { } fit) { l = fit; wrongTiming = false; nudge = LyricsSvc.Nudge(t); }
             var lines = l is { Synced: true } && !wrongTiming ? l.Lines.Where(x => x.TimeMs >= 0).Select(x => new { t = x.TimeMs + nudge, text = x.Text }).ToArray() : [];
             if (lyricsFor == t.Path) await PageJs.InvokeVoidAsync("flacie.pipLyrics", (object)lines);
         }

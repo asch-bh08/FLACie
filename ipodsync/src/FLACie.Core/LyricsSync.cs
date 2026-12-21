@@ -89,6 +89,51 @@ public static class LyricsSync
     /// <summary>The offset to use: only a sure one, and only when it is at least a quarter of a second (less is within what anyone hears).</summary>
     public static long Use(Result r) => r.Sure && Math.Abs(r.OffsetMs) >= 250 ? r.OffsetMs : 0;
 
+    /// <summary>
+    /// Lyrics timed for another version of the song (a remix's long intro, a chorus sung twice) lined up line by line to the words Whisper heard in the
+    /// whole song (owner, 21 Dec, 3l3): each line, in order, takes the moment its opening words are sung after the line before; a line Whisper missed
+    /// sits evenly between its neighbours. Null when too few lines are found (they are not these lyrics): they show as plain words then.
+    /// </summary>
+    public static List<LyricLine>? Fit(IReadOnlyList<LyricLine> lines, IReadOnlyList<Heard> heard)
+    {
+        var sung = lines.Where(x => x.Text.Length > 0).ToList();
+        if (sung.Count < 4 || heard.Count < 10) return null;
+        var keys = heard.Select(h => Key(h.Word)).ToList();
+        var at = new long?[sung.Count];
+        var from = 0;
+        for (var i = 0; i < sung.Count; i++)
+        {
+            var w = Words(sung[i].Text).Take(4).ToList();
+            if (w.Count == 0) continue;
+            var need = Math.Min(w.Count, w.Count >= 3 ? 3 : w.Count);
+            // the nearest place after the line before where enough of its opening words are sung in order (within the next few hundred words)
+            for (var j = from; j < Math.Min(keys.Count, from + 400); j++)
+            {
+                if (keys[j] != w[0] && (w.Count < 2 || keys[j] != w[1])) continue;
+                int k = j, got = 0;
+                foreach (var word in w) { var f = keys.IndexOf(word, k, Math.Min(3, keys.Count - k)); if (f < 0) continue; got++; k = f + 1; }
+                if (got < need) continue;
+                at[i] = heard[j].AtMs; from = j + 1; break;
+            }
+        }
+        var found = at.Count(x => x is not null);
+        if (found < Math.Max(4, sung.Count * 2 / 5)) return null;
+        // the missed lines: evenly between the lines found either side (before the first: 3 s apart, after the last: 3 s apart)
+        var times = new long[sung.Count];
+        for (var i = 0; i < sung.Count; i++)
+        {
+            if (at[i] is { } t) { times[i] = t; continue; }
+            int p = i - 1, n = i + 1;
+            while (p >= 0 && at[p] is null) p--;
+            while (n < sung.Count && at[n] is null) n++;
+            times[i] = p < 0 ? Math.Max(0, at[n]!.Value - (n - i) * 3000)
+                : n >= sung.Count ? at[p]!.Value + (i - p) * 3000
+                : at[p]!.Value + (at[n]!.Value - at[p]!.Value) * (i - p) / (n - p);
+        }
+        for (var i = 1; i < times.Length; i++) times[i] = Math.Max(times[i], times[i - 1]);
+        return [.. sung.Select((x, i) => new LyricLine(times[i], x.Text))];
+    }
+
     static IEnumerable<(int Line, long Offset)> Near(Dictionary<long, List<(int Line, long Offset)>> byBin, long b) =>
         new[] { b - 1, b, b + 1 }.SelectMany(k => byBin.TryGetValue(k, out var l) ? l : []);
 
@@ -112,4 +157,7 @@ public interface ILyricsTiming
     /// <summary>Lyrics made by ear for a song no source has words for (<see cref="MadeLyrics"/>), or null; asking starts making them once (Done
     /// is raised when they are ready).</summary>
     Lyrics? Made(UserSession s, Track t) => null;
+    /// <summary>For a song whose lyrics are timed for another version (<see cref="Wrong"/>): those lyrics lined up line by line to the whole song by
+    /// ear (<see cref="LyricsSync.Fit"/>), or null (not yet: asking starts it once, Done is raised when ready; or they could not be lined up).</summary>
+    Lyrics? Fitted(UserSession s, Track t, Lyrics l) => null;
 }

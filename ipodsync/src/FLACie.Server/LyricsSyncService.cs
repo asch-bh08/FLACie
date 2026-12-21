@@ -16,7 +16,7 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
 {
     /// <summary>What was worked out for one song: the offset to add to its lyrics (ms), how many lines agreed out of how many, the first line's time of
     /// the lyrics it was worked out on (so other copies of the lyrics can be lined up to it), and when.</summary>
-    public sealed record Answer(long OffsetMs, int Agreeing, int Lines, long BaseFirstMs, DateTime At, bool Tried = false, List<long>? BaseLines = null, bool Wrong = false);
+    public sealed record Answer(long OffsetMs, int Agreeing, int Lines, long BaseFirstMs, DateTime At, bool Tried = false, List<long>? BaseLines = null, bool Wrong = false, int Rule = 0);
 
     readonly string dir = Path.Combine(paths.Root, "lyrics");
     /// <summary>The Whisper service (onerahmet/openai-whisper-asr-webservice, its /asr), or null: no lyrics are lined up then.</summary>
@@ -31,7 +31,8 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
     string File(Track t) => Path.Combine(dir, Key(t) + ".sync");
 
     /// <summary>The song's answer, if worked out (a tried-and-failed one counts as none).</summary>
-    public bool Wrong(Track t) => Known(t)?.Wrong == true;
+    /// <remarks>Only by the second rule (lines in the stretch heard, 21 Dec 3l4): the first rule's "wrong" took right timings for wrong.</remarks>
+    public bool Wrong(Track t) => Known(t) is { Wrong: true, Rule: >= 2 };
 
     public Answer? Known(Track t)
     {
@@ -46,6 +47,8 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
     public long OffsetFor(UserSession s, Track t, Lyrics l, bool played = false)
     {
         if (!l.Synced || l.Lines.Count(x => x.TimeMs >= 0 && x.Text.Length > 0) < 6) return 0;
+        // a "wrong" from the first rule is heard again (it took right timings for wrong, 3l4); until then the lyrics show as they come
+        if (Known(t) is { Wrong: true, Rule: < 2 }) { if (whisper is not null) Request(s, t, l); return 0; }
         if (Known(t) is { } a) return a.Wrong || a.OffsetMs == 0 ? 0 : a.OffsetMs + BaseShift(a, l);
         // a song playing is checked once whatever its sources say (owner, 20 Dec, 3k3: DJ BoBo's sources agreed and were both off); the daily sweep
         // only checks songs whose sources disagree, so the server isn't asked to listen to the whole library
@@ -64,7 +67,7 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
     public void Request(UserSession s, Track t, Lyrics l)
     {
         var key = Key(t);
-        try { if (System.IO.File.Exists(File(t)) && JsonSerializer.Deserialize<Answer>(System.IO.File.ReadAllText(File(t))) is { } old && (!old.Tried || old.At.Date == DateTime.UtcNow.Date)) return; } catch (Exception) { }
+        try { if (System.IO.File.Exists(File(t)) && JsonSerializer.Deserialize<Answer>(System.IO.File.ReadAllText(File(t))) is { } old && (!old.Tried || old.At.Date == DateTime.UtcNow.Date) && !(old.Wrong && old.Rule < 2)) return; } catch (Exception) { }
         if (!queued.TryAdd(key, 0)) return;
         _ = Task.Run(async () =>
         {
@@ -94,9 +97,10 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
         log.LogInformation("Lyrics timing for {Artist} - {Title}: {Offset} ms ({Agree} of {Lines} lines agree, {Words} words heard){Used}",
             t.Artist, t.Title, r.OffsetMs, r.Agreeing, r.Lines, heard.Count, use == 0 ? ", not moved" : "");
         // hardly a line in time though plenty was heard: the lyrics are for another version, shown as plain words (3k3 / 3k6)
-        var wrong = LyricsSync.Mismatch(r, heard.Count);
+        var linesHeard = lines.Count(x => x.TimeMs >= from * 1000 && x.TimeMs <= (from + Seconds) * 1000);
+        var wrong = LyricsSync.Mismatch(r, heard.Count, linesHeard);
         if (wrong) log.LogInformation("Lyrics timing for {Artist} - {Title}: the song doesn't follow these lines; shown as plain words", t.Artist, t.Title);
-        Save(new(wrong ? 0 : use, r.Agreeing, r.Lines, first, DateTime.UtcNow, BaseLines: lines.Take(40).Select(x => x.TimeMs).ToList(), Wrong: wrong));
+        Save(new(wrong ? 0 : use, r.Agreeing, r.Lines, first, DateTime.UtcNow, BaseLines: lines.Take(40).Select(x => x.TimeMs).ToList(), Wrong: wrong, Rule: 2));
         Done?.Invoke(Key(t));
     }
 

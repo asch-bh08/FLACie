@@ -1,15 +1,21 @@
 @page "/"
+@* a Home shelf in full (owner, 20 Dec, 3f8): /all/<shelf id>, /all/mixes, /all/artists *@
+@page "/all/{AllId}"
 @attribute [Authorize]
 @inherits UserComponent
 @inject JellyfinClient Jf
 @inject HitsService Hits
 @inject IDownloads Downloads
 @inject IConfiguration Conf
-<Frame />
-<PageTitle>@(HomeQ is { Length: > 0 } ? HomeQ.Trim() + " · " : "")FLACie</PageTitle>
+<Frame Title="@(AllId is { Length: > 0 } ? SeeAllTitle() : null)" />
+<PageTitle>@(AllId is { Length: > 0 } ? SeeAllTitle() + " · " : "")@(HomeQ is { Length: > 0 } ? HomeQ.Trim() + " · " : "")FLACie</PageTitle>
 @* typing in the top bar's box on Home turns Home into the search results, still on Home (owner, 3 Dec: "…");
    the query is in the address (/?q=), so Back gives Home back; ✕ clears it *@
-@if (HomeQ is { Length: > 0 })
+@if (AllId is { Length: > 0 } allId)
+{
+    @SeeAllView(allId)
+}
+else if (HomeQ is { Length: > 0 })
 {
     <section class="home-search" aria-label="Search results"><Search Embedded="true" /></section>
 }
@@ -149,7 +155,7 @@ else
 @if (mood is null && Mixes() is { Count: > 0 } fy)
 {
     <section class="shelf mix-shelf" aria-label="Mixes for you">
-        <div class="shelf-head"><div><h2>Mixes for <i>you</i></h2><small>New every day, from what you play</small></div><span class="shelf-nav"><Arrows /></span></div>
+        <div class="shelf-head"><div><h2>Mixes for <i>you</i></h2><small>New every day, from what you play</small></div><span class="shelf-nav"><a class="k-btn-sm see-all" href="/all/mixes">See all</a><Arrows /></span></div>
         <div class="row-scroll radio-row-tiles mix-row" role="group" aria-label="Mixes">
             @foreach (var mx in fy)
             {
@@ -223,7 +229,7 @@ else
     @if (RepeatArtists is { Count: > 0 } reps)
     {
         <section class="shelf" aria-label="Artists on repeat">
-            <div class="shelf-head"><div><h2>Artists on <i>repeat</i></h2></div></div>
+            <div class="shelf-head"><div><h2>Artists on <i>repeat</i></h2></div><span class="shelf-nav"><a class="k-btn-sm see-all" href="/all/artists">See all</a></span></div>
             <div class="row-scroll artist-bubbles">
                 @for (var ri = 0; ri < reps.Count; ri++)
                 {
@@ -263,13 +269,85 @@ else
     }
     public override void Dispose() { Nav.LocationChanged -= HomeLocation; base.Dispose(); }
     static readonly HashSet<string> TopShelves = ["quick-picks", "frequently-played"];
+
+    // ---- See all (owner, 20 Dec, 3f8): a Home shelf as a page of its own, every card in a grid, with the shelf's name and Play all ----
+    [Parameter] public string? AllId { get; set; }
+    Shelf? AllShelf() => AllId is { } id ? shelves.FirstOrDefault(x => x.Id == id) : null;
+    string SeeAllTitle() => AllId switch { "mixes" => "Mixes for you", "artists" => "Artists on repeat", _ => AllShelf()?.Title ?? "Home" };
+    RenderFragment SeeAllView(string id) => __b =>
+    {
+        __b.AddContent(0, id switch { "mixes" => MixesAll, "artists" => ArtistsAll, _ => ShelfAll(AllShelf()) });
+    };
+    RenderFragment MixesAll => @<text>
+        @{ var fy = Mixes(); }
+        <div class="page-lede"><p class="sub">@fy.Count @(fy.Count == 1 ? "mix" : "mixes") made for you, new every day</p></div>
+        <div class="grid see-all-grid">
+            @foreach (var mx in fy)
+            {
+                var arts = mx.Tracks.Select(t => t.ArtKey).OfType<string>().Distinct().Take(4).ToList();
+                <a class="radio-tile mix-tile" href="/made/@Uri.EscapeDataString("foryou:" + mx.Id)" style="--rt-h:@Radio.Hue(mx.Title)">
+                    <span class="radio-cover @(arts.Count >= 4 ? "has-art" : arts.Count > 0 ? "has-art one-art" : "")">
+                        @if (arts.Count >= 4) { <span class="radio-mosaic" aria-hidden="true">@foreach (var a in arts) { <Cover ArtKey="@a" Size="96" /> }</span> }
+                        else if (arts.Count > 0) { <span class="radio-mosaic one" aria-hidden="true"><Cover ArtKey="@arts[0]" Size="168" /></span> }
+                        else { <span class="radio-glyph" aria-hidden="true"><Icon Name="playlists" Size="40" /></span> }
+                        <span class="radio-tag">Mix</span><span class="radio-cover-name">@mx.Title</span>
+                    </span>
+                    <span class="radio-tile-sub">@mx.Subtitle</span>
+                </a>
+            }
+        </div>
+    </text>;
+    RenderFragment ArtistsAll => @<text>
+        @{ var reps = RepeatArtists ?? []; }
+        <div class="page-lede"><p class="sub">@reps.Count @(reps.Count == 1 ? "artist" : "artists") you play most</p></div>
+        <div class="grid see-all-grid">
+            @foreach (var (name, art) in reps)
+            {
+                <a class="card artist" href="/artist/@Uri.EscapeDataString(name)"><Cover ArtKey="@art" Class="round" /><span class="card-title">@name</span></a>
+            }
+        </div>
+    </text>;
+    RenderFragment ShelfAll(Shelf? sh) => @<text>
+        @if (sh is null) { <div class="page-lede"><p class="sub">Working out your shelves</p></div> }
+        else
+        {
+            <div class="page-lede">
+                @if (sh.Subtitle.Length > 0) { <p class="sub">@sh.Subtitle</p> }
+                @if (sh.Tracks.Count > 0)
+                {
+                    <button class="btn primary" data-np @onclick="() => PlayFull(sh.Tracks, 0, sh.Title)"><Icon Name="play" Size="16" />Play all</button>
+                    <button class="btn" data-np @onclick="() => ShuffleFull(sh.Tracks, sh.Title)"><Icon Name="shuffle" Size="16" />Shuffle</button>
+                }
+            </div>
+            <div class="grid see-all-grid">
+                @for (var i = 0; i < sh.Tracks.Count; i++)
+                {
+                    var idx = i; var t = sh.Tracks[i];
+                    <button class="card song-card" data-np @key="(idx, t.Path)" data-warm="@Warm(t)" @onclick="() => PlayFull(sh.Tracks, idx, sh.Title)" aria-label="@("Play " + t.Title + " by " + t.Artist)">
+                        <Cover ArtKey="@(t.ArtKey)" Class="square" />
+                        <span class="card-title">@t.Title</span>
+                        <span class="card-sub">@t.Artist</span>
+                        <DownloadTag Session="Session" Artist="@t.Artist" Title="@t.Title" Track="t" />
+                    </button>
+                }
+                @foreach (var g in sh.Albums)
+                {
+                    <a class="card" href="@AlbumLink(g)">
+                        <Cover ArtKey="@(g.ArtKey)" Class="square" />
+                        <span class="card-title">@g.Name</span>
+                        <span class="card-sub">@(g.Tracks[0].AlbumArtist.Length > 0 ? g.Tracks[0].AlbumArtist : g.Tracks[0].Artist)</span>
+                    </a>
+                }
+            </div>
+        }
+    </text>;
     RenderFragment ShelfView(Shelf sh) => @<text>
         <section class="shelf" aria-label="@sh.Title">
     <div class="shelf-head">
         <div><h2>@Serif(sh.Title)</h2>@if (sh.Subtitle.Length > 0) { <small>@sh.Subtitle</small> }</div>
         <span class="shelf-nav">
             @if (sh.Tracks.Count > 0) { <button class="k-btn-sm shelf-play" data-np @onclick="() => PlayFull(sh.Tracks, 0, sh.Title)" aria-label="Play all" title="Play all"><Icon Name="play" Size="20" /></button> }
-            @if (sh.Id != "quick-picks") { <Arrows /> }
+            @if (sh.Id != "quick-picks") { <a class="k-btn-sm see-all" href="/all/@Uri.EscapeDataString(sh.Id)">See all</a><Arrows /> }
         </span>
     </div>
     @if (sh.Id == "quick-picks")

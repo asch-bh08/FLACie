@@ -17,6 +17,7 @@ public class PageFrameTests
     [InlineData("/artist/a", "Library")] [InlineData("/favorites", "Library")] [InlineData("/playlist/1/edit", "Library")] [InlineData("/explore", "Search")]
     [InlineData("/charts", "Search")] [InlineData("/devices", "Devices")] [InlineData("/jam", "Devices")] [InlineData("/settings", "Settings")]
     [InlineData("/account", "Settings")] [InlineData("/downloads", "Settings")] [InlineData("/dashboard", "Settings")] [InlineData("/headphones", "Settings")]
+    [InlineData("/all/mixes", "Home")] [InlineData("/all/listen-again", "Home")]
     public void A_page_keeps_its_tab_lit(string path, string tab) => Assert.Equal(tab, PageFrame.TabFor(path));
 
     [Fact]

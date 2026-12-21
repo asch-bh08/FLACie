@@ -71,7 +71,7 @@ for (const [w, h] of [[1440, 900], [1024, 768], [390, 844]]) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(w);
     });
 
-    test('an album: the page buttons on one row, all inside the page; on a phone the cover is in the middle', async ({ page }) => {
+    test('an album: the page buttons on one row, all inside the page; on a phone the cover is beside the name', async ({ page }) => {
       await live(page, '/albums');
       await page.locator('.grid .card').first().click();
       await page.waitForURL(/\/album\//); await page.waitForTimeout(2500);   // the buttons have fanned out and settled
@@ -83,8 +83,10 @@ for (const [w, h] of [[1440, 900], [1024, 768], [390, 844]]) {
       for (const n of ['Play', 'Shuffle', 'Radio', 'Share', 'More']) await expect(row.getByRole('button', { name: n, exact: true })).toBeVisible();
       for (const b of btns) { expect(Math.abs(b.top - btns[0].top)).toBeLessThan(2); expect(b.right).toBeLessThanOrEqual(main.right); expect(b.left).toBeGreaterThanOrEqual(main.left); }
       if (w < 761) {
-        const cover = await box(page, '.detail-head .detail-cover'), head = await box(page, '.detail-head');
-        expect(Math.abs((cover.left + cover.right) / 2 - (head.left + head.right) / 2)).toBeLessThan(2);
+        // the owner's picked look (21 Dec, 3k4): on a phone the cover sits on the left, beside the album's name, not in the middle above it
+        const cover = await box(page, '.detail-head .detail-cover'), head = await box(page, '.detail-head'), title = await box(page, '.detail-head h1');
+        expect(cover.left - head.left).toBeLessThan(24);
+        expect(title.left).toBeGreaterThanOrEqual(cover.right);
       }
     });
 

@@ -186,6 +186,8 @@ sealed interface Screen {
     /** Radio (owner, 12 Dec, queue 0s): themed stations and live radio; one station made for a search. */
     data object Radio : Screen
     data class RadioStation(val query: String) : Screen
+    /** A Home shelf in full (owner, 20 Dec, 3f8: "…"): a shelf's id, or "mixes" / "artists". */
+    data class HomeAll(val id: String) : Screen
     /** FLACie's own live stations (owner, 16 Dec, 1v1). */
     data object Stations : Screen
 }
@@ -581,6 +583,7 @@ private fun ScreenContent(screen: Screen, nav: PlayerNav, snap: PlayerSnap) {
         is Screen.ImportSongs -> ImportSongsScreen(screen.id)
         Screen.Radio -> RadioScreen(nav, snap)
         is Screen.RadioStation -> RadioStationScreen(screen, nav, snap)
+        is Screen.HomeAll -> HomeAllScreen(screen.id, nav)
         Screen.Stations -> StationsScreen(nav)
     }
 }
@@ -1204,7 +1207,13 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
             // the For You mixes (owner, 19-20 Dec, 3d3: "…"): right after the dial's pick and the picks grid, drawn as the Radio row's
             // covers (four covers, a MIX label, the name over them) with what each is under it; a tap opens the mix's page, as they used to
             if (modern && mood == null && forYou.isNotEmpty()) {
-                item(key = "mix-head") { SectionHeader("Mixes for you") }
+                item(key = "mix-head") {
+                    // See all opens the whole row as a page (owner, 20 Dec, 3f8), as Radio's
+                    Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { SectionHeader("Mixes for you") }
+                        SmallButton("See all", { nav.push(Screen.HomeAll(HomeAll.MIXES)) })
+                    }
+                }
                 item(key = "mix-row") {
                     SideRow(Modifier.entranceRise(entrance, 1), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(forYou.size, key = { "mix-" + forYou[it].id }) { i ->
@@ -1312,7 +1321,13 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
             // from Home C (owner, 11 Nov): the artists played most as round faces, and the songs that came in last with what they are. As on the web
             if (modern && mood == null) {
                 if (reps.isNotEmpty()) {
-                    item(key = "repeat-head") { SectionHeader("Artists on repeat") }
+                    item(key = "repeat-head") {
+                    // See all opens the whole row as a page (owner, 20 Dec, 3f8), as Radio's
+                    Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { SectionHeader("Artists on repeat") }
+                        SmallButton("See all", { nav.push(Screen.HomeAll(HomeAll.ARTISTS)) })
+                    }
+                }
                     item(key = "repeat") {
                         SideRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             items(reps.size) { i ->
@@ -1349,6 +1364,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
                             if (modern) AccentPlay("Play all") { app.player.play(sh.tracks.filterNot { com.ipodemu.library.HomeShelves.isNew(it) }, 0, null, sh.title, from = "home") }
                             else GlossPill("Play all", { app.player.play(sh.tracks.filterNot { com.ipodemu.library.HomeShelves.isNew(it) }, 0, null, sh.title, from = "home") }, icon = Glyph.PLAY, height = 28.dp)
                         }
+                        if (modern) Box(Modifier.padding(start = 8.dp)) { SmallButton("See all", { nav.push(Screen.HomeAll(sh.id)) }) }
                     }
                     SideRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         // keyed by the song, so when the shelf is rebuilt a card stays with its own song and a press lands on the one drawn under the finger
@@ -1625,7 +1641,7 @@ fun AlbumCard(g: Group, modifier: Modifier = Modifier, sub: String? = null, onCl
 }
 
 @Composable
-private fun TrackCard(t: Track, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun TrackCard(t: Track, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val sc = LocalScheme.current
     val src = remember { MutableInteractionSource() }
     val focused by src.collectIsFocusedAsState()
@@ -4417,7 +4433,7 @@ private fun serverAlbum(lib: com.ipodemu.library.Library, a: com.ipodemu.library
  * Plays song [i] of a Home shelf. A "New" song is not in the library yet: the tap asks for it instead (Autoplay's request path; it joins the
  * queue when it lands), and the shelf's other new songs are left out of what plays.
  */
-private fun playShelf(app: App, tracks: List<Track>, t: Track, title: String) {
+internal fun playShelf(app: App, tracks: List<Track>, t: Track, title: String) {
     // the card hands over its own song, which is found again by its path in the queue (HomeShelves.startOf), not by its place on the shelf
     val start = com.ipodemu.library.HomeShelves.startOf(tracks, t)
     if (start == null) {
@@ -4427,8 +4443,8 @@ private fun playShelf(app: App, tracks: List<Track>, t: Track, title: String) {
     app.player.play(start.queue, start.index, null, title, from = "home")
 }
 
-private class HomeData(val shelves: List<com.ipodemu.library.HomeShelf>, val moods: List<String>)
-private object HomeCache {
+internal class HomeData(val shelves: List<com.ipodemu.library.HomeShelf>, val moods: List<String>)
+internal object HomeCache {
     @Volatile var last: HomeData? = null
     /** Songs thumbed down while Home is up: they leave the shelves at once (the next build leaves them out on its own). */
     val gone = androidx.compose.runtime.mutableStateListOf<String>()
@@ -4672,7 +4688,7 @@ private fun MoodTile(name: String, hue: Int, on: Boolean, covers: List<String>, 
 }
 
 /** The artists played most (from the play history), each with a cover of theirs: Home's "Artists on repeat". */
-private fun repeatArtists(app: com.ipodemu.App, lib: com.ipodemu.library.Library): List<Pair<String, String?>> {
+internal fun repeatArtists(app: com.ipodemu.App, lib: com.ipodemu.library.Library): List<Pair<String, String?>> {
     // ranked as the web's "Artists on repeat" (HomeBuilder.TopArtists, parity list 1j): plays here and in Jellyfin, favourites and playlists, not only
     // the last 300 plays on this phone
     val top = try { com.ipodemu.library.QuickPicks.topArtists(lib, app.userData, com.ipodemu.library.TasteData.jf, 24) } catch (_: Exception) { emptyList() }

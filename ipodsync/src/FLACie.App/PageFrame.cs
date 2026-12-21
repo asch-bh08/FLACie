@@ -42,7 +42,7 @@ public sealed class PageFrame
     {
         var p = PathOf(path);
         bool Under(params string[] xs) => xs.Any(x => p == x || p.StartsWith(x + "/", StringComparison.OrdinalIgnoreCase));
-        if (p == "/" || Under("/radio")) return "Home";
+        if (p == "/" || Under("/radio", "/all")) return "Home";   // /all: a Home shelf in full (3f8)
         if (Under("/search", "/explore", "/charts")) return "Search";
         if (Under("/devices", "/jam")) return "Devices";
         if (Under("/settings", "/account", "/downloads", "/dashboard", "/admin", "/headphones")) return "Settings";

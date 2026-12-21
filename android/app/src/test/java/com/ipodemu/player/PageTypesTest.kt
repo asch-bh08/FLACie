@@ -25,6 +25,11 @@ class PageTypesTest {
         assertEquals(Tab.SETTINGS, PageTypes.tabFor(Screen.Headphones))
         assertEquals(Tab.SETTINGS, PageTypes.tabFor(Screen.DownloadLog))
         assertEquals(Tab.HOME, PageTypes.tabFor(Screen.Home))
+        // a Home shelf in full (3f8): Home stays lit, as the web's /all/<shelf>
+        assertEquals(Tab.HOME, PageTypes.tabFor(Screen.HomeAll("mixes")))
+        assertEquals("Mixes for you", HomeAll.title("mixes", null))
+        assertEquals("Artists on repeat", HomeAll.title("artists", null))
+        assertEquals("Listen again", HomeAll.title("listen-again", "Listen again"))
     }
 
     @Test fun theDevicesTabOpensTheDevicesPage() = assertEquals(Screen.Devices, Tab.DEVICES.root)

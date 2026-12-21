@@ -198,8 +198,7 @@ export class Runner {
   }
   async command(c) {
     if (c.type === 'board') {
-      const { id, type, account, ...op } = c;
-      return run(process.execPath, [path.join(this.cfg.mainRepo, 'squad/board/board-op.mjs')], { input: JSON.stringify(op), env: { ...process.env, SQUAD_REPO: this.cfg.mainRepo } }).then(r => { this.boardAt = 0; return r; });
+      return run(process.execPath, [path.join(this.cfg.mainRepo, 'squad/board/board-op.mjs')], { input: JSON.stringify(c.edit ?? {}), env: { ...process.env, SQUAD_REPO: this.cfg.mainRepo } }).then(r => { this.boardAt = 0; return r; });
     }
     const a = this.accounts.get(c.account); if (!a) return { ok: false, out: 'no such account here' };
     if (c.type === 'start') return { ok: await a.start() };

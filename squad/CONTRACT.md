@@ -10,7 +10,7 @@ The repo is PUBLIC: no host names, addresses, tokens or user names in any file h
 ## Runner -> hub (Authorization: Bearer <host token>, HTTPS; the hub stores only sha256 of each token)
 `POST <hub>/agent/sync` every ~5 s. Body:
 `{host, accounts:[Status], results:[{id, ok, out}], events:[{account, at, text}], can:["claude","phone","board"]}`
-Reply: `{commands:[Command]}`; a command is resent until its id appears in `results`; the runner ignores ids it already ran.
+Reply: `{commands:[Command], mode:"together"|"one-at-a-time"}`; a command is resent until its id appears in `results`; the runner ignores ids it already ran.
 
 Status = `{id:"a1", label, state, task, item, branch, lastActivity, lastText, usage:{fiveHour, weekly, resetsAt}, sessionId}`
 - state: `signed-out | stopped | idle | working | limit | error`. `item` = the board id claimed (e.g. "3u7"). Times are ISO. usage fields may be null.
@@ -19,7 +19,7 @@ Status = `{id:"a1", label, state, task, item, branch, lastActivity, lastText, us
 Command = `{id, account, type, ...}`
 - `start` / `stop`; `prompt {text}` (queued, sent when the current turn ends); `nudge {text}` (same, from the watchdog)
 - `takeover {from, item, branch, text}`: carry on another account's item from its branch
-- `shot {kind:"web"|"phone", page}`; `board {op:"add"|"edit"|"drop"|"reorder", ...}` (only to a host whose `can` has "board")
+- `shot {kind:"web"|"phone", page}`; `board {op, edit:{op:"add"|"edit"|"drop"|"reorder", id, text, before}}` (only to a host whose `can` has "board"; `edit` goes to board-op.mjs as it is, its `id` is the board item)
 
 `PUT <hub>/agent/shot?account=a1&kind=web` body image/jpeg or png, max 1 MB. `POST <hub>/agent/board` body = output of `node squad/board/board-read.mjs`.
 

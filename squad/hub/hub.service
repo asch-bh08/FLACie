@@ -1,0 +1,33 @@
+# Template: copy to /etc/systemd/system/squad-hub.service and adjust the paths.
+[Unit]
+Description=Squad hub
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=squadhub
+Group=squadhub
+Environment=SQUAD_HUB_CONFIG=/etc/squad-hub/config.json
+Environment=NODE_ENV=production
+WorkingDirectory=/opt/squad-hub
+ExecStart=/usr/bin/node --max-old-space-size=96 server.mjs
+Restart=always
+RestartSec=3
+MemoryMax=200M
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/squad-hub
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

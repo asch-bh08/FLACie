@@ -1,0 +1,10 @@
+{
+  "port": 8790,
+  "dataDir": "/var/lib/squad-hub",
+  "publicUrl": "https://your-server.example/hub",
+  "jellyfinUrl": "http://127.0.0.1:8096",
+  "allowedUsers": ["your-jellyfin-name"],
+  "hostTokenHashes": { "pc1": "sha256-hex-of-that-pcs-token" },
+  "singleFrom": "2027-01-05",
+  "repoUrl": "https://github.com/your-name/your-repo"
+}

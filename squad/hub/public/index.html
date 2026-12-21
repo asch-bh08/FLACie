@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e1113">
+<meta name="robots" content="noindex">
+<title>Hub</title>
+<link rel="icon" href="/hub/icon.svg">
+<link rel="stylesheet" href="/hub/app.css">
+<script type="module" src="/hub/app.js"></script>
+</head>
+<body>
+<!-- Icons: Lucide (lucide.dev), ISC License, Copyright (c) Lucide Contributors. -->
+<svg class="sprite" aria-hidden="true">
+<symbol id="i-play" viewBox="0 0 24 24"><path d="m6 3 14 9-14 9z"/></symbol>
+<symbol id="i-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></symbol>
+<symbol id="i-swap" viewBox="0 0 24 24"><path d="m16 3 4 4-4 4M20 7H4M8 21l-4-4 4-4M4 17h16"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7M12 19V5"/></symbol>
+<symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></symbol>
+<symbol id="i-out" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+<symbol id="i-room" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+<symbol id="i-grip" viewBox="0 0 24 24"><path d="M9 5h.01M9 12h.01M9 19h.01M15 5h.01M15 12h.01M15 19h.01"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-pencil" viewBox="0 0 24 24"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+</svg>
+
+<main id="signin" class="signin" hidden>
+  <img src="/hub/icon.svg" alt="" width="48" height="48">
+  <h1>Hub</h1>
+  <form id="f-pass" method="post">
+    <label>Name<input name="user" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="100"></label>
+    <label>Password<input name="password" type="password" autocomplete="current-password" required maxlength="500"></label>
+    <button class="btn main">Next</button>
+    <p class="soft">Use your music server name and password.</p>
+  </form>
+  <form id="f-code" method="post" hidden>
+    <div id="enrol" hidden>
+      <p>Add this to your authenticator app once. Scan it, or tap the link on this phone.</p>
+      <div id="qr" class="qr"></div>
+      <a id="otp" class="btn">Open my authenticator app</a>
+      <p class="soft">Or type this key:</p>
+      <p id="secret" class="secret"></p>
+    </div>
+    <label>6-digit code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required></label>
+    <button class="btn main">Sign in</button>
+    <button class="btn" type="button" id="again">Start again</button>
+  </form>
+  <p id="oops" class="oops" role="alert"></p>
+</main>
+
+<div id="app" hidden data-tab="home">
+  <header>
+    <img src="/hub/icon.svg" alt="" width="28" height="28">
+    <h1>Hub</h1>
+    <span id="live" class="live" role="status">Live</span>
+    <button id="logout" class="icon" aria-label="Sign out" title="Sign out"><svg><use href="#i-out"/></svg></button>
+  </header>
+  <p id="readonly" class="note" hidden>You can look around here. To control things and see screenshots, turn on Tailscale.</p>
+
+  <div class="cols">
+    <div class="left">
+      <section id="home" class="pane">
+        <div class="panel progress">
+          <div class="nums"><strong id="done">0</strong> done <span class="dot"></span> <strong id="open">0</strong> to go</div>
+          <div class="bar big" role="img" id="pbar"><i></i></div>
+        </div>
+        <div class="panel controls ctl">
+          <div class="row"><button class="btn main" id="startall"><svg><use href="#i-play"/></svg>Start all</button><button class="btn" id="stopall"><svg><use href="#i-stop"/></svg>Stop all</button></div>
+        </div>
+        <div class="seg" role="group" aria-label="How accounts work"><button data-mode="together">Together</button><button data-mode="one-at-a-time">One at a time</button></div>
+        <p id="modehelp" class="soft"></p>
+        <div id="grabs" hidden><h2>Up for grabs</h2><ul></ul></div>
+        <h2>Accounts</h2>
+        <p id="noacc" class="soft" hidden>None yet. Each account shows up by itself when its PC is on.</p>
+        <div id="cards"></div>
+        <div id="ask" class="panel ctl">
+          <h2>Tell them</h2>
+          <div id="who" class="chips" role="group" aria-label="Who to tell"></div>
+          <div id="quick" class="quick"></div>
+          <form class="say"><textarea rows="1" maxlength="4000" placeholder="Write something" aria-label="Message"></textarea><button class="icon main" aria-label="Send"><svg><use href="#i-send"/></svg></button></form>
+        </div>
+      </section>
+      <section id="list" class="pane">
+        <h2>Open list</h2>
+        <form id="add" class="say ctl"><textarea rows="1" maxlength="500" placeholder="Add something" aria-label="Add to the list"></textarea><button class="icon main" aria-label="Add"><svg><use href="#i-plus"/></svg></button></form>
+        <div id="groups"></div>
+      </section>
+    </div>
+    <section id="room" class="pane">
+      <h2>Room</h2>
+      <ol id="feed"></ol>
+    </section>
+  </div>
+  <nav aria-label="Pages">
+    <button data-go="home"><svg><use href="#i-home"/></svg>Home</button>
+    <button data-go="list"><svg><use href="#i-list"/></svg>List</button>
+    <button data-go="room"><svg><use href="#i-room"/></svg>Room</button>
+  </nav>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog id="big" aria-label="Screenshot"><button class="icon" aria-label="Close"><svg><use href="#i-x"/></svg></button><img alt="Latest screenshot"></dialog>
+<noscript>The Hub needs JavaScript.</noscript>
+</body>
+</html>

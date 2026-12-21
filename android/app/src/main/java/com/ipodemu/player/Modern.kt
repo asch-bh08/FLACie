@@ -277,7 +277,7 @@ fun LibraryHome(nav: PlayerNav) {
                     LibTile("Liked songs", Glyph.HEART_FILLED, "${ud.favorites.size} songs") { nav.push(Screen.Detail(DetailKind.FAVORITES)) },
                     LibTile("Recent", Glyph.CLOCK, "${ud.recents.size} played") { nav.push(Screen.Detail(DetailKind.RECENT)) },
                     // listening with others (2h0, pick B): the invites waiting, a jam, live stations; a red dot while an invite waits
-                    LibTile("Together", Glyph.ARTIST, app.invites.waiting.let { if (it > 0) "$it ${if (it == 1) "invite" else "invites"} waiting" else "Jams and live stations" }, dot = app.invites.waiting > 0) { nav.push(Screen.Together()) },
+                    LibTile("Mixes", Glyph.NOTE, LibMore.MIXES) { nav.push(Screen.HomeAll(HomeAll.MIXES)) },
                     // the songs kept for listening without signal, apart from the new music fetched into the library ("Downloads", as the screen it opens)
                     // a narrow phone (an S22, 360) has ~94 dp for the words: "Offline / music" broke over two lines and its line ran to four (sweep 5 Dec)
                     if (!OfflineTile.shown(app.ui.isAdmin, app.offline.doneCount, app.offline.pendingCount, app.prefs.offlineAutoFavorites)) null else if (narrowLib) LibTile("Offline", Glyph.DOWNLOADED, "${app.offline.doneCount} songs") { nav.push(Screen.Downloads) }
@@ -304,6 +304,20 @@ fun LibraryHome(nav: PlayerNav) {
             if (groups.shared.isNotEmpty()) {
                 item(key = "sw-head") { SharedWithYouHead(groups.shared.size, Modifier.entranceRise(since, 7).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) }
                 item(key = "sw-row") { PlaylistShelf(nav, groups.shared, since, shared = true) }
+            }
+            // everything lives in the Library, each saying what it is (owner, 21 Dec, 3m4; the web's .lib-more): Radio split into the real stations on
+            // air and the endless ones made from your songs, then Jams and Devices
+            item(key = "radio-head") { Section("Radio", Modifier.entranceRise(since, 7).padding(start = 16.dp, top = 16.dp, bottom = 8.dp)) }
+            item(key = "radio") {
+                LibTiles(since, 7, listOf(
+                    LibTile("Live radio", Glyph.RADIO, LibMore.LIVE) { nav.push(Screen.Stations) },
+                    LibTile("Stations from your music", Glyph.WAVE, LibMore.MADE) { nav.push(Screen.Radio) }))
+            }
+            item(key = "together-head") { Section("Together", Modifier.entranceRise(since, 8).padding(start = 16.dp, top = 16.dp, bottom = 8.dp)) }
+            item(key = "together") {
+                LibTiles(since, 8, listOf(
+                    LibTile("Jams", Glyph.JAM, app.invites.waiting.let { if (it > 0) "$it ${if (it == 1) "invite" else "invites"} waiting" else LibMore.JAMS }, dot = app.invites.waiting > 0) { nav.push(Screen.Together()) },
+                    LibTile("Devices", Glyph.DEVICES, LibMore.DEVICES) { nav.push(Screen.Devices) }))
             }
             item(key = "browse-head") { Section("Browse", Modifier.entranceRise(since, 9).padding(start = 16.dp, top = 16.dp, bottom = 8.dp)) }
             item(key = "browse") {
@@ -430,4 +444,13 @@ private fun PlaylistShelf(nav: PlayerNav, lists: List<com.ipodemu.library.UserPl
  *  so the switch is one tap from Library (owner, 20 Dec, 3g9: on dad's phone it was hidden while liked songs downloaded, and he dug through Settings). */
 object OfflineTile {
     fun shown(admin: Boolean, offlineSongs: Int, waiting: Int, autoLiked: Boolean): Boolean = admin || offlineSongs > 0 || waiting > 0 || autoLiked
+}
+
+/** The Library's Radio and Together tiles' lines, the same words as the web's (3m4). */
+object LibMore {
+    const val LIVE = "Real stations on air now, like a car radio"
+    const val MADE = "Not live: endless songs like a playlist, artist or song you pick. Or ⋯ › Start a radio"
+    const val JAMS = "Listen at the same time with friends"
+    const val DEVICES = "Move the music between phone, PC and speakers"
+    const val MIXES = "Made for you each day"
 }

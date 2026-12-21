@@ -43,7 +43,14 @@ const songsCount = (nodes) => { if (!nodes) return -1; for (const n of nodes) { 
 const titleOf = (d) => (d ?? '').split(',')[0].trim();
 // design I: the song list is Library's Songs (there is no Explore tab), and Settings is the gear at the top of Home
 // since 29 Nov an empty Search has no Songs chip: Library's Songs tile
-const openSongs = async () => { if (!tapNav('Library')) return false; await sleep(1500); const ui = dump(); const chip = ui && find(ui, /^Songs$/); if (chip) { tapNode(chip); await sleep(1500); } return true; };
+// (since 21 Dec, 3m4, the Library's Radio and Together come before Browse, so its Songs tile can be below the screen: scroll to it)
+const openSongs = async () => {
+  if (!tapNav('Library')) return false; await sleep(1500);
+  let ui = dump(), chip = ui && find(ui, /^Songs$/);
+  for (let i = 0; i < 6 && !chip; i++) { sh('cmd input swipe 500 1600 500 900 300'); await sleep(700); ui = dump(); chip = ui && find(ui, /^Songs$/); }
+  if (chip) { tapNode(chip); await sleep(1500); }
+  return true;
+};
 // Settings is a tab since 28 Nov (no gear on Home): the tab first, the old gear only if there is no tab
 const openSettings = async () => { if (tapNav('Settings')) return; tapNav('Home'); await sleep(1500); const ui = dump(); const g = ui && (ui.find((q) => q.desc === 'Settings') ?? find(ui, 'Settings')); if (g) tapNode(g); };
 // … since 28 Nov: matched without case

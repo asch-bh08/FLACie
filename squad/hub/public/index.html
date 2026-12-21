@@ -3,37 +3,56 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0e1113">
+<meta name="theme-color" content="#101416">
 <meta name="robots" content="noindex">
 <title>Hub</title>
-<link rel="icon" href="/hub/icon.svg">
+<link rel="icon" href="/hub/logo.png">
+<link rel="preload" href="/hub/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/hub/app.css">
 <script type="module" src="/hub/app.js"></script>
 </head>
 <body>
-<!-- Icons: Lucide (lucide.dev), ISC License, Copyright (c) Lucide Contributors. -->
+<!-- Icons: FLACie's own set (design/icons.json), plus a few drawn here in the same weight. -->
 <svg class="sprite" aria-hidden="true">
-<symbol id="i-play" viewBox="0 0 24 24"><path d="m6 3 14 9-14 9z"/></symbol>
-<symbol id="i-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></symbol>
-<symbol id="i-swap" viewBox="0 0 24 24"><path d="m16 3 4 4-4 4M20 7H4M8 21l-4-4 4-4M4 17h16"/></symbol>
-<symbol id="i-send" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7M12 19V5"/></symbol>
-<symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></symbol>
-<symbol id="i-out" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
-<symbol id="i-home" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></symbol>
-<symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
-<symbol id="i-room" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
-<symbol id="i-grip" viewBox="0 0 24 24"><path d="M9 5h.01M9 12h.01M9 19h.01M15 5h.01M15 12h.01M15 19h.01"/></symbol>
-<symbol id="i-up" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol>
-<symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
-<symbol id="i-pencil" viewBox="0 0 24 24"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/></symbol>
-<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
-<symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
-<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></symbol>
+<symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 12h2M7 7v10M11 4v16M15 8v8M19 10v4M22 12h-1"/></symbol>
+<symbol id="i-lines" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+<symbol id="i-radio" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="13" rx="2.5"/><path d="M7 8l11-5"/><circle cx="9" cy="14.5" r="2.6"/><path d="M15 12.5h3M15 16.5h3"/></symbol>
+<symbol id="i-swap" viewBox="0 0 24 24"><path d="M16 3l4 4-4 4"/><path d="M20 7H8"/><path d="M8 21l-4-4 4-4"/><path d="M4 17h12"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24" class="solid"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></symbol>
+<symbol id="i-stop" viewBox="0 0 24 24" class="solid"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+<symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></symbol>
+<symbol id="i-add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="i-pencil" viewBox="0 0 24 24"><path d="M16.5 3.6a2.1 2.1 0 0 1 3 3L8 18.1l-4 1 1-4z"/><path d="M14.5 5.6l3 3"/></symbol>
+<symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+<symbol id="i-chevron-up" viewBox="0 0 24 24"><path d="M18 15l-6-6-6 6"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24" class="solid"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></symbol>
+<symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-5"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
+<symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4 2.5 20h19z"/><path d="M12 10v4M12 17h.01"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></symbol>
+<symbol id="i-expand" viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></symbol>
+<symbol id="i-artists" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+<symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 5h-5L7.5 8H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1h-3.5z"/><circle cx="12" cy="13.5" r="3.2"/></symbol>
+<symbol id="i-brain" viewBox="0 0 24 24"><circle cx="6" cy="7" r="2.6"/><circle cx="18" cy="6" r="2"/><circle cx="17" cy="17.5" r="3"/><circle cx="6.5" cy="18" r="1.8"/><path d="M8.6 7l7.4-.8M7.8 8.9l7.2 6.4M6.2 9.6l.2 6.6M17.8 8l-.6 6.5"/></symbol>
+<symbol id="i-say" viewBox="0 0 24 24"><path d="M20 4H4a1 1 0 0 0-1 1v15l4-4h13a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1z"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+<symbol id="i-run" viewBox="0 0 24 24"><path d="M5 7l5 5-5 5M12.5 18H19"/></symbol>
+<symbol id="i-pc" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/></symbol>
+<symbol id="i-grip" viewBox="0 0 24 24" class="solid"><circle cx="9" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="15" cy="18" r="1.5"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
 </svg>
+<div class="glow" aria-hidden="true"><i></i><i></i></div>
 
 <main id="signin" class="signin" hidden>
-  <img src="/hub/icon.svg" alt="" width="48" height="48">
-  <h1>Hub</h1>
+  <img src="/hub/logo.png" alt="" width="76" height="76">
+  <h1>The <i>Hub</i></h1>
   <form id="f-pass" method="post">
     <label>Name<input name="user" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="100"></label>
     <label>Password<input name="password" type="password" autocomplete="current-password" required maxlength="500"></label>
@@ -57,55 +76,77 @@
 
 <div id="app" hidden data-tab="home">
   <header>
-    <img src="/hub/icon.svg" alt="" width="28" height="28">
-    <h1>Hub</h1>
+    <img src="/hub/logo.png" alt="" width="36" height="36">
+    <h1 id="where">Hub</h1>
     <span id="live" class="live" role="status">Live</span>
-    <button id="logout" class="icon" aria-label="Sign out" title="Sign out"><svg><use href="#i-out"/></svg></button>
+    <button id="logout" class="icon plain" aria-label="Sign out" title="Sign out"><svg class="ic"><use href="#i-logout"/></svg></button>
   </header>
-  <p id="readonly" class="note" hidden>You can look around here. To control things and see screenshots, turn on Tailscale.</p>
-
-  <div class="cols">
-    <div class="left">
-      <section id="home" class="pane">
-        <div class="panel progress">
-          <div class="nums"><strong id="done">0</strong> done <span class="dot"></span> <strong id="open">0</strong> to go</div>
-          <div class="bar big" role="img" id="pbar"><i></i></div>
-        </div>
-        <div class="panel controls ctl">
-          <div class="row"><button class="btn main" id="startall"><svg><use href="#i-play"/></svg>Start all</button><button class="btn" id="stopall"><svg><use href="#i-stop"/></svg>Stop all</button></div>
-        </div>
-        <div class="seg" role="group" aria-label="How accounts work"><button data-mode="together">Together</button><button data-mode="one-at-a-time">One at a time</button></div>
-        <p id="modehelp" class="soft"></p>
-        <div id="grabs" hidden><h2>Up for grabs</h2><ul></ul></div>
-        <h2>Accounts</h2>
-        <p id="noacc" class="soft" hidden>None yet. Each account shows up by itself when its PC is on.</p>
-        <div id="cards"></div>
-        <div id="ask" class="panel ctl">
-          <h2>Tell them</h2>
-          <div id="who" class="chips" role="group" aria-label="Who to tell"></div>
-          <div id="quick" class="quick"></div>
-          <form class="say"><textarea rows="1" maxlength="4000" placeholder="Write something" aria-label="Message"></textarea><button class="icon main" aria-label="Send"><svg><use href="#i-send"/></svg></button></form>
-        </div>
-      </section>
-      <section id="list" class="pane">
-        <h2>Open list</h2>
-        <form id="add" class="say ctl"><textarea rows="1" maxlength="500" placeholder="Add something" aria-label="Add to the list"></textarea><button class="icon main" aria-label="Add"><svg><use href="#i-plus"/></svg></button></form>
-        <div id="groups"></div>
-      </section>
-    </div>
-    <section id="room" class="pane">
-      <h2>Room</h2>
-      <ol id="feed"></ol>
-    </section>
-  </div>
+  <!-- One button per page. The next one (Jarvis) is one more line here, one section below and one line in TABS (app.js). -->
   <nav aria-label="Pages">
-    <button data-go="home"><svg><use href="#i-home"/></svg>Home</button>
-    <button data-go="list"><svg><use href="#i-list"/></svg>List</button>
-    <button data-go="room"><svg><use href="#i-room"/></svg>Room</button>
+    <button data-go="home"><svg class="ic"><use href="#i-home"/></svg><span>Home</span></button>
+    <button data-go="live"><svg class="ic"><use href="#i-wave"/></svg><span>Live</span></button>
+    <button data-go="list"><svg class="ic"><use href="#i-lines"/></svg><span>List</span></button>
+    <button data-go="brain"><svg class="ic"><use href="#i-brain"/></svg><span>Brain</span></button>
+    <button data-go="room"><svg class="ic"><use href="#i-say"/></svg><span>Room</span></button>
   </nav>
+  <div id="pages">
+    <p id="readonly" class="note" hidden><svg class="ic"><use href="#i-info"/></svg><span>You can look around here. To control things and see the live steps and screenshots, turn on Tailscale.</span></p>
+
+    <section id="home" class="pane">
+      <div class="hero">
+        <div id="heroring"></div>
+        <div class="words">
+          <p class="cap">Sit rep</p>
+          <h2 id="sitrep" class="display"></h2>
+          <p id="sitmore" class="soft"></p>
+        </div>
+      </div>
+      <div class="bar">
+        <div class="row ctl"><button class="btn main" id="startall"><svg class="ic"><use href="#i-play"/></svg>Start all</button><button class="btn" id="stopall"><svg class="ic"><use href="#i-stop"/></svg>Stop all</button></div>
+        <div class="seg" role="group" aria-label="How accounts work"><button data-mode="together">Together</button><button data-mode="one-at-a-time">One at a time</button></div>
+      </div>
+      <p id="modehelp" class="soft"></p>
+      <div id="grabs" hidden><h2 class="section">Up for <i>grabs</i></h2><ul></ul></div>
+      <h2 class="section">The <i>accounts</i></h2>
+      <p id="noacc" class="empty" hidden>None yet. Each account shows up by itself when its PC is on.</p>
+      <div id="cards"></div>
+      <div id="ask" class="panel ctl">
+        <h2 class="section">Tell <i>them</i></h2>
+        <div id="who" class="chips" role="group" aria-label="Who to tell"></div>
+        <div id="quick" class="quick"></div>
+        <form class="say"></form>
+      </div>
+    </section>
+
+    <section id="lives" class="pane"><p class="empty" hidden></p><div id="streams"></div></section>
+
+    <section id="list" class="pane">
+      <form id="add"></form>
+      <div id="groups"></div>
+    </section>
+
+    <section id="brain" class="pane">
+      <div class="map">
+        <canvas id="graph" role="img" aria-label="A map of the notes and how they link. The same notes are in the list next to it."></canvas>
+        <div id="legend"></div>
+        <button id="refit" class="icon" type="button" aria-label="Show the whole map" title="Show the whole map"><svg class="ic"><use href="#i-expand"/></svg></button>
+      </div>
+      <div class="side">
+        <label class="find"><svg class="ic"><use href="#i-search"/></svg><input id="q" type="search" placeholder="Search the notes" aria-label="Search the notes" maxlength="100" autocomplete="off"></label>
+        <p id="count" class="cap" role="status"></p>
+        <ul id="notes"></ul>
+      </div>
+      <article id="reader" hidden>
+        <div class="rtop"><button id="shut" class="icon" type="button" aria-label="Back to the notes" title="Back to the notes"><svg class="ic"><use href="#i-back"/></svg></button><p id="rpath" class="cap"></p></div>
+        <div id="rbody" tabindex="-1"></div>
+      </article>
+    </section>
+
+    <section id="room" class="pane"><h2 class="section">The <i>room</i></h2><ol id="feed"></ol></section>
+  </div>
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
-<dialog id="big" aria-label="Screenshot"><button class="icon" aria-label="Close"><svg><use href="#i-x"/></svg></button><img alt="Latest screenshot"></dialog>
+<dialog id="big" aria-label="Screenshot"><img alt="Latest screenshot"><button class="icon" aria-label="Close"><svg class="ic"><use href="#i-close"/></svg></button></dialog>
 <noscript>The Hub needs JavaScript.</noscript>
 </body>
 </html>

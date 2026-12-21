@@ -8,6 +8,7 @@ export const OFFLINE = 60_000, QUIET = 30 * MIN;
 const STATES = ['signed-out', 'stopped', 'idle', 'working', 'limit', 'error'];
 export const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,19}$/;
 const ITEM = /^[0-9A-Za-z][0-9A-Za-z_-]{0,11}$/;
+const STEPS = ['say', 'read', 'edit', 'run', 'web', 'done'];
 export const NUDGE = 'Carry on with the board. If you are working, reply in 5 words at most.';
 
 export class Refused extends Error {}
@@ -99,6 +100,8 @@ export class Squad {
     a.lastActivity = time(s.lastActivity);
     a.lastText = line(s.lastText, 600) || null;
     a.usage = { fiveHour: pct(s.usage?.fiveHour), weekly: pct(s.usage?.weekly), resetsAt: time(s.usage?.resetsAt) };
+
+    a.feed = (Array.isArray(s.feed) ? s.feed : []).slice(-12).filter((f) => STEPS.includes(f?.kind)).map((f) => ({ at: time(f.at), kind: f.kind, text: line(f.text, 200) })).filter((f) => f.text);
 
     const running = a.state === 'working' || a.state === 'idle';
     if (running) {
@@ -198,7 +201,7 @@ export class Squad {
       if (held || this.open(item)) { this.changed(); continue; }
       const before = d.handovers.filter((h) => h.item === item).flatMap((h) => h.had);
       d.handovers.push({ item, branch, from: a.id, had: [...new Set([...before, a.id])], failed: [], to: null, cmd: null, status: 'waiting', at: this.now(), listed: this.onBoard(item) });
-      this.say('handover', `${item} is up for grabs.`, a.id);
+      this.say('handover', `left ${item} up for grabs.`, a.id);
     }
     // Someone already works on it, or it left the open list: nothing to hand over any more.
     for (const h of [...d.handovers]) {
@@ -454,14 +457,14 @@ export class Squad {
     return { notes: [] };
   }
 
-  // ---------- what the page sees. No PC names.
-  view() {
+  // ---------- what the page sees. No PC names. The live steps can name files and words from the work, so like screenshots they are for Tailscale only.
+  view(tailnet = false) {
     const d = this.d;
     return {
       mode: d.mode, active: d.mode === 'one-at-a-time' ? d.active : null, open: d.board?.open ?? null, done: d.board?.done ?? null,
       accounts: this.list.map((a) => ({
         id: a.id, label: a.label, state: a.state, offline: !this.online(a), task: a.task, item: a.item, branch: a.branch,
-        lastActivity: a.lastActivity, lastText: a.lastText, usage: a.usage, shots: a.shots,
+        lastActivity: a.lastActivity, lastText: a.lastText, usage: a.usage, ...(tailnet && { shots: a.shots, feed: a.feed ?? [] }),
         waiting: [...new Set(d.commands.filter((p) => p.c.account === a.id).map((p) => p.c.type))],
       })),
       grabs: d.handovers.filter((h) => h.status !== 'taken').map((h) => ({ item: h.item, name: d.board?.groups.flatMap((g) => g.items).find((i) => i.id === h.item)?.name ?? null, from: h.from, to: h.to, at: h.at })),

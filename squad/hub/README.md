@@ -13,13 +13,18 @@ How it talks to the PCs: `../CONTRACT.md`.
 3. `hub.service` is a systemd template. The service listens on 127.0.0.1 only; put `tailscale serve` in front of it at `/hub`.
 4. Open it on a device with Tailscale on and sign in: the first time it shows the code to add to an authenticator app.
 
-**Who can do what.** Tailscale + signed in: everything. Public side + signed in: read only, no screenshots. The server decides, from the headers
+**Who can do what.** Tailscale + signed in: everything. Public side + signed in: read only, without the live steps and screenshots. The server decides, from the headers
 `tailscale serve` adds (`Tailscale-User-Login`) and Funnel marks (`Tailscale-Funnel-Request`). So never put another proxy in front that passes those
 headers through, and never bind it to anything but 127.0.0.1.
 
 **Lost the authenticator?** Stop the service, remove that user under `users` in `<dataDir>/auth.json`, start it, sign in with Tailscale on.
 
-**Files:** `server.mjs` routes and permissions, `lib/auth.mjs` sign-in, `lib/squad.mjs` handover and watchdog rules, `public/` the page.
-Data (`auth.json`, `squad.json`, `shots/`) is private: `auth.json` holds the authenticator secret.
+**Files:** `server.mjs` routes and permissions, `lib/auth.mjs` sign-in, `lib/squad.mjs` handover and watchdog rules, `lib/notes.mjs` the Brain's notes,
+`public/` the page (`app.js`, `brain.js` + `graph.js` + `md.js` the Brain, `links.js` shared with the server).
+Data (`auth.json`, `squad.json`, `notes.json`, `shots/`) is private: `auth.json` holds the authenticator secret.
 
-Icons: Lucide (ISC licence).
+**Notes.** The PC that keeps the list sends the output of `../board/notes-read.mjs` to `POST /agent/notes` (4 MB at most) when it changes.
+
+**A new page** (Jarvis is next): a button in `nav`, a section in `index.html`, a line in `TABS` in `app.js`, and its `#app[data-tab=...]` rule in `app.css`.
+
+Look, icons, logo and fonts are FLACie's own (Archivo, Instrument Serif and DM Mono: SIL Open Font License).

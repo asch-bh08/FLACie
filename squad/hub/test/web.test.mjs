@@ -63,7 +63,7 @@ test('the reply has the commands and the mode', async (t) => {
 });
 test('pages work with and without /hub, with a strict policy and no inline code', async (t) => {
   const w = await web(t);
-  for (const p of ['/', '/hub', '/hub/', '/hub/app.js', '/app.js', '/hub/app.css', '/hub/icon.svg']) { const r = await w.call('GET', p); assert.equal(r.status, 200, p); assert.match(r.headers.get('content-security-policy'), /default-src 'none'; script-src 'self'/); assert.match(r.headers.get('content-security-policy'), /frame-ancestors 'none'/); }
+  for (const p of ['/', '/hub', '/hub/', '/hub/app.js', '/app.js', '/hub/app.css', '/hub/logo.png', '/hub/fonts/serif.woff2', '/hub/md.js']) { const r = await w.call('GET', p); assert.equal(r.status, 200, p); assert.match(r.headers.get('content-security-policy'), /default-src 'none'; script-src 'self'/); assert.match(r.headers.get('content-security-policy'), /frame-ancestors 'none'/); }
   const html = (await w.call('GET', '/hub')).txt; assert.ok(!/<script(?![^>]*src=)|\son\w+=|style=/.test(html)); assert.ok(!/innerHTML|insertAdjacentHTML/.test((await w.call('GET', '/app.js')).txt));
   for (const p of ['/hubx', '/hub/lib/auth.mjs', '/hub/../server.mjs', '/constructor']) assert.equal((await w.call('GET', p)).status, 404, p);
 });

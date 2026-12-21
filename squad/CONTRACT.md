@@ -23,6 +23,9 @@ Command = `{id, account, type, ...}`
 
 `PUT <hub>/agent/shot?account=a1&kind=web` body image/jpeg or png, max 1 MB. `POST <hub>/agent/board` body = output of `node squad/board/board-read.mjs`.
 
+Status also has `feed:[{at, kind:"say"|"read"|"edit"|"run"|"web"|"done", text}]` (last 12 steps, for the live view; Tailscale visitors only).
+`POST <hub>/agent/notes` body = output of `node squad/board/notes-read.mjs` (tracked notes only, never docs/private), for the Brain.
+
 ## Handover rules (hub, no model calls)
 - Accounts are never hard-coded: one appears when its runner first reports it.
 - Mode `together`: when an account goes to `limit` or is stopped by the owner with an unfinished item, that item is offered to the first `idle`

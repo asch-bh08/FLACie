@@ -5,13 +5,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Auth, clientOf, hostOf, isTailnet, jellyfinCheck, sha256 } from './lib/auth.mjs';
 import { Refused, Squad } from './lib/squad.mjs';
+import { Notes, okPath } from './lib/notes.mjs';
 import { writeAtomic } from './lib/store.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const KB = 1024, STATIC = { '/': 'index.html', '/app.js': 'app.js', '/app.css': 'app.css', '/icon.svg': 'icon.svg' };
-const MIME = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml' };
+const KB = 1024, STATIC = { '/': 'index.html', ...Object.fromEntries(['app.js', 'ui.js', 'brain.js', 'graph.js', 'md.js', 'links.js', 'app.css', 'logo.png', 'fonts/archivo.woff2', 'fonts/dmmono.woff2', 'fonts/serif.woff2', 'fonts/serif-italic.woff2'].map((f) => [`/${f}`, f])) };
+const MIME = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', png: 'image/png', woff2: 'font/woff2' };
 const HEADERS = {
-  'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer', 'Cross-Origin-Opener-Policy': 'same-origin',
   'Cross-Origin-Resource-Policy': 'same-origin', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=()', 'Cache-Control': 'no-store',
 };
@@ -27,6 +28,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
   const origin = new URL(cfg.publicUrl).origin;
   const auth = new Auth({ dataDir: cfg.dataDir, allowedUsers: cfg.allowedUsers, checkPassword: checkPassword ?? jellyfinCheck(cfg.jellyfinUrl, log), now, padMs, log });
   const squad = new Squad({ dataDir: cfg.dataDir, singleFrom: cfg.singleFrom, now });
+  const notes = new Notes(cfg.dataDir, now);
   const shots = path.join(cfg.dataDir, 'shots');
   fs.mkdirSync(shots, { recursive: true, mode: 0o700 });
   const files = Object.fromEntries(Object.entries(STATIC).map(([url, f]) => {
@@ -38,7 +40,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
   const live = new Set();
   let timer = null;
   const part = (c) => {
-    const out = {}, state = JSON.stringify(squad.view()), board = JSON.stringify(squad.boardView());
+    const out = {}, state = JSON.stringify({ ...squad.view(c.tailnet), notesAt: notes.at }), board = JSON.stringify(squad.boardView());
     if (state !== c.state) { c.state = state; out.state = JSON.parse(state); }
     if (board !== c.board) { c.board = board; out.board = JSON.parse(board); }
     const room = squad.d.room.filter((e) => e.seq > c.seq);
@@ -101,6 +103,14 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
       squad.setBoard(host, b); squad.file.flush();
       return send(res, 200, { ok: true });
     }
+    if (p === '/agent/notes' && req.method === 'POST') {
+      if (!squad.d.hosts[host]?.can.includes('board')) throw new Http(403, 'This PC does not keep the notes.');
+      let b; try { b = JSON.parse((await read(req, 4096 * KB)).toString('utf8')); } catch (e) { throw e instanceof Http ? e : new Http(400, 'Not JSON.'); }
+      const kept = notes.set(b);
+      if (kept === null) throw new Http(400, 'Not a list of notes.');
+      squad.onChange();
+      return send(res, 200, { ok: true, kept });
+    }
     if (p === '/agent/shot' && req.method === 'PUT') {
       const id = url.searchParams.get('account'), kind = url.searchParams.get('kind'), a = squad.d.accounts[id];
       if (!a || a.host !== host || !['web', 'phone'].includes(kind)) throw new Http(403, 'Not an account of this PC.');
@@ -134,14 +144,21 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
     if (req.method === 'GET') {
       if (p === '/api/me') return send(res, 200, session ? { signedIn: true, control: tailnet, user: session.name, repo: cfg.repoUrl ?? null } : { signedIn: false, control: false, ...auth.step(jar[TICKET], tailnet) }, renew);
       if (!session) throw new Http(401, 'Sign in first.');
-      if (p === '/api/state') return send(res, 200, part({ seq: Number(url.searchParams.get('since')) || 0 }), renew);
+      if (p === '/api/state') return send(res, 200, part({ tailnet, seq: Number(url.searchParams.get('since')) || 0 }), renew);
       if (p === '/api/live') {
         if (live.size >= 30) throw new Http(503, 'Too many pages are open.');
         res.writeHead(200, { ...HEADERS, 'Content-Type': 'text/event-stream', 'X-Accel-Buffering': 'no', ...renew });
-        const c = { res, sid: jar[SID], seq: Number(url.searchParams.get('since')) || 0 };
+        const c = { res, tailnet, sid: jar[SID], seq: Number(url.searchParams.get('since')) || 0 };
         res.write('retry: 3000\n\n');
         live.add(c); res.on('close', () => live.delete(c));
         return push(c);
+      }
+      if (p === '/api/notes') return send(res, 200, notes.index, renew);
+      if (p === '/api/notes/search') return send(res, 200, { hits: notes.search(url.searchParams.get('q') ?? '') }, renew);
+      if (p === '/api/note') {
+        const want = url.searchParams.get('path'), n = okPath(want) && notes.get(want);
+        if (!n) throw new Http(404, 'That note is not here any more.');
+        return send(res, 200, n, renew);
       }
       const m = /^\/api\/shot\/([\w-]{1,20})\/(web|phone)$/.exec(p);
       if (m) {

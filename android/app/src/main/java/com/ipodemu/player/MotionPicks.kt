@@ -284,10 +284,26 @@ fun Modifier.unfold(menu: Any?, u: State<Float>, up: Boolean? = null): Modifier 
     return this.spot(me).graphicsLayer {
         val v = u.value
         if (v >= 1f) return@graphicsLayer
-        val top = me.coords?.takeIf { it.isAttached }?.localToRoot(Offset.Zero)?.y ?: 0f
+        val at = me.coords?.takeIf { it.isAttached }?.localToRoot(Offset.Zero) ?: Offset.Zero
+        val top = at.y
+        // it grows out of the button that was tapped, as the web's menus (owner, 21 Dec, 3m1 / 3n1: "…"): scaled up from the tap point; with no tap (a D-pad, a keyboard) it unrolls from its side as before
+        if (tap != null && size.width > 0f && size.height > 0f) {
+            val o = GrowFrom.origin(tap.x - at.x, tap.y - at.y, size.width, size.height)
+            transformOrigin = TransformOrigin(o.first, o.second)
+            val k = GrowFrom.scale(v); scaleX = k; scaleY = k; alpha = GrowFrom.alpha(v)
+            return@graphicsLayer
+        }
         shape = RevealShape(Unfold.window(v, up ?: Unfold.up(tap?.y, top, size.height, screenH, footPx), size.width, size.height), 16.dp.toPx()); clip = true
         if (v <= 0f) alpha = 0f
     }
+}
+
+/** A menu growing out of the tapped button (3n1, the web's grow-from-tap: scale .08 to 1 from the tap point). Pure, unit-tested. */
+object GrowFrom {
+    /** The tap as a fraction of the menu (0..1 each way): where it grows from; a tap outside the menu is pulled to its nearest edge. */
+    fun origin(x: Float, y: Float, w: Float, h: Float): Pair<Float, Float> = (x / w).coerceIn(0f, 1f) to (y / h).coerceIn(0f, 1f)
+    fun scale(v: Float): Float = .08f + .92f * v.coerceIn(0f, 1f)
+    fun alpha(v: Float): Float = (v * 2.5f).coerceIn(0f, 1f)
 }
 
 /** A menu opening or closing: quick and smooth out, quicker back. */

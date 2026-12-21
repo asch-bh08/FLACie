@@ -449,7 +449,7 @@ object OfflineTile {
 /** The Library's Radio and Together tiles' lines, the same words as the web's (3m4). */
 object LibMore {
     const val LIVE = "Real stations on air now, like a car radio"
-    const val MADE = "Not live: endless songs like a playlist, artist or song you pick. Or ⋯ › Start a radio"
+    const val MADE = "Not live: endless songs like ones you pick"
     const val JAMS = "Listen at the same time with friends"
     const val DEVICES = "Move the music between phone, PC and speakers"
     const val MIXES = "Made for you each day"

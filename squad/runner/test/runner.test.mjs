@@ -54,3 +54,8 @@ test('the live feed names steps, keeps 12 and hides secrets', () => {
   assert.equal(st.feed.length, 12); assert.deepEqual([st.feed[11].kind, st.feed[11].text], ['read', 'f19.cs']);
   readEvent(st, { type: 'assistant', message: { content: [{ type: 'text', text: 'key ghp_' + 'a'.repeat(30) }] } }); assert.equal(st.feed[11].text, '(hidden)');
 });
+test('both limits are read from one message, and the one that is full gives the reset', () => {
+  const st = { usage: {} }, w = { five_hour: { utilization: 0.01, resetsAt: 1797910800 }, seven_day: { utilization: 0.92, resetsAt: 1798167600 } };
+  assert.equal(readEvent(st, { type: 'rate_limit_event', rate_limit_info: { status: 'allowed_warning', rateLimitType: 'seven_day', utilization: 0.92, resetsAt: 1798167600, unifiedWindows: w } }), null); assert.deepEqual([st.usage.fiveHour, st.usage.weekly], [1, 92]);
+  assert.equal(readEvent(st, { type: 'rate_limit_event', rate_limit_info: { status: 'rejected', rateLimitType: 'seven_day', resetsAt: 1798167600, unifiedWindows: w } }), 'limit'); assert.equal(st.usage.weekly, 100); assert.equal(st.usage.resetsAt, '2026-12-25T03:00:00.000Z');
+});

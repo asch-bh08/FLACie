@@ -36,6 +36,7 @@ export function readEvent(st, ev, now = Date.now()) {
     const pct = typeof r.utilization === 'number' ? Math.round(r.utilization * (r.utilization <= 1 ? 100 : 1)) : null;
     const key = String(r.rateLimitType ?? '').startsWith('seven_day') ? 'weekly' : 'fiveHour';
     if (pct !== null) st.usage[key] = pct;
+    for (const [w, k] of [['five_hour', 'fiveHour'], ['seven_day', 'weekly']]) { const u = r.unifiedWindows?.[w]?.utilization; if (typeof u === 'number') st.usage[k] = Math.round(u * 100); }
     const reset = r.resetsAt ? iso(r.resetsAt * (r.resetsAt < 1e12 ? 1000 : 1)) : null;
     if (r.status === 'rejected') { st.usage[key] = 100; st.usage.resetsAt = reset; return 'limit'; }
     if (reset && key === 'fiveHour') st.usage.resetsAt = reset;

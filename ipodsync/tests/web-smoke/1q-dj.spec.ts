@@ -60,7 +60,7 @@ test.describe.serial('the DJ', () => {
     await signIn(page);
     await reset(page);
     await live(page, '/settings');
-    await expect(page.locator('.subnav a[href="/settings#dj"]')).toHaveText('DJ');
+    await expect(page.locator('.set-index a[href="/settings#dj"] b')).toHaveText('DJ');
     await expect(dj(page).getByRole('heading', { name: /^DJ( Experimental)?$/ })).toBeVisible();
     // no Cloudflare on the test server: the note says who to ask, and that the DJ stays quiet unless the device voice is chosen
     await expect(dj(page).getByRole('note')).toContainText("Cloudflare isn't set up yet. Ask the admin (Server admin → DJ).");

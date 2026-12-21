@@ -44,18 +44,18 @@ for (const [w, h] of [[390, 844], [1440, 900]]) {
       });
     }
 
-    test('Settings: rounded cards and a sub-nav of underlined section links', async ({ page }) => {
+    test('Settings: rounded cards and the sections as one list, each row going to its section', async ({ page }) => {
       await openLive(page, '/settings');
       const card = page.locator('.sp .panel.set').first();
       await expect(card).toBeVisible({ timeout: 15_000 });
       expect(parseFloat(await card.evaluate((e) => getComputedStyle(e).borderTopLeftRadius))).toBeGreaterThanOrEqual(18);
-      const chip = page.locator('.sp .subnav a').first();
-      expect(await chip.evaluate((e) => getComputedStyle(e).fontFamily)).toContain('Archivo');
-      // the section links jump down the page, so they are a row of underlined words, not chips (owner, 30 Nov: they looked exactly like Search's
-      // recent searches): no rounded box, a line under the row
-      expect(await chip.evaluate((e) => getComputedStyle(e).borderTopLeftRadius)).toBe('0px');
-      expect(await page.locator('.sp .subnav').first().evaluate((e) => getComputedStyle(e).borderBottomStyle)).toBe('solid');
-      expect(await chip.evaluate((e) => getComputedStyle(e).backgroundColor)).toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
+      // the mockup's list (owner, 21 Dec, 3l5): an icon, the name and what it is set to, a full finger tall; a tap goes to that section
+      const rows = page.locator('.sp .set-index a');
+      expect(await rows.count()).toBeGreaterThanOrEqual(5);
+      expect((await rows.first().boundingBox())!.height).toBeGreaterThanOrEqual(48);
+      await expect(rows.first().locator('small')).not.toBeEmpty();
+      await page.locator('.sp .set-index a[href="/settings#account"]').click();
+      await expect(page.locator('#account')).toBeInViewport();
       expect(await page.locator('.sp .set-head h2').first().evaluate((e) => getComputedStyle(e).fontFamily)).toContain('Instrument Serif');
     });
 

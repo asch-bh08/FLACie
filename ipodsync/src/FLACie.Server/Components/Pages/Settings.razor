@@ -9,8 +9,18 @@
 <PageTitle>Settings · FLACie</PageTitle>
 <div class="sp sp-cols">
 <Frame Title="Settings" />
-<nav class="subnav" aria-label="Settings sections">
-    <a href="/settings#playback">Playback</a>@if (Player.Dj is not null) { <a href="/settings#dj">DJ</a> }<a href="/settings#look">Appearance</a><a href="/settings#sources">Library</a><a href="/settings#alexa">Alexa</a><a href="/settings#account">Account</a><a href="/settings#about">About</a>@if (Policy.Allowed && admin) { <a href="/downloads">Download log</a> }@if (admin) { <a href="/dashboard">Server admin</a> }
+@* the sections as one list, each with what it is set to now, as in the mockup (owner, 21 Dec, 3l5: "…"); a tap goes to
+   the section below, where every setting is as before *@
+<nav class="set-index" aria-label="Settings sections">
+    <a href="/settings#playback"><Icon Name="play" /><b>Playback</b><small>@(Player.FadeSecs > 0 ? $"Fade {Player.FadeSecs} s" : "No fade")</small><Icon Name="chevron-right" /></a>
+    @if (Player.Dj is not null) { <a href="/settings#dj"><Icon Name="headphones" /><b>DJ</b><small></small><Icon Name="chevron-right" /></a> }
+    <a href="/settings#look"><Icon Name="image" /><b>Appearance</b><small>@(string.IsNullOrEmpty(look.Theme) ? "Dark" : char.ToUpperInvariant(look.Theme[0]) + look.Theme[1..])</small><Icon Name="chevron-right" /></a>
+    <a href="/settings#sources"><Icon Name="songs" /><b>Library</b><small>@Session.Library.Songs.Count.ToString("N0") songs</small><Icon Name="chevron-right" /></a>
+    <a href="/settings#alexa"><Icon Name="mic" /><b>Alexa</b><small></small><Icon Name="chevron-right" /></a>
+    <a href="/settings#account"><Icon Name="shield" /><b>Account</b><small></small><Icon Name="chevron-right" /></a>
+    <a href="/settings#about"><Icon Name="info" /><b>About</b><small></small><Icon Name="chevron-right" /></a>
+    @if (Policy.Allowed && admin) { <a href="/downloads"><Icon Name="download" /><b>Download log</b><small></small><Icon Name="chevron-right" /></a> }
+    @if (admin) { <a href="/dashboard"><Icon Name="gauge" /><b>Server admin</b><small></small><Icon Name="chevron-right" /></a> }
 </nav>
 @* finds a setting: only the groups whose words match stay (flacie.settingsFind, in the browser, as it is typed) *@
 <div class="set-find">

@@ -351,3 +351,13 @@ h2.section, .dv-h { font-size: var(--k-type-section); }
 :is(.k-card, .x-bar, .sr-hero, .dv-card, .dv-group, .sp .panel, .sp .admin-block, .sp .stat, .ls-info .ls-why, .ls-info .info-head, .ls-info .graph-box, .ls-info .kv-sec)
   :is(.k-btn, .btn, .k-chip, .chip, .k-icon, .icon-btn, .k-seg, .seg button, .seg .chip) { border-radius: var(--k-r-in-card); }
 .k-row .k-row-cover { border-radius: var(--k-r-cover-in-row); }
+
+/* Settings: the sections as one list (3l5, the mockup's Settings): icon, name, what it is set to, a chevron; a full-width row a finger tall */
+.set-index { display: flex; flex-direction: column; border-radius: 18px; background: var(--k-glass, rgba(255,255,255,.04)); border: 1px solid var(--k-rim, rgba(255,255,255,.08)); overflow: hidden; margin: 4px 0 18px; }
+.set-index a { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 0 16px; color: inherit; text-decoration: none; }
+.set-index a + a { border-top: 1px solid var(--k-rim, rgba(255,255,255,.06)); }
+.set-index a:hover, .set-index a:focus-visible { background: rgba(255,255,255,.05); }
+.set-index a > svg:first-child { width: 22px; height: 22px; flex: none; color: var(--accent); }
+.set-index b { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.set-index small { color: var(--dim); font-size: 14px; text-align: right; overflow-wrap: anywhere; }
+.set-index a > svg:last-child { width: 18px; height: 18px; flex: none; color: var(--dim); }

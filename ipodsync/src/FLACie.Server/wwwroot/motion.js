@@ -525,3 +525,25 @@
     for (const s of svgs) { if (s.__mSeen) pop(s); s.__mSeen = true; }
   }).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeOldValue: true, attributeFilter: ["class", "aria-selected", "aria-pressed", "aria-checked", "data-dl", "aria-label"] });
 })();
+
+// Menus and pop-ups grow out of the button that opened them (owner, 21 Dec, 3m1: "…"): the last tap is remembered, and a menu that appears just after it scales up from that point.
+(() => {
+  let tap = null;
+  addEventListener('pointerdown', (e) => { tap = { x: e.clientX, y: e.clientY, at: performance.now() }; }, true);
+  const MENUS = '.account-menu, .menu, .dd-menu, .dl-menu, .pb-menu, .song-menu, .k-sheet';
+  const grow = (el) => {
+    if (!tap || performance.now() - tap.at > 1500 || el.dataset.grown) return;
+    el.dataset.grown = '1';
+    const r = el.getBoundingClientRect(); if (!r.width) return;
+    const m = new DOMMatrix(getComputedStyle(el).transform === 'none' ? undefined : getComputedStyle(el).transform);
+    // transform-origin is in the menu's own box, before its placement transform (the centred menus' translate(-50%, -50%))
+    el.style.transformOrigin = `${tap.x - (r.left - m.e)}px ${tap.y - (r.top - m.f)}px`;
+    el.classList.add('grow-from-tap');
+  };
+  new MutationObserver((list) => {
+    for (const rec of list) for (const n of rec.addedNodes) {
+      if (!(n instanceof Element)) continue;
+      if (n.matches(MENUS)) grow(n); else n.querySelectorAll?.(MENUS).forEach(grow);
+    }
+  }).observe(document.documentElement, { childList: true, subtree: true });
+})();

@@ -28,3 +28,21 @@ test('each kind of page says what it is', async ({ page }) => {
   await expect(page.locator('.page-kind').first()).toHaveText(/Liked songs/i, { timeout: 20_000 });
   await expect(page.locator('.liked-cover')).toBeVisible();
 });
+
+// Owner, 21 Dec (3m1): menus grow out of the button that opened them, like the profile letter's
+test('the profile menu and a page\'s More grow from their button', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const av = page.locator('.account-btn, .avatar-btn, [aria-label^="Account"]').first();
+  await av.click();
+  const menu = page.locator('.account-menu').first();
+  await expect(menu).toHaveClass(/grow-from-tap/);
+  const o = await menu.evaluate((el) => el.style.transformOrigin);
+  expect(o).toMatch(/px/);
+  await page.keyboard.press('Escape');
+  await page.goto('/artist/Hires%20Lab');
+  await page.getByRole('link', { name: /Lab Album/ }).first().click();
+  await page.locator('.pb-more > button').click();
+  await expect(page.locator('.pb-menu')).toHaveClass(/grow-from-tap/);
+});

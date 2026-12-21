@@ -393,3 +393,8 @@ body:has(.remote-now.solo) .djh { bottom: calc(var(--tabs) + env(safe-area-inset
 .liked-cover { display: flex; align-items: center; justify-content: center; background: var(--accent); color: color-mix(in srgb, var(--accent) 20%, #000); border-radius: 16px; aspect-ratio: 1; }
 .liked-cover svg { width: 40%; height: 40%; }
 .liked-hero h1, .liked-hero h1 i { color: var(--accent); }
+
+/* menus grow out of the button that opened them (3m1; motion.js sets the transform-origin at the tap) */
+@keyframes k-from-tap { from { scale: .08; opacity: 0; } }
+.grow-from-tap.grow-from-tap { animation: k-from-tap .4s cubic-bezier(.2, .85, .25, 1) backwards !important; }
+@media (prefers-reduced-motion: reduce) { .grow-from-tap.grow-from-tap { animation: none !important; } }

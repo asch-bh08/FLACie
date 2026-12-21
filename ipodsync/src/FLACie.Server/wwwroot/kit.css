@@ -366,3 +366,8 @@ h2.section, .dv-h { font-size: var(--k-type-section); }
 .dv.self-idle { display: flex; flex-direction: column; }
 .dv.self-idle > .dv-others { order: -1; }
 .dv.self-idle > .frame, .dv.self-idle > .page-lede, .dv.self-idle > header { order: -2; }
+
+/* the song menu's Song info (3l5): the file's facts as two columns, the name dim, the value whole */
+.song-sheet .song-facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; padding: 8px 16px 12px 52px; font-size: 14px; }
+.song-sheet .song-facts dt { color: var(--dim); }
+.song-sheet .song-facts dd { margin: 0; overflow-wrap: anywhere; }

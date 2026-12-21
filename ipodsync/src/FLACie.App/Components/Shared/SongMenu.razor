@@ -27,6 +27,19 @@
     <span class="menu-label" aria-hidden="true">GO TO</span>
     <a role="menuitem" href="/artist/@Uri.EscapeDataString(ArtistKey)" @onclick="() => GoTo(true)" @onclick:preventDefault="true"><Icon Name="artists" Size="20" />Go to artist <small class="menu-val">@ArtistKey</small></a>
     @if (Song.Album.Length > 0) { <a role="menuitem" href="/album/@Uri.EscapeDataString(Song.AlbumKey)" @onclick="() => GoTo(false)" @onclick:preventDefault="true"><Icon Name="albums" Size="20" />Go to album <small class="menu-val">@Song.Album</small></a> }
+    @* the mockup's last two rows (owner, 21 Dec, 3l5): a radio started from this song's artist, and what the file is *@
+    <button role="menuitem" @onclick="RadioFromSong" disabled="@radioBusy"><Icon Name="radio" Size="20" />Start a radio from this</button>
+    <button role="menuitem" class="has-sub" aria-expanded="@(sub == "info" ? "true" : "false")" @onclick='() => Sub("info")'><Icon Name="info" Size="20" />Song info <span aria-hidden="true" class="chev">›</span></button>
+    @if (sub == "info")
+    {
+        <dl class="sub song-facts">
+            @if (Song.Album.Length > 0) { <dt>Album</dt><dd>@Song.Album@(Song.Year > 0 ? $" ({Song.Year})" : "")</dd> }
+            <dt>Length</dt><dd>@TimeSpan.FromMilliseconds(Song.DurationMs).ToString(Song.DurationMs >= 3_600_000 ? @"h\:mm\:ss" : @"m\:ss")</dd>
+            @if (MediaInfo.FromExtension(Song.FilePath ?? Song.Path) is { Length: > 0 } fmt) { <dt>Format</dt><dd>@fmt.ToUpperInvariant()</dd> }
+            @if (Song.Size > 0) { <dt>Size</dt><dd>@($"{Song.Size / 1048576.0:0.0} MB")</dd> }
+            @if (Song.Genre.Length > 0) { <dt>Genre</dt><dd>@Song.Genre</dd> }
+        </dl>
+    }
     <span class="menu-label" aria-hidden="true">SHARE AND SAVE</span>
     <button role="menuitem" @onclick='async () => { Close(); await Sharing.ShareAsync(Session, "song", Song.Title, [Song]); }'><Icon Name="share" Size="20" />Share</button>
     @* "Save the file", not "Download": Download means getting a song for the library (item 37, owner: two names for two jobs) *@
@@ -131,6 +144,22 @@
     void Sub(string which) => sub = sub == which ? "" : which;
     Task Close() => OnClose.InvokeAsync();
     static string FileName(Track t) => string.Concat($"{t.Artist} - {t.Title}".Split(Path.GetInvalidFileNameChars())) + (MediaInfo.FromExtension(t.FilePath ?? "") is { Length: > 0 } e ? "." + e : "");
+    bool radioBusy;
+    // the first station made from this song's artist, library songs only, as an album or artist page's Radio button (PageButtons)
+    async Task RadioFromSong()
+    {
+        if (AppHost.Radio is not { } r) { Toast.Show("Radio isn't set up here", warn: true); return; }
+        radioBusy = true;
+        try
+        {
+            var st = (await r.Themed(Session, Lib, ArtistKey, CancellationToken.None)).FirstOrDefault();
+            var q = st is null ? [] : RadioStations.Queue(st.Songs, (t, a) => Lib.Find(t, a), true);
+            if (q.Count > 0) { await Player.Play(q, 0, st!.Name); Toast.Show($"Radio from “{Song.Title}”"); await Close(); }
+            else Toast.Show($"No radio for {ArtistKey} yet", warn: true);
+        }
+        catch (Exception) { Toast.Show("Radio isn't answering", warn: true); }
+        finally { radioBusy = false; }
+    }
     void GoTo(bool artist)
     {
         _ = Close();

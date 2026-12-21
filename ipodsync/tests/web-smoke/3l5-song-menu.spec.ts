@@ -1,0 +1,37 @@
+import { test, expect, Page } from '@playwright/test';
+import { setupDone } from './setup-done';
+
+// The song menu as in the 3k5 mockup (owner, 21 Dec, 3l5: "…", 3l6: "…"): which song it is for,
+// the tiles, then Start a radio from this and Song info, and each one does its job. The phone's: SongMenuRowsTest.
+async function signIn(page: Page) {
+  await page.goto('/login');
+  await page.locator('#jf-form summary').click();
+  await page.locator('#user').fill('tester');
+  await page.locator('#password').fill('pw');
+  await page.locator('#jf-form button[type="submit"]').click();
+  await page.waitForURL((u) => !u.pathname.startsWith('/login'));
+  await page.waitForLoadState('load');
+  await page.waitForTimeout(1500);
+  if (new URL(page.url()).pathname === '/') await setupDone(page);
+}
+
+test('the song menu names its song, and Song info and Start a radio work', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  await page.goto('/artist/Hires%20Lab');
+  await page.getByRole('link', { name: /Lab Album/ }).first().click();
+  const row = page.locator('.tracks li.track').first();
+  await expect(row).toBeVisible({ timeout: 20_000 });
+  await row.getByRole('button', { name: /^More for/ }).click();
+  const menu = page.locator('.song-sheet');
+  await expect(menu.locator('.nps-for')).toHaveText('This menu is for');
+  await menu.getByRole('menuitem', { name: /Song info/ }).click();
+  await expect(menu.locator('.song-facts dt', { hasText: 'Length' })).toBeVisible();
+  await expect(menu.locator('.song-facts dd').nth(1)).toHaveText(/^\d+:\d\d/);
+  await menu.getByRole('menuitem', { name: 'Start a radio from this' }).click();
+  await expect(page.locator('.toast, [role="status"]').filter({ hasText: /radio/i }).first()).toBeVisible({ timeout: 15_000 });
+  expect(errors).toEqual([]);
+});

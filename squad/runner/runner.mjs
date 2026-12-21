@@ -6,6 +6,7 @@ import path from 'node:path';
 import net from 'node:net';
 import { spawn, execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
 const WIN = process.platform === 'win32';
@@ -84,7 +85,7 @@ export class Account {
     const e = { ...process.env };
     for (const k of Object.keys(e)) if (/^(CLAUDE|ANTHROPIC)/i.test(k)) delete e[k];   // never another session's login or settings
     delete e.SQUAD_RUNNER_CONFIG;                                                      // holds this PC's hub token
-    return { ...e, ...this.a.env, CLAUDE_CONFIG_DIR: this.a.configDir, SQUAD_ACCOUNT: this.a.id, SQUAD_SHOT_DIR: path.join(this.dir, 'shots') };
+    return { ...e, ...this.a.env, CLAUDE_CONFIG_DIR: this.a.configDir, SQUAD_ACCOUNT: this.a.id, ...(this.cfg.mainRepo ? { SQUAD_MAIN: this.cfg.mainRepo } : {}), SQUAD_SHOT_DIR: path.join(this.dir, 'shots') };
   }
   say(text) { const e = { account: this.a.id, at: iso(this.now()), text: oneLine(text, 300) }; this.events.push(e); console.log(`${e.at} ${this.a.id}: ${e.text}`); }
   save() {
@@ -201,12 +202,16 @@ export class Runner {
     this.cfg = cfg; this.events = []; this.results = []; this.seenFile = path.join(cfg.stateDir, 'seen.json'); this.shots = {};
     fs.mkdirSync(path.join(cfg.stateDir, 'inbox'), { recursive: true });
     try { this.seen = JSON.parse(fs.readFileSync(this.seenFile, 'utf8')); } catch { this.seen = []; }
+    this.screens = {}; this.requests = []; this.waiting = [];
     this.accounts = new Map(cfg.accounts.map(a => [a.id, new Account(cfg, a, { events: this.events })]));
   }
   async command(c) {
     if (c.type === 'board') {
-      return run(process.execPath, [path.join(this.cfg.mainRepo, 'squad/board/board-op.mjs')], { input: JSON.stringify(c.edit ?? {}), env: { ...process.env, SQUAD_REPO: this.cfg.mainRepo } }).then(r => { this.boardAt = 0; return r; });
+      return this.tool('board/board-op.mjs', c.edit).then(r => { this.boardAt = 0; return r; });
     }
+    if (c.type === 'note') return this.tool('board/note-op.mjs', c.edit).then(r => { this.notesAt = 0; return r; });
+    if (c.type === 'ask') return this.ask(c);
+    if (c.type === 'shot' && c.forAccount) return this.shotFor(c);
     const a = this.accounts.get(c.account); if (!a) return { ok: false, out: 'no such account here' };
     if (c.type === 'start') return { ok: await a.start() };
     if (c.type === 'stop') { await a.stop(); return { ok: true }; }
@@ -223,10 +228,68 @@ export class Runner {
     }
     return { ok: false, out: 'unknown command' };
   }
+  tool(file, input) { return run(process.execPath, [path.join(this.cfg.mainRepo, 'squad', file)], { input: JSON.stringify(input ?? {}), env: { ...process.env, SQUAD_REPO: this.cfg.mainRepo } }); }
+  /** Jarvis's answer: one short Sonnet reply with no tools, no settings and no saved chat, never in an account's own chat or folder. */
+  async ask(c) {
+    const a = this.accounts.get(c.account); if (!a || typeof c.text !== 'string' || !c.text.trim()) return { ok: false, out: 'nobody here can answer' };
+    if (a.st.state === 'limit' || a.st.state === 'signed-out') return { ok: false, out: 'that account is at its limit' };
+    const dir = path.join(this.cfg.stateDir, 'jarvis'); fs.mkdirSync(dir, { recursive: true });
+    const args = [...(this.cfg.claudeArgs ?? []), '-p', '--model', this.cfg.jarvisModel ?? 'claude-sonnet-5-6', '--tools', '', '--strict-mcp-config', '--setting-sources', '', '--no-session-persistence', '--output-format', 'json', '--system-prompt', fs.readFileSync(path.join(HERE, 'JARVIS.md'), 'utf8')];
+    const input = JSON.stringify({ state: c.context ?? null, earlier: Array.isArray(c.history) ? c.history.slice(-8) : [], owner_says: c.text.slice(0, 2000) }).slice(0, 60000);
+    const r = await run(this.cfg.claude, args, { cwd: dir, env: a.env(), input, timeout: 90000 });
+    try {
+      const j = JSON.parse(r.out); if (j.is_error) return { ok: false, out: oneLine(j.result, 200) };
+      let v; try { v = JSON.parse(/\{[\s\S]*\}/.exec(j.result)[0]); } catch { v = { say: j.result }; }
+      const orders = (Array.isArray(v.orders) ? v.orders : []).filter(o => o && typeof o.text === 'string' && /^[\w-]{1,20}$/.test(o.to)).slice(0, 3).map(o => ({ to: o.to, text: o.text.slice(0, 500) }));
+      return { ok: true, out: JSON.stringify({ say: String(v.say ?? '').slice(0, 1500), orders }) };
+    } catch { return { ok: false, out: oneLine(r.err || 'no answer', 200) }; }
+  }
+  /** A phone picture for an account on a PC without the emulator. */
+  async shotFor(c) {
+    if (!/^[\w-]{1,20}$/.test(c.forAccount) || !/^[a-z]{1,20}$/.test(c.page ?? '')) return { ok: false, out: 'bad request' };
+    const apks = []; const look = (d, deep) => { try { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory() && deep) look(p, deep - 1); else if (/\.apk$/.test(f.name)) apks.push([fs.statSync(p).mtimeMs, p]); } } catch { /* none there */ } };
+    for (const r of [this.cfg.mainRepo, ...this.cfg.accounts.map(a => a.worktree)]) look(path.join(r, 'android/app/build/outputs/apk'), 2);
+    if (this.cfg.apkDir) look(this.cfg.apkDir, 1);
+    const apk = apks.sort((p, q) => q[0] - p[0])[0]?.[1]; if (!apk) return { ok: false, out: 'no app built here yet' };
+    const out = path.join(this.cfg.stateDir, `for-${c.forAccount}.jpg`); fs.rmSync(out, { force: true });
+    const r = await run(process.execPath, [path.join(this.cfg.mainRepo, 'squad/shots/phone-shot.mjs'), '--page', c.page, '--out', out, '--apk', apk], { env: { ...process.env, SQUAD_ACCOUNT: `for-${c.forAccount}` }, timeout: 900000 });
+    if (!r.ok || !fs.existsSync(out)) return { ok: false, out: oneLine(r.err || r.out, 300) };
+    const up = await this.call('PUT', `/agent/shot?account=${c.forAccount}&kind=phone`, fs.readFileSync(out), 'image/jpeg'); return { ok: up.ok, out: up.ok ? 'sent' : `hub says ${up.status}` };
+  }
+  /** What the accounts here ask of other PCs: files their tools drop in <account>/requests. */
+  collect() {
+    for (const a of this.accounts.values()) {
+      const d = path.join(a.dir, 'requests'); if (!fs.existsSync(d)) continue;
+      for (const f of fs.readdirSync(d).filter(f => f.endsWith('.json')).sort()) {
+        try { const q = JSON.parse(fs.readFileSync(path.join(d, f), 'utf8')); this.requests.push({ from: path.join(d, f), q: { ...q, file: undefined, account: a.a.id } }); if (q.type === 'shot' && /^phone-[\w-]+\.jpg$/.test(q.file ?? '')) this.waiting.push({ account: a.a.id, file: path.join(a.dir, 'shots', q.file), since: Date.now() }); } catch { fs.rmSync(path.join(d, f), { force: true }); }
+      }
+    }
+    const seen = new Set(); this.requests = this.requests.filter(r => !seen.has(r.from) && seen.add(r.from)); const w = new Set(); this.waiting = this.waiting.filter(x => !w.has(x.file) && w.add(x.file));
+    return this.requests.slice(0, 20);
+  }
+  async fetchWaiting() {
+    this.waiting = this.waiting.filter(w => Date.now() - w.since < 1200000);
+    for (const w of [...this.waiting]) {
+      if (Date.now() - (w.at ?? 0) < 8000) continue; w.at = Date.now();
+      const r = await this.call('GET', `/agent/shot?account=${w.account}&kind=phone&since=${w.since}`); if (r.status !== 200) continue;
+      const b = Buffer.from(await r.arrayBuffer()); fs.writeFileSync(`${w.file}.part`, b); fs.renameSync(`${w.file}.part`, w.file); this.shots[w.account] = fs.statSync(w.file).mtimeMs; this.waiting = this.waiting.filter(x => x !== w);
+    }
+  }
+  /** Screens run only while the hub says someone watches. */
+  watch(kinds) {
+    for (const k of ['pc', 'emulator']) {
+      const on = WIN && this.cfg.can?.includes('screens') && kinds.includes(k), p = this.screens[k];
+      if (!on && p) { delete this.screens[k]; p.kill(); }
+      if (!on || p) continue;
+      const c = this.screens[k] = spawn('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(HERE, 'screen.ps1'), '-Kind', k, ...(k === 'emulator' ? ['-Adb', this.cfg.adb ?? 'adb'] : [])], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+      let sending = false; readline.createInterface({ input: c.stdout }).on('line', l => { if (l.length < 100 || sending || this.screens[k] !== c) return; sending = true; this.call('PUT', `/agent/screen?kind=${k}`, Buffer.from(l, 'base64'), 'image/jpeg').catch(() => {}).finally(() => { sending = false; }); });
+      const gone = () => { if (this.screens[k] === c) delete this.screens[k]; }; c.on('error', gone); c.on('close', gone);
+    }
+  }
   take(c) {
     if (!c?.id || this.seen.includes(c.id)) return;
     this.seen = [...this.seen, c.id].slice(-500); fs.writeFileSync(this.seenFile, JSON.stringify(this.seen));   // before running: never twice, even after a crash
-    this.command(c).catch(e => ({ ok: false, out: e.message })).then(r => this.results.push({ id: c.id, ok: !!r.ok, out: oneLine(r.out || r.err, 500) }));
+    this.command(c).catch(e => ({ ok: false, out: e.message })).then(r => this.results.push({ id: c.id, ok: !!r.ok, out: c.type === 'ask' ? String(r.out ?? '').slice(0, 4000) : oneLine(r.out || r.err, 500) }));
   }
   inbox() {
     const d = path.join(this.cfg.stateDir, 'inbox');
@@ -235,16 +298,17 @@ export class Runner {
   call(method, url, body, type = 'application/json') { return fetch(this.cfg.hub + url, { method, body, redirect: 'error', signal: AbortSignal.timeout(15000), headers: { authorization: `Bearer ${this.cfg.token}`, 'content-type': type } }); }
   async sync() {
     if (!this.cfg.hub || this.syncing) return; this.syncing = true;
-    const ev = this.events.splice(0, 50), res = this.results.splice(0, 50);
+    const ev = this.events.splice(0, 50), res = this.results.splice(0, 50), ask = this.collect();
     try {
       const accounts = [...this.accounts.values()].map(({ st: { wanted, _claims, ...s } }) => s);
-      const r = await this.call('POST', '/agent/sync', JSON.stringify({ host: this.cfg.host, accounts, results: res, events: ev, can: this.cfg.can ?? ['claude'] }));
+      const r = await this.call('POST', '/agent/sync', JSON.stringify({ host: this.cfg.host, accounts, results: res, events: ev, can: this.cfg.can ?? ['claude'], ...(ask.length ? { requests: ask.map(r => r.q) } : {}) }));
       if (!r.ok) throw new Error(`hub says ${r.status}`);
-      const j = await r.json(); this.hubDown = false;
+      const j = await r.json(); this.hubDown = false; this.watch(Array.isArray(j.watch) ? j.watch : []);
+      for (const q of ask) fs.rmSync(q.from, { force: true }); this.requests = this.requests.filter(q => !ask.includes(q));
       for (const a of this.accounts.values()) a.oneAtATime = j.mode === 'one-at-a-time';
       for (const c of j.commands ?? []) this.take(c);
-      await this.sendShots(); await this.sendBoard(); await this.sendNotes();
-    } catch (e) { this.events.unshift(...ev); this.results.unshift(...res); if (!this.hubDown) console.log(`${iso()} hub: ${e.message}`); this.hubDown = true; }
+      await this.sendShots(); await this.fetchWaiting(); await this.sendBoard(); await this.sendNotes(); await this.sendMockups();
+    } catch (e) { this.events.unshift(...ev); this.results.unshift(...res); if (!this.hubDown) console.log(`${iso()} hub: ${e.message}`); this.hubDown = true; this.watch([]); }
     finally { this.syncing = false; }
   }
   async sendShots() {
@@ -256,8 +320,21 @@ export class Runner {
       if (r.ok) this.shots[a.a.id] = f.s.mtimeMs;
     }
   }
+  /** The list goes out as soon as one of its files changes, so a finished item ticks off on the Hub within seconds. */
+  boardMoved() {
+    const at = ['BOARD.md', 'QUEUE-OPEN.md', 'QUEUE-DONE.md'].map(f => { try { return fs.statSync(path.join(this.cfg.mainRepo, 'docs', f)).mtimeMs; } catch { return 0; } }).join();
+    if (at === this.boardFiles && Date.now() - (this.boardAt ?? 0) < 60000) return false; this.boardFiles = at; return true;
+  }
+  /** Other PCs' pushes reach the main checkout by fast-forward only; anything in the way = left alone. */
+  async freshen() { if (!this.cfg.mainRepo) return; const g = (...a) => run('git', a, { cwd: this.cfg.mainRepo }); if ((await g('fetch', '-q')).ok) await g('merge', '-q', '--ff-only', '@{u}'); }
+  async sendMockups() {
+    const tool = path.join(this.cfg.mainRepo ?? '', 'squad/board/mockups-read.mjs');
+    if (!this.cfg.can?.includes('board') || Date.now() - (this.mocksAt ?? 0) < 1800000 || !fs.existsSync(tool)) return; this.mocksAt = Date.now();
+    const p = await new Promise(done => execFile(process.execPath, [tool], { env: { ...process.env, SQUAD_REPO: this.cfg.mainRepo }, windowsHide: true, timeout: 60000, maxBuffer: 32 << 20 }, (e, out) => done(e ? null : out)));
+    if (p && p !== this.mocks && (await this.call('POST', '/agent/mockups', p)).ok) this.mocks = p;
+  }
   async sendBoard() {
-    if (!this.cfg.can?.includes('board') || Date.now() - (this.boardAt ?? 0) < 60000) return; this.boardAt = Date.now();
+    if (!this.cfg.can?.includes('board') || !this.boardMoved()) return; this.boardAt = Date.now();
     const r = await run(process.execPath, [path.join(this.cfg.mainRepo, 'squad/board/board-read.mjs')], { env: { ...process.env, SQUAD_REPO: this.cfg.mainRepo } });
     if (r.ok && r.out !== this.board && (await this.call('POST', '/agent/board', r.out)).ok) this.board = r.out;
   }
@@ -273,8 +350,8 @@ export class Runner {
     console.log(`${iso()} runner up: ${[...this.accounts.keys()].join(', ')}`);
     for (const a of this.accounts.values()) { a.checkLogin().then(on => { if (on && a.st.wanted && a.st.state !== 'limit') return a.start('Carry on with the board.'); }); }
     const every = (ms, f) => setInterval(() => Promise.resolve().then(f).catch(e => console.log(`${iso()} ${e.message}`)), ms);
-    every(1000, () => this.inbox()); every(5000, () => this.sync()); every(5000, () => Promise.all([...this.accounts.values()].map(a => a.tick())));
-    const bye = async () => { await Promise.all([...this.accounts.values()].map(a => a.kill())); process.exit(0); };
+    every(30000, () => this.freshen()); every(1000, () => this.inbox()); every(5000, () => this.sync()); every(5000, () => Promise.all([...this.accounts.values()].map(a => a.tick())));
+    const bye = async () => { this.watch([]); await Promise.all([...this.accounts.values()].map(a => a.kill())); process.exit(0); };
     process.on('SIGINT', bye); process.on('SIGTERM', bye);
   }
 }

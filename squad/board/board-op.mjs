@@ -1,4 +1,5 @@
 // One edit to the open list, read as JSON on stdin:
+//   {op:"done",id,where,by}   (an account finished it: where = commit, live/beta)
 //   {op:"add",text}  {op:"edit",id,text}  {op:"drop",id}  {op:"reorder",id,before}   (before: an id in the same group; null = last in its group)
 // add/drop go through log-ask.py / close-ask.py. edit/reorder are kept in docs/board-edits.json, which the board.py in this folder honours.
 // Prints one line of JSON: {ok, op, id, pushed} or {ok:false, error}. The text ends up in a PUBLIC repo.
@@ -109,9 +110,11 @@ function saveEdit(change) {
 
 export async function boardOp(o) {
   const op = o?.op, state = { op };
-  if (!['add', 'edit', 'drop', 'reorder'].includes(op)) throw new Refused('op must be add, edit, drop or reorder');
+  if (!['add', 'edit', 'drop', 'reorder', 'done'].includes(op)) throw new Refused('op must be add, edit, drop, reorder or done');
   if (op !== 'add') { if (typeof o.id !== 'string' || !ID.test(o.id)) throw new Refused('bad id'); state.id = o.id; }
   if (op === 'add' || op === 'edit') state.text = clean(o.text);
+  const where = op === 'done' ? clean(o.where, 200).replace(/[[\]]/g, '') : null, by = op === 'done' && o.by ? String(o.by) : null;
+  if (by && !/^[\w-]{1,20}$/.test(by)) throw new Refused('bad account name');
   const before = op === 'reorder' ? (o.before ?? null) : null;
   if (before !== null && (typeof before !== 'string' || !ID.test(before))) throw new Refused('bad before id');
 
@@ -122,6 +125,8 @@ export async function boardOp(o) {
     if (op === 'add') {
       state.id = nextId(read('docs/QUEUE-OPEN.md'), read('docs/QUEUE-DONE.md'));
       privateIndex((env) => py('log-ask.py', [state.id, state.text, state.text], env));
+    } else if (op === 'done') {
+      privateIndex((env) => py('close-ask.py', [state.id, `${by ? `by ${by}, ` : ''}${where}`], env));
     } else if (op === 'drop') {
       privateIndex((env) => py('close-ask.py', [state.id, 'dropped by the owner'], env));
     } else {

@@ -59,3 +59,17 @@ test('both limits are read from one message, and the one that is full gives the 
   assert.equal(readEvent(st, { type: 'rate_limit_event', rate_limit_info: { status: 'allowed_warning', rateLimitType: 'seven_day', utilization: 0.92, resetsAt: 1798167600, unifiedWindows: w } }), null); assert.deepEqual([st.usage.fiveHour, st.usage.weekly], [1, 92]);
   assert.equal(readEvent(st, { type: 'rate_limit_event', rate_limit_info: { status: 'rejected', rateLimitType: 'seven_day', resetsAt: 1798167600, unifiedWindows: w } }), 'limit'); assert.equal(st.usage.weekly, 100); assert.equal(st.usage.resetsAt, '2026-12-25T03:00:00.000Z');
 });
+test('with a hub: a finished item is asked for, a phone picture comes back, the list goes out when its file changes', async () => {
+  const { cfg, d } = setup(); const got = []; let shot = 204;
+  const http = await import('node:http'); const hub = http.createServer((q, r) => { let b = ''; q.on('data', x => b += x).on('end', () => { got.push([q.method, q.url, b]); if (q.url.startsWith('/agent/shot?account=a1&kind=phone&since')) { r.writeHead(shot); return r.end(shot === 200 ? 'JPEG' : undefined); } r.end(JSON.stringify({ commands: [], mode: 'together', watch: [] })); }); });
+  await new Promise(ok => hub.listen(0, '127.0.0.1', ok)); cfg.hub = `http://127.0.0.1:${hub.address().port}`; cfg.token = 't'; cfg.host = 'h'; cfg.mainRepo = d; fs.mkdirSync(path.join(d, 'docs')); fs.writeFileSync(path.join(d, 'docs/BOARD.md'), 'x');
+  const r = new Runner(cfg), q = path.join(cfg.stateDir, 'a1', 'requests'); fs.mkdirSync(q, { recursive: true }); fs.mkdirSync(path.join(cfg.stateDir, 'a1', 'shots'), { recursive: true });
+  fs.writeFileSync(path.join(q, '1.json'), JSON.stringify({ type: 'done', item: '3u7', where: 'abc live' })); fs.writeFileSync(path.join(q, '2.json'), JSON.stringify({ type: 'shot', kind: 'phone', page: 'home', file: 'phone-2-shot.jpg' })); fs.writeFileSync(path.join(q, '3.json'), 'broken');
+  await r.sync(); const sent = JSON.parse(got.find(g => g[1] === '/agent/sync')[2]).requests; assert.deepEqual(sent.map(x => [x.type, x.account, x.item ?? x.page]), [['done', 'a1', '3u7'], ['shot', 'a1', 'home']]); assert.equal(fs.readdirSync(q).length, 0);
+  await r.sync(); assert.equal(got.filter(g => g[1] === '/agent/sync').length, 2); assert.equal(JSON.parse(got.filter(g => g[1] === '/agent/sync')[1][2]).requests, undefined);   // asked once only
+  shot = 200; r.waiting[0].at = 0; await r.sync(); assert.equal(fs.readFileSync(path.join(cfg.stateDir, 'a1/shots/phone-2-shot.jpg'), 'utf8'), 'JPEG'); assert.equal(r.waiting.length, 0);
+  assert.equal(r.boardMoved(), true); r.boardAt = Date.now(); assert.equal(r.boardMoved(), false); fs.utimesSync(path.join(d, 'docs/BOARD.md'), 1, 1); assert.equal(r.boardMoved(), true); hub.close(); hub.closeAllConnections();
+});
+test('requests are kept while the hub is away', async () => {
+  const { cfg } = setup(); cfg.hub = 'http://127.0.0.1:9'; cfg.token = 't'; const r = new Runner(cfg), q = path.join(cfg.stateDir, 'a1', 'requests'); fs.mkdirSync(q, { recursive: true }); fs.writeFileSync(path.join(q, '1.json'), JSON.stringify({ type: 'done', item: '3u7', where: 'x' })); await r.sync(); await r.sync(); assert.equal(fs.readdirSync(q).length, 1); assert.equal(r.collect().length, 1);
+});

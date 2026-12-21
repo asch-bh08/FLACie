@@ -125,6 +125,10 @@ test('two edits at once on one computer queue up', async () => {
   assert.deepEqual(r.map((x) => x.id).sort(), ['3y2', '3y3']); assert.ok(r.every((x) => x.pushed));
 });
 
+test('done: an account ticks an ask off, with who and where', async () => {
+  const add = await op({ op: 'add', text: 'tick me' }), r = await op({ op: 'done', id: add.id, where: 'abc123 [live]', by: 'a1' }); assert.equal(r.ok, true, JSON.stringify(r));
+  assert.ok(show('docs/QUEUE-DONE.md').includes(`**${add.id}** [DONE: by a1, abc123 live]`)); assert.equal((await op({ op: 'done', id: '3x1', where: 'x', by: 'a b' })).ok, false); assert.equal((await op({ op: 'done', id: '3x1' })).ok, false);
+});
 test('claim: two accounts at once, exactly one wins', async () => {
   for (const item of ['3a1', '3a2', '3a3']) {
     const r = await Promise.all([claim('c1', 'claim', 'a1', item, 'phone/' + item), claim('c2', 'claim', 'a2', item, 'web/' + item)]);

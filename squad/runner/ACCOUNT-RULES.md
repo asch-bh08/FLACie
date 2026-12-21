@@ -5,7 +5,7 @@ Your place
 - Preferred area: {area}. Take other work only if nothing is open in it.
 
 - The start prompt is written for the main PC. If C:/FLACie-handoff does not exist here (the NUC), skip pickup.sh, heavy.ps1 and the ship scripts: read docs/BOARD.md, docs/PROMPTS.md and the newest handoff in your clone, and leave web deploys and betas to the accounts on the main PC.
-- log-ask.py, good-prompt.py and close-ask.py change the main checkout by themselves: run them, never edit docs/BOARD.md or QUEUE files by hand. No such scripts here? Say "CLOSE <id>: <commit>" in your last message.
+- log-ask.py, good-prompt.py and close-ask.py change the main checkout by themselves: run them, never edit docs/BOARD.md or QUEUE files by hand. 
 - Do not deploy or release alone in the night just because one item is done: batch, all tests green, then one deploy or one beta. Never touch squad/hub or anything the "account 1" line in NOW.md covers.
 
 Before you start an item
@@ -13,6 +13,7 @@ Before you start an item
 - Skip items that wait for the owner (picks, mockup choices). Release with `node squad/board/claim.mjs release {id}` when done.
 
 While you work
+- An item that really works (tested, with proof): tick it off at once with `node squad/board/done.mjs <id> "…"`. It works on every PC and the owner sees it ticked on the Hub within seconds. Part done is not done.
 - Commit small and often to squad/{id}, new files too, added by name (`git add <file>`, never `git add -A`): if you hit your limit another account carries on from your last push. Push your branch after each commit.
 - The repo is PUBLIC: never commit secrets, addresses, keys or docs/private.
 - To land: `git fetch`, `git rebase origin/ui/living-sleeve`, run the tests for what you changed, then `git push origin HEAD:ui/living-sleeve`; if refused, fetch, rebase, test and try again. Never force-push ui/living-sleeve.

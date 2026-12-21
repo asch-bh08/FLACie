@@ -1,4 +1,4 @@
-// Prints the open list as JSON: {groups:[{name, items:[{id,name,when,started}]}], open, done}. Reads files only.
+// Prints the open list as JSON: {groups:[{name, items:[{id,name,when,started}]}], open, done, recent:[{id,name,where,by}]} (recent = last finished first). Reads files only.
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -16,7 +16,11 @@ export function readBoard(repo = REPO) {
   // an open ask the board file doesn't show yet is listed, never hidden
   const missing = open.filter((m) => !seen.has(m[2])).map((m) => ({ id: m[2], name: m[3].split('So:').at(-1).trim().slice(0, 200), when: '', started: m[1] === '~' }));
   if (missing.length) groups.push({ name: 'Not on the board yet', items: missing });
-  const done = lines(docs('QUEUE-DONE.md')).filter((l) => /^- \[x\]/.test(l)).length;
-  return { groups, open: open.length, done };
+  const closed = lines(docs('QUEUE-DONE.md')).filter((l) => /^- \[x\]/.test(l));
+  const recent = closed.slice(0, 20).map((l) => {
+    const id = /^- \[x\] \*\*([0-9a-z]+)\*\*/.exec(l)?.[1], d = /\[DONE: (?:by ([\w-]{1,20}), )?([^\]]*)\]/.exec(l);
+    return id && { id, name: l.split('So:').at(-1).replace(/\[DONE:[^\]]*\]/, '').trim().slice(0, 200), where: d?.[2].slice(0, 200) ?? null, by: d?.[1] ?? null };
+  }).filter(Boolean);
+  return { groups, open: open.length, done: closed.length, recent };
 }
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) console.log(JSON.stringify(readBoard()));

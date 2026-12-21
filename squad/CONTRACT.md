@@ -36,3 +36,18 @@ Status also has `feed:[{at, kind:"say"|"read"|"edit"|"run"|"web"|"done", text}]`
 ## Watchdog (in the hub, every 30 min, no model calls)
 `working` but lastActivity older than 30 min, or `idle` while started: one `nudge` "Carry on with the board. If you are working, reply in 5 words at most."
 Once per quiet spell. `limit`: wait for resetsAt. From the config date `singleFrom` (default 2027-01-05) switch the mode to one-at-a-time once.
+
+## Version 2 (3x5): Jarvis, screens, notes you can write, phone shots for any PC
+All of this is Tailscale + full sign-in only, checked on the server.
+- **Jarvis.** Sit reps and plain orders ("tell account 1 to ...", start/stop/hand over) are answered by the hub itself from its own state, no model call. Anything else becomes a command
+  `ask {text, context, history}` to one signed-in account's runner that is not at its limit (`can` has "claude"; prefers a stopped or idle one). The runner runs one short `claude -p` (Sonnet, no tools,
+  own chat, never the account's work chat) and answers in `results`: `{id, ok, out:"<JSON {say, orders:[{to, text}]}>"}`, `out` up to 4000 characters for an ask. Orders a MODEL suggests are only
+  shown with a Send button; orders the owner typed or said in plain form go at once and are shown.
+  Voice: the page records (push to talk) -> hub -> Whisper `POST {whisperUrl}/asr?task=transcribe&language=en&output=json&encode=true` multipart field `audio_file`, answer `{text}` (starts on demand, up to
+  90 s the first time); speech: `POST {kokoroUrl}/tts` JSON `{text, voice, speed}` -> audio/mpeg. Both are loopback on the server. Config: `whisperUrl`, `kokoroUrl`, `jarvisVoice`.
+- **Screens.** Only while someone has the Screens tab open: `/agent/sync` reply gets `watch:["pc","emulator"]` for a host whose `can` has "screens". The runner then sends about one picture every 2 s:
+  `PUT /agent/screen?kind=pc|emulator` (JPEG, max 1 MB). The hub keeps the newest in memory only, never on disk, and drops it 30 s after the last one or when nobody watches.
+- **Notes.** command `note {edit:{op:"save", path, text, base}}` to the "board" host: only `docs/notes/<name>.md`; `base` = sha256 of the text it was opened with ("" for a new note), refused if the file changed since.
+- **Mockups.** `POST /agent/mockups` body = `{files:[{path, title, html}]}` (tracked .html under design/ and docs/, never private). Shown in a sandboxed frame without the hub's origin.
+- **Phone shots for any PC.** A `shot {kind:"phone"}` for an account whose host lacks "phone" goes to a host that has it, as `shot {kind:"phone", page, forAccount}`; that host may upload the picture for `forAccount`
+  while the command is open. The account's own runner gets it with `GET /agent/shot?account=&kind=phone&since=`. A runner asks for one with `requests:[{type:"shot", account, kind, page}]` in its sync body.

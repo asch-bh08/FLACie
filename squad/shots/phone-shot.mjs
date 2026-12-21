@@ -6,17 +6,26 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Refused, cli } from '../board/lib.mjs';
+import { Refused, cli, sleep } from '../board/lib.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '..', '..'), tools = path.join(root, 'ipodsync', 'tools', 'loadtest');
 const arg = (n) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : ''; };
 const PAGES = ['home', 'songs', 'albums', 'album', 'artists', 'artist', 'liked', 'library', 'search', 'settings', 'playing'];
 
+/** No emulator here: the runner asks the PC that has one, through the hub, and puts the picture in the shot folder. */
+async function ask(page, out) {
+  const shots = process.env.SQUAD_SHOT_DIR; if (!shots) throw new Refused('The phone emulator is only on the Windows PC, and no runner is here to ask it', 3);
+  const dir = path.join(shots, '..', 'requests'), id = `${Date.now()}-shot`, got = path.join(shots, `phone-${id}.jpg`);
+  fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, id), JSON.stringify({ type: 'shot', kind: 'phone', page, file: path.basename(got) })); fs.renameSync(path.join(dir, id), path.join(dir, `${id}.json`));
+  for (let i = 0; i < 270; i++) { if (fs.existsSync(got)) { if (path.resolve(got) !== out) { fs.mkdirSync(path.dirname(out), { recursive: true }); fs.copyFileSync(got, out); } console.log(`${out} (${Math.round(fs.statSync(out).size / 1024)} KB)`); return 0; } await sleep(2000); }
+  throw new Refused(`still waiting for the emulator: it will be ${got}`, 4);
+}
+
 await cli(async () => {
-  if (process.platform !== 'win32') throw new Refused('The phone emulator is only on the Windows PC: ask through the hub (a "shot" command, kind phone)', 3);
   const page = arg('page'), out = path.resolve(arg('out') || '');
   if (!PAGES.includes(page)) throw new Refused(`--page is one of: ${PAGES.join(', ')}`);
   if (!arg('out') || !/\.jpe?g$/i.test(out)) throw new Refused('--out must be a .jpg file');
+  if (process.platform !== 'win32') return ask(page, out);
   const heavy = process.env.SQUAD_HEAVY || 'C:\\FLACie-handoff\\heavy.ps1';
   if (!fs.existsSync(heavy)) throw new Refused('heavy.ps1 not found: set SQUAD_HEAVY', 3);
   let apk = arg('apk') && path.resolve(arg('apk'));

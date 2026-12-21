@@ -2,6 +2,9 @@ package com.ipodemu
 
 import android.content.Context
 
+/** Even out volume is on until switched off (3m9). */
+const val LEVEL_DEFAULT = true
+
 class Prefs(ctx: Context) {
     private val sp = ctx.getSharedPreferences("ipod", Context.MODE_PRIVATE)
 
@@ -168,9 +171,10 @@ class Prefs(ctx: Context) {
     var offlineKbps: Int
         get() = sp.getInt("offKbps", 0)
         set(v) = sp.edit().putInt("offKbps", v).apply()
-    /** Even out volume: songs are turned up or down by the gain Jellyfin measured for them (off by default). */
+    /** Even out volume: songs are turned up or down by the gain Jellyfin measured for them. On unless switched off (owner, 21 Dec, 3m9:
+     *  "…"; it was off by default). */
     var levelVolume: Boolean
-        get() = sp.getBoolean("levelVol", false)
+        get() = sp.getBoolean("levelVol", LEVEL_DEFAULT)
         set(v) = sp.edit().putBoolean("levelVol", v).apply()
     /** Where MusicBrainz can reach the person behind the app (their User-Agent asks for one); empty = the project page. */
     var mbContact: String

@@ -812,10 +812,13 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     }
 
     /// <summary>Even out volume: songs are turned up or down by the gain Jellyfin measured (kept in this browser; off by default).</summary>
-    public bool LevelVolume { get; private set; }
+    /// <summary>Even out volume: on unless switched off (owner, 21 Dec, 3m9: "…"; it was off by default).</summary>
+    public bool LevelVolume { get; private set; } = true;
+    /// <summary>The saved switch: on unless it was switched off ("0").</summary>
+    public static bool LevelOn(string? stashed) => stashed != "0";
     bool levelLoaded;
 
-    async Task LoadLevelAsync() { if (!levelLoaded) { levelLoaded = true; try { LevelVolume = await js.InvokeAsync<string?>("flacie.unstash", "flacie.level") == "1"; } catch (Exception) { } } }
+    async Task LoadLevelAsync() { if (!levelLoaded) { levelLoaded = true; try { LevelVolume = LevelOn(await js.InvokeAsync<string?>("flacie.unstash", "flacie.level")); } catch (Exception) { } } }
 
     async Task ApplyLevelAsync(Track t)
     {

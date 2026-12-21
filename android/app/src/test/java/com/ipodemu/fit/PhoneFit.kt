@@ -87,7 +87,7 @@ object PhoneFit {
                 // rows scrolled mostly out of sight at the screen's edge (still settling in): only what is properly on screen can clash
                 if (scroller(a) != null && (a.boundsInRoot.height < .5f * a.size.height || b.boundsInRoot.height < .5f * b.size.height)) continue
                 val o = overlapArea(a.boundsInRoot, b.boundsInRoot)
-                if (o > 0.15f * minOf(area(a.boundsInRoot), area(b.boundsInRoot)) && o > (8 * c.density) * (8 * c.density)) out += "overlap | ${c.page} | ${name(a)} / ${name(b)}"
+                if (o > 0.15f * minOf(area(a.boundsInRoot), area(b.boundsInRoot)) && o > (8 * c.density) * (8 * c.density)) out += "overlap | ${c.page} | ${name(a)} / ${name(b)} | ${a.boundsInRoot} ${b.boundsInRoot}"
             }
         }
         return out.toList()

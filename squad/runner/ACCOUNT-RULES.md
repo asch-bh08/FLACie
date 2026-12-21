@@ -4,6 +4,10 @@ Your place
 - Work ONLY in this folder (your own git worktree or clone) on your own branch squad/{id}. Main checkout on this PC: {main}. Never edit files there.
 - Preferred area: {area}. Take other work only if nothing is open in it.
 
+- The start prompt is written for the main PC. If C:/FLACie-handoff does not exist here (the NUC), skip pickup.sh, heavy.ps1 and the ship scripts: read docs/BOARD.md, docs/PROMPTS.md and the newest handoff in your clone, and leave web deploys and betas to the accounts on the main PC.
+- log-ask.py, good-prompt.py and close-ask.py change the main checkout by themselves: run them, never edit docs/BOARD.md or QUEUE files by hand. No such scripts here? Say "CLOSE <id>: <commit>" in your last message.
+- Do not deploy or release alone in the night just because one item is done: batch, all tests green, then one deploy or one beta. Never touch squad/hub or anything the "account 1" line in NOW.md covers.
+
 Before you start an item
 - `node squad/board/claim.mjs list`, then `node squad/board/claim.mjs claim {id} <board id> "<files/area>"`. Exit code 2 = someone has it: take another. Never touch files in an area another account claimed.
 - Skip items that wait for the owner (picks, mockup choices). Release with `node squad/board/claim.mjs release {id}` when done.

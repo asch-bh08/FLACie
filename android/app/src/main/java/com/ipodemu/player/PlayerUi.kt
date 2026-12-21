@@ -211,6 +211,15 @@ class SheetSpec(val title: String, val subtitle: String?, val items: List<SheetI
 /** A page's radio, in its ⋯ with what it does (3m2), the same words as the web's. */
 object PageRadio { const val LABEL = "Start a radio"; const val WHAT = "Plays songs like these from your library, on and on" }
 
+/** The small label over a page's title, saying what kind of page it is: "Album · 2017", "Playlist · by you", "Liked songs" (3m0, the web's). */
+object PageKind {
+    fun label(kind: DetailKind, year: Int, mine: Boolean): String = when (kind) {
+        DetailKind.ALBUM -> if (year > 0) "Album · $year" else "Album"; DetailKind.ARTIST -> "Artist"; DetailKind.GENRE -> "Genre"
+        DetailKind.FOLDER -> "Playlist"; DetailKind.USER -> if (mine) "Playlist · by you" else "Playlist"
+        DetailKind.FAVORITES -> "Liked songs"; DetailKind.RECENT -> "History"; DetailKind.DOWNLOADS -> "New in your library"; DetailKind.MIX -> "Mix"
+    }
+}
+
 object LikedPage { fun plain(kind: DetailKind) = kind == DetailKind.FAVORITES }
 
 /** A page's ⋯ menu says what it is for (owner, 21 Dec, 3l5: the mockup's list menu, the web's .pb-for): the whole album, artist or list. */
@@ -2325,10 +2334,8 @@ private fun DetailScreen(d: Screen.Detail, nav: PlayerNav, snap: PlayerSnap) {
     } }
     BackdropArt(nav, art)
     // the small mono label over the serif title (design I), saying what kind of page this is
-    val kindLabel = when (d.kind) {
-        DetailKind.ALBUM -> "Album"; DetailKind.ARTIST -> "Artist"; DetailKind.GENRE -> "Genre"; DetailKind.FOLDER, DetailKind.USER -> "Playlist"
-        DetailKind.FAVORITES -> "Your liked songs"; DetailKind.RECENT -> "History"; DetailKind.DOWNLOADS -> "New in your library"; DetailKind.MIX -> "Mix"
-    }
+    // each kind says what it is (owner, 21 Dec, 3m0: albums, playlists, artists and Liked songs easy to tell apart; the web's .page-kind)
+    val kindLabel = PageKind.label(d.kind, tracks.firstOrNull()?.year ?: 0, d.kind == DetailKind.USER)
     val total = tracks.sumOf { it.durationMs }
     // the web's facts line: the year (an album's), how many songs, how long, and the file formats in it ("2020 · 8 songs · 16 min · FLAC / MP3")
     val info = if (d.kind == DetailKind.ARTIST) DetailFacts.artist(tracks.map { it.albumKey }.distinct().size, tracks.size, total)
@@ -2731,6 +2738,10 @@ private fun DetailHeader(art: String?, title: String, line1: String, line2: Stri
         // an artist gets a round picture, as on the web; everything else the rounded square cover. The cover, the words and the buttons rise in
         // one after another as the page opens ([since]: when it opened; 0 leaves them still)
         if (kind == "Artist") ArtImage(art, Modifier.entranceRise(since, 0).fillMaxWidth(.62f).widthIn(max = (cap * .87f).dp).aspectRatio(1f).coverShadow(200.dp, 18.dp), corner = 200.dp, circle = true)
+        // Liked songs has the heart for a cover, never other songs' covers, so it never looks like a playlist (owner, 21 Dec, 3m0; the web's .liked-cover)
+        else if (kind == "Liked songs") Box(Modifier.entranceRise(since, 0).fillMaxWidth(.7f).widthIn(max = cap.dp).aspectRatio(1f).coverShadow(22.dp, 18.dp).clip(RoundedCornerShape(22.dp)).background(LocalScheme.current.accent), contentAlignment = Alignment.Center) {
+            GlyphIcon(Glyph.HEART_FILLED, Modifier.fillMaxSize(.4f), Color(DesignColour.readableOn(LocalScheme.current.accent.toArgb())))
+        }
         // the cover tapped on a card flies onto this one (pick 2B)
         else ArtImage(art, Modifier.entranceRise(since, 0).fillMaxWidth(.7f).widthIn(max = cap.dp).aspectRatio(1f).albumHeaderCover(art, nav).coverShadow(22.dp, 18.dp), corner = 22.dp)
         Column(Modifier.entranceRise(since, 2), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -2770,7 +2781,7 @@ private fun DetailHeader(art: String?, title: String, line1: String, line2: Stri
     // an album or a playlist can be kept on the phone as a whole; a playlist then also keeps itself up to date
     if ((kind == "Album" && !LocalStyle.current.modern || kind == "Playlist") && tracks.isNotEmpty()) KeepOfflineChip(tracks, nav, if (kind == "Playlist") (playlistId ?: "folder:$title") else null, title)
     // Favourites: Clear all, asked first, with Undo (other devices follow: each removal is recorded)
-    if (kind == "Your liked songs" && tracks.isNotEmpty()) {
+    if (kind == "Liked songs" && tracks.isNotEmpty()) {
         val app = LocalApp.current
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DesignChip("Clear all", false, {
@@ -2879,7 +2890,7 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PlTool("Shuffle") { IconMain(Glyph.SHUFFLE, "Shuffle", toolBg, toolFg, { app.player.play(tracks, tracks.indices.random(), true, title, djKey) }, it) }
                     // Favourites gets Share too (13 Dec plan D2, as the web)
-                    if (isList || kind == "Your liked songs") PlTool("Share") { IconMain(Glyph.SHARE, "Share", toolBg, toolFg, { shareSongs(app, if (isList) "playlist" else "songs", title, tracks) }, it) }
+                    if (isList || kind == "Liked songs") PlTool("Share") { IconMain(Glyph.SHARE, "Share", toolBg, toolFg, { shareSongs(app, if (isList) "playlist" else "songs", title, tracks) }, it) }
                     if (kind == "Playlist" && playlistId != null) PlTool("Edit") { IconMain(Glyph.PENCIL, "Edit", toolBg, toolFg, { nav.push(Screen.EditPlaylist(playlistId)) }, it) }
                     // the download options behind ⋯ as "Keep on this phone" (13 Dec plan D2: one ⋯ menu, as the web's)
                     if (isList) PlTool("More") { IconMain(Glyph.MORE, "More", toolBg, toolFg, { nav.sheet = SheetSpec(title, "Playlist", listOfNotNull(
@@ -2943,7 +2954,7 @@ private fun PlaylistHeader(look: PlaylistLook, art: String?, title: String, fact
             if (playlistId != null && !(kind == "Playlist" && tracks.isNotEmpty())) ToolSlot("More", Glyph.MORE, { nav.sheet = playlistMoreSheet(app, nav, title, playlistId, tracks, withShare = false) }, Modifier.weight(1f))
             // Favourites: Clear all, asked first, with Undo (other devices follow: each removal is recorded)
             // a quiet word, apart from the icons (owner, 30 Nov: Clear all looked like one of them); still asks first
-            if (kind == "Your liked songs" && tracks.isNotEmpty()) Box(Modifier.lively().heightIn(min = 44.dp).clip(RoundedCornerShape(8.dp)).clickable {
+            if (kind == "Liked songs" && tracks.isNotEmpty()) Box(Modifier.lively().heightIn(min = 44.dp).clip(RoundedCornerShape(8.dp)).clickable {
                 nav.sheet = SheetSpec("Clear all liked songs?", "${tracks.size} songs. Every device you're signed in on follows.", listOf(
                     SheetItem("Clear all", Glyph.CLOSE) {
                         val was = app.userData.clearFavorites()

@@ -10,6 +10,9 @@ import kotlin.math.roundToLong
  * The web has the same rules (FLACie.Core LyricsTiming).
  */
 object LyricsTiming {
+    /** Timed (a moving highlight) only when the song follows them: FLACie Web heard it and found hardly a line in time = plain words (3k3 / 3k6). */
+    fun showTimed(synced: Boolean, serverSaysWrong: Boolean): Boolean = synced && !serverSaysWrong
+
     /** One press of "Lyrics early" / "Lyrics late". */
     const val NUDGE_STEP_MS = 500L
     /** The furthest a nudge goes either way. */

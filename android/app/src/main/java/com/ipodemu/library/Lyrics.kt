@@ -128,9 +128,13 @@ class LyricsProvider(private val app: App) {
      * signed in to one. Only asked for songs whose lyric sources disagree ([Lyrics.alts]): the others are right as they are. The server's own copy
      * of the lyrics may be timed differently from the phone's: the two are lined up by their words first ([LyricsTiming.shift]).
      */
-    fun serverOffset(t: Track, own: Lyrics): Long? {
+    fun serverOffset(t: Track, own: Lyrics): Long? = serverTiming(t, own)?.first
+
+    /** [serverOffset] and whether FLACie Web heard the song and found it doesn't follow these lines (then they show as plain words: owner, 20-21 Dec,
+     *  3k3 / 3k6). Every song playing is asked once, whatever its sources say (DJ BoBo's sources agreed and were both off). */
+    fun serverTiming(t: Track, own: Lyrics): Pair<Long, Boolean>? {
         val p = app.prefs
-        if (!own.synced || own.alts.isEmpty() || p.flacieWebUrl.isBlank() || !p.hasJellyfinAccount) return null
+        if (!own.synced || p.flacieWebUrl.isBlank() || !p.hasJellyfinAccount) return null
         return try {
             val c = URL(p.flacieWebUrl.trimEnd('/') + "/api/lyrics-sync?p=" + enc(t.path)).openConnection() as HttpURLConnection
             c.connectTimeout = 5_000; c.readTimeout = 15_000
@@ -140,10 +144,11 @@ class LyricsProvider(private val app: App) {
                 if (c.responseCode != 200) return null
                 val o = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
                 if (!o.optBoolean("checked")) return null
+                if (o.optBoolean("wrong")) return 0L to true
                 val arr = o.optJSONArray("lines") ?: return null
                 val theirs = List(arr.length()) { i -> arr.getJSONObject(i).let { LyricLine(it.optLong("t"), it.optString("text")) } }
                 val apart = if (theirs.isEmpty()) 0L else LyricsTiming.shift(own.lines, theirs) ?: return null
-                apart + o.optLong("offset")
+                (apart + o.optLong("offset")) to false
             } finally { c.disconnect() }
         } catch (_: Exception) { null }
     }

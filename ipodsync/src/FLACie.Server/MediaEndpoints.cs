@@ -312,10 +312,10 @@ public static class MediaEndpoints
                     return Results.Json(new { @checked = true, offset = 0L, made = true, lines = made.Lines.Select(x => new { t = x.TimeMs, text = x.Text }) });
                 return Results.Json(new { @checked = false, offset = 0L, lines = Array.Empty<object>() });
             }
-            var offset = sync.OffsetFor(s, t, l);
+            var offset = sync.OffsetFor(s, t, l, played: true);
             return Results.Json(new
             {
-                @checked = sync.Known(t) is not null, offset,
+                @checked = sync.Known(t) is not null, offset, wrong = sync.Wrong(t),
                 lines = l.Lines.Where(x => x.TimeMs >= 0 && x.Text.Length > 0).Take(40).Select(x => new { t = x.TimeMs, text = x.Text }),
             });
         }).RateLimited("wave");

@@ -76,6 +76,10 @@ public static class LyricsSync
         return new Result((long)Math.Round(offset / 50.0) * 50, perLine.Count, voting);
     }
 
+    /// <summary>The song plainly doesn't follow these lines (owner, 20-21 Dec, 3k3 / 3k6: Heads Will Roll's club mix had 1 of 51 lines agree, yet was
+    /// shown timed): plenty of words heard, enough lines to judge, and hardly any in time. Such lyrics are shown as plain words.</summary>
+    public static bool Mismatch(Result r, int heardWords) => heardWords >= 30 && r.Lines >= 8 && r.Agreeing <= Math.Max(1, r.Lines / 10);
+
     /// <summary>The offset to use: only a sure one, and only when it is at least a quarter of a second (less is within what anyone hears).</summary>
     public static long Use(Result r) => r.Sure && Math.Abs(r.OffsetMs) >= 250 ? r.OffsetMs : 0;
 
@@ -94,7 +98,9 @@ public static class LyricsSync
 public interface ILyricsTiming
 {
     /// <summary>The offset to show [l] with (ms; 0 until worked out), starting the work for the song when it hasn't been done.</summary>
-    long OffsetFor(UserSession s, Track t, Lyrics l);
+    long OffsetFor(UserSession s, Track t, Lyrics l, bool played = false);
+    /// <summary>The song was heard and doesn't follow these lyrics' timing (<see cref="LyricsSync.Mismatch"/>): show them as plain words.</summary>
+    bool Wrong(Track t) => false;
     /// <summary>A song's timing was worked out (its path's key is not given: listeners look again at what they show).</summary>
     event Action<string>? Done;
     /// <summary>Lyrics made by ear for a song no source has words for (<see cref="MadeLyrics"/>), or null; asking starts making them once (Done

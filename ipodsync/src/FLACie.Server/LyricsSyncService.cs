@@ -16,7 +16,7 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
 {
     /// <summary>What was worked out for one song: the offset to add to its lyrics (ms), how many lines agreed out of how many, the first line's time of
     /// the lyrics it was worked out on (so other copies of the lyrics can be lined up to it), and when.</summary>
-    public sealed record Answer(long OffsetMs, int Agreeing, int Lines, long BaseFirstMs, DateTime At, bool Tried = false, List<long>? BaseLines = null);
+    public sealed record Answer(long OffsetMs, int Agreeing, int Lines, long BaseFirstMs, DateTime At, bool Tried = false, List<long>? BaseLines = null, bool Wrong = false);
 
     readonly string dir = Path.Combine(paths.Root, "lyrics");
     /// <summary>The Whisper service (onerahmet/openai-whisper-asr-webservice, its /asr), or null: no lyrics are lined up then.</summary>
@@ -31,6 +31,8 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
     string File(Track t) => Path.Combine(dir, Key(t) + ".sync");
 
     /// <summary>The song's answer, if worked out (a tried-and-failed one counts as none).</summary>
+    public bool Wrong(Track t) => Known(t)?.Wrong == true;
+
     public Answer? Known(Track t)
     {
         try { return System.IO.File.Exists(File(t)) && JsonSerializer.Deserialize<Answer>(System.IO.File.ReadAllText(File(t))) is { Tried: false } a ? a : null; }
@@ -41,12 +43,13 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
     /// The offset to show [l] with (ms; 0 until worked out, or when it can't be trusted), starting the work when it hasn't been done. [l] may be another
     /// copy of the lyrics than the one worked out on (the phone finds its own): its lines are lined up to that one first.
     /// </summary>
-    public long OffsetFor(UserSession s, Track t, Lyrics l)
+    public long OffsetFor(UserSession s, Track t, Lyrics l, bool played = false)
     {
         if (!l.Synced || l.Lines.Count(x => x.TimeMs >= 0 && x.Text.Length > 0) < 6) return 0;
-        if (Known(t) is { } a) return a.OffsetMs == 0 ? 0 : a.OffsetMs + BaseShift(a, l);
-        // only a song whose sources disagree is checked (the rest are right as they are)
-        if (whisper is not null && l.Alts is { Count: > 0 }) Request(s, t, l);
+        if (Known(t) is { } a) return a.Wrong || a.OffsetMs == 0 ? 0 : a.OffsetMs + BaseShift(a, l);
+        // a song playing is checked once whatever its sources say (owner, 20 Dec, 3k3: DJ BoBo's sources agreed and were both off); the daily sweep
+        // only checks songs whose sources disagree, so the server isn't asked to listen to the whole library
+        if (whisper is not null && (played || l.Alts is { Count: > 0 })) Request(s, t, l);
         return 0;
     }
 
@@ -90,7 +93,10 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
         var use = LyricsSync.Use(r);
         log.LogInformation("Lyrics timing for {Artist} - {Title}: {Offset} ms ({Agree} of {Lines} lines agree, {Words} words heard){Used}",
             t.Artist, t.Title, r.OffsetMs, r.Agreeing, r.Lines, heard.Count, use == 0 ? ", not moved" : "");
-        Save(new(use, r.Agreeing, r.Lines, first, DateTime.UtcNow, BaseLines: lines.Take(40).Select(x => x.TimeMs).ToList()));
+        // hardly a line in time though plenty was heard: the lyrics are for another version, shown as plain words (3k3 / 3k6)
+        var wrong = LyricsSync.Mismatch(r, heard.Count);
+        if (wrong) log.LogInformation("Lyrics timing for {Artist} - {Title}: the song doesn't follow these lines; shown as plain words", t.Artist, t.Title);
+        Save(new(wrong ? 0 : use, r.Agreeing, r.Lines, first, DateTime.UtcNow, BaseLines: lines.Take(40).Select(x => x.TimeMs).ToList(), Wrong: wrong));
         Done?.Invoke(Key(t));
     }
 

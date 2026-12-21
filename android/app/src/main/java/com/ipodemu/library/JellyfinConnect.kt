@@ -122,7 +122,8 @@ class JellyfinConnect(private val app: App) {
         val arr = try { JSONArray(get("/Sessions?ControllableByUserId=${prefs.accountUserId}&ActiveWithinSeconds=600")) } catch (e: Exception) { android.util.Log.d("FLACieConnect", "sessions failed: ${e.message}"); return@launch }
         val out = (0 until arr.length()).map { arr.getJSONObject(it) }.filter { it.optString("UserId").equals(prefs.accountUserId, true) }   // only this account's devices (an admin is shown everyone's)
             .map { o ->
-                val np = o.optJSONObject("NowPlayingItem"); val ps = o.optJSONObject("PlayState")
+                // only music counts as playing there: a film in Jellyfin's own player showed as music (owner, 21 Dec, 3m5; the web's Connect.IsMusic)
+                val np = o.optJSONObject("NowPlayingItem")?.takeIf { isMusic(it.optString("Type"), it.optString("MediaType")) }; val ps = o.optJSONObject("PlayState")
                 val q = o.optJSONArray("NowPlayingQueue")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).optString("Id") } } ?: emptyList()
                 Session(
                     o.optString("Id"), o.optString("DeviceName"), o.optString("Client"), o.optString("UserName"),
@@ -307,3 +308,6 @@ object Handover {
     /** Reports go by plain requests, so they carry on while the live link is down. */
     fun shouldReport(available: Boolean, linkUp: Boolean): Boolean = available
 }
+
+/** Whether what a Jellyfin session plays is a song (Audio), not a film, an episode or a video (3m5). */
+fun isMusic(type: String?, mediaType: String?): Boolean = type.equals("Audio", true) || mediaType.equals("Audio", true)

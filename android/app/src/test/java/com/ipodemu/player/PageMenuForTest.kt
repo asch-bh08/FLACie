@@ -14,4 +14,14 @@ class PageMenuForTest {
         assertEquals(2, Regex("PageMenuFor\\.label\\(kind\\)").findAll(src).count())
         assertTrue("s.forWhat ?: HeldSong.LABEL" in java.io.File("src/main/java/com/ipodemu/player/Kit.kt").readText())
     }
+
+    /** 3n4: the menu says what it is for with the kind's icon on its cover, not a line of words. */
+    @Test fun theKindIsAnIcon() {
+        org.junit.Assert.assertEquals(Glyph.ALBUM, PageMenuFor.glyph("Album"))
+        org.junit.Assert.assertEquals(Glyph.ARTIST, PageMenuFor.glyph("Artist"))
+        org.junit.Assert.assertEquals(Glyph.LIST, PageMenuFor.glyph("Playlist"))
+        val kit = java.io.File("src/main/java/com/ipodemu/player/Kit.kt").readText()
+        org.junit.Assert.assertTrue("GlyphIcon(s.forGlyph ?: Glyph.NOTE" in kit)
+        org.junit.Assert.assertFalse("KitTxt(s.forWhat ?: HeldSong.LABEL" in kit)
+    }
 }

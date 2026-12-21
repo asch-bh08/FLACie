@@ -205,6 +205,8 @@ class SheetSpec(val title: String, val subtitle: String?, val items: List<SheetI
     var colourOf: String? = art?.takeIf { it.isNotEmpty() }
     /** The card's first line in place of "This menu is for": a page's ⋯ says it is for the whole album or list (3l5, [PageMenuFor]). */
     var forWhat: String? = null
+    /** The kind's icon on the corner of the menu's cover (3n4 / 3n9: a familiar icon instead of "This menu is for the whole album"). */
+    var forGlyph: Glyph? = null
 }
 
 /** Liked songs: Play, Shuffle, Save offline and More, no Radio or Share (owner, 21 Dec, 3l5: the mockup). */
@@ -224,6 +226,12 @@ object LikedPage { fun plain(kind: DetailKind) = kind == DetailKind.FAVORITES }
 
 /** A page's ⋯ menu says what it is for (owner, 21 Dec, 3l5: the mockup's list menu, the web's .pb-for): the whole album, artist or list. */
 object PageMenuFor {
+    /** The icon on the corner of a page menu's cover: album, artist, or the list icon for a playlist (3n4). */
+    fun glyph(kind: String): Glyph = when {
+        kind.contains("album", true) -> Glyph.ALBUM
+        kind.contains("artist", true) -> Glyph.ARTIST
+        else -> Glyph.LIST
+    }
     fun label(kind: String): String = "This menu is for the whole " + when {
         kind.contains("album", true) -> "album"
         kind.contains("artist", true) -> "artist"

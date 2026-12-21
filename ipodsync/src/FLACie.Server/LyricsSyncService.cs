@@ -120,7 +120,9 @@ public sealed class LyricsSyncService(JellyfinClient jf, IHttpClientFactory hf, 
         try
         {
             if (System.IO.File.Exists(FitPath(t)) && JsonSerializer.Deserialize<MadeFile>(System.IO.File.ReadAllText(FitPath(t))) is { } m)
-                return m.Lines.Count > 0 ? new Lyrics(m.Lines, true, l.Source) : null;
+                // could not be lined up: the words heard in this very recording, timed to it, rather than plain words that drift (owner, 21 Dec, 3m7:
+                // Heads Will Roll (A-Trak Remix) switched halfway to plain lines "…"); made once, in the background, if not yet
+                return m.Lines.Count > 0 ? new Lyrics(m.Lines, true, l.Source) : Made(s, t);
         }
         catch (Exception) { }
         if (whisper is null || !Wrong(t) || t.DurationMs <= 0 || t.DurationMs > MadeLongest.TotalMilliseconds) return null;

@@ -215,7 +215,7 @@
   .ls-where { background: none; padding: 2px 6px; color: var(--ink-2); }   /* (6 px each side: with none, the first letter's edge was cut by its own overflow: owner, 3 Dec "clipping") */
   .ls-tint { background: var(--tone); color: var(--tonefg); }
   /* the player covers the whole window (the app's own top bar and its padding included), so no band is left empty above it */
-  .ls, body.np-open .ls { inset: 0; z-index: 60; padding-top: 0; }
+  .ls, body.np-open .ls { inset: 0; z-index: 60; padding-top: 0; padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
   .ls-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; padding: 4px 32px 24px; }
   .ls-stage { justify-content: center; align-items: center; gap: 18px; padding: 0; }
   /* the cover with the seek bar as a frame of bars round it (--frame: the room the bars take on each side) */

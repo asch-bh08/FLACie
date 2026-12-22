@@ -1,0 +1,39 @@
+{
+ "id": "home-short",
+ "item": "4a7",
+ "title": "Home on the phone, a shorter selector",
+ "question": "Where should the songs of the one you picked go? In all five the big cover sits high in the arc, the buttons stand beside it without words, and a whole row of music shows above the Now Playing bar. Turn the selector to try it.",
+ "options": [
+  {
+   "key": "A",
+   "name": "The row is its songs",
+   "what": "Songs: in the row right under the selector, as covers you swipe sideways. They change as you turn. The selector is 310 high instead of about 420. The songs no longer add three long rows under it.",
+   "mockup": "docs/mockups/home-short/a.html"
+  },
+  {
+   "key": "B",
+   "name": "Songs in a sheet",
+   "what": "Songs: tap the big cover or the list button and they come up from the bottom. Home’s own row stands under the selector. The selector is 310 high instead of about 420, and nothing of it hangs below.",
+   "mockup": "docs/mockups/home-short/b.html"
+  },
+  {
+   "key": "C",
+   "name": "Two songs, then a row",
+   "what": "Songs: the first two as short lines, the rest behind the list button. Home’s own row follows with smaller covers. The selector is 310 high instead of about 420; with its two songs about 410, where today with three songs it is about 690.",
+   "mockup": "docs/mockups/home-short/c.html"
+  },
+  {
+   "key": "D",
+   "name": "The cover turns over",
+   "what": "Songs: on the back of the big cover. Tap it and it turns over and grows over the selector; close it and it turns back. The selector is 310 high instead of about 420, also when it is turned over.",
+   "mockup": "docs/mockups/home-short/d.html"
+  },
+  {
+   "key": "E",
+   "name": "The wheel holds the songs",
+   "what": "Songs: on the wheel itself. Tap the list button and the small covers become its songs; turn to one and play. The arrow goes back. The selector is 310 high instead of about 420, also with the songs on it.",
+   "mockup": "docs/mockups/home-short/e.html"
+  }
+ ],
+ "recommend": "A"
+}

@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **4b0** [DONE: Short codes for chats and helpers, live on the Hub] (owner, 22 Dec ~21:44): So: Hub names: each chat shows as Account 1 (a1) with its PC, and its helpers under it as Agent 1 (ag1), Agent 2 (ag2); no helpers, just the chat
 - [x] **4a9** [DONE: Live page rebuilt, live on the Hub] (owner, 22 Dec ~21:42): So: The Hub's Live page is ugly: names broken mid-word, cramped columns and rows of meaningless tool names; make it readable and good looking
 - [x] **4a8** [DONE: Review page live on the Hub, walked at PC and phone size] (owner, 22 Dec ~21:38): So: Hub: a Review page with the before and after pictures big, one at a time, saying which screen, what for, and phone or web; answer each like a decision with a what-would-you-change box that reaches the right chat; the page never moves you off the one you are on
 - [x] **3z2** [DONE: answered; account 2 told, until 23 Dec 18:00 UTC] (owner, 22 Dec ~20:22): So: The account whose week resets on 23 Dec may use many helpers until then

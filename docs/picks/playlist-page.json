@@ -1,0 +1,39 @@
+{
+ "id": "playlist-page",
+ "item": "3j9",
+ "title": "The playlist page",
+ "question": "Which header? All have the normal dark background with only the accents from the cover, no small text above the name, and Radio inside More. Albums and song lists would follow.",
+ "options": [
+  {
+   "key": "A",
+   "name": "Cover beside the title",
+   "what": "A small cover on the left, name and length beside it, one row of buttons.",
+   "mockup": "docs/mockups/playlist-page/a.html"
+  },
+  {
+   "key": "B",
+   "name": "Centred cover",
+   "what": "The cover in the middle, name under it, play and shuffle on each side of the name.",
+   "mockup": "docs/mockups/playlist-page/b.html"
+  },
+  {
+   "key": "C",
+   "name": "Songs first",
+   "what": "No header at all: a one-line title with a small cover, then straight into the songs. Play sits by your thumb.",
+   "mockup": "docs/mockups/playlist-page/c.html"
+  },
+  {
+   "key": "D",
+   "name": "Banner",
+   "what": "A low strip of the cover across the top with the name on it, and the buttons on its edge.",
+   "mockup": "docs/mockups/playlist-page/d.html"
+  },
+  {
+   "key": "E",
+   "name": "Big name",
+   "what": "The name is the picture: large words, no big cover, the buttons in one line under it.",
+   "mockup": "docs/mockups/playlist-page/e.html"
+  }
+ ],
+ "recommend": "A"
+}

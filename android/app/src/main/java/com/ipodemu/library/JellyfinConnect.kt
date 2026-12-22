@@ -101,8 +101,8 @@ class JellyfinConnect(private val app: App) {
     private fun playState(itemId: String, posMs: Long, paused: Boolean): JSONObject {
         // the queue travels as Jellyfin ids, so another device can take over the whole thing
         // a window around the song playing: a 5,000-song shuffle must not be cut at its first 200 songs and lose the current one
-        val all = app.player.queueTracks().mapNotNull { app.library.jellyfinIdOf(it) }
-        val q = all.drop((all.indexOf(itemId).coerceAtLeast(0) - 20).coerceAtLeast(0)).take(200)
+        // only those songs are read: with 10,000 queued, reading them all here on every skip stopped the app for six seconds (22 Dec, 40 quick skips)
+        val q = app.player.queueWindow((app.player.queueIndex - 20).coerceAtLeast(0), 200).mapNotNull { app.library.jellyfinIdOf(it) }
         return JSONObject().put("ItemId", itemId).put("PositionTicks", posMs * 10_000).put("IsPaused", paused).put("CanSeek", true)
             .put("PlayMethod", "DirectPlay").put("RepeatMode", when (prefs.repeat) { 1 -> "RepeatAll"; 2 -> "RepeatOne"; else -> "RepeatNone" })
             .put("NowPlayingQueue", JSONArray().also { a -> q.forEachIndexed { i, x -> a.put(JSONObject().put("Id", x).put("PlaylistItemId", "q$i")) } })

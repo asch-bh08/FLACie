@@ -97,9 +97,6 @@ export async function waitUi(fn, timeoutMs = 60000, every = 1500) {
   return null;
 }
 
-/** Pictures one after another for [ms], [name]-00.png and on: a short message is gone in 2.5 s, sooner than the screen can be read twice. */
-export async function burst(name, ms = 12000) { for (let i = 0, end = Date.now() + ms; Date.now() < end; i++) { shot(`${name}-${String(i).padStart(2, '0')}.png`); await sleep(150); } }
-
 // ---- playback state, from the media session (works while music plays: uiautomator does not) ----
 export function mediaSession() {
   const t = sh('dumpsys media_session', { quiet: true, timeout: 30000 });

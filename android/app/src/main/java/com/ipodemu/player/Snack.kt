@@ -38,7 +38,9 @@ class Snack(val text: String, val actionLabel: String? = null, val action: (() -
 fun SnackHost(ui: UiState, modifier: Modifier = Modifier, covered: Boolean = false) {
     val s = ui.snack ?: return
     // short and out of the way: a plain note goes in 2.5 s, one with Undo stays 5 s so there's time to reach it; a tap sends it away (owner, 26 Nov)
-    LaunchedEffect(s) { delay(Kit.toastMs(s.actionLabel != null)); if (ui.snack === s) ui.snack = null }
+    // (longer for who asked Android for more time to read: Settings > Accessibility > Time to take action)
+    val a11y = androidx.compose.ui.platform.LocalAccessibilityManager.current; val ms = Kit.toastMs(s.actionLabel != null)
+    LaunchedEffect(s) { delay(a11y?.calculateRecommendedTimeoutMillis(ms, containsIcons = true, containsText = true, containsControls = s.actionLabel != null) ?: ms); if (ui.snack === s) ui.snack = null }
     // said by the chip or the bar already: read aloud here, not drawn
     if (s.quiet && ui.speakers.fits(s.text.length) && !covered) { Box(modifier.size(1.dp).semantics { liveRegion = LiveRegionMode.Polite; contentDescription = s.text }); return }
     Box(modifier.fillMaxWidth().padding(horizontal = 16.dp), contentAlignment = Alignment.BottomCenter) {

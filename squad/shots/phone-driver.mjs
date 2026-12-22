@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const tools = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'ipodsync', 'tools', 'loadtest');
-import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, burst } from '../../ipodsync/tools/loadtest/adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, mediaSession } from '../../ipodsync/tools/loadtest/adbui.mjs';
 import { seedProfile } from '../../ipodsync/tools/loadtest/signin-android.mjs';
 import { requireMock } from '../../ipodsync/tools/loadtest/require-mock.mjs';
 
@@ -68,13 +68,22 @@ const go = {
   // a short message (3s5), pictured while it is on: the chip after "Add to queue", the bar after a long press on its play button ("Volume at max")
   'says-chip': async () => { await go.playing(); await tap(/^More options$/); await saying(/^Add to queue$/, (n) => tapNode(n)); },
   'says-bar': async () => { await go.songs(); await tap(/^Song \d+$/, 500, 1850); await saying(/^(Pause|Play)$/, hold); },
-  // the messages that come when something is finished (3s5), as a row of pictures: a song saved offline, the music sent to another device
+  // the messages that come when something is finished (3s5): a song saved offline, the music sent to another device. Android is asked for more reading time
+  // (Settings > Accessibility), which FLACie follows: 2.5 s is less than one look at the screen here
   'says-done': async () => {
-    await fetch(`${MOCK}/__session?play=idle`); await go.songs(); await tap(/^Song \d+$/, 500, 1850);
-    const more = (dump() || []).find((x) => /^More/.test(x.desc || '') && x.cy > 1100 && x.cy < 1850); if (!more) fail('a song\'s More'); tapNode(more); await sleep(1500);
-    await tap(/^Save offline/, 0, 2300, true); const save = await waitUi((x) => x.some((y) => /^Save 1 song$/.test(label(y))), 12000, 700); if (!save) fail('Save 1 song'); tapNode(save.find((y) => /^Save 1 song$/.test(label(y)))); await burst(path.join(arg('shots', '.'), 'saved'), 12000);
-    await tap(/^Devices$/, 1800); const n = await waitUi((x) => x.some((y) => /^Send to /.test(label(y))), 30000, 1500); if (!n) fail('Send to');
-    tapNode(n.find((y) => /^Send to /.test(label(y)))); await burst(path.join(arg('shots', '.'), 'device'), 8000);
+    const time = (ms) => sh(`settings put secure accessibility_non_interactive_ui_timeout_ms ${ms}`, { quiet: true });
+    const read = async (re, name) => { const n = await waitUi((x) => x.some((y) => re.test(label(y))), 30000, 300); shot(path.join(arg('shots', '.'), `${name}.png`)); console.log(`${n ? 'PASS' : 'FAIL'} ${name}: ${n ? label(n.find((y) => re.test(label(y)))) : 'not said'}`); return !!n; };
+    const press = async (re) => { const n = await waitUi((x) => x.some((y) => re.test(label(y))), 30000, 700); if (!n) fail(String(re)); tapNode(n.find((y) => re.test(label(y)))); };
+    process.on('exit', () => time(0)); time(20000); let ok = true;
+    {
+      await fetch(`${MOCK}/__session?play=idle`); await go.songs(); await tap(/^Song \d+$/, 500, 1850);
+      const more = (dump() || []).find((x) => /^More/.test(x.desc || '') && x.cy > 1100 && x.cy < 1850); if (!more) fail('a song\'s More'); tapNode(more); await sleep(1500);
+      await tap(/^Save offline/, 0, 2300, true); await press(/^Save 1 song$/); ok = await read(/^Saved .+ offline$/, 'saved') && ok;
+      await tap(/^Devices$/, 1800); await press(/^Send to /); ok = await read(/^Playing on Chrome$/, 'device') && ok;
+      const sent = (await (await fetch(`${MOCK}/__session`)).json()).sent, still = mediaSession().state === 3; if (!sent.includes('PlayNow') || still) ok = false;
+      console.log(`the other device got: ${sent.join() || 'nothing'}; the phone ${still ? 'plays on' : 'stopped'}`);
+    }
+    if (!ok) { shot(path.join(arg('shots', '.'), 'phone.png')); process.exit(1); }
   },
 };
 if (!go[PAGE]) fail(`page ${PAGE}`);

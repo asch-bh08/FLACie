@@ -29,13 +29,12 @@ for (const p of ['/', '/albums', '/artists', '/artist/Hires%20Lab'])
       window.addEventListener('dragstart', (e) => { if (e.defaultPrevented) return; (window as any).drags.push((e.target as Element).outerHTML?.slice(0, 120) ?? 'text'); e.preventDefault(); });
     });
     await page.goto(p);
-    // the first-run guide covers Home
+    // the first-run guide pushes Home's covers down, and can come in late: put away whenever it shows
     const done = page.locator('.admin-guide').getByRole('button', { name: 'Done' });
-    if (p === '/') { await done.waitFor({ timeout: 6000 }).catch(() => {}); if (await done.isVisible()) await done.click(); }
     const spots = () => page.evaluate(() => [...document.querySelectorAll('main .cover, main img')].map((e) => ({ e, r: e.getBoundingClientRect() }))
       .filter(({ e, r }) => r.width > 30 && r.top > 80 && r.bottom < 780 && r.left >= 0 && r.right < innerWidth && e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('.cover, img') ?? null))
       .map(({ r }) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 })));
-    await expect.poll(async () => (await spots()).length, { timeout: 20_000 }).toBeGreaterThan(0);
+    await expect.poll(async () => { if (await done.isVisible()) await done.click({ timeout: 2000 }).catch(() => {}); return (await spots()).length; }, { timeout: 30_000 }).toBeGreaterThan(0);
     await page.waitForTimeout(500);
     const b = (await spots())[0];
     await page.mouse.move(b.x, b.y); await page.mouse.down();

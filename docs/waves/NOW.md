@@ -5,5 +5,5 @@ a1 | 3f5 | Animations 3f5, 3f3, 3e8, 3f7: MotionPicks.kt, MotionSpec.kt, pop-ups
 a2 | 3z3 | PC setup 3z3/3z4 (squad/setup, heavy, run-android, ship-beta); phone: 3u8/3u9/3t3 (theme colour, buttons: Theme/Kit files), 3v2 (OfflineUi.kt, ExploreUi.kt, DjPages.kt, SearchUi), 3z0 phone re-check | since 22 Dec 21:03
 a6 | 3z5 | Lyrics timing: LyricsLineUp.cs, LyricsSyncService, LyricsRetimeService, lyrics part of NowPlaying.razor and LivingSleeve.kt | since 22 Dec 21:12
 a4 | 3z7 | Home cover fade. a5 lands the web layout (4a1) first in Home.razor/orbit.css; then a4 adds only the .home-cover block on top. Phone: HomeCover.kt + HomeScreen in PlayerUi.kt | since 22 Dec 21:26
-a3 | 4a3 | Library page mockups: docs/picks/library.json + html (then 3r6, 3r3, 3t9, 3h3a web go on) | since 22 Dec 21:30
 a5 | 4a6 | with 4a4/4a5: header buttons, web css + phone DetailUi | since 22 Dec 21:34
+a3 | 4a7 | Phone Home selector mockups: docs/picks/home-short.json + docs/mockups/home-short (4a3 is with the owner) | since 22 Dec 21:37

@@ -3,7 +3,7 @@
 // --part takes a quarter of the pages, or only the actions, so several machines can share the work (every-page.workflow.yml beside this file).
 // Each round: a new mock, an empty data folder and a new browser; the builds take turns. A page: when the server answers, when its biggest thing is drawn,
 // how much of the time the browser is busy and how many frames are late while it is scrolled (4x slower PC). An action: from the press, timed inside the
-// page, to what it is for. Middle values are printed; WORSE = more than 10 % and more than the spread of the rounds.
+// page, to what it is for. A page not there after 12 s counts as 12000. Middle values are printed; WORSE = more than 10 % and more than the spread of the rounds.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -30,15 +30,18 @@ async function round(which, n, size) {
   const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
   try {
     await up(WEB + '/healthz');
-    const phone = size === 'phone', page = await browser.newPage(phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { viewport: { width: 1440, height: 900 } }), cdp = await page.context().newCDPSession(page);
-    page.setDefaultTimeout(12000);
-    await page.addInitScript(() => {
+    const phone = size === 'phone', ctx = await browser.newContext(phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { viewport: { width: 1440, height: 900 } });
+    let page, cdp;
+    // a page that never answers holds its tab: the next one gets a new tab, still signed in
+    const tab = async () => { const old = page; page = await ctx.newPage(); page.setDefaultTimeout(12000); cdp = await ctx.newCDPSession(page); await cdp.send('Performance.enable'); await old?.close().catch(() => { }); };
+    await ctx.addInitScript(() => {
       const play = HTMLMediaElement.prototype.play; window.__p = new Set(); HTMLMediaElement.prototype.play = function () { window.__p.add(this); return play.apply(this, arguments); };
       window.__lcp = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lcp = e.startTime; }).observe({ type: 'largest-contentful-paint', buffered: true });
       // timed from the press inside the page: the first frame in which the goal is there
       window.__time = (press, goal) => new Promise((ok) => { const seen = goal(), t = performance.now(); press(); const go = () => { const v = goal(); if (v && (v !== seen || seen === true)) { ok(performance.now() - t); return; } if (performance.now() - t > 9000) { ok(null); return; } requestAnimationFrame(go); }; requestAnimationFrame(go); });
     });
-    const say = (k, e) => console.log(`   ${which} ${n} ${size}: ${k}: ${String(e.message ?? e).split('\n')[0].slice(0, 130)}`), attempt = async (k, f) => { if (only.test(k)) try { await f(); } catch (e) { say(k, e); } };
+    await tab();
+    const say = (k, e) => console.log(`   ${which} ${n} ${size}: ${k}: ${String(e.message ?? e).split('\n')[0].slice(0, 130)}`), attempt = async (k, f) => { if (only.test(k)) try { await f(); } catch (e) { say(k, e); if (/page\.goto: Timeout/.test(e.message)) { put(which, K(`${k}: drawn (ms)`), 12000); await tab(); await sleep(3000); await page.goto(WEB + '/settings').catch(() => { }); } } };
     const K = (k) => `${size} | ${k}`;
     await page.goto(WEB + '/login'); await page.locator('#jf-form summary').click(); await page.locator('#user').fill('tester'); await page.locator('#password').fill('pw');
     await page.locator('#jf-form button[type="submit"]').click(); await page.waitForURL((u) => !u.pathname.startsWith('/login'));
@@ -48,7 +51,7 @@ async function round(which, n, size) {
     const PAGES = { Home: '/', Library: '/library', Songs: '/songs', Albums: '/albums', Artists: '/artists', Genres: '/genres', Playlists: '/playlists', 'Liked songs': '/favorites', Recent: '/recent', Album: await link('/albums', 'album/'), Artist: await link('/artists', 'artist/'), Genre: await link('/genres', 'genre/'),
       'Search, empty': '/search', 'Search, results': '/search?q=song%205', Charts: '/charts', Radio: '/radio', 'Radio station': '/radio/station/Chill', Stations: '/stations', Devices: '/devices', Jam: '/jam', 'Listen together': '/together', Settings: '/settings', Account: '/account', Downloads: '/downloads', Import: '/import',
       'Server admin': '/admin', Dashboard: '/dashboard', 'Audio test': '/headphones', 'Car mode': '/car', Retro: '/retro' };
-    const met = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((m) => [m.name, m.value])); await cdp.send('Performance.enable');
+    const met = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((m) => [m.name, m.value]));
     for (const [name, url] of Object.entries(PAGES).filter((_, i) => PART !== 'actions' && (!OF || i % OF === NTH - 1))) await attempt(name, async () => {
       if (!url) throw new Error('no such link'); const a = [], b = [];
       for (let i = 0; i < 3; i++) { await page.goto(WEB + (url.startsWith('/') ? url : '/' + url), { waitUntil: 'load' }); await sleep(1000); const r = await page.evaluate(() => [performance.getEntriesByType('navigation')[0].responseStart, window.__lcp]); if (i) { a.push(r[0]); if (r[1]) b.push(r[1]); } }

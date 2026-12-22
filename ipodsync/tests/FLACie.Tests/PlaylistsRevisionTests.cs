@@ -31,4 +31,16 @@ public class PlaylistsRevisionTests
         s.DeletePlaylist(p.Id);
         Assert.NotEqual(a, s.PlaylistsRevision);
     }
+
+    [Fact]
+    public async Task Playlists_are_read_and_changed_by_several_at_once()
+    {
+        var s = new UserSession("local", null, null); var id = s.CreatePlaylist("Import").Id; var stop = false;
+        Track T(int n) => new($"/m/{n}.flac", $"Song {n}", $"Artist {n}", "A", "A", n, 1, 200_000, 2000, null, 0, TrackSource.Nas);
+        var readers = Enumerable.Range(0, 2).Select(_ => Task.Run(() => { while (!Volatile.Read(ref stop)) _ = s.Playlists.Sum(p => p.Entries.Count); })).ToArray();
+        await Task.WhenAll(Task.Run(() => { for (var i = 0; i < 300; i++) s.AddToPlaylist(id, T(i)); }),
+            Task.Run(() => { for (var i = 0; i < 300; i++) { var x = s.CreatePlaylist("P" + i).Id; s.AddToPlaylist(x, T(i)); s.RemoveFromPlaylist(x, 0); s.DeletePlaylist(x); } }));
+        Volatile.Write(ref stop, true); await Task.WhenAll(readers);
+        Assert.Equal(300, Assert.Single(s.Playlists).Entries.Count);
+    }
 }

@@ -82,7 +82,7 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
         autoplayNext = [];
         if (!Autoplay || Current is not { } cur || library?.Invoke() is not { } lib) return;
         var seen = Queue.Select(Matching.MatchKey).ToHashSet();
-        seen.Add(Matching.MatchKey(cur));
+        seen.Add(Matching.MatchKey(cur)); seen.UnionWith(Never());
         if (session is not null) foreach (var h in session.History.Take(40)) seen.Add(Matching.MatchKey(h.Title, h.Artist));
         // another version of a song queued or heard is the same song (owner, 12 Nov: "Dreamer", its 7-inch Mix and its Janice Robinson Vocal in a row)
         var heardSongs = HeardSongs(cur);
@@ -172,6 +172,9 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
     readonly List<string> recent = [];
     readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> fetchedKeys = new();   // (added to while the list is being made)
 
+    /// <summary>Songs this person said never to pick: not played by Autoplay, and not fetched for it.</summary>
+    IReadOnlySet<string> Never() => NeverPick.Of(session is { } s ? RetroHost.ListenLog?.Invoke(s) : null);
+
     /// <summary>Why the song playing was picked, when Autoplay added it from the engine's picks; null otherwise.</summary>
     public string? WhyCurrent => Current is { } c && AutoplayFrom >= 0 && Index >= AutoplayFrom && addedWhy.TryGetValue(c.Path, out var w) ? w : null;
 
@@ -230,7 +233,8 @@ public sealed class PlayerState(IJSRuntime js, IPlayerOutput? output = null) : I
             RefreshSuggestions(); DjAhead(); Changed?.Invoke();
             var s = session;
             // one version of a song only, and none of one already queued or heard (owner, 12 Nov: three Dreamers in a row)
-            var missing = AutoplaySpread.Spread(AutoplaySpread.OneVersion(suggested.Where(x => lib.Find(x.Title, x.Artist) is null), x => x.Title, x => x.Artist, HeardSongs(seed)),
+            var never = Never();
+            var missing = AutoplaySpread.Spread(AutoplaySpread.OneVersion(suggested.Where(x => lib.Find(x.Title, x.Artist) is null && !never.Contains(Matching.MatchKey(x.Title, x.Artist))), x => x.Title, x => x.Artist, HeardSongs(seed)),
                 x => x.Artist, seed.Artist).Take(8).ToList();
             foreach (var m in missing) fetchedKeys[Matching.MatchKey(m.Title, m.Artist)] = 1;
             // the suggestions play after what is left of the queue: how many songs come first decides quick or Hi-Res for each (smart downloads)

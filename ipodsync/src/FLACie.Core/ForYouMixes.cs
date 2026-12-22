@@ -91,7 +91,8 @@ public static class ForYouMixes
     }
 
     /// <summary>A signed-in person's mixes: their listening history (each start a play, newest first) and their liked songs, matched to this library.</summary>
-    public static List<ForYouMix> For(UserSession s, Library lib, DateTime utc)
+    /// <remarks>Songs this person said never to pick are taken out of the finished mixes, so the rest stays the same as the phone's.</remarks>
+    public static List<ForYouMix> For(UserSession s, Library lib, DateTime utc, IReadOnlyList<ListenEvent>? events = null)
     {
         var recents = new List<string>(); var plays = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var h in s.History)
@@ -102,11 +103,12 @@ public static class ForYouMixes
             if (!recents.Contains(t.Path)) recents.Add(t.Path);
         }
         var favs = s.Resolve(s.Favorites).Select(t => t.Path).Distinct().ToList();
-        return Build(lib.Songs, plays, favs, recents, Day(utc));
+        var mixes = Build(lib.Songs, plays, favs, recents, Day(utc)); var never = NeverPick.Of(events);
+        return never.Count == 0 ? mixes : mixes.Select(m => m with { Tracks = m.Tracks.Where(t => !never.Contains(Matching.MatchKey(t))).ToList() }).Where(m => m.Tracks.Count > 0).ToList();
     }
 
     /// <summary>One mix by its id, for its page.</summary>
-    public static ForYouMix? Find(UserSession s, Library lib, string id, DateTime utc) => For(s, lib, utc).FirstOrDefault(m => m.Id == id);
+    public static ForYouMix? Find(UserSession s, Library lib, string id, DateTime utc, IReadOnlyList<ListenEvent>? events = null) => For(s, lib, utc, events).FirstOrDefault(m => m.Id == id);
 
     /// <summary>The phone's HomeShelves.spread: at most [per] songs an artist, one song an album, the same artist never twice running, [take] songs.</summary>
     public static List<Track> Spread(IEnumerable<Track> tracks, int per, int take)

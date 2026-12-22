@@ -22,6 +22,7 @@
 //   GET /__reset   zero the counters           GET /__touch?n=5   change n songs (DateLastSaved = now) and tell sockets LibraryChanged
 //   GET /__delete?n=3   remove n songs and tell sockets LibraryChanged   GET /__event?type=UserDataChanged   push any socket message
 // Listens on 0.0.0.0 by default so phones on the LAN can use it: point them at http://<this-pc-ip>:8196
+import zlib from 'node:zlib';
 import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -100,6 +101,21 @@ const wavAll = arg('audio', '') && !audioFor ? fs.readFileSync(arg('audio', ''))
 })();
 // a picture Android's decoder accepts (a 1x1 PNG, sent for every size and format: clients only sniff it); the earlier hand-made 1x1 JPEG did not decode, which a cover test would show as "no cover"
 // --cover FILE sends that picture instead, for screenshots that need a real cover
+// --colours: every item a picture of its own (a disc on a plain ground, the hue from its id), for pictures of pages that wear their cover's colour.
+// (the 1x1 picture below is half see-through, which the apps rightly read as no colour at all)
+const covers = new Map();
+function colourCover(id) {
+  if (covers.has(id)) return covers.get(id);
+  let h = 7; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const hue = (h % 12) * 30 + 8, N = 160, rgb = (l, s) => [0, 8, 4].map((n) => { const k = (n + hue / 30) % 12; return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); });
+  const ground = rgb(.3, .75), disc = rgb(.58, .8), raw = Buffer.alloc(N * (1 + N * 3));
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const p = Math.hypot(x - 95, y - 70) < 46 ? disc : ground; raw.set(p, y * (1 + N * 3) + 1 + x * 3); }
+  const crc = (b) => { let c = ~0; for (const v of b) { c ^= v; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (c & 1 ? 0xEDB88320 : 0); } return ~c >>> 0; };
+  const chunk = (t, d) => { const b = Buffer.concat([Buffer.from(t), d]), o = Buffer.alloc(b.length + 8); o.writeUInt32BE(d.length, 0); b.copy(o, 4); o.writeUInt32BE(crc(b), b.length + 4); return o; };
+  const head = Buffer.alloc(13); head.writeUInt32BE(N, 0); head.writeUInt32BE(N, 4); head[8] = 8; head[9] = 2;
+  const png = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+  covers.set(id, png); return png;
+}
 const jpeg = arg('cover', '') ? fs.readFileSync(arg('cover', '')) : Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 const me = { Id: 'u1', Name: 'tester', Policy: { IsAdministrator: true } };
 // a second person on the same server (invites, 2c6): "Dad", token "mock-token-dad"; asks for anything else are answered as the tester's
@@ -302,7 +318,7 @@ http.createServer(async (req, res) => {
     if (seen === 1) stats.imageUrls++; else stats.imageRepeats++;
     if (req.headers['if-none-match'] === etag) { stats.notModified++; res.writeHead(304); return res.end(); }
     res.writeHead(200, { 'content-type': 'image/png', etag, 'cache-control': 'public, max-age=31536000' });
-    return res.end(jpeg);
+    return res.end(process.argv.includes('--colours') ? colourCover(mm[1]) : jpeg);
   }
   if (m === 'GET') return json(res, 200, { Items: [], TotalRecordCount: 0 });
   await readBody(req);

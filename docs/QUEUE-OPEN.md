@@ -6,6 +6,7 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **3z9** (owner, 22 Dec ~20:58): So: The PC setup finds old phone emulators and Android tools, shows their sizes and removes them after one Y, so only the new tools are left
 - [ ] **3z8** (owner, 22 Dec ~20:49): So: Home on the web: the half-circle selector's list of songs sits awkwardly, uneven with the rest and wasting space (its own scroll bars, buttons on two rows, rows of different heights)
 - [ ] **3z7** (owner, 22 Dec ~20:49): So: Home, web and phone: the cover art itself fades out into the page's background colour (asked before, still not there)
 - [ ] **3z6** (owner, 22 Dec ~20:35): So: Account 1 keeps about 20% of every 5-hour limit free for the managing chat; its weekly limit may be used up, the owner resets it

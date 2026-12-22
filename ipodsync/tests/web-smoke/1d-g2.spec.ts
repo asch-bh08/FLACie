@@ -25,7 +25,7 @@ async function playFirst(page: Page, route = '/songs') {
 test.describe('signed in', () => {
   test.beforeEach(async ({ page }) => { await signIn(page); });
 
-  for (const route of ['/this-is-nothing', '/song/xyz', '/folders', '/recent', '/about', '/playlist/']) {
+  for (const route of ['/this-is-nothing', '/song/xyz', '/folders', '/recents', '/about', '/playlist/']) {
     test(`unknown address ${route} shows the FLACie "page not found" page inside the layout, with a way home`, async ({ page }) => {
       const res = await page.goto(route);
       expect(res?.status()).toBe(404);

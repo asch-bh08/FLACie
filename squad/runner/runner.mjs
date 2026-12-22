@@ -107,7 +107,7 @@ export class Account {
   }
   async start(text) {
     this.st.wanted = true; this.short = 0;
-    if (this.st.state === 'limit' && !this.resetPassed()) { this.say('at its limit: starts by itself at the reset'); return false; }
+    if (this.st.state === 'limit' && !this.resetPassed()) { if (text && !/^Carry on with the board/.test(text)) { (this.st.later ??= []).push(String(text)); this.st.later = this.st.later.slice(-20); this.save(); this.say('at its limit: the message is kept and comes first after the reset'); return true; } this.say('at its limit: starts by itself at the reset'); return false; }
     if (!this.child && !await this.checkLogin()) { this.say('not signed in yet'); return false; }
     this.prompt(`${text ?? this.firstPrompt()}${this.where()}`); return true;
   }
@@ -227,8 +227,9 @@ export class Account {
     const s = this.st, now = this.now(); if (this.saving) return;
     if (s.state === 'signed-out' && now - (this.loginAt ?? 0) > 20000) { this.loginAt = now; if (await this.checkLogin() && s.wanted) await this.start(); }
     if (s.state === 'limit' && this.resetPassed()) {
-      s.usage = { fiveHour: null, weekly: s.usage.weekly === 100 ? null : s.usage.weekly, resetsAt: null }; s.state = s.wanted ? 'idle' : 'stopped'; const had = s.item; s.item = null; this.say('its limit has reset'); this.save();
-      if (s.wanted && !this.oneAtATime && this.ahead()) this.idleAt = now;
+      s.usage = { fiveHour: null, weekly: s.usage.weekly === 100 ? null : s.usage.weekly, resetsAt: null }; s.state = s.wanted ? 'idle' : 'stopped'; const had = s.item; s.item = null; const kept = s.later ?? []; delete s.later; this.say('its limit has reset'); this.save();
+      if (kept.length) { s.wanted = true; s.state = 'idle'; this.prompt(`Your limit has reset. ${had ? `Your item ${had} may be with another account now: run claim.mjs list. ` : ''}While you were at it, this came in. Do it first, then carry on with the board:\n\n${kept.join('\n\n---\n\n')}${this.where()}`); }
+      else if (s.wanted && !this.oneAtATime && this.ahead()) this.idleAt = now;
       else if (s.wanted && !this.oneAtATime) this.prompt(`Your limit has reset. ${had ? `Your item ${had} may have been picked up by another account: run claim.mjs list, and leave it if it is not yours any more. ` : ''}Carry on with the board.${this.where()}`);
     }
     // no sign of life for an hour inside one turn = hung (a long build is under an hour): start that chat again
@@ -364,7 +365,7 @@ export class Runner {
     if (!this.cfg.hub || this.syncing) return; this.syncing = true;
     const ev = this.events.splice(0, 50), res = this.results.splice(0, 50), ask = this.collect();
     try {
-      await this.progress(); const accounts = [...this.accounts.values()].map(({ work, st: { wanted, _claims, ...s } }) => ({ ...s, ...(work && { work }) }));
+      await this.progress(); const accounts = [...this.accounts.values()].map(({ work, st: { wanted, _claims, later, ...s } }) => ({ ...s, ...(work && { work }) }));
       const r = await this.call('POST', '/agent/sync', JSON.stringify({ host: this.cfg.host, pics: true, accounts, results: res, events: ev, can: this.cfg.can ?? ['claude'], ...(this.runs ? { runs: this.runs } : {}), ...(this.machine?.now ? { machine: this.machine.now } : {}), ...(ask.length ? { requests: ask.map(r => r.q) } : {}) }));
       if (!r.ok) throw new Error(`hub says ${r.status}`);
       const j = await r.json(); this.hubDown = false; this.watch(Array.isArray(j.watch) ? j.watch : []); this.chats = Array.isArray(j.chats) ? j.chats : []; this.keepPicks(j.picks);

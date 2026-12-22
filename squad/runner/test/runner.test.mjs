@@ -36,7 +36,7 @@ test('at a limit: tracked work is pushed before "limit" is reported, new files a
   fs.writeFileSync(path.join(wt, 'a.txt'), 'changed'); fs.writeFileSync(path.join(wt, 'new.txt'), 'x'); a.st.item = '3u7';
   await a.start('LIMIT'); await until(() => a.st.state === 'limit');
   assert.equal(g(path.join(d, 'remote'), 'show', 'squad/a1:a.txt'), 'changed'); assert.throws(() => g(path.join(d, 'remote'), 'show', 'squad/a1:new.txt')); assert.ok(ev.some(e => /1 new files/.test(e.text)));
-  assert.equal(await a.start('go'), false); assert.equal(a.child, null);
+  assert.equal(await a.start(), false); assert.equal(a.child, null);
   skew = 3 * 3600e3; await a.tick(); await until(() => a.st.state === 'idle' && /limit has reset/.test(a.st.lastText)); assert.equal(a.st.item, null); await a.stop();
 });
 test('one at a time: a reset account waits for the hub', async () => {
@@ -142,4 +142,11 @@ test('GitHub runs: only the PC with the list reads them, and what failed is name
   const { cfg } = setup(); const plain = new Runner(cfg); await plain.readRuns(); assert.equal(plain.runs, undefined);
   const gh = async (...a) => ({ ok: true, out: a[0] === 'run' ? JSON.stringify({ jobs: [{ databaseId: 5, name: 'browser 7', conclusion: 'failure' }, { databaseId: 6, name: 'build', conclusion: 'success' }, { databaseId: 7, name: 'walk', conclusion: 'failure' }] }) : JSON.stringify(a[1].includes('/5/') ? [{ annotation_level: 'failure', title: '', message: 'Process completed with exit code 1.' }, { annotation_level: 'warning', title: 'w', message: 'old node' }, { annotation_level: 'failure', title: 'a.spec.ts:91:5 › opens', message: 'Error' }, { annotation_level: 'failure', title: 'a.spec.ts:91:5 › opens', message: 'Retry' }] : []) });
   assert.deepEqual(await plain.failedNames(gh, 1), ['a.spec.ts › opens', 'the job "walk"']);
+});
+
+test('a message to a chat at its limit is kept over a restart of the runner and comes first after the reset', async () => {
+  const { cfg } = setup(); let now = Date.now(); const a = mk(cfg, { now: () => now }); a.st.state = 'limit'; a.st.wanted = true; a.st.usage.resetsAt = new Date(now + 3600e3).toISOString();
+  assert.equal(await a.start('build 4b1'), true); assert.equal(await a.start('and 4b2'), true); assert.equal(await a.start('Carry on with the board.'), false); assert.equal(a.child, null);
+  const b = mk(cfg, { now: () => now }), got = []; assert.equal(b.st.state, 'limit'); b.prompt = t => got.push(t); await b.tick(); assert.equal(got.length, 0); now += 2 * 3600e3; await b.tick();
+  assert.equal(got.length, 1); assert.match(got[0], /build 4b1[^]*and 4b2/); assert.equal(b.st.later, undefined); await b.tick(); assert.equal(got.filter(t => /4b1/.test(t)).length, 1);
 });

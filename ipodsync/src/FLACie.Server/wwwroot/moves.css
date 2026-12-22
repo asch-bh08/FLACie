@@ -44,8 +44,11 @@
   @supports (animation-timeline: view()) {
     /* 7C, a long list: its rows tip up into place as they come in from the bottom, like flicking through records */
     @keyframes mv-fan { from { opacity: 0; transform: perspective(600px) translateY(44px) rotateX(-52deg) scale(.92); } 45% { opacity: 1; } }
-    :root:not(.pref-calm) main.content :is(.tracks:not(.virtual) > .track:nth-child(n+13), .tracks.virtual > .track, .dl-sec > .dl-item) {
+    :root:not(.pref-calm) main.content :is(.tracks:not(.virtual) > .track:nth-child(n+13), .tracks.virtual > .track) {
       transform-origin: 50% 100%; animation: mv-fan linear backwards; animation-delay: 0s; animation-timeline: view(); animation-range: entry 0% entry 130%; }
+    /* (a download's row is three times as tall as a song's: tipping from 600 px it came so near that it swelled past the page's edges) */
+    @keyframes mv-fan-tall { from { opacity: 0; transform: perspective(2000px) translateY(44px) rotateX(-52deg) scale(.92); } 45% { opacity: 1; } }
+    :root:not(.pref-calm) main.content .dl-sec > .dl-item { transform-origin: 50% 100%; animation: mv-fan-tall linear backwards; animation-delay: 0s; animation-timeline: view(); animation-range: entry 0% entry 130%; }
     /* the tip-up makes each row a layer of its own, so a song's menu opened from a row was drawn under the rows below it and could not be
        pressed: the row holding an open menu sits above the others */
     /* ... and drops the tip-up while its menu is open (3i7, audit 20 Dec): a row with a running movement is the box Chrome places a "fixed" menu in,

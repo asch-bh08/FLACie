@@ -103,7 +103,8 @@ public static class OpenSources
         {
             var who = Lucene(Matching.PrimaryArtist(artist));
             if (who.Length == 0) return null;
-            var q = $"(collection:etree OR collection:netlabels) AND (mediatype:etree OR mediatype:audio) AND creator:({who})";
+            // "etree" is concert tapes: only a known length tells one from the song itself (a chart gives none, and a live taping came as the song)
+            var q = $"({(durationSec > 0 ? "collection:etree OR " : "")}collection:netlabels) AND (mediatype:etree OR mediatype:audio) AND creator:({who})";
             var url = $"https://archive.org/advancedsearch.php?q={Uri.EscapeDataString(q)}&fl%5B%5D=identifier&fl%5B%5D=creator&sort%5B%5D=downloads+desc&rows=6&output=json";
             var docs = (await GetJson(http, url, ct))?["response"]?["docs"] as JsonArray;
             if (docs is null) return null;

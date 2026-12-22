@@ -37,9 +37,12 @@ const all = {};
 for (let r = 0; r < ROUNDS; r++) for (const apk of APKS) {
   const name = path.basename(apk).replace(/\.apk$/, ''), say = (state, m) => { (all[name] ??= {}); (all[name][state] ??= []).push(m); console.log(`${name} round ${r + 1} ${state}: ${m.all.toFixed(1)} % of a core, ${m.fps.toFixed(1)} frames/s  [${m.top}]`); };
   adb(['uninstall', PKG], { quiet: true }); adb(['install', '-r', apk], { timeout: 300000 }); await signIn(`http://10.0.2.2:${PORT}`);
-  await nav('Library'); let c = null; for (let i = 0; i < 6 && !(c = find(dump() ?? [], /^Songs$/)); i++) { sh('input swipe 500 1600 500 900 300'); await sleep(700); } tapNode(c); await sleep(4000);
-  await sleep(20000);   // the first sync and the covers are done
-  const row = (dump() ?? []).find((n) => /^Song \d+$/.test(label(n)) && n.cy > 700 && n.cy < 2000); tapAt(500, row.cy); await sleep(8000);
+  const row = () => (dump() ?? []).find((n) => /^Song \d+$/.test(label(n)) && n.cy > 700 && n.cy < 2000);
+  const songs = async () => { await nav('Library'); let c = null; for (let i = 0; i < 6 && !(c = find(dump() ?? [], /^Songs$/)); i++) { sh('input swipe 500 1600 500 900 300'); await sleep(700); } if (c) tapNode(c); await sleep(4000); };
+  await songs(); await sleep(20000);   // the first sync and the covers are done
+  let first = null; for (let i = 0; i < 8 && !(first = row()); i++) { shot(path.join(SHOTS, `norow-${name}-${r + 1}-${i}.png`)); if (i % 3 === 2) await songs(); await sleep(4000); }
+  if (!first) { console.log(`${name}: no song in the list, on screen: ${(dump() ?? []).map(label).filter(Boolean).slice(0, 30).join(' | ')}`); process.exit(1); }
+  tapAt(500, first.cy); await sleep(8000);
   say('list, playing', await measure(SECS / 2));
   const mini = (dump() ?? []).filter((q) => /^Song \d+$/.test(label(q)) && q.cy > 1850 && q.cy < 2150)[0]; tapAt(400, mini.cy); await sleep(8000);
   say('Now Playing', await measure(SECS)); shot(path.join(SHOTS, `np-${name}-${r + 1}.png`));

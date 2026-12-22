@@ -1,0 +1,69 @@
+{
+ "id": "full-screen",
+ "item": "3s7",
+ "title": "Home uses the whole screen",
+ "question": "Which layout should Home get, so no space is wasted? The other pages follow it. Tap and swipe; the Today button shows Home as it is now, and the number counts what plays with one tap, without scrolling.",
+ "options": [
+  {
+   "key": "A",
+   "name": "No boxes",
+   "what": "Today's Home without the cards around everything: rows run off the edge of the screen, and the greeting is gone.",
+   "mockup": "docs/mockups/full-screen/a.html"
+  },
+  {
+   "key": "B",
+   "name": "Cover wall",
+   "what": "One wall of covers from edge to edge. What you play most is biggest. Tap a cover to play it.",
+   "mockup": "docs/mockups/full-screen/b.html"
+  },
+  {
+   "key": "C",
+   "name": "Big cover first",
+   "what": "Your next pick fills the top, right up under the clock. Swipe it sideways for another one; the rows start below.",
+   "mockup": "docs/mockups/full-screen/c.html"
+  },
+  {
+   "key": "D",
+   "name": "Short tiles",
+   "what": "Twelve things to play on the first screen, two side by side, thin and close together. Rows of covers come after.",
+   "mockup": "docs/mockups/full-screen/d.html"
+  },
+  {
+   "key": "E",
+   "name": "One screen at a time",
+   "what": "Every part of Home fills the whole screen. Swipe up and it snaps to the next part.",
+   "mockup": "docs/mockups/full-screen/e.html"
+  },
+  {
+   "key": "F",
+   "name": "Side by side",
+   "what": "Home has four full pages next to each other. Swipe left and right, or tap a name at the top.",
+   "mockup": "docs/mockups/full-screen/f.html"
+  },
+  {
+   "key": "G",
+   "name": "Wide bands",
+   "what": "Every list is a band as wide as the screen, coloured by its cover. Tap a band to open its songs in place.",
+   "mockup": "docs/mockups/full-screen/g.html"
+  },
+  {
+   "key": "H",
+   "name": "Bars step aside",
+   "what": "Two big covers side by side, no margins. Scroll down and the search and the tabs slide away; scroll up and they are back.",
+   "mockup": "docs/mockups/full-screen/h.html"
+  },
+  {
+   "key": "I",
+   "name": "Shelf rail",
+   "what": "Your shelves stand on the left as covers. Tap one and its songs fill the rest of the screen, no page change.",
+   "mockup": "docs/mockups/full-screen/i.html"
+  },
+  {
+   "key": "J",
+   "name": "Near your thumb",
+   "what": "The cover playing now is the whole screen. What to play next sits at the bottom, where your thumb is; pull it up for more.",
+   "mockup": "docs/mockups/full-screen/j.html"
+  }
+ ],
+ "recommend": "D"
+}

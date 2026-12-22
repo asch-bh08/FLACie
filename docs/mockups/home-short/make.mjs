@@ -20,5 +20,4 @@ document.head.append(Object.assign(document.createElement('style'),{textContent:
 const fr=[...document.querySelectorAll('.fr')],SZ=[[360,800],[412,915]],M=fr.map((f,i)=>mount(f,...SZ[i])),seg=[...document.querySelectorAll('.seg button')];let dev=0;
 const fit=()=>{const w=document.documentElement.clientWidth;fr.forEach((f,i)=>{const z=Math.min(1,(w-28)/SZ[i][0]);f.style.transform='scale('+z+')';f.parentNode.style.cssText='width:'+SZ[i][0]*z+'px;height:'+SZ[i][1]*z+'px';f.parentNode.hidden=w<860&&i!==dev})};
 seg.forEach((b,i)=>b.onclick=()=>{dev=i;seg.forEach((x,j)=>x.classList.toggle('on',i===j));fit()});onresize=fit;fit();</script></body></html>`);
-fs.writeFileSync(path.join(out, '../../picks/home-short.json'), JSON.stringify({ id: 'home-short', item: '4a7', title: 'Home on the phone, a shorter selector', question: 'Where should the songs of the one you picked go? In all five the big cover sits high in the arc, the buttons stand beside it without words, and a whole row of music shows above the Now Playing bar. Turn the selector to try it.',
-  options: Object.entries(N).map(([k, [name, where, tall]]) => ({ key: k.toUpperCase(), name, what: `${where} ${tall}`, mockup: `docs/mockups/home-short/${k}.html` })), recommend: 'A' }, null, 1) + '\n');
+// (the pick, docs/picks/home-short.json, is answered: C, built as 4b1. It is no longer written from here.)

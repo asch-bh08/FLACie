@@ -304,6 +304,11 @@ button.q-row:hover { background: #ffffff12; }
 .q-row b, .q-row small { white-space: normal; overflow-wrap: break-word; }
 .q-time { color: var(--dim); font-size: 13px; font-variant-numeric: tabular-nums; }
 .q-item { display: flex; align-items: center; gap: 2px; }
+/* rows of a long queue that are off the screen are not laid out or painted (22 Dec, 3g1) */
+/* the foot of the rows put in so far: when it comes into view, the next ones are put in (NowPlaying, More) */
+.upnext:has(> .q-mark) { position: relative; }
+.upnext > .q-mark { position: absolute; left: 0; bottom: 0; width: 1px; height: min(1200px, 50%); margin: 0; padding: 0; pointer-events: none; }
+.upnext > .q-item { content-visibility: auto; contain-intrinsic-size: auto 60px; }
 .q-item > .q-row { flex: 1; min-width: 0; width: auto; }
 .q-edit { display: flex; flex: none; }
 .upnext .q-edit button { width: 36px; height: 36px; padding: 0; justify-content: center; border-radius: 8px; color: var(--dim); }
@@ -311,11 +316,12 @@ button.q-row:hover { background: #ffffff12; }
 .upnext .q-edit button:disabled { opacity: var(--k-disabled); cursor: default; }
 .q-divider { margin: 16px 8px 6px; font-size: var(--k-type-meta); font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); }
 .eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 16px; margin-right: 6px; }
-.eq i { width: 3px; height: 4px; background: var(--accent); border-radius: 1px; }
+/* (stretched, not given a new height: a height made the browser lay the page out again on every frame, 22 Dec, 3g1) */
+.eq i { width: 3px; height: 16px; transform: scaleY(.25); transform-origin: 50% 100%; background: var(--accent); border-radius: 1px; }
 .eq.on i { animation: eq 0.9s ease-in-out infinite; }
 .eq.on i:nth-child(2) { animation-delay: .25s; }
 .eq.on i:nth-child(3) { animation-delay: .5s; }
-@keyframes eq { 0%, 100% { height: 4px; } 50% { height: 16px; } }
+@keyframes eq { 0%, 100% { transform: scaleY(.25); } 50% { transform: none; } }
 
 /* ---- device picker ---- */
 .devpick { position: relative; }

@@ -298,7 +298,7 @@
                         <ol class="upnext">
                             <li class="q-divider q-now-head">Now playing</li>
                             <li class="now"><div class="q-row"><Cover ArtKey="@(Art.KeyFor(t))" Size="44" /><span><b>@Lib.DisplayTitle(t)</b><small>@t.Artist</small><DownloadTag Session="Session" Artist="@t.Artist" Title="@t.Title" Track="t" /></span><em class="eq @(Player.Playing ? "on" : "")" role="img" aria-label="Now playing"><i></i><i></i><i></i></em></div></li>
-                            @{ var shownAuto = false; var fetching = Player.AutoplayFetching; var upNext = Player.UpNext(queueAll ? int.MaxValue : 300).ToList(); var upTotal = Player.UpNextCount; var canEdit = Player.CanEdit; }
+                            @{ var shownAuto = false; var fetching = Player.AutoplayFetching; var upNext = Player.UpNext(queueAll ? int.MaxValue : queueShown).ToList(); var upTotal = Player.UpNextCount; var canEdit = Player.CanEdit; var moreComing = !queueAll && upTotal > upNext.Count && queueShown < QueueRows; queueMarked = moreComing; }
                             @if (upTotal > 0 && !(Player.AutoplayFrom >= 0 && upNext.Count > 0 && upNext[0].Item1 >= Player.AutoplayFrom)) { <li class="q-divider q-next-head">Up next · @upTotal @(upTotal == 1 ? "song" : "songs")</li> }
                             @for (var k = 0; k < upNext.Count; k++)
                             {
@@ -321,7 +321,8 @@
                                     }
                                 </li>
                             }
-                            @if (upTotal > upNext.Count) { <li class="q-more"><button class="btn ghost" @onclick="() => queueAll = true">Show all @upTotal songs still to come</button></li> }
+                            @if (moreComing) { <li class="q-mark" aria-hidden="true" @key="@("mark" + queueShown)" @ref="queueMark"></li> }
+                            @if (upTotal > upNext.Count && !moreComing) { <li class="q-more"><button class="btn ghost" @onclick="() => queueAll = true">Show all @upTotal songs still to come</button></li> }
                             @if (shownAuto)
                             {
                                 @* the autoplay part of the queue: songs being fetched for it are listed under the ones already there *@
@@ -341,6 +342,7 @@
                             }
                             @* the songs already played (owner, 12 Nov: the whole playlist; 10 Dec: "…"): after what is to come, the latest first, dimmed; a tap plays from there *@
                             @{ var before = Player.PlayedBefore().Reverse().ToList(); }
+                            @if (moreComing) { before = []; }
                             @if (before.Count > 0) { <li class="q-divider q-played-head">Played · @before.Count @(before.Count == 1 ? "song" : "songs")</li> }
                             @foreach (var (bi, b) in before)
                             {
@@ -821,6 +823,11 @@
     void PeekKey(KeyboardEventArgs e) { if (e.Key is "Enter" or " ") OpenQueue(); }
     bool panelOpen;
     string? tabSaved;
+    // the player opens with the rows that can be seen, and the next ones are put in as the list is scrolled towards them, up to 300; then "Show all" asks
+    // for the rest (22 Dec, 3g1: 300 rows at once kept the player from being drawn for most of a second)
+    const int QueueRows = 300, QueueStep = 40; int queueShown = QueueStep;
+    ElementReference queueMark; bool queueMarked; int queueWatched;
+    [JSInvokable] public Task More() => InvokeAsync(() => { if (queueShown >= QueueRows) return; queueShown += QueueStep; StateHasChanged(); });
     bool queueAll;
     // Swap sides, remembered in the browser and, for this sign-in, on the server too: the player is drawn on the right side from its first frame
     // (it used to open the other way round and jump; owner's recording, 13 Nov)
@@ -856,6 +863,8 @@
             tabSaved = panelOpen ? tab : "";
         }
         else if ((panelOpen ? tab : "") is var nowTab && nowTab != tabSaved) { tabSaved = nowTab; try { await Js.InvokeVoidAsync("flacie.stash", "flacie.nptab", nowTab); } catch (Exception) { } }
+        if (!queueMarked || tab != "queue") queueWatched = 0;
+        else if (queueWatched != queueShown && self is not null) { queueWatched = queueShown; try { await Js.InvokeVoidAsync("flacie.nearEnd", queueMark, self); } catch (Exception) { } }
         if (shownTab != tab) { shownTab = tab; try { await Js.InvokeVoidAsync("flacie.panelTop"); } catch (Exception) { } }
         if (Player.Current is not { } t) return;
         // the player's colour comes from the cover: read once per cover in the browser (flacie.js npAccent)

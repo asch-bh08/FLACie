@@ -89,7 +89,10 @@ try {
 
   // 3t4: the small cover on Visualisers / Info goes back to the big one
   if (PARTS.includes('cover')) {
-  await tab('Library'); const songs = await waitUi((n) => find(n, /^Songs$/, { minY: 300 }), 15000, 1000); tapNode(find(songs, /^Songs$/, { minY: 300 }));
+  await tab('Library');
+  const tile = () => dump()?.find((n) => /^Songs$/.test(label(n)) && n.cy > 300 && n.cy < 2050);   // (below the first screen)
+  let songs = tile(); for (let i = 0; i < 5 && !songs; i++) { sh('input swipe 540 1600 540 900 400'); await sleep(1200); songs = tile(); }
+  tapNode(songs); await sleep(1500);
   const rows = await waitUi((n) => find(n, /^Song \d+$/, { minY: 500 }), 15000, 1000); tapNode(find(rows, /^Song \d+$/, { minY: 500 })); await sleep(2500);
   const bar = await waitUi((n) => find(n, /^Song \d+$/, { minY: 1930 }), 15000, 1000); tapNode(find(bar, /^Song \d+$/, { minY: 1930 })); await sleep(2000); S('np');
   for (const p of ['Visuals', 'Info']) {

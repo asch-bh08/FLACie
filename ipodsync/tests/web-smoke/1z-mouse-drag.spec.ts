@@ -43,7 +43,7 @@ test('a mouse drag scrolls a sideways row and opens nothing', async ({ page }) =
   await page.mouse.up();
   await page.waitForTimeout(800);
   const after = await row.evaluate((e) => e.scrollLeft);
-  console.log(`dragged ${found!.id}: scrollLeft ${before} -> ${after}`);
-  expect(after).toBeGreaterThan(before + 150);
+  const now = await row.evaluate((e) => [e.scrollWidth, e.clientWidth, getComputedStyle(e).scrollSnapType, document.elementFromPoint(e.getBoundingClientRect().left + 40, e.getBoundingClientRect().top + 40)?.className]);
+  expect(after, `${found!.id} on ${url}: ${before} to ${after}, ${JSON.stringify(now)}, pressed at ${found!.x},${found!.y}`).toBeGreaterThan(before + 150);
   expect(page.url()).toBe(url);
 });

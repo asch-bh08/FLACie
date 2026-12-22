@@ -3065,6 +3065,8 @@ addEventListener("dragstart", (e) => {
   };
   addEventListener("pointerup", end, true);
   addEventListener("pointercancel", end, true);
+  // a tile that is a link: the browser would pick the link itself up after a few pixels and take the pointer away, and the row stood still
+  addEventListener("dragstart", (e) => { if (box) e.preventDefault(); }, true);
 })();
 
 // The half circles of Home's circle selector on a phone (owner, 1 Dec): a swipe up or down turns the covers round the arc, it settles on a

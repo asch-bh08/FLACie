@@ -121,6 +121,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
     '/api/seen': (b) => report.seen(b),
     '/api/chat': (b, sid) => chats.look(sid, b),
     '/api/review': (b) => review.answer(b),
+    '/api/review-pic': (b) => { const img = Buffer.from(typeof b.data === 'string' ? b.data : '', 'base64'), type = picture(img); if (!type) throw new Http(415, 'JPEG or PNG only.'); if (img.length > 1400 * KB) throw new Http(413, 'That picture is too big.'); return review.add(img, type); },
     '/api/pick': (b) => picks.answer(b),
     '/api/pick-draft': (b) => picks.draft(b),
     '/api/tell': (b) => squad.tell(b.account, b.text),
@@ -135,7 +136,7 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
     '/api/say': async (b) => ({ raw: await jarvis.say(b.id, b.part === 0 || b.part === 1 ? b.part : undefined), type: 'audio/mpeg' }),
     '/api/hear': (b) => jarvis.hear(b.audio, b.type),
   };
-  const BODY = { '/api/note-save': 1300 * KB, '/api/pick': 64 * KB, '/api/pick-draft': 64 * KB }; // 200 KB of text can be longer once it is written as JSON
+  const BODY = { '/api/review': 64 * KB, '/api/review-pic': 2048 * KB, '/api/note-save': 1300 * KB, '/api/pick': 64 * KB, '/api/pick-draft': 64 * KB }; // 200 KB of text can be longer once it is written as JSON
   const AUDIO = /^audio\/(webm|ogg|mp4|mpeg|wav|aac|x-m4a)\b/;
 
   async function agent(req, res, url, p) {
@@ -195,6 +196,10 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
       if (!type) throw new Http(415, 'JPEG or PNG only.');
       report.put({ ...q, type, img }); report.file.flush();
       return send(res, 200, { ok: true });
+    }
+    if (p === '/agent/owner-pic' && req.method === 'GET') { // a screenshot of the owner's, for the chat it was sent to
+      const x = review.picFor(host, url.searchParams.get('id')); if (!x) throw new Http(404, 'Not for this PC.');
+      return send(res, 200, x.img, { 'Content-Type': x.type });
     }
     if (p === '/agent/shot' && req.method === 'GET') { // a picture another PC took for this one's account
       const id = url.searchParams.get('account'), kind = url.searchParams.get('kind'), a = squad.d.accounts[id];
@@ -263,9 +268,9 @@ export function createHub(cfg, { now = Date.now, padMs = 700, log = (m) => conso
         return res.end(body);
       }
       if (p === '/api/changes') { if (!tailnet) throw new Http(403, 'This shows with Tailscale on.'); return send(res, 200, report.pairs(url.searchParams.get('account'), url.searchParams.get('item')), renew); }
-      if (p === '/api/report' || p.startsWith('/api/change/')) {
+      if (p === '/api/report' || p.startsWith('/api/change/') || p.startsWith('/api/review-pic/')) {
         if (!tailnet) throw new Http(403, 'This shows with Tailscale on.');
-        const out = p === '/api/report' ? report.view(Number(url.searchParams.get('back')) || 0) : report.pic(p.slice(12));
+        const out = p === '/api/report' ? report.view(Number(url.searchParams.get('back')) || 0) : p.startsWith('/api/review-pic/') ? review.pic(p.slice(16)) : report.pic(p.slice(12));
         if (!out) throw new Http(404, 'Nothing here any more.');
         return out.img ? send(res, 200, out.img, { 'Content-Type': out.type }) : send(res, 200, out, renew);
       }

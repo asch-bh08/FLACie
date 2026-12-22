@@ -473,7 +473,7 @@ const talk = jarvis({ api, say: sayForm, toast, name, colour, state: () => state
 const screen = screens({ api, zoom, accounts: () => state?.accounts ?? [], name, colour });
 const mocks = mockups({ api, repo: () => (/^https:\/\//.test(me.repo ?? '') ? { url: me.repo.replace(/\/+$/, ''), branch: me.branch ?? 'HEAD' } : null) });
 const choices = picks({ api, act, toast, covered: () => away.done() });
-const looks = review({ api, toast, name, colour });
+const looks = review({ api, toast, name, colour, accounts: () => state?.accounts ?? [] });
 const talkTo = chat({ api, act, toast, state: () => state, colour, go: openChat, can: () => !!me.control, share, shoot: (a) => pickShot(a), screen: (id) => seeScreen(id), said: () => talk.said(), stamp: () => away.stamp() });
 const away = report({ api, toast, name, colour, picksLeft: () => choices.waiting(), goList: () => { location.hash = 'list'; }, drawn: () => { doneKey = ''; drawDone([]); choices.badge(); } });
 const pickShot = shoot({ act });

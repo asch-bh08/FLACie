@@ -33,17 +33,29 @@ test('a newer picture brings it back, also one that came while the owner was loo
   r.answer({ id: '3a1', what: 'good', seen: one(r, '3a1').at }); assert.equal(one(r, '3a1').waiting, false); pic('3a1'); assert.ok(one(r, '3a1').waiting);
 });
 test('a long run of answers is split, none is lost, and a restart keeps them', () => {
-  const { r, pic, w, told, report, dir } = make(); for (let i = 1; i <= 9; i++) { pic(`3b${i}`); r.answer({ id: `3b${i}`, what: 'change', note: 'x'.repeat(900) }); }
+  const { r, pic, w, told, report, dir } = make(); for (let i = 1; i <= 9; i++) { pic(`3b${i}`); r.answer({ id: `3b${i}`, what: 'change', note: 'x'.repeat(1900) }); }
   r.file.flush(); const again = new Review({ squad: w.s, report, dataDir: dir, now: () => w.clock.t }); w.clock.t += QUIET * 9; for (let i = 0; i < 6; i++) again.tick();
-  const all = told().map((x) => x[1]); assert.ok(all.every((t) => t.length <= 4000)); for (let i = 1; i <= 9; i++) assert.equal(all.filter((t) => t.includes(`- 3b${i}`)).length, 1);
+  const all = told().map((x) => x[1]); assert.ok(all.every((t) => t.length <= 16000)); for (let i = 1; i <= 9; i++) assert.equal(all.filter((t) => t.includes(`- 3b${i}`)).length, 1);
   assert.ok(all.every((t) => t.endsWith('agree in the room who does it.')), 'the end is never cut off');
 });
 test('nonsense is refused', () => {
   const { r, pic } = make(); pic('3a1');
-  for (const b of [{ id: '3z9', what: 'good' }, { id: '__proto__', what: 'good' }, { id: '3a1', what: 'constructor' }, { id: '3a1', what: 'change', note: ' ' }, { id: '3a1', what: 'good', note: 'x'.repeat(1001) }, { id: '3a1', what: 'good', note: 5 }, {}]) assert.throws(() => r.answer(b), { name: /./ });
+  for (const b of [{ id: '3z9', what: 'good' }, { id: '__proto__', what: 'good' }, { id: '3a1', what: 'constructor' }, { id: '3a1', what: 'change', note: ' ' }, { id: '3a1', what: 'good', note: 'x'.repeat(4001) }, { id: '3a1', what: 'good', note: 5 }, {}]) assert.throws(() => r.answer(b), { name: /./ });
   assert.equal(one(r, '3a1').answer, null);
 });
 test('a picture name says which screen it is and where', () => {
   assert.deepEqual(place({ kind: 'web', name: 'playlist-1440' }), { screen: 'Playlist', on: 'Website, PC size' }); assert.deepEqual(place({ kind: 'web', name: 'devices-phone' }), { screen: 'Devices', on: 'Website, phone size' });
   assert.deepEqual(place({ kind: 'phone', name: 'now-playing' }), { screen: 'Now playing', on: 'Phone app' });
 });
+
+test('screenshots go only to the PC of the chat they were sent to, and wait for a runner that can fetch them', () => {
+  const { r, pic, w, told } = make(); pic('3a1'); const img = Buffer.from([255, 216, 255, 1]), a = r.add(img, 'image/jpeg').id, b = r.add(img, 'image/jpeg').id;
+  r.answer({ id: '3a1', what: 'change', note: '', shots: [a] }); assert.equal(r.picFor('pc1', a), null, 'not sent yet'); w.clock.t += QUIET; w.s.d.hosts.pc1.pics = false; r.tick(); assert.equal(told().length, 0, 'the old runner cannot fetch it'); assert.equal(one(r, '3a1').answer.sent, false);
+  w.s.d.hosts.pc1.pics = true; r.tick(); assert.match(told()[0][1], new RegExp(`for 3a1: \\{owner-pic:${a}\\}`)); assert.deepEqual(r.picFor('pc1', a).img, img); assert.equal(r.picFor('pc2', a), null); assert.equal(r.picFor('pc1', b), null, 'never sent'); assert.equal(r.picFor('pc1', '../review.json'), null);
+});
+test('anything can be said to a chat or its helper, with nothing about a change', () => {
+  const { r, w, told } = make(); w.s.d.accounts.a2.helpers = [{ id: 'h1', name: 'Tests' }]; const go = (b) => r.answer({ id: null, what: 'say', ...b });
+  assert.throws(() => go({ to: 'a2', note: '' })); assert.throws(() => go({ note: 'hi' })); assert.throws(() => go({ to: 'nobody', note: 'hi' })); assert.throws(() => go({ to: 'a2', note: 'hi', shots: ['x'] })); assert.throws(() => r.answer({ id: null, what: 'good' }));
+  go({ to: 'a2', helper: 'h1', note: 'this is slow' }); go({ to: 'a2', note: 'and ugly' }); w.clock.t += QUIET; r.tick(); const t = told(); assert.equal(t.length, 1); assert.equal(t[0][0], 'a2'); assert.match(t[0][1], /- this is slow \(meant for your helper "Tests"/); assert.match(t[0][1], /- and ugly/);
+});
+test('it goes to who you choose instead of who made it', () => { const { r, pic, w, told } = make(); pic('3a1'); r.answer({ id: '3a1', what: 'old', to: 'a2' }); w.clock.t += QUIET; r.tick(); assert.equal(told()[0][0], 'a2'); });

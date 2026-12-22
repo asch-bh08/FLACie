@@ -89,49 +89,6 @@ public class UpgradeLosslessTests : IDisposable
         Assert.Equal("honest", picks[0]?.Username);
     }
 
-    // ---- how many songs a library pass takes ----
-
-    [Fact]
-    public void A_pass_takes_more_songs_while_frank_is_idle_and_some_even_while_someone_plays()
-    {
-        // someone is playing: a dozen an hour (it was none)
-        Assert.Equal(12, LibraryUpgrades.PassSize(quiet: false, slskdBusy: false, waiting: 0));
-        Assert.Equal(LibraryUpgrades.PerPass, LibraryUpgrades.PassSize(quiet: true, slskdBusy: true, waiting: 0));   // Soulseek busy
-        Assert.Equal(12, LibraryUpgrades.PerPass);
-        Assert.Equal(60, LibraryUpgrades.IdlePerPass);
-        Assert.Equal(LibraryUpgrades.IdlePerPass, LibraryUpgrades.PassSize(quiet: true, slskdBusy: false, waiting: 0));
-        // never piles up: songs still waiting their turn count against the pass
-        Assert.Equal(LibraryUpgrades.IdlePerPass - 5, LibraryUpgrades.PassSize(quiet: true, slskdBusy: false, waiting: 5));
-        Assert.Equal(0, LibraryUpgrades.PassSize(quiet: true, slskdBusy: false, waiting: 99));
-        Assert.Equal(0, LibraryUpgrades.PassSize(quiet: false, slskdBusy: false, waiting: 99));
-        Assert.Equal(TimeSpan.FromMinutes(5), LibraryUpgrades.NextPassIn(idle: true));
-        Assert.Equal(TimeSpan.FromHours(1), LibraryUpgrades.NextPassIn(idle: false));
-    }
-
-    [Fact]
-    public void An_idle_library_pass_puts_more_songs_on_the_list()
-    {
-        var store = new UpgradeStore(new DataPaths(Path.Combine(dir, "idle")));
-        var s = new UserSession("jellyfin", new JellyfinAccount("http://jf.test", "u1", "Dad", "tok"), null) { Id = "u1" };
-        new DownloadServices("http://slskd.test", "k", "downloads", "http://fm.test", "k", "", "", "").WriteTo(s.Profile);
-        var songs = Enumerable.Range(1, 100).Select(i => new Track($"http://jf.test/{i}", $"Song {i}", "Artist", "Album", "Artist", i, 1, 200_000, 0, null, 0, TrackSource.Jellyfin, $"/music/Artist/Song {i}.mp3")).ToList();
-        var pass = new LibraryUpgradePass(store, () => [s], _ => songs, t => t.FilePath![7..], () => true, () => true, slskdBusy: () => false, clock: () => new DateTime(2026, 12, 12, 14, 0, 0));
-        Assert.Equal(LibraryUpgrades.IdlePerPass, pass.SeedOnce());
-        // the next pass tops the list up only to the idle size
-        Assert.Equal(0, pass.SeedOnce());
-    }
-
-    [Fact]
-    public void A_library_pass_still_adds_a_few_while_someone_is_playing()
-    {
-        var store = new UpgradeStore(new DataPaths(Path.Combine(dir, "playing")));
-        var s = new UserSession("jellyfin", new JellyfinAccount("http://jf.test", "u1", "Dad", "tok"), null) { Id = "u1" };
-        new DownloadServices("http://slskd.test", "k", "downloads", "http://fm.test", "k", "", "", "").WriteTo(s.Profile);
-        var songs = Enumerable.Range(1, 100).Select(i => new Track($"http://jf.test/{i}", $"Song {i}", "Artist", "Album", "Artist", i, 1, 200_000, 0, null, 0, TrackSource.Jellyfin, $"/music/Artist/Song {i}.mp3")).ToList();
-        var pass = new LibraryUpgradePass(store, () => [s], _ => songs, t => t.FilePath![7..], () => true, () => false, slskdBusy: () => false);
-        Assert.Equal(LibraryUpgrades.PerPass, pass.SeedOnce());
-    }
-
     // ---- the fake list ----
 
     [Fact]
@@ -311,9 +268,9 @@ public class UpgradeLosslessTests : IDisposable
     // ---- several songs at once ----
 
     [Fact]
-    public void The_worker_runs_four_lanes_a_second_apart_and_looks_every_minute()
+    public void The_worker_runs_two_lanes_a_second_apart_and_looks_every_minute()
     {
-        Assert.Equal(4, UpgradeWorker.Lanes);
+        Assert.Equal(2, UpgradeWorker.Lanes);
         Assert.Equal(TimeSpan.FromSeconds(1), UpgradeWorker.BetweenSongs);
         Assert.Equal(TimeSpan.FromMinutes(1), UpgradeWorker.LookEvery);
     }
@@ -333,56 +290,25 @@ public class UpgradeLosslessTests : IDisposable
     }
 
     [Fact]
-    public async Task While_someone_is_playing_only_one_lane_works_on_library_songs()
+    public async Task While_someone_is_playing_library_songs_and_second_looks_wait()
     {
-        var r = Make(E("One", album: "A1"), E("Two", album: "A2"), E("Three", album: "A3"));
+        var again = E("Again", album: "A3"); again.FromLibrary = false; again.Attempts = 1;
+        var r = Make(E("One", album: "A1"), E("Two", album: "A2"), again);
         r.Quiet = false;
-        var release = new TaskCompletionSource();
-        r.Hold = _ => release.Task;
-        var first = r.Worker.RunOnceAsync(default);
-        while (r.Singles.Count == 0) await Task.Delay(10);
-        var second = await r.Worker.RunOnceAsync(default);                  // a second lane finds nothing it may take
-        Assert.StartsWith("idle", second);
+        Assert.StartsWith("idle: 3 background songs wait", await r.Worker.RunOnceAsync(default));
+        Assert.Empty(r.Singles); Assert.Empty(r.Mover.Calls); Assert.Equal(0, r.Mover.Probes);   // nothing is asked of anyone
+        r.Quiet = true;
+        await r.Worker.RunOnceAsync(default);
         Assert.Single(r.Singles);
-        release.SetResult();
-        await Within(first);
     }
 
     [Fact]
-    public async Task A_song_someone_asked_for_is_worked_on_while_someone_plays_alongside_a_library_song()
+    public async Task A_song_someone_asked_for_is_looked_for_at_once_even_while_someone_plays()
     {
         var own = E("Mine", album: "A9"); own.FromLibrary = false;
         var r = Make(E("One", album: "A1"), own);
         r.Quiet = false;
-        var release = new TaskCompletionSource();
-        r.Hold = _ => release.Task;
-        var first = r.Worker.RunOnceAsync(default);
-        while (r.Singles.Count == 0) await Task.Delay(10);
-        var second = r.Worker.RunOnceAsync(default);
-        while (r.Singles.Count < 2) await Task.Delay(10);
-        release.SetResult();
-        await Within(Task.WhenAll(first, second));
-        Assert.Equal(2, r.Singles.Distinct().Count());
+        await r.Worker.RunOnceAsync(default);
+        Assert.Equal(["Mine"], r.Singles);
     }
-
-    // owner, 11 Dec ~23:20: "…"
-    [Fact]
-    public void At_night_a_quiet_frank_keeps_a_far_longer_list_and_more_lanes()
-    {
-        Assert.Equal(LibraryUpgrades.NightPerPass, LibraryUpgrades.PassSize(quiet: true, slskdBusy: false, waiting: 0, night: true));
-        Assert.Equal(LibraryUpgrades.NightPerPass - 10, LibraryUpgrades.PassSize(quiet: true, slskdBusy: false, waiting: 10, night: true));
-        Assert.True(LibraryUpgrades.NightPerPass > LibraryUpgrades.IdlePerPass);
-        // someone playing at night: the daytime manners still hold
-        Assert.Equal(12, LibraryUpgrades.PassSize(quiet: false, slskdBusy: false, waiting: 0, night: true));
-        // owner, 12 Dec: "…": 4 lanes while someone plays, 8 by day when nobody does, 12 at night when nobody does
-        int Working(bool night, bool quiet) => Enumerable.Range(0, UpgradeWorker.NightLanes).Count(i => UpgradeWorker.LaneWorks(i, night, quiet));
-        Assert.Equal(4, Working(night: false, quiet: false));
-        Assert.Equal(4, Working(night: true, quiet: false));
-        Assert.Equal(8, Working(night: false, quiet: true));
-        Assert.Equal(12, Working(night: true, quiet: true));
-    }
-
-    [Theory]
-    [InlineData(0, true)] [InlineData(3, true)] [InlineData(6, true)] [InlineData(7, false)] [InlineData(13, false)] [InlineData(23, false)]
-    public void Night_is_midnight_to_seven(int hour, bool night) => Assert.Equal(night, LibraryUpgrades.IsNight(new DateTime(2026, 12, 12, hour, 30, 0)));
 }

@@ -116,6 +116,7 @@ builder.Services.AddSingleton<PublicAddress>();   // the one address the phone u
 builder.Services.AddSingleton<DownloadPolicy>();   // the server-wide "Allow downloads" switch (off on a fresh install), checked by DownloadManager
 // smart downloads: songs that arrived below Hi-Res (data/upgrades.json), and the one worker that swaps them for verified Hi-Res copies in the background
 builder.Services.AddSingleton<UpgradeStore>();
+builder.Services.AddSingleton(sp => new UpgradeBudget(sp.GetRequiredService<DataPaths>()));   // how much of it a day, set in Server admin (3w4)
 builder.Services.AddSingleton(sp => LibraryScans.For(sp.GetRequiredService<JellyfinClient>()));
 builder.Services.AddSingleton<DownloadManager>();
 builder.Services.AddHostedService(sp =>
@@ -138,22 +139,22 @@ builder.Services.AddHostedService(sp =>
         sp.GetRequiredService<ILogger<UpgradeWorker>>(), UpgradeQuiet(sp),
         // songs of one album on the list: one album search (owner, 10 Dec)
         (s, group, ct) => new DownloadCoordinator(hf.CreateClient("downloads"), catalog, s.Services, hf.CreateClient("downloads-long"))
-            .UpgradeAlbumAsync(group[0].Artist, group[0].Album, group.Select(e => (e.Title, e.DurationMs, e.File)).ToList(), ct, f => store.IsFake(f.Username, f.Filename)));
+            .UpgradeAlbumAsync(group[0].Artist, group[0].Album, group.Select(e => (e.Title, e.DurationMs, e.File)).ToList(), ct, f => store.IsFake(f.Username, f.Filename)),
+        sp.GetRequiredService<UpgradeBudget>(), guard.RoomToSpare);
 });
-// the library pass: lossy songs of the library's own (old rips, copies from before the upgrade list) go on the list a few an hour, when all is quiet
+// the library pass: lossy songs of the library's own (old rips, copies from before the upgrade list) go on the list, a day's number at a time
 builder.Services.AddHostedService(sp =>
 {
     var sessions = sp.GetRequiredService<SessionStore>(); var policy = sp.GetRequiredService<DownloadPolicy>(); var cleanup = sp.GetRequiredService<LibraryCleanupRun>();
     return new LibraryUpgradePass(sp.GetRequiredService<UpgradeStore>(), () => sessions.Active, s => s.Library.Songs, cleanup.MoverPath, () => policy.Allowed,
-        UpgradeQuiet(sp), sp.GetRequiredService<ILogger<LibraryUpgradePass>>(),
-        // someone searched Soulseek for a song they wanted in the last ten minutes: the pass keeps to its few
-        () => SlskdClient.TappedWithin(TimeSpan.FromMinutes(10)));
+        sp.GetRequiredService<UpgradeBudget>(), sp.GetRequiredService<ILogger<LibraryUpgradePass>>());
 });
-// nobody is playing and nothing is downloading: the library pass only looks for its songs then, so it never takes bandwidth from someone listening
+// nobody is playing, nothing is downloading, and nobody searched Soulseek for a song in the last ten minutes: background upgrades only run then, so they
+// never take anything from someone listening
 static Func<bool> UpgradeQuiet(IServiceProvider sp)
 {
     var activity = sp.GetRequiredService<PlaybackActivity>(); var sessions = sp.GetRequiredService<SessionStore>(); var downloads = sp.GetRequiredService<DownloadManager>();
-    return () => !activity.Busy && sessions.Active.All(s => downloads.RunningSongs(s).Count == 0);
+    return () => !activity.Busy && !SlskdClient.TappedWithin(TimeSpan.FromMinutes(10)) && sessions.Active.All(s => downloads.RunningSongs(s).Count == 0);
 }
 builder.Services.AddSingleton<AutoplayPlanner>();
 builder.Services.AddSingleton<ImportManager>();

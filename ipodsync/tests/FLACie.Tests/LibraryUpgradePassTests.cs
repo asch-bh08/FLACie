@@ -87,7 +87,7 @@ public class LibraryUpgradePassTests : IDisposable
     {
         public required UpgradeStore Store; public required LibraryUpgradePass Pass; public required UserSession Session;
         public List<Track> Songs = [];
-        public bool Quiet = true, Allowed = true;
+        public bool Allowed = true;
     }
 
     Rig Make()
@@ -96,28 +96,30 @@ public class LibraryUpgradePassTests : IDisposable
         var s = new UserSession("jellyfin", new JellyfinAccount("http://jf.test", "u1", "Dad", "tok"), null) { Id = "u1" };
         new DownloadServices("http://slskd.test", "k", "downloads", "http://fm.test", "k", "", "", "").WriteTo(s.Profile);
         Rig? rig = null;
-        var pass = new LibraryUpgradePass(store, () => [s], _ => rig!.Songs, Mover, () => rig!.Allowed, () => rig!.Quiet);
+        var budget = new UpgradeBudget(new DataPaths(Path.Combine(dir, Guid.NewGuid().ToString("N")))); budget.Set(12, true);
+        var pass = new LibraryUpgradePass(store, () => [s], _ => rig!.Songs, Mover, () => rig!.Allowed, budget);
         rig = new Rig { Store = store, Pass = pass, Session = s };
         return rig;
     }
 
     [Fact]
-    public void A_pass_puts_a_few_songs_on_the_list_and_the_next_pass_the_next_few()
+    public void A_pass_keeps_one_days_songs_waiting_and_no_more()
     {
         var r = Make();
         r.Songs = Enumerable.Range(1, 40).Select(i => Song($"Song {i}", "mp3")).ToList();
-        Assert.Equal(LibraryUpgrades.PerPass, r.Pass.SeedOnce());
-        Assert.Equal(LibraryUpgrades.PerPass, r.Store.All().Count);
-        Assert.Equal(LibraryUpgrades.PerPass, r.Pass.SeedOnce());
-        Assert.Equal(LibraryUpgrades.PerPass * 2, r.Store.All().Select(e => e.Key).Distinct().Count());
+        Assert.Equal(12, r.Pass.SeedOnce());
+        Assert.Equal(0, r.Pass.SeedOnce());
+        // three were looked for and wait out their fortnight: three more take their place
+        foreach (var e in r.Store.All().Take(3)) e.NextTry = DateTime.UtcNow.AddDays(14);
+        Assert.Equal(3, r.Pass.SeedOnce());
+        Assert.Equal(15, r.Store.All().Select(e => e.Key).Distinct().Count());
     }
 
     [Fact]
-    public void Nothing_is_added_when_downloads_are_off_but_a_few_while_someone_is_playing()
+    public void Nothing_is_added_when_downloads_are_off()
     {
         var r = Make();
         r.Songs = [Song("A", "mp3")];
-        r.Quiet = false;
         Assert.Equal(1, r.Pass.SeedOnce());
         r.Allowed = false; r.Songs = [Song("B", "mp3")];
         Assert.Equal(0, r.Pass.SeedOnce());

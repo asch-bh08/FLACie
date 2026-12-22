@@ -20,6 +20,8 @@
 @inject CoverFill Covers
 @inject LibraryCleanupRun Cleanup
 @inject UpgradeStore Upgrades
+@inject UpgradeBudget Budget
+@inject StorageGuard Disk
 @inject AlbumFixService AlbumFixer
 @inject WebSourceGate PlaylistSources
 @inject ArtistResolveService ArtistFixes
@@ -28,7 +30,7 @@
 <div class="sp @(allowed ? "sp-cols" : "")">
 <Frame Title="Server admin" />
 <div class="page-lede"><p class="sub">Only for whoever runs this server: what is playing, who is on, what the server is doing, and the server's settings</p></div>
-@if (allowed && Downloads.Allowed) { <nav class="subnav" aria-label="Server admin sections"><a href="/downloads">Downloads</a><a href="/dashboard#allow-downloads">Allow downloads</a><a href="/dashboard#downloads">Download services</a><a href="/dashboard#opensources">Open sources</a><a href="/dashboard#background">Background downloads</a><a href="/dashboard#storage">Storage</a><a href="/dashboard#notify">Notifications</a><a href="/dashboard#dj">AI DJ</a><a href="/downloads">Download log</a></nav> }
+@if (allowed && Downloads.Allowed) { <nav class="subnav" aria-label="Server admin sections"><a href="/downloads">Downloads</a><a href="/dashboard#allow-downloads">Allow downloads</a><a href="/dashboard#downloads">Download services</a><a href="/dashboard#opensources">Open sources</a><a href="/dashboard#background">Background downloads</a><a href="/dashboard#lossless">Lossless</a><a href="/dashboard#storage">Storage</a><a href="/dashboard#notify">Notifications</a><a href="/dashboard#dj">AI DJ</a><a href="/downloads">Download log</a></nav> }
 else if (allowed) { <nav class="subnav" aria-label="Server admin sections"><a href="/dashboard#allow-downloads">Downloads</a><a href="/dashboard#storage">Storage</a><a href="/dashboard#notify">Notifications</a><a href="/dashboard#dj">AI DJ</a></nav> }
 @if (!allowed)
 {
@@ -249,6 +251,28 @@ else
         @if (favResult is not null) { <p class="hint" role="status">@favResult</p> }
     </section>
 
+    @* 3w4: how gently the library is made lossless, and how far it is *@
+    @if (Downloads.Allowed)
+    {
+        <section class="admin-block" id="lossless" aria-label="Lossless" data-testid="lossless">
+            @{ var (flac, known) = LosslessShare(); var today = Budget.Today; var week = Budget.Week(); }
+            <div class="shelf-head"><div><h2>Lossless</h2><small>@(known == 0 ? "Your library's file types aren't known here, so its lossless share can't be shown" : $"{flac:N0} of {known:N0} songs in your library are lossless ({flac * 100L / known}%)")</small></div></div>
+            <p class="hint">FLACie looks for lossless copies of your other songs, a few each day: liked songs first, then the ones played most. Each copy is checked before it replaces the old file, which is kept for 30 days. It waits while anyone is listening or downloading.</p>
+            <div class="set-row" style="margin-bottom:12px">
+                <label for="ll-day"><b>Songs to look for each day</b></label>
+                <select id="ll-day" value="@Budget.PerDay" @onchange="e => Budget.Set(int.TryParse(e.Value?.ToString(), out var n) ? n : Budget.PerDay, Budget.NightOnly)">
+                    @foreach (var n in UpgradeBudget.Choices.Append(Budget.PerDay).Distinct().Order()) { <option value="@n">@(n == 0 ? "Off" : n.ToString())</option> }
+                </select>
+            </div>
+            <label class="switch-row">
+                <span><b>Only at night</b><small>Between midnight and 7 in the morning</small></span>
+                <input type="checkbox" role="switch" checked="@Budget.NightOnly" @onchange="e => Budget.Set(Budget.PerDay, (bool)(e.Value ?? true))" />
+                <i class="switch" aria-hidden="true"></i>
+            </label>
+            <p class="hint" role="status" data-testid="lossless-now">@LosslessNow(). Today: @today.Looked looked for, @today.Swapped swapped. Last 7 days: @week.Swapped swapped@(week.Bytes > 0 ? $" ({week.Bytes / 1e9:0.0} GB)" : "").</p>
+        </section>
+    }
+
     @* old rips (WMA) swapped for lossless or Hi-Res copies by the upgrade worker, the old file moved aside (owner, 12 Nov: "…") *@
     <section class="admin-block" aria-label="Old rips" data-testid="old-rips">
         @{ var rips = OldRips(); var onList = Upgrades.All().Count(e => e.OwnRip && e.UserId == Session.Id); }
@@ -421,6 +445,15 @@ else
 
 @code {
     bool showAllFixes;
+    // counted once per library, not on every tick of the page's clock
+    Library? sharedOf; (int Lossless, int Known) share;
+    (int Lossless, int Known) LosslessShare()
+    {
+        if (!ReferenceEquals(sharedOf, Lib)) { sharedOf = Lib; share = LibraryUpgrades.Share(Lib.Songs); }
+        return share;
+    }
+    string LosslessNow() => Budget.Waiting() ?? (!Disk.RoomToSpare(Session) ? $"Waiting: the music disk has under {UpgradeBudget.SpareGb} GB free"
+        : Activity.Busy ? "Waiting while someone is listening" : "Looking when the server is quiet");
     string ripNote = "";
     List<Track> OldRips() => Lib.Songs.Where(t => (t.FilePath ?? "").EndsWith(".wma", StringComparison.OrdinalIgnoreCase) && Cleanup.MoverPath(t) is not null).ToList();
     void QueueRips()

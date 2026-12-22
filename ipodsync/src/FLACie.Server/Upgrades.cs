@@ -167,8 +167,8 @@ public sealed class UpgradeStore
 }
 
 /// <summary>
-/// The one background worker that upgrades songs on the list (spec section 2), three songs (or albums) at a time since 11 Dec, while downloads are
-/// allowed and the music storage has room. Each look asks Soulseek for Hi-Res copies only, with no time limit on a peer that is sending. A copy is filed next to the old file and read
+/// The one background worker that upgrades songs on the list (spec section 2), two songs (or albums) at a time, while downloads are allowed and the
+/// music storage has room. The library's own songs, and any second look, keep to a daily number (<see cref="UpgradeBudget"/>, 3w4). Each look asks Soulseek for Hi-Res copies only, with no time limit on a peer that is sending. A copy is filed next to the old file and read
 /// back (ffprobe through the file mover): only when it is complete, the same length within 3 s and really Hi-Res is the old file retired (moved into
 /// <c>.flacie-replaced/</c> by the file mover, nothing deleted) and Jellyfin asked to look again. A copy that fails is moved aside instead and the old
 /// file stays. Nothing found: tried again after an hour, six hours, a day, then weekly. A YouTube or lossy copy with no Hi-Res anywhere on its first
@@ -180,7 +180,8 @@ public sealed class UpgradeWorker(
     UpgradeStore store, DownloadLog log, Func<bool> allowed, Func<string, UserSession?> sessionOf, Func<UserSession, bool> roomFor,
     Func<UserSession, IFileMover> fileMover, Func<UserSession, UpgradeEntry, bool, CancellationToken, Task<UpgradeCopy?>> fetch, Func<UserSession, string?, Task> rescan,
     Func<UserSession, IReadOnlySet<string>>? queuedOf = null, ILogger<UpgradeWorker>? logger = null, Func<bool>? quiet = null,
-    Func<UserSession, IReadOnlyList<UpgradeEntry>, CancellationToken, Task<IReadOnlyList<UpgradeCopy?>>>? fetchAlbum = null) : BackgroundService
+    Func<UserSession, IReadOnlyList<UpgradeEntry>, CancellationToken, Task<IReadOnlyList<UpgradeCopy?>>>? fetchAlbum = null,
+    UpgradeBudget? budget = null, Func<UserSession, bool>? roomToSpare = null) : BackgroundService
 {
     /// <summary>Albums already searched for as a whole lately (their key, when): the songs that search did not find are then looked for one by one.</summary>
     readonly Dictionary<string, DateTime> albumsTried = [];
@@ -198,15 +199,12 @@ public sealed class UpgradeWorker(
     public TimeSpan SongCap { get; init; } = TimeSpan.FromMinutes(20);
     public static readonly TimeSpan AfterTooLong = TimeSpan.FromHours(1);
 
-    /// <summary>Songs (or albums) worked on at once (owner, 11 Dec: "…"; it was one at a time). Soulseek is still asked
-    /// politely whatever this is: <see cref="SlskdClient"/> lets one search start at a time, two seconds apart, whoever asks.</summary>
-    public const int Lanes = 4;
-    /// <summary>At night, while nobody plays, this many lanes work (owner, 11 Dec ~23:20: "…"); the lanes past <see cref="Lanes"/> rest by day.</summary>
-    public const int NightLanes = 12;
-    /// <summary>By day, while nobody plays or downloads, this many lanes work (owner, 12 Dec: "…").</summary>
-    public const int QuietLanes = 8;
-    /// <summary>Whether lane [number] works now.</summary>
-    public static bool LaneWorks(int number, bool night, bool quiet) => number < (!quiet ? Lanes : night ? NightLanes : QuietLanes);
+    /// <summary>Songs (or albums) worked on at once. It was 4, 8 or 12 while the whole library was being hurried through; gentle now (owner, 21 Dec, 3w4).
+    /// Two, so one slow peer does not hold up a song somebody just downloaded.</summary>
+    public const int Lanes = 2;
+    /// <summary>Whether looking for this song is background work, which keeps to the daily number and waits for quiet: the library's own songs, and any
+    /// song already looked for once. The first look for a song somebody downloaded (or an old rip they asked to upgrade) is neither.</summary>
+    public static bool IsBackground(UpgradeEntry e) => e.FromLibrary || e.Attempts > 0;
     /// <summary>A lane's rest after it worked on something, before it takes the next (it was five seconds).</summary>
     public static readonly TimeSpan BetweenSongs = TimeSpan.FromSeconds(1);
     /// <summary>How often a lane with nothing to do looks again for anything that became due (it was five minutes).</summary>
@@ -215,21 +213,12 @@ public sealed class UpgradeWorker(
     /// next song (11 Dec: 578 old rips were probed and skipped on every pass, which left nothing done).</summary>
     public static readonly TimeSpan UnreadableRest = TimeSpan.FromHours(1);
 
-    /// <summary>Songs a lane is working on now, so two lanes never take the same one; and how many of them came from the library pass.</summary>
+    /// <summary>Songs a lane is working on now, so two lanes never take the same one.</summary>
     readonly HashSet<UpgradeEntry> inFlight = new(ReferenceEqualityComparer.Instance);
     readonly object lanes = new();
 
-    /// <summary>Takes [e] for this lane: false when another lane has it, or (while someone plays) when another lane is already on a library song.</summary>
-    bool TryClaim(UpgradeEntry e, bool calm)
-    {
-        lock (lanes)
-        {
-            if (inFlight.Contains(e)) return false;
-            if (e.FromLibrary && !calm && inFlight.Any(x => x.FromLibrary)) return false;
-            inFlight.Add(e);
-            return true;
-        }
-    }
+    /// <summary>Takes [e] for this lane: false when another lane has it.</summary>
+    bool TryClaim(UpgradeEntry e) { lock (lanes) return inFlight.Add(e); }
 
     void Release(IEnumerable<UpgradeEntry> claimed) { lock (lanes) foreach (var e in claimed) inFlight.Remove(e); }
 
@@ -252,7 +241,7 @@ public sealed class UpgradeWorker(
         using var _ = JellyfinGate.Use(GatePriority.Background);
         try { await Task.Delay(TimeSpan.FromMinutes(2), stop); } catch (OperationCanceledException) { return; }
         // lanes start a few seconds apart, so they do not all read the same list in the same breath
-        await Task.WhenAll(Enumerable.Range(0, NightLanes).Select(i => Lane(i, stop)));
+        await Task.WhenAll(Enumerable.Range(0, Lanes).Select(i => Lane(i, stop)));
     }
 
     async Task Lane(int number, CancellationToken stop)
@@ -261,12 +250,6 @@ public sealed class UpgradeWorker(
         while (!stop.IsCancellationRequested)
         {
             var did = false;
-            // a night lane rests by day, and while someone plays
-            if (!LaneWorks(number, LibraryUpgrades.IsNight(DateTime.Now), quiet?.Invoke() ?? true))
-            {
-                try { await Task.Delay(LookEvery, stop); } catch (OperationCanceledException) { break; }
-                continue;
-            }
             try
             {
                 var note = await RunOnceAsync(stop);
@@ -290,27 +273,30 @@ public sealed class UpgradeWorker(
         if (SlskdClient.Pace.RestingUntil(now) is { } rest) return $"idle: Soulseek is resting until {rest:HH:mm} UTC";
         var all = store.All();
         if (all.Count == 0) return "idle: nothing on the list";
-        var ordered = new List<(UpgradeEntry E, UserSession S, bool Queued)>();
+        var ordered = new List<(UpgradeEntry E, UserSession S, bool Queued, int Place)>();
         foreach (var mine in all.GroupBy(e => e.UserId))
         {
             // nobody signed in with this account since the server started: their download services are not known yet
             if (sessionOf(mine.Key) is not { } s) continue;
             var queued = queuedOf?.Invoke(s) ?? new HashSet<string>();
+            var had = budget?.TakenBy(s.Id) ?? 0;
             var played = new Dictionary<string, long>();
             foreach (var h in s.History) played.TryAdd(Matching.MatchKey(h.Title, h.Artist), h.At);
-            ordered.AddRange(UpgradeList.Order(mine, queued, played, now).Select(e => (e, s, queued.Contains(e.Key))));
+            ordered.AddRange(UpgradeList.Order(mine, queued, played, now).Select((e, i) => (e, s, queued.Contains(e.Key), i + had)));
         }
-        // the library pass is the slow, polite one: its songs wait while anyone is playing or downloading, asked once for the whole pass
-        var calm = quiet?.Invoke() ?? true;
+        // background songs wait while anyone is playing, downloading or searching, and once the day's number is used: asked once for the whole pass
+        var held = budget?.Waiting() ?? (quiet?.Invoke() ?? true ? null : "Waiting while the server is busy");
+        var waiting = 0;
         int unreadable = 0, busyLanes = 0;
-        // a song in anyone's queue goes before everyone else's, keeping each person's own order
+        // a song in anyone's queue goes first, then the ones somebody downloaded, then the background ones, whoever had fewest today first
         var outer = ct;
-        foreach (var (e, s, _) in ordered.OrderByDescending(x => x.Queued).ToList())
+        foreach (var (e, s, _, _) in ordered.OrderByDescending(x => x.Queued).ThenBy(x => IsBackground(x.E)).ThenBy(x => x.Place).ToList())
         {
             ct.ThrowIfCancellationRequested();
             if (!s.Services.SoulseekReady || !roomFor(s)) continue;
-            // a song another lane has; and while someone plays, library songs (the slow, polite ones) get one lane
-            if (!TryClaim(e, calm)) { busyLanes++; continue; }
+            if (IsBackground(e) && (held is not null || roomToSpare?.Invoke(s) == false)) { waiting++; continue; }
+            // a song another lane has
+            if (!TryClaim(e)) { busyLanes++; continue; }
             var claimed = new List<UpgradeEntry> { e };
             using var cap = CancellationTokenSource.CreateLinkedTokenSource(outer);
             cap.CancelAfter(SongCap);
@@ -335,14 +321,15 @@ public sealed class UpgradeWorker(
                     unreadable++;
                     continue;
                 }
+                // it can be looked for: one off today's number (another lane may just have taken the last)
+                if (IsBackground(e) && budget?.TryTake(e.UserId, e.Key) == false) { waiting++; continue; }
                 // its album mates on the list go with it: one album search instead of one per song
                 if (fetchAlbum is not null && UpgradeAlbums.Key(e) is { } album && !AlbumTried(album))
                 {
-                    var mates = ordered.Where(x => x.S == s && (!x.E.FromLibrary || calm) && (x.E.OwnRip || LossyCopy(x.E))).Select(x => x.E);
+                    var mates = ordered.Where(x => x.S == s && (x.E.OwnRip || LossyCopy(x.E))).Select(x => x.E);
                     var group = UpgradeAlbums.Group(e, mates.Where(x => ReferenceEquals(x, e) || !InFlight(x)));
-                    // only the mates no other lane has go with it
-                    group = [.. group.Where(x => ReferenceEquals(x, e) || TryClaim(x, calm))];
-                    claimed.AddRange(group.Skip(1));
+                    // only the mates no other lane has go with it, each off the day's number like any other song
+                    group = [.. group.Where(x => ReferenceEquals(x, e) || TryClaim(x) && MayJoin(s, x, claimed))];
                     if (group.Count > 1)
                     {
                         MarkAlbumTried(album);
@@ -360,8 +347,17 @@ public sealed class UpgradeWorker(
             }
             finally { ct = outer; Release(claimed); }
         }
+        if (waiting > 0 && unreadable == 0 && busyLanes == 0) return $"idle: {waiting} background songs wait ({held ?? "the music disk is nearly full, or today's number is used"})";
         var why = unreadable > 0 ? $" ({unreadable} could not be read just now and wait an hour)" : busyLanes > 0 ? $" (the rest are with the other lanes)" : "";
         return "idle: nothing due" + why;
+    }
+
+    /// <summary>A mate just claimed for an album search: kept (in [claimed], so it is let go afterwards), or let go again when the day's number is used up.</summary>
+    bool MayJoin(UserSession s, UpgradeEntry e, List<UpgradeEntry> claimed)
+    {
+        if (IsBackground(e) && (!(quiet?.Invoke() ?? true) || roomToSpare?.Invoke(s) == false || budget?.TryTake(e.UserId, e.Key) == false)) { Release([e]); return false; }
+        claimed.Add(e);
+        return true;
     }
 
     bool InFlight(UpgradeEntry e) { lock (lanes) return inFlight.Contains(e); }
@@ -399,7 +395,7 @@ public sealed class UpgradeWorker(
 
     async Task<string> TryAsync(UserSession s, IFileMover fm, UpgradeEntry e, ProbeFacts old, CancellationToken ct)
     {
-        // lossless first, Hi-Res only a bonus (owner, 10 Dec: "…"; aim 80%+ of the library lossless): one search for
+        // lossless first, Hi-Res only a bonus (owner, 10 Dec: "…"): one search for
         // any lossless copy, a Hi-Res one preferred when it is there. It was a Hi-Res-only search first, then a lossless one: twice the asking for fewer finds
         var copy = await fetch(s, e, true, ct);
         if (copy is null) return Later(e, "no lossless copy on Soulseek yet");
@@ -465,6 +461,7 @@ public sealed class UpgradeWorker(
             });
         }
         catch (Exception) { }
+        budget?.Swapped(facts!.Size);
         // the song plays from the new file at once (before Jellyfin has looked again), and FLACie playlists find it by title and artist
         s.ReplaceDownloaded(e.File, copy.Track);
         s.RepointPlaylists(copy.Track, e.File);
@@ -507,28 +504,24 @@ public sealed class UpgradeWorker(
 /// </summary>
 public static class LibraryUpgrades
 {
-    /// <summary>Songs put on the list per person each pass while someone is playing or searching Soulseek (a dozen an hour, which used to be none while
-    /// someone played and three while Soulseek was busy). Only politeness to Soulseek and the file mover: over the weeks every song gets its turn.</summary>
-    public const int PerPass = 12;
+    /// <summary>How often the list is topped up.</summary>
     public static readonly TimeSpan Every = TimeSpan.FromHours(1);
-    /// <summary>While frank is idle (nobody playing, nothing downloading, nobody searching Soulseek lately) a pass tops the list up to this many
-    /// waiting songs, every <see cref="IdleEvery"/>: 4,845 lossy songs took 67 days at three an hour. Soulseek is still asked politely: one search
-    /// at a time, two seconds apart (<see cref="SlskdClient"/>), and the worker's own pause between songs.</summary>
-    public const int IdlePerPass = 60;
-    public static readonly TimeSpan IdleEvery = TimeSpan.FromMinutes(5);
+    /// <summary>How many songs a pass puts on this person's list: enough for one day's number to be waiting ([waiting] are already), never more.</summary>
+    public static int PassSize(int perDay, int waiting) => Math.Max(0, perDay - waiting);
 
-    /// <summary>How many songs a pass puts on the list: while idle enough to bring the songs already waiting their turn ([waiting]) up to
-    /// <see cref="IdlePerPass"/>; while someone plays or Soulseek is busy a dozen an hour (<see cref="PerPass"/>), never past that same top.</summary>
-    public static int PassSize(bool quiet, bool slskdBusy, int waiting, bool night = false) =>
-        Math.Max(0, !quiet || slskdBusy ? Math.Min(PerPass, IdlePerPass - waiting) : (night ? NightPerPass : IdlePerPass) - waiting);
+    /// <summary>How much of the library is lossless, of the songs whose file type is known (a stream address alone does not say).</summary>
+    public static (int Lossless, int Known) Share(IEnumerable<Track> songs)
+    {
+        int lossless = 0, known = 0;
+        foreach (var t in songs)
+        {
+            if (Ext(t) is not { Length: > 0 } x) continue;
+            known++;
+            if (!UpgradeWorker.WantsUpgrade(x, null)) lossless++;
+        }
+        return (lossless, known);
+    }
 
-    /// <summary>At night a quiet frank keeps this many songs waiting (owner, 11 Dec ~23:20: quick at night, frank's resources don't matter).</summary>
-    public const int NightPerPass = 200;
-    /// <summary>Night: midnight to seven, frank's own clock.</summary>
-    public static bool IsNight(DateTime local) => local.Hour < 7;
-
-    /// <summary>When the next pass runs.</summary>
-    public static TimeSpan NextPassIn(bool idle) => idle ? IdleEvery : Every;
     /// <summary>How long a song just swapped for lossless is left alone (until every account's view of the library has the new file).</summary>
     public static readonly TimeSpan SwappedRest = TimeSpan.FromDays(2);
     /// <summary>A song with no lossless copy anywhere is asked about again after this long (a rare record can turn up later).</summary>
@@ -579,16 +572,13 @@ public static class LibraryUpgrades
 }
 
 /// <summary>
-/// The library pass: while downloads are allowed, up to sixty lossy songs of each person's library are put on the upgrade list every five minutes when
-/// nobody is playing or downloading (a dozen an hour when someone is; <see cref="LibraryUpgrades.Pick"/>). The <see cref="UpgradeWorker"/> then races Soulseek for a lossless copy and swaps
-/// the file exactly as it does for an old rip: verified first, the old file moved aside, never deleted.
+/// The library pass: while downloads are allowed, each person's list is topped up every hour to one day's number of lossy songs of their library
+/// (<see cref="LibraryUpgrades.Pick"/>; nothing is searched here). The <see cref="UpgradeWorker"/> looks for them within the <see cref="UpgradeBudget"/>
+/// and swaps the file exactly as it does for an old rip: verified first, the old file moved aside, never deleted.
 /// </summary>
 public sealed class LibraryUpgradePass(UpgradeStore store, Func<IEnumerable<UserSession>> everyone, Func<UserSession, IReadOnlyList<Track>> songsOf,
-    Func<Track, string?> moverPath, Func<bool> allowed, Func<bool> quiet, ILogger<LibraryUpgradePass>? logger = null, Func<bool>? slskdBusy = null, Func<DateTime>? clock = null) : BackgroundService
+    Func<Track, string?> moverPath, Func<bool> allowed, UpgradeBudget budget, ILogger<LibraryUpgradePass>? logger = null) : BackgroundService
 {
-    /// <summary>Busy unless told otherwise: today's three an hour.</summary>
-    bool Busy() => slskdBusy?.Invoke() ?? true;
-
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
         // the Windows app's copy leaves this to the always-on server, as it does the upgrades themselves
@@ -598,7 +588,7 @@ public sealed class LibraryUpgradePass(UpgradeStore store, Func<IEnumerable<User
         {
             try { SeedOnce(); }
             catch (Exception e) { logger?.LogWarning(e, "Library upgrade pass failed"); }
-            try { await Task.Delay(LibraryUpgrades.NextPassIn(quiet() && !Busy()), stop); } catch (OperationCanceledException) { break; }
+            try { await Task.Delay(LibraryUpgrades.Every, stop); } catch (OperationCanceledException) { break; }
         }
     }
 
@@ -606,8 +596,6 @@ public sealed class LibraryUpgradePass(UpgradeStore store, Func<IEnumerable<User
     public int SeedOnce()
     {
         if (!allowed()) return 0;
-        var calm = quiet();
-        var busy = Busy();
         var added = 0;
         foreach (var s in everyone().ToList())
         {
@@ -617,7 +605,7 @@ public sealed class LibraryUpgradePass(UpgradeStore store, Func<IEnumerable<User
             var plays = s.History.GroupBy(h => Matching.MatchKey(h.Title, h.Artist)).ToDictionary(g => g.Key, g => g.Count());
             var now = DateTime.UtcNow;
             var waiting = store.All().Count(e => e.UserId == s.Id && e.FromLibrary && e.NextTry <= now);
-            var size = LibraryUpgrades.PassSize(calm, busy, waiting, LibraryUpgrades.IsNight((clock ?? (() => DateTime.Now))()));
+            var size = LibraryUpgrades.PassSize(budget.PerDay, waiting);
             if (size == 0) continue;
             foreach (var e in LibraryUpgrades.Pick(s.Id, songsOf(s), moverPath, store.All(), favs, plays, size, k => store.SwappedLately(k, LibraryUpgrades.SwappedRest)))
                 if (store.Add(e))

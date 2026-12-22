@@ -252,11 +252,15 @@ public class UpgradeWorkerTests : IDisposable
     }
 
     [Fact]
-    public async Task A_library_song_is_looked_for_while_someone_is_playing_on_one_lane()
+    public async Task A_library_song_waits_until_nobody_is_playing()
     {
-        // 11 Dec: it used to wait for quiet, which on a house where music plays all day meant a few songs a week; now one lane takes it anyway
-        var r = Make(inLog: false, source: "", quiet: () => false);
+        // 21 Dec (3w4): gentle again. On 11 Dec one lane took them while someone played; now a day's number is small enough to fit in the quiet hours
+        var playing = true;
+        var r = Make(inLog: false, source: "", quiet: () => !playing);
         FromLibrary(r);
+        await r.Worker.RunOnceAsync(default);
+        Assert.Empty(r.Fetches);
+        playing = false;
         await r.Worker.RunOnceAsync(default);
         Assert.Equal([true], r.Fetches);   // the lossless race, as for any old rip
     }

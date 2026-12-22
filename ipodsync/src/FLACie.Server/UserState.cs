@@ -190,4 +190,7 @@ public sealed class StorageGuard(UserStateStore states)
 
     /// <summary>True when downloads may go on. If the free space can't be read it is assumed to be fine: the file mover has its own limits.</summary>
     public bool Ok(UserSession s) => Space(s) is not { } sp || sp.Free > states.For(s).MinFreeGb * 1024L * 1024 * 1024;
+
+    /// <summary>Room for the background lossless upgrades too: a good deal more than a download somebody asked for needs (<see cref="UpgradeBudget.SpareGb"/>).</summary>
+    public bool RoomToSpare(UserSession s) => Space(s) is not { } sp || sp.Free > UpgradeBudget.SpareGb * 1024 * 1024 * 1024;
 }

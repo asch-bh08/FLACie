@@ -225,6 +225,11 @@ The Android app is a separate download (APK on the GitHub release page; enable i
 | `FLACIE_PARENT_PID` | (internal) | Set by the Windows app so its server stops with it. Not for Docker. |
 
 Downloading is **off on a new install**. An admin switches it on in the dashboard (Downloads on this server > Allow downloads) or with `FLACIE_DOWNLOADS=on`.
+
+With downloads on and Soulseek and the file mover set up, FLACie also looks for lossless copies of your lossy songs: by default 60 songs a day, between
+midnight and 7 (the server's clock), never while someone is listening or downloading, and not while the music disk has under 100 GB free. Change the number,
+allow the daytime or turn it off in Server admin > Lossless.
+
 The optional download services (Soulseek through slskd, Lidarr, the open-source finders) are not installed by FLACie. Their addresses and keys are entered
 by an admin in the dashboard (Download services) or in the phone app and stored in that person's profile. "Download all" and playlist imports are for admins
 unless the dashboard's "Let everyone use Download all and imports" is on. The automatic downloads (daily charts, Autoplay's Fetch ahead, Alexa) start off.

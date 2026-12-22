@@ -34,6 +34,31 @@ public sealed class VibeIndex
 }
 
 /// <summary>
+/// The songs that could not be read, so a broken file is not fetched every hour: each is left alone for a week. Many in a row is not broken files but a
+/// Jellyfin that is away (every song tried meanwhile used to count as broken until the server restarted): those are asked again after some hours.
+/// </summary>
+public sealed class UnreadSongs
+{
+    public const int InARow = 20;
+    public static readonly TimeSpan Broken = TimeSpan.FromDays(7), Away = TimeSpan.FromHours(3);
+    readonly ConcurrentDictionary<string, DateTime> until = new();
+    readonly List<string> row = [];
+
+    public bool Resting(string path, DateTime now) => until.TryGetValue(path, out var u) && now < u;
+    /// <summary>A song was read: the ones before it really are broken.</summary>
+    public void Read() => row.Clear();
+    /// <summary>[path] could not be read. True when it is time to stop for now.</summary>
+    public bool Add(string path, DateTime now)
+    {
+        until[path] = now + Broken; row.Add(path);
+        if (row.Count < InARow) return false;
+        foreach (var p in row) until[p] = now + Away;
+        row.Clear();
+        return true;
+    }
+}
+
+/// <summary>
 /// Works out songs' vibes in the background, one at a time, while nothing is playing: the songs people played most recently first, so what they
 /// actually listen to gets recommendations that fit soonest. Every common format: FLAC from its frame sizes, MP3, M4A, AAC, OGG, Opus and WMA decoded
 /// by ffmpeg (<see cref="AudioLevels"/>; item 13: about 3,800 songs had no vibe and no DJ intro when only FLAC was read). Saved every
@@ -45,8 +70,7 @@ public sealed class VibeFillService(SessionStore sessions, VibeIndex index, List
 {
     public const int SaveEvery = 200;
     public static readonly TimeSpan Interval = TimeSpan.FromHours(1);
-    // songs that could not be read are left alone until the server restarts, so a broken file is not fetched every hour
-    readonly HashSet<string> failed = [];
+    readonly UnreadSongs failed = new();
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
@@ -69,7 +93,7 @@ public sealed class VibeFillService(SessionStore sessions, VibeIndex index, List
         var lastPlayed = new Dictionary<string, long>();
         foreach (var e in listens.Read(s)) lastPlayed[e.Path] = Math.Max(lastPlayed.GetValueOrDefault(e.Path), e.At);
         return s.Library.Songs
-            .Where(t => !index.Done(t) && !failed.Contains(t.Path) && AudioLevels.Readable(t))
+            .Where(t => !index.Done(t) && !failed.Resting(t.Path, DateTime.UtcNow) && AudioLevels.Readable(t))
             .OrderByDescending(t => lastPlayed.GetValueOrDefault(t.Path, long.MinValue))
             .ToList();
     }
@@ -93,10 +117,10 @@ public sealed class VibeFillService(SessionStore sessions, VibeIndex index, List
                 try { if (lyrics is not null) words = await lyrics.GetAsync(t, s.Jellyfin, ct); }
                 catch (OperationCanceledException) { throw; }
                 catch (Exception) { /* no lyrics: the levels alone */ }
-                index.Set(t, Analyse(levels, step, words));
+                index.Set(t, Analyse(levels, step, words)); failed.Read();
             }
             else if (ct.IsCancellationRequested) break;   // the server is stopping: the song is not broken, only unread
-            else failed.Add(t.Path);
+            else if (failed.Add(t.Path, DateTime.UtcNow)) { log.LogInformation("the vibes wait: {n} songs in a row could not be read", UnreadSongs.InARow); break; }
             if (++done % SaveEvery == 0) index.Save();
         }
     }

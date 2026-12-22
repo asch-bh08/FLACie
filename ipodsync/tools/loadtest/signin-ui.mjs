@@ -1,10 +1,11 @@
 // Signs the app on the emulator in to the mock Jellyfin with Quick Connect, from a freshly cleared app. The address is typed, read back, and typed
 // again until it is right: a busy emulator drops letters (22 Dec: "ht" was all that arrived, and the run waited at the sign-in for ever).
-import { sh, sleep, has, find, tapNode, tapAt, typeText, key, waitUi, dump } from './adbui.mjs';
+import { sh, sleep, has, find, tapNode, tapAt, typeText, key, waitUi, dump, requireEmulator } from './adbui.mjs';
 
 const PKG = 'app.flacie';
 
 export async function signIn(server) {
+  requireEmulator();   // it clears the app: only ever on an emulator (emulator-NNNN), never a real phone
   sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`);
   sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
   sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });

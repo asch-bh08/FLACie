@@ -65,6 +65,8 @@ class UiState(private val prefs: Prefs) {
     /** A page the DJ was asked to show ("lyrics", "settings"...), until the screen has opened it (AppRoot); [djPart] is the tab or menu of Now Playing in it. */
     var djPage by androidx.compose.runtime.mutableStateOf<String?>(null)
     var djPart by androidx.compose.runtime.mutableStateOf<String?>(null)
+    /** The tab Explore opens on ("Charts"), until it has. */
+    var exploreTab by androidx.compose.runtime.mutableStateOf<String?>(null)
 
     fun say(text: String, actionLabel: String? = null, warn: Boolean = false, action: (() -> Unit)? = null) { snack = com.ipodemu.player.Snack(text, actionLabel, action, warn) }
     /** A Spotify or Deezer playlist link shared to FLACie (MainActivity): Playlists opens its link box with it; null once taken. */

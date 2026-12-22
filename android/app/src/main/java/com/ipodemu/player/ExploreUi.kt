@@ -79,6 +79,7 @@ fun ExploreScreen(nav: PlayerNav, snap: PlayerSnap) {
     val sc = LocalScheme.current
     val lib = app.library
     var tab by rememberSaveable { mutableStateOf("Songs") }
+    LaunchedEffect(app.ui.exploreTab) { app.ui.exploreTab?.let { tab = it; app.ui.exploreTab = null } }
     var query by rememberSaveable { mutableStateOf("") }
     var letter by rememberSaveable { mutableStateOf("") }
     var genre by rememberSaveable { mutableStateOf("") }

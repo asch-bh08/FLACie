@@ -25,7 +25,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -290,7 +289,7 @@ fun LivingSleeveBody(snap: PlayerSnap, nav: PlayerNav) {
                     Modifier.lively().padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Glass).clickable { tip = false; app.prefs.playerTips = 3 }
                         .padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    SText("Swipe sideways for Lyrics, Info and Up next, or tap the buttons below", Modifier.weight(1f), size = 12.5f, color = Ink, maxLines = 2)
+                    SText("Swipe sideways for Lyrics, Info and Up next, or tap the buttons below", Modifier.weight(1f), size = KitTokens.TYPE_META, color = Ink, maxLines = 2)
                     SText("OK", Modifier.padding(start = 12.dp), size = 13f, weight = FontWeight.Bold, color = Ink)
                 }
                 // Lyrics, More, Info and Add: secondary actions, so they take the bottom strip (above the gesture bar) instead of leaving it empty;
@@ -641,7 +640,7 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
         val live = com.ipodemu.library.LiveRadio.isLive(t)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // live radio: the red LIVE RADIO line with the station's name, the song on air as the title under it (owner, 13 Dec)
-            if (live) LiveRadioLine(t, size = 13.5f)
+            if (live) LiveRadioLine(t, size = KitTokens.TYPE_META)
             // one of FLACie's own live stations: the song as ever, LIVE and the station over it, who is listening under it (owner, 1w2)
             val station = app.stations.view
             if (station != null) StationLine(station.name)
@@ -663,7 +662,7 @@ private fun SleeveTitle(nav: PlayerNav, t: Track, p: SleevePalette, modifier: Mo
             // the artist has this line to itself (owner, 21 Dec, 3t2)
             if (away && !chips) breakChip() else SText(t.artist.ifEmpty { "Unknown Artist" }, Modifier.lively().clickable(enabled = t.artist.isNotEmpty()) {
                 nav.nowPlaying = false; nav.push(Screen.Detail(DetailKind.ARTIST, t.albumArtist.ifEmpty { t.artist }))
-            }, size = 15.5f, weight = FontWeight.Bold)
+            }, size = KitTokens.TYPE_BODY, weight = FontWeight.Bold)
             // the quality under it, one chip with the sound-wave mark, as the signal's chip has its bars; no source word (Song info has it). On a
             // short screen it steps aside (the format is in Song info, the download in More), but the Fold open and a tablet always show it (owner, 3 Dec:
             // "…"). While the signal's chip shows, that one says the quality.
@@ -860,7 +859,6 @@ private fun DjPlainButton(on: Boolean, onClick: () -> Unit, onLong: () -> Unit, 
 @Composable
 private fun SleevePillButton(g: Glyph, label: String, p: SleevePalette, k: Float = 1f, big: Boolean = true, fill: Boolean = false, sized: TransportSizes? = null, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
-    val pressed by src.collectIsPressedAsState()
     // [sized]: the play row's fixed size from design/tokens.json (shared with the web)
     val shape = RoundedCornerShape(if (sized != null) KitTokens.rSkip else Kit.rButton)
     val w = sized?.skipW?.value ?: if (big) NowPlayingFit.PILL_W else NowPlayingFit.PILL_W_TIGHT
@@ -1074,7 +1072,6 @@ private fun SleevePlay(playing: Boolean, p: SleevePalette, k: Float = 1f, big: B
     val src = remember { MutableInteractionSource() }
     val focused by src.collectIsFocusedAsState()
     val keys = androidx.compose.ui.platform.LocalInputModeManager.current.inputMode == androidx.compose.ui.input.InputMode.Keyboard
-    val pressed by src.collectIsPressedAsState()
     val shape = RoundedCornerShape(if (sized != null) KitTokens.rPlay else Kit.rButton)
     val w = sized?.playW?.value ?: if (big) NowPlayingFit.PLAY_W else NowPlayingFit.PLAY_W_TIGHT
     val h = sized?.playH?.value ?: if (big) NowPlayingFit.PLAY_H else NowPlayingFit.PLAY_H_TIGHT
@@ -1825,10 +1822,8 @@ private fun PlayerMoreSheet(open: Boolean, playbackOnly: Boolean, t: Track, nav:
 @Composable
 private fun MoreTile(label: String, g: Glyph, p: SleevePalette, on: Boolean, modifier: Modifier, word: String? = null, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
-    val pressed by src.collectIsPressedAsState()
-    val s by animateFloatAsState(if (pressed) .94f else 1f, androidx.compose.animation.core.spring(.6f, 600f), label = "tile")
     Column(
-        modifier.lively().heightIn(min = 60.dp).graphicsLayer { scaleX = s; scaleY = s }.clip(RoundedCornerShape(18.dp))
+        modifier.lively().heightIn(min = 60.dp).clip(RoundedCornerShape(18.dp))
             .drawBehind { drawRect(if (on) p.main.value else p.tone.value) }
             .semantics(mergeDescendants = true) { role = Role.Button; contentDescription = label; if (g == Glyph.HEART || g == Glyph.HEART_FILLED) stateDescription = if (on) "On" else "Off" }
             .clickable(src, null, onClick = onClick).padding(8.dp),
@@ -2049,7 +2044,7 @@ private fun SleeveRepeatLine(t: Track) {
         .padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         GlyphIcon(Glyph.REPEAT_ONE, Modifier.size(22.dp), Ink.copy(alpha = .85f))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            SText("ON REPEAT", size = 10.5f, color = Ink.copy(alpha = .6f), maxLines = 1)
+            SText("ON REPEAT", size = KitTokens.TYPE_LABEL, color = Ink.copy(alpha = .6f), maxLines = 1)
             SText(if (total > 1) "Played $total times in all" else "Repeating this song", size = 14f, color = Ink, maxLines = 1)
         }
         // the times round: numbered beads, the one playing now lit
@@ -2071,8 +2066,8 @@ private fun SleeveUpNextPeek(next: Track, p: SleevePalette, slim: Boolean = fals
     if (slim) {
         Row(Modifier.lively().padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Ink.copy(alpha = .07f))
             .clickable(onClick = onOpen).padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-            SText("UP NEXT", size = 10.5f, color = Ink.copy(alpha = .6f), maxLines = 1)
-            SText("${next.title} · ${next.artist}", Modifier.weight(1f).padding(horizontal = 12.dp), size = 13.5f, color = Ink, maxLines = 1)
+            SText("UP NEXT", size = KitTokens.TYPE_LABEL, color = Ink.copy(alpha = .6f), maxLines = 1)
+            SText("${next.title} · ${next.artist}", Modifier.weight(1f).padding(horizontal = 12.dp), size = KitTokens.TYPE_META, color = Ink, maxLines = 1)
             GlyphIcon(Glyph.QUEUE, Modifier.size(18.dp), Ink.copy(alpha = .7f))
         }
         return
@@ -2082,7 +2077,7 @@ private fun SleeveUpNextPeek(next: Track, p: SleevePalette, slim: Boolean = fals
         .clickable(onClick = onOpen).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         ArtImage(next.artKey, Modifier.size(36.dp), corner = 7.dp, thumb = true)
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            SText("UP NEXT", size = 10.5f, color = Ink.copy(alpha = .6f), maxLines = 1)
+            SText("UP NEXT", size = KitTokens.TYPE_LABEL, color = Ink.copy(alpha = .6f), maxLines = 1)
             SText("${next.title} · ${next.artist}", size = 14f, color = Ink, maxLines = 1)
         }
         GlyphIcon(Glyph.QUEUE, Modifier.size(20.dp), Ink.copy(alpha = .7f))

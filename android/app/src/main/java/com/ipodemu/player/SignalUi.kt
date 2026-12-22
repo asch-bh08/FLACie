@@ -44,7 +44,7 @@ fun signalShown(snap: PlayerSnap): Boolean = snap.track != null && snap.signal !
  * quality, under it. Nothing on a good line. Never "…": too long for the room, the words drop and the bars stay.
  */
 @Composable
-fun SignalLine(snap: PlayerSnap, modifier: Modifier = Modifier, size: Float = 11.5f, align: TextAlign = TextAlign.Start) {
+fun SignalLine(snap: PlayerSnap, modifier: Modifier = Modifier, size: Float = KitTokens.TYPE_LABEL, align: TextAlign = TextAlign.Start) {
     if (!signalShown(snap)) return
     val app = LocalApp.current
     val local = app.player.currentPlaysLocal(); val low = app.player.currentLowQuality()

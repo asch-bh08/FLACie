@@ -15,6 +15,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -23,6 +24,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -37,7 +39,8 @@ import kotlin.math.sin
 /**
  * The theme colour (3u8, pick B, 22 Dec), the web's rules (flacie.js themePaint and evenly): a page with a cover of its own (an album, an artist, a
  * playlist, a radio station) wears that cover's colour, its menus and the tabs too, with a glow of it at the top; Home and the pages without one wear the
- * playing song's (nothing playing: what Home shows). The bar and the chip keep the song's, unless the two are nearly the same: then they are one.
+ * playing song's (nothing playing: Home the last one played, the others the cover seen last). A cover with no colour that leads (greys, a bit of
+ * everything) is passed over, down to one fixed colour. The bar and the chip keep the song's, unless the two are nearly the same: then they are one.
  */
 object ThemeColour {
     /** Hues closer than this many degrees count as one colour. */
@@ -47,6 +50,22 @@ object ThemeColour {
         if (!a.fromCover || !b.fromCover) false
         else if (a.sat > 0 && b.sat > 0) abs((a.hue - b.hue + 540) % 360 - 180) < NEAR
         else a.sat == 0.0 && b.sat == 0.0
+
+    /** A cover and the colours read from it. */
+    class Look(val art: String, val cols: SleeveColours)
+
+    /**
+     * What the page on screen wears; null: the fixed colour. [own]: the page's own cover. [asPlayed]: Home and Now Playing, which show the song in
+     * its own colours whatever they are, a grey too.
+     */
+    fun wear(own: Look?, asPlayed: Boolean, song: Look?, seen: Look?, last: Look?, pick: Look?): Look? = when {
+        own?.cols?.leads == true -> own
+        asPlayed -> song ?: last ?: pick
+        else -> sequenceOf(song, seen, last, pick).firstOrNull { it?.cols?.leads == true }
+    }
+
+    /** The fixed colour as a cover's would be, for the buttons of a page that has nothing else to wear. */
+    fun fixed(accent: Int): SleeveColours = SleeveColours(accent, Palette.surface3.toArgb(), false, Palette.bg.toArgb(), Palette.surface3.toArgb(), Palette.ink.toArgb())
 
     /** What the bar and the chip wear for a [song] on a [page] (null: a page with no colour of its own). */
     fun bar(page: SleeveColours?, song: SleeveColours): SleeveColours = if (page != null && near(page, song)) page else song
@@ -81,14 +100,34 @@ val LocalPageGlow = staticCompositionLocalOf<State<Color>> { mutableStateOf(Colo
 
 /** The colours read from the cover [key], null until they are (or with no cover, or nothing usable). Read off the main thread, once per cover. */
 @Composable
-internal fun coverColoursOrNull(key: String?): SleeveColours? {
+internal fun coverColoursOrNull(key: String?): SleeveColours? = rememberCoverRead(key).cols
+
+/** A cover's colours as far as they are known: [missed] says it was asked for and didn't come (offline, no such picture), so something else is worn. */
+internal class CoverRead(val cols: SleeveColours?, val missed: Boolean)
+
+/** Reads the cover [key] off the main thread, once; one that doesn't come is asked for again a few times, further and further apart, as the web does. */
+@Composable
+internal fun rememberCoverRead(key: String?): CoverRead {
     val app = LocalApp.current
-    var cols by remember(key) { mutableStateOf(key?.let { CoverColourMemo.shared[it]?.first }) }
+    fun known(c: SleeveColours?) = CoverRead(c?.takeIf { it.fromCover }, missed = c != null && !c.fromCover)
+    var read by remember(key) { mutableStateOf(known(key?.let { CoverColourMemo.shared[it]?.first })) }
     LaunchedEffect(key) {
-        if (cols == null && key != null) app.art.load(key, thumb = true)?.let { b -> cols = withContext(Dispatchers.Default) { coverReading(key, b) }.first }
+        if (key == null || read.cols != null || read.missed) return@LaunchedEffect
+        for (i in 0..RETRIES) {
+            val b = app.art.load(key, thumb = true)
+            if (b != null) { read = known(withContext(Dispatchers.Default) { coverReading(key, b) }.first); break }
+            read = CoverRead(null, missed = true)
+            delay(minOf(20_000L, 600L shl i))
+        }
     }
-    return cols?.takeIf { it.fromCover }
+    return read
 }
+private const val RETRIES = 6
+
+/** The colours for the buttons of a page showing the cover [art]: its own when they lead, else what the page wears, so nothing on it clashes. */
+@Composable
+internal fun rememberPageColours(art: String?): SleeveColours =
+    coverColoursOrNull(art)?.takeIf { it.leads } ?: LocalPlayerNav.current?.worn?.cols ?: ThemeColour.fixed((Tweaks.accent ?: Palette.pink).toArgb())
 
 /** The glow itself: widest and strongest at the middle of the screen's top edge, gone 460 dp down. [at]: where this drawing sits in the screen. */
 fun DrawScope.drawPageGlow(colour: Color, at: Offset, screenWidth: Float) {

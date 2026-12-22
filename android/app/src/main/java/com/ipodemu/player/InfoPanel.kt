@@ -301,7 +301,7 @@ fun TrackInfoPanel(t: Track, snap: PlayerSnap, modifier: Modifier, tint: Color? 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     SerifTitle(graphTitle(mode), Modifier.weight(1f), size = 28f, color = InfoInk)
                     Box(Modifier.clip(RoundedCornerShape(50)).background(if (mode == "rate") Color(0x1FFFFFFF) else accent.copy(alpha = .2f)).padding(horizontal = 12.dp, vertical = 4.dp)) {
-                        MonoLabel(if (mode == "rate") "From the file" else "● Live", size = 10.5f, color = if (mode == "rate") InfoDim else accent)
+                        MonoLabel(if (mode == "rate") "From the file" else "● Live", size = KitTokens.TYPE_LABEL, color = if (mode == "rate") InfoDim else accent)
                     }
                     // the graph on the whole screen (owner, 8 Nov): this button, or a tap on the graph
                     if (mode != "rate") {
@@ -437,7 +437,7 @@ private fun FullGraph(graphs: List<Pair<String, String>>, mode: String, onMode: 
         Column(Modifier.fillMaxSize().background(ground).systemBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 SerifTitle(graphTitle(mode), Modifier.weight(1f), size = 32f, color = InfoInk)
-                Box(Modifier.clip(RoundedCornerShape(50)).background(accent.copy(alpha = .2f)).padding(horizontal = 12.dp, vertical = 4.dp)) { MonoLabel("● Live", size = 10.5f, color = accent) }
+                Box(Modifier.clip(RoundedCornerShape(50)).background(accent.copy(alpha = .2f)).padding(horizontal = 12.dp, vertical = 4.dp)) { MonoLabel("● Live", size = KitTokens.TYPE_LABEL, color = accent) }
                 Spacer(Modifier.width(12.dp))
                 // the ✕ alone in a round button, as Car mode's and Song info's close (owner, 29 Nov: one close everywhere, no word on the obvious)
                 Box(
@@ -600,7 +600,7 @@ private fun FileGlance(info: AudioInfo, toneC: Color, width: Float) {
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 MonoLabel(v, size = 20f, color = InfoInk, upper = false)
-                MonoLabel(k, size = 9.5f, color = InfoDim)
+                MonoLabel(k, size = KitTokens.TYPE_LABEL, color = InfoDim)
             }
             // a short last row keeps its tiles the same width as the row above
             repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
@@ -886,7 +886,7 @@ internal class Gfx(
     val dp = d.density
     val nyq get() = a.sampleRate / 2f
 
-    fun text(s: String, x: Float, y: Float, color: Color = dim, size: Float = 10.5f, align: Paint.Align = Paint.Align.LEFT) {
+    fun text(s: String, x: Float, y: Float, color: Color = dim, size: Float = KitTokens.TYPE_LABEL, align: Paint.Align = Paint.Align.LEFT) {
         if (small) return
         paint.color = color.toArgb(); paint.textSize = size * dp; paint.textAlign = align; paint.isFakeBoldText = false; paint.letterSpacing = .04f
         d.drawContext.canvas.nativeCanvas.drawText(s, x, y, paint)
@@ -929,7 +929,7 @@ internal class Gfx(
             val x = cutHz.toFloat() / maxHz * w
             dottedV(x, top, bottom, ink.copy(alpha = .45f), 3f)
             val label = cutLabel.uppercase()
-            paint.textSize = 10.5f * dp
+            paint.textSize = KitTokens.TYPE_LABEL * dp
             // the label sits left of the line; near the left edge (a Hi-Res file's wide axis) it would run off: then it goes right of the line
             if (x - 6 * dp - paint.measureText(label) < 0f) text(label, x + 6 * dp, top + 8 * dp, ink, align = Paint.Align.LEFT)
             else text(label, x - 6 * dp, top + 8 * dp, ink, align = Paint.Align.RIGHT)

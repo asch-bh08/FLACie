@@ -115,9 +115,9 @@ fun IconAction(g: Glyph, label: String, onClick: () -> Unit, tint: Color = Local
     val focused by src.collectIsFocusedAsState()
     val pressed by src.collectIsPressedAsState()
     Box(
-        Modifier.size(size).pressSpring(pressed, 0.82f).clip(CircleShape).background(if (focused || pressed) Color(0x33FFFFFF) else Color.Transparent).ringWhen(focused, CircleShape)
+        Modifier.lively().size(size).then(if (Lively.on) Modifier else Modifier.pressSpring(pressed, KitTokens.PRESS_ICON)).clip(CircleShape).background(if (focused || pressed) Color(0x33FFFFFF) else Color.Transparent).ringWhen(focused, CircleShape)
             .semanticsLabel(label).wheelTracked()
-            .then(if (onLongClick != null) Modifier.lively().combinedClickable(interactionSource = src, indication = null, onLongClick = onLongClick, onClick = tick(onClick)) else Modifier.lively().clickable(src, null, onClick = tick(onClick))),
+            .then(if (onLongClick != null) Modifier.combinedClickable(interactionSource = src, indication = null, onLongClick = onLongClick, onClick = tick(onClick)) else Modifier.clickable(src, null, onClick = tick(onClick))),
         contentAlignment = Alignment.Center,
     ) {
         // a glyph that changes bounces; a heart has its own pop and burst (GlyphIcon), so it is not bounced twice

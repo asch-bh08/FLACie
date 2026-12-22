@@ -254,6 +254,9 @@ private fun SheetTile(item: SheetItem, colours: SheetColours, accent: Color, mod
 
 // ---- buttons -------------------------------------------------------------------------------------------------------
 
+/** How anything that can't be used now looks, button or row (3t3): the whole of it this faint, never a colour of its own. */
+fun Modifier.faintUnless(usable: Boolean): Modifier = graphicsLayer { alpha = if (usable) 1f else KitTokens.DISABLED }
+
 enum class MainKind { PRIMARY, SECONDARY }
 
 /**
@@ -270,7 +273,7 @@ fun MainButton(
     val fg = ink ?: Color(DesignColour.readableOn(bg.toArgbInt()))
     val shape = RoundedCornerShape(buttonCorner())
     Row(
-        modifier.lively().height(kitSizes().main).clip(shape).background(bg).graphicsLayer { alpha = if (enabled) 1f else KitTokens.DISABLED }
+        modifier.lively().height(kitSizes().main).clip(shape).background(bg).faintUnless(enabled)
             .semantics { role = Role.Button }.focusRing(shape).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 22.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
     ) {
@@ -298,7 +301,7 @@ fun SmallButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
         modifier.lively().pickPop(selected).heightIn(min = Kit.touch).clip(shape)
             .semantics { role = Role.Button; this.selected = selected }
             .clickable(enabled = enabled, onClick = tick(onClick)).padding(vertical = (Kit.touch - h).coerceAtLeast(0.dp) / 2)
-            .height(h).clip(shape).graphicsLayer { alpha = if (enabled) 1f else KitTokens.DISABLED }
+            .height(h).clip(shape).faintUnless(enabled)
             .background(sc.onBg.copy(alpha = sc.onBg.alpha * k)).border(1.dp, ink.copy(alpha = (if (tint != null) .55f else .28f) * (1f - k)), shape)
             .padding(horizontal = padX),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
@@ -521,8 +524,9 @@ fun popupColours(of: String? = null): SheetColours {
     if (!Looks.on("popups")) return plainSheetColours()
     val app = LocalApp.current
     val nav = LocalPlayerNav.current
-    // a menu on a page with a cover of its own wears the page's colour (3u8)
-    val art = of ?: nav?.overrideArt?.takeIf { !nav.nowPlaying && nav.pageLook != null } ?: remember { app.player.current?.artKey ?: app.userData.recents.firstOrNull()?.let { k -> app.library.byPath()[k]?.artKey } }
+    // a menu wears what the page under it does (3u8), and nothing when that is the fixed colour: never another cover's
+    val follows = nav != null && !nav.nowPlaying && app.ui.dynamicColor && LocalStyle.current.modern
+    val art = of ?: if (follows) nav?.worn?.art else remember { app.player.current?.artKey ?: app.userData.recents.firstOrNull()?.let { k -> app.library.byPath()[k]?.artKey } }
     if (art == null) return plainSheetColours()
     val p = rememberSleevePalette(art)
     return remember(p) { SheetColours({ popGround(p.ground.value) }, { popGround(p.ground.value) }, { p.main.value }, Ink, InkDim, InkFaint, Line) }

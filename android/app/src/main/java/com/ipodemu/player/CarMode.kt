@@ -2,14 +2,11 @@ package com.ipodemu.player
 
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -41,7 +38,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
@@ -205,10 +201,8 @@ fun CarScreen(onExit: () -> Unit) {
 @Composable
 private fun CarButton(label: String, modifier: Modifier, height: Dp, bg: Color, ink: Color, on: Boolean? = null, onClick: () -> Unit = {}, icon: @Composable () -> Unit) {
     val src = remember { MutableInteractionSource() }
-    val pressed by src.collectIsPressedAsState()
-    val s by animateFloatAsState(if (pressed) KitTokens.PRESS else 1f, spring(.55f, 700f), label = "carBtn")
     Box(
-        modifier.lively().height(height).graphicsLayer { scaleX = s; scaleY = s }.clip(RoundedCornerShape(28.dp)).background(bg)
+        modifier.lively().height(height).clip(RoundedCornerShape(28.dp)).background(bg)
             .semantics { contentDescription = label; role = Role.Button; if (on != null) stateDescription = if (on) "On" else "Off" }
             .clickable(src, null, onClick = onClick),
         contentAlignment = Alignment.Center,

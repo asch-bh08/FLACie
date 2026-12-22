@@ -178,7 +178,7 @@ fun DevicesScreen() {
                                 // beside the name when both fit, under it when the name is long: squeezed in it showed "1 momen"
                                 FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Body(named(app, d), weight = FontWeight.Bold, color = Color.White)
-                                    MonoLabel("${d.moments.size} ${if (d.moments.size == 1) "moment" else "moments"} · last ${WhereYouWere.ago(d.lastSeen, now)}", size = 10.5f, color = dim)
+                                    MonoLabel("${d.moments.size} ${if (d.moments.size == 1) "moment" else "moments"} · last ${WhereYouWere.ago(d.lastSeen, now)}", size = KitTokens.TYPE_LABEL, color = dim)
                                 }
                             }
                             for (m in if (open) d.moments else d.moments.take(5)) MomentRow(m, artOf(app, m), now) { carryOn(m) }
@@ -296,7 +296,7 @@ private fun MomentRow(m: WhereYouWere.Moment, art: String?, now: Long, onCarryOn
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.width(64.dp)) {
                 Label(WhereYouWere.ago(m.at, now), color = sc.accent, maxLines = 2)
-                MonoLabel(java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(java.util.Date(m.at)), size = 10.5f, color = Color(0x99FFFFFF), upper = false)
+                MonoLabel(java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(java.util.Date(m.at)), size = KitTokens.TYPE_LABEL, color = Color(0x99FFFFFF), upper = false)
             }
             ArtImage(art, Modifier.size(44.dp), thumb = true, corner = 8.dp)
             Column(Modifier.weight(1f)) {

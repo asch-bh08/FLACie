@@ -1,7 +1,6 @@
 package com.ipodemu.player
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -11,7 +10,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,7 +48,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -105,9 +102,7 @@ internal fun StationTile(st: Stations.Tile, nav: PlayerNav, modifier: Modifier =
     val app = LocalApp.current; val sc = LocalScheme.current
     val here = app.stations.view?.id == st.id
     val src = remember { MutableInteractionSource() }
-    val down by src.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (down && Tweaks.motion) .94f else 1f, spring(dampingRatio = .5f, stiffness = 420f), label = "tile")
-    Column(modifier.lively().graphicsLayer { scaleX = scale; scaleY = scale }.semantics(mergeDescendants = true) {
+    Column(modifier.lively().semantics(mergeDescendants = true) {
         contentDescription = "${st.name}. ${if (here) "You are on it" else "Join"}. On now: ${st.title} by ${st.artist}"; role = Role.Button
     }.clickable(src, null) { if (!here) app.stations.join(st.id, privately); nav.nowPlaying = true }, verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Box {
@@ -180,7 +175,7 @@ fun StationsScreen(nav: PlayerNav) {
 
 /** On Now Playing, over the song's name: LIVE and the station. */
 @Composable
-internal fun StationLine(name: String, size: Float = 13.5f) = Row(Modifier.semantics(mergeDescendants = true) { contentDescription = "Live station, $name" }, verticalAlignment = Alignment.CenterVertically,
+internal fun StationLine(name: String, size: Float = KitTokens.TYPE_META) = Row(Modifier.semantics(mergeDescendants = true) { contentDescription = "Live station, $name" }, verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(7.dp)) {
     Box(Modifier.size(9.dp).clip(CircleShape).background(LiveRed))
     KitTxt("LIVE · $name", KitStyle.SMALL, ipod = size, color = LiveRed, weight = FontWeight.Bold, maxLines = 2)

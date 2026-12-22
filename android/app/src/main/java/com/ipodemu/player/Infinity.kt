@@ -38,7 +38,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -287,8 +286,6 @@ internal fun LoneCover(item: InfinityItem, playing: Boolean, below: @Composable 
 internal fun SquareAction(g: Glyph, word: String, primary: Boolean = false, onClick: () -> Unit) {
     val sc = LocalScheme.current
     val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val pressed by src.collectIsPressedAsState()
-    val k by androidx.compose.animation.core.animateFloatAsState(if (pressed) .9f else 1f, androidx.compose.animation.core.spring(.45f, 700f), label = "press")
     Column(Modifier.lively(sparks = primary || g == Glyph.SHUFFLE).width(66.dp).clip(RoundedCornerShape(16.dp))
         .clickable(interactionSource = src, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick)
         .semantics { role = Role.Button; contentDescription = word }.padding(vertical = 2.dp),

@@ -87,6 +87,10 @@ a.detail-shuffle { text-decoration: none; }
 .page-buttons{position:relative;z-index:40}
 header:has(.pb-menu),.detail-text:has(.pb-menu),.pl-hero:has(.pb-menu) .pl-hero-text{position:relative;z-index:50}
 header:has(.pb-menu){isolation:auto}
+/* Liked songs' orange title: on a wide window it lies on the orange card itself and could not be read, so there it is the colour of every page's title;
+   on a phone it stands on the plain page and stays orange, the darker orange on the light look */
+:root[data-theme="light"] .liked-hero.liked-hero h1,:root[data-theme="light"] .liked-hero.liked-hero h1 i{color:var(--accent-text)}
+@media (min-width:761px) and (orientation:landscape),(min-width:1101px){:root .liked-hero.liked-hero.liked-hero h1,:root .liked-hero.liked-hero.liked-hero h1 i{color:var(--ink)}}
 .pb-menu{background-color:#1d2024!important;isolation:isolate}
 /* "Got all" is news, not a switched-off button */
 .pb-dl.done:disabled{opacity:1}

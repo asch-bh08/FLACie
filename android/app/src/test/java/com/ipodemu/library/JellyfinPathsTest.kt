@@ -15,6 +15,12 @@ class JellyfinPathsTest {
         assertNull(JellyfinPaths.idOf("smb://nas/music/Audio/a8623f90db3a89c445e9d315731937e3/x.flac"))
     }
 
+    @Test fun theIdIsFoundByHandAsTheOldPatternFoundIt() {
+        val id = "a8623f90db3a89c445e9d315731937e3"; val pattern = Regex("/Audio/([0-9a-fA-F]{32})/", RegexOption.IGNORE_CASE)
+        for (p in listOf("http://h/audio/$id/s", "http://h/Audio/$id", "http://h/Audio/${id}0/s", "http://h/Audio/x/Audio/$id/s", "http://h/Audio//Audio/$id/", "http://h/Audio/${id.dropLast(1)}g/s", "http://h/", "http://h/Audio/", "http://h/Audio/$id/Audio/${"b".repeat(32)}/"))
+            assertEquals(p, pattern.find(p)?.groupValues?.get(1)?.lowercase(), JellyfinPaths.idOf(p))
+    }
+
     @Test fun anOldAddressMovesToTheServerInUse() {
         assertEquals("https://jellyfin.example.ts.net/Audio/a8623f90db3a89c445e9d315731937e3/stream?static=true",
             JellyfinPaths.rebase(old, "https://jellyfin.example.ts.net/"))

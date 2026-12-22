@@ -6,10 +6,19 @@ package com.ipodemu.library
  * in the car) is matched by the id, or moved onto the server in use now. Pure, unit-tested.
  */
 object JellyfinPaths {
-    private val ID = Regex("/Audio/([0-9a-fA-F]{32})/", RegexOption.IGNORE_CASE)
-
     /** The song's Jellyfin id (lower case), or null for an address that is not a Jellyfin stream. */
-    fun idOf(path: String): String? = if (path.startsWith("http")) ID.find(path)?.groupValues?.get(1)?.lowercase() else null
+    fun idOf(path: String): String? {
+        // by hand, not with a Regex: this is asked for every song of a queue or a library, often on the main thread
+        if (!path.startsWith("http")) return null
+        var at = path.indexOf(AUDIO, ignoreCase = true)
+        while (at >= 0) {
+            val from = at + AUDIO.length; val end = from + 32
+            if (end < path.length && path[end] == '/' && (from until end).all { path[it] in '0'..'9' || path[it] in 'a'..'f' || path[it] in 'A'..'F' }) return path.substring(from, end).lowercase()
+            at = path.indexOf(AUDIO, at + 1, ignoreCase = true)
+        }
+        return null
+    }
+    private const val AUDIO = "/Audio/"
 
     /** Jellyfin's Opus 128k conversion of the song at [path] (a plain stream, not HLS), or null for an address that is not a Jellyfin stream or when [userId] is blank. */
     fun opusUrl(path: String, userId: String, deviceId: String, bitrate: Int = 128_000): String? {

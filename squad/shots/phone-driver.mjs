@@ -132,10 +132,10 @@ const go = {
     check('Play here goes on from its second', Math.abs(a.off) < 2, `${a.off.toFixed(2)} s from where it was`); check('and stops it', (await other()).sent.includes('Stop'), (await other()).sent.join());
     // 2. Carry on from its moment while it plays: from now, not from the saved second (20 s back), and paused there
     sh('input keyevent 127'); await sleep(1500); await other('?play=song&at=50'); await sleep(12000);
-    for (let i = 0; i < 6 && !(dump() || []).some((x) => /^Carry on from /.test(label(x)) && x.cy < 2050); i++) sh('input swipe 540 1600 540 900 400'); pic('where');
+    for (let i = 0; i < 6 && !(dump() || []).some((x) => /^Carry on from /.test(label(x)) && x.cy < 1650); i++) sh('input swipe 540 1600 540 900 400'); pic('where');
     const s2 = { ...(await other()), when: Date.now() }; await press(/^Carry on from /); const b = await inLine(s2);
     check('Carry on goes on from where it is now', Math.abs(b.off) < 2, `${b.off.toFixed(2)} s`); check('and it is paused there', await until(async () => (await other()).paused, 8000), (await other()).sent.join());
-    console.log(ok ? 'hand-over: all passed' : 'hand-over: FAILED'); process.exit(ok ? 0 : 1);
+    if (!ok) console.log(sh('logcat -d -s FLACieConnect:D', { quiet: true }).split('\n').slice(-25).join('\n')); console.log(ok ? 'hand-over: all passed' : 'hand-over: FAILED'); process.exit(ok ? 0 : 1);
   },
   // one song, one cover (3g4): the row picture is saved, the song gets another copy's, Now Playing is opened for the first time; the bar and the lists must follow
   'one-cover': async () => {

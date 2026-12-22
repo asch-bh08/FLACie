@@ -144,6 +144,9 @@ test('the strip keeps its buttons on the screen with very long names, and goes w
         off: [...e.querySelectorAll('button')].map((b) => b.getBoundingClientRect()).filter((b) => b.width && (b.left < 0 || b.right > innerWidth || b.bottom > innerHeight)).length }));
       expect(r.over, `${width} px: nothing sticks out`).toBeLessThanOrEqual(1); expect(r.off, `${width} px: every button on the screen`).toBe(0); expect(r.high, `${width} px: one strip, not a block`).toBeLessThan(100);
     }
+    // on a phone there is no room for Play here: a press on the words opens Devices, which has it
+    await page.setViewportSize({ width: 390, height: 844 }); await strip.getByRole('link', { name: /Open Devices/ }).click();
+    await expect(page).toHaveURL(/\/devices$/); await expect(page.locator('.dv-card').getByRole('button', { name: /Play here/ }).first()).toBeVisible({ timeout: 15_000 });
     await request.get(`${MOCK}/__sessions?on=0`);
     await expect(strip).toHaveCount(0, { timeout: 12_000 });
   } finally { await request.get(`${MOCK}/__sessions?on=1`); }

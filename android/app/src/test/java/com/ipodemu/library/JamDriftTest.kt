@@ -29,6 +29,19 @@ class JamDriftTest {
         assertTrue("off ${p.off}", kotlin.math.abs(p.off) <= 150); assertTrue("${p.seeks} seeks", p.seeks in 1..2)
     }
     @Test fun a_slow_seek_teaches_the_next_one_to_aim_ahead() { val p = Phone(700, 8_000); p.run(20_000); assertTrue("off ${p.off}", kotlin.math.abs(p.off) <= 150); assertEquals(2, p.seeks) }
+    @Test fun a_phone_that_is_ahead_waits_for_the_group() {
+        val line = JamLine(10_000, 0)
+        assertEquals(1_487L, line.hold(5_000, 16_487)); assertEquals(1_200L, line.waitMs())   // and is looked at again soon
+        assertNull(line.hold(5_000, 15_100)); assertNull(line.hold(5_000, 13_000)); assertNull(line.hold(5_000, 40_000))   // in line, behind, somewhere else: not a wait
+    }
+    /** The first seek loads slowly and the next one at once: aimed ahead, it lands ahead; the wait puts it right without another seek. */
+    @Test fun a_slow_seek_then_a_quick_one_ends_in_line() {
+        val line = JamLine(0, 0); var now = 1_200L; var at = 0L
+        at = line.look(now, at, 300_000)!!; now += 1_200                    // it loaded for the whole 1.2 s: still where it was put
+        at = line.look(now, at, 300_000)!!; now += 1_200; at += 1_200       // this one plays at once, 1.2 s ahead
+        val wait = line.hold(now, at)!!; now += wait
+        assertEquals(now, at)
+    }
     @Test fun a_phone_that_will_not_line_up_is_left_alone() { val line = JamLine(0, 0); assertEquals(3, (1..20).count { line.look(it * 15_000L, 0, 0) != null }) }
     @Test fun no_seek_as_the_song_ends() = assertNull(JamLine(0, 0).look(99_000, 90_000, 100_000))
 }

@@ -179,7 +179,10 @@ class Jam(private val app: App) {
             if (!inJam || playlist.getOrNull(playingIndex)?.playlistItemId != song) return   // (the next song has its own unpause)
             withContext(Dispatchers.Main) {
                 val p = app.player
-                if (playing && p.wantsToPlay) line.look(serverNow(), if (p.isPlaying) p.positionMs else null, p.durationMs)?.let { p.rawSeek(it) }
+                // ahead: the music waits for the group, which is exact; a seek back takes a moment of its own and could land ahead again
+                val ahead = if (playing && p.isPlaying) line.hold(serverNow(), p.positionMs) else null
+                if (ahead != null) { p.pause(); delay(ahead); if (playing) p.resume() }
+                else if (playing && p.wantsToPlay) line.look(serverNow(), if (p.isPlaying) p.positionMs else null, p.durationMs)?.let { p.rawSeek(it) }
             }
         }
     }
@@ -283,6 +286,15 @@ class JamLine(private val groupPosMs: Long, private val whenMs: Long) {
     private var aim = 0L
     fun waitMs(): Long = JamDrift.checkAfterMs(round, tries)
 
+    /** How long to hold the music when the phone is ahead of the group by more than a little, else null (22 Dec, 3h2: a seek aimed ahead for a slow load that
+     *  then loaded at once left the phone 1.5 s ahead, for good). */
+    fun hold(nowMs: Long, actualMs: Long): Long? {
+        val ahead = actualMs - JamDrift.expected(groupPosMs, whenMs, nowMs)
+        if (ahead <= JamDrift.PHONE_TOLERANCE_MS || ahead > MAX_HOLD_MS) return null
+        round = 0; tries = 0; aim = 0
+        return ahead
+    }
+
     /** [actualMs] is where the phone is, null while it is still loading. The place to seek to, or null to leave it. */
     fun look(nowMs: Long, actualMs: Long?, durationMs: Long): Long? {
         if (actualMs == null) { round = 0; return null }   // still loading: looked at again soon
@@ -294,4 +306,6 @@ class JamLine(private val groupPosMs: Long, private val whenMs: Long) {
         val to = group + aim
         return if (durationMs > 0 && to > durationMs - 1500) null else to   // the song is all but over
     }
+
+    private companion object { const val MAX_HOLD_MS = 4_000L }
 }

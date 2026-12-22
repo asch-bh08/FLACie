@@ -66,7 +66,9 @@ fun DevicesScreen() {
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     val web = remember { com.ipodemu.library.FlacieWebClient(app.prefs) }
     // refresh while open: other devices' positions move, and new moments are kept
-    SeenEffect(Unit) { while (true) { c.loadSessions(); now = System.currentTimeMillis(); delay(4_000) } }
+    SeenEffect(Unit) { while (true) { c.loadSessions(); delay(4_000) } }
+    // the times on the cards move every second, as the bar's does (they stood up to 4 s behind it: 3k1, 22 Dec)
+    SeenEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1_000) } }
     SeenEffect(Unit) {
         while (true) {
             if (web.available) try { where = withContext(Dispatchers.IO) { web.where() }; whereFailed = false } catch (_: Exception) { whereFailed = true }

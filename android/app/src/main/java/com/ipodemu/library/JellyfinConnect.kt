@@ -131,8 +131,9 @@ class JellyfinConnect(private val app: App) {
                     np?.optString("Id"), np?.optString("Name").orEmpty(), np?.optJSONArray("Artists")?.optString(0) ?: np?.optString("AlbumArtist").orEmpty(),
                     (ps?.optLong("PositionTicks") ?: 0) / 10_000, (np?.optLong("RunTimeTicks") ?: 0) / 10_000, ps?.optBoolean("IsPaused") ?: true,
                     q, q.indexOf(np?.optString("Id")).coerceAtLeast(0),
+                    // the library's own cover for that song, as everywhere else (the web's ConnectCover; 3g4), else
                     // the cover FLACie Web shows for it first (owner, 13 Dec, 1b3: one cover per song), else the same rule as the listing: the album's picture
-                    artKey = np?.let { n -> LibraryFixes.artFor(n.optString("Id")) ?: artKeyOf(n) ?: ("jf" + n.optString("Id")) },
+                    artKey = np?.let { n -> app.library.jellyfinTrack(n.optString("Id"))?.artKey ?: LibraryFixes.artFor(n.optString("Id")) ?: artKeyOf(n) ?: ("jf" + n.optString("Id")) },
                     deviceId = o.optString("DeviceId").takeIf { it.isNotBlank() },
                     lastSeen = try { java.time.Instant.parse(o.optString("LastActivityDate")).toEpochMilli() } catch (_: Exception) { 0L },
                 )
@@ -143,6 +144,12 @@ class JellyfinConnect(private val app: App) {
 
     /** "PlayPause", "Pause", "Unpause", "NextTrack", "PreviousTrack", "Stop". */
     fun command(s: Session, cmd: String) = scope.launch { post("/Sessions/${s.id}/Playing/$cmd", null); delay(600); loadSessions() }
+
+    /** [cmd] to the device whose music was taken over: asked again when it did not get through, or both would play on (3k1, 22 Dec). */
+    private suspend fun tell(s: Session, cmd: String) {
+        for (wait in longArrayOf(500, 1500, 4000, 0)) { if (postNow("/Sessions/${s.id}/Playing/$cmd", null)) return; delay(wait) }
+        android.util.Log.d("FLACieConnect", "$cmd did not reach ${s.device}")
+    }
 
     fun seek(s: Session, ms: Long) = scope.launch { post("/Sessions/${s.id}/Playing/Seek?SeekPositionTicks=${ms * 10_000}", null) }
 
@@ -156,7 +163,7 @@ class JellyfinConnect(private val app: App) {
         // where the other device is now, not at its last report (3k1: "10s behind")
         val at = Handover.startAt(s.positionMs, s.paused, s.at, System.currentTimeMillis(), s.durationMs)
         withContext(Dispatchers.Main) { app.player.playFrom(tracks, idx, if (ids.getOrNull(idx) == s.itemId) at else 0L, paused = false) }
-        post("/Sessions/${s.id}/Playing/Stop", null)
+        tell(s, "Stop")
         delay(800); loadSessions()
     }
 
@@ -178,7 +185,7 @@ class JellyfinConnect(private val app: App) {
         val there = Handover.stillPlaying(sessions, deviceId)
         val from = Handover.carryOnAt(f.moment.positionMs, f.moment.itemId, newest, there, System.currentTimeMillis())
         withContext(Dispatchers.Main) { app.player.playFrom(tracks, at, from); app.player.contextName = f.moment.context }
-        there?.let { command(it, "Pause") }
+        there?.let { scope.launch { tell(it, "Pause"); delay(600); loadSessions() } }
         return from
     }
 

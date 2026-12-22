@@ -127,7 +127,7 @@ public class PlayerListenTests : IDisposable
         lib = new Library([.. Songs(0, 8), fresh]);   // it lands
         await Until(() => p.AutoplayNext.Any(t => t.Path == "/m/5.flac"));
         await p.SetAutoplayAsync(true);
-        await Until(() => p.AutoplayNext.Count > 0 && p.AutoplayNext[0].Path == "/m/fresh.flac");
+        await Until(() => p.AutoplayNext.FirstOrDefault()?.Path == "/m/fresh.flac");
         Assert.Contains(p.AutoplayNext, t => t.Path == "/m/5.flac");
     }
 

@@ -165,7 +165,7 @@ const go = {
     await press(/^Sped up$/); check('a second tap gives the song back', await until(() => speed() === 1), String(speed()));
     check('nothing is made before Keep', (await (await fetch(`${MOCK}/__remix`)).json()).asked.length === 0);
     // each of the four is kept once; when one isn't, what the sheet says and a picture of it
-    const styles = [['bass', 'Bass boosted'], ['sped', 'Sped up'], ['slowed', 'Slowed + reverb'], ['deeper', 'Slowed (deeper)']], asked = async () => (await (await fetch(`${MOCK}/__remix`)).json()).asked, exactly = (t) => new RegExp(`^${t.replace(/[()+]/g, '\\$&')}$`);
+    const styles = [['bass', 'Bass boosted'], ['sped', 'Sped up'], ['slowed', 'Slowed + reverb'], ['deeper', 'Slowed (deeper)']], asked = async (again = 3) => { try { return (await (await fetch(`${MOCK}/__remix`)).json()).asked; } catch (e) { if (!again) throw e; await sleep(400); return asked(again - 1); } }, exactly = (t) => new RegExp(`^${t.replace(/[()+]/g, '\\$&')}$`);
     for (const [i, [id, name]] of styles.entries()) {
       await press(exactly(name)); await press(exactly(`Keep ${name.toLowerCase()}`)); const there = async () => (await asked()).length === i + 1;
       // (a busy emulator loses a tap now and then: said, and pressed once more)

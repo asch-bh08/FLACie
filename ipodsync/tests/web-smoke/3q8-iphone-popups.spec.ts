@@ -2,6 +2,7 @@ import { test, expect, Page } from '@playwright/test';
 import { signIn } from './sharp-helpers';
 
 // 3q8 (22 Dec): an iPhone held sideways, what opens over a page: the menu, the account menu, a song's menu, the Sound and More pop-ups, and the full-window pages.
+const MOCK = `http://127.0.0.1:${process.env.MOCK_PORT || 8196}`;
 const E = { top: 0, bottom: 21, left: 59, right: 59 };
 
 /** What can be tapped now (its middle is really it) with its middle in the notch's or the corners' room. */
@@ -22,6 +23,14 @@ test.beforeEach(async ({ page }) => {
 
 test('the other pages', async ({ page }) => {
   const wrong: string[] = [];
+  // the strip of what plays on another device (the mock's phone): shown while this one does not play
+  await page.request.get(`${MOCK}/__sessions?on=1`);
+  try {
+    await page.goto('/songs');
+    await expect(page.locator('.remote-now')).toBeVisible({ timeout: 15_000 });
+    for (const b of await covered(page)) wrong.push(`Listening on: ${b}`);
+    expect((await page.locator('.remote-now .rn-text').boundingBox())!.x).toBeGreaterThanOrEqual(E.left);
+  } finally { await page.request.get(`${MOCK}/__sessions?on=0`); }
   for (const p of ['/radio', '/jam', '/together', '/devices', '/account', '/import', '/downloads', '/favorites']) {
     await page.goto(p); await page.waitForTimeout(600);
     for (const b of await covered(page)) wrong.push(`${p}: ${b}`);

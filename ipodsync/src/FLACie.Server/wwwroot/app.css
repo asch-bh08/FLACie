@@ -367,7 +367,7 @@ button.q-row:hover { background: #ffffff12; }
 .top-search { width: 100%; max-width: 680px; justify-self: center; height: 42px; border-radius: 999px; background: var(--surface); padding: 0 8px 0 18px; }
 .top-search:focus-within { background: var(--surface-2); }
 .top-account { justify-self: end; padding-right: 0; }
-.remote-now { left: 0; right: 0; padding: 8px 20px; background: #16161bf2; border-top: 1px solid var(--line); gap: 14px; }
+.remote-now { left: 0; right: 0; padding: 8px calc(20px + env(safe-area-inset-right, 0px)) 8px calc(20px + env(safe-area-inset-left, 0px)); background: #16161bf2; border-top: 1px solid var(--line); gap: 14px; }
 .remote-now > .cover { border-radius: 8px; }
 .rn-text small:first-child { color: var(--accent-text); }
 .rn-controls .btn { background: var(--surface-3); padding: 8px 14px; font-size: 13px; }
@@ -1122,7 +1122,7 @@ body:has(.remote-now.solo) .az-rail { bottom: calc(var(--tabs, 0px) + var(--remo
 /* short windows: the "Listening on" strip slims down to one line of text and its controls */
 @media (max-height: 760px) {
   :root { --remote: 46px; }
-  .remote-now { padding: 4px 16px; gap: 10px; }
+  .remote-now { padding: 4px calc(16px + env(safe-area-inset-right, 0px)) 4px calc(16px + env(safe-area-inset-left, 0px)); gap: 10px; }
   .remote-now > .cover { display: none; }
   .rn-text small:last-child { display: none; }
   .rn-controls .btn { padding: 5px 12px; }

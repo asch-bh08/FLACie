@@ -84,7 +84,7 @@
                 }
                 else { <p class="dv-note">Nothing playing.</p> }
                 <div class="dv-actions">
-                    @if (playing) { <button class="dv-btn primary" @onclick="() => live.Connect.TakeOverAsync(s)" aria-label="Play here: take over @name's song"><Icon Name="play" Size="16" /><span>Play here</span></button> }
+                    @if (playing) { <button class="dv-btn primary" @onclick="() => PlayHere(live, s)" aria-label="Play here: take over @name's song"><Icon Name="play" Size="16" /><span>Play here</span></button> }
                     @if (Player.Current?.JellyfinId is not null && s.Controllable) { <button class="dv-btn" @onclick="() => Send(live, s, name)" aria-label="Send to @name: play this device's song there"><Icon Name="share" Size="16" /><span>Send to @Short(name)</span></button> }
                     @if (playing && s.Controllable)
                     {
@@ -187,6 +187,9 @@
 </div>
 
 @code {
+    [Inject] Toasts Says { get; set; } = default!;
+    /// <summary>Takes the music over; says so when none of its songs is in this library (nothing happened then, without a word).</summary>
+    async Task PlayHere(Live l, ConnectSession s) { if (!await l.Connect.TakeOverAsync(s)) Says.Show($"“{s.Title}” isn't in this library, so it can't play here", warn: true); }
     // drawn again on each tick of the player's clock: the devices' times move on
     protected override bool FollowsTime => true;
     IReadOnlyList<WhereDevice> devices = [];

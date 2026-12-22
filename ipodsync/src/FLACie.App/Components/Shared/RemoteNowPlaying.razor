@@ -16,12 +16,15 @@
             <button class="icon-btn" @onclick='() => live.Connect.CommandAsync(s, "PreviousTrack")' aria-label="Previous on @s.Device" title="Previous on @s.Device"><Icon Name="prev" Size="20" /></button>
             <button class="play small" @onclick='() => live.Connect.CommandAsync(s, "PlayPause")' aria-label="@(s.Paused ? "Play" : "Pause") on @s.Device" title="@(s.Paused ? "Play" : "Pause") on @s.Device"><Icon Name="@(s.Paused ? "play" : "pause")" Size="18" /></button>
             <button class="icon-btn" @onclick='() => live.Connect.CommandAsync(s, "NextTrack")' aria-label="Next on @s.Device" title="Next on @s.Device"><Icon Name="next" Size="20" /></button>
-            <button class="btn" @onclick="() => live.Connect.TakeOverAsync(s)">Play here</button>
+            <button class="btn" @onclick="() => PlayHere(live, s)">Play here</button>
         </span>
         @if (s.DurationMs > 0) { <i class="rn-progress" style="width:@Pct(live, s)%"></i> }
     </aside>
 }
 @code {
+    [Inject] Toasts Says { get; set; } = default!;
+    /// <summary>Takes the music over; says so when none of its songs is in this library (nothing happened then, without a word).</summary>
+    async Task PlayHere(Live l, ConnectSession s) { if (!await l.Connect.TakeOverAsync(s)) Says.Show($"“{s.Title}” isn't in this library, so it can't play here", warn: true); }
     // drawn again on each tick of the player's clock: the other device's time moves on
     protected override bool FollowsTime => true;
     Timer? poll, tick;

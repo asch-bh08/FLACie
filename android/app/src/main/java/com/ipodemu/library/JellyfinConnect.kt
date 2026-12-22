@@ -157,12 +157,14 @@ class JellyfinConnect(private val app: App) {
     fun takeOver(s: Session) = scope.launch {
         val ids = s.queue.ifEmpty { listOfNotNull(s.itemId) }.toMutableList()
         if (s.itemId != null && s.itemId !in ids) ids.add(0, s.itemId)
-        val tracks = ids.mapNotNull { id -> app.library.jellyfinTrack(id) ?: streamTrack(id) }
-        if (tracks.isEmpty()) return@launch
-        val idx = ids.indexOf(s.itemId).coerceAtLeast(0).coerceAtMost(tracks.lastIndex)
+        val found = ids.mapNotNull { id -> (app.library.jellyfinTrack(id) ?: streamTrack(id))?.let { id to it } }
+        // its place among the songs found: counted in the whole queue, a song missing before it made the next one play (22 Dec)
+        val idx = Handover.place(ids, found.map { it.first }, s.itemId)
+        if (idx < 0) { withContext(Dispatchers.Main) { app.ui.say("“${s.title}” isn't in this library, so it can't play here", warn = true) }; return@launch }
+        val tracks = found.map { it.second }
         // where the other device is now, not at its last report (3k1: "10s behind")
         val at = Handover.startAt(s.positionMs, s.paused, s.at, System.currentTimeMillis(), s.durationMs)
-        withContext(Dispatchers.Main) { app.player.playFrom(tracks, idx, if (ids.getOrNull(idx) == s.itemId) at else 0L, paused = false) }
+        withContext(Dispatchers.Main) { app.player.playFrom(tracks, idx, if (found[idx].first == s.itemId) at else 0L, paused = false) }
         tell(s, "Stop")
         delay(800); loadSessions()
     }
@@ -317,6 +319,13 @@ class JellyfinConnect(private val app: App) {
 
 /** Taking the music over from another device (owner, 20 Dec, 3k1). The web's Handover has the same rules. Pure. */
 object Handover {
+    /** Where the song [item] of the queue [ids] is among those [found] here; when it isn't, the one that came after it (else the last). -1: none found. */
+    fun place(ids: List<String>, found: List<String>, item: String?): Int {
+        if (found.isEmpty()) return -1
+        found.indexOf(item).let { if (it >= 0) return it }
+        val here = found.toSet()
+        return ids.take(ids.indexOf(item).coerceAtLeast(0)).count { it in here }.coerceAtMost(found.lastIndex)
+    }
     fun startAt(posMs: Long, paused: Boolean, asOfMs: Long, nowMs: Long, durationMs: Long): Long {
         val at = posMs + if (paused) 0L else maxOf(0L, nowMs - asOfMs)
         return if (durationMs > 0) minOf(at, durationMs) else at

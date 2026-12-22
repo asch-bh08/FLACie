@@ -70,4 +70,12 @@ public class StreamAndStorageSweepTests : IDisposable
     [InlineData("Song.flac", false)] [InlineData("Song.mp3", false)] [InlineData("Song.m4a", false)] [InlineData("Song.opus", false)] [InlineData("Song.wav", false)]
     public void A_format_no_browser_plays_is_converted_and_the_others_are_sent_as_they_are(string file, bool converted) =>
         Assert.Equal(converted, MediaInfo.NotPlayableInBrowsers.Contains(MediaInfo.FromExtension(file)));
+
+    [Fact]
+    public void A_station_without_a_logo_is_never_looked_up_as_a_song()
+    {
+        LiveRadio.Station St(string logo) => new("a", "Lab Rock USA", "https://x/a", logo, ["rock"], "United States", "US", "english", "AAC", 128, 1);
+        Assert.Null(Art.KeyFor(LiveRadio.AsTrack(St("")))); Assert.StartsWith("ex", Art.KeyFor(LiveRadio.AsTrack(St("https://x/logo.png"))));
+        Assert.StartsWith("it", Art.KeyFor(new Track("p", "Song", "Artist", "Artist", "Album", 0, 0, 0, 0, null, 0, TrackSource.Cloud)));
+    }
 }

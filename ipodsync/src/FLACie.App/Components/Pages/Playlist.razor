@@ -183,6 +183,7 @@ else
         DjSwitches.SetPlaylist(s, key, DjSwitches.NextChoice(DjSwitches.OfPlaylist(s, key)));
         dj.Save(Session, s);
         await Player.DjRefreshAsync();
+        StateHasChanged();   // (asked from the More card, which draws only itself: its row said the old choice until something else drew the page)
     }
     void Remove(FLACie.Core.Playlist p, IReadOnlyList<Track> tracks, int i)
     {

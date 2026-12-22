@@ -43,10 +43,16 @@ async function live(page: Page, url: string) {
   await page.waitForFunction(() => !document.querySelector('.skel') && ![...document.querySelectorAll('.status')].some((e) => /^Loading/.test(e.textContent ?? '')), null, { timeout: 20_000 }).catch(() => null);
 }
 
-const scan = async (page: Page) => {
+const scan = async (page: Page, behind?: string) => {
+  // the pointer off the page: a list lets its other rows step back while one is pointed at (moves.css), and the last press left it on one
+  await page.mouse.move(0, 0);
+  // rows and cards further down fade in as they're scrolled to: judged as they look once there
+  await page.evaluate(() => document.getAnimations().filter((a) => a.timeline && !(a.timeline instanceof DocumentTimeline)).forEach((a) => a.cancel()));
   // a line that appeared late is still fading in (page-in, a third of a second): its colours are only judged once it has landed
   await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity && a.timeline instanceof DocumentTimeline).map((a) => a.finished.catch(() => null))));
-  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  const axe = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
+  if (behind) axe.exclude(behind);   // covered by what is open on top, and dimmed under it
+  const r = await axe.analyze();
   return r.violations.map((v) => `${v.id} (${v.impact}): ${v.nodes.length}× e.g. ${v.nodes[0]?.target.join(" ")}: ${v.nodes[0]?.any[0]?.message ?? ""}`);
 };
 
@@ -85,7 +91,7 @@ for (const size of [{ name: 'phone', width: 390, height: 844 }, { name: 'PC', wi
     await page.getByRole('button', { name: 'Pause', exact: true }).first().click();
     await page.getByRole('button', { name: 'Open Now Playing' }).click();
     await page.waitForTimeout(2500);
-    expect(await scan(page)).toEqual([]);
+    expect(await scan(page, 'main.content')).toEqual([]);
   });
 }
 
@@ -120,7 +126,8 @@ for (const size of [{ name: 'phone', width: 390, height: 844 }, { name: 'PC', wi
     await live(page, url);
     const found = await scan(page);
     // and its Edit page
-    await page.locator('.pl-hero').getByRole('link', { name: 'Edit', exact: true }).click();
+    await page.getByRole('group', { name: 'Page buttons' }).getByRole('button', { name: 'More' }).click();   // (Edit is in the More card since 14 Dec)
+    await page.getByRole('menuitem', { name: 'Edit', exact: true }).click();
     await page.waitForURL(/\/edit$/);
     await expect(page.locator('.pe-row')).toHaveCount(1);
     const foundEdit = await scan(page);

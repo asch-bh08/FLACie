@@ -47,6 +47,18 @@ The same test on the NUC (3 rounds, middle value), 16 Dec against squad/a3. Comp
 
 "Search drawn" still reads higher (848 to 1,264 ms): it is the time of the last text a little bigger than the one before, not of the results.
 
+### Scrolling, 22 Dec, this version only
+`scroll-walk.mjs`, NUC without a graphics card, processor slowed four times; frames over 25 ms. Two runs of the same build differ by up to 15 points, so only large gaps mean anything.
+
+| Page | Now | Without the frosted glass | Without any animation |
+|---|---|---|---|
+| Home | 100 % | 100 % | 97 % |
+| Songs | 61 to 84 % | **21 %** | 62 % |
+
+- What holds Songs back here is painting the glass behind the bars, which a graphics card normally does. It is part of the chosen look, so it stays.
+- Animations are more than half of the style time on Songs (209 to 82 ms a second), but taking them out does not save frames. What moves off the screen is already held still.
+- Home, Albums and Artists cost the same or less than before the theme colour. `--anims` lists what moves on a page.
+
 ## Phone
 Before = b149.82 (15 Dec), after = b149.110 (22 Dec). An emulator without a graphics card on two GitHub machines, each measuring both, in opposite order;
 10,000 songs. Slower than a real phone: compare the columns, not the numbers with a phone.

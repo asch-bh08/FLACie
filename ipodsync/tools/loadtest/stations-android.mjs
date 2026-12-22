@@ -102,6 +102,8 @@ async function main() {
   { const [p, s] = await pos(); check('at the same second', p > 0 && Math.abs(p - s) < 2500, `phone ${(p / 1000).toFixed(1)} s, station ${(s / 1000).toFixed(1)} s`); }
   let t = texts(); check('Now Playing says LIVE and who listens', t.some((x) => x.includes('LIVE') && x.includes(name) || x === `Live station, ${name}`) && t.some((x) => / and .*listening$/.test(x)), t.slice(0, 20).join(' | '));
   // Previous does nothing; Next asks the other one
+  // (looking at the screen takes so long here that the other one is gone by now, and alone the phone just skips: it is heard from again first)
+  await other(st.id, 'beat', { turn: o.turn, shown: 0 }); await waitUi((n) => n.some((x) => / and .*listening$/.test(label(x))), 15000, 500); await other(st.id, 'beat', { turn: o.turn, shown: 0 });
   await tapWord(/^Ask to skip$/); await sleep(2500); step('4-asked');
   o = await other(st.id, 'beat', { turn: o.turn, shown: 0 }); check('Next is a request', o.ask?.kind === 'skip' && hear().title === o.song.title);
   check('it says who it waits for', texts().some((x) => /^Waiting for .* 1 of 2$/.test(x)));

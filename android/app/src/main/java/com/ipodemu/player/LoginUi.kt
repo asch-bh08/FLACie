@@ -115,8 +115,12 @@ fun LoginScreen() {
                 app.library.connectJellyfin(p.accountServer, p.accountToken)
         }
     }
-    // the code's page is there as long as there is a code
-    LaunchedEffect(acct.quickCode) { if (acct.quickCode != null) step = Step.CODE else if (step == Step.CODE && !acct.signedIn) step = Step.SERVER }
+    // the code's page is there from the code until you are in: once it is approved the code is gone, but the account is still being fetched
+    var lastCode by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(acct.quickCode, acct.busy) {
+        val c = acct.quickCode
+        if (c != null) { lastCode = c; step = Step.CODE } else if (step == Step.CODE && !acct.busy && !acct.signedIn) step = Step.SERVER
+    }
     fun go(to: Step) { acct.cancelQuickConnect(); asked = false; step = to }
     fun code(at: String) { server = at; if (at.isNotBlank() && !acct.busy) { asked = true; acct.startQuickConnect(at) } }
     val back = { go(if (step == Step.CODE || step == Step.PASSWORD) Step.SERVER else Step.START) }
@@ -162,7 +166,7 @@ fun LoginScreen() {
                         }
                         Step.CODE -> {
                             SiTitle("Enter this code", size)
-                            val code = acct.quickCode ?: ""
+                            val code = lastCode
                             SerifTitle(code.chunked(3).joinToString(" "), Modifier.padding(top = 20.dp, bottom = 16.dp).semantics { contentDescription = code.toList().joinToString(" ") }, size = 68f, color = SiInk, italicWords = 0)
                             SiWords("In a Jellyfin app you're signed in to: Settings, then Quick Connect.")
                             Row(Modifier.padding(top = 16.dp).clearAndSetSemantics { contentDescription = "Signing in: waiting for you" }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

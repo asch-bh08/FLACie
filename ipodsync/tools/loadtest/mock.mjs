@@ -132,7 +132,7 @@ const takeSlot = (cap) => new Promise((resolve) => { if (working < cap) { workin
 function releaseSlot() { if (cfg.capacity <= 0) return; const next = waiting.shift(); if (next) next(); else working = Math.max(0, working - 1); }
 
 const sockets = new Set();
-let lyricsOn = false;
+let lyricsOn = false, qcHold = false;
 const remix = { on: false, asked: [], at: 0 };
 const LYRICS = ['Under the city lights we run', 'Every heartbeat calling out your name',
   'Hold on hold on we are almost home', 'Turn it up and let the night begin', 'Nothing ever felt as good as this', 'Sing it loud and never let it go',
@@ -209,6 +209,7 @@ http.createServer(async (req, res) => {
       LastActivityDate: new Date().toISOString(), PlayState: { PositionTicks: 80880000000 * (otherPlays === 'song' ? 0.001 : 1), IsPaused: false }, ...(item ? { NowPlayingItem: item } : {}) }]);
   }
   if (m === 'POST' && p === '/Sessions/other1/Playing') { sentThere.push(q.get('PlayCommand')); return json(res, 204, null); }   // the music sent there (3s5)
+  if (p === '/__quick') { qcHold = q.get('hold') === '1'; return json(res, 200, { hold: qcHold }); }   // the code is not approved yet (3r2)
   if (p === '/__reset') { resetStats(); return json(res, 200, { ok: true }); }
   if (p === '/__config') { for (const k of Object.keys(cfg)) if (q.has(k)) cfg[k] = Number(q.get(k)); return json(res, 200, cfg); }
   if (p === '/__profile') { Object.assign(cfg, PROFILES[q.get('name')] ?? PROFILES.fast); return json(res, 200, cfg); }
@@ -245,7 +246,7 @@ http.createServer(async (req, res) => {
   // Quick Connect: the mock approves a code as soon as it is asked about (so no password is ever typed on a test device)
   if (p === '/QuickConnect/Enabled') { finish(); res.writeHead(200, { 'content-type': 'application/json' }); return res.end('true'); }
   if (p === '/QuickConnect/Initiate') { const secret = crypto.randomBytes(16).toString('hex'); qc.set(secret, 0); finish(); return json(res, 200, { Authenticated: false, Secret: secret, Code: String(100000 + Math.floor(Math.random() * 899999)), DeviceId: 'mock', AppName: 'ipodplayer' }); }
-  if (p === '/QuickConnect/Connect') { const sec = q.get('secret') ?? ''; const n = (qc.get(sec) ?? -1) + 1; if (n > 0) qc.set(sec, n); finish(); return qc.has(sec) ? json(res, 200, { Authenticated: n >= 1, Secret: sec, Code: '000000' }) : json(res, 404, {}); }
+  if (p === '/QuickConnect/Connect') { const sec = q.get('secret') ?? ''; const n = (qc.get(sec) ?? -1) + 1; if (n > 0) qc.set(sec, n); finish(); return qc.has(sec) ? json(res, 200, { Authenticated: n >= 1 && !qcHold, Secret: sec, Code: '000000' }) : json(res, 404, {}); }
   if (p === '/Users/AuthenticateWithQuickConnect' && m === 'POST') { await readBody(req); finish(); return json(res, 200, { User: me, AccessToken: 'mock-token' }); }
 
   if (p === '/System/Info/Public') return json(res, 200, { ServerName: 'Mock Jellyfin', Version: '10.10.0', Id: 'mock' });

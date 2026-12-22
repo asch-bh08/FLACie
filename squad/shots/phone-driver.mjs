@@ -27,6 +27,32 @@ const fail = (m) => { console.log(`not found: ${m}`); process.exit(1); };
 sh(`am force-stop ${PKG}`); sh(`pm clear ${PKG}`); sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`, { quiet: true });
 sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity`, { quiet: true });
 let ui = await waitUi((n) => has(n, 'Sign in with Jellyfin'), 120000, 2000); if (!ui) fail('the sign-in screen');
+// the sign-in screens (3r2), each step at the usual width and the first two on narrow phones; `signin` ends here
+if (PAGE === 'signin') {
+  const pic = (n) => shot(path.join(arg('shots', '.'), `${n}.png`)), texts = () => (dump() || []).map(label).filter(Boolean); let ok = true;
+  const check = (name, yes, info = '') => { ok = ok && !!yes; console.log(`${yes ? 'PASS' : 'FAIL'} ${name}${info ? `  (${info})` : ''}`); };
+  const press = async (re) => { const n = (await waitUi((x) => x.some((y) => re.test(label(y))), 15000, 500))?.find((y) => re.test(label(y))); if (!n) { check(`${re} is there`, false, texts().join(' | ')); return false; } tapNode(n); await sleep(1500); return true; };
+  await sleep(1500); pic('phone'); pic('start');
+  await press(/^Sign in with Jellyfin$/); pic('server');
+  if ((dump() || []).some((x) => /Quick Connect: you get a code/.test(label(x)))) process.exit(0);   // the old look: its two pictures are all
+  check('the server has its page', texts().some((x) => /Your Jellyfin server/.test(x)));
+  await press(/^Use a password instead$/); pic('password'); check('the account has its page', texts().some((x) => /^Your account$/.test(x)) && texts().includes('Username'));
+  await press(/^Back$/); check('Back goes to the server', texts().some((x) => /Your Jellyfin server/.test(x))); await press(/^Back$/); check('and then to the start', texts().includes('Sign in with a NAS'));
+  await press(/^Sign in with a NAS$/); pic('nas'); check('the NAS has its page', texts().some((x) => /^Your NAS$/.test(x)) && texts().includes('Shared folder')); key('KEYCODE_BACK'); await sleep(1200);
+  await press(/^Music on this phone$/); pic('this-phone'); check('music on this phone says what it asks for', texts().includes('Allow access and start') && texts().includes('Start without access')); key('KEYCODE_BACK'); await sleep(1200);
+  for (const [d, w] of [[480, 360], [540, 320]]) { sh(`wm density ${d}`); await sleep(3500); pic(`start-${w}`); const n = (dump() || []).filter((x) => /^(Sign in with|Music on this)/.test(label(x))); check(`${w} dp: the three ways in are on the screen`, n.length === 3 && n.every((x) => x.cy < 2380)); }
+  sh('wm density reset'); await sleep(3000);
+  // a server that isn't there says so, on the page it happened on
+  await press(/^Sign in with Jellyfin$/); const f = (dump() || []).find((x) => /EditText/.test(x.cls)); tapNode(f); await sleep(800); typeText('http://10.0.2.2:1'); await sleep(1000); key('KEYCODE_BACK'); await sleep(800);
+  await press(/^Continue/); check('a wrong address is said on its page', !!await waitUi((n) => n.some((x) => /reach|refused|connect|fail/i.test(label(x)) && !/Quick Connect/.test(label(x))), 20000, 700), texts().join(' | ')); pic('refused');
+  // the code, waited for, then approved: Home
+  await press(/^Back$/); await press(/^Sign in with Jellyfin$/); const URL1 = `http://10.0.2.2:${PORT}`;
+  for (let i = 0; i < 4 && !texts().includes(URL1); i++) { const e = (dump() || []).find((x) => /EditText/.test(x.cls)); tapNode(e); await sleep(700); key('KEYCODE_MOVE_END'); for (let k = 0; k < 24; k++) key('KEYCODE_DEL'); typeText(URL1); await sleep(1500); }
+  key('KEYCODE_BACK'); await sleep(800); await fetch(`${MOCK}/__quick?hold=1`); await press(/^Continue/);
+  check('the code has its page', !!await waitUi((n) => n.some((x) => /^Enter this code$/.test(label(x))) && n.some((x) => /^\d( \d){5}$|^\d{3} \d{3}$/.test(label(x))), 20000, 700), texts().join(' | ')); pic('code');
+  await fetch(`${MOCK}/__quick?hold=0`); check('approved, you are in', !!await waitUi((n) => n.some((x) => /^Home$/.test(label(x))), 40000, 1000)); pic('in');
+  console.log(ok ? 'signin: all passed' : 'signin: FAILED'); process.exit(ok ? 0 : 1);
+}
 // (a tap while the first screen is still opening can be lost: tapped again)
 const box = (n) => n.find((x) => /EditText/.test(x.cls)); let field;
 for (let i = 0; i < 4 && !field; i++) {

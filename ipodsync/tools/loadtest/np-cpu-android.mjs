@@ -1,0 +1,53 @@
+// What Now Playing costs, exactly: the CPU time each thread used (from the kernel's own counters, not top's snapshots) and the frames drawn, for two
+// or more builds in turn on the same emulator (22 Dec: the smoke's five readings said b149.111 was slower, too noisily to find out why).
+//   set NPCPU_APKS=a.apk,b.apk (and NPCPU_ROUNDS, NPCPU_SECS), then heavy.ps1 … run-android.ps1 -Apk <first.apk> -Driver np-cpu-android.mjs
+// Run it with nothing else on. Prints a table per build: % of one core in each state, frames a second, the busiest threads.
+import { spawn } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { adb, requireEmulator, sh, sleep, setAdb, dump, find, label, tapAt, tapNode, key, mediaSession, shot } from './adbui.mjs';
+import { signIn } from './signin-ui.mjs';
+
+const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : process.env['NPCPU_' + k.toUpperCase()] ?? d; };
+const here = path.dirname(fileURLToPath(import.meta.url)), PKG = 'app.flacie', PORT = Number(arg('port', 8297)), SECS = Number(arg('secs', 40));
+const APKS = String(arg('apks', '')).split(',').filter(Boolean), ROUNDS = Number(arg('rounds', 2)), SHOTS = arg('shots', '.');
+if (arg('adb')) setAdb(arg('adb')); requireEmulator();
+const mock = spawn(process.execPath, [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', String(arg('items', 10000)), '--streamms', '1500'], { stdio: 'ignore', windowsHide: true });
+process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
+for (let i = 0; i < 100; i++) { try { if ((await fetch(`http://127.0.0.1:${PORT}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
+
+/** CPU ticks (hundredths of a second) by thread name, and the frames drawn so far. */
+const read = () => {
+  const pid = sh(`pidof ${PKG}`, { quiet: true }).trim().split(/\s+/)[0], by = {};
+  const up = Number(sh('cat /proc/uptime', { quiet: true }).split(' ')[0]);
+  for (const l of sh(`cat /proc/${pid}/task/*/stat 2>/dev/null`, { quiet: true }).split('\n')) {
+    const m = /^\d+ \((.*)\) \S (.*)$/.exec(l.trim()); if (!m) continue; const f = m[2].split(' ');
+    const n = m[1].replace(/[-_ ]?\d+$/, ''); by[n] = (by[n] ?? 0) + Number(f[10]) + Number(f[11]);
+  }
+  return { up, by, frames: Number(/Total frames rendered: (\d+)/.exec(sh(`dumpsys gfxinfo ${PKG}`, { quiet: true }))?.[1] ?? 0) };
+};
+async function measure(secs) {
+  const a = read(); await sleep(secs * 1000); const b = read(), t = b.up - a.up;
+  const rows = Object.keys(b.by).map((n) => [n, Math.max(0, b.by[n] - (a.by[n] ?? 0)) / t]).sort((x, y) => y[1] - x[1]);
+  return { all: rows.reduce((s, r) => s + r[1], 0), fps: (b.frames - a.frames) / t, top: rows.slice(0, 6).map((r) => `${r[0]} ${r[1].toFixed(1)}`).join(', ') };
+}
+const nav = async (n) => { const x = (dump() ?? []).find((q) => label(q) === n && q.cy >= 2000); if (x) tapNode(x); await sleep(1500); };
+
+const all = {};
+for (let r = 0; r < ROUNDS; r++) for (const apk of APKS) {
+  const name = path.basename(apk).replace(/\.apk$/, ''), say = (state, m) => { (all[name] ??= {}); (all[name][state] ??= []).push(m); console.log(`${name} round ${r + 1} ${state}: ${m.all.toFixed(1)} % of a core, ${m.fps.toFixed(1)} frames/s  [${m.top}]`); };
+  adb(['uninstall', PKG], { quiet: true }); adb(['install', '-r', apk], { timeout: 300000 }); await signIn(`http://10.0.2.2:${PORT}`);
+  await nav('Library'); let c = null; for (let i = 0; i < 6 && !(c = find(dump() ?? [], /^Songs$/)); i++) { sh('input swipe 500 1600 500 900 300'); await sleep(700); } tapNode(c); await sleep(4000);
+  await sleep(20000);   // the first sync and the covers are done
+  const row = (dump() ?? []).find((n) => /^Song \d+$/.test(label(n)) && n.cy > 700 && n.cy < 2000); tapAt(500, row.cy); await sleep(8000);
+  say('list, playing', await measure(SECS / 2));
+  const mini = (dump() ?? []).filter((q) => /^Song \d+$/.test(label(q)) && q.cy > 1850 && q.cy < 2150)[0]; tapAt(400, mini.cy); await sleep(8000);
+  say('Now Playing', await measure(SECS)); shot(path.join(SHOTS, `np-${name}-${r + 1}.png`));
+  // Next, twenty times: what every new song costs
+  for (let i = 0; i < 20; i++) { key('KEYCODE_MEDIA_NEXT'); await sleep(700); }
+  say('after 20 skips', await measure(SECS)); key('KEYCODE_MEDIA_PAUSE'); await sleep(3000);
+  say('paused', await measure(SECS / 2)); console.log(`  playing at the end: ${mediaSession().description}`);
+}
+console.log('\nmean over the rounds, % of a core (frames/s)');
+for (const s of ['list, playing', 'Now Playing', 'after 20 skips', 'paused']) console.log(`${s.padEnd(16)} ${Object.keys(all).map((n) => { const l = all[n][s] ?? [], m = (k) => l.reduce((q, x) => q + x[k], 0) / (l.length || 1); return `${n}: ${m('all').toFixed(1)} (${m('fps').toFixed(1)})`; }).join('   ')}`);
+process.exit(0);

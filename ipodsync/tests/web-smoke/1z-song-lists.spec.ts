@@ -40,6 +40,7 @@ for (const [w, h] of [[1440, 900], [390, 844]] as const) {
     // three hearts, for Favourites
     for (const s of ['Lab 4', 'Lab 5', 'Lab 6']) {
       await page.getByRole('button', { name: `More for ${s}` }).click();
+      await expect(page.getByRole('menuitem', { name: 'Play next' })).toBeVisible();   // the menu is drawn by the server: counting before that finds nothing
       const fav = page.getByRole('menuitem', { name: /Add to liked songs/ });
       if (await fav.count()) await fav.first().click(); else await page.keyboard.press('Escape');
       await page.waitForTimeout(300);

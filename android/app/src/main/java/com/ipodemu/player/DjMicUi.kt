@@ -248,11 +248,12 @@ internal fun MicWhyDialog(onContinue: () -> Unit, onDismiss: () -> Unit, title: 
     why: String = "FLACie listens only while the mic is lit, to hear what you ask. Your phone's speech recogniser turns it into words, and only the words go to FLACie. Some phones do that on their own servers.") {
     val sc = LocalScheme.current
     val djPop = if (Looks.on("popups")) popupColours() else null
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+    val pop = rememberPopMove(onDismiss)
+    androidx.compose.ui.window.Dialog(onDismissRequest = pop.close) {
         // scrolls when a phone on its side at big text is shorter than the words (Continue was below the screen), the buttons wrap on a narrow one,
         // and the words are never cut (Txt is one line unless told)
         androidx.compose.foundation.layout.Column(
-            Modifier.widthIn(max = 420.dp)
+            Modifier.widthIn(max = 420.dp).unfold("mic-why", pop.u, up = true)
                 // the "popups" look: the DJ panel's card; off: as it was
                 .then(if (djPop != null) Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(22.dp))
                     .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(djPop.top(), djPop.bottom())))
@@ -265,7 +266,7 @@ internal fun MicWhyDialog(onContinue: () -> Unit, onDismiss: () -> Unit, title: 
             KitTxt(why, KitStyle.BODY, ipod = 15f, maxLines = 12)
             @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp, Alignment.End), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                GlossPill("Not now", onDismiss)
+                GlossPill("Not now", pop.close)
                 GlossPill("Continue", onContinue, primary = true)
             }
         }

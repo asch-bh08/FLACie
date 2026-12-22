@@ -1001,9 +1001,12 @@ private fun NameDialog(onDone: (String) -> Unit, renaming: String?, onDismiss: (
     LaunchedEffect(Unit) { try { fr.requestFocus() } catch (_: Exception) {} }
     // a short screen with the keyboard up leaves about 180 dp: the dialog sits at the top, is tighter, and scrolls, so Cancel and Create are never hidden behind the keyboard
     val shortScreen = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 500
-    Box(Modifier.fillMaxSize().background(Color(0xAA000000)).imePadding().pointerInput(Unit) { detectTapGestures { onDismiss() } }, contentAlignment = if (shortScreen) Alignment.TopCenter else Alignment.Center) {
+    val pop = rememberPopMove(onDismiss)
+    @Suppress("NAME_SHADOWING") val onDismiss = pop.close
+    BackHandler { onDismiss() }
+    Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .67f * pop.u.value)) }.imePadding().pointerInput(Unit) { detectTapGestures { onDismiss() } }, contentAlignment = if (shortScreen) Alignment.TopCenter else Alignment.Center) {
         Column(
-            Modifier.padding(if (shortScreen) 12.dp else 24.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(sc.top.mix(Color.Black, .4f))
+            Modifier.padding(if (shortScreen) 12.dp else 24.dp).fillMaxWidth().unfold("name", pop.u, up = false).clip(RoundedCornerShape(20.dp)).background(sc.top.mix(Color.Black, .4f))
                 .pointerInput(Unit) { detectTapGestures { } }.verticalScroll(rememberScrollState()).padding(if (shortScreen) 14.dp else 20.dp),
             verticalArrangement = Arrangement.spacedBy(if (shortScreen) 8.dp else 14.dp),
         ) {
@@ -1550,8 +1553,9 @@ private fun HomeSearchDrop(nav: PlayerNav) {
     fun all() { app.ui.homeSearching = false; if (q.isNotEmpty()) { app.prefs.recentSearches = RecentSearches.add(app.prefs.recentSearches, q); app.account.schedulePush() }; nav.push(Screen.Search) }
     // a pasted link goes straight to its answer (the song or the list), once the typing has paused
     if (isLink) LaunchedEffect(q) { delay(600); all() }
+    val pop = rememberPopMove { app.ui.homeSearching = false }
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { app.ui.homeSearching = false })
+        Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = .6f * pop.u.value)) }.clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { app.ui.homeSearching = false })
         // (above the keyboard, not on under it: its last rows could not be reached while typing, 3t5)
         Column(Modifier.fillMaxWidth().imePadding()) {
             Spacer(Modifier.windowInsetsTopHeight(androidx.compose.foundation.layout.WindowInsets.statusBars))
@@ -1560,7 +1564,7 @@ private fun HomeSearchDrop(nav: PlayerNav) {
                 AccountAction()
             }
             if (q.isNotEmpty()) Column(
-                Modifier.padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth().heightIn(max = 520.dp).clip(RoundedCornerShape(22.dp))
+                Modifier.padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth().heightIn(max = 520.dp).unfold("home-search", pop.u, up = false).clip(RoundedCornerShape(22.dp))
                     .background(androidx.compose.ui.graphics.lerp(sc.bottom, Color.Black, .35f)).border(1.dp, sc.accent.copy(alpha = .22f), RoundedCornerShape(22.dp))
                     .verticalScroll(rememberScrollState()).padding(8.dp),
             ) {

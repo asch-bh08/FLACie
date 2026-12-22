@@ -73,7 +73,8 @@ internal fun HomeTopDial(picks: List<InfinityItem>, lists: List<InfinityItem>, n
     val lib = app.library
     val now = snap.track ?: app.userData.recents.firstOrNull()?.let { k -> lib.byPath()[k] ?: lib.resolve(k, app.userData.meta[k]) }
     // (with nothing playing and nothing picked, the dial's own one: it is in the centre already)
-    val m = HomeTop.middle(picked, now, dialTile, null)
+    val bare = picks.isEmpty() && lists.isEmpty()
+    val m = HomeTop.middle(picked, now, if (bare) null else dialTile, if (bare) HomeTopState.grid.value.firstOrNull() else null)
     val inPlayer = snap.track != null
     val arts by HomeTopState.arts
     // the centre shows the result: the dial's own pick, else the tile or the song playing
@@ -95,6 +96,7 @@ internal fun HomeTopDial(picks: List<InfinityItem>, lists: List<InfinityItem>, n
             else -> { val t = remember(cur.key) { tileOf(cur, lists) }; PickedView(t, nav, snap, spin, spinning) { picked = null } }
         }
     }
+    if (bare) { centre?.let { c -> LoneCover(c, m is HomeTop.Middle.Now && snap.playing) { Column(Modifier.padding(top = 8.dp)) { words(c, null, false) } } }; return }
     // an unfolded phone or a tablet: the dial and the pick side by side, as the web's Home at that width (owner, 15 Dec: "…")
     val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
     if (wide) {

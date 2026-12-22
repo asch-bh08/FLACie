@@ -3273,7 +3273,7 @@ addEventListener("dragstart", (e) => {
     d.items = [...d.stage.querySelectorAll(".odial-item")]; d.n = d.items.length;
     for (const el of d.items) { el.style.width = d.cd + "px"; el.style.height = d.cd + "px"; }
     d.stage.style.setProperty("--odial-s", d.S + "px");
-    d.stage.style.setProperty("--odial-top", (cd * 1.3) + "px");
+    d.stage.style.setProperty("--odial-top", (n0 ? cd * 1.3 : 8) + "px");
     d.dirty = true;
   }
   function draw(d) {
@@ -3333,7 +3333,7 @@ addEventListener("dragstart", (e) => {
       d.hoverT = setTimeout(() => { d.hovered = +it.dataset.i; net.invokeMethodAsync("Hovered", d.hovered).catch(() => { }); }, 120);
     });
     stage.addEventListener("pointerdown", (e) => {
-      if (e.button > 0) return;
+      if (e.button > 0 || !d.n) return;
       clearTimeout(d.hoverT); d.hovered = null;
       st = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now(), a: ang(e), acc: 0, p0: d.p, samples: [], touch: e.pointerType !== "mouse" };
       moved = false; d.target = null; d.v = 0; d.idle = Infinity;

@@ -81,7 +81,7 @@ check('no greeting', !h.some((x) => /^Good (morning|afternoon|evening)/.test(lab
 }
 // 4. a tap on a cover
 {
-  const t = st.ring.filter((x) => !x.selected && !x.checked)[0]; tapNode(t); await sleep(1800); st = state(await dumpSure());
+  const t = st.ring.filter((x) => !x.selected && !x.checked)[0]; tapNode(t); await sleep(1800); h = await dumpSure(); st = state(h);
   check('a tap on a cover brings it to the top', st.top?.desc === t.desc && Math.abs(st.top.cx - st.mid.cx) < 40, `${t.desc} -> ${st.top?.desc}`);
 }
 // 5. the switch

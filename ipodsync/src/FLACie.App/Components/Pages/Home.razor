@@ -42,11 +42,12 @@ else
                     <button type="button" role="tab" class="@(lists ? "on" : "")" aria-selected="@(lists ? "true" : "false")" disabled="@(pItems.Count == 0)" @onclick='() => Tab("lists")'>Playlists</button>
                     <button type="button" role="tab" class="@(!lists ? "on" : "")" aria-selected="@(!lists ? "true" : "false")" disabled="@(qItems.Count == 0)" @onclick='() => Tab("picks")'>Quick picks</button>
                 </div>
-                @if (dialItems.Count > 0)
+                @* (a new account has no covers for the half circle yet: the big one alone) *@
+                @if (dialItems.Count > 0 || Middle(true) is not null)
                 {
                     @* a new dial for each tab, so it spins in (orbit.css .htri-spin); a drag on the ring turns it and is not a swipe *@
                     <div class="htri-spin @(spinLeft ? "from-l" : "from-r") @(swapped ? "swap" : "")" @key="@("dial:" + (lists ? "lists" : "picks"))" @onpointerdown:stopPropagation="true" @onpointerup:stopPropagation="true">
-                        <OrbitDial @ref="dial" Picks="@(lists ? [] : qItems)" Lists="@(lists ? pItems : [])" Text="false" Centre="Middle()" CentreStation="@(MiddleTrack() is { } mt ? LiveRadio.NameOf(Shown(mt)) : null)" Playing="@(MiddleTrack() is not null && Player.Playing)" OnItem="DialItem" OnChosen="Chosen" />
+                        <OrbitDial @ref="dial" Picks="@(lists ? [] : qItems)" Lists="@(lists ? pItems : [])" Text="false" Centre="Middle(dialItems.Count == 0)" CentreStation="@(MiddleTrack() is { } mt ? LiveRadio.NameOf(Shown(mt)) : null)" Playing="@(MiddleTrack() is not null && Player.Playing)" OnItem="DialItem" OnChosen="Chosen" />
                     </div>
                 }
             </div>
@@ -480,8 +481,9 @@ else
     // the song in the middle when nothing is picked: the one in the player, or played last
     Track? MiddleTrack() => sel is null ? Player.Current ?? LastPlayed : null;
     // what the half circle's big cover shows when it isn't its own pick: a random pick, or that song; one tap plays or pauses it
-    Orbit.Item? Middle() => sel is { FromDial: false } s ? new Orbit.Item(s.Key, s.ArtKey, s.Title, s.Sub, s.Play, Warm: s.Warm)
-        : MiddleTrack() is { } t ? new Orbit.Item("now:" + t.Path, Shown(t).ArtKey, Lib.DisplayTitle(Shown(t)), t.Artist, () => CarryOn(t), Now: true) : null;
+    Orbit.Item? Middle(bool bare) => sel is { FromDial: false } s ? new Orbit.Item(s.Key, s.ArtKey, s.Title, s.Sub, s.Play, Warm: s.Warm)
+        : MiddleTrack() is { } t ? new Orbit.Item("now:" + t.Path, Shown(t).ArtKey, Lib.DisplayTitle(Shown(t)), t.Artist, () => CarryOn(t), Now: true)
+        : bare && grid.FirstOrDefault() is { } g ? new Orbit.Item(g.Key, g.ArtKey, g.Title, g.Sub, g.Play, Warm: g.Warm) : null;
 
     RenderFragment MidView(List<Orbit.Item> qItems, List<Orbit.Item> pItems) => b =>
     {

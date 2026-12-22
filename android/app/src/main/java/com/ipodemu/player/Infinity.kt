@@ -253,17 +253,32 @@ fun InfinityPair(picks: List<InfinityItem>, lists: List<InfinityItem>, onChosen:
                         thumb = true, corner = (d * .2f).dp)
                 }
                 // the chosen one, big in the middle, a rounded square; one tap plays it (its name is under it, never cut on the cover)
-                val round = (arc.middle * .15f).dp; val shape = RoundedCornerShape(round)
-                Box(Modifier.align(Alignment.TopCenter).offset(y = arc.middleTop.dp).lively(sparks = true).size(arc.middle.dp).coverShadow(round, 16.dp).clip(shape)
-                    .clickable(onClick = mid.play).semantics { contentDescription = (if (playing) "Pause " else "Play ") + mid.title; role = Role.Button }, contentAlignment = Alignment.Center) {
-                    ArtImage(mid.artKey, Modifier.fillMaxSize(), corner = round)
-                    Box(Modifier.size(60.dp).clip(androidx.compose.foundation.shape.CircleShape).background(sc.accent), contentAlignment = Alignment.Center) {
-                        GlyphIcon(if (playing) Glyph.PAUSE else Glyph.PLAY, Modifier.size(26.dp), tint = Color(0xFF111111))
-                    }
-                }
+                BigCover(mid, playing, arc.middle, Modifier.align(Alignment.TopCenter).offset(y = arc.middleTop.dp))
             }
             below(cur, if (n > 1) ({ spin() }) else null, spinning)
         }
+    }
+}
+
+/** The big cover under the half circle: one tap plays it, or pauses it. */
+@Composable
+private fun BigCover(item: InfinityItem, playing: Boolean, side: Float, modifier: Modifier) {
+    val round = (side * .15f).dp
+    Box(modifier.lively(sparks = true).size(side.dp).coverShadow(round, 16.dp).clip(RoundedCornerShape(round))
+        .clickable(onClick = item.play).semantics { contentDescription = (if (playing) "Pause " else "Play ") + item.title; role = Role.Button }, contentAlignment = Alignment.Center) {
+        ArtImage(item.artKey, Modifier.fillMaxSize(), corner = round)
+        Box(Modifier.size(60.dp).clip(androidx.compose.foundation.shape.CircleShape).background(LocalScheme.current.accent), contentAlignment = Alignment.Center) {
+            GlyphIcon(if (playing) Glyph.PAUSE else Glyph.PLAY, Modifier.size(26.dp), tint = Color(0xFF111111))
+        }
+    }
+}
+
+/** A new account has no playlists and no Quick picks yet: only the big cover, with what is playing (or was last) or a first idea from the library. */
+@Composable
+internal fun LoneCover(item: InfinityItem, playing: Boolean, below: @Composable () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val arc = DialLayout.arc(minOf(maxWidth.value, 440f))
+        Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) { BigCover(item, playing, arc.middle, Modifier); below() }
     }
 }
 

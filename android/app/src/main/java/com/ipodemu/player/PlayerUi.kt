@@ -1229,7 +1229,7 @@ private fun HomeScreenBody(nav: PlayerNav, snap: PlayerSnap) {
             // middle, its first songs under it; Home takes its colours. A tap only chooses; Play or a song row plays
             val lists = shownPlaylists(app); val by0 = lib.byPath()
             val qp = if (modern && mood == null) shelves.firstOrNull { it.id == "quick-picks" } else null
-            if (modern && mood == null && (qp != null || lists.isNotEmpty())) item(key = "infinity", contentType = "infinity") {
+            if (modern && mood == null && (qp != null || lists.isNotEmpty() || shelves.isNotEmpty())) item(key = "infinity", contentType = "infinity") {
                 KeepBuilt()   // the dial and its songs: a flick back up finds them there
                 val nowPath = snap.track?.path
                 val songsOf = remember(libRev) { lib.songs() }

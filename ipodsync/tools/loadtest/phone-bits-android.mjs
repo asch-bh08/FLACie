@@ -139,6 +139,15 @@ try {
     if (!seen(CHIP)) { sh(`input swipe ${x} ${y} ${x + 160} ${y - 900} 700`); }
     await sleep(1500); S('bar-chip'); const c = seen(CHIP); check('3f5 let go far away it is the chip at the top', !!c && c.cy < 420 && !seen(BAR), c ? `at ${c.cx},${c.cy}` : 'no chip');
   }
+  // 3r9: the lists Android Auto asks for, through the app's own probe (there is no car here): each list's time, and taps while the lists change
+  if (PARTS.includes('car')) {
+    sh('logcat -c', { quiet: true }); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity --ez browseprobe true`, { quiet: true });
+    let log = ''; for (let i = 0; i < 40 && !/probe (done|failed)/.test(log); i++) { await sleep(2500); log = sh('logcat -d -s FLACieBrowse:* FLACieCar:*', { quiet: true }); }
+    for (const l of log.split('\n').filter((x) => /timing|taps while|probe failed/.test(x))) console.log(l.replace(/^.*?FLACieBrowse: /, '  '));
+    const slow = Number(log.match(/slowest (\d+) ms/)?.[1] ?? NaN), told = (log.match(/: changed /g) ?? []).length;
+    console.log(`  lists the car was sent back to: ${told}`);
+    check('3r9 the probe ran to its end', /probe done/.test(log)); check('3r9 no tap waits half a second while lists change', slow < 500, `slowest ${slow} ms`);
+  }
 } catch (e) { bad++; console.log('FAILED: ' + (e.stack ?? e)); S('failed'); }
 console.log(bad ? `${bad} failed` : 'all passed');
 process.exit(bad ? 1 : 0);

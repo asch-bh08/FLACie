@@ -269,7 +269,7 @@ h2.section, .dv-h { font-size: var(--k-type-section); }
   color: var(--dim) !important; font-size: var(--k-type-item) !important; margin-bottom: -2px; }
 .subnav a:hover, .subnav a:focus-visible, .subnav a.on, .subnav a[aria-current] { color: var(--ink) !important; border-bottom-color: var(--accent) !important; }
 /* Clear beside recent searches: a quiet word, apart from the chips, so it is never taken for a search */
-.rs-clear { border: 0; background: none; padding: 8px 4px; color: var(--dim); font: 600 var(--k-type-meta) var(--k-type-body-family), sans-serif; cursor: pointer; }
+.rs-clear { border: 0; background: none; min-height: 36px; padding: 8px 4px; color: var(--dim); font: 600 var(--k-type-meta) var(--k-type-body-family), sans-serif; cursor: pointer; }
 .rs-clear:hover { color: var(--ink); text-decoration: underline; }
 /* the keyboard's focus ring is drawn inside each control, so a container that clips its edge never cuts it off (owner, 30 Nov: Settings in the
    side menu lost its right edge; a Search card's rim too) */
@@ -334,8 +334,6 @@ h2.section, .dv-h { font-size: var(--k-type-section); }
 @media (max-width: 600px) {
   html:not(.old-playlist) .pl-page > .pl-hero { background: none !important; border: 0 !important; box-shadow: none !important; outline: 0; padding: 4px 0 8px; border-radius: 0; }
   html:not(.old-playlist) .pl-page > .pl-hero::before, html:not(.old-playlist) .pl-page > .pl-hero::after, html:not(.old-playlist) .pl-page > .pl-hero > .pl-wash { display: none; }
-  html:not(.old-playlist) .pl-page .pl-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  html:not(.old-playlist) .pl-page .pl-stats dd { white-space: normal; overflow: visible; text-overflow: clip; }
   .pl-page .tracks { background: none !important; border: 0 !important; box-shadow: none !important; padding-left: 0; padding-right: 0; }
 }
 

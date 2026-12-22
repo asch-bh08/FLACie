@@ -44,6 +44,8 @@
 
 /* the thin progress line along the top: still a range input, so the mouse, the keyboard and a screen reader keep working */
 .player .bar-progress { top: -8px; height: 19px; accent-color: var(--a); }
+/* a phone on its side: the low bar's buttons reach up into that line's strip, and there the button gets the tap */
+@media (max-height: 500px) { .player .bar > :is(.bar-song, .bar-controls) { position: relative; z-index: 1; } }
 .player .bar-progress::-webkit-slider-runnable-track { height: 3px; background: linear-gradient(to right, var(--a) var(--fill, 0%), rgba(244, 239, 230, .14) var(--fill, 0%)); }
 .player .bar-progress::-moz-range-track { height: 3px; background: linear-gradient(to right, var(--a) var(--fill, 0%), rgba(244, 239, 230, .14) var(--fill, 0%)); }
 .player .bar-progress::-moz-range-progress { background: transparent; }

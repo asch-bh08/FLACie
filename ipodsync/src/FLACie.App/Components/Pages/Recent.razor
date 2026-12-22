@@ -19,15 +19,6 @@
     <div class="pl-hero-text">
         <h1>Recently <i>played</i></h1>
         <p class="sub pl-facts">@tracks.Count @(tracks.Count == 1 ? "song" : "songs")@(Length(tracks) is { Length: > 0 } len ? " · " + len : "")</p>
-        @if (tracks.Count > 0)
-        {
-            <dl class="pl-stats">
-                <div><dt>Songs</dt><dd>@tracks.Count</dd></div>
-                <div><dt>Length</dt><dd>@(Length(tracks) is { Length: > 0 } ln ? ln : "—")</dd></div>
-                <div><dt>Artists</dt><dd>@tracks.Select(t => FLACie.Core.Matching.PrimaryArtist(t.Artist)).Distinct().Count()</dd></div>
-                <div><dt>Hi-Res</dt><dd>@tracks.Count(t => QuickFormats.Of(t) == "HI-RES")</dd></div>
-            </dl>
-        }
         <PageButtons Changed="StateHasChanged" SaveWord="Save these songs" Songs="tracks" Context="Recently played" RadioFrom="@(tracks.FirstOrDefault()?.Artist ?? "")" Have="tracks.Count" Of="tracks.Count" />
     </div>
 </header>

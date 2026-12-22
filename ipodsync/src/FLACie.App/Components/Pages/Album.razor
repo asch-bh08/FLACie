@@ -22,7 +22,7 @@ else
             @* each kind of page says what it is, with its own icon (owner, 21 Dec, 3m0: "…") *@
             <h1 class="k-title">@Title(g.Name)</h1>
             <p class="detail-artist"><a href="/artist/@Uri.EscapeDataString(head.AlbumArtist)">@head.AlbumArtist</a></p>
-            <p class="detail-facts"><KindMark Kind="Album" Mark="albums" />@Facts(g.Tracks, head.Year, rows.Count + waiting.Count)</p>
+            <p class="detail-facts"><KindMark Kind="Album" Mark="albums" />@Facts(g.Tracks, head.Year, rows.Count + waiting.Count)@if (Formats(g.Tracks) is { Length: > 0 } fm) { <span class="pc-more-facts"> · @fm</span> }</p>
             <PageButtons Changed="StateHasChanged" SaveWord="Save album" Songs="g.Tracks" Context="@g.Name" RadioFrom="@head.AlbumArtist" Have="rows.Count" Of="rows.Count + waiting.Count"
                          OnDownload="@(missing > 0 && Downloads.Ready(Session) ? () => { FetchAll(waiting); return Task.CompletedTask; } : null)"
                          After="@([new("-", "-", () => Task.CompletedTask), new("artists", $"Go to {head.AlbumArtist}", () => { Nav.NavigateTo("/artist/" + Uri.EscapeDataString(head.AlbumArtist)); return Task.CompletedTask; })])" />
@@ -105,7 +105,7 @@ else
 
     // "3 of 13 songs" while some of the album isn't here yet
     static string Facts(IReadOnlyList<Track> ts, int year, int whole) => string.Join(" · ", new[] { year > 0 ? year.ToString() : "",
-        whole > ts.Count ? $"{ts.Count} of {whole} songs" : $"{ts.Count} {(ts.Count == 1 ? "song" : "songs")}", Length(ts), Formats(ts) }.Where(x => x.Length > 0));
+        whole > ts.Count ? $"{ts.Count} of {whole} songs" : $"{ts.Count} {(ts.Count == 1 ? "song" : "songs")}", Length(ts) }.Where(x => x.Length > 0));
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         var g = Lib.Albums.FirstOrDefault(a => string.Equals(a.Tracks[0].AlbumKey, Uri.UnescapeDataString(Key), StringComparison.OrdinalIgnoreCase));

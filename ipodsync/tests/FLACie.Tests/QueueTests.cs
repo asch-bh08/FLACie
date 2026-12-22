@@ -242,6 +242,33 @@ public class QueueTests
     }
 
     [Fact]
+    public async Task What_is_added_shuffled_or_repeated_while_paused_is_kept_for_a_reload()
+    {
+        var (p, js) = await Player(4, 0);
+        p.AddToQueue(T(9)); Assert.Contains("/m/9.flac", js.LastStash());
+        p.ToggleShuffle(); Assert.Contains("\"s\":true", js.LastStash());
+        p.CycleRepeat(); Assert.Contains("\"r\":1", js.LastStash());
+    }
+
+    [Fact]
+    public async Task A_whole_list_put_in_the_queue_is_kept_once_not_once_a_song()
+    {
+        var (p, js) = await Player(2, 0);
+        int Kept() => js.Calls.Count(c => c.Id == "flacie.stash"); var before = Kept(); var drawn = 0; p.Changed += () => drawn++;
+        p.Together(() => { for (var i = 120; i >= 100; i--) p.PlayNext(T(i)); for (var i = 200; i < 220; i++) p.AddToQueue(T(i)); });
+        Assert.Equal(before + 1, Kept()); Assert.Equal(1, drawn);
+        Assert.Equal(43, p.Queue.Count); Assert.Equal("Song 100", Next(p)[0]); Assert.Equal("Song 219", Next(p)[^1]);
+    }
+
+    [Fact]
+    public async Task Autoplay_never_offers_a_song_just_queued_by_hand()
+    {
+        var (p, _) = await Player(1, 0); var lib = new Library([.. Enumerable.Range(0, 4).Select(i => new Track($"/m/{i}.flac", $"Song {i}", $"Artist {i}", "Al", "A", i, 1, 100_000, 2000, null, 0, TrackSource.Jellyfin, $"/m/{i}.flac", i.ToString("x32")))]);
+        p.SetLibrary(() => lib); p.AddToQueue(lib.Songs.First(t => t.Title == "Song 2"));
+        Assert.DoesNotContain(p.AutoplayNext, t => t.Title == "Song 2"); Assert.Contains(p.AutoplayNext, t => t.Title == "Song 3");
+    }
+
+    [Fact]
     public async Task The_arranged_order_is_remembered_and_comes_back_after_a_reload_even_when_shuffled()
     {
         foreach (var shuffle in new[] { false, true })

@@ -32,7 +32,7 @@
             @if (AppHost.Server) { <AdminLink /> }
         </div>
     </nav>
-    <main class="content">@Body</main>
+    <main class="content"><PageGuard>@Body</PageGuard></main>
     <LookClasses />
     <RemoteNowPlaying />
     <DjBar />

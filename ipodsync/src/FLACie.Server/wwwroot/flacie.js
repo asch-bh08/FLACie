@@ -3787,6 +3787,8 @@ flacie.djSpot = async (spot, label, page) => {
   addEventListener("scroll", keep, { passive: true, capture: true });
   el.addEventListener("click", () => { if (ask === flacie.djAsk) flacie.djSpot(null); }, { once: true });
 };
+// a page broke and was caught (PageGuard): told to the server, as a page whose connection died is
+flacie.pageProblem = (shown) => { try { navigator.sendBeacon("/api/diag", new Blob([JSON.stringify({ events: [{ at: Date.now(), kind: "page-broke", text: location.pathname + (shown ? " twice, said" : " put back") }] })], { type: "application/json" })); } catch { } window.__pageBroke = (window.__pageBroke || 0) + 1; };
 // "Do it" for a button the helper showed: presses it, as a person would
 flacie.djPress = (spot) => { const e = [...document.querySelectorAll(`[data-help~="${spot}"]`)].find((x) => x.getBoundingClientRect().width > 0); if (e) e.click(); };
 // the width of an element, for a double tap that skips back on the left half and on on the right (3c1)

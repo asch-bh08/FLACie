@@ -13,6 +13,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { requireMock } from '../loadtest/require-mock.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)), smoke = path.join(here, '..', '..', 'tests', 'web-smoke');
 const { chromium } = createRequire(path.join(smoke, 'package.json'))('@playwright/test');
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
@@ -24,7 +25,7 @@ const M = await port(), W = await port(), X = await port(), mock = `http://127.0
 const kids = []; process.on('exit', () => { for (const k of kids) try { k.kill('SIGKILL'); } catch { } });
 const start = (cmd, args, cwd, env) => kids.push(spawn(cmd, args, { cwd, env: { ...process.env, ...env }, stdio: 'ignore', windowsHide: true }));
 const up = async (u) => { for (let i = 0; i < 300; i++) { try { if ((await fetch(u)).ok) return; } catch { } await new Promise((r) => setTimeout(r, 200)); } throw new Error('did not start: ' + u); };
-start(process.execPath, ['mock-jellyfin.mjs'], smoke, { PORT: String(M), BIG_SONGS: arg('songs', '14000') }); await up(`${mock}/__mock`);
+start(process.execPath, ['mock-jellyfin.mjs'], smoke, { PORT: String(M), BIG_SONGS: arg('songs', '14000') }); await up(`${mock}/__mock`); await requireMock(mock, 'the mock library');
 start('dotnet', ['FLACie.Server.dll'], pub, { ASPNETCORE_URLS: base, ASPNETCORE_ENVIRONMENT: 'Production', FLACIE_JELLYFIN_URL: mock, FLACIE_JELLYFIN_INTERNAL_URL: mock, FLACIE_DATA: data,
   FLACIE_WEB_PLAYLISTS: 'off', FLACIE_RADIO_DIRECTORY: `${mock}/__radio`, FLACIE_WHISPER_URL: `http://127.0.0.1:${X}`, FLACIE_CATALOG_REDIRECT: `http://127.0.0.1:${X}`, FLACIE_RATE_SCALE: '50' }); await up(`${base}/healthz`);
 
@@ -38,11 +39,13 @@ await page.locator('#jf-form button[type="submit"]').click(); await page.waitFor
 const done = page.locator('.admin-guide').getByRole('button', { name: 'Done' }); if (await done.isVisible()) await done.click();
 await cdp.send('Performance.enable');
 const metrics = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((m) => [m.name, m.value]));
+// (Home puts its shelves in a few seconds after it opens: a page is measured once it has stopped growing for a second and a half, 15 s at most)
+const steady = async () => { let n = -1, same = 0; for (let i = 0; i < 30 && same < 3; i++) { await page.waitForTimeout(500); const k = await page.evaluate(() => document.getElementsByTagName('*').length); same = Math.abs(k - n) < 20 ? same + 1 : 0; n = k; } };
 const out = []; let dropped = 0;
 console.log(`${phone ? 'phone' : 'desktop'}, CPU slowed ${CPU}x`); console.log('page                  >25ms  slowest | work ms/s: all style layout script | long tasks | styles/s nodes');
 for (const p of PAGES) {
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-  await page.goto(p); await page.waitForTimeout(1500); if (arg('css')) await page.addStyleTag({ content: arg('css') }); if (arg('drop')) dropped = await page.evaluate((re) => {
+  await page.goto(p); await steady(); if (arg('css')) await page.addStyleTag({ content: arg('css') }); if (arg('drop')) dropped = await page.evaluate((re) => {
     const r = new RegExp(re); let n = 0;
     const walk = (box) => { for (let i = box.cssRules.length - 1; i >= 0; i--) { const x = box.cssRules[i]; if (x.selectorText && r.test(x.selectorText)) { box.deleteRule(i); n++; } else if (x.cssRules) walk(x); } };
     for (const s of document.styleSheets) try { walk(s); } catch { } return n; }, arg('drop'));

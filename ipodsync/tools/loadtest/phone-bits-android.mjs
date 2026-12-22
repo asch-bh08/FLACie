@@ -141,7 +141,7 @@ try {
   }
   // 3r9: the lists Android Auto asks for, through the app's own probe (there is no car here): each list's time, and taps while the lists change
   if (PARTS.includes('car')) {
-    sh('logcat -c', { quiet: true }); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity --ez browseprobe true`, { quiet: true });
+    sh(`am force-stop ${PKG}`); sh('logcat -c', { quiet: true }); sh(`am start -n ${PKG}/com.ipodemu.ui.MainActivity --ez browseprobe true`, { quiet: true });
     let log = ''; for (let i = 0; i < 40 && !/probe (done|failed)/.test(log); i++) { await sleep(2500); log = sh('logcat -d -s FLACieBrowse:* FLACieCar:*', { quiet: true }); }
     for (const l of log.split('\n').filter((x) => /timing|taps while|probe failed/.test(x))) console.log(l.replace(/^.*?FLACieBrowse: /, '  '));
     const slow = Number(log.match(/slowest (\d+) ms/)?.[1] ?? NaN), told = (log.match(/: changed /g) ?? []).length;

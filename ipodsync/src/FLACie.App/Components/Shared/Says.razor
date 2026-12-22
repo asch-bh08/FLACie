@@ -5,7 +5,7 @@
    or not drawn (flacie-said in flacie.js looks). Read aloud once, by the pop-up, which is always there. *@
 @if (Toast.Current is { Quiet: true } t)
 {
-    <span class="says @(Chip ? "badge ls-chip" : "") @(t.Warn ? "warn" : "") @(t.Text.Length > 30 ? "long" : "")" aria-hidden="true" @key="t.Id"><Icon Name="@t.Icon" Size="16" Weight="2.2" /><span>@t.Text</span></span>
+    <span class="says @(Chip ? "badge ls-chip" : "") @(t.Warn ? "warn" : "") @(t.Text.Length > 30 ? "long" : "") @(t.Text.Length > 45 ? "longest" : "")" aria-hidden="true" @key="t.Id"><Icon Name="@t.Icon" Size="16" Weight="2.2" /><span>@t.Text</span></span>
 }
 else { @ChildContent }
 @code {

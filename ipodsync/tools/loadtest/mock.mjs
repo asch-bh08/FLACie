@@ -206,6 +206,7 @@ http.createServer(async (req, res) => {
     return json(res, 200, [{ Id: 'other1', UserId: me.Id, UserName: me.Name, DeviceName: 'Chrome', Client: 'Jellyfin Web', DeviceId: 'dev-chrome', SupportsRemoteControl: true,
       LastActivityDate: new Date().toISOString(), PlayState: { PositionTicks: 80880000000 * (otherPlays === 'song' ? 0.001 : 1), IsPaused: false }, ...(item ? { NowPlayingItem: item } : {}) }]);
   }
+  if (m === 'POST' && p === '/Sessions/other1/Playing') return json(res, 204, null);   // the music sent there (3s5)
   if (p === '/__reset') { resetStats(); return json(res, 200, { ok: true }); }
   if (p === '/__config') { for (const k of Object.keys(cfg)) if (q.has(k)) cfg[k] = Number(q.get(k)); return json(res, 200, cfg); }
   if (p === '/__profile') { Object.assign(cfg, PROFILES[q.get('name')] ?? PROFILES.fast); return json(res, 200, cfg); }

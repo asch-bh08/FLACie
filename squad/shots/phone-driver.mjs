@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const tools = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'ipodsync', 'tools', 'loadtest');
-import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi } from '../../ipodsync/tools/loadtest/adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, dump, has, find, label, tapNode, tapAt, typeText, key, shot, waitUi, burst } from '../../ipodsync/tools/loadtest/adbui.mjs';
 import { seedProfile } from '../../ipodsync/tools/loadtest/signin-android.mjs';
 import { requireMock } from '../../ipodsync/tools/loadtest/require-mock.mjs';
 
@@ -68,6 +68,14 @@ const go = {
   // a short message (3s5), pictured while it is on: the chip after "Add to queue", the bar after a long press on its play button ("Volume at max")
   'says-chip': async () => { await go.playing(); await tap(/^More options$/); await saying(/^Add to queue$/, (n) => tapNode(n)); },
   'says-bar': async () => { await go.songs(); await tap(/^Song \d+$/, 500, 1850); await saying(/^(Pause|Play)$/, hold); },
+  // the messages that come when something is finished (3s5), as a row of pictures: a song saved offline, the music sent to another device
+  'says-done': async () => {
+    await fetch(`${MOCK}/__session?play=idle`); await go.songs(); await tap(/^Song \d+$/, 500, 1850);
+    const more = (dump() || []).find((x) => /^More/.test(x.desc || '') && x.cy > 1100 && x.cy < 1850); if (!more) fail('a song\'s More'); tapNode(more); await sleep(1500);
+    await tap(/^Save offline/, 0, 2300, true); const save = await waitUi((x) => x.some((y) => /^Save 1 song$/.test(label(y))), 12000, 700); if (!save) fail('Save 1 song'); tapNode(save.find((y) => /^Save 1 song$/.test(label(y)))); await burst(path.join(arg('shots', '.'), 'saved'), 12000);
+    await tap(/^Devices$/, 1800); const n = await waitUi((x) => x.some((y) => /^Send to /.test(label(y))), 30000, 1500); if (!n) fail('Send to');
+    tapNode(n.find((y) => /^Send to /.test(label(y)))); await burst(path.join(arg('shots', '.'), 'device'), 8000);
+  },
 };
 if (!go[PAGE]) fail(`page ${PAGE}`);
 await go[PAGE](); await sleep(2000);

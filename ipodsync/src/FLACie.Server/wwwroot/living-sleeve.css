@@ -1552,6 +1552,7 @@ body.np-open .dj-bar { display: none; }
 .ls-chips .badge.ls-chip.says.stays b { flex: none; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, currentColor 16%, transparent); font-weight: 700; }
 .player .bar-text .says { flex: 0 1 100%; font-size: 14px; line-height: 1.2; text-align: left; }
 .player .bar-text:has(.says.long) > b { display: none; }   /* a longer one takes the title's line too, so nothing of it is cut */
+@media (max-width: 600px) { .player .bar-text .says.longest { font-size: 12.5px; } }   /* three lines on a narrow phone, inside the bar */
 .toast[data-quiet] { width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); animation: none; }
 @keyframes says-in { from { opacity: 0; translate: 0 8px; } }
 :root.pref-calm .says { animation: none; }

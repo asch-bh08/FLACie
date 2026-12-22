@@ -91,7 +91,10 @@ public class UpgradeWorkerTests : IDisposable
     {
         var r = Make();
         r.Answer = _ => Filed(r.Mover, GoodHiRes);
+        var news = new List<UserSession.News>(); r.Session.NewsCame += news.Add;
         await r.Worker.RunOnceAsync(default);
+        // the open pages are told, for this song only (3s5)
+        var told = Assert.Single(news); Assert.StartsWith("A lossless copy", told.Text); Assert.Equal(Matching.MatchKey("Song", "Artist"), told.SongKey); Assert.True(told.Text.Length <= 80);
         // the new copy is read before anything is moved, and the old file is the one retired
         var probeNew = r.Mover.Calls.IndexOf("probe " + New);
         var retireOld = r.Mover.Calls.IndexOf("retire " + Old);
@@ -109,7 +112,9 @@ public class UpgradeWorkerTests : IDisposable
         var r = Make();
         // a "lossless" copy that is really an mp3 (the lossless step's file read back)
         r.Answer = _ => Filed(r.Mover, new ProbeFacts("mp3", 44_100, 0, 90_000_000, 201_000));
+        var news = new List<UserSession.News>(); r.Session.NewsCame += news.Add;
         await r.Worker.RunOnceAsync(default);
+        Assert.Empty(news);                                            // nothing came in: nothing is said
         Assert.DoesNotContain("retire " + Old, r.Mover.Calls);
         Assert.Contains("retire " + New, r.Mover.Calls);
         Assert.True(r.Mover.Files.ContainsKey(Old));

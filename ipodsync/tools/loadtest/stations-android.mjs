@@ -6,7 +6,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireMock } from './require-mock.mjs';
-import { requireEmulator, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, mediaSession, shot } from './adbui.mjs';
+import { requireEmulator, sh, sleep, setAdb, has, find, label, tapNode, tapAt, typeText, key, waitUi, dump, mediaSession, shot, burst } from './adbui.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
@@ -87,7 +87,7 @@ async function main() {
   const all = await (await fetch(`${WEBURL}/api/stations`, { headers: TOKEN })).json();
   const name = (tiles[0].desc || label(tiles[0])).split('.')[0], st = all.find((x) => x.name === name);
   // someone is listening already: the phone lands where they are
-  let o = await other(st.id, 'beat'); tapNode(tiles[0]); await sleep(9000); step('3-joined');
+  let o = await other(st.id, 'beat'); tapNode(tiles[0]); await burst(path.join(SHOTS, 'says-on'), 9000); step('3-joined');
   o = await other(st.id, 'beat', { turn: o.turn, shown: 0 }); let h = hear();
   check('the phone plays the station’s song', h.title === o.song.title && h.playing, `${h.title} / ${o.song.title}`);
   // the player's own place right now: the session says it as it was at its last change, so the phone's clock is added on

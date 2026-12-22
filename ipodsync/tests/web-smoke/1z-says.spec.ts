@@ -8,7 +8,7 @@ async function open(page: Page, w: number, h: number) {
 }
 // the message in its place with the pop-up hidden, measured at that moment: it is gone in 2.5 s, which a busy PC can need between two checks
 const said = async (page: Page, spot: string, inside: string) => (await page.waitForFunction(([spot, inside]) => {
-  const e = document.querySelector(spot), pop = document.querySelector('.toast'); if (!e || pop?.getAttribute('data-quiet') !== '') return null;
+  const e = document.querySelector(spot), pop = document.querySelector('.toast'); if (!e || pop?.getAttribute('data-quiet') !== '') return null; e.getAnimations().forEach((x) => x.finish());
   const t = e.lastElementChild!, r = e.getBoundingClientRect(), b = e.closest(inside)!.getBoundingClientRect();
   return { text: e.textContent ?? '', cut: t.scrollWidth - t.clientWidth, over: t.getBoundingClientRect().right - r.right, top: r.top - b.top, bottom: b.bottom - r.bottom, caps: getComputedStyle(e).textTransform };
 }, [spot, inside] as const, { timeout: 15_000 })).jsonValue().then((x) => x!);
@@ -25,6 +25,15 @@ for (const [w, h] of [[360, 780], [1440, 900]] as const)
     const line = page.locator('.player .bar-text .says'), fits = await said(page, '.player .bar-text .says', '.player');
     expect(fits.text).toContain('liked songs'); expect(fits.cut).toBeLessThanOrEqual(1); expect(fits.top).toBeGreaterThanOrEqual(0); expect(fits.bottom).toBeGreaterThanOrEqual(0);
     await page.screenshot({ path: `test-results/shots/says-bar-${w}.png` });
+    // the longest one it may say (80 letters: Toast.Quiet) fits there too: put in the message's place while it is on
+    await expect(line).toHaveCount(0, { timeout: 5_000 }); await heart(page).click();
+    const longest = await (await page.waitForFunction(() => {
+      const e = document.querySelector('.player .bar-text .says'); if (!e) return null; e.getAnimations().forEach((x) => x.finish());   // at rest, not on its way in
+     
+      const t = e.lastElementChild as HTMLElement, was = t.textContent; t.textContent = 'Added “A song with a name that is as long as they come, live” to liked songs now'; e.classList.add('long', 'longest');
+      const b = e.closest('.player')!.getBoundingClientRect(), r = e.getBoundingClientRect(), out = { cutX: t.scrollWidth - t.clientWidth, cutY: t.scrollHeight - t.clientHeight, top: r.top - b.top, bottom: b.bottom - r.bottom }; t.textContent = was; return out;
+    }, undefined, { timeout: 15_000 })).jsonValue();
+    expect(longest!.cutX).toBeLessThanOrEqual(1); expect(longest!.cutY).toBeLessThanOrEqual(2); expect(longest!.top).toBeGreaterThanOrEqual(0); expect(longest!.bottom).toBeGreaterThanOrEqual(0);
     await expect(line).toHaveCount(0, { timeout: 5_000 }); await expect(page.locator('.player .bar-text small').first()).toBeVisible();
     await page.getByRole('button', { name: 'Open Now Playing' }).click(); await expect(page.locator('.ls-chips .ls-chip').first()).toBeVisible(); await page.waitForTimeout(900);
     await page.locator('.np button[aria-label$="liked songs"]:visible').first().click();

@@ -47,6 +47,7 @@ test('phone: the row of quiet actions is Lyrics, Info, More (shuffle and repeat 
   const footInfo = page.locator('.ls-side .ls-actions').getByRole('button', { name: 'Info', exact: true });
   await expect(footInfo).toHaveClass(/\bon\b/);
   await footInfo.click();
+  await expect(page.locator('.ls-side .ls-actions')).toHaveCount(0);   // the page has gone, and its own row of buttons with it
   await page.locator('.ls-actions').getByRole('button', { name: 'Lyrics', exact: true }).click();
   const ctl = page.locator('.ls-side-ctl');
   await expect(ctl).toBeVisible();
@@ -65,7 +66,8 @@ test('unfolded (690x829): the cover takes the room', async ({ page }) => {
   const frame = (await page.locator('.ls-frame').boundingBox())!;
   expect(frame.width).toBeGreaterThan(330);
   // owner, 28 Nov: bigger than it was (345)
-  expect((await page.locator('.ls-cover').boundingBox())!.width).toBeGreaterThanOrEqual(365);
+  // (365 until 22 Dec: the artist has a line to itself since, with the quality under it, 3t2)
+  expect((await page.locator('.ls-cover').boundingBox())!.width).toBeGreaterThanOrEqual(358);
 });
 
 test('a tablet upright (768x1024) is laid out as a tall phone: the cover takes the width, oO0Oo under it', async ({ page }) => {

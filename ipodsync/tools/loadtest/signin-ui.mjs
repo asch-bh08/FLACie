@@ -26,7 +26,9 @@ export async function signIn(server) {
     typeText(server); await sleep(900);
     ui = dump() ?? ui;
     if (field(ui)?.text === server) break;
-    if (i >= 5) throw new Error(`the address could not be typed: "${field(ui)?.text}"`);
+    // the emulator's own keyboard can freeze as it starts for the first time on a slow machine (22 Dec): its box is answered with Wait
+    if (has(ui, "Gboard isn't responding")) { console.log('the keyboard froze: waiting for it'); tapNode(find(ui, 'Wait')); await sleep(10000); ui = await waitUi((n) => field(n), 20000, 1000) ?? ui; }
+    if (i >= 8) throw new Error(`the address could not be typed: "${field(ui)?.text}"`);
     console.log(`typed "${field(ui)?.text}", again`);
   }
   if (/mInputShown=true/.test(sh('dumpsys input_method', { quiet: true }))) { key('KEYCODE_BACK'); await sleep(800); }

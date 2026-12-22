@@ -39,7 +39,6 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 - [ ] **3u0** (owner, 21 Dec ~21:07): So: The audio test page is poor; improve it.
 - [ ] **3t9** (owner, 21 Dec ~21:06): So: Retro mode has been forgotten: bring it up to today's FLACie standards.
 - [ ] **3t6** (owner, 21 Dec ~21:06): So: A full sync pass: web, Android and (later) iPhone look and behave the same, each tuned for its platform.
-- [ ] **3t5** (owner, 21 Dec ~21:06): So: Search: pressing search/enter hides the keyboard so results show; the top result stays visible even with the keyboard up.
 - [ ] **3t3** (owner, 21 Dec ~21:06): So: Buttons and text shown inconsistently (part of the consistency pass 3s1).
 - [ ] **3t1** (owner, 21 Dec ~21:06): So: The lyrics view and the line highlight feel cheap, as do the moving visualizers, on phone and web.
 - [ ] **3t0** (owner, 21 Dec ~21:02): So: The feature sweep covers EVERY part of the app, including ones nobody listed: e.g. the Listen/'What's this song?' screen glow (doesn't match the app), the Import music page (maybe missing on mobile), searching with Spotify links.

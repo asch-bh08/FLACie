@@ -72,11 +72,12 @@ if (-not $tools) {
   foreach ($d in $drives) { Say "$d has $(Get-FreeGb $d) GB free" }
   for (; $slots -ge 1 -and -not $tools; $slots--) {
     $need = $base + 10 * $slots   # an emulator's disk grows to about 10 GB
-    if ((Get-FreeGb 'C:') -ge $need + 20) { $tools = 'C:\FLACie-tools' }
+    if ((Get-FreeGb 'C:') -ge $need + 10) {   # the code and what is built from it
+      $tools = 'C:\FLACie-tools' }
     else { $best = $drives | Where-Object { $_ -ne 'C:' } | Sort-Object { Get-FreeGb $_ } -Descending | Select-Object -First 1; if ($best -and (Get-FreeGb $best) -ge $need + 5) { $tools = "$best\FLACie-tools" } }
     if ($tools) { break }
   }
-  if (-not $tools) { Stop-Setup "FLACie needs about $($base + 10) GB on one drive, with some to spare. The most free now: $(($drives | ForEach-Object { "$_ $(Get-FreeGb $_) GB" }) -join ', ')." }
+  if (-not $tools) { Stop-Setup "FLACie needs about $($base + 20) GB free on C:, or $($base + 15) GB on another drive inside this PC. Free now: $(($drives | ForEach-Object { "$_ $(Get-FreeGb $_) GB" }) -join ', ')." }
   if ((Test-Path $tools) -and -not (Test-Path "$tools\.flacie-setup")) { $tools = "$tools-squad" }
 } else { $slots = [int]$state.phoneSlots }
 New-Item -ItemType Directory -Force $tools, "$tools\dl" | Out-Null; Write-Text "$tools\.flacie-setup" 'made by squad/setup/setup-pc.ps1'

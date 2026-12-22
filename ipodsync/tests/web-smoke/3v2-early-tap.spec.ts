@@ -24,7 +24,8 @@ test('a link tapped before the page is live opens its page, and it stays', async
   await page.waitForTimeout(4000);   // (the page before it came back within a second or two)
   expect(new URL(page.url()).pathname).toContain('/album/');
   await expect(page.locator('.tracks .track')).toHaveCount(8);
-  // and links go on working without a new load of the page
+  // and links go on working without a new load of the page, once it is live (on a busy PC that took longer than the four seconds)
+  await expect(page.locator('html[data-live]')).toBeAttached({ timeout: 20_000 });
   await page.evaluate(() => { (window as any).stayed = true; });
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Library' }).click();
   await expect(page).toHaveURL(/\/library$/);

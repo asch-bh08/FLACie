@@ -4043,7 +4043,7 @@ addEventListener("input", (e) => {
     early = { name: name(b), at: same(name(b)).indexOf(b), when: performance.now(), page: location.href };
   }, true);
   window.flacie.live = () => {
-    if (live) return; live = true;
+    if (live) return; live = true; document.documentElement.dataset.live = "";   // (the tests wait for this instead of some seconds)
     const p = early, until = performance.now() + 3000; early = null;
     if (!p || performance.now() - p.when > 15000) return;
     // (the page's own part can come a moment after the frame round it)

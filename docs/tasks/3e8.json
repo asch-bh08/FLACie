@@ -3,7 +3,7 @@
   {
    "name": "Now Playing's bars round the cover move smoothly, not a bar at a time",
    "web": "3e4-smooth: the frame of bars redraws every frame while a song plays",
-   "phone": "the bar being played fills in twelve steps from the song's own clock; LivingSleeveTest; frames counted on the emulator"
+   "phone": "the bar being played fills in twelve steps from the song's own clock (LivingSleeveTest); what it costs is being measured again: the first measure never had Now Playing open"
   },
   {
    "name": "Every pop-up grows out of the button pressed, the sound and DJ ones too",

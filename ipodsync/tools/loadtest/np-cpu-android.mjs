@@ -55,7 +55,12 @@ for (let r = 0; r < ROUNDS; r++) for (const apk of APKS) {
   if (!first) { console.log(`${name}: no song in the list, on screen: ${(dump() ?? []).map(label).filter(Boolean).slice(0, 30).join(' | ')}`); process.exit(1); }
   tapAt(500, first.cy); await sleep(8000);
   say('list, playing', await measure(SECS / 2));
-  const mini = (dump() ?? []).filter((q) => /^Song \d+$/.test(label(q)) && q.cy > 1850 && q.cy < 2150)[0]; tapAt(400, mini.cy); await sleep(8000);
+  // the bar by its own name, and nothing is measured unless Now Playing is really there: a tap by place landed on a half hidden row of the list above
+  // the bar, so on 22 Dec the list was measured four times under Now Playing's name
+  const isOpen = () => !!find(dump() ?? [], /^Seek/);
+  for (let i = 0; i < 4 && !isOpen(); i++) { const bar = find(dump() ?? [], /\. Open Now Playing/); if (bar) tapNode(bar); await sleep(4000); }
+  if (!isOpen()) { shot(path.join(SHOTS, `notopen-${name}-${r + 1}.png`)); console.log(`FAIL ${name}: Now Playing did not open, nothing measured`); process.exit(1); }
+  await sleep(4000);
   say('Now Playing', await measure(SECS)); shot(path.join(SHOTS, `np-${name}-${r + 1}.png`));
   // Next, twenty times: what every new song costs
   sh('logcat -c', { quiet: true }); await fetch(`http://127.0.0.1:${PORT}/__reset`);
@@ -67,7 +72,8 @@ for (let r = 0; r < ROUNDS; r++) for (const apk of APKS) {
     console.log(`${name} round ${r + 1} the song after 20 skips plays: ${ready === null ? 'NOT within 90 s' : ready + ' ms'} (state ${mediaSession().state}, streams ${q.streamsOpened} opened, ${q.streamsAborted} aborted)`);
     if (ready === null || ready > 5000) { fs.writeFileSync(path.join(SHOTS, `skips-${name}-${r + 1}.txt`), sh('logcat -d -v time', { quiet: true }).split('\n').filter((l) => /flacie|FLACie|Exo|MediaCodec|AudioTrack|ActivityManager/i.test(l)).slice(-900).join('\n')); shot(path.join(SHOTS, `skips-${name}-${r + 1}.png`)); } }
   say('after 20 skips', await measure(SECS)); key('KEYCODE_MEDIA_PAUSE'); await sleep(3000);
-  say('paused', await measure(SECS / 2)); console.log(`  playing at the end: ${mediaSession().description}`);
+  if (mediaSession().state !== 2 || !isOpen()) { console.log(`FAIL ${name}: not paused on Now Playing (state ${mediaSession().state})`); process.exit(1); }
+  say('paused', await measure(SECS)); console.log(`  playing at the end: ${mediaSession().description}`);
 }
 console.log('\nmean over the rounds, % of a core (frames/s)');
 console.log('ready after 20 skips, ms: ' + Object.keys(all).map((n) => `${n}: ${(all[n].ready ?? []).join(', ')}`).join('   '));

@@ -13,6 +13,8 @@ async function lab(page: Page) {
 async function play(page: Page, name: string) {
   await song(page, name).locator('.track-main').click();
   await expect(page.locator('.player .bar-song')).toContainText(name);
+  // it sounds: the bar names the song while its sound is still being fetched, and only a song that started counts as played (a page left in between: no play)
+  await expect(page.locator('.player .time-restart')).toHaveText(/0:0[1-9]|0:[1-5]\d/);
 }
 
 test('a private session keeps what plays out of Recently played, on every page, until it is turned off', async ({ page }) => {

@@ -25,6 +25,7 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import { deflateSync } from 'node:zlib';
 import { spawn } from 'node:child_process';
 
 const arg = (name, def) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : (process.env[name.toUpperCase()] ?? def); };
@@ -115,7 +116,14 @@ const newStats = () => ({ total: 0, byKind: {}, inFlight: 0, peakInFlight: 0, pe
 const stats = newStats();
 const imageSeen = new Map();   // url -> times asked
 const perSec = new Map();
+// GET /__cover?v=2: from now on every cover is another picture (green), as when a song got another album's copy; the listing's tags stay (3g4)
+let coverV = 1; const green = (() => { const crc = (b) => { let c = ~0; for (const x of b) { c ^= x; for (let i = 0; i < 8; i++) c = c >>> 1 ^ (c & 1 ? 0xEDB88320 : 0); } return ~c >>> 0; };
+  const part = (t, d) => { const b = Buffer.concat([Buffer.from(t), d]), o = Buffer.alloc(b.length + 8); o.writeUInt32BE(d.length); b.copy(o, 4); o.writeUInt32BE(crc(b), b.length + 4); return o; };
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), part('IHDR', Buffer.from([0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0])), part('IDAT', deflateSync(Buffer.from([0, 20, 200, 60]))), part('IEND', Buffer.alloc(0))]); })();
+// the other device's clock runs: /__session?play=song&at=60 starts it at that second; Stop and Pause do what they say (3k1)
+let otherAt = 80.88, otherSince = 0, otherPaused = false; const otherNow = () => otherAt + (otherSince && !otherPaused ? (Date.now() - otherSince) / 1000 : 0);
 let otherPlays = '';   // what the account's other device plays (/__session)
+const whereThen = () => ({ id: 'w1', at: Date.now() - 20_000, title: songs[4].Name, artist: songs[4].Artists?.[0] ?? '', itemId: songs[4].Id, positionMs: Math.max(0, Math.round((otherNow() - 20) * 1000)), durationMs: songs[4].RunTimeTicks / 1e4, paused: false, context: 'Road trip', queueLength: 6 });
 const sentThere = [];   // what FLACie sent that other device
 const kindOf = (p) => (p === '/Users/Me' ? 'users/me' : /^\/Items\/[^/]+\/Images\//.test(p) ? 'image' : /^\/Audio\//.test(p) ? 'stream' : /^\/Users\/[^/]+\/Items\/[^/]+$/.test(p) ? 'info' : /^\/Users\/[^/]+\/Items$/.test(p) ? 'items' : 'other');
 const resetStats = () => { Object.assign(stats, newStats(), { inFlight: stats.inFlight }); perSec.clear(); imageSeen.clear(); };
@@ -200,13 +208,19 @@ http.createServer(async (req, res) => {
     return json(res, 200, { id });
   }
   // another device of this account: /__session?play=film|song|none ("Chrome" in Jellyfin's own player); /Sessions lists it
-  if (p === '/__session') { if (q.has('play')) otherPlays = q.get('play') || 'none'; return json(res, 200, { play: otherPlays, sent: sentThere }); }
+  if (p === '/__session') { if (q.has('play')) { otherPlays = q.get('play') || 'none'; otherPaused = false; if (q.has('at')) { otherAt = Number(q.get('at')); otherSince = Date.now(); } } return json(res, 200, { play: otherPlays, sent: sentThere, at: otherNow(), paused: otherPaused, song: songs[4].Name }); }
+  if (p === '/__cover') { if (q.has('v')) coverV = Number(q.get('v')); return json(res, 200, { v: coverV }); }
+  const told = m === 'POST' && /^\/Sessions\/other1\/Playing\/(Stop|Pause|PlayPause)$/.exec(p)?.[1];
+  if (told) { sentThere.push(told); otherAt = otherNow(); otherSince = Date.now(); if (told === 'Stop') otherPlays = 'none'; else otherPaused = told === 'Pause' || !otherPaused; return json(res, 204, null); }
+  // Where you were, from a FLACie Web on this port (/__remix?web=): the other device's newest moment, 20 s before where it is now
+  if (remix.on && p === '/api/where' && m === 'GET') return json(res, 200, { devices: [{ deviceId: 'dev-chrome', device: 'Chrome', kind: 'Web', lastSeen: Date.now(), states: [whereThen()] }] });
+  if (remix.on && p === '/api/where/w1') return json(res, 200, { ...whereThen(), queue: songs.slice(2, 8).map((x) => x.Id), index: 2 });
   if (p === '/Sessions' && m === 'GET') {
     if (!otherPlays) return json(res, 200, []);
     const item = otherPlays === 'film' ? { Id: 'film1', Name: 'Endless Voyage', Type: 'Movie', MediaType: 'Video', RunTimeTicks: 89570000000 }
       : otherPlays === 'song' ? { Id: songs[4].Id, Name: songs[4].Name, Type: 'Audio', MediaType: 'Audio', Artists: songs[4].Artists, RunTimeTicks: songs[4].RunTimeTicks } : null;
     return json(res, 200, [{ Id: 'other1', UserId: me.Id, UserName: me.Name, DeviceName: 'Chrome', Client: 'Jellyfin Web', DeviceId: 'dev-chrome', SupportsRemoteControl: true,
-      LastActivityDate: new Date().toISOString(), PlayState: { PositionTicks: 80880000000 * (otherPlays === 'song' ? 0.001 : 1), IsPaused: false }, ...(item ? { NowPlayingItem: item } : {}) }]);
+      LastActivityDate: new Date().toISOString(), PlayState: { PositionTicks: otherPlays === 'song' ? Math.round(otherSince ? otherNow() * 1e7 : 80880000) : 80880000000, IsPaused: otherPaused }, ...(item ? { NowPlayingItem: item } : {}) }]);
   }
   if (m === 'POST' && p === '/Sessions/other1/Playing') { sentThere.push(q.get('PlayCommand')); return json(res, 204, null); }   // the music sent there (3s5)
   if (p === '/__quick') { qcHold = q.get('hold') === '1'; return json(res, 200, { hold: qcHold }); }   // the code is not approved yet (3r2)
@@ -323,14 +337,14 @@ http.createServer(async (req, res) => {
   }
   mm = /^\/Items\/([^/]+)\/Images\/Primary/.exec(p);
   if (mm) {
-    const tag = q.get('tag') || 'tag', etag = `"${mm[1].slice(0, 8)}-${tag}"`;
+    const tag = q.get('tag') || 'tag', etag = `"${mm[1].slice(0, 8)}-${tag}${coverV > 1 ? `-${coverV}` : ''}"`;
     const variant = `${q.get('maxWidth') || q.get('fillWidth') || 'orig'}px-${(q.get('format') || 'default').toLowerCase()}-q${q.get('quality') || '-'}`;
     stats.imageVariants[variant] = (stats.imageVariants[variant] ?? 0) + 1;
     const seen = (imageSeen.get(req.url) ?? 0) + 1; imageSeen.set(req.url, seen);
     if (seen === 1) stats.imageUrls++; else stats.imageRepeats++;
     if (req.headers['if-none-match'] === etag) { stats.notModified++; res.writeHead(304); return res.end(); }
     res.writeHead(200, { 'content-type': 'image/png', etag, 'cache-control': 'public, max-age=31536000' });
-    return res.end(jpeg);
+    return res.end(coverV > 1 ? green : jpeg);
   }
   if (m === 'GET') return json(res, 200, { Items: [], TotalRecordCount: 0 });
   await readBody(req);

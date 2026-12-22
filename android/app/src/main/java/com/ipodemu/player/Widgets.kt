@@ -642,6 +642,10 @@ fun rememberArt(key: String?, thumb: Boolean, full: Boolean = false): Bitmap? {
         if (b == null) android.util.Log.i("FLACieCover", "no bitmap for ${key.take(10)} (thumb=$thumb)")
         b?.let { state.value = it; com.ipodemu.CoverProbe.loaded(token); com.ipodemu.Boot.once("first cover loaded") }
     }
+    // the server sent another picture for this cover: the one on screen follows, the old one stays until the new one is there (3g4)
+    val newer = if (key == null) 0 else art.newPictures[key] ?: 0
+    val drawn = remember(key, thumb, full) { newer }
+    if (key != null && newer != drawn) LaunchedEffect(key, thumb, full, newer) { art.load(key, thumb, full)?.let { state.value = it } }
     return state.value
 }
 

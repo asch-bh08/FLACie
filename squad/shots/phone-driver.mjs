@@ -11,11 +11,11 @@ import { requireMock } from '../../ipodsync/tools/loadtest/require-mock.mjs';
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : d; };
 const PORT = Number(arg('port', 8397)), PAGE = process.env.SQUAD_PHONE_PAGE || 'home', PKG = 'app.flacie', MOCK = `http://127.0.0.1:${PORT}`;
 setAdb(arg('adb', ''));
-const mock = spawn(process.execPath, [path.join(tools, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200', '--streamms', '300', ...(PAGE === 'make-version' ? ['--wavsec', '180'] : [])], { stdio: 'ignore', windowsHide: true });
+const mock = spawn(process.execPath, [path.join(tools, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', '200', '--streamms', '300', ...(PAGE === 'make-version' || PAGE === 'hand-over' ? ['--wavsec', '180'] : [])], { stdio: 'ignore', windowsHide: true });
 process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
 for (let i = 0; i < 100; i++) { try { if ((await fetch(`${MOCK}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
 await fetch(`${MOCK}/__profile?name=fast`);
-if (PAGE === 'make-version') await fetch(`${MOCK}/__remix?web=http://10.0.2.2:${PORT}`);
+if (PAGE === 'make-version' || PAGE === 'hand-over') await fetch(`${MOCK}/__remix?web=http://10.0.2.2:${PORT}`);
 if (PAGE === 'playlist') {
   const items = (await (await fetch(`${MOCK}/Users/u1/Items?IncludeItemTypes=Audio&Recursive=true&Limit=200`, { headers: { 'X-Emby-Token': 'mock-token' } })).json()).Items;
   const tracks = Array.from({ length: 16 }, (_, i) => items[(i * 11) % items.length]).map((x) => ({ p: `http://10.0.2.2:${PORT}/Audio/${x.Id}/stream?static=true`, t: x.Name, a: x.Artists?.[0] ?? x.AlbumArtist }));
@@ -115,6 +115,33 @@ const go = {
       console.log(`the other device got: ${sent.join() || 'nothing'}; the phone ${still ? 'plays on' : 'stopped'}`);
     }
     if (!ok) { shot(path.join(arg('shots', '.'), 'phone.png')); process.exit(1); }
+  },
+  // another device plays (3k1): it shows above the bar, "Play here" goes on from its second and stops it; "Carry on" from Where you were, while it still plays, too, and pauses it
+  'hand-over': async () => {
+    let ok = true; const check = (name, yes, info = '') => { ok = ok && !!yes; console.log(`${yes ? 'PASS' : 'FAIL'} ${name}${info ? `  (${info})` : ''}`); };
+    const until = async (f, ms = 20000) => { for (const t = Date.now(); Date.now() - t < ms; await sleep(300)) if (await f()) return true; return false; };
+    const other = async (q = '') => (await fetch(`${MOCK}/__session${q}`)).json(), pic = (n) => shot(path.join(arg('shots', '.'), `${n}.png`));
+    // where the phone is now, in seconds: the session's last word plus the time since, by the phone's own clock
+    const here = () => { const t = sh('dumpsys media_session; cat /proc/uptime', { quiet: true }), k = /package=app\.flacie[\s\S]{0,2500}/.exec(t)?.[0] ?? '', a = /state=(?:\w+\()?(\d+)[\s\S]{0,40}?position=(\d+)[\s\S]{0,200}?updated=(\d+)/.exec(k), up = Number(/([\d.]+) [\d.]+\s*$/.exec(t)?.[1]);
+      return a && a[1] === '3' ? Number(a[2]) / 1000 + up - Number(a[3]) / 1000 : NaN; };
+    const press = async (re) => { const n = await waitUi((x) => x.some((y) => re.test(label(y))), 30000, 500); if (!n) { pic('phone'); console.log((dump() || []).map(label).filter(Boolean).join(' | ')); fail(String(re)); } tapNode(n.filter((y) => re.test(label(y))).pop()); };
+    const inLine = async (from) => { let off = NaN; const t0 = Date.now(); await until(() => !Number.isNaN(here())); await sleep(2500); off = here() - (from.at + (Date.now() - from.when) / 1000); return { off, took: Date.now() - t0 }; };
+    // 1. it shows above the bar, and Play here
+    await other('?play=song&at=60'); const strip = await waitUi((x) => x.some((y) => /^Listening on Chrome$/.test(label(y))), 60000, 800); check('the other device shows above the bar', !!strip); pic('phone'); pic('strip');
+    await tap(/^Devices$/, 1800); const s1 = { ...(await other()), when: Date.now() }; await press(/^Play here$/); const a = await inLine(s1);
+    check('Play here goes on from its second', Math.abs(a.off) < 2, `${a.off.toFixed(2)} s from where it was`); check('and stops it', (await other()).sent.includes('Stop'), (await other()).sent.join());
+    // 2. Carry on from its moment while it plays: from now, not from the saved second (20 s back), and paused there
+    sh('input keyevent 127'); await sleep(1500); await other('?play=song&at=50'); await sleep(12000);
+    for (let i = 0; i < 6 && !(dump() || []).some((x) => /^Carry on from /.test(label(x)) && x.cy < 2050); i++) sh('input swipe 540 1600 540 900 400'); pic('where');
+    const s2 = { ...(await other()), when: Date.now() }; await press(/^Carry on from /); const b = await inLine(s2);
+    check('Carry on goes on from where it is now', Math.abs(b.off) < 2, `${b.off.toFixed(2)} s`); check('and it is paused there', await until(async () => (await other()).paused, 8000), (await other()).sent.join());
+    console.log(ok ? 'hand-over: all passed' : 'hand-over: FAILED'); process.exit(ok ? 0 : 1);
+  },
+  // one song, one cover (3g4): the row picture is saved, the song gets another copy's, Now Playing is opened for the first time; the bar and the lists must follow
+  'one-cover': async () => {
+    const pic = (n) => shot(path.join(arg('shots', '.'), `${n}.png`)); await go.songs(); await sleep(4000); pic('phone'); pic('before');
+    await fetch(`${MOCK}/__cover?v=2`); await tap(/^Song \d+$/, 500, 1850); await sleep(4000); await tap(/^Song \d+$/, 1930, 2130); await sleep(6000); pic('now-playing');
+    await tap(/^More options$/); await sleep(1500); pic('menu'); key('KEYCODE_BACK'); await sleep(1500); key('KEYCODE_BACK'); await sleep(2500); pic('bar'); console.log('one-cover: pictures taken'); process.exit(0);
   },
   // "Make a version" (3r1): the song playing turns into Slowed at a tap, Keep has it made, and closing the sheet gives the song back
   'make-version': async () => {

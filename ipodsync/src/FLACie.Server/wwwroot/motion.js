@@ -355,7 +355,9 @@
   const POP = ".menu, .account-menu, .devpop, .dd-menu, .dl-menu, .ls-volpill-pop, .dj-pop";
   const LIST = ".upnext, .tracks:not(.virtual), .grid, .row-scroll, .pl-list, .pe-list, .imp-dl-list, .dl-sec";
   let pressed = null, pressedAt = 0, snap = null;
-  const keyOf = el => (el.dataset.key || el.textContent || "").replace(/\s+/g, " ").trim().slice(0, 240);
+  // (a song's row is known by its title and artist, not by all it holds: with its menu open it passed for a new row and faded in again)
+  const rowText = el => { const t = el.querySelector(".track-title"), u = el.querySelector(".track-sub"); return t ? t.textContent + " " + (u ? u.textContent : "") : el.textContent; };
+  const keyOf = el => (el.dataset.key || rowText(el) || "").replace(/\s+/g, " ").trim().slice(0, 240);
   const snapList = list => {
     if (!on()) return;
     const kids = [...list.children].slice(0, 80);
@@ -425,6 +427,8 @@
     const reads = kids.map(k => { const q = old.get(keyOf(k)); return [k, q && q.length ? q.shift() : null, k.getBoundingClientRect()]; });
     for (const [k, was, now] of reads) {
       if (now.bottom < 0 || now.top > innerHeight) continue;
+      // a row that is being moved carries its open menu along: the menu opened in the wrong place and jumped to the right one a third of a second later
+      if (k.querySelector("[role=menu]")) continue;
       if (!was) { k.animate([{ opacity: 0, transform: "scale(.96)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: ease }); continue; }
       const dx = was.left - now.left, dy = was.top - now.top;
       if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;

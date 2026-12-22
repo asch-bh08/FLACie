@@ -59,6 +59,8 @@ for (const [w, h] of [[1920, 1080], [800, 900]] as const) {
     const onTop = await menu.evaluate((m) => { const r = m.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + Math.min(r.height / 2, 120);
       const el = document.elementFromPoint(x, y); return !!el && m.contains(el); });
     expect(onTop).toBeTruthy();
+    // all of it is on the screen, to its last row, once it has opened
+    await expect.poll(() => menu.evaluate((m) => { const r = m.getBoundingClientRect(); return r.width > 200 && r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight + 1 && r.right <= innerWidth + 1; }), { timeout: 5_000 }).toBe(true);
     // Shuffle plays the pick (the menu's sheet can cover the button at this width, so the click goes to it directly)
     await mid.locator('.htri-acts .ocap-act', { hasText: 'Shuffle' }).dispatchEvent('click');
     await expect(page.locator('.np, .player-bar, [data-np-bar]').first()).toBeVisible({ timeout: 15_000 });

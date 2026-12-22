@@ -3717,16 +3717,25 @@ window.flacie.chipHome = ref => { window.flacie.untuck = () => ref.invokeMethodA
     if (!btn) return;
     const b = btn.getBoundingClientRect(), vw = innerWidth, vh = innerHeight, pad = 8;
     m.style.position = "fixed"; m.style.right = "auto"; m.style.bottom = "auto"; m.style.zIndex = "300";
-    const r = m.getBoundingClientRect(), w = r.width, h = Math.min(r.height, vh - 2 * pad);
+    // (its own size, not the size on screen: it is still growing out of the button)
+    const w = m.offsetWidth, h = Math.min(m.offsetHeight, vh - 2 * pad), was = [parseFloat(m.style.left), parseFloat(m.style.top)];
     const below = vh - b.bottom - pad, above = b.top - pad, down = below >= h || below >= above;
     const top = down ? Math.min(b.bottom + 6, vh - pad - h) : Math.max(pad, b.top - 6 - h);
     const left = Math.max(pad, Math.min(b.right - w, vw - pad - w));
     m.style.left = left + "px"; m.style.top = top + "px"; m.style.maxHeight = (vh - 2 * pad) + "px";
     // a moved or animated row makes "fixed" count from the row, not the window: measure where it landed and shift by the difference
-    m.style.transform = "none"; const got = m.getBoundingClientRect(); m.style.transform = "";
+    // (where its corner would be without the growing: that scales it round its origin)
+    const c = getComputedStyle(m), k = c.scale === "none" ? 1 : parseFloat(c.scale), t = new DOMMatrix(c.transform === "none" ? undefined : c.transform), [ox, oy] = c.transformOrigin.split(" ").map(parseFloat);
+    const box = m.getBoundingClientRect(), got = { left: box.left - ox - k * (t.e - ox * t.a), top: box.top - oy - k * (t.f - oy * t.d) };
     if (Math.abs(got.left - left) > 1 || Math.abs(got.top - top) > 1) { m.style.left = (2 * left - got.left) + "px"; m.style.top = (2 * top - got.top) + "px"; }
-    m.style.transformOrigin = (b.left + b.width / 2 - left) + "px " + (down ? "0px" : h + "px");
+    // it grows out of the tap (motion.js): moved while it does, that point stays where it was on the screen
+    const o = m.dataset.grown && was.every(Number.isFinite) && m.style.transformOrigin.split(" ").map(parseFloat);
+    m.style.transformOrigin = o ? `${o[0] + was[0] - parseFloat(m.style.left)}px ${o[1] + was[1] - parseFloat(m.style.top)}px` : (b.left + b.width / 2 - left) + "px " + (down ? "0px" : h + "px");
+    if (!sized.has(m)) { sized.add(m); grew.observe(m); }
   };
+  // some of its rows come a moment after it opens: placed again when it gets longer, or its last rows were under the screen's edge
+  const sized = new WeakSet(), size = new WeakMap();
+  const grew = new ResizeObserver(es => { for (const { target: m } of es) { if (!m.isConnected) { grew.unobserve(m); continue; } const k = m.offsetWidth + "x" + m.offsetHeight, old = size.get(m); size.set(m, k); if (old !== k) place(m); } });
   const seen = (root) => { if (!(root instanceof Element)) return; if (root.matches(".menu.nps")) place(root); root.querySelectorAll?.(".menu.nps").forEach(place); };
   try { new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) seen(n); }).observe(document.documentElement, { childList: true, subtree: true }); } catch { }
   addEventListener("resize", () => document.querySelectorAll(".menu.nps").forEach(place));

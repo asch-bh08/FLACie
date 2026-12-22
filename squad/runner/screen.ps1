@@ -13,7 +13,9 @@ while (Get-Process -Id $parent -ErrorAction SilentlyContinue) {   # the runner g
       $b = [Windows.Forms.SystemInformation]::VirtualScreen; $img = New-Object Drawing.Bitmap $b.Width, $b.Height
       $g = [Drawing.Graphics]::FromImage($img); $g.CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size); $g.Dispose()
     } elseif (Get-Process qemu-system-x86_64* -ErrorAction SilentlyContinue) {
-      $i = New-Object Diagnostics.ProcessStartInfo $Adb, '-e exec-out screencap -p'; $i.RedirectStandardOutput = $true; $i.UseShellExecute = $false; $i.CreateNoWindow = $true
+      # several emulators on (3z3): the first one that is up ("-e" only works with one)
+      $e = @(& $Adb devices) -match '^emulator-\d+\s+device' -replace '\s.*' | Select-Object -First 1; if (-not $e) { throw 'none is up' }
+      $i = New-Object Diagnostics.ProcessStartInfo $Adb, "-s $e exec-out screencap -p"; $i.RedirectStandardOutput = $true; $i.UseShellExecute = $false; $i.CreateNoWindow = $true
       $p = [Diagnostics.Process]::Start($i); $m = New-Object IO.MemoryStream; $p.StandardOutput.BaseStream.CopyTo($m); $p.WaitForExit()
       if ($m.Length -gt 1000) { $img = [Drawing.Image]::FromStream($m) }
     }

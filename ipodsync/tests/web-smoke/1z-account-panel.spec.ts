@@ -29,5 +29,7 @@ for (const [name, w, h, side] of [['PC 1440x900', 1440, 900, 'right'], ['phone 3
     await page.screenshot({ path: `test-results/shots/web-account-${w}.png` });
     await page.mouse.click(side === 'right' ? 40 : w / 2, h - 40);
     await expect(menu).toHaveCount(0);
+    // a shortcut opens its page and the panel goes (4a2)
+    { await page.locator('.avatar-btn').click(); await menu.getByRole('menuitem', { name: 'Radio' }).click(); await page.waitForURL('**/radio'); await expect(page.locator('.account-menu:not(.m-ghost)')).toHaveCount(0); }
   });
 }

@@ -18,7 +18,8 @@ powershell -NoProfile -File run-android-matrix.ps1 -Apk <merged build apk> -Labe
 
 `run-android.ps1 -Apk <path> -Label before|after -Profile fast|slow|flaky|ratelimit [-Window 120] [-Port 8296] [-Items 10000] [-Out file.json]
 [-Scenarios first-sync,scrolling,skip-burst,warm-start,kill-restore]`. A run takes about 8 to 10 minutes. It boots the emulator, so it must hold the
-machine-wide lock (`heavy.ps1`); it refuses to start when an emulator is already online (`-Reuse` drives that one instead).
+machine-wide lock (`heavy.ps1`); it refuses to start when its own emulator is already online (`-Reuse` drives that one instead). On a PC with several phone slots (`pc.json`) `heavy.ps1`
+runs that many at once, each with its own AVD, `ANDROID_SERIAL` and ports; other emulators on the PC are never touched.
 Needs: Android SDK (`%LOCALAPPDATA%\Android\Sdk`: platform-tools, emulator, AVD `flacie_phone`), Node 18+, the APK (any build of `app.flacie`).
 Screenshots go to `C:\wt\android-shots\<label>-<profile>\` (not committed).
 

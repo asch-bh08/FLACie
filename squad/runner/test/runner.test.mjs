@@ -150,3 +150,8 @@ test('a message to a chat at its limit is kept over a restart of the runner and 
   const b = mk(cfg, { now: () => now }), got = []; assert.equal(b.st.state, 'limit'); b.prompt = t => got.push(t); await b.tick(); assert.equal(got.length, 0); now += 2 * 3600e3; await b.tick();
   assert.equal(got.length, 1); assert.match(got[0], /build 4b1[^]*and 4b2/); assert.equal(b.st.later, undefined); await b.tick(); assert.equal(got.filter(t => /4b1/.test(t)).length, 1);
 });
+test('the daily time check is asked for once a day, only where the config says so; a chat far behind is told to merge', () => {
+  const { cfg } = setup(); let now = Date.parse('2026-12-23T08:00:00Z'); assert.equal(mk(cfg, { now: () => now }).timeCheck(), '');
+  cfg.accounts[0].daily = true; const a = mk(cfg, { now: () => now }); assert.match(a.timeCheck(), /save-time\/SKILL\.md/); assert.equal(a.timeCheck(), ''); now += 21 * 36e5; assert.equal(a.timeCheck(), ''); now += 2 * 36e5; assert.match(a.timeCheck(), /due/);
+  assert.equal(a.behind(), ''); a.work = { behind: 3 }; assert.equal(a.behind(), ''); a.work = { behind: 40 }; assert.match(a.behind(), /40 commits behind/);
+});

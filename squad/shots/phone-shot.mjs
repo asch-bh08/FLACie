@@ -37,8 +37,9 @@ await cli(async () => {
     console.log(`using ${path.relative(root, apk)} from ${fs.statSync(apk).mtime.toLocaleString('en-GB')}`);
   }
   if (!fs.existsSync(apk)) throw new Refused('that APK does not exist');
-  const account = (process.env.SQUAD_ACCOUNT || 'me').replace(/[^a-z0-9_-]/gi, '').slice(0, 30) || 'me', dir = path.join(here, '.run', account, 'phone');
+  const account = (process.env.SQUAD_ACCOUNT || 'me').replace(/[^a-z0-9_-]/gi, '').slice(0, 30) || 'me', runs = path.join(here, '.run', account), dir = path.join(runs, `phone-${process.pid}`);   // its own folder: two pictures can be made at once
   for (const f of [apk, dir]) if (!/^[\w:\\.~-]+$/.test(f)) throw new Refused(`the queue can't take this path (spaces or symbols): ${f}`);
+  try { for (const f of fs.readdirSync(runs)) if (/^phone(-\d+)?$/.test(f) && Date.now() - fs.statSync(path.join(runs, f)).mtimeMs > 864e5) fs.rmSync(path.join(runs, f), { recursive: true, force: true }); } catch { }
   fs.mkdirSync(dir, { recursive: true }); fs.mkdirSync(path.dirname(out), { recursive: true });
   const png = path.join(dir, 'phone.png'); fs.rmSync(png, { force: true });
 

@@ -6,6 +6,8 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 **NEW RULE (owner, 18 Dec 20:15, 2h2: "…"):** … [x] done WITH PROOF on its line (test name + live sha / beta tag, checked by Claude on web AND phone). No item may sit as "…": 31 did (…); test those first.
 
 ## Queue (owner's order; ✔ = done, with where)
+- [ ] **4b9** (owner, 22 Dec ~22:54): So: Once a day each account looks at where time and usage went and builds the tool or automation that saves the most
+- [ ] **4b8** (owner, 22 Dec ~22:48): So: Phone emulators when the fast PCs are off: GitHub's machines first, and the home server, NUC and main PC between midnight and 7 when nobody uses them
 - [ ] **4b7** (owner, 22 Dec ~22:42): So: Every account builds and tests on the same version of the code and tools; old builds are cleared by themselves so every machine keeps space free
 - [ ] **4b6** (owner, 22 Dec ~22:42): So: Betas: never a broken one or one worse than the last; a broken piece is fixed properly or queued first to be fixed
 - [ ] **4b5** (owner, 22 Dec ~22:32): So: Workflow: small asks take a fast lane, big jobs start now and run side by side, tests never hold up the next piece, smaller releases more often

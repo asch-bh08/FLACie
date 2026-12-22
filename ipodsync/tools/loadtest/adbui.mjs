@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let ADB = process.env.ADB || path.join(process.env.LOCALAPPDATA || '', 'Android', 'Sdk', 'platform-tools', 'adb.exe');
+let ADB = process.env.ADB || path.join(process.env.ANDROID_HOME || path.join(process.env.LOCALAPPDATA || '', 'Android', 'Sdk'), 'platform-tools', process.platform === 'win32' ? 'adb.exe' : 'adb');
 export const setAdb = (p) => { if (p) ADB = p; };
 
 /** Which device adb would talk to (ANDROID_SERIAL, or the only one attached). Refuses unless it is an emulator (emulator-NNNN): these drivers wipe the app
@@ -21,7 +21,7 @@ export function requireEmulator() {
   try { serial = execFileSync(ADB, ['get-serialno'], { encoding: 'utf8', timeout: 20000, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { }
   if (!/^emulator-\d+$/.test(serial)) {
     console.error(`REFUSING TO RUN: the adb target is "${serial || 'none / ambiguous'}", not an emulator (emulator-NNNN). This tool clears the app's data; never run it on a phone. ` +
-      'Start the emulator and set ANDROID_SERIAL=emulator-5554.');
+      'Start the emulator and set ANDROID_SERIAL to it (emulator-5554 is the first).');
     process.exit(3);
   }
   emuOk = true;

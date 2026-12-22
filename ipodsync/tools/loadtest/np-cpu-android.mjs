@@ -3,10 +3,13 @@
 //   set NPCPU_APKS=a.apk,b.apk (and NPCPU_ROUNDS, NPCPU_SECS), then heavy.ps1 … run-android.ps1 -Apk <first.apk> -Driver np-cpu-android.mjs
 // Run it with nothing else on. Prints a table per build: % of one core in each state, frames a second, the busiest threads.
 import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { adb, requireEmulator, sh, sleep, setAdb, dump, find, label, tapAt, tapNode, key, mediaSession, shot } from './adbui.mjs';
 import { signIn } from './signin-ui.mjs';
+import { requireMock } from './require-mock.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : process.env['NPCPU_' + k.toUpperCase()] ?? d; };
 const here = path.dirname(fileURLToPath(import.meta.url)), PKG = 'app.flacie', PORT = Number(arg('port', 8297)), SECS = Number(arg('secs', 40));
@@ -15,6 +18,13 @@ if (arg('adb')) setAdb(arg('adb')); requireEmulator();
 const mock = spawn(process.execPath, [path.join(here, 'mock.mjs'), '--port', String(PORT), '--host', '127.0.0.1', '--items', String(arg('items', 10000)), '--streamms', '1500'], { stdio: 'ignore', windowsHide: true });
 process.on('exit', () => { try { mock.kill('SIGKILL'); } catch { } });
 for (let i = 0; i < 100; i++) { try { if ((await fetch(`http://127.0.0.1:${PORT}/System/Info/Public`)).ok) break; } catch { } await sleep(200); }
+await requireMock(`http://127.0.0.1:${PORT}`);
+// on GitHub (check.mjs --walk "np-cpu-android.mjs --against b149.110"): the build made there and that released beta
+if (arg('against')) {
+  const old = arg('against'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'np-cpu-')), file = path.join(dir, `${old}.apk`);
+  const r = await fetch(`https://github.com/asch-bh08/FLACie/releases/download/v1.0.0-${old}/FLACie-1.0-${old}.apk`); if (!r.ok) { console.log(`${old} could not be fetched: ${r.status}`); process.exit(1); }
+  fs.writeFileSync(file, Buffer.from(await r.arrayBuffer())); const now = path.join(dir, 'now.apk'); fs.copyFileSync(path.join('/tmp/apk', fs.readdirSync('/tmp/apk').find((f) => f.endsWith('.apk'))), now); APKS.push(now, file);
+}
 
 /** CPU ticks (hundredths of a second) by thread name, and the frames drawn so far. */
 const read = () => {

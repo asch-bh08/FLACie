@@ -52,6 +52,8 @@ for (const [w, h] of [[1440, 900], [390, 844]] as const) {
 test('Home shows Autoplay\'s next songs when nothing is queued', async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
+  // the stand-in's songs end after 3 s, and Autoplay has moved on to its own list by the time Home is looked at: this one goes on
+  await page.addInitScript(() => { const op = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { this.loop = true; return op.call(this); }; });
   await signIn(page);
   await playThenHome(page, async () => {
     const top = page.locator('section[aria-label="Top result"]', { hasText: 'Velvet 1' });

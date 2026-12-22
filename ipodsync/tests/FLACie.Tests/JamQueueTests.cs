@@ -73,4 +73,15 @@ public class JamQueueTests
         jf.Go.SetResult(); await Task.Delay(300);
         Assert.Equal(["song2 of 1"], p.Played);
     }
+
+    [Fact]
+    public async Task Joining_a_jam_that_is_over_says_so()
+    {
+        var c = new Connect(new JellyfinClient(new HttpClient(new Jellyfin()), "dev"), new UserSession("jellyfin", new JellyfinAccount("http://jf.test", "u1", "Dad", "tok"), null) { Id = "u1" }); using var _ = c;
+        var jam = new Jam(c);
+        Assert.True(await jam.JoinAsync(new("gone", "Mum's Jam", [])));
+        var said = (Action<string, JsonNode?>)typeof(Connect).GetField("Message", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(c)!;
+        said("SyncPlayGroupUpdate", new JsonObject { ["Type"] = "GroupDoesNotExist" });
+        Assert.False(jam.InJam); Assert.Contains("over", jam.Status);
+    }
 }

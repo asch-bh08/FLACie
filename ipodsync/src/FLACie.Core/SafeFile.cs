@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 
 namespace FLACie.Core;
 
@@ -20,5 +21,17 @@ public static class SafeFile
             File.Move(tmp, path, overwrite: true);
         }
         catch { try { File.Delete(tmp); } catch (Exception) { } throw; }
+    }
+
+    /// <summary>Reads a list that is about to be changed and written back. Nothing there: null. Damaged: kept aside as .damaged, null. It can't be read just
+    /// now: tried again, then thrown, because "nothing saved" written back would lose the whole list.</summary>
+    public static T? ReadToChange<T>(string path) where T : class
+    {
+        for (var go = 1; ; go++)
+        {
+            try { return File.Exists(path) ? JsonSerializer.Deserialize<T>(File.ReadAllText(path)) : null; }
+            catch (JsonException) { try { File.Copy(path, path + ".damaged", true); } catch (IOException) { } return null; }
+            catch (IOException) when (go < 5) { Thread.Sleep(30 * go); }
+        }
     }
 }

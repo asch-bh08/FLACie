@@ -54,6 +54,7 @@
 </div>
 
 @code {
+    [Inject] Toasts Toast { get; set; } = default!;
     [SupplyParameterFromQuery(Name = "invite")] public bool invite { get; set; }
     IReadOnlyList<Invite> invites = [];
     OnNow.Spot? on;
@@ -77,20 +78,27 @@
     protected override async Task OnInitializedAsync()
     {
         await base.OnInitializedAsync();
-        InviteBook.Shared.Sent += Arrived;
+        InviteBook.Shared.Sent += Arrived; InviteBook.Shared.Handled += Arrived;
         Look();
         // seen here: they stop dropping in as notices
         foreach (var i in invites) InviteBook.Shared.Seen(Session.Id, i.Id);
     }
-    public override void Dispose() { InviteBook.Shared.Sent -= Arrived; base.Dispose(); }
+    public override void Dispose() { InviteBook.Shared.Sent -= Arrived; InviteBook.Shared.Handled -= Arrived; base.Dispose(); }
 
     void PutAway(Invite i) { InviteBook.Shared.Dismiss(Session.Id, i.Id); Look(); }
 
     async Task Join(Invite i)
     {
+        if (i.Kind == "station")
+        {
+            // taken down since: said, not Now Playing with the song from before
+            if (await StationPlayer.For(Player).JoinAsync(Session, i.What)) Player.RequestFullScreen(); else Toast.Show($"{i.Name} isn’t on any more", warn: true);
+        }
+        else if (Live is not { } l) { Toast.Show("Jams need a Jellyfin sign-in", warn: true); return; }
+        // Jellyfin didn't answer: the invite stays, to try again
+        else if (!await l.Jam.JoinAsync(new JamGroup(i.What, i.Name, []))) { Toast.Show(l.Jam.Status ?? "Couldn’t join the Jam. Try again.", warn: true, seconds: 5); return; }
+        else Nav.NavigateTo("/jam");
         InviteBook.Shared.Dismiss(Session.Id, i.Id);
-        if (i.Kind == "station") { await StationPlayer.For(Player).JoinAsync(Session, i.What); Player.RequestFullScreen(); }
-        else if (Live is { } l) { await l.Jam.JoinAsync(new JamGroup(i.What, i.Name, [])); Nav.NavigateTo("/jam"); }
         Look();
     }
 }

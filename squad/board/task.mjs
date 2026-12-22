@@ -15,7 +15,9 @@ export const ALWAYS = [
   'Hard cases: empty, slow, offline, an error, very long names',
   'Fits: the smallest phone, big text, a tablet or fold, a wide window',
   'Not slower than before, opening and scrolling',
+  'As good as the best app at this one thing: name the app, what it does better, and what closed the gap',
   'One step better than asked, inside this task (a new look goes to a pick)',
+  'Fresh eyes: a helper who did not build it used it like the owner would, and what it found is fixed',
 ];
 export const root = () => path.resolve(process.env.SQUAD_WORKTREE || path.join(HERE, '..', '..'));
 const file = (id, at = root()) => path.join(at, 'docs/tasks', `${id}.json`);

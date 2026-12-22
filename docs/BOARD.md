@@ -2,23 +2,20 @@
 
 Made from docs/QUEUE-OPEN.md by board.py (don't edit by hand). Numbers are the working order; [id] is the queue's own id, when the owner said it.
 
-## 0. New, not sorted yet (1)
-
-1. Everything to a far higher bar, not just finished: (1) re-check the app items ticked before the checklist existed, on the phone and the web, and reopen any with a gap: . (2) every task from now on is compared with the best app at that one thing and passes a fresh pair of eyes  [3z0, 22 Dec ~20:16]
-
 ## 1. Nearly done: finish and land (8)
 
-2. Radio easy to find; one status system (ad break etc.)  [3s5, 21 Dec ~21:00]
-3. Lyrics highlight and visualizers feel cheap  [3t1, 21 Dec ~21:06]
-4. Audio test page: improve  [3u0, 21 Dec ~21:07]
-5. Much cleaner sign-in screen  [3r2, 21 Dec ~20:56]
-6. One accent colour: follow the page; Home follows Now Playing; never clash  [3u8, 21 Dec ~21:10]
-7. Theme colour follows the page (cover/station); one motion language, same web and phone  [3u9, 21 Dec ~21:12]
-8. Buttons and text: one way everywhere  [3t3, 21 Dec ~21:06]
-9. IPhone/iPad version: home-screen web app first  [3q8, 21 Dec ~20:48]
+1. Radio easy to find; one status system (ad break etc.)  [3s5, 21 Dec ~21:00]
+2. Lyrics highlight and visualizers feel cheap  [3t1, 21 Dec ~21:06]
+3. Audio test page: improve  [3u0, 21 Dec ~21:07]
+4. Much cleaner sign-in screen  [3r2, 21 Dec ~20:56]
+5. One accent colour: follow the page; Home follows Now Playing; never clash  [3u8, 21 Dec ~21:10]
+6. Theme colour follows the page (cover/station); one motion language, same web and phone  [3u9, 21 Dec ~21:12]
+7. Buttons and text: one way everywhere  [3t3, 21 Dec ~21:06]
+8. IPhone/iPad version: home-screen web app first  [3q8, 21 Dec ~20:48]
 
-## 2. Broken or unreliable (13)
+## 2. Broken or unreliable (14)
 
+9. Everything to a much higher bar; re-check what was ticked off earlier, phone and web  [3z0, 22 Dec ~20:16]
 10. Radio still drops out for you (started)  [2c9, 2g2]
 11. Web radio sound drops out (KISS DANCE) (started)  [1z8, 17 Dec ~15:28]
 12. Live radio wouldn't play; Lyrics tab bug  [1u4, 2d0]

@@ -6,8 +6,9 @@ namespace FLACie.Core;
 public sealed record LyricLine(long TimeMs, string Text);
 
 /// <summary><see cref="Synced"/>: every line has a timestamp (highlight the current line); otherwise plain text.
-/// <see cref="Alts"/>: other timings of the same song on LRCLIB, as shifts from these lines in ms (LyricsTiming), offered beside the lyrics.</summary>
-public sealed record Lyrics(IReadOnlyList<LyricLine> Lines, bool Synced, string Source, IReadOnlyList<long>? Alts = null);
+/// <see cref="Words"/>: for each line the start and end of each of its words in ms (<see cref="LyricsWords"/>), or null where only the line is timed; null
+/// for a song without word times. <see cref="Alts"/>: other timings of the same song on LRCLIB, as shifts from these lines in ms (LyricsTiming), offered beside the lyrics.</summary>
+public sealed record Lyrics(IReadOnlyList<LyricLine> Lines, bool Synced, string Source, IReadOnlyList<long>? Alts = null, IReadOnlyList<IReadOnlyList<long>?>? Words = null);
 
 /// <summary>
 /// Lyrics for any song, first hit wins (same order as the Android app): Jellyfin's own lyrics for a Jellyfin item, then LRCLIB
@@ -239,6 +240,23 @@ public sealed partial class LyricsService(HttpClient http, JellyfinClient jf, st
         if (await Http(LyricsNetease.SearchUrl(t), ct, ask) is not { } b || ParseJson(b) is not { } found || LyricsNetease.Pick(found, t) is not { } id) return null;
         if (await Http(LyricsNetease.LyricUrl(id), ct, ask) is not { } lb || ParseJson(lb) is not { } lj || LyricsNetease.Lrc(lj) is not { } lrc) return null;
         return Parse(lrc, "NetEase") is { Synced: true } l ? l : null;
+    }
+
+    /// <summary>When each word of the song is sung, from NetEase, for recordings within 2 s of its length: empty when it has none, null when it could not be asked.
+    /// Not to be shown as they are: <see cref="LyricsWords.Check"/> first.</summary>
+    public async Task<List<LyricsWords.SungLine>?> WordTimesAsync(Track t, CancellationToken ct = default)
+    {
+        if (t.Title.Trim().Length == 0 || t.Artist.Trim().Length == 0 || t.DurationMs <= 0) return [];
+        var ask = new Ask();
+        if (await Http(LyricsNetease.SearchUrl(t), ct, ask) is not { } b || ParseJson(b) is not { } found) return ask.Unanswered ? null : [];
+        if (!LyricsNetease.Answered(found)) return null;
+        foreach (var id in LyricsNetease.Picks(found, t, 2).Take(6))
+        {
+            if (await Http(LyricsNetease.WordsUrl(id), ct, ask) is not { } a || ParseJson(a) is not { } o) continue;
+            if (!LyricsNetease.Answered(o)) return null;
+            if (LyricsNetease.Yrc(o) is { } yrc && LyricsWords.ParseYrc(yrc) is { Count: >= 6 } lines) return lines;
+        }
+        return ask.Unanswered ? null : [];
     }
 
     static bool Has(JsonObject o, string k) => o[k] is JsonValue v && v.TryGetValue<string>(out var s) && s.Length > 0;

@@ -428,19 +428,29 @@ window.flacie = (() => {
   };
   const lyricTick = () => {
     if (lyr) {
-      const ms = audio.currentTime * 1000 + 150; // a hair early: the eye needs the line before it is sung
-      let lo = 0, hi = lyr.times.length - 1, c = -1;
-      while (lo <= hi) { const m = (lo + hi) >> 1; if (lyr.times[m] <= ms) { c = m; lo = m + 1; } else hi = m - 1; }
+      const ms = audio.currentTime * 1000;
+      let lo = 0, hi = lyr.on.length - 1, c = -1;
+      while (lo <= hi) { const m = (lo + hi) >> 1; if (lyr.on[m] <= ms) { c = m; lo = m + 1; } else hi = m - 1; }
       if (c !== lyr.cur) {
         const items = document.querySelectorAll("#lyrics li");
         if (items.length === lyr.times.length) {
           items.forEach((li, i) => { li.classList.toggle("cur", i === c); li.classList.toggle("past", i < c); });
+          for (const w of lyr.lit || []) w.style.removeProperty("background-position-x");   // (a line sung is full, one to come empty: lyrics-words.css)
+          lyr.lit = lyr.words && lyr.words[c] ? [...items[c].querySelectorAll(".lw")] : null; lyr.fill = [];
           lyr.cur = c;
           const el = items[c];
           // the first line after the lyrics open (Info -> Lyrics, a new song) jumps straight to the current line: gliding down from the top took seconds (owner, 5 Nov)
           if (el) centreLyric(el, lyr.placed ? "smooth" : "instant");
           lyr.placed = true;
         }
+      }
+      // word by word: each word of the line fills with light over exactly the time it is sung; only the words that moved are touched
+      if (lyr.lit && lyr.cur === c) {
+        const at = lyr.words[c];
+        lyr.lit.forEach((w, i) => {
+          const k = ms >= at[2 * i + 1] ? 1 : ms <= at[2 * i] ? 0 : (ms - at[2 * i]) / (at[2 * i + 1] - at[2 * i]);
+          if (k !== lyr.fill[i]) { lyr.fill[i] = k; w.style.backgroundPositionX = ((1 - k) * 100).toFixed(1) + "%"; }
+        });
       }
     }
     // every frame while synced lyrics play; otherwise four times a second is plenty (a loop on every frame keeps the browser drawing frames on every page)
@@ -1522,7 +1532,18 @@ window.flacie = (() => {
       if (audio.error && audio.src) { jfTries = 0; audio.src = audio.src; } audio.paused ? audio.play().catch(() => {}) : audio.pause();
     },
     play() { if (pendingSet(true)) return; if (audio.error && audio.src) { jfTries = 0; audio.src = audio.src; } audio.play().catch(() => send("OnState", false)); },
-    setLyrics(times) { lyr = { times, cur: -2 }; },
+    // [words]: for each line [start, end, start, end ...] of its words in ms, or null; none at all for a song timed by the line
+    setLyrics(times, words) {
+      // when a line's turn comes. A line is lit a hair early: the eye needs it before it is sung. Timed by the word, the page glides up in the
+      // quiet before the line (at most 450 ms of it), never while the one above is still being sung
+      const on = times.map((t, i) => {
+        if (!words || !words[i]) return t - 150;
+        const sung = i > 0 ? (words[i - 1] ? words[i - 1].at(-1) : times[i - 1]) : 0;
+        return Math.max(t - 450, Math.min(t, sung));
+      });
+      for (let i = 1; i < on.length; i++) on[i] = Math.max(on[i], on[i - 1]);
+      lyr = { times, words, on, cur: -2 };
+    },
     clearLyrics() { lyr = null; },
     // keeps the line being sung in the middle of the lyrics panel, scrolling only that panel (never the page behind it)
     scrollLyric() {

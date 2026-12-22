@@ -20,7 +20,7 @@ public static class MauiProgram
         var jf = new JellyfinClient(http, DeviceId(data), "FLACie Android");
         builder.Services.AddSingleton(jf);
         builder.Services.AddSingleton(new WebCatalog(new HttpClient { Timeout = TimeSpan.FromSeconds(15) }));
-        builder.Services.AddSingleton(new LyricsService(new HttpClient { Timeout = TimeSpan.FromSeconds(15) }, jf, Path.Combine(data, "lyrics")));
+        builder.Services.AddSingleton(new LyricsService(new HttpClient(new SocketsHttpHandler { UseCookies = false }) { Timeout = TimeSpan.FromSeconds(15) }   /* (NetEase answers its own cookie with other songs) */, jf, Path.Combine(data, "lyrics")));
         builder.Services.AddSingleton(new MbOverlay(Path.Combine(data, "mb-overlay.json")));
         builder.Services.AddSingleton(new PlayTracker((_, _) => { }, null, () => false));
 

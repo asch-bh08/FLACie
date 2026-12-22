@@ -215,10 +215,10 @@ private fun NowView(t: Track, nav: PlayerNav, snap: PlayerSnap) {
 private fun Head(kind: String, title: String, sub: String) {
     val sc = LocalScheme.current
     Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 0.dp, bottom = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        MonoLabel(kind, color = sc.accent, maxLines = 2)
         // whole names, wrapped, never cut (owner: no "...")
         SerifTitle(title, size = 24f, maxLines = 3, align = TextAlign.Center, italicWords = 0)
-        if (sub.isNotBlank()) KitTxt(sub, KitStyle.SMALL, ipod = 12f, color = sc.onBgDim, maxLines = 2, align = TextAlign.Center)
+        // what it is, after the name: no small words above the big ones (3r4)
+        KitTxt(listOf(kind, sub).filter { it.isNotBlank() }.joinToString(" · "), KitStyle.SMALL, ipod = 14f, color = sc.onBgDim, maxLines = 2, align = TextAlign.Center)
     }
 }
 

@@ -497,9 +497,8 @@ else
         @{ var inPlayer = Player.Current is not null; }
         <div class="htri-sel-head">
             <div class="htri-sel-text">
-                <span class="htri-kind">@(Player.Playing ? "Playing now" : inPlayer ? "Paused" : "Played last")</span>
                 <h2 class="htri-title">@Lib.DisplayTitle(Shown(t))</h2>
-                <small>@NowLine(t)</small>
+                <small><span class="htri-kind">@(Player.Playing ? "Playing now" : inPlayer ? "Paused" : "Played last")</span> · @NowLine(t)</small>
                 <div class="htri-acts">
                     <button type="button" class="ocap-act primary" @onclick="() => CarryOn(t)"><Icon Name="@(Player.Playing ? "pause" : "play")" Size="18" /><span>@(Player.Playing ? "Pause" : "Play")</span></button>
                     @if (inPlayer) { <button type="button" class="ocap-act" data-np @onclick="OpenPlayer"><Icon Name="expand" Size="18" /><span>Open player</span></button> }
@@ -550,9 +549,8 @@ else
         @{ var songs = SongsOf(m); }
         <div class="htri-sel-head">
             <div class="htri-sel-text">
-                <span class="htri-kind">@m.Kind</span>
                 <h2 class="htri-title">@m.Title</h2>
-                @if (m.Sub.Length > 0) { <small>@m.Sub</small> }
+                <small><span class="htri-kind">@m.Kind</span>@(m.Sub.Length > 0 ? " · " + m.Sub : "")</small>
                 <div class="htri-acts">
                     <button type="button" class="ocap-act primary" data-np data-warm="@m.Warm" @onclick="m.Play"><Icon Name="play" Size="18" /><span>Play</span></button>
                     <button type="button" class="ocap-act" data-np @onclick="m.Shuffle"><Icon Name="shuffle" Size="18" /><span>Shuffle</span></button>

@@ -1191,7 +1191,7 @@ body.np-open .top-chip, body:has(.np) .top-chip { opacity: 0; pointer-events: no
 @keyframes htri-in { from { opacity: 0; transform: translateY(14px) scale(.98); } to { opacity: 1; transform: none; } }
 :root.pref-calm .htri-sel { animation: none; }
 .htri-sel-text { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; text-align: center; }
-.htri-kind { font: 700 11px/1.2 var(--k-mono, ui-monospace, monospace); letter-spacing: .12em; text-transform: uppercase; color: var(--accent-text, var(--accent)); }
+.htri-kind { color: var(--accent-text, var(--accent)); }   /* after the name, in the same line: no small words above big ones */
 .htri-title { margin: 0; max-width: 100%; font: 400 clamp(28px, 2.1vw, 34px)/1.08 var(--serif, serif); overflow-wrap: anywhere; }
 .htri-sel-text small { font-size: 14px; color: var(--dim); overflow-wrap: anywhere; }
 .htri-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }

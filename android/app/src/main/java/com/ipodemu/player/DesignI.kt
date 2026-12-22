@@ -118,12 +118,13 @@ fun MonoLabel(text: String, modifier: Modifier = Modifier, size: Float = 11f, co
 
 /** The line of facts under a page's title, the page's kind as its icon first (3n5: no small words over a title), as the web's .kind-mark. */
 @Composable
-fun KindFacts(kind: String, facts: String, modifier: Modifier = Modifier, size: Float = 11f, upper: Boolean = true, maxLines: Int = 2) {
+fun KindFacts(kind: String, facts: String, modifier: Modifier = Modifier, size: Float = 11f, upper: Boolean = true, maxLines: Int = 2, mono: Boolean = true) {
     val words = PageKind.facts(kind, facts)
     if (kind.isEmpty() && words.isEmpty()) return
     Row(modifier, verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         if (kind.isNotEmpty()) GlyphIcon(PageKind.glyph(kind), Modifier.padding(top = 1.dp).size((size + 4).dp).semantics { contentDescription = kind.substringBefore(" · ") }, LocalScheme.current.accent)
-        if (words.isNotEmpty()) MonoLabel(words, size = size, upper = upper, maxLines = maxLines)
+        if (words.isNotEmpty()) { if (mono) MonoLabel(words, size = size, upper = upper, maxLines = maxLines)
+            else KitTxt(words, KitStyle.SMALL, ipod = size, color = LocalScheme.current.onBgDim, maxLines = maxLines) }
     }
 }
 

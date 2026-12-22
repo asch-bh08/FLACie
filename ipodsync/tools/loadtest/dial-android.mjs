@@ -45,7 +45,7 @@ const state = (v) => { const mid = midOf(v); const ring = mid ? ringOf(v, mid) :
 const swipe = (x1, y1, x2, y2, ms) => sh(`input swipe ${Math.round(x1)} ${Math.round(y1)} ${Math.round(x2)} ${Math.round(y2)} ${ms}`);
 
 let h = null, st = null;
-for (let attempt = 0; attempt < 3 && !st?.mid; attempt++) {
+for (let attempt = 0; attempt < 3 && !(st?.mid && h.some((x) => label(x) === 'Quick picks')); attempt++) {
   if (attempt > 0) { sh(`am force-stop ${PKG}`); await sleep(1000); launch(); await sleep(9000); }   // Quick picks are worked out as the app starts
   tapNav('Home'); await sleep(2500);
   await dismissGuide();
@@ -56,7 +56,8 @@ shot(S('1-home'));
 check('the half circle is on Home', !!st.mid, (h || []).filter((x) => x.desc).map((x) => x.desc).slice(0, 8).join(' | '));
 if (!st.mid) done();
 const tabs = () => h.filter((x) => /^(Playlists|Quick picks)$/.test(label(x)) && x.cy < st.mid.cy);
-const both = tabs().length === 2;
+const both = ['Playlists', 'Quick picks'].every((w) => tabs().some((x) => label(x) === w));
+check('both sets are there', both);
 check('five covers out, all inside the screen', st.ring.length === 5 && st.ring.every((x) => x.cx - x.w / 2 >= 0 && x.cx + x.w / 2 <= 1080), `${st.ring.length}`);
 check('no greeting', !h.some((x) => /^Good (morning|afternoon|evening)/.test(label(x))));
 

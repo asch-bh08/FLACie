@@ -55,7 +55,7 @@ const go = {
   home: async () => { }, library,
   songs: async () => { await library(); await tap(/^Songs$/, 300, 2050, true); }, albums: async () => { await library(); await tap(/^Albums$/, 300, 2050, true); }, artists: async () => { await library(); await tap(/^Artists$/, 300, 2050, true); },
   album: async () => { await go.albums(); await tap(/Album \d+/, 600); }, artist: async () => { await go.artists(); await tap(/Artist \d+/, 600); },
-  playlist: async () => { await library(); await tap(/^Playlists\b/, 250, 2050); await tap(/Late night drive/, 300); },
+  playlist: async () => { await library(); await tap(/^Late night drive/, 300); },
   liked: async () => { await library(); await tap(/^(Liked songs|Favou?rites)$/, 300, 2050, true); },
   search: () => tap(/^Search$/, 1800), settings: () => tap(/^Settings$/, 1800),
   playing: async () => { await go.songs(); await tap(/^Song \d+$/, 500, 1850); await tap(/^Song \d+$/, 1930, 2130); },

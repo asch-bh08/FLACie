@@ -8,8 +8,34 @@ public sealed record StorageReport(
 
 /// <summary>How much disk this server and the music library use: the server's own folder (cover cache, lyrics, keys, settings), the
 /// disk it sits on, the music storage (the NAS share) with its free space, and the size of the library on each source.</summary>
-public sealed class StorageService(DataPaths paths, StorageGuard guard, JellyfinClient jf)
+public sealed class StorageService(DataPaths paths, StorageGuard guard, JellyfinClient jf, Func<DateTime>? clock = null)
 {
+    readonly Func<DateTime> now = clock ?? (() => DateTime.UtcNow);
+    readonly object gate = new();
+    (DateTime At, List<(string Name, long Bytes)> Parts)? measured;
+
+    /// <summary>The server's folder by part, walked at most once a minute: it holds a file per cover, and Server admin asks again at every redraw.</summary>
+    List<(string Name, long Bytes)> DataParts()
+    {
+        lock (gate)
+        {
+            if (measured is { } m && now() - m.At < TimeSpan.FromMinutes(1)) return m.Parts;
+            string[] named = ["art", "lyrics", "users", "keys"];
+            var parts = named.Select(n => (n, DirSize(Path.Combine(paths.Root, n)))).ToList();
+            long other = 0;
+            try
+            {
+                other = new DirectoryInfo(paths.Root).EnumerateFiles().Sum(f => f.Length)
+                    + Directory.EnumerateDirectories(paths.Root).Where(d => !named.Contains(Path.GetFileName(d))).Sum(DirSize);
+            }
+            catch (Exception) { }
+            parts.Add(("other", other));
+            parts.RemoveAll(p => p.Item2 <= 0);
+            measured = (now(), parts);
+            return parts;
+        }
+    }
+
     static long DirSize(string dir)
     {
         try { return Directory.Exists(dir) ? new DirectoryInfo(dir).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length) : 0; }
@@ -19,14 +45,11 @@ public sealed class StorageService(DataPaths paths, StorageGuard guard, Jellyfin
     /// <summary>The cheap numbers, instantly: the server's folder, its disk, the NAS free space and the NAS file sizes already read by the scan.</summary>
     public StorageReport Quick(UserSession s)
     {
-        var parts = new[] { "art", "lyrics", "users", "keys" }.Select(n => (n, DirSize(Path.Combine(paths.Root, n)))).Where(p => p.Item2 > 0).ToList();
-        var total = DirSize(paths.Root);
-        var other = total - parts.Sum(p => p.Item2);
-        if (other > 0) parts.Add(("other", other));
+        var parts = DataParts();
         long free = 0, size = 0;
         try { var d = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(paths.Root))!); free = d.AvailableFreeSpace; size = d.TotalSize; } catch (Exception) { }
         var nas = s.Library.Songs.Where(t => t.Source == TrackSource.Nas).ToList();
-        return new(total, parts, free, size, guard.Space(s), nas.Count, nas.Sum(t => t.Size), 0, 0, null);
+        return new(parts.Sum(p => p.Bytes), parts, free, size, guard.Space(s), nas.Count, nas.Sum(t => t.Size), 0, 0, null);
     }
 
     /// <summary>Adds the Jellyfin library's size, which Jellyfin only reports by listing every file's details (so it is a button, not automatic).</summary>

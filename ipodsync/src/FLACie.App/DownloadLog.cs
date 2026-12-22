@@ -62,7 +62,7 @@ public sealed class DownloadLog(DataPaths paths)
                 foreach (var line in lines.Reverse().Take(Keep))
                     try { if (JsonSerializer.Deserialize<DownloadRecord>(line, Json) is { } r) list.Add(r); } catch (Exception) { }
                 // the file only ever grows by appending: cut it back to the newest ones when it has got long
-                if (lines.Length > Keep * 3 / 2) File.WriteAllLines(f, list.AsEnumerable().Reverse().Select(r => JsonSerializer.Serialize(r)));
+                if (lines.Length > Keep * 3 / 2) SafeFile.Write(f, string.Concat(list.AsEnumerable().Reverse().Select(r => JsonSerializer.Serialize(r) + "\n")));
             }
         }
         catch (Exception) { }

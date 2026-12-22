@@ -12,15 +12,21 @@ public sealed class AlacCache
     /// <summary>How many songs' layouts are kept in memory (each is a frame table, about 100 KB). A full cache drops the least recently used quarter, never everything at once
     /// (that made every playing .m4a read its layout from Jellyfin again).</summary>
     public const int Capacity = 1500;
-    public Task<AlacInfo?> Get(string key, Func<Task<AlacInfo?>> make)
+    /// <summary>The look itself has its own time limit and is shared: [ct] only stops this caller's wait, so a skipped song's look still ends and serves the next play.</summary>
+    public Task<AlacInfo?> Get(string key, Func<CancellationToken, Task<AlacInfo?>> make, CancellationToken ct)
     {
         if (cache.Count > Capacity)
             foreach (var old in cache.OrderBy(kv => kv.Value.Used).Take(Capacity / 4).Select(kv => kv.Key).ToList()) cache.TryRemove(old, out _);
         var used = Interlocked.Increment(ref clock);
-        var t = cache.AddOrUpdate(key, _ => (make(), used), (_, e) => (e.Task, used)).Task;
-        // a failed look (the file was busy, the network blinked) is not remembered
-        _ = t.ContinueWith(x => { if (x.IsFaulted) cache.TryRemove(key, out _); }, TaskScheduler.Default);
-        return t;
+        // a failed look (the file was busy, the network blinked, no answer) is not remembered: the next play looks again
+        var t = cache.AddOrUpdate(key, _ => (Look(make), used), (_, e) => (e.Task.IsFaulted || e.Task.IsCanceled ? Look(make) : e.Task, used)).Task;
+        return t.WaitAsync(ct);
+    }
+
+    static async Task<AlacInfo?> Look(Func<CancellationToken, Task<AlacInfo?>> make)
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        return await make(limit.Token);
     }
 }
 
@@ -60,7 +66,7 @@ public static class AlacServe
         {
             key = "jf|" + a.Server + "|" + id;
             var http = hf.CreateClient("media");
-            var info = await cache.Get(key, async () => { var r = await HttpRangeSource.OpenAsync(http, () => jf.Authorized(a, jf.StreamUrl(a, id)), ct); return await Mp4Alac.ReadAsync(r, ct); });
+            var info = await cache.Get(key, async look => { var r = await HttpRangeSource.OpenAsync(http, () => jf.Authorized(a, jf.StreamUrl(a, id)), look); return await Mp4Alac.ReadAsync(r, look); }, ct);
             if (info is null) return null;
             src = await HttpRangeSource.OpenAsync(http, () => jf.Authorized(a, jf.StreamUrl(a, id)), ct);
             return (src, info);
@@ -71,7 +77,7 @@ public static class AlacServe
             long size; try { size = await Task.Run(() => NasClient.Size(n, rel), ct); } catch (FileNotFoundException) { return null; }
             src = new NasRangeSource(n, rel, size);
             key = "nas|" + n.Host + "|" + n.Share + "|" + rel + "|" + size;
-            var info = await cache.Get(key, () => Mp4Alac.ReadAsync(src, ct));
+            var info = await cache.Get(key, look => Mp4Alac.ReadAsync(src, look), ct);
             return info is null ? null : (src, info);
         }
         return null;

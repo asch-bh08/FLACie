@@ -126,8 +126,11 @@ public sealed class Jam : IPlayInterceptor
         }
         if (connect.Host is not { } p) return;
         if (entries.Count == 0) { await p.PauseAsync(); return; }
-        var tracks = new List<Track>();
-        foreach (var e in entries) { var t = await connect.ResolveAsync(e.ItemId); if (t is null) { SetStatus("A song in the Jam isn't on this server."); return; } tracks.Add(t); }
+        // a dozen at a time: one by one, a long queue of songs new to this library kept everyone waiting for this player
+        var tracks = (await connect.ResolveManyAsync(entries.Select(e => e.ItemId))).Select(x => x.Track).ToList();
+        // the queue changed again meanwhile (someone skipped): that one loads, not this older one
+        lock (gate) if (!ReferenceEquals(playlist, entries)) return;
+        if (tracks.Count < entries.Count) { SetStatus("A song in the Jam isn't on this server."); return; }
         if (!same || q["Reason"]?.GetValue<string>() == "NewPlaylist") await p.PlayFromAsync(tracks, idx, start, true);
         await ReportReady(start);
     }

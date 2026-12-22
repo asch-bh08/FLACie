@@ -11,7 +11,7 @@
 /* ---- menus and pop-ups: the menu springs from its button (design-j-motion.css), and its items follow it in, one after another, each a little after the
    last. The copy left behind as one closes (.m-ghost) does not play them again ---- */
 @keyframes m-item { from { opacity: 0; transform: translateY(6px); } }
-:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid):not(.np *) > * { animation: m-item .22s var(--m-ease) backwards; animation-delay: calc(min(var(--mi, 8), 8) * 18ms + 30ms); }
+:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid):not(.np *) > * { animation: m-item var(--m-quick) var(--m-ease) backwards; animation-delay: calc(min(var(--mi, 8), 8) * 18ms + 30ms); }
 /* (a long song menu's rows came in up to 0.4 s late, so it opened half empty: owner, 15 Dec "…". Now the first rows follow each other
    and the rest come with the eighth, all in by about 0.2 s) */
 :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid) > :nth-child(1) { --mi: 0; }
@@ -34,15 +34,15 @@
    off the edge and show a gap under it) */
 @keyframes m-card-in { 0% { opacity: 0; transform: translateY(26px) scale(.92); } 60% { opacity: 1; transform: translateY(-3px) scale(1.006); } 100% { opacity: 1; transform: none; } }
 @keyframes m-edge-up { from { opacity: 0; transform: translateY(48px); } }
-:root body .dj-pop { animation: m-card-in .46s var(--m-ease) backwards; }
+:root body .dj-pop { animation: m-card-in var(--m-page) var(--m-ease) backwards; }
 /* (3e8, owner: "…"): on a PC it springs out of the DJ button
    pressed, as the song menu does (motion.js and flacie.placeDjPop set --m-o to the button) */
-@media (min-width: 761px) { :root body .dj-pop { animation: m-pop .38s var(--m-ease) backwards; transform-origin: var(--m-o, 50% 100%); } }
+@media (min-width: 761px) { :root body .dj-pop { animation: m-pop var(--m-open) var(--m-ease) backwards; transform-origin: var(--m-o, 50% 100%); } }
 @media (max-width: 760px), (max-width: 1100px) and (orientation: portrait) {
-  :root body .dj-pop { animation: m-edge-up .38s var(--m-soft) backwards; }
+  :root body .dj-pop { animation: m-edge-up var(--m-page) var(--m-ease) backwards; }
 }
 /* the panel's own parts follow it in */
-.dj-pop > *, .dj-pop .dj-pop-body > * { animation: m-item .3s var(--m-ease) backwards; }
+.dj-pop > *, .dj-pop .dj-pop-body > * { animation: m-item var(--m-quick) var(--m-ease) backwards; }
 .dj-pop > :nth-child(2), .dj-pop .dj-pop-body > :nth-child(1) { animation-delay: .06s; }
 .dj-pop .dj-pop-body > :nth-child(2) { animation-delay: .09s; }
 .dj-pop .dj-pop-body > :nth-child(3) { animation-delay: .12s; }
@@ -51,20 +51,20 @@
 .dj-pop .dj-pop-body > :nth-child(n+6) { animation-delay: .21s; }
 /* a search result's full-screen preview rises from the bottom, its header and songs after it */
 @keyframes m-page-up { from { opacity: 0; transform: translateY(56px); } }
-.cat-preview { animation: m-page-up .42s var(--m-soft) backwards; }
-.cat-preview > .detail-head { animation: m-item .42s var(--m-ease) .08s backwards; }
-.cat-preview > :is(.section, .tracks) { animation: m-item .42s var(--m-ease) .14s backwards; }
+.cat-preview { animation: m-page-up var(--m-page) var(--m-ease) backwards; }
+.cat-preview > .detail-head { animation: m-item var(--m-quick) var(--m-ease) .08s backwards; }
+.cat-preview > :is(.section, .tracks) { animation: m-item var(--m-quick) var(--m-ease) .14s backwards; }
 /* "What's this song?" grows out of the middle */
 @keyframes m-grow-in { from { opacity: 0; transform: scale(1.04); } }
-.rec-full { animation: m-grow-in .34s var(--m-soft) backwards; }
+.rec-full { animation: m-grow-in var(--m-page) var(--m-ease) backwards; }
 /* a dialog (Admin's explanations) springs up from the middle over a dim that fades in */
 @keyframes m-modal-in { 0% { opacity: 0; transform: translate(-50%, -46%) scale(.94); } 60% { opacity: 1; transform: translate(-50%, -50.6%) scale(1.005); } 100% { opacity: 1; transform: translate(-50%, -50%); } }
-.modal { animation: m-modal-in .42s var(--m-ease) backwards; }
+.modal { animation: m-modal-in var(--m-open) var(--m-ease) backwards; }
 @keyframes m-dim-in { from { opacity: 0; } }
-.modal-scrim, .scrim { animation: m-dim-in .22s ease-out backwards; }
+.modal-scrim, .scrim { animation: m-dim-in var(--m-open) var(--m-ease) backwards; }
 /* a toast springs up from the bottom (its place is translateX(-50%), kept in every frame) */
 @keyframes m-toast-in { 0% { opacity: 0; transform: translate(-50%, 22px) scale(.9); } 60% { opacity: 1; transform: translate(-50%, -3px) scale(1.01); } 100% { opacity: 1; transform: translateX(-50%); } }
-.toast, .k-toast { animation: m-toast-in .44s var(--m-ease) backwards; }
+.toast, .k-toast { animation: m-toast-in var(--m-open) var(--m-ease) backwards; }
 /* the side menu sliding out from the burger: an ease that slows long into place (a spring would lift it off the window's edge) */
 @media (min-width: 761px) and (orientation: landscape), (min-width: 1101px) {
   .app.full .rail { transition-timing-function: var(--m-soft), ease, linear; transition-duration: .42s, .3s, 0s; }
@@ -108,7 +108,7 @@
 
 /* ---- lists that change: a row put in (a download starting, a song added to a playlist being edited, an import's next song) slides in and opens ---- */
 @keyframes m-row-in { from { opacity: 0; transform: translateX(-10px) scale(.98); } }
-.dl-sec > :is(.dl-row, .dl-item), .imp-dl-list > li, .pe-list > li { animation: m-row-in .34s var(--m-ease) backwards; }
+.dl-sec > :is(.dl-row, .dl-item), .imp-dl-list > li, .pe-list > li { animation: m-row-in var(--m-page) var(--m-ease) backwards; }
 
 /* ---- Animations off, or a computer asking for less motion: none of it ---- */
 :root.pref-calm :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid, .dj-pop, .dj-pop .dj-pop-body) > *,
@@ -130,7 +130,7 @@
 /* 4A: as a page opens its rows rise in quickly, one after another (14 px, 40 ms apart, the first 12) */
 @keyframes flow-in { from { opacity: 0; transform: translateY(14px); } }
 .tracks:not(.virtual) > .track:nth-child(-n+12), .row-scroll > .card:nth-child(-n+12), .grid > .card:nth-child(-n+12) {
-  animation: flow-in .35s var(--m-pick-bounce) backwards; }
+  animation: flow-in var(--m-page) var(--m-pick-bounce) backwards; }
 .tracks:not(.virtual) > .track:nth-child(2), .row-scroll > .card:nth-child(2), .grid > .card:nth-child(2) { animation-delay: 40ms; }
 .tracks:not(.virtual) > .track:nth-child(3), .row-scroll > .card:nth-child(3), .grid > .card:nth-child(3) { animation-delay: 80ms; }
 .tracks:not(.virtual) > .track:nth-child(4), .row-scroll > .card:nth-child(4), .grid > .card:nth-child(4) { animation-delay: 120ms; }
@@ -145,7 +145,7 @@
 
 /* 2B: an album's cover flies into its page (motion.js), and its songs then rise in under it one after another (26 px, 70 ms apart, from .3 s) */
 @keyframes m-rise-big { from { opacity: 0; transform: translateY(26px); } }
-:is(.detail-head ~ .tracks, .detail-head ~ * .tracks):not(.virtual) > .track:nth-child(-n+12) { animation: m-rise-big .5s var(--m-pick-bounce) backwards; }
+:is(.detail-head ~ .tracks, .detail-head ~ * .tracks):not(.virtual) > .track:nth-child(-n+12) { animation: m-rise-big var(--m-page) var(--m-pick-bounce) backwards; }
 :is(.detail-head ~ .tracks, .detail-head ~ * .tracks):not(.virtual) > .track:nth-child(1) { animation-delay: 300ms; }
 :is(.detail-head ~ .tracks, .detail-head ~ * .tracks):not(.virtual) > .track:nth-child(2) { animation-delay: 370ms; }
 :is(.detail-head ~ .tracks, .detail-head ~ * .tracks):not(.virtual) > .track:nth-child(3) { animation-delay: 440ms; }
@@ -167,11 +167,11 @@
 @keyframes m-unfold-up { from { clip-path: inset(100% -60px -60px -60px round 16px); } to { clip-path: inset(-60px round 16px); } }
 @keyframes m-item { from { opacity: 0; transform: translateY(-10px); } }
 @keyframes m-item-up { from { opacity: 0; transform: translateY(10px); } }
-:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu) { animation: m-unfold .38s cubic-bezier(.2, .8, .2, 1) backwards; }
+:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu) { animation: m-unfold var(--m-open) var(--m-ease) backwards; }
 :root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu).m-up { animation-name: m-unfold-up; }
-:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid):not(.np *) > * { animation: m-item .18s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: calc(min(var(--mi, 8), 8) * 22ms + 30ms); }
+:root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu, .am-grid):not(.np *) > * { animation: m-item var(--m-quick) var(--m-ease) backwards; animation-delay: calc(min(var(--mi, 8), 8) * 22ms + 30ms); }
 :root body :is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu).m-up:not(.np *) > * { animation-name: m-item-up; }
-:root body .m-ghost:is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu) { animation: m-fold .2s cubic-bezier(.5, 0, .9, .4) forwards; }
+:root body .m-ghost:is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu) { animation: m-fold var(--m-quick) var(--m-out) forwards; }
 :root body .m-ghost.m-up:is(.menu, .account-menu, .devpop, .dd-menu, .dl-menu) { animation-name: m-fold-up; }
 @keyframes m-fold { from { clip-path: inset(0 0 0 0 round 16px); } to { clip-path: inset(0 0 100% 0 round 16px); } }
 @keyframes m-fold-up { from { clip-path: inset(0 0 0 0 round 16px); } to { clip-path: inset(100% 0 0 0 round 16px); } }

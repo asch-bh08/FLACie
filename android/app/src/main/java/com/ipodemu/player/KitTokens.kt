@@ -13,6 +13,8 @@ object KitTokens {
     const val PRESS = 0.94f
     const val PRESS_ICON = 0.9f
     const val DISABLED = 0.45f
+    /** The everyday moves in ms, as the web's --m-quick, --m-open and --m-page: going away or answering a press; a menu or pop-up; a page, sheet or list's rows. */
+    const val MOTION_QUICK_MS = 160; const val MOTION_OPEN_MS = 240; const val MOTION_PAGE_MS = 300
     const val TIGHT_BELOW_W = 360f; const val TIGHT_BELOW_H = 640f
     val big = KitSizes(main = 56.dp, small = 44.dp, slot = 60.dp, icon = 52.dp, row = 72.dp, cover = 52.dp, coverR = 8.dp)
     val tight = KitSizes(main = 52.dp, small = 40.dp, slot = 52.dp, icon = 48.dp, row = 64.dp, cover = 44.dp, coverR = 8.dp)

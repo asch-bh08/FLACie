@@ -179,7 +179,7 @@ async function web() {
     const openNp = async () => {
       if (await ls.isVisible().catch(() => false)) return;
       await go('/songs'); await click(page.locator('.tracks .track-main'));
-      await click(page.locator('.player .bar-song, .player [aria-label="Full screen player"], .player [aria-label="Open Now Playing"]'));
+      await click(page.locator('.player .bar-song, .player [aria-label="Open Now Playing"]'));
       await ls.waitFor({ timeout: 10000 }); await page.waitForTimeout(1200);
     };
     // a phone-width player opens Lyrics / Info as a sheet with its own tabs: whichever tab of that name is showing

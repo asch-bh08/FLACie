@@ -52,7 +52,7 @@
 .radio-actions .k-btn { display: inline-flex; align-items: center; gap: 8px; }
 .radio-others { display: flex; gap: 8px; flex-wrap: wrap; }
 .radio-up { margin: 0 0 8px; }
-.radio-song { display: flex; align-items: center; gap: 14px; padding: 8px 10px; border-bottom: 1px solid color-mix(in srgb, var(--ink, #fff) 7%, transparent); animation: radio-row-in .45s both; }
+.radio-song { display: flex; align-items: center; gap: 14px; padding: 8px 10px; border-bottom: 1px solid color-mix(in srgb, var(--ink, #fff) 7%, transparent); animation: radio-row-in var(--m-page) var(--m-ease) both; }
 .radio-song:nth-child(-n+12) { animation-delay: calc(var(--i, 0) * 1ms); }
 @keyframes radio-row-in { from { transform: translateY(10px); opacity: 0; } }
 .radio-song-art { flex: none; width: 44px; height: 44px; border-radius: 8px; overflow: hidden; }
@@ -128,7 +128,7 @@
 .st-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; font-size: 14px; }
 .st-who { display: inline-flex; align-items: center; gap: 7px; overflow-wrap: anywhere; }
 .st-wait { font-weight: 600; }
-.st-ask { position: fixed; z-index: 2000; top: max(16px, env(safe-area-inset-top)); left: 50%; width: min(460px, calc(100vw - 24px)); translate: -50% 0; padding: 16px; border-radius: 18px; background: #14272bf2; color: #fff; box-shadow: 0 24px 60px #000a; animation: st-ask-in .5s cubic-bezier(.2,.9,.25,1.2) both; }
+.st-ask { position: fixed; z-index: 2000; top: max(16px, env(safe-area-inset-top)); left: 50%; width: min(460px, calc(100vw - 24px)); translate: -50% 0; padding: 16px; border-radius: 18px; background: #14272bf2; color: #fff; box-shadow: 0 24px 60px #000a; animation: st-ask-in var(--m-page) var(--m-ease) both; }
 .st-ask p { margin: 0 0 12px; display: flex; flex-direction: column; gap: 3px; overflow-wrap: anywhere; } .st-ask small { opacity: .75; font-size: 13px; }
 .st-ask div { display: flex; gap: 10px; } .st-ask .k-btn { flex: 1; justify-content: center; }
 @keyframes st-ask-in { from { transform: translateY(-140%); } }

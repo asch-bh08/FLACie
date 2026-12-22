@@ -32,7 +32,7 @@ test('the song picked gets its VU shape first, not after the next songs\' shapes
   await page.getByRole('link', { name: /Cobalt Album/ }).first().click();
   const rows = page.locator('.tracks .track-main');
   await rows.first().click();
-  await page.locator('.player [aria-label="Full screen player"]').click();
+  await page.locator('.player [aria-label="Open Now Playing"]').click();
   await page.waitForTimeout(1500);
   await page.keyboard.press('Escape');   // the next songs' shapes are being worked out by now
   const posted: { p: string; at: number }[] = [];
@@ -41,7 +41,7 @@ test('the song picked gets its VU shape first, not after the next songs\' shapes
   await page.goto('/artist/Cobalt%20Sky');
   await page.getByRole('link', { name: /Cobalt Album/ }).first().click();
   await rows.last().click();   // a song further on: not one being looked ahead to
-  await page.locator('.player [aria-label="Full screen player"]').click();   // as Listen again does: the ring is drawn there
+  await page.locator('.player [aria-label="Open Now Playing"]').click();   // as Listen again does: the ring is drawn there
   await expect.poll(() => page.evaluate(() => (window as any).flacie.npWaveFor()), { timeout: 5000 }).not.toBe('');
   const picked = await page.evaluate(() => (window as any).flacie.npWaveFor());
   await expect.poll(() => posted.some((x) => x.p === picked), { timeout: 20000 }).toBe(true);

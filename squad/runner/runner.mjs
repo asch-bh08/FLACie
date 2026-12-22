@@ -251,7 +251,6 @@ export class Runner {
     if (c.type === 'board') {
       return this.tool('board/board-op.mjs', c.edit).then(r => { this.boardAt = 0; return r; });
     }
-    if (c.type === 'pick') return this.tool('board/pick-op.mjs', c.edit).then(r => { this.boardAt = 0; return r; });
     if (c.type === 'note') return this.tool('board/note-op.mjs', c.edit).then(r => { this.notesAt = 0; return r; });
     if (c.type === 'ask') return this.ask(c);
     if (c.type === 'shot' && c.forAccount) return this.shotFor(c);
@@ -356,7 +355,7 @@ export class Runner {
       const accounts = [...this.accounts.values()].map(({ st: { wanted, _claims, ...s } }) => s);
       const r = await this.call('POST', '/agent/sync', JSON.stringify({ host: this.cfg.host, accounts, results: res, events: ev, can: this.cfg.can ?? ['claude'], ...(this.machine?.now ? { machine: this.machine.now } : {}), ...(ask.length ? { requests: ask.map(r => r.q) } : {}) }));
       if (!r.ok) throw new Error(`hub says ${r.status}`);
-      const j = await r.json(); this.hubDown = false; this.watch(Array.isArray(j.watch) ? j.watch : []); this.chats = Array.isArray(j.chats) ? j.chats : [];
+      const j = await r.json(); this.hubDown = false; this.watch(Array.isArray(j.watch) ? j.watch : []); this.chats = Array.isArray(j.chats) ? j.chats : []; this.keepPicks(j.picks);
       for (const q of ask) fs.rmSync(q.from, { force: true }); this.requests = this.requests.filter(q => !ask.includes(q));
       for (const a of this.accounts.values()) a.oneAtATime = j.mode === 'one-at-a-time';
       for (const c of j.commands ?? []) this.take(c);
@@ -388,6 +387,11 @@ export class Runner {
   boardMoved() {
     const at = ['BOARD.md', 'QUEUE-OPEN.md', 'QUEUE-DONE.md'].map(f => { try { return fs.statSync(path.join(this.cfg.mainRepo, 'docs', f)).mtimeMs; } catch { return 0; } }).join() + this.picksAt();
     if (at === this.boardFiles && Date.now() - (this.boardAt ?? 0) < 60000) return false; this.boardFiles = at; return true;
+  }
+  /** The owner's picks, from the Hub to this PC only (the repo is public): pick.mjs list reads this file. */
+  keepPicks(p) {
+    if (!Array.isArray(p)) return; const s = JSON.stringify(p.filter(x => /^[a-z0-9][a-z0-9-]{1,40}$/.test(x?.id ?? '')).map(x => ({ id: x.id, choice: String(x.choice).slice(0, 8), note: String(x.note ?? '').slice(0, 1000), at: x.at }))); if (s === this.picksText) return;
+    const f = path.join(this.cfg.stateDir, 'picks.json'); fs.writeFileSync(`${f}.tmp`, s); fs.renameSync(`${f}.tmp`, f); this.picksText = s;
   }
   picksAt() { const d = path.join(this.cfg.mainRepo, 'docs/picks'); try { return fs.readdirSync(d).map(f => f + fs.statSync(path.join(d, f)).mtimeMs).join(); } catch { return ''; } }
   /** Other PCs' pushes reach the main checkout by fast-forward only; anything in the way = left alone. */

@@ -5,11 +5,12 @@ name: Web smoke test
 
 on:
   push:
-    branches: [main, ui/living-sleeve, "test/**"]
+    branches: [main, ui/living-sleeve]
     paths: ["ipodsync/**", "android/**", ".github/workflows/web-smoke.yml"]
   pull_request:
     paths: ["ipodsync/**", "android/**", ".github/workflows/web-smoke.yml"]
   workflow_dispatch:
+  workflow_call:   # test-branch.yml
 
 permissions:
   contents: read

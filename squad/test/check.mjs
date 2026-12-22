@@ -15,7 +15,7 @@ import { Refused, cli, gitIn, sleep, withLock } from '../board/lib.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '..', '..'), git = gitIn(root), smoke = path.join(root, 'ipodsync/tests/web-smoke');
 const args = process.argv.slice(2), flag = (n) => args.includes('--' + n), names = args.filter((a) => !a.startsWith('--'));
 const account = (process.env.SQUAD_ACCOUNT || 'me').replace(/[^a-z0-9_-]/gi, '').slice(0, 20) || 'me', run = path.join(here, '.run', account);
-const SLUG = 'asch-bh08/FLACie', AREAS = ['ipodsync', 'android', '.github/workflows/web-smoke.yml'];
+const SLUG = 'asch-bh08/FLACie', AREAS = ['ipodsync', 'android', '.github/workflows'];
 const text = (s) => String(s ?? '').replace(/\u001b\[[0-9;]*m/g, '').replace(/\s+/g, ' ').trim();
 
 /** GitHub's public answers; signed in when gh is (more questions an hour), else as anyone. */
@@ -37,7 +37,7 @@ async function failures(id) {
   }
   const seen = new Set(); return { list: out.filter((x) => !seen.has(x.key) && seen.add(x.key)), flaky, tests, jobs: jobs.length };
 }
-const find = async (branch, sha) => (await api(`repos/${SLUG}/actions/workflows/web-smoke.yml/runs?branch=${encodeURIComponent(branch)}&per_page=10`)).workflow_runs.find((r) => !sha || r.head_sha === sha);
+const find = async (branch, sha) => (await api(`repos/${SLUG}/actions/workflows/test-branch.yml/runs?branch=${encodeURIComponent(branch)}&per_page=10`)).workflow_runs.find((r) => !sha || r.head_sha === sha);
 
 async function onGitHub() {
   if (git(['status', '--porcelain', '--untracked-files=no', '--', ...AREAS]).out.trim()) throw new Refused('commit your changes first: GitHub tests commits', 2);

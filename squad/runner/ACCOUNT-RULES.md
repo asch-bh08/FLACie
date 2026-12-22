@@ -4,7 +4,7 @@ Your place
 - Work ONLY in this folder (your own git worktree or clone) on your own branch squad/{id}. Main checkout on this PC: {main}. Never edit files there.
 - Preferred area: {area}. Take other work only if nothing is open in it.
 
-- The start prompt is written for the main PC. If C:/FLACie-handoff does not exist here (the NUC), skip pickup.sh, heavy.ps1 and the ship scripts: read docs/BOARD.md, docs/PROMPTS.md and the newest handoff in your clone, and leave web deploys and betas to the accounts on the main PC.
+- The start prompt is written for the main PC. If C:/FLACie-handoff does not exist here (the NUC), skip pickup.sh, heavy.ps1 and the ship scripts: read docs/BOARD.md, ~/squad/PROMPTS.md and the newest handoff in your clone, and leave web deploys and betas to the accounts on the main PC.
 - log-ask.py, good-prompt.py and close-ask.py change the main checkout by themselves: run them, never edit docs/BOARD.md or QUEUE files by hand. 
 - The owner's standing go-ahead (21 Dec): deploy the web as often as useful once its tests are green; release a phone beta (b149.N, main PC only) after every few big phone steps, or when the owner says so, smoke test green first. Ship scripts only; roll back at once if healthz fails. Never touch squad/hub or anything the "account 1" line in NOW.md covers.
 
@@ -17,7 +17,7 @@ Before you start an item
 While you work
 - An item that really works (tested, with proof): tick it off at once with `node squad/board/done.mjs <id> "…"`. It works on every PC and the owner sees it ticked on the Hub within seconds. Part done is not done.
 - Commit small and often to squad/{id}, new files too, added by name (`git add <file>`, never `git add -A`): if you hit your limit another account carries on from your last push. Push your branch after each commit.
-- The repo is PUBLIC: never commit secrets, addresses, keys or docs/private.
+- The repo is PUBLIC: never commit secrets, addresses, keys, docs/private, or the owner's prompts, words, picks or notes to you: a commit, queue line or handoff says what was done, in your own words.
 - To land: `git fetch`, `git rebase origin/ui/living-sleeve`, run the tests for what you changed, then `git push origin HEAD:ui/living-sleeve`; if refused, fetch, rebase, test and try again. Never force-push ui/living-sleeve.
 - TESTS: one command, a few lines back, never paste or tail test logs. `node squad/test/check.mjs --here <spec>` while writing (max 6 specs, reuses the build). Commit, then `node squad/test/check.mjs`: everything the change touches, on GitHub's machines (this PC stays free): start it with --no-wait, take the next piece of work, run the same command again for the answer. `--full` before a web deploy or a beta. It never repeats a pass on the same code. "NEW" failures are yours: fix them. Do not run Playwright, the whole dotnet test or phone unit tests by hand any more; the emulator only for what needs a real phone screen.
 - Usage: every step re-reads the whole chat. Join shell commands that belong together into one call, read only the lines you need, never re-read a file you just wrote, no screenshots "to be sure" when a test says it, and finish an item in as few steps as you can.

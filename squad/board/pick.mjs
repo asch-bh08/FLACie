@@ -1,5 +1,6 @@
-// The owner's picks, for the accounts. A question lives in docs/picks/<id>.json, the owner's answer beside it in <id>.answer.json (the Hub writes that).
-//   pick.mjs list            every pick with its state and answer, fresh from the shared branch
+// The owner's picks, for the accounts. A question lives in docs/picks/<id>.json. The answer never goes to the public repo: the Hub hands it to each PC's runner,
+// which keeps it in its state folder (picks.json), and `list` shows it.
+//   pick.mjs list            every pick with its state and answer, questions fresh from the shared branch
 //   pick.mjs check <file>    is this question file right? Then commit it with its mockups and land it: it shows on the Hub by itself
 //   pick.mjs built <id> <commit>    the picked one is built (writes "built" into the question file in this folder: commit and land it)
 // {"id":"song-menu","item":"3u4","title":"Song menu","question":"Which menu?","options":[{"key":"A","name":"Sheet","what":"how it differs, one line","mockup":"docs/mockups/song-menu/a.html"}],"recommend":"A"}
@@ -23,13 +24,13 @@ export function checkPick(p) {
   if (p.recommend != null && !options.some((o) => o.key === p.recommend)) throw new Refused('recommend is not an option');
   return { id: p.id, ...(p.item ? { item: p.item } : {}), title: clean(p.title, 80), question: clean(p.question, 300), options, ...(p.recommend ? { recommend: p.recommend } : {}) };
 }
-/** names + read(name) -> the list the Hub shows. A broken file is left out, never fatal. */
-export function picksFrom(names, read) {
-  return names.filter((n) => n.endsWith('.json') && !n.endsWith('.answer.json')).sort().map((n) => {
+/** names + read(name) + answers {id: {choice, note, at}} -> the list the Hub shows. A broken file is left out, never fatal. */
+export function picksFrom(names, read, answers = {}) {
+  return names.filter((n) => n.endsWith('.json')).sort().map((n) => {
     try {
       const raw = JSON.parse(read(n)), p = checkPick(raw); if (`${p.id}.json` !== n) return null;
-      let a = null; try { const x = JSON.parse(read(`${p.id}.answer.json`)); if (x.choice && !isNaN(Date.parse(x.at))) a = { choice: String(x.choice), note: String(x.note ?? '').slice(0, 1000), at: x.at }; } catch { /* not picked yet */ }
-      return { ...p, ...(a ? { answer: a } : {}), state: !a ? 'waiting' : Date.parse(raw.built?.at ?? 0) >= Date.parse(a.at) ? 'built' : 'picked' };   // a change of mind after building = to do again
+      const x = answers[p.id], a = x?.choice && !isNaN(Date.parse(x.at)) ? x : null, built = isNaN(Date.parse(raw.built?.at)) ? null : { at: raw.built.at, commit: String(raw.built.commit ?? '').slice(0, 80) };
+      return { ...p, ...(built ? { built } : {}), ...(a ? { answer: a } : {}), state: !a ? 'waiting' : Date.parse(raw.built?.at ?? 0) >= Date.parse(a.at) ? 'built' : 'picked' };   // a change of mind after building = to do again
     } catch { return null; }
   }).filter(Boolean);
 }
@@ -39,7 +40,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) await cli(asy
   const [cmd, x, commit] = process.argv.slice(2);
   if (cmd === 'list') {
     const git = gitIn(REPO); git(['fetch', '-q', 'origin', BRANCH]); const names = git(['ls-tree', '--name-only', 'FETCH_HEAD', 'docs/picks/']).out.split('\n').filter(Boolean).map((n) => path.posix.basename(n));
-    const all = picksFrom(names, (n) => { const r = git(['show', `FETCH_HEAD:docs/picks/${n}`], { must: false }); if (!r.ok) throw new Error('none'); return r.out; });
+    const file = process.env.SQUAD_PICKS || path.join(process.env.SQUAD_SHOT_DIR || '.', '..', '..', 'picks.json'); let answers = {}; try { answers = Object.fromEntries(JSON.parse(fs.readFileSync(file, 'utf8')).map((a) => [a.id, a])); } catch { console.log('(no answers from the Hub on this PC yet)'); }
+    const all = picksFrom(names, (n) => { const r = git(['show', `FETCH_HEAD:docs/picks/${n}`], { must: false }); if (!r.ok) throw new Error('none'); return r.out; }, answers);
     for (const p of all) console.log(`${p.state.toUpperCase()} ${p.id}${p.item ? ` (${p.item})` : ''}: ${p.title}${p.answer ? ` -> ${p.answer.choice}${p.answer.note ? ` | owner's note: ${p.answer.note}` : ''}` : ''}`);
     if (!all.length) console.log('no picks yet'); return 0;
   }

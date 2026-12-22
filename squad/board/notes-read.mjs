@@ -1,5 +1,5 @@
 // Prints the project's notes as JSON: {notes:[{path, title, md, at, cut}], left}. For the Hub's Brain page. Reads files only.
-// Only git-TRACKED .md files of a PUBLIC repo, never docs/private. Newest first; a note over 200 KB is cut (cut:true) and `left` counts what did not fit in 3 MB.
+// Git-tracked .md files, plus the owner's own notes from the Hub (docs/private/notes, only on this PC, never in the public repo: private:true). Nothing else of docs/private. Newest first; a note over 200 KB is cut (cut:true) and `left` counts what did not fit in 3 MB.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const REPO = path.resolve(process.env.SQUAD_REPO || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..'));
 const SPEC = [':(glob)CLAUDE.md', ':(glob)docs/*.md', ':(glob)docs/waves/*.md', ':(glob)squad/**/*.md'];
+const OWN = 'docs/private/notes';
 export const NOTE_MAX = 200 * 1024, ALL_MAX = 3 * 1024 * 1024;
 
 export function readNotes(repo = REPO, noteMax = NOTE_MAX, allMax = ALL_MAX) {
@@ -32,6 +33,11 @@ export function readNotes(repo = REPO, noteMax = NOTE_MAX, allMax = ALL_MAX) {
     const size = Buffer.byteLength(JSON.stringify(n)) + 1;
     if (size > room) { left++; continue; }
     room -= size; notes.push(n);
+  }
+  const own = path.join(repo, OWN); let mine = []; try { if (fs.lstatSync(own).isDirectory()) mine = fs.readdirSync(own).filter((f) => f.endsWith('.md')); } catch { /* none written yet */ }
+  for (const f of mine) {
+    const s = fs.lstatSync(path.join(own, f)); if (!s.isFile() || s.size > noteMax) continue;
+    const md = fs.readFileSync(path.join(own, f), 'utf8').replace(/\r\n/g, '\n'); notes.unshift({ path: `${OWN}/${f}`, title: (/^#{1,3}\s+(.+)$/m.exec(md)?.[1] ?? path.basename(f, '.md')).replace(/[*_`]/g, '').trim().slice(0, 200), md, at: s.mtime.toISOString(), cut: false, private: true });
   }
   return { notes, left };
 }

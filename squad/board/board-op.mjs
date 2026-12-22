@@ -65,7 +65,7 @@ function commitBoard(message) {
 function fixTwin(id, text) {
   const o = read('docs/QUEUE-OPEN.md'), rows = o.split(/\r?\n/), all = [...(o + '\n' + read('docs/QUEUE-DONE.md')).matchAll(new RegExp(`^- \\[.\\] \\*\\*${id}\\*\\*`, 'gm'))];
   if (all.length < 2) return id;
-  const i = rows.findIndex((l) => l.startsWith(`- [ ] **${id}**`) && l.includes(`"${text}"`)); if (i < 0) return id;
+  const i = rows.findIndex((l) => l.startsWith(`- [ ] **${id}**`) && l.endsWith(`So: ${text}`)); if (i < 0) return id;
   const n = nextId(o, read('docs/QUEUE-DONE.md'));
   rows[i] = rows[i].replace(`**${id}**`, () => `**${n}**`); fs.writeFileSync(at('docs/QUEUE-OPEN.md'), rows.join('\n'));
   return n;

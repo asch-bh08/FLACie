@@ -1,0 +1,14 @@
+# The accounts' own test runs (squad/test/check.mjs pushes test/<account>/touched or /full): the same tests as web-smoke.yml.
+# Its own file, because a branch made of commits GitHub already has counts as "no files changed" and web-smoke.yml would skip it.
+name: Account tests
+
+on:
+  push:
+    branches: ["test/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    uses: ./.github/workflows/web-smoke.yml

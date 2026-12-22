@@ -39,8 +39,13 @@ test('a holder that was killed leaves its slot to the next; a full lane gives up
 });
 test('quotes, spaces and the exit code survive the stub', { skip }, async () => {
   const js = path.join(dir, 'say it.cjs'); fs.writeFileSync(js, 'console.log("ARGS "+JSON.stringify(process.argv.slice(2))+" IN "+process.cwd()); process.exit(37)');
-  const cmd = `node "${js}" plain "two words" "-Pkey.with=dots" --flag 2>&1`, want = 'ARGS ["plain","two words","-Pkey.with=dots","--flag"] IN ' + fs.realpathSync(dir);
-  for (const f of [stub, HEAVY]) { const r = await run(['-Dir', dir, '-Lane', lane(), '-Cmd', cmd], {}, f); assert.ok(r.out.includes(want), r.out); assert.equal(r.code, 37); }
+  const cmd = `node "${js}" plain "two words" "-Pkey.with=dots" --flag 2>&1`, want = 'ARGS ["plain","two words","-Pkey.with=dots","--flag"] IN ' + fs.realpathSync.native(dir);   // (Windows may hand out a short name, RUNNER~1)
+  // the stub setup-pc.ps1 puts on a PC, taken from the setup itself
+  const setup = fs.readFileSync(path.join(path.dirname(HEAVY), '..', 'setup-pc.ps1'), 'utf8').split(/\r?\n/), from = setup.findIndex((l) => l.startsWith('$stub = ')), pcStub = path.join(dir, 'pc-heavy.ps1'), make = path.join(dir, 'make.ps1');
+  assert.ok(from > 0 && setup[from + 1].startsWith("Set-Script 'heavy.ps1'"), 'the stub is still written there');
+  fs.writeFileSync(make, `$repo = '${path.join(path.dirname(HEAVY), '..', '..', '..')}'\r\nfunction Set-Script($n, $t) { [IO.File]::WriteAllText('${pcStub}', $t) }\r\n${setup[from]}\r\n${setup[from + 1]}\r\n`);
+  await run([], {}, make); assert.ok(fs.existsSync(pcStub));
+  for (const f of [stub, pcStub, HEAVY]) { const r = await run(['-Dir', dir, '-Lane', lane(), '-Cmd', cmd], {}, f); assert.ok(r.out.includes(want), r.out); assert.equal(r.code, 37); }
   // and as ship-beta.ps1 calls it, from PowerShell (which drops the inner quotes: no spaces inside them there)
   const L = lane(); fs.copyFileSync(js, path.join(dir, 'say.cjs')); fs.writeFileSync(path.join(dir, 'call.ps1'), `powershell -NoProfile -ExecutionPolicy Bypass -File '${stub}' -Lane ${L} -Dir '${dir}' -Cmd 'node say.cjs -q "-Pa.b=c"'\r\n"CODE $LASTEXITCODE"`);
   const r = await run([], {}, path.join(dir, 'call.ps1')); assert.match(r.out, /ARGS \["-q","-Pa\.b=c"\]/); assert.match(r.out, /CODE 37/);

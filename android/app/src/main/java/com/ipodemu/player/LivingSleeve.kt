@@ -1392,9 +1392,22 @@ private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
                     kotlinx.coroutines.delay(60_000L * (n + 1))
                 }
             }
+            // each word's own time (3t1), asked for while the lyrics are open: the server looks and listens once, so it is asked again until it has
+            var sung by remember(t.path) { mutableStateOf<List<com.ipodemu.library.SungLine>>(emptyList()) }
+            LaunchedEffect(t.path, s.lyrics) {
+                if (live || !s.lyrics.synced) return@LaunchedEffect
+                repeat(6) { n ->
+                    kotlinx.coroutines.delay(if (n == 0) 500L else 20_000L * n)
+                    val w = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.lyrics.serverWords(t) }
+                    if (!w.isNullOrEmpty()) { sung = w; return@LaunchedEffect }
+                }
+            }
             val songAt = if (live) rememberSongAt(app.player) else null
             if (live) androidx.compose.runtime.DisposableEffect(app.player) { app.player.liveWords = true; onDispose { app.player.liveWords = false } }
-            val l = remember(s.lyrics, nudge, auto, songAt, wrongTiming, fitted) {
+            // word by word only while the lyrics are not moved by hand, as on the web
+            val words = if (live || nudge != 0L || sung.isEmpty()) null else sung
+            val l = remember(s.lyrics, nudge, auto, songAt, wrongTiming, fitted, words) {
+                if (words != null) return@remember com.ipodemu.library.Lyrics(words.map { com.ipodemu.library.LyricLine(it.timeMs, it.text) }, true, s.lyrics.source)
                 // lined up to this recording by ear (3l3)
                 val f = fitted
                 if (!live && f != null) com.ipodemu.library.Lyrics(f, true, s.lyrics.source).shifted(nudge)
@@ -1441,21 +1454,25 @@ private fun SleeveLyrics(t0: Track, playing: Boolean, big: Boolean = false) {
                     // owner, 9 Dec (Apple Music's look, as on the web): the sung line bright, the next two fading out under it, the rest dim,
                     // the sung ones dimmer; no growing
                     // (700 ms, as the list glides: owner's pick, 10 Dec night)
-                    val color by androidx.compose.animation.animateColorAsState(if (cur) Color.White else LyricLook.colour(l.synced, i, current, Ink),
+                    val color by androidx.compose.animation.animateColorAsState(if (cur) Color.White else LyricLook.colour(l.synced, i, current, Ink, words != null),
                         tween(if (Tweaks.motion) 700 else 0), label = "lyricColour")
-                    val soft by androidx.compose.animation.core.animateFloatAsState(if (Tweaks.motion) LyricLook.blur(l.synced, i, current) else 0f,
+                    val soft by androidx.compose.animation.core.animateFloatAsState(if (Tweaks.motion) LyricLook.blur(l.synced, i, current, words != null) else 0f,
                         tween(if (Tweaks.motion) 700 else 0), label = "lyricSoft")
                     val text = line.text.ifEmpty { "♪" }
-                    SText(
-                        AnnotatedString(text),
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    val sungWords = if (cur) words?.getOrNull(i)?.words else null
+                    val look = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                             .then(if (soft > .05f && android.os.Build.VERSION.SDK_INT >= 31) Modifier.blur(soft.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded) else Modifier)
                             .then(if (l.synced && !live) Modifier.lively().clickable(onClickLabel = "Play from this line") { app.player.seekTo(line.timeMs) } else Modifier)
                             .semantics { if (cur) stateDescription = "Now singing" }
-                            .padding(vertical = 8.dp),
+                            .padding(vertical = 8.dp)
+                    val size = LyricsFit.sp(big, l.synced, LocalDensity.current.fontScale)
+                    if (sungWords != null) WordFillText(text, sungWords, { app.player.positionMs }, playing,
+                        TextStyle(fontSize = size.sp, fontWeight = FontWeight.ExtraBold, fontFamily = SleeveFonts.sans, letterSpacing = 0.em, lineHeight = (size * 1.16f).sp), look)
+                    else SText(
+                        AnnotatedString(text), look,
                         // kept under 40 / 32 sp as drawn at big text, so a line is more than eight letters (LyricsFit)
-                        size = LyricsFit.sp(big, l.synced, LocalDensity.current.fontScale), weight = FontWeight.ExtraBold,   // the lyrics role's one weight (item 26, tokens: 800)
-                        color = color, maxLines = 8, lineHeight = 1.16f, glow = LyricLook.glow(l.synced, i, current),
+                        size = size, weight = FontWeight.ExtraBold,   // the lyrics role's one weight (item 26, tokens: 800)
+                        color = color, maxLines = 8, lineHeight = 1.16f, glow = words == null && LyricLook.glow(l.synced, i, current),
                     )
                 }
                 // the timing check (owner, 6 Dec: Gold Dust "…"): nudge them half a second at a time,
@@ -1492,11 +1509,13 @@ private fun rememberSongAt(player: com.ipodemu.playback.PlayerController): Doubl
 }
 
 /**
+ * With each word's time ([worded], 3t1; the web's lyrics-words.css): what comes next waits evenly at .29, what was sung stays at .4, nothing blurred. Else:
  * How bright and how soft each lyric line is: "Flow" (owner's pick, 10 Dec night; the web's .ls-lyrics.synced:has(li.cur) rules): the sung line
  * full, sharp and glowing, the next three .4 / .26 / .16 and softer each time, the one just sung .22, older ones .08. Before the first line all wait at .3.
  */
 internal object LyricLook {
-    fun alpha(synced: Boolean, i: Int, current: Int): Float = when {
+    fun alpha(synced: Boolean, i: Int, current: Int, worded: Boolean = false): Float = when {
+        synced && worded && i != current -> if (i < current) .4f else .29f
         !synced -> .78f
         current < 0 -> .30f
         i == current -> 1f
@@ -1507,8 +1526,8 @@ internal object LyricLook {
         else -> .08f
     }
     /** The blur in dp (drawn on Android 12+). */
-    fun blur(synced: Boolean, i: Int, current: Int): Float = when {
-        !synced || current < 0 || i == current -> 0f
+    fun blur(synced: Boolean, i: Int, current: Int, worded: Boolean = false): Float = when {
+        !synced || worded || current < 0 || i == current -> 0f
         i == current + 1 -> .4f
         i == current + 2 -> 1.2f
         i > current -> 2.2f
@@ -1517,7 +1536,7 @@ internal object LyricLook {
     }
     /** The sung line glows, as the web's li.cur text-shadow (owner, 18 Dec, 2e8: "…"). */
     fun glow(synced: Boolean, i: Int, current: Int): Boolean = synced && current >= 0 && i == current
-    fun colour(synced: Boolean, i: Int, current: Int, ink: Color): Color = ink.copy(alpha = ink.alpha * alpha(synced, i, current))
+    fun colour(synced: Boolean, i: Int, current: Int, ink: Color, worded: Boolean = false): Color = ink.copy(alpha = ink.alpha * alpha(synced, i, current, worded))
 }
 
 /**

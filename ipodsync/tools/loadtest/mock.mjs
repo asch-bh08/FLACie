@@ -132,6 +132,9 @@ function releaseSlot() { if (cfg.capacity <= 0) return; const next = waiting.shi
 
 const sockets = new Set();
 let lyricsOn = false;
+const LYRICS = ['Under the city lights we run', 'Every heartbeat calling out your name',
+  'Hold on hold on we are almost home', 'Turn it up and let the night begin', 'Nothing ever felt as good as this', 'Sing it loud and never let it go',
+  'We were young and we were burning bright', 'Every word you said is in my head', 'Dancing slow beneath the neon sky', 'This is where the story starts again'];
 const frame = (text) => { const p = Buffer.from(text); const h = p.length < 126 ? Buffer.from([0x81, p.length]) : Buffer.from([0x81, 126, p.length >> 8, p.length & 255]); return Buffer.concat([h, p]); };
 const push = (type, data = {}) => { for (const s of sockets) try { s.write(frame(JSON.stringify({ MessageType: type, Data: data }))); } catch { } };
 
@@ -209,11 +212,12 @@ http.createServer(async (req, res) => {
   if (p === '/__touch') { const n = Number(q.get('n') || 1), now = new Date().toISOString(); for (let i = 0; i < n; i++) songs[(i * 7) % songs.length].DateLastSaved = now; push('LibraryChanged', { ItemsUpdated: songs.slice(0, n).map((s) => s.Id) }); return json(res, 200, { touched: n }); }
   if (p === '/__delete') { const n = Number(q.get('n') || 1); const gone = songs.splice(songs.length - n, n); push('LibraryChanged', { ItemsRemoved: gone.map((s) => s.Id) }); return json(res, 200, { removed: n, left: songs.length }); }
   // GET /__lyrics?on=1: songs answer Jellyfin's lyrics call with timed lines, one every 2.5 s (lyrics-look-android.mjs); off by default
-  if (p === '/__lyrics') { lyricsOn = q.get('on') === '1'; return json(res, 200, { lyrics: lyricsOn }); }
-  if (lyricsOn && /^\/Audio\/[^/]+\/Lyrics$/.test(p)) return json(res, 200, { Metadata: {}, Lyrics: ['Under the city lights we run', 'Every heartbeat calling out your name',
-    'Hold on hold on we are almost home', 'Turn it up and let the night begin', 'Nothing ever felt as good as this', 'Sing it loud and never let it go',
-    'We were young and we were burning bright', 'Every word you said is in my head', 'Dancing slow beneath the neon sky', 'This is where the story starts again']
-    .map((t, i) => ({ Start: (i * 2.5 + 0.5) * 10_000_000, Text: t })) });
+  // &words=http://10.0.2.2:PORT: this server is also the account's FLACie Web there, and says when each word is sung (a word every 0.4 s; 3t1), but every third line lights up whole
+  if (p === '/__lyrics') { lyricsOn = q.get('on') === '1'; if (q.get('words')) prefs.CustomPrefs = { 'ipodplayer.profile': JSON.stringify({ v: 1, updated: Date.now(), services: { flacieweb: { url: q.get('words') } } }) };
+    return json(res, 200, { lyrics: lyricsOn }); }
+  if (lyricsOn && p === '/api/lyrics-sync') return json(res, 200, { checked: true, offset: 0, wrong: false, lines: LYRICS.map((text, i) => ({ t: i * 2500 + 500, text })),
+    words: LYRICS.map((text, i) => ({ t: i * 2500 + 500, text, w: i % 3 === 2 ? null : text.split(' ').flatMap((_, j) => [i * 2500 + 500 + j * 280, i * 2500 + 760 + j * 280]) })) });
+  if (lyricsOn && /^\/Audio\/[^/]+\/Lyrics$/.test(p)) return json(res, 200, { Metadata: {}, Lyrics: LYRICS.map((t, i) => ({ Start: (i * 2.5 + 0.5) * 10_000_000, Text: t })) });
   if (p === '/__event') { push(q.get('type') || 'UserDataChanged'); return json(res, 200, { sockets: sockets.size }); }
 
   const kind = kindOf(p);

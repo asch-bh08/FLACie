@@ -3,6 +3,7 @@
 Moved out of the open queue with where each one is. Search here before saying something was never asked.
 
 ## Done
+- [x] **3t8** [DONE: by a1, fb96acbd1 live on the web 22 Dec 09:34 (test 1z-early-tap); phone in beta b149.110, emulator check] (owner, 21 Dec ~21:06): So: The profile/account button sometimes doesn't respond.
 - [x] **3u6** [DONE: by a1, 54486ffd9, live on the web 22 Dec 09:34, test 3u6-cover-drag] (owner, 21 Dec ~21:10): So: Web: dragging the mouse across album art shows a white background, although nothing on the page is white.
 - [x] **3u7** [DONE: by a1, 54486ffd9, live on the web 22 Dec 09:34, test 3u6-cover-drag] (owner, 21 Dec ~21:10): So: Web page buttons (Shuffle, Share, More) still have tinted 'shaded' backgrounds that were removed on mobile; match the rest of the app.
 - [x] **3y3** [DONE: Hub live with the report, pictures, picks and list; b149.110] (owner, 21 Dec ~23:54): So: By morning: full Hub, a sit rep waiting on it, before/after pictures of every change, and the list; accounts use the new test tools as soon as they exist

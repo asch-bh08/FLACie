@@ -38,7 +38,6 @@ Marks: `[ ]` to do, `[~]` begun, `[?]` built and waiting for the owner to check,
 - [ ] **3u1** (owner, 21 Dec ~21:07): So: A product demo of FLACie with nice animation, plus a categorised list of every feature, on the squad website, so both owner and Claude know what's there.
 - [ ] **3u0** (owner, 21 Dec ~21:07): So: The audio test page is poor; improve it.
 - [ ] **3t9** (owner, 21 Dec ~21:06): So: Retro mode has been forgotten: bring it up to today's FLACie standards.
-- [ ] **3t8** (owner, 21 Dec ~21:06): So: The profile/account button sometimes doesn't respond.
 - [ ] **3t6** (owner, 21 Dec ~21:06): So: A full sync pass: web, Android and (later) iPhone look and behave the same, each tuned for its platform.
 - [ ] **3t5** (owner, 21 Dec ~21:06): So: Search: pressing search/enter hides the keyboard so results show; the top result stays visible even with the keyboard up.
 - [ ] **3t3** (owner, 21 Dec ~21:06): So: Buttons and text shown inconsistently (part of the consistency pass 3s1).

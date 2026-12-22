@@ -187,7 +187,7 @@ internal fun ChipHoldPanel(open: Boolean, snap: PlayerSnap, main: Color, onClose
                     ArtImage(t.artKey, Modifier.size(30.dp), thumb = true, corner = 7.dp)
                     Column(Modifier.weight(1f)) {
                         androidx.compose.foundation.text.BasicText(t.title, Modifier.basicMarqueeIfLong(), style = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, softWrap = false)
-                        androidx.compose.foundation.text.BasicText(t.artist, Modifier.basicMarqueeIfLong(), style = androidx.compose.ui.text.TextStyle(color = Color.White.copy(alpha = .65f), fontSize = 11.5.sp), maxLines = 1, softWrap = false)
+                        androidx.compose.foundation.text.BasicText(t.artist, Modifier.basicMarqueeIfLong(), style = androidx.compose.ui.text.TextStyle(color = Color.White.copy(alpha = .65f), fontSize = 11.sp), maxLines = 1, softWrap = false)
                     }
                 }
                 val tiles = ChipHold.tiles(snap.playing, snap.shuffle, snap.repeat, app.stations.on)

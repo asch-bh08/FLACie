@@ -131,6 +131,7 @@ test.describe('phone (390 x 844)', () => {
     const footInfo = page.locator('.ls-side .ls-actions').getByRole('button', { name: 'Info', exact: true });
     await expect(footInfo).toHaveClass(/\bon\b/);
     await footInfo.click();
+    await expect(page.locator('.ls-side .ls-actions')).toHaveCount(0);   // (the panel slides away with its own buttons: until it has gone there are two of each)
     await page.locator('.ls-actions').getByRole('button', { name: 'Lyrics' }).click();
     await expect(page.locator('.ls')).toHaveClass(/panel-open/);
   });

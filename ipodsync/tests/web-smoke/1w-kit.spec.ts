@@ -95,14 +95,14 @@ for (const size of [
     expect(k['btn-sm-on'].bg).toBe(k['mood-on'].bg);   // selected = ink fill, the same on both
     expect(k['btn-sm-on'].bg).not.toBe(k['btn-sm'].bg);
     // slots
-    for (const b of ['slot', 'ls-slot']) { expect(k[b].h, b).toBe(s.slot); expect(k[b].radius, b).toBe('18px'); expect(k[b].icon, b).toBe(22); expect(k[b].word, b).toBe('12.5px'); }
+    for (const b of ['slot', 'ls-slot']) { expect(k[b].h, b).toBe(s.slot); expect(k[b].radius, b).toBe('18px'); expect(k[b].icon, b).toBe(22); expect(k[b].word, b).toBe('13px'); }
     expect(k['slot-on'].bg).not.toBe(k.slot.bg);
     expect(k.icon).toMatchObject({ h: s.icon, w: s.icon, radius: '16px' });   // one button shape: no circles
     // tags
     // (.dev-chip is gone: nothing used it any more, step 5 clean-up, 28 Nov)
     for (const b of ['tag', 'dv-chip', 'badge', 'tagold']) { expect(k[b].size, b).toBe('11px');   // the label role (tokens type.label)
       expect(k[b].weight, b).toBe('600'); expect(k[b].radius, b).toBe('999px'); expect(k[b].border, b).toBe('1px'); }
-    for (const b of ['fmt', 'badge-fmt', 'ls-chip']) { expect(k[b].size, b).toBe('10.5px'); expect(k[b].radius, b).toBe('5px'); expect(k[b].transform, b).toBe('uppercase'); expect(k[b].family, b).toMatch(/DM Mono/); }
+    for (const b of ['fmt', 'badge-fmt', 'ls-chip']) { expect(k[b].size, b).toBe('11px'); expect(k[b].radius, b).toBe('5px'); expect(k[b].transform, b).toBe('uppercase'); expect(k[b].family, b).toMatch(/DM Mono/); }
     expect(k['fmt-hires'].bg).toBe('rgb(255, 200, 87)');   // Hi-Res amber
     // card, row, switch, empty
     expect(k.card.radius).toBe('22px');

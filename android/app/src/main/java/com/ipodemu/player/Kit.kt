@@ -341,7 +341,7 @@ fun Slot(
                 androidx.compose.foundation.text.BasicText(if (badge > 99) "99+" else "$badge", style = TextStyle(color = Kit.bg, fontSize = 10.sp, fontFamily = DesignFonts.sans, fontWeight = FontWeight.Bold))
             }
         }
-        NoCutText(word, style = TextStyle(color = fg, fontSize = 12.5.sp, fontFamily = DesignFonts.sans, fontWeight = FontWeight.SemiBold))
+        NoCutText(word, style = TextStyle(color = fg, fontSize = 13.sp, fontFamily = DesignFonts.sans, fontWeight = FontWeight.SemiBold))
     }
 }
 
@@ -402,7 +402,7 @@ fun StatusTag(text: String, tone: StatusTone = KitTags.toneFor(text), modifier: 
     val ink = Color(KitTags.statusInk(tone, LocalScheme.current.accent.toArgbInt()))
     val shape = RoundedCornerShape(50)
     Box(modifier.clip(shape).border(1.dp, ink.copy(alpha = KitTags.rimAlpha(tone)), shape).padding(horizontal = if (compact) 7.dp else 10.dp, vertical = if (compact) 0.dp else 3.dp)) {
-        NoCutText(text, style = TextStyle(color = ink, fontSize = 11.5.sp, fontFamily = DesignFonts.sans, fontWeight = FontWeight.SemiBold))
+        NoCutText(text, style = TextStyle(color = ink, fontSize = 11.sp, fontFamily = DesignFonts.sans, fontWeight = FontWeight.SemiBold))
     }
 }
 
@@ -419,7 +419,7 @@ fun FormatTag(text: AnnotatedString, modifier: Modifier = Modifier, bg: Color? =
     NoCutText(
         AnnotatedString(text.text.uppercase(), text.spanStyles, text.paragraphStyles),
         modifier.clip(RoundedCornerShape(Kit.rFormat)).background(fill).padding(horizontal = 7.dp, vertical = 4.dp),
-        style = TextStyle(color = ink, fontSize = 10.5.sp, fontFamily = DesignFonts.mono, fontWeight = FontWeight.SemiBold, letterSpacing = .06f.em),
+        style = TextStyle(color = ink, fontSize = 11.sp, fontFamily = DesignFonts.mono, fontWeight = FontWeight.SemiBold, letterSpacing = .06f.em),
     )
 }
 

@@ -409,7 +409,7 @@ else
     </text>;
 
     // the shelves are built from the account's profile (plays, favourites, playlists), so they wait for it rather than show a version with none of it
-    bool Waiting => !Session.ProfileLoaded && Session.Loading;
+    bool Waiting => !Session.ProfileLoaded && Session.Loading && !Session.Overdue;
     // playing from Home opens the full-screen player
     // each song's button is keyed by the song (@key above): when Home works its shelves out again just after it opens, a press that lands mid-update used to
     // reach the button now in that place, and the owner's Price Tag (4th) started I Gotta Feeling (1st, after the shelf changed)
@@ -721,7 +721,7 @@ else
         if (b is not null && b.Key.Equals(key)) { BuildHeroArt(); BuildGrid(); return; }
         // working them out takes a while with a big library and a long listening log, and ran on the thread that answers clicks: pressing Home kept the
         // album page on screen for ~20 s (owner, 12 Nov). It runs in the background now; the last shelves (or the loading cards) show at once
-        if (building) return;
+        if (building) { again = true; return; }
         building = true;
         var lib = Lib; var s = Session; var favs = s.Favorites; var lists = s.Playlists; var stats = s.PlayStats; var h = hits; var log = AppHost.ListenLog(s); var vibe = AppHost.Vibe;
         _ = Task.Run(() =>
@@ -738,13 +738,17 @@ else
             finally { building = false; }
         }).ContinueWith(async t =>
         {
-            if (t.IsFaulted) return;
+            // (it could not work them out: the page shows without them. It used to stay on its loading cards for good)
+            if (t.IsFaulted) { Console.WriteLine("Home: the shelves could not be made: " + t.Exception?.InnerException); try { await InvokeAsync(StateHasChanged); } catch (Exception) { } return; }
             var (fresh, freshMoods, repeat) = t.Result;
-            await InvokeAsync(() => { if (shelves.Count == 0) { shelves = fresh; moods = freshMoods; RepeatArtists = repeat; } BuildHeroArt(); BuildGrid(); StateHasChanged(); });
+            await InvokeAsync(() => { if (shelves.Count == 0) { shelves = fresh; moods = freshMoods; RepeatArtists = repeat; } BuildHeroArt(); BuildGrid();
+                // the library or the profile moved on while these were being made (a first sign-in: made of no songs at all): once more, of what there is now
+                if (again) { again = false; builtSongs = -1; Rebuild(); }
+                StateHasChanged(); });
         }, TaskScheduler.Default);
         BuildHeroArt(); BuildGrid();
     }
-    volatile bool building;
+    volatile bool building; bool again;
     // the For You mixes, worked out again only when the day, the library or the listening changes (they shuffle the whole library a few times)
     List<ForYouMix> mixes = []; (long, int, long, int) mixesFor;
     List<ForYouMix> Mixes()

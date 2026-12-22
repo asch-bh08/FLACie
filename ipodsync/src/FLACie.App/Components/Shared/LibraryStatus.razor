@@ -1,5 +1,5 @@
 @inherits UserComponent
-@if (Session.Loading && Lib.Songs.Count == 0)
+@if (Session.Loading && Lib.Songs.Count == 0 && !Session.Overdue)
 {
     if (ShowLoading)
     {

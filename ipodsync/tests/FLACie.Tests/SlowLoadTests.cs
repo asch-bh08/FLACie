@@ -1,0 +1,69 @@
+using System.Net;
+using System.Text;
+using FLACie.Core;
+using Xunit;
+
+namespace FLACie.Tests;
+
+/// <summary>3w6: Home stood on "Loading your music" for as long as Jellyfin gave no answer. A load that takes long says so, and puts it right by itself.</summary>
+[Collection("Slow load")]
+public class SlowLoadTests : IDisposable
+{
+    readonly int was = UserSession.SlowAfterMs;
+    public SlowLoadTests() => UserSession.SlowAfterMs = 60;
+    public void Dispose() => UserSession.SlowAfterMs = was;
+
+    /// <summary>A Jellyfin that keeps quiet about [quiet] until it is let go.</summary>
+    sealed class Quiet(string quiet) : HttpMessageHandler
+    {
+        public readonly TaskCompletionSource Go = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public volatile bool Listed;
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
+        {
+            var path = r.RequestUri!.AbsolutePath;
+            if (path.Contains(quiet)) await Go.Task.WaitAsync(ct);
+            if (path.EndsWith("/Items")) Listed = true;
+            var json = path.Contains("/DisplayPreferences/") ? """{"CustomPrefs":{}}""" : path.EndsWith("/Users/Me") ? """{"Policy":{"IsAdministrator":true}}"""
+                : """{"Items":[{"Id":"s1","Name":"One","Type":"Audio","Album":"A","Artists":["B"],"RunTimeTicks":1800000000}],"TotalRecordCount":1}""";
+            return new(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+        }
+    }
+    static async Task Until(Func<bool> ok, string what) { for (var i = 0; i < 1000; i++) { if (ok()) return; await Task.Delay(10); } Assert.Fail("never: " + what); }
+    static UserSession Session() => new("jellyfin", new JellyfinAccount($"http://jf{Guid.NewGuid():N}.test", "u1", "tester", "tok"), null);
+
+    [Theory]
+    [InlineData("/DisplayPreferences/")]   // the profile
+    [InlineData("/Items")]                 // the songs
+    public async Task A_load_that_takes_long_says_so_and_stops_saying_it_when_it_comes(string quiet)
+    {
+        var net = new Quiet(quiet); var s = Session();
+        var told = false; s.Changed += () => told |= s.Overdue && s.Problem == UserSession.SlowMessage;
+        var load = s.LoadAsync(new JellyfinClient(new HttpClient(net), "dev"));
+        await Until(() => told, "the page is told");
+        Assert.True(s.Loading);
+        net.Go.SetResult();
+        await load.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.False(s.Overdue); Assert.Null(s.Problem); Assert.True(s.ProfileLoaded); Assert.True(s.IsAdmin);
+        Assert.Single(s.Library.Songs);
+    }
+
+    [Fact]
+    public async Task Whether_you_run_the_server_is_asked_beside_the_songs_not_before_them()
+    {
+        var net = new Quiet("/Users/Me"); var s = Session();
+        var load = s.LoadAsync(new JellyfinClient(new HttpClient(net), "dev"));
+        await Until(() => net.Listed && s.Library.Songs.Count == 1, "the songs came without that answer");
+        net.Go.SetResult();
+        await load.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.True(s.IsAdmin);
+    }
+
+    [Fact]
+    public async Task A_load_in_good_time_never_says_it()
+    {
+        UserSession.SlowAfterMs = 10_000;
+        var net = new Quiet("nothing"); var s = Session(); var told = false; s.Changed += () => told |= s.Overdue || s.Problem is not null;
+        await s.LoadAsync(new JellyfinClient(new HttpClient(net), "dev"));
+        Assert.False(told);
+    }
+}

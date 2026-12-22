@@ -20,4 +20,9 @@ class MakeVersionTest {
         assertTrue(razor.contains("Hues = [8, 190, 262, 34, 150, 330, 215, 96], Shades = [34, 150, 330, 215, 96, 8, 190, 262]") && razor.contains("{110 + i * 41 % 360}deg,hsl({Hues[(i * 5 + i / 8) % 8]} 55% 46%),hsl({Shades[(i * 3 + i / 8) % 8]} 48% 18%)"))
         assertEquals(110 + 41, WallTile.of(1).third)
     }
+
+    /** 22 Dec, 3r1: on a 320 dp phone (711 dp tall) the big cover pushed the foot of Keep off the sheet. */
+    @Test fun `the cover leaves room for the buttons on a short screen`() {
+        assertEquals(260, MakeVersion.cover(914)); assertEquals(181, MakeVersion.cover(711)); assertEquals(110, MakeVersion.cover(360))
+    }
 }

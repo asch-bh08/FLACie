@@ -77,6 +77,9 @@ internal object MakeVersion {
         return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
     }
 
+    /** The cover's side on a screen this tall, in dp: what the name, the four buttons and Keep leave of it (about 530 dp with two-line names). */
+    fun cover(screenDp: Int): Int = minOf(260, screenDp * 3 / 10, screenDp - 530).coerceAtLeast(110)
+
     /** Another song than the one playing comes on next in the same queue, so nothing of the queue is lost. */
     fun start(app: App, t: Track) {
         val p = app.player
@@ -151,7 +154,7 @@ private fun MakeVersionBody(app: App, t: Track, item: String, c: SheetColours, c
     }
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp).padding(bottom = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        ArtImage(t.artKey, Modifier.size(minOf(260, LocalConfiguration.current.screenHeightDp * 3 / 10).dp), corner = 18.dp, full = true)
+        ArtImage(t.artKey, Modifier.size(MakeVersion.cover(LocalConfiguration.current.screenHeightDp).dp), corner = 18.dp, full = true)
         Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
                 SerifTitle(t.title, Modifier.semantics { heading() }, size = 30f, color = c.ink, maxLines = 2, italicWords = 0)

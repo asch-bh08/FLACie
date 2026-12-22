@@ -135,7 +135,7 @@ const go = {
     await press(/^Bass boosted$/); await press(/^Keep bass boosted$/); check('it is made and says so', !!await read(/^In your library$/));
     const asked = (await (await fetch(`${MOCK}/__remix`)).json()).asked; check('the studio was asked once, for the whole song', asked.length === 1 && asked[0].style === 'bass' && asked[0].preview === false && !!asked[0].item, JSON.stringify(asked));
     await press(/^Slowed \(deeper\)$/); await until(() => speed() === 0.85); await press(/^Close$/); check('closing it gives the song back', await until(() => speed() === 1), String(speed()));
-    for (const [d, w] of [[480, 360], [540, 320]]) { sh(`wm density ${d}`); await sleep(3000); await tap(/^More options$/); await tap(/^Make a version/, 0, 2300, true); shot(path.join(arg('shots', '.'), `mv-${w}.png`)); check(`${w} dp: the four and Keep are on the screen`, (await read(/^Pick a version$/))?.filter((x) => /^(Slowed|Sped|Bass|Pick a)/.test(label(x)) && x.cy < 2400).length >= 5); await press(/^Close$/); await sleep(1200); }
+    for (const [d, w] of [[480, 360], [540, 320]]) { sh(`wm density ${d}`); await sleep(3000); await tap(/^More options$/); await tap(/^Make a version/, 0, 2300, true); shot(path.join(arg('shots', '.'), `mv-${w}.png`)); check(`${w} dp: the four and Keep are on the screen`, (await read(/^Pick a version$/))?.filter((x) => /^(Slowed|Sped|Bass|Pick a)/.test(label(x)) && x.cy < 2215).length >= 5); await press(/^Close$/); await sleep(1200); }
     sh('wm density reset'); console.log(ok ? 'make-version: all passed' : 'make-version: FAILED'); process.exit(ok ? 0 : 1);
   },
 };

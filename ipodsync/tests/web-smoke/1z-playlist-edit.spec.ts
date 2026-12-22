@@ -107,7 +107,8 @@ for (const [name, size] of [['phone', { width: 390, height: 844 }], ['pc', { wid
     await expect.poll(() => page.locator('.pl-main > ol.tracks .track-title').allInnerTexts().then((a) => a.map((x) => x.trim())), { timeout: 20_000 }).toEqual(['Lab 3', 'Lab 2', 'Lab 1']);
 
     // Delete asks first, then goes to the playlists
-    await page.locator('.pl-hero').getByRole('link', { name: 'Edit', exact: true }).click();
+    await page.getByRole('group', { name: 'Page buttons' }).getByRole('button', { name: 'More' }).click();
+    await page.getByRole('menu', { name: 'More' }).getByRole('menuitem', { name: 'Edit', exact: true }).click();
     await page.waitForURL(/\/edit$/);
     await page.getByRole('button', { name: 'Delete playlist' }).click();
     await page.getByRole('button', { name: 'Keep it' }).click();
